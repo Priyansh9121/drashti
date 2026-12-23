@@ -8,6 +8,7 @@ import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lowe
 import { connectEngine, useEngine } from '../../engine/engine-store';
 import { Button } from '../../ui/Button';
 import { choiceCard } from '../../ui/choice';
+import { chunk31 } from '../../ui/chunk31';
 import { cx } from '../../ui/cx';
 import { Captions, Play, Plus, Trash2 } from '../../ui/icons';
 import { Notice } from '../../ui/Notice';
@@ -23,7 +24,6 @@ import {
   rememberedBackdrop,
   watchesLive,
 } from './backdrop';
-import { useLaterPart } from './later-part';
 import { StudioPreview } from './StudioPreview';
 import { AnimationTab, BackgroundTab, StyleTab, TimingTab, WordsTab } from './StudioTabs';
 import { TemplatePicker } from './LazyTemplatePicker';
@@ -59,7 +59,7 @@ const TABS: readonly { id: StudioTab; name: string }[] = [
   { id: 'timing', name: 'Timing' },
 ];
 
-const loadQuestion = () => import('./StudioQuestion');
+const changesQuestion = chunk31(() => import('./StudioQuestion'));
 
 /**
  * Closing the window with changes not saved: the main process keeps it open and says so (it knows from here whether
@@ -229,7 +229,7 @@ export function StudioApp() {
   const saving = useStudio((s) => s.saving);
   const problem = useStudio((s) => s.problem);
   const asking = useStudio((s) => s.asking !== null);
-  const question = useLaterPart(loadQuestion, asking, couldNotAsk);
+  const question = changesQuestion.useCode(asking, couldNotAsk);
   const deleted = useStudio((s) => s.deleted);
   const upId = useEngine((s) => s.state?.layers.lowerThird?.id ?? null);
   const [templatesOpen, setTemplatesOpen] = useState(false);

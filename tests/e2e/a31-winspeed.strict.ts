@@ -79,6 +79,7 @@ const builds = (process.env['A31_WIN_BUILDS'] ?? 'this=.').split(',').map((pair)
 });
 const only = new RegExp(process.env['A31_WIN_ONLY'] ?? '.', 'u');
 const [part = 1, partsOf = 1] = (process.env['A31_WIN_PART'] ?? '1/1').split('/').map(Number);
+const turns = (process.env['A31_WIN_TURNS'] ?? 'cold,warm,again').split(',');
 const rounds = Number(process.env['A31_WIN_ROUNDS'] ?? '1');
 const out = process.env['A31_WIN_OUT'] ?? join(process.cwd(), 'test-results', 'a31-winspeed.jsonl');
 const kept = process.env['A31_WIN_DATA'] ?? join(tmpdir(), 'drashti-a31-winspeed');
@@ -518,7 +519,14 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
     await openLibrary(win);
     await press('library-tab-media')();
     const row = win.getByTestId('media-item').filter({ hasText: name }).first();
-    await row.waitFor();
+    await win.getByTestId('media-item').first().waitFor();
+    // Only the rows near sight are drawn: down the list until it is one of them.
+    const list = win.getByTestId('media-list');
+    for (let top = 0; top < 60_000 && (await row.count()) === 0; top += 800)
+      await list.evaluate((ul, top) => {
+        ul.scrollTop = top;
+      }, top);
+    await row.scrollIntoViewIfNeeded();
     return row;
   };
   /** A right-click's menu open on a media row, so that the press measured is the menu's item. */
@@ -1101,7 +1109,7 @@ async function measure(
       kb: Math.round(m('JSHeapUsedSize') / 1024),
     };
   };
-  for (const turn of ['cold', 'warm', 'again'] as const) {
+  for (const turn of turns) {
     await place.before?.();
     const at = (await place.where?.()) ?? win;
     if (at !== win && !(await at.evaluate(() => 'a31Win' in globalThis))) await at.evaluate(meter, {});
@@ -1254,7 +1262,6 @@ test('every window, cold and warm', async () => {
   test.setTimeout(3_600_000);
   mkdirSync(dirname(out), { recursive: true });
   await prepare();
-  const stopAt = Date.now() + Number(process.env['A31_WIN_MINUTES'] ?? '600') * 60_000;
   for (let round = 1; round <= rounds; round++)
     for (const { name, dir } of round % 2 === 1 ? builds : [...builds].reverse()) {
       process.env['DRASHTI_E2E_APP_DIR'] = dir;
@@ -1264,7 +1271,8 @@ test('every window, cold and warm', async () => {
       try {
         const win = await operatorPage(app);
         await operatorReady(win);
-        for (let i = 0; i < 300; i++)
+        // As many as the list lets in at once.
+        for (let i = 0; i < 45; i++)
           access.grant(
             `placeholder.person${String(i + 1)}@example.com`,
             placeholderComputer(`winspeed-${String(i + 1)}`, `Placeholder computer ${String(i + 1)}`),
@@ -1304,6 +1312,7 @@ test('every window, cold and warm', async () => {
         await letTimePass(win, 9000, 'the start’s own warming is over');
         console.log(`asks counted: ${String(await countAsks(app))}`);
         await pc.slow(app);
+        const stopAt = Date.now() + Number(process.env['A31_WIN_MINUTES'] ?? '600') * 60_000;
         for (const place of places) {
           if (Date.now() > stopAt) {
             console.log(`${name} ${place.name}: NOT MEASURED, the turn is over`);
