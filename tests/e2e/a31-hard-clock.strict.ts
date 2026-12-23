@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +19,7 @@ import {
 } from './helpers';
 import { PLAIN_COLOURS } from './pixels';
 import { engineState, goLive, holdClock, makeSlides } from './placeholder-slides';
+import { testFfmpeg } from './stream-helpers';
 import { makeTestVideo } from './test-media';
 
 /*
@@ -245,15 +247,19 @@ test('every count’s first and last seconds, in letters, in dots and in each an
     const from = await startedAt(timerId);
     const up = more.kind === 'countup';
     const over = more.allowsOverrun === true;
+    // The dots, full screen: a countdown's last ten seconds stand alone, 10, 9 ... 1.
+    const alone = (ms: number) => look.digits === 'dots' && !up && ms < D && D - ms <= 10_000;
     // What is left rounds up, what has gone rounds down, and past zero as what has gone.
     const says = (ms: number) =>
       up
         ? clockwise(Math.floor(ms / 1000))
-        : ms <= D
-          ? clockwise(Math.ceil((D - ms) / 1000))
-          : over && ms - D >= 1000
-            ? clockwise(-Math.floor((ms - D) / 1000))
-            : '0:00';
+        : alone(ms)
+          ? String(Math.ceil((D - ms) / 1000))
+          : ms <= D
+            ? clockwise(Math.ceil((D - ms) / 1000))
+            : over && ms - D >= 1000
+              ? clockwise(-Math.floor((ms - D) / 1000))
+              : '0:00';
     const edges = [0, 1, 999, 1000, 1001, 1999, 2000, D / 2];
     for (let s = 12; s >= 0; s--) edges.push(D - s * 1000 - 1, D - s * 1000, D - s * 1000 + 1);
     for (const at of [60, 3600, 36_000]) edges.push(D - at * 1000 - 1, D - at * 1000, D - at * 1000 + 1);
@@ -263,7 +269,31 @@ test('every count’s first and last seconds, in letters, in dots and in each an
       `${name} of ${String(seconds)} s`,
       moments.map((ms) => ({ at: from + ms, says: says(ms), when: `${String(ms)} ms in` })),
     );
+    if (seconds === 3605 && !up) await sheet(look.digits ?? 'letters', from, D);
     await run({ type: 'hideAudienceTimer' });
+  };
+  /**
+   * What an animated timer says beside its picture is read above; what it draws only eyes can read. One sheet of
+   * pictures each, 0.7 s into its second: 1:00:05, 1:00:00, 59:59, 1:01, 1:00, 0:59, 0:11 ... 0:01, 0:00, 0:00 after 61 s.
+   */
+  const sheet = async (name: string, from: number, D: number) => {
+    const ffmpeg = testFfmpeg();
+    if (!ffmpeg) throw new Error('no FFmpeg to lay the pictures out with');
+    const dir = mkdtempSync(join(tmpdir(), 'a31-hard-clock-sheet-'));
+    const lefts = [3605, 3600, 3599, 61, 60, 59, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, -61];
+    for (const [i, left] of lefts.entries()) {
+      await holdClock(app, from + D - left * 1000 + 700);
+      await expect.poll(onTheWall).toBe(clockwise(Math.max(0, left)));
+      await hall.evaluate(
+        () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      );
+      writeFileSync(join(dir, `${String(i).padStart(2, '0')}.png`), await hall.screenshot());
+    }
+    execFileSync(ffmpeg, [
+      ...['-loglevel', 'error', '-y', '-i', join(dir, '%02d.png')],
+      ...['-vf', 'scale=480:-2,tile=4x5:padding=6:color=gray', '-frames:v', '1'],
+      join(OUT, `sheet ${name}.png`),
+    ]);
   };
   // The letters and the dots with the first part.
   if (PART === 1) {
@@ -273,11 +303,12 @@ test('every count’s first and last seconds, in letters, in dots and in each an
     }
     await count(60, LOOK, 'letters: a countdown going on past zero', { allowsOverrun: true });
     await count(3600, LOOK, 'letters: a count-up', { kind: 'countup' });
+    await count(3605, LOOK, 'letters: a countdown');
   }
-  for (const [i, show] of TIMER_SHOWS.entries())
-    if (i % OF === PART - 1) await count(3605, { ...LOOK, digits: show }, `${show}: a countdown`);
-  // The numbers looked at, for the report: never fewer than were asked for.
-  expect(looked).toBeGreaterThan(1200 / OF);
+  const shows = TIMER_SHOWS.filter((_, i) => i % OF === PART - 1);
+  for (const show of shows) await count(3605, { ...LOOK, digits: show }, `${show}: a countdown`);
+  // The numbers looked at, for the report: never fewer than were asked for, 60 and more of each animated timer.
+  expect(looked).toBeGreaterThan(60 * shows.length + (PART === 1 ? 700 : 0));
   writeFileSync(join(OUT, `counts-${String(PART)}-of-${String(OF)}.txt`), `${String(looked)} moments read\n`);
 });
 
