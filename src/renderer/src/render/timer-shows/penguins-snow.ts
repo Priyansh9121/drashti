@@ -330,7 +330,7 @@ export function drawWater(ctx: Ctx, f: ShowFrame, p: Place): void {
   };
   lay(0, 984, 1920, p.tall ? 210 : 100, t / 61_000, 0.75);
   lay(0, 996, 1920, p.tall ? 250 : 110, -t / 83_000, 0.55);
-  lay(SIDE + 11, 836, 1920 - SIDE - 11, 215, t / 47_000, 0.6);
+  lay(SIDE + 11, 836, 1920 - SIDE - 11, 172, t / 47_000, 0.6);
   ctx.fillStyle = '#d8e9ff';
   ctx.beginPath();
   ctx.globalAlpha = 0.5;
@@ -493,7 +493,8 @@ export function splash(
     const out = (chance(j, salt + 5) * 2 - 1) * size * 0.7 * on ** 0.8;
     const r = Math.min(10, size * (0.009 + 0.02 * chance(j, salt + 6) ** 2) + 1.5) * (1.1 - 0.5 * on) * k;
     const long = 1 + 0.9 * Math.abs(1 - 2 * on);
-    ctx.globalAlpha = unit((1.2 - on) * 4);
+    // At first it is still one with the crown.
+    ctx.globalAlpha = unit((1.2 - on) * 4) * unit((on - 0.07) * 9);
     ctx.drawImage(one, cx + Math.max(-240, out) * k - r, cy - high * k - r * long, 2 * r, 2 * r * long);
   }
   ctx.globalAlpha = 1;
