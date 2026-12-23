@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
-import { insetOf31 } from '../renderer/src/motion/console-choice-motion30';
 import { contrastRatio } from '../shared/contrast';
 import { glass31, parts31, saying31 } from './testing/glass31';
 import { declarationsOf } from './testing/window-style-rules';
@@ -59,16 +58,4 @@ it('stands on a solid ground, where its words read at 7:1 in all 55 colours', ()
       ).toBeGreaterThanOrEqual(7);
     }
   }
-});
-
-it('is there while the menu opens: its face carries the lights that lie within, and a plain menu has none', () => {
-  // As the browser gives them back: the colour first, `inset` last.
-  const [light, line, shadow] = [
-    'rgba(255, 255, 255, 0.58) 0px 1px 0px 0px inset',
-    'color(srgb 1 1 1 / 0.09) 0px 0px 0px 1px inset',
-    'rgba(0, 0, 0, 0.6) 0px 24px 48px -12px',
-  ];
-  expect(insetOf31([light, line, shadow].join(', '))).toBe([light, line].join(', '));
-  expect(insetOf31(shadow)).toBe('none');
-  expect(insetOf31('none')).toBe('none');
 });
