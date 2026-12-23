@@ -31,6 +31,7 @@ import {
   revealOpenTool,
   revealToolUse31,
   revealWholePart,
+  seesToolUse31,
   TOOL_DRAWER_INSET,
   TOOL_PANEL_ROW,
 } from './tool-accordion';
@@ -146,6 +147,8 @@ export function ToolDock({
       const now = controller.getSnapshot().state;
       if (live && !acted && now.selected[now.mode] === selected && button.isConnected && !panel.hidden) {
         if (arranged) {
+          // LIVE over it took or gave back room, and it was held where it is drawn: nothing in it moves.
+          if (held.current?.stands() && seesToolUse31(panel)) return;
           // Navigation may live in a different zone; only the tool body scrolls.
           held.current?.toTop();
         } else revealOpenTool(button, panel);
