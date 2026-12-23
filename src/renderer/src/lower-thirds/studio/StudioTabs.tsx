@@ -259,7 +259,7 @@ function LogoField() {
   };
   return (
     <div className="flex flex-col gap-1" data-testid="lower-third-logo">
-      <span className="text-xs font-medium text-muted" id="lower-third-logo-label">
+      <span className="d-label" id="lower-third-logo-label">
         Logo
       </span>
       <div role="group" aria-labelledby="lower-third-logo-label" className="flex items-center gap-2">
@@ -472,7 +472,7 @@ export function AnimationTab() {
         />
       </div>
       <section aria-label="Comes in" className="space-y-1.5">
-        <p className="text-xs font-medium text-muted">
+        <p className="d-label">
           Comes in:{' '}
           <span data-testid="lower-third-animation-chosen" className="text-fg">
             {studioAnimationName(draft.animation)}
@@ -501,7 +501,7 @@ export function AnimationTab() {
         />
       </section>
       <section aria-label="Goes out" className="space-y-1.5">
-        <p className="text-xs font-medium text-muted">
+        <p className="d-label">
           Goes out:{' '}
           <span data-testid="lower-third-out-chosen" className="text-fg">
             {draft.outAnimation ? outName(draft.outAnimation) : asCameIn}
@@ -525,7 +525,7 @@ export function AnimationTab() {
         />
       </section>
       <section aria-label="Designs with their own way in and out" className="space-y-1.5">
-        <p className="text-xs font-medium text-muted">
+        <p className="d-label">
           Designs with their own way in, while up and out (Pro and Max):{' '}
           <span data-testid="lower-third-designs-count" className="text-fg">
             {String(own.length)}

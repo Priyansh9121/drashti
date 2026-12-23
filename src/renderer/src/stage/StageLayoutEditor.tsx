@@ -203,18 +203,15 @@ function BoxSettings({ box }: { box: StageBox }) {
       {box.kind === 'audience' ? (
         // The hall's picture (Session 50): no words of its own, so no size, colour or alignment.
         <p className="text-xs text-muted" data-testid="stage-box-audience-note">
-          What the hall’s screens show now, as the first audience group shows it: the background, the slide,
-          messages, black-out and the Wallpaper too, at 16:9 with black around it. The boxes after it in the
-          list draw over it. Resized here, it goes no smaller than {AUDIENCE_BOX_MIN.width} ×{' '}
-          {AUDIENCE_BOX_MIN.height}, so “Audience off” and “No audience screens” can be read in it.
+          What the hall’s screens show now, at 16:9 with black around it, black-out and the wallpaper too.
+          Boxes lower in the list lie over it. Its smallest size is {AUDIENCE_BOX_MIN.width} ×{' '}
+          {AUDIENCE_BOX_MIN.height}.
         </p>
       ) : box.kind === 'videoInput' ? (
         // The chosen video input (Session 55): a picture too, with no words of its own.
         <p className="text-xs text-muted" data-testid="stage-box-input-note">
-          The video input chosen in the Stage screen panel, live, whatever the audience screens show: at the
-          mandir, the video mixer’s programme. When the audience shows it too, both use the same picture from
-          the device. A node’s screen and a stage tablet name it instead. The boxes after it in the list draw
-          over it.
+          The camera or mixer chosen in the Stage screen panel, live, whatever the hall’s screens show. A
+          node’s screen and a stage tablet show its name instead.
         </p>
       ) : (
         <Checkbox
@@ -333,8 +330,7 @@ function BoxSettings({ box }: { box: StageBox }) {
             </Button>
           )}
           <p className="text-xs text-muted">
-            This box has its own timer choice. A timer appears on audience screens only when you show it
-            there.
+            This is for the stage alone. The hall sees a timer only when you show it there.
           </p>
         </div>
       )}
@@ -689,9 +685,8 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
       ) : (
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <Notice tone="info">
-            Standard is the stage screen Drashti comes with: the slide and the next one, notes, the clock,
-            running timers and the stage message, making room as they come and go. It cannot be changed:
-            Duplicate it to make a layout of boxes to place as you like.
+            Standard is the stage screen Drashti comes with, and cannot be changed. Press Duplicate Standard
+            to make one of your own, with boxes to place as you like.
           </Notice>
           <div
             className="relative min-h-0 flex-1 overflow-hidden rounded-lg border border-line bg-black"
@@ -733,9 +728,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
               }}
             />
           </Field>
-          <p className="text-xs text-muted">
-            This background is for the stage screens. Audience screens keep their own background.
-          </p>
+          <p className="text-xs text-muted">For the stage alone: the hall’s screens keep their own.</p>
           <BackgroundMediaSettings key={s.shownId} background={e.backgroundMedia} />
           <section className="space-y-2">
             <SectionTitle>Boxes</SectionTitle>

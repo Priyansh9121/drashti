@@ -201,7 +201,7 @@ export function MessageLookFields({
       />
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex flex-col gap-1">
-          <span id="message-place-label" className="text-xs font-medium text-muted">
+          <span id="message-place-label" className="d-label">
             Where
           </span>
           <div
@@ -345,7 +345,7 @@ export function MessageLookFields({
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted">Size</span>
+        <span className="d-label">Size</span>
         <IconButton
           size="sm"
           variant="secondary"

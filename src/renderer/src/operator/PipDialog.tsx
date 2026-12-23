@@ -7,7 +7,7 @@ import { DEFAULT_PIP_PLACE, PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../sh
 import type { VideoInput } from '../../../shared/video-inputs';
 import { loadMedia, useMedia } from '../library/library-store';
 import { usePractice } from '../practice/practice-store';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { SectionTitle } from '../ui/SectionTitle';
 import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
 import { choiceCard } from '../ui/choice';
@@ -345,7 +345,7 @@ function PipDialogBody() {
           )}
 
           <section className="space-y-2">
-            <DialogSectionTitle id={kindsId}>What goes in the box</DialogSectionTitle>
+            <SectionTitle id={kindsId}>What goes in the box</SectionTitle>
             <Choices
               labelledBy={kindsId}
               choices={KINDS}
@@ -420,7 +420,7 @@ function PipDialogBody() {
           </section>
 
           <section className="space-y-2">
-            <DialogSectionTitle id={whereId}>Where it sits</DialogSectionTitle>
+            <SectionTitle id={whereId}>Where it sits</SectionTitle>
             <Choices
               labelledBy={whereId}
               choices={PIP_CORNERS.map((id) => ({ id, label: PIP_CORNER_NAMES[id] }))}
@@ -440,7 +440,7 @@ function PipDialogBody() {
           </section>
 
           <section className="space-y-2">
-            <DialogSectionTitle id={sizeId}>Size</DialogSectionTitle>
+            <SectionTitle id={sizeId}>Size</SectionTitle>
             <Choices
               labelledBy={sizeId}
               choices={PIP_SIZES.map((id) => ({ id, ...PIP_SIZE_NAMES[id] }))}
@@ -475,7 +475,7 @@ function PipDialogBody() {
           </section>
 
           <section className="space-y-2">
-            <DialogSectionTitle id={motionId}>How it comes on and goes off</DialogSectionTitle>
+            <SectionTitle id={motionId}>How it comes on and goes off</SectionTitle>
             <Choices
               labelledBy={motionId}
               choices={PIP_MOTIONS.map((id) => ({ id, label: MOTION_NAMES[id] }))}

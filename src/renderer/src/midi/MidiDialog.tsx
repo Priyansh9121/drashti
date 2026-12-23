@@ -36,7 +36,7 @@ export function MidiDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       title="MIDI controller"
-      subtitle="A pad, keyboard or foot switch plugged into this computer, mapped to Next, Back and more."
+      subtitle="Let a pad, keyboard or foot switch press Next, Back and more."
       size="md"
       onClose={onClose}
       closeLabel="Close MIDI"

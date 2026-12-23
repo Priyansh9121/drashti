@@ -20,6 +20,22 @@
 }
 
 /*
+ * The name above a field or a group of choices (ui/Field.tsx): as large as what is typed under it, and in the words' full
+ * colour. Beside LIVE and in the slide editor's column, where every row counts, it is small and quiet.
+ */
+@utility d-label {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 500;
+  color: var(--color-fg);
+  :is([data-zone='right'], body.editor) & {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-muted);
+  }
+}
+
+/*
  * Drashti's design tokens. The rules for using them are in docs/design.md.
  *
  * The look of Drashti's own windows is an appearance (Sessions 39–40), chosen in the app (View › Appearance):

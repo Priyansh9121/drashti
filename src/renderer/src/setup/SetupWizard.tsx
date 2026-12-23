@@ -32,6 +32,7 @@ import {
   useSetup,
 } from './setup-store';
 import { burst31 } from '../motion/burst31';
+import { MoreAbout } from '../ui/MoreAbout';
 
 const useStreamStatus = () => useStream((s) => s.status);
 
@@ -74,9 +75,7 @@ function ScreensStep() {
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Each display plugged in sets itself: the first extra screen shows the audience picture; the next shows
-        the stage. Each remembers its job. Change any here, one click each: Audience (what the hall sees),
-        Stage (the performers’ view) or Not used. Audience and Stage can show a kirtan in their own languages.
+        Audience is what the hall sees; Stage is the performers’ view. Change any display here.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -86,10 +85,7 @@ function ScreensStep() {
         >
           Show each display’s number on it
         </Button>
-        <span className="text-xs text-muted">
-          Volunteers can then see which output feeds which screens. The display with the controls is left as
-          it is.
-        </span>
+        <span className="text-sm text-muted">So you can tell which is which.</span>
       </div>
       {skipped && (
         <Notice tone="info">
@@ -171,7 +167,7 @@ function ScreensStep() {
               </div>
               {covers && choice.use !== 'none' && (
                 <p className="text-xs text-warning-fg">
-                  An output here covers the Drashti controls. Finish asks before it does.
+                  A picture here covers these controls. Finish asks before it does.
                 </p>
               )}
               {choice.use !== 'none' && (
@@ -200,7 +196,7 @@ function SoundStep() {
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Where the sound goes: usually the mixer. Play a test tone to hear which output is which.
+        Where the sound goes, usually the mixer. Play the test tone to hear which is which.
       </p>
       {sound === 'skip' && <Notice tone="info">Skipped: the sound output stays as it is.</Notice>}
       {/* Each output a 28 px row to press (alpha.27, ui-flows12: 20 px, under the 24 px target), its radio on the
@@ -294,10 +290,7 @@ function StreamStep() {
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Only for the computer that streams the sabha to YouTube. These are YouTube’s settings in Screens,
-        where they can be changed at any time: what the stream shows, the camera (or capture card), the sound
-        input (the mixer’s line in) and a kirtan’s languages. The stream key can be added later, in Stream
-        settings.
+        Only for the computer that streams the sabha to YouTube. You can change it later in Screens.
       </p>
       {stream === 'skip' && (
         <Notice tone="info">Nothing chosen here yet: the stream’s settings stay as they are.</Notice>
@@ -496,16 +489,15 @@ export function SetupWizard({ platform }: { platform: string }) {
           <FinishStep />
         ) : name === 'Welcome' ? (
           <div className="space-y-2 text-sm">
-            <p>
-              A few steps to set Drashti up on this computer: which output feeds which screens, the languages
-              each shows, where the sound goes, and the stream’s camera and sound (if this computer streams).
-            </p>
+            <p>What each display shows, where the sound goes, and the stream’s camera and sound.</p>
             <p className="text-muted">
-              The screens set themselves as displays are plugged in; here they can be changed. Done on the
-              displays sets the screens at once; the other steps change nothing until you press Finish at the
-              end. Each step can be skipped to keep things as they are, and the setup can be run again from
-              View › Set Up Screens… Drashti never changes a display’s resolution.
+              Any step can be skipped, and you can come back at any time: View › Set Up Screens…
             </p>
+            <MoreAbout label="When it changes something">
+              <p>Plugged in, the first extra screen shows the audience picture; the next shows the stage.</p>
+              <p>Done on the displays sets them at once. The other steps wait until you press Finish.</p>
+              <p>Drashti never changes a display’s resolution.</p>
+            </MoreAbout>
           </div>
         ) : name === 'Screens' ? (
           <ScreensStep />
@@ -530,8 +522,8 @@ export function SetupWizard({ platform }: { platform: string }) {
           testId="setup-cover-confirm"
         >
           <p>
-            An output is set to show on the display the Drashti controls are on. It will cover them
-            completely. Nothing has changed yet.
+            A picture is set to show on the display these controls are on. It will cover them completely.
+            Nothing has changed yet.
           </p>
           <p>
             To get the controls back, press{' '}

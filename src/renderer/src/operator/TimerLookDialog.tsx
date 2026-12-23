@@ -526,7 +526,7 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
             </Field>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted">Size</span>
+            <span className="d-label">Size</span>
             <IconButton
               size="sm"
               variant="secondary"

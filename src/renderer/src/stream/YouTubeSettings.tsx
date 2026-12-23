@@ -265,7 +265,7 @@ function Upcoming({ profile, inUse }: { profile: StreamProfile; inUse: boolean }
   return (
     <section className="space-y-2" aria-label="Coming up on YouTube" data-testid="youtube-upcoming">
       <div className="flex items-center gap-2">
-        <h4 className="text-xs font-medium text-muted">Coming up on YouTube</h4>
+        <h4 className="d-label">Coming up on YouTube</h4>
         <Button
           size="sm"
           icon={RefreshCw}

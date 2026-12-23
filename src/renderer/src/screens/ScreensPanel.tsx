@@ -47,6 +47,7 @@ import {
   stoppedSentence,
 } from '../../../shared/screens-summary';
 import { WidePicture } from './WidePicture';
+import { MoreAbout } from '../ui/MoreAbout';
 
 // The words are a phone's too (Session 54, the phone as a full Drashti).
 const stateText = SCREEN_STATE_WORDS;
@@ -530,10 +531,8 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
       <SoundOutput />
       <section className="space-y-2">
         <SectionTitle>Connected displays</SectionTitle>
-        <p className="text-xs text-muted">
-          A display plugged in sets itself: the first extra screen shows the audience picture; the next shows
-          the stage. Change one here in one click: each display remembers its job. Resolution and refresh rate
-          are what the computer reports. Drashti never changes them.
+        <p className="text-sm text-muted">
+          A display sets itself when it is plugged in, and remembers its job. Change it here.
         </p>
         {!snapshot ? (
           <Loading label="Looking for displays…" />
@@ -551,6 +550,10 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
             ))}
           </ul>
         )}
+        <MoreAbout label="How a display sets itself">
+          <p>Plugged in, the first extra screen shows the audience picture; the next shows the stage.</p>
+          <p>Resolution and refresh rate are what the computer reports. Drashti never changes them.</p>
+        </MoreAbout>
       </section>
       <NodesSection groups={(snapshot?.groups ?? []).filter((g) => g.role !== 'stream')} />
       <section className="space-y-3">

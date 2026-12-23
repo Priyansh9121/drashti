@@ -249,7 +249,7 @@ export function DisplayCard({
           }}
           testId="dashboard-remove-screen"
         >
-          <p>Its output closes and the display is no longer used. Screens can give it a group again.</p>
+          <p>It goes dark, and the display is no longer used. You can give it a job again in Screens.</p>
         </ConfirmDialog>
       )}
     </li>

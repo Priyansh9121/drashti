@@ -63,7 +63,7 @@ function TrackCell({
   return (
     <label className="flex min-w-0 flex-col gap-1" data-testid="track-cell" data-lang={lang}>
       {showName && (
-        <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
+        <span className="flex items-center gap-1.5 d-label">
           {LANG_NAMES[lang]}
           {missing && (
             <Badge tone="warning" data-testid="track-missing">

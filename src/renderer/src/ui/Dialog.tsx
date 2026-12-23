@@ -8,7 +8,7 @@ import { cx } from './cx';
 import type { Stacked } from './dialog-stack';
 import { DialogStack } from './dialog-stack';
 import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
-import { X } from './icons';
+import { Trash2, X } from './icons';
 import { Words31 } from './Answers31';
 import { endPour31, foldsBack31, pourIn31 } from '../motion/pour31';
 import { Dim31 } from './Dim31';
@@ -251,6 +251,7 @@ export function Dialog({
   role = 'dialog',
   headerActions,
   footer,
+  note,
   children,
   bodyClassName,
   bodyFocusable = false,
@@ -275,6 +276,8 @@ export function Dialog({
   role?: 'dialog' | 'alertdialog';
   headerActions?: ReactNode;
   footer?: ReactNode;
+  /** At the left of the foot, in a few words: what still has to be done before its main button can be pressed. */
+  note?: ReactNode;
   children: ReactNode;
   bodyClassName?: string;
   /**
@@ -385,7 +388,7 @@ export function Dialog({
                 {title}
               </h2>
               {subtitle && (
-                <div className="mt-0.5 text-xs text-muted">
+                <div className="mt-0.5 max-w-[66ch] text-sm text-muted">
                   {typeof subtitle === 'string' ? <Words31>{subtitle}</Words31> : subtitle}
                 </div>
               )}
@@ -401,7 +404,11 @@ export function Dialog({
             )}
           </header>
           <div
-            className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
+            className={cx(
+              // A line of help is 75 letters at most.
+              'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [&_p]:max-w-[66ch]',
+              bodyClassName,
+            )}
             {...(bodyFocusable
               ? {
                   tabIndex: 0,
@@ -414,7 +421,11 @@ export function Dialog({
             {children}
           </div>
           {footer && (
-            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
+            // One size of key in every foot; what takes something away stands apart from the one beside it.
+            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-[10px] border-t border-line px-5 py-3 [&_[data-variant=danger]]:ml-2 [&_[data-variant]]:h-9 [&_[data-variant]]:px-4">
+              {note && (
+                <p className="mr-auto min-w-0 flex-1 basis-40 text-sm text-pretty text-muted">{note}</p>
+              )}
               {footer}
             </footer>
           )}
@@ -424,6 +435,9 @@ export function Dialog({
     document.body,
   );
 }
+
+/** What these words do is throw something away: they stand beside a bin. */
+const throwsAway = /^(?:Delete|Remove|Clear|Take out|Forget)\b/u;
 
 /**
  * "Remove this?": the question, what will happen, and Cancel (which has the
@@ -463,7 +477,11 @@ export function ConfirmDialog({
           <Button data-autofocus onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button variant={confirmVariant} onClick={onConfirm}>
+          <Button
+            variant={confirmVariant}
+            icon={confirmVariant === 'danger' && throwsAway.test(confirmLabel) ? Trash2 : undefined}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
         </>
