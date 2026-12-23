@@ -325,6 +325,15 @@
 }
 
 @media (forced-colors: active) {
+  /* The rule for the approved colours at the end of this sheet is left out here, and a clear ground stays clear in a
+     contrast theme: the Library and the Sabha flow lay over the playlists as clear as glass, words on words. */
+  .arrangement-list-column {
+    --color-panel: Canvas;
+    --color-panel-2: Canvas;
+    --color-panel-3: Canvas;
+    --color-field: Canvas;
+  }
+
   .arrangement-list-head > button,
   .arrangement-playlist-queue li > button {
     border-color: ButtonText;

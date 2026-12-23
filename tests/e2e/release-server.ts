@@ -13,12 +13,14 @@ export interface Release {
 
 /**
  * GitHub Releases' paths: the newest at /latest/download/, a version at /download/v<version>/. Every
- * version's notes are `notes` when given (a CHANGELOG.md section), or a placeholder line.
+ * version's notes are `notes` when given (a CHANGELOG.md section), or a placeholder line. `trouble`, asked at each file:
+ * its connection breaks part way ('cut'), or its bytes are not those its release names ('changed').
  */
 export async function releaseServer(
   versions: Record<string, Buffer>,
   latest: string,
   notes?: string,
+  trouble: () => 'cut' | 'changed' | null = () => null,
 ): Promise<Release> {
   let served = 0;
   const kind = process.platform === 'win32' ? 'nsis' : 'zip';
@@ -75,8 +77,15 @@ export async function releaseServer(
     const range = /bytes=(\d+)-/u.exec(req.headers.range ?? '');
     const from = range ? Number(range[1]) : 0;
     res.writeHead(range ? 206 : 200, { 'content-length': body.length - from });
+    const wrong = trouble();
+    if (wrong === 'cut') {
+      const part = body.subarray(from, from + Math.floor((body.length - from) / 2));
+      served += part.length;
+      res.write(part, () => res.destroy());
+      return;
+    }
     served += body.length - from;
-    res.end(body.subarray(from));
+    res.end(wrong === 'changed' ? Buffer.from(body.subarray(from)).fill(0, 0, 16) : body.subarray(from));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {

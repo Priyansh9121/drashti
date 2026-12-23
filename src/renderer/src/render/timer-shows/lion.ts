@@ -125,40 +125,49 @@ interface Stage {
 }
 /** How much of a character's place its digit fills. */
 const DIGIT = 0.8;
-/** From the floor to where the time lies on him, and how much of his cushion shows below the floor at the least. */
+/** From the floor to where the time lies on him; and the same when we come near, for the one number lies deeper in his mane. */
 const BACK = 2.58;
+const NEAR_BACK = 2.46;
 const CUSHION = 0.44;
+/** No number stands above this: a label may be two lines, and with their shade those end at 0.26 (a number's rim stands out a little). */
+const highest = (f: ShowFrame, bare: number): number => f.h * (labelled(f) ? 0.268 : bare);
 function stageOf(f: ShowFrame): Stage {
   const { w, h, numbers: n } = f;
-  const top = h * (labelled(f) ? 0.168 : 0.06);
+  const label = labelled(f);
+  // Under a label there is less room: less of his cushion shows.
+  const shown = label ? 0.28 : CUSHION;
+  const top = highest(f, 0.06);
+  // What his breath lifts the time by.
+  const up = label ? 0.018 * h : 0;
   // The larger the operator wants the time, the smaller the lion.
-  const room = h * mix(0.43, 0.32, between(n.h / h, 0.46, 0.66));
-  const high = Math.min(n.h * DIGIT * 1.06, h - top - room);
+  const room = h * mix(label ? 0.37 : 0.43, 0.32, between(n.h / h, 0.46, 0.66));
+  const high = Math.min(n.h * DIGIT * 1.06, h - top - up - room);
   const digit = Math.min(high, (n.w / 2.16) * DIGIT);
   const wide = Array.from(f.text || '0:00').reduce((sum, ch) => sum + (ch === ':' ? 0.3 : 0.62), 0);
   const side = (w - Math.min(n.w, (digit / DIGIT) * wide)) / 2;
   /** He and the time together, in the middle of the room they leave. */
-  const placed = (tall: number, most: number, up: number, shown: number): Stage => {
-    const u = Math.min((h - top - up - tall) / (BACK + shown), most);
-    const foot = top + up + tall + Math.max(0, h - top - up - tall - (BACK + CUSHION) * u) * 0.45;
+  const placed = (above: number, tall: number, back: number, cushion: number, most: number): Stage => {
+    const u = Math.min((h - above - tall) / (back + cushion), most);
+    const foot = above + tall + Math.max(0, h - above - tall - (back + CUSHION) * u) * 0.45;
     return {
       u,
       x: w / 2,
-      floor: foot + BACK * u,
+      floor: foot + back * u,
       foot,
       tall: tall / DIGIT,
-      free: foot - tall - top + 0.012 * h,
+      free: foot - tall - (label ? top : above - 0.012 * h),
       side,
     };
   };
-  const far = placed(digit, (w * 0.96) / 6.2, 0, CUSHION);
+  const far = placed(top + up, digit, BACK, shown, (w * 0.96) / 6.2);
   if (f.left === null || f.left > 10_000) return far;
-  // The last ten seconds stand alone: we come nearer, and he is a third larger under one digit.
+  // The last ten seconds stand alone, as tall as the time before them at the least; and we come nearer to him.
   const near = placed(
-    Math.min(high * 0.82, (n.w / 1.3) * DIGIT),
+    highest(f, 0.057) + up,
+    Math.min(high, (n.w / 1.3) * DIGIT),
+    NEAR_BACK,
+    0.2,
     Math.min(far.u * 1.36, (w * 0.96) / 4.6),
-    h * 0.012,
-    0.12,
   );
   const come = smooth(between(10_000 - f.left, 0, 420));
   if (!f.message || f.past === null) return between2(far, near, come);
@@ -480,11 +489,13 @@ function time(ctx: CanvasRenderingContext2D, f: ShowFrame, s: Stage, p: LionPose
     const before = f.since >= 90 ? [] : one === 10 ? row(f.was, '') : alone(one + 1);
     for (const cell of before) strike(cell, 0, -lift, 0, 1, 1 - smooth(between(f.since, 12, 90)));
     const fall = unit(f.since / 150);
-    // From no higher than the foot of the label, or the screen's upper edge.
-    const above = Math.max(0, s.foot - s.tall * DIGIT - lift - (labelled(f) ? 0.15 : 0.015) * f.h);
-    const y = -(1 - fall ** 2) * Math.min(s.tall * 0.2, above) - lift;
+    // From no higher than the foot of the label, or the screen's upper edge: where that is near, it springs up instead.
+    const above = Math.max(0, s.foot - s.tall * DIGIT - lift - highest(f, 0.015));
+    const drop = Math.min(s.tall * 0.2, above);
+    const y = -(1 - fall ** 2) * drop - lift;
+    const spring = 1 - 0.3 * (1 - drop / (s.tall * 0.2)) * (1 - fall) ** 2;
     for (const cell of alone(one))
-      strike(cell, p.headX * s.u * 0.5, y, p.lean, p.tall, smooth(between(f.since, 5, 80)));
+      strike(cell, p.headX * s.u * 0.5, y, p.lean, p.tall * spring, smooth(between(f.since, 5, 80)));
     return;
   }
   // At zero the last second goes, and the whole time comes back.
@@ -498,7 +509,7 @@ function time(ctx: CanvasRenderingContext2D, f: ShowFrame, s: Stage, p: LionPose
     // The nearer to him, the more it is lifted.
     const near = Math.exp(-((off / 3.4) ** 2));
     const shake = loud * Math.sin(f.t / 17 + i * 2.1);
-    const y = -lift * near - Math.abs(shake) * 0.06 * s.u;
+    const y = -Math.min(lift * near + Math.abs(shake) * 0.06 * s.u, s.free);
     const turn = loud > 0.02 || p.lean !== 0 ? shake * 0.028 + p.lean * near + loud * off * 0.006 : 0;
     if (cell.changed && cell.was !== '' && f.since < 90) {
       const old = { ...cell, ch: cell.was };

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type ClockStyle, formatClock, formatDuration } from './format';
 import { type AudienceTimerLook, audienceTimerLookSchema } from './timer-look';
 import { cleanNameSchema } from './rename-name';
+import { wallAhead } from './wall-clock';
 
 /*
  * Timers and the clock (PLAN.md 4.3). The engine keeps only when a timer
@@ -70,9 +71,9 @@ export function timeAt(hhmm: string, now: number): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
   if (!m) return null;
   const on = (days: number) => {
-    const d = new Date(now);
+    const d = new Date(now + wallAhead());
     d.setDate(d.getDate() + days);
-    return d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+    return d.setHours(Number(m[1]), Number(m[2]), 0, 0) - wallAhead();
   };
   const today = on(0);
   if (today > now) {
@@ -102,9 +103,12 @@ export function timerValue(t: TimerState, now: number): number {
       return t.allowsOverrun ? left : Math.max(0, left);
     }
     case 'clock':
-      return now;
+      return now + wallAhead();
   }
 }
+
+/** Into the minute of the time of day (ms). */
+const intoMinute = (now: number): number => (now + wallAhead()) % 60_000;
 
 /** A timer's length: "4:05", "1:02:03" or "-0:12" (shared/format.ts). Countdowns round up, so 0:00 shows only at the end. */
 export const timerDuration = (ms: number, roundUp: boolean): string =>
@@ -142,7 +146,7 @@ function leftAt(t: TimerState, now: number): number | null {
  * to a time at each of their seconds. A slide's Timer draws again only then.
  */
 export function changesAt(t: TimerState, now: number): number | null {
-  if (t.kind === 'clock') return now + (60_000 - (now % 60_000));
+  if (t.kind === 'clock') return now + (60_000 - intoMinute(now));
   // A countdown to a time counts by the clock, started or not; the others only while they run.
   if (t.kind !== 'countdown_to_time' && t.startedAt === null) return null;
   if (t.kind === 'countup') return now + (1000 - (elapsedAt(t, now) % 1000));
@@ -161,7 +165,7 @@ export function changesAt(t: TimerState, now: number): number | null {
  * draws the same frame.
  */
 export function changedAt(t: TimerState, now: number): number | null {
-  if (t.kind === 'clock') return now - (now % 60_000);
+  if (t.kind === 'clock') return now - intoMinute(now);
   if (t.kind !== 'countdown_to_time' && t.startedAt === null) return null;
   let at: number;
   if (t.kind === 'countup') at = now - (elapsedAt(t, now) % 1000);

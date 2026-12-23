@@ -3,6 +3,7 @@ import { growAuthoredPlates30, plateGrowthBounds30 } from './lower-third-plate-g
 import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
 import { controls30, recolour30 } from '../../../shared/lower-third-controls-30';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/lower-thirds';
+import { wallAhead } from '../../../shared/wall-clock';
 import { fontFamilyFor } from './fonts';
 import { createElement, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { buildAuthored30, nameUnits30, type Piece30 } from './authored-geometry-30';
@@ -38,6 +39,8 @@ const nameRecord = (lines: readonly string[], includeThirdInRole = false) => ({
       .join(''),
   ),
 });
+/** What the lower thirds with a clock show: the time of day (shared/wall-clock.ts). */
+const timeOfDay = (): number => engineNow() + wallAhead();
 /** Trusted draft markup becomes an allowlisted React tree. User data remains text nodes. */
 function markupTree(markup: string, look: LowerThirdLook): ReactNode {
   const visit = (node: AuthoredMarkup30, key: number): ReactNode => {
@@ -144,16 +147,16 @@ export function AuthoredLowerThird30({
   onPainter?: (paint: ((elapsed: number) => void) | null, idle?: boolean) => void;
 }) {
   const [fallbackSecond, setFallbackSecond] = useState(false);
-  const [wallClock, setWallClock] = useState(() => Math.floor(engineNow() / 60_000) * 60_000);
+  const [wallClock, setWallClock] = useState(() => Math.floor(timeOfDay() / 60_000) * 60_000);
   const hasClock = id === 'PR-09' || id === 'MX-08' || id === 'MX-09';
   useLayoutEffect(() => {
     if (!hasClock) return;
     let cancelWake: (() => void) | undefined;
     const tick = () => {
       cancelWake?.();
-      const now = engineNow();
+      const now = timeOfDay();
       setWallClock(Math.floor(now / 60_000) * 60_000);
-      cancelWake = wakeAt(Math.floor(now / 60_000) * 60_000 + 60_000, engineNow, tick);
+      cancelWake = wakeAt(Math.floor(now / 60_000) * 60_000 + 60_000, timeOfDay, tick);
     };
     tick();
     const disconnect = onClockJump(tick);

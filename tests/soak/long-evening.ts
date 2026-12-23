@@ -242,7 +242,9 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
     const { show } = s;
     ({ phone } = s);
     const filesAllowed = await app.evaluate(() => {
-      const report = process.report.getReport() as { userLimits?: Record<string, { soft?: unknown }> };
+      const report = process.report.getReport() as {
+        userLimits?: Record<string, { soft?: number | string }>;
+      };
       return report.userLimits?.['open_files']?.soft ?? null;
     });
     note(`the main process may have ${String(filesAllowed)} files open`);
@@ -518,13 +520,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         await act();
       } catch (error) {
         if (stopped) return;
-        fault(
-          `${what}: ${String((error as Error).message)
-            .split('\n')
-            .slice(0, 6)
-            .join(' | ')
-            .slice(0, 600)}`,
-        );
+        fault(`${what}: ${(error as Error).message.split('\n').slice(0, 6).join(' | ').slice(0, 600)}`);
       }
     };
 
@@ -560,7 +556,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
     // ---- the evening ---------------------------------------------------------------------------------------
     const timerMs = Math.max(12_000, 90_000 / pace);
     let timers: string[] = [];
-    let timerOff: NodeJS.Timeout | null = null;
+    let timerOff = null as NodeJS.Timeout | null;
     let late = 0;
     let slides = 0;
     const counts: Partial<Record<Happening['what'], number>> = {};
@@ -622,7 +618,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
                 allowsOverrun: false,
                 look,
               });
-              if (!made.ok || made.id === undefined) throw new Error(made.ok ? 'no timer' : made.message);
+              if (!made.ok) throw new Error(made.message);
               return made.id;
             },
             {

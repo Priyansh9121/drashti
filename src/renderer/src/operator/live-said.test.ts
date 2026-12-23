@@ -19,7 +19,7 @@ vi.mock('react', async (importOriginal) => ({
     if (!(i in hooks.slots)) hooks.slots[i] = first;
     return [hooks.slots[i], (next: unknown) => (hooks.slots[i] = next)];
   },
-  useRef: (first: unknown) => (hooks.slots[hooks.at] ??= { current: first }) && hooks.slots[hooks.at++],
+  useRef: (first: unknown) => (hooks.slots[hooks.at++] ??= { current: first }),
   useEffect: (run: () => undefined | (() => void), on: unknown[]) => {
     if (hooks.on?.every((v, i) => Object.is(v, on[i]))) return;
     hooks.on = on;

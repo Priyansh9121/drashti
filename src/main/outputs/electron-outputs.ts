@@ -188,9 +188,10 @@ export function createOutputWindow(
   }
   // The Mac's Hide Drashti (⌘H), or Hide Others in another app, hides every window of Drashti's, the hall's too, and
   // the audience saw the desktop (alpha.31): shown again at once. One hidden as its display went away stays so.
+  let away = false;
   if (process.platform === 'darwin')
     win.on('hide', () => {
-      if (app.isHidden()) win.showInactive();
+      if (app.isHidden() && !away) win.showInactive();
     });
   const show = showWhenReady(win);
   void loadPage(win, 'output', { screen: config.id });
@@ -207,10 +208,12 @@ export function createOutputWindow(
     isDestroyed: () => win.isDestroyed(),
     // Through a display drop (Sessions 31–36, ROB-4): out of sight, then back, never taking the focus.
     hide: () => {
+      away = true;
       show.cancel();
       if (!win.isDestroyed()) win.hide();
     },
     show: () => {
+      away = false;
       if (!win.isDestroyed()) win.showInactive();
     },
     // However it closed (its own close, destroy(), Electron's quit): the manager is told (review S1).

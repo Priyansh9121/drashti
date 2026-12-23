@@ -16,7 +16,11 @@
  * A test's hold comes first.
  */
 
+import { setWallAhead, wallAhead } from '../../../shared/wall-clock';
+
 let offset = 0;
+/** Whether the offset was learned from another computer; on the engine's own it only takes off what was set. */
+let learned = false;
 /** The moment held, or null for the real clock. */
 let held: number | null = null;
 /** The warm-up's pause: the moment it draws, or null. */
@@ -30,9 +34,46 @@ let jumps = 0;
  */
 const OFFSET_JUMP_MS = 20;
 
-/** The engine's time now (ms since the epoch). */
-// eslint-disable-next-line no-restricted-properties -- the engine's clock itself: this computer's, plus how far Main's is from it
-export const engineNow = (): number => held ?? paused ?? Date.now() + offset;
+/** This computer's clock less the page's own, which nobody can set: further apart than they were, the clock was set. */
+// eslint-disable-next-line no-restricted-properties -- only how far apart the two are, never a time drawn
+const apartNow = (): number => Date.now() - performance.now();
+let apart = apartNow();
+/** Drashti's own windows (its nodes' too): a clock that was set is not followed until the engine's word of it. */
+let waits = false;
+/** When a clock that was set was first seen here, by the page's own clock, no word of it come yet. */
+let seenSet: number | null = null;
+/** A step this long or longer (ms) is a clock that was set (main/engine/clock-step.ts, CLOCK_STEP_MS). */
+const CLOCK_SET_MS = 1000;
+/** With no word from the engine for this long it is followed all the same (ms); a node asks Main every 5 s. */
+const WORD_WITHIN_MS = 8000;
+
+/**
+ * This computer's clock, as far as the show is drawn by it. Set to another time while the show runs (alpha.31), it goes
+ * on as it was until the engine's word of it, which says by how much, or that the computer slept (hearClock): so the
+ * clock and the moved moments are taken in one step, and never is a picture drawn with one new and the other old.
+ */
+function computerNow(): number {
+  const is = apartNow();
+  // eslint-disable-next-line no-restricted-properties -- the page's own clock carries this computer's on while it waits
+  const page = performance.now();
+  if (waits && Math.abs(is - apart) >= CLOCK_SET_MS) {
+    seenSet ??= page;
+    if (page - seenSet < WORD_WITHIN_MS) return Math.round(page + apart);
+    queueMicrotask(tellListeners);
+  }
+  apart = is;
+  seenSet = null;
+  // eslint-disable-next-line no-restricted-properties -- the engine's clock itself: this computer's, and (engineNow) how far Main's is from it
+  return Date.now();
+}
+
+/** Drashti's own windows, which hear the engine at once: a clock that is set waits for its word (computerNow). */
+export function waitForClockWord(): void {
+  waits = true;
+}
+
+/** The engine's time now (ms since the epoch): the show's, which goes on as it was when Main's clock is set. */
+export const engineNow = (): number => held ?? paused ?? computerNow() + offset;
 
 /**
  * The engine's time at the frame being drawn (Session 27; the skills review's MOT-7): what the page's own
@@ -50,30 +91,55 @@ export function engineFrameNow(): number {
   return engineNow() - Math.max(0, performance.now() - frame);
 }
 
-export function setClockOffset(ms: number): void {
-  const next = Number.isFinite(ms) ? ms : 0;
-  if (Math.abs(next - offset) > OFFSET_JUMP_MS) jumps += 1;
-  offset = next;
+function tellListeners(): void {
   for (const listener of listeners) listener();
 }
 
-/** This computer's clock less the page's own, which nobody can set: further apart than it was, the clock was set. */
-// eslint-disable-next-line no-restricted-properties -- only how far apart the two are, never a time drawn
-const apartNow = (): number => Date.now() - performance.now();
-let apart = apartNow();
+/** Whatever `change` does to the clock, one that moves the time drawn here is a jump. */
+function changeClock(change: () => void): void {
+  const by = computerNow() + offset;
+  change();
+  if (Math.abs(computerNow() + offset - by) > OFFSET_JUMP_MS) jumps += 1;
+}
+
+function takeComputersClock(): void {
+  apart = apartNow();
+  seenSet = null;
+}
+
+/** How far the show's time is from this computer's clock, as learned from Main (a phone, a node). */
+export function setClockOffset(ms: number): void {
+  changeClock(() => {
+    learned = true;
+    offset = Number.isFinite(ms) ? ms : 0;
+    takeComputersClock();
+  });
+  tellListeners();
+}
 
 /**
- * This computer's clock was set to another time (alpha.31): Main moved what is up with it (engine/clock-step.ts there)
- * and said so, so everything here is drawn by the new time at once. Asked at each word of Main's (engine-store.ts).
+ * A word of the engine's: sent at `sentAt` by Main's clock, which has been set by `clockSet` in all since its run began
+ * (shared/engine/moments.ts, PageTime). Heard before its state is taken (engine-store.ts). True when what shows the
+ * time of day, or everything here, is to be drawn again once it is (clockHeard).
  */
-export function noteClockSet(): void {
-  const is = apartNow();
-  const set = Math.abs(is - apart) >= 1000;
-  apart = is;
-  if (!set) return;
-  jumps += 1;
-  for (const listener of listeners) listener();
+export function hearClock(sentAt: number, clockSet: number): boolean {
+  let redraw = clockSet !== wallAhead();
+  changeClock(() => {
+    setWallAhead(clockSet);
+    if (!learned) offset = -clockSet;
+    const set = apartNow() - apart;
+    if (Math.abs(set) < CLOCK_SET_MS) return;
+    // This computer's clock was set, or it slept: followed as soon as the engine has seen it too.
+    // eslint-disable-next-line no-restricted-properties -- told from the time the engine wrote, never drawn
+    const late = Date.now() + offset - (sentAt - clockSet);
+    if (Math.abs(late) > Math.abs(late - set)) return;
+    takeComputersClock();
+    redraw = true;
+  });
+  return redraw;
 }
+
+export const clockHeard = tellListeners;
 
 /** Tests only: hold the clock at `ms` (the engine's time), or let it run again (null). */
 export function holdClock(ms: number | null): void {

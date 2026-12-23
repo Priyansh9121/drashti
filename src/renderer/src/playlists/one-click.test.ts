@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import { useLibrary } from '../library/library-store';
@@ -104,6 +104,11 @@ const slidesUp = () =>
   sent.flatMap((c) =>
     c.type === 'goLive' ? [`${c.presentationId} ${String(c.slideIndex)} ${c.playlist?.itemId ?? '-'}`] : [],
   );
+/** Every slide put up names itself, not only its number, which another helper's change moves (alpha.31). */
+afterEach(() => {
+  for (const c of sent)
+    if (c.type === 'goLive') expect(c.slideId).toBe(`${c.presentationId}-s${String(c.slideIndex)}`);
+});
 
 /** A slide row of an item (its slide at `position` in the order it plays in). */
 const slideRow = (item: PlaylistItemInfo, position: number): Extract<MiddleRow, { kind: 'slide' }> => {

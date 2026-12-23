@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import {
+  chmodSync,
   closeSync,
   constants,
   copyFileSync,
@@ -19,15 +20,17 @@ import {
   writeFileSync,
   writeSync,
 } from 'node:fs';
-import { copyFile, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { fileStamp } from '../../shared/format';
+import { indexesAnewAtStart, searchAnewAtStart } from '../db/background-rebuild';
 import type { Db } from '../db/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../import/media-store';
 import { TRIM_RECORDS_FILE } from '../convert/trim-records';
+import { renameThroughLock, throughLockLater } from '../state-file';
 import { SHARPENED_DIR } from '../media/sharpened';
 import { BLURRED_DIR } from '../media/blurred';
 import { DISPLAY_DIR } from '../media/display-copies';
@@ -38,6 +41,8 @@ import {
   retainedOriginals,
   type OriginalDescriptor,
 } from '../import/originals-store';
+import { errorCode } from '../plain-errors';
+import { isDamage, mendLibrary, type Pages, readPages } from './pages';
 import {
   copyOriginalSet,
   freshOriginalSet,
@@ -64,6 +69,11 @@ import {
  */
 
 export const LIBRARY_FILE = 'drashti.sqlite';
+/**
+ * What SQLite keeps beside a library, and plays into whatever library has that name next: where the library goes, each
+ * goes. `-journal` is there when one was stopped as it was mended, or as it went into or out of WAL (alpha.31).
+ */
+const JOURNALS = ['-wal', '-shm', '-journal'];
 export const MEDIA = 'Media';
 const REQUEST = 'restore-request.json';
 export const NOTE = 'backup.json';
@@ -170,14 +180,11 @@ function upgradeCopies(dir: string): string[] {
 const noteText = (note: BackupNote) => `${JSON.stringify(note, null, 2)}\n`;
 
 /** A folder in `parent` that does not exist yet: "name", else "name (2)"... */
-function freshFolder(parent: string, name: string): string {
+export function freshFolder(parent: string, name: string): string {
   let folder = join(parent, name);
   for (let n = 2; existsSync(folder); n++) folder = join(parent, `${name} (${String(n)})`);
   return folder;
 }
-
-const errorCode = (error: unknown): string | undefined =>
-  error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
 
 /** What is at `path` itself (a link as a link, not what it leads to), or null when nothing is. */
 function itself(path: string) {
@@ -321,7 +328,9 @@ export async function backupLibrary(
   into: string,
   options: BackupOptions,
 ): Promise<{ folder: string; mediaFiles: number; originalsLeftOut?: LeftOutOriginal[] }> {
-  const folder = freshFolder(into, `Drashti backup ${fileStamp(options.now)}`);
+  const name = `Drashti backup ${fileStamp(options.now)}`;
+  // Its name says so until it is whole (alpha.31): one a power cut stopped looked like any other on the stick.
+  const folder = freshFolder(into, `${name} (not finished)`);
   await mkdir(folder, { recursive: true });
   try {
     await db.backup(join(folder, LIBRARY_FILE));
@@ -363,7 +372,13 @@ export async function backupLibrary(
         ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
       }),
     );
-    return { folder, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}) };
+    const whole = freshFolder(into, name);
+    // Held for long (a virus scanner on Windows), it keeps the name it has: its note says that it is whole.
+    const done = await throughLockLater(() => rename(folder, whole)).then(
+      () => whole,
+      () => folder,
+    );
+    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}) };
   } catch (error) {
     // Nothing half-done is left behind to be taken for a backup later.
     await rm(folder, { recursive: true, force: true });
@@ -383,23 +398,13 @@ export type BackupCheck =
     }
   | { ok: false; code: 'no-library' | 'unfinished' | 'unreadable' | 'newer'; message: string };
 
-const LIBRARY_DAMAGED =
+export const BACKUP_UNREAD =
+  'The library in that backup cannot be read. Is its drive still connected, and not locked?';
+const BACKUP_DAMAGED =
   'The library in that backup is damaged, or its copy stopped part-way: copy the backup again, or choose another one.';
 
-/**
- * Whether every page of a library reads as it should. What else SQLite has to say (a search index out of step, an old
- * row against a newer rule) is mended as the library opens, or harmless: never a reason to refuse somebody's backup.
- */
-const pagesWhole = (db: Database.Database): boolean =>
-  !(db.pragma('quick_check(20)') as { quick_check: string }[]).some((row) =>
-    /^\*\*\* in database|^database disk image is malformed/u.test(row.quick_check),
-  );
-
-/**
- * Whether a folder holds a finished backup this Drashti can restore. `whole` reads all of its library too, for one
- * damaged on a failing stick: that takes a while, so never while the operator may still say no.
- */
-export function checkBackup(folder: string, latestSchema: number, whole = false): BackupCheck {
+/** Whether a folder holds a finished backup this Drashti can restore. Its library's pages are not read (pages.ts). */
+export function checkBackup(folder: string, latestSchema: number): BackupCheck {
   const file = join(folder, LIBRARY_FILE);
   if (!existsSync(file))
     return {
@@ -425,12 +430,12 @@ export function checkBackup(folder: string, latestSchema: number, whole = false)
       schema = db.pragma('user_version', { simple: true }) as number;
       const files = schema <= latestSchema ? retainedOriginals(db) : [];
       if (files.length) required = { version: 1, files };
-      if (whole && schema <= latestSchema && !pagesWhole(db)) throw new Error('Damaged pages');
     } finally {
       db.close();
     }
-  } catch {
-    return { ok: false, code: 'unreadable', message: LIBRARY_DAMAGED };
+  } catch (error) {
+    // A stick that is locked or was pulled out is no damaged library.
+    return { ok: false, code: 'unreadable', message: isDamage(error) ? BACKUP_DAMAGED : BACKUP_UNREAD };
   }
   if (schema > latestSchema)
     return {
@@ -537,15 +542,19 @@ export function checkBackup(folder: string, latestSchema: number, whole = false)
 }
 
 /** Ask for a restore from `from` at the next start. */
-export function requestRestore(userData: string, from: string): void {
-  writeFileSync(join(userData, REQUEST), JSON.stringify({ from }));
+export function requestRestore(userData: string, from: string, anyway = false): void {
+  writeFileSync(join(userData, REQUEST), JSON.stringify({ from, ...(anyway ? { anyway } : {}) }));
 }
 
 type CheckFailure = Extract<BackupCheck, { ok: false }>['code'];
 
 export type RestoreOutcome =
   | { restored: false; code: null; message: null }
-  | { restored: false; code: 'bad-request' | 'copy-failed' | 'swap-failed' | CheckFailure; message: string }
+  | {
+      restored: false;
+      code: 'bad-request' | 'copy-failed' | 'swap-failed' | 'put-back' | CheckFailure;
+      message: string;
+    }
   | {
       restored: true;
       from: string;
@@ -553,6 +562,8 @@ export type RestoreOutcome =
       media: boolean;
       /** The current library's originals that were missing or damaged, so not in its kept copy (alpha.15). */
       originalsNotKept?: number;
+      /** Part of it is damaged, and the person said to try it (alpha.31). */
+      damaged?: true;
     };
 
 /**
@@ -636,6 +647,7 @@ const journalSchema = z.object({
   originals: z.object({ version: z.literal(1), files: z.array(originalSchema).max(100_000) }).optional(),
   trimRecords: z.boolean(),
   originalsNotKept: z.number().int().positive().optional(),
+  damaged: z.literal(true).optional(),
   /** The library file live when it was written: still live, with the backup's copied beside it, it was stopped before the swap. */
   library: markSchema.nullable(),
   /**
@@ -651,8 +663,57 @@ const journalSchema = z.object({
 });
 type Journal = z.infer<typeof journalSchema>;
 
+/**
+ * Where the library from before the last restore is, until a start with the restored one has shown its window (alpha.31):
+ * a start before that is still the restoring one.
+ */
+export const FROM_BEFORE = 'library-from-before.json';
+const fromBeforeSchema = z.object({
+  from: z.string().min(1).max(1024),
+  keptIn: folderName,
+  media: z.boolean(),
+  originalsNotKept: z.number().int().positive().optional(),
+  damaged: z.literal(true).optional(),
+  /** It is being put back: the copy of it beside the library is whole. `out`: upgrade copies that leave with the other. */
+  back: z.object({ failedIn: folderName, out: z.array(folderName).max(1000) }).optional(),
+});
+type FromBefore = z.infer<typeof fromBeforeSchema>;
+function readFromBefore(userData: string): FromBefore | null {
+  try {
+    return fromBeforeSchema.parse(JSON.parse(readFileSync(join(userData, FROM_BEFORE), 'utf8')));
+  } catch {
+    return null;
+  }
+}
+
+/** The restore is over: the window is there, or the library from before is. */
+export function restoreSettled(userData: string): void {
+  const note = join(userData, FROM_BEFORE);
+  try {
+    rmSync(note, { force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // Not to be taken away: empty, it says nothing.
+    writeFileSync(note, '');
+  }
+}
+
+/** The restore a start before this one did, when that start never showed its window. */
+export function restoreNotShown(userData: string): RestoreOutcome | null {
+  const before = readFromBefore(userData);
+  if (!before || !existsSync(join(userData, LIBRARY_FILE))) return null;
+  const { from, keptIn, media, originalsNotKept, damaged } = before;
+  return {
+    restored: true,
+    from,
+    keptIn,
+    media,
+    ...(originalsNotKept ? { originalsNotKept } : {}),
+    ...(damaged ? { damaged } : {}),
+  };
+}
+
 /** A restore still copying the backup in (alpha.31): written before the first copy, gone once its journal is there. */
-export const RESTORE_COPYING = 'restore-copying.json';
+const RESTORE_COPYING = 'restore-copying.json';
 const copyingSchema = z.object({ from: z.string().min(1).max(1024), keptIn: folderName });
 
 const readJournal = (file: string): Journal | null => {
@@ -667,7 +728,7 @@ const readJournal = (file: string): Journal | null => {
  * Written whole, on the disk itself, before it is renamed into place (as the screen setup is, in screens-setup.ts): a
  * power cut leaves the journal whole or not there, and never after a move it tells of. Throws when it cannot.
  */
-function writeJournal(file: string, journal: Journal): void {
+function writeJournal(file: string, journal: Journal | FromBefore): void {
   const partial = `${file}.tmp`;
   const fd = openSync(partial, 'w');
   try {
@@ -723,7 +784,13 @@ type Placement = ReturnType<typeof placement>;
  * records one left is never taken for the backup's: only one this restore copied is put in place).
  */
 function cleanUp(p: Placement): void {
-  for (const leftover of [p.incomingMedia, p.incomingDb, p.incomingTrimRecords, `${p.journal}.tmp`])
+  for (const leftover of [
+    p.incomingMedia,
+    p.incomingDb,
+    ...JOURNALS.map((journal) => `${p.incomingDb}${journal}`),
+    p.incomingTrimRecords,
+    `${p.journal}.tmp`,
+  ])
     try {
       rmSync(leftover, { recursive: true, force: true });
     } catch {
@@ -814,10 +881,10 @@ function restoreMoves(p: Placement, j: Journal): Move[] {
       // them into it.
       backLast: true,
       run: () => {
-        for (const suffix of ['-wal', '-shm']) rmSync(`${p.current}${suffix}`, { force: true });
+        for (const suffix of JOURNALS) rmSync(`${p.current}${suffix}`, { force: true });
       },
       back: () => {
-        for (const suffix of ['-wal', '-shm']) {
+        for (const suffix of JOURNALS) {
           const kept = join(p.keptIn, `${LIBRARY_FILE}${suffix}`);
           if (existsSync(kept) && !existsSync(`${p.current}${suffix}`))
             copyFileSync(kept, `${p.current}${suffix}`);
@@ -890,6 +957,17 @@ function finished(p: Placement, j: Journal): RestoreOutcome {
       // As said above (or put in already, by the start that was stopped).
     }
   cleanUp(p);
+  const fromBefore = join(p.userData, FROM_BEFORE);
+  try {
+    writeJournal(fromBefore, fromBeforeSchema.parse(j));
+  } catch {
+    // The restore itself can have filled the drive: the journal, which says the same, takes the name.
+    try {
+      renameSync(p.journal, fromBefore);
+    } catch {
+      // This start alone knows of it.
+    }
+  }
   removeJournal(p);
   return {
     restored: true,
@@ -897,6 +975,7 @@ function finished(p: Placement, j: Journal): RestoreOutcome {
     keptIn: j.keptIn,
     media: j.media,
     ...(j.originalsNotKept ? { originalsNotKept: j.originalsNotKept } : {}),
+    ...(j.damaged ? { damaged: j.damaged } : {}),
   };
 }
 
@@ -987,6 +1066,51 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
   };
 }
 
+class BackupDamaged extends Error {}
+
+/**
+ * The backup's library copied in beside the one in use, and read whole as it stands here: what was read is what is put in
+ * place (alpha.31). A kept one (Before restore …) can have a journal beside it, which holds its newest work: it goes into
+ * the copy first. A damaged one is refused, unless the person said to try it anyway.
+ */
+function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
+  for (const journal of JOURNALS) rmSync(`${incoming}${journal}`, { force: true });
+  for (const journal of ['', '-wal', '-journal']) {
+    const file = join(from, `${LIBRARY_FILE}${journal}`);
+    // A journal that is a plain file only, never a link's target.
+    if (journal && !itself(file)?.isFile()) continue;
+    copyFileSync(file, `${incoming}${journal}`);
+    // A copy comes as the stick has it: read-only from a disc, which Drashti could not open, or for all to read.
+    chmodSync(`${incoming}${journal}`, 0o600);
+  }
+  const db = new Database(incoming, { fileMustExist: true });
+  try {
+    db.pragma('journal_mode = DELETE');
+  } catch (error) {
+    throw isDamage(error) ? new BackupDamaged() : error;
+  } finally {
+    db.close();
+  }
+  const pages = readPages(incoming);
+  if (pages === 'damaged' && !anyway) throw new BackupDamaged();
+  if (pages === 'whole') return pages;
+  const mended = new Database(incoming, { fileMustExist: true });
+  try {
+    mendLibrary(mended);
+    searchAnewAtStart(mended);
+  } catch {
+    // No room for it here (this start tries once more, and says so), or damaged as it is.
+    try {
+      indexesAnewAtStart(mended);
+    } catch {
+      // The next backup finds it again.
+    }
+  } finally {
+    mended.close();
+  }
+  return pages;
+}
+
 /**
  * At start, before the library opens: carry out a restore that was asked
  * for. The current library (and its media, when the backup brings its own)
@@ -997,6 +1121,8 @@ export function applyPendingRestore(
   userData: string,
   options: { schema: number; app: string; now: Date },
 ): RestoreOutcome {
+  const back = stoppedRollBack(userData, options.now);
+  if (back) return back;
   // A restore stopped while it put the backup in place goes first (gatekeeper27 L7). A request cannot be there with it
   // (it is removed before anything is copied); if one ever is, it waits for the start after.
   const stopped = stoppedRestore(userData);
@@ -1006,8 +1132,11 @@ export function applyPendingRestore(
   const requestFile = join(userData, REQUEST);
   if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
   let from = '';
+  let anyway = false;
   try {
-    from = z.object({ from: z.string().min(1) }).parse(JSON.parse(readFileSync(requestFile, 'utf8'))).from;
+    ({ from, anyway = false } = z
+      .object({ from: z.string().min(1), anyway: z.boolean().optional() })
+      .parse(JSON.parse(readFileSync(requestFile, 'utf8'))));
   } catch {
     // Handled below.
   } finally {
@@ -1020,7 +1149,7 @@ export function applyPendingRestore(
       code: 'bad-request',
       message: 'The library was not restored: the request to restore could not be read.',
     };
-  const check = checkBackup(from, options.schema, true);
+  const check = checkBackup(from, options.schema);
   if (!check.ok)
     return { restored: false, code: check.code, message: `The library was not restored. ${check.message}` };
 
@@ -1040,9 +1169,10 @@ export function applyPendingRestore(
       JSON.stringify({ from: basename(from), keptIn: basename(keptIn) }),
     );
     mkdirSync(keptIn, { recursive: true });
-    for (const suffix of ['', '-wal', '-shm'])
+    for (const suffix of ['', ...JOURNALS])
       if (existsSync(`${current}${suffix}`))
         copyFileSync(`${current}${suffix}`, join(keptIn, `${LIBRARY_FILE}${suffix}`));
+    const pages = copyLibraryIn(from, incomingDb, anyway);
     rmSync(incomingMedia, { recursive: true, force: true });
     if (check.pool && check.media) {
       // A scheduled backup: the files it lists, from the pool shared by the backups beside it.
@@ -1087,7 +1217,6 @@ export function applyPendingRestore(
       );
       if (absent.length) notKept = namedOriginals(current, absent);
     }
-    copyFileSync(join(from, LIBRARY_FILE), incomingDb);
     // A kept copy of a library from before (Before restore …) holds its Trim records: they come back with it, copied
     // as Roll back does, so the copy stays a backup (gatekeeper27 L9). A plain file only, never a link's target. Put
     // in place last, below.
@@ -1130,6 +1259,7 @@ export function applyPendingRestore(
       ...(!check.media && check.originals ? { originals: check.originals.set } : {}),
       trimRecords: bringsTrimRecords,
       ...(notKept.length ? { originalsNotKept: notKept.length } : {}),
+      ...(pages === 'damaged' ? { damaged: true as const } : {}),
       library: markOf(current),
       wal: markOf(`${current}-wal`),
       shm: markOf(`${current}-shm`),
@@ -1146,6 +1276,12 @@ export function applyPendingRestore(
       // offered as a backup, and the answer keeps its own reason.
     }
     removeCopying(userData);
+    if (error instanceof BackupDamaged)
+      return {
+        restored: false,
+        code: 'unreadable',
+        message: `The library was not restored. ${BACKUP_DAMAGED}`,
+      };
     return {
       restored: false,
       code: 'copy-failed',
@@ -1161,59 +1297,203 @@ export function applyPendingRestore(
   return putInPlace(p, journal, true);
 }
 
-export type RollBackOutcome = { ok: true; failedIn: string } | { ok: false; message: string };
+/** The library from before a restore, copied beside the restored one: whole there before anything moves (alpha.31). */
+const BESIDE = '.from-before';
+
+function dropBeside(userData: string): void {
+  const beside = ['', ...JOURNALS].map((suffix) => `${LIBRARY_FILE}${BESIDE}${suffix}`);
+  for (const name of [...beside, `${FROM_BEFORE}.tmp`])
+    try {
+      rmSync(join(userData, name), { force: true });
+    } catch {
+      // Held (Windows): the next start removes it.
+    }
+}
 
 /**
- * After a restore whose library will not open: put back the library (and the
- * media, when the restore swapped it) kept in Backups/<keptIn>. The restored
- * copy that failed goes to Backups/Failed restore <date>, for diagnosis; the
- * backup it came from is untouched. The kept folder stays a finished backup.
+ * The library in place out, and the one from before in from beside it. Each time the journals first and the library last:
+ * while a library is there under its own name, all that goes with it is. A move refused takes back those before it.
  */
-export function rollBackRestore(userData: string, keptIn: string, options: { now: Date }): RollBackOutcome {
-  const backups = join(userData, 'Backups');
-  const kept = join(backups, keptIn);
+function swapBack(userData: string, failedIn: string): void {
   const current = join(userData, LIBRARY_FILE);
+  const beside = `${current}${BESIDE}`;
+  const last = [...JOURNALS, ''];
+  const moved: [from: string, to: string][] = [];
+  const move = (from: string, to: string) => {
+    if (!existsSync(from)) return;
+    renameThroughLock(from, to);
+    moved.push([from, to]);
+  };
+  // Gone in already, at the start that was stopped.
+  if (!existsSync(beside)) return;
+  try {
+    // With the library itself out, the journals there are those of the one from before.
+    if (existsSync(current))
+      for (const suffix of last) move(`${current}${suffix}`, join(failedIn, `${LIBRARY_FILE}${suffix}`));
+    for (const suffix of last) move(`${beside}${suffix}`, `${current}${suffix}`);
+  } catch (error) {
+    for (const [from, to] of moved.reverse())
+      try {
+        renameThroughLock(to, from);
+      } catch {
+        // The others still go back; a library not there is put in by the next start.
+      }
+    throw error;
+  }
+}
+
+/** What goes with the library from before, once it is in place: each step does nothing when it is done already. */
+function restBack(userData: string, kept: string, failedIn: string, out: readonly string[]): void {
   const mediaDir = join(userData, MEDIA);
-  if (!existsSync(join(kept, LIBRARY_FILE)))
-    return { ok: false, message: `The library from before the restore is not in Backups/${keptIn}.` };
-  const failedIn = freshFolder(backups, `Failed restore ${fileStamp(options.now)}`);
+  // Upgrade copies made while trying to open the restored library go with it; the old ones come back.
+  for (const name of out)
+    if (existsSync(join(userData, name)) && !existsSync(join(failedIn, name)))
+      renameSync(join(userData, name), join(failedIn, name));
+  for (const name of upgradeCopies(kept)) renameSync(join(kept, name), join(userData, name));
+  const keptNote = readNote(kept);
+  if (existsSync(join(kept, MEDIA)) && (!keptNote?.originals || keptNote.media)) {
+    const failedMedia = join(failedIn, MEDIA);
+    if (existsSync(mediaDir)) renameThroughLock(mediaDir, failedMedia);
+    try {
+      renameThroughLock(join(kept, MEDIA), mediaDir);
+    } catch (error) {
+      // Better the restored one's than none.
+      if (existsSync(failedMedia)) renameThroughLock(failedMedia, mediaDir);
+      throw error;
+    }
+  }
+  if (keptNote?.originals && !keptNote.media)
+    mergeOriginalSetSync(join(kept, MEDIA), mediaDir, keptNote.originals);
+  // Copied, not moved: the kept folder stays a backup of the library from before.
+  const keptTrimRecords = join(kept, TRIM_RECORDS_FILE);
+  if (existsSync(keptTrimRecords)) copyFileSync(keptTrimRecords, join(userData, TRIM_RECORDS_FILE));
+  if (!keptNote) return;
+  // Beside, then renamed: on a full drive the folder keeps the note that makes it a backup.
+  const note = join(kept, NOTE);
+  writeFileSync(
+    `${note}.tmp`,
+    noteText({ ...keptNote, media: keptNote.originals ? keptNote.media : existsSync(join(kept, MEDIA)) }),
+  );
+  renameSync(`${note}.tmp`, note);
+}
+
+export type RollBackOutcome =
+  | {
+      ok: true;
+      failedIn: string;
+      /** The library is back, and something that goes with it (its media) is not: why, for the operator. */
+      but?: string;
+    }
+  | { ok: false; message: string };
+
+/** From the copy beside, which is whole, on: at once, or at the next start when Drashti was stopped here. */
+function goBack(userData: string, keptIn: string, back: NonNullable<FromBefore['back']>): RollBackOutcome {
+  const kept = join(userData, 'Backups', keptIn);
+  const failedIn = join(userData, 'Backups', back.failedIn);
   try {
     mkdirSync(failedIn, { recursive: true });
-    for (const suffix of ['', '-wal', '-shm'])
-      if (existsSync(`${current}${suffix}`))
-        renameSync(`${current}${suffix}`, join(failedIn, `${LIBRARY_FILE}${suffix}`));
-    // Upgrade copies made while trying to open the restored library go with it; the old ones come back.
-    for (const name of upgradeCopies(userData)) renameSync(join(userData, name), join(failedIn, name));
-    for (const name of upgradeCopies(kept)) renameSync(join(kept, name), join(userData, name));
-    const keptNote = readNote(kept);
-    if (existsSync(join(kept, MEDIA)) && (!keptNote?.originals || keptNote.media)) {
-      if (existsSync(mediaDir)) renameSync(mediaDir, join(failedIn, MEDIA));
-      renameSync(join(kept, MEDIA), mediaDir);
-    }
-    if (keptNote?.originals && !keptNote.media)
-      mergeOriginalSetSync(join(kept, MEDIA), mediaDir, keptNote.originals);
-    // Copied, not moved: the kept folder stays a backup of the library from before.
-    const keptTrimRecords = join(kept, TRIM_RECORDS_FILE);
-    if (existsSync(keptTrimRecords)) copyFileSync(keptTrimRecords, join(userData, TRIM_RECORDS_FILE));
-    for (const suffix of ['', '-wal', '-shm'])
-      if (existsSync(join(kept, `${LIBRARY_FILE}${suffix}`)))
-        copyFileSync(join(kept, `${LIBRARY_FILE}${suffix}`), `${current}${suffix}`);
-    const note = noteSchema.safeParse(JSON.parse(readFileSync(join(kept, NOTE), 'utf8')));
-    if (note.success)
-      writeFileSync(
-        join(kept, NOTE),
-        noteText({
-          ...note.data,
-          media: note.data.originals ? note.data.media : existsSync(join(kept, MEDIA)),
-        }),
-      );
+    swapBack(userData, failedIn);
   } catch (error) {
-    return {
-      ok: false,
-      message: `The library from before the restore could not be put back (${reason(error)}). It is kept in Backups/${keptIn} in Drashti’s data folder.`,
-    };
+    // With no library there, the copy beside stays, and what says so: the next start puts it in.
+    if (existsSync(join(userData, LIBRARY_FILE))) dropBack(userData);
+    return { ok: false, message: notBack(error, keptIn) };
   }
-  return { ok: true, failedIn: basename(failedIn) };
+  let but: string | undefined;
+  try {
+    restBack(userData, kept, failedIn, back.out);
+  } catch (error) {
+    but = `Its media could not all be put back (${reason(error)}): what is missing is in Backups/${keptIn} in Drashti’s data folder.`;
+  }
+  try {
+    restoreSettled(userData);
+  } catch {
+    // Read again by the next start, which finds all of it done.
+  }
+  return { ok: true, failedIn: back.failedIn, ...(but ? { but } : {}) };
+}
+
+const notBack = (error: unknown, keptIn: string) =>
+  `The library from before the restore could not be put back (${reason(error)}), so the restored one is still in use. The one from before is kept in Backups/${keptIn} in Drashti’s data folder.`;
+
+/** Not going back after all: the restored library is in place, and the restore as it was. */
+function dropBack(userData: string): void {
+  const before = readFromBefore(userData);
+  if (!before) return;
+  try {
+    // Noted before the copy goes: a start that finds the way back noted and no copy takes it for done.
+    writeJournal(join(userData, FROM_BEFORE), { ...before, back: undefined });
+  } catch {
+    // No room for it: the next start tries the way back again.
+    return;
+  }
+  dropBeside(userData);
+}
+
+/**
+ * After a restore whose library will not open, or stops the start: put back the library (and the media, when the restore
+ * swapped it) kept in Backups/<keptIn>. The restored copy that failed goes to Backups/Failed restore <date>, for
+ * diagnosis; the backup it came from is untouched. The kept folder stays a finished backup. Refused or stopped anywhere
+ * (alpha.31), there is one whole library at the next start: never none, which a start would take for a new Drashti.
+ */
+export function rollBackRestore(userData: string, keptIn: string, options: { now: Date }): RollBackOutcome {
+  const kept = join(userData, 'Backups', keptIn);
+  const current = join(userData, LIBRARY_FILE);
+  if (!existsSync(join(kept, LIBRARY_FILE)))
+    return { ok: false, message: `The library from before the restore is not in Backups/${keptIn}.` };
+  // Noted already, and the copy whole beside: on from there. Dropped first, a start would take the way back for done.
+  const noted = readFromBefore(userData);
+  if (noted?.back && noted.keptIn === keptIn && existsSync(`${current}${BESIDE}`))
+    return goBack(userData, keptIn, noted.back);
+  const back = {
+    failedIn: basename(freshFolder(join(userData, 'Backups'), `Failed restore ${fileStamp(options.now)}`)),
+    out: upgradeCopies(userData),
+  };
+  const before = noted ?? { from: keptIn, keptIn, media: false };
+  try {
+    dropBeside(userData);
+    for (const suffix of [...JOURNALS, '']) {
+      const file = join(kept, `${LIBRARY_FILE}${suffix}`);
+      if (!existsSync(file)) continue;
+      copyFileSync(file, `${current}${BESIDE}${suffix}`);
+      chmodSync(`${current}${BESIDE}${suffix}`, 0o600);
+      flush(`${current}${BESIDE}${suffix}`);
+    }
+    writeJournal(join(userData, FROM_BEFORE), { ...before, keptIn, back });
+  } catch (error) {
+    dropBeside(userData);
+    return { ok: false, message: notBack(error, keptIn) };
+  }
+  return goBack(userData, keptIn, back);
+}
+
+/**
+ * At start, before anything opens the library: a way back that was stopped goes on; and with no library there at all
+ * after a restore, the one from before goes in (alpha.31). A copy beside that no way back is waiting for goes: it must
+ * never be taken for the library later.
+ */
+function stoppedRollBack(userData: string, now: Date): RestoreOutcome | null {
+  const before = readFromBefore(userData);
+  const there = existsSync(join(userData, LIBRARY_FILE));
+  const beside = existsSync(join(userData, `${LIBRARY_FILE}${BESIDE}`));
+  // Its copy gone with the library there: all but the rest of it was done, or it was given up.
+  if (!before || (there && !before.back)) {
+    if (there || before) dropBeside(userData);
+    return null;
+  }
+  // A restore stopped in its swap has its own journal, and its own way on.
+  if (!before.back && existsSync(join(userData, RESTORE_JOURNAL))) return null;
+  const done =
+    before.back && (beside || there)
+      ? goBack(userData, before.keptIn, before.back)
+      : rollBackRestore(userData, before.keptIn, { now });
+  // Not back, and the restored library in place: this start is the restoring one still.
+  if (!done.ok)
+    return restoreNotShown(userData) ?? { restored: false, code: 'put-back', message: done.message };
+  return {
+    restored: false,
+    code: 'put-back',
+    message: `The library restored from “${before.from}” could not be used, so Drashti put back the one from before the restore. The backup itself is unchanged; the copy that failed is in Drashti’s data folder, in Backups/${done.failedIn}.${done.but ? ` ${done.but}` : ''}`,
+  };
 }
 
 /** Whether two paths are on the same disk (so a backup there takes room from the library's own disk). */

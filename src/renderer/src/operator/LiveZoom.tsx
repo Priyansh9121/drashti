@@ -11,6 +11,7 @@ import {
   slideShowing,
   ZOOM,
 } from '../../../shared/picture-look';
+import { wallAhead } from '../../../shared/wall-clock';
 import { useEngine } from '../engine/engine-store';
 import { engineNow } from '../render/clock';
 import { cx } from '../ui/cx';
@@ -67,11 +68,17 @@ function zoomNow(state: EngineState | null): { zoom: number; x: number; y: numbe
   return { zoom: kept.zoom, x: kept.x, y: kept.y };
 }
 
+/** A slide's showing as Main knows it, its clock set since or not (shared/wall-clock.ts). */
+const asMainKnows = (showing: string): string => {
+  const shownAt = /^slide:(-?\d+)$/u.exec(showing)?.[1];
+  return shownAt === undefined ? showing : slideShowing(Number(shownAt) + wallAhead());
+};
+
 /** Zooms the picture of this showing alone: with another up by the time it arrives, the engine leaves that as it is. */
 const send = (to: { zoom: number; x: number; y: number }, showing: string) => {
   const f = framed({ ...PLAIN, ...to });
   void window.drashti.engine
-    .dispatch({ type: 'zoomLive', zoom: f.zoom, x: f.x, y: f.y, showing })
+    .dispatch({ type: 'zoomLive', zoom: f.zoom, x: f.x, y: f.y, showing: asMainKnows(showing) })
     .then((r) => {
       if (!r.ok) useNotice.setState({ text: r.message });
     });

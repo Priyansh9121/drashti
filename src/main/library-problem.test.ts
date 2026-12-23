@@ -1,9 +1,18 @@
+import Database from 'better-sqlite3';
 import type fs from 'node:fs';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { folderRefusal, isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
+import { openDatabase } from './db/database';
+import {
+  folderRefusal,
+  isComputersProblem,
+  isLibraryProblem,
+  journalsWritable,
+  libraryEmptied,
+  libraryProblem,
+} from './library-problem';
 
 /* The words for a library that will not open (Sessions 31–36, AI-3): what it means and what to do, never its code. */
 
@@ -85,6 +94,26 @@ describe('a library that will not open', () => {
     );
   });
 
+  it('no room, another program or no permission is the computer’s doing: no reason to give a restored library up (alpha.31)', () => {
+    const file = join(tmpdir(), 'placeholder.sqlite');
+    disk.room = 40_000_000_000;
+    for (const code of [
+      'SQLITE_FULL',
+      'SQLITE_BUSY_RECOVERY',
+      'SQLITE_LOCKED',
+      'SQLITE_READONLY',
+      'ENOSPC',
+      'EBUSY',
+    ])
+      expect(isComputersProblem(coded(code), file), code).toBe(true);
+    for (const code of ['SQLITE_CORRUPT', 'SQLITE_NOTADB', 'SQLITE_IOERR_READ'])
+      expect(isComputersProblem(coded(code), file), code).toBe(false);
+    expect(isComputersProblem(new TypeError('placeholder'), file)).toBe(false);
+    // A full Mac's own word for no room.
+    disk.room = 5_000_000;
+    expect(isComputersProblem(coded('SQLITE_IOERR_SHMSIZE'), file)).toBe(true);
+  });
+
   it('a library emptied where a show has run is no new one; a first start’s, or one an admin moved away, is (alpha.31)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'drashti-emptied-'));
     const library = join(dir, 'drashti.sqlite');
@@ -114,6 +143,26 @@ describe('a library that will not open', () => {
       } finally {
         chmodSync(data, 0o700);
       }
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'a library that was read-only opens once it alone is writable again, whatever its journals kept (alpha.31)',
+    () => {
+      const library = join(mkdtempSync(join(tmpdir(), 'drashti-read-only-')), 'drashti.sqlite');
+      openDatabase(library).close();
+      chmodSync(library, 0o444);
+      // A start that is refused leaves its journals there, read-only as the library is.
+      const refused = new Database(library);
+      refused.prepare('SELECT count(*) FROM presentations').get();
+      refused.close();
+      journalsWritable(library);
+      expect(statSync(`${library}-shm`).mode & 0o200, 'a library still read-only: nothing changed').toBe(0);
+      chmodSync(library, 0o644);
+      journalsWritable(library);
+      const db = openDatabase(library);
+      db.prepare("INSERT INTO app_meta (key, value) VALUES ('placeholder', '1')").run();
+      db.close();
     },
   );
 

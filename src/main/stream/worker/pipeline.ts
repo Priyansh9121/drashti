@@ -1,9 +1,10 @@
 import { onRecordClosed30 } from './record-closed30';
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { createWriteStream, fdatasync, openSync, statfsSync, type WriteStream } from 'node:fs';
+import { createWriteStream, fdatasync, openSync, type WriteStream } from 'node:fs';
 import { setPriority } from 'node:os';
 import { dirname } from 'node:path';
 import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream';
+import { diskFreeBytes } from '../../disk-free';
 import { redact } from '../redact';
 import { SilenceFill } from './silence-fill';
 import { SoundTimeline } from './sound-timeline';
@@ -21,7 +22,7 @@ import {
 import { ffmpegEnv } from './ffmpeg-env';
 import { SoundMeter } from './sound-meter';
 import { StallWatch } from './stall-watch';
-import { EncoderWatch } from './encoder-watch';
+import { EncoderWatch, monotonic } from './encoder-watch';
 
 /*
  * The stream's pipeline, in the worker process:
@@ -352,6 +353,7 @@ export class StreamPipeline {
   private lastFrame: Buffer | null = null;
   private samples = 0;
   private frames = 0;
+  /** By a clock nobody can set (monotonic): set on by a few seconds, that much silence was written at once (alpha.31). */
   private lastAudioAt = 0;
   private silenceTimer: NodeJS.Timeout | null = null;
   private statusTimer: NodeJS.Timeout | null = null;
@@ -553,7 +555,7 @@ export class StreamPipeline {
       return;
     }
     this.programSinceStart = true;
-    this.lastAudioAt = Date.now();
+    this.lastAudioAt = monotonic();
     // Sound the capture's queue dropped (its frames' own times say so) keeps its place as silence (P1).
     const lost = this.timeline.before(message.timestamp, message.frames);
     if (lost > 0) this.writeSilence(lost);
@@ -712,7 +714,7 @@ export class StreamPipeline {
     });
     child.stdin.write(this.writer.header());
     // Sound keeps the clock; without any for a moment, silence takes its place.
-    this.lastAudioAt = Date.now();
+    this.lastAudioAt = monotonic();
     this.silenceTimer ??= setInterval(() => {
       this.fillSilence();
     }, 50);
@@ -884,7 +886,7 @@ export class StreamPipeline {
   /** No sound for a moment (the page stalled, or has none): silence keeps time. */
   private fillSilence(): void {
     if (!this.encodeProcess) return;
-    const now = Date.now();
+    const now = monotonic();
     const quiet = this.silence.due(now, this.lastAudioAt);
     if (quiet === 0) return;
     this.lastAudioAt = now;
@@ -1187,8 +1189,7 @@ export class StreamPipeline {
   private freeBytes(file: string): number | null {
     if (this.hooks.freeBytes) return this.hooks.freeBytes(dirname(file));
     try {
-      const s = statfsSync(dirname(file));
-      return s.bavail * s.bsize;
+      return diskFreeBytes(dirname(file));
     } catch {
       return null;
     }

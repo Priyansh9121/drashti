@@ -21,7 +21,7 @@ import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 import { MediaStore } from './media-store';
 import { checkDeck } from './deck-converters';
 import { runImport } from './pipeline';
-import { makeTestDocx } from './testing/make-docx';
+import { makeOldWordDoc, makeProtectedDocx, makeTestDocx } from './testing/make-docx';
 import { makeZip } from './testing/zip-writer';
 
 /*
@@ -65,6 +65,8 @@ function world(options: { ffmpeg?: boolean } = {}) {
   const logged: string[] = [];
   return {
     stick,
+    count: (table: 'arrangements') =>
+      (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n,
     /** Every slide's elements as they are kept. */
     words: () => JSON.stringify(db.prepare('SELECT props FROM elements').all()),
     /** The lines for Drashti's log. */
@@ -308,6 +310,26 @@ describe('bundles made badly, or to do harm', () => {
     );
   });
 
+  it('a link inside is never followed: a file sent through it does not land where it leads', async () => {
+    const w = world();
+    const outside = join(w.stick, '..', 'outside');
+    mkdirSync(outside);
+    const path = w.put(
+      'linked.probundle',
+      makeZip([
+        { name: 'away', data: outside, unixMode: 0o120777 },
+        { ...song, name: 'away/escaped.txt' },
+        { name: 'secret.txt', data: join(outside, 'secret'), unixMode: 0o120777 },
+        { ...song, name: 'good.txt' },
+      ]),
+    );
+    writeFileSync(join(outside, 'secret'), 'Words from outside');
+    const { items } = await w.bring([path]);
+    expect(readdirSync(outside)).toEqual(['secret']);
+    expect(w.words()).not.toContain('Words from outside');
+    expect(items.find((i) => i.sourcePath.endsWith('good.txt'))?.outcome).toBe('imported');
+  });
+
   it('Cancel stops one in the middle of its unpacking', async () => {
     const w = world();
     const files = Array.from({ length: 300 }, (_, i) => ({ ...song, name: `${String(i)}.txt` }));
@@ -370,16 +392,74 @@ describe('a file under another kind’s name', () => {
     expectPlain(items);
   });
 
+  it('a whole book of verses says what was left out once, and calls no verse without text that had some', async () => {
+    const w = world();
+    const verses = (n: number, words: string) =>
+      Array.from({ length: n }, (_, i) => `[Verse ${String(i % 2500)}]\n${words}\n`).join('\n');
+    const { items } = await w.bring([
+      w.put('book.txt', verses(3000, 'Placeholder line')),
+      w.put('headings.txt', `${verses(2500, '')}\n[Chorus]\nPlaceholder line\n`),
+    ]);
+    expect(items[0]?.issues.map((i) => i.message)).toEqual([
+      'Only the first 2,000 slides were imported; 1000 more were left out.',
+    ]);
+    const headings = items[1]?.issues.map((i) => i.message) ?? [];
+    expect(headings).toHaveLength(21);
+    expect(headings.at(-1)).toBe('2,480 more groups have no text, so they were left out.');
+    // Verses 0 to 499 come twice past the limit: that is no repeat of the ones that came in.
+    expect(w.count('arrangements')).toBe(0);
+  });
+
+  it('an empty text file, and a picture that is none, say what to do next', async () => {
+    const w = world({ ffmpeg: true });
+    const { items } = await w.bring([w.put('empty.txt', ''), w.put('words.png', 'placeholder words')]);
+    expect(said(items)).toEqual([
+      'failed: The file has no text to make slides from. If its words should be there, copy it again, then import it again.',
+      'failed: words.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.',
+    ]);
+  });
+
+  it('a deck locked with a password, or an old one with a new name, is not called damaged', async () => {
+    const w = world();
+    // Office saves every locked document the same way: only what is inside it differs.
+    const { items } = await w.bring([
+      w.put('locked.pptx', makeProtectedDocx()),
+      w.put('old.pptx', makeOldWordDoc()),
+    ]);
+    expect(said(items)).toEqual([
+      'failed: This PowerPoint file is protected with a password. Open it in PowerPoint, take the password off (File › Info › Protect Presentation), save it, and import it again.',
+      'failed: This is an old PowerPoint file with a .pptx name. Open it in PowerPoint and save it as a PowerPoint Presentation (.pptx), then import that.',
+    ]);
+  });
+
+  it('a Keynote deck locked with a password says so', async () => {
+    const w = world();
+    // Keynote keeps the zip and scrambles what is in it, with these two beside: a check of the password, and its hint.
+    const { items } = await w.bring([
+      w.put(
+        'locked.key',
+        makeZip([
+          { name: '.iwpv2', data: Buffer.alloc(100, 7) },
+          { name: '.iwph', data: 'Placeholder hint' },
+          { name: 'Index/Document.iwa', data: Buffer.alloc(400, 9) },
+        ]),
+      ),
+    ]);
+    expect(said(items)).toEqual([
+      'failed: This Keynote file is protected with a password. Open it in Keynote, take the password off (File › Change Password), save it, and import it again.',
+    ]);
+  });
+
   it('a list of sounds, and captions alone, say how they come in', async () => {
     const w = world();
     const { items } = await w.bring(
       ['list.m3u', 'list.m3u8', 'words.srt', 'words.vtt'].map((name) => w.put(name, 'Placeholder')),
     );
-    const how = Object.fromEntries(items.map((i) => [i.name, i.message]));
-    expect(how['list.m3u']).toContain('in Audio, choose + › Import');
-    expect(how['list.m3u8']).toBe(how['list.m3u']);
-    expect(how['words.srt']).toContain('give both the same name');
-    expect(how['words.vtt']).toBe(how['words.srt']);
+    const how = (name: string) => items.find((i) => i.name === name)?.message;
+    expect(how('list.m3u')).toContain('in Audio, choose + › Import');
+    expect(how('list.m3u8')).toBe(how('list.m3u'));
+    expect(how('words.srt')).toContain('give both the same name');
+    expect(how('words.vtt')).toBe(how('words.srt'));
   });
 
   it.each([

@@ -20,14 +20,15 @@ export function useStopFade(stopped: { at: number } | null | undefined): {
   const ref = useRef<HTMLDivElement>(null);
   const at = stopped?.at ?? null;
   const t = at === null ? 0 : engineNow() - at;
-  const black = at !== null && t >= STOP_FADE_MS;
+  // Never still to come: a stop of the future is one from before a clock was set back (alpha.31).
+  const black = at !== null && (t >= STOP_FADE_MS || t < -1000);
   // Frame by frame from the engine's clock while it fades; at its end, drawn again, black alone.
   useLayoutEffect(() => {
     if (at === null || black) return;
     let frame = 0;
     const tick = () => {
       const now = engineNow() - at;
-      if (now >= STOP_FADE_MS) {
+      if (now >= STOP_FADE_MS || now < -1000) {
         redraw();
         return;
       }

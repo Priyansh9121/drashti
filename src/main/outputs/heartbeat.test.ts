@@ -250,7 +250,7 @@ describe('the outputs’ heartbeat', () => {
   it.each([3_600_000, 86_400_000, 10 * 365 * 86_400_000])(
     'the computer’s clock set back by %d ms: an output that then hangs, or stops painting, is still stuck (alpha.31)',
     (by) => {
-      for (const reporting of [{}, { hall: () => 3 }]) {
+      for (const reporting of [{}, { hall: () => 3 }] as Record<string, () => number>[]) {
         now = 2 * by;
         rev = 3;
         stuck = [];
@@ -964,7 +964,7 @@ describe('a page that said its video had no first frame yet gets 15 s to paint a
     const handler = index.slice(from, to);
     // Told once, right after the last refusal (the video no longer up), never before one.
     expect(handler).toMatch(
-      /\n\s+if \(file\?\.kind !== 'video' \|\| !stillUp\(engine\.current, mediaId, startedAt\)\) return null;\n\s+heartbeat\.starting\(screenId\);\n/u,
+      /\n\s+if \(file\?\.kind !== 'video' \|\| !stillUp\(engine\.drawn, mediaId, startedAt\)\) return null;\n\s+heartbeat\.starting\(screenId\);\n/u,
     );
     expect(handler.split('return null;').slice(0, 3).join('')).not.toContain('heartbeat.starting(');
     expect(index.split('heartbeat.starting(').length).toBe(2);

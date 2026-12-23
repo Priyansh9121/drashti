@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type * as workerThreads from 'node:worker_threads';
 import { describe, expect, it, vi } from 'vitest';
 import { quitDeadline } from './quit-deadline';
 
@@ -11,7 +12,7 @@ import { quitDeadline } from './quit-deadline';
 
 const threads = vi.hoisted(() => ({ none: false }));
 vi.mock('node:worker_threads', async (real) => {
-  const actual = await real<typeof import('node:worker_threads')>();
+  const actual = await real<typeof workerThreads>();
   return {
     ...actual,
     Worker: class extends actual.Worker {

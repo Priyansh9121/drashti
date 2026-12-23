@@ -212,10 +212,12 @@ describe('the feed brings the chat to its pages (QA23-CHAT-1)', () => {
     const asks = () =>
       socket?.sent.filter((m) => m.includes('"clock"')).map((m) => JSON.parse(m) as { t0: number }) ?? [];
     let ahead = 0;
+    /** How far Drashti's own clock has been set: said with each word of it (shared/engine/moments.ts). */
+    let clockSet = 0;
     const answer = () => {
       const t0 = asks().at(-1)?.t0 ?? 0;
       vi.advanceTimersByTime(4);
-      socket?.hear({ type: 'clock', t0, server: Date.now() - 2 + ahead });
+      socket?.hear({ type: 'clock', t0, server: Date.now() - 2 + ahead + clockSet, clockSet });
     };
     const change = () =>
       socket?.hear({
@@ -225,7 +227,8 @@ describe('the feed brings the chat to its pages (QA23-CHAT-1)', () => {
           version: ENGINE_STATE_VERSION,
           rev: 1,
           state: initialEngineState(),
-          sentAt: Date.now() + ahead,
+          sentAt: Date.now() + ahead + clockSet,
+          clockSet,
         },
       });
     for (let i = 0; i < 5; i++) {
@@ -244,5 +247,13 @@ describe('the feed brings the chat to its pages (QA23-CHAT-1)', () => {
       answer();
       expect(Math.abs(engineNow() - Date.now() - ahead)).toBeLessThan(50);
     }
+    // Drashti's own clock set: nothing to ask, and the show's time goes on.
+    clockSet = -5 * 3_600_000;
+    const had = asks().length;
+    change();
+    expect(asks()).toHaveLength(had);
+    vi.advanceTimersByTime(30_000);
+    answer();
+    expect(Math.abs(engineNow() - Date.now() - ahead)).toBeLessThan(50);
   });
 });

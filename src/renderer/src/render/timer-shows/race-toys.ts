@@ -215,7 +215,7 @@ const EVENING = [
 ] as const;
 /** Early evening: a low sun behind the finish at `sun`, the first stars, all open towards the corners. */
 export function evening(ctx: CanvasRenderingContext2D, f: ShowFrame, g: Ground, sun: number): void {
-  const name = `race sky ${String(f.w)} ${String(f.h)} ${String(Math.round(g.crest))}`;
+  const name = `race sky ${[f.w, f.h, g.crest, sun].map(Math.round).join(' ')}`;
   const made = picture(name, f.w, f.h, (c, w, h) => {
     const air = c.createLinearGradient(0, 0, 0, g.crest);
     for (const [at, ink] of EVENING) air.addColorStop(at, ink);
@@ -421,11 +421,19 @@ function beside(f: ShowFrame, until: number): Cell[] {
   const by = Math.min(f.w / 2 - wide / 2, until - wide) - first.x;
   return row.map((cell) => ({ ...cell, x: cell.x + by }));
 }
+/** Whether a label is up: then their box is a little lower than the middle (moment.ts). */
+export const labelled = (f: ShowFrame): boolean => f.numbers.y + f.numbers.h / 2 > f.h * 0.525;
+/** How high one of the last seconds is drawn: larger than the time, but under a label never into its two lines, not even as it springs up. */
+export const aloneAs = (f: ShowFrame): number => {
+  const large = f.numbers.h * 1.3;
+  const foot = f.numbers.y + f.numbers.h * 0.9 + f.h * 0.012;
+  return labelled(f) ? Math.min(large, (foot - f.h * 0.262) / 0.885) : large;
+};
 /** Where the numbers stand: on the crest, as large as fits; the last seconds larger, each alone; `until` at zero. */
 export function numbersOn(f: ShowFrame, g: Ground, until: number): Cell[] {
   const alone = lastSecond(f);
   const row =
-    f.past !== null ? beside(f, until) : alone === null ? cells(f) : numberAlone(f, alone, f.numbers.h * 1.3);
+    f.past !== null ? beside(f, until) : alone === null ? cells(f) : numberAlone(f, alone, aloneAs(f));
   return row.map((cell) => ({
     ...cell,
     changed: cell.changed || alone !== null || f.past !== null,
@@ -463,7 +471,8 @@ export function number(
   ctx.save();
   ctx.translate(middle, foot);
   ctx.rotate(lean);
-  ctx.scale(1 + (1 - spring) * 0.35, spring);
+  // Tipped over, it is pressed together as much as its far corner would rise.
+  ctx.scale(1 + (1 - spring) * 0.35, spring * (1 - 0.8 * Math.abs(Math.sin(lean))));
   ctx.drawImage(made, x - middle, y - foot);
   ctx.restore();
 }

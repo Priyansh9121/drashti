@@ -64,14 +64,10 @@
   }
 }
 
+/* The dots say nothing but a colour, and a contrast theme takes it: a ring before each row read as "off", as the rings
+   of "On screen" do, and the clears' dots were grey spots. So they are not drawn there. */
 @media (forced-colors: active) {
-  [data-tool-icon],
-  [data-playlist-identity] {
+  [data-tool-icon] {
     outline: 1px solid CanvasText;
-  }
-
-  [data-clear-identity-dot] {
-    background-color: currentColor;
-    forced-color-adjust: none;
   }
 }

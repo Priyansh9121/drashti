@@ -32,7 +32,7 @@ const forty = Array.from({ length: 40 }, (_, i) => `Placeholder line ${String(i 
 const LONG: Record<string, string> = {
   'one word of 300 letters': 'Placeholder'.repeat(28).slice(0, 300),
   'one Gujarati word of 300 letters': 'નમૂનાક્ષરશ્રી'.repeat(25).slice(0, 300),
-  '60 families with no space': '👨‍👩‍👧‍👦'.repeat(60),
+  '60 families with no space': '👨\u200D👩\u200D👧\u200D👦'.repeat(60),
   'forty lines': forty,
   'a letter with 60 marks': `Pl${'a' + '\u0301\u0323'.repeat(30)}ceholder`,
 };
@@ -108,9 +108,9 @@ const outside = (page: Page, root: string, words: string) =>
   page.evaluate(
     ({ root, words }) => {
       const bare = (s: string) => s.normalize('NFC').replace(/\s+/gu, '');
-      const holder = [...document.querySelectorAll<HTMLElement>(root)].filter((el) =>
+      const holder = [...document.querySelectorAll<HTMLElement>(root)].find((el) =>
         bare(el.textContent).includes(bare(words)),
-      )[0];
+      );
       if (!holder) return 'the words are not there whole';
       const range = document.createRange();
       const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
@@ -171,6 +171,7 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
         ) ?? 0,
       made.id,
     );
+    expect(kept, `${what}: slides kept`).toBeGreaterThan(0);
     await goLive(win, made.id, 0);
     // Forty lines may be made more than one slide: each of them then, and nothing lost between them.
     if (kept === 1) {
@@ -214,9 +215,12 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
 
     const one = words.replace(/\n/gu, ' ');
     const line = upTo(one, LOWER_THIRD_LINE_MAX);
-    for (const [name, style] of [
-      ['plain', 'band'],
-      ['drawn', 'lt30-ST-01'],
+    for (const [name, style, animation] of [
+      ['plain', 'band', 'fade-steady'],
+      ['by line', 'band', 'line-rise-band-fade-quick'],
+      ['by word', 'band', 'word-fade-band-fade-quick'],
+      ['by letter', 'band', 'letter-type-band-fade-quick'],
+      ['drawn', 'lt30-ST-01', 'fade-steady'],
     ] as const) {
       await dispatch(win, {
         type: 'showLowerThird',
@@ -225,7 +229,7 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
           lines: [line, line, ''],
           look: { ...THIRD, style },
           where: 'both',
-          animation: 'fade-steady',
+          animation,
         },
       });
       await letTimePass(win, 3200, 'it rests');
@@ -282,7 +286,7 @@ test('long, empty and turned names are kept exactly or refused in words, and the
     // As long as a name may be: 200.
     'one word of 200 letters': 'Placeholder'.repeat(28).slice(0, 200),
     'one Gujarati word of 200 letters': 'નમૂનાક્ષરશ્રી'.repeat(25).slice(0, 195),
-    '18 families with no space': '👨‍👩‍👧‍👦'.repeat(18),
+    '18 families with no space': '👨\u200D👩\u200D👧\u200D👦'.repeat(18),
     'a sentence of 200 letters': 'Placeholder words for a long name '.repeat(9).slice(0, 199).trim(),
     ...EMPTY,
     'a name that turns round': TURNED,
@@ -329,9 +333,10 @@ test('long, empty and turned names are kept exactly or refused in words, and the
         console.log(`${where}, ${what}: refused: ${a.message}`);
         continue;
       }
-      if (empty && !(a.kept ?? '').replace(/[\s\u200b\u200d\u2060\ufeff]/gu, ''))
+      if (empty && !(a.kept ?? '').replace(/\s|\u200b|\u200d|\u2060|\ufeff/gu, ''))
         faults.push(`${where}, ${what}: kept with a name nobody can see or press`);
-      if (!empty && a.kept !== null) {
+      if (!empty && !a.kept) faults.push(`${where}, ${what}: said to be kept, and is not found`);
+      if (!empty && a.kept) {
         // Kept whole, or cut on a whole letter: never half an emoji or half a conjunct.
         // The marks that turn the words after them are left out of a name (shared/rename-name.ts).
         const whole = name
@@ -383,9 +388,16 @@ test('notes and words of every script are the same when they are read again, and
       if (!made.ok) throw new Error(made.message);
       const opened = await d.library.slidesForEdit(made.id);
       if (!opened.ok) throw new Error(opened.message);
+      let i = -1;
       const doc = {
         ...opened.doc,
-        slides: opened.doc.slides.map((s, i) => ({ ...s, notes: `${all[i] ?? ''}\n${all[i] ?? ''}` })),
+        groups: opened.doc.groups.map((g) => ({
+          ...g,
+          slides: g.slides.map((s) => {
+            i += 1;
+            return { ...s, notes: `${all[i] ?? ''}\n${all[i] ?? ''}` };
+          }),
+        })),
       };
       const saved = await d.library.saveSlides(made.id, doc, opened.stamp);
       if (!saved.ok) throw new Error(saved.message);
@@ -396,7 +408,12 @@ test('notes and words of every script are the same when they are read again, and
   const again = await win.evaluate(async (id) => {
     const opened = await (globalThis as PageGlobals).drashti.library.slidesForEdit(id);
     if (!opened.ok) throw new Error(opened.message);
-    return opened.doc.slides.map((s) => ({ notes: s.notes, words: JSON.stringify(s) }));
+    return (
+      opened.doc.groups
+        .flatMap((g) => g.slides)
+        // The slide's own words without its notes: they hold the same words, and would answer for them.
+        .map((s) => ({ notes: s.notes, words: JSON.stringify({ ...s, notes: '' }) }))
+    );
   }, id);
   expect(again.length).toBe(all.length);
   all.forEach((words, i) => {

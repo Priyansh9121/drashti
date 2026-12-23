@@ -108,7 +108,13 @@ const NEST: Record<'back' | 'front', Part> = {
   back: { file: 'nest', cell: { x: 0, y: 0, w: 1500, h: 300 }, unit: 100, foot: [0, 0.114] },
   front: { file: 'nest', cell: { x: 0, y: 300, w: 1500, h: 300 }, unit: 100, foot: [0, 0] },
 };
-const PARTS = { ...CHICK, ...HEAD, ...BITS, ...HEN, ...NEST };
+/** Made of the others: an egg in whose crack the chick has its eyes shut, and the tuft on a chick's head. */
+const MADE: Record<'shutCream' | 'shutHoney' | 'tuft', Part> = {
+  shutCream: BITS.leftCream,
+  shutHoney: BITS.leftHoney,
+  tuft: { ...CHICK.plain, cell: { x: 148, y: 60, w: 84, h: 42 }, foot: [0.5, 0.9] },
+};
+const PARTS = { ...CHICK, ...HEAD, ...BITS, ...HEN, ...NEST, ...MADE };
 export type PartName = keyof typeof PARTS;
 export type Pose = keyof typeof CHICK;
 export type Look = keyof typeof HEAD;
@@ -129,12 +135,37 @@ export interface Laid {
   foot?: readonly [number, number];
 }
 
+/** The edge of the crack in an egg that somebody looks out of, in its cell. */
+const HOLE: [number, number][] = [
+  [27, 106],
+  [50, 88],
+  [60, 93],
+  [88, 73],
+  [106, 88],
+  [134, 74],
+  [150, 95],
+  [172, 104],
+  [151, 131],
+  [136, 127],
+  [110, 148],
+  [90, 137],
+  [66, 147],
+  [49, 129],
+];
 /** A part drawn down to `w` by `h`, once. */
 const drawnDown = (name: PartName, w: number, h: number): HTMLCanvasElement =>
   picture(`chicks|${name}|${w.toFixed(1)}|${h.toFixed(1)}`, w, h, (on, wide, high) => {
     const { file, cell } = PARTS[name];
     on.imageSmoothingQuality = 'high';
     on.drawImage(ART[file], cell.x, cell.y, cell.w, cell.h, 0, 0, wide, high);
+    if (name !== 'shutCream' && name !== 'shutHoney') return;
+    // The face of the one that dozes lies in the crack, where the open eyes were.
+    on.scale(wide / cell.w, high / cell.h);
+    on.beginPath();
+    for (const point of HOLE) on.lineTo(...point);
+    on.clip();
+    const { cell: face } = CHICK.doze;
+    on.drawImage(ART.chick, face.x, face.y, face.w, face.h, -30, -21, face.w * 0.68, face.h * 0.68);
   });
 
 /**

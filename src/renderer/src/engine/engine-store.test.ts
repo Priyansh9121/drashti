@@ -54,11 +54,12 @@ describe('a page’s copy of the show', () => {
     expect(resyncs).toBe(0);
   });
 
-  it('has what goes by the time drawn again at once when the computer’s clock was set, by the show’s new moments (alpha.31)', async () => {
+  it('has what goes by the time of day drawn again at once when Main’s clock was set, by the show’s new state (alpha.31)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.resetModules();
     const { connectEngineSource, useEngine } = await import('./engine-store');
     const { engineNow, onClockJump } = await import('../render/clock');
+    const { wallAhead } = await import('../../../shared/wall-clock');
     let send: (message: EngineMessage) => void = () => undefined;
     connectEngineSource({
       onMessage: (listener) => {
@@ -69,9 +70,10 @@ describe('a page’s copy of the show', () => {
     send(run(1, 'placeholder-run-3', false));
     const drawn: { at: number; blackout: boolean | undefined }[] = [];
     const off = onClockJump(() =>
-      drawn.push({ at: engineNow(), blackout: useEngine.getState().state?.blackout }),
+      drawn.push({ at: engineNow() + wallAhead(), blackout: useEngine.getState().state?.blackout }),
     );
     let rev = 1;
+    let clockSet = 0;
     const change = (blackout: boolean) =>
       send({
         kind: 'patch',
@@ -80,12 +82,14 @@ describe('a page’s copy of the show', () => {
         rev: ++rev,
         ops: [{ path: ['blackout'], value: blackout }],
         sentAt: Date.now(),
+        clockSet,
       });
     change(true);
     expect(drawn).toEqual([]);
     for (const by of [-3_600_000, 86_400_000]) {
       const at = Date.now() + by;
       vi.setSystemTime(at);
+      clockSet += by;
       change(by < 0);
       change(by < 0);
       expect(drawn.splice(0), 'once, with the show as it is then').toEqual([{ at, blackout: by < 0 }]);

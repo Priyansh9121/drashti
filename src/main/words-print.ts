@@ -99,6 +99,7 @@ const STYLE = `
   body { margin: 0; color: #111; background: #fff;
     font: 12pt/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
   h1, h2, p { unicode-bidi: plaintext; } /* Hebrew and Arabic read from the right. */
+  h1, h2, p { overflow-wrap: anywhere; }
   h1 { font-size: 20pt; line-height: 1.3; margin: 0 0 1.5mm; }
   .details { font-size: 11pt; color: #333; margin: 0 0 2mm; }
   .note { font-size: 10pt; color: #555; margin: 0 0 2mm; }

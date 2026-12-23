@@ -48,17 +48,33 @@ export const NO_BACKUP_SCHEDULE: BackupSchedule = {
   media: true,
 };
 
-export const backupScheduleSchema = z
-  .object({
-    enabled: z.boolean(),
-    folder: z.string().min(1).max(4096).nullable(),
-    days: daysSchema.refine((d) => d.length > 0, 'Choose at least one day.'),
-    time: hhmmSchema,
-    keep: z.number().int().min(1).max(BACKUP_KEEP_MAX),
-    media: z.boolean(),
-  })
+const schedule = z.object({
+  enabled: z.boolean(),
+  folder: z.string().min(1).max(4096).nullable(),
+  days: daysSchema.refine((d) => d.length > 0, 'Choose at least one day.'),
+  time: hhmmSchema,
+  keep: z.number().int().min(1).max(BACKUP_KEEP_MAX),
+  media: z.boolean(),
+});
+export const backupScheduleSchema = schedule
   .strict()
   .refine((s) => !s.enabled || s.folder !== null, { message: 'Choose the folder to back up into.' });
+
+const eachKept = z.object({
+  enabled: schedule.shape.enabled.catch(NO_BACKUP_SCHEDULE.enabled),
+  folder: schedule.shape.folder.catch(NO_BACKUP_SCHEDULE.folder),
+  days: schedule.shape.days.catch(NO_BACKUP_SCHEDULE.days),
+  time: schedule.shape.time.catch(NO_BACKUP_SCHEDULE.time),
+  // Never fewer than were asked for: the others would be deleted.
+  keep: schedule.shape.keep.catch(BACKUP_KEEP_MAX),
+  media: schedule.shape.media.catch(NO_BACKUP_SCHEDULE.media),
+});
+
+/** The schedule as kept (alpha.31): what a later Drashti added to it, or a value only that one knows, stops no backup. */
+export function keptBackupSchedule(raw: unknown): BackupSchedule {
+  const { data } = eachKept.safeParse(raw);
+  return data && (!data.enabled || data.folder !== null) ? data : NO_BACKUP_SCHEDULE;
+}
 
 /** How a scheduled time went. */
 export interface BackupRun {

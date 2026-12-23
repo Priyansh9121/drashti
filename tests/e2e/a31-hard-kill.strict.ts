@@ -363,7 +363,7 @@ test(`${String(ROUNDS)} kills at moments by chance (seed ${String(SEED)}): nothi
         songs: (await d.library.listPresentations()).map((p) => [`song ${p.id}`, p.name] as const),
         media: (await d.library.listMedia()).map((m) => [`media ${m.name}`, true] as const),
         playlist: (await d.playlists.items(list)).map((i) => i.id),
-        motion: (await d.appearance.view()).motion as unknown,
+        motion: (await d.appearance.view()).motion,
         singleKeys: await d.app.singleKeys(),
       };
     }, show.playlistId);
@@ -389,18 +389,19 @@ test(`${String(ROUNDS)} kills at moments by chance (seed ${String(SEED)}): nothi
     // ---- three hands, and the kill --------------------------------------------
     up = up.slice(-1);
     let over = false;
+    const isOver = () => over;
     const did: string[] = [];
     const hand = async (what: string, jobs: ((win: Page) => Promise<void>)[], pause: number) => {
-      while (!over) {
+      while (!isOver()) {
         const k = to(jobs.length);
         try {
           await jobs[k]?.(win);
           did.push(`${what}${String(k)}`);
           if (what === 'live') note();
-          if (!over) await letTimePass(win, to(pause), 'a hand between two things');
+          if (!isOver()) await letTimePass(win, to(pause), 'a hand between two things');
         } catch (error) {
           // The kill in the middle of it: neither done nor refused.
-          if (!over && !/closed|crashed|destroyed/iu.test(String(error))) throw error;
+          if (!isOver() && !/closed|crashed|destroyed/iu.test(String(error))) throw error;
           return;
         }
       }
@@ -468,11 +469,11 @@ test(`${String(ROUNDS)} kills at moments by chance (seed ${String(SEED)}): nothi
       /^\.(importing|converting|originals)/u.test(f),
     );
     if (left.length > 0) say(`left in the media folder: ${left.join(', ')}`);
-    const lines = instanceLines(userData).filter((l) => /\[error\]/u.test(l));
+    const lines = instanceLines(userData).filter((l) => l.includes('[error]'));
     if (lines.length > 0) say(`errors in the start's log: ${lines.map((l) => l.slice(0, 200)).join(' | ')}`);
     for (const text of await win.evaluate(() =>
       [...document.querySelectorAll('[role="alert"],[role="status"],[role="alertdialog"],[role="dialog"]')]
-        .map((e) => (e.textContent ?? '').replace(/\d+/gu, '#').trim().slice(0, 240))
+        .map((e) => e.textContent.replace(/\d+/gu, '#').trim().slice(0, 240))
         .filter(Boolean),
     ))
       saidAtStart.set(text, (saidAtStart.get(text) ?? 0) + 1);

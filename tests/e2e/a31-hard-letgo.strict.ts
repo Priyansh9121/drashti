@@ -117,7 +117,7 @@ for (const over of ['a slide', 'a video'] as const)
               allowsOverrun: false,
               look,
             });
-            if (!made.ok || made.id === undefined) throw new Error(made.ok ? 'no timer' : made.message);
+            if (!made.ok) throw new Error(made.message);
             return made.id;
           },
           {

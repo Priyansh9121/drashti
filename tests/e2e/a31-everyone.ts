@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { letTimePass } from './helpers';
 import { decodePng } from './png-decode';
 
 /*
@@ -76,14 +77,14 @@ export async function kitIn(page: Page): Promise<void> {
         el instanceof HTMLTextAreaElement
       ) {
         const own = [...(el.labels ?? [])].map((l) => l.textContent).join(' ');
-        return (own || el.title || el.getAttribute('placeholder') || '')
+        return (own || el.title || (el.getAttribute('placeholder') ?? ''))
           .replace(/\s+/gu, ' ')
           .trim()
           .slice(0, 90);
       }
       const copy = el.cloneNode(true) as Element;
       for (const quiet of copy.querySelectorAll('[aria-hidden="true"]')) quiet.remove();
-      return (copy.textContent || el.getAttribute('title') || '').replace(/\s+/gu, ' ').trim().slice(0, 90);
+      return (copy.textContent || (el.getAttribute('title') ?? '')).replace(/\s+/gu, ' ').trim().slice(0, 90);
     };
     const GROUPS =
       '[role="tablist"], [role="radiogroup"], [role="toolbar"], [role="menu"], [role="menubar"], [role="listbox"], [role="tree"], [role="grid"], [role="treegrid"]';
@@ -203,7 +204,8 @@ const kitCall = <T>(page: Page, what: 'now' | 'all' | 'mouseOnly', root: string)
     ({ what, root }) => {
       const kit = (globalThis as KitWindow).a31Kit;
       if (!kit) throw new Error('no kit');
-      return kit[what](root) as unknown;
+      const found: unknown = kit[what](root);
+      return found;
     },
     { what, root },
   ) as Promise<T>;
@@ -216,7 +218,7 @@ export const focusOn = (page: Page, id: number): Promise<boolean> =>
   page.evaluate((id) => {
     const el = (globalThis as KitWindow).a31Kit?.of(id);
     if (!(el instanceof HTMLElement) || !el.isConnected) return false;
-    el.focus({ focusVisible: true } as FocusOptions);
+    el.focus({ focusVisible: true });
     return document.activeElement === el;
   }, id);
 
@@ -271,11 +273,18 @@ export async function arrows(page: Page, root: string, max = 60): Promise<Map<nu
   reached.set(first.id, called(first));
   for (const key of ['ArrowDown', 'ArrowRight']) {
     await focusOn(page, first.id);
+    let waited = false;
     for (let i = 0; i < max; i++) {
       await page.keyboard.press(key);
       const now = await focusNow(page, root);
-      if (!now || now.group !== first.group || reached.has(now.id)) break;
-      reached.set(now.id, called(now));
+      if (now?.group !== first.group) break;
+      if (!reached.has(now.id)) reached.set(now.id, called(now));
+      else if (waited) break;
+      else {
+        // A choice that main keeps may still be on its way: the next key builds on it once it is there.
+        waited = true;
+        await letTimePass(page, 400, 'the choice is kept');
+      }
     }
   }
   return reached;
@@ -408,16 +417,16 @@ export async function told(page: Page): Promise<Told[]> {
     }
     interface Node {
       ignored: boolean;
-      role?: Value;
-      name?: Value;
+      role?: { value?: string };
+      name?: { value?: string };
       backendDOMNodeId?: number;
       properties?: { name: string; value: Value }[];
     }
     const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as unknown as { nodes: Node[] };
     const out: Told[] = [];
     for (const node of nodes) {
-      const role = String(node.role?.value ?? '');
-      const name = String(node.name?.value ?? '');
+      const role = node.role?.value ?? '';
+      const name = node.name?.value ?? '';
       const props = new Map((node.properties ?? []).map((p) => [p.name, p.value.value]));
       const focusable = props.get('focusable') === true;
       if (node.ignored || (!ASKED.has(role) && !focusable)) continue;
@@ -497,8 +506,7 @@ export async function listen(page: Page): Promise<void> {
         String(['status', 'alert'].includes(el.getAttribute('role') ?? '') || el.tagName === 'OUTPUT')) ===
       'true';
     const unheard = (el: Element | null) =>
-      !el ||
-      el.closest('[inert], [aria-hidden="true"], [hidden]') !== null ||
+      el?.closest('[inert], [aria-hidden="true"], [hidden]') !== null ||
       !el.checkVisibility({ visibilityProperty: true });
     const words = (n: Node): string => {
       if (n instanceof Text) return unheard(n.parentElement) ? '' : n.data;

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineCommand } from '../../shared/engine/commands';
+import { EngineMirror } from '../../shared/engine/mirror';
+import { momentsMovedBy, PageTime } from '../../shared/engine/moments';
 import type { EngineState } from '../../shared/engine/state';
 import { NEW_LOWER_THIRD } from '../../shared/lower-thirds';
 import { playbackAtMs, type PlaybackClock } from '../../shared/media';
 import { slideShowing } from '../../shared/picture-look';
 import { formatTimer, type TimerDefinition } from '../../shared/timers';
-import { CLOCK_LOOK_MS, ClockSteps, momentsMovedBy } from './clock-step';
+import { CLOCK_LOOK_MS, ClockSteps } from './clock-step';
 import { ShowEngine } from './show-engine';
 import { MemorySlideSource } from './slide-source';
 import { RecordingTransport, textSlide } from './testing';
@@ -101,15 +103,38 @@ function show() {
     }
     steady = end;
   };
-  return { engine, transport, elapse, now: wall, setClock: (by: number) => (set += by), runs: () => run };
+  // A page that has followed it from the start, every message a copy, as it comes over IPC or the network.
+  const mirror = new EngineMirror();
+  const time = new PageTime();
+  mirror.apply(structuredClone(engine.snapshot()));
+  let read = 0;
+  const page = () => {
+    for (; read < transport.messages.length; read++) {
+      const message = transport.messages[read];
+      if (message) mirror.apply(structuredClone(message));
+      if (mirror.state) time.of(mirror.state, mirror.clockSet);
+    }
+    if (!mirror.state) throw new Error('No show on the page');
+    return time.of(mirror.state, mirror.clockSet);
+  };
+  return {
+    engine,
+    transport,
+    elapse,
+    page,
+    steady: () => steady + START,
+    now: wall,
+    setClock: (by: number) => (set += by),
+    runs: () => run,
+  };
 }
 
 /** Everything the screens draw of a state, by how long it has been so. */
 function seen(s: EngineState, now: number) {
   const { slide, background, audio, messages, lowerThird, timer: up } = s.layers;
-  const file = (mediaId: string, clock: PlaybackClock) => [
+  const file = (mediaId: string | null, clock: PlaybackClock) => [
     mediaId,
-    playbackAtMs(clock, LENGTHS[mediaId] ?? 0, now),
+    playbackAtMs(clock, LENGTHS[mediaId ?? ''] ?? 0, now),
   ];
   return {
     slide: slide && [slide.slide.id, now - slide.shownAt],
@@ -161,6 +186,14 @@ function everyMoment(value: unknown, now: number, key = ''): unknown {
   );
 }
 
+/** Without what is not there: a patch says null for what the engine's own state leaves undefined. */
+const there = (value: unknown): unknown => {
+  // JSON writes nothing for what is not there.
+  const written = (): string | undefined =>
+    JSON.stringify(value, (_, v: unknown) => (v === null ? undefined : v));
+  return JSON.parse(written() ?? 'null');
+};
+
 /** A small seeded generator (mulberry32): the same numbers on every computer. */
 function seeded(seed: number): () => number {
   let a = seed;
@@ -185,6 +218,8 @@ const video = (mediaId: string, loop: boolean) =>
     background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop },
   }) as const;
 const bar = { layer: 'background' } as const;
+/** The shows made by chance (A31_SEEDS: more of them, by hand). */
+const SHOWS = Number(process.env['A31_SEEDS'] ?? 40);
 const COMMANDS: readonly ((n: number) => EngineCommand)[] = [
   () => ({ type: 'goLive', presentationId: 'deck', slideIndex: 0 }),
   () => ({ type: 'goLive', presentationId: 'still', slideIndex: 1 }),
@@ -210,16 +245,15 @@ const COMMANDS: readonly ((n: number) => EngineCommand)[] = [
     type: 'showMessage',
     message: { id: `m${String(n % 3)}`, text: 'Placeholder words', seconds: 5 + (n % 40) },
   }),
-  (n) =>
-    ({
-      type: 'showLowerThird',
-      lowerThird: {
-        ...NEW_LOWER_THIRD,
-        id: `l${String(n)}`,
-        lines: ['Placeholder', '', ''],
-        ...(n % 2 ? { seconds: 12 } : {}),
-      },
-    }) as EngineCommand,
+  (n) => ({
+    type: 'showLowerThird',
+    lowerThird: {
+      ...NEW_LOWER_THIRD,
+      id: `l${String(n)}`,
+      lines: ['Placeholder', '', ''],
+      ...(n % 2 ? { seconds: 12 } : {}),
+    },
+  }),
   () => ({ type: 'hideLowerThird' }),
   (n) => ({ type: 'startTimer', timerId: `t${String(1 + (n % 3))}` }),
   (n) => ({ type: 'startTimer', timerId: `t${String(1 + (n % 3))}` }),
@@ -285,15 +319,17 @@ describe('the computer’s clock set to another time while the show runs', () =>
         );
       }
       expect(quiet.engine.current.layers.messages).toEqual([]);
-      expect(formatTimer(jumped.engine.current.timers[0]!, jumped.now())).toBe('0:00');
+      const [timer] = jumped.engine.current.timers;
+      if (!timer) throw new Error('its timer has gone');
+      expect(formatTimer(timer, jumped.now())).toBe('0:00');
     },
   );
 
   it(
     'through 40 shows of 60 commands each, its clock set again and again in every one',
-    { timeout: 120_000 },
+    { timeout: Math.max(120_000, SHOWS * 2000) },
     () => {
-      const shows = Number(process.env['A31_SEEDS'] ?? 40);
+      const shows = SHOWS;
       for (let seed = 1; seed <= shows; seed++) {
         const random = seeded(seed);
         const pick = (n: number) => Math.floor(random() * n);
@@ -322,6 +358,16 @@ describe('the computer’s clock set to another time while the show runs', () =>
             seen(jumped.engine.current, jumped.now()),
             `seed ${String(seed)}: ${said.join(', ')}`,
           ).toEqual(seen(quiet.engine.current, quiet.now()));
+          // On a page, by its own time, it is the show whose clock nobody set, to every moment and key.
+          const [drawn, still] = [jumped.page(), quiet.engine.current];
+          const at = `on a page, seed ${String(seed)}: ${said.join(', ')}`;
+          expect(jumped.steady(), at).toBe(quiet.now());
+          expect(there(seen(drawn, jumped.steady())), at).toEqual(there(seen(still, quiet.now())));
+          const parts = ({ layers, timers, liveZoom, autoAdvance }: EngineState) => {
+            const { slide, lowerThird, messages, timer: up, pip } = layers;
+            return there({ slide, lowerThird, messages, up, pip, timers, liveZoom, autoAdvance });
+          };
+          expect(parts(drawn), at).toEqual(parts(still));
         }
         expect(jumped.runs(), `seed ${String(seed)}`).toBeLessThan(quiet.runs() * 2 + 100);
       }
@@ -380,7 +426,12 @@ describe('the computer’s clock set to another time while the show runs', () =>
     s.setClock(-HOUR);
     s.elapse(60_000);
     expect(s.transport.messages).toHaveLength(told + 1);
-    expect(s.transport.last).toMatchObject({ kind: 'patch', rev: s.engine.rev });
+    expect(s.transport.last).toMatchObject({ kind: 'patch', rev: s.engine.rev, clockSet: -HOUR });
+    // Said from then on with every message, in all; and in a whole copy asked for before anything looked at the clock.
+    s.setClock(3 * HOUR);
+    expect(s.engine.snapshot()).toMatchObject({ clockSet: 2 * HOUR, sentAt: s.now() });
+    s.engine.sayClock();
+    expect(s.transport.last).toMatchObject({ kind: 'patch', ops: [], clockSet: 2 * HOUR });
   });
 
   it('small corrections by the network, and the computer asleep, are no such step', () => {

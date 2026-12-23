@@ -189,7 +189,7 @@ function blend(a: string, b: string, p: number): string {
 const FANS = [1, 0, 1, 3, 4, 3, 1, 2, 1, 3, 4, 3, 1] as const;
 const FANS_AT = [0, 0.06, 0.13, 0.22, 0.33, 0.42, 0.48, 0.54, 0.6, 0.7, 0.8, 0.92, 1] as const;
 function sheen(ctx: CanvasRenderingContext2D, s: Scene, angle: number, tilt: number): CanvasGradient {
-  const g = ctx.createConicGradient(angle, 0, 0);
+  const g = ctx.createConicGradient(angle % TURN, 0, 0);
   FANS.forEach((of, i) => {
     const at = FANS_AT[i] ?? 1;
     const far = unit(-Math.sin(angle + at * TURN) * tilt * 1.3);
@@ -200,7 +200,7 @@ function sheen(ctx: CanvasRenderingContext2D, s: Scene, angle: number, tilt: num
 
 /** Sapphire glass: deep, with light standing in it on two sides. */
 function glassy(ctx: CanvasRenderingContext2D, angle: number, a: number): CanvasGradient {
-  const g = ctx.createConicGradient(angle, 0, 0);
+  const g = ctx.createConicGradient(angle % TURN, 0, 0);
   const round: [number, string, number][] = [
     [0, '#4d82ff', 0.85],
     [0.05, '#e6efff', 1],
@@ -218,7 +218,7 @@ function glassy(ctx: CanvasRenderingContext2D, angle: number, a: number): Canvas
 
 /** Light that runs: brightest at `head`, falling away behind it over `tail` of the round. */
 function trail(ctx: CanvasRenderingContext2D, colour: string, head: number, tail: number, a: number) {
-  const g = ctx.createConicGradient(head, 0, 0);
+  const g = ctx.createConicGradient(head % TURN, 0, 0);
   g.addColorStop(0, clear(colour, 0));
   g.addColorStop(1 - tail, clear(colour, 0));
   g.addColorStop(1 - tail * 0.4, clear(colour, a * 0.28));
@@ -828,23 +828,6 @@ function works(ctx: CanvasRenderingContext2D, s: Scene): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-/** A picture in the middle, `r` from there to its edge. */
-function middle(
-  ctx: CanvasRenderingContext2D,
-  s: Scene,
-  pic: HTMLCanvasElement,
-  r: number,
-  a: number,
-  turn = 0,
-) {
-  ctx.setTransform(1, 0, 0, 1, s.x, s.y);
-  ctx.rotate(turn);
-  ctx.globalAlpha = unit(a);
-  ctx.drawImage(pic, -r, -r, 2 * r, 2 * r);
-  ctx.globalAlpha = 1;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-}
-
 /** A picture of the whole screen's size, made once for this scene: laid down as it is, it costs next to nothing. */
 const still = (s: Scene, name: string, draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement =>
   picture(`ring ${name} ${[s.f.w, s.f.h, s.x, s.y, s.u].join()} ${s.hot} ${s.ember}`, s.f.w, s.f.h, draw);
@@ -972,7 +955,10 @@ export const ring: DrawShow = (ctx, f) => {
     laid(
       ctx,
       still(s, 'beams', (c) => {
-        middle(c, s, beams(hot), 1250 * u, 1, 0.3);
+        const r = 1250 * u;
+        c.translate(s.x, s.y);
+        c.rotate(0.3);
+        c.drawImage(beams(hot), -r, -r, 2 * r, 2 * r);
       }),
       open,
     );

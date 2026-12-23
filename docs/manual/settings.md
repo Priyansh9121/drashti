@@ -31,7 +31,7 @@ The buttons are three-dimensional in all 55, and in your own colours. In all but
 
 **Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
 
-The colours of alpha.30 and before are gone. A computer that had one of them opens in the new colour nearest to it, dark if it was dark and light if it was light. Colours of your own are kept.
+The colours of alpha.30 and before are gone. A computer that had one of alpha.29 or alpha.30 opens in the new colour nearest to it, dark if it was dark and light if it was light. One that had a colour from alpha.28 or before, other than Black or White, opens on **Follow the computer**. Colours of your own are kept.
 
 The buttons are three-dimensional in every colour. One goes down when it is pressed, and comes back up when you let go. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** stay in their place.
 

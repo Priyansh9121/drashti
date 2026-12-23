@@ -17,7 +17,7 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
   const views: ScheduledBackupsView[] = [];
   const logs: string[] = [];
   const state = { onAir: false, busy: false, held: false };
-  let searchDamaged = 0;
+  let indexesDamaged = 0;
   const drive = mkdtempSync(join(tmpdir(), 'drashti-sched-'));
   const service = new ScheduledBackups({
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
@@ -50,8 +50,8 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
     log: (level, message) => {
       logs.push(`${level}: ${message}`);
     },
-    searchDamaged: () => {
-      searchDamaged++;
+    indexesDamaged: () => {
+      indexesDamaged++;
       if (state.held) throw new Error('placeholder: the library is held');
     },
     schedule: (ms, run) => {
@@ -83,7 +83,7 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
     ...over,
   });
   return {
-    searchDamaged: () => searchDamaged,
+    indexesDamaged: () => indexesDamaged,
     clock,
     settings,
     workers,
@@ -138,9 +138,9 @@ describe('scheduled backups', () => {
       bytesCopied: 0,
       removed: 0,
       poolRemoved: 0,
-      searchDamaged: true,
+      indexesDamaged: true,
     });
-    expect(t.searchDamaged()).toBe(1);
+    expect(t.indexesDamaged()).toBe(1);
     expect(t.service.view()).toMatchObject({ warning: null, last: { outcome: 'done' } });
   });
 
@@ -158,7 +158,7 @@ describe('scheduled backups', () => {
         bytesCopied: 0,
         removed: 0,
         poolRemoved: 0,
-        searchDamaged: true,
+        indexesDamaged: true,
       }),
     ).toThrow('held');
     expect(t.service.view().state).toBe('idle');

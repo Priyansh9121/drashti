@@ -89,6 +89,13 @@ function markOf(value: unknown, tell: Tell): number {
   return Object.entries(value).reduce((mark, [k, v]) => more(more(mark, known(k).mark), markOf(v, tell)), 11);
 }
 
+/**
+ * What repeats is moved or turned within one round. A graphics card counts with 24 bits: far out, nothing is left of them
+ * for a part of a pixel, and a clock that has stood for days is torn in stripes, or its light hops.
+ */
+const REPEATS = /^(?:matrix|createConicGradient|lineDashOffset)$/u;
+const FAR = 16_384;
+
 /** The arguments a browser throws at. */
 function refused(call: string, args: readonly unknown[]): boolean {
   const below = (i: number) => Number(args[i] ?? 0) < 0;
@@ -115,7 +122,12 @@ function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): v
     tell(`${what} in ${name}`);
   };
   let mark = known(name).mark;
-  for (const arg of args) mark = more(mark, markOf(arg, told));
+  for (const arg of args) {
+    mark = more(mark, markOf(arg, told));
+    for (const n of [arg].flat())
+      if (typeof n === 'number' && Math.abs(n) > FAR && REPEATS.test(name))
+        tell(`${name} as far out as ${String(n)}`);
+  }
   if (refused(name, args)) tell(`${name}(${args.join(', ')})`);
   on.names.push(name);
   on.marks.push(mark);
@@ -338,6 +350,7 @@ const MOMENTS: readonly Moment[] = [
   { name: 'with a label', left: 8_300, look: { label: 'Placeholder ends in' } },
   { name: 'as small as it goes', left: 8_300, look: { size: -3 } },
   { name: 'as large as it goes', left: 8_300, look: { size: 4 } },
+  { name: 'a clock up for two months', at: 60 * 86_400_000 + 12_300, timer: { kind: 'clock' } },
   { name: 'in minutes alone', at: 40, look: { format: 'mss' }, timer: { durationMs: 7_200_000 } },
 ];
 /** A hall, a corner of one, and (some of the moments) a 4:3 hall, one on its side, a wide wall, small pictures. */
@@ -511,6 +524,38 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
     expect(wrong).toEqual([]);
   });
 
+  // Drawn by paint.ts a show that fails is the time alone, and every page draws on: only here is it a failure.
+  it('is drawn as a page draws it, its rendered pictures with it, and nothing it fails at is passed over', async () => {
+    // What it was drawn from is let go a minute later (let-go.ts): no page is there any more.
+    vi.useFakeTimers();
+    vi.resetModules();
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal(
+      'Image',
+      class {
+        src = '';
+        decode = () => Promise.resolve();
+      },
+    );
+    vi.stubGlobal('createImageBitmap', () =>
+      Promise.resolve({ width: 512, height: 512, getContext: () => null, close: () => undefined }),
+    );
+    const { SHOWS } = await import('./shows');
+    const own = vi.spyOn(SHOWS, name);
+    const { drawShow } = await import('./paint');
+    const { loadArt } = await import('./art');
+    await loadArt(name);
+    for (const moment of MOMENTS) {
+      drawShow(fakeCanvas(1920, 1080).context, name, frameOf(moment, 1920, 1080));
+      drawShow(fakeCanvas(499, 281).context, name, standing(frameOf(moment, 499, 281)));
+    }
+    expect(said.mock.calls.map((call) => call.map(String).join(' '))).toEqual([]);
+    // By its own drawing each time, not as the time alone while its pictures are waited for.
+    expect(own).toHaveBeenCalledTimes(2 * MOMENTS.length);
+    said.mockRestore();
+    vi.useRealTimers();
+  });
+
   it('never shows a part of the time before as one digit goes: the noughts of 10:00 not without its 1', async () => {
     const show = (await justOpened())[name];
     const wrong: string[] = [];
@@ -526,4 +571,25 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
       }
     expect(wrong).toEqual([]);
   });
+});
+
+it('the volcano’s sky goes down to the picture’s foot, however high its crater stands: no black strip over the far ridges', async () => {
+  await justOpened();
+  const { laySky } = await import('./volcano-fire');
+  const { stand } = await import('./mountain');
+  for (const [w, h, lip] of [
+    [1920, 1080, 0.55],
+    [1920, 1080, 0.661],
+    [1920, 1080, 0.8],
+    [499, 281, 0.68],
+  ] as const) {
+    const parts: [number, number][] = [];
+    const drawImage = (...[, , , , , , y, , tall]: number[]) => parts.push([y ?? 0, (y ?? 0) + (tall ?? 0)]);
+    laySky({ drawImage } as unknown as CanvasRenderingContext2D, stand(w, h, h * lip), w, 1, 0);
+    const down = parts.reduce((to, [from, end]) => (from <= to ? Math.max(to, end) : to), 0);
+    expect(
+      down,
+      `${String(w)} x ${String(h)}, its crater ${String(lip)} of the way down`,
+    ).toBeGreaterThanOrEqual(h - 0.001);
+  }
 });

@@ -56,7 +56,9 @@
   min-height: var(--room-tool-min, 0px);
 }
 .placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more):focus-visible {
-  outline-color: var(--color-header-ring);
+  /* The approved colours' rail is dark under a bar of metal: the bar's ring was black on it, and with the computer's
+     "Increase contrast" on nothing else gave it a colour (console-look30.css is for the depth look). */
+  outline-color: var(--console-rail-ring, var(--color-header-ring));
   outline-offset: -4px;
 }
 .placed-tools .placed-tool-name {

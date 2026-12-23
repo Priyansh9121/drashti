@@ -85,3 +85,9 @@ export function judged(
 
 /** From which hour of a run of `hours` its line is fitted: past the first twenty minutes, or a third of a short run. */
 export const warmed = (hours: number): number => Math.min(1 / 3, hours / 3);
+
+/** "1234M", "980K", "1.2G" as `top` writes them, in MB. */
+export function topMb(word: string): number {
+  const [, n = '0', unit = 'B'] = /^([\d.]+)([BKMG]?)/u.exec(word) ?? [];
+  return Number(n) * ({ B: 1 / 1024 ** 2, K: 1 / 1024, M: 1, G: 1024 }[unit] ?? 1);
+}

@@ -17,7 +17,8 @@ import { alive } from '../../system/leftovers';
  * before its folder is made, and forgotten once the import has removed it. A start touches PowerPoint's folder only
  * when that record names copies (Drashti stopped in the middle of a PowerPoint import), and then only those, by
  * name, never listing the folder; they go, and the record with them. The temporary folder's work folders are
- * Drashti's own, cleared at every start once the process that made them has ended (alpha.31). Windows has no such folder: PowerPoint there works in Drashti's.
+ * Drashti's own, cleared at every start once the process that made them has ended (alpha.31). Windows has no such
+ * folder: PowerPoint there works in Drashti's.
  *
  * alpha.28 (the owner: "Never open them"): a Mac never hands PowerPoint a copy now; a start still clears the copies an
  * earlier version left there, as its record names them.

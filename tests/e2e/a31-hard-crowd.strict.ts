@@ -4,18 +4,22 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { EngineState } from '../../src/shared/engine/state';
+import { IPC } from '../../src/shared/ipc';
 import { TRANSITION_KINDS } from '../../src/shared/transition-registry';
 import { mulberry32, Model, type Row, type Slide } from './crowd-model31';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import type { OutputGlobals, PageGlobals } from './helpers';
 import {
   holdStill,
+  letTimePass,
   importAndGetIds,
+  killApp,
   launchApp,
   operatorPage,
   operatorReady,
   outputPage,
   outputReady,
+  relaunchApp,
   setUpScreen,
 } from './helpers';
 import { generatedPdf } from './pdf-tools-fixtures';
@@ -48,6 +52,10 @@ interface Crowd {
   looks: { rev: number; look: Look }[];
   /** When each key or click of the burst was made, by the computer's clock. */
   presses: number[];
+  /** Whether a button took the mouse's press: a greyed one takes none. */
+  clicked: boolean;
+  /** Whether Oops had something to put back, at the burst's beginning and after each change since. */
+  canOops: boolean[];
   look: () => Look;
 }
 type CrowdGlobals = PageGlobals & { crowd: Crowd };
@@ -63,6 +71,8 @@ async function listen(win: Page): Promise<void> {
       state: structuredClone(first.state),
       looks: [],
       presses: [],
+      clicked: false,
+      canOops: [],
       look: () => {
         const { layers, live, blackout, wallpaper, next } = crowd.state;
         return {
@@ -87,6 +97,7 @@ async function listen(win: Page): Promise<void> {
         }
       crowd.rev = message.rev;
       crowd.looks.push({ rev: message.rev, look: crowd.look() });
+      crowd.canOops.push(crowd.state.canOops === true);
     });
     const pressed = (event: Event) => {
       if (event instanceof KeyboardEvent && ['Shift', 'Meta', 'Control', 'Alt'].includes(event.key)) return;
@@ -94,8 +105,40 @@ async function listen(win: Page): Promise<void> {
     };
     addEventListener('keydown', pressed, true);
     addEventListener('pointerdown', pressed, true);
+    addEventListener(
+      'click',
+      ({ target, detail }) => {
+        const button = target instanceof Element ? target.closest('button') : null;
+        // The second press of a double-click is not for Put it back, which had just taken Clear all's place.
+        crowd.clicked = button !== null && !(detail > 1 && button.matches('[data-testid$="put-back"]'));
+      },
+      true,
+    );
   });
 }
+
+/**
+ * How many of this computer's presses the main process has answered, and the last revision an answer named: a press still
+ * on its way is no press lost, and no moment is judged before the last of its presses. There is no public way to hear a
+ * handler, so this wraps the one Electron keeps (as quick-ticks.spec.ts does), and says so should it be elsewhere.
+ */
+type AnswerGlobals = typeof globalThis & { crowdAnswers: { count: number; rev: number } };
+const countAnswers = (app: ElectronApplication) =>
+  app.evaluate(({ ipcMain }, channel) => {
+    type Handler = (...args: unknown[]) => Promise<{ rev?: number }>;
+    const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })._invokeHandlers;
+    const run = handlers?.get(channel);
+    if (!handlers || !run) throw new Error('No handler of the presses to listen to');
+    const said = ((globalThis as AnswerGlobals).crowdAnswers = { count: 0, rev: 0 });
+    handlers.set(channel, async (...args: unknown[]) => {
+      const answer = await run(...args);
+      said.count += 1;
+      said.rev = Math.max(said.rev, answer.rev ?? 0);
+      return answer;
+    });
+  }, IPC.engine.command);
+const answered = (app: ElectronApplication) =>
+  app.evaluate(() => ({ ...(globalThis as AnswerGlobals).crowdAnswers }));
 
 /** What the audience sees now, by the hall's own page. */
 const hallShows = (hall: Page) =>
@@ -115,7 +158,7 @@ function orders<T>(list: readonly T[]): T[][] {
     orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [one, ...rest]),
   );
 }
-const copy = (model: Model): Model => Object.assign(new Model(), structuredClone({ ...model }));
+const copy = (model: Model): Model => Object.assign(new Model(), structuredClone(model));
 const lookOf = (model: Model): Look => ({
   slide: model.up.slide?.id ?? null,
   picture: model.up.picture,
@@ -129,6 +172,11 @@ const chain = (looks: Look[]): string =>
     .map(({ slide, picture, cover, row }) => JSON.stringify([slide, picture, cover, row]))
     .filter((look, i, all) => look !== all[i - 1])
     .join(' > ');
+function nth<T>(list: readonly T[], i: number): T {
+  const one = list[i];
+  if (one === undefined) throw new Error(`no ${String(i)}. of ${String(list.length)}`);
+  return one;
+}
 const quantile = (values: number[], of: number) =>
   [...values].sort((a, b) => a - b)[Math.max(0, Math.ceil(values.length * of) - 1)] ?? NaN;
 
@@ -138,6 +186,7 @@ interface Show {
   hall: Page;
   port: number;
   phone: string;
+  tablet: string;
   stage: string;
   playlistId: string;
   model: Model;
@@ -221,14 +270,15 @@ async function sabha(env: Record<string, string> = {}, display = 0): Promise<Sho
   await outputReady(hall);
   const { port } = await networkOn(win);
   const phone = await pairToken(win, port, 'remote', 'Placeholder phone');
+  const tablet = await pairToken(win, port, 'remote', 'Placeholder tablet');
   const stage = await pairToken(win, port, 'stage', 'Placeholder stage page');
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder crowd sabha' }).first().click();
   await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder crowd sabha');
   await listen(win);
-  return { app, win, hall, port, phone, stage, playlistId: made.playlistId, model };
+  return { app, win, hall, port, phone, tablet, stage, playlistId: made.playlistId, model };
 }
 
-/** The first row put up by one click on its first slide, as a volunteer starts. */
+/** The first row's name clicked with nothing up, and Next: it starts from its first slide, as the manual says. */
 async function begin({ win, model }: Show): Promise<void> {
   const row = model.rows[0];
   if (row?.item?.kind !== 'presentation') throw new Error('no first row');
@@ -237,6 +287,7 @@ async function begin({ win, model }: Show): Promise<void> {
     .locator(`[data-item-row="${row.id}"]`)
     .getByTestId('playlist-item')
     .click();
+  await win.getByTestId('show-next').click();
   model.pressRow(row);
   await expect
     .poll(() => win.evaluate(() => (globalThis as CrowdGlobals).crowd.look()), { timeout: 20_000 })
@@ -252,16 +303,19 @@ interface Press {
 test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed ${String(SEED)}): no press lost, none done twice, the hall and Up next right`, async () => {
   test.setTimeout(10 * 60_000 + BURSTS * 1500);
   const show = await sabha();
-  const { app, win, hall, port, phone, stage, playlistId } = show;
+  const { app, win, hall, port, phone, tablet, stage, playlistId } = show;
   let { model } = show;
   try {
     await begin(show);
+    await countAnswers(app);
     const chance = mulberry32(SEED);
     const upTo = (n: number) => Math.floor(chance() * n);
     const places = await win.evaluate(() =>
       Object.fromEntries(
-        ['show-next', 'show-back', 'show-oops', 'blackout-button', 'clear-all-button'].map((id) => {
-          const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+        ['show-next', 'show-back', 'show-oops', 'blackout-button', 'clear-all'].map((id) => {
+          const r = document
+            .querySelector(id === 'clear-all' ? '[data-clear-identity="all"]' : `[data-testid="${id}"]`)
+            ?.getBoundingClientRect();
           return [id, r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null];
         }),
       ),
@@ -274,9 +328,24 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
     const key = (name: string) => () => win.keyboard.press(name);
     const api = (token: string, path: string, body?: unknown) => () =>
       apiCall(port, `/api/v1/trigger/${path}`, { method: 'POST', token, body });
+    /** A slide by its place, for the words of a failure: the second presentation's third is 2.3. */
+    const place = (id: string | null) =>
+      [...model.pres.values()].flatMap((slides, p) =>
+        slides.flatMap((s, i) => (s.id === id ? [`${String(p + 1)}.${String(i + 1)}`] : [])),
+      )[0] ?? id;
+    const short = (looks: Look[]) =>
+      looks
+        .map(
+          (l) =>
+            `${String(place(l.slide))}${l.picture ? ' on a picture' : ''}${l.cover ? ` ${l.cover}` : ''}`,
+        )
+        .filter((l, i, all) => l !== all[i - 1])
+        .join(' > ');
     const late: number[] = [];
+    const story: string[] = [];
     let presses = 0;
     let refused = 0;
+    let idle = 0;
     for (let burst = 1; burst <= BURSTS; burst++) {
       // Now and then the second computer's operator puts up a slide elsewhere, so no night ends at the last page.
       if (chance() < 0.2 || model.step(1) === null) {
@@ -299,6 +368,8 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
         const { crowd } = globalThis as CrowdGlobals;
         crowd.looks = [];
         crowd.presses = [];
+        crowd.clicked = false;
+        crowd.canOops = [crowd.state.canOops === true];
         return { rev: crowd.rev, session: crowd.session, look: crowd.look() };
       });
       expect(before.look, `burst ${String(burst)} begins where the last ended`).toEqual(lookOf(model));
@@ -307,7 +378,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
         { who: 'mouse', what: 'back', does: click('show-back') },
         { who: 'mouse', what: 'oops', does: click('show-oops') },
         { who: 'mouse', what: 'black', does: click('blackout-button') },
-        { who: 'mouse', what: 'clear', does: click('clear-all-button') },
+        { who: 'mouse', what: 'clear', does: click('clear-all') },
       ];
       const keys: Press[] = [
         {
@@ -322,37 +393,61 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       ];
       const { rev, session } = before;
       const all: Press[] = [
-        keys[[0, 0, 0, 0, 1, 1, 2, 3, 4][upTo(9)] ?? 0] as Press,
-        mouse[[0, 0, 0, 1, 1, 2, 2, 3, 4][upTo(9)] ?? 0] as Press,
+        nth(keys, [0, 0, 0, 0, 1, 1, 2, 3, 4][upTo(9)] ?? 0),
+        nth(mouse, [0, 0, 0, 1, 1, 2, 2, 3, 4][upTo(9)] ?? 0),
         { who: 'clicker', what: 'next', does: key('PageDown') },
         ...(chance() < 0.4 ? [{ who: 'clicker', what: 'back', does: key('PageUp') } as Press] : []),
-        chance() < 0.7
-          ? {
-              who: 'phone',
-              what: 'phone next',
-              does: api(phone, 'next', { rev, ...(session === null ? {} : { session }) }),
-            }
-          : { who: 'phone', what: 'phone back', does: api(phone, 'back') },
+        ...[
+          { who: 'phone', token: phone, often: 1 },
+          { who: 'tablet', token: tablet, often: 0.4 },
+        ].flatMap(({ who, token, often }): Press[] => {
+          if (chance() >= often) return [];
+          return chance() < 0.7
+            ? [
+                {
+                  who,
+                  what: 'phone next',
+                  does: api(token, 'next', { rev, ...(session === null ? {} : { session }) }),
+                },
+              ]
+            : [{ who, what: 'phone back', does: api(token, 'back') }];
+        }),
+        // The second computer's operator, in the same moment too.
+        ...(chance() < 0.3
+          ? [
+              {
+                who: 'second computer',
+                what: 'next',
+                does: () =>
+                  win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'next' })),
+              } as Press,
+            ]
+          : []),
         ...(chance() < 0.2 ? [{ who: 'stage page', what: 'stage', does: api(stage, 'next') } as Press] : []),
       ];
       while (all.length > 2 + upTo(4)) all.splice(upTo(all.length), 1);
       // The order they are asked in, by seed; which comes first is the computers' affair.
       const burstOf = orders(all)[upTo(orders(all).length)] ?? all;
+      const asked = (await answered(app)).count;
       const said = `seed ${String(SEED)}, moment ${String(burst)}: ${burstOf.map((p) => `${p.who} ${p.what}`).join(' + ')}`;
       const answers = await Promise.all(burstOf.map((p) => p.does()));
       const own = burstOf.filter((p) => ['keyboard', 'mouse', 'clicker'].includes(p.who)).length;
+      /** The mouse's press on a greyed button: no press at all, and checked below to have been greyed rightly. */
+      const greyed =
+        burstOf.some((p) => p.who === 'mouse') &&
+        !(await win.evaluate(() => (globalThis as CrowdGlobals).crowd.clicked));
+      const taken = (p: Press) => !(greyed && p.who === 'mouse');
       presses += burstOf.length;
 
       const answer = (i: number) => answers[i] as { status: number; json: Record<string, unknown> };
       const stageAt = burstOf.findIndex((p) => p.what === 'stage');
       if (stageAt >= 0) expect(answer(stageAt).status, `${said}: a stage page may not press`).toBe(403);
-      const phoneAt = burstOf.findIndex((p) => p.who === 'phone');
-      const moved =
-        phoneAt >= 0 && answer(phoneAt).status === 200 && answer(phoneAt).json['changed'] === true;
-      if (phoneAt >= 0 && !moved) refused++;
+      const byPhone = (p: Press) => p.what === 'phone next' || p.what === 'phone back';
+      const moved = (i: number) => answer(i).status === 200 && answer(i).json['changed'] === true;
+      refused += burstOf.filter((p, i) => byPhone(p) && !moved(i)).length;
 
       /** What these presses do in one order; null where that order cannot be the one that happened. */
-      const end = (order: number[]): { model: Model; looks: Look[] } | null => {
+      const end = (order: number[], swapped: boolean): { model: Model; looks: Look[] } | null => {
         const m = copy(model);
         const looks = [lookOf(m)];
         let slides = 0;
@@ -360,26 +455,29 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
           const p = burstOf[i];
           if (!p) return null;
           const at = chain([lookOf(m)]);
-          const hallNow = m.up.slide?.id ?? null;
+          if (!taken(p)) continue;
           if (p.what === 'next') m.next();
           else if (p.what === 'back') {
             const to = m.step(-1);
             if (to) m.change(to, 'put');
           } else if (p.what === 'oops') m.takeBack();
           else if (p.what === 'black') m.coverPressed('blackout');
-          else if (p.what === 'clear') m.clearAll();
-          else if (p.who === 'phone') {
+          else if (p.what === 'clear') {
+            // Straight after another's Clear all, Put it back is in its place, once the window has drawn it.
+            if (swapped && p.who === 'mouse' && m.cleared) m.putBack();
+            else m.clearAll();
+          } else if (byPhone(p)) {
             const onDeck = m.at.pres === [...m.pres.keys()][0] && m.up.slide !== null;
-            if (moved) {
+            if (moved(i)) {
               // Its Next is for the slide it saw: never on top of another's (the phones' own rule).
               if (p.what === 'phone next' && slides > 0) return null;
               if (p.what === 'phone next') m.next(true);
-              else m.back(hallNow, true);
+              else m.back(null, true);
               if (chain([lookOf(m)]) === at) return null;
             } else {
               const could = copy(m);
               if (p.what === 'phone next') could.next(true);
-              else could.back(hallNow, true);
+              else could.back(null, true);
               // Turned away only where it had nothing to do, or another had just changed what it was for.
               if (onDeck && slides === 0 && chain([lookOf(could)]) !== at) return null;
             }
@@ -389,14 +487,18 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
         }
         return { model: m, looks };
       };
-      const ends = orders(burstOf.map((_, i) => i)).flatMap((order) => end(order) ?? []);
+      const ends = orders(burstOf.map((_, i) => i)).flatMap((order) =>
+        [false, true].flatMap((swapped) => end(order, swapped) ?? []),
+      );
       const heard = () =>
         win.evaluate(() => {
           const { crowd } = globalThis as CrowdGlobals;
           return {
             looks: crowd.looks.map((l) => l.look),
             look: crowd.look(),
+            rev: crowd.rev,
             presses: crowd.presses,
+            canOops: crowd.canOops,
             revs: crowd.looks.map((l) => l.rev),
           };
         });
@@ -411,14 +513,37 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       await expect
         .poll(
           async () => {
+            const main = await answered(app);
             now = await heard();
-            return right() ? 'one order of these presses' : chain([before.look, ...now.looks]);
+            const here = burstOf.filter(
+              (p) => ['keyboard', 'mouse', 'clicker', 'second computer'].includes(p.who) && taken(p),
+            );
+            if (main.count - asked < here.length)
+              return `${String(main.count - asked)} of ${String(here.length)} presses answered`;
+            if (now.rev < main.rev) return `the window is at ${String(now.rev)} of ${String(main.rev)}`;
+            return right()
+              ? 'one order of these presses'
+              : `${short([before.look, ...now.looks])}, next ${String(place(now.look.next))}; they give ${[...new Set(ends.map((e) => `${short(e.looks)}, next ${String(place(lookOf(e.model).next))}`))].join(' or ')}; before: ${story.slice(-3).join('; ')}`;
           },
           { timeout: 8000, message: said, intervals: [20, 50, 100, 250] },
         )
         .toBe('one order of these presses');
       expect(now.presses.length, `${said}: every key and click reached the window`).toBe(own);
+      if (greyed) {
+        idle += 1;
+        const what = burstOf.find((p) => p.who === 'mouse')?.what;
+        const looks = [before.look, ...now.looks];
+        const dark = looks.some((l) => l.slide === null && l.picture === null);
+        const rightly =
+          what === 'back' || what === 'clear' ? dark : what === 'oops' ? now.canOops.includes(false) : false;
+        expect(rightly, `${said}: the mouse’s press fell on a greyed button, with something to do`).toBe(
+          true,
+        );
+      }
       model = right()?.model ?? model;
+      story.push(
+        `${burstOf.map((p) => `${p.who} ${p.what}`).join(' + ')}: ${short([before.look, ...now.looks])}`,
+      );
 
       // The hall is LIVE's picture.
       const want = lookOf(model);
@@ -437,7 +562,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       expect(await win.getByRole('alert').count(), `${said}: no error said`).toBe(0);
     }
     console.log(
-      `CROWD seed ${String(SEED)}: ${String(BURSTS)} moments, ${String(presses)} presses, ${String(refused)} of a phone's turned away as they should be; first press to the last one's picture, ms: p50 ${quantile(late, 0.5).toFixed(0)}, p95 ${quantile(late, 0.95).toFixed(0)}, most ${Math.max(...late).toFixed(0)}`,
+      `CROWD seed ${String(SEED)}: ${String(BURSTS)} moments, ${String(presses)} presses, ${String(refused)} of a phone's turned away as they should be, ${String(idle)} of the mouse's on a greyed button; first press to the last one's picture, ms: p50 ${quantile(late, 0.5).toFixed(0)}, p95 ${quantile(late, 0.95).toFixed(0)}, most ${Math.max(...late).toFixed(0)}`,
     );
     expect(
       quantile(late, 0.95),
@@ -695,8 +820,19 @@ test('Next during a video’s first frame, a long import, a mode switch, a dialo
       await expect.poll(async () => (await look(win)).row, { message: 'Back to the video' }).toBe(videoRow);
     }
 
-    // The window resized all the while.
+    // A clicker's button or an arrow key held down, its repeats coming about 30 times a second: one press.
     let { ids } = await wordsUp(show, 0);
+    for (const [i, key] of ['PageDown', 'ArrowRight', 'ArrowDown', 'Space', 'PageDown'].entries()) {
+      for (let n = 0; n < 12; n++) {
+        await win.keyboard.down(key);
+        await letTimePass(win, 35, 'a held key repeats about 30 times a second');
+      }
+      await win.keyboard.up(key);
+      await slideIs(win, hall, ids[i + 1] ?? '', `${key} held down is one Next`);
+    }
+
+    // The window resized all the while.
+    ({ ids } = await wordsUp(show, 0));
     const sizes = [
       [1024, 645],
       [1440, 831],
@@ -761,6 +897,7 @@ test('Next during a video’s first frame, a long import, a mode switch, a dialo
       texts,
     );
     let over = false;
+    const isOver = () => over;
     void done.then(() => {
       over = true;
     });
@@ -768,7 +905,7 @@ test('Next during a video’s first frame, a long import, a mode switch, a dialo
     for (let i = 1; i <= 11; i++) {
       await next();
       await slideIs(win, hall, ids[i] ?? '', `Next during an import, time ${String(i)}`);
-      if (!over) during = i;
+      if (!isOver()) during = i;
     }
     await done;
     expect(during, 'the import was still going on').toBeGreaterThan(2);
@@ -812,27 +949,42 @@ test('the next row’s presentation imported anew at the start of a long import:
     const old = await first();
     await expect.poll(async () => (await look(win)).next).toBe(old);
     file('Placeholder again', 'Placeholder new words', 3);
-    const many = Array.from({ length: 150 }, (_, i) =>
-      file(`Placeholder many ${String(i)}`, 'Placeholder', 40),
+    const many = Array.from({ length: 900 }, (_, i) =>
+      file(`Placeholder many ${String(i)}`, `Placeholder ${String(i)}`, 40),
     );
-    let over = false;
+    let over = 0;
+    const from = Date.now();
     const done = win
       .evaluate(
         (files) => (globalThis as PageGlobals).drashti.library.importPaths(files, { onConflict: 'replace' }),
         [again, ...many],
       )
-      .then(() => {
-        over = true;
+      .then((result) => {
+        over = Date.now() - from;
+        return result.ok ? result.run.totals.imported + result.run.totals.replaced : result.message;
       });
     await expect.poll(first, { timeout: 60_000, intervals: [20] }).not.toBe(old);
     const now = await first();
+    const wrote = Date.now() - from;
     await expect
-      .poll(async () => (await look(win)).next, { timeout: 1000, message: 'Up next has the new slide' })
+      .poll(async () => (await look(win)).next, {
+        timeout: 1000,
+        intervals: [20],
+        message: 'Up next has the new slide',
+      })
       .toBe(now);
-    expect(over, 'the import still goes on').toBe(false);
+    const named = Date.now() - from;
+    if (over > 0) expect(await done, 'files the import took').toBe(many.length + 1);
+    expect(
+      over,
+      `the import still goes on (written at ${String(wrote)} ms, named at ${String(named)} ms)`,
+    ).toBe(0);
     await next();
     await slideIs(win, hall, now, 'and Next puts it up');
-    await done;
+    expect(await done, 'files the import took').toBe(many.length + 1);
+    console.log(
+      `CROWD import: written at ${String(wrote)} ms, named at ${String(named)} ms, over at ${String(over)} ms`,
+    );
   } finally {
     await app.close();
   }
@@ -973,6 +1125,38 @@ test(`${String(ACTS)} times the projector is unplugged, plugged in, swapped, cha
   }
 });
 
+test('Clear all double-clicked, as an icon is: the hall stays clear, and one press on Put it back after that brings it back', async () => {
+  const show = await sabha();
+  const { win, hall } = show;
+  try {
+    await begin(show);
+    const { ids } = await wordsUp(show, 2);
+    const slide = ids[2] ?? '';
+    const box = await win.locator('[data-clear-identity="all"]').boundingBox();
+    if (!box) throw new Error('no Clear all');
+    const press = async (nth: number) => {
+      await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await win.mouse.down({ clickCount: nth });
+      await win.mouse.up({ clickCount: nth });
+    };
+    for (const apart of [0, 60, 120, 250, 400]) {
+      await press(1);
+      if (apart > 0) await letTimePass(win, apart, 'the hand between the two presses of a double-click');
+      await press(2);
+      await slideIs(win, hall, null, `${String(apart)} ms apart: clear`);
+      await holdStill(
+        async () => (await look(win)).slide === null,
+        500,
+        `${String(apart)} ms apart: nothing is brought back`,
+      );
+      await win.getByTestId('put-back').click();
+      await slideIs(win, hall, slide, 'Put it back');
+    }
+  } finally {
+    await show.app.close();
+  }
+});
+
 test('Drashti hidden by the Mac (Hide Drashti, or Hide Others in another app): the hall keeps its picture, and Next goes on', async () => {
   test.skip(process.platform !== 'darwin', 'the Mac’s own Hide');
   const show = await sabha(SCREEN_ENV, 1);
@@ -1005,5 +1189,86 @@ test('Drashti hidden by the Mac (Hide Drashti, or Hide Others in another app): t
     await holdStill(async () => (await hallWindows(app))[0] !== true, 1000, 'no window for a display away');
   } finally {
     await app.close();
+  }
+});
+
+test('a verse shown in pieces, Drashti stopped dead: the same words are back in the hall at the next start', async () => {
+  test.setTimeout(240_000);
+  const file = join(mkdtempSync(join(tmpdir(), 'drashti-crowd-book-')), 'placeholder-book.json');
+  const lines = (what: string, many: number, by: string) =>
+    Array.from({ length: many }, (_, i) => `${what} ${String(i + 1)}.`).join(by);
+  writeFileSync(
+    file,
+    JSON.stringify({
+      format: 'drashti-shastra',
+      version: 1,
+      name: 'Placeholder Pieces',
+      abbreviation: 'PP',
+      items: [1, 2, 3].map((n) => ({
+        number: n,
+        text: {
+          sa: lines(`नमूना श्लोकः ${String(n)}`, 14, '\n'),
+          en: lines(`Placeholder sentence ${String(n)}`, 30, ' '),
+        },
+      })),
+    }),
+  );
+  let { app, userData } = await launchApp();
+  /** The words the hall shows, those of the slide that is up. */
+  const words = async () =>
+    (await outputPage(app)).evaluate(
+      () =>
+        document.querySelector('[data-layer="slide"]:not([data-fading="true"]) [data-slide]')?.textContent ??
+        document.querySelector('[data-testid="lower-third"]')?.textContent ??
+        '',
+    );
+  try {
+    let win = await operatorPage(app);
+    await operatorReady(win);
+    await importAndGetIds(win, [file]);
+    await setUpScreen(win);
+    for (const where of ['keyfill', 'audience'] as const) {
+      const id = await win.evaluate(async (where) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const group = (await d.screens.get()).groups.find((g) => g.name === 'Main Hall')?.id ?? '';
+        for (const done of [
+          await d.screens.setGroupRole(group, where),
+          await d.screens.setGroupLanguages(group, where === 'audience' ? ['en'] : null),
+        ])
+          if (!done.ok) throw new Error(done.message);
+        // The second verse, from its first piece on to its third.
+        const presentationId = 'shastra:pp#1-3';
+        for (let slideIndex = 0; slideIndex < 60; slideIndex++) {
+          const went = await d.engine.dispatch({ type: 'goLive', presentationId, slideIndex });
+          if (!went.ok) throw new Error(`no third piece of the second verse: ${went.message}`);
+          const { state } = await d.engine.snapshot();
+          if (state.layers.slide?.slide.id.endsWith('#2.3')) return state.layers.slide.slide.id;
+        }
+        throw new Error('no third piece of the second verse');
+      }, where);
+      await outputReady(await outputPage(app));
+      await expect.poll(words).toMatch(/2 \d/u);
+      await holdStill(async () => (await words()) !== '', 1200, 'saved, and the change of slide over');
+      const before = await words();
+      await killApp(app);
+      ({ app, userData } = await relaunchApp(userData));
+      win = await operatorPage(app);
+      await operatorReady(win);
+      await outputReady(await outputPage(app));
+      await expect
+        .poll(
+          () =>
+            win.evaluate(
+              async () =>
+                (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.slide?.slide.id ??
+                'nothing up',
+            ),
+          { message: `${where}: the piece of the verse that was up` },
+        )
+        .toBe(id);
+      await expect.poll(words, { message: `${where}: the words the hall showed` }).toBe(before);
+    }
+  } finally {
+    await app.close().catch(() => undefined);
   }
 });

@@ -134,6 +134,7 @@ const STYLE = `
   td:nth-child(3) { width: 42mm; color: #333; }
   td:nth-child(4) { width: 26mm; text-align: right; font-variant-numeric: tabular-nums; }
   tr { break-inside: avoid; }
+  h1, h2, td:nth-child(2) { overflow-wrap: anywhere; } /* A long file name pushed the other columns off the page. */
   h1, h2, td { unicode-bidi: plaintext; } /* Hebrew and Arabic names read from the right, where the others stand. */
   h1, h2 { text-align: left; }
   .total { margin: 5mm 0 0; font-weight: 600; }

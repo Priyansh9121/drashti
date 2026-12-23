@@ -27,10 +27,12 @@ import {
 } from './kit';
 
 /*
- * “Elephant’s bath” (alpha.31), for children: a round little elephant in a golden tub that is far too small, with a duck.
- * The water in the tub's window is the time gone. He showers, throws the duck, scrubs the digits, sneezes a bubble; in the
- * last minute the tub is brimful and the duck rides the waves. In the last ten seconds he drinks it all, a gulp a second,
- * rounder and rounder, the duck more and more worried; and at zero it comes out again, all at once, over everything.
+ * “Elephant’s bath” (alpha.31), for children: a round little elephant in a white and blue bath that is far too small, with a
+ * duck. He hangs out over its side, and what of him is in it nobody sees, for steam and foam: this stands in a mandir, and
+ * an elephant sitting upright, with his belly and feet before us, is somebody else there. The water in the bath's window is
+ * the time gone. He showers, throws the duck, scrubs the digits, sneezes a bubble; in the last minute the bath is brimful
+ * and the duck rides the waves. In the last ten seconds he drinks it all, a gulp a second, his cheeks rounder and rounder,
+ * the duck more and more worried; and at zero it comes out again, all at once, over everything.
  */
 
 const PEARL: Metal = ['#ffffff', '#e8f0fb', '#ffffff', '#b4c7e4', '#5f79ab'];
@@ -42,12 +44,16 @@ const UP: Arm = [[0, 0], [0.95, 0.42], [1.95, 0.0], [2.3, -1.35], [1.75, -2.6]];
 const OVER: Arm = [[0, 0], [1.0, 0.4], [1.9, -0.45], [1.75, -1.95], [0.75, -2.45]]; // prettier-ignore
 const HIGH: Arm = [[0, 0], [1.05, 0.42], [2.05, -0.05], [2.45, -1.3], [2.42, -2.5]]; // prettier-ignore
 const DOWN: Arm = [[0, 0], [0.22, 0.85], [0.3, 1.65], [0.1, 2.35], [-0.35, 2.8]]; // prettier-ignore
-const REACH: Arm = [[0, 0], [1.1, 0.55], [2.3, 0.5], [3.3, 0.0], [4.0, -0.75]]; // prettier-ignore
+const REACH: Arm = [[0, 0], [0.9, 0.5], [1.9, 0.4], [2.7, -0.15], [3.25, -0.95]]; // prettier-ignore
 const REACH_UP: Arm = [[0, 0], [1.1, 0.35], [2.2, -0.5], [2.4, -2.0], [2.1, -3.3]]; // prettier-ignore
 const TICKLE: Arm = [[0, 0], [0.45, 0.6], [1.05, 0.62], [1.35, 0.05], [1.0, -0.45]]; // prettier-ignore
 const SNEEZE: Arm = [[0, 0], [1.0, 0.4], [2.0, 0.35], [2.85, 0.0], [3.45, -0.5]]; // prettier-ignore
 const DRINK: Arm = [[0, 0], [0.1, 0.95], [0.22, 1.85], [0.16, 2.75], [0.0, 3.5]]; // prettier-ignore
 const BLAST: Arm = [[0, 0], [0.75, 0.42], [1.4, -0.35], [1.35, -1.6], [0.95, -2.75]]; // prettier-ignore
+/** How he hangs out over the bath's side, towards the numbers: how far his head goes with it, and turns. */
+const OUT = { x: 0.95, y: 0.16, turn: 0.17 };
+/** With hours to show he is this much smaller, and the numbers so much wider. */
+const SMALL = 0.52;
 const toward = (a: Arm, b: Arm, p: number): Arm =>
   a.map((q, i) => [mix(q[0], b[i]?.[0] ?? 0, p), mix(q[1], b[i]?.[1] ?? 0, p)] as const) as unknown as Arm;
 /** 0, up to 1 from `a`, and down again by `b` (ms). */
@@ -91,7 +97,6 @@ interface Act {
   beard: number;
   /** Ms since the foam landed on his head, or null. */
   lather: number | null;
-  feet: Point;
   shake: number;
   /** How far the digit `i` is pushed about, in its own height. */
   push: (i: number) => Point;
@@ -156,7 +161,6 @@ function idle(f: ShowFrame, level: number): Act {
     foam: 0,
     beard: 0,
     lather: null,
-    feet: [0.08 * Math.sin(t / 520), 0.08 * Math.sin(t / 520 + 1.4)],
     shake: 0,
     push: () => [0, 0],
   };
@@ -387,14 +391,15 @@ function drinking(act: Act, f: ShowFrame, n: number): Act {
   act.shake = tremble;
   act.tub = {
     hop: 0.05 * pop + 0.32 * fly,
-    lean: n === 4 ? 0.05 * bow(between(p, 0.35, 0.95)) : 0,
+    // Eight: it rocks on its feet, with all that sucking.
+    lean: n === 4 ? 0.05 * bow(between(p, 0.35, 0.95)) : n === 8 ? 0.045 * Math.sin(p * 19) * bow(p) : 0,
     wide: 1 + 0.035 * fill + 0.02 * pop,
   };
   act.face = {
     ...act.face,
     fill,
     x: 0,
-    y: 0.1 * pull - 0.55 * fill - 0.1 * pop - 0.42 * hic,
+    y: 0.1 * pull - 0.4 * fill - 0.1 * pop - 0.42 * hic,
     turn: n === 4 ? 0.06 * bow(between(p, 0.35, 0.95)) : act.face.turn * 0.4,
     tall: 1 - 0.05 * pull + 0.05 * pop + 0.09 * hic,
     ears: [0.12 * fill + 0.2 * pop + flap + 0.4 * hic, -0.12 * fill - 0.2 * pop - flap - 0.4 * hic],
@@ -415,8 +420,6 @@ function drinking(act: Act, f: ShowFrame, n: number): Act {
     kind: n >= 9 ? 'duckCalm' : 'duckWorried',
     umbrella: open,
   };
-  const kick = n === 8 || n === 4 ? Math.sin(p * 26) * 0.3 * bow(p) : 0;
-  act.feet = [0.12 * pop + kick, -0.12 * pop - kick];
   return act;
 }
 
@@ -461,7 +464,7 @@ function finale(act: Act, q: number): Act {
     ...still,
     fill,
     x: still.x * idles + 0.05 * rattle,
-    y: mix(-0.55 * (1 - empty), still.y, idles) + 0.3 * bow(between(q, 0, 110)) + 0.16 * plop,
+    y: mix(-0.4 * (1 - empty), still.y, idles) + 0.3 * bow(between(q, 0, 110)) + 0.16 * plop,
     turn: still.turn * idles + 0.03 * rattle,
     tall: 1 - 0.12 * bow(between(q, 0, 110)) - 0.07 * plop + 0.04 * blow,
     ears: [
@@ -487,7 +490,6 @@ function finale(act: Act, q: number): Act {
     kind: q < 1700 ? 'duckWorried' : 'duckGlad',
     umbrella: 1 - smooth(between(q, 2480, 2660)),
   };
-  act.feet = q < 2300 ? [0.2 * Math.sin(q / 70) * blow, 0.2 * Math.sin(q / 70 + 2) * blow] : act.feet;
   act.shake = 0;
   return act;
 }
@@ -522,8 +524,7 @@ function acting(f: ShowFrame, over: boolean): Act {
   return joke(act, ROUND[Math.floor(t / CYCLE) % ROUND.length] ?? 'none', c, f, over);
 }
 
-/** Where he sits and where the numbers stand: side by side, or one over the other on a tall screen. */
-/** `over`: on a tall screen the numbers stand over him, not beside him. */
+/** Where he is and where the numbers stand: side by side, or, on a tall screen, the numbers `over` him. */
 function layout(f: ShowFrame): {
   x: number;
   floor: number;
@@ -533,39 +534,47 @@ function layout(f: ShowFrame): {
   over: boolean;
 } {
   const { w, h, numbers: box } = f;
-  const high = labelled(f) ? 0.78 : 0.9;
+  const under = labelled(f);
+  const high = under ? 0.68 : 0.9;
+  const hours = f.text.split(':').length > 2;
+  // The hour gone, the numbers grow at once with their change, and he after them.
+  const gone = f.left === null ? 1 : 1 - smooth(between(f.left, 3_598_100, 3_599_000));
+  const own = hours ? SMALL : mix(SMALL, 1, f.left !== null && f.left > 3_600_000 ? 1 : gone);
   if (w / h > 1.12) {
-    const u = Math.min((w * mix(0.47, 0.425, unit((w / h - 1.3) / 0.35))) / 8, (h * high) / 9);
+    const most = Math.min((w * mix(0.445, 0.405, unit((w / h - 1.3) / 0.35))) / 8, (h * high) / 9);
+    const u = most * own;
     const x = w * 0.018 + 3.95 * u;
-    const from = x + 4.45 * u;
+    const from = w * 0.018 + 9.1 * most * (hours ? SMALL : 1);
     const middle = box.y + box.h / 2;
-    const tall = Math.min(h * 0.62, box.h * 1.4);
+    const tall = under ? Math.min(h * 0.62, h * 0.93 - box.y) : Math.min(h * 0.62, box.h * 1.4);
     return {
       x,
-      floor: h * 0.955,
+      floor: h * mix(0.86, 0.955, (own - SMALL) / (1 - SMALL)),
       u,
       numbers: { x: from, y: box.y, w: w * 0.965 - from, h: box.h },
       great: {
-        x: from + 0.25 * u,
-        y: Math.min(middle - tall / 2, h * 0.93 - tall),
-        w: w * 0.975 - from - 0.25 * u,
+        x: from,
+        // Never into the label.
+        y: Math.max(under ? box.y : 0, Math.min(middle - tall / 2, h * 0.93 - tall)),
+        w: w * 0.975 - from,
         h: tall,
       },
       over: false,
     };
   }
-  const u = Math.min((w * 0.92) / 8, (h * 0.5) / 9);
+  // Under a label he gives the numbers room.
+  const u = Math.min((w * 0.95) / 9, (h * (under ? 0.33 : 0.5)) / 9);
   const floor = h * 0.965;
   const top = floor - 9.1 * u;
-  const y = Math.max(box.y - h * 0.04, h * 0.14);
+  const y = under ? box.y : Math.max(box.y - h * 0.04, h * 0.14);
   const numbers = { x: box.x, y, w: box.w, h: top - y };
   // The last ten make room for the duck's umbrella.
   return {
-    x: w / 2,
+    x: w / 2 - 0.5 * u,
     floor,
     u,
     numbers,
-    great: { ...numbers, y: h * 0.07, h: floor - 10.4 * u - h * 0.07 },
+    great: { ...numbers, y: under ? box.y : h * 0.07, h: floor - 10.4 * u - (under ? box.y : h * 0.07) },
     over: true,
   };
 }
@@ -603,7 +612,9 @@ function digits(
     const [cell] = [cells({ ...f, text: String(n), was: '' }, great)];
     const size = p < 260 ? mix(1.32, 1, land(p / 260)) : 1 + 0.03 * bow(between(p, 380, 760));
     // Each gulp pulls at it.
-    const drop = -0.03 * great.h * bow(between(p, 380, 760));
+    const drop =
+      -0.03 * great.h * bow(between(p, 380, 760)) +
+      (labelled(f) ? 0.5 * Math.max(0, size - 0.94) * great.h : 0);
     const pull = -0.035 * great.h * bow(between(p, 40, 420));
     glow(
       ctx,
@@ -626,17 +637,16 @@ function digits(
     ctx.globalAlpha = 1;
     return;
   }
-  const from = f.past === null ? 1 : smooth(between(f.past, 60, 240));
   const all = cells(f, at);
   const first = all[0];
-  if (first) glow(ctx, '#4c86ff', at.x + at.w / 2, first.y + first.h / 2, at.w * 0.62, 0.13 * from);
+  if (first) glow(ctx, '#4c86ff', at.x + at.w / 2, first.y + first.h / 2, at.w * 0.62, 0.13);
   const rubbed = over ? all.length - 1 : 0;
   for (const [i, still] of all.entries()) {
     const [px, py] = act.push(i);
     const [dx, dy] = i === rubbed ? [px + act.rub[0], py + act.rub[1]] : [px, py];
     const cell = { ...still, x: still.x + dx * still.h, y: still.y + dy * still.h };
     const p = cell.changed && f.past === null ? unit(f.since / 300) : 1;
-    ctx.globalAlpha = from * smooth(unit(p * 3));
+    ctx.globalAlpha = smooth(unit(p * 3));
     if (p < 1) {
       lay(ctx, make(cell), { ...cell, y: cell.y - cell.h * 0.16 * (1 - land(p)) }, mix(0.84, 1, land(p)));
       if (cell.was !== '' && p < 0.32) {
@@ -704,7 +714,15 @@ export const elephant: DrawShow = (ctx, f) => {
   ctx.save();
   ctx.translate(at, floor);
   ctx.scale(size, size);
-  const { tub: how, face: head } = act;
+  const { tub: how } = act;
+  // He hangs out over the side; to drink it, a little less.
+  const out = (1 - 0.15 * back) * (over ? 0.6 : 1);
+  const head = {
+    ...act.face,
+    x: act.face.x + OUT.x * out,
+    y: act.face.y + OUT.y * out,
+    turn: act.face.turn + OUT.turn * out,
+  };
   // The tub stands or jumps, and he with it, a little after.
   const whole = () => {
     ctx.translate(act.shake, -how.hop);
@@ -716,7 +734,7 @@ export const elephant: DrawShow = (ctx, f) => {
   // White and blue whatever colour is chosen: in orange or yellow it would be a golden seat.
   part(ctx, 'tubBack', 0, 0, 0, how.wide, 1);
   brim(ctx, act.level, act.wave, t);
-  torso(ctx, head.fill, 0.012 * Math.sin(t / 900));
+  torso(ctx, out, 0.012 * Math.sin(t / 900));
   face(ctx, head);
   if (act.beard > 0) {
     // Out of the sneeze, foam on his chin.
@@ -752,11 +770,8 @@ export const elephant: DrawShow = (ctx, f) => {
     }
     return trunk(ctx, points, act.gulps, act.fat);
   };
-  // His hind feet stand in the water, behind the glass.
-  part(ctx, 'footL', 0, 0, 0.6 * act.feet[0]);
-  part(ctx, 'footR', 0, 0, 0.6 * act.feet[1]);
   let tip = act.inside ? reachOut() : null;
-  inWindow(ctx, act.level, t, act.wave);
+  inWindow(ctx, act.level, t, act.wave, head.mouth === 'wide');
   part(ctx, 'tubFront', 0, 0, 0, how.wide, 1);
   const ride = act.duck.at !== null && act.duck.at[1] !== 0 && !act.inside && act.wave > 0.06;
   // The foam on the floor climbs, in front of the tub's feet.
@@ -774,9 +789,16 @@ export const elephant: DrawShow = (ctx, f) => {
     );
     ctx.globalAlpha = 1;
   }
-  suds(ctx, act.foam, t);
-  part(ctx, 'pawL', 0, 0.02 * Math.sin(t / 700), 0.02 * Math.sin(t / 650));
-  part(ctx, 'pawR', 0, 0.02 * Math.sin(t / 700 + 1), act.brush > 0 ? 0.12 : 0.02 * Math.sin(t / 650 + 2));
+  suds(ctx, Math.max(0.5, act.foam), t);
+  // Both his paws on the side he hangs out of.
+  part(ctx, 'pawL', 1.6 * out, 0.03 + 0.02 * Math.sin(t / 700), 0.02 * Math.sin(t / 650));
+  part(
+    ctx,
+    'pawR',
+    0.85 * out,
+    -0.05 * out + 0.02 * Math.sin(t / 700 + 1),
+    act.brush > 0 ? 0.12 : 0.02 * Math.sin(t / 650 + 2),
+  );
   tip ??= reachOut();
   const crown = onHead(head, MARKS.crown[0], MARKS.crown[1]);
   const top: Point = [crown[0], crown[1] - 0.05];

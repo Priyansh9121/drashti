@@ -1,5 +1,7 @@
-import { rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { diskFreeBytes } from './disk-free';
+import { errorCode } from './plain-errors';
 
 /*
  * Why Drashti could not open its library at start, and what to do, in words (Sessions 31–36, AI-3): never
@@ -18,6 +20,8 @@ export function libraryEmptied(file: string): boolean {
   const size = (path: string) => statSync(path, { throwIfNoEntry: false })?.size;
   try {
     const bytes = size(file);
+    // Gone after a restore, with nothing to put back: never a new one in its place without a word.
+    if (bytes === undefined && size(join(dirname(file), 'library-from-before.json'))) return true;
     if (bytes !== 0 && (bytes !== undefined || !size(`${file}-wal`))) return false;
     return size(join(dirname(file), 'live-state.json')) !== undefined;
   } catch {
@@ -26,14 +30,35 @@ export function libraryEmptied(file: string): boolean {
   }
 }
 
+/**
+ * A library that was read-only once leaves journals beside it that are read-only too, which SQLite never makes writable
+ * again: made writable itself (the admin's part), it still could not be opened (alpha.31).
+ */
+export function journalsWritable(file: string): void {
+  const may = (path: string) => {
+    try {
+      accessSync(path, constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const journal of [`${file}-wal`, `${file}-shm`, `${file}-journal`]) {
+    const found = statSync(journal, { throwIfNoEntry: false });
+    if (!found || may(journal) || !may(file)) continue;
+    try {
+      chmodSync(journal, found.mode | 0o200);
+    } catch {
+      // Another user's: opening the library says so.
+    }
+  }
+}
+
 const GUIDE = 'the admin’s guide, section 5, “When the library cannot be opened”';
 
 /** SQLite's own code without its longer end: SQLITE_CORRUPT_INDEX is SQLITE_CORRUPT. */
 const codeOf = (error: unknown): string | null => {
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-      ? error.code
-      : null;
+  const code = errorCode(error);
   return code === null ? null : (/^SQLITE_[A-Z]+/u.exec(code)?.[0] ?? code);
 };
 
@@ -44,17 +69,23 @@ export const isLibraryProblem = (error: unknown): boolean =>
 /**
  * As little room as this is a full drive (bytes). A Mac still says about 5 MB are free when it takes nothing more, and
  * SQLite then says a read or a write went wrong (SQLITE_IOERR_SHMSIZE), or that it cannot open the file: never that the
- * drive is full. An hour before a sabha that sent the admin to put a backup back over a library that was whole.
+ * drive is full. Its words would have a backup put back over a library that is whole.
  */
 const NO_ROOM = 50_000_000;
 function noRoom(file: string): boolean {
   try {
-    const drive = statfsSync(dirname(file));
-    return drive.bavail * drive.bsize < NO_ROOM;
+    return diskFreeBytes(dirname(file)) < NO_ROOM;
   } catch {
     return false;
   }
 }
+
+/** This computer's doing (no room, another program, no permission): the library itself may be whole. */
+export const isComputersProblem = (error: unknown, file: string): boolean =>
+  /^(?:SQLITE_(?:FULL|BUSY|LOCKED|READONLY|PERM|CANTOPEN|AUTH)|ENOSPC|EDQUOT|EBUSY|EACCES|EPERM|EROFS|EMFILE|ENFILE)$/u.test(
+    codeOf(error) ?? '',
+  ) ||
+  (codeOf(error) === 'SQLITE_IOERR' && noRoom(file));
 
 /** What a library that will not open means, and what to do next. `file`: the library, for the room on its drive. */
 export function libraryProblem(error: unknown, file?: string): string {

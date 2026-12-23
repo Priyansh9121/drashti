@@ -17,7 +17,7 @@ import { liveVideoLink } from '../live-video';
 import { pipName } from '../../render/pip';
 import { Scene } from '../../render/Scene';
 import { textLang } from '../../render/lang';
-import { useNow } from '../../render/useNow';
+import { useTimeOfDay } from '../../render/useNow';
 import { groupLookIn, type LiveGroupLook } from '../../../../shared/looks';
 import {
   SCREEN_SWITCHES,
@@ -397,7 +397,7 @@ function NextLine({ state }: { state: EngineState | null }) {
  * running timer, beside the notes, in figures that do not jump (Sessions 31–36, SLD-6).
  */
 function ClockAndTimer({ state }: { state: EngineState | null }) {
-  const now = useNow();
+  const now = useTimeOfDay();
   const clock = useContext(ClockStyleContext);
   const timer = state?.timers.find((t) => t.kind !== 'clock' && isRunning(t)) ?? null;
   return (

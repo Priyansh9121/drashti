@@ -4,6 +4,7 @@ import {
   between,
   chance,
   glow,
+  labelled,
   lastSecond,
   light,
   type Metal,
@@ -60,16 +61,18 @@ function place(f: ShowFrame): {
       site: { x, base: 0.885 * h, long },
       time: { x: from, w: x - 0.265 * long - from, y: n.y, h: n.h },
       horizon: 0.835 * h,
-      large: [n.y - 0.14 * n.h, n.y + 1.03 * n.h],
+      // Never up into a label: it may have two lines.
+      large: [labelled(f) ? n.y : n.y - 0.14 * n.h, n.y + 1.03 * n.h],
       back: 1400,
     };
   }
   const long = Math.round(Math.min(0.42 * h, 0.8 * w));
+  const over = labelled(f) ? 0.26 * h : 0;
   return {
     site: { x: 0.46 * w, base: 0.915 * h, long },
-    time: { x: n.x, w: n.w, y: 0.285 * h - n.h / 2, h: n.h },
+    time: { x: n.x, w: n.w, y: Math.max(over, 0.285 * h - n.h / 2), h: n.h },
     horizon: 0.875 * h,
-    large: [0.07 * h, 0.455 * h],
+    large: [Math.max(over, 0.07 * h), 0.455 * h],
     // Its way goes through where the time stands.
     back: 2300,
   };

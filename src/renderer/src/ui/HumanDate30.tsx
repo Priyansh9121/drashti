@@ -1,4 +1,4 @@
-import { useNow } from '../render/useNow';
+import { useTimeOfDay } from '../render/useNow';
 import { humanDate30, type DateValue30 } from './human-date30';
 export function HumanDate30({
   value,
@@ -9,7 +9,7 @@ export function HumanDate30({
   now?: Date | number;
   showTime?: boolean;
 }) {
-  const clock = useNow(60000),
+  const clock = useTimeOfDay(60000),
     date = humanDate30(value, now ?? clock);
   if (!date.label) return null;
   const d = new Date(date.iso),

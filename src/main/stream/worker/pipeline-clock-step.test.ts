@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe('the clock set to another time while the stream has no sound from its page', () => {
-  it.each([HOUR, -HOUR, 24 * HOUR, -24 * HOUR, 3653 * 24 * HOUR, -3653 * 24 * HOUR])(
+  it.each([1500, 5000, 9000, -9000, HOUR, -HOUR, 24 * HOUR, -24 * HOUR, 3653 * 24 * HOUR, -3653 * 24 * HOUR])(
     'by %d ms: silence goes on at the pace of the sound, neither all of that time at once nor none',
     async (by) => {
       vi.useFakeTimers({

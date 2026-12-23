@@ -23,6 +23,8 @@ export interface EngineSnapshotMessage {
    * takes a snapshot from a new run whatever its revision.
    */
   session?: string;
+  /** See EnginePatchMessage. */
+  clockSet?: number;
 }
 
 export interface EnginePatchMessage {
@@ -33,6 +35,12 @@ export interface EnginePatchMessage {
   rev: number;
   ops: PatchOp[];
   sentAt: number;
+  /**
+   * How far (ms) this computer's clock has been set in all since this run of the engine began (alpha.31), every moment
+   * in the state moved with it: said with every message once it has. A page takes it off again (moments.ts, PageTime);
+   * one that does not know it draws the moved moments, as before.
+   */
+  clockSet?: number;
 }
 
 export type EngineMessage = EngineSnapshotMessage | EnginePatchMessage;

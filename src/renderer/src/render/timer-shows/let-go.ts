@@ -1,6 +1,6 @@
 import type { TimerShow } from '../../../../shared/timer-look';
 import { engineNow } from '../clock';
-import { sinceChange } from './ahead';
+import { QUIET_MS, sinceChange } from './ahead';
 import { holdArt, letGoArt } from './art';
 import { letGoDrawings } from './store';
 
@@ -17,8 +17,7 @@ const STEP_PIXELS = 4e6;
 const STEP_MS = 60;
 /** How soon a page that was not at rest, or has some in their minute, is looked at again. */
 const AGAIN_MS = 5000;
-/** As ShowsAhead.tsx waits: what has just come moves for this long at the most. A video may play: nothing is drawn. */
-const QUIET_MS = 3000;
+/** What moves; a video may play, as nothing is drawn here. */
 const MOVES = '[data-transition], canvas[data-timer-show]';
 
 /** When each show that has drawn anything here was last drawn, in how many places it is up, and those made ready. */

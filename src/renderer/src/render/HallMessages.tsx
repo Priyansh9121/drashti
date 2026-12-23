@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import type { CalendarDay } from '../../../shared/calendar';
-import { festivalsLine, samvatLine } from '../../../shared/calendar';
+import { samvatText } from '../../../shared/calendar';
 import type { MessageItem } from '../../../shared/engine/state';
 import {
   animationFrame,
@@ -50,12 +50,6 @@ interface Piece {
   unit: number | null;
 }
 
-function samvat(calendar: CalendarDay | null, lang: 'gu' | 'en'): string {
-  if (!calendar) return '';
-  const festivals = festivalsLine(calendar, lang);
-  return festivals ? `${samvatLine(calendar, lang)} · ${festivals}` : samvatLine(calendar, lang);
-}
-
 /** The message's words, live timers and today's Samvat date, cut into what its animation moves. */
 function piecesOf(
   message: MessageItem,
@@ -79,7 +73,7 @@ function piecesOf(
         <TimerText key={`t${String(i)}`} timer={timers.find((t) => t.id === part.timerId)} />
       ) : (
         <span key={`s${String(i)}`} lang={part.lang} data-samvat={part.lang}>
-          {samvat(calendar, part.lang)}
+          {samvatText(calendar, part.lang)}
         </span>
       );
     pieces.push({ node, unit: a.unit === 'box' ? null : units++ });

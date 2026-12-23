@@ -23,6 +23,7 @@ import { ClockStyleContext } from './clock-style';
 import { type ClockStyle, formatClock } from '../../../shared/format';
 import { stageMessageColors, stageMessageData } from './StageMessageBanner';
 import { STAGE_SIZE_FACTOR } from '../../../shared/stage-message';
+import { wallAhead } from '../../../shared/wall-clock';
 import {
   atMessageFit,
   messageAlign,
@@ -424,7 +425,7 @@ export function StageLayoutCanvas({
   // Main's way of writing the time (Sessions 31–36, I18N-8): given, or the page's.
   const pageStyle = useContext(ClockStyleContext);
   const style = clockStyle ?? pageStyle;
-  const clock = formatClock(now, style);
+  const clock = formatClock(now + wallAhead(), style);
   // A box showing a slide's words draws them in their own fonts (StageText), which may be one of the Lower Thirds
   // studio's: fitted again at those faces too. Every other box's words are in the bundled fonts (R03).
   const current = state.layers.slide?.slide;

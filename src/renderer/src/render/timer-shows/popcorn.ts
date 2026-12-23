@@ -31,8 +31,8 @@ import heap from './pictures/popcorn/heap.webp';
 import pot from './pictures/popcorn/pot.webp';
 
 /*
- * Popcorn, for children (alpha.31): corn kernels take a pot on the fire for a bath. It grows hotter, the lid hops and is
- * slapped down again, and now and then one pops and cannot believe how fluffy it is. Each of the last ten seconds one
+ * Popcorn, for children (alpha.31): corn kernels sit in a warm pot as in a bath and can hardly wait to fly. The lid
+ * hops and is slapped down again, and now and then one pops and cannot believe how fluffy it is. Each of the last ten seconds one
  * flies out with a trick of its own; at zero the lid goes, and all pop but one, who has slept through everything. The
  * pictures are our own (Blender); here they are moved.
  */
@@ -42,15 +42,15 @@ type Ctx = CanvasRenderingContext2D;
 
 // ---- the characters --------------------------------------------------------------------------------
 
-/** The kernels' poses and the popped ones', as they stand in their sheets, from the upper left. */
+/** The kernels' poses and the popped ones', as they stand in their sheets, six in a row, from the upper left. */
 const CORN = [
   'smile',
   'blink',
   'talk',
   'laugh',
   'sun',
-  'sweat',
-  'fan',
+  'ready',
+  'wings',
   'sleep',
   'look',
   'puff',
@@ -72,7 +72,6 @@ const FLUFFY = [
   'glad',
 ] as const;
 type Pose = (typeof CORN)[number] | (typeof FLUFFY)[number];
-const isCorn = (pose: Pose): boolean => (CORN as readonly string[]).includes(pose);
 /** Where the soles are in a pose's square, from its top. */
 const SOLES = 0.93;
 
@@ -80,11 +79,11 @@ const SOLES = 0.93;
 function posed(pose: Pose, size: number): HTMLCanvasElement {
   const s = Math.max(8, Math.round(size));
   return picture(`popcorn|${pose}|${String(s)}`, s, s, (c) => {
-    const own = isCorn(pose);
-    const [from, side, across] = own ? [ART.corn, 260, 6] : [ART.fluffy, 360, 6];
-    const i = (own ? (CORN as readonly string[]) : (FLUFFY as readonly string[])).indexOf(pose);
+    const own = (CORN as readonly string[]).includes(pose);
+    const [from, side] = own ? [ART.corn, 260] : [ART.fluffy, 360];
+    const i = ((own ? CORN : FLUFFY) as readonly string[]).indexOf(pose);
     c.imageSmoothingQuality = 'high';
-    c.drawImage(from, (i % across) * side, Math.floor(i / across) * side, side, side, 0, 0, s, s);
+    c.drawImage(from, (i % 6) * side, Math.floor(i / 6) * side, side, side, 0, 0, s, s);
   });
 }
 interface How {
@@ -150,6 +149,15 @@ interface Place {
   /** The floor's line, and a length of the pot's own: it is about four wide and as high. */
   floor: number;
   u: number;
+  /** The same length at the size its pictures are made: another one only while it grows or shrinks. */
+  made: number;
+  /** The pot's own length without the hours: the light in the room is made to it. */
+  full: number;
+  /** How high the lid may go, as a share: lower where a label or a long time stands over it. */
+  lift: number;
+  /** Whether the hours show, and how far the change to or from them has come, 0 to 1. */
+  long: boolean;
+  come: number;
   /** The pot's middle, and the line its bottom stands on. */
   x: number;
   y: number;
@@ -162,43 +170,66 @@ interface Place {
   sleeper: number;
   row: (i: number) => number;
 }
+/** Whether the hours show: "1:05:00" is wide, and the pot makes room for it. */
+const hours = (text: string): boolean => Array.from(text).length > 5;
 function placed(f: ShowFrame): Place {
   const { w, h, numbers: n } = f;
-  const top = labelled(f) ? h * 0.17 : h * 0.07;
+  // A label may take two lines, down to where the numbers' own place begins: no number stands higher than that.
+  const under = labelled(f);
+  const top = under ? n.y : h * 0.07;
+  const long = hours(f.text);
+  const come = f.was === '' || hours(f.was) === long ? 1 : settle(unit(f.since / 700));
   if (h > w * 1.05) {
     // They stand before the fire here, all across, the sleeper at the right.
-    const u = Math.min(w * 0.215, h * 0.112);
-    const size = u * 0.86;
+    const u = Math.min(w * 0.215, h * (under ? 0.085 : 0.112));
+    const size = Math.min(w * 0.185, h * 0.0963);
     const floor = h * 0.965;
     const bottom = floor - 0.74 * u - 0.62 * size;
     const low = bottom - 3.25 * u;
+    const from = under ? 0.06 : 0.22;
     return {
       floor,
       u,
+      made: u,
+      full: u,
+      lift: under ? 0.5 : 1,
+      long,
+      come,
       x: w * 0.5,
       y: bottom,
-      time: { x: w * 0.05, y: top + (low - top) * 0.22, w: w * 0.9, h: (low - top) * 0.62 },
+      time: { x: w * 0.05, y: top + (low - top) * from, w: w * 0.9, h: (low - top) * (0.84 - from) },
       alone: { x: w * 0.05, y: top, w: w * 0.9, h: (low - top) * 0.92 },
       size,
       sleeper: w * 0.89,
       row: (i) => w * (0.085 + 0.093 * i),
     };
   }
-  const u = Math.min(h * 0.195, w * 0.103);
   const floor = h * 0.955;
-  const under = h * 0.775;
-  const y = Math.min(n.y, h * 0.5);
+  const wide = Math.min(h * 0.195, w * 0.103);
+  // With the hours the time stands right across, and the pot under it, small.
+  const small = Math.min(wide, h * (under ? 0.086 : 0.114));
+  const made = long ? small : wide;
+  const u = mix(long ? wide : small, made, come);
+  const low = h * 0.775;
+  const y = under ? n.y : Math.min(n.y, h * 0.5);
+  const beside = { x: w * 0.03, w: w - 4.15 * wide - w * 0.055 };
   return {
     floor,
     u,
-    x: w - 2.03 * u - w * 0.014,
+    made,
+    full: wide,
+    lift: under || long ? 0.5 : 1,
+    long,
+    come,
+    x: w - 2.03 * wide - w * 0.014,
     y: floor - 0.74 * u,
-    time: { x: w * 0.03, y, w: w - 4.15 * u - w * 0.055, h: Math.min(n.h, under - y) },
-    // Under a label it stands more to the side: those who climb on it must not hide the words.
-    alone: { x: w * 0.03, y: top, w: labelled(f) ? w * 0.4 : w - 4.15 * u - w * 0.055, h: under - top },
+    time: long
+      ? { x: w * 0.03, y: top, w: w * 0.94, h: floor - 3.5 * small - top }
+      : { ...beside, y, h: Math.min(n.h, low - y) },
+    alone: { ...beside, y: top, h: low - top },
     size: Math.min(h * 0.2, w * 0.1125),
-    sleeper: w - 4.42 * u,
-    row: (i) => mix(w * 0.056, w - 5.12 * u, i / 7),
+    sleeper: w - 4.42 * wide,
+    row: (i) => mix(w * 0.056, w - 5.12 * wide, i / 7),
   };
 }
 
@@ -220,20 +251,23 @@ function layer(name: 'back' | 'front' | 'lid', u: number): HTMLCanvasElement {
   });
 }
 function drawLayer(ctx: Ctx, name: 'back' | 'front', p: Place): void {
-  const made = layer(name, p.u);
-  ctx.drawImage(made, Math.round(p.x - made.width / 2), Math.round(p.y - 0.84 * p.u - made.height / 2));
+  const made = layer(name, p.made);
+  const k = p.u / p.made;
+  const [w, h] = [made.width * k, made.height * k];
+  ctx.drawImage(made, Math.round(p.x - w / 2), Math.round(p.y - 0.84 * p.u - h / 2), w, h);
 }
 function drawLid(ctx: Ctx, p: Place, lid: Lid): void {
-  const made = layer('lid', p.u);
+  const made = layer('lid', p.made);
   ctx.save();
   // It turns about its middle, low down.
   ctx.translate(p.x + (lid.x ?? 0) * p.u, p.y - (2.05 + lid.up) * p.u);
   ctx.rotate(lid.turn);
+  ctx.scale(p.u / p.made, p.u / p.made);
   ctx.drawImage(made, -made.width / 2, -made.height * 0.703);
   ctx.restore();
 }
 
-/** One of the flames, its foot at `x`, `y`: it stretches, leans and shrinks, never twice the same. */
+/** One of the little flames, its foot at `x`, `y`: it stretches, leans and shrinks, never twice the same. */
 function flame(ctx: Ctx, i: number, x: number, y: number, tall: number, t: number): void {
   const made = picture(`popcorn|flame${String(i % 2)}`, 200, 280, (c) => {
     c.drawImage(ART.bits, 1152, (i % 2) * 280, 200, 280, 0, 0, 200, 280);
@@ -325,9 +359,9 @@ function roundOf(f: ShowFrame): Round {
 }
 
 /** The lid before the last ten seconds: it rattles, and goes up and down with the push. */
-function restless(r: Round, t: number): Lid {
+function restless(r: Round, t: number, lift: number): Lid {
   const beat = (t % 1500) / 230;
-  const small = (0.05 + 0.13 * r.heat) * leap(beat);
+  const small = (0.05 + 0.13 * r.heat) * lift * leap(beat);
   const side = Math.floor(t / 1500) % 2 === 0 ? 1 : -1;
   if (r.push < 0) return { up: small, turn: side * small * 0.32 };
   if (r.push < SLAP) {
@@ -335,7 +369,7 @@ function restless(r: Round, t: number): Lid {
     const shake = Math.sin(r.push / 21) * 0.022 * unit(r.push / 500);
     const down = unit((r.push - SLAP + 130) / 130) ** 2;
     return {
-      up: (rise + Math.abs(shake)) * (1 - down),
+      up: (rise + Math.abs(shake)) * lift * (1 - down),
       turn: (shake + 0.05 * Math.sin(r.push / 130)) * (1 - down),
     };
   }
@@ -350,9 +384,10 @@ const BATH = [
   { x: -0.02, back: false },
   { x: 1.1, back: false },
 ] as const;
-const COOL: readonly Pose[] = ['smile', 'talk', 'laugh', 'smile', 'sun'];
-const HOT: readonly Pose[] = ['sweat', 'fan', 'look', 'sweat', 'fan'];
-const WILD: readonly Pose[] = ['dance', 'look', 'dance', 'laugh', 'dance'];
+const COOL: readonly Pose[] = ['smile', 'talk', 'laugh', 'smile', 'look'];
+/** The nearer it comes, the gladder they are: goggles on, and arms out for the flight. */
+const KEEN: readonly Pose[] = ['ready', 'wings', 'laugh', 'ready', 'look'];
+const WILD: readonly Pose[] = ['dance', 'ready', 'wings', 'laugh', 'dance'];
 
 /** What a kernel does now: something new every few seconds, quickly squashed from one pose into the next. */
 function mood(i: number, t: number, heat: number): { pose: Pose; squash: number; flip: boolean } {
@@ -360,14 +395,15 @@ function mood(i: number, t: number, heat: number): { pose: Pose; squash: number;
   const at = t + i * 1370;
   const n = Math.floor(at / long);
   const ms = at - n * long;
-  const list = heat > 0.86 ? WILD : chance(n, 40 + i) < heat * 1.25 - 0.12 ? HOT : COOL;
+  const list = heat > 0.86 ? WILD : chance(n, 40 + i) < heat * 1.25 - 0.12 ? KEEN : COOL;
   let pose = list[Math.floor(chance(n, 50 + i) * list.length)] ?? 'smile';
-  // Only those outside lie in the sun, and a smile blinks.
-  if (pose === 'sun') pose = 'talk';
+  // A smile blinks.
   if (pose === 'smile' && (at % 2300 < 130 || (n % 2 === 0 && at % 2300 > 250 && at % 2300 < 360)))
     pose = 'blink';
   const talking =
-    pose === 'talk' || pose === 'laugh' ? 0.022 * Math.sin(t / 62) : 0.012 * Math.sin(t / 420 + i);
+    pose === 'talk' || pose === 'laugh' || pose === 'wings'
+      ? 0.022 * Math.sin(t / 62)
+      : 0.012 * Math.sin(t / 420 + i);
   return { pose, squash: thud(ms, 0.16) + talking, flip: chance(n, 60 + i) < 0.5 };
 }
 
@@ -384,10 +420,12 @@ function bathe(
     const m = mood(i, t, heat);
     const size = p.u * (b.back ? 1.2 : 1.42);
     const foot = p.y - p.u * (b.back ? 0.72 : 0.5);
-    const dance = heat > 0.6 ? Math.abs(Math.sin(t / 190 + i * 1.1)) * 0.07 * between(heat, 0.6, 1) : 0;
+    // They bounce, the more the nearer it comes.
+    const dance = heat > 0.35 ? Math.abs(Math.sin(t / 210 + i * 1.1)) * 0.12 * between(heat, 0.35, 0.8) : 0;
     stand(ctx, all ?? m.pose, p.x + b.x * p.u, foot - (hop(i) + dance) * p.u, size, {
       squash: all === null ? m.squash : 0.02 * Math.sin(t / 60 + i),
       flip: b.x > 0.9 ? true : b.x < -0.9 ? false : m.flip,
+      made: (size * p.made) / p.u,
     });
   }
 }
@@ -544,6 +582,8 @@ const topOf = (cell: Cell): { x: number; y: number } => ({
 
 /** One trick: from where it leaves the pot, `ms` after its second began. */
 type Trick = (ctx: Ctx, f: ShowFrame, p: Place, ms: number, digit: Cell) => void;
+/** The line that nobody flies over: a label's lower edge, or none. */
+const roof = (f: ShowFrame): number => (labelled(f) ? f.numbers.y : -Infinity);
 const mouth = (p: Place): { x: number; y: number } => ({ x: p.x, y: p.y - 2.1 * p.u });
 /** It stands in the row under the number from then on, and hops with each second: they count along. */
 function counting(
@@ -586,11 +626,12 @@ function toRow(
   }
   const from = mouth(p);
   const to = { x: p.row(spot), y: p.floor - p.size * 0.45 };
+  const over = labelled(f) ? high * 0.45 : high;
   fly(
     ctx,
     pose,
     mix(from.x, to.x, q),
-    mix(from.y, to.y, q ** 1.4) - high * leap(q),
+    Math.max(mix(from.y, to.y, q ** 1.4) - over * leap(q), roof(f) + p.size * 0.45),
     p.size,
     { turn: -turns * 2 * Math.PI * q, squash: -0.16 * (1 - q) ** 3 },
     1 + large * leap(q),
@@ -661,34 +702,45 @@ const TRICKS: Readonly<Record<number, Trick>> = {
   7: (ctx, f, p, ms, digit) => {
     const top = topOf(digit);
     const from = mouth(p);
+    // Under a label it is a small one up there, and grows on its way down: it must not stand before the words.
+    const small = labelled(f) ? 0.55 : 1;
+    const size = p.size * small;
     if (ms < 420) {
       const q = ms / 420;
       fly(
         ctx,
         'star',
         mix(from.x, top.x, q),
-        mix(from.y, top.y - p.size * 0.45, q) - p.size * 0.5 * leap(q),
+        mix(from.y, top.y - size * 0.45, q) - size * 0.5 * leap(q),
         p.size,
         { turn: -0.5 * leap(q) },
+        mix(1, small, q),
       );
       return;
     }
     if (ms < 1000) {
       const pose = ms < 520 ? 'wave' : 'bow';
-      stand(ctx, pose, top.x, top.y, p.size, { squash: thud(ms - 420, 0.26) });
-      const s = p.size * 0.5 * leap((ms - 560) / 400);
+      stand(ctx, pose, top.x, top.y, size, { squash: thud(ms - 420, 0.26) });
+      const s = size * 0.5 * leap((ms - 560) / 400);
       if (s > 0)
         for (const side of [-1, 1])
-          ctx.drawImage(sparkle(), top.x + side * p.size * 0.62 - s / 2, top.y - p.size * 0.7 - s / 2, s, s);
+          ctx.drawImage(sparkle(), top.x + side * size * 0.62 - s / 2, top.y - size * 0.7 - s / 2, s, s);
       return;
     }
     if (ms < 1700) {
       const q = (ms - 1000) / 700;
       const x = digit.x + digit.w * mix(0.55, 1.08, Math.sin(Math.min(1, q * 1.5) * 1.57));
       const y = mix(top.y, p.floor, q ** 2.1);
-      fly(ctx, 'oh', mix(x, p.row(6), between(q, 0.5, 1)), y - p.size * 0.45, p.size, {
-        turn: 0.5 * Math.sin(q * Math.PI),
-      });
+      const now = mix(small, 1, q);
+      fly(
+        ctx,
+        'oh',
+        mix(x, p.row(6), between(q, 0.5, 1)),
+        y - p.size * now * 0.45,
+        p.size,
+        { turn: 0.5 * Math.sin(q * Math.PI) },
+        now,
+      );
       return;
     }
     counting(ctx, f, p, 6, 'wave', ms - 1700, 3);
@@ -735,7 +787,7 @@ const TRICKS: Readonly<Record<number, Trick>> = {
   4: (ctx, _, p, ms) => {
     if (ms > 900) return;
     const up = peeped(ms);
-    stand(ctx, 'stare', p.x, p.y - (0.75 + up * 0.72) * p.u, p.size * 1.25, {
+    stand(ctx, 'stare', p.x, p.y - (0.75 + up * 0.72 * peek(p)) * p.u, p.size * 1.25, {
       flip: ms < 480,
       squash: ms > 700 ? 0.2 * unit((ms - 700) / 80) : thud(ms - 480, 0.08),
     });
@@ -743,8 +795,8 @@ const TRICKS: Readonly<Record<number, Trick>> = {
   // Straight at the audience, and flat on the glass between us; then it slides down it.
   3: (ctx, f, p, ms) => {
     const from = mouth(p);
-    const at = { x: p.x - 0.4 * p.u, y: p.y - 1.9 * p.u };
-    const large = Math.min(f.h * 0.62, f.w * 0.8);
+    const large = Math.min(f.h * (labelled(f) ? 0.5 : 0.62), f.w * 0.8);
+    const at = { x: p.x - 0.4 * p.u, y: Math.max(p.y - 1.9 * p.u, roof(f) + large * 0.46) };
     if (ms < 260) {
       const q = (ms / 260) ** 1.6;
       fly(
@@ -777,15 +829,17 @@ const TRICKS: Readonly<Record<number, Trick>> = {
     toRow(ctx, f, p, ms, 5, 6, 620, f.h * 0.2, 'ball', 2, 'wave');
   },
 };
+/** How high he may lift it, where a label stands over him: his eyes must come out. */
+const peek = (p: Place): number => Math.min(1, p.lift * 1.6);
 /** How far somebody's head has the lid up at 4, `ms` after it began. */
 const peeped = (ms: number): number =>
   (ms < 700 ? settle(ms / 160) : 1 - unit((ms - 700) / 90) ** 2) * (ms > 800 ? 0 : 1);
 
 /** The lid in the last ten seconds: open for each trick, held down with all its might at the last. */
-function lidOf(second: number, ms: number): Lid {
+function lidOf(second: number, ms: number, lift: number): Lid {
   if (second === 4)
     return {
-      up: 0.62 * peeped(ms) + 0.1 * leap((ms - 810) / 160),
+      up: lift * (0.62 * peeped(ms) + 0.1 * leap((ms - 810) / 160)),
       turn: ms < 700 ? 0.05 * Math.sin(ms / 70) : 0,
     };
   if (second === 1)
@@ -794,7 +848,7 @@ function lidOf(second: number, ms: number): Lid {
       turn: Math.sin(ms / 31) * 0.02 * unit(ms / 400),
     };
   const side = second % 2 === 0 ? 1 : -1;
-  const up = 0.72 * leap(ms / 560) + 0.14 * leap((ms - 560) / 200);
+  const up = lift * (0.72 * leap(ms / 560) + 0.14 * leap((ms - 560) / 200));
   return { up, turn: side * 0.36 * leap(ms / 560), x: side * 0.3 * leap(ms / 560) };
 }
 
@@ -833,7 +887,7 @@ interface Seed {
 function fountain(f: ShowFrame, p: Place, past: number): Seed[] {
   const all: Seed[] = [];
   const from = mouth(p);
-  const roof = labelled(f) ? f.h * 0.2 : f.h * 0.02;
+  const highest = Math.max(roof(f), f.h * 0.02);
   for (let i = 0; i < 190; i++) {
     const near = i % 19 === 0;
     const age = (past - 1250 * chance(i, 21) ** 1.5) / 1000;
@@ -846,7 +900,7 @@ function fountain(f: ShowFrame, p: Place, past: number): Seed[] {
     const size = near
       ? f.h * mix(0.2, 0.34, chance(i, 25))
       : f.h * mix(0.035, 0.1, chance(i, 25) ** 1.4) * unit(age * 9);
-    const top = mix(roof + size / 2, from.y, near ? 0 : 0.9 * chance(i, 24));
+    const top = mix(highest + size / 2, from.y, near ? 0 : 0.9 * chance(i, 24));
     // Up to its height and down again: the time to the top follows from it.
     const pull = f.h * 3.1;
     const rise = Math.sqrt((2 * Math.max(1, from.y - top)) / pull);
@@ -924,8 +978,7 @@ function ending(ctx: Ctx, f: ShowFrame, p: Place, past: number): void {
   ctx.translate(-p.x, -p.floor);
   // The fire is blown out, and for a blink they are still themselves.
   const fire = 1 - unit(past / 420);
-  for (let i = 0; i < 6 && fire > 0; i++)
-    flame(ctx, i, p.x + (i - 2.5) * 0.42 * p.u, p.y + 0.6 * p.u, p.u * 1.34 * fire, t);
+  if (fire > 0) hearth(ctx, p, t, fire);
   drawLayer(ctx, 'back', p);
   if (past < 110) bathe(ctx, p, t, 0.95, 'look', () => past / 500);
   const full = brimful(p.u);
@@ -1025,58 +1078,70 @@ function ending(ctx: Ctx, f: ShowFrame, p: Place, past: number): void {
 /** What stands still behind it all, made once: warm light, rays, and the floor they stand on. */
 function room(f: ShowFrame, p: Place): HTMLCanvasElement {
   const [w, h] = [Math.round(f.w), Math.round(f.h)];
-  return picture(`popcorn|room|${String(w)}|${String(h)}|${String(Math.round(p.x))}`, w, h, (c) => {
-    const y = p.y - 1.2 * p.u;
-    c.globalAlpha = 0.34;
-    const r = Math.max(w, h) * 0.62;
-    c.drawImage(rays(RICH_GOLD), p.x - r, y - r, 2 * r, 2 * r);
-    c.globalAlpha = 1;
-    glow(c, '#c2560c', p.x, y, p.u * 4.2, 0.6);
-    c.save();
-    c.translate(w / 2, p.floor - h * 0.01);
-    c.scale(1, 0.15);
-    // The floor: even light all over it, and the fire's.
-    for (const [x, r, hex, a] of [
-      [0, w * 0.6, '#a8500f', 0.5],
-      [p.x - w / 2, p.u * 3.6, '#ff9a30', 0.7],
-    ] as const) {
-      const g = c.createRadialGradient(x, 0, 0, x, 0, r);
-      g.addColorStop(0, clear(hex, a));
-      g.addColorStop(0.45, clear(hex, a * 0.5));
-      g.addColorStop(1, clear(hex, 0));
-      c.fillStyle = g;
-      c.fillRect(x - r, -r, 2 * r, 2 * r);
-    }
-    c.restore();
-    // To nothing at every side.
-    c.globalCompositeOperation = 'destination-in';
-    for (const [x1, y1] of [
-      [w, 0],
-      [0, h],
-    ] as const) {
-      const g = c.createLinearGradient(0, 0, x1, y1);
-      g.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      g.addColorStop(0.16, '#000');
-      g.addColorStop(0.86, '#000');
-      g.addColorStop(1, x1 === 0 ? 'rgba(0, 0, 0, 0.3)' : 'rgba(0, 0, 0, 0)');
-      c.fillStyle = g;
-      c.fillRect(0, 0, w, h);
-    }
-  });
+  return picture(
+    `popcorn|room|${String(w)}|${String(h)}|${String(Math.round(p.x))}|${String(Math.round(p.full))}`,
+    w,
+    h,
+    (c) => {
+      const y = p.y + 0.74 * p.u - 1.94 * p.full;
+      c.globalAlpha = 0.34;
+      const r = Math.max(w, h) * 0.62;
+      c.drawImage(rays(RICH_GOLD), p.x - r, y - r, 2 * r, 2 * r);
+      c.globalAlpha = 1;
+      glow(c, '#c2560c', p.x, y, p.full * 4.2, 0.6);
+      c.save();
+      c.translate(w / 2, p.floor - h * 0.01);
+      c.scale(1, 0.15);
+      // The floor: even light all over it, and the fire's.
+      for (const [x, r, hex, a] of [
+        [0, w * 0.6, '#a8500f', 0.5],
+        [p.x - w / 2, p.full * 3.6, '#ff9a30', 0.7],
+      ] as const) {
+        const g = c.createRadialGradient(x, 0, 0, x, 0, r);
+        g.addColorStop(0, clear(hex, a));
+        g.addColorStop(0.45, clear(hex, a * 0.5));
+        g.addColorStop(1, clear(hex, 0));
+        c.fillStyle = g;
+        c.fillRect(x - r, -r, 2 * r, 2 * r);
+      }
+      c.restore();
+      // To nothing at every side.
+      c.globalCompositeOperation = 'destination-in';
+      for (const [x1, y1] of [
+        [w, 0],
+        [0, h],
+      ] as const) {
+        const g = c.createLinearGradient(0, 0, x1, y1);
+        g.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        g.addColorStop(0.16, '#000');
+        g.addColorStop(0.86, '#000');
+        g.addColorStop(1, x1 === 0 ? 'rgba(0, 0, 0, 0.3)' : 'rgba(0, 0, 0, 0)');
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+      }
+    },
+  );
 }
 
-/** The fire's light at the size it is drawn, laid on whole pixels: without a graphics chip a stretched one costs ten times as much. */
-function firelight(ctx: Ctx, hex: string, x: number, y: number, r: number, a: number): void {
-  const side = Math.round(2 * r);
+/** Warm light in the pot's middle, `y` and `r` in the pot's lengths: made at its size and laid on whole pixels, for without a graphics chip a stretched one costs ten times as much. */
+function firelight(ctx: Ctx, hex: string, p: Place, y: number, r: number, a: number): void {
+  const side = Math.round(2 * r * p.made);
   const made = picture(`popcorn|firelight|${hex}|${String(side)}`, side, side, (c) => {
     glow(c, hex, side / 2, side / 2, side / 2);
   });
+  const now = p.u === p.made ? side : 2 * r * p.u;
   ctx.globalAlpha = unit(a);
-  ctx.drawImage(made, Math.round(x - r), Math.round(y - r));
+  ctx.drawImage(made, Math.round(p.x - now / 2), Math.round(p.y + y * p.u - now / 2), now, now);
   ctx.globalAlpha = 1;
 }
 
-/** The pot with everybody in it, on its fire. */
+/** What keeps the pot warm: a glow on the floor and five flames no higher than a finger, the same to the end. */
+function hearth(ctx: Ctx, p: Place, t: number, a = 1): void {
+  for (let i = 0; i < 5; i++)
+    flame(ctx, i, p.x + (i - 2) * 0.4 * p.u, p.y + 0.7 * p.u, p.u * (i % 2 === 0 ? 0.36 : 0.28) * a, t);
+}
+
+/** The pot with everybody in it, over its warm glow. */
 function kitchen(
   ctx: Ctx,
   f: ShowFrame,
@@ -1091,21 +1156,18 @@ function kitchen(
   const { t } = f;
   const shake =
     Math.sin(t / 27) * p.u * 0.012 * between(heat, 0.35, 1) + Math.sin(t / 19) * p.u * 0.02 * unit(swell * 8);
-  firelight(ctx, '#ff7a1c', p.x, p.y + 0.3 * p.u, 2.3 * p.u, 0.4 + 0.45 * heat);
-  for (let i = 0; i < 6; i++)
-    flame(ctx, i, p.x + (i - 2.5) * 0.42 * p.u, p.y + 0.6 * p.u, p.u * (0.86 + 0.5 * heat), t);
+  firelight(ctx, '#ff7a1c', p, 0.42, 2.1, 0.5 + 0.06 * Math.sin(t / 330));
+  hearth(ctx, p, t);
   ctx.save();
   ctx.translate(p.x + (swell > 0 ? shake : Math.round(shake)), p.floor);
   ctx.scale(1 + swell, 1 + swell * 0.6);
   ctx.translate(-p.x, -p.floor);
   drawLayer(ctx, 'back', p);
-  firelight(ctx, '#ffb347', p.x, p.y - 0.95 * p.u, 1.75 * p.u, 0.42 + 0.3 * heat);
+  firelight(ctx, '#ffb347', p, -0.95, 1.75, 0.42 + 0.14 * heat);
   bathe(ctx, p, t, heat, all, hop);
   inside?.();
   drawLayer(ctx, 'front', p);
   ctx.restore();
-  for (let i = 0; i < 4; i++)
-    flame(ctx, i + 7, p.x + (i - 1.5) * 0.52 * p.u, p.y + 0.74 * p.u, p.u * (0.56 + 0.34 * heat), t);
   steam(ctx, p, unit(lid.up * 2.2 + swell * 9) * (0.5 + 0.5 * heat), t, lid.up);
 }
 
@@ -1128,8 +1190,8 @@ export const popcorn: DrawShow = (ctx, f) => {
         lay(
           ctx,
           struck(f, one, face, rim),
-          { ...one, y: one.y - f.h * 0.3 * (past / 170) ** 2 },
-          1 + 0.25 * (past / 170),
+          { ...one, y: one.y + f.h * (labelled(f) ? 0.05 : -0.3) * (past / 170) ** 2 },
+          1 + (labelled(f) ? 0 : 0.25) * (past / 170),
         );
       ctx.globalAlpha = 1;
     }
@@ -1137,13 +1199,13 @@ export const popcorn: DrawShow = (ctx, f) => {
     if (down > 0) {
       ctx.save();
       ctx.globalAlpha = unit(down * 2);
-      ctx.translate(0, -(1 - down) * f.h * 0.1);
+      ctx.translate(0, (1 - down) * f.h * (labelled(f) ? 0.05 : -0.1));
       drawTime(
         ctx,
         past < END_MS ? { ...f, since: Infinity } : f,
         cells(past < END_MS ? { ...f, since: Infinity } : f, {
           ...p.time,
-          y: p.time.y - f.h * (labelled(f) ? 0.045 : 0.02),
+          y: p.time.y - (labelled(f) ? 0 : f.h * 0.02),
           h: p.time.h * 0.86,
         }),
       );
@@ -1166,7 +1228,7 @@ export const popcorn: DrawShow = (ctx, f) => {
       if (age >= 0) TRICKS[n]?.(ctx, f, p, Number.isFinite(since) ? age : Math.max(age, 3000), digit);
     };
     trick(5);
-    const lid = lidOf(second, ms);
+    const lid = lidOf(second, ms, second === 4 ? peek(p) : p.lift);
     const jump = (i: number): number => (hush ? 0 : 0.16 * leap((ms - i * 25) / 330));
     if (hush) {
       // All hold their breath: time to lay ready what the end needs.
@@ -1202,7 +1264,7 @@ export const popcorn: DrawShow = (ctx, f) => {
   }
 
   const r = roundOf(f);
-  const lid = restless(r, t);
+  const lid = restless(r, t, p.lift);
   const slapped = r.push - SLAP;
   const jump = (i: number): number => 0.3 * leap((slapped - i * 20) / 380);
   const all: Pose | null =
@@ -1221,14 +1283,15 @@ export const popcorn: DrawShow = (ctx, f) => {
     for (const side of [-1, 1])
       ctx.drawImage(sparkle(), p.x + side * 1.65 * p.u - s / 2, p.y - 2.2 * p.u - s / 2, s, s);
   }
-  // Those on the numbers stand before them, and jump down behind them.
+  // Those on the numbers stand before them, but come and go behind them.
   const [first] = own;
-  if (stage && gone(f, out) > 0) popper(ctx, f, p, stage, out);
-  if (first && leaving(f) > 0) bather(ctx, f, p, r.heat, first);
+  const moves = p.come < 1;
+  if (stage && out >= LANDS && (moves || gone(f, out) > 0)) popper(ctx, f, p, stage, out);
+  if (first && (moves || leaving(f) > 0)) bather(ctx, f, p, r.heat, first);
   drawTime(ctx, f, own);
   outside(ctx, f, p, r.heat, false);
-  if (stage && out >= LANDS && gone(f, out) <= 0) popper(ctx, f, p, stage, out);
-  if (first && leaving(f) <= 0) bather(ctx, f, p, r.heat, first);
+  if (stage && out >= LANDS && !moves && gone(f, out) <= 0) popper(ctx, f, p, stage, out);
+  if (first && !moves && leaving(f) <= 0) bather(ctx, f, p, r.heat, first);
   sleep(ctx, p.sleeper, p.floor, p.size, t, 1, p.size * 0.12 * leap((slapped - 40) / 300));
 };
 
@@ -1240,9 +1303,16 @@ const LANDS = 900;
 const gone = (f: ShowFrame, ms: number): number =>
   ms < LANDS ? 0 : Math.max(0, (ms - LANDS - 5600) / 600, leaving(f));
 
+/** Where one can stand on the numbers; with the hours it is the floor under them (`spot` in the row), and the time stays clear. */
+function perch(p: Place, cell: Cell, spot: number): { x: number; y: number } {
+  const top = topOf(cell);
+  const q = p.long ? 1 - p.come : p.come;
+  return { x: mix(p.row(spot), top.x, q), y: mix(p.floor, top.y, q) - p.size * 0.8 * leap(q) };
+}
+
 /** One that popped before its time: over it goes, onto the numbers, sees what it has become, is glad, and hops off. */
 function popper(ctx: Ctx, f: ShowFrame, p: Place, cell: Cell, ms: number): void {
-  const top = topOf(cell);
+  const top = perch(p, cell, 4.4);
   const from = mouth(p);
   if (ms < LANDS) {
     const q = ms / LANDS;
@@ -1251,10 +1321,7 @@ function popper(ctx: Ctx, f: ShowFrame, p: Place, cell: Cell, ms: number): void 
       'oh',
       mix(from.x, top.x, q),
       // Never up into the label.
-      Math.max(
-        mix(from.y, top.y - p.size * 0.45, q) - f.h * 0.16 * leap(q),
-        labelled(f) ? f.h * 0.165 + p.size * 0.47 : 0,
-      ),
+      Math.max(mix(from.y, top.y - p.size * 0.45, q) - f.h * 0.16 * leap(q), roof(f) + p.size * 0.4),
       p.size,
       { turn: -2 * Math.PI * settle(q), squash: -0.12 * (1 - q) },
     );
@@ -1266,12 +1333,13 @@ function popper(ctx: Ctx, f: ShowFrame, p: Place, cell: Cell, ms: number): void 
   const pose: Pose = stays < 2300 ? 'oh' : stays < 3300 ? 'stare' : 'wave';
   // The digit under it changes each second: it is up in the air for a moment each time.
   const hop = Number.isFinite(f.since) ? p.size * 0.12 * leap(f.since / 260) : 0;
+  if (p.long) shade(ctx, top.x, p.floor, p.size * 0.7, 1 - off);
   const change = Math.min(...[0, 2300, 3300].map((at) => (stays >= at ? stays - at : Infinity)));
   stand(
     ctx,
     pose,
     top.x - Math.max(0, off) * p.size * 0.5,
-    top.y - hop + (off > 0 ? (off * 2.2 - leap(off)) * p.size * 0.5 : 0),
+    top.y - hop + (off > 0 ? ((p.long ? 0 : off * 2.2) - leap(off)) * p.size * 0.5 : 0),
     p.size,
     {
       squash: thud(change, 0.2),
@@ -1281,10 +1349,10 @@ function popper(ctx: Ctx, f: ShowFrame, p: Place, cell: Cell, ms: number): void 
   );
 }
 
-/** One talks and the other listens, and then the other way about; the hotter it is, the less they say. */
+/** One talks and the other listens, and then the other way about; later they play at flying more and more. */
 function chat(turn: number, i: number, heat: number): Pose {
   const talks = (turn + i) % 2 === 0;
-  if (heat > 0.55 && chance(turn, 70 + i) < heat) return talks ? 'fan' : 'sweat';
+  if (heat > 0.55 && chance(turn, 70 + i) < heat) return talks ? 'wings' : 'ready';
   if (talks) return 'talk';
   return turn % 3 === 0 ? 'laugh' : 'smile';
 }
@@ -1308,14 +1376,19 @@ function outside(ctx: Ctx, f: ShowFrame, p: Place, heat: number, hush: boolean):
   }
 }
 
-/** One lies in the sun on top of the numbers until it is too warm for that. */
+/** One lies in the sun on top of the numbers, until it puts its goggles on and bounces with the others. */
 function bather(ctx: Ctx, f: ShowFrame, p: Place, heat: number, first: Cell): void {
   if (first.ch.trim() === '') return;
-  const top = topOf(first);
-  const shaken = Number.isFinite(f.since) && first.changed ? p.size * 0.2 * leap(f.since / 300) : 0;
-  const pose: Pose = heat > 0.75 ? 'sweat' : heat > 0.5 ? 'fan' : 'sun';
+  const top = perch(p, first, 2.7);
+  const shaken =
+    Number.isFinite(f.since) && first.changed && !p.long ? p.size * 0.2 * leap(f.since / 300) : 0;
+  const pose: Pose = heat <= 0.5 ? 'sun' : Math.floor(f.t / 2600) % 2 === 0 ? 'ready' : 'wings';
   const off = leaving(f);
-  const lower = (pose === 'sun' ? 0.22 : 0) + (off > 0 ? (off * 2.2 - leap(off)) * 0.5 : 0);
+  const bounce = pose === 'sun' ? 0 : 0.07 * Math.abs(Math.sin(f.t / 210));
+  // It lies higher on a 1, whose flag it would hide.
+  const lies = p.long ? 0.17 : first.ch === '1' ? 0.05 : 0.22;
+  const lower = (pose === 'sun' ? lies : -bounce) + (off > 0 ? (off * 2.2 - leap(off)) * 0.5 : 0);
+  if (p.long) shade(ctx, top.x, p.floor, p.size * 0.8);
   stand(ctx, pose, top.x - off * p.size * 0.4, top.y - shaken + lower * p.size, p.size, {
     squash: 0.014 * Math.sin(f.t / 700),
     a: 1 - between(off, 0.75, 1),
