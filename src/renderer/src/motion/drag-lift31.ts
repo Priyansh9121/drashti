@@ -118,11 +118,14 @@ export function liftDrag31(
   const aside = new Map<HTMLElement, { to: string; animation: Animation }>();
   const roomy = new Set<HTMLElement>();
   const own = new WeakSet<HTMLElement>();
-  const partsOf = (row: HTMLElement) =>
-    (paintParts31(row) as HTMLElement[]).filter((part) => {
+  const partsOf = (row: HTMLElement) => {
+    const parts = (paintParts31(row) as HTMLElement[]).filter((part) => {
       if (!aside.has(part) && getComputedStyle(part).translate !== 'none') own.add(part);
       return !own.has(part);
     });
+    if (parts.length > 0) roomy.add(row);
+    return parts;
+  };
   /** Each part from where it is drawn now, `off` it by a place its row has just left, to where it goes. */
   const glide = (to: Map<HTMLElement, string>, off: Map<HTMLElement, Place31>, ms: number) => {
     const from = [...to].map(([part]) => {
@@ -130,6 +133,7 @@ export function liftDrag31(
       const by = off.get(part) ?? { left: 0, top: 0 };
       return `${String(parseFloat(x) + by.left)}px ${String(parseFloat(y) + by.top)}px`;
     });
+    for (const row of roomy) row.setAttribute('data-roomy31', '');
     [...to].forEach(([part, goal], i) => {
       aside.get(part)?.animation.cancel();
       part.style.translate = goal;
@@ -142,8 +146,9 @@ export function liftDrag31(
       aside.set(part, { to: goal, animation });
       const over = () => {
         if (!goal && aside.get(part)?.animation === animation) aside.delete(part);
-        if (aside.size === 0) for (const row of roomy) row.removeAttribute('data-roomy31');
-        if (aside.size === 0) roomy.clear();
+        if (aside.size > 0) return;
+        for (const row of roomy) row.removeAttribute('data-roomy31');
+        roomy.clear();
       };
       animation.addEventListener('finish', over, { once: true });
       animation.addEventListener('cancel', over, { once: true });
@@ -185,8 +190,6 @@ export function liftDrag31(
         if (!row || (line.across && Math.abs(row.getBoundingClientRect().top - (beside ?? 0)) > 4)) continue;
         for (const part of partsOf(row))
           to.set(part, line.across ? `${String(by)}px 0px` : `0px ${String(by)}px`);
-        row.setAttribute('data-roomy31', '');
-        roomy.add(row);
       }
     }
     for (const [part, goal] of to) if (aside.get(part)?.to === goal) to.delete(part);
@@ -333,8 +336,6 @@ export function liftDrag31(
           to.set(part, '');
           off.set(part, by);
         }
-        row.setAttribute('data-roomy31', '');
-        roomy.add(row);
       }
       glide(to, off, CONSOLE_MOTION30.move);
       if (!mine || there) return;
