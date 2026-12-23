@@ -112,12 +112,22 @@ async function go(app: ElectronApplication, win: Page, id: string, slide: number
   if (at === undefined) throw new Error('No slide clock');
   return at;
 }
+/**
+ * A slide's change starts once its pictures can be drawn: waited for before the clock moves on, or one that is ready late
+ * would start where the clock is held then, and never end.
+ */
+async function started(pages: readonly Page[]): Promise<void> {
+  for (const page of pages)
+    await expect(page.locator('[data-fading="true"]:not([data-fade-start])')).toHaveCount(0);
+}
 async function settled(app: ElectronApplication, pages: readonly Page[], at: number): Promise<void> {
+  await started(pages);
   await holdClock(app, at + 4000);
   for (const page of pages) await expect(page.locator('[data-fading="true"]')).toHaveCount(0);
 }
 /** The change `p` of its way, drawn on every page. */
 async function moment(app: ElectronApplication, pages: readonly Page[], at: number, ms: number, p: number) {
+  await started(pages);
   await holdClock(app, at + Math.round(ms * p));
   for (const page of pages) {
     await expect(layerOf(page)).toHaveAttribute('data-transition', KIND);
@@ -136,6 +146,51 @@ const drawn = (page: Page) =>
       before: ['[data-slide-out]', '[data-ornaments-out]', '[data-words-out]'].map(of),
     };
   });
+
+/**
+ * The edge on the hall's screen between two plain slides, the one before more blue than red and the next more red than
+ * blue: how far it is from its circle, and the points above it lighter than the slide before, or below it in any colour
+ * but the next slide's own (a shade on the new picture, a line on the edge).
+ */
+async function edgeOn(
+  hall: Page,
+  p: number,
+  colours: Record<'before' | 'next', readonly [number, number, number]>,
+): Promise<{ wrong: string[]; far: number }> {
+  const { width, rgba } = decodePng(await hall.screenshot({ scale: 'device' }));
+  // Where the slides are in the window, in the screenshot's own pixels: beside or above them it is black.
+  const box = await hall.getByTestId('scene').first().boundingBox();
+  if (!box) throw new Error('No scene');
+  const dpr = width / (await hall.evaluate(() => innerWidth));
+  const [left, top, wide, high] = [box.x * dpr, box.y * dpr, box.width * dpr, box.height * dpr];
+  const foot = Math.floor(top + high) - 2;
+  const { side, middle } = curvedEdge31(curvedRise31(Math.round(STEADY * p) / STEADY, STEADY), wide / high);
+  const bow = Math.max(0.01, (middle - side) * high);
+  const half = wide * 0.52;
+  const radius = (half * half + bow * bow) / (2 * bow);
+  let far = 0;
+  const wrong: string[] = [];
+  for (let x = Math.ceil(left) + 1; x < left + wide - 2; x += Math.max(1, Math.floor(wide / 160))) {
+    const across = x + 0.5 - left - wide / 2;
+    const want = top + high * (1 - side) - bow + radius - Math.sqrt(radius ** 2 - across ** 2);
+    const colour = (y: number) => {
+      const i = (y * width + x) * 4;
+      return [rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0] as const;
+    };
+    // The next slide has more red than blue and the one before less, shaded or not.
+    let edge = foot;
+    while (edge > top && colour(edge - 1)[0] > colour(edge - 1)[2]) edge--;
+    far = Math.max(far, Math.abs(edge - Math.max(top, want)));
+    for (let y = Math.ceil(top) + 1; y < foot; y += 3) {
+      const at = colour(y);
+      if (y > edge + 2 && at.some((value, i) => Math.abs(value - (colours.next[i] ?? 0)) > 3))
+        wrong.push(`below the edge, ${String(x)},${String(y)}: ${at.join()}`);
+      else if (y < edge - 2 && at.some((value, i) => value > (colours.before[i] ?? 0) + 3))
+        wrong.push(`over the edge, ${String(x)},${String(y)}: ${at.join()}`);
+    }
+  }
+  return { wrong, far };
+}
 
 async function film(
   app: ElectronApplication,
@@ -225,42 +280,7 @@ test('Curved reveal: one clean arc on the hall and the stream, on Calm, that end
       expect(new Set(a.next).size, 'every layer of the next slide alike').toBe(1);
       expect(new Set(a.before).size, 'every layer of the slide before alike').toBe(1);
       expect(b, 'the hall and the stream cut in the same place').toEqual(a);
-      const { width, rgba } = decodePng(await hall.screenshot({ scale: 'device' }));
-      // Where the slides are in the window, in the screenshot's own pixels: beside or above them it is black.
-      const box = await hall.getByTestId('scene').first().boundingBox();
-      if (!box) throw new Error('No scene');
-      const dpr = width / (await hall.evaluate(() => innerWidth));
-      const [left, top, wide, high] = [box.x * dpr, box.y * dpr, box.width * dpr, box.height * dpr];
-      const foot = Math.floor(top + high) - 2;
-      const { side, middle } = curvedEdge31(
-        curvedRise31(Math.round(STEADY * p) / STEADY, STEADY),
-        wide / high,
-      );
-      const bow = Math.max(0.01, (middle - side) * high);
-      const half = wide * 0.52;
-      const radius = (half * half + bow * bow) / (2 * bow);
-      let far = 0;
-      const wrong: string[] = [];
-      for (let x = Math.ceil(left) + 1; x < left + wide - 2; x += Math.max(1, Math.floor(wide / 160))) {
-        const across = x + 0.5 - left - wide / 2;
-        const want = top + high * (1 - side) - bow + radius - Math.sqrt(radius ** 2 - across ** 2);
-        const colour = (y: number) => {
-          const i = (y * width + x) * 4;
-          return [rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0] as const;
-        };
-        // Yellow has more red than blue, and the blue before it less, shaded or not.
-        let edge = foot;
-        while (edge > top && colour(edge - 1)[0] > colour(edge - 1)[2]) edge--;
-        far = Math.max(far, Math.abs(edge - Math.max(top, want)));
-        for (let y = Math.ceil(top) + 1; y < foot; y += 3) {
-          const [r, g, bl] = colour(y);
-          if (y > edge + 2) {
-            if (Math.abs(r - 224) > 3 || Math.abs(g - 192) > 3 || Math.abs(bl - 64) > 3)
-              wrong.push(`below the edge, ${String(x)},${String(y)}: ${[r, g, bl].join()}`);
-          } else if (y < edge - 2 && (r > 51 || g > 99 || bl > 195))
-            wrong.push(`over the edge, ${String(x)},${String(y)}: ${[r, g, bl].join()}`);
-        }
-      }
+      const { wrong, far } = await edgeOn(hall, p, { before: [48, 96, 192], next: [224, 192, 64] });
       expect.soft(wrong.slice(0, 5), `at ${String(p)}: ${String(wrong.length)} points`).toEqual([]);
       expect.soft(far, `the edge at ${String(p)}, in pixels from its circle`).toBeLessThanOrEqual(2.5);
     }
@@ -422,6 +442,98 @@ test('Curved reveal: over a playing video with a lower third up, neither is cut 
     console.log('CURVED FRAMES', JSON.stringify({ ...frames, raw: undefined }));
     expect(frames.count).toBeGreaterThan(100);
     expect(frames.p95, 'hall p95 gap with a playing video').toBeLessThan(50);
+  } finally {
+    await holdClock(app, null).catch(() => undefined);
+    await app.close();
+  }
+});
+
+test('Curved reveal: on an upright hall screen the new picture has no shade on it, from edge to foot', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    },
+    undefined,
+    {},
+    ['--force-color-profile=srgb'],
+  );
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-curved-upright-'));
+    const [evening = '', garden = ''] = await importAndGetIds(win, [
+      await drawPlace(win, join(dir, 'Placeholder evening.png'), true),
+      await drawPlace(win, join(dir, 'Placeholder garden.png'), false),
+    ]);
+    const upright = { width: 1080, height: 1920 };
+    const change = { kind: KIND, durationMs: STEADY } as const;
+    const light = await makeSlides(
+      win,
+      'Placeholder upright, light',
+      [{ background: '#cfe0f0' }, { background: '#f6ecd2' }],
+      change,
+    );
+    const photo = await makeSlides(
+      win,
+      'Placeholder upright photos',
+      [
+        { picture: evening, words: VERSE[0], wordsColor: '#ffffff' },
+        { picture: garden, words: VERSE[1], wordsColor: '#10233a' },
+      ],
+      change,
+    );
+    for (const id of [light, photo]) await resize(win, id, upright);
+    const screen = await setUpScreen(win);
+    const hall = await outputPage(app);
+    await outputReady(hall);
+    await hall.emulateMedia({ reducedMotion: 'no-preference' });
+    await win.evaluate(
+      async ({ screen, upright }) => {
+        const set = await (globalThis as PageGlobals).drashti.screens.updateScreen(screen, {
+          canvasWidth: upright.width,
+          canvasHeight: upright.height,
+        });
+        if (!set.ok) throw new Error(set.message);
+      },
+      { screen, upright },
+    );
+    await expect(hall.getByTestId('scene').first()).toHaveAttribute('data-canvas', '1080x1920');
+    // The arc's circle closes again above the foot of an upright slide from about 262 ms, with the shade outside it.
+    const times = [150, 235, 262, 285, 310, 335, 360, 370, 430, 560];
+    await settled(app, [hall], await go(app, win, light, 0));
+    let at = await go(app, win, light, 1);
+    for (const t of times) {
+      await moment(app, [hall], at, STEADY, t / STEADY);
+      const { wrong, far } = await edgeOn(hall, t / STEADY, {
+        before: [207, 224, 240],
+        next: [246, 236, 210],
+      });
+      expect.soft(wrong.slice(0, 5), `at ${String(t)} ms: ${String(wrong.length)} points`).toEqual([]);
+      expect.soft(far, `the edge at ${String(t)} ms, in pixels from its circle`).toBeLessThanOrEqual(2.5);
+    }
+    await settled(app, [hall], at);
+    if (OUT) {
+      mkdirSync(OUT, { recursive: true });
+      for (const [name, id] of [
+        ['upright-light', light],
+        ['upright-photo', photo],
+      ] as const) {
+        await settled(app, [hall], await go(app, win, id, 0));
+        at = await go(app, win, id, 1);
+        for (const [i, t] of times.slice(1, 9).entries()) {
+          await moment(app, [hall], at, STEADY, t / STEADY);
+          const clip = (await hall.getByTestId('scene').first().boundingBox()) ?? undefined;
+          await hall.screenshot({
+            path: join(OUT, `${name}-${String(i + 1)}.png`),
+            ...(clip ? { clip } : {}),
+          });
+        }
+        await settled(app, [hall], at);
+      }
+    }
   } finally {
     await holdClock(app, null).catch(() => undefined);
     await app.close();
