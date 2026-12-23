@@ -1,12 +1,12 @@
 import type { CSSProperties, RefObject } from 'react';
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Movement } from '../../../shared/looks';
 import type { TimerElement } from '../../../shared/model';
-import { changesAt, type TimerState } from '../../../shared/timers';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { ClockStyleContext } from './clock-style';
 import { SlideMovementContext, useSlideTimer } from './slide-timers';
 import { digitFrame, digitLength, drawnTime } from './timer-digits';
+import { useTimerNow } from './use-timer-now';
 import { slideTimerColor, slideTimerDimmed, slideTimerShows } from '../../../shared/slide-timer';
 import { FLASH_DIM } from '../../../shared/stage-timer';
 
@@ -17,40 +17,6 @@ import { FLASH_DIM } from '../../../shared/stage-timer';
  * move, frame by frame from the engine's clock while they do (render/timer-digits.ts). Its box and look come
  * from SlideView (timerBoxStyle), as a text box's do.
  */
-
-/** The longest a Timer waits before it looks at its time again (a countdown to a time at midnight, say). */
-const LOOK_AGAIN_MS = 60_000;
-
-/**
- * The engine's time, drawn again as the timer's time changes, and at once when the clock jumps. A new timer
- * state (started, paused, reset) draws with the time last drawn, which shows what it shows now: nothing it
- * shows has changed since (it is drawn again at every change).
- */
-function useTimerNow(timer: TimerState | undefined): number {
-  const [now, setNow] = useState(() => engineNow());
-  useEffect(() => {
-    let wait: ReturnType<typeof setTimeout> | undefined;
-    const plan = () => {
-      clearTimeout(wait);
-      const at = engineNow();
-      const next = timer ? changesAt(timer, at) : null;
-      const ms = next === null ? LOOK_AGAIN_MS : Math.min(LOOK_AGAIN_MS, next - at + 1);
-      // eslint-disable-next-line no-restricted-syntax -- only asks for a new drawing: the time it draws is the engine's (engineNow)
-      wait = setTimeout(tick, Math.max(0, ms));
-    };
-    const tick = () => {
-      setNow(engineNow());
-      plan();
-    };
-    plan();
-    const off = onClockJump(tick);
-    return () => {
-      clearTimeout(wait);
-      off();
-    };
-  }, [timer]);
-  return now;
-}
 
 /**
  * The changed digits' frames, from when they changed by the engine's clock, until they are at rest: drawn

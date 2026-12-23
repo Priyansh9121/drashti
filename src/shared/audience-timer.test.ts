@@ -4,6 +4,7 @@ import {
   audienceTimerShows,
   audienceTimerText,
   goesAt,
+  launchSecond,
   lookOf,
   startCountdownFields,
   startTimeGone,
@@ -16,8 +17,10 @@ import {
   type AudienceTimerLook,
   audienceTimerLookSchema,
   DEFAULT_TIMER_LOOK,
+  digitsOf,
   readTimerLook,
   START_COUNTDOWN_LOOK,
+  withDigits,
 } from './timer-look';
 import { type TimerState, timerFieldsSchema } from './timers';
 
@@ -141,5 +144,43 @@ describe('a timer for the audience', () => {
     });
     expect(fields.look).toMatchObject({ over: 'wallpaper', atZero: 'gone', stage: true });
     expect(timerFieldsSchema.safeParse(fields).success).toBe(true);
+  });
+});
+
+describe('a timer drawn in dots (alpha.31)', () => {
+  const dots = look({ digits: 'dots' });
+
+  it('a look says letters unless it says dots, and letters are never written into it', () => {
+    expect(digitsOf(DEFAULT_TIMER_LOOK)).toBe('letters');
+    expect(DEFAULT_TIMER_LOOK).not.toHaveProperty('digits');
+    // As alpha.30 kept it: read whole, letters.
+    expect(readTimerLook(JSON.parse(JSON.stringify(look())))).toEqual(look());
+    expect(readTimerLook(dots)).toEqual(dots);
+    expect(audienceTimerLookSchema.safeParse({ ...look(), digits: 'lamps' }).success).toBe(false);
+    expect(withDigits(look(), 'dots')).toEqual(dots);
+    expect(withDigits(dots, 'letters')).toEqual(look());
+    expect(withDigits(dots, 'letters')).not.toHaveProperty('digits');
+  });
+
+  it('its last ten seconds stand alone, full screen: 10 to 1, each its own second', () => {
+    const t = countdown();
+    const at = (left: number) => launchSecond(dots, t, T0 + 120_000 - left);
+    expect([10_001, 10_000, 9_001, 9_000, 1_001, 1_000, 1].map(at)).toEqual([null, 10, 10, 9, 2, 1, 1]);
+    // At zero what its look says; one that goes by itself keeps its 1 while it goes.
+    expect(at(0)).toBeNull();
+    const gone = look({ digits: 'dots', atZero: 'gone' });
+    expect(launchSecond(gone, t, T0 + 120_300)).toBe(1);
+    expect(launchSecond(gone, t, T0 + 121_500)).toBeNull();
+    expect(launchSecond(dots, countdown({ allowsOverrun: true }), T0 + 121_500)).toBeNull();
+  });
+
+  it('never in letters, in a corner, for a count up or a clock, or before it has begun; paused, its second stays', () => {
+    const at = T0 + 115_500;
+    expect(launchSecond(look(), countdown(), at)).toBeNull();
+    expect(launchSecond(look({ digits: 'dots', place: 'top-left' }), countdown(), at)).toBeNull();
+    expect(launchSecond(dots, countdown({ kind: 'countup' }), T0 + 5_000)).toBeNull();
+    expect(launchSecond(dots, countdown({ kind: 'clock' }), at)).toBeNull();
+    expect(launchSecond(dots, countdown({ durationMs: 6_000, startedAt: null }), at)).toBeNull();
+    expect(launchSecond(dots, countdown({ startedAt: null, elapsedMs: 115_500 }), at)).toBe(5);
   });
 });
