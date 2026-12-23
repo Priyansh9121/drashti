@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BackgroundLayer, EngineState, PipLayer, SlideLayer } from '../../../shared/engine/state';
 import { initialEngineState } from '../../../shared/engine/state';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { type LiveZoom, slideShowing } from '../../../shared/picture-look';
 import { TRANSITION_KINDS } from '../../../shared/transition-registry';
 import type { Scene as SceneView } from './Scene';
 
@@ -654,3 +655,19 @@ for (const strict of [false, true])
       expect(cover()).toBeNull();
     });
   });
+
+it('a photo zoomed live stays zoomed while it fades out, and goes back at once when the zoom is taken off it', async () => {
+  const place = { zoom: 2, x: 0, y: 0 };
+  const liveZoom: LiveZoom = { mediaId: 'a', showing: slideShowing(T), ...place, from: place, at: T - 5000 };
+  const zoomed = () =>
+    host.querySelectorAll('img').find((i) => i.src.endsWith('/a'))?.parentNode?.style['transform'] ?? '';
+  await draw(withSlide('a', T, 'a', { liveZoom }));
+  await comes('a');
+  expect(zoomed()).toContain('scale(2)');
+  await pass(50);
+  await draw(state({}, { slide: going(slide('b', Date.now(), 'b'), 'dissolve') }));
+  expect(zoomed()).toContain('scale(2)');
+  await draw(withSlide('a', T, 'a', { liveZoom }));
+  await draw(withSlide('a', T, 'a'));
+  expect(zoomed()).toBe('');
+});
