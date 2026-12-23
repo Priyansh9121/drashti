@@ -119,7 +119,11 @@ export function TimerElementView({
             : {}),
         }}
       >
-        {shows === 'message' && <span data-timer-message="">{el.zeroText ?? ''}</span>}
+        {shows === 'message' && (
+          <span data-timer-message="" dir="auto">
+            {el.zeroText ?? ''}
+          </span>
+        )}
         <span
           ref={digits}
           data-timer-digits=""
