@@ -9,7 +9,7 @@
  * Nothing moves for the keyboard, with reduced motion or in forced colours.
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     /* The key's own light, for a window in dark or in light. */
     --k3-face-a: light-dark(
@@ -483,10 +483,20 @@
     &
       [data-header]
       :is([data-variant='ghost'], [data-variant='warning']):not(:disabled, [data-console-choice-group] *) {
-      --k3-bar: oklch(from var(--console-hdt) calc((1 - l) * 1.25) 0 0);
-      --k3-bar-ring: oklch(from var(--console-hd) calc(l * 0.48 + max(0, 0.45 - l) * 2.2) c h);
-      --k3-bar-side: oklch(from var(--console-hd) calc(l * 0.68 + max(0, 0.45 - l) * 1.2) c h);
-      background-color: oklch(from var(--console-hdt) calc(1 - l) 0 0 / 20%);
+      /* On a dark bar of a colour, a face and a foot of the bar's own looked sunk: there the face is a little lighter than
+         the bar, and it stands in metal (approved-look30.ts, barKey31). */
+      --k3-bar: var(--console-bar-lit, oklch(from var(--console-hdt) calc((1 - l) * 1.25) 0 0));
+      --k3-bar-ring: var(
+        --console-bar-ring,
+        oklch(from var(--console-hd) calc(l * 0.48 + max(0, 0.45 - l) * 2.2) c h)
+      );
+      --k3-bar-side: var(
+        --console-bar-side,
+        oklch(from var(--console-hd) calc(l * 0.68 + max(0, 0.45 - l) * 1.2) c h)
+      );
+      background-color: rgb(
+        from var(--console-bar-lit, oklch(from var(--console-hdt) calc(1 - l) 0 0)) r g b / 20%
+      );
       background-image: linear-gradient(
         180deg,
         rgb(from var(--k3-bar) r g b / 46%) 0%,
@@ -503,7 +513,9 @@
       box-shadow: var(--k3-bar-key);
       @media (hover: hover) and (pointer: fine) {
         &:hover {
-          background-color: oklch(from var(--console-hdt) calc(1 - l) 0 0 / 44%);
+          background-color: rgb(
+            from var(--console-bar-lit, oklch(from var(--console-hdt) calc(1 - l) 0 0)) r g b / 44%
+          );
         }
       }
       &:active {

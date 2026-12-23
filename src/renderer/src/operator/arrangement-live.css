@@ -303,11 +303,11 @@
 /* The approved colours name neither role, and the whole cue was void: no shadow said there was more (alpha.31). LIVE lies
    clear on its panel, which may be glass; only the covers at the two ends of a list that scrolls are solid. */
 @media not (forced-colors: active) {
-  :root[data-arrangement='console']:not([data-appearance^='own-']) .arrangement-live {
+  :root[data-arrangement='console'][data-appearance] .arrangement-live {
     --zone-right-surface: transparent;
     --zone-right-edge: var(--color-field);
   }
-  :root[data-arrangement='console']:not([data-appearance^='own-'])
+  :root[data-arrangement='console'][data-appearance]
     [data-live-lower-scrolls='true']
     .arrangement-live
     [data-live-lower] {

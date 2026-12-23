@@ -598,7 +598,7 @@ function attributesEnd(text: string, from: number): number {
 // Exact approved Console paint scope only. Never generalize this to arbitrary html/root predicates:
 // interface-motion and other root state must remain absent from a leaving copy.
 const CONSOLE_COPY_ROOT =
-  /^html(\[data-arrangement=(?:"console"|'console')\](?:\[data-window-look=(?:"depth"|'depth')\])?:not\(\[data-appearance\^=(?:"own-"|'own-')\]\))/u;
+  /^html(\[data-arrangement=(?:"console"|'console')\](?:\[data-window-look=(?:"depth"|'depth')\])?\[data-appearance\])/u;
 
 function rootAsHost(selector: string): string {
   let out = '';

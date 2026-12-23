@@ -1,8 +1,8 @@
 /*
  * alpha.31's ticks and round choices, as its fields and levels: a small well let into the panel, filled with the colour's
  * accent where it is chosen, a tick cut out of it, or a ball of steel set in it. The same native inputs in the same
- * boxes: the keys, the words read out and the sizes are the browser's. Forced colours, more contrast and a colour of
- * one's own keep the browser's drawing. The fill opens and the tick draws itself in motion/answers31.ts (drawnBox31).
+ * boxes: the keys, the words read out and the sizes are the browser's. Forced colours and more contrast keep the
+ * browser's drawing. The fill opens and the tick draws itself in motion/answers31.ts (drawnBox31).
  */
 @layer base {
   /* What the browser's own drawing gave them: 13 px where nobody says otherwise. */
@@ -13,7 +13,7 @@
   }
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  :where(html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']))
+  :where(html[data-arrangement='console'][data-window-look='depth'][data-appearance])
     :where(body:is(.operator, .editor, [data-console-private30]))
     :where(input:is([type='checkbox'], [type='radio'])) {
     appearance: none;

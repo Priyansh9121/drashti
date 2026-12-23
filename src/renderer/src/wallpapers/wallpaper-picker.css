@@ -39,7 +39,7 @@
 }
 
 /* The approved Console no longer supplies legacy zone aliases. Keep the popup's own paints valid too. */
-:root[data-arrangement='console']:not([data-appearance^='own-']) .wallpaper-picker {
+:root[data-arrangement='console'][data-appearance] .wallpaper-picker {
   --wallpaper-surface: var(--console-s1);
   --wallpaper-selected: var(--console-s2);
   --wallpaper-line: var(--console-ln);
