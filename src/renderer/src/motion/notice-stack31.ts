@@ -69,7 +69,9 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
       // The front one, and one alone, has nothing of this in its own style.
       else for (const name of ['--nth31', '--way31']) card.style.removeProperty(name);
     });
-    fit();
+    // After Simple Mode's column has given the place its new height for these (it hears of them first): asked at the old
+    // one, a notice taller than the last opened the whole stack for a third of a second.
+    queueMicrotask(fit);
     measure();
     const undrawn = area.querySelector<HTMLElement>('[data-more31]')?.dataset['more31'];
     tell(Math.max(0, cards.length - 1) + Number(undrawn ?? 0));
