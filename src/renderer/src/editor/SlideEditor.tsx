@@ -610,8 +610,8 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       )}
       {unreadable > 0 && (
         <Notice tone="warning" className="m-2">
-          {unreadable === 1 ? 'One element' : `${unreadable} elements`} on these slides could not be read. It
-          is kept as it is, but not shown here.
+          {unreadable === 1 ? 'One thing' : `${unreadable} things`} on these slides could not be read, and so
+          not shown here. Nothing of it is lost: it stays in the presentation as it was.
         </Notice>
       )}
       {loading || !doc ? (

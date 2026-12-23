@@ -23,7 +23,7 @@ import { pdfEditorTabs } from './pdf-context';
 import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
 import type { PdfWork } from './use-pdf-work';
 
-/** The groups along the top, in their order (Session 55, Part 17a), behind More tools (alpha.31). */
+/** The groups along the top, in their order (Session 55, Part 17a), behind All tools (alpha.31). */
 const GROUPS: readonly TabItem<EditorGroup>[] = [
   { id: 'words', label: 'Words', icon: Type },
   { id: 'insert', label: 'Insert', icon: ListPlus },
@@ -37,7 +37,7 @@ const GROUPS: readonly TabItem<EditorGroup>[] = [
 const WORDS_WHEN_ROOM = 'hidden @[60rem]/editor-top:inline';
 
 /**
- * The top of the editor's window: whose slides these are and whether they are saved, Undo and Redo, More tools, and one
+ * The top of the editor's window: whose slides these are and whether they are saved, Undo and Redo, All tools, and one
  * gold button that says what it does: Save and close, or Close while nothing has changed.
  */
 export function EditorTop({
@@ -169,14 +169,14 @@ export function EditorTop({
         variant="ghost"
         icon={SlidersHorizontal}
         aria-pressed={more}
-        aria-label="More tools"
+        aria-label="All tools"
         title={more ? 'Show only the tools used most' : 'Every tool, and the settings of what is chosen'}
         data-testid="editor-more"
         onClick={() => {
           onMore(!more);
         }}
       >
-        <span className={more ? WORDS_WHEN_ROOM : undefined}>More tools</span>
+        <span className={more ? WORDS_WHEN_ROOM : undefined}>All tools</span>
       </Button>
       {dirty && (
         <Button

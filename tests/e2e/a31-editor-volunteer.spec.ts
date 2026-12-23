@@ -14,7 +14,7 @@ import {
 
 /*
  * The slide editor as somebody opens it who has only ever typed a letter (alpha.31; the owner: "even a laymen should
- * understand"): a PowerPoint file's slides, the one row of tools that follows what is chosen, and no More tools. Every
+ * understand"): a PowerPoint file's slides, the one row of tools that follows what is chosen, and no All tools. Every
  * press is counted, and what the window says is read as he reads it.
  */
 
@@ -268,7 +268,7 @@ test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, w
       await ed.keyboard.press('Escape');
     }
   }
-  await test.step('More tools: every group and the settings, and back, with the keyboard', async () => {
+  await test.step('All tools: every group and the settings, and back, with the keyboard', async () => {
     const more = editor.getByTestId('editor-more');
     await more.focus();
     await ed.keyboard.press('Enter');

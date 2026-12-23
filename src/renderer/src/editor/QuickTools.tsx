@@ -45,7 +45,7 @@ import { useWords } from './use-words';
 /*
  * The one row of tools always in sight (alpha.31; the owner: "even a laymen should understand"). It follows what is
  * chosen: words, only what is done to words; a picture, only what is done to pictures; nothing, what can be put on the
- * slide. Each has its icon and its word. Everything else is behind More tools (SlideEditor.tsx).
+ * slide. Each has its icon and its word. Everything else is behind All tools (SlideEditor.tsx).
  */
 export function QuickTools({ pictures }: { pictures: Pictures }) {
   const slide = useEditor((s) => (s.doc ? findSlide(s.doc, s.slideId) : undefined));
@@ -236,7 +236,7 @@ function WordTools() {
           {name}
         </Tool>
       ))}
-      {/* In More tools too, with this computer's own fonts: here only where the row has room. */}
+      {/* In All tools too, with this computer's own fonts: here only where the row has room. */}
       <span className="hidden @[66rem]/editor-tools:inline-flex">
         <NamedTool name="Letters">
           <Select
