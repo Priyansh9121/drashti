@@ -99,6 +99,18 @@ describe('restart recovery', () => {
     expect(savedFrom(live({ slideIndex: null }), 'run-1').slide).toBeNull();
   });
 
+  it('puts back whole a show alpha.30 saved (engine 32), as one of 31; of a version not known here only the slide', () => {
+    const was = savedFrom(live(), 'crashed-run', new Date('2026-12-20T10:00:00.000Z'));
+    const from = (engineVersion: number) => {
+      writeFileSync(files.state, JSON.stringify({ ...was, engineVersion }));
+      const back = toRestore(files, new Date('2026-12-20T10:05:00.000Z'));
+      return [back?.slide?.presentationId, back?.background];
+    };
+    expect(from(32)).toEqual(['p1', background]);
+    expect(from(31)).toEqual(['p1', background]);
+    expect(from(34)).toEqual(['p1', null]);
+  });
+
   it('keeps when the slide on the screens went up, so its videos and their sound carry on after a restart (Session 51)', async () => {
     // Since Session 3 a slide came back as if it had just gone up: its videos, and their sound, from the start.
     // (Under a timer shown alone the slide the show was at was not on the screens: none, timer-recovery.test.ts.)
