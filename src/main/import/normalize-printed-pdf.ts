@@ -38,10 +38,6 @@ export interface TrustedPrintPage {
   rotate: number;
   target: { width: number; height: number };
 }
-export interface TrustedPrintGeometryOptions {
-  provenance: 'fresh-chromium-print';
-  pages: readonly TrustedPrintPage[];
-}
 export interface NormalizedPrintGeometry {
   bytes: Buffer;
   xrefOffset: number;

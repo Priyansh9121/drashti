@@ -1,7 +1,7 @@
 import { contrastRatio } from '../../../shared/contrast';
 import { handMotion31 } from '../ui/use-console-motion30';
 import { channels31, layer31, play31, standOver31 } from './answers31';
-import { CONSOLE_LINEAR30, CONSOLE_OUT30 } from './console-motion30';
+import { CONSOLE_LINEAR30, CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
 import { lastPress31, lookOf31, pressStands31 } from './press31';
 import type { Look31 } from './press31';
 import { groundsUnder31, hex31 } from './work-light31';
@@ -14,7 +14,7 @@ import { groundsUnder31, hex31 } from './work-light31';
  *
  * It is one inert layer over the window, so no list, dialog or panel cuts it off, and it is gone in under half a second.
  */
-export const PULSE31 = { duration: 460, out: 13, line: 2.5, within: 1500 } as const;
+export const PULSE31 = { duration: CONSOLE_MOTION30.ring, out: 13, line: 2.5, within: 1500 } as const;
 
 /** What says that the work is done, in the words the app says it with (library/undo.ts). */
 export const confirms31 = (said: string): boolean =>

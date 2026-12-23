@@ -45,3 +45,12 @@ it('keeps an icon-only native menu origin connected to real work paint', () => {
   expect(html).toContain('data-console-work30="known"');
   expect(html).toContain('transform:scaleX(0)');
 });
+
+it('shows a known count to everyone: with nothing moving it is a bar at the button’s foot, an unknown one the light', () => {
+  const drawn = (work: object) =>
+    renderToStaticMarkup(createElement(Button, { children: 'Import…', ...work }));
+  expect(drawn({ workState: 'busy', workProgress: 0.4 })).toContain('data-console-work-morph30="count"');
+  expect(drawn({ workState: 'busy', workProgress: 0.4 })).toContain('transform:scaleX(0.4)');
+  for (const work of [{ workState: 'busy' }, { workState: 'done' }, { workState: 'idle' }, {}])
+    expect(drawn(work)).not.toContain('data-console-work-morph30');
+});

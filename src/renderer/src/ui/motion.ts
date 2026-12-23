@@ -5,6 +5,7 @@ import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { sinceShowChanged } from '../engine/show-changed';
 import type { FoldMotionLease } from './fold-motion-owner';
 import { leaveNotice31 } from '../motion/notice31';
+import type { Folding31 } from '../motion/pour31';
 import { leaveOperatorPaint, operatorMotionOwned } from '../motion/operator-owner';
 
 /*
@@ -442,6 +443,8 @@ export interface LeavingPlace {
 
 /** A section's copy sits just over the column, under menus, notices and dialogs. */
 const FOLD_LAYER = 5;
+/** Longer than anything goes back into its button, or a card into its page (motion/pour31.ts). */
+const FOLDS_MOST_MS = 700;
 
 let sheet: CSSStyleSheet | null = null;
 let sheetFrom = -1;
@@ -771,10 +774,12 @@ export function leave(
   kind: Leaving,
   place?: LeavingPlace,
   lease?: FoldMotionLease,
+  /** It goes back into what it came out of (motion/pour31.ts): the copy is played by that, in place of its own exit. */
+  folds?: Folding31 | null,
 ): void {
   if (lease && !lease.current()) return;
   if (kind === 'notice' && node instanceof HTMLElement && leaveNotice31(node)) return;
-  if (leaveOperatorPaint(node, kind)) return;
+  if (!folds && leaveOperatorPaint(node, kind)) return;
   if (!(node instanceof HTMLElement) || !node.isConnected || motionOff()) return;
   if (lease && !lease.current()) return;
   const box = node.getBoundingClientRect();
@@ -943,7 +948,8 @@ export function leave(
     if (corners.bottomLeft !== '') copy.style.borderBottomLeftRadius = corners.bottomLeft;
   }
   if (!current()) return;
-  copy.dataset['leaving'] = kind;
+  copy.dataset['leaving'] = folds ? 'folds' : kind;
+  if (folds) copy.style.animation = 'none';
   if (!current()) return;
   if (place?.pace !== undefined) copy.dataset['leavingPace'] = place.pace;
   if (!current()) return;
@@ -1035,19 +1041,25 @@ export function leave(
     copy.removeEventListener('animationend', animationEnd);
     return;
   }
+  folds?.(copy, gone);
   // In case its animation never runs (a hidden window): never longer than its exit and a little (Lively's longer).
-  cap = setTimeout(gone, duration('dur-exit') * tokenNumber('lively-time') + 200);
+  cap = setTimeout(gone, folds ? FOLDS_MOST_MS : duration('dur-exit') * tokenNumber('lively-time') + 200);
   if (!current()) clearTimeout(cap);
 }
 
-/** An element that plays its exit when it goes: give it this ref. */
-export function useLeaving<T extends HTMLElement>(kind: Leaving): RefObject<T | null> {
+/** An element that plays its exit when it goes: give it this ref. `folds`: how it goes back into its button, asked then. */
+export function useLeaving<T extends HTMLElement>(
+  kind: Leaving,
+  folds?: (node: T) => Folding31 | null,
+): RefObject<T | null> {
   const ref = useRef<T>(null);
+  const back = useRef(folds);
   useLayoutEffect(() => {
     // Its root element stays the same while it is open.
     const node = ref.current;
+    const asks = back.current;
     return () => {
-      leave(node, kind);
+      leave(node, kind, undefined, undefined, node && asks?.(node));
     };
   }, [kind]);
   return ref;

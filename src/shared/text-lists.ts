@@ -128,11 +128,6 @@ export function lineMarks(lines: readonly (readonly TextRun[])[]): LineMark[] {
   });
 }
 
-/** Each line of a text box's words, with its mark. */
-export function boxLineMarks(el: Pick<TextElement, 'text' | 'lang' | 'runs'>): LineMark[] {
-  return lineMarks(boxLines(el).map((l) => l.runs));
-}
-
 /** Whether any line of a box is one of a list (it is drawn line by line then). */
 export function hasList(el: Pick<TextElement, 'runs'>): boolean {
   return el.runs?.some((r) => r.list !== undefined) ?? false;

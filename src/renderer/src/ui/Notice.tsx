@@ -23,12 +23,12 @@ const tones: Record<NoticeTone, { box: string; icon: Icon; iconClass: string }> 
     iconClass: 'text-accent',
   },
   success: {
-    box: 'border-success/50 border-l-success bg-success-bg text-success-fg',
+    box: 'border-success/75 border-l-success bg-success-bg text-success-fg',
     icon: CircleCheck,
     iconClass: '',
   },
   warning: {
-    box: 'border-warning/60 border-l-warning bg-warning-bg text-warning-fg',
+    box: 'border-warning/75 border-l-warning bg-warning-bg text-warning-fg',
     icon: AlertTriangle,
     iconClass: '',
   },
