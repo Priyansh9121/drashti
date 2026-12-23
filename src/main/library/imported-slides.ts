@@ -18,6 +18,8 @@ import {
   type PreparedSourcePage,
 } from '../../shared/editable-source';
 import { fitPage } from '../../shared/pictures';
+import { ofGround } from '../../shared/page-ground';
+import { underPatch } from '../../shared/page-picture';
 import { turnedPage } from '../../shared/page-turn';
 import { editDocSchema, type EditDoc, type EditSlide } from '../../shared/slide-edit';
 import type { ContentRows } from '../db/content';
@@ -38,7 +40,7 @@ const contentOf = (slide: EditSlide, copied = false) => {
           return { ...element, ...(groupId ? { groupId: groups.get(groupId) } : {}) };
         })
       : slide.elements,
-    pagePicture: copied && slide.pagePicture ? { ...slide.pagePicture, id: '' } : slide.pagePicture,
+    ground: copied ? slide.ground?.map(({ id: _id, ...element }) => element) : slide.ground,
     background: slide.background,
     darken: slide.darken,
     design: slide.design,
@@ -172,38 +174,43 @@ function withPagePicture(
   const ref = slide.documentPage;
   const own = objects.map((element): SlideElement => ({ ...element, ofPage: 'object' }));
   const size = { width: native.width, height: native.height };
-  if (slide.pagePicture) {
+  if (slide.ground) {
+    const { ground } = slide;
     // Turned, or of another size, since: its objects go where its picture went.
     const paper = slideCanvas(slide, doc);
-    const turns = Math.round((slide.pagePicture.rotation ?? 0) / 90) % 4;
+    const turns = Math.round((ground[0]?.rotation ?? 0) / 90) % 4;
     const turned = turnedPage({ ...size, elements: own }, turns);
-    return { ...slide, elements: [...fitElements(turned.elements, turned, paper), ...slide.elements] };
+    // One that was changed before is what was put in its place: its patch lies there.
+    const still = fitElements(turned.elements, turned, paper).filter((each) => !underPatch(each, ground));
+    return { ...slide, elements: [...still, ...slide.elements] };
   }
   const picture = savedPagePicture(slide, doc);
   const fit = picture && fitPage(native.width, native.height, picture.frame.width, picture.frame.height);
   if (!ref || !fit) return null;
   return {
     ...slide,
-    pagePicture: {
-      id: picture.id,
-      kind: 'image',
-      // The picture is of a whole screen, the page in its middle, on whole pixels: its place is theirs exactly.
-      frame: {
-        x: (fit.x - (picture.frame.width - native.width * fit.scale) / 2) / fit.scale,
-        y: (fit.y - (picture.frame.height - native.height * fit.scale) / 2) / fit.scale,
-        width: fit.w / fit.scale,
-        height: fit.h / fit.scale,
+    ground: [
+      {
+        id: picture.id,
+        kind: 'image',
+        // The picture is of a whole screen, the page in its middle, on whole pixels: its place is theirs exactly.
+        frame: {
+          x: (fit.x - (picture.frame.width - native.width * fit.scale) / 2) / fit.scale,
+          y: (fit.y - (picture.frame.height - native.height * fit.scale) / 2) / fit.scale,
+          width: fit.w / fit.scale,
+          height: fit.h / fit.scale,
+        },
+        mediaId: picture.mediaId,
+        crop: {
+          x: fit.x / picture.frame.width,
+          y: fit.y / picture.frame.height,
+          width: fit.w / picture.frame.width,
+          height: fit.h / picture.frame.height,
+        },
+        fit: 'stretch',
+        ofPage: 'picture',
       },
-      mediaId: picture.mediaId,
-      crop: {
-        x: fit.x / picture.frame.width,
-        y: fit.y / picture.frame.height,
-        width: fit.w / picture.frame.width,
-        height: fit.h / picture.frame.height,
-      },
-      fit: 'stretch',
-      ofPage: 'picture',
-    },
+    ],
     elements: own,
     background: native.background,
     documentPage: { ...ref, ...size },
@@ -308,7 +315,7 @@ export class ImportedSlides {
       for (const slide of slides)
         if (
           slide.documentPage &&
-          (!slide.documentPage.edited || slide.pagePicture) &&
+          (!slide.documentPage.edited || slide.ground) &&
           !(slide.deck?.motion && slide.deck.steps.length === 0)
         ) {
           const ref = slide.documentPage;
@@ -647,8 +654,8 @@ export class ImportedSlides {
     const pages = original.map((page): EditSlide => {
       const rendered = renderEditedSlide(prepared.doc, page);
       // Its picture stays its own, and its objects stay beside it.
-      const drawn = rendered.elements.filter((element) => element.ofPage !== 'picture');
-      const objects = page.pagePicture ? page.elements.filter((element) => element.ofPage === 'object') : [];
+      const drawn = rendered.elements.filter((element) => !ofGround(element));
+      const objects = page.ground ? page.elements.filter((element) => element.ofPage === 'object') : [];
       const masterUsed = !!prepared.doc.master && !page.design?.skipMaster;
       const id = randomUUID();
       const { deck: _deck, sourceOccurrenceId: _occurrence, ...content } = page;
@@ -656,7 +663,7 @@ export class ImportedSlides {
         ...content,
         id,
         elements: freshGroups([...objects, ...drawn].map((element) => ({ ...element, id: randomUUID() }))),
-        ...(page.pagePicture ? { pagePicture: { ...page.pagePicture, id: randomUUID() } } : {}),
+        ...(page.ground ? { ground: page.ground.map((each) => ({ ...each, id: randomUUID() })) } : {}),
         cues: page.cues.map((cue) => ({ ...cue, id: randomUUID() })),
         background: rendered.background,
         darken: rendered.darken ?? null,
@@ -984,7 +991,7 @@ export class ImportedSlides {
         if (!saved)
           return { ok: false, message: 'The original page is no longer available. Reopen the editor.' };
         // Only the prepared objects are restored; notes, position, hide, guides and transitions still save.
-        delete slide.pagePicture;
+        delete slide.ground;
         if (copied) {
           const groups = new Map<string, string>();
           slide.elements = saved.elements.map((element) => {
@@ -992,7 +999,7 @@ export class ImportedSlides {
             const groupId = element.groupId ? groups.get(element.groupId) : undefined;
             return { ...element, id: randomUUID(), ...(groupId ? { groupId } : {}) };
           });
-          if (saved.pagePicture) slide.pagePicture = { ...saved.pagePicture, id: randomUUID() };
+          if (saved.ground) slide.ground = saved.ground.map((each) => ({ ...each, id: randomUUID() }));
           slide.cues = saved.cues.map((cue) => ({ ...cue, id: randomUUID() }));
           if (saved.deck) {
             const drashti = slide.deck?.drashti;
@@ -1006,7 +1013,7 @@ export class ImportedSlides {
           } else delete slide.deck;
         } else {
           slide.elements = saved.elements;
-          if (saved.pagePicture) slide.pagePicture = saved.pagePicture;
+          if (saved.ground) slide.ground = saved.ground;
         }
         slide.background = saved.background;
         slide.darken = saved.darken;

@@ -5,6 +5,7 @@ import { dirname } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type * as PdfJs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { editablePdfPage } from '../../shared/pdf-edit-page';
+import { pdfParagraphs } from '../../shared/pdf-paragraphs';
 
 let pdfjs: typeof PdfJs;
 let workerBefore: PropertyDescriptor | undefined;
@@ -43,7 +44,7 @@ function paragraphPdf(
   return new TextEncoder().encode(body);
 }
 
-it('real PDF.js extraction returns one editable paragraph, its leading and a bundled-font notice', async () => {
+it('real PDF.js extraction returns each line as the PDF has it, on its baseline, and a bundled-font notice', async () => {
   const bytes = paragraphPdf();
   const original = bytes.slice();
   const root = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
@@ -59,13 +60,27 @@ it('real PDF.js extraction returns one editable paragraph, its leading and a bun
     const page = await doc.getPage(1);
     const result = await editablePdfPage(doc, page, pdfjs.OPS);
     const words = result.elements.filter((element) => element.kind === 'text');
-    expect(words).toHaveLength(1);
-    expect(words[0]).toMatchObject({
-      text: 'Placeholder first line Placeholder second line Last words',
-      style: { lineHeight: 16 / 12, fontFamily: 'Noto Sans' },
-    });
+    expect(words.map((line) => line.text)).toEqual([
+      'Placeholder first line',
+      'Placeholder second line',
+      'Last words',
+    ]);
+    // 180 up from the foot of a page of 220, and 16 on: Noto Sans stands 0.888 of its size under its line's top.
+    for (const [at, line] of words.entries()) {
+      expect(line.frame.x).toBeCloseTo(20, 3);
+      expect(line.frame.y + 0.888 * 12).toBeCloseTo(40 + 16 * at, 3);
+      expect(line.style).toMatchObject({ fontFamily: 'Noto Sans', noWrap: true, lineHeight: 1 });
+    }
+    // Copied, they are the paragraph they were written as.
+    expect(pdfParagraphs(words)).toMatchObject([
+      {
+        text: 'Placeholder first line Placeholder second line Last words',
+        style: { lineHeight: 16 / 12 },
+      },
+    ]);
+    expect(pdfParagraphs(words)[0]).not.toHaveProperty('style.noWrap');
     expect(result.assets).toHaveLength(0);
-    expect(result.issues.join(' ')).toContain('Noto Sans Gujarati');
+    expect(result.issues.join(' ')).toContain('Noto Sans');
     expect(bytes).toEqual(original);
   } finally {
     await loading.destroy();

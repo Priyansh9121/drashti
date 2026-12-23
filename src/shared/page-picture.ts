@@ -1,4 +1,5 @@
-import type { MediaElement, RenderSlide, SlideElement } from './model';
+import type { RenderSlide, SlideElement, TextElement } from './model';
+import { common, groundUnder, isGround, ofGround, reachOf } from './page-ground';
 import type { Size } from './scaling';
 import { fitElements } from './slide-size';
 import type { EditDoc, EditSlide } from './slide-edit';
@@ -7,43 +8,45 @@ import { slidesOf } from './slide-edit';
 /*
  * A PDF's page is its own picture, as the PDF prints it, in the editor, on every screen and in a saved PDF (alpha.31).
  * What is put on it lies over that picture. The page's own words and shapes are read beside it, to be chosen and
- * changed; only when one of them is changed is the page written anew, in Drashti's own letters, and its picture goes.
+ * changed. One that is changed is written in Drashti's own letters over a patch of the page's ground, and the rest of
+ * the page stays its picture; only where no patch can be cut is the whole page written anew.
  */
 
-/** Of the page itself: its picture, or one of its own objects read from the PDF. Left out for what was put on it. */
-export type OfPage = 'picture' | 'object';
-
 const ownObject = (element: SlideElement) => element.ofPage === 'object';
-const unmarked = (element: SlideElement): SlideElement => {
+const unmarked = <E extends SlideElement>(element: E): E => {
   if (element.ofPage === undefined) return element;
   const { ofPage: _of, ...rest } = element;
-  return rest;
+  return rest as E;
 };
 
-/** What is drawn of an edited slide, and kept: the page's picture under what was put on it, or its own objects. */
-export function drawnElements(slide: Pick<EditSlide, 'elements' | 'pagePicture'>): SlideElement[] {
-  return slide.pagePicture
-    ? [slide.pagePicture, ...slide.elements.filter((element) => !ownObject(element))]
+/** What is drawn of an edited slide, and kept: the page's ground under what was put on it, or its own objects. */
+export function drawnElements(slide: Pick<EditSlide, 'elements' | 'ground'>): SlideElement[] {
+  return slide.ground
+    ? [...slide.ground, ...slide.elements.filter((element) => !ownObject(element))]
     : slide.elements.some((element) => element.ofPage)
       ? slide.elements.map(unmarked)
       : slide.elements;
 }
 
-/** A stored page's elements as the editor has them: its picture apart, so nothing chooses or moves it. */
-export function takePagePicture(elements: SlideElement[]): Pick<EditSlide, 'elements' | 'pagePicture'> {
-  const picture = elements.find(
-    (element): element is MediaElement => element.kind === 'image' && element.ofPage === 'picture',
-  );
-  return picture
-    ? { pagePicture: picture, elements: elements.filter((element) => element !== picture) }
-    : { elements };
+/** A stored page's elements as the editor has them: its ground apart, so nothing chooses or moves it. */
+export function takeGround(elements: SlideElement[]): Pick<EditSlide, 'elements' | 'ground'> {
+  const ground = elements.filter(ofGround);
+  return isGround(ground) ? { ground, elements: elements.filter((e) => !ground.includes(e)) } : { elements };
 }
+
+/** Whether one of the page's own objects, read again from its PDF, lies under a patch: it was changed before. */
+export const underPatch = (own: SlideElement, ground: readonly SlideElement[]): boolean =>
+  ground.some((patch) => {
+    const both = patch.ofPage === 'patch' ? common(patch.frame, reachOf(own)) : null;
+    const { width, height } = reachOf(own);
+    return both !== null && both.width * both.height > 0.5 * width * height;
+  });
 
 /** A page with its picture as every screen shows it: on the presentation's own paper, black beside it, as before a mark. */
 export function pageOnScreens(slide: RenderSlide, paper: Size): RenderSlide {
   if (slide.pageCrop || !slide.elements.some((element) => element.ofPage)) return slide;
   const elements = fitElements(slide.elements, slide, paper).map((element) => {
-    if (element.kind !== 'image' || !element.ofPage) return element;
+    if (element.kind !== 'image' || element.ofPage !== 'picture') return unmarked(element);
     const { ofPage: _of, crop, frame, ...picture } = element;
     if (!crop || picture.rotation) return { ...picture, frame, ...(crop ? { crop } : {}) };
     const [width, height] = [frame.width / crop.width, frame.height / crop.height];
@@ -60,7 +63,7 @@ export function pageOnScreens(slide: RenderSlide, paper: Size): RenderSlide {
 
 /** How many quarter turns to the right a page's picture has had, while it still is the whole of its page. */
 export function turnsOfPage(slide: EditSlide, paper: Size): number | null {
-  const picture = slide.pagePicture;
+  const picture = slide.ground?.[0];
   if (!picture) return null;
   const turns = Math.round((picture.rotation ?? 0) / 90) % 4;
   const { x, y, width, height } = picture.frame;
@@ -74,48 +77,121 @@ export function turnsOfPage(slide: EditSlide, paper: Size): number | null {
 export const PAGE_WRITTEN_ANEW =
   'This page is now written in Drashti’s own letters. Undo brings back the PDF’s.';
 
+/** How wide some words are in Drashti's own letters (measured where there are letters: the editor's window). */
+export type WidthOf = (words: TextElement) => number;
+
+/** One of the page's own objects as its own on the page: words stay one line, as wide as the PDF has it. */
+function writtenAs(now: SlideElement, own: SlideElement, widthOf: WidthOf): SlideElement {
+  const free = unmarked(now);
+  if (free.kind !== 'text' || own.kind !== 'text') return free;
+  const width = widthOf(own);
+  const stretch = width > 0 ? Math.min(10, Math.max(0.1, own.frame.width / width)) : 1;
+  return asWideAsItsWords({ ...free, style: { ...free.style, noWrap: true, stretch } }, own, widthOf);
+}
+
+/** A stretched line whose words or look changed is as wide as they are now; one made wider by hand stays so. */
+function asWideAsItsWords(now: TextElement, was: SlideElement | undefined, widthOf: WidthOf): TextElement {
+  const { stretch } = now.style;
+  if (stretch === undefined || was?.kind !== 'text' || now.frame.width !== was.frame.width) return now;
+  const look = ({ stretch: _stretch, noWrap: _noWrap, ...style }: TextElement['style']) => style;
+  if (now.text === was.text && same(now.runs, was.runs) && same(look(now.style), look(was.style))) return now;
+  const width = Math.max(1, widthOf(now) * stretch);
+  const spare = { left: 0, center: 0.5, right: 1 }[now.style.align] * (was.frame.width - width);
+  return { ...now, frame: { ...now.frame, x: now.frame.x + spare, width } };
+}
+
 /** The page written anew: its own objects in the place of its picture. */
-export function writtenAnew(slide: EditSlide): EditSlide {
-  if (!slide.pagePicture) return slide;
-  const { pagePicture: _picture, ...rest } = slide;
-  return { ...rest, elements: slide.elements.map(unmarked) };
+export function writtenAnew(slide: EditSlide, widthOf: WidthOf): EditSlide {
+  if (!slide.ground) return slide;
+  const { ground: _ground, ...rest } = slide;
+  return {
+    ...rest,
+    elements: slide.elements.map((el) => (ownObject(el) ? writtenAs(el, el, widthOf) : unmarked(el))),
+  };
 }
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
-/** The page's own words, shapes and paper are as they were. */
-function pageAsWas(was: EditSlide, now: EditSlide): boolean {
-  const before = was.elements.filter(ownObject);
-  const after = now.elements.filter(ownObject);
-  return (
-    before.length === after.length &&
-    after.every((element, at) => same(element, before[at])) &&
-    was.background === now.background &&
+
+/** Those of the page's own objects a change touched, or null where it touched its paper or their order. */
+function changedObjects(was: EditSlide, now: EditSlide): SlideElement[] | null {
+  const after = new Map(now.elements.filter(ownObject).map((element) => [element.id, element]));
+  const [changed, kept]: SlideElement[][] = [[], []];
+  for (const own of was.elements.filter(ownObject))
+    (same(after.get(own.id), own) ? kept : changed)?.push(own);
+  const order = [...after.keys()].filter((id) => kept?.some((element) => element.id === id));
+  return was.background === now.background &&
     same(was.darken, now.darken) &&
-    same(was.design?.backdrop, now.design?.backdrop)
-  );
+    same(was.design?.backdrop, now.design?.backdrop) &&
+    order.every((id, at) => id === kept?.[at]?.id)
+    ? (changed ?? null)
+    : null;
+}
+
+/** The page with its changed objects over patches of its ground; null where one cannot be cut. */
+function patched(
+  was: EditSlide,
+  now: EditSlide,
+  changed: SlideElement[],
+  widthOf: WidthOf,
+): EditSlide | null {
+  const page = was.elements.filter(ownObject);
+  const patches: SlideElement[] = [];
+  for (const own of changed) {
+    const patch = groundUnder(own, page, was.background);
+    if (!patch) return null;
+    patches.push(...patch);
+  }
+  return {
+    ...now,
+    ground: [...(now.ground ?? []), ...patches],
+    elements: now.elements.map((element) => {
+      const own = changed.find((each) => each.id === element.id);
+      return own ? writtenAs(element, own, widthOf) : element;
+    }),
+  };
+}
+
+/** One of the page's own objects as it is typed in: over its patch, as it will be once its words are changed. */
+export function openedForTyping(slide: EditSlide, id: string, widthOf: WidthOf): EditSlide {
+  const own = slide.elements.find((element) => element.id === id);
+  if (!slide.ground || !own || !ownObject(own)) return slide;
+  return patched(slide, slide, [own], widthOf) ?? writtenAnew(slide, widthOf);
 }
 
 /**
- * The document after a change, with each page written anew whose own words, shapes or paper the change touched. Turning
- * a page or giving it another size takes its picture along, and is none.
+ * The document after a change, with each of a page's own objects that the change touched written over a patch of the
+ * page; where that cannot be, the whole page anew. Turning a page or giving it another size takes its ground along,
+ * and touches none.
  */
-export function writeChangedPages(before: EditDoc, next: EditDoc): { doc: EditDoc; anew: boolean } {
+export function writeChangedPages(
+  before: EditDoc,
+  next: EditDoc,
+  widthOf: WidthOf,
+): { doc: EditDoc; anew: boolean } {
   const old = new Map(slidesOf(before).map((slide) => [slide.id, slide]));
   let anew = false;
   const page = (slide: EditSlide): EditSlide => {
     const was = old.get(slide.id);
-    if (!slide.pagePicture || !was?.pagePicture || slide === was) return slide;
-    // A copy of the page's own words is put on it, no longer of it.
-    const own = new Set(was.elements.map((element) => element.id));
-    const elements = slide.elements.map((element) => (own.has(element.id) ? element : unmarked(element)));
+    if (!was || slide === was) return slide;
+    const had = new Map(was.elements.map((element) => [element.id, element]));
+    const elements = slide.elements.map((element) => {
+      const own = had.get(element.id);
+      // A copy of the page's own words is put on it, no longer of it.
+      if (slide.ground && !own && ownObject(element)) return writtenAs(element, element, widthOf);
+      return element.kind === 'text' && !element.ofPage ? asWideAsItsWords(element, own, widthOf) : element;
+    });
     const taken = elements.some((element, at) => element !== slide.elements[at])
       ? { ...slide, elements }
       : slide;
     // With none of its own words read (not yet, or its PDF is missing) its picture is all there is of it.
-    if (!was.elements.some(ownObject) || !same(was.pagePicture, slide.pagePicture) || pageAsWas(was, taken))
+    if (!was.ground || !slide.ground || !was.elements.some(ownObject) || !same(was.ground, slide.ground))
       return taken;
+    const changed = changedObjects(was, taken);
+    if (changed?.length === 0) return taken;
+    const mended = changed && patched(was, taken, changed, widthOf);
+    if (mended) return mended;
     anew = true;
-    return writtenAnew(taken);
+    return writtenAnew(taken, widthOf);
   };
   const groups = next.groups.map((group) => {
     const slides = group.slides.map(page);

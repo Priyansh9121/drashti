@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { turnPdfPageRight } from '../../renderer/src/editor/pdf-page-ops';
-import type { SlideElement } from '../../shared/model';
+import type { SlideElement, TextElement } from '../../shared/model';
 import { editDocSchema, slidesOf, type EditDoc, type EditSlide } from '../../shared/slide-edit';
 import { writeChangedPages } from '../../shared/page-picture';
 import { PresentationRepo } from '../db/presentations';
@@ -100,8 +100,10 @@ const changed = (doc: EditDoc, change: (slide: EditSlide) => EditSlide): EditDoc
       slides: group.slides.map((slide) => (slide.id === first ? change(slide) : slide)),
     })),
   };
-  return writeChangedPages(doc, next).doc;
+  return writeChangedPages(doc, next, widthOf).doc;
 };
+/** Letters all half as wide as they are high. */
+const widthOf = ({ text, style }: TextElement) => (text.length * style.fontSize) / 2;
 const save = (doc: EditDoc, stamp: string) => {
   const checked = slides.forSave(rows(), structuredClone(doc), stamp);
   if (!checked.ok) throw new Error(checked.message);
@@ -117,7 +119,7 @@ const marked = (slide: EditSlide): EditSlide => ({ ...slide, elements: [...slide
 it('opens a page as its own picture, with its own words beside it to be chosen', async () => {
   const { doc } = await open();
   const first = page(doc);
-  expect(first.pagePicture).toMatchObject({ kind: 'image', ofPage: 'picture', fit: 'stretch' });
+  expect(first.ground).toMatchObject([{ kind: 'image', ofPage: 'picture', fit: 'stretch' }]);
   expect(first.elements.length).toBeGreaterThan(0);
   expect(first.elements.every((element) => element.ofPage === 'object')).toBe(true);
   expect(first.elements.some((element) => element.kind === 'text')).toBe(true);
@@ -168,26 +170,57 @@ it('opens a marked page again with its words still there to be chosen, and store
   const kept = rows();
   const again = await open();
   const slide = page(again.doc);
-  expect(slide.pagePicture?.ofPage).toBe('picture');
+  expect(slide.ground?.map((element) => element.ofPage)).toEqual(['picture']);
   expect(slide.elements.filter((element) => element.ofPage === 'object').length).toBeGreaterThan(0);
   expect(slide.elements.at(-1)).toMatchObject({ kind: 'shape', frame: ring.frame });
   save(again.doc, again.stamp);
   expect(rows()).toEqual(kept);
 });
 
-it('writes the page anew when one of its own words is changed, and only that page', async () => {
+it('writes only the changed line in our letters, over a patch, as wide as the PDF has it', async () => {
   const { doc, stamp } = await open();
+  const own = page(doc).elements.find((element) => element.kind === 'text');
+  if (own?.kind !== 'text') throw new Error('no words');
+  const text = `${own.text}, changed`;
   const next = changed(doc, (slide) => ({
     ...slide,
-    elements: slide.elements.map((element) =>
-      element.kind === 'text' ? { ...element, text: 'Placeholder changed' } : element,
-    ),
+    elements: slide.elements.map((element) => (element === own ? { ...element, text } : element)),
   }));
-  expect(page(next).pagePicture).toBeUndefined();
-  expect(page(next).elements.some((element) => element.ofPage)).toBe(false);
+  const stretch = own.frame.width / widthOf(own);
+  expect(page(next).ground?.map((element) => element.ofPage)).toEqual(['picture', 'patch']);
+  const written = page(next).elements.find((element) => element.id === own.id);
+  expect(written?.ofPage).toBeUndefined();
+  expect(written).toMatchObject({ text, frame: { x: own.frame.x, y: own.frame.y }, style: { noWrap: true } });
+  expect(written?.kind === 'text' && written.style.stretch).toBeCloseTo(stretch, 6);
+  expect(written?.frame.width).toBeCloseTo(widthOf({ ...own, text }) * stretch, 6);
   expect(page(next, 1)).toBe(page(doc, 1));
+  const before = hall();
   save(next, stamp);
-  expect(hall().elements).toContainEqual(expect.objectContaining({ text: 'Placeholder changed' }));
+  const [picture, patch, words, ...more] = hall().elements;
+  expect(more).toEqual([]);
+  expect(picture?.frame).toEqual(before.elements[0]?.frame);
+  // The words stand in a blue box: so does their patch.
+  expect(patch).toMatchObject({ kind: 'shape', fill: '#285078' });
+  expect(patch).not.toHaveProperty('ofPage');
+  expect(words).toMatchObject({ kind: 'text', text });
+  // Opened again, the words that are gone are not there to be chosen under the ones in their place.
+  const again = page((await open()).doc);
+  expect(again.ground).toHaveLength(2);
+  expect(again.elements.filter((element) => element.kind === 'text').map((element) => element.text)).toEqual(
+    page(doc)
+      .elements.filter((element) => element.kind === 'text')
+      .map((element) => (element === own ? text : element.text)),
+  );
+});
+
+it('writes the page anew when its paper is changed, each line as wide as the PDF has it', async () => {
+  const { doc, stamp } = await open();
+  const next = changed(doc, (slide) => ({ ...slide, background: '#fff3d6' }));
+  expect(page(next).ground).toBeUndefined();
+  expect(page(next).elements.some((element) => element.ofPage)).toBe(false);
+  for (const element of page(next).elements)
+    if (element.kind === 'text') expect(element.style).toMatchObject({ noWrap: true });
+  save(next, stamp);
   expect(rows().elements.some((row) => row.props.includes('ofPage'))).toBe(false);
 });
 

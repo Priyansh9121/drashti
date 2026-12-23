@@ -136,7 +136,7 @@ const elementPlacement = {
   flipX: z.boolean().optional(),
   flipY: z.boolean().optional(),
   motion: elementMotionSchema.optional(),
-  ofPage: z.enum(['picture', 'object']).optional(),
+  ofPage: z.enum(['picture', 'patch', 'object']).optional(),
 };
 const gradientStops = z
   .array(z.object({ offset: num.min(0).max(1), color: hexColorSchema }))
@@ -210,6 +210,7 @@ export const textStyleSchema: z.ZodType<TextStyle> = z.object({
   spaceAtTextEdges: z.boolean().optional(),
   clipToBox: z.boolean().optional(),
   noWrap: z.boolean().optional(),
+  stretch: num.min(0.1).max(10).optional(),
   writingMode: z.enum(['vertical-rl', 'vertical-lr', 'sideways-lr']).optional(),
   textOrientation: z.literal('upright').optional(),
 });

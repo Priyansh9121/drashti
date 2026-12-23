@@ -611,6 +611,22 @@ export function useShrinkToFit(
   }, [box, words, el, on, passive, vertical, noWrap, fontsLoaded, again, report]);
 }
 
+/** A line drawn as wide as the PDF has it, wider or narrower than its letters are (alpha.31). */
+export const stretched = ({ style }: TextElement): CSSProperties => {
+  if (style.stretch === undefined || style.stretch === 1) return {};
+  const [alignSelf, from] = {
+    left: ['flex-start', '0'],
+    center: ['center', '50%'],
+    right: ['flex-end', '100%'],
+  }[style.align];
+  return {
+    alignSelf,
+    minInlineSize: 'auto',
+    transform: `scaleX(${String(style.stretch)})`,
+    transformOrigin: `${from} 0`,
+  };
+};
+
 /** How a text box is drawn (the slide editor draws the box it edits the same way). */
 export function textBoxStyle(el: TextElement): CSSProperties {
   const s = el.style;
@@ -690,7 +706,7 @@ function TextView({
           inlineSize: el.style.noWrap ? 'max-content' : '100%',
           ...(el.style.noWrap ? { minInlineSize: '100%' } : {}),
           flexShrink: 0,
-          ...(shift ? { transform: `translateY(${fitted(shift) ?? '0px'})` } : {}),
+          ...(shift ? { transform: `translateY(${fitted(shift) ?? '0px'})` } : stretched(el)),
           // The band behind the lines: its spread is drawn outside them, so the words lie exactly as without it.
           ...(band
             ? {

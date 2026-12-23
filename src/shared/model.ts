@@ -154,6 +154,8 @@ export interface TextStyle {
   clipToBox?: boolean;
   /** Preserve only explicit breaks in a source text box that does not wrap. */
   noWrap?: boolean;
+  /** How wide its one line is drawn, 1 as its letters are: as wide as the PDF has it, where its own letters were. */
+  stretch?: number;
   writingMode?: 'vertical-rl' | 'vertical-lr' | 'sideways-lr';
   textOrientation?: 'upright';
 }
@@ -250,7 +252,7 @@ interface ElementBase {
   flipY?: boolean;
   motion?: ElementMotion;
   /** Of a PDF's page itself, not put on it: its picture, or one of its own objects (shared/page-picture.ts). */
-  ofPage?: 'picture' | 'object';
+  ofPage?: 'picture' | 'patch' | 'object';
 }
 
 export interface TableCell {

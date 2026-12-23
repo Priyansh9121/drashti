@@ -18,6 +18,7 @@ import { groupedSelection } from '../../../shared/element-groups';
 import { sizeLook } from '../../../shared/slide-size';
 import { slideCanvas } from '../../../shared/document-page';
 import { PAGE_WRITTEN_ANEW, writeChangedPages } from '../../../shared/page-picture';
+import { widthOfWords } from '../render/words-width';
 import { convertSourceContent, SourceConversionGate, sourceContentChanges } from './source-conversion';
 
 /*
@@ -262,7 +263,7 @@ function touchesPreparing(
   const preparing = s.preparingSource;
   if (preparing.size === 0) return false;
   // On a page already of marks more marks can go: its own words come in under them.
-  if (changed.some((id) => preparing.has(id) && !findSlide(before, id)?.pagePicture)) return true;
+  if (changed.some((id) => preparing.has(id) && !findSlide(before, id)?.ground)) return true;
   const had = new Set(slidesOf(before).map((slide) => slide.id));
   return slidesOf(next).some(
     (slide) =>
@@ -326,8 +327,8 @@ function applySourceUpdate(update: EditSourceUpdate): void {
           !previous ||
           !page ||
           // A page of marks takes its own words in under them; any other keeps the operator's picture edits.
-          (slide.pagePicture
-            ? !page.pagePicture || slide.pagePicture !== previous.pagePicture
+          (slide.ground
+            ? !page.ground || slide.ground !== previous.ground
             : slide.elements !== previous.elements) ||
           slide.background !== previous.background ||
           slide.pageSize !== previous.pageSize
@@ -335,10 +336,10 @@ function applySourceUpdate(update: EditSourceUpdate): void {
           return slide;
         return {
           ...slide,
-          elements: slide.pagePicture
+          elements: slide.ground
             ? [...page.elements.filter((element) => element.ofPage), ...slide.elements]
             : page.elements,
-          pagePicture: page.pagePicture,
+          ground: page.ground,
           background: page.background,
           documentPage: page.documentPage,
           pageSize: page.pageSize,
@@ -504,7 +505,7 @@ export function commit(next: EditDoc, options: { coalesce?: string; select?: str
     return;
   }
   if (!requestSourceConversion(changedSources, () => commit(next, options), next)) return;
-  const written = writeChangedPages(s.doc, convertSourceContent(next, changedSources));
+  const written = writeChangedPages(s.doc, convertSourceContent(next, changedSources), widthOfWords);
   next = written.doc;
   sourceGate.consume(changedSources);
   const now = Date.now();
@@ -544,7 +545,11 @@ export function updateGesture(next: EditDoc): void {
     useEditor.setState({ gesture: null });
     return;
   }
-  const { doc, anew } = writeChangedPages(s.gesture, convertSourceContent(next, changedSources));
+  const { doc, anew } = writeChangedPages(
+    s.gesture,
+    convertSourceContent(next, changedSources),
+    widthOfWords,
+  );
   useEditor.setState({ doc, ...sayWrittenAnew(s, doc, anew) });
   sourceGate.consume(changedSources);
 }

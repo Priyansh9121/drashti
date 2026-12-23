@@ -581,7 +581,7 @@ export function copySlide(slide: EditSlide): EditSlide {
     ...structuredClone(slide),
     id: newId(),
     elements: slide.elements.map((el) => ({ ...structuredClone(el), id: newId() })),
-    ...(slide.pagePicture ? { pagePicture: { ...slide.pagePicture, id: newId() } } : {}),
+    ...(slide.ground ? { ground: slide.ground.map((el) => ({ ...structuredClone(el), id: newId() })) } : {}),
     cues: slide.cues.map((c) => ({ ...c, id: newId() })),
   };
 }

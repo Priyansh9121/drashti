@@ -11,7 +11,7 @@ import { masterFromJson } from '../../shared/slide-edit';
 import type { DeckSlide } from '../../shared/deck';
 import { deckFromJson } from '../../shared/deck-schema';
 import { documentPageFromJson, pageSizeFromJson } from '../../shared/document-page';
-import { drawnElements, takePagePicture } from '../../shared/page-picture';
+import { drawnElements, takeGround } from '../../shared/page-picture';
 
 /*
  * The slide editor's document, made from a presentation's stored rows, and
@@ -73,7 +73,7 @@ export function editDocOf(rows: ContentRows, name: string): { doc: EditDoc; unre
       transition: transitionFromJson(s.transition),
       autoAdvanceMs: s.auto_advance_ms,
       macroId: s.macro_id,
-      ...takePagePicture(
+      ...takeGround(
         (elements.get(s.id) ?? []).flatMap((row): SlideElement[] => {
           const el = elementFromRow(row);
           if (!el) unreadable++;

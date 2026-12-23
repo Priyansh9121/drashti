@@ -1,6 +1,6 @@
 import { pdfTextSpan } from './pdf-text-span';
-import { pdfWordFont, PDF_WORD_FONT_NOTE } from './pdf-word-font';
-import { pdfParagraphs } from './pdf-paragraphs';
+import { pdfWordBaseline, pdfWordFont, PDF_WORD_FONT_NOTE } from './pdf-word-font';
+import { pdfLines } from './pdf-lines';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import type { NativePathCommand, ShapeElement, SlideElement } from './model';
 
@@ -849,7 +849,8 @@ export async function editablePdfPage(
     const item = matched?.item;
     // Every paint owns its occurrence, even when its rotation or clip keeps it as a picture.
     for (const itemIndex of matched?.indices ?? []) usedTextItems.add(itemIndex);
-    let size: number, textWidth: number, x: number, y: number;
+    let size: number, textWidth: number, x: number, baseline: number;
+    let ascent = 0.8;
     if (item && 'str' in item) {
       const a = matrixOf(base.transform),
         b = matrixOf(item.transform);
@@ -865,7 +866,8 @@ export async function editablePdfPage(
       size = Math.hypot(tx[2], tx[3]);
       textWidth = item.width;
       x = tx[4];
-      y = tx[5] - size * (content.styles[item.fontName]?.ascent ?? 0.8);
+      baseline = tx[5];
+      ascent = content.styles[item.fontName]?.ascent ?? ascent;
     } else {
       if (
         !px ||
@@ -879,10 +881,10 @@ export async function editablePdfPage(
       size = (Number(px[1]) * Math.hypot(m[2], m[3])) / scale;
       textWidth = (last.at[0] + last.width - first.at[0]) / scale;
       x = first.at[0] / scale;
-      y = first.at[1] / scale - size * 0.8;
+      baseline = first.at[1] / scale;
     }
     if (size < 1 || size > 1000 || textWidth <= 0) continue;
-    const frame = { x, y, width: textWidth + 1, height: size * 1.2 };
+    const y = baseline - size * ascent;
     // Allow text fully inside a rectangular clip; keep possible cropped ink in the source picture.
     const margin = size / 4;
     if (
@@ -892,8 +894,8 @@ export async function editablePdfPage(
           (clip !== undefined &&
             (x - margin < clip[0] ||
               y - margin < clip[1] ||
-              x + frame.width + margin > clip[2] ||
-              y + frame.height + margin > clip[3])),
+              x + textWidth + margin > clip[2] ||
+              y + size * 1.2 + margin > clip[3])),
       )
     )
       continue;
@@ -903,7 +905,13 @@ export async function editablePdfPage(
       kind: 'text',
       text: words,
       lang: font.lang,
-      frame,
+      // Its letters stand on the PDF's own line.
+      frame: {
+        x,
+        y: baseline - size * pdfWordBaseline(font.family),
+        width: textWidth,
+        height: size * 1.2,
+      },
       style: {
         fontFamily: font.family,
         fontSize: size,
@@ -913,6 +921,7 @@ export async function editablePdfPage(
         verticalAlign: 'top',
         lineHeight: 1,
         shadow: false,
+        noWrap: true,
       },
       ...(/italic|oblique/u.test(first.font) ? { runs: [{ text: words, italic: true }] } : {}),
       ...(first.alpha < 1 ? { opacity: first.alpha } : {}),
@@ -1000,7 +1009,7 @@ export async function editablePdfPage(
     )
   )
     issues.push(
-      'Some slanted or unusual words are pictures here: they can be moved or deleted, not retyped.',
+      'Some slanted, outlined or unusual words are pictures here: they can be moved or deleted, not retyped.',
     );
   if (
     !hasEffects &&
@@ -1009,5 +1018,5 @@ export async function editablePdfPage(
     )
   )
     issues.push('Some line drawings are pictures here: they can be moved or deleted, not redrawn.');
-  return { width: base.width, height: base.height, elements: pdfParagraphs(elements), assets, issues };
+  return { width: base.width, height: base.height, elements: pdfLines(elements), assets, issues };
 }

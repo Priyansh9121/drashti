@@ -1,15 +1,5 @@
 import { z } from 'zod';
-import type {
-  Darken,
-  Lang,
-  MediaElement,
-  Rect,
-  SlideDesign,
-  SlideElement,
-  TextRun,
-  TextStyle,
-  Transition,
-} from './model';
+import type { Darken, Lang, Rect, SlideDesign, SlideElement, TextRun, TextStyle, Transition } from './model';
 import {
   autoAdvanceSchema,
   darkenSchema,
@@ -22,6 +12,7 @@ import {
 import { VIDEO_INPUT_NAME_MAX } from './video-inputs';
 import type { DeckSlide } from './deck';
 import { deckSlideSchema } from './deck-schema';
+import { isGround } from './page-ground';
 import { editorGuidesSchema, type EditorGuides } from './editor-guides';
 import { documentPageSchema, pageSizeSchema, type DocumentPageRef, type PageSize } from './document-page';
 
@@ -94,8 +85,11 @@ export interface EditSlide {
   macroId: string | null;
   /** Bottom to top. */
   elements: SlideElement[];
-  /** A PDF's page as the PDF prints it, under what was put on it, until its own words are changed (page-picture.ts). */
-  pagePicture?: MediaElement;
+  /**
+   * What a PDF's page lies on, under what is put on it: its picture as the PDF prints it, then a patch at each of its
+   * own words that was changed (page-picture.ts).
+   */
+  ground?: SlideElement[];
   cues: EditCue[];
   /** Guides belong to this slide's editor view, never its rendered picture. */
   guides?: EditorGuides;
@@ -263,9 +257,7 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   // Documents saved before macro cues have none.
   macroId: idSchema.nullable().default(null),
   elements: z.array(slideElementSchema).max(500),
-  pagePicture: slideElementSchema
-    .refine((element): element is MediaElement => element.kind === 'image' && element.ofPage === 'picture')
-    .optional(),
+  ground: z.array(slideElementSchema).max(2000).refine(isGround).optional(),
   cues: z.array(cueSchema).max(100),
   // A deck's slide (Session 54, C2); documents saved before have none.
   deck: deckSlideSchema.optional(),
@@ -308,7 +300,7 @@ export const editDocSchema: z.ZodType<EditDoc> = z
       g.id,
       ...g.slides.flatMap((s) => [
         s.id,
-        ...(s.pagePicture ? [s.pagePicture.id] : []),
+        ...(s.ground ?? []).map((e) => e.id),
         ...s.elements.map((e) => e.id),
         ...s.cues.map((c) => c.id),
       ]),
