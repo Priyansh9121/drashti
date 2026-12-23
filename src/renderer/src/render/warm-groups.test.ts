@@ -117,4 +117,32 @@ describe('its groups, one after another', () => {
     expect(how).toBe('ended');
     expect(frames).toEqual(['ab part-way', 'ab on', 'ab rest, cd before', 'cd part-way']);
   });
+
+  it.each([true, false])(
+    'leaves the clock alone once a scene coming in has failed and ended it (hurried: %s)',
+    async (hurried) => {
+      let failed = false;
+      const after: string[] = [];
+      const how = await Promise.race([
+        drawWarmGroups({
+          groups: 3,
+          put: ({ n, turned }) => {
+            if (failed) after.push(`put ${String(n)}`);
+            if (n === 1 && !turned) failed = true;
+          },
+          moment: (next) => {
+            if (failed) after.push(next);
+          },
+          // Ended, no frame of it comes (WarmUp.tsx).
+          frame: () => (failed ? new Promise<void>(() => undefined) : Promise.resolve()),
+          warming: () => !failed,
+          hasty: () => hurried,
+        }),
+        new Promise((over) => setTimeout(over, 20, 'no answer')),
+      ]);
+      expect(failed).toBe(true);
+      expect(after, 'the clock is the show’s by then').toEqual([]);
+      expect(how).toBe('ended');
+    },
+  );
 });
