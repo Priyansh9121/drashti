@@ -8,6 +8,7 @@ import { makeTestPptx } from '../../src/main/import/testing/make-pptx';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
 import type { PageGlobals } from './helpers';
 import { chooseMenuItem, dropFiles, launchApp, openLibrary, operatorPage, outputReady } from './helpers';
+import { pointAtNotices } from './notices31';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -352,6 +353,8 @@ test('a window drop gives each refused file its own notice and retries a repaire
   await dropFiles(win, win.getByTestId('live-preview'), more, { overlay: false });
   const stack = win.getByTestId('import-notice-stack');
   await expect(stack.getByTestId('import-notice')).toHaveCount(4);
+  // They lie as a stack since alpha.31 (motion/notice-stack31.ts): pointed at, all of them and their count are open.
+  await pointAtNotices(win);
   await expect(stack.getByText('2 more import notices')).toBeVisible();
   const passThrough = await stack.evaluate((element) =>
     Array.from(element.querySelectorAll('[data-testid="import-notice"] span[title]')).map((line) => {

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import type { RefObject } from 'react';
 import { arriveNotice31, settlePlace31 } from '../motion/notice31';
+import { takePlace31 } from '../motion/notice-order31';
 
 /**
  * A notice that arrives (its `data-motion`, ui/motion.ts) opens out of the pill round its icon (motion/notice31.ts)
@@ -10,6 +11,7 @@ import { arriveNotice31, settlePlace31 } from '../motion/notice31';
 export function useNoticeArrival31(ref: RefObject<HTMLElement | null>, arriving?: string): void {
   useLayoutEffect(() => {
     const node = ref.current;
+    takePlace31(node);
     if (arriving !== undefined) arriveNotice31(node);
     else if (node?.dataset['motion'] === 'notice' && arriveNotice31(node)) node.dataset['pill31'] = '';
   }, [ref, arriving]);
