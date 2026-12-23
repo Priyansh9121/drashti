@@ -101,6 +101,8 @@ test('a phone’s Back, tapped page and Clear pressed while the Wi-Fi is broken 
       await press();
       await sent;
       await t.operatorShows(2);
+      // A Clear slide is still done when the page is at most 2 s behind (show-engine.ts, CLEAR_WITHIN_MS).
+      await letTimePass(t.win, 2500, 'the phone’s press is late, not only a moment behind');
       t.wifi.comeBack();
       await answered;
       expect(await slideUp(t.win), `${name}, late, took back the operator’s page`).toBe(2);

@@ -78,10 +78,13 @@ describe('ShowEngine', () => {
     });
 
     it('no other press of a phone that comes late, over a Wi-Fi that broke, undoes what the show has done since (alpha.31)', () => {
-      const { engine } = setup();
+      let clock = 1000;
+      const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => clock);
       engine.dispatch(goLive('p1', 1));
       const seen = { rev: engine.rev, session: engine.session };
       engine.dispatch(goLive('p1', 2));
+      // Late: past the 2 s that Clear slide alone is given (below).
+      clock += 2001;
       const now = engine.current;
       for (const late of ['back', 'previous'] as const)
         expect(engine.dispatch({ type: late, ...seen })).toEqual({
@@ -180,6 +183,76 @@ describe('ShowEngine', () => {
             rev: engine.rev,
           });
         }
+      });
+    });
+
+    // One tap is enough where the operator went on in the very moment the phone pressed.
+    describe('Clear slide of a phone whose page is a moment behind (alpha.31): done up to 2 s behind, refused past that', () => {
+      const clear = { type: 'clearLayer', layer: 'slide' } as const;
+      const DONE = { ok: true, changed: true };
+      const REFUSED = { ok: false, error: 'moved-on' };
+      /** The phone has seen the first slide; then the operator puts others up, each so long (ms) before its Clear comes. */
+      const after = (...ago: number[]) => {
+        let clock = 1_000_000;
+        const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => clock);
+        engine.dispatch(goLive('p1', 0));
+        const seen = { rev: engine.rev, session: engine.session };
+        const came = clock + 60_000;
+        ago.forEach((ms, i) => {
+          clock = came - ms;
+          expect(engine.dispatch(goLive('p1', 1 + (i % 2)))).toMatchObject({ changed: true });
+        });
+        clock = came;
+        return { engine, seen, clockTo: (ms: number) => (clock = came + ms) };
+      };
+      it.each([
+        { ago: [1000], is: DONE },
+        { ago: [2000], is: DONE },
+        { ago: [1900, 1000, 100], is: DONE },
+        { ago: [2001], is: REFUSED },
+        { ago: [3000], is: REFUSED },
+        // Every change it missed is young, not only the last one.
+        { ago: [15_000, 1000], is: REFUSED },
+        { ago: [30_000, 15_000, 1500, 1000], is: REFUSED },
+      ])('the slide was changed $ago ms before', ({ ago, is }) => {
+        const { engine, seen } = after(...ago);
+        expect(engine.dispatch({ ...clear, ...seen })).toMatchObject(is);
+        expect(engine.current.layers.slide === null).toBe(is === DONE);
+      });
+
+      it('a page that has seen the older change is behind by the younger one alone', () => {
+        const { engine } = after(15_000);
+        const seen = { rev: engine.rev, session: engine.session };
+        engine.dispatch(goLive('p1', 2));
+        expect(engine.dispatch({ ...clear, ...seen })).toMatchObject(DONE);
+      });
+
+      it('never from another run of the engine, nor from a revision that has not been', () => {
+        const { engine, seen } = after(1000);
+        expect(engine.dispatch({ ...clear, ...seen, session: 'placeholder-earlier-run' })).toMatchObject(
+          REFUSED,
+        );
+        expect(engine.dispatch({ ...clear, ...seen, rev: engine.rev + 1 })).toMatchObject(REFUSED);
+        expect(engine.current.layers.slide).not.toBeNull();
+      });
+
+      it('an old change is not taken for a young one when the computer’s clock is set back', () => {
+        const { engine, seen, clockTo } = after(15_000);
+        clockTo(-60_000);
+        expect(engine.dispatch({ ...clear, ...seen })).toMatchObject(REFUSED);
+      });
+
+      it('is Clear slide’s alone: a tapped slide, an item, Back and Clear of another layer keep the stricter rule', () => {
+        const { engine, seen } = after(1000);
+        const now = engine.current;
+        expect(engine.dispatch({ ...goLive('p1', 0), ...seen })).toMatchObject(REFUSED);
+        expect(engine.dispatch({ type: 'playItem', playlistId: 'l1', itemId: 'i1', ...seen })).toMatchObject(
+          REFUSED,
+        );
+        expect(engine.dispatch({ type: 'back', ...seen })).toMatchObject({ ok: true, changed: false });
+        engine.dispatch({ type: 'showLowerThird', lowerThird: PLACEHOLDER_LOWER_THIRD });
+        expect(engine.dispatch({ type: 'clearLayer', layer: 'lowerThird', ...seen })).toMatchObject(REFUSED);
+        expect(engine.current.layers.slide).toBe(now.layers.slide);
       });
     });
 
