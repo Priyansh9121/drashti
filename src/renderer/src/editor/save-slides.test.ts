@@ -164,8 +164,47 @@ describe('Save, and go on', () => {
       ['', 0],
     ]);
     const s = useEditor.getState();
-    expect(s.problem).toBe('Saved, but not the last changes of slide 2: that is as it was before.');
+    expect(s.problem).toBe(
+      'Slide 2 could not be saved with its last changes, so it is as it was before. Undo brings them back.',
+    );
     expect([s.saving, isDirty(s)]).toEqual([false, false]);
+    undo();
+    const back = useEditor.getState();
+    expect(slidesOf(back.doc ?? first).map((x) => [x.label, x.elements.length])).toEqual([
+      ['Kept', 0],
+      ['', 1001],
+    ]);
+    expect([isDirty(back), back.problem]).toEqual([true, null]);
+  });
+
+  it('brings the last changes of a PDF’s page back in one Undo too, though its pages are read anew', async () => {
+    const page = (n: number) => ({
+      documentPage: { sha256: 'a'.repeat(64), ext: 'pdf' as const, page: n, edited: true },
+    });
+    const pdf = changeSlide(changeSlide(first, 'one', page(0)), 'two', page(1));
+    useEditor.setState({ doc: pdf, opened: pdf });
+    refusing();
+    commit(labelled(pdf, 'one', 'Kept'), {});
+    commit(changeSlide(useEditor.getState().doc ?? pdf, 'two', broken as Partial<EditSlide>), {});
+    await saveSlides();
+    expect(useEditor.getState().problem).toBe(
+      'Page 2 could not be saved with its last changes, so it is as it was before. Undo brings them back.',
+    );
+    expect(slidesOf(useEditor.getState().doc ?? first).map((x) => x.elements.length)).toEqual([0, 0]);
+    undo();
+    const s = useEditor.getState();
+    expect(slidesOf(s.doc ?? first).map((x) => [x.label, x.elements.length])).toEqual([
+      ['Kept', 0],
+      ['', 1001],
+    ]);
+    // The one too much taken out: it is saved with all the rest.
+    commit(
+      changeSlide(s.doc ?? first, 'two', { elements: broken.elements.slice(1) } as Partial<EditSlide>),
+      {},
+    );
+    await saveSlides({ stay: true });
+    expect(slidesOf(saves[1] ?? first)[1]?.elements).toHaveLength(1000);
+    expect(useEditor.getState().problem).toBeNull();
   });
 
   it('says which new slide to delete when that one is refused, and saves once it is gone', async () => {

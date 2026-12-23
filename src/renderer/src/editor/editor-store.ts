@@ -630,6 +630,7 @@ export function undo(): void {
   const slideId = shownIn(prev, s.doc, s.slideId);
   useEditor.setState({
     doc: prev,
+    problem: null,
     previewAt: null,
     past: s.past.slice(0, -1),
     future: [s.doc, ...s.future],

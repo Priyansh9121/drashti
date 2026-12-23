@@ -1,5 +1,5 @@
-import { canBeSaved, type EditDoc, slidesOf } from '../../../shared/slide-edit';
-import { closeSlideEditor, commit, type EditStep, isDirty, readSlides, useEditor } from './editor-store';
+import { canBeSaved, type EditDoc, type EditSlide, slidesOf } from '../../../shared/slide-edit';
+import { closeSlideEditor, type EditStep, isDirty, readSlides, useEditor } from './editor-store';
 import { findSlide, mapSlide } from './ops';
 import { newNames, renamed } from './saved-names';
 import { named } from './slide-actions';
@@ -36,26 +36,45 @@ export async function saveSlides({ force = false, stay = false }: Saving = {}): 
   else closeSlideEditor();
 }
 
+const withSlides = (doc: EditDoc, slides: readonly EditSlide[]): EditDoc =>
+  slides.reduce((all, slide) => mapSlide(all, slide.id, () => slide), doc);
+
 /**
- * What of the slides the library refuses goes back to what was saved of it, and all the others are saved: nobody's work
- * waits for one page. The editor stays open to say which. False where that is not what was wrong.
+ * What of the slides the library refuses goes back to what was saved of it, one step for Undo, and all the others are
+ * saved: nobody's work waits for one page. The editor stays open to say which. False where that is not what was wrong.
  */
 async function saveTheOthers(doc: EditDoc, opened: EditDoc | null, force: boolean): Promise<boolean> {
   const refused = slidesOf(doc).filter((slide) => !canBeSaved(slide));
   const which = refused.map(({ id }) => named(doc, [id])).join(', ');
   const back = refused.flatMap(({ id }) => (opened && findSlide(opened, id)) ?? []);
   if (!which || back.some((slide) => !canBeSaved(slide))) return false;
-  useEditor.setState({ saving: false });
   if (back.length < refused.length) {
-    useEditor.setState({
-      problem: `Nothing is saved yet: ${which} cannot be saved. Delete it, then save again.`,
-    });
+    const problem = `Nothing is saved yet: ${which} cannot be saved. Delete it, then save again.`;
+    useEditor.setState({ saving: false, problem });
     return true;
   }
-  commit(back.reduce((all, slide) => mapSlide(all, slide.id, () => slide), useEditor.getState().doc ?? doc));
+  useEditor.setState((s) => {
+    const now = s.doc ?? doc;
+    const past = [...s.past, now];
+    return {
+      saving: false,
+      doc: withSlides(now, back),
+      past,
+      future: [],
+      coalesce: null,
+      selection: [],
+      editing: null,
+    };
+  });
   await saveSlides({ force, stay: true });
-  if (useEditor.getState().problem === null)
-    useEditor.setState({ problem: `Saved, but not the last changes of ${which}: that is as it was before.` });
+  const s = useEditor.getState();
+  if (!s.doc || s.problem !== null || s.conflict) return true;
+  const [its, it] = refused.length === 1 ? ['its', 'it is as it was'] : ['their', 'they are as they were'];
+  useEditor.setState({
+    problem: `${which.charAt(0).toUpperCase()}${which.slice(1)} could not be saved with ${its} last changes, so ${it} before. Undo brings them back.`,
+    // A file's pages come back without their steps: this one is kept.
+    past: s.past.length > 0 ? s.past : [withSlides(s.doc, refused)],
+  });
   return true;
 }
 
