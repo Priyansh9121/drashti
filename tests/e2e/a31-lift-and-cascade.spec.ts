@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
+import { inLibrarySheet, libraryAside } from './mouse-drag';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -131,10 +132,12 @@ const places = (at: Locator) =>
 /** Takes a row up by its left end and holds it over another's upper half, until the line says it would land there. */
 async function hold(win: Page, from: Locator, over: Locator): Promise<void> {
   const [a, b] = [await boxOf(from), await boxOf(over)];
+  const fromSheet = await inLibrarySheet(from);
   await win.mouse.move(a.x + 60, a.y + a.height / 2);
   await win.mouse.down();
   await win.mouse.move(a.x + 66, a.y + a.height / 2 - 6, { steps: 3 });
   await expect(win.locator('[data-console-drag-ghost30]')).toBeVisible();
+  await libraryAside(win, fromSheet);
   await win.mouse.move(b.x + 80, b.y + 6, { steps: 8 });
   // Chromium tells a row first that a drag has entered it, and that it is over it only at the next movement: a hand is
   // never quite still, and the system says it again and again besides.
