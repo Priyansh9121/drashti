@@ -107,6 +107,16 @@ test('the volcano with no label: sky down to the far ridges at every size, full 
         }
         if (dark.length > 0)
           wrong.push(`${name}: black at ${String(x)} x ${String(dark[0])} to ${String(dark.at(-1))}`);
+        // No row of it darker than both beside it, as one was where the sky's own picture ended.
+        const light = (y: number): number => {
+          let sum = 0;
+          for (let i = 4 * (y * width + x); i < 4 * (y * width + x + 24); i += 4)
+            sum += (rgba[i] ?? 0) + (rgba[i + 1] ?? 0) + (rgba[i + 2] ?? 0);
+          return sum;
+        };
+        for (let y = Math.floor(from) - 4 * fine; y < to - 2 * fine; y += fine)
+          if (light(y) < 0.9 * Math.min(light(y - fine), light(y + fine)))
+            wrong.push(`${name}: a dark row at ${String(y)}`);
       }
       await run({ type: 'hideAudienceTimer' });
       await holdClock(app, null);

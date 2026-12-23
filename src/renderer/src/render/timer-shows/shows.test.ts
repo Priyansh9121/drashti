@@ -949,8 +949,24 @@ it('the volcano’s sky goes down to the picture’s foot, however high its crat
     [499, 281, 0.68],
   ] as const) {
     const parts: [number, number][] = [];
-    const drawImage = (...[, , , , , , y, , tall]: number[]) => parts.push([y ?? 0, (y ?? 0) + (tall ?? 0)]);
-    laySky({ drawImage } as unknown as CanvasRenderingContext2D, stand(w, h, h * lip), w, 1, 0);
+    // How far down its picture's own 240 rows it is taken from, by the part that is not its last row alone.
+    let taken = 0;
+    const drawImage = (...[, , row = 0, , rows = 0, , y = 0, , tall = 0]: number[]) => {
+      parts.push([y, y + tall]);
+      if (rows > 1) taken = row + rows - 0.5 * (rows / tall);
+    };
+    const lay = (which: number) => {
+      parts.length = 0;
+      laySky({ drawImage } as unknown as CanvasRenderingContext2D, stand(w, h, h * lip), w, 1, which);
+      return parts.length;
+    };
+    // The wave of gold is cut out of its picture ('source-in'): all but the last thing laid there would be gone.
+    expect(lay(2)).toBe(1);
+    lay(0);
+    // Past the middle of its last row a browser mixes in the next picture's first one, which is clear: a dark row.
+    expect(taken).toBeLessThanOrEqual(239.5);
+    // The parts meet and never overlap: the fire's light is added, and would be there twice.
+    for (const [i, [from]] of parts.entries()) expect(from).toBe(parts[i - 1]?.[1] ?? 0);
     const down = parts.reduce((to, [from, end]) => (from <= to ? Math.max(to, end) : to), 0);
     expect(
       down,
