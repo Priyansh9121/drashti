@@ -123,6 +123,47 @@ describe('a phone whose connection died without a word', () => {
     expect(feed.useFeed.getState().state).toBe('online');
   });
 
+  it('is let connect over a slow Wi-Fi that takes ten seconds, though it is looked at every six', () => {
+    FakeSocket.away = true;
+    vi.advanceTimersByTime(15_000);
+    const connecting = FakeSocket.made.at(-1);
+    const made = FakeSocket.made.length;
+    // The next connection has just begun.
+    page.show('hidden');
+    page.show('visible');
+    vi.advanceTimersByTime(6000);
+    page.show('hidden');
+    page.show('visible');
+    vi.advanceTimersByTime(4000);
+    expect(FakeSocket.made.length, 'the connection under way was cut off').toBe(made);
+    FakeSocket.away = false;
+    connecting?.onopen?.();
+    vi.advanceTimersByTime(1000);
+    expect(feed.useFeed.getState().state, 'not in after 11 seconds').toBe('online');
+  });
+
+  // Four seconds until the old connection is let go, and the page's own wait before its next try: two.
+  it('put away while it was connecting, and that connection dead, has the show at its first look of 8 seconds', () => {
+    FakeSocket.away = true;
+    vi.advanceTimersByTime(15_000);
+    page.show('hidden');
+    vi.advanceTimersByTime(5 * 60_000);
+    FakeSocket.away = false;
+    page.show('visible');
+    vi.advanceTimersByTime(8000);
+    expect(feed.useFeed.getState().state, 'it waits for a connection begun minutes ago').toBe('online');
+  });
+
+  it('has the show within 7 seconds of the Wi-Fi coming back, though an older connection was still being made', () => {
+    FakeSocket.away = true;
+    vi.advanceTimersByTime(15_000);
+    vi.advanceTimersByTime(1000);
+    FakeSocket.away = false;
+    window.dispatchEvent(new Event('online'));
+    vi.advanceTimersByTime(7000);
+    expect(feed.useFeed.getState().state, 'it waits for a connection begun without Wi-Fi').toBe('online');
+  });
+
   it('keeps a good connection through an hour of a quiet show, seen or put away, and through waking', () => {
     vi.advanceTimersByTime(30 * 60_000);
     page.show('hidden');

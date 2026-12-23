@@ -162,4 +162,6 @@ The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter
 2. Closing with changes asks **Keep your changes?**: choose what you mean.
 3. Press **Cmd+Z** (Ctrl+Z) in the operator window to undo a saved change.
 
+If Drashti says **Not saved**, read why: this computer's drive is full, or another program is using the library file, say. Leave the editor open, put that right, then press **Save** again.
+
 ![Closing with a line typed: Keep your changes?](../screenshots/keep-changes.png)
