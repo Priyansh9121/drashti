@@ -75,7 +75,7 @@ When this computer's address changes, Drashti makes a new certificate for it the
 
 ![The phone remote with a placeholder PDF live, and its notes](../screenshots/phone-remote-notes.png)
 
-A slow Wi-Fi never costs a phone its pairing: it finds Drashti again by itself (since alpha.31). A tap that reaches Drashti late, when the show has moved on, changes nothing. Only **Clear slide** still works if the slide changed in the last 2 seconds. Look at the phone, then tap again if you still want it.
+A slow Wi-Fi never costs a phone its pairing: it finds Drashti again by itself (since alpha.31). A tap that reaches Drashti late, when the show has moved on, changes nothing. Look at the phone, then tap again if you still want it.
 
 ## A stage display on a tablet
 

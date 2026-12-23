@@ -576,9 +576,6 @@ function withPoints<T extends PlaybackPoints>(layer: T, points: PlaybackPoints |
   return { ...rest, ...points } as T;
 }
 
-/** How far behind the show a phone's page may be for its Clear slide still to be done (alpha.31). */
-const CLEAR_WITHIN_MS = 2000;
-
 export class ShowEngine {
   private disposed = false;
   private state: EngineState = initialEngineState();
@@ -598,8 +595,6 @@ export class ShowEngine {
   private showRevision = 0;
   /** The revision each layer, and the live cursor, last changed at: what a phone's press acts on (movedOn). */
   private readonly changedAt = new Map<string, number>();
-  /** The slide layer's changes of the last CLEAR_WITHIN_MS, and the one before them: when each was (momentBehind). */
-  private readonly slideChanges: { rev: number; at: number }[] = [];
   /** This run of the engine: its revisions start from 0 (snapshots say which run they are from). */
   readonly session = randomUUID();
   private readonly listeners = new Set<(state: EngineState) => void>();
@@ -1294,22 +1289,6 @@ export class ShowEngine {
     return rev > this.revision || acted.some((part) => (this.changedAt.get(part) ?? 0) > rev);
   }
 
-  /**
-   * A phone's Clear slide whose page is only a moment behind (alpha.31): the operator went on as it was pressed, and one
-   * tap is enough. Every change it missed is that young, not only the last.
-   */
-  private momentBehind(command: EngineCommand): boolean {
-    if (command.type !== 'clearLayer' || command.layer !== 'slide') return false;
-    const { rev, session = this.session } = command;
-    if (rev === undefined || rev > this.revision || session !== this.session) return false;
-    return this.slideChanges.every((c) => c.rev <= rev || this.justNow(c));
-  }
-
-  /** Within CLEAR_WITHIN_MS, either way: with the computer's clock set back meanwhile, an old change is not a new one. */
-  private justNow({ at }: { at: number }): boolean {
-    return Math.abs(this.now() - at) <= CLEAR_WITHIN_MS;
-  }
-
   snapshot(): EngineSnapshotMessage {
     if (this.at === null) this.lookAtClock();
     return {
@@ -1341,8 +1320,7 @@ export class ShowEngine {
     if (
       command.type !== 'next' &&
       'rev' in command &&
-      this.movedOn(command, command.type === 'clearLayer' ? [command.layer] : ['live', 'slide']) &&
-      !this.momentBehind(command)
+      this.movedOn(command, command.type === 'clearLayer' ? [command.layer] : ['live', 'slide'])
     )
       return command.type === 'previous' ||
         command.type === 'back' ||
@@ -4362,16 +4340,6 @@ export class ShowEngine {
     if (!captionsOnly && !metadataOnly) {
       this.showRevision = this.revision + 1;
       for (const { path } of ops) this.changedAt.set(path.at(-1) ?? '', this.showRevision);
-      if (this.changedAt.get('slide') === this.showRevision) {
-        this.slideChanges.push({ rev: this.showRevision, at: this.now() });
-        this.slideChanges.splice(
-          0,
-          Math.max(
-            0,
-            this.slideChanges.findLastIndex((c) => !this.justNow(c)),
-          ),
-        );
-      }
     }
     this.send(ops);
     // Live captions alone (Session 55, Part 10): the screens have them (the patch); nothing in the main process reads
