@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { openDatabase } from './database';
 import { TimerRepo } from './timers';
 import { z } from 'zod';
-import { DEFAULT_TIMER_LOOK } from '../../shared/timer-look';
+import { startCountdownFields } from '../../shared/audience-timer';
+import { DEFAULT_TIMER_LOOK, START_COUNTDOWN_LOOK } from '../../shared/timer-look';
+import { timerFieldsSchema } from '../../shared/timers';
 
 describe('timers in the library', () => {
   it('keeps the timers the operator makes, in order, and edits and removes them', () => {
@@ -135,5 +137,30 @@ describe('timers in the library', () => {
     // Anything else found there is no timer's.
     db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run('{"placeholder":1}', 'setting.timer-dots');
     expect(repo.list()[0]?.look).toEqual(plain);
+  });
+
+  it('keeps the dots chosen for Countdown to the start through a new time, and nothing else of its look', () => {
+    const repo = new TimerRepo(openDatabase(':memory:'));
+    const id = repo.create(startCountdownFields('19:30'));
+    const now = () => repo.list()[0];
+    repo.update(id, startCountdownFields('19:35'));
+    expect(now()).toMatchObject({ targetTime: '19:35', look: START_COUNTDOWN_LOOK });
+    expect(now()?.look).not.toHaveProperty('digits');
+    // As the look's dialog saves it: read over IPC, a copy.
+    const saved = (look: object) =>
+      timerFieldsSchema.parse({
+        ...startCountdownFields('19:35'),
+        look: { ...START_COUNTDOWN_LOOK, ...look },
+      });
+    repo.update(id, saved({ digits: 'dots', color: '#ffd27a' }));
+    expect(now()?.look).toEqual({ ...START_COUNTDOWN_LOOK, digits: 'dots', color: '#ffd27a' });
+    repo.update(id, startCountdownFields('19:40'));
+    expect(now()).toMatchObject({ targetTime: '19:40' });
+    expect(now()?.look).toEqual({ ...START_COUNTDOWN_LOOK, digits: 'dots' });
+    // Letters chosen again, all else as it comes: letters, and they stay through the next time.
+    repo.update(id, saved({}));
+    expect(now()?.look).toEqual(START_COUNTDOWN_LOOK);
+    repo.update(id, startCountdownFields('19:45'));
+    expect(now()?.look).toEqual(START_COUNTDOWN_LOOK);
   });
 });

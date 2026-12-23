@@ -1,6 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { standsStill } from './every-frame';
+import { neverMoves, standsStill } from './every-frame';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { practicePlaylist } from './pip-window';
 import { sizeOperatorWindow } from './window-size';
@@ -13,6 +13,7 @@ import { sizeOperatorWindow } from './window-size';
  * Then (alpha.31, the alert's own room): an alert stands over the slides' column alone, in a row of its own at its top.
  * It covers nothing: the slides under it have that much less height. LIVE, Back, Next, Oops, Black-out and Clear all
  * stand where they did to the pixel, with one alert or five, at every size, with LIVE's column as wide as it goes.
+ * Simple Mode's first steps stand there too: they go as the first slide goes live, when nothing may jump.
  */
 
 const PLACE = '[data-arrangement-alerts]';
@@ -27,9 +28,19 @@ async function stopScreens(app: ElectronApplication, win: Page, count: number): 
   }));
   await app.evaluate(
     ({ BrowserWindow }, snapshot) => {
-      BrowserWindow.getAllWindows()
-        .find((b) => b.webContents.getURL().includes('index.html'))
-        ?.webContents.send('screens:changed', snapshot);
+      const page = BrowserWindow.getAllWindows().find((b) =>
+        b.webContents.getURL().includes('index.html'),
+      )?.webContents;
+      if (!page) throw new Error('no operator window');
+      // Main's own word of the screens (this computer's display changed, say) keeps these stopped, as a true one would.
+      const held = page as typeof page & { told?: typeof page.send; stopped?: unknown };
+      const told = (held.told ??= page.send.bind(page));
+      held.stopped = snapshot.status;
+      page.send = (channel, ...args: unknown[]) => {
+        if (channel === 'screens:changed') told(channel, { ...(args[0] as object), status: held.stopped });
+        else told(channel, ...args);
+      };
+      page.send('screens:changed', snapshot);
     },
     { ...now, status },
   );
@@ -158,7 +169,15 @@ const badlyPlaced = (win: Page) =>
       '[data-testid="column-middle"] :is(main, [aria-labelledby="practice-slides"])',
     );
     const live = document.querySelector('[data-testid="column-right"]');
-    if (!place || !first || !slides || !live) return ['the alerts, the slides or LIVE missing'];
+    if (!place || !first || !slides || !live)
+      return Object.entries({
+        'the alerts’ place': place,
+        'an alert': first,
+        'the slides': slides,
+        LIVE: live,
+      })
+        .filter(([, el]) => !el)
+        .map(([name]) => `missing: ${name}`);
     const [p, a, s, l] = [place, first, slides, live].map((el) => el.getBoundingClientRect()) as [
       DOMRect,
       DOMRect,
@@ -187,6 +206,17 @@ const badlyPlaced = (win: Page) =>
     return faults;
   });
 
+/** The least height the window can be given: its own least, less its frame. */
+async function leastHeight(app: ElectronApplication): Promise<number> {
+  const least = await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+    if (!w) throw new Error('no operator window');
+    return (w.getMinimumSize()[1] ?? 0) - ((w.getSize()[1] ?? 0) - (w.getContentSize()[1] ?? 0));
+  });
+  expect(least).toBeGreaterThan(500);
+  return least;
+}
+
 for (const mode of ['pro', 'simple'] as const)
   test(`an alert moves neither LIVE nor a show button by a pixel, and covers nothing, ${mode === 'pro' ? 'Pro' : 'Simple'} Mode`, async () => {
     test.setTimeout(240_000);
@@ -198,13 +228,7 @@ for (const mode of ['pro', 'simple'] as const)
         await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
-      // The least height the window can be given: its own least, less its frame.
-      const least = await app.evaluate(({ BrowserWindow }) => {
-        const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
-        if (!w) throw new Error('no operator window');
-        return (w.getMinimumSize()[1] ?? 0) - ((w.getSize()[1] ?? 0) - (w.getContentSize()[1] ?? 0));
-      });
-      expect(least).toBeGreaterThan(500);
+      const least = await leastHeight(app);
       const live = win.getByRole('separator', { name: 'Resize the live column' });
       for (const width of [1024, 1280, 1440, 1920])
         for (const height of [least, 720, 1000]) {
@@ -259,6 +283,98 @@ test('nor in the practice show, whose LIVE, Back and Next stand as a show’s do
         expect.soft(await badlyPlaced(win), alerts).toEqual([]);
       }
     }
+  } finally {
+    await app.close();
+  }
+});
+
+/** What is wrong with where Simple Mode's first steps are: not whole, over LIVE or the slides, or a button of them covered. */
+const stepsBadlyPlaced = (win: Page) =>
+  win.evaluate(() => {
+    const steps = document.querySelector('[data-testid="simple-first-run"]');
+    const slides = document.querySelector('[data-testid="column-middle"] main');
+    const live = document.querySelector('[data-testid="column-right"]');
+    if (!steps || !slides || !live) return ['missing: the first steps, the slides or LIVE'];
+    const [c, s, l] = [steps, slides, live].map((el) => el.getBoundingClientRect()) as [
+      DOMRect,
+      DOMRect,
+      DOMRect,
+    ];
+    const faults: string[] = [];
+    if (c.right > l.left) faults.push('the steps are over LIVE’s column');
+    if (c.bottom > s.top + 0.5) faults.push(`the steps lie over the slides: ${String(c.bottom - s.top)} px`);
+    if (s.bottom - s.top < 120) faults.push(`the slides keep only ${String(s.bottom - s.top)} px`);
+    const words = steps.querySelector('p')?.getBoundingClientRect();
+    if (!words || words.width < 280) faults.push(`the words are ${String(words?.width)} px wide`);
+    for (const b of steps.querySelectorAll('button')) {
+      const r = b.getBoundingClientRect();
+      if (!b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)))
+        faults.push(`${b.textContent} takes no press`);
+    }
+    return faults;
+  });
+
+test('nor do Simple Mode’s first steps, as they go with the first slide that goes live', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({ DRASHTI_TEST_NO_WIZARD: '0' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    const steps = win.getByTestId('simple-first-run');
+    await expect(steps).toBeVisible();
+    const shown = [
+      '[data-testid="live-preview"]',
+      '[data-testid="show-back"]',
+      '[data-testid="show-next"]',
+      '[data-testid="simple-blackout"]',
+      '[data-testid="simple-clear-all"]',
+    ];
+    const live = win.getByRole('separator', { name: 'Resize the live column' });
+    const least = await leastHeight(app);
+    /** Where LIVE and the show's keys stand at each size, with LIVE's column at its own width and as wide as it goes. */
+    const everywhere = async (look: (where: string) => Promise<void>) => {
+      const places: Record<string, Record<string, string>> = {};
+      for (const [width, height] of [
+        [1024, least],
+        [1077, 527],
+        [1280, 720],
+        [1440, 900],
+        [1920, 1080],
+      ] as const) {
+        await sizeOperatorWindow(app, win, { width, height });
+        for (const key of ['Enter', 'End']) {
+          await live.focus();
+          await win.keyboard.press(key);
+          await standsStill(win, shown, 'LIVE at its new width');
+          const where = `${String(width)} × ${String(height)}, LIVE ${key === 'End' ? 'as wide as it goes' : 'at its own width'}`;
+          const now = await stands(win);
+          expect(Object.keys(now), where).toHaveLength(5);
+          places[where] = now;
+          await look(where);
+        }
+      }
+      return places;
+    };
+    let before: Record<string, Record<string, string>> = {};
+    for (const step of ['1', '2', '3']) {
+      await expect(steps).toHaveAttribute('data-step', step);
+      before = await everywhere(async (where) => {
+        expect.soft(await stepsBadlyPlaced(win), `${where}, step ${step}`).toEqual([]);
+      });
+      if (step !== '3') await steps.getByTestId('simple-first-run-next').click();
+    }
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    await neverMoves(win, shown, 'the first slide goes live and the first steps go', async () => {
+      await win.evaluate(async () => {
+        const d = (globalThis as PageGlobals).drashti;
+        const id =
+          (await d.library.listPresentations()).find((p) => p.name === 'Language test slides')?.id ?? '';
+        await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex: 0 });
+      });
+      await expect(steps).toHaveCount(0);
+    });
+    expect(await everywhere(() => Promise.resolve())).toEqual(before);
   } finally {
     await app.close();
   }

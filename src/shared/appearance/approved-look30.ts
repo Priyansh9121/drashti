@@ -124,6 +124,18 @@ export function keyMetal30(
 }
 
 /**
+ * The trim down the tools' rail: the trim's own paints in their order, at the nine stops that were timed without a
+ * graphics chip (tests/e2e/measured-ways.ts); a trim of two metals has eleven or thirteen. The short glint of a light
+ * colour's is left out there: spread over nine it would cut the line in two.
+ */
+export function trimDown31(ems: string): string {
+  const paints = ems.match(/#[0-9a-f]{6}/gu) ?? [];
+  if (paints.length <= 9) return ems;
+  const nine = [0, 1, 2, 4, 5, -5, -3, -2, -1].map((at) => paints.at(at) ?? '');
+  return nine.map((paint, i) => `${paint} ${String([0, 10, 22, 36, 52, 66, 80, 90, 100][i])}%`).join(',');
+}
+
+/**
  * Big words drawn in the colour's own metal (alpha.31: Today's greeting, operator/layout-today.css): a still gradient
  * that ends as it begins. On a dark ground the metal itself under two soft lights; on a light one its shaded side, as
  * letters cut in it. Every paint in it reads 7 or more on the ground, and where the colour's own light is strongest
@@ -183,6 +195,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-set-top': setTop,
     '--console-set-ring': setRing,
     '--console-set-side': setSide,
+    '--console-ems-down': paints ? trimDown31(paints.ems) : 'initial',
     '--console-big': paints ? metalWords31(paints) : 'initial',
     '--console-live-words': stateWords(paints, 'live'),
     '--console-onair-words': stateWords(paints, 'ac'),

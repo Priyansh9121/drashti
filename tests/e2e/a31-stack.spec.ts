@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { NETWORK_ENV, networkOn } from './devices';
-import { chooseMenuItem, holdStill, openLibrary, outputPages, type PageGlobals } from './helpers';
+import { holdStill, openLibrary, outputPages, type PageGlobals } from './helpers';
 import { pointAtNotices } from './notices31';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { qrIn, wholePicture } from './wifi-exit-private';
@@ -131,6 +131,9 @@ test('notices that stand at once lie as a stack of cards, say how many wait, ope
     await expect(win.getByRole('button', { name: 'Dismiss import notice', exact: true })).toHaveCount(4);
     // “5 more” is hit 32 px tall, though it is drawn smaller.
     const drawn = await boxOf(pill);
+    expect(drawn.y + drawn.height, 'it stands over the front card, not on its words').toBeLessThan(
+      whole.y + 2,
+    );
     const middle = drawn.y + drawn.height / 2;
     for (const y of [middle - 15, middle + 15])
       expect(
@@ -345,7 +348,7 @@ test('a projector plugged in while Screens is open has a light round its card, o
   test.setTimeout(120_000);
   const { app, win, errors } = await start(DISPLAYS);
   try {
-    await chooseMenuItem(app, 'set-up-screens');
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
     const card = win.getByTestId('screens-card-projector');
     await expect(card).toBeVisible();
     const lights = await watchLights(win);

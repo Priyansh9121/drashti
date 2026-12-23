@@ -115,7 +115,8 @@ const MIDDLE = { gridArea: '1 / 1', display: 'grid', placeItems: 'center' } as c
 
 /**
  * What stands in the middle now, settling into its place from `at` (a fade, and with `grows` from a little bigger),
- * while what stood there before (`leaving`) goes. At rest when `at` is null, and nothing of what left is kept.
+ * while what stood there before (`leaving`) goes. At rest when `at` is null, and nothing of what left is kept. It is
+ * marked data-timer-was, never data-leaving: that is the panel's own exits' (app.css), which would fade it out their way.
  */
 export function Settling({
   at,
@@ -146,7 +147,7 @@ export function Settling({
   return (
     <>
       {leaving !== null && (
-        <div ref={was} data-leaving="" aria-hidden="true" style={MIDDLE}>
+        <div ref={was} data-timer-was="" aria-hidden="true" style={MIDDLE}>
           {leaving}
         </div>
       )}

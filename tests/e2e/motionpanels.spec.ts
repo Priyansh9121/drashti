@@ -275,36 +275,39 @@ async function structuralMotionReady(win: Page): Promise<void> {
  * own page (ui/use-console-page30.ts), moved itself, once, for a pointer alone, and M1-06's face no longer plays beside it.
  * alpha.31 (e7ab34058; the lead's ruling, 23 Dec 2026): shut by the pointer in Lively it leaves as a dialog does, one ghost
  * over --dur-exit (M1-08's close, which Calm does not have); shut by a key it is gone at once.
+ * And since 325d0ca11 (the owner's nine rules, 23 Dec: "expand the same element"; motion/pour31.ts) the Library grows out
+ * of its button in Lively, still its own one movement, and shut by the pointer goes back into it: one inert copy over
+ * 220 ms, in place of the ghost. A computer that draws slowly keeps the page and the ghost (motion/showpiece31.ts).
  */
+const FOLDS = [{ kind: 'sheet', inert: true, clipped: false }];
 for (const scene of [
-  { name: 'Lively', motion: 'lively', chip: 'enabled', reduced: false, page: 1, sheet: [], leaves: [150] },
-  { name: 'Calm', motion: 'calm', chip: 'enabled', reduced: false, page: 1, sheet: [], leaves: [] },
-  { name: 'Off', motion: 'off', chip: 'enabled', reduced: false, page: 0, sheet: [], leaves: [] },
-  {
-    name: 'reduced motion',
-    motion: 'lively',
-    chip: 'enabled',
-    reduced: true,
-    page: 0,
-    sheet: [],
-    leaves: [],
-  },
-  {
-    name: 'no chip',
-    motion: 'lively',
-    chip: 'disabled_software',
-    reduced: false,
-    page: 0,
-    sheet: ['face'],
-    leaves: [],
-  },
-] as const) {
+  { name: 'Lively', motion: 'lively', page: 1, folds: [220] },
+  { name: 'Lively on a slow computer', motion: 'lively', perf: 'light', page: 1, leaves: [150] },
+  { name: 'Calm', motion: 'calm', page: 1 },
+  { name: 'Off', motion: 'off', page: 0 },
+  { name: 'reduced motion', motion: 'lively', reduced: true, page: 0 },
+  { name: 'no chip', motion: 'lively', chip: 'disabled_software', page: 0, sheet: ['face'] },
+].map((own) => ({
+  chip: 'enabled',
+  perf: 'capable',
+  reduced: false,
+  /** What is painted on the sheet as it comes; the ghosts' and the copies' own times as it goes. */
+  sheet: [] as string[],
+  leaves: [] as number[],
+  folds: [] as number[],
+  ...own,
+  motion: own.motion as 'lively' | 'calm' | 'off',
+}))) {
   test(`Library structure: ${scene.name}, immediate focus, safe exit and no replay`, async () => {
-    const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: scene.chip });
+    const { app } = await launchApp({
+      DRASHTI_TEST_GPU_COMPOSITING: scene.chip,
+      DRASHTI_TEST_PERFORMANCE: scene.perf,
+    });
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
       await expect(win.locator('html')).toHaveAttribute('data-chip', scene.chip === 'enabled' ? 'yes' : 'no');
+      await expect(win.locator('html')).toHaveAttribute('data-perf', scene.perf);
       await win.emulateMedia({ reducedMotion: scene.reduced ? 'reduce' : 'no-preference' });
       await win.evaluate(async (motion) => {
         await (globalThis as PageGlobals).drashti.appearance.setMotion(motion);
@@ -330,7 +333,9 @@ for (const scene of [
       await expect(win.getByTestId('library-button')).toBeFocused();
       await expect(win.getByTestId('library-sheet')).toHaveCount(0);
       const ghosts = async () => (await made(win)).filter((m) => m.kind === 'ghost').length;
+      const exits = () => win.evaluate(() => (globalThis as unknown as Probe).motionpanels.exits);
       expect(await ghosts(), 'shut by a key it is gone at once').toBe(0);
+      expect(await exits(), 'and leaves no copy').toEqual([]);
       // The pointer opening (Console's page, or the layer's arrival), then its pointer close.
       await watchConsoleMoves(win);
       await win.getByTestId('library-button').click();
@@ -340,11 +345,22 @@ for (const scene of [
       expect(await madeOn(win, 'library-sheet'), 'and paints it only where no page comes').toEqual(
         scene.sheet,
       );
-      /** For 700 ms: how long each ghost's own animation is (its face's, the paint inside it: operator-bindings.ts). */
+      /**
+       * For 700 ms: how long each ghost's own animation is (its face's, the paint inside it: operator-bindings.ts), and how
+       * long each copy that goes back into its button takes to be cut down to it (it is in a closed root, so as it is asked).
+       */
       const leaving = win.evaluate(
         () =>
-          new Promise<number[]>((resolve) => {
+          new Promise<{ ghosts: number[]; folds: number[] }>((resolve) => {
             const seen = new Map<Animation, number>();
+            const folds: number[] = [];
+            const animate = Reflect.get(Element.prototype, 'animate');
+            Element.prototype.animate = function (keyframes, options) {
+              const cut = Array.isArray(keyframes) && keyframes.some((frame) => 'clipPath' in frame);
+              if (cut && this instanceof HTMLElement && this.dataset['leaving'] === 'folds')
+                folds.push(Number(typeof options === 'number' ? options : options?.duration));
+              return animate.call(this, keyframes, options);
+            };
             const from = performance.now();
             const look = () => {
               for (const a of document.getAnimations()) {
@@ -353,16 +369,20 @@ for (const scene of [
                   seen.set(a, Number(a.effect?.getComputedTiming().duration));
               }
               if (performance.now() - from < 700) requestAnimationFrame(look);
-              else resolve([...seen.values()]);
+              else resolve({ ghosts: [...seen.values()], folds });
             };
             look();
           }),
       );
       await closeLibrary(win);
       await expect(win.getByTestId('library-button')).toBeFocused();
-      const exits = await win.evaluate(() => (globalThis as unknown as Probe).motionpanels.exits);
-      expect(exits, 'no sheet or fold exit copy').toEqual([]);
-      expect(await leaving, 'shut by the pointer it leaves once, in Lively alone').toEqual(scene.leaves);
+      expect(await leaving, 'shut by the pointer it leaves once, in Lively alone').toEqual({
+        ghosts: scene.leaves,
+        folds: scene.folds,
+      });
+      expect(await exits(), 'one inert copy where it goes back into its button, and no other').toEqual(
+        scene.folds.length > 0 ? FOLDS : [],
+      );
       expect(await ghosts(), 'one ghost for it, or none').toBe(scene.leaves.length);
       expect(
         (await made(win)).filter((m) => m.kind.startsWith('alpha.28')),
@@ -567,7 +587,10 @@ test('tab switches consume their arrival once, keep keyboard focus, and never re
     expect(
       await win.locator('#library-panel-presentations').evaluate((el) => el.matches(':hover, :focus-within')),
     ).toBe(false);
-    const moves = () => consoleMoves(win, ['[role="tabpanel"]', '[data-console-choice-pill]']);
+    // Since 517a28c46 (the owner's nine rules: "reveal with masks") the page itself stands still in Lively: its own ground
+    // lies over it, and an edge that goes the way of the tabs clears that away (wipeIn31, motion/pour31.ts).
+    const uncovers = '[data-answer-layer31="pour"]';
+    const moves = () => consoleMoves(win, ['[role="tabpanel"]', uncovers, '[data-console-choice-pill]']);
     await watchConsoleMoves(win);
     await win.keyboard.press('ArrowRight');
     await expect(win.getByTestId('library-tab-media')).toBeFocused();
@@ -576,14 +599,14 @@ test('tab switches consume their arrival once, keep keyboard focus, and never re
       (await records(win)).filter((r) => r.target === 'tabpanel'),
       'the pane’s own animations',
     ).toEqual([]);
-    expect(await moves(), 'a keyboard switch moves nothing').toEqual([0, 0]);
+    expect(await moves(), 'a keyboard switch moves nothing').toEqual([0, 0, 0]);
     expect(await made(win), 'a keyboard switch paints nothing').toEqual([]);
     const presentations = win.getByTestId('library-tab-presentations');
     await presentations.click();
     await expect(presentations).toHaveAttribute('aria-selected', 'true');
     await expect
-      .poll(moves, 'a pointer switch brings the page and glides the pill, once each')
-      .toEqual([1, 1]);
+      .poll(moves, 'a pointer switch uncovers the page and glides the pill, once each')
+      .toEqual([0, 1, 1]);
     expect(
       (await madeOn(win, 'library-tab-presentations')).filter((kind) => kind === 'line'),
       'alpha.29’s marker does not play beside the pill',
@@ -595,10 +618,11 @@ test('tab switches consume their arrival once, keep keyboard focus, and never re
     await expect(win.locator('[data-operator-motion-paint]')).toHaveCount(0);
     expect(
       await win
-        .locator('#library-panel-presentations, [data-console-choice-pill]')
+        .locator(`#library-panel-presentations, ${uncovers}, [data-console-choice-pill]`)
         .evaluateAll((nodes) => nodes.flatMap((node) => node.getAnimations()).length),
       'Off stops both at once',
     ).toBe(0);
+    await expect(win.locator(uncovers), 'and nothing is left over the page').toHaveCount(0);
     await clear(win);
     await clearMade(win);
     await watchConsoleMoves(win);
@@ -608,7 +632,7 @@ test('tab switches consume their arrival once, keep keyboard focus, and never re
     await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
     await letTimePass(win, 300, 'changing the preference must not replay the consumed tab motion');
     expect((await records(win)).filter((r) => r.target === 'tabpanel')).toEqual([]);
-    expect(await moves(), 'nothing moves again').toEqual([0, 0]);
+    expect(await moves(), 'nothing moves again').toEqual([0, 0, 0]);
     expect(await made(win), 'nothing replays').toEqual([]);
     await expect(presentations).toBeFocused();
     expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
@@ -862,6 +886,9 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
  * start of 20 Dec 2026), so a commit the pointer caused holds exactly one arrival, and one the keyboard caused holds none.
  * Console's page plays to its own end, 200 ms, and does not end early as the pointer enters it (alpha.28's did: that has
  * no successor); it is played out here, and every check after it is as it was.
+ *
+ * Since 517a28c46 a tab's page is uncovered in Lively, not brought: the one arrival is that of what lies over the page
+ * (wipeIn31, motion/pour31.ts), which goes as it ends, and the page itself has none.
  */
 test('entering a list settles its tab pane and Library parent, without replay on leaving', async () => {
   const { app } = await launchApp({
@@ -877,20 +904,25 @@ test('entering a list settles its tab pane and Library parent, without replay on
     // Capture and pause at the commit, before a slow rendering frame can outlast the entire entrance.
     const pauseArrival = (click: string, arrival: string) =>
       win.evaluate(pauseStructuralArrival, { click, arrival });
-    // The one paused at its commit, played to its end: it is over then, and leaves nothing on the page it brought.
-    const playOut = async (arrival: string) => {
-      const left = await win.locator(arrival).evaluate(async (el) => {
+    // The one paused at its commit, played to its end: it is over then, and leaves nothing on the page it brought, nor
+    // over it.
+    const playOut = async (page: string, arrival = page) => {
+      await win.locator(arrival).evaluate(async (el) => {
         for (const animation of el.getAnimations()) {
           animation.play();
           await animation.finished;
         }
         await new Promise((drawn) => requestAnimationFrame(drawn));
-        const { transform, opacity } = getComputedStyle(el);
-        return { transform, opacity, running: el.getAnimations().length };
       });
-      expect(left, `${arrival} stands as it is drawn`).toEqual({
+      const left = await win.locator(page).evaluate((el) => {
+        const { transform, opacity } = getComputedStyle(el);
+        const over = el.querySelectorAll(':scope > [data-answer-layer31]').length;
+        return { transform, opacity, over, running: el.getAnimations().length };
+      });
+      expect(left, `${page} stands as it is drawn`).toEqual({
         transform: 'none',
         opacity: '1',
+        over: 0,
         running: 0,
       });
     };
@@ -932,11 +964,13 @@ test('entering a list settles its tab pane and Library parent, without replay on
     await win.mouse.move(0, 0);
     await letTimePass(win, 300, 'leaving the list must not replay its sheet arrival');
     expect(await win.getByTestId('library-sheet').evaluate((el) => el.getAnimations().length)).toBe(0);
+    const uncovers = '#library-panel-media > [data-answer-layer31="pour"]';
+    expect(await pauseArrival('[data-testid="library-tab-media"]', uncovers), 'one arrival').toBe(1);
     expect(
-      await pauseArrival('[data-testid="library-tab-media"]', '#library-panel-media'),
-      'one arrival',
-    ).toBe(1);
-    await playOut('#library-panel-media');
+      await win.locator('#library-panel-media').evaluate((el) => el.getAnimations().length),
+      'and none of the page itself',
+    ).toBe(0);
+    await playOut('#library-panel-media', uncovers);
     await win.getByTestId('media-list').focus();
     await expect(win.locator('#library-panel-media')).not.toHaveAttribute('data-lively');
     expect(await win.locator('#library-panel-media').evaluate((el) => el.getAnimations().length)).toBe(0);

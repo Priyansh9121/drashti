@@ -7,7 +7,7 @@
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) body:not(#k3) {
     --sh-across: linear-gradient(90deg, var(--console-ems));
-    --sh-down: linear-gradient(180deg, var(--console-ems));
+    --sh-down: linear-gradient(180deg, var(--console-ems-down));
 
     /* 1. The trim: 2 px across, 1 px down. */
     & [data-header] {
@@ -30,8 +30,10 @@
       background-position: left top;
     }
 
-    /* 2. The window's name in the same metal, where the bar is dark enough to show it. */
-    & [data-header] h1 {
+    /* 2. The window's name in the same metal, where the bar is dark enough to show it. The words that give under a press
+       (ui/smooth31.css) wear it themselves: on what is round them, they would leave their metal as they move. */
+    & [data-header] h1:not(:has([data-press31])),
+    & [data-header] h1 [data-press31] {
       background-image: linear-gradient(100deg, var(--console-wms));
       background-clip: text;
       -webkit-text-fill-color: transparent;
@@ -78,7 +80,8 @@
         [data-testid='presentation-row'],
         [data-testid='studio-row'] > button,
         [data-queue-item]:not([data-item-kind='header'])
-      )[aria-current='true'] {
+      )[aria-current='true'],
+    & .list-row-selected:has(> [data-testid='presentation-row']) {
       background-image: linear-gradient(180deg, var(--console-eds)), var(--l31-plate);
       background-origin: border-box;
       background-repeat: no-repeat;
@@ -97,8 +100,23 @@
         [data-testid='playlist-node'],
         [data-testid='presentation-row'],
         [data-queue-item]
-      )[aria-current='true']::before {
+      )[aria-current='true']::before,
+    & .list-row-selected:has(> [data-testid='presentation-row'])::before {
       content: none;
+    }
+    /* The Library's chosen row has Add to playlist under its name: the whole row is the plate, its name's button no
+       second one on it. The light ends where it did, so the words stand on the ground they had. */
+    & .list-row-selected:has(> [data-testid='presentation-row']) {
+      border-color: transparent;
+      border-radius: 11px;
+      background-color: var(--console-selected);
+      background-size:
+        4px 100%,
+        100% 3.5rem;
+      & > [data-testid='presentation-row']:not(:active) {
+        background: none;
+        box-shadow: var(--row-key-line, none);
+      }
     }
     & [data-testid='slide-thumb'][data-next='true'] {
       background-image: linear-gradient(180deg, var(--console-eds));

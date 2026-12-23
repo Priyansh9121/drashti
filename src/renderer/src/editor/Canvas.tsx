@@ -886,7 +886,8 @@ export function Canvas({
           data-testid="editor-canvas"
           data-scale={scale.toFixed(4)}
           data-fit={fit.toFixed(4)}
-          className="absolute touch-none outline-offset-4 select-none"
+          // The line says where a black slide ends on a black colour's ground.
+          className="absolute touch-none shadow-[0_0_0_1px_var(--color-line-strong)] outline-offset-4 select-none"
           style={{ left, top, width, height, cursor: pdfTool ? 'crosshair' : undefined }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

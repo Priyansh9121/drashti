@@ -90,9 +90,9 @@ export const LOOK_MS = 250;
 
 /**
  * Follow Alt in `win` and keep its root saying when the buttons' keys are hidden (`data-keys-hidden`, help.css) until
- * the returned stop, which leaves the keys shown as before alpha.24. The operator window's status bar starts it, in Pro
- * and Simple Mode (before its first drawing, so no key shows and then goes); no other window does. `now` is the
- * window's clock (a test's own).
+ * the returned stop, which leaves the keys shown as before alpha.24. The operator window starts it once, for Pro and
+ * Simple Mode alike (operator/App.tsx, before its first drawing, so no key shows and then goes); no other window does.
+ * `now` is the window's clock (a test's own).
  */
 export function connectKeyHints(win: Window, now: () => number = () => performance.now()): () => void {
   const root = win.document.documentElement;

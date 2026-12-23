@@ -302,7 +302,9 @@ describe('the last ten seconds, full screen in dots', () => {
   it('zero comes in the last second’s place with its own lamps, never turning from a 1 that was not there', () => {
     const zero = drawn(timer(look), T0 + 300_040);
     expect(zero).toContain('data-time="0:00"');
-    expect(zero).toContain('data-leaving');
+    expect(zero).toContain('data-timer-was');
+    // Not the mark of the panel's own exits, whose styles (app.css) would fade it out at once, by their own clock.
+    expect(zero).not.toContain('data-leaving');
     expect(zero).not.toMatch(/data-lamps="(?:on|off)"/u);
   });
 

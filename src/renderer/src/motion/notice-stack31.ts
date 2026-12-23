@@ -1,3 +1,4 @@
+import { useNoticePlace, wantedWhole } from '../operator/notice-place';
 import { keepsOrder31 } from './notice-order31';
 import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
@@ -6,7 +7,8 @@ import './notice-stack31.css';
 /*
  * Notices that stand at once lie as a stack of cards (alpha.31, the owner's twenty, the seventeenth): the newest whole
  * in front, an edge of one or two behind it above, and "2 more" on them. Pointed at, or with the keyboard in them, they
- * fan out so that each can be read and pressed; one who has them read out reaches every one, folded or not.
+ * fan out so that each can be read and pressed; one who has them read out reaches every one, folded or not. In a place
+ * too low for the front one and "2 more" they are never folded.
  *
  * Here is only which is in front, how many wait, and whether the cards may travel. Where they lie, folded and open, is
  * the sheet's (notice-stack31.css). The stacking is information, so it is there live and with Moving off, in one step.
@@ -46,6 +48,13 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
       if (way > 0) card.style.setProperty('--way31', `${String(way)}px`);
     }
   };
+  /** Whether the place is too low for the folded stack: the same answer open and folded, so it never flips. */
+  const fit = () => {
+    const { place } = useNoticePlace.getState();
+    const holds = place !== null && place === area.parentElement && area.hasAttribute('data-stack31');
+    // Both are rounded to whole pixels.
+    area.toggleAttribute('data-low31', holds && wantedWhole(place) > place.clientHeight + 1);
+  };
   const settle = () => {
     const cards = [...area.querySelectorAll<HTMLElement>(PASSING)];
     for (const card of cards) if (!came.has(card) && wasThere(card)) came.set(card, --first);
@@ -56,8 +65,11 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
     cards.sort((a, b) => (came.get(b) ?? 0) - (came.get(a) ?? 0));
     cards.forEach((card, behind) => {
       card.dataset['stand31'] = behind === 0 ? 'front' : 'behind';
-      card.style.setProperty('--nth31', String(behind));
+      if (behind > 0) card.style.setProperty('--nth31', String(behind));
+      // The front one, and one alone, has nothing of this in its own style.
+      else for (const name of ['--nth31', '--way31']) card.style.removeProperty(name);
     });
+    fit();
     measure();
     const undrawn = area.querySelector<HTMLElement>('[data-more31]')?.dataset['more31'];
     tell(Math.max(0, cards.length - 1) + Number(undrawn ?? 0));
@@ -68,12 +80,15 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
   const unfollow = followShow31(mayMove);
   const holder = area.parentElement;
   holder?.addEventListener('pointerenter', mayMove);
+  const room = new ResizeObserver(fit);
+  if (holder) room.observe(holder);
   area.addEventListener('animationstart', measure);
   settle();
   return () => {
     comings.disconnect();
     leave();
     unfollow();
+    room.disconnect();
     holder?.removeEventListener('pointerenter', mayMove);
     area.removeEventListener('animationstart', measure);
   };

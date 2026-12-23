@@ -23,7 +23,10 @@ interface Probe {
 }
 type Observed = typeof globalThis & { wifiExitProbe?: Probe };
 
-/** Retain references to genuine closed roots and hold only a connected, measured Phones exit after its own checks. */
+/**
+ * Retain references to genuine closed roots and hold only a connected, measured Phones exit after its own checks. Held as
+ * it starts, where the panel stood and as large (alpha.31's copy shrinks back into its button from its first frame).
+ */
 export async function observeWifiExit(win: Page, publicReport = false): Promise<void> {
   await win.evaluate((publicReport) => {
     const roots = new WeakMap<Element, ShadowRoot>();
@@ -68,7 +71,7 @@ export async function observeWifiExit(win: Page, publicReport = false): Promise<
           const animations = copy.getAnimations({ subtree: true });
           for (const animation of animations) {
             animation.pause();
-            animation.currentTime = 16;
+            animation.currentTime = 0;
           }
           state.held = {
             host: node,
@@ -226,6 +229,11 @@ export async function reportExitPixels(
  * approved replacement for the private exit check (16 Dec 2026): after a pointer close the ghost is inert, hidden from
  * assistive tech and empty, and no QR code can be read from the window's or the report's picture; a keyboard or
  * mode-switch close makes no ghost at all.
+ *
+ * alpha.31 (325d0ca11, the owner's nine rules: "expand the same element"): in Lively, with nothing live, a dialog closed by
+ * the pointer goes back into its button, as the leaving copy above (motion/pour31.ts, ui/motion.ts `leave`): its words and
+ * its QR are painted again, so the report's masks are what keeps them private, as in alpha.28. A computer that draws
+ * slowly keeps the ghost.
  */
 interface GhostProbe {
   seen: HTMLElement[];

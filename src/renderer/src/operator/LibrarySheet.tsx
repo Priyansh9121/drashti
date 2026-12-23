@@ -204,10 +204,11 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
         >
           Library
         </h2>
-        <KirtanBundleButton />
         {/* Today's date and festivals (alpha.28.1: in the status bar until then), as at the space buttons' end, which
-            the open library hides. */}
+            the open library hides. Beside the name: where the date stands in the top bar this is its empty room, and
+            between two buttons it was a hole. */}
         <TodayCalendar />
+        <KirtanBundleButton />
         <IconButton
           icon={X}
           label="Close the library"

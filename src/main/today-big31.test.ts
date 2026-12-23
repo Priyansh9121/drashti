@@ -63,6 +63,10 @@ describe('Today’s greeting in the colour’s own metal', () => {
     );
   });
 
+  it('is painted once: while its words unfold they alone wear the metal, and the line draws none under them', () => {
+    expect(css).toMatch(/& \.today-greeting:has\(\.word31\) \{\s*background-image: none;\s*\}/u);
+  });
+
   it('has a light the hand moves: the metal alone goes along, in 400 ms back, and only where movement is on', () => {
     // As motion/headline-light31.test.ts works with it.
     expect(css).toContain('background-image: linear-gradient(100deg, var(--console-big');

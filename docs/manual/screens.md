@@ -138,7 +138,7 @@ After an audience screen is turned on or reloaded mid-show, the picture already 
 
 ## A second computer (the node)
 
-**What it is.** Another computer that runs more of the hall's screens, following this one (Main) over the network. Pictures and videos are copied to it ahead of time.
+**What it is.** Another computer that runs more of the hall's screens, following this one (Main) over the network. Pictures and videos are copied to it ahead of time. If it loses Main, its screens keep their last picture for 2 minutes, then go black; they come back by themselves when it finds Main again.
 
 **When you would use it.** When the hall has more screens than one computer can drive, or they are far apart.
 

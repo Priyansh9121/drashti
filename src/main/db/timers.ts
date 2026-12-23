@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { type AudienceTimerLook, digitsOf, readTimerLook, withDigits } from '../../shared/timer-look';
+import {
+  type AudienceTimerLook,
+  digitsOf,
+  readTimerLook,
+  START_COUNTDOWN_LOOK,
+  withDigits,
+} from '../../shared/timer-look';
 import type { TimerDefinition, TimerFields, TimerKind } from '../../shared/timers';
 import type { Db } from './database';
 import { SettingsRepo } from './settings';
@@ -132,7 +138,10 @@ export class TimerRepo {
             fields.allowsOverrun ? 1 : 0,
             id,
           ).changes === 1;
-      if (changed && fields.look) this.keepLook(id, fields.look);
+      // Countdown to the start's own look comes with each new time: letters or dots stays as chosen (alpha.31). Only
+      // that very object: a look a volunteer saves, letters too, is always a copy that came over IPC.
+      const dots = fields.look === START_COUNTDOWN_LOOK && this.dotted().includes(id);
+      if (changed && fields.look) this.keepLook(id, dots ? withDigits(fields.look, 'dots') : fields.look);
       return changed;
     })();
   }

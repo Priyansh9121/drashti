@@ -1,6 +1,7 @@
 import './motion.css';
 import { sinceShowChanged } from '../engine/show-changed';
 import type { FoldMotionLease, FoldMotionOwner } from './fold-motion-owner';
+import type { Box31 } from '../motion/console-choice-motion30';
 import { operatorMotionOwned } from '../motion/operator-owner';
 import {
   animateMotion,
@@ -224,6 +225,20 @@ function clipperOf(el: Element | null): HTMLElement | null {
     if (y === 'auto' || y === 'scroll' || y === 'hidden' || y === 'clip') return at;
   }
   return null;
+}
+
+/** The part of `el` that is in sight: whatever scrolls or clips it ends it there. */
+export function seenOf(el: Element): Box31 {
+  let { left, top, width, height } = el.getBoundingClientRect();
+  for (let by = clipperOf(el); by; by = clipperOf(by)) {
+    const box = by.getBoundingClientRect();
+    const [right, bottom] = [Math.min(left + width, box.right), Math.min(top + height, box.bottom)];
+    left = Math.max(left, box.left);
+    top = Math.max(top, box.top);
+    width = Math.max(0, right - left);
+    height = Math.max(0, bottom - top);
+  }
+  return { left, top, width, height };
 }
 
 /** A colour's opacity, from its computed value (rgb(), rgba(), or a / alpha). */

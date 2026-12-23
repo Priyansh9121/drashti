@@ -7,6 +7,8 @@
  * A button that lifts or sinks under the pointer (ui/motion.css, ui/choice.css) becomes the ground its target stands on,
  * and is no anchor then: the last words of anchor() and anchor-size() give the same place on it, its 1 px edge counted.
  * Without them the target went as the pointer came, and a press on it did nothing.
+ * A target takes presses as its button does, by inheriting it: a notice behind another in their stack takes none, and one
+ * of its own for the target would let a press on that card's edge reach a button nobody sees.
  */
 body:is(.operator, .editor, [data-console-private30]) :is([data-notice-card], [data-targets31]) {
   contain: layout;
@@ -17,6 +19,7 @@ body:is(.operator, .editor, [data-console-private30])
     [data-targets31] > button,
     [data-testid='drashti-home'],
     .arrangement-header-calendar,
+    [data-testid='screens-summary'],
     [data-testid='help-toggle'],
     [data-testid='zoom-out'],
     [data-testid='zoom-fit'],
@@ -54,7 +57,6 @@ body:is(.operator, .editor, [data-console-private30])
     padding: 0;
     margin: 0;
     background: transparent;
-    pointer-events: auto;
     cursor: inherit;
   }
 }
@@ -76,6 +78,10 @@ body:is(.operator, .editor, [data-console-private30])
 [data-notice-card] [data-testid='backup-warning'] > button {
   --compact-left-cap30: 6px;
   --compact-y-cap30: 7px;
+}
+/* The Screens key stands 2px beside it but for the Console look's 6px: a press on that key's own edge is that key's. */
+body.operator [data-testid='screens-summary'] {
+  --compact-right-cap30: 2px;
 }
 /* Audience off and Stage off may stand over each other in one card,6px apart. */
 [data-notice-card] [data-testid^='switch-off-'] > button {

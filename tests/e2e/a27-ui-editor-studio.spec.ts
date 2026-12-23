@@ -315,7 +315,7 @@ test('A: the studio’s Font and the Inspector’s Darken show every choice whol
   }
 });
 
-test('A: the Motion group on one row at 1024 × 645, its words on seconds told by Preview there and shown from 1280', async () => {
+test('A: the Motion group on one row at 1024 × 645 and 1280 × 720, its words on seconds told by Preview and not drawn beside it', async () => {
   test.setTimeout(120_000);
   const { app, ed } = await openSlideEditor('Placeholder A Motion');
   try {
@@ -333,8 +333,9 @@ test('A: the Motion group on one row at 1024 × 645, its words on seconds told b
         1,
       );
       await expect(ed.getByTestId('motion-preview')).toHaveAccessibleDescription(hint);
-      if (size === CI_WINDOW) await expect(ed.getByTestId('motion-preview')).toHaveAttribute('title', hint);
-      else await expect(ed.getByText(hint, { exact: true })).toBeVisible();
+      // They were drawn under it from 1280 until alpha.31 (ab247092c, one hint less): the pointer over it shows them.
+      await expect(ed.getByTestId('motion-preview')).toHaveAttribute('title', hint);
+      await expect(ed.getByText(hint, { exact: true })).toBeHidden();
     }
   } finally {
     await app.close();
@@ -549,10 +550,11 @@ test('A: the Inspector’s Loop note and the studio’s preview note never end o
   }
   const { app: app2, studio } = await openStudio();
   try {
-    // "…and changes it on the screens at once if it is / up.": "up." alone at 1410 × 900.
+    // "…and changes it on the screens at once if it is / up.": "up." alone at 1410 × 900. Two short sentences since
+    // alpha.31.
     const note = studio
       .getByTestId('lt-studio')
-      .locator('p', { hasText: 'The preview plays it as the screens will' });
+      .locator('p', { hasText: 'This is how it plays on the screens' });
     for (const size of [
       CI_WINDOW,
       { width: 1280, height: 720 },
@@ -658,6 +660,68 @@ test('the studio’s list shows a lower third’s whole name in a large window; 
     const preview = await studio.getByTestId('lower-third-preview').boundingBox();
     expect(list?.width, 'the list at 1024 × 645 as before').toBe(208);
     expect(preview?.width ?? 0, 'the preview at 1024 × 645 as before').toBeGreaterThanOrEqual(431.5);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the studio with nothing made yet: one lit key makes the first, Save says why it waits, nothing cut at any width, and the keys along the bottom never move', async () => {
+  test.setTimeout(120_000);
+  const { app, studio } = await openStudio();
+  try {
+    const empty = studio.getByTestId('studio-empty');
+    const make = studio.getByTestId('studio-empty-new');
+    const reason = studio.getByTestId('studio-save-waits');
+    const save = studio.getByTestId('lower-third-save');
+    const show = studio.getByTestId('studio-show');
+    const line = studio.getByTestId('lower-third-line').first();
+    for (const size of [
+      CI_WINDOW,
+      { width: 1280, height: 720 },
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 },
+    ]) {
+      const what = `the empty studio at ${String(size.width)} × ${String(size.height)}`;
+      await sizeStudio(app, studio, size);
+      await expect(empty, what).toBeInViewport({ ratio: 1 });
+      await expect(make, what).toBeInViewport({ ratio: 1 });
+      await expect(reason, what).toBeInViewport({ ratio: 1 });
+      await expect(reason, what).toHaveText('Type a first line to save it.');
+      expect((await make.boundingBox())?.height ?? 0, `${what}: the key's height`).toBeGreaterThanOrEqual(32);
+      // The key's words are on one line, never cut: it is as wide as they are, and the list holds all of it.
+      for (const part of [studio.getByTestId('studio-list'), reason]) {
+        const fit = await part.evaluate((el) => ({ needs: el.scrollWidth, has: el.clientWidth }));
+        expect(fit.needs, `${what}: nothing cut (${JSON.stringify(fit)})`).toBeLessThanOrEqual(fit.has);
+      }
+    }
+    // The one lit key of the window, while there is nothing to save.
+    await expect(make).toHaveAttribute('data-variant', 'primary');
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAccessibleDescription('Type a first line to save it.');
+    await expect(show).toHaveAccessibleDescription('Type a first line to save it.');
+
+    // By the keyboard: it makes a new one, and the first line is there to type in.
+    await studioTab(studio, 'Timing');
+    await make.press('Enter');
+    await expect(studio.getByRole('tab', { name: 'Words', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(line).toBeFocused();
+
+    const keys = async () => ({ save: await save.boundingBox(), show: await show.boundingBox() });
+    const before = await keys();
+    await studio.keyboard.type('Placeholder first name');
+    await expect(save).toBeEnabled();
+    await expect(reason).toHaveCount(0);
+    await expect(make).toHaveAttribute('data-variant', 'secondary');
+    expect(await keys(), 'the keys along the bottom as the reason goes').toEqual(before);
+
+    // Saved: its row in the list, and the empty place gone.
+    await save.click();
+    await expect(studio.getByTestId('studio-row')).toHaveCount(1, { timeout: 15_000 });
+    await expect(empty).toHaveCount(0);
+    await expect(reason).toHaveCount(0);
   } finally {
     await app.close();
   }

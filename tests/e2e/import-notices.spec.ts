@@ -15,6 +15,7 @@ import {
   operatorPage,
   operatorReady,
 } from './helpers';
+import { pointAtNotices } from './notices31';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
@@ -77,11 +78,13 @@ const FOOT = {
 /**
  * The import notices in the window's bottom-right corner, just above the bars at its foot, as every notice is (the
  * owner, 11 Nov 2026), each line's words letting a click through to what is under them. In Pro Mode (alpha.29) the
- * corner is the right column's, just above its Sound desk, over none of the desk's controls.
+ * corner is the right column's, just above its Sound desk, over none of the desk's controls. Two or more lie as a stack
+ * of cards since alpha.31 (7a393dafb, motion/notice-stack31.ts): pointed at, as a person reads them, so all are open.
  */
 async function expectInTheCorner(win: Page, under: keyof typeof FOOT, lines: number): Promise<void> {
   const stack = win.getByTestId('import-notice-stack');
   await expect(stack.getByTestId('import-notice')).toHaveCount(lines);
+  if (lines > 1) await pointAtNotices(win);
   if (under === 'sound-desk') {
     const tool = win.locator('[data-arrangement-slot="tool"]');
     await expect(tool.getByTestId('import-notice-stack')).toHaveCount(1);
@@ -158,7 +161,9 @@ test('an import names its old fonts in one notice, drawn whole, bottom right in 
   await expect(refused.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(fonts.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   await expect(fonts.getByRole('button', { name: 'Find…' })).toHaveCount(0);
-  // Every font and what to do in sight: the line is drawn whole, wrapping, never cut off.
+  // Every font and what to do in sight: the line is drawn whole, wrapping, never cut off, once the stack it lies in
+  // since alpha.31 is pointed at (the refused deck's, which can be tried again, stands in front).
+  await pointAtNotices(win);
   await expect.poll(() => shownWhole(fonts)).toBe(true);
 
   // Another import naming both fonts: its line takes the earlier one's place, at the top.

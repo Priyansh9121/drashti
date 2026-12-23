@@ -140,7 +140,11 @@ for (const id of ['s58', 's37'])
       await win.mouse.move(to.x + to.width / 2 + 15, to.y + 2, { steps: 4 });
       const rotation = await ghost.evaluate((node) => Number.parseFloat((node as HTMLElement).style.rotate));
       expect(Number.isFinite(rotation)).toBe(true);
-      expect(Math.abs(rotation)).toBeLessThanOrEqual(4);
+      // alpha.31 (8dcae11c2, the owner's lifted row): with nothing live a row leans up to 8 degrees in the hand, and a
+      // wide one less, so that neither end rises more than 30 px and its words can be read. It was 4 for every row.
+      const lean = Math.abs(rotation);
+      expect(lean).toBeLessThanOrEqual(8);
+      expect((Math.sin((lean * Math.PI) / 180) * from.width) / 2).toBeLessThanOrEqual(30.1);
       await win.screenshot({ path: test.info().outputPath(`${id}-native-drag.png`) });
       await win.mouse.up();
       await expect(win.locator('[data-console-drag-return30]')).toHaveCount(0);

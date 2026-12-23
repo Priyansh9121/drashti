@@ -16,6 +16,8 @@
 4. Check each device in the list says **Connected**.
 5. Press **Remove** beside a phone that is lost: it is cut off at once.
 
+After an update of Drashti, a phone's page left open loads itself again and stays paired. A page in a private window must be opened again, and paired again if it asks.
+
 Phones no longer send or receive files (since alpha.23). Copy a volunteer's files to this computer, then press **Add files…** above the playlist, or drop them on it.
 
 ![The Phones panel](../screenshots/phones-panel.png)
