@@ -5038,6 +5038,7 @@ function start(): void {
 
   // ---- the window for Zoom (Session 48) -------------------------------------------
   const zoom = new ZoomWindow({
+    watchdog,
     program: () => streaming.programFrame(),
     holdProgram: (on) => {
       streaming.hold('window for Zoom', on);

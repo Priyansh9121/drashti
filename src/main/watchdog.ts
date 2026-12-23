@@ -417,7 +417,7 @@ export class RendererWatchdog {
     });
 
     target.on('responsive', () => {
-      if (hangTimer !== null) this.record(target, name, 'responsive');
+      if (hangTimer !== null || hangMs === null) this.record(target, name, 'responsive');
       cancelHang();
     });
 
