@@ -162,7 +162,7 @@ it('a small plate under LIVE holds its key whole, and an open tool’s quiet key
   );
   const [plate] = saying(
     'styles/buttons31.css',
-    /\[data-testid='status-cards'\] \[data-notice-card\]:has\(\[data-variant\]\)$/u,
+    /\[data-testid='status-cards'\] \[data-notice-card\]:not\(\[data-testid='screens-said'\]\):has\(\[data-variant\]\)$/u,
     /^height: auto;\s*padding-block: /u,
   );
   const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
@@ -171,6 +171,25 @@ it('a small plate under LIVE holds its key whole, and an open tool’s quiet key
   expect(Number(under)).toBeGreaterThan(down + 3);
   // Its ring is drawn 2 px over its box: the first plate in sight stands at the place's own edge, which cut it flat.
   expect(Number(over)).toBeGreaterThanOrEqual(2);
+  // The screens' line stays 24 px high (tests/e2e/screens-said-still.spec.ts): its key is lower, and whole in it from its
+  // ring to its foot, 1 px round it more than it is down. Its shadow would fall past the line: it has none.
+  const [low] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='screens-said'\] \[data-variant\]$/u,
+    /--said-key31: /u,
+  );
+  const px = (name: string) => Number(new RegExp(`${name}: (\\d+)px;`, 'u').exec(low?.body ?? '')?.[1]);
+  const above = (24 - px('--said-key31') - px('margin-block-end')) / 2;
+  expect(above).toBeGreaterThanOrEqual(2);
+  expect(24 - above - px('--said-key31')).toBeGreaterThanOrEqual(down + 1);
+  // Room for its words, one line of 16 px, inside its two edges: on whole pixels, their middle the line's.
+  const room = px('--said-key31') - 2 - px('padding-block-start');
+  expect(room).toBeGreaterThanOrEqual(16);
+  expect(above + 1 + px('padding-block-start') + room / 2).toBe(24 / 2);
+  expect(low?.body).toMatch(/--k3-tray: transparent;\s*--k3-contact: transparent;/u);
+  const said = readFileSync(join(import.meta.dirname, '../renderer/src/screens/ScreensSaid.tsx'), 'utf8');
+  expect(said).toContain("const KEY_HEIGHT = 'h-(--said-key31,1.5rem)!';");
+  expect(said.match(/className=\{KEY_HEIGHT\}/gu)).toHaveLength(2);
   // Room round a plate is in no plate's height, so the notices' place would not be made for it (notice-place.ts).
   expect(saying('styles/buttons31.css', /\[data-testid='status-cards'\] > /u, /padding|margin/u)).toEqual([]);
   // Their heading is as tall as the key: the room is given only where the window is tall enough.
