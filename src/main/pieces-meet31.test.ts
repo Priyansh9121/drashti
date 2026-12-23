@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { windowStyleRules } from './testing/window-style-rules';
 
@@ -28,4 +30,16 @@ it('one band of light crosses a key drawn toward the pointer: the one in its own
       (r) => r.selectors.some((s) => s.includes('shine30')) && /visibility: visible/u.test(r.body),
     ),
   ).toEqual([]);
+});
+
+it('the window’s name wears its metal on the very words a press moves: on what is round them, they would leave it', () => {
+  const name = RULES.filter(
+    (r) => r.selectors.some((s) => s.includes('[data-header] h1')) && /background-clip: text/u.test(r.body),
+  );
+  expect(name.map((r) => r.selectors.map((s) => s.slice(s.indexOf('[data-header]'))))).toEqual([
+    // A name with nothing in it that moves (Simple Mode's), and the words that do (operator/Header.tsx).
+    ['[data-header] h1:not(:has([data-press31]))', '[data-header] h1 [data-press31]'],
+  ]);
+  const header = readFileSync(join(import.meta.dirname, '../renderer/src/operator/Header.tsx'), 'utf8');
+  expect(header).toMatch(/<h1\b[^>]*>\s*<button\b[\s\S]*?<span data-press31=""[^>]*>\s*Drashti\s*<\/span>/u);
 });
