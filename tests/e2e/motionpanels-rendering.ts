@@ -8,6 +8,11 @@ export async function structuralAnimationsFinished(): Promise<void> {
       (animation) =>
         animation.playState !== 'finished' &&
         animation.playState !== 'idle' &&
+        // The light over the bar, held where it is while something is live (light-pace31.ts): as `settled` in a11y.ts.
+        !(
+          animation.playState === 'paused' &&
+          (animation.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]')
+        ) &&
         animation.effect?.getComputedTiming().endTime !== Infinity,
     );
   };

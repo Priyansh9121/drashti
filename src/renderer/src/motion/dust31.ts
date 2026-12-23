@@ -421,10 +421,10 @@ function goAsDust(ids: readonly string[]): void {
       const box = el?.getBoundingClientRect();
       return el && box ? [{ id, el, start, top: box.top, height: box.height }] : [];
     });
-    for (const { id, el, by, foot } of slides31(now)) {
+    for (const { id, el, by, foot, height } of slides31(now)) {
       if (Math.abs(by) < 1) continue;
       const glide = trackConsoleAnimation30(
-        el.animate(slideFrames31(by, foot), {
+        el.animate(slideFrames31(by, foot, height), {
           duration: GLIDE_MS31,
           delay,
           easing: CONSOLE_GLIDE30,

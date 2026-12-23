@@ -150,6 +150,10 @@ export function bindTransitionShader(
     (reason === 'capture' ? (options.onCaptureFailure ?? options.onFailure) : options.onFailure)?.();
   };
   const invalidate = () => {
+    // A Big moment flies the two pictures it took: a Timer's next second, or a font come for some other slide (a screen
+    // just opened, or plugged in again, reads the studio's one by one), is not a reason to take them again, which held
+    // every piece still until they came. Its digits are right again as the slide lands.
+    if (nativeMoment && images) return;
     dirty = true;
   };
   const visible = () => !doc.hidden && options.visible && intersecting;
@@ -218,9 +222,6 @@ export function bindTransitionShader(
     typeof MutationObserver === 'undefined'
       ? null
       : new MutationObserver((records) => {
-          // A Big moment flies the two pictures it took: a Timer's next second is not a reason to take them again,
-          // which held every piece still until they came. Its digits are right again as the slide lands.
-          if (nativeMoment && images) return;
           if (
             records.some(
               (record) =>

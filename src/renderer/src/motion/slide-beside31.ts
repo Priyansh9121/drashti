@@ -19,8 +19,12 @@ export function slides31<T extends SlidingRow31>(rows: readonly T[]): (T & { by:
     return { ...row, by: row.start - row.top, foot: foot >= 1 ? foot : 0 };
   });
 }
-/** From where it is drawn to where it lies; its sides and head are never cut, so its light and shadow stay. */
-export const slideFrames31 = (by: number, foot: number, rest = 'none'): Keyframe[] => [
-  { translate: `0px ${String(by)}px`, ...(foot > 0 && { clipPath: `inset(-12px -12px ${String(foot)}px)` }) },
-  { translate: rest, ...(foot > 0 && { clipPath: 'inset(-12px -12px 0px)' }) },
+/**
+ * From where it is drawn to where it lies; its sides and head are never cut, so its light and shadow stay. The foot is a
+ * share of its height, never px: on a screen of 2 px to the point Chromium 152 paints a moving clip's px at half.
+ */
+export const slideFrames31 = (by: number, foot: number, height: number, rest = 'none'): Keyframe[] => [
+  { translate: `0px ${String(by)}px`, ...(foot > 0 && { clipPath: footCut(foot / height) }) },
+  { translate: rest, ...(foot > 0 && { clipPath: footCut(0) }) },
 ];
+const footCut = (share: number): string => `inset(-12px -12px ${String(share * 100)}%)`;
