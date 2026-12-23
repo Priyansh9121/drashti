@@ -602,6 +602,10 @@ function night(seed: number, count: number): void {
         (!slides.some((s) => model.at.among?.includes(s)) || (now?.of && now.of === model.at.slide.of))
       )
         model.at = { ...model.at, slide: now };
+      // Or another of its places back, and the verse beside it, that were not there when it went up: either is it.
+      const { slide, among } = model.at;
+      if (slide?.of && now !== slide && now?.of === slide.of && among && !among.includes(now))
+        model.at = { ...model.at, slide: now };
     }
     // Deleted since, and others put in just beside it meanwhile: whether before or after it nobody can say who was not
     // there. Next brings the new ones or not, but never passes one that was there.
@@ -657,6 +661,7 @@ function night(seed: number, count: number): void {
           picture: background?.kind === 'media' ? background.mediaId : null,
           click: slide ? stepOf(slide) : 0,
           place: engine.current.live.slideIndex,
+          row: engine.current.live.playlist?.itemId ?? null,
         });
         cameBack();
       },

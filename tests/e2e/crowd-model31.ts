@@ -160,10 +160,16 @@ export class Model {
 
   /**
    * Back undoes the last Next; else it goes to the slide before. Either is right once others changed the slides: the one
-   * the hall has now (its slide, at its click and its place, and its picture).
+   * the hall has now (its slide, at its click, its place and its row, and its picture).
    */
   back(
-    hall: { slide: string | null; picture: string | null; click: number; place: number | null } | null,
+    hall: {
+      slide: string | null;
+      picture: string | null;
+      click: number;
+      place: number | null;
+      row: string | null;
+    } | null,
     within = false,
   ): void {
     const was = within ? undefined : this.nexts.at(-1);
@@ -178,7 +184,8 @@ export class Model {
         (to.up.slide?.id ?? null) === hall?.slide &&
         to.up.picture === hall.picture &&
         (to.up.slide ? (to.at.step ?? 0) : 0) === hall.click &&
-        (place < 0 || place === hall.place)
+        (place < 0 || place === hall.place) &&
+        (!to.at.row || to.at.row.id === hall.row)
       );
     };
     if (undone && (!was?.changed || came(undone))) this.change(undone, 'back');
