@@ -102,7 +102,7 @@ const BITS = sheet(
 );
 const HEN: Record<'body' | 'cosy', Part> = {
   body: { file: 'body', cell: { x: 0, y: 0, w: 720, h: 520 }, unit: 720 / 4.6, foot: [0.457, 0.93] },
-  cosy: { file: 'cosy', cell: { x: 0, y: 0, w: 720, h: 520 }, unit: 720 / 4.6, foot: [0.457, 0.93] },
+  cosy: { file: 'cosy', cell: { x: 0, y: 0, w: 720, h: 520 }, unit: 720 / 5.2, foot: [0.554, 0.935] },
 };
 const NEST: Record<'back' | 'front', Part> = {
   back: { file: 'nest', cell: { x: 0, y: 0, w: 1500, h: 300 }, unit: 100, foot: [0, 0.114] },
