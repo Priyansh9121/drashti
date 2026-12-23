@@ -20,7 +20,7 @@ import { mouseDrag } from './mouse-drag';
 import { makeTestImage } from './test-media';
 
 /*
- * Dragging into a playlist with the mouse (Session 26a): Priyansh dragged a
+ * Dragging into a playlist with the mouse (Session 26a): the owner dragged a
  * deck's presentation into an empty playlist on the alpha.3 dry run, and
  * nothing happened. Every way in: from a chosen row and an unchosen one, from
  * Presentations, Media and search results, a deck made from a .pptx, into an
@@ -44,7 +44,7 @@ const labels = (items: Locator) =>
     ),
   );
 
-/** A library like the one Priyansh tried: songs, pictures and a deck made from a .pptx. */
+/** A library like the one the owner tried: songs, pictures and a deck made from a .pptx. */
 async function setUp(page: Page) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-drag-'));
   const files: string[] = [];
@@ -106,7 +106,7 @@ test('dragging presentations and a .pptx deck into an empty open playlist and a 
   const list = win.getByTestId('open-playlist').getByTestId('playlist-items');
   await expect(list).toHaveAttribute('data-count', '0');
 
-  // The chosen row (it has Add to playlist under it), into the empty playlist: what Priyansh did.
+  // The chosen row (it has Add to playlist under it), into the empty playlist: what the owner did.
   await openLibrary(win);
   await presentation('Placeholder Katha').click();
   await expect(win.getByTestId('add-to-playlist')).toBeVisible();

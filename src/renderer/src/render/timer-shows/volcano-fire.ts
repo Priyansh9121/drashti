@@ -243,17 +243,20 @@ function flame(on: Ctx, m: Stand, x0: number, t: number, high: number, a: number
 /** What moves softly, smoke and light in the sky, is drawn this many times smaller. */
 const SMALL = 5;
 /**
- * Lays one of the sky's three pictures (night, fire, gold), its lip at the mountain's, over all of a width; its last row
- * goes on to the picture's foot, for a lip that stands high leaves a gap between it and the far ridges.
+ * Lays one of the sky's three pictures (night, fire, gold), its lip at the mountain's, over all of a width. The night's
+ * and the fire's last row goes on to the picture's foot, for a lip that stands high leaves a gap between it and the far
+ * ridges: from that row's middle on, past which the next picture's first row would show in it.
  */
 export function laySky(ctx: Ctx, m: Stand, w: number, scale: number, which: number, by = 0): void {
   const down = (m.lip * scale) / SKY.lip;
   const across = Math.max(down, w / SKY.w);
   const x = m.x * scale - (SKY.w * across) / 2 + by;
-  const end = Math.ceil(SKY.h * down);
-  ctx.drawImage(sky(), 0, which * SKY.h, SKY.w, SKY.h, x, 0, SKY.w * across, end);
+  const end = Math.floor((SKY.h - 0.5) * down);
+  ctx.drawImage(sky(), 0, which * SKY.h, SKY.w, end / down, x, 0, SKY.w * across, end);
   const rest = (m.lip + m.tall) * scale - end;
-  if (rest > 0) ctx.drawImage(sky(), 0, (which + 1) * SKY.h - 1, SKY.w, 1, x, end, SKY.w * across, rest);
+  // Not the gold's, of which only the wave is seen: another picture laid there would clear it ('source-in').
+  if (rest > 0 && which < 2)
+    ctx.drawImage(sky(), 0, (which + 1) * SKY.h - 1, SKY.w, 1, x, end, SKY.w * across, rest);
 }
 
 /**
