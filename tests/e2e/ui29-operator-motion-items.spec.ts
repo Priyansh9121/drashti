@@ -120,6 +120,8 @@ interface ItemCase {
    * releases it), is recorded and played again with fresh evidence, at most twice.
    */
   againWhenCutByShow?: boolean;
+  /** What of Console's own its press starts too (BESIDE31): every other call is an operator's paint. */
+  beside?: readonly Beside31[];
 }
 
 /** Whether a run's own motion was cut, each host's last call cancelled, with a show change after it started. */
@@ -230,6 +232,64 @@ const atItsIcon = (button: Locator) =>
     const hit = document.elementFromPoint(at.x, at.y);
     return hit?.closest('button') === node ? at : null;
   });
+/**
+ * What alpha.31 (the owner's twenty small movements and the showpieces) starts beside an operator motion on the same press:
+ * each where it plays, and how: its length, its easing and where it ends. A case names those its press starts; another call,
+ * or one of these with other figures, fails it. `once`: no part of it plays twice in a run.
+ */
+type Beside31 =
+  | 'the unread mark'
+  | 'a count’s figure'
+  | 'the light on a card’s edge'
+  | 'the poured colour'
+  | 'the Undo line';
+const BESIDE31: Readonly<Record<Beside31, { at: string; plays: readonly RegExp[]; once?: true }>> = {
+  // The message counts as unread as it comes, on the rail's Chat button (ui/UnreadBadge30.tsx).
+  'the unread mark': {
+    at: '[data-unread-arrival30]',
+    plays: [
+      /^(?:[1-9]\d?|1\d\d|2[0-3]\d|240) ms [^:]+: (?:opacity [^,]+|transform .+|opacity [^,]+, transform .+)$/u,
+    ],
+  },
+  // A count's new figure pops in out of a little blur, and the old one goes (ui/RollNumber30.tsx). They rolled in 180 before,
+  // without blur, the whole number at once.
+  'a count’s figure': {
+    at: '[data-roll-number30] i',
+    plays: [
+      /^300 ms [^:]+: filter blur\(0px\), opacity 1, transform .+$/u,
+      /^130 ms [^:]+: filter blur\(2px\), opacity 0, transform .+$/u,
+    ],
+  },
+  // The card the hand comes onto has a light on its edge, and the one it leaves lets it go (console-pointer-bindings30.ts).
+  'the light on a card’s edge': {
+    at: 'span[data-card-edge31]',
+    plays: [/^160 ms as it is: opacity 1$/u, /^160 ms as it is: opacity 0$/u],
+    once: true,
+  },
+  // A colour chosen by the mouse is poured over the window from its card, and takes no press (motion/window-change31.ts).
+  'the poured colour': {
+    at: "[data-showpiece31='colour'] > [data-part='pour']",
+    plays: [
+      /^620 ms cubic-bezier\(0\.36, 0\.14, 0\.6, 0\.86\): opacity 0, transform scale\([\d.]+\) rotate\(38deg\)$/u,
+    ],
+    once: true,
+  },
+  // The Undo line opens out of its own Undo: its face, the ground inside the face's line, and its words, which take no
+  // pointer (motion/notice31.ts).
+  'the Undo line': {
+    at: "[data-testid='undo-removal'] > :not(button), [data-testid='undo-removal'] > [data-answer-face31] > span",
+    plays: [
+      /^300 ms linear: clipPath inset\(0px 0px 0px 0px round 0px 0px 0px 0px \/ 0px\)$/u,
+      /^300 ms linear: clipPath inset\(1px 0px 0px 0px round 0px 0px 0px 0px \/ 0px\)$/u,
+      /^60 ms linear: opacity 1$/u,
+      /^300 ms cubic-bezier\(0\.32, 0\.72, 0, 1\): translate 0 0$/u,
+    ],
+    once: true,
+  },
+};
+const besides = (names: readonly Beside31[] = []) =>
+  Object.fromEntries(names.map((name) => [name, BESIDE31[name].at]));
+
 /** A computer that draws slowly: no showpiece plays on it (showpiece31.ts), and alpha.29's paint does. */
 const SLOW = { DRASHTI_TEST_PERFORMANCE: 'light' };
 const CASES: ItemCase[] = [
@@ -490,6 +550,8 @@ const CASES: ItemCase[] = [
     declared: table('M1-12', ['pointer-drop']),
     setMs: longest,
     nativeWords: true,
+    // The playlist has one item more, and what was done can be undone.
+    beside: ['a count’s figure', 'the Undo line'],
   },
   {
     item: 'D-02',
@@ -532,6 +594,7 @@ const CASES: ItemCase[] = [
     },
     // The Layout's card takes its own chosen mark.
     nativeWords: true,
+    beside: ['the light on a card’s edge', 'the poured colour'],
     declared: async ({ page }, mode) =>
       mode === 'lively'
         ? ['opacity', 'transform'].map((property) => ({
@@ -616,7 +679,7 @@ async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
   await ownerIdle(page, key);
   const pressTypes = c.pressType === 'state' ? [] : [c.pressType];
   // The owner as the evidence began, in the same frame.
-  const before = validOwner(await beginEvidence(page, watch, pressTypes, c.own, key), key);
+  const before = validOwner(await beginEvidence(page, watch, pressTypes, c.own, key, besides(c.beside)), key);
   if (key === OPERATOR_OWNER) expect(before).toMatchObject({ mode, systemReduced: run.systemReduced });
   else expect(before).toMatchObject({ systemReduced: run.systemReduced });
   let evidence: NativeEvidence;
@@ -756,26 +819,29 @@ const HELD_D02: ItemCase[] = [600, 900].map((ms) => ({
 
 /**
  * Every call a run made, of any item, is paint alone, on transform or opacity, never a show control. A call of Console's
- * own, which moves the part itself, is allowed only where the case names that part: short, once each, and played out.
+ * own is allowed only where the case names it (BESIDE31): with its own exact figures, and played out.
  */
 function paintAlone(evidence: NativeEvidence): void {
-  // alpha.31 (the owner's twenty, 2): a count's new figure pops in over 300 ms out of a little blur, the old one goes in
-  // 130 (ui/RollNumber30.tsx). They rolled in 180 before, without blur. Held to exactly that; every other call as ever.
-  const figure = (call: NativeEvidence['calls'][number]) => call.beside && call.properties.includes('filter');
+  const played: string[] = [];
   for (const call of evidence.calls) {
-    if (!call.beside) expect(call.paintKind, 'an operator animation on its own paint').not.toBeNull();
     expect(call.protected).toBe(false);
-    if (figure(call)) {
-      expect([...call.properties].sort()).toEqual(['filter', 'opacity', 'transform']);
-      expect([call.durationMs, call.finals['filter']], 'a figure comes, clear at its end, or goes').toEqual(
-        call.finals['opacity'] === '1' ? [300, 'blur(0px)'] : [130, 'blur(2px)'],
-      );
-    } else expect(call.properties.every((p) => p === 'transform' || p === 'opacity')).toBe(true);
-  }
-  for (const call of evidence.calls.filter((made) => made.beside)) {
-    expect(call.durationMs, 'Console’s own motion is short').toBeGreaterThan(0);
-    if (!figure(call)) expect(call.durationMs).toBeLessThanOrEqual(240);
-    expect(call.status, 'and reaches its end').toBe('finished');
+    if (call.beside === null) {
+      expect(call.paintKind, 'an operator animation on its own paint').not.toBeNull();
+      expect(call.properties.every((p) => p === 'transform' || p === 'opacity')).toBe(true);
+      continue;
+    }
+    expect(call.status, `${call.beside} reaches its end`).toBe('finished');
+    const { plays, once = false } = BESIDE31[call.beside as Beside31];
+    const ends = Object.entries(call.finals).sort(([a], [b]) => a.localeCompare(b));
+    const made = `${String(call.durationMs)} ms ${call.easing ?? 'as it is'}: ${ends.map((end) => end.join(' ')).join(', ')}`;
+    const known = plays.findIndex((figures) => figures.test(made));
+    expect(known, `${call.beside} plays with its own figures: ${made}`).toBeGreaterThan(-1);
+    if (once) {
+      expect(call.delayMs, `${call.beside} waits for nothing`).toBe(0);
+      const name = `${call.beside} ${String(known)}`;
+      expect(played, `${call.beside} plays once: ${made}`).not.toContain(name);
+      played.push(name);
+    }
   }
 }
 
@@ -1136,6 +1202,10 @@ test('M1-09: the words editor’s own refusal opens out of the pill round its ic
             `${at}: from a pill with its icon in it`,
           ).toEqual([true, true, true, true]);
           expect(width - right - left, `${at}: and hardly more`).toBeLessThanOrEqual(wide + 24);
+          expect(
+            Math.abs((top + height - bottom) / 2 - (y + high / 2)),
+            `${at}: round where its icon rests`,
+          ).toBeLessThanOrEqual(1);
           for (const play of seen.plays) {
             expect(play.on, `${at}: alpha.29’s rise does not play beside it`).not.toBe('operator paint');
             expect(play.ms, `${at}: nothing of it takes longer`).toBeLessThanOrEqual(ANSWERS31.pill);
@@ -1601,8 +1671,8 @@ async function closeRun(
   opts: {
     item: 'M1-08' | 'M1-09';
     surface: string;
-    /** What Console's own motion moves on the same press (paintAlone). */
-    beside?: string;
+    /** What Console's own motion plays on the same press (BESIDE31). */
+    beside?: readonly Beside31[];
     watch: Locator[];
     offAtFirstFrame?: boolean;
     act: () => Promise<void>;
@@ -1618,7 +1688,7 @@ async function closeRun(
   await ownerIdle(win);
   await watchGhosts(win, opts.surface, opts.offAtFirstFrame);
   const before = validOwner(
-    await beginEvidence(win, opts.watch, ['pointerdown'], GHOST, OPERATOR_OWNER, opts.beside),
+    await beginEvidence(win, opts.watch, ['pointerdown'], GHOST, OPERATOR_OWNER, besides(opts.beside)),
     OPERATOR_OWNER,
   );
   let evidence: NativeEvidence;
@@ -1712,8 +1782,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
         item: 'M1-09',
         surface: '[data-testid="chat-pop"]',
         // The message counts as unread as it comes, on the rail's Chat button and where the count is, and the count rolls.
-        // (alpha.31: its figures move one by one, where the whole number did.)
-        beside: '[data-unread-arrival30], [data-roll-number30] i',
+        beside: ['the unread mark', 'a count’s figure'],
         watch: [blackout],
         act: async () => {
           await send(`Placeholder ${run.label} chat`);
