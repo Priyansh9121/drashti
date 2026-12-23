@@ -363,7 +363,7 @@ export class MediaStore {
       issue: {
         severity: 'error' as const,
         code: 'not-a-picture',
-        message: `${name} is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name).`,
+        message: `${name} is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.`,
         fix: null,
       },
     };
