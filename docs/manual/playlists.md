@@ -46,6 +46,8 @@ The new timing, Find and M3U controls are in Pro Mode.
 3. **Cmd**-click (Ctrl-click on Windows) a row to choose it without putting it up.
 4. Right-click a row for its menu.
 
+The list follows the row on the screens. While your hand is on the list it stays still, though another helper presses **Next**; a live row that was out of sight comes into view once your hand rests (since alpha.31).
+
 Under the name, the row count and the length of its videos and sounds include their start and end points. **Ends at** appears while a video or sound from this playlist plays, when the end can be known. It follows videos set to **When it ends › Next item**, and does not appear with **Repeat all**, a loop, a pause, an unknown length or a row that waits for a person.
 
 Press the search button **Find in playlist** to find a row by its name, original file name or a presentation’s words. **Enter** moves to the next match; **Shift+Enter** moves back; **Esc** closes Find. The count says which match is marked. Find scrolls to a match and never chooses a row or puts anything up. **Cmd+F** (Ctrl+F on Windows) still opens the Library’s search.

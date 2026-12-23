@@ -377,10 +377,12 @@ describe('a page too large for all of its scenes at once (alpha.31)', () => {
   });
 
   /** Its cap come before its first frame part-way: the rest of it is hurried (Main hears `atOnce` for it). */
-  function hurried() {
+  function hurried(pictures: { decode: () => Promise<void> }[] = []) {
     const ended = vi.fn<Ended>();
     hooks.states[IN_SIZE] = SIZE;
     enterDuring('output', false, ended);
+    // Its tree (WarmUp.tsx, in the order it makes its states), for the pictures in it.
+    if (pictures.length > 0) hooks.states[6] = { nodeType: 1, querySelectorAll: () => pictures };
     frames = [];
     const cleanup = render('output', false, ended)?.();
     finishPort()('cap');
@@ -399,6 +401,18 @@ describe('a page too large for all of its scenes at once (alpha.31)', () => {
   it('hurried, each group drawn once: says the rest of it was drawn at once', async () => {
     const { ended, next } = hurried();
     for (let n = 0; n < 200 && ended.mock.calls.length === 0; n++) await next();
+    expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), true, false);
+  });
+
+  it('hurried, its pictures still not decoded: every group is drawn all the same, none of them waited for', async () => {
+    const { ended, next } = hurried([{ decode: () => new Promise<void>(() => undefined) }]);
+    const partWay = new Set<string>();
+    for (let n = 0; n < 200 && ended.mock.calls.length === 0; n++) {
+      const { list, turned } = inWarmGroup(GROUPS, hooks.states[IN_GROUP] as WarmGroup);
+      for (const scene of list.slice(0, turned)) partWay.add(scene.key);
+      await next();
+    }
+    expect(partWay.size).toBe(SCENES.length);
     expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), true, false);
   });
 

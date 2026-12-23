@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
 import { IPC } from '../../shared/ipc';
 import {
@@ -16,7 +16,9 @@ const fakes = vi.hoisted(() => {
     events = new Map<string, () => void>();
     webContents = {
       isDestroyed: () => this.destroyed,
-      on: vi.fn(),
+      on: vi.fn<(name: string, listener: (...said: unknown[]) => void) => void>(),
+      reload: vi.fn(),
+      forcefullyCrashRenderer: vi.fn(),
       undo: vi.fn(),
       redo: vi.fn(),
       send: vi.fn(),
@@ -39,8 +41,13 @@ const fakes = vi.hoisted(() => {
     on(name: string, callback: () => void) {
       this.events.set(name, callback);
     }
+    /** What Electron says of its page. */
+    pageSays(name: string, ...said: unknown[]) {
+      for (const [to, listener] of this.webContents.on.mock.calls) if (to === name) listener({}, ...said);
+    }
     destroy() {
       this.destroyed = true;
+      this.pageSays('destroyed');
       this.events.get('closed')?.();
     }
   }
@@ -53,17 +60,19 @@ vi.mock('./web-preferences', () => ({
   secureWebPreferences: () => ({ sandbox: true, nodeIntegration: false }),
 }));
 vi.mock('../access/access-list-window', () => ({ ownWindowKey: () => null }));
+import { RendererWatchdog } from '../watchdog';
 import { OperatorToolWindows } from './operator-tool-windows';
 
 beforeEach(() => {
   fakes.windows.length = 0;
   vi.clearAllMocks();
 });
-const setup = () =>
+const setup = (watchdog = new RendererWatchdog()) =>
   new OperatorToolWindows({
     workArea: () => ({ x: 100, y: 50, width: 1000, height: 700 }),
     background: () => '#000000',
     track: vi.fn(),
+    watchdog,
   });
 const sender = (at: number) => fakes.windows[at]?.webContents as unknown as WebContents;
 
@@ -103,6 +112,7 @@ describe('independent operator tool windows', () => {
       workArea: () => ({ x: 0, y: 0, width: 500, height: 380 }),
       background: () => '#000000',
       track: vi.fn(),
+      watchdog: new RendererWatchdog(),
     });
     tools.open('messages', null);
     expect(fakes.windows[0]?.options).toMatchObject({ x: 0, y: 0, width: 500, height: 380 });
@@ -187,6 +197,7 @@ describe('the Picture in Picture window', () => {
       workArea: () => ({ x: 100, y: 50, width: 1000, height: 700 }),
       background: () => '#000000',
       track: vi.fn(),
+      watchdog: new RendererWatchdog(),
       pipLast: () => last,
     });
     tools.open('pip');
@@ -242,6 +253,7 @@ describe('the Picture in Picture window', () => {
       workArea: () => ({ x: 0, y: 0, width: 500, height: 480 }),
       background: () => '#000000',
       track: vi.fn(),
+      watchdog: new RendererWatchdog(),
     });
     tools.open('pip');
     expect(fakes.windows[0]?.options).toMatchObject({
@@ -317,6 +329,75 @@ describe('closing them', () => {
     expect(fakes.windows).toHaveLength(3);
     tools.close();
     expect(fakes.windows.every((win) => win.isDestroyed())).toBe(true);
+  });
+});
+
+/*
+ * alpha.31: until then a tool window whose process died stood there blank, for good: New brought the blank one forward,
+ * and Edit was refused ("Finish the message open in its window first"), until it was closed by hand.
+ */
+describe('one whose process dies', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const dies = (at: number) =>
+    fakes.windows[at]?.pageSays('render-process-gone', { reason: 'killed', exitCode: 9 });
+  const reloads = () => fakes.windows.map((win) => win.webContents.reload.mock.calls.length);
+
+  it.each(['messages', 'timers', 'pip'] as const)(
+    '%s: is loaded again in its window, and no other is',
+    (kind) => {
+      const tools = setup();
+      tools.open(kind, kind === 'pip' ? null : 'one');
+      tools.open(kind === 'timers' ? 'messages' : 'timers');
+      dies(0);
+      vi.advanceTimersByTime(200);
+      expect(reloads()).toEqual([1, 0]);
+      expect(tools.open(kind, kind === 'pip' ? null : 'one')).toEqual({ ok: true });
+      expect(fakes.windows).toHaveLength(2);
+    },
+  );
+
+  it('stays closed when it is closed before it is loaded again', () => {
+    const tools = setup();
+    tools.open('messages');
+    dies(0);
+    fakes.windows[0]?.destroy();
+    vi.advanceTimersByTime(60 * 60_000);
+    expect(reloads()).toEqual([0]);
+    expect(fakes.windows).toHaveLength(1);
+    expect(fakes.loadPage).toHaveBeenCalledOnce();
+  });
+
+  it('that dies again and again is given up on for a while, as every window of Drashti’s is', () => {
+    const tools = setup();
+    tools.open('timers');
+    for (let i = 0; i < 6; i++) {
+      dies(0);
+      vi.advanceTimersByTime(6000);
+    }
+    expect(reloads()).toEqual([5]);
+    vi.advanceTimersByTime(60_000);
+    expect(reloads()).toEqual([5]);
+  });
+
+  it('only hangs: it is not ended, whose crash file Main would write while every slide change waits', () => {
+    const said: string[] = [];
+    const tools = setup(new RendererWatchdog((e) => said.push(`${e.window} ${e.kind}`)));
+    tools.open('messages');
+    fakes.windows[0]?.pageSays('unresponsive');
+    vi.advanceTimersByTime(60_000);
+    expect(fakes.windows[0]?.webContents.forcefullyCrashRenderer).not.toHaveBeenCalled();
+    // The log says that it came back, as it said that it hung.
+    fakes.windows[0]?.pageSays('responsive');
+    expect(said).toEqual(['Messages window unresponsive', 'Messages window responsive']);
+    // Its process dies after all: loaded again.
+    dies(0);
+    vi.advanceTimersByTime(200);
+    expect(reloads()).toEqual([1]);
   });
 });
 

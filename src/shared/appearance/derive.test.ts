@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { type AppearanceBase, COLOUR_TOKENS } from './appearances';
-import { checkAccent, deriveAppearance, deriveColours, madeAppearance } from './derive';
+import {
+  checkAccent,
+  deriveAppearance,
+  deriveColours,
+  madeAppearance,
+  neverWanted31,
+  ownFamily31,
+} from './derive';
 import { hexToOklch, oklchToHex } from './oklch';
 import { appearanceProblems, decorationLacks } from './rules';
 
@@ -21,6 +28,13 @@ const SWEEP_HUES = [
   )
   .filter((accent, i, all) => all.findIndex((a) => a.hex === accent.hex) === i);
 const SWEEP = SWEEP_HUES.map((accent) => accent.hex);
+/** The greys, and closer together the hues a person most likely takes: copper to gold, and the blues. */
+const LIKELY = [
+  ...['#000000', '#c0c0c0', '#ffffff', '#5aa2ff', '#ffbe9d', '#b96867', '#fff196'],
+  ...[25, 35, 40, 50, 65, 80, 85, 95, 102, 110, 235, 245, 250, 260, 265, 280].flatMap((h) =>
+    [0.3, 0.5, 0.65, 0.8, 0.92].flatMap((l) => [0.03, 0.08, 0.16].map((c) => oklchToHex({ l, c, h }))),
+  ),
+];
 /**
  * The sweep in three groups of hues, a row each (LF, the lead's ruling of 4 Dec 2026): every accent checked once, and
  * no row near its timeout on a loaded computer. The bounds give each row about a third of the work: a refused accent
@@ -114,6 +128,30 @@ describe('working out an appearance from a base and an accent', () => {
       expect(hexToOklch(d.header).l).toBeLessThan(0.4);
       // The same every time, as the colours are.
       expect(madeAppearance('own-b', 'Placeholder own', base, '#16a3a0').decoration).toEqual(d);
+    }
+  });
+
+  it('works out no second colour the owner never wants (24 Dec 2026), unless the accent is one itself', () => {
+    for (const base of ['dark', 'light'] as const) {
+      const seen: string[] = [];
+      let made = 0;
+      for (const accent of [...LIKELY, ...SWEEP]) {
+        const own = madeAppearance('own-x', 'X', base, accent);
+        if (ownFamily31(accent) || appearanceProblems(own).length > 0) continue;
+        made++;
+        for (const what of ['second', 'heading'] as const)
+          if (neverWanted31(own.decoration[what])) seen.push(`${accent}: ${what} ${own.decoration[what]}`);
+      }
+      expect(made, base).toBeGreaterThan(100);
+      expect(seen, base).toEqual([]);
+      // One saved before keeps only its base and accent, so it gets today's second colour at the next start.
+      const saved = { id: 'own-b', name: 'Placeholder saved', base, accent: '#5aa2ff' };
+      expect(neverWanted31(deriveAppearance(saved).decoration.second), base).toBe(false);
+      // A second colour the person chose is theirs: never moved.
+      const chosen = madeAppearance('own-x', 'X', base, '#5aa2ff', '#a98dee');
+      expect(Math.abs(hexToOklch(chosen.decoration.second).h - hexToOklch('#a98dee').h), base).toBeLessThan(
+        6,
+      );
     }
   });
 

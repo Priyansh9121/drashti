@@ -653,6 +653,23 @@ async function rendererNote(app: ElectronApplication): Promise<string> {
   }
 }
 /**
+ * A cut's shares of its box (motion/cut31.ts) as the px they are, to a hundredth: its sides, and its corners across and
+ * down. A cut written in px is a fault: on a 2x screen it is painted at half.
+ */
+function cutInPx(cut: string, box: NativeCall['box']): string {
+  const shares = /^inset\(((?:-?[\d.]+% ?){4}) ?round ((?:[\d.]+% ?)+)\/ ((?:[\d.]+% ?)+)\)$/u.exec(cut);
+  if (!shares || !box) return `${cut} (not in shares of its box)`;
+  const [width, height] = box;
+  const px = (list = '', whole: (i: number) => number) =>
+    list
+      .trim()
+      .split(' ')
+      .map((share, i) => `${String(Math.round(whole(i) * Number.parseFloat(share)) / 100)}px`)
+      .join(' ');
+  const sides = px(shares[1], (i) => (i % 2 === 0 ? height : width));
+  return `inset(${sides} round ${px(shares[2], () => width)} / ${px(shares[3], () => height)})`;
+}
+/**
  * Every call a run made, of any item, is paint alone, on transform or opacity, never a show control. A call of Console's
  * own is allowed only where the case names it (BESIDE31): with its own exact figures, and played out.
  */
@@ -667,7 +684,9 @@ function paintAlone(evidence: NativeEvidence): void {
     }
     expect(call.status, `${call.beside} reaches its end`).toBe('finished');
     const { plays, once = false } = BESIDE31[call.beside as Beside31];
-    const ends = Object.entries(call.finals).sort(([a], [b]) => a.localeCompare(b));
+    const ends = Object.entries(call.finals)
+      .map(([name, end]) => [name, name === 'clipPath' ? cutInPx(end, call.box) : end] as const)
+      .sort(([a], [b]) => a.localeCompare(b));
     const made = `${String(call.durationMs)} ms ${call.easing ?? 'as it is'}: ${ends.map((end) => end.join(' ')).join(', ')}`;
     const known = plays.findIndex((figures) => figures.test(made));
     expect(known, `${call.beside} plays with its own figures: ${made}`).toBeGreaterThan(-1);

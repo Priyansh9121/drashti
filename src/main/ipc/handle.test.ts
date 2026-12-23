@@ -17,6 +17,7 @@ import {
   lockChannels,
   refusedLater,
   refusedNow,
+  sayUnsaved,
   setGiveWay,
   tellRequests,
 } from './handle';
@@ -58,6 +59,7 @@ const from = (page: string, id = 1): IpcMainInvokeEvent => {
 afterEach(() => {
   gateChannels(null);
   tellRequests(null);
+  sayUnsaved(null);
   lockChannels(() => false, new Map());
 });
 
@@ -183,6 +185,69 @@ describe('the log of every operator request (alpha.21, logs for 100+ installs (a
       ok: true,
       ids: [],
     });
+  });
+});
+
+/*
+ * The library full, held by another program or read-only in the middle of a sabha (alpha.31): every save threw the
+ * database's own words, which no window hears. The slide editor stood at "Saving…" for ever and nothing said why.
+ */
+describe('a change the library refused', () => {
+  const page = from('index.html');
+  const full = () => {
+    throw new Error('placeholder: database or disk is full');
+  };
+  const ready = () => {
+    const said: string[] = [];
+    const logged: string[] = [];
+    tellRequests({
+      logged: (channel) => channel !== IPC.library.listPresentations,
+      tell: (channel, outcome) => {
+        logged.push(`${channel} ${outcome}`);
+      },
+    });
+    sayUnsaved({
+      words: (error) => (String(error).includes('full') ? 'Placeholder: the drive is full.' : null),
+      tell: (words) => {
+        said.push(words);
+      },
+    });
+    // Pro Mode: nothing is locked, but each channel's own way to say no is known.
+    lockChannels(
+      () => false,
+      simpleModeRefusals(() => ({}) as AudioOutputStatus),
+    );
+    return { said, logged };
+  };
+
+  it('is answered as not done, in words, at once or after a wait, never thrown, and told to the operator', async () => {
+    const { said, logged } = ready();
+    for (const later of [false, true]) {
+      handle(IPC.library.saveSlides, () => (later ? Promise.resolve().then(full) : full()));
+      expect(await handlers.get(IPC.library.saveSlides)?.(page, 'p-1')).toEqual({
+        ok: false,
+        message: 'Placeholder: the drive is full.',
+      });
+    }
+    // An Undo never looks at its answer: the operator is told whatever the page does with it.
+    expect(said).toEqual(['Placeholder: the drive is full.', 'Placeholder: the drive is full.']);
+    expect(logged).toEqual([`${IPC.library.saveSlides} failed`, `${IPC.library.saveSlides} failed`]);
+  });
+
+  it('is told where the answer has no place for words too; reading is not', async () => {
+    const { said } = ready();
+    handle(IPC.flow.remove, () => full());
+    expect(() => handlers.get(IPC.flow.remove)?.(page, 'f-1')).toThrow('full');
+    handle(IPC.library.listPresentations, () => Promise.resolve().then(full));
+    await expect(handlers.get(IPC.library.listPresentations)?.(page)).rejects.toThrow('full');
+    expect(said).toEqual(['Placeholder: the drive is full.']);
+  });
+
+  it('leaves a fault of Drashti’s own thrown, unsaid', async () => {
+    const { said } = ready();
+    handle(IPC.library.saveSlides, () => Promise.reject(new TypeError('placeholder fault')));
+    await expect(handlers.get(IPC.library.saveSlides)?.(page, 'p-1')).rejects.toThrow('placeholder fault');
+    expect(said).toEqual([]);
   });
 });
 

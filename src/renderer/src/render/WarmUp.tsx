@@ -1986,9 +1986,13 @@ export function WarmUp({
         hurry ? boundedFrames(2) : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep, enough: atCap });
       const inGroups = async (count: number) => {
         groupsLeft.current = true;
-        const images = [...(tree?.querySelectorAll('img') ?? [])];
-        await Promise.all(images.map((img) => img.decode().catch(() => undefined)));
-        if (!warming()) return;
+        // Its pictures decoded first: the compositor draws none before. Hurried, none is waited for: they may be what is
+        // late, and it was at its limit with nothing but its first group drawn.
+        if (!hurry) {
+          const images = [...(tree?.querySelectorAll('img') ?? [])];
+          await Promise.all(images.map((img) => img.decode().catch(() => undefined)));
+          if (!warming()) return;
+        }
         const start = lengthClock();
         // At this pace its cap would come before the last group: every kind once, rather than some of them at every moment.
         const late = (n: number) =>

@@ -108,6 +108,7 @@ Good to know:
 - The end at zero lasts about three seconds. It plays also when the timer goes by itself. If you put up a slide then, the end stops and the slide is seen at once. A clock and a count up have no end.
 - An animation has no ring, bar or flash. With **Time colour** on white it keeps its own colours.
 - A slow computer draws it less smoothly, or as a still picture whose time still changes. On a computer set to reduce motion it always stands still.
+- On a slow Wi-Fi, a page shows the time in plain letters until the picture has come.
 - A Drashti from before alpha.31 shows the same timer in letters.
 
 ![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)

@@ -249,6 +249,9 @@ function countTimers(): void {
   });
   // Who asked for what the page's own policy refuses: the console's line names the page alone.
   addEventListener('securitypolicyviolation', (e) => {
+    // zod tries once in each page whether it may make a function, and catches the no (its util.js, allowsEval). One
+    // refused and not caught is an error of the page's own, and said as that.
+    if (e.blockedURI === 'eval') return;
     console.error(
       `the page's policy refused ${e.effectiveDirective} ${e.blockedURI}, asked for at ${e.sourceFile || 'no script'}:${String(e.lineNumber)}`,
     );
@@ -561,7 +564,7 @@ export class Child {
   /** The window as the step before left it. */
   last: Look | null = null;
   private library: Library | null = null;
-  private removed: { was: Library; kinds: string[] } | null = null;
+  private removed: { was: Library; kinds: string[]; where: Where | undefined } | null = null;
   private logRead = 0;
   private quietReload = false;
   private readonly cdp = new Map<Page, CDPSession>();
@@ -700,6 +703,8 @@ export class Child {
 
   /** Looks at which an open menu lay over Next, Back, Oops, Black-out or Clear all. */
   underMenu = 0;
+  /** How often the keyboard was nowhere beside an open dialog, and one Tab took it into that. */
+  tabbedBack = 0;
 
   private fault(kind: string, said: string): void {
     this.faults.push({ kind, said });
@@ -1153,7 +1158,7 @@ export class Child {
       (s.do === 'key' && /Delete|Backspace|Enter|Space/u.test(s.key)) ||
       (s.do === 'press' &&
         /remove|delete|clear|cut|split|undo|keep|discard|yes|menuitem/iu.test(`${s.on.id} ${s.on.name}`));
-    if (takes || this.done % 10 === 0) await this.follow();
+    if (takes || this.done % 10 === 0) await this.follow(s.in);
   }
 
   /** No error screen, the window whole, and Next, Back, Oops, Black-out and Clear all in their places and uncovered. */
@@ -1204,6 +1209,15 @@ export class Child {
       await letTimePass(this.win, 60, 'the window gives the keyboard back');
       if ((await look(this.win)).focus !== null) return;
     }
+    // A control beside an open dialog went as it was pressed (Hide, with the Manual open): the next Tab must go into the
+    // dialog, whose keys still answer.
+    if (now.modal !== null) {
+      await this.win.keyboard.press('Tab');
+      if ((await look(this.win)).focus !== null) {
+        this.tabbedBack += 1;
+        return;
+      }
+    }
     const by = s.do === 'press' ? s.on.id : s.do === 'key' ? s.key : s.do;
     this.fault(
       `keyboard lost: ${by} (${this.mode})`,
@@ -1212,13 +1226,13 @@ export class Child {
   }
 
   /** What a press took out of the library, so that Undo can be asked for it. */
-  private async follow(): Promise<void> {
+  private async follow(where: Where | undefined): Promise<void> {
     const now = await this.lib();
     const was = this.library ?? now;
     const kinds = Object.keys(was).filter(
       (k) => k in now && was[k]?.some((id) => now[k]?.includes(id) !== true) === true,
     );
-    this.removed = kinds.length > 0 ? { was, kinds } : null;
+    this.removed = kinds.length > 0 ? { was, kinds, where } : null;
     this.library = now;
   }
   /** Whether a dialog was open before the step just done. */
@@ -1233,10 +1247,24 @@ export class Child {
   private async undo(): Promise<'missed' | 'done'> {
     const gone = this.removed;
     const typing = this.before?.typing === true;
-    await chooseMenuItem(this.app, 'undo');
     this.removed = null;
-    // In a field Undo undoes the typing; and Simple Mode's is the show's own.
-    if (!gone || typing || this.mode === 'simple') return gone ? 'missed' : 'done';
+    // The Lower Thirds window takes back what was deleted there by an Undo of its own, in either mode.
+    const studio = gone?.where === 'lower-thirds.html' ? this.page('lower-thirds.html') : null;
+    if (gone && studio) {
+      const back = studio.getByTestId('studio-undo');
+      if (!(await back.isVisible())) {
+        this.fault(
+          'no Undo offered: lower-thirds.html',
+          `${gone.kinds.join(', ')} went, and no Undo is seen`,
+        );
+        return 'done';
+      }
+      await back.click({ timeout: 3_000 });
+    } else {
+      await chooseMenuItem(this.app, 'undo');
+      // In a field Undo undoes the typing; and Simple Mode's is the show's own.
+      if (!gone || typing || this.mode === 'simple') return gone ? 'missed' : 'done';
+    }
     let left = '';
     for (let i = 0; i < 25; i++) {
       const now = await this.lib();
@@ -1363,7 +1391,7 @@ export class Child {
           buttons.find((b) => what.test(`${b.getAttribute('aria-label') ?? ''} ${b.textContent}`));
         // Asked about changes not kept, the way out is to let them go: "Keep editing" only leads back.
         const way =
-          says(/discard|don.t save|throw away|without saving/iu) ??
+          says(/discard|don.t save|throw (?:them |it )?away|without saving/iu) ??
           says(/close|cancel|done|not now|no,|^ ?no$|keep|got it|ok|leave/iu);
         way?.click();
         return way !== undefined;

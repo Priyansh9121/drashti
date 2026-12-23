@@ -27,8 +27,13 @@ import { makeTestVideo } from './test-media';
 const SEED = Number(process.env['A31_SEED'] ?? 31);
 const BREAKS = (process.env['A31_BREAKS'] ?? '1,20,45').split(',').map(Number);
 const SKEW_MS = Number(process.env['A31_SKEW_MS'] ?? 7 * 60_000);
-/** A node goes black by itself once it has not heard Main let it in for two minutes (main-access.ts). */
-const MAY_GO_BLACK_AFTER_S = 110;
+/**
+ * A node goes black by itself once it has not heard a Main let in for two minutes (main-access.ts): it hears one every
+ * 15 s, so between 105 and 120 s into a break. Every test's Drashti waits ten; this node waits as in use.
+ */
+const STOP_MS = 120_000;
+const NEVER_BLACK_BEFORE_S = 100;
+const BLACK_BY_S = 130;
 
 interface Seen {
   seen: { slide: number; at: number }[];
@@ -122,6 +127,7 @@ const shownOn = (out: Page) =>
       timer: show !== null && show.width > 0,
       video: video && video.readyState >= 2 && !video.paused ? video.currentTime - Date.now() / 1000 : null,
       length: video?.duration ?? 0,
+      stopped: document.querySelector('[data-testid="stopped-cover"]') !== null,
     };
   });
 
@@ -129,7 +135,10 @@ test('a node on a bad Wi-Fi shows LIVE again after every break: the slide, the v
   test.setTimeout((300 + BREAKS.reduce((a, b) => a + b + 60, 0)) * 1000);
   console.log(`BAD-WIFI seed ${SEED}, breaks ${BREAKS.join(', ')} s, the node's clock ${SKEW_MS} ms off`);
   const main = await launchMain();
-  const node = await launchNode({ DRASHTI_TEST_CLOCK_SKEW_MS: String(SKEW_MS) });
+  const node = await launchNode({
+    DRASHTI_TEST_CLOCK_SKEW_MS: String(SKEW_MS),
+    DRASHTI_TEST_ACCESS_STOP_MS: String(STOP_MS),
+  });
   const wifi = new BadWifi(main.port, SEED);
   try {
     wifi.faults = { lossPct: 2, delayMs: 10 };
@@ -213,6 +222,7 @@ test('a node on a bad Wi-Fi shows LIVE again after every break: the slide, the v
     const unlike = async () => {
       const [m, n] = await Promise.all([shownOn(mainOut), shownOn(nodeOut)]);
       const off: string[] = [];
+      if (n.stopped) off.push('the node is black');
       if (m.slide !== n.slide) off.push(`the slide: Main "${m.slide}", the node "${n.slide}"`);
       // The animation draws the engine's time: the node's own, put right by the round trips to Main.
       const wrong = await node.app.evaluate(
@@ -258,7 +268,8 @@ test('a node on a bad Wi-Fi shows LIVE again after every break: the slide, the v
       const caughtUp = Date.now() - back;
       const { seen, empty, why, waits, frames } = await seenBy(nodeOut);
       const reads = await pixelsOf(node.app);
-      const blackest = Math.max(...reads.map((p) => p.black));
+      // This break's own: one before it may have gone black as it should.
+      const blackest = Math.max(...reads.filter((p) => p.from >= wentAt).map((p) => p.black));
       for (const w of waits.filter((one) => one.from >= wentAt)) {
         const during = reads.filter((p) => p.from >= w.from && p.to <= w.to);
         console.log(
@@ -272,7 +283,9 @@ test('a node on a bad Wi-Fi shows LIVE again after every break: the slide, the v
         seen.map((s) => s.slide),
         'the node’s slides in the order it showed them: an old one never comes back',
       ).toEqual([...seen.map((s) => s.slide)].sort((a, b) => a - b));
-      if (seconds < MAY_GO_BLACK_AFTER_S) {
+      if (seconds > BLACK_BY_S)
+        expect(blackest, 'the node’s screen went black after two minutes without Main').toBeGreaterThan(0.95);
+      if (seconds < NEVER_BLACK_BEFORE_S) {
         expect(blackest, 'the most of the node’s screen that was black at once').toBeLessThan(0.7);
         expect(empty, 'frames on which the node’s screen had lost its slide or its video').toBe(0);
       }

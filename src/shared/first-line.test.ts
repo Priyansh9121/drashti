@@ -255,4 +255,19 @@ describe('a deck box’s first line, where PowerPoint puts it (X20, real-PowerPo
     expect(chromiumFirstBaseline(fontOf('Arial'), (40 * 4) / 3, 96)).toBe(66);
     expect(chromiumFirstBaseline(fontOf('Noto Sans Gujarati'), (40 * 4) / 3, 96)).toBe(61);
   });
+
+  it.each([
+    [1, 36],
+    [1.25, 36.8],
+    [1.5, 36.667],
+    [2, 37],
+    [3, 36.667],
+  ])(
+    'on a screen of %s of its own pixels to each of the page’s, rounds in the screen’s, as Chromium does',
+    (density, measured) => {
+      // Times New Roman at 18 pt (24 px), lines at 200% (57.6 px): measured in Chromium 152 at each (alpha.31).
+      const times = { ascent: 0.891, descent: 0.216 };
+      expect(chromiumFirstBaseline(times, 24, 57.6, density)).toBeCloseTo(measured, 2);
+    },
+  );
 });
