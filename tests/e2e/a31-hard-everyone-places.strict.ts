@@ -21,13 +21,13 @@ import { sizeOperatorWindow } from './window-size';
 /*
  * Every place of Drashti (a31-places.ts) as every person sees it (alpha.31, the hard tests of 23 Dec 2026).
  *
- * "Every way of seeing": the text at 200 % and 400 %, a contrast theme, more contrast, less transparency, and as a
+ * "Every way of seeing": the least window, the text at 200 % and 400 %, a contrast theme, more contrast, less transparency, and as a
  * person who does not tell red, green or blue apart, or tells no colour at all, sees it. Every word is read from the
  * picture, every control must be come to, nothing may be cut, the keyboard's place must show.
  *
  * "Every colour": all 55 colours, in every place: words, the keyboard's ring, a press seen, and a button that cannot be
  * pressed told apart.
- *   A31_WAYS=zoom2,zoom4,...   A31_COLOURS=all | s76,s79   A31_PLACES=Pro,library   A31_SEED=7 (which colours, not all)
+ *   A31_WAYS=small,zoom2,...   A31_COLOURS=all | s76,s79   A31_PLACES=Pro,library   A31_SEED=7 (which colours, not all)
  */
 const OUT = process.env['A31_OUT'] ?? join('test-results', 'a31-places');
 const only = process.env['A31_PLACES']?.split(',');
@@ -36,11 +36,14 @@ const SEED = Number(process.env['A31_SEED'] ?? '7');
 interface Way {
   name: string;
   zoom?: number;
+  /** Each window as small as it goes, the operator's 1024 × 640. */
+  small?: true;
   media?: Parameters<Page['emulateMedia']>[0];
   features?: { name: string; value: string }[];
   eyes?: 'protanopia' | 'deuteranopia' | 'tritanopia' | 'achromatopsia';
 }
 const WAYS: Way[] = [
+  { name: 'small', small: true },
   { name: 'zoom2', zoom: 2 },
   { name: 'zoom4', zoom: 4 },
   { name: 'forced', media: { forcedColors: 'active' } },
@@ -168,7 +171,23 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
   return out;
 }
 
+const leastSize = (page: Page) =>
+  app.evaluate(({ BrowserWindow }, url) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === url);
+    if (!w) throw new Error(`No window shows ${url}`);
+    const [width = 0, height = 0] = w.getMinimumSize();
+    if (width < 1 || height < 1) throw new Error(`No least size is set for ${url}`);
+    w.setSize(width, height);
+    return w.getSize();
+  }, page.url());
+
 async function see(way: Way, page: Page, cdp: CDPSession, on: boolean): Promise<void> {
+  if (way.small && page === win)
+    await sizeOperatorWindow(app, win, on ? { width: 1024, height: 640 } : { width: 1280, height: 800 });
+  else if (way.small && on) {
+    const [width = 0] = await leastSize(page);
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBeLessThanOrEqual(width);
+  }
   if (way.zoom) {
     await zoomTo(page, on ? way.zoom : 1);
     const full = await page.evaluate(() => outerWidth);
@@ -221,26 +240,31 @@ for (const way of ways)
         const cdp = page === win ? main : await page.context().newCDPSession(page);
         if (page !== win) await see(way, page, cdp, true);
         await still(page);
-        const { faint, words } = await faintWords(page, root);
-        read += words;
         seen += 1;
-        say(faint.map((f) => `too faint: ${f}`));
+        // Another size changes no colour, and as the window finds its new place the words are not where they were read.
+        const sized = way.zoom !== undefined || way.small === true;
+        if (!sized) {
+          const { faint, words } = await faintWords(page, root);
+          read += words;
+          say(faint.map((f) => `too faint: ${f}`));
+        }
         say(await wordsOnWords(page));
         writeFileSync(
           join(OUT, `${way.name}-${place.name}.png`.replace(/[ ,]+/gu, '-')),
           await windowPicture(page),
         );
-        if (way.zoom) {
+        if (sized) {
           say((await outOfReach(page, root)).map((o) => `cannot be come to: ${o}`));
-          if (root !== '#root')
+          // A window of its own has a least size, and at 200 % this one would be half of it: "small" looks at those.
+          if (root !== '#root' && (way.small || page === win))
             say(
               (await problemsNow(page.locator(root).last(), ['access-table']))
-                // The window's three columns keep their least width, and the window scrolls (a11y-display.spec.ts).
                 .filter(
                   (p) =>
                     page !== win ||
-                    // The Library's drawer is as tall as the window's page, and a row lies under its own keys.
-                    !/^the window scrolls sideways|library-sheet is not whole|presentation-row and button row-delete/u.test(
+                    // The window's three columns keep their least width and scroll, each its own way, and what they
+                    // hold may be taller than they are (a11y-display.spec.ts). A row lies under its own keys.
+                    !/^the window scrolls sideways|(tool-slot-[\w-]+|today|sabha-flow|library-sheet) is not whole|presentation-row and button row-delete/u.test(
                       p,
                     ),
                 )
