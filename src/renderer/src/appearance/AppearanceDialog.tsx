@@ -153,6 +153,7 @@ export function MotionChoice({ motion }: { motion: InterfaceMotion }) {
               aria-checked={checked}
               tabIndex={radioTabIndex(checked, i, true)}
               data-testid="appearance-motion-choice"
+              data-tilt31=""
               data-motion-choice={m.id}
               onClick={() => {
                 choose(m.id);
@@ -295,6 +296,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         tabIndex={radioTabIndex(checked, i, ids.includes(chosen))}
         data-testid="appearance-choice"
         data-console-pointer-light30=""
+        data-tilt31=""
         data-choice={c.id}
         data-autofocus={checked ? '' : undefined}
         onClick={() => {

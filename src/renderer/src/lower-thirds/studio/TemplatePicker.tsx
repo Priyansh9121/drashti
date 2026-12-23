@@ -158,6 +158,7 @@ export const TemplateTile = memo(function TemplateTile({
     <li
       ref={tile}
       data-console-pointer-light30=""
+      data-tilt31="button"
       className="flex min-w-0 flex-col rounded-lg border border-field bg-panel-2 hover:border-accent"
       onPointerEnter={(event) => {
         if (event.pointerType !== 'touch' && !reduce) onPlay(id);
@@ -231,6 +232,7 @@ export const TemplateTile = memo(function TemplateTile({
         )}
         <IconButton
           icon={Heart}
+          data-tilt-still31=""
           iconContent={<LiquidHeart30 checked={favourite} size={16} />}
           label={'Favourite ' + name}
           aria-pressed={favourite}

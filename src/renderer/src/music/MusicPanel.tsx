@@ -153,6 +153,7 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
           <EmptyState
             icon={ListMusic}
             title="No audio playlists yet"
+            first
             compact
             data-testid="music-empty"
             action={
@@ -340,6 +341,7 @@ export function AudioAddMenu() {
       label="Add to Audio"
       title="Create playlist or import"
       icon={Plus}
+      goo
       testId="audio-add"
       entries={[
         { label: 'Create playlist', icon: ListPlus, onSelect: () => void createAudioPlaylist() },

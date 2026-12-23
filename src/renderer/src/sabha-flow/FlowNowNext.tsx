@@ -323,6 +323,7 @@ export function FlowNowNext({
             <Button
               size="sm"
               iconEnd={ChevronRight}
+              data-arrow-still31=""
               aria-label="Sabha flow: Next"
               aria-disabled={canNext ? undefined : true}
               className={CANNOT_MOVE}

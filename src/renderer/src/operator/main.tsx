@@ -36,6 +36,8 @@ import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
 import { followCapability } from '../render/capability';
 import { connectAccess, useAccess } from '../access/access-store';
+import { installCardTilt31 } from '../motion/card-tilt31';
+import { installGroupLift31 } from '../motion/group-lift31';
 import { subscribe as followConsoleMotion30 } from '../ui/use-console-motion30';
 import { readPersisted } from '../ui/persist';
 import { preloadFirstFonts } from './first-fonts';
@@ -54,6 +56,9 @@ const stopAsking = useAccess.subscribe(({ view }) => {
 });
 connectAccess();
 preloadFirstFonts();
+// Before what draws a key aside to the pointer (ui/use-console-motion30.ts): a tile that leans is not drawn aside too.
+installCardTilt31(document);
+installGroupLift31(document);
 followConsoleMotion30(() => undefined);
 readPersisted('', null, (v): v is null => v === null);
 

@@ -193,7 +193,7 @@ export function MessagesPanel() {
         ))}
       </ul>
       {templates?.length === 0 && (
-        <EmptyState icon={MessageSquare} title="No messages yet" compact>
+        <EmptyState icon={MessageSquare} title="No messages yet" compact first>
           {/* Its way on is New message, in the panel's own heading (welcome audit E9): never a second. */}
           {operateOnly
             ? 'Messages are made in Pro Mode.'

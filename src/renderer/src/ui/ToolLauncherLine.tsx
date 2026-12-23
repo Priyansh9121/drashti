@@ -29,6 +29,7 @@ export function ToolLine({
       type={warm ? undefined : 'button'}
       data-testid={warm ? undefined : testId}
       data-tool-launcher=""
+      data-help-text-link30=""
       // A secondary button's answers to the pointer and a press (P0's, by data-variant; ui/motion.css).
       data-variant="secondary"
       aria-label={label}
@@ -44,7 +45,9 @@ export function ToolLine({
         <IconShape size={16} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-fg">{label}</span>
+        <span className="block text-sm font-medium text-fg">
+          <span data-help-link-words30="">{label}</span>
+        </span>
         <span id={lineId} data-testid={lineId} className="block text-xs text-muted">
           {line}
         </span>

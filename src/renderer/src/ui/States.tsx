@@ -5,6 +5,7 @@ import { cx } from './cx';
 import type { Icon } from './icons';
 import { CircleAlert, Loader } from './icons';
 import { EMPTY_TILE } from './empty-tile';
+import { WordReveal31 } from '../motion/WordReveal31';
 import { useArrival } from './motion';
 import './states.css';
 
@@ -22,6 +23,7 @@ export function EmptyState({
   action,
   compact = false,
   lamp = false,
+  first = lamp,
   className,
   ...data
 }: {
@@ -35,6 +37,8 @@ export function EmptyState({
    * the unlit lamp it showed until 11 Dec 2026; the owner, of that diya: "Both of those"). Its icon, as everywhere else.
    */
   lamp?: boolean;
+  /** Empty because it has not been used yet, not for a search or a filter: its title unfolds word by word (alpha.31). */
+  first?: boolean;
   className?: string;
 } & DataAttributes) {
   const arriving = useArrival(lamp ? 'empty' : null);
@@ -62,7 +66,7 @@ export function EmptyState({
         className={cx('font-display font-medium text-balance text-fg', compact ? 'text-sm' : 'text-base')}
         data-empty-title=""
       >
-        {title}
+        {first ? <WordReveal31 text={title} /> : title}
       </h3>
       {children && (
         <div className={cx('max-w-sm text-pretty', compact ? 'text-xs' : 'text-sm')} data-empty-body="">

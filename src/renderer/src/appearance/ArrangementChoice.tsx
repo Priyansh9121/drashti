@@ -40,6 +40,7 @@ export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoicePr
               aria-checked={checked}
               tabIndex={radioTabIndex(checked, index, true)}
               data-testid={`arrangement-choice-${choice.id}`}
+              data-tilt31=""
               data-arrangement-choice={choice.id}
               onClick={() => choose(choice.id)}
               {...choiceCard(checked, 'flex flex-col gap-1 p-2')}

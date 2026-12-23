@@ -65,7 +65,7 @@ export function TextsDialog() {
         </Notice>
       )}
       {texts.length === 0 ? (
-        <EmptyState icon={BookOpen} title="No books loaded">
+        <EmptyState icon={BookOpen} title="No books loaded" first>
           Load a book with Load a book… above, or drag its file onto the library.
         </EmptyState>
       ) : (

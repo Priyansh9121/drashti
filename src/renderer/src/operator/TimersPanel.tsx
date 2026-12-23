@@ -257,7 +257,7 @@ export function TimersPanel() {
         )}
       </ul>
       {timers.length === 0 && (
-        <EmptyState icon={Timer} title="No timers yet" compact>
+        <EmptyState icon={Timer} title="No timers yet" compact first>
           {operateOnly
             ? 'Timers are made in Pro Mode; Countdown to the start makes its own.'
             : 'A countdown can go up on the screens on its own, or in a message, for example “Sabha starts in 5:00”.'}

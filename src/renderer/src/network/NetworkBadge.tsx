@@ -1,3 +1,4 @@
+import { RollNumber30 } from '../ui/RollNumber30';
 import { WORDS_IF_NARROWER } from '../operator/top-bar';
 import { cx } from '../ui/cx';
 import { Smartphone } from '../ui/icons';
@@ -50,7 +51,7 @@ export function NetworkBadge({
           <span className={words} data-network-words="">
             {'Network on · '}
           </span>
-          {String(status.connected)}
+          <RollNumber30 value={status.connected} />
           <span className={words} data-network-words="">
             {devices}
           </span>

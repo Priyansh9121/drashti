@@ -1,0 +1,27 @@
+/* A plus menu buds out of its button (ui/goo-menu31.ts), and the plus turns into a cross while the menu is open. */
+[data-goo31]:not(button) {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+[data-goo31]:not(button) > svg {
+  position: absolute;
+}
+[data-goo31]:not(button) > span {
+  position: absolute;
+  inset: 0;
+}
+[data-goo31]:not(button) i {
+  position: absolute;
+  border-radius: 10px;
+}
+/* Over the quarter turn every plus makes while it is pointed at (styles/buttons31.css): this one goes on to a cross. */
+button[data-goo31][aria-expanded='true'] svg.lucide-plus {
+  rotate: 135deg !important;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] body:not([data-by-key]) button[data-goo31] svg.lucide-plus {
+    transition: rotate 260ms var(--a30-out);
+  }
+}

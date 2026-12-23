@@ -1,0 +1,118 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { RenderSlide } from '../../../shared/model';
+import type { PlaylistItemInfo } from '../../../shared/playlists';
+import { showpiece31 } from '../motion/showpiece31';
+import { MediaStill } from '../render/MediaStill';
+import { PlacedInParent } from '../render/Placed';
+import { SlideView } from '../render/SlideView';
+import { nextPictures31, type TodayPicture } from './today-view';
+import './card-fan31.css';
+
+/*
+ * What comes next in a playlist, fanned out behind its picture like cards in a hand while the card is pointed at
+ * (alpha.31, the owner's twenty, 9). The next rows' own pictures, or a lone presentation's next slides; read when the
+ * card is first pointed at and never before, so Today opens with nothing more to do.
+ */
+
+/** A picture as read: a slide, or a media row's still. */
+export type FanPicture31 = { kind: 'slide'; slide: RenderSlide } | Extract<TodayPicture, { kind: 'media' }>;
+/** How many stand behind the picture. */
+export const FAN31 = 2;
+
+/** The pictures behind a card's own, by the same reads as its own (Today.tsx). */
+async function readFan(playlistId: string, itemId: string | null): Promise<FanPicture31[]> {
+  const items: PlaylistItemInfo[] = await window.drashti.playlists.items(playlistId);
+  const { rows, deck } = nextPictures31(items, itemId, FAN31);
+  const ids = rows.flatMap((row) => (row.kind === 'slide' ? [row.presentationId] : []));
+  const first = ids.length > 0 ? await window.drashti.playlists.firstSlides(ids) : {};
+  const next = rows.flatMap((row): FanPicture31[] => {
+    if (row.kind === 'media') return [row];
+    const slide = first[row.presentationId];
+    return slide ? [{ kind: 'slide', slide }] : [];
+  });
+  if (next.length >= FAN31 || deck === null) return next;
+  const doc = await window.drashti.library.getPresentation(deck);
+  // Its first slide is the picture in front.
+  const own = (doc?.groups ?? [])
+    .flatMap((group) => group.slides)
+    .sort((a, b) => a.index - b.index)
+    .slice(1, 1 + FAN31 - next.length);
+  return [...own.map(({ slide }): FanPicture31 => ({ kind: 'slide', slide })), ...next];
+}
+
+/** Closed as it is first drawn, so that it opens from behind the picture; closing until its pictures are back there. */
+type Fan31 = { pictures: FanPicture31[]; phase: 'closed' | 'open' | 'closing' } | null;
+
+export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: string | null }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [fan, setFan] = useState<Fan31>(null);
+  useLayoutEffect(() => {
+    const card = ref.current?.parentElement;
+    if (!card) return;
+    let read: Promise<FanPicture31[]> | null = null;
+    let on = false;
+    const enter = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || !showpiece31()) return;
+      on = true;
+      read ??= readFan(playlistId, itemId).catch(() => []);
+      void read.then((pictures) => {
+        if (on && pictures.length > 0 && showpiece31())
+          setFan((now) => (now ? { ...now, phase: 'open' } : { pictures, phase: 'closed' }));
+      });
+    };
+    const leave = () => {
+      on = false;
+      setFan((now) => now && { ...now, phase: 'closing' });
+    };
+    card.addEventListener('pointerenter', enter);
+    card.addEventListener('pointerleave', leave);
+    window.addEventListener('blur', leave);
+    window.addEventListener('keydown', leave, true);
+    return () => {
+      card.removeEventListener('pointerenter', enter);
+      card.removeEventListener('pointerleave', leave);
+      window.removeEventListener('blur', leave);
+      window.removeEventListener('keydown', leave, true);
+    };
+  }, [playlistId, itemId]);
+  const phase = fan?.phase;
+  useLayoutEffect(() => {
+    const node = ref.current;
+    const card = node?.parentElement;
+    const picture = card?.querySelector<HTMLElement>('.today-thumb');
+    if (!node || !card || !picture || phase === undefined) return;
+    if (phase === 'closed') {
+      Object.assign(node.style, {
+        left: `${String(picture.offsetLeft)}px`,
+        top: `${String(picture.offsetTop)}px`,
+        width: `${String(picture.offsetWidth)}px`,
+        height: `${String(picture.offsetHeight)}px`,
+      });
+      void node.offsetWidth;
+      setFan((now) => now && { ...now, phase: 'open' });
+    }
+    if (phase !== 'closing') return;
+    let stay = false;
+    void Promise.allSettled(node.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {
+      if (!stay) setFan(null);
+    });
+    return () => {
+      stay = true;
+    };
+  }, [phase]);
+  return (
+    <span ref={ref} aria-hidden="true" data-card-fan31={phase ?? ''} className="card-fan31">
+      {fan?.pictures.map((picture, i) => (
+        <span key={i} data-side={i === 0 ? 'right' : 'left'} data-a11y-picture="">
+          {picture.kind === 'slide' ? (
+            <PlacedInParent content={picture.slide} mode="fit" className="absolute inset-0">
+              <SlideView slide={picture.slide} media="still" />
+            </PlacedInParent>
+          ) : (
+            <MediaStill mediaId={picture.mediaId} media={picture.media} />
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}

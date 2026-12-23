@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { completionWords30 } from '../../../shared/stream-completion30';
 import { useNotice } from '../operator/actions';
+import { LinkWords31 } from '../ui/LinkWords31';
 import { Button, IconButton } from '../ui/Button';
 import { Check, X } from '../ui/icons';
 import { STREAM_FAILED } from './stream-failed-words';
@@ -23,6 +24,7 @@ export function StreamCompletionNotice30() {
         <Button
           size="sm"
           className="mt-2"
+          data-help-text-link30=""
           onClick={() => {
             if (!done.canOpen) {
               useStream.setState({ settingsOpen: true });
@@ -36,11 +38,13 @@ export function StreamCompletionNotice30() {
             });
           }}
         >
-          {done.canOpen
-            ? done.kind === 'stream'
-              ? 'Open stream'
-              : 'Open recording'
-            : 'Open Stream settings'}
+          <LinkWords31>
+            {done.canOpen
+              ? done.kind === 'stream'
+                ? 'Open stream'
+                : 'Open recording'
+              : 'Open Stream settings'}
+          </LinkWords31>
         </Button>
       </div>
       <IconButton icon={X} size="sm" label="Dismiss completion" onClick={() => setDismissed(done.id)} />

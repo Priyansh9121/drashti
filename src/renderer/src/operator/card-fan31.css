@@ -1,0 +1,55 @@
+/* What comes next, fanned out behind a Today card's picture (operator/CardFan31.tsx). */
+:is(.today-card, .today-tile):has(> .card-fan31 > *) {
+  position: relative;
+  isolation: isolate;
+}
+.card-fan31 {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.card-fan31 > * {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: #000;
+  transform-origin: 50% 120%;
+}
+.today-tile > .card-fan31 > * {
+  border-radius: var(--radius-sm);
+}
+.card-fan31[data-card-fan31='open'] > * {
+  transform: translate(var(--fan-x31), -6%) rotate(var(--fan-turn31));
+}
+/* 26 px on the Continue card's 128 px picture, and as much for its size on a tile's; to the right a little less, where
+   the card's words step aside for it. Its buttons, under the picture's foot, stay where they are. */
+.card-fan31 > [data-side='right'] {
+  --fan-x31: 15%;
+  --fan-turn31: 8deg;
+}
+.card-fan31 > [data-side='left'] {
+  --fan-x31: -20.3%;
+  --fan-turn31: -8deg;
+}
+.today-card:has(> .card-fan31[data-card-fan31='open']) p {
+  translate: 22px;
+}
+.today-tile:has(> .card-fan31[data-card-fan31='open']) > .today-thumb + span {
+  translate: 9px;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] :is(.today-card p, .today-tile > .today-thumb + span) {
+    transition: translate 200ms var(--a30-out);
+  }
+  html[data-console-motion30='on'] .card-fan31 > * {
+    transition: transform 200ms var(--a30-out);
+  }
+  html[data-console-motion30='on'] .card-fan31[data-card-fan31='open'] > * {
+    transition-duration: 280ms;
+  }
+  html[data-console-motion30='on'] .card-fan31[data-card-fan31='open'] > [data-side='left'] {
+    transition-delay: 40ms;
+  }
+}

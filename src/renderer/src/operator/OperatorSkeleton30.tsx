@@ -1,26 +1,43 @@
-import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
-import { retargetConsole30 } from '../motion/console-transition30';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { consolePointerMotion30, useConsoleMotion30 } from '../ui/use-console-motion30';
 import { createSkeletonDelay30, operatorImagesPending30, type SkeletonPhase30 } from './operator-skeleton30';
 import './operator-skeleton30.css';
 
-/** A private inert overlay inside an existing operator viewport. Never imported by output renderers. */
+/** What is waited for: one picture (the box itself), a list's rows, a grid of tiles, or an open playlist's slides. */
+export type SkeletonShape31 = 'picture' | 'rows' | 'tiles' | 'slides';
+/** How many places of its shape stand there: enough for a tall window, cut at the box's own foot. */
+const PLACES: Record<SkeletonShape31, number> = { picture: 0, rows: 14, tiles: 18, slides: 14 };
+
+/**
+ * A private inert overlay inside an existing operator viewport. Never imported by output renderers. Waited for longer
+ * than 150 ms, what comes stands there first in its own shape under a slow light like a cloud's; the real thing, in its
+ * place under it from its first frame, is then wiped in from left to right, so nothing ever jumps in size.
+ */
 export function OperatorSkeleton30({
   identity,
   pending,
   rows = false,
+  shape = rows ? 'rows' : 'picture',
 }: {
   identity: string;
   pending?: boolean;
   rows?: boolean;
+  shape?: SkeletonShape31;
 }) {
   const motion = useConsoleMotion30();
   return (
-    <SkeletonPaint30 key={`${identity}-${String(motion)}`} pending={pending} rows={rows} motion={motion} />
+    <SkeletonPaint30 key={`${identity}-${String(motion)}`} pending={pending} shape={shape} motion={motion} />
   );
 }
-function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: boolean; motion: boolean }) {
+function SkeletonPaint30({
+  pending,
+  shape,
+  motion,
+}: {
+  pending?: boolean;
+  shape: SkeletonShape31;
+  motion: boolean;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   // Whether the mouse is in use as it comes or goes: with 114 of these in a window, not asked of the page at every key.
   const [{ phase, moves }, setPhase] = useState<{ phase: SkeletonPhase30; moves: boolean }>({
@@ -36,22 +53,6 @@ function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: b
     const host = ref.current?.parentElement;
     if (!host) return;
     const clock = createSkeletonDelay30((next) => {
-      if (next === 'leaving' && rows && consolePointerMotion30()) {
-        const ready = host.querySelectorAll<HTMLElement>(
-          '[data-testid="presentation-row"],[data-item-row],[data-testid="slide-thumb"],[data-testid="wallpaper-tile"]',
-        );
-        [...ready]
-          .slice(0, 6)
-          .forEach((row, index) =>
-            retargetConsole30(
-              row,
-              { opacity: '1' },
-              { duration: CONSOLE_MOTION30.handoff, delay: index * 40, easing: CONSOLE_OUT30 },
-              true,
-              { opacity: '0' },
-            ),
-          );
-      }
       setPhase({ phase: next, moves: consolePointerMotion30() });
     }, motion);
     clockRef.current = clock;
@@ -74,7 +75,7 @@ function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: b
       host.removeEventListener('load', update, true);
       host.removeEventListener('error', update, true);
     };
-  }, [motion, rows]);
+  }, [motion]);
   useLayoutEffect(() => {
     if (pending !== undefined) clockRef.current?.pending(pending);
   }, [pending]);
@@ -85,11 +86,28 @@ function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: b
       data-operator-skeleton30=""
       data-phase={phase}
       data-moves30={moves ? '' : undefined}
-      data-rows={rows ? '' : undefined}
+      data-rows={shape === 'picture' ? undefined : ''}
+      data-shape31={shape}
     >
-      <span data-skeleton-shape30="" />
-      <span data-skeleton-shape30="" />
-      <span data-skeleton-shape30="" />
+      {/* Drawn only while it is seen: a window holds over a hundred of these. */}
+      {phase !== 'hidden' && (
+        <span data-skeleton-wipe31="">
+          <span data-skeleton-face31="">
+            {Array.from({ length: PLACES[shape] }, (_, i) => (
+              <span key={i} data-skeleton-shape30="">
+                <i />
+                <i />
+                <i />
+              </span>
+            ))}
+            <span data-skeleton-cloud31="">
+              <i />
+              <i />
+              <i />
+            </span>
+          </span>
+        </span>
+      )}
     </span>
   );
 }

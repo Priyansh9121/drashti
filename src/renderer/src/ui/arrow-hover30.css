@@ -1,4 +1,9 @@
-/* Private paint only: targets, focus and command paths never move. */
+/*
+ * What leads on, pointed at (alpha.31, the owner's twenty, 19): its arrow slides out the way it points and comes in
+ * again from behind, and its words' underline is drawn from the left. Private paint only: targets, focus and command
+ * paths never move. The arrows are those that open a window (↗) or lead further in (›); a › that folds a row, the
+ * Sabha flow's Next (`data-arrow-still31`) and any on a show control never move.
+ */
 body:is(.operator, .editor) [data-help-link-words30] {
   position: relative;
   display: inline-block;
@@ -17,7 +22,11 @@ body:is(.operator, .editor) [data-help-link-words30]::after {
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-console-motion30='on'] body:is(.operator, .editor) {
-    :is(button, a[href])[data-hand31]:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
+    :is(button, a[href])[data-hand31]:not(
+        [data-show-control],
+        [data-show-control] *,
+        [data-arrow-still31],
+        :disabled,
         [aria-disabled='true']
       ) {
       :is(
@@ -29,18 +38,63 @@ body:is(.operator, .editor) [data-help-link-words30]::after {
       }
       &:hover :is(svg[data-opens-window], svg.lucide-arrow-up-right) {
         translate: 2px -2px;
+        animation: arrow-leads-up31 340ms;
       }
       &:hover svg.lucide-chevron-right:not([data-fold-chevron]) {
         translate: 2px 0;
+        animation: arrow-leads-on31 340ms;
       }
     }
     [data-help-link-words30]::after {
       transition: transform 200ms var(--a30-out);
     }
-    :is(button[data-help-text-link30], a[data-help-text-link30]):not([data-show-control]):hover
+    :is(button, a, summary)[data-help-text-link30]:not([data-show-control]):hover
       [data-help-link-words30]::after {
       transform: scaleX(1);
     }
+  }
+}
+/* Out of sight on both sides, so it goes out at one and comes in at the other as if through a window its own size. */
+@keyframes arrow-leads-on31 {
+  0% {
+    transform: none;
+    clip-path: inset(0);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  45% {
+    transform: translateX(110%);
+    clip-path: inset(0 100% 0 0);
+    animation-timing-function: step-end;
+  }
+  46% {
+    transform: translateX(-110%);
+    clip-path: inset(0 0 0 100%);
+    animation-timing-function: var(--a30-out);
+  }
+  100% {
+    transform: none;
+    clip-path: inset(0);
+  }
+}
+@keyframes arrow-leads-up31 {
+  0% {
+    transform: none;
+    clip-path: inset(0);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  45% {
+    transform: translate(110%, -110%);
+    clip-path: inset(100% 100% 0 0);
+    animation-timing-function: step-end;
+  }
+  46% {
+    transform: translate(-110%, 110%);
+    clip-path: inset(0 0 100% 100%);
+    animation-timing-function: var(--a30-out);
+  }
+  100% {
+    transform: none;
+    clip-path: inset(0);
   }
 }
 /* Off cancels a transition in the same frame. A key leaves an arrow where it is, and takes away a link's underline, a

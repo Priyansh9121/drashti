@@ -106,6 +106,8 @@ interface PlaylistView {
    * some; what was read before stays shown.
    */
   unread: { playlists: boolean; itemsOf: string | null };
+  /** The playlist just opened is still being read: it is not empty, its rows are on their way (alpha.31). */
+  opening?: boolean;
   /** The playlist being saved as a template (its dialog is open). */
   savingTemplate: string | null;
   /** The Add a slot dialog is open. */
@@ -233,7 +235,7 @@ export async function loadItems(): Promise<void> {
     items = await api().items(openId);
   } catch {
     if (usePlaylists.getState().openId === openId)
-      usePlaylists.setState((s) => ({ unread: { ...s.unread, itemsOf: openId } }));
+      usePlaylists.setState((s) => ({ opening: false, unread: { ...s.unread, itemsOf: openId } }));
     return;
   }
   // Ignore a slow answer for a playlist that is no longer open.
@@ -242,6 +244,7 @@ export async function loadItems(): Promise<void> {
   // Read again as they were (a library change: every 2 s during an import), the items and what is chosen stay the very
   // same, so the open playlist does not draw all its rows again (responsiveness, item 7).
   usePlaylists.setState((s) => ({
+    opening: false,
     items: keepSame(s.items, items),
     marked: keepSame(
       s.marked,
@@ -498,6 +501,7 @@ export async function openPlaylist(id: string): Promise<void> {
     openId: id,
     selectedNodeId: id,
     items: [],
+    opening: true,
     folder: '',
     marked: [],
     anchorId: null,

@@ -267,7 +267,7 @@ export function ShastraPanel({ help }: { help?: ReactNode }) {
             </ul>
           </div>
         ) : loaded && texts.length === 0 ? (
-          <EmptyState icon={BookOpen} title="No books loaded" compact className="flex-1">
+          <EmptyState icon={BookOpen} title="No books loaded" compact first className="flex-1">
             Load the books the mandir may show: drag a book’s file here, or use Books…
           </EmptyState>
         ) : (

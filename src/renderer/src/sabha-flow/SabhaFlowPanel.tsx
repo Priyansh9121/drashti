@@ -318,6 +318,7 @@ function FlowBody() {
           <EmptyState
             icon={ListOrdered}
             title={NO_FLOW}
+            first
             compact
             data-testid="flow-empty"
             action={
