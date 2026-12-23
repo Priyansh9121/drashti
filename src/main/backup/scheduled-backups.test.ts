@@ -258,6 +258,18 @@ describe('scheduled backups', () => {
     expect(t.logs.filter((line) => line.includes('removing older backups stopped'))).toHaveLength(1);
   });
 
+  it('still start at their time once the computer’s clock is set back to before Drashti started (alpha.31)', () => {
+    const { clock, workers, service, tick, schedule } = setup();
+    service.save(schedule());
+    // Its battery flat, the computer started a day ahead; the network then sets it right.
+    clock.now -= 24 * 3_600_000;
+    service.check();
+    tick(59 * 60_000);
+    expect(workers).toHaveLength(0);
+    tick(2 * 60_000);
+    expect(workers, 'no backup at 21:00').toHaveLength(1);
+  });
+
   it('skip a time when the folder is not there, with a warning until the next good one or dismissed', () => {
     const t = setup();
     t.service.save(t.schedule({ folder: join(t.drive, 'USB drive taken out') }));

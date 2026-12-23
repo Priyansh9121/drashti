@@ -5,6 +5,7 @@ import { ENGINE_STATE_VERSION } from '../../../shared/engine/state';
 import {
   BYE_TEXT,
   type ByeReason,
+  CLOCK_DOUBT_MS,
   clockOffset,
   type DeviceKind,
   FEED_PATH,
@@ -14,7 +15,7 @@ import {
   type ToDevice,
 } from '../../../shared/network';
 import { connectEngineSource } from '../engine/engine-store';
-import { setClockOffset } from '../render/clock';
+import { engineNow, setClockOffset } from '../render/clock';
 import { current, forgetPairing, paired } from './device';
 import { shouldReload } from './new-version';
 import { heardLetIn, heardStopped } from './stopped-store';
@@ -103,6 +104,8 @@ let clock: ReturnType<typeof setInterval> | null = null;
 let silence: ReturnType<typeof setTimeout> | null = null;
 let bye: ByeReason | null = null;
 let samples: { t0: number; t1: number; server: number }[] = [];
+/** The clock asked again out of turn, not answered yet. */
+let asked = false;
 
 function send(message: FromDevice): void {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -168,6 +171,7 @@ function reloadForNewVersion(version: unknown): void {
 
 function startClock(): void {
   samples = [];
+  asked = false;
   for (let i = 0; i < 5; i++) setTimeout(ping, i * 150);
   if (clock) clearInterval(clock);
   clock = setInterval(ping, CLOCK_EVERY_MS);
@@ -185,9 +189,15 @@ function receive(message: ToDevice): void {
     case 'engine':
       // One this page cannot read means Drashti was updated: its copy would stay the old picture for good.
       if (message.message.version !== ENGINE_STATE_VERSION) reloadForNewVersion(message.message.version);
+      // Drashti's clock or this device's was set to another time: asked now, not in half a minute (CLOCK_DOUBT_MS).
+      if (!asked && Math.abs(message.message.sentAt - engineNow()) >= CLOCK_DOUBT_MS) {
+        asked = true;
+        ping();
+      }
       engine?.(message.message);
       return;
     case 'clock': {
+      asked = false;
       samples.push({ t0: message.t0, t1: Date.now(), server: message.server });
       if (samples.length > 8) samples.shift();
       const offset = clockOffset(samples);
