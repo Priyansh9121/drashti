@@ -14,7 +14,7 @@ it('uses the owner sample times and distances without changing the existing pane
     press: 90,
     hover: 160,
     move: 240,
-    swap: 180,
+    swap: 240,
     ring: 420,
     progress: 180,
     handoff: 220,
@@ -22,7 +22,7 @@ it('uses the owner sample times and distances without changing the existing pane
     doneHold: 1100,
     sheen: 1300,
     pressScale: 0.97,
-    iconScale: 0.6,
+    iconScale: 0.25,
     ringX: 1.12,
     ringY: 1.4,
   });
@@ -89,7 +89,7 @@ it('keeps unknown work indeterminate and never advances work by a timer', () => 
 it('softens only the icon with the approved scale, opacity and small blur, reversing the same pair', () => {
   const frames = consoleIconFrames30(true);
   expect(frames).toEqual([
-    { opacity: 0, transform: 'scale(.6)', filter: 'blur(4px)' },
+    { opacity: 0, transform: 'scale(0.25)', filter: 'blur(4px)' },
     { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' },
   ]);
   expect(consoleIconFrames30(false)).toEqual([...frames].reverse());

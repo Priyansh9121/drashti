@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { whenShowOn31 } from '../engine/show-on31';
+import { followShow31, showAsked31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
 import './word-reveal31.css';
 
@@ -31,8 +31,8 @@ export function WordReveal31({
     void Promise.allSettled(moves.map((move) => move.finished)).then(() => {
       if (here) setPlays(false);
     });
-    const leave = whenShowOn31(() => {
-      setPlays(false);
+    const leave = followShow31(() => {
+      if (showAsked31()) setPlays(false);
     });
     return () => {
       here = false;

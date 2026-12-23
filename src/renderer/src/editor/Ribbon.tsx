@@ -1,4 +1,4 @@
-import { TransitionOptions30 } from '../ui/TransitionOptions30';
+import { TransitionSelect31 } from '../ui/TransitionOptions30';
 import { slideCanvas } from '../../../shared/document-page';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { useState } from 'react';
@@ -506,15 +506,18 @@ export function MotionGroup() {
             (w-46, 176 before), the pace the rest of its line: "Steady" whole there, and the group as wide with the pace
             as without it, still on one row at 1024 × 645. NumberInput stays 80 px (its w-20 wins over a narrower one). */}
         <div className="flex flex-col gap-1">
-          <Select
+          <TransitionSelect31
             aria-label="Comes on with"
             data-testid="motion-transition"
             className="w-46"
             disabled={!slide || deck || master}
             title={deck ? 'A deck’s slide: its transitions are in the side panel.' : undefined}
             value={transition?.kind ?? 'none'}
-            onChange={(e) => {
-              const v = e.target.value;
+            plain={[
+              ['none', 'The presentation’s'],
+              ['cut', 'Cut (at once)'],
+            ]}
+            onChoose={(v) => {
               set(
                 {
                   transition:
@@ -534,11 +537,7 @@ export function MotionGroup() {
                 `transition:${slide?.id ?? ''}`,
               );
             }}
-          >
-            <option value="none">The presentation’s</option>
-            <option value="cut">Cut (at once)</option>
-            <TransitionOptions30 />
-          </Select>
+          />
           <div className="flex items-center gap-1">
             <NumberInput
               aria-label="Transition takes (seconds)"

@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import code from './operator-bindings.ts?raw';
 import { breathsOfLive, pointerPlaces, wirePointerPlaces, type PointerPlace } from './operator-bindings';
 
 /** A pointer event's id and place, as the still-pointer rule reads them (a mouse's pointerId is 1). */
@@ -186,7 +185,6 @@ describe('breathsOfLive: three breaths as something goes live, never for a press
   });
 
   it('is told of the dot alone: no press begins them, and no clock’s figures are moved at all', () => {
-    const code = readFileSync(join(__dirname, 'operator-bindings.ts'), 'utf8');
     expect(code).toContain('breathe: aura,');
     expect(code).not.toMatch(/\baura\(\)/u);
     expect(code).not.toMatch(/elapsed"\]|'digit'|M1-10/u);

@@ -1,6 +1,6 @@
-import { showOn31 } from '../engine/show-on31';
 import { livelyNow } from '../ui/motion';
 import { consolePointerMotion30 } from '../ui/use-console-motion30';
+import { showAsked31 } from './show-asked31';
 
 /**
  * Whether a small flourish may play now: a card that leans or fans out, words that unfold (alpha.31, the owner's
@@ -10,7 +10,7 @@ import { consolePointerMotion30 } from '../ui/use-console-motion30';
  * (a tick, a swapped icon, a menu opening) do not ask it: they are there live too.
  */
 export function flourish31(): boolean {
-  return !showOn31() && consolePointerMotion30() && livelyNow();
+  return !showAsked31() && consolePointerMotion30() && livelyNow();
 }
 
 /**

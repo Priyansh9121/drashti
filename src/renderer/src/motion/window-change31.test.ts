@@ -22,7 +22,7 @@ class Part {
   offsetWidth = 720;
   children: Part[] = [];
   shown: Laid | null = null;
-  setAttribute(): void {}
+  setAttribute = (): void => undefined;
   append(...parts: Part[]): void {
     this.children.push(...parts);
   }

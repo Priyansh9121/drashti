@@ -21,7 +21,7 @@ Where the top row has no room for all its commands, as at 200% zoom, it wraps on
 
 ## Prepared translations
 
-**What it is.** **Translate…** in the slide editor, in Pro Mode: saved Gujarati, Hindi or English words below their original, checked by a named reader. Once the admin has imported the translation model pack, **Prepare translations** fills the empty translations with drafts from the offline engine; **No engine installed** means you write the words by hand.
+**What it is.** **Translate…** in the slide editor, in Pro Mode: saved Gujarati, Hindi or English words below their original, written by hand and checked by a named reader. Drashti does not translate by itself.
 
 **When you would use it.** Before the sabha, when a reader can compare the meaning, names and numbers in both languages and check each screen's fit.
 
@@ -29,11 +29,10 @@ Where the top row has no room for all its commands, as at 200% zoom, it wraps on
 
 1. Open **Edit slides…**, then **Translate…**
 2. Choose **Source language** and a different **Target language**. Keep one source language in each text box.
-3. Press **Prepare translations** for drafts of the empty ones. **Stop** ends the run; one **Undo** takes it back. A draft is only a start: read it against its source and correct it.
-4. Or write **Translation words** beside the original. Reserve clear space below the source using **Reserved translation area**. Rearrange the source in the editor first if it fills the slide.
-5. Have the reader check the exact pair and its fit, enter **Reader name**, then press **Mark checked**. Changing either set of words requires a new check.
-6. Open **Where checked translations show**. Choose the presentation language and any screen or group choices; **Off** on a screen takes precedence.
-7. Preview the checked words, press **Done**, then **Save**. Missing or unchecked words and translations that cannot fit stay hidden; the original stays in place.
+3. Write **Translation words** beside the original. Reserve clear space below the source using **Reserved translation area**. Rearrange the source in the editor first if it fills the slide.
+4. Have the reader check the exact pair and its fit, enter **Reader name**, then press **Mark checked**. Changing either set of words requires a new check.
+5. Open **Where checked translations show**. Choose the presentation language and any screen or group choices; **Off** on a screen takes precedence.
+6. Preview the checked words, press **Done**, then **Save**. Missing or unchecked words and translations that cannot fit stay hidden; the original stays in place.
 
 Simple Mode has **Translation status…** to read the saved checks. It cannot write, check or choose translations. Imported pages, pictures and movies remain whole; use separately authored text boxes on ordinary slides. Normal Save, Undo, backups and kirtan bundles carry the saved words and their review.
 
@@ -110,9 +109,11 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 3. Choose the slide's **Comes on with** transition.
 4. Press **Preview** to see it.
 
-**Comes on with** offers 67 transitions since alpha.29, with **Taking** for how long each takes: alpha.28's ten (**Cut**, **Fade**, **Fade through black**, **Slide**, **Slow zoom**, **Wipe**, **Push**, **Zoom**, **Line by line** and **Word by word**) and fifty-seven new ones, such as **Iris**, **Doors (Dwaar)**, **Light sweep**, **Push-in**, **Crane up**, **Whip pan**, **Clock wipe**, **Blinds**, **Card flip**, **Letters rise** and **Typewriter**. Every screen moves calmly unless its Look says Bold, so on the hall's screens **Wipe**, **Push**, **Zoom** and the new ones fade in half a second, all but **Light first, then words**, **Cover from below**, **Corner wipe** and **Typewriter**. **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl** and **Pixels settle** need a graphics chip, and fade on a computer without one. Pictures always fade.
+**Comes on with** offers 72 transitions, with **Taking** for how long each takes: alpha.28's ten (**Cut**, **Fade**, **Fade through black**, **Slide**, **Slow zoom**, **Wipe**, **Push**, **Zoom**, **Line by line** and **Word by word**), alpha.29's fifty-seven, such as **Iris**, **Doors (Dwaar)**, **Light sweep**, **Push-in**, **Crane up**, **Whip pan**, **Clock wipe**, **Blinds**, **Card flip**, **Letters rise** and **Typewriter**, and five **Big moments**, below. Every screen moves calmly unless its Look says Bold, so on the hall's screens **Wipe**, **Push**, **Zoom** and alpha.29's fade in half a second, all but **Light first, then words**, **Cover from below**, **Corner wipe** and **Typewriter**. **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl** and **Pixels settle** need a graphics chip, and fade on a computer without one. Pictures always fade.
 
-**Pace (ગતિ)** sits beside **Taking** for forty of the new ones, such as **Clock wipe**, **Blinds**, **Card flip**, **Letters rise**, **Typewriter**, **Ripple** and **Prism ignition**: **Quick (ઝડપી)**, **Steady (મધ્યમ)** or **Slow (ધીમી)** sets how long it takes, and a newly chosen one starts at **Steady**. Typing other seconds in **Taking** shows **Other (અન્ય)**. The pace is kept as the length, so it comes back with the slide. At every pace the words settle within about three quarters of a second; **Slow** gives the picture's movement more time. **Cut**, alpha.28's ten and the other new ones, such as **Iris**, **Doors (Dwaar)** and **Light sweep**, keep their seconds only. The same **Pace** is beside a presentation's **Slides come on with**, a deck slide's transition and each of its clicks, and a Repeat Slides playlist's **Transition**.
+The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter**, **Line drawing** and, since alpha.31, **Whirlwind**: the slide breaks along gold seams into a turning whirlwind that closes as the next slide, in 2 seconds. They play only on a slide you choose them for, on calm screens too. They are a **Fade** with reduced motion, or on a computer that cannot draw them smoothly. Keep **Whirlwind** for words: not a slide with a murti or a saint's photo.
+
+**Pace (ગતિ)** sits beside **Taking** for forty of the new ones, such as **Clock wipe**, **Blinds**, **Card flip**, **Letters rise**, **Typewriter**, **Ripple** and **Prism ignition**: **Quick (ઝડપી)**, **Steady (મધ્યમ)** or **Slow (ધીમી)** sets how long it takes, and a newly chosen one starts at **Steady**. Typing other seconds in **Taking** shows **Other (અન્ય)**. The pace is kept as the length, so it comes back with the slide. At every pace the words settle within about three quarters of a second; **Slow** gives the picture's movement more time. **Cut**, alpha.28's ten, the **Big moments** and alpha.29's other ones, such as **Iris**, **Doors (Dwaar)** and **Light sweep**, keep their seconds only. The same **Pace** is beside a presentation's **Slides come on with**, a deck slide's transition and each of its clicks, and a Repeat Slides playlist's **Transition**.
 
 ![The motion group in the slide editor](../screenshots/editor-motion-1280x720.png)
 

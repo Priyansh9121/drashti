@@ -221,149 +221,17 @@ describe('File › Decks With Their Animations on This Computer (Session 54, C r
   });
 });
 
-describe('File › Live Captions… (Session 55, Part 10)', () => {
-  it.each(PLATFORMS)('opens the Live captions dialog, in Pro Mode only (%s)', (platform) => {
-    const opened: string[] = [];
-    on(platform, () => {
-      const made = actions('pro');
-      installMenu({ ...made.a, liveCaptions: () => opened.push('captions') });
-    });
-    const entry = item('live-captions');
-    expect(entry).toMatchObject({ label: 'Live Captions…' });
-    (entry?.click as (() => void) | undefined)?.();
-    expect(opened).toEqual(['captions']);
-    // Simple Mode has no File menu, so no Live Captions….
-    on(platform, () => {
-      const made = actions('simple');
-      installMenu({ ...made.a, liveCaptions: () => opened.push('simple') });
-    });
-    expect(item('live-captions')).toBeUndefined();
+describe('live captions and their models, gone since alpha.30', () => {
+  it.each(PLATFORMS)('no item of any menu names them, in Pro Mode or Simple Mode (%s)', (platform) => {
+    for (const mode of ['pro', 'simple'] as const) {
+      on(platform, () => {
+        installMenu(actions(mode).a);
+      });
+      const named = items().map((i) => `${i.id ?? ''} ${i.label ?? ''}`);
+      expect(named.length).toBeGreaterThan(10);
+      expect(named.filter((n) => /caption|speaker|translation|model/iu.test(n))).toEqual([]);
+    }
   });
-});
-
-describe('File › Speaker’s Language (alpha.22)', () => {
-  it.each(PLATFORMS)(
-    'sets the language captions listen for, the chosen one ticked, beside Live Captions…, in Pro Mode only (%s)',
-    (platform) => {
-      const chosen: string[] = [];
-      on(platform, () => {
-        const made = actions('pro');
-        installMenu({
-          ...made.a,
-          liveCaptions: nothing,
-          speakerLanguage: { language: 'gu', choose: (language) => chosen.push(language) },
-        });
-      });
-      const file = built.at(-1)?.find((m) => m.label === 'File')?.submenu;
-      const ids = Array.isArray(file) ? file.map((i) => i.id) : [];
-      expect(ids.indexOf('speaker-language')).toBe(ids.indexOf('live-captions') + 1);
-      expect(item('speaker-language')).toMatchObject({ label: 'Speaker’s Language' });
-      const choices = ['auto', 'gu', 'hi', 'sa', 'en'].map((id) => item(`speaker-language-${id}`));
-      expect(choices.map((c) => c?.label)).toEqual([
-        'As Heard (Gujarati, Hindi, Sanskrit or English)',
-        'Gujarati',
-        'Hindi',
-        'Sanskrit',
-        'English',
-      ]);
-      expect(choices.map((c) => c?.type)).toEqual(['radio', 'radio', 'radio', 'radio', 'radio']);
-      expect(choices.map((c) => c?.checked)).toEqual([false, true, false, false, false]);
-      (item('speaker-language-hi')?.click as (() => void) | undefined)?.();
-      (item('speaker-language-auto')?.click as (() => void) | undefined)?.();
-      expect(chosen).toEqual(['hi', 'auto']);
-      // Simple Mode has no File menu; nor is it there where there are no live captions.
-      on(platform, () => {
-        const made = actions('simple');
-        installMenu({
-          ...made.a,
-          liveCaptions: nothing,
-          speakerLanguage: { language: 'gu', choose: nothing },
-        });
-      });
-      expect(item('speaker-language')).toBeUndefined();
-      on(platform, () => {
-        installMenu({ ...actions('pro').a, speakerLanguage: null });
-      });
-      expect(item('speaker-language')).toBeUndefined();
-    },
-  );
-});
-
-describe('File › Caption Language (alpha.24, QA24-CAPLANG-2)', () => {
-  it.each(PLATFORMS)(
-    'sets "Captions in" under Speaker’s Language, the chosen one ticked, translations off where not offered, Pro Mode only (%s)',
-    (platform) => {
-      const chosen: string[] = [];
-      const install = (offered: boolean, mode: 'pro' | 'simple' = 'pro') => {
-        on(platform, () => {
-          const made = actions(mode);
-          installMenu({
-            ...made.a,
-            liveCaptions: nothing,
-            speakerLanguage: { language: 'gu', choose: nothing },
-            captionLanguage: { target: 'hi', offered, choose: (target) => chosen.push(target) },
-          });
-        });
-      };
-      install(true);
-      const file = built.at(-1)?.find((m) => m.label === 'File')?.submenu;
-      const ids = Array.isArray(file) ? file.map((i) => i.id) : [];
-      expect(ids.indexOf('caption-language')).toBe(ids.indexOf('speaker-language') + 1);
-      expect(item('caption-language')).toMatchObject({ label: 'Caption Language' });
-      const choices = ['same', 'gu', 'hi', 'en'].map((id) => item(`caption-language-${id}`));
-      expect(choices.map((c) => c?.label)).toEqual([
-        'Same as the speaker',
-        'Gujarati (trial)',
-        'Hindi (trial)',
-        'English (trial)',
-      ]);
-      expect(choices.map((c) => c?.type)).toEqual(['radio', 'radio', 'radio', 'radio']);
-      expect(choices.map((c) => c?.checked)).toEqual([false, false, true, false]);
-      expect(choices.map((c) => c?.enabled ?? true)).toEqual([true, true, true, true]);
-      (item('caption-language-en')?.click as (() => void) | undefined)?.();
-      (item('caption-language-same')?.click as (() => void) | undefined)?.();
-      expect(chosen).toEqual(['en', 'same']);
-      // Not offered on this computer (2f, no pack…): only the speaker's own words can be chosen.
-      install(false);
-      expect(['same', 'gu', 'hi', 'en'].map((id) => item(`caption-language-${id}`)?.enabled ?? true)).toEqual(
-        [true, false, false, false],
-      );
-      // Simple Mode has no File menu; nor is it there where there are no live captions.
-      install(true, 'simple');
-      expect(item('caption-language')).toBeUndefined();
-      on(platform, () => {
-        installMenu({ ...actions('pro').a, captionLanguage: null });
-      });
-      expect(item('caption-language')).toBeUndefined();
-    },
-  );
-});
-
-describe('Help › Caption and Translation Models… (alpha.22, cap-pack)', () => {
-  it.each(PLATFORMS)(
-    'opens the models dialog, just above Check for Updates…, in Pro Mode only (%s)',
-    (platform) => {
-      const opened: string[] = [];
-      on(platform, () => {
-        const made = actions('pro');
-        installMenu({ ...made.a, modelPacks: () => opened.push('models') });
-      });
-      const help = built.at(-1)?.find((m) => m.role === 'help')?.submenu;
-      const ids = Array.isArray(help) ? help.map((i) => i.id) : [];
-      expect(ids.indexOf('model-packs')).toBeGreaterThan(-1);
-      expect(ids.indexOf('model-packs')).toBe(ids.indexOf('check-for-updates') - 1);
-      const entry = item('model-packs');
-      expect(entry).toMatchObject({ label: 'Caption and Translation Models…' });
-      (entry?.click as (() => void) | undefined)?.();
-      expect(opened).toEqual(['models']);
-      // Simple Mode has none.
-      on(platform, () => {
-        const made = actions('simple');
-        installMenu({ ...made.a, modelPacks: () => opened.push('simple') });
-      });
-      expect(item('model-packs')).toBeUndefined();
-    },
-  );
 });
 
 describe('the menu while not let in (Session 54, access by Gmail)', () => {

@@ -1,3 +1,4 @@
+import { showQuiet } from '../engine/show-quiet';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
 import {
   magneticOffset30,
@@ -8,8 +9,8 @@ import {
   POINTER_CARD31,
   type Edges31,
 } from './console-pointer-drag30';
+import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
-import { useEngine } from '../engine/engine-store';
 import './console-pointer30.css';
 
 /** Explicitly private, positively gated, and never a screen-changing target. */
@@ -29,6 +30,10 @@ export function consolePointerEnabled30(doc?: PointerDocument30): boolean {
     !body.matches('.output,.web,.program')
   );
 }
+
+/** A movement may start now: as above, and never right after the show changed. One under way follows the hand on. */
+export const consolePointerStarts30 = (doc?: PointerDocument30): boolean =>
+  showQuiet() && consolePointerEnabled30(doc);
 
 export const consoleLayout30 = (doc?: PointerDocument30): boolean =>
   doc?.documentElement?.dataset?.['arrangement'] === 'console';
@@ -67,6 +72,8 @@ export function installConsolePointer30(doc: Document): () => void {
   const win = doc.defaultView;
   if (!win) return () => undefined;
   let held: HTMLElement | null = null;
+  /** It was taken while nothing was live, so it may be drawn further than alpha.30 draws it. */
+  let heldLively = false;
   let lightHost: HTMLElement | null = null;
   let light: HTMLSpanElement | null = null;
   let edgeHost: HTMLElement | null = null;
@@ -313,16 +320,19 @@ export function installConsolePointer30(doc: Document): () => void {
     const e = event as PointerEvent;
     const target = e.target instanceof win.Element ? e.target : null;
     const enabled = consolePointerEnabled30(doc);
+    const starts = showQuiet();
     const key = enabled && e.pointerType === 'mouse' ? target?.closest(keys) : null;
-    cross(key && !key.matches(MAGNETIC30) ? key : null);
+    cross(key && !key.matches(MAGNETIC30) && (starts || key === bandHost) ? key : null);
     if (!target || !pointerCardAllowed30(enabled, e.pointerType, !!target.closest(forbidden))) {
       release(true);
       return;
     }
-    const host = target.closest<HTMLElement>(MAGNETIC30) ?? leading(target);
+    const drawn = target.closest<HTMLElement>(MAGNETIC30) ?? leading(target);
+    const host = starts || drawn === held ? drawn : null;
     if (host !== held) {
       release();
       held = host;
+      heldLively = flourish31();
       if (host) reach = reachOf(host);
     }
     if (host && !host.matches(':disabled,[aria-disabled="true"]') && !host.closest(forbidden)) {
@@ -337,7 +347,8 @@ export function installConsolePointer30(doc: Document): () => void {
       );
       for (const face of faces(host)) move(face, `${by.x}px ${by.y}px`, CONSOLE_MOTION30.press);
     }
-    const card = target.closest<HTMLElement>(cards);
+    const lit = target.closest<HTMLElement>(cards);
+    const card = starts || lit === lightHost ? lit : null;
     if (card !== lightHost) {
       light?.remove();
       light = null;
@@ -394,9 +405,10 @@ export function installConsolePointer30(doc: Document): () => void {
       'data-console-work-state30',
     ],
   });
-  // Something went up while it was drawn aside or lit (a clicker, a phone): it is as it was.
-  const stopShow = useEngine.subscribe(() => {
-    if ((held || edge) && !flourish31()) release();
+  // Something went up while it was drawn aside or lit (a clicker, a phone): it is as it was. One held live already
+  // stays where it is: a slide that changes moves nothing.
+  const stopShow = followShow31(() => {
+    if (((held && heldLively) || edge) && !flourish31()) release();
   });
   // Scrolled, or a window made larger: what was read stands somewhere else.
   doc.addEventListener('scroll', forget, { capture: true, passive: true });

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { type FrameLight, frameLight } from '../../src/shared/flash';
+import { type FrameLight, frameLight, type LightGrid, lightGrid } from '../../src/shared/flash';
 import { decodePng } from './png-decode';
 
 /** The colour of each point (CSS pixels) in a page screenshot, decoded here, never in the page (png-decode.ts). */
@@ -59,4 +59,15 @@ export async function lightOf(page: Page): Promise<FrameLight> {
       out[to + 3] = 255;
     }
   return frameLight(out, w, h, 1);
+}
+
+/** A part of a page's frame (CSS pixels; the whole page left out) as a grid of light: what a ninth is judged on. */
+export async function gridOf(
+  page: Page,
+  clip?: { x: number; y: number; width: number; height: number },
+): Promise<LightGrid> {
+  const { width, height, rgba } = decodePng(
+    await page.screenshot({ scale: 'css', ...(clip ? { clip } : {}) }),
+  );
+  return lightGrid(rgba, width, height);
 }

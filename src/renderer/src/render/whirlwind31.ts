@@ -18,6 +18,11 @@ export const WHIRLWIND_PIECES31 = 240;
 export const WHIRLWIND_SPARKS31 = 1200;
 /** Drawn at most this large (1080p) and shown at the screen's size; the slide itself is sharp again before it ends. */
 export const WHIRLWIND_PIXELS31 = 1920 * 1080;
+/**
+ * The first part of the change, the old slide still whole: its pictures are taken and its pieces cut meanwhile, and its
+ * crack is not missed. Always, and by the clock: a key and its fill, or two halls, never play it out of step.
+ */
+export const WHIRLWIND_WAITS31 = 0.1;
 /** Floats of each piece's pose: offset + away, turn (a quaternion), next/heat/landed/blur, home centre. */
 export const WHIRLWIND_POSE31 = 16;
 /** Floats of each spark: where it was, how wide, where it is, how bright. */
@@ -200,6 +205,9 @@ function swept(p: number, height: number, angle: number, wide: number, out: Floa
   out[at + 2] = up * s + z * c - 0.2;
 }
 
+/** A narrow slide's whirlwind is narrower, or half its pieces would pass beside the screen (portrait: 0.63). */
+export const whirlwindReach31 = (aspect: number) => Math.min(1, 0.35 + aspect * 0.5);
+
 const place = new Float32Array(3);
 /**
  * One piece at a moment: a pure seek into the caller's own floats. At 0 and 1 it is home, straight and still (every
@@ -233,7 +241,7 @@ export function whirlwindPose31(
   const burst = 6.75 * burstAt * (1 - burstAt) * (1 - burstAt);
   const pace = 1.12 - 0.2 * height,
     round = phase + turned(p) * pace;
-  swept(p, height, round, 0.92 + 0.2 * other, place, 0);
+  swept(p, height, round, (0.92 + 0.2 * other) * whirlwindReach31(pieces.aspect), place, 0);
   const push = burst * (0.1 + 0.16 * chance);
   out[at] = ((place[0] ?? 0) - hx) * carried + hx * push * 1.5;
   out[at + 1] = ((place[1] ?? 0) - hy) * carried + hy * push * 1.5;
@@ -274,7 +282,12 @@ export function whirlwindPose31(
 }
 
 /** Gold sparks: some thrown out by the crack, the rest streaming along the whirlwind's three arms. A pure seek. */
-export function whirlwindSparks31(chance: Float32Array, progress: number, out: Float32Array): Float32Array {
+export function whirlwindSparks31(
+  chance: Float32Array,
+  progress: number,
+  out: Float32Array,
+  reach = 1,
+): Float32Array {
   const p = clamp(progress);
   const thrown = Math.floor(WHIRLWIND_SPARKS31 * 0.2);
   const live = smooth((p - 0.2) / 0.16) * (1 - smooth((p - 0.74) / 0.16));
@@ -304,7 +317,7 @@ export function whirlwindSparks31(chance: Float32Array, progress: number, out: F
         const q = end ? p : p - 0.004 - 0.008 * d;
         const height = clamp(climbed - (end ? 0 : 0.005));
         const angle = ((i % 3) / 3 + height * 1.15) * TAU + stray + turned(q) * 1.12;
-        swept(q, height, angle, 0.98 + 0.34 * b, out, at + end * 4);
+        swept(q, height, angle, (0.98 + 0.34 * b) * reach, out, at + end * 4);
         if (!end) out[at + 3] = 0;
       }
       out[at + 3] = i % 6 ? 0.001 + 0.0012 * d : 0.003 + 0.0028 * d;
@@ -496,15 +509,15 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
         canvas.width = width;
         canvas.height = height;
       }
-      const p = clamp(frame.progress),
+      const p = clamp((frame.progress - WHIRLWIND_WAITS31) / (1 - WHIRLWIND_WAITS31)),
         sharp = whirlwindSharp31(p);
+      const scale = Math.min(1, Math.sqrt(WHIRLWIND_PIXELS31 / (width * height)));
+      const w = Math.max(1, Math.round(width * scale)),
+        h = Math.max(1, Math.round(height * scale));
       context.globalCompositeOperation = 'source-over';
       context.globalAlpha = 1;
       context.clearRect(0, 0, width, height);
-      if (sharp < 1) {
-        const scale = Math.min(1, Math.sqrt(WHIRLWIND_PIXELS31 / (width * height)));
-        const w = Math.max(1, Math.round(width * scale)),
-          h = Math.max(1, Math.round(height * scale));
+      if (p < 1) {
         if (scene.width !== w || scene.height !== h || !pieces) {
           scene.width = w;
           scene.height = h;
@@ -520,10 +533,13 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
           softW = Math.max(1, Math.round((softH * w) / h));
         if (shown[2] !== outgoingBackground) upload(2, outgoingBackground, softW, softH);
         if (shown[3] !== incomingBackground) upload(3, incomingBackground, softW, softH);
+      }
+      if (sharp < 1 && pieces) {
         for (let i = 0; i < WHIRLWIND_PIECES31; i++)
           whirlwindPose31(pieces, i, p, poses, i * WHIRLWIND_POSE31);
-        whirlwindSparks31(chance, p, sparks);
+        whirlwindSparks31(chance, p, sparks, whirlwindReach31(pieces.aspect));
         whirlwindLight31(p, light);
+        light[6] = (light[6] ?? 1) * whirlwindReach31(pieces.aspect);
         gl.activeTexture(gl.TEXTURE4);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         gl.texSubImage2D(
@@ -558,6 +574,8 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, WHIRLWIND_SPARKS31);
         // The next frame clears the depth, which a mask left off would leave as it is.
         gl.depthMask(true);
+        // Lost while it drew: say so now, for the Fade, rather than show one frame of nothing.
+        if (gl.isContextLost()) return false;
         context.globalAlpha = 1 - sharp;
         context.drawImage(scene, 0, 0, width, height);
         context.globalCompositeOperation = 'lighter';

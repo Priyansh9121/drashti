@@ -114,7 +114,7 @@ export function UpdatesDialog() {
       }
     >
       <div className="space-y-4 text-sm" data-testid="updates-body" data-phase={view.phase}>
-        <p>
+        <p role="status">
           This is Drashti <strong data-testid="updates-current">{view.current}</strong>.{' '}
           {view.phase === 'checking' && <Words31>Looking for a newer one…</Words31>}
           {view.phase === 'up-to-date' && 'It is the newest.'}

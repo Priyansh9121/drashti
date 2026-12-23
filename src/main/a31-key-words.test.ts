@@ -38,7 +38,7 @@ function parts(list: string, at = ','): string[] {
     if (ch === '(') depth += 1;
     if (ch === ')') depth -= 1;
     if (ch === at && depth === 0) out.push('');
-    else out[out.length - 1] += ch;
+    else out.push((out.pop() ?? '') + ch);
   }
   return out.map((p) => p.trim()).filter((p) => p !== '');
 }
@@ -108,8 +108,8 @@ function paint(value: string): Paint {
   const { args } = inside(value, 0);
   if (value.startsWith('color-mix(in oklab')) {
     const [, one = '', two = ''] = parts(args);
-    const [[a = '', sa], [b = '', sb]] = [one, two].map(
-      (p) => /^(.*?)(?:\s+([\d.]+)%)?$/u.exec(p)?.slice(1) ?? [],
+    const [[a, sa], [b, sb]] = [one, two].map(
+      (p) => /^(.*?)(?:\s+([\d.]+)%)?$/u.exec(p)?.slice(1) ?? ['', undefined],
     ) as [[string, string?], [string, string?]];
     const share = sa !== undefined ? Number(sa) / 100 : sb !== undefined ? 1 - Number(sb) / 100 : 0.5;
     const [x, y] = [paint(a), paint(b)];
@@ -307,12 +307,25 @@ function every({ id, t, dark }: ApprovedColour30): Record<string, number> {
       ),
     );
   }
-  // Off: its words, thinned, on whatever it lies.
-  for (const ground of [t.bg, t.s1, t.s2, t.wbg, t.w1])
-    out['off'] = Math.min(
-      out['off'] ?? Infinity,
-      contrastRatio(over(t.tx, Number(OFF['opacity']), ground), ground),
+  // Off: its words, thinned, on whatever it lies; one that is chosen keeps its face, thinned as much.
+  const thin = Number(OFF['opacity']);
+  for (const ground of [t.bg, t.s1, t.s2, t.wbg, t.w1]) {
+    const words = over(t.tx, thin, ground);
+    out['off'] = Math.min(out['off'] ?? Infinity, contrastRatio(words, ground));
+    const chosen = (value: string) => plain(value, { ...base, ...CHOSEN }, dark);
+    out['chosen, off'] = Math.min(
+      out['chosen, off'] ?? Infinity,
+      least(
+        {
+          words,
+          ground: chosen('var(--k3-face-b)'),
+          image: chosen(CHOSEN['background-image'] ?? ''),
+          washes: [`rgb(from ${ground} r g b / ${String(100 - thin * 100)}%)`],
+        },
+        ANYWHERE,
+      ),
     );
+  }
   return out;
 }
 

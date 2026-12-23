@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { ARRANGEMENT_IDS, type ArrangementId } from '../../../shared/appearance/arrangements';
 import appSource from './App.tsx?raw';
 import nativeDialogs from './app-native-dialogs.fixture.txt?raw';
 import { ArrangementGrid, type ArrangementSlots } from './ArrangementGrid';
@@ -66,6 +67,48 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
     expect(html.indexOf('Original global notices')).toBeLessThan(
       html.indexOf('data-arrangement-slot="left"'),
     );
+  });
+
+  it('puts that row over the middle column alone in every arrangement, so LIVE and the lists run past it (alpha.31)', () => {
+    const areas = (arrangement: ArrangementId, alerts?: string) =>
+      [
+        ...renderToStaticMarkup(createElement(ArrangementGrid, { arrangement, slots: { ...slots, alerts } }))
+          .replaceAll('&quot;', "'")
+          .split('grid-template-areas:')[1]!
+          .split(';')[0]!
+          .matchAll(/'([^']*)'/gu),
+      ].map((row) => row[1]!);
+    for (const arrangement of ARRANGEMENT_IDS) {
+      const own = areas(arrangement);
+      const first = own.findIndex((row) => row.split(' ').includes('middle'));
+      expect(areas(arrangement, 'Original global notices'), arrangement).toEqual([
+        ...own.slice(0, first),
+        own[first]!.replaceAll('middle', 'alerts'),
+        ...own.slice(first),
+      ]);
+    }
+  });
+
+  it('runs LIVE’s divider past the alerts and starts none lower for them (alpha.31)', () => {
+    const divider = (column: string, alerts?: string) =>
+      new RegExp(`<div[^>]*data-arrangement-divider="${column}"[^>]*>`, 'u').exec(
+        renderToStaticMarkup(
+          createElement(ArrangementGrid, {
+            arrangement: 'console',
+            slots: { ...slots, alerts, quickBar: 'Native pinned items' },
+            onColumnResize: () => undefined,
+          }),
+        ),
+      )?.[0];
+    for (const [column, end] of [
+      ['live', 4],
+      ['list', 3],
+    ] as const) {
+      expect(divider(column), column).toContain(`grid-row-start:2;grid-row-end:${String(end)}`);
+      expect(divider(column, 'Original global notices'), column).toContain(
+        `grid-row-start:2;grid-row-end:${String(end + 1)}`,
+      );
+    }
   });
 
   it('leaves the approved empty row geometry untouched when no pins exist', () => {

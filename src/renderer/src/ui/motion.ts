@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { sinceShowChanged } from '../engine/show-changed';
+import { QUIET_MS } from '../engine/show-quiet';
 import type { FoldMotionLease } from './fold-motion-owner';
 import { leaveNotice31 } from '../motion/notice31';
 import type { Folding31 } from '../motion/pour31';
@@ -100,7 +101,7 @@ export function motionOff(): boolean {
  * preload's cross-fade asks the same). Streaming on a slow computer, Moving: Off and a hidden window, which also hold a
  * live look's touch, do not hold it.
  */
-export const QUIET_MS = 800;
+export { QUIET_MS };
 
 /** What decides whether Lively moves now. */
 export interface LivelyFacts {
@@ -545,6 +546,12 @@ export const FRAME_DROPS: readonly string[] = [
   'data-console-work30',
   'data-console-magnetic-face30',
   'data-console-band31',
+  'data-skeleton-cloud31',
+  'data-skeleton-wipe31',
+  'data-skeleton-face31',
+  'data-work-light31',
+  'data-opens-window',
+  'data-fold-chevron',
   'data-variant',
 ];
 

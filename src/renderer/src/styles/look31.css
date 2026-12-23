@@ -103,26 +103,15 @@
       color: var(--console-hdt);
     }
 
-    /* 3. The ten tools: a quiet tile each, past one faint line; the open one in a gold ring, as the picture has it. */
+    /* 3. The ten tools, past one faint line: keys (buttons31.css); the open one's word is bold. */
     & [data-arrangement-slot='rail'] {
       box-shadow: inset 1px 0 0 var(--console-ln);
     }
-    &
-      .placed-tools[data-tool-placement='rail']
-      :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:not(:disabled) {
-      background: var(--console-s2);
-      box-shadow: none;
-      color: var(--console-quiet-s2);
-      &:hover {
-        background: var(--console-s3);
-        color: var(--console-tx);
-      }
+    & .placed-tools :is(.placed-tool-trigger, .placed-tool-more) {
       &[aria-expanded='true'],
       &[aria-pressed='true'],
       &[aria-selected='true'] {
         background: var(--console-selected);
-        box-shadow: inset 0 0 0 2px var(--console-rail-ring);
-        color: var(--console-tx);
         font-weight: 700;
       }
     }

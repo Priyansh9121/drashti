@@ -166,7 +166,7 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
   // The pill first, round the icon; then it opens.
   const frames = ([pill, whole]: [string, string]) => [
     { clipPath: pill, easing: CONSOLE_LINEAR30 },
-    { clipPath: pill, offset: 0.2, easing: MORPH31 },
+    { clipPath: pill, offset: 0.3, easing: MORPH31 },
     { clipPath: whole },
   ];
   const plan = { duration: ANSWERS31.pill, easing: CONSOLE_LINEAR30, fill: 'forwards' as const };

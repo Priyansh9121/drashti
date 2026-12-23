@@ -26,7 +26,7 @@ export interface ArrangementSlots {
   readonly wallpaper: ReactNode;
   readonly rail?: ReactNode;
   readonly bar: ReactNode;
-  /** Existing global banners, below Header; an empty native fragment takes zero height. */
+  /** Existing global banners, at the top of the middle column; an empty native fragment takes zero height. */
   readonly alerts?: ReactNode;
   /** Supplied only while the original Quick bar has pins. */
   readonly quickBar?: ReactNode;
@@ -58,10 +58,17 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
   const hasQuickBar = slots.quickBar !== undefined && slots.quickBar !== null;
   const rowTracks = [...grid.rows];
   const areaRows = [...grid.areas];
+  /**
+   * The alerts' row, over the middle column alone (alpha.31): LIVE, Back, Next and Oops, the lists and the tools run
+   * past it and keep their places; only the slides under it are that much shorter.
+   */
+  const alertsRow = hasAlerts ? grid.areas.findIndex((row) => row.split(' ').includes('middle')) : Infinity;
   if (hasAlerts) {
-    rowTracks.splice(1, 0, 'auto');
-    areaRows.splice(1, 0, grid.columns.map(() => 'alerts').join(' '));
+    rowTracks.splice(alertsRow, 0, 'auto');
+    areaRows.splice(alertsRow, 0, (grid.areas[alertsRow] ?? '').replaceAll('middle', 'alerts'));
   }
+  /** A grid line of the arrangement's own rows, with the alerts' row counted. */
+  const line = (own: number) => (own > alertsRow + 1 ? own + 1 : own);
   if (hasQuickBar) rowTracks[rowTracks.length - 1] = 'auto';
   const rows = rowTracks
     .map((row) => (typeof row === 'number' ? `${row}px` : row === '1fr' ? 'minmax(0, 1fr)' : row))
@@ -177,7 +184,13 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         <span className="arrangement-boundary" data-arrangement-boundary="top" aria-hidden="true" />
       </div>
       {hasAlerts && (
-        <div className="arrangement-alerts" data-arrangement-alerts="" style={{ gridArea: 'alerts' }}>
+        <div
+          className="arrangement-alerts"
+          data-arrangement-alerts=""
+          data-arrangement-gutter={gutter('middle')}
+          data-arrangement-after-list={afterList('middle')}
+          style={{ gridArea: 'alerts' }}
+        >
           {slots.alerts}
         </div>
       )}
@@ -305,8 +318,8 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
                 : {
                     top: 0,
                     bottom: 0,
-                    gridRowStart: divider.rowStart + (hasAlerts ? 1 : 0),
-                    gridRowEnd: divider.rowEnd + (hasAlerts ? 1 : 0),
+                    gridRowStart: line(divider.rowStart),
+                    gridRowEnd: line(divider.rowEnd),
                   }),
             }}
           >

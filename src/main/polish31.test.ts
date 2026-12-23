@@ -18,7 +18,7 @@ it('the ring that goes out when work is done is seen on every ground, in all 55 
     '1px solid var(--console-divider-active, var(--color-primary))',
   ]);
   for (const { id, t } of APPROVED_COLOURS_30) {
-    const ring = approvedConsoleVars30(t)['--console-divider-active'];
+    const ring = approvedConsoleVars30(t)['--console-divider-active'] ?? '';
     for (const ground of [t.bg, t.s1, t.s2, t.s3])
       expect(contrastRatio(ring, ground), id).toBeGreaterThanOrEqual(3);
   }
@@ -40,6 +40,12 @@ it('a drawer’s shadow falls to its open side, in the same blur and spread as e
       .trim();
   expect(shadow('drawer')).toBe(shadow('overlay')?.replace(' 0 24px 52px ', ' -18px 0 52px '));
   expect(src('ui/Dialog.tsx')).toMatch(/right\s*\?\s*'h-full border-l shadow-drawer'/u);
+});
+
+it('ticks and rounds of the operator’s windows wear the colour’s accent', () => {
+  expect(src('styles/app.css')).toContain(
+    "body:is(.operator, .editor, [data-console-private30]) input:is([type='checkbox'], [type='radio']) {\n    accent-color: var(--color-accent);",
+  );
 });
 
 it('no sheet of the operator’s windows asks for a weight the app does not carry', () => {

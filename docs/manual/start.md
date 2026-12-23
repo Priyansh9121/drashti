@@ -4,7 +4,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## The window at a glance
 
-**What it is.** The operator window, where you run the show. Since alpha.29 it comes in twenty arrangements, A to T, each with the same parts in its own places (**Settings and appearance › Arrangement**). In every one: along the top, **Drashti** (back to **Today**), the day's date (the calendar), what is live, then **Stream**, **Phones**, **Picture in Picture**, the number of screens showing and **Screens**, **Audience** and **Stage**. Then the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpaper** button; the open playlist; **LIVE**, **Back** and **Next**, the **Sound** strip, and the named tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). The arrangement puts the tool buttons in the top bar, in a rail down the side or in a grid above LIVE. Press one to open that tool’s panel, one at a time; none is open when Drashti starts. Along the bottom: the show controls, then **Help** and **Black-out**. Notices come as status cards.
+**What it is.** The operator window, where you run the show. Along the top: **Drashti** (back to **Today**), the day's date (the calendar), what is live, then **Stream**, **Phones**, **Picture in Picture**, the number of screens showing and **Screens**, **Audience**, **Stage** and the **Pro** and **Simple** switch. On the left: the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpaper** button. In the middle: the open playlist. On the right: **LIVE**, **Up next**, then **Back**, **Next** and **Oops** in one row. Under them, **On screen** says what is on the screens now, and the **Sound** strip is at the foot. At the far right, the tool buttons: **Audio**, **Stage**, **Messages**, **Chat**, **Timers** and one for each other tool (**Lower 3rds**, **QR** and more). Press one to open that tool’s panel, one at a time; none is open when Drashti starts. Along the bottom: the show controls, then **Help** and **Black-out**. Notices come as status cards.
 
 **When you would use it.** Every time you run a sabha.
 
@@ -15,7 +15,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 3. Press **Next** (or **Space**) for each row after it.
 4. Watch **LIVE** on the right: it shows what the hall sees.
 
-![The operator window with a placeholder sabha running](../screenshots/operator-1920x1080.png)
+![The operator window as it looked before alpha.29, with a placeholder sabha running](../screenshots/operator-1920x1080.png)
 
 ## The first start
 

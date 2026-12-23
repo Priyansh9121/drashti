@@ -10,9 +10,11 @@ import {
   WHIRLWIND_POSE31,
   WHIRLWIND_SPARK31,
   WHIRLWIND_SPARKS31,
+  WHIRLWIND_WAITS31,
   whirlwindLight31,
   whirlwindPieces31,
   whirlwindPose31,
+  whirlwindReach31,
   whirlwindSharp31,
   whirlwindSparks31,
 } from './whirlwind31';
@@ -129,6 +131,28 @@ describe('the pieces', () => {
     expect(spread(0.62)).toBeLessThan(spread(0.4) * 0.8);
   });
 
+  it('is on the screen whatever its shape: a portrait one keeps most of the storm too', () => {
+    const seen = (aspect: number, progress: number) => {
+      const own = whirlwindPieces31(aspect),
+        pose = new Float32Array(WHIRLWIND_POSE31);
+      let inside = 0;
+      for (let i = 0; i < WHIRLWIND_PIECES31; i++) {
+        whirlwindPose31(own, i, progress, pose);
+        const nearer = 1.7 / (1.7 - (pose[2] ?? 0));
+        const x = ((pose[0] ?? 0) + (pose[12] ?? 0)) * nearer,
+          y = ((pose[1] ?? 0) + (pose[13] ?? 0)) * nearer;
+        if (Math.abs(x) < aspect / 2 && Math.abs(y) < 0.5) inside++;
+      }
+      return inside / WHIRLWIND_PIECES31;
+    };
+    for (const progress of [0.4, 0.5]) {
+      expect(seen(16 / 9, progress)).toBeGreaterThan(0.8);
+      expect(seen(4 / 3, progress)).toBeGreaterThan(0.7);
+      expect(seen(9 / 16, progress)).toBeGreaterThan(0.6);
+    }
+    expect([whirlwindReach31(16 / 9), whirlwindReach31(4 / 3)]).toEqual([1, 1]);
+  });
+
   it('change the slide on their fronts only while those face away, and never come through the viewer', () => {
     let before = all(0);
     let changed = 0;
@@ -196,7 +220,7 @@ it('takes the four’s own Fade: reduced motion, no graphics chip, a failed draw
 function surfaces(webgl = true) {
   const calls: Record<string, number> = {};
   const count = (name: string) => (calls[name] = (calls[name] ?? 0) + 1);
-  const lost = { gl: false, pen: false };
+  const lost: { gl: boolean; pen: boolean; at?: string } = { gl: false, pen: false };
   const lose = vi.fn();
   const gl = new Proxy(
     {},
@@ -206,6 +230,7 @@ function surfaces(webgl = true) {
         if (/^[A-Z0-9_]+$/u.test(name)) return name;
         return (...args: unknown[]) => {
           count(name);
+          if (name === lost.at) lost.gl = true;
           if (name === 'isContextLost') return lost.gl;
           if (name === 'getExtension') return { loseContext: lose };
           if (name === 'getProgramParameter') return args[1] === 'LINK_STATUS' ? true : 2;
@@ -270,6 +295,19 @@ describe('the drawing', () => {
     expect(whirlwindSharp31(0.5)).toBe(0);
   });
 
+  it('holds the old slide whole a moment, by the clock on every page alike, its pictures sent meanwhile', () => {
+    const x = surfaces(),
+      images = slides();
+    const backend = createWhirlwindBackend31(x.canvas);
+    for (const progress of [0, 0.05, WHIRLWIND_WAITS31])
+      backend.draw('whirlwind', { progress, size: { width: 1920, height: 1080 }, ...images });
+    expect(x.drawn.map(([image, alpha]) => [image, alpha])).toEqual(
+      [0, 1, 2].map(() => [images.outgoing, 1]),
+    );
+    expect(x.calls['texImage2D']).toBe(4);
+    expect(x.calls['drawArrays']).toBeUndefined();
+  });
+
   it('keeps one budget on any screen: three draws a frame, pictures sent once, 1080p at most', () => {
     const x = surfaces(),
       images = slides(),
@@ -308,6 +346,11 @@ describe('the drawing', () => {
       expect(backend.draw('whirlwind', frame)).toBe(false);
       x.lost.pen = false;
       expect(backend.draw('whirlwind', frame)).toBe(true);
+      // Lost as it draws: said at once, with nothing of it shown.
+      const shown = x.drawn.length;
+      x.lost.at = 'drawArraysInstanced';
+      expect(backend.draw('whirlwind', { ...frame, progress: 0.6 })).toBe(false);
+      expect(x.drawn).toHaveLength(shown);
       backend.dispose();
       backend.dispose();
       vi.runAllTimers();

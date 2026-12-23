@@ -84,7 +84,7 @@ import { slideRowAt, type SlideRowAt } from './slide-order';
 import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
 import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
-import { EmptyState } from '../ui/States';
+import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { TurningChevron } from '../ui/TurningChevron';
 import { AT_ONCE, useRowsDrawn } from '../ui/rows-drawn';
@@ -1857,6 +1857,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         )}
       </div>
       {!compactFilmstrip && playlistDetails}
+      {/* Its rows on their way, said: the shapes below, in the list, are hidden from a screen reader. */}
+      {opening && <Loading unseen label="Opening the playlist…" />}
       <ul
         ref={listRef}
         tabIndex={-1}
