@@ -189,7 +189,10 @@ const cutWords = (page: Page) =>
   page.evaluate(() => {
     const out: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>('body *')) {
-      if (!(el instanceof HTMLElement) || el.closest('.sr-only, [aria-hidden="true"], [data-a11y-picture], svg'))
+      if (
+        !(el instanceof HTMLElement) ||
+        el.closest('.sr-only, [aria-hidden="true"], [data-a11y-picture], svg')
+      )
         continue;
       const own = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '');
       if (!own || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
@@ -208,7 +211,12 @@ const cutWords = (page: Page) =>
   });
 const seenCut = new Set<string>();
 async function shot(page: Page, name: string, clip?: Locator, room = 24): Promise<void> {
-  const box = clip ? await clip.first().boundingBox({ timeout: 1500 }).catch(() => null) : null;
+  const box = clip
+    ? await clip
+        .first()
+        .boundingBox({ timeout: 1500 })
+        .catch(() => null)
+    : null;
   await page
     .screenshot({
       path: join(OUT, `${name}.jpg`),
@@ -253,7 +261,11 @@ async function point(page: Page, loc: Locator, at?: { x: number; y: number }, st
 async function press(
   page: Page,
   loc: Locator,
-  { button = 'left', at, twice = false }: { button?: 'left' | 'right'; at?: { x: number; y: number }; twice?: boolean } = {},
+  {
+    button = 'left',
+    at,
+    twice = false,
+  }: { button?: 'left' | 'right'; at?: { x: number; y: number }; twice?: boolean } = {},
 ) {
   const p = await point(page, loc, at);
   await page.waitForTimeout(70);
@@ -346,7 +358,11 @@ test('the owner’s walk', async () => {
         join(files, `${n}.png`),
       );
       for (const [i, f] of pictures.entries())
-        await drawPicture(win, f, plain(`${String(70 + i * 60)},${String(120 - i * 20)},${String(170 - i * 50)}`));
+        await drawPicture(
+          win,
+          f,
+          plain(`${String(70 + i * 60)},${String(120 - i * 20)},${String(170 - i * 50)}`),
+        );
       const pics = await importAndGetIds(win, pictures);
       await drawPicture(win, join(files, 'Placeholder dawn.png'), plain('214,150,60'));
       const port = await freePort();
@@ -365,7 +381,10 @@ test('the owner’s walk', async () => {
           for (const name of ['Placeholder spare evening', 'Placeholder mandal', 'Placeholder youth sabha'])
             await make(name, [
               { kind: 'media', mediaId: pics[0] ?? '' },
-              { kind: 'presentation', presentationId: name.endsWith('sabha') ? show.kirtanId : show.welcomeId },
+              {
+                kind: 'presentation',
+                presentationId: name.endsWith('sabha') ? show.kirtanId : show.welcomeId,
+              },
               { kind: 'media', mediaId: pics[1] ?? '' },
               { kind: 'media', mediaId: pics[2] ?? '' },
             ]);
@@ -395,7 +414,9 @@ test('the owner’s walk', async () => {
           ?.setContentSize(1440, 900);
       });
       await win.waitForTimeout(700);
-      say(`made ready; window ${JSON.stringify(await win.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))}`);
+      say(
+        `made ready; window ${JSON.stringify(await win.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))}`,
+      );
     } finally {
       sessions.clear();
       await app.close();
@@ -438,7 +459,13 @@ test('the owner’s walk', async () => {
   const left = async (page: Page) => {
     const l = await page
       .evaluate(() =>
-        ['[data-showpiece31]', '[data-answer-layer31]', '[data-lands31]', '[data-roll-figures31]', '[data-console-drag-ghost30]']
+        [
+          '[data-showpiece31]',
+          '[data-answer-layer31]',
+          '[data-lands31]',
+          '[data-roll-figures31]',
+          '[data-console-drag-ghost30]',
+        ]
           .map((s) => [s, document.querySelectorAll(s).length] as const)
           .filter(([, n]) => n > 0)
           .map(([s, n]) => `${s}×${String(n)}`),
@@ -600,7 +627,10 @@ test('the owner’s walk', async () => {
     };
     const change = async (page: Page, kind: string, others: string[]) => {
       const gallery = page.getByTestId('transition-gallery');
-      if ((await page.getByRole('tab', { name: 'Motion', exact: true }).getAttribute('aria-selected')) !== 'true')
+      if (
+        (await page.getByRole('tab', { name: 'Motion', exact: true }).getAttribute('aria-selected')) !==
+        'true'
+      )
         await press(page, page.getByRole('tab', { name: 'Motion', exact: true }));
       await soon('“Comes on with” is there', () => there(page.getByTestId('motion-transition')));
       await page.waitForTimeout(250);
@@ -625,7 +655,10 @@ test('the owner’s walk', async () => {
       say(`note: ${(await page.getByTestId('transition-gallery-note').textContent()) ?? ''}`);
       await shot(page, `03-gallery-at-${kind}`);
       await press(page, tile);
-      await soon('it is chosen', async () => (await page.getByTestId('motion-transition').inputValue()) === kind);
+      await soon(
+        'it is chosen',
+        async () => (await page.getByTestId('motion-transition').inputValue()) === kind,
+      );
       await press(page, page.getByTestId('save-slides'));
       await soon('Save is done', async () => {
         if (page.isClosed()) return true;
@@ -683,9 +716,15 @@ test('the owner’s walk', async () => {
       await press(tools, length);
       await tools.keyboard.press('ControlOrMeta+A');
       await tools.keyboard.type('0:20', { delay: 30 });
-      await film(tools, '38-tick', 400, async () => {
-        await press(tools, tools.getByRole('checkbox').first());
-      }, { every: 2, big: true });
+      await film(
+        tools,
+        '38-tick',
+        400,
+        async () => {
+          await press(tools, tools.getByRole('checkbox').first());
+        },
+        { every: 2, big: true },
+      );
       await press(tools, tools.getByRole('checkbox').first());
       await shot(tools, '05-timer-edit');
       await press(tools, tools.getByRole('button', { name: 'Save', exact: true }));
@@ -695,8 +734,10 @@ test('the owner’s walk', async () => {
       await soon('its look opens', () => there(look));
       await win.waitForTimeout(350);
       await press(win, look.getByTestId('timer-digits-dots'));
-      await soon('Dots chosen', async () =>
-        (await look.getByTestId('timer-digits-dots').getAttribute('aria-checked')) === 'true');
+      await soon(
+        'Dots chosen',
+        async () => (await look.getByTestId('timer-digits-dots').getAttribute('aria-checked')) === 'true',
+      );
       say(`Where: ${await look.getByRole('combobox', { name: 'Where' }).inputValue()}`);
       await shot(win, '05-look');
       await press(win, look.getByRole('button', { name: 'Save', exact: true }));
@@ -704,21 +745,30 @@ test('the owner’s walk', async () => {
       await press(win, row.getByRole('button', { name: 'Start', exact: true }));
       await soon('it runs', async () => (await row.getAttribute('data-running')) === 'true');
       await press(win, row.getByTestId('timer-show'));
-      await soon('it is up in the hall', async () => hall !== undefined && (await there(hall.locator('[data-layer="timer"]'))));
+      await soon(
+        'it is up in the hall',
+        async () => hall !== undefined && (await there(hall.locator('[data-layer="timer"]'))),
+      );
       await win.waitForTimeout(300);
       if (hall) await shot(hall, '05-hall-early');
       await shot(win, '05-live-dots');
     });
     await at('30', '+ New’s menu, live', async () => {
       const plus = win.getByRole('button', { name: 'New playlist or folder' });
-      await film(win, '30-plus', 500, async (f) => {
-        await point(win, plus);
-        await win.waitForTimeout(200);
-        f.mark();
-        await win.mouse.down();
-        await win.mouse.up();
-        await soon('the menu', () => there(win.getByRole('menu')));
-      }, { every: 3 });
+      await film(
+        win,
+        '30-plus',
+        500,
+        async (f) => {
+          await point(win, plus);
+          await win.waitForTimeout(200);
+          f.mark();
+          await win.mouse.down();
+          await win.mouse.up();
+          await soon('the menu', () => there(win.getByRole('menu')));
+        },
+        { every: 3 },
+      );
       await shot(win, '30-plus-open', win.getByRole('menu'), 50);
       await win.keyboard.press('Escape');
       await soon('it closes', async () => (await win.getByRole('menu').count()) === 0);
@@ -832,7 +882,10 @@ test('the owner’s walk', async () => {
       const go = page.getByTestId('pip-window-go-live');
       if (await go.isEnabled()) {
         await press(page, go);
-        await soon('it goes live', async () => (await page.getByTestId('pip-window-state').getAttribute('data-live')) === 'true');
+        await soon(
+          'it goes live',
+          async () => (await page.getByTestId('pip-window-state').getAttribute('data-live')) === 'true',
+        );
         await page.waitForTimeout(500);
         await shot(win, 's-pip-live');
         if (hall) await shot(hall, 's-pip-hall');
@@ -902,16 +955,25 @@ test('the owner’s walk', async () => {
       await shot(win, 'r2-stack');
       const b = await win.getByTestId('notice-place').boundingBox();
       if (b)
-        await film(win, 'r2-stack-opens', 900, async () => {
-          await win.mouse.move(b.x + b.width - 60, b.y + b.height / 2, { steps: 6 });
-        }, { every: 3 });
+        await film(
+          win,
+          'r2-stack-opens',
+          900,
+          async () => {
+            await win.mouse.move(b.x + b.width - 60, b.y + b.height / 2, { steps: 6 });
+          },
+          { every: 3 },
+        );
       await places('four messages, the mouse on them');
       await shot(win, 'r2-stack-under-mouse');
       await win.mouse.move(700, 500, { steps: 3 });
       await dismissAll();
     });
     await at('r2-quiet', 'four messages, New screen set up closed', async () => {
-      const x = win.getByTestId('notice-place').getByRole('button', { name: /dismiss|close/iu }).first();
+      const x = win
+        .getByTestId('notice-place')
+        .getByRole('button', { name: /dismiss|close/iu })
+        .first();
       if (await there(x)) await press(win, x);
       await win.waitForTimeout(400);
       await drop(4, 'Placeholder other page');
@@ -939,16 +1001,29 @@ test('the owner’s walk', async () => {
         const lib = await openLib();
         await press(win, lib.getByRole('tab', { name: 'Media', exact: true }));
         await soon('Media', () => there(win.getByTestId('media-row')));
-        if (end) await win.getByTestId('playlist-items').getByTestId('playlist-item').last().scrollIntoViewIfNeeded();
+        if (end)
+          await win
+            .getByTestId('playlist-items')
+            .getByTestId('playlist-item')
+            .last()
+            .scrollIntoViewIfNeeded();
         await press(win, win.getByTestId('media-row').filter({ hasText: name }));
         await soon('Add to playlist can be pressed', () => win.getByTestId('add-to-playlist').isEnabled());
         await win.waitForTimeout(700);
         const before = await win.evaluate(() => (globalThis as Watch).ow?.pieces.length ?? 0);
-        await film(win, id, 1300, async (f) => {
-          await press(win, win.getByTestId('add-to-playlist'));
-          f.mark();
-        }, { every: 2 });
-        say(`flew: ${JSON.stringify(await win.evaluate((n) => (globalThis as Watch).ow?.pieces.slice(n) ?? [], before))}`);
+        await film(
+          win,
+          id,
+          1300,
+          async (f) => {
+            await press(win, win.getByTestId('add-to-playlist'));
+            f.mark();
+          },
+          { every: 2 },
+        );
+        say(
+          `flew: ${JSON.stringify(await win.evaluate((n) => (globalThis as Watch).ow?.pieces.slice(n) ?? [], before))}`,
+        );
       });
     await at('r2-dust', 'a presentation goes as dust and comes back', async () => {
       const lib = await openLib();
@@ -957,17 +1032,29 @@ test('the owner’s walk', async () => {
       await row.first().scrollIntoViewIfNeeded({ timeout: 3000 });
       await win.waitForTimeout(400);
       await press(win, row, { button: 'right' });
-      await film(win, 'r2-dust', 1300, async (f) => {
-        await press(win, win.getByRole('menuitem', { name: 'Delete…' }));
-        f.mark();
-      }, { every: 3 });
+      await film(
+        win,
+        'r2-dust',
+        1300,
+        async (f) => {
+          await press(win, win.getByRole('menuitem', { name: 'Delete…' }));
+          f.mark();
+        },
+        { every: 3 },
+      );
       say(`it asks: ${String(await win.getByRole('alertdialog').count())}`);
       const undo = win.getByTestId('undo-removal').getByRole('button', { name: /^Undo/u });
       await soon('Undo is in sight', () => there(undo));
-      await film(win, 'r2-gather', 1200, async (f) => {
-        await press(win, undo);
-        f.mark();
-      }, { every: 3 });
+      await film(
+        win,
+        'r2-gather',
+        1200,
+        async (f) => {
+          await press(win, undo);
+          f.mark();
+        },
+        { every: 3 },
+      );
       await closeLib();
     });
     await at('r2-heart', 'the heart, scrolled to', async () => {
@@ -977,11 +1064,21 @@ test('the owner’s walk', async () => {
       const heart = look.getByTestId('appearance-favourite');
       await heart.first().scrollIntoViewIfNeeded({ timeout: 3000 });
       await win.waitForTimeout(400);
-      await film(win, 'r2-heart', 900, async (f) => {
-        await press(win, heart);
-        f.mark();
-      }, { every: 2, big: true });
-      ok('starred', (await heart.first().getAttribute('aria-pressed')) === 'true', (await heart.first().getAttribute('aria-pressed')) ?? 'no word');
+      await film(
+        win,
+        'r2-heart',
+        900,
+        async (f) => {
+          await press(win, heart);
+          f.mark();
+        },
+        { every: 2, big: true },
+      );
+      ok(
+        'starred',
+        (await heart.first().getAttribute('aria-pressed')) === 'true',
+        (await heart.first().getAttribute('aria-pressed')) ?? 'no word',
+      );
       await shot(win, 'r2-heart');
       await win.keyboard.press('Escape');
       await win.waitForTimeout(400);
@@ -1024,27 +1121,116 @@ test('the owner’s walk', async () => {
       await soon('it is off', async () => (await row.getAttribute('data-shown')) !== 'true');
       await clearAll();
     });
+    /* ---- the mends of the walk's 3 and 7: the edges of what comes, and Simple Mode's foot ---- */
+    for (const [id, tone, tall] of [
+      ['m3-s12', 's12', 900],
+      ['m3-s76', 's76', 720],
+    ] as const)
+      await at(id, `turning to Simple Mode and back, ${tone}`, async () => {
+        if (tone !== 's12') await colour(tone);
+        await app.evaluate(
+          ({ BrowserWindow }, [wide, high]) => {
+            BrowserWindow.getAllWindows()
+              .find((w) => w.webContents.getURL().includes('index.html'))
+              ?.setContentSize(wide, high);
+          },
+          [tall === 900 ? 1440 : 1280, tall] as const,
+        );
+        await win.waitForTimeout(500);
+        // Every face laid behind a panel or a sheet: whose it is, and the edge it draws.
+        await win.evaluate(() => {
+          const seen = ((globalThis as { faces31?: string[] }).faces31 = [] as string[]);
+          new MutationObserver((records) => {
+            for (const node of records.flatMap((r) => [...r.addedNodes]))
+              if (node instanceof HTMLElement && node.dataset['operatorMotionPaint'] === 'face')
+                seen.push(
+                  `${node.parentElement?.dataset['testid'] ?? node.parentElement?.dataset['toolBody'] ?? node.parentElement?.tagName ?? ''}: ${getComputedStyle(node).borderTopColor}`,
+                );
+          }).observe(document.body, { subtree: true, childList: true });
+        });
+        await film(
+          win,
+          `${id}-simple`,
+          900,
+          async (f) => {
+            await press(win, mode('Simple'), { twice: true });
+            f.mark();
+          },
+          { every: 2 },
+        );
+        await win.waitForTimeout(300);
+        await shot(win, `${id}-simple`);
+        await film(
+          win,
+          `${id}-pro`,
+          900,
+          async (f) => {
+            await press(win, mode('Pro'), { twice: true });
+            f.mark();
+          },
+          { every: 2 },
+        );
+        await film(
+          win,
+          `${id}-library`,
+          700,
+          async (f) => {
+            await openLib();
+            f.mark();
+          },
+          { every: 2 },
+        );
+        await shot(win, `${id}-library`);
+        await closeLib();
+        say(
+          `faces: ${JSON.stringify(await win.evaluate(() => (globalThis as { faces31?: string[] }).faces31))}`,
+        );
+        if (tone === 's76') {
+          await chooseMenuItem(app, 'appearance-window');
+          await soon('Appearance opens', () => there(look));
+          const copy = look.getByTestId('appearance-copy');
+          await copy.scrollIntoViewIfNeeded({ timeout: 3000 });
+          await win.waitForTimeout(400);
+          await shot(win, `${id}-copy`, copy);
+          say(`the copy button: ${await copy.innerText()} | ${JSON.stringify(await copy.boundingBox())}`);
+          await win.keyboard.press('Escape');
+        }
+      });
     await at('r2-simple', 'Simple Mode at 1280 x 720 in White Royale', async () => {
-      await film(win, 'r2-cube', 1100, async (f) => {
-        await press(win, mode('Simple'), { twice: true });
-        f.mark();
-        await soon('Simple Mode', () => there(win.getByTestId('simple-mode')));
-      }, { every: 2 });
+      await film(
+        win,
+        'r2-cube',
+        1100,
+        async (f) => {
+          await press(win, mode('Simple'), { twice: true });
+          f.mark();
+          await soon('Simple Mode', () => there(win.getByTestId('simple-mode')));
+        },
+        { every: 2 },
+      );
       await press(win, slidesOf(win, KIRTAN).first());
       await win.waitForTimeout(700);
       await shot(win, 'r2-simple-s79');
     });
     await at('08', 'a new colour spreads from its card', async () => {
-      await film(win, '34-appearance-opens', 500, () => chooseMenuItem(app, 'appearance-window'), { every: 3 });
+      await film(win, '34-appearance-opens', 500, () => chooseMenuItem(app, 'appearance-window'), {
+        every: 3,
+      });
       await soon('Appearance opens', () => there(look));
       await shot(win, '08-appearance-s12');
       const card = look.locator('[data-choice="s76"]').first();
       await card.scrollIntoViewIfNeeded();
       await win.waitForTimeout(250);
-      await film(win, '08-colour', 1300, async (f) => {
-        await press(win, card);
-        f.mark();
-      }, { every: 3 });
+      await film(
+        win,
+        '08-colour',
+        1300,
+        async (f) => {
+          await press(win, card);
+          f.mark();
+        },
+        { every: 3 },
+      );
       ok('it is Black Royale', (await win.locator('html').getAttribute('data-appearance')) === 's76');
       await shot(win, '08-appearance-s76');
       await left(win);
@@ -1053,22 +1239,34 @@ test('the owner’s walk', async () => {
       const heart = look.getByTestId('appearance-favourite');
       await placeOf(heart);
       await win.waitForTimeout(250);
-      await film(win, '32-heart', 800, async (f) => {
-        await press(win, heart);
-        f.mark();
-      }, { every: 3, big: true });
+      await film(
+        win,
+        '32-heart',
+        800,
+        async (f) => {
+          await press(win, heart);
+          f.mark();
+        },
+        { every: 3, big: true },
+      );
       ok('starred', (await heart.getAttribute('aria-pressed')) === 'true');
       await left(win);
     });
     await at('37', 'spring at a list’s end', async () => {
       const p = await point(win, look.getByTestId('appearance-choice').last());
       await win.waitForTimeout(100);
-      await film(win, '37-spring', 900, async () => {
-        for (let i = 0; i < 14; i++) {
-          await win.mouse.wheel(0, 60);
-          await win.waitForTimeout(12);
-        }
-      }, { every: 3 });
+      await film(
+        win,
+        '37-spring',
+        900,
+        async () => {
+          for (let i = 0; i < 14; i++) {
+            await win.mouse.wheel(0, 60);
+            await win.waitForTimeout(12);
+          }
+        },
+        { every: 3 },
+      );
       void p;
       await win.keyboard.press('Escape');
       await soon('Appearance closes', async () => !(await there(look)));
@@ -1077,43 +1275,73 @@ test('the owner’s walk', async () => {
     /* ---- 9, 19, 23, 24, 27, 28, 31, 34, 35, 36: the Library ---- */
     await at('19', 'the Library, its search light, clearing the search', async () => {
       if (!(await there(win.getByTestId('open-playlist')))) await press(win, node(PLAYLIST));
-      await film(win, '35-library-opens', 700, async (f) => {
-        await point(win, win.getByTestId('library-button'));
-        f.mark();
-        await openLib();
-      }, { every: 3 });
+      await film(
+        win,
+        '35-library-opens',
+        700,
+        async (f) => {
+          await point(win, win.getByTestId('library-button'));
+          f.mark();
+          await openLib();
+        },
+        { every: 3 },
+      );
       await shot(win, '19-library-s76');
       const search = win.getByTestId('library-search');
-      await film(win, '19-search-light', 1000, async (f) => {
-        await press(win, search);
-        f.mark();
-      }, { every: 3, big: true });
+      await film(
+        win,
+        '19-search-light',
+        1000,
+        async (f) => {
+          await press(win, search);
+          f.mark();
+        },
+        { every: 3, big: true },
+      );
       await win.keyboard.type('Placeholder', { delay: 40 });
       await win.waitForTimeout(250);
       const b = (await placeOf(search)).box;
       const inside = await search.evaluate((n) => parseFloat(getComputedStyle(n).paddingRight));
-      await film(win, '36-clear-search', 500, async (f) => {
-        await win.mouse.move(b.x + b.width - inside - 6, b.y + b.height / 2, { steps: 4 });
-        await win.waitForTimeout(60);
-        f.mark();
-        await win.mouse.down();
-        await win.mouse.up();
-        await soon('the search is empty', async () => (await search.inputValue()) === '');
-      }, { every: 2, big: true });
+      await film(
+        win,
+        '36-clear-search',
+        500,
+        async (f) => {
+          await win.mouse.move(b.x + b.width - inside - 6, b.y + b.height / 2, { steps: 4 });
+          await win.waitForTimeout(60);
+          f.mark();
+          await win.mouse.down();
+          await win.mouse.up();
+          await soon('the search is empty', async () => (await search.inputValue()) === '');
+        },
+        { every: 2, big: true },
+      );
       await left(win);
     });
     await at('35', 'Library tabs', async () => {
       const lib = await openLib();
-      await film(win, '35-media', 700, async (f) => {
-        await press(win, lib.getByRole('tab', { name: 'Media', exact: true }));
-        f.mark();
-        await soon('Media', () => there(win.getByTestId('media-row')));
-      }, { every: 3 });
-      await film(win, '35-presentations', 700, async (f) => {
-        await press(win, lib.getByRole('tab', { name: 'Presentations', exact: true }));
-        f.mark();
-        await soon('Presentations', () => there(win.getByTestId('presentation-row')));
-      }, { every: 3 });
+      await film(
+        win,
+        '35-media',
+        700,
+        async (f) => {
+          await press(win, lib.getByRole('tab', { name: 'Media', exact: true }));
+          f.mark();
+          await soon('Media', () => there(win.getByTestId('media-row')));
+        },
+        { every: 3 },
+      );
+      await film(
+        win,
+        '35-presentations',
+        700,
+        async (f) => {
+          await press(win, lib.getByRole('tab', { name: 'Presentations', exact: true }));
+          f.mark();
+          await soon('Presentations', () => there(win.getByTestId('presentation-row')));
+        },
+        { every: 3 },
+      );
     });
     await at('09', 'a picture flies to the playlist', async () => {
       const lib = await openLib();
@@ -1125,10 +1353,16 @@ test('the owner’s walk', async () => {
       await press(win, win.getByTestId('media-row').filter({ hasText: 'Placeholder river' }));
       await soon('Add to playlist can be pressed', () => win.getByTestId('add-to-playlist').isEnabled());
       await win.waitForTimeout(200);
-      await film(win, '09-fly', 1200, async (f) => {
-        await press(win, win.getByTestId('add-to-playlist'));
-        f.mark();
-      }, { every: 3 });
+      await film(
+        win,
+        '09-fly',
+        1200,
+        async (f) => {
+          await press(win, win.getByTestId('add-to-playlist'));
+          f.mark();
+        },
+        { every: 3 },
+      );
       ok('it is in the playlist', (await rows.count()) === before + 1);
       await left(win);
     });
@@ -1141,37 +1375,61 @@ test('the owner’s walk', async () => {
       await soon('Media information', () => copy.isEnabled());
       await win.waitForTimeout(350);
       await shot(win, '31-info');
-      await film(win, '31-tick', 500, async (f) => {
-        await press(win, copy);
-        f.mark();
-        await soon('Copied', () => there(info.getByRole('button', { name: 'Copied', exact: true })));
-      }, { every: 2, big: true });
+      await film(
+        win,
+        '31-tick',
+        500,
+        async (f) => {
+          await press(win, copy);
+          f.mark();
+          await soon('Copied', () => there(info.getByRole('button', { name: 'Copied', exact: true })));
+        },
+        { every: 2, big: true },
+      );
       await win.keyboard.press('Escape');
       await win.waitForTimeout(300);
     });
     await at('28', 'New…: a dialog grows, and shakes when refused', async () => {
       const lib = await openLib();
       const editor = win.getByTestId('words-editor');
-      await film(win, '34-new-grows', 600, async (f) => {
-        await press(win, lib.getByRole('button', { name: 'New…' }));
-        f.mark();
-        await soon('New… opens', () => there(editor));
-      }, { every: 3 });
-      await film(win, '28-shake', 600, async (f) => {
-        await press(win, editor.getByRole('button', { name: /^Make slides/u }));
-        f.mark();
-        await soon('it says why', () => there(editor.getByText('Give the presentation a name.')));
-      }, { every: 3 });
+      await film(
+        win,
+        '34-new-grows',
+        600,
+        async (f) => {
+          await press(win, lib.getByRole('button', { name: 'New…' }));
+          f.mark();
+          await soon('New… opens', () => there(editor));
+        },
+        { every: 3 },
+      );
+      await film(
+        win,
+        '28-shake',
+        600,
+        async (f) => {
+          await press(win, editor.getByRole('button', { name: /^Make slides/u }));
+          f.mark();
+          await soon('it says why', () => there(editor.getByText('Give the presentation a name.')));
+        },
+        { every: 3 },
+      );
       await shot(win, '28-refused');
       await press(win, editor.getByRole('textbox').first());
       await win.keyboard.type('Placeholder nine words', { delay: 10 });
       await press(win, editor.locator('textarea').first());
       await win.keyboard.type('Placeholder line one', { delay: 10 });
-      await film(win, '27-ring', 1100, async (f) => {
-        await press(win, editor.getByRole('button', { name: /^Make slides/u }));
-        f.mark();
-        await soon('it closes', async () => !(await there(editor)), 5000);
-      }, { every: 3 });
+      await film(
+        win,
+        '27-ring',
+        1100,
+        async (f) => {
+          await press(win, editor.getByRole('button', { name: /^Make slides/u }));
+          f.mark();
+          await soon('it closes', async () => !(await there(editor)), 5000);
+        },
+        { every: 3 },
+      );
       await left(win);
     });
     await at('23', 'the Import button fills, and says Done', async () => {
@@ -1181,12 +1439,25 @@ test('the owner’s walk', async () => {
       await press(win, button);
       await soon('Import’s menu', () => there(win.getByRole('menuitem', { name: 'Files…' })));
       await win.waitForTimeout(150);
-      await film(win, '23-import', 700, async (f) => {
-        await press(win, win.getByRole('menuitem', { name: 'Files…' }));
-        f.mark();
-        await soon('it works', async () => (await button.getAttribute('data-console-work-state30')) === 'busy');
-        await soon('Done', async () => (await button.getAttribute('data-console-work-state30')) === 'done', 15_000);
-      }, { every: 5 });
+      await film(
+        win,
+        '23-import',
+        700,
+        async (f) => {
+          await press(win, win.getByRole('menuitem', { name: 'Files…' }));
+          f.mark();
+          await soon(
+            'it works',
+            async () => (await button.getAttribute('data-console-work-state30')) === 'busy',
+          );
+          await soon(
+            'Done',
+            async () => (await button.getAttribute('data-console-work-state30')) === 'done',
+            15_000,
+          );
+        },
+        { every: 5 },
+      );
       await shot(win, '23-after-import');
       await win.waitForTimeout(900);
       await left(win);
@@ -1233,9 +1504,17 @@ test('the owner’s walk', async () => {
     const list = win.getByTestId('playlist-items');
     await at('25', 'one message, from a pill', async () => {
       await win.mouse.move(700, 500, { steps: 3 });
-      await film(win, '25-pill', 1000, async () => {
-        await dropFiles(win, list, [write('Placeholder page.html', '<p>Placeholder</p>')], { overlay: false });
-      }, { every: 3 });
+      await film(
+        win,
+        '25-pill',
+        1000,
+        async () => {
+          await dropFiles(win, list, [write('Placeholder page.html', '<p>Placeholder</p>')], {
+            overlay: false,
+          });
+        },
+        { every: 3 },
+      );
       await shot(win, '25-notice');
     });
     await at('10', 'messages as a stack', async () => {
@@ -1249,7 +1528,9 @@ test('the owner’s walk', async () => {
       );
       await shot(win, '10-stack-closed');
       const front = win.locator("[data-stand31='front'], [data-testid='import-notice']");
-      say(`notices: ${String(await win.locator('[data-stand31]').count())} stacked, ${String(await win.getByTestId('import-notice').count())} import`);
+      say(
+        `notices: ${String(await win.locator('[data-stand31]').count())} stacked, ${String(await win.getByTestId('import-notice').count())} import`,
+      );
       await film(win, '10-stack-opens', 800, async () => {
         await point(win, front);
       });
@@ -1266,11 +1547,17 @@ test('the owner’s walk', async () => {
       await pick([join(files, 'Placeholder dawn.png')]);
       const number = node(PLAYLIST).locator('[data-roll-number30]');
       const was = await number.textContent();
-      await film(win, '26-number', 1400, async (f) => {
-        await press(win, win.getByTestId('open-playlist').getByRole('button', { name: 'Add files…' }));
-        f.mark();
-        await soon('the number is one more', async () => (await number.textContent()) !== was, 5000);
-      }, { every: 3 });
+      await film(
+        win,
+        '26-number',
+        1400,
+        async (f) => {
+          await press(win, win.getByTestId('open-playlist').getByRole('button', { name: 'Add files…' }));
+          f.mark();
+          await soon('the number is one more', async () => (await number.textContent()) !== was, 5000);
+        },
+        { every: 3 },
+      );
       await left(win);
     });
     await at('29', 'a row is lifted and lands', async () => {
@@ -1280,28 +1567,40 @@ test('the owner’s walk', async () => {
       await items.nth(before.length - 1).scrollIntoViewIfNeeded();
       const a = (await placeOf(items.nth(before.length - 1))).box;
       const b = (await placeOf(items.nth(before.length - 3))).box;
-      await film(win, '29-lift', 900, async (f) => {
-        await win.mouse.move(a.x + 60, a.y + a.height / 2, { steps: 4 });
-        await win.mouse.down();
-        f.mark();
-        await win.mouse.move(a.x + 66, a.y + a.height / 2 - 6, { steps: 3 });
-        await win.waitForTimeout(200);
-        await win.mouse.move(b.x + 80, b.y + 6, { steps: 12 });
-        for (const by of [81, 82]) await win.mouse.move(b.x + by, b.y + 6);
-        await win.waitForTimeout(300);
-        await win.mouse.up();
-      }, { every: 3 });
+      await film(
+        win,
+        '29-lift',
+        900,
+        async (f) => {
+          await win.mouse.move(a.x + 60, a.y + a.height / 2, { steps: 4 });
+          await win.mouse.down();
+          f.mark();
+          await win.mouse.move(a.x + 66, a.y + a.height / 2 - 6, { steps: 3 });
+          await win.waitForTimeout(200);
+          await win.mouse.move(b.x + 80, b.y + 6, { steps: 12 });
+          for (const by of [81, 82]) await win.mouse.move(b.x + by, b.y + 6);
+          await win.waitForTimeout(300);
+          await win.mouse.up();
+        },
+        { every: 3 },
+      );
       ok('it has moved', JSON.stringify(await names()) !== JSON.stringify(before));
       await left(win);
     });
 
     /* ---- 11, 12: Today's words ---- */
     await at('11', 'rising words', async () => {
-      await film(win, '11-words', 1300, async (f) => {
-        await press(win, win.getByTestId('drashti-home'));
-        f.mark();
-        await soon('Today', () => there(win.getByTestId('today')));
-      }, { every: 3 });
+      await film(
+        win,
+        '11-words',
+        1300,
+        async (f) => {
+          await press(win, win.getByTestId('drashti-home'));
+          f.mark();
+          await soon('Today', () => there(win.getByTestId('today')));
+        },
+        { every: 3 },
+      );
       await shot(win, '11-today-s76');
     });
     await at('12', 'the headline’s light', async () => {
@@ -1327,10 +1626,16 @@ test('the owner’s walk', async () => {
       await soon('Screens opens', () => there(win.locator('[data-testid^="screens-card-"]')));
       await win.waitForTimeout(500);
       await shot(win, '20-screens-s76');
-      await film(win, '20-screen-light', 2200, async (f) => {
-        await plugIn(2);
-        f.mark();
-      }, { every: 4 });
+      await film(
+        win,
+        '20-screen-light',
+        2200,
+        async (f) => {
+          await plugIn(2);
+          f.mark();
+        },
+        { every: 4 },
+      );
       await shot(win, '20-screens-two');
       await win.keyboard.press('Escape');
       await win.waitForTimeout(300);
@@ -1371,21 +1676,36 @@ test('the owner’s walk', async () => {
       await soon('Templates', () => there(studio.getByTestId('studio-template')));
       await studio.waitForTimeout(950);
       await shot(studio, '33-templates');
-      await film(studio, '33-grow', 900, async (f) => {
-        await press(studio, studio.getByTestId('studio-template').nth(1));
-        f.mark();
-      }, { every: 3 });
+      await film(
+        studio,
+        '33-grow',
+        900,
+        async (f) => {
+          await press(studio, studio.getByTestId('studio-template').nth(1));
+          f.mark();
+        },
+        { every: 3 },
+      );
       await shot(studio, '33-studio');
       await closeWindow('lower-thirds.html');
     });
     await at('39', 'the Manual', async () => {
       await chooseMenuItem(app, 'manual');
-      const chapter = win.getByTestId('manual').getByRole('navigation', { name: 'Chapters' }).getByRole('button');
+      const chapter = win
+        .getByTestId('manual')
+        .getByRole('navigation', { name: 'Chapters' })
+        .getByRole('button');
       await soon('the Manual opens', () => there(chapter));
       await win.waitForTimeout(450);
-      await film(win, '39-manual', 500, async () => {
-        await point(win, chapter.nth(4));
-      }, { every: 2, big: true });
+      await film(
+        win,
+        '39-manual',
+        500,
+        async () => {
+          await point(win, chapter.nth(4));
+        },
+        { every: 2, big: true },
+      );
       await shot(win, '39-manual');
       await win.keyboard.press('Escape');
       await win.waitForTimeout(300);
@@ -1405,7 +1725,9 @@ test('the owner’s walk', async () => {
           () =>
             document
               .getAnimations()
-              .filter((a) => a.effect?.getComputedTiming().iterations === Infinity && a.playState === 'running').length,
+              .filter(
+                (a) => a.effect?.getComputedTiming().iterations === Infinity && a.playState === 'running',
+              ).length,
         );
       say(`moving without end while live: ${String(await run())}`);
       await film(win, '22-sunrise-live', 1500, async () => undefined, { every: 12 });
@@ -1461,7 +1783,9 @@ test('the owner’s walk', async () => {
       if (!w) continue;
       const name = p.url().split('/').at(-1)?.split('?')[0] ?? 'page';
       writeFileSync(join(OUT, `watch-${name}.json`), JSON.stringify(w, null, 1));
-      say(`${name}: ${String(w.gaps.length)} gaps over 100 ms, ${String(w.moved.length)} moves of a show control, pieces ${w.pieces.join(' ')}`);
+      say(
+        `${name}: ${String(w.gaps.length)} gaps over 100 ms, ${String(w.moved.length)} moves of a show control, pieces ${w.pieces.join(' ')}`,
+      );
     }
     writeFileSync(join(OUT, 'errors.json'), JSON.stringify(errors, null, 1));
     say(`errors ${String(errors.length)}`);
