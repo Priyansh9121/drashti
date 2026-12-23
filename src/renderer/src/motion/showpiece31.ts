@@ -1,18 +1,16 @@
-import { getCurrentEngineState } from '../engine/engine-store';
-import { somethingLive } from '../engine/something-live';
+import { showOn31 } from '../engine/show-on31';
 import { livelyNow } from '../ui/motion';
 import { consolePointerMotion30 } from '../ui/use-console-motion30';
 
 /**
  * Whether a small flourish may play now: a card that leans or fans out, words that unfold (alpha.31, the owner's
- * twenty). Only while nothing is live, so nothing takes the operator's eye in a sabha (the owner, 23 Dec: "such design
- * can cause issues while live sabha, distraction"); with a graphics chip, Moving on Lively and no reduced motion, as the
- * rest. Asked as the thing happens, never remembered. The small answers to a press (a tick, a swapped icon, a menu
- * opening) do not ask it: they are there live too.
+ * twenty). Only while nothing is live, on air or recorded, and never in a Black-out, so nothing takes the operator's eye in
+ * a sabha (the owner, 23 Dec: "such design can cause issues while live sabha, distraction"); with a graphics chip, Moving
+ * on Lively and no reduced motion, as the rest. Asked as the thing happens, never remembered. The small answers to a press
+ * (a tick, a swapped icon, a menu opening) do not ask it: they are there live too.
  */
 export function flourish31(): boolean {
-  const state = getCurrentEngineState();
-  return state !== null && !somethingLive(state.layers) && consolePointerMotion30() && livelyNow();
+  return !showOn31() && consolePointerMotion30() && livelyNow();
 }
 
 /**
