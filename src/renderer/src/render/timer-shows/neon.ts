@@ -761,7 +761,8 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { f } = s;
   if (f.text === '') return;
   const middle = (h: number): Box => ({ x: s.x - 5 * h, y: s.y - h / 2, w: 10 * h, h });
-  const wide = (text: string) => [...text].reduce((sum, ch) => sum + (/\d/u.test(ch) ? 0.62 : 0.3), 0) / 2;
+  const wide = (text: string) =>
+    Array.from(text).reduce((sum, ch) => sum + (/\d/u.test(ch) ? 0.62 : 0.3), 0) / 2;
   const timeCap = (text: string) => Math.min(capOf(s), (s.a - 56 * s.u) / wide(text));
   const [a, b] = mouth(s);
   const alone = (n: number) => Math.min((0.82 * b) / 0.45, (0.84 * a) / (n > 9 ? 0.72 : 0.44));

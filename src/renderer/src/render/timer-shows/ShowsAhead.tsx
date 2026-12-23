@@ -33,6 +33,7 @@ function ask(ms: number): void {
   asked = true;
   // eslint-disable-next-line no-restricted-syntax -- only when pictures nobody sees yet are made: it decides no frame
   setTimeout(() => {
+    // eslint-disable-next-line no-restricted-syntax -- the same: only when pictures nobody sees yet are made
     requestIdleCallback(turn);
   }, ms);
 }
@@ -65,6 +66,7 @@ export function ShowsAhead({
     now.current = { timers, style };
   });
   const [resized, setResized] = useState(0);
+  const { width: across, height: down } = canvas;
   useEffect(() => {
     const again = () => {
       setResized((n) => n + 1);
@@ -88,10 +90,8 @@ export function ShowsAhead({
     const ids = (JSON.parse(wanted) as [string][]).map(([id]) => id);
     let sheet: CanvasRenderingContext2D | null = null;
     let ready = false;
-    let gone = false;
     let frames: ShowFrame[] | null = null;
     const over = () => {
-      gone = true;
       jobs.delete(job);
       if (sheet) sheet.canvas.width = sheet.canvas.height = 0;
       sheet = null;
@@ -106,8 +106,8 @@ export function ShowsAhead({
         return false;
       }
       if (frames === null) {
-        const { width, height } = showSize(look, canvas);
-        const { w, h } = canvasSize((seen * width) / canvas.width, width, height);
+        const { width, height } = showSize(look, { width: across, height: down });
+        const { w, h } = canvasSize((seen * width) / across, width, height);
         frames = framesAhead({ look, timer, style: now.current.style }, engineNow(), w, h);
         ready = false;
         void showFont(frames[0]?.font ?? '').then(() => {
@@ -141,9 +141,9 @@ export function ShowsAhead({
       return false;
     };
     if (ids.length > 0) jobs.add(job);
-    if (!asked && !gone) ask(PAUSE_MS);
+    if (!asked) ask(PAUSE_MS);
     return over;
-  }, [wanted, up, resized, canvas.width, canvas.height]);
+  }, [wanted, up, resized, across, down]);
   return (
     <div
       ref={ref}

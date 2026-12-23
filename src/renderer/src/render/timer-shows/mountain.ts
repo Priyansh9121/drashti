@@ -145,8 +145,8 @@ export const ground = (): HTMLCanvasElement =>
       const ny = (stony ? -0.25 - crown : -0.4) - slope(at, gw) * 1.25;
       const nz = stony ? 0.8 : 0.3 + 0.5 * Math.sqrt(1 - u * u);
       const long = Math.sqrt(nx * nx + ny * ny + nz * nz);
-      const solid = foot * unit(stony ? near : (1 - Math.abs(u)) * (halves?.[side]?.[rowAt] ?? 0) * 0.45);
-      const open = stony ? -TALL : (shafts?.[side]?.[rowAt] ?? 0) - Math.abs(x);
+      const solid = foot * unit(stony ? near : (1 - Math.abs(u)) * (halves?.[side][rowAt] ?? 0) * 0.45);
+      const open = stony ? -TALL : (shafts?.[side][rowAt] ?? 0) - Math.abs(x);
       const grain = sand(i, j);
       if (lit) {
         // The fire stands over the crater, in its smoke, and falls down the slopes; the shaft's edges have their own.
