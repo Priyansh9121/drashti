@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
@@ -680,7 +680,7 @@ function whenFree(job: () => void): () => void {
 }
 
 /** The picture of one change: still, or playing it again and again (once while anything is live). */
-function Sample({ kind, playing }: { kind: TransitionKind; playing: boolean }) {
+const Sample = memo(function Sample({ kind, playing }: { kind: TransitionKind; playing: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const draw = useRef<Draw | null>(null);
   // Only what is in sight is drawn at all: seventy pictures would hold up a slow computer as the gallery opens.
@@ -781,7 +781,7 @@ function Sample({ kind, playing }: { kind: TransitionKind; playing: boolean }) {
       )}
     </div>
   );
-}
+});
 
 /* ---- The gallery ---- */
 
@@ -829,14 +829,23 @@ export function TransitionGallery31({
   const typed = useRef({ words: '', at: 0 });
   /** Where the mouse was last: a tile the keyboard brings under a resting mouse does not take the turn. */
   const mouse = useRef('');
+  /** The one that moves, and the one the words under the gallery are about: that stays between two tiles. */
   const [pointed, setPointed] = useState<string | null>(null);
+  const [told, setTold] = useState(value);
   const [stop, setStop] = useState(value);
   const still = motionOff();
-  const names = new Map<string, string>([...plain, ...Object.entries(TRANSITION_NAMES)]);
-  const told = pointed ?? value;
+  const names = new Map<string, string>([...Object.entries(TRANSITION_NAMES), ...plain]);
   const note = transitionNote31(told);
   const seconds = isKind(told) ? `${String(lengthOf(told) / 1000)} s` : null;
 
+  const point = (kind: string) => {
+    setPointed(kind);
+    setTold(kind);
+  };
+  const leave = () => {
+    setPointed(null);
+    setTold(value);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     let words = '';
     if (e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -851,6 +860,7 @@ export function TransitionGallery31({
     );
     if (!tile) return;
     e.preventDefault();
+    e.stopPropagation();
     tile.focus();
   };
   const tile = (kind: string) => ({
@@ -867,12 +877,15 @@ export function TransitionGallery31({
     onFocus: (e: FocusEvent<HTMLElement>) => {
       setStop(kind);
       // The keyboard's: not the focus a dialog opened with the mouse gives its first control.
-      if (e.currentTarget.matches(':focus-visible')) setPointed(kind);
+      if (e.currentTarget.matches(':focus-visible')) point(kind);
     },
     onPointerMove: (e: PointerEvent) => {
       const at = `${String(e.clientX)} ${String(e.clientY)}`;
-      if (e.pointerType !== 'touch' && at !== mouse.current) setPointed(kind);
+      if (e.pointerType !== 'touch' && at !== mouse.current) point(kind);
       mouse.current = at;
+    },
+    onPointerLeave: () => {
+      setPointed(null);
     },
     onClick: () => {
       onChoose(kind);
@@ -897,11 +910,9 @@ export function TransitionGallery31({
         aria-label={label}
         className="flex min-h-0 flex-1 flex-col"
         onKeyDown={onKeyDown}
-        onPointerLeave={() => {
-          setPointed(null);
-        }}
+        onPointerLeave={leave}
         onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) setPointed(null);
+          if (!e.currentTarget.contains(e.relatedTarget)) leave();
         }}
       >
         <div
