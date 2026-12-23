@@ -1,3 +1,4 @@
+import '../../ui/hit-areas30';
 import { useState } from 'react';
 import { hasQuickWord, type QuickWord, toggleQuickWord } from '../../../../shared/lower-third-search';
 import { choiceCard } from '../../ui/choice';
@@ -84,6 +85,7 @@ export function QuickWords({
       role="toolbar"
       aria-label="Quick words"
       data-testid={testId}
+      data-targets31=""
       className="flex flex-wrap gap-1"
       onKeyDown={(e) => {
         const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
