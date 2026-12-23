@@ -15,11 +15,13 @@ vi.mock('electron', async () => {
   class Window extends EventEmitter {
     static all: Window[] = [];
     destroyed = false;
+    hangs = false;
     asked: string[] = [];
     webContents = Object.assign(new EventEmitter(), {
       id: 200 + Window.all.length,
       isDestroyed: () => this.destroyed,
       isCrashed: () => false,
+      executeJavaScript: () => (this.hangs ? new Promise(() => undefined) : Promise.resolve(0)),
       send: (channel: string) => {
         this.asked.push(channel);
       },
@@ -70,10 +72,13 @@ vi.mock('../windows/app-icon', () => ({ windowIcon: () => ({}) }));
 vi.mock('../windows/renderer', () => ({ loadPage: () => Promise.resolve() }));
 vi.mock('../windows/web-preferences', () => ({ secureWebPreferences: () => ({}) }));
 afterEach(() => {
+  vi.useRealTimers();
   for (const win of BrowserWindow.getAllWindows()) win.destroy();
 });
 
+const quits = vi.fn();
 const deps = () => ({
+  quitAgain: quits,
   workArea: () => ({ x: 0, y: 0, width: 1280, height: 720 }),
   background: () => '#202020',
   track: () => undefined,
@@ -125,6 +130,58 @@ describe('a quit with nothing on the screens, where "Quit Drashti?" is not asked
       expect(win.isDestroyed(), 'answered').toBe(true);
       expect(editor.asksBeforeQuit(), 'nothing holds the next quit').toBe(false);
     });
+    it(`${name}: its page hangs, and nothing has said so: the next quit, 5 s later, goes ahead`, async () => {
+      vi.useFakeTimers();
+      const editor = make();
+      editor.setDirty(true);
+      Object.assign(newest(), { hangs: true });
+      editor.asksBeforeQuit();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(editor.asksBeforeQuit(), 'no answer for 5 s').toBe(false);
+    });
+    it(`${name}: a page that answers holds the next quit too`, async () => {
+      vi.useFakeTimers();
+      const editor = make();
+      editor.setDirty(true);
+      editor.asksBeforeQuit();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(editor.asksBeforeQuit()).toBe(true);
+    });
+    it(`${name}: the quit that asked goes on once its window closes, and only then`, () => {
+      quits.mockClear();
+      const editor = make();
+      editor.setDirty(true);
+      editor.asksBeforeQuit();
+      expect(quits).not.toHaveBeenCalled();
+      editor.setDirty(false);
+      editor.closeAsked();
+      expect(quits).toHaveBeenCalledOnce();
+    });
+    const goesOn: [string, (editor: ReturnType<typeof make>, win: BrowserWindow) => void][] = [
+      ['kept open', (editor) => editor.setDirty(true)],
+      ['closed by its own button', (_editor, win) => win.close()],
+      [
+        'its page gone',
+        (_editor, win) => win.webContents.emit('render-process-gone', {}, { reason: 'crashed' }),
+      ],
+      [
+        'told to open something else',
+        (editor) => editor.open({ id: 'x', presentationId: 'x', slideId: null }),
+      ],
+      ['a quit gone ahead', (editor) => editor.quitting()],
+    ];
+    for (const [what, happens] of goesOn)
+      it(`${name}, ${what} after a quit asked: that quit is over, and closing it later quits nothing`, () => {
+        quits.mockClear();
+        const editor = make();
+        const win = newest();
+        editor.setDirty(true);
+        editor.asksBeforeQuit();
+        happens(editor, win);
+        editor.closeAsked();
+        expect(win.isDestroyed()).toBe(true);
+        expect(quits).not.toHaveBeenCalled();
+      });
     it(`${name}: its page crashed with changes not saved: the quit goes ahead`, () => {
       const editor = make();
       editor.setDirty(true);

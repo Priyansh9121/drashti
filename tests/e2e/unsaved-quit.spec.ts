@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   editorGroup,
+  holdStill,
   importAndGetIds,
   killApp,
   launchApp,
@@ -22,7 +23,8 @@ import { alive } from './processes';
 /*
  * alpha.31, sudden death: "Quit Drashti?" is only asked while a screen shows or the stream is on, so with nothing on the
  * screens a quit threw away changes not saved in the slide editor or the Lower Thirds studio without a word. Their own
- * question holds such a quit; with a show on, Quit Drashti takes them with it, as before.
+ * question holds such a quit, which goes on by itself once they are saved or thrown away; with a show on, Quit Drashti
+ * takes them with it, as before.
  */
 const NOTES = 'Placeholder notes not saved yet';
 
@@ -60,6 +62,13 @@ async function typed({ app, win }: Open): Promise<Page> {
   await ed.getByTestId('slides-notes-text').fill(NOTES);
   await expect(editor.getByTestId('save-slides')).toHaveText(/^Save/u);
   return ed;
+}
+/** The Lower Thirds studio open, with a name typed and not saved. */
+async function typedName({ app, win }: Open): Promise<Page> {
+  await win.evaluate(() => window.drashti.lowerThirds.studio({ make: true }));
+  const studio = await windowShowing(app, (page) => page.url().includes('lower-thirds.html'), 'the studio');
+  await studio.getByTestId('lower-third-line').first().fill('Placeholder name');
+  return studio;
 }
 const quit = (app: ElectronApplication) =>
   app.evaluate(({ app }) => {
@@ -102,35 +111,87 @@ test('nothing on the screens, slides changed and not saved: a quit asks, and not
     await expect(ask, 'the window’s close asks').toBeVisible();
     await expect(d.win.getByTestId('presentation-list'), 'the operator window stays').toBeVisible();
     await closes(ed, 'Save changes');
-    expect(notesSaved(d.library)).toBe(1);
-    expect(alive(d.pid), 'the quit that asked is over').toBe(true);
-    await quit(d.app);
     await gone(d.pid);
+    expect(notesSaved(d.library)).toBe(1);
   } finally {
     if (alive(d.pid)) await killApp(d.app);
   }
 });
 
-test('nothing on the screens, a lower third typed and not saved: a quit asks; thrown away, the next one goes', async () => {
+test('slides and a lower third changed and not saved: one quit asks about each in turn, and then goes', async () => {
   const d = await open();
   try {
-    await d.win.evaluate(() => window.drashti.lowerThirds.studio({ make: true }));
-    const studio = await windowShowing(
-      d.app,
-      (page) => page.url().includes('lower-thirds.html'),
-      'the studio',
-    );
-    await studio.getByTestId('lower-third-line').first().fill('Placeholder name');
+    const ed = await typed(d);
+    const studio = await typedName(d);
     await quit(d.app);
-    await expect(studio.getByTestId('keep-changes'), 'the quit asks').toBeVisible();
+    await expect(ed.getByTestId('keep-changes'), 'the quit asks about the slides').toBeVisible();
+    await expect(studio.getByTestId('keep-changes'), 'one question at a time').toHaveCount(0);
+    await closes(ed, 'Throw them away');
+    await expect(studio.getByTestId('keep-changes'), 'then about the lower third').toBeVisible();
     await closes(studio, 'Throw them away');
-    expect(alive(d.pid), 'the quit that asked is over').toBe(true);
-    await quit(d.app);
     await gone(d.pid);
+    expect(notesSaved(d.library)).toBe(0);
   } finally {
     if (alive(d.pid)) await killApp(d.app);
   }
 });
+
+for (const [what, type] of [
+  ['the slide editor', typed],
+  ['the Lower Thirds studio', typedName],
+] as const) {
+  test(`${what} kept open after a quit asked: closed later by itself, it quits nothing`, async () => {
+    const d = await open();
+    try {
+      const page = await type(d);
+      const ask = page.getByTestId('keep-changes');
+      await quit(d.app);
+      await ask.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(ask).toHaveCount(0);
+      await d.app.evaluate(({ BrowserWindow }, url) => {
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL() === url)
+          ?.close();
+      }, page.url());
+      await closes(page, 'Throw them away');
+      await holdStill(() => alive(d.pid), 2000, 'Drashti runs on');
+      await quit(d.app);
+      await gone(d.pid);
+    } finally {
+      if (alive(d.pid)) await killApp(d.app);
+    }
+  });
+
+  test(`${what} hangs with changes not saved: Drashti still quits, at the latest the quit after the first`, async () => {
+    test.setTimeout(120_000);
+    const d = await open();
+    try {
+      const page = await type(d);
+      void page
+        .evaluate(() => {
+          const until = Date.now() + 100_000;
+          while (Date.now() < until);
+        })
+        .catch(() => undefined);
+      await quit(d.app);
+      let times = 1;
+      await expect
+        .poll(
+          async () => {
+            if (!alive(d.pid)) return false;
+            times += 1;
+            await quit(d.app).catch(() => undefined);
+            return alive(d.pid);
+          },
+          { message: 'Quit pressed every 3 s: Drashti quits', timeout: 60_000, intervals: [3000] },
+        )
+        .toBe(false);
+      console.log(`${what} hangs: gone with quit ${String(times)}`);
+    } finally {
+      if (alive(d.pid)) await killApp(d.app);
+    }
+  });
+}
 
 test('with a show on, Quit Drashti takes the slide editor with it, as before', async () => {
   const d = await open();

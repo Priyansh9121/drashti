@@ -268,8 +268,9 @@ test('"Save changes?" of the slide editor stands open for 40 s, and Quit is pres
       .getByRole('button', { name: 'Throw them away' })
       .click({ noWaitAfter: true })
       .catch(() => undefined);
-    await expect.poll(() => ed.isClosed()).toBe(true);
-    if (alive(l.pid)) await quitsAtLast(l);
+    await expect
+      .poll(() => alive(l.pid), { timeout: 20_000, message: 'answered, the quit goes on' })
+      .toBe(false);
   } finally {
     if (alive(l.pid)) await killApp(l.app);
   }
