@@ -64,9 +64,8 @@ it('keeps the picture border transparent and draws matching red viewfinder paint
 
 it('keeps the selected row counts readable on the actual accent tint, laid solid on its panel', () => {
   const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
-  const look = readFileSync(join(__dirname, '../renderer/src/styles/look31.css'), 'utf8');
   expect(css).toMatch(/\[aria-current='true'\] \{[^}]*background-color: var\(--console-selected\)/u);
-  expect(look).toMatch(/\[aria-selected='true'\] \{[^}]*background: var\(--console-selected\)/u);
+  // The open tool is a key now (buttons31.css): its words are read in main/a31-key-words.test.ts.
   for (const { t } of APPROVED_COLOURS_30) {
     const parts = t.acs.match(/[\d.]+/gu)?.map(Number);
     if (parts?.length !== 4) throw new Error('Invalid authored selected tint');

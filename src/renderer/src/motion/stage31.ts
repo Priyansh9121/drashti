@@ -5,7 +5,7 @@ import { showpiece31 } from './showpiece31';
 
 /*
  * Stage the focus (alpha.31, the sixth of the owner's nine rules, 23 Dec): while a dialog, a menu or a dragged card has
- * the hand, what is round it steps back. LIVE, Next, Back, Oops, Black out, Clear all and what warns the operator never
+ * the hand, what is round it steps back. LIVE, Next, Back, Oops, Black-out, Clear all and what warns the operator never
  * do: the dim has a hole there. It is paint alone: a dialog still takes every press outside it, and a menu's or a
  * drag's dim takes none.
  */

@@ -10,7 +10,7 @@ import { groundsUnder31, hex31 } from './work-light31';
  * Pulse to confirm (alpha.31, the first of the owner's nine rules, 23 Dec): one ring goes out from the button that was
  * pressed, in the button's own colour, once what it was pressed for is done: saved, copied, added, made, brought back.
  * Never as it is pressed, never when the work was refused, and never from what changes the screens: Next has a ring of
- * its own (NextBack.tsx), and Back, Oops, Black out and Clear all answer on the screens.
+ * its own (NextBack.tsx), and Back, Oops, Black-out and Clear all answer on the screens.
  *
  * It is one inert layer over the window, so no list, dialog or panel cuts it off, and it is gone in under half a second.
  */

@@ -546,6 +546,12 @@ export const FRAME_DROPS: readonly string[] = [
   'data-console-work30',
   'data-console-magnetic-face30',
   'data-console-band31',
+  'data-skeleton-cloud31',
+  'data-skeleton-wipe31',
+  'data-skeleton-face31',
+  'data-work-light31',
+  'data-opens-window',
+  'data-fold-chevron',
   'data-variant',
 ];
 
