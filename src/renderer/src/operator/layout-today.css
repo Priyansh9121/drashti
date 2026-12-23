@@ -200,6 +200,8 @@
   border-top-left-radius: inherit;
   border-bottom-left-radius: inherit;
   mask-image: linear-gradient(90deg, var(--melt31));
+  /* Or it begins again in the last part of a pixel: a hairline through the words beside it. */
+  mask-repeat: no-repeat;
   & :is(img, video, canvas):not([data-box] *) {
     object-position: 50% 15%;
   }
