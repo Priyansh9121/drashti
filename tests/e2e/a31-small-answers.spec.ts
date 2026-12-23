@@ -178,15 +178,12 @@ async function start(more: Record<string, string> = {}) {
   return { app, win, errors };
 }
 /**
- * For 0.8 s after the show changes nothing starts to move (engine/show-quiet.ts), and the window's first copy of the show
- * counts as a change: a fast computer had the first press within it. By the window's own clock, which has none until then.
+ * For 0.8 s after the show changes nothing starts to move (engine/show-quiet.ts). By the window's own clock, which says
+ * Infinity until the first change: the window's first copy of a show with nothing up in it is none.
  */
 const quietOver = (win: Page) =>
   expect
-    .poll(async () => {
-      const since = (await owner(win)).sinceShow ?? 0;
-      return Number.isFinite(since) ? since : 0;
-    }, 'the show has not changed for 0.8 s')
+    .poll(async () => (await owner(win)).sinceShow ?? 0, 'the show has not changed for 0.8 s')
     .toBeGreaterThan(800);
 const motion = (win: Page) => expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
 

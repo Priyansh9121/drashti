@@ -46,8 +46,15 @@ export class OperatorToolWindows {
     },
   ) {}
 
-  /** Open, or bring forward; another one while it is open waits for it, so nothing written there is lost. */
-  open(kind: ToolWindowKind, edit: string | null = null): { ok: true } | { ok: false; message: string } {
+  /**
+   * Open, or bring forward; another one while it is open waits for it, so nothing written there is lost. `byKeyboard`:
+   * Picture in Picture's page is told so, and puts the keyboard on the chosen kind (alpha.31).
+   */
+  open(
+    kind: ToolWindowKind,
+    edit: string | null = null,
+    byKeyboard = false,
+  ): { ok: true } | { ok: false; message: string } {
     const existing = this.windows.get(kind);
     if (pageAlive(existing)) {
       if (existing.isMinimized()) existing.restore();
@@ -94,11 +101,12 @@ export class OperatorToolWindows {
       else if (key === 'redo') win.webContents.redo();
     });
     const page = toolWindowPage(kind);
-    // Picture in Picture's page is its own, told only the kind last put in, if any (it opens on it). Messages and
-    // Timers share the Tools page, told which and, editing one, which.
+    // Picture in Picture's page is its own, told only the kind last put in, if any (it opens on it), and whether the
+    // keyboard asked for it. Messages and Timers share the Tools page, told which and, editing one, which.
     const last = kind === 'pip' ? (this.deps.pipLast?.() ?? null) : null;
     if (page === 'tools') void loadPage(win, page, edit === null ? { tool: kind } : { tool: kind, edit });
-    else if (last !== null) void loadPage(win, page, { last });
+    else if (last !== null || byKeyboard)
+      void loadPage(win, page, { ...(last !== null && { last }), ...(byKeyboard && { by: 'keyboard' }) });
     else void loadPage(win, page);
     return { ok: true };
   }

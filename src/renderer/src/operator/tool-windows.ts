@@ -1,6 +1,7 @@
 import { pushRemoval } from '../library/undo';
 import { usePractice } from '../practice/practice-store';
 import { useNotice } from './actions';
+import { isKeyboardFocused } from './focus-origin';
 
 /**
  * Messages and Timers are on the side, as Lower Thirds is (alpha.28, P11): only New message and Edit (New timer and
@@ -24,11 +25,12 @@ export async function openToolEditor(kind: 'messages' | 'timers', edit: string |
 
 /**
  * Picture in Picture's own window (alpha.28 P8, pip-open.ts), or brought forward: it writes nothing, so it is opened
- * with edit null, as a new message's or timer's is.
+ * with edit null, as a new message's or timer's is. By the keyboard (what has it here, it has by the keyboard): said so,
+ * and the window puts it on the chosen kind; by the mouse, nothing there takes it (pip/PipWindow.tsx).
  */
 export function openToolWindow(kind: 'pip'): void {
   void window.drashti.tools
-    .open(kind, null)
+    .open(kind, null, isKeyboardFocused(document.activeElement))
     .then((result) => {
       if (!result.ok) useNotice.setState({ text: result.message });
     })

@@ -115,7 +115,8 @@ function TemplateRow({
           {problem}
         </p>
       )}
-      <div data-tool-use31="" className="flex flex-wrap gap-1">
+      {/* Take off goes as it is pressed: a double click's second lands on the line itself, and marks no words from there. */}
+      <div data-tool-use31="" className="flex flex-wrap gap-1 select-none">
         {/* Show controls (alpha.24): what the hall sees changes at once. They stay where they are as LIVE over the tool
             takes or gives back room (tool-accordion.ts holdOpenTool31); only a problem's words over them move them. */}
         <Button variant="secondary" size="sm" instant onClick={show}>
