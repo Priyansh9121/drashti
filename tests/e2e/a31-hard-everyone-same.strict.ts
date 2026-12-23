@@ -32,11 +32,12 @@ const STYLES = [
   ...['box', 'band', 'pill', 'ribbon', 'outline', 'glass'],
   ...['split', 'accent', 'underline', 'slant', 'stacked', 'words'],
 ];
+/** Each way in, and two moments on it: ordinary words are at rest after 250, 650, 1050 and 1800 ms. */
 const COMES_IN = {
-  whole: 'fade-steady',
-  'by line': 'line-rise-band-fade-quick',
-  'by word': 'word-fade-band-fade-quick',
-  'by letter': 'letter-type-band-fade-quick',
+  whole: { animation: 'fade-steady', early: 100, late: 190 },
+  'by line': { animation: 'line-rise-band-fade-quick', early: 260, late: 490 },
+  'by word': { animation: 'word-fade-band-fade-quick', early: 420, late: 790 },
+  'by letter': { animation: 'letter-type-band-fade-quick', early: 720, late: 1350 },
 };
 const FULL =
   'Placeholder words for one long line that fills its band to the very last letter and then goes on under itself';
@@ -118,8 +119,17 @@ const frames = (): Promise<void> =>
     () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
 
+/** That more than a few of its pixels are bright: white words are there. */
+function lit(picture: Buffer): boolean {
+  const { rgba } = decodePng(picture);
+  let bright = 0;
+  for (let i = 0; i < rgba.length; i += 4)
+    if (Math.min(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0) > 200) bright++;
+  return bright > 500;
+}
+
 /** What stands there now: kept, and set beside what stood there before. */
-async function look(key: string, selector: string, rest: boolean): Promise<void> {
+async function look(key: string, selector: string, rest: boolean): Promise<Buffer> {
   await frames();
   const now = await lettersIn(selector);
   seen[key] = now;
@@ -130,11 +140,13 @@ async function look(key: string, selector: string, rest: boolean): Promise<void>
   const picture = await hall.screenshot();
   const file = `${key.replace(/[^\w-]+/gu, '-')}.png`;
   writeFileSync(join(OUT, file), picture);
-  if (!BEFORE) return;
+  // Two black pictures are the same, and say nothing.
+  if (rest && !lit(picture)) faults.push(`${key}: nothing is seen in the picture`);
+  if (!BEFORE) return picture;
   const was = before[key];
   if (!was) {
     faults.push(`${key}: was not looked at before`);
-    return;
+    return picture;
   }
   let far = 0;
   was.forEach((line, i) => {
@@ -144,12 +156,13 @@ async function look(key: string, selector: string, rest: boolean): Promise<void>
     });
   });
   if (far > 0.5) faults.push(`${key}: a letter stands ${far.toFixed(1)} px from where it stood`);
-  if (!existsSync(join(BEFORE, file))) return;
+  if (!existsSync(join(BEFORE, file))) return picture;
   const [a, b] = [decodePng(readFileSync(join(BEFORE, file))), decodePng(picture)];
   let other = a.width === b.width && a.height === b.height ? 0 : Infinity;
   for (let i = 0; i < a.rgba.length && other !== Infinity; i += 4)
     if ([0, 1, 2].some((k) => Math.abs((a.rgba[i + k] ?? 0) - (b.rgba[i + k] ?? 0)) > 24)) other++;
   if (other > 40) faults.push(`${key}: ${String(other)} pixels of the picture are not as they were`);
+  return picture;
 }
 
 let n = 0;
@@ -174,7 +187,9 @@ async function take(style: string, animation: string, align: string, lines: stri
     },
   } as never);
   await expect(hall.locator(`${HALL} [data-lt-line]`).first()).toBeAttached({ timeout: 10_000 });
-  return (await engineState(win)).lowerThird?.shownAt ?? 0;
+  const shownAt = (await engineState(win)).layers.lowerThird?.shownAt;
+  if (!shownAt) throw new Error('No lower third is on the screen.');
+  return shownAt;
 }
 
 /** The longest beginning of FULL that stands on one line in this style. */
@@ -199,21 +214,26 @@ test('every older lower third stands where it stood, whole and by line, word and
   test.setTimeout(1_200_000);
   for (const [i, style] of STYLES.entries()) {
     const full = (texts[style] ??= await filling(style));
-    for (const [j, [how, animation]] of Object.entries(COMES_IN).entries())
+    for (const [j, [how, { animation, early, late }]] of Object.entries(COMES_IN).entries())
       for (const [what, lines] of [
         ['ordinary words', ['Placeholder Name', 'Placeholder words for a role in the sabha', '']],
         ['a full line', [full, 'Placeholder words', '']],
       ] as const) {
         const align = ['left', 'centre', 'right'][(i + j) % 3] ?? 'left';
         const at = await take(style, animation, align, [...lines]);
+        const pictures: Buffer[] = [];
         for (const [when, ms] of [
-          ['at 200 ms', 200],
-          ['at 450 ms', 450],
+          ['early', early],
+          ['late', late],
           ['at rest', 20_000],
         ] as const) {
           await holdClock(app, at + ms);
-          await look(`${style}, ${how}, ${what}, ${align}, ${when}`, LINES, ms === 20_000);
+          pictures.push(await look(`${style}, ${how}, ${what}, ${align}, ${when}`, LINES, ms === 20_000));
         }
+        // Three moments, three pictures: else the clock stood somewhere else.
+        const [first, second, third] = pictures;
+        if (!first || !second || !third || first.equals(second) || second.equals(third))
+          faults.push(`${style}, ${how}, ${what}: two of its moments look alike: it was not seen coming in`);
       }
   }
   await holdClock(app, null);
@@ -257,7 +277,7 @@ test('the words over a timer stand where they stood, full screen and in a corner
         await letTimePass(win, 2500, 'its picture is there');
         // From when it went up, not from its start: steam and clouds go by that, and the time between the two is not
         // the same twice.
-        const shown = (await engineState(win)).timer?.shownAt;
+        const shown = (await engineState(win)).layers.timer?.shownAt;
         if (!shown) throw new Error('No timer is on the screen.');
         await holdClock(app, shown + 10_500);
         await look(`timer in ${digits}, ${place}, ${label.length > 25 ? 'many' : 'few'} words`, words, true);
