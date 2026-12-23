@@ -42,6 +42,11 @@ html[data-console-motion30='on']
 [data-console-magnetic-surface30] {
   z-index: 0;
 }
+/* A key drawn aside has a band of light in its own face (styles/buttons31.css, 12). The older one would cross with it and
+   stay behind in the key's own place, cut at an edge that is no longer there. */
+[data-console-magnetic-active30] > [data-console-shine30] {
+  visibility: hidden;
+}
 /* A light that runs along the edge of the card pointed at (alpha.31): a disc under a frame two pixels wide, so that only
    its place changes as the mouse moves. It is there while the mouse is on the card, and no longer. */
 [data-card-edged31] {

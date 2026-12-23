@@ -23,12 +23,24 @@ export interface Look31 {
   readonly words: string;
   readonly round: number;
 }
+/**
+ * What wears a control's face while the control itself has none: drawn aside or leaning with the pointer, going with its
+ * new words, or at work (console-pointer-bindings30.ts, card-tilt31.ts, answers31.ts, ui/ConsoleButtonPaint30.tsx).
+ */
+const WORN31 = [
+  ':scope > [data-console-magnetic-face30]',
+  ':scope > [data-tilt-sheet31]',
+  ':scope > [data-answer-face31]',
+  ':scope[data-console-work-face-owner30] > [data-console-work-face30]',
+].join(', ');
 export function lookOf31(control: Element): Look31 {
   const style = getComputedStyle(control);
+  const worn = control.querySelector(WORN31);
+  const paint = worn ? getComputedStyle(worn) : style;
   return {
-    face: style.backgroundImage,
-    ground: style.backgroundColor,
-    edge: style.borderTopColor,
+    face: paint.backgroundImage,
+    ground: paint.backgroundColor,
+    edge: paint.borderTopColor,
     words: style.color,
     round: parseFloat(style.borderTopLeftRadius) || 0,
   };

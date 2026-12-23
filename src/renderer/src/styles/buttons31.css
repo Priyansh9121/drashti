@@ -623,7 +623,8 @@
   }
 }
 
-/* A button's own words and icon under the finger: asked of the button (--a30-hand, ui/console-button-motion30.css). */
+/* A button's own words and icon under the finger: asked of the button (--a30-hand, ui/console-button-motion30.css). What
+   is paint of its face or of its edge stays with the button's own box, or it would shrink off its edge. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   @container style(--a30-hand: yes) {
     html[data-arrangement='console'] body:is(.operator, .editor, [data-console-private30]):not(#k3) {
@@ -639,6 +640,10 @@
           [data-console-ring30],
           [data-console-work-face30],
           [data-console-magnetic-face30],
+          [data-console-pointer-light-paint30],
+          [data-card-edge31],
+          [data-console-band31],
+          [data-answer-face31],
           [data-console-choice-pill],
           [data-a11y-picture],
           [data-a11y-picture] *
@@ -657,6 +662,10 @@
           [data-console-ring30],
           [data-console-work-face30],
           [data-console-magnetic-face30],
+          [data-console-pointer-light-paint30],
+          [data-card-edge31],
+          [data-console-band31],
+          [data-answer-face31],
           [data-console-choice-pill],
           [data-a11y-picture],
           [data-a11y-picture] *

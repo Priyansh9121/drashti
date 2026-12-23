@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contrastRatio } from '../../../shared/contrast';
-import { pressStands31, type Pressed31 } from './press31';
+import { lookOf31, pressStands31, type Pressed31 } from './press31';
 import { confirms31, PULSE31, ringColour31 } from './pulse31';
 
 describe('the ring that says the work is done (the owner’s nine rules, 1)', () => {
@@ -47,6 +47,57 @@ describe('the ring that says the work is done (the owner’s nine rules, 1)', ()
     );
     expect(contrastRatio(ring ?? '#fff', '#f6f6fa')).toBeGreaterThan(3);
     expect(ringColour31([[0, 0, 0, 0]], [dark])).toBeNull();
+  });
+});
+
+describe('the colours of what was pressed', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const gold = {
+    backgroundImage: 'linear-gradient(rgb(240, 200, 90), rgb(200, 150, 40))',
+    backgroundColor: 'rgb(214, 170, 60)',
+    borderTopColor: 'rgb(150, 110, 20)',
+  };
+  const bare = {
+    backgroundImage: 'none',
+    backgroundColor: 'rgba(0, 0, 0, 0)',
+    borderTopColor: 'rgba(0, 0, 0, 0)',
+  };
+  const words = { color: 'rgb(30, 20, 0)', borderTopLeftRadius: '9px' };
+  /** A button that says `is` of itself, with one piece of paint in it. */
+  const look = (own: object, is: string[] = [], piece: string | null = null) => {
+    const worn = { ...gold, color: 'rgb(1, 2, 3)', borderTopLeftRadius: '1px' };
+    const button = {
+      querySelector: (list: string) =>
+        list.split(', ').some((one) => {
+          const [, scope = '', part = ''] = /^:scope(\S*) > (\S+)$/u.exec(one) ?? [];
+          return part === piece && (scope === '' || is.includes(scope));
+        })
+          ? 'worn'
+          : null,
+    };
+    vi.stubGlobal('getComputedStyle', (of: unknown) => (of === 'worn' ? worn : { ...own, ...words }));
+    return lookOf31(button as unknown as Element);
+  };
+  const golden = {
+    face: gold.backgroundImage,
+    ground: gold.backgroundColor,
+    edge: gold.borderTopColor,
+    words: words.color,
+    round: 9,
+  };
+
+  it('are its own where it wears its face itself', () => {
+    expect(look(gold)).toEqual(golden);
+  });
+
+  it('are read from the piece that wears its face, drawn aside or leaning with the pointer, or at work', () => {
+    for (const piece of ['[data-console-magnetic-face30]', '[data-tilt-sheet31]', '[data-answer-face31]'])
+      expect(look(bare, [], piece), piece).toEqual(golden);
+    const work = '[data-console-work-face30]';
+    expect(look(bare, ['[data-console-work-face-owner30]'], work)).toEqual(golden);
+    // With no movement the button keeps its own ground, and the piece in it has none (ui/ConsoleButtonPaint30.tsx).
+    expect(look(gold, [], work)).toEqual(golden);
+    expect(look(bare, [], work).ground).toBe(bare.backgroundColor);
   });
 });
 

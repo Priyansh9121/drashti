@@ -1,0 +1,110 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { selectorsOf, windowStyleRules } from './testing/window-style-rules';
+
+/*
+ * Where two of alpha.31's pieces meet on one control (crew/clash.md, 23 Dec): each was right by itself, and together
+ * they drew a thing twice or stopped each other. Read from the sheets; what a window shows is measured in tests/e2e.
+ */
+const RULES = windowStyleRules();
+const saying = (file: string, mark: RegExp, body: RegExp) =>
+  RULES.filter((r) => r.file === file && r.selectors.some((s) => mark.test(s)) && body.test(r.body));
+
+it('one band of light crosses a key drawn toward the pointer: the one in its own face, never the older one too', () => {
+  // The band in the face that is drawn aside.
+  expect(
+    saying(
+      'styles/buttons31.css',
+      /\[data-console-magnetic-face30\]\s*> \[data-console-band31\]$/u,
+      /^display: block;$/u,
+    ),
+  ).toHaveLength(1);
+  // The older one stays in the key's place: it is not seen there, on every key the pointer draws.
+  const older = saying('motion/console-pointer30.css', /\[data-console-shine30\]$/u, /visibility/u);
+  expect(older.map((r) => [r.media, r.selectors, r.body])).toEqual([
+    [[], ['[data-console-magnetic-active30] > [data-console-shine30]'], 'visibility: hidden;'],
+  ]);
+  expect(
+    RULES.filter(
+      (r) => r.selectors.some((s) => s.includes('shine30')) && /visibility: visible/u.test(r.body),
+    ),
+  ).toEqual([]);
+});
+
+it('the window’s name wears its metal on the very words a press moves: on what is round them, they would leave it', () => {
+  const name = RULES.filter(
+    (r) => r.selectors.some((s) => s.includes('[data-header] h1')) && /background-clip: text/u.test(r.body),
+  );
+  expect(name.map((r) => r.selectors.map((s) => s.slice(s.indexOf('[data-header]'))))).toEqual([
+    // A name with nothing in it that moves (Simple Mode's), and the words that do (operator/Header.tsx).
+    ['[data-header] h1:not(:has([data-press31]))', '[data-header] h1 [data-press31]'],
+  ]);
+  const header = readFileSync(join(import.meta.dirname, '../renderer/src/operator/Header.tsx'), 'utf8');
+  expect(header).toMatch(/<h1\b[^>]*>\s*<button\b[\s\S]*?<span data-press31=""[^>]*>\s*Drashti\s*<\/span>/u);
+});
+
+/** Sorts the stronger one first. */
+const stronger = (a: readonly number[], b: readonly number[]) =>
+  (b[0] ?? 0) - (a[0] ?? 0) || (b[1] ?? 0) - (a[1] ?? 0) || (b[2] ?? 0) - (a[2] ?? 0);
+/** How strongly a selector says it, as the browser weighs it: ids, then classes, attributes and states, then elements. */
+function weight(selector: string): [number, number, number] {
+  const sum: [number, number, number] = [0, 0, 0];
+  const add = ([ids = 0, states = 0, names = 0]: readonly number[]) => {
+    sum[0] += ids;
+    sum[1] += states;
+    sum[2] += names;
+  };
+  let rest = selector;
+  // :is(), :not() and :has() weigh what the strongest in them does, :where() nothing.
+  for (let inner = /:(is|not|has|where)\(/u.exec(rest); inner; inner = /:(is|not|has|where)\(/u.exec(rest)) {
+    const from = inner.index + inner[0].length;
+    let to = from;
+    for (let depth = 1; depth > 0; to += 1) depth += rest[to] === '(' ? 1 : rest[to] === ')' ? -1 : 0;
+    const within = selectorsOf(rest.slice(from, to - 1)).map(weight);
+    if (inner[1] !== 'where') add(within.sort(stronger)[0] ?? []);
+    rest = `${rest.slice(0, inner.index)}${rest.slice(to)}`;
+  }
+  const states = /\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+/gu;
+  const ids = /#[\w-]+/gu;
+  add([rest.match(ids)?.length ?? 0, rest.match(states)?.length ?? 0, 0]);
+  add([
+    0,
+    0,
+    rest
+      .replace(states, '')
+      .replace(ids, '')
+      .match(/[a-z][\w-]*/gu)?.length ?? 0,
+  ]);
+  return sum;
+}
+it('a switch’s knob widens under the finger in its own time: no rule that holds it still is as strong as that one', () => {
+  expect(weight("html[data-a='on'] body:is(.b, .c):not(#d) > :where(.e):hover span")).toEqual([1, 3, 3]);
+  const knob = /\[data-toggle-track\]\s*> span$/u;
+  const [wide] = saying('ui/smooth31.css', knob, /scale: var\(--a31-knob-pressed\) 1;/u);
+  expect(wide?.body).toMatch(/transition: scale [^;]+ !important;/u);
+  const own = weight(wide?.selectors[0] ?? '');
+  const still = RULES.filter((r) => /transition: none !important;/u.test(r.body)).flatMap((r) =>
+    r.selectors.filter((s) => knob.test(s)),
+  );
+  // The console's own and the older operator movement's (motion/operator-motion.css).
+  expect(still.length).toBeGreaterThan(1);
+  for (const selector of still) expect(stronger(own, weight(selector)), selector).toBeLessThan(0);
+});
+
+it('what lights a button’s edge or wears its face keeps to the button’s own box under a press, as the words go down', () => {
+  const words = saying('styles/buttons31.css', /\.today-tile\).*> :not\([^>]*$/u, /^trans(?:form|ition): /u);
+  // Under the finger, and on the way back.
+  expect(words).toHaveLength(2);
+  for (const piece of [
+    'data-console-magnetic-face30',
+    'data-console-pointer-light-paint30',
+    'data-console-band31',
+    'data-card-edge31',
+    'data-answer-face31',
+    'data-console-work-face30',
+  ])
+    for (const rule of words)
+      for (const selector of rule.selectors)
+        expect(selector.slice(selector.lastIndexOf('>')), rule.body).toContain(`[${piece}]`);
+});
