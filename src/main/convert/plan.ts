@@ -83,14 +83,23 @@ const ALPHA = /^(yuva|rgba|bgra|argb|abgr|gbrap|ya8|ya16|rgb32|bgr32)/u;
 export const hasAlpha = (info: MediaInfo): boolean => (info.video ? ALPHA.test(info.video.pixFmt) : false);
 
 /** What `ffmpeg -i <file>` says about it (its message on stderr). */
+/**
+ * FFmpeg's own lines about a file's streams, two spaces in. A title or a comment is printed further in, whatever it says
+ * (alpha.31, x5: one that says "Stream #0:0: Video: …" was taken for the stream itself). All the same, whoever made the
+ * file chose some of these words: only a number within limits, or a name from a list of ours, ever goes from them into
+ * FFmpeg's arguments.
+ */
+export const streamLines = (text: string): string[] =>
+  text.split(/\r?\n/u).filter((line) => /^ {2}Stream (?:group )?#/u.test(line));
+
 export function parseFfmpegInfo(text: string): MediaInfo {
   // "Input #0, matroska,webm, from '/path/clip.mkv':" (the first ", from '" ends the name; the path may hold one).
   const container = /^Input #\d+, (.+?), from '/mu.exec(text)?.[1] ?? null;
-  const d = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/u.exec(text);
+  const d = /^ {2}Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/mu.exec(text);
   const durationMs = d ? Math.round(((Number(d[1]) * 60 + Number(d[2])) * 60 + Number(d[3])) * 1000) : null;
   let video: MediaInfo['video'] = null;
   let audio: MediaInfo['audio'] = null;
-  for (const line of text.split(/\r?\n/u)) {
+  for (const line of streamLines(text)) {
     // A HEIC's tiles come as a stream group: it is one picture, the size of the grid.
     const group = /Stream group #\S+ Tile Grid: (\w+)[^,]*, (\w+)(?:\([^)]*\))?, (\d+)x(\d+)/u.exec(line);
     if (group && !video) {
