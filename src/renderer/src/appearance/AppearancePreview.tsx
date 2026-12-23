@@ -13,8 +13,8 @@ import { COMBO_DETAILS, type ComboDetail } from './combo-details';
  * the header, the playlists with the chosen row, the slides with the live one's red border, LIVE above the live
  * picture, and Next in the primary with Back beside it. In the appearance's own colours, whatever the window's
  * is now. Flat colours only (no shadows; no gradients but the decoration's own), and a picture for screen readers
- * (the choice's name says it). Session 42: the header in its colour with the states' panel on it, the band under
- * it, headings in their colour, and the chosen row marked in the second colour. Session 44: the header's and the
+ * (the choice's name says it). Session 42: the header in its colour with the states' panel on it,
+ * headings in their colour, and the chosen row marked in the second colour. Session 44: the header's and the
  * title strips' gradients (decoration, data-decoration), each column and the layer bar in its zone's colours, and
  * a lit and an unlit layer button. alpha.28 UI pass (P6, audit/tools.md AP1): a colour combo's picture draws its one
  * detail too (appearance/combo-details.ts, held equal to styles/looks-combos.css), so the 16 no longer look alike: the

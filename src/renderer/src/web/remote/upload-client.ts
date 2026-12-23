@@ -19,7 +19,7 @@ import {
 export type Answer<T> =
   ({ ok: true } & T) | { ok: false; status: number; message: string; upload?: UploadStatus };
 
-/** How the page talks to Drashti (upload-transport.ts; a stand-in in the tests). */
+/** How the page talks to Drashti (a stand-in in the tests). */
 export interface Transport {
   /** `into`: Add photos (Session 55, Part 8), for the playlist open on Drashti; left out, Added from Phones. */
   begin(

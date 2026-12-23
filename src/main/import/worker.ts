@@ -11,10 +11,11 @@ import { ImportRepo } from '../db/imports';
 import { schemaVersion } from '../db/migrate';
 import { readInfo } from '../convert/read-info';
 import { unsavedWords } from '../library-problem';
+import { fileProblem } from '../plain-errors';
 import { exportKirtanBundle } from './kirtan-bundle';
 import { MediaStore } from './media-store';
 import { OfficeCopies, officeCopiesFile } from './deck/leftovers';
-import { runImport } from './pipeline';
+import { forLog, runImport } from './pipeline';
 import { lockPriority } from './lock-priority';
 import { runRelink } from './relink';
 import type { ExportKirtansMessage, FromWorker, StartMessage, ToWorker } from './protocol';
@@ -238,15 +239,15 @@ async function start(message: StartMessage): Promise<void> {
       ...(recoveredMediaIds.size > 0 ? { recoveredMediaIds: [...recoveredMediaIds] } : {}),
     };
   } catch (error) {
-    const text = error instanceof Error ? error.message : String(error);
+    // What the system or SQLite said is for the log, never for the operator or a phone (alpha.31).
+    const words = unsavedWords(error, message.dbFile) ?? fileProblem(error, 'own');
+    post({ type: 'log', level: 'warn', message: `Import ${message.runId}: ${forLog(error)}` });
     try {
-      if (db) new ImportRepo(db).failRun(message.runId, message.paths, text);
+      if (db) new ImportRepo(db).failRun(message.runId, message.paths, words);
     } catch {
       // The main process marks the run failed when this process stops.
     }
-    const words = unsavedWords(error, message.dbFile);
-    if (words) post({ type: 'log', level: 'warn', message: `Import ${message.runId}: ${text}` });
-    result = { type: 'failed', runId: message.runId, message: words ?? text };
+    result = { type: 'failed', runId: message.runId, message: words };
   } finally {
     stoppers.delete(message.runId);
     db?.close();

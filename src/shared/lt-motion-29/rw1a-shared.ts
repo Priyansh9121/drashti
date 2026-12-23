@@ -2,7 +2,7 @@
  * Shared pieces for the three alpha.29 rework motions built by M29-RW1A (hairline-type, tab-stack, split-stagger).
  * Keyframes come verbatim from the pinned JSON (through rw1's transcribed data); EVERY sample goes through ltSample29.
  */
-import { LT_REWORK_DATA_29_RW1, LT_REWORK_SOURCE_SHA256_29 } from '../lt-rework-data-29-rw1';
+import { LT_REWORK_DATA_29_RW1 } from '../lt-rework-data-29-rw1';
 import type { LtReworkPart29, LtReworkItem29 } from '../lt-rework-types-29-rw1';
 import { reviewedLowerThird, type ReviewedPose, type ReviewedPoseFrame } from '../lower-third-29';
 import {
@@ -13,12 +13,10 @@ import {
   type LtMotionContext29,
   type LtMotionFrame29,
   type LtMotionPhase29,
-  type LtNode29,
   type LtNodeFrame29,
   type LtRect29,
 } from './contract';
 
-export const RW1A_SHA256 = LT_REWORK_SOURCE_SHA256_29;
 export type Rw1aPhase = 'in' | 'out' | 'takeover' | 'loop';
 
 /** Calm (the approved 250 / 180 lengths, the item's own calm rule): max ornament opacity and the calm loop period. */
@@ -228,5 +226,3 @@ export function rw1aFrame(
   }
   return { native: rw1aNative(), nodes: paint(ctx.reduced ? 'landed' : 'loop', t, ctx) };
 }
-
-export type Rw1aNodeScene = (ctx: LtMotionContext29) => readonly LtNode29[];

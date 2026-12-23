@@ -120,12 +120,12 @@ const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, Math.
 /** The longest a page's step may take before it is given up and said. */
 const HAND_MS = 15_000;
 /** A timer that is never shown nor deleted: its look is opened again and again while the others come and go. */
-const STANDING = 'Placeholder tea break';
+export const STANDING = 'Placeholder tea break';
 /**
  * Only what alpha.30 has too (A31_SOAK_PLAIN=1): its timers in letters, as it knows no others. The same evening on both,
  * to see which of the memory is new.
  */
-const PLAIN = process.env['A31_SOAK_PLAIN'] === '1';
+export const PLAIN = process.env['A31_SOAK_PLAIN'] === '1';
 
 /** In a real mandir: what may never be passed, the evening's whole length and longer. */
 const LIMITS = {
@@ -1000,7 +1000,7 @@ async function setUp(
 // ---- the volunteer's hand ------------------------------------------------------------------------------
 
 /** Things a volunteer does in the window while the show goes on. */
-function hands(win: Page): { what: string; act: () => Promise<unknown> }[] {
+export function hands(win: Page): { what: string; act: () => Promise<unknown> }[] {
   /** The mouse over the bar and the columns: the light in the metal follows it. */
   const light = async () => {
     for (const y of [26, 120, 430, 700]) {
@@ -1081,7 +1081,7 @@ export async function cube(win: Page): Promise<void> {
 }
 
 /** A colour spreads from its card: another each time, whichever this build offers. */
-async function colour(app: ElectronApplication, win: Page, n: number): Promise<void> {
+export async function colour(app: ElectronApplication, win: Page, n: number): Promise<void> {
   await chooseMenuItem(app, 'appearance-window');
   const dialog = win.getByTestId('appearance-dialog');
   try {

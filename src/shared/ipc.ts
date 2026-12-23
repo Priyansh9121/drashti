@@ -224,7 +224,7 @@ import type { MidiAsk, MidiResult, MidiSeen, MidiSettings } from './midi';
 import type { SearchResult } from './search';
 import type { RenderErrorReport } from './render-errors';
 import type { StartMarks } from './start-marks';
-import type { TimerFields, TimerResult } from './timers';
+import type { TimerDefinition, TimerFields, TimerResult } from './timers';
 import type { VideoOutResult, VideoOutSettings, VideoOutStatus } from './video-out';
 import type { ZoomProgram } from './zoom';
 import type { AccessListAdd, AccessListResult, AccessListSaved, AccessListView } from './access-list';
@@ -285,6 +285,8 @@ export const IPC = {
     openCalendar: 'tools:open-calendar',
     /** main -> operator: a message changed in its own small window (alpha.28, P11), as it was: Undo is here. */
     messageChanged: 'tools:message-changed',
+    /** main -> operator: a timer deleted in its own small window (alpha.31), as it was: Undo is here. */
+    timerRemoved: 'tools:timer-removed',
     /** The operator window closes the Messages and Timers windows as the practice show begins (they work the hall). */
     close: 'tools:close',
   },
@@ -1041,6 +1043,8 @@ export const IPC = {
     create: 'timers:create',
     update: 'timers:update',
     remove: 'timers:remove',
+    /** A deleted timer put back as it was, by its id (alpha.31: Undo). */
+    restore: 'timers:restore',
     /** Countdown to the start (Session 55, Part 15): the sabha's time, its timer made or changed, and shown. */
     startCountdown: 'timers:start-countdown',
   },
@@ -2165,6 +2169,7 @@ export interface InvokeContract {
   [IPC.timers.create]: { args: [fields: TimerFields]; result: TimerResult };
   [IPC.timers.update]: { args: [timerId: string, fields: TimerFields]; result: TimerResult };
   [IPC.timers.remove]: { args: [timerId: string]; result: TimerResult };
+  [IPC.timers.restore]: { args: [timer: TimerDefinition]; result: TimerResult };
   [IPC.wallpapers.view]: { args: []; result: WallpapersView };
   [IPC.wallpapers.sortFiles]: { args: [paths: string[]]; result: WallpaperFiles };
   [IPC.wallpapers.pickFiles]: { args: []; result: string[] };
@@ -2442,6 +2447,7 @@ export interface InvokeContract {
 export interface EventContract {
   [IPC.tools.openCalendar]: null;
   [IPC.tools.messageChanged]: MessageTemplate;
+  [IPC.tools.timerRemoved]: TimerDefinition;
   [IPC.osc.changed]: OscStatus;
   [IPC.appearance.changed]: AppearanceNow;
   [IPC.appearance.open]: { at: number };
