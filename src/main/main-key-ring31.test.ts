@@ -1,0 +1,39 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
+import { contrastRatio } from '../shared/contrast';
+
+/*
+ * In the live column and in a tool the keyboard's ring lies inside its control. On a main key (Next, Go live) the
+ * window's own ring was the key's own fill, 1.0:1 in most colours: nobody saw where the keyboard was (alpha.31, the
+ * hard tests). There it is the colour of the key's words. tests/e2e/a31-hard-everyone-places.strict.ts, "plain",
+ * reads it from the window.
+ */
+const flat = (file: string) =>
+  readFileSync(join(__dirname, '..', 'renderer', 'src', 'styles', file), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//gu, '')
+    .replace(/\s+/gu, ' ');
+const INSIDE = ":is([data-testid='live-scroll'], .arrangement-tool-body)";
+const MAIN =
+  ":is([data-variant='primary'], [data-variant='live']):focus-visible { outline-color: currentColor; }";
+
+it("draws the keyboard's ring inside a main key in its words' colour, in the Console's look too", () => {
+  expect(flat('app.css')).toContain(`${INSIDE} ${MAIN}`);
+  const look = flat('console-look30.css');
+  const console = "html[data-arrangement='console'][data-window-look='depth'][data-appearance]";
+  const all = look.indexOf(`${console} [data-variant]:focus-visible { outline-color: var(--console-fr); }`);
+  expect(all, 'the ring of every key').toBeGreaterThan(-1);
+  expect(look.indexOf(`${console} ${INSIDE} ${MAIN}`), 'after it, that of a main key').toBeGreaterThan(all);
+});
+
+it("stands 3:1 or more on every part of a main key's fill, in all 55 colours", () => {
+  expect(APPROVED_COLOURS_30).toHaveLength(55);
+  const faint = APPROVED_COLOURS_30.flatMap(({ id, t }) => {
+    const fill = t.acbi === 'none' ? [t.acb] : (t.acbi.match(/#[0-9a-f]{6}/giu) ?? []);
+    expect(fill.length, id).toBeGreaterThan(0);
+    const worst = Math.min(...fill.map((part) => contrastRatio(t.act, part)));
+    return worst < 3 ? [`${id}: ${worst.toFixed(2)}`] : [];
+  });
+  expect(faint).toEqual([]);
+});
