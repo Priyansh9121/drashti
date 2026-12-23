@@ -554,8 +554,8 @@ function layersOf(root: HTMLElement, asked: TransitionKind): Draw {
   if (isAddedTransition(kind)) {
     const layers = {
       in: next,
-      // The slide before lies whole under the next one: the same picture as the two adding up.
-      out: null,
+      // The slide before lies whole under the next one: the same picture as the two adding up. A sheet moves both.
+      out: catalogueFrame(kind, 0.5, size).sheet ? before : null,
       wordsIn: words.in,
       wordsOut: words.out,
       ornamentsIn: lines.in,
@@ -595,7 +595,7 @@ function Words({ lines }: { lines: readonly string[] }) {
     <p key={line} data-reveal-line="">
       {line.split(' ').map((word) => (
         <span key={word} data-reveal-word="" data-rework-word="">
-          {[...word].map((letter, i) => (
+          {Array.from(word).map((letter, i) => (
             <span key={i} data-reveal-grapheme="">
               {letter}
             </span>
@@ -634,6 +634,7 @@ const STILL: Partial<Record<TransitionKind, number>> = {
   'dots-open': 0.46,
   diamond: 0.24,
   'corner-wipe': 0.3,
+  'curved-reveal': 0.28,
   'light-sweep': 0.5,
   'lamp-bloom': 0.32,
   'soft-flare': 0.3,

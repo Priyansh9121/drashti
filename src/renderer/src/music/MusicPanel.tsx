@@ -188,7 +188,7 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
               </div>
             }
           >
-            Make one, bring sounds in, or drop sounds here to start one.
+            Make one, or drop sounds here.
           </EmptyState>
         </AudioDrop>
       ) : (

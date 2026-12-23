@@ -61,6 +61,12 @@ export async function lightOf(page: Page): Promise<FrameLight> {
   return frameLight(out, w, h, 1);
 }
 
+/**
+ * What a flash check starts Drashti with (`launchApp`'s last), so that pure red is read as itself: in the display's own
+ * colours (a Mac's P3) it comes back 73% red, short of the 80% that counts, and no red flash was ever seen there.
+ */
+export const PLAIN_COLOURS = ['--force-color-profile=srgb'];
+
 /** A part of a page's frame (CSS pixels; the whole page left out) as a grid of light: what a ninth is judged on. */
 export async function gridOf(
   page: Page,

@@ -73,6 +73,8 @@ interface Seen {
   moved: string[];
   changedWords: string[];
   frames: number;
+  /** What the watch itself could not read: one that stopped looking would find nothing. */
+  faults: string[];
   exits: Exit[];
   afterOff: AfterOff | null;
   /** How long ago the show had changed at each press of the pointer, down and up (ms). */
@@ -112,6 +114,7 @@ async function watchMotion(
         moved: [],
         changedWords: [],
         frames: 0,
+        faults: [],
         exits: [],
         afterOff: null,
         pressedAt: [],
@@ -131,7 +134,9 @@ async function watchMotion(
         /colou?r|^background$|^fill$|^stroke$|shadow|^outline|^visibility$|^content-visibility$/iu;
       const UNSEEN = '[data-warm-up], [data-chip-warm-up], [data-warm-ui-drawing]';
       const ABOUT = ['offset', 'computedOffset', 'easing', 'composite'];
-      const nameOf = (node: Element) => {
+      const nameOf = (node: Element): string => {
+        const root = node.getRootNode();
+        if (root instanceof ShadowRoot) return `words in ${nameOf(root.host)}`;
         for (const [name, selector] of Object.entries(names)) if (node.matches(selector)) return name;
         const near = node.closest('[data-testid]')?.getAttribute('data-testid') ?? '';
         const marks = [...node.attributes].map((a) => a.name).filter((name) => name.startsWith('data-'));
@@ -146,6 +151,15 @@ async function watchMotion(
       const boxOf = (node: Element) => {
         const b = node.getBoundingClientRect();
         return [b.x, b.y, b.width, b.height];
+      };
+      /** No transform is left on: one in parts of its own size (translateX(100%)) is none that a matrix can say. */
+      const untouched = (transform: string | undefined) => {
+        if (transform === undefined || transform === 'none') return true;
+        try {
+          return new DOMMatrixReadOnly(transform).isIdentity;
+        } catch {
+          return false;
+        }
       };
       const keep = (animation: Animation, by: Played['by']) => {
         if (known.has(animation)) return;
@@ -186,11 +200,7 @@ async function watchMotion(
           touchesShow:
             target.closest('[data-show-control], [data-a11y-picture]') !== null ||
             target.querySelector('[data-show-control], [data-a11y-picture]') !== null,
-          rest:
-            (transform === undefined ||
-              transform === 'none' ||
-              new DOMMatrixReadOnly(transform).isIdentity) &&
-            (opacity === undefined || Number(opacity) === 1),
+          rest: untouched(transform) && (opacity === undefined || Number(opacity) === 1),
           sinceShow: sinceShow(),
           end: 'running',
         };
@@ -277,8 +287,7 @@ async function watchMotion(
       });
       left.observe(document.body, { childList: true });
       let frame = 0;
-      const tick = () => {
-        seen.frames++;
+      const look = () => {
         for (const animation of document.getAnimations())
           if (animation instanceof CSSAnimation || animation instanceof CSSTransition) keep(animation, 'css');
         for (const { node, name, box } of targets) {
@@ -287,7 +296,15 @@ async function watchMotion(
           if (now.some((v, i) => Math.abs(v - (box[i] ?? 0)) > 0.01) && !seen.moved.includes(name))
             seen.moved.push(name);
         }
+      };
+      const tick = () => {
         frame = requestAnimationFrame(tick);
+        seen.frames++;
+        try {
+          look();
+        } catch (error) {
+          seen.faults.push(String(error));
+        }
       };
       frame = requestAnimationFrame(tick);
       w.consoleKeeps = {
@@ -359,6 +376,20 @@ async function changeShow(win: Page, page: Page): Promise<void> {
   });
   expect(changed, 'the show changed').toBe(true);
   await expect.poll(() => sinceShow(page), 'and the window knows').toBeLessThan(QUIET_MS);
+}
+
+/**
+ * Something on the screens, as in a sabha, or nothing. The movements of these cases play in both; what plays only while
+ * nothing is live (rows one by one, words that unfold, a page out of its button) would hide one too many.
+ */
+async function onScreen(win: Page, live: boolean): Promise<void> {
+  const done = await win.evaluate(async (live) => {
+    const { engine } = (globalThis as PageGlobals).drashti;
+    const message = { id: 'placeholder-keeps', text: 'Placeholder message' };
+    return (await engine.dispatch(live ? { type: 'showMessage', message } : { type: 'clearAll' })).ok;
+  }, live);
+  expect(done, live ? 'a message goes up' : 'the screens are cleared').toBe(true);
+  await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', live ? 'true' : 'false');
 }
 
 /** What was seen, once every movement that ends has ended and two more frames are drawn. */
@@ -743,10 +774,13 @@ const CASES: KeepCase[] = [
   },
   {
     name: 'M1-07, a menu left by the pointer goes as paint alone, and Escape leaves nothing',
+    // alpha.31: it folds back into what it came out of, its ground and its line cut alike, and its words fade in it.
     parts: { exit: '[data-console-choice-exit]' },
     plays: [
-      { on: 'exit', properties: ['opacity'], ms: 120 },
-      { on: 'exit', properties: ['transform'], ms: 120 },
+      { on: 'exit', properties: ['clipPath'], ms: 130 },
+      { on: 'exit', properties: ['clipPath'], ms: 130 },
+      { on: 'exit', properties: ['opacity'], ms: 130 },
+      { on: 'words in exit', properties: ['opacity'], ms: 90 },
     ],
     arm: async (win) => {
       await openLibrary(win);
@@ -784,6 +818,7 @@ const CASES: KeepCase[] = [
 /** Holds in every run: nothing pressed, no word and no show control moved, and nothing of the show was animated. */
 function keptStill(seen: Seen, run: string) {
   expect(seen.frames, `${run}: frames were drawn`).toBeGreaterThan(1);
+  expect(seen.faults, `${run}: and all of them were read`).toEqual([]);
   expect(seen.moved, `${run}: targets and show controls keep their boxes`).toEqual([]);
   expect(seen.changedWords, `${run}: and their words`).toEqual([]);
   expect(
@@ -816,6 +851,7 @@ for (const c of CASES)
     try {
       await c.setup?.(app, win);
       const page = (await c.page?.(app, win)) ?? win;
+      await onScreen(win, true);
       const apply = async (run: MotionRun) => {
         await applyRun(win, run);
         if (page !== win) {
@@ -902,6 +938,29 @@ for (const c of CASES)
 
       // Off half-way, for what a script plays (a pressed face is the pointer's own and ends as it is let go).
       const byScript = c.plays.length > 0 && !c.plays.some((p) => p.ms === PRESS_MS);
+
+      // With nothing live, what is pressed grows out of its button, its rows come one by one and its words unfold, each
+      // with a test of its own (motion/showpiece31.ts); alpha.29's movement plays beside none of it either.
+      if (c.alone) {
+        await onScreen(win, false);
+        const free = await c.arm(page);
+        await atRest(page);
+        await quietOver(page);
+        await watchMotion(page, free, names);
+        await c.press(page, true);
+        await c.settled(page);
+        await watchedFor(page, HALF_A_SECOND);
+        const seen = await seenMotion(page);
+        keptStill(seen, 'with nothing live');
+        expect(seen.played.length, 'with nothing live it moves').toBeGreaterThan(0);
+        expect(
+          seen.played.filter((p) => p.on === 'operator paint'),
+          'with nothing live: alpha.29’s movement does not play beside it',
+        ).toEqual([]);
+        await c.reset?.(page);
+        await onScreen(win, true);
+      }
+
       const cut = byScript ? Object.values(c.parts).at(-1) : undefined;
       if (cut === undefined) return;
       const held = await c.arm(page);

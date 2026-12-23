@@ -51,7 +51,8 @@ export const saidOfThis31 = (place: Element, holds: Element | null): boolean =>
 const nameOf = (button: Element) => `${button.getAttribute('aria-label') ?? ''} ${button.textContent}`;
 /** A button that empties a search box: its ✕, Clear, Clear the search, Show all, or one that closes it. */
 const CLEARS = /\b(?:clear|close|show all|reset)\b/iu;
-const SEARCHES = "input[type='search'], [role='search'] input, input[data-search31]";
+/** Every search box: one of its kind, one in a search, or one that says so. */
+export const SEARCHES31 = "input[type='search'], [role='search'] input, input[data-search31]";
 
 export function installAnswers31(doc: Document): () => void {
   const win = doc.defaultView ?? window;
@@ -173,13 +174,13 @@ export function installAnswers31(doc: Document): () => void {
     if (!answering31(doc)) return;
     const target = event.target instanceof win.Element ? event.target : null;
     // A search box's own ✕, drawn by the browser.
-    if (target?.matches(SEARCHES)) mayEmpty([target]);
+    if (target?.matches(SEARCHES31)) mayEmpty([target]);
     const button = target?.closest('button');
     if (!button || button.closest('[data-show-control]')) return;
     if (button.matches(ASKS)) {
       const place = refusingPlace31(button);
       if (place && !watching) refusalOf(place);
-    } else if (CLEARS.test(nameOf(button))) mayEmpty(doc.querySelectorAll(SEARCHES));
+    } else if (CLEARS.test(nameOf(button))) mayEmpty(doc.querySelectorAll(SEARCHES31));
   };
   /** The browser's own check of a form refused it. */
   const invalid = (event: Event) => {

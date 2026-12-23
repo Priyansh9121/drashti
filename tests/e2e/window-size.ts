@@ -8,6 +8,52 @@ import { expect } from '@playwright/test';
 export const CI_WINDOW = { width: 1024, height: 645 } as const;
 
 /**
+ * This run's screen scale (alpha.31, windowscheck finding 3): DRASHTI_E2E_DPR=1.25 or 1.5 draws every window as Windows
+ * does at 125 or 150 %, on any computer (launchApp's --force-device-scale-factor); '' as the computer's own screen.
+ */
+export const E2E_DPR = process.env['DRASHTI_E2E_DPR'] ?? '';
+
+/**
+ * A window at `size` with its own pixels to a CSS pixel kept. Playwright's setViewportSize lays the page out at one pixel
+ * to a pixel, so at DRASHTI_E2E_DPR nothing calls it: launchApp gives each page this in its place. The window's content
+ * is made that size, its least set aside, and the page must be drawn at the run's scale. What the page then has is given:
+ * a pixel off where the scale does not divide it, and less where the display has no room, said in the output.
+ */
+export async function sizeAtScale(
+  app: ElectronApplication,
+  page: Page,
+  size: { width: number; height: number },
+): Promise<{ width: number; height: number }> {
+  const native = await app.browserWindow(page);
+  const given = await native.evaluate((w, want) => {
+    w.setMinimumSize(200, 200);
+    w.setContentSize(want.width, want.height);
+    const [width = 0, height = 0] = w.getContentSize();
+    return { width, height };
+  }, size);
+  const read = () => page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio }));
+  await expect
+    .poll(
+      async () => {
+        const now = await read();
+        return (
+          now.dpr === Number(E2E_DPR) &&
+          Math.abs(now.width - given.width) <= 1 &&
+          Math.abs(now.height - given.height) <= 1
+        );
+      },
+      `the page at ${E2E_DPR} pixels to a pixel, ${String(given.width)} × ${String(given.height)}`,
+    )
+    .toBe(true);
+  const now = await read();
+  if (Math.abs(now.width - size.width) > 1 || Math.abs(now.height - size.height) > 1)
+    console.log(
+      `AT_SCALE ${E2E_DPR}: asked ${String(size.width)} × ${String(size.height)}, the display gave ${String(now.width)} × ${String(now.height)}`,
+    );
+  return { width: now.width, height: now.height };
+}
+
+/**
  * The operator window at `size` (CSS pixels): its content made that size where the display has room for it, and
  * its page laid out at exactly that size either way, as on CI. Waits until the page has taken the size, and (alpha.28)
  * until the operator's columns are laid out for it: they take the width from the window's resize event, which a slow
@@ -20,6 +66,10 @@ export async function sizeOperatorWindow(
   win: Page,
   size: { width: number; height: number },
 ): Promise<void> {
+  if (E2E_DPR !== '') {
+    await columnsLaidOutFor(win, (await sizeAtScale(app, win, size)).width);
+    return;
+  }
   await app.evaluate(({ BrowserWindow }, want) => {
     const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
     w?.setContentSize(want.width, want.height);

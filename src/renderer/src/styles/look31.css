@@ -485,8 +485,9 @@
       box-shadow: inset 0 0 0 2px var(--console-quiet-s1);
       opacity: 0.7;
     }
+    /* On the screens now, whatever it is: LIVE's red. The colour's accent is Next's too in all but one of the 55. */
     & .on-screen-dot-up {
-      background: var(--console-ac);
+      background: var(--console-live);
       box-shadow: none;
       opacity: 1;
     }

@@ -7,7 +7,7 @@
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) body:not(#k3) {
     --sh-across: linear-gradient(90deg, var(--console-ems));
-    --sh-down: linear-gradient(180deg, var(--console-ems));
+    --sh-down: linear-gradient(180deg, var(--console-ems-down));
 
     /* 1. The trim: 2 px across, 1 px down. */
     & [data-header] {
@@ -128,6 +128,11 @@
     /* The levels in the colour's own metal, in Simple Mode as in Pro. */
     & .live-level:not([data-muted='true'] *) {
       --live-level-fill: var(--console-sl, var(--color-primary));
+    }
+    /* A switch that is on: in a colour whose main button is as good as the track of one that is off, a paint of its own. */
+    & [aria-checked='true'] > [data-toggle-track] {
+      border-color: var(--console-tgf, var(--color-primary-hi));
+      background-color: var(--console-tg, var(--color-primary));
     }
 
     /* 5. Up next, a plate of the same glass, its picture in a metal frame. */

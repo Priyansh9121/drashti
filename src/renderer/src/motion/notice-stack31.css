@@ -1,0 +1,163 @@
+/*
+ * Notices lie as a stack of cards while two or more stand at once (alpha.31; motion/notice-stack31.ts gives each one
+ * behind the front one its number, --nth31). Folded, all of them have one cell of a grid, as high as the front card, and
+ * those behind are drawn up and a little smaller. Open, each has a row of its own, the front one where it was.
+ *
+ * Whether they are open is a number (--open31), so that it can wait: a hand on its way past does not open them, nor does
+ * one that slips off fold them. --home31 says a moment before they fold that the cards go home. All paint moves by
+ * `translate`, `scale` and `transform`; nothing here moves where the script does not say `data-moves31`, nor by a key.
+ */
+@property --open31 {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --home31 {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+[data-stack31] {
+  --wide31: min(24rem, 100%);
+  display: grid;
+  /* As wide as the place, never as its longest line. */
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  justify-items: end;
+  isolation: isolate;
+  transition:
+    --home31 0s 240ms,
+    --open31 0s 360ms;
+
+  &:hover,
+  [data-testid='notice-place']:hover > & {
+    --open31: 1;
+    --home31: 0;
+    transition: --open31 0s 120ms;
+  }
+  /* The keyboard's, and "2 more" pressed: at once. */
+  &:has(:is([data-stand31], [data-more31], [data-stack-pill31]) :focus) {
+    --open31: 1;
+    --home31: 0;
+    transition: none;
+  }
+
+  & :is([data-stand31], [data-more31]) {
+    position: relative;
+    z-index: calc(9 - var(--nth31, 0));
+    order: calc(0 - var(--nth31, 0));
+  }
+  & [data-stand31] {
+    --deep31: min(var(--nth31, 0), 2);
+    width: var(--wide31);
+    max-width: none;
+  }
+  /* One card lies over another: the ground it had over the window, now whole. */
+  & [data-stand31]:not([data-testid='stream-completion30']) {
+    background-color: color-mix(in srgb, var(--color-panel-3) 75%, var(--color-panel));
+  }
+  /* The imports that are not drawn, and Dismiss all: over all of them, once they are open. */
+  & [data-more31] {
+    --nth31: 9;
+  }
+  & > [data-testid='status-cards'] {
+    order: 1;
+  }
+
+  @container style(--open31: 0) {
+    /* Above the front card is room for the edges, "2 more" and what of it can be pressed. */
+    & :is([data-stand31], [data-more31], [data-stack-pill31]) {
+      grid-area: 1 / 1;
+      margin-top: 28px;
+    }
+    & [data-stand31='front'] {
+      box-shadow: 0 -1px 5px rgb(0 0 0 / 24%);
+    }
+    /* Two show an edge. All of them are there for the keyboard, which opens the stack, and for reading out. */
+    & :is([data-stand31='behind'], [data-more31])[data-notice-card] {
+      contain: size layout;
+      overflow: clip;
+      transform-origin: 50% 0;
+      translate: 0 calc(-8px * var(--deep31, 2));
+      scale: calc(1 - 0.05 * var(--deep31, 2));
+      opacity: calc(3 - var(--nth31, 0));
+      border-color: var(--color-line-strong);
+      border-left-color: var(--color-accent);
+      pointer-events: none;
+      & > * {
+        opacity: 0;
+      }
+      & * {
+        pointer-events: none !important;
+      }
+    }
+  }
+  @container style(--open31: 1) {
+    & [data-stack-pill31] {
+      order: -10;
+      opacity: 0;
+      & > button {
+        pointer-events: none;
+      }
+    }
+  }
+}
+/* Where the notices float over the window's foot, their own cards are what is pointed at. */
+[data-stack31]:not([data-testid='notice-place'] > *) [data-stand31] {
+  pointer-events: auto;
+}
+
+/* "2 more": a tab on the edges it speaks of. It has no height in the grid. */
+[data-stack-pill31] {
+  display: none;
+  position: relative;
+  z-index: 10;
+  align-self: start;
+  width: var(--wide31);
+  height: 0;
+  [data-stack31] > & {
+    display: block;
+  }
+  & > button {
+    position: absolute;
+    bottom: 2px;
+    left: 12px;
+  }
+  &[data-targets31] > button {
+    --compact-y-cap30: 4px;
+  }
+}
+
+/*
+ * A newer one comes, or the front one goes: each card takes one step. Open, they spread from the front card, and before
+ * they fold they go back to where they will lie. --way31 is how far that is, as the script measured it.
+ */
+body:not([data-by-key]) [data-moves31] [data-stand31] {
+  --away31: translateY(var(--way31, calc(39px * var(--nth31, 0))));
+  transform-origin: 50% 0;
+  transition:
+    translate var(--a30-move) var(--a30-out),
+    scale var(--a30-move) var(--a30-out);
+  @container style(--open31: 1) {
+    animation: fan31 var(--a30-move) var(--a30-out);
+    transition:
+      translate var(--a30-move) var(--a30-out),
+      scale var(--a30-move) var(--a30-out),
+      transform var(--a30-move) var(--a30-out);
+  }
+  @container style(--open31: 1) and style(--home31: 1) {
+    translate: 0 calc(-8px * var(--deep31));
+    scale: calc(1 - 0.05 * var(--deep31));
+    transform: var(--away31);
+    transition:
+      translate 120ms var(--a30-out),
+      scale 120ms var(--a30-out),
+      transform 120ms var(--a30-out);
+  }
+}
+@keyframes fan31 {
+  from {
+    transform: var(--away31);
+  }
+}

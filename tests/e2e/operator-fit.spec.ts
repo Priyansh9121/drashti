@@ -19,6 +19,7 @@ import type { MayEndInEllipsis } from './fit';
 import { fitFaults } from './fit';
 import { helpOn } from './help';
 import { inLayout, inLayoutTitle, layoutsAt, withEachLayout } from './layouts';
+import { pointAtNotices } from './notices31';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
@@ -774,7 +775,10 @@ for (const [mode, layout] of withEachLayout(['pro', 'simple'] as const, () => CI
       if (size === CI_WINDOW)
         for (const id of ['show-back', 'show-next'])
           await expect(win.getByTestId(id), `${id} in sight at ${where}`).toBeInViewport({ ratio: 1 });
-      // Every Dismiss (the four lines', Dismiss all and the notice's), reached as a person does, whole.
+      // Every Dismiss (the four lines', Dismiss all and the notice's), reached as a person does, whole: pointed at, the
+      // stack they lie in since alpha.31 is open (motion/notice-stack31.ts).
+      await win.mouse.move(0, 0);
+      await pointAtNotices(win);
       const dismisses = place.getByRole('button', { name: /^Dismiss/u });
       await expect(dismisses).toHaveCount(6);
       // In Rekha the notice's lines are its Layout's whole 17 px (StatusBar.tsx): at 12.5 × 1.375 = 17.1875 px the card

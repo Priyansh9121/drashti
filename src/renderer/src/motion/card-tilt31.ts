@@ -14,6 +14,8 @@ import './card-tilt31.css';
 export const CARD_TILT31 = {
   /** The most a card leans. */
   degrees: 7,
+  /** The most of one with a code on it that a camera reads (`CODE`): less, no nearer, and with no light over it. */
+  code: 4,
   /** How near its edge comes: a wide card leans less, so that its words do not swim. */
   nearest: 26,
   lift: 16,
@@ -31,6 +33,8 @@ export const CARD_TILT31 = {
 const CARD = '[data-tilt31]';
 /** What keeps its place on a leaning card: a button in it, which must be where it was when it is pressed. */
 const STILL = '[data-tilt-still31]';
+/** A card with a QR code on it. */
+const CODE = 'tiltCode31';
 const FORBIDDEN =
   '[data-show-control], [data-live-preview], [data-slide-id], [data-testid="live-preview"], [data-testid="slide-grid"]';
 /** A tile lower than this is a row of a list (the wallpapers in a narrow column): rows never lean. */
@@ -63,11 +67,17 @@ export const pressBegan31 = (
 const within = (n: number) => Math.max(-1, Math.min(1, n));
 
 /** The turn for a pointer `x`, `y` from the card's top left. The side pointed at comes nearer. */
-export function cardTilt31(x: number, y: number, width: number, height: number) {
+export function cardTilt31(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  degrees: number = CARD_TILT31.degrees,
+) {
   const across = width > 0 ? within((x / width) * 2 - 1) : 0;
   const down = height > 0 ? within((y / height) * 2 - 1) : 0;
   const most = (size: number) =>
-    Math.min(CARD_TILT31.degrees, (Math.asin(Math.min(1, CARD_TILT31.nearest / (size / 2))) * 180) / Math.PI);
+    Math.min(degrees, (Math.asin(Math.min(1, CARD_TILT31.nearest / (size / 2))) * 180) / Math.PI);
   const near = (n: number) => Math.round(n * 100) / 100 + 0;
   return {
     x: near(height > 0 ? down * most(height) : 0),
@@ -227,10 +237,12 @@ export function installCardTilt31(doc: Document): () => void {
       host.append(light);
     } else if (repaint) paint(held);
     repaint = false;
-    const to = cardTilt31(at.x - box.left, at.y - box.top, box.width, box.height);
-    held.light.setAttribute('data-lit', '');
+    const code = CODE in host.dataset;
+    const most = code ? CARD_TILT31.code : CARD_TILT31.degrees;
+    const to = cardTilt31(at.x - box.left, at.y - box.top, box.width, box.height, most);
+    if (!code) light.setAttribute('data-lit', '');
     if (pressed) draw(held, 0, 0, 0, to.light, CARD_TILT31.pressMs);
-    else draw(held, to.x, to.y, CARD_TILT31.lift, to.light, CARD_TILT31.followMs);
+    else draw(held, to.x, to.y, code ? 0 : CARD_TILT31.lift, to.light, CARD_TILT31.followMs);
   };
   const soon = () => {
     frame ||= win.requestAnimationFrame(lean);

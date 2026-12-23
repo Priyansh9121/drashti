@@ -270,9 +270,9 @@ export function portalPose30(
   return out;
 }
 
-/** How much of the slide's own ground lies over its words: whole as it starts, pale by the time they are four times the size. */
+/** How much of the slide's own ground lies over its words: whole as it starts, pale by the time they are three times the size. */
 export function portalMelt30(scale: number): number {
-  const t = Math.min(1, Math.max(0, Math.log(scale / 1.6) / Math.log(4 / 1.6)));
+  const t = Math.min(1, Math.max(0, Math.log(scale / 1.2) / Math.log(3 / 1.2)));
   return 0.88 * t * t * (3 - 2 * t);
 }
 
@@ -346,6 +346,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
         kind !== 'letter-portal' ||
         !frame.incoming ||
         !frame.outgoing ||
+        !frame.outgoingBackground ||
         context.isContextLost()
       )
         return false;
@@ -426,7 +427,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
       oldPen.drawImage(frame.outgoing, 0, 0, width, height);
       // Black on white as tall as the hall, each letter going past was a flash of its own.
       const melt = portalMelt30(scale);
-      if (melt > 0 && frame.outgoingBackground) {
+      if (melt > 0) {
         oldPen.globalAlpha = melt;
         oldPen.drawImage(frame.outgoingBackground, 0, 0, width, height);
         oldPen.globalAlpha = 1;
