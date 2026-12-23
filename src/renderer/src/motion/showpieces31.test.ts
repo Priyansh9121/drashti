@@ -94,9 +94,9 @@ describe('a colour spreading from its card', () => {
     expect((r / 100) * (Math.hypot(1200, 800) / Math.SQRT2)).toBeCloseTo(Math.hypot(900, 600));
   });
 
-  it('only shows what was chosen: with no card to start from the choice is made at once, once', async () => {
+  it('only shows what was chosen: with no window to show it in, the choice is made at once, once', async () => {
     const change = vi.fn(() => Promise.resolve());
-    await revealColours31(null, change);
+    await revealColours31('s76', change);
     expect(change).toHaveBeenCalledOnce();
   });
 });

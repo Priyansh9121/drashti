@@ -84,9 +84,7 @@ export async function chooseAppearance(choice: string): Promise<void> {
   pendingChoices++;
   useAppearance.setState({ pending: true });
   try {
-    // From its own card, where a card chose it: a colour, or an arrangement's.
-    const card = document.querySelector(`[role="radio"][data-choice="${CSS.escape(choice)}"]`);
-    await revealColours31(card, async () => {
+    await revealColours31(choice, async () => {
       const result = await window.drashti.appearance.choose(choice);
       useAppearance.setState({ problem: result.ok ? null : result.message });
       await refresh();

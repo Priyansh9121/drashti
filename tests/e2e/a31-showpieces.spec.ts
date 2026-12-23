@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { chooseMenuItem, closeLibrary, openLibrary, type PageGlobals } from './helpers';
+import { chooseMenuItem, closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -21,6 +21,8 @@ const played = (win: Page) =>
     (globalThis as Seen).played31 = [];
     return was;
   });
+/** The window keeps still for 0.8 s after anything changes on the screens (QUIET_MS, ui/motion.ts). */
+const quiet = (win: Page) => letTimePass(win, 900, 'the window’s own quiet after the show changed');
 async function watch(win: Page): Promise<void> {
   await win.evaluate(() => {
     (globalThis as Seen).played31 = [];
@@ -70,6 +72,7 @@ test('a deleted playlist goes as gold dust, Undo gathers it, files come in with 
     });
     await expect(rows(win).filter({ hasText: 'Placeholder three' })).toBeVisible();
     await watch(win);
+    await quiet(win);
 
     await deleteRow(win, 'Placeholder two', 'mouse');
     await expect.poll(() => played(win)).toEqual(['dust']);
@@ -131,12 +134,14 @@ test('none of it while anything is live, from the keyboard, or with movement off
     });
     await expect(rows(win).filter({ hasText: 'Placeholder four' })).toBeVisible();
     await watch(win);
+    await quiet(win);
 
     await deleteRow(win, 'Placeholder one', 'keyboard');
     expect(await played(win)).toEqual([]);
 
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
     await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
+    await quiet(win);
     await deleteRow(win, 'Placeholder two', 'mouse');
     await undo(win);
     await expect(rows(win).filter({ hasText: 'Placeholder two' })).toBeVisible();
@@ -149,6 +154,7 @@ test('none of it while anything is live, from the keyboard, or with movement off
 
     await dispatch(win, { type: 'clearAll' });
     await win.emulateMedia({ reducedMotion: 'reduce' });
+    await quiet(win);
     await deleteRow(win, 'Placeholder three', 'mouse');
     expect(await played(win)).toEqual([]);
   } finally {

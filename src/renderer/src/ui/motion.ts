@@ -45,7 +45,7 @@ function settleWhenIdle(): void {
   else setTimeout(idle, 0);
 }
 
-if (typeof window !== 'undefined') {
+if (typeof document !== 'undefined') {
   const whenLoaded = () => {
     loaded = true;
     settleWhenIdle();

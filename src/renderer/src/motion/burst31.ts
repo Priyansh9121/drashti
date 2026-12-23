@@ -71,11 +71,11 @@ export function thrown31(piece: Piece, fall: number, s: number): { x: number; y:
   return { x: piece.x * slowed, y: piece.y * slowed + (fall * s * s) / 3.4 };
 }
 
-/** Throw it from the middle of `from`; nothing while something is live, or where movement is not wanted. */
-export function burst31(kind: keyof typeof BURSTS31, from: Element | null | undefined): void {
-  if (!from || typeof document === 'undefined' || !showpiece31()) return;
-  const box = from.getBoundingClientRect();
-  if (box.width === 0) return;
+/** Throw it from the middle of `from` (a part of the window, or how to find it); nothing while something is live, or where movement is not wanted. */
+export function burst31(kind: keyof typeof BURSTS31, from: Element | string | null): void {
+  if (typeof document === 'undefined' || !showpiece31()) return;
+  const box = (typeof from === 'string' ? document.querySelector(from) : from)?.getBoundingClientRect();
+  if (!box || box.width === 0) return;
   const pen = document.createElement('canvas').getContext('2d');
   if (!pen) return;
   const burst: Burst = BURSTS31[kind];

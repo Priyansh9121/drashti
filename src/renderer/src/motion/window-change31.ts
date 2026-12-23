@@ -18,7 +18,8 @@ interface WindowChange {
 }
 
 async function changeWindow31(change: () => Promise<void>, frames: () => WindowChange | null): Promise<void> {
-  const how = document.visibilityState === 'visible' && showpiece31() ? frames() : null;
+  const seen = typeof document !== 'undefined' && document.visibilityState === 'visible';
+  const how = seen && showpiece31() ? frames() : null;
   if (!how) {
     await change();
     return;
@@ -64,10 +65,12 @@ export function circles31(x: number, y: number, width: number, height: number): 
   return [`circle(0% at ${at})`, `circle(${String((far / whole) * 100)}% at ${at})`];
 }
 
-/** A colour chosen by the mouse spreads over the window from its card. */
-export const revealColours31 = (from: Element | null, change: () => Promise<void>): Promise<void> =>
+/** A colour chosen by the mouse spreads over the window from its card, where there is one. */
+export const revealColours31 = (choice: string, change: () => Promise<void>): Promise<void> =>
   changeWindow31(change, () => {
-    const box = from?.getBoundingClientRect();
+    const box = document
+      .querySelector(`[role="radio"][data-choice="${CSS.escape(choice)}"]`)
+      ?.getBoundingClientRect();
     return box && box.width > 0
       ? {
           new: {

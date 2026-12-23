@@ -27,6 +27,7 @@ describe('mode and Help changes leave no deferred UI update', () => {
     const p = page();
     let changed: (mode: 'pro' | 'simple') => void = () => undefined;
     vi.stubGlobal('window', {
+      addEventListener: vi.fn(),
       drashti: {
         app: {
           onModeChanged: (listener: typeof changed) => {

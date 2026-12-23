@@ -161,7 +161,7 @@ export function importPaths(
     }
     finishedRun(result.run);
     await placeFiles(result.run, files);
-    if (importSucceeded30(result)) burst31('confetti', document.querySelector('main'));
+    if (importSucceeded30(result)) burst31('confetti', 'main');
     return result;
   };
   return importAgain(paths);
