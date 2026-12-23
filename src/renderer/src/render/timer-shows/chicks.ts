@@ -96,7 +96,7 @@ function chickNow(f: ShowFrame, s: Scene, i: number, a: number): Chick {
   const tall = num.foot - num.top;
   // The one that sits on the number has only the room over it, and stays clear of a label.
   const over = (num.foot - tall * (1 - PRESSED) - f.h * (labelled(f) ? 0.17 : 0.02)) / 2.4;
-  const u = i === 4 ? Math.min(s.u, over) : s.u;
+  const u = i === 4 ? Math.min(s.u, over) : i === 7 ? egg.u * 1.05 : s.u;
   const spot: Spot =
     i === 3
       ? { x: num.x + num.half * 0.6, y: num.top + tall * 0.45 + u * 0.9 }

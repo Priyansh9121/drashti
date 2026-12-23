@@ -112,10 +112,11 @@ export const spring = (ms: number, a = 0.2, slow = 150): number =>
 
 /** What something is from when on (ms). */
 export type Row<T> = Readonly<Record<number, T>>;
-/** What it is at `ms`, and for how long it has been that. */
-export function at<T>(ms: number, row: Row<T>, first: T): { is: T; for: number } {
-  let now = { is: first, for: ms };
-  for (const [from, is] of Object.entries(row)) if (ms >= Number(from)) now = { is, for: ms - Number(from) };
+/** What it is at `ms`, for how long it has been that, and what it was before. */
+export function at<T>(ms: number, row: Row<T>, first: T): { is: T; was: T; for: number } {
+  let now = { is: first, was: first, for: ms };
+  for (const [from, is] of Object.entries(row))
+    if (ms >= Number(from)) now = { is, was: now.is, for: ms - Number(from) };
   return now;
 }
 
@@ -322,19 +323,24 @@ const TEN: readonly Look[] = [
   'proud',
 ];
 
-/** The hen's look, for how long she has had it, and how far she leaps with it. */
-function henNow(f: ShowFrame, sneak: Sneak | null): { is: Look; for: number; leaps: number } {
+/** The hen's look, the one before it, for how long she has had it, and how far she leaps with it. */
+function henNow(f: ShowFrame, sneak: Sneak | null): { is: Look; was: Look; for: number; leaps: number } {
   const { left, past } = f;
   if (past !== null) return { ...at<Look>(past, { 520: 'cluck', [FLUFFS]: 'proud' }, 'wide'), leaps: 0 };
   if (left !== null && left <= 10_000) {
     const n = Math.ceil(left / 1000);
-    return { is: TEN[10 - n] ?? 'wide', for: n * 1000 - left, leaps: n === 10 ? 0.5 : 0.12 };
+    return {
+      is: TEN[10 - n] ?? 'wide',
+      was: TEN[9 - n] ?? 'sleep',
+      for: n * 1000 - left,
+      leaps: n === 10 ? 0.5 : 0.12,
+    };
   }
   if (left !== null && left <= 60_000)
     return { ...at<Look>((60_000 - left) % 12_500, NODS, 'wide'), leaps: 0 };
   return sneak
     ? { ...at<Look>(sneak.q, WATCHES, 'sleep'), leaps: 0 }
-    : { is: 'sleep', for: Infinity, leaps: 0 };
+    : { is: 'sleep', was: 'sleep', for: Infinity, leaps: 0 };
 }
 /** The top of the hen's head, where a chick can sit. */
 export function henTop(f: ShowFrame, s: Scene): Spot {
@@ -386,12 +392,15 @@ export function drawHen(ctx: CanvasRenderingContext2D, f: ShowFrame, s: Scene, s
     u,
     squash: breath + lands - spring(fluffs, 0.2, 190),
   });
-  // Asleep her head sinks; each new look comes with a little start.
-  const sinks = now.is === 'sleep' ? smooth(between(now.for, 0, 1800)) : now.is === 'half' ? 0.45 : 0;
+  // Asleep her head sinks, slowly; each new look comes with a little start.
+  const turns = now.is === 'sleep' ? smooth(between(now.for, 0, 1800)) : settle(now.for / 160);
+  const low = (look: Look): number => (look === 'sleep' ? 1 : look === 'half' ? 0.45 : 0);
+  const sinks = mix(low(now.was), low(now.is), turns);
   const start = now.is === 'cry' || now.is === 'wide' ? 0.2 : 0.09;
   const beats = past >= 520 && fluffs < 0 ? Math.abs(Math.sin(past / 105)) * 0.12 : 0;
   // Looking at the eggs, she leans out from behind the numbers.
-  const leans = now.is === 'left' || now.is === 'cry' ? settle(now.for / 180) * 0.42 : 0;
+  const out = (look: Look): number => (look === 'left' || look === 'cry' ? 0.42 : 0);
+  const leans = mix(out(now.was), out(now.is), settle(now.for / 180));
   const head = {
     x: (headX - sinks * 0.06 + leans) * u,
     y: (-headY + 0.36 + sinks * 0.2 + breath * 2 - beats) * u,
