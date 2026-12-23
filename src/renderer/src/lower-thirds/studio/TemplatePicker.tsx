@@ -128,7 +128,8 @@ export const TemplateTile = memo(function TemplateTile({
   reduce: boolean;
   onPlay: (id: string) => void;
   onStop: (id: string) => void;
-  onChoose: (template: LowerThirdTemplate) => void;
+  /** Chosen, and where its picture stood. */
+  onChoose: (template: LowerThirdTemplate, card: DOMRect) => void;
   onFavourite: (id: string) => void;
 }) {
   const { id, name, direction, kind, feel, speed, tier } = template;
@@ -188,8 +189,8 @@ export const TemplateTile = memo(function TemplateTile({
         onFocus={(event) => {
           if (!reduce && event.currentTarget.matches(':focus-visible')) onPlay(id);
         }}
-        onClick={() => {
-          onChoose(template);
+        onClick={(event) => {
+          onChoose(template, event.currentTarget.getBoundingClientRect());
         }}
       >
         {/* Its picture never takes the pointer: pressed and let go on, the tile's button is what is pressed, so a
@@ -262,7 +263,8 @@ export function Gallery({
   favourites: readonly string[];
   recent: readonly string[];
   onFavourite: (id: string) => void;
-  onChoose: (template: LowerThirdTemplate) => void;
+  /** Chosen, and where its picture stood. */
+  onChoose: (template: LowerThirdTemplate, card: DOMRect) => void;
   onClose: () => void;
 }) {
   const [collection, setCollection] = useState<Collection>('best');
