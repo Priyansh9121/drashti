@@ -4,7 +4,7 @@ import { over } from '../contrast';
 import { APPROVED_COLOURS_30, nearestApprovedColour30 } from './approved-look30';
 
 /**
- * The owner's rules for the 56: words at least 7 to 1, buttons 4.5, and never green, aqua, purple or pink, but for the
+ * The owner's rules for the 55: words at least 7 to 1, buttons 4.5, and never green, aqua, purple or pink, but for the
  * two they gave themself on 23 Dec 2026 from pictures of their own: smoked jade and velvet moss.
  */
 const WORDS = 7;
@@ -98,6 +98,19 @@ describe.each(APPROVED_COLOURS_30.map((c) => [`${c.id} ${c.name}`, c] as const))
         expect(contrast(c.t.hdt, ground), `words ${c.t.hdt} on ${stop} ${what}`).toBeGreaterThanOrEqual(
           WORDS,
         );
+  });
+
+  it('reads: the top bar’s words through the platinum sheen laid over its metal, at its strongest', () => {
+    for (const [, r, g, b, strength] of c.t.hdi
+      .split('var(')[0]
+      ?.matchAll(/rgba\((\d+),(\d+),(\d+),([\d.]+)\)/gu) ?? []) {
+      const sheen = `#${[r, g, b].map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`;
+      for (const stop of c.t.hdi.match(/#[0-9a-f]{6}/giu) ?? [])
+        expect(
+          contrast(c.t.hdt, over(sheen, Number(strength), stop)),
+          `words on ${stop} under ${sheen} ${String(strength)}`,
+        ).toBeGreaterThanOrEqual(WORDS);
+    }
   });
 
   it('opens as itself when saved', () => {

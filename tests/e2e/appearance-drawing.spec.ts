@@ -17,7 +17,7 @@ import { barDrawn } from './panel-paints';
  * and the panels' title strips may be a static gradient (decoration only), never moving and never on a show
  * control, the live picture or words; Black and White draw none. Placeholder content only.
  *
- * The appearances are the owner's 56 colours (FAMILY_IDS below).
+ * The appearances are the owner's 55 colours (FAMILY_IDS below).
  */
 
 const style = (l: Locator, prop: string, pseudo: string | null = null) =>
@@ -78,7 +78,7 @@ async function plainHeader(header: Locator, name: string, a: Appearance) {
  * Every appearance (Session 60: 64, in families), one family to a launch: the same checks for every one, the suite's
  * time growing by the appearances and not by a start of Drashti for each.
  *
- * alpha.31: the owner's 56 colours (23 Dec 2026) in the five families the menu heads them with, as the app itself lists
+ * alpha.31: the owner's 55 colours (23 Dec 2026) in the five families the menu heads them with, as the app itself lists
  * them. alpha.29's 100 colour sets and their eleven families are gone from the app.
  */
 const CATALOGUE = ACTIVE_APPEARANCES;

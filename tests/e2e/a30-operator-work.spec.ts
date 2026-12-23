@@ -67,7 +67,7 @@ for (const colour of ['s58', 's37']) {
       if (colour === 's58') {
         // The native download remains genuinely held at zero. Only its real appearance changes; evaluating
         // the actual fill's full-coverage colour does not advance or fabricate any operation progress.
-        expect(ACTIVE_PAINTS).toHaveLength(56);
+        expect(ACTIVE_PAINTS).toHaveLength(55);
         for (const paint of ACTIVE_PAINTS) {
           expect(
             await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), paint.id),

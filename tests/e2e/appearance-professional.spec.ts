@@ -262,7 +262,7 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
   const least = (colour: string) =>
     Math.min(...grounds.map((ground) => computedRatio(composite(colour, ground), ground)));
   // Between two columns "one faint line. Never a bright outline" (the owner's approved DESIGN.md, 19 Dec 2026), the
-  // colour's own; pointed at or held it is 3:1 on every ground beside it (approved-look30.test.ts, all 56).
+  // colour's own; pointed at or held it is 3:1 on every ground beside it (approved-look30.test.ts, all 55).
   expect(native.lines, `${appearance.name}: the faint line of each divider`).toEqual([
     await filledAs(win, paint.ln),
     await filledAs(win, paint.ln),
@@ -637,7 +637,7 @@ for (const { family, sets } of FAMILIES) {
 /*
  * What each colour paints on the window's own parts (depthPalette). It was the first step of every test above, where a
  * changed paint hid their search, contrast, keyboard, forced colours and restart checks; since alpha.31 it stands alone,
- * for every colour and both Follow bases as before, in the paints of the owner's 56 colours (23 Dec 2026).
+ * for every colour and both Follow bases as before, in the paints of the owner's 55 colours (23 Dec 2026).
  */
 test('every colour, and both Follow bases: the ground, header, layer bar, columns, dividers and LIVE frame in its own paints', async () => {
   test.setTimeout(20_000 * (CATALOGUE.length + 2));

@@ -71,14 +71,14 @@ describe('the owner’s shiny colours move (23 Dec 2026: "rich movable colours")
   const kinds = (group: string) =>
     APPROVED_APPEARANCES_30.filter((a) => a.family === group).map((a) => a.moving?.kinds ?? []);
 
-  it('no light at all in the six black and white Ultra Pro Max, five and a run along the metal in Palace Sunrise, soft light in each Extreme master, a passing light in every other shiny one, and the two simple ones still', () => {
+  it('no light at all in the five black and white Ultra Pro Max, five and a run along the metal in Palace Sunrise, soft light in each Extreme master, a passing light in every other shiny one, and the two simple ones still', () => {
     // The owner, 23 Dec 2026: "such design can cause issues while live sabha, distraction".
-    expect(kinds('Ultra Pro Max')).toEqual([...Array<string[]>(6).fill([]), ['light', 'blaze', 'sweep']]);
+    expect(kinds('Ultra Pro Max')).toEqual([...Array<string[]>(5).fill([]), ['light', 'blaze', 'sweep']]);
     expect(kinds('Extreme master')).toEqual(Array(13).fill(['light', 'sweep']));
     expect(kinds('Master')).toEqual(Array(17).fill(['sweep']));
     expect(kinds('Shiny')).toEqual(Array(17).fill(['sweep']));
     expect(kinds('Simple')).toEqual([[], []]);
-    expect(APPROVED_APPEARANCES_30).toHaveLength(7 + 13 + 17 + 17 + 2);
+    expect(APPROVED_APPEARANCES_30).toHaveLength(6 + 13 + 17 + 17 + 2);
   });
 
   it('says in words what moves in each, as the Appearance window tells it', () => {

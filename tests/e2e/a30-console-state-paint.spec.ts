@@ -56,7 +56,7 @@ async function statePaint(button: Locator) {
   });
 }
 
-test('approved Console list selection is a key in the colour’s own paint, with readable words and fixed inert bounds, in all 56 palettes', async () => {
+test('approved Console list selection is a key in the colour’s own paint, with readable words and fixed inert bounds, in all 55 palettes', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp();
   try {
@@ -88,7 +88,7 @@ test('approved Console list selection is a key in the colour’s own paint, with
   }
 });
 
-test('approved Console selection and lit covers keep their real pixel paints and contrast in all 56 palettes and both modes', async () => {
+test('approved Console selection and lit covers keep their real pixel paints and contrast in all 55 palettes and both modes', async () => {
   test.setTimeout(300_000);
   const { app } = await launchApp();
   try {
