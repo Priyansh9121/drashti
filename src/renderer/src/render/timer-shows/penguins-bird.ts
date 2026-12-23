@@ -220,7 +220,7 @@ function wing(ctx: Ctx, from: HTMLCanvasElement, b: Bird, m: Marks, i: 0 | 1, ya
   ctx.translate(at[0], -at[1]);
   ctx.rotate(Math.atan2(-x, -up));
   ctx.scale(e * (b.chick ? 0.82 : 1), long * (b.chick ? 0.72 : 1));
-  lay(ctx, from, b.chick ? 'cwing' : a > 1.25 && Math.abs(yaw) < 80 && !b.lies ? 'palm' : 'wing');
+  lay(ctx, from, b.chick ? 'cwing' : a > 1.5 && Math.abs(yaw) < 80 && !b.lies ? 'palm' : 'wing');
   ctx.restore();
 }
 

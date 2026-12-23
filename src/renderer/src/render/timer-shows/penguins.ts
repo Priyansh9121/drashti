@@ -12,7 +12,7 @@ import {
   tone,
   unit,
 } from './kit';
-import { type Ctx, drawBird } from './penguins-bird';
+import { type Bird, type Ctx, drawBird } from './penguins-bird';
 import { type Actor, CHICK, type Depth, type Scene } from './penguins-crew';
 import { finale, goes, pool, splashes, waiting } from './penguins-go';
 import {
@@ -121,20 +121,42 @@ function numbers(ctx: Ctx, s: Scene): void {
 const standing = (f: ShowFrame, p: Place, text: string, alone: boolean): Cell[] =>
   cells({ ...f, text, was: text }, alone ? p.great : p.time);
 
+/** A bird in the water up to `level`: the water goes round it, darkens what is just under, and ripples at its front. */
+function wade(ctx: Ctx, f: ShowFrame, bird: Bird, level: number): void {
+  const [rx, ry] = [0.36 * bird.size * (bird.wide ?? 1), 0.075 * bird.size];
+  const y = level - ry * 0.4;
+  if (bird.y < level - ry) {
+    drawBird(ctx, bird);
+    return;
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, f.w, y);
+  ctx.ellipse(bird.x, y, rx, ry, 0, 0, Math.PI);
+  ctx.clip();
+  drawBird(ctx, bird);
+  ctx.restore();
+  if (bird.y - bird.size > level) return;
+  ctx.lineWidth = 0.022 * bird.size;
+  ctx.strokeStyle = 'rgba(232, 243, 255, 0.85)';
+  ctx.beginPath();
+  ctx.ellipse(bird.x, y, rx, ry, 0, 0.06, Math.PI - 0.06);
+  ctx.stroke();
+  ctx.lineWidth = 0.012 * bird.size;
+  ctx.strokeStyle = 'rgba(150, 195, 255, 0.5)';
+  ctx.beginPath();
+  ctx.ellipse(bird.x, y + ry * 0.35, rx * 1.22, ry * 1.35, 0, 0.35, Math.PI - 0.35);
+  ctx.stroke();
+}
+
 function draw(ctx: Ctx, s: Scene, actors: readonly Actor[], depth: Depth): void {
   const { p, f } = s;
   for (const { depth: own, bird, wet, behind, before } of actors) {
     if (own !== depth) continue;
     behind?.(ctx);
     if (bird.size > 0) {
-      if (wet !== undefined) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, f.w, p.y(wet));
-        ctx.clip();
-      }
-      drawBird(ctx, bird);
-      if (wet !== undefined) ctx.restore();
+      if (wet !== undefined) wade(ctx, f, bird, p.y(wet));
+      else drawBird(ctx, bird);
     }
     before?.(ctx);
   }
@@ -176,8 +198,14 @@ export const penguins: DrawShow = (ctx, f) => {
   draw(ctx, s, actors, 'time');
   numbers(ctx, s);
   draw(ctx, s, actors, 'queue');
-  draw(ctx, s, actors, 'slide');
-  drawBrink(ctx, f, p);
+  // Whoever is on the upper run is behind its rim; whoever is on the lower one, before that and behind the lower rim.
+  const high = (a: Actor): boolean => a.bird.y < p.y(740);
+  const low = (a: Actor): boolean => !high(a);
+  draw(ctx, s, actors.filter(high), 'slide');
+  drawBrink(ctx, f, p, 'upper');
+  draw(ctx, s, actors.filter(low), 'slide');
+  // The lip reaches over the foot of the usual time's last digit: only once that is gone.
+  drawBrink(ctx, f, p, c < 10 && f.past === null ? 'lip' : 'lower');
   drawWater(ctx, f, p);
   if (f.message && f.past !== null) veil(ctx, f, smooth(between(f.past, 100, 500)));
   splashes(ctx, s, false);

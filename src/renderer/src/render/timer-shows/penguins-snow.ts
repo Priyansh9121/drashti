@@ -196,22 +196,18 @@ const hill = (w: number, h: number): HTMLCanvasElement =>
   });
 /** The hill's picture begins this far down (of 1080), and ends here. */
 export const HILL = { top: 400, foot: 1060 } as const;
-const brink = (w: number, h: number): HTMLCanvasElement =>
-  picture(`penguins brink ${String(w)} ${String(h)} ${String(ART.hill.width)}`, w, h, (ctx) => {
+/** The near rim of the slide, from one place of its line to another: the upper run, the lower, the lower with its lip. */
+const RIMS = { upper: [16, 30], lower: [34, 52], lip: [34, 58] } as const;
+const brink = (w: number, h: number, run: keyof typeof RIMS): HTMLCanvasElement =>
+  picture(`penguins brink ${String(w)} ${String(h)} ${run} ${String(ART.hill.width)}`, w, h, (ctx) => {
     ctx.beginPath();
     const at = (p: readonly [number, number] | undefined, down: number): void => {
       if (p) ctx.lineTo((p[0] / 1920) * w, ((p[1] + down - HILL.top) / (HILL.foot - HILL.top)) * h);
     };
-    for (const [from, to] of [
-      [16, 30],
-      [34, 58],
-    ] as const) {
-      const first = RIM[from];
-      if (first) ctx.moveTo((first[0] / 1920) * w, ((first[1] - HILL.top) / (HILL.foot - HILL.top)) * h);
-      for (let i = from; i <= to; i++) at(RIM[i], 0);
-      for (let i = to; i >= from; i--) at(RIM[i], 26);
-      ctx.closePath();
-    }
+    const [from, to] = RIMS[run];
+    for (let i = from; i <= to; i++) at(RIM[i], 0);
+    for (let i = to; i >= from; i--) at(RIM[i], 62);
+    ctx.closePath();
     ctx.clip();
     ctx.drawImage(hill(w, h), 0, 0);
   });
@@ -233,9 +229,9 @@ export function drawHill(ctx: Ctx, f: ShowFrame, p: Place): void {
   const [x, y, w, h] = hillBox(p, f.w);
   ctx.drawImage(hill(w, h), x, y);
 }
-export function drawBrink(ctx: Ctx, f: ShowFrame, p: Place): void {
+export function drawBrink(ctx: Ctx, f: ShowFrame, p: Place, run: keyof typeof RIMS): void {
   const [x, y, w, h] = hillBox(p, f.w);
-  ctx.drawImage(brink(w, h), x, y);
+  ctx.drawImage(brink(w, h, run), x, y);
 }
 
 const flake = (): HTMLCanvasElement =>

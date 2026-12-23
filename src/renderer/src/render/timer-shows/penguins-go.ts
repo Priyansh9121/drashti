@@ -339,7 +339,7 @@ export function pool(s: Scene): Actor[] {
     all.push({
       depth: 'pool',
       wet,
-      bird: at(s, i, x, wet + deep(p) * (152 * (SIZE[i] ?? 1) + 230 * (1 - rise) - 34 * cheer), {
+      bird: at(s, i, x, wet + deep(p) * (140 * (SIZE[i] ?? 1) + 230 * (1 - rise) - 34 * cheer), {
         size: 1.52,
         wide: 1,
         yaw: since < 0.7 ? 20 * shake : watch ? 45 : 22,
@@ -351,7 +351,7 @@ export function pool(s: Scene): Actor[] {
         open: cheer > 0.2 || (since > 0.4 && since < 0.7),
         wears: (WEARS[i] ?? []).filter((w) => w !== 'ring'),
       }),
-      before: (ctx) => {
+      behind: (ctx) => {
         rings(ctx, p, x, wet, (since * 1000) % 1400, 104);
       },
     });
@@ -394,7 +394,7 @@ export function finale(s: Scene): Actor[] {
       all.push({
         depth: 'pool',
         wet: ROW + swell(t, i),
-        bird: at(s, i, home, ROW + swell(t, i) + deep(p) * 152 * (SIZE[i] ?? 1), {
+        bird: at(s, i, home, ROW + swell(t, i) + deep(p) * 140 * (SIZE[i] ?? 1), {
           size: 1.52,
           yaw: 45,
           look: [0.8, 0],
@@ -408,7 +408,7 @@ export function finale(s: Scene): Actor[] {
       const from = small ? 1500 : home;
       const flap = Math.sin(t / 45 + i);
       // Up out of the water, and into it again.
-      const under = small ? POOL + 24 : ROW + deep(p) * 152 * (SIZE[i] ?? 1);
+      const under = small ? POOL + 24 : ROW + deep(p) * 140 * (SIZE[i] ?? 1);
       const y = mix(under, REST + deep(p) * 270, q) - (high + 130) * hop(q);
       all.push({
         depth: 'air',
@@ -464,7 +464,7 @@ export function finale(s: Scene): Actor[] {
           above: (1 - drop) * 0.9 - (small ? 0.085 * smooth(between(on, 0.2, 0.32)) : 0),
         },
       ),
-      before: (ctx) => {
+      behind: (ctx) => {
         rings(ctx, p, home, wet, back * 1000, 110);
       },
     });
