@@ -63,6 +63,7 @@ test('a katha is recorded whole while the computer’s clock is set back and on'
     await (
       await streamSoundPage(app)
     ).evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- each port's own send, called with that port below
       const send = MessagePort.prototype.postMessage;
       MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...more: unknown[]) {
         const batch = message as { kind?: string; startAt: number; endAt: number } | null;
