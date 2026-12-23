@@ -93,8 +93,11 @@ function markOf(value: unknown, tell: Tell): number {
  * What repeats is moved or turned within one round. A graphics card counts with 24 bits: far out, nothing is left of them
  * for a part of a pixel, and a clock that has stood for days is torn in stripes, or its light hops.
  */
-const REPEATS = /^(?:matrix|createConicGradient|lineDashOffset)$/u;
-const FAR = 16_384;
+/** In pixels; an angle, which a canvas keeps in degrees, in turns' own measure. */
+const FAR = { matrix: 16_384, lineDashOffset: 16_384, createConicGradient: 1000, rotate: 1000 } as Record<
+  string,
+  number
+>;
 
 /** The arguments a browser throws at. */
 function refused(call: string, args: readonly unknown[]): boolean {
@@ -125,7 +128,7 @@ function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): v
   for (const arg of args) {
     mark = more(mark, markOf(arg, told));
     for (const n of [arg].flat())
-      if (typeof n === 'number' && Math.abs(n) > FAR && REPEATS.test(name))
+      if (typeof n === 'number' && Math.abs(n) > (FAR[name] ?? Infinity))
         tell(`${name} as far out as ${String(n)}`);
   }
   if (refused(name, args)) tell(`${name}(${args.join(', ')})`);
@@ -424,17 +427,15 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
   it('is right at every size, with every time and in every state, and leaves nothing behind it', async () => {
     const show = (await justOpened())[name];
     const faults: string[] = [];
-    let looked = 0;
     const look = (moment: Moment, w: number, h: number, stands: boolean) => {
       const own = frameOf(moment, w, h);
       const f = stands ? standing(own) : own;
       const where = `${moment.name}, ${String(w)} x ${String(h)}${stands ? ', standing' : ''}`;
       try {
         const { names, wrong, dear } = draw(show, f);
-        const made = page.made.slice(looked);
-        looked = page.made.length;
-        const all = new Set([...wrong, ...page.wrong, ...made.flatMap((c) => [...c.wrong])]);
-        page.wrong.clear();
+        // On every sheet, those made for an earlier moment and drawn on again too.
+        const all = new Set([...wrong, ...page.wrong, ...page.made.flatMap((c) => [...c.wrong])]);
+        for (const { wrong: told } of [page, ...page.made]) told.clear();
         faults.push(...[...all].slice(0, 2).map((what) => `${where}: ${what}`));
         if (dear > 0) faults.push(`${where}: a filter, a shadow or pixels read in a frame`);
         if (names.length === 0 && !f.message) faults.push(`${where}: nothing drawn`);

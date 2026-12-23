@@ -461,7 +461,7 @@ function travellers(ctx: CanvasRenderingContext2D, s: Scene, rings: readonly Pla
         const angle = s.run * 0.07 + (i / 4) * TURN + 0.4;
         const at = onRing(s, p, angle, out);
         if (at.near !== near) continue;
-        const spin = angle * 9;
+        const spin = (angle * 9) % TURN;
         const metal = near ? s.metal : s.dim;
         for (const d of [8 * s.u, 0]) {
           ctx.setTransform(p.ax, p.ay, p.bx, p.by, at.x + p.dx * d, at.y + p.dy * d);
@@ -821,7 +821,7 @@ function works(ctx: CanvasRenderingContext2D, s: Scene): void {
     const [x, y] = s.f.h > s.f.w ? [b, a] : [a, b];
     const r = size * s.u;
     ctx.setTransform(1, 0, 0, 1, s.x + x * s.u, s.y + y * s.u);
-    ctx.rotate(((i % 3 === 0 ? 1 : -1) * s.run * 9) / size);
+    ctx.rotate((((i % 3 === 0 ? 1 : -1) * s.run * 9) / size) % TURN);
     ctx.drawImage(pic, -r, -r, 2 * r, 2 * r);
   });
   ctx.globalAlpha = 1;

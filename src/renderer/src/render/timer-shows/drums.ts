@@ -407,7 +407,7 @@ function clockwork(
       ctx.save();
       ctx.translate(large ? x : x + 0.4 * S * Math.cos(at), large ? y : y + 0.4 * S * Math.sin(at));
       // The small one meets the large one tooth in gap.
-      ctx.rotate(large ? side * angle : at * 3 - side * 2 * angle + Math.PI * (1 + 1 / 16));
+      ctx.rotate((large ? side * angle : at * 3 - side * 2 * angle + Math.PI * (1 + 1 / 16)) % TAU);
       ctx.drawImage(wheelOf(large ? 32 : 16, metal), -r, -r, 2 * r, 2 * r);
       ctx.restore();
     }
@@ -427,7 +427,7 @@ function clockwork(
     ctx.globalAlpha = won;
     ctx.translate(f.w / 2, cy);
     ctx.scale(f.w * 0.6, f.h * 0.6);
-    ctx.rotate(f.t / 9000);
+    ctx.rotate((f.t / 9000) % TAU);
     ctx.drawImage(beamsOf(metal), -1, -1, 2, 2);
     ctx.restore();
   }
