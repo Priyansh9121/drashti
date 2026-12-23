@@ -830,7 +830,7 @@ test('by the keyboard alone: the window’s controls in order, each with its rin
   await wordsUp(win, 6);
   await addCamera(win);
 
-  // From the top bar by the keyboard: Enter opens the window, the focus on its first choice (the panel's opening put it
+  // From the top bar by the keyboard: Enter opens the window, the focus on the chosen kind (the panel's opening put it
   // there too).
   const topBar = win.getByTestId('open-pip');
   await topBar.focus();
@@ -842,7 +842,8 @@ test('by the keyboard alone: the window’s controls in order, each with its rin
   const pip = await pipShowing(app);
   const w = windowParts(pip);
   await expect(w.main).toBeVisible();
-  await expect(w.kind('Camera'), 'the focus on the first choice').toBeFocused();
+  await expect(w.kind('Camera')).toHaveAttribute('aria-checked', 'true');
+  await expect(w.kind('Camera'), 'the focus on the chosen kind').toBeFocused();
   // The choices take the arrows: → chooses Picture or video, ← the camera again; no slide moves.
   await pip.keyboard.press('ArrowRight');
   await expect(w.kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
@@ -950,6 +951,30 @@ test('by the keyboard alone: the window’s controls in order, each with its rin
   await expect(w.goOff).toBeFocused();
   await pip.keyboard.press('Enter');
   await expect.poll(() => pipNow(win)).toBeNull();
+  await app.close();
+});
+
+test('a picture and no camera: opened by the mouse, Picture or video is chosen and nothing has the keyboard; opened by the keyboard, Picture or video has it, never Camera beside it (alpha.31)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-pip-opening-'));
+  const file = await drawPicture(win, join(dir, 'Placeholder picture.png'), plain('29,78,216'));
+  expect((await importAndGetIds(win, [file]))[0]).toBeTruthy();
+  let pip = await openWindow(app, win);
+  await expect(windowParts(pip).kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
+  await expect(pip.locator(':focus'), 'nothing has the keyboard').toHaveCount(0);
+  await closeWindow(app);
+  const topBar = win.getByTestId('open-pip');
+  await topBar.focus();
+  await win.keyboard.press('Shift+Tab');
+  await win.keyboard.press('Tab');
+  await expect(topBar).toBeFocused();
+  await win.keyboard.press('Enter');
+  pip = await pipShowing(app);
+  await expect(windowParts(pip).kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
+  await expect(windowParts(pip).kind('Picture or video'), 'the focus on the chosen kind').toBeFocused();
   await app.close();
 });
 
@@ -1301,6 +1326,11 @@ test('Simple Mode has it at the top alone, as Pro Mode (alpha.31): the button an
   await nowhereElse('nothing up');
   const pip = await openWindow(app, win);
   const w = windowParts(pip);
+  // The mouse opened it: nothing there has the keyboard, and the show's keys are the show's before Go live too.
+  await expect(pip.locator(':focus'), 'nothing has the keyboard').toHaveCount(0);
+  const opened = await slideNow(win);
+  await pip.keyboard.press('Space');
+  await expect.poll(() => slideNow(win), { message: 'Space as it opened is Next' }).toBe(opened + 1);
   await w.kind('The slides').click();
   await w.goLive.click();
   await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'slides' });
