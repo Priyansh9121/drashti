@@ -40,27 +40,20 @@
     --k3-shade: light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%));
     --k3-ball: radial-gradient(62% 62% at 38% 26%, #ffffff, #ececef 45%, #a4a6ad 100%);
 
-    /* Glass, for what is small and slides (9 and 10), drawn by gradients alone. The one light, from above, stands on it
+    /* Glass, for what is small and slides (9 and 10): one gradient, the steel ball's, as it was timed without a
+       graphics chip (tests/e2e/measured-ways.ts), and lines without a blur. The one light, from above, stands on it
        as a point, goes through it and gathers at its foot; round its side the glass is thick, and dark. It is held in a
        ring of the colour's own metal, bright where the light meets it, with a fine dark line about it: one of the two
        is 3:1 on whatever it lies on (src/main/glass31.test.ts). */
-    --g31-point: radial-gradient(ellipse 30% 17% at 50% 21%, #ffffff 45%, rgb(255 255 255 / 0%) 100%);
-    --g31-gather: radial-gradient(
-      ellipse 50% 28% at 50% 94%,
-      rgb(255 255 255 / 75%),
-      rgb(255 255 255 / 0%) 100%
-    );
-    --g31-thick: radial-gradient(
-      circle closest-side,
-      rgb(0 0 0 / 0%) 50%,
-      light-dark(rgb(20 24 34 / 42%), rgb(0 0 0 / 54%)) 100%
-    );
     --g31-bright: color-mix(in srgb, var(--console-set-top, #ffffff), #ffffff 50%);
     --g31-metal: light-dark(
       var(--console-set-ring, #a2a2aa),
       color-mix(in srgb, var(--console-set-ring, #a2a2aa), #ffffff 14%)
     );
     --g31-line: light-dark(color-mix(in srgb, var(--k3-wall), #000000 40%), rgb(0 0 0 / 70%));
+    --g31-lit:
+      inset 0 -2px 0 rgb(255 255 255 / 62%), inset 0 -3px 0 rgb(255 255 255 / 30%),
+      inset 0 0 0 2px light-dark(rgb(20 24 34 / 18%), rgb(0 0 0 / 30%));
 
     /* What a key is made of, worked out on the key so that each takes its own colours. A state changes these alone: the key
        is drawn once, in 1. Up, it has a light along its top edge, shade at its foot and a long shadow. */
@@ -530,16 +523,19 @@
       }
       & [data-console-choice-pill] {
         border-radius: 999px;
-        /* The colour's metal under glass: the light stands above the word and gathers below it, never on it. */
-        background:
-          radial-gradient(ellipse 40% 4px at 50% 5px, #ffffff 25%, rgb(255 255 255 / 0%) 100%),
-          radial-gradient(ellipse 46% 5px at 50% 100%, rgb(255 255 255 / 80%), rgb(255 255 255 / 0%) 100%),
-          var(--console-knob) !important;
+        /* The colour's metal under thick glass: the light stands along its top and gathers along its foot, in sharp lines
+           that end above and below the word. */
+        background: var(--console-knob) !important;
         box-shadow:
           inset 0 -1px 0 var(--g31-metal),
           inset 0 0 0 1px var(--g31-bright),
-          inset 0 0 0 2px rgb(0 0 0 / 26%),
-          inset 0 0 5px 2px rgb(0 0 0 / 26%),
+          inset 0 2px 0 rgb(255 255 255 / 80%),
+          inset 0 3px 0 rgb(255 255 255 / 50%),
+          inset 0 4px 0 rgb(255 255 255 / 26%),
+          inset 0 5px 0 rgb(255 255 255 / 10%),
+          inset 0 -2px 0 rgb(255 255 255 / 55%),
+          inset 0 -3px 0 rgb(255 255 255 / 26%),
+          inset 0 0 0 2px rgb(0 0 0 / 30%),
           0 0 0 1px rgb(0 0 0 / 60%),
           0 2px 0 var(--console-knob-foot),
           0 5px 6px 1px rgb(0 0 0 / 65%) !important;
@@ -551,27 +547,27 @@
       box-shadow:
         inset 0 2px 4px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%)),
         0 1px 0 var(--k3-lip);
-      /* A bead of glass, the switch's own colour through it: empty while it is off; on, more light in it, and its
-         whole ring lit. */
+      /* A bead of glass, the switch's own colour through it; on, its whole ring is lit. */
       & > span {
-        --g31-in: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 48%));
-        --g31-out: light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 26%));
-        background:
-          var(--g31-point), var(--g31-gather), var(--g31-thick),
-          linear-gradient(180deg, var(--g31-in), var(--g31-out));
+        background: radial-gradient(
+          62% 62% at 38% 26%,
+          #ffffff,
+          light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 36%)) 45%,
+          light-dark(rgb(20 24 34 / 14%), rgb(0 0 0 / 30%)) 100%
+        );
         box-shadow:
           inset 0 1px 0 var(--g31-bright),
           inset 0 0 0 1px var(--g31-metal),
+          var(--g31-lit),
           0 0 0 1px var(--g31-line),
           0 2px 4px rgb(0 0 0 / 50%) !important;
       }
     }
     & [aria-checked='true'] > [data-toggle-track] > span {
-      --g31-in: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 60%));
-      --g31-out: light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 38%));
       box-shadow:
         inset 0 -1px 0 var(--g31-metal),
         inset 0 0 0 1px var(--g31-bright),
+        var(--g31-lit),
         0 0 0 1px var(--g31-line),
         0 2px 4px rgb(0 0 0 / 50%) !important;
     }
@@ -580,27 +576,24 @@
         inset 0 1px 2px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 65%)),
         0 1px 0 var(--k3-lip);
     }
-    /* A bead of glass in its groove: the level's own colour through it, larger than the 4 px it is, and paler where the
-       light comes in and goes out. In a dark window the dark beside the level is seen in it too, or the bead of a white
-       level is a white ball. */
+    /* A bead of glass in its groove, the level's own colour through it, larger than the 4 px it is. In a dark window the
+       dark beside the level is seen in it too, or the bead of a white level is a white ball. */
     & .live-level::-webkit-slider-thumb {
       border: 0;
-      background:
-        var(--g31-point), var(--g31-gather), var(--g31-thick),
-        radial-gradient(
-          circle at 50% 46%,
-          rgb(0 0 0 / 0%) 2px,
-          light-dark(rgb(0 0 0 / 0%), rgb(0 0 0 / 46%)) 6px
-        ),
-        linear-gradient(
-          180deg,
-          color-mix(in srgb, var(--live-level-fill), #ffffff 26%) 0%,
-          var(--live-level-fill) 42% 58%,
-          color-mix(in srgb, var(--live-level-fill), #ffffff 62%) 100%
-        );
+      background: radial-gradient(
+        62% 62% at 38% 26%,
+        #ffffff,
+        var(--live-level-fill) 45%,
+        light-dark(
+            color-mix(in srgb, var(--live-level-fill), #000000 24%),
+            color-mix(in srgb, var(--live-level-fill), #000000 60%)
+          )
+          100%
+      );
       box-shadow:
         inset 0 1px 0 var(--g31-bright),
         inset 0 0 0 1px var(--g31-metal),
+        var(--g31-lit),
         0 0 0 1px var(--g31-line),
         0 2px 4px rgb(0 0 0 / 50%);
     }
