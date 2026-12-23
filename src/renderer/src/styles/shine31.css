@@ -18,6 +18,10 @@
       border-top: 2px solid transparent;
       border-image: var(--sh-across) 1;
     }
+    /* Under the name of a drawer or a dialog too, over the line that is there. */
+    & :is([role='dialog'], [role='alertdialog']) header {
+      border-image: var(--sh-across) 1;
+    }
     & [data-arrangement-slot='rail'] {
       box-shadow: none;
       background-image: var(--sh-down);
