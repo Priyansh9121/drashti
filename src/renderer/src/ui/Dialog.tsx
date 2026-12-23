@@ -375,7 +375,8 @@ export function Dialog({
           className,
         )}
       >
-        <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col">
+        {/* A line of help is 75 letters at most. */}
+        <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[66ch]">
           <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative rekha:border-line-strong">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
@@ -404,11 +405,7 @@ export function Dialog({
             )}
           </header>
           <div
-            className={cx(
-              // A line of help is 75 letters at most.
-              'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [&_p]:max-w-[66ch]',
-              bodyClassName,
-            )}
+            className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
             {...(bodyFocusable
               ? {
                   tabIndex: 0,
