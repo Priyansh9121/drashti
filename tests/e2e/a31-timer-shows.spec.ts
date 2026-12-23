@@ -247,13 +247,23 @@ test('An animation is found in two presses, plays while it is pointed at, and is
 
   // Pointed at it plays, and the others stand.
   const all = () => Promise.all(TIMER_SHOWS.map((show) => drawn(win, picture(show))));
-  const before = await all();
+  // The mouse off the gallery, where the last size of the window may have put a picture under it; then all of them rest.
+  await look.getByRole('heading', { name: 'How the numbers move' }).hover();
+  await expect(look.locator('[data-playing="true"]')).toHaveCount(0);
+  let before: string[] = [];
+  await expect
+    .poll(async () => {
+      const [last, now] = [before, await all()];
+      before = now;
+      return now.join() === last.join();
+    })
+    .toBe(true);
   await look.getByTestId('timer-digits-liquid').hover();
   await expect(look.locator('[data-playing="true"]')).toHaveCount(1);
   const liquid = TIMER_SHOWS.indexOf('liquid');
   await expect.poll(async () => (await all())[liquid]).not.toBe(before[liquid]);
   const playing = await all();
-  expect(playing.filter((word, i) => i !== liquid && word !== before[i])).toEqual([]);
+  expect(TIMER_SHOWS.filter((_, i) => i !== liquid && playing[i] !== before[i])).toEqual([]);
 
   // Chosen by a press, then along with the keyboard.
   await look.getByTestId('timer-digits-liquid').click();
@@ -420,7 +430,7 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
   const table: string[] = [];
   const poor: string[] = [];
   for (const show of SHOWS) {
-    for (const said of ['stay', 'message', 'two-lines'] as const) {
+    for (const said of ['stay', 'message', 'two-lines', 'three-lines'] as const) {
       const atZero = said === 'stay' ? 'stay' : 'message';
       await holdClock(app, null);
       await dress({
@@ -428,8 +438,12 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         over: 'wallpaper',
         label: 'Placeholder begins in',
         atZero,
-        zeroText:
-          said === 'two-lines' ? 'Placeholder words that take two whole lines' : 'Placeholder message',
+        zeroText: {
+          stay: 'Placeholder message',
+          message: 'Placeholder message',
+          'two-lines': 'Placeholder words in two whole lines',
+          'three-lines': 'Placeholder words that are long enough for three whole lines',
+        }[said],
       });
       const zero = (await startAndShow()) + 120_000;
       // The words away, their calm there: what is behind each letter.
@@ -437,6 +451,7 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         content:
           '[data-testid="audience-timer-label"], [data-testid="audience-timer-message"] { color: transparent !important; text-shadow: none !important; }',
       });
+      const lines = { stay: 1, message: 1, 'two-lines': 2, 'three-lines': 3 }[said];
       for (const past of atZero === 'stay'
         ? [-74_000, -7600, -1600, 200, 700, 1200, 1700, 2400, 3200]
         : [500, 1200, 2400, 3200]) {
@@ -447,8 +462,9 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         const words = hall.getByTestId(atZero === 'stay' ? 'audience-timer-label' : 'audience-timer-message');
         const box = await words.locator('[data-calm] + span').evaluate((e) => {
           const r = e.getBoundingClientRect();
-          return { x: r.x, y: r.y, width: r.width, height: r.height };
+          return { x: r.x, y: r.y, width: r.width, height: r.height, lines: e.getClientRects().length };
         });
+        expect(box.lines, said).toBe(lines);
         let brightest = [0, 0, 0];
         let most = -1;
         for (let y = Math.ceil(box.y); y < box.y + box.height; y++)
