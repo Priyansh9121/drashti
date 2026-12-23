@@ -31,22 +31,47 @@ test('Pro to Simple Mode and back twice: the window that went is let go of, thou
       const { metrics } = await cdp.send('Performance.getMetrics');
       return metrics.find((m) => m.name === 'Nodes')?.value ?? 0;
     };
+    /** The nodes that stand in the window, what its own fields and lists are made of too. */
+    const standing = async (): Promise<number> => {
+      const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+      const count = (n: typeof root): number =>
+        [...(n.children ?? []), ...(n.shadowRoots ?? []), ...(n.pseudoElements ?? [])].reduce(
+          (sum, child) => sum + count(child),
+          1,
+        );
+      const many = count(root);
+      await cdp.send('DOM.disable');
+      return many;
+    };
+    /** Those kept though they stand nowhere. The page is asked what stands last: asking makes nodes known, not kept. */
+    const kept = async (): Promise<{ held: number; stand: number }> => {
+      const held = await nodes();
+      return { held, stand: await standing() };
+    };
     // What a playlist deleted and brought back leaves, with the window it was done in still there.
     await dust(win);
-    const before = await nodes();
-    const after: number[] = [];
+    const before = await kept();
+    const after: { held: number; stand: number }[] = [];
     for (let i = 0; i < 2; i++) {
       await cube(win);
       // A press on nothing, so that the button pressed last is not the old window's.
       await win.mouse.click(700, 5);
-      after.push(await nodes());
+      after.push(await kept());
+      // To see what holds them, before the next work done lets go: A31_HEAP=<file>.
+      const heap = process.env['A31_HEAP'];
+      if (heap && i === 0) await pageHeap(app, win, heap);
       await dust(win);
     }
-    // To see what holds them: A31_HEAP=<file>.
-    const heap = process.env['A31_HEAP'];
-    if (heap) await pageHeap(app, win, heap);
-    console.log(`x3 old window: ${String(before)} nodes, after Simple Mode and back ${after.join(', ')}`);
-    expect(Math.max(...after), 'nodes held after the window went and came again').toBeLessThan(1.5 * before);
+    const words = [before, ...after].map(
+      ({ held, stand }) => `${String(held)} held, ${String(stand)} in the window`,
+    );
+    console.log(`x3 old window: ${words[0] ?? ''}; after Simple Mode and back ${words.slice(1).join('; ')}`);
+    const nowhere = (k: { held: number; stand: number }): number => k.held - k.stand;
+    // An empty window has some 1000: a third of one is no window.
+    expect(
+      Math.max(...after.map(nowhere)) - nowhere(before),
+      'nodes kept of the window that went',
+    ).toBeLessThan(330);
   } finally {
     await app.close();
   }
