@@ -42,10 +42,10 @@ const wide = (ch: string): number => (/\d/u.test(ch) ? WIDE : NARROW);
 
 /** Each character of the time in the middle of `box`, as large as fits, `gap` (a share of the height) between them. */
 export function cells(f: ShowFrame, box: Box = f.numbers, gap = 0): Cell[] {
-  const chars = [...f.text];
+  const chars = Array.from(f.text);
   if (chars.length === 0) return [];
   // From the right, so the seconds stay with the seconds as 10:00 turns to 9:59.
-  const before = [...f.was];
+  const before = Array.from(f.was);
   const across = chars.reduce((sum, ch) => sum + wide(ch), 0) + gap * (chars.length - 1);
   const h = Math.min(box.h, box.w / across);
   let x = box.x + (box.w - across * h) / 2;

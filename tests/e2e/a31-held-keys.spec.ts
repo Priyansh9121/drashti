@@ -22,7 +22,7 @@ async function hold(win: Page, key: string): Promise<void> {
   await win.evaluate(() => Object.assign(globalThis, { repeats31: 0 }));
   await win.keyboard.down(key);
   for (let n = 0; n < REPEATS; n++) {
-    await win.waitForTimeout(35);
+    await letTimePass(win, 35, 'a keyboard repeats a held key about 30 times a second');
     await win.keyboard.down(key);
   }
   await win.keyboard.up(key);
