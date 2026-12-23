@@ -166,7 +166,8 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     return at;
   };
   cover.addEventListener('pointerdown', (event) => {
-    held = true;
+    // No click comes of another button: the cover goes with the movement, and its menu is for what stands there.
+    held = event.button === 0;
     end();
     meant = under(event);
   });
@@ -188,7 +189,7 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
       new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX, clientY, detail }),
     );
   });
-  for (const gone of ['pointercancel', 'pointerleave'])
+  for (const gone of ['contextmenu', 'pointercancel', 'pointerleave'])
     cover.addEventListener(gone, () => held && cover.remove());
   doc.body.append(cover);
   return () => {
