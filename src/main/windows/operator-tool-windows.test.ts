@@ -13,9 +13,11 @@ const fakes = vi.hoisted(() => {
   class FakeWindow {
     destroyed = false;
     minimized = false;
+    crashed = false;
     events = new Map<string, () => void>();
     webContents = {
       isDestroyed: () => this.destroyed,
+      isCrashed: () => this.crashed,
       on: vi.fn<(name: string, listener: (...said: unknown[]) => void) => void>(),
       reload: vi.fn(),
       forcefullyCrashRenderer: vi.fn(),
@@ -106,6 +108,19 @@ describe('independent operator tool windows', () => {
       edit: 'notice',
     });
     expect(fakes.windows[3]?.options).toMatchObject({ title: 'New timer' });
+  });
+  it('one whose page went, and is not back, is opened anew at once by its button, for the one asked for (alpha.31)', () => {
+    const tools = setup();
+    tools.open('messages', null);
+    Object.assign(fakes.windows[0] ?? {}, { crashed: true });
+    expect(tools.open('messages', 'notice')).toEqual({ ok: true });
+    expect(fakes.windows.map((w) => w.destroyed)).toEqual([true, false]);
+    expect(fakes.loadPage).toHaveBeenLastCalledWith(fakes.windows[1], 'tools', {
+      tool: 'messages',
+      edit: 'notice',
+    });
+    expect(tools.open('messages', 'notice'), 'then brought forward, as ever').toEqual({ ok: true });
+    expect(fakes.windows).toHaveLength(2);
   });
   it('never opens larger than the work area', () => {
     const tools = new OperatorToolWindows({

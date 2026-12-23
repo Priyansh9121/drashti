@@ -92,13 +92,15 @@ describe('restart recovery', () => {
     await writer.settle();
   });
 
-  it('a half save that is held keeps no other (alpha.31)', () => {
-    mkdirSync(join(dir, 'live-state.json.1.tmp'));
+  it('one it cannot remove (Windows: a program reads it) keeps none of the others', async () => {
+    // A folder in its place stands in for it: that is not removed either.
+    mkdirSync(join(dir, 'live-state.clean.1.tmp'));
     writeFileSync(join(dir, 'live-state.json.2.tmp'), '{');
     const writer = new LiveStateWriter(files, { throttleMs: 60_000 });
     writer.start(live());
+    expect(readdirSync(dir)).toEqual(['live-state.clean.1.tmp']);
     writer.stop();
-    expect(readdirSync(dir)).toEqual(['live-state.json.1.tmp']);
+    await writer.settle();
   });
 
   it('keeps the slide on screen (not just the cursor), the background and black-out', () => {

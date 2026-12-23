@@ -203,3 +203,47 @@ test('a phone that slept shows LIVE within 10 seconds of waking', async () => {
     await t.close();
   }
 });
+
+test('four tablets behind one router, opened in the same moment, each show the stage: no file of the page is refused', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp(NETWORK_ENV);
+  const first = await device('chromium', 'iPad (gen 7) landscape');
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpPlaceholderShow(win);
+    const base = `http://127.0.0.1:${(await networkOn(win)).port}`;
+    await pairByQr(first.page, base, await pairingCode(win, 'stage', 'Placeholder tablet'), '/stage');
+    await expect(first.page.getByTestId('stage-view')).toBeVisible();
+    // The pairing alone goes with each: none of the files, as on a tablet that opens it for the first time.
+    const paired = await first.context.storageState();
+    const tablets = await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        const context = await first.browser.newContext({ storageState: paired });
+        const answers: number[] = [];
+        context.on('response', (r) => answers.push(r.status()));
+        return { page: await context.newPage(), answers };
+      }),
+    );
+    await Promise.all(tablets.map(({ page }) => page.goto(`${base}/stage`)));
+    await Promise.allSettled(
+      tablets.map(({ page }) =>
+        page.getByTestId('stage-view').waitFor({ state: 'visible', timeout: 15_000 }),
+      ),
+    );
+    const seen = await Promise.all(
+      tablets.map(async ({ page, answers }) => ({
+        files: answers.length,
+        refused: answers.filter((status) => status === 429).length,
+        stage: await page.getByTestId('stage-view').isVisible(),
+      })),
+    );
+    console.log(`TABLETS ${JSON.stringify(seen)}`);
+    expect(seen.map(({ refused, stage }) => ({ refused, stage }))).toEqual(
+      seen.map(() => ({ refused: 0, stage: true })),
+    );
+  } finally {
+    await first.close();
+    await app.close();
+  }
+});

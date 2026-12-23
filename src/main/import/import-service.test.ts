@@ -583,10 +583,7 @@ describe('ImportService', () => {
           },
         });
       });
-      expect(log).toHaveBeenCalledExactlyOnceWith(
-        'warn',
-        'Import: pictures were not made: ENOSPC: no space left on device, mkdir',
-      );
+      expect(log).toHaveBeenCalledExactlyOnceWith('warn', 'Import: pictures were not made (ENOSPC)');
     },
   );
 

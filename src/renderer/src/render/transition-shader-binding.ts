@@ -6,6 +6,7 @@ import { createPhotoTunnelBackend30 } from './photo-tunnel30';
 import { createGoldDustBackend30 } from './gold-dust30';
 import { createWhirlwindBackend31 } from './whirlwind31';
 import type { Size } from '../../../shared/scaling';
+import { inSight31 } from '../ui/in-sight31';
 import type {
   Phase2TransitionKind,
   TransitionTextureEffect,
@@ -244,12 +245,9 @@ export function bindTransitionShader(
     });
   const intersection =
     options.scope === 'preview' && typeof IntersectionObserver !== 'undefined'
-      ? new IntersectionObserver((entries) => {
-          const row = entries.find((entry) => entry.target === options.host);
-          if (row) {
-            intersecting = row.isIntersecting;
-            visibility();
-          }
+      ? new IntersectionObserver((said) => {
+          intersecting = inSight31(said);
+          visibility();
         })
       : null;
   intersection?.observe(options.host);

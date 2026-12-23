@@ -72,25 +72,26 @@ describe('an import that a power cut stopped (alpha.31)', () => {
     expect(said).toHaveLength(1);
   });
 
-  // Held as another program holds a file on Windows: by its folder, where a Mac has no such hold.
-  it.skipIf(process.platform === 'win32')('one that is held keeps no other, and no path is logged', () => {
-    const mediaDir = mkdtempSync(join(tmpdir(), 'drashti-held-import-'));
+  // A folder nobody may write to stands in for a file that a program holds (Windows, a virus scanner).
+  it.skipIf(process.platform === 'win32')('one it cannot remove keeps none of the others', () => {
+    const mediaDir = mkdtempSync(join(tmpdir(), 'drashti-stopped-import-'));
     made.push(mediaDir);
-    const names = ['1', '2', '3'].map((n) => `${IMPORTING}${n}`);
-    for (const name of names) {
-      mkdirSync(join(mediaDir, name));
-      writeFileSync(join(mediaDir, name, 'half'), 'Placeholder');
+    const [held, next] = [join(mediaDir, `${IMPORTING}a`), join(mediaDir, `${IMPORTING}b`)];
+    for (const part of [held, next]) {
+      mkdirSync(part);
+      writeFileSync(join(part, 'half'), 'Placeholder');
     }
-    const [held = ''] = names;
-    chmodSync(join(mediaDir, held), 0o555);
     const said: string[] = [];
-    removeStoppedImports(mediaDir, (line) => said.push(line));
-    chmodSync(join(mediaDir, held), 0o755);
-    expect(readdirSync(mediaDir)).toEqual([held]);
-    expect(said).toEqual([
-      expect.stringMatching(/^An import’s part-copy could not be removed: E[A-Z]+[:,] [\p{L} ,]+$/u),
-      'Removed 2 part-copies of an import that never ended',
-    ]);
+    chmodSync(held, 0o500);
+    try {
+      removeStoppedImports(mediaDir, (line) => said.push(line));
+    } finally {
+      chmodSync(held, 0o700);
+    }
+    expect(readdirSync(mediaDir)).toEqual([`${IMPORTING}a`]);
+    // By the system's word for it: never the folder it is in, whose name may be somebody's.
+    expect(said[0]).toMatch(/^An import’s part-copy could not be removed \([A-Z]+\)$/u);
+    expect(said[1]).toBe('Removed 1 part-copy of an import that never ended');
   });
 
   it('a media folder that cannot be read never stops the start', () => {

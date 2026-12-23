@@ -1,15 +1,14 @@
 import { stepOf } from '../../../../shared/deck-show';
 import type { OrderedSlide } from '../../../../shared/order';
 import { useEngine } from '../../engine/engine-store';
-import { Button, IconButton } from '../../ui/Button';
-import { GalleryHorizontalEnd, Play, ZoomIn } from '../../ui/icons';
-import { picturePage, presentationPages, screensPage, videoPage } from './pages';
+import { Button } from '../../ui/Button';
+import { GalleryHorizontalEnd, ZoomIn } from '../../ui/icons';
+import { presentationPages, screensPage } from './pages';
 import { openViewer } from './viewer-store';
 
 /*
  * Where the remote opens the viewer (Session 54, D1): the live picture (Look closer beside its heading, or a tap on
- * the picture itself), a presentation's slides (Look through: its pages, a deck's or a PDF's, one by one), and a
- * picture or a video in the playlist (looked at, or played, on this device only).
+ * the picture itself), and a presentation's slides (Look through: its pages, a deck's or a PDF's, one by one).
  */
 
 const openScreens = () => {
@@ -75,31 +74,5 @@ export function LookThrough({
     >
       Look through
     </Button>
-  );
-}
-
-/** Beside a picture or a video in the playlist: looked at, or played, on this device only. */
-export function LookAtMedia({
-  mediaId,
-  media,
-  name,
-}: {
-  mediaId: string;
-  media: 'image' | 'video';
-  name: string;
-}) {
-  const video = media === 'video';
-  return (
-    <IconButton
-      icon={video ? Play : ZoomIn}
-      label={video ? `Play “${name}” on this device` : `Look at “${name}” on this device`}
-      size="lg"
-      variant="secondary"
-      className="min-h-12 min-w-12"
-      data-testid="remote-item-look"
-      onClick={() => {
-        openViewer([video ? videoPage(mediaId, name) : picturePage(mediaId, name)]);
-      }}
-    />
   );
 }

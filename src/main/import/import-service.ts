@@ -4,7 +4,7 @@ import type { ImportOptions, ImportProgress, ImportResult, ImportRunSummary } fr
 import type { PicturesResult } from '../../shared/pictures';
 import type { HevcKinds } from '../convert/plays-hevc';
 import { finishNames } from '../library-changes';
-import { fileProblem, withoutPath } from '../plain-errors';
+import { errorCode, fileProblem } from '../plain-errors';
 import type { FromWorker, StartMessage, ToWorker } from './protocol';
 
 /*
@@ -416,7 +416,7 @@ export class ImportService {
     const pictures = (requestId: string, made?: Promise<PicturesResult>) => {
       void (made ?? Promise.resolve<PicturesResult>({ ok: false, message: 'Pictures cannot be made here.' }))
         .catch((error: unknown): PicturesResult => {
-          this.deps.log('warn', `Import: pictures were not made: ${withoutPath(error)}`);
+          this.deps.log('warn', `Import: pictures were not made (${errorCode(error) ?? 'unknown'})`);
           return { ok: false, message: fileProblem(error, 'own') };
         })
         .then((result) => {

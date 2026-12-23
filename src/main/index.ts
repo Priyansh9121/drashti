@@ -4,6 +4,7 @@ import { LiveHealth } from './system/live-health';
 import { parseLiveHealthReport } from '../shared/live-health-report';
 import { pageOf } from '../shared/bridge-page';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
+import { OwnWindowWords } from './windows/own-window-words';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
 import { isToolWindowKind } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
@@ -360,6 +361,7 @@ import {
   restoreSettled,
   rollBackRestore,
   sameDisk,
+  withdrawRestore,
 } from './library/backup';
 import { mendLibrary } from './library/pages';
 import { keepAccessAfterRestore } from './library/restore-access';
@@ -625,6 +627,7 @@ import { phoneNames, PhoneTlsStore } from './network/phone-tls';
 import { previewSource } from './network/preview-source';
 import { sharedSoundFile } from './network/shared-sound';
 import { devServerUrl, pagesSkipWarmUp, rendererDir } from './windows/renderer';
+import { bringForward } from './windows/quit-question';
 import { pageAlive, sendToPage } from './windows/send';
 import { quietTests, startQuietTests } from './windows/quiet';
 import { readRole, startingRole, writeRole } from './role';
@@ -763,6 +766,8 @@ stops.addLast('children let go', () => {
 let lastDeadline: QuitDeadline | null = null;
 /** Ends the watch over a quit's first part, while its windows close (watchQuit, quit-deadline.ts). */
 let unwatchQuit: () => void = () => undefined;
+/** A restart asked for: what it does once nothing can refuse its quit any more, or once that was refused. */
+let restarting: { sure: () => void; refused: () => void } | null = null;
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {
   quitting = true;
@@ -3689,6 +3694,7 @@ function start(): void {
   gpuStoppedTwice = (text) => {
     sendToOperator(IPC.app.notice, { text });
   };
+  const ownWindowWords = new OwnWindowWords();
   outputWatchdogEvent = (e, page) => {
     // A window that went down, on Main's next turn once the watchdog has done its part: the video it keeps going down
     // on comes off, and it loads again at once without it (x53, below).
@@ -3709,7 +3715,11 @@ function start(): void {
       });
     // That window's own screen (S1-1): a window replaced or closed meanwhile is no screen's.
     const screenId = screenOfOutput(page);
-    if (screenId === undefined) return;
+    if (screenId === undefined) {
+      const text = ownWindowWords.of(e, page);
+      if (text) sendToOperator(IPC.app.notice, { text });
+      return;
+    }
     // A page loaded again gets its grace before it is judged; tried again (Try again, or by itself after giving up), its
     // heartbeat restarts are forgotten too (a23-heartbeat).
     if (e.kind === 'reloaded' || e.kind === 'retried') heartbeat.opened(screenId);
@@ -4651,6 +4661,14 @@ function start(): void {
     // First, as the watch's end looks at the disk.
     lastDeadline ??= quitDeadline(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
     unwatchQuit();
+    const restart = restarting;
+    restarting = null;
+    // Never thrown on: the library still closes after it.
+    try {
+      restart?.sure();
+    } catch (error) {
+      log.error('Drashti could not write what its restart is for', error);
+    }
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
@@ -6864,8 +6882,15 @@ function start(): void {
       if (rows) presentations.setContent(styleNewText(rows, themes.themeOrDefault(null)));
     },
   });
+  /** A window's question that a quit waited for is answered, and the window closed: once that is done, on it goes. */
+  const quitAgain = () => {
+    setImmediate(() => {
+      app.quit();
+    });
+  };
   // The slide editor (Session 55, Part 17a): a window of its own, so the show goes on in the operator window meanwhile.
   slideEditor = new SlideEditorWindow({
+    quitAgain,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
@@ -7859,6 +7884,7 @@ function start(): void {
     };
   // The Lower Thirds studio (Session 55, Part 16): a window of its own, where they are made, shown and hidden.
   const studio = new LowerThirdsStudio({
+    quitAgain,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
@@ -10922,24 +10948,51 @@ function start(): void {
 
   // ---- windows --------------------------------------------------------------
   const showingCount = () => manager.status().filter((st) => st.state === 'showing').length;
+  /** The windows that have changes not saved. */
+  const unsavedWindows = () =>
+    [
+      { name: 'slide editor', win: slideEditor?.unsaved() },
+      { name: 'Lower Thirds studio', win: studio.unsaved() },
+    ].flatMap(({ name, win }) => (win ? [{ name, win }] : []));
+  /** Before a restart is asked about: gone to and said, when one has changes that the restart would throw away. */
+  const unsavedFirst = (): boolean => {
+    const [first] = unsavedWindows();
+    if (!first) return false;
+    sendToOperator(IPC.app.notice, {
+      text: `The ${first.name} has changes that are not saved. Save them or close it, then try again.`,
+    });
+    bringForward(first.win);
+    return true;
+  };
   /** Ask before anything that would black out the screens or end the stream. Returns true when it is fine to quit. */
   const confirmQuit = (): boolean => {
     // Stopped (Session 54): the screens are black and the stream has ended; Quit is the one thing that works.
     if (accessState().phase === 'stopped') return true;
-    if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse())) return true;
+    if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse()))
+      // With nothing on the screens that is not asked, and changes not saved ask for themselves, one window at a time.
+      return (
+        quitConfirmed || noQuitConfirm || ![slideEditor, studio].some((editor) => editor?.asksBeforeQuit())
+      );
     // The question holds the main thread up for as long as it is open: no quit from before watches it.
     unwatchQuit();
     const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;
+    const unsaved = unsavedWindows();
     const options = {
       type: 'warning' as const,
-      buttons: ['Keep showing', 'Quit Drashti'],
+      buttons: ['Keep showing', 'Quit Drashti', ...unsaved.map(({ name }) => `Go to the ${name}`)],
       defaultId: 0,
       cancelId: 0,
       message: 'Quit Drashti?',
-      detail: quitDetail(showingCount(), streaming.wanted()),
+      detail:
+        quitDetail(showingCount(), streaming.wanted()) +
+        unsaved
+          .map(({ name }) => ` The ${name} has changes that are not saved: quitting throws them away.`)
+          .join(''),
     };
     const choice = parent ? dialog.showMessageBoxSync(parent, options) : dialog.showMessageBoxSync(options);
     quitConfirmed = choice === 1;
+    const goTo = unsaved[choice - 2];
+    if (goTo) bringForward(goTo.win);
     return quitConfirmed;
   };
 
@@ -10954,6 +11007,14 @@ function start(): void {
       unwatchQuit();
       lastDeadline?.stop();
       lastDeadline = null;
+      const restart = restarting;
+      restarting = null;
+      // Never thrown on: the screens still come back after it.
+      try {
+        restart?.refused();
+      } catch (error) {
+        log.error('Drashti could not take back what its restart was for', error);
+      }
     },
     // Told as the quit went ahead (before-quit, below), before the source stop's gate refused it (bughunt S3-2).
     partsBack: () => {
@@ -10990,6 +11051,29 @@ function start(): void {
       else resumeAfterQuitRefused();
     });
     return true;
+  };
+  /**
+   * Drashti quits and starts again, its question asked already. `sure` runs as nothing can refuse the quit any more
+   * (will-quit), `refused` as something did: until then nothing is written, and no later start or quit is another one
+   * for it (alpha.31: a crash after such a refusal was taken for a quit on purpose, and the show did not come back).
+   */
+  const quitAndRestart = (sure: () => void, refused: () => void) => {
+    restarting = {
+      sure: () => {
+        // Drashti starts again at once: an update waits for a quit of its own.
+        updates.holdForNextQuit();
+        if (!noRelaunch) app.relaunch();
+        sure();
+      },
+      refused: () => {
+        refused();
+        sendToOperator(IPC.app.notice, {
+          text: 'Drashti did not restart: something in it was still at work. Nothing was changed. Try again in a moment.',
+        });
+      },
+    };
+    quitConfirmed = true;
+    app.quit();
   };
   /** Windows close from here, and closing one can stand still for ever (a hung graphics process), before will-quit. */
   const watchClosing = () => {
@@ -11104,7 +11188,8 @@ function start(): void {
     });
     win.on('close', (event) => {
       // Its own X is a quit too, on Windows the usual one, and before-quit comes only once it has closed.
-      if (editsFirst(event)) return;
+      // In a quit gone ahead, a hold here would pass for a refusal: before-quit has waited for the edits.
+      if (!quitStarted && editsFirst(event)) return;
       if (confirmQuit()) watchClosing();
       else event.preventDefault();
     });
@@ -11328,14 +11413,11 @@ function start(): void {
     read: (file, readonly) => readInWorker(spawnBackupWorker(), file, readonly),
     showing: () => shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse()),
     restart: () => {
-      // A clean quit, so the next start (with the restored library) puts nothing back on the
-      // screens; and the operator has already agreed to the screens going black.
-      liveWriter.markClean();
-      quitConfirmed = true;
-      // Drashti starts again at once: an update waits for a quit of its own.
-      updates.holdForNextQuit();
-      if (!noRelaunch) app.relaunch();
-      app.quit();
+      // The operator has already agreed to the screens going black.
+      quitAndRestart(
+        () => undefined,
+        () => withdrawRestore(userDataDir),
+      );
     },
     log: {
       info: (message) => {
@@ -11361,6 +11443,7 @@ function start(): void {
 
   /** File > Use This Computer as a Node…: asks, then restarts as a node (Pro Mode). */
   const useAsNode = () => {
+    if (unsavedFirst()) return;
     unwatchQuit();
     const box = {
       type: 'question' as const,
@@ -11374,16 +11457,15 @@ function start(): void {
     const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;
     const choice = parent ? dialog.showMessageBoxSync(parent, box) : dialog.showMessageBoxSync(box);
     if (choice !== 1) return;
-    writeRole(userDataDir, 'node');
     log.info('Restarting as a node');
-    updates.holdForNextQuit();
-    liveWriter.markClean();
-    quitConfirmed = true;
-    if (!noRelaunch) app.relaunch();
-    app.quit();
+    quitAndRestart(
+      () => writeRole(userDataDir, 'node'),
+      () => undefined,
+    );
   };
   // ---- View › Access List… (Session 54, E4): the owner's computer only --------------------------------
   const accessList = startAccessList({
+    watchdog,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
@@ -11813,7 +11895,7 @@ function start(): void {
       if (mode === 'pro') void backUp(backupUi);
     },
     restoreLibrary: () => {
-      if (mode === 'pro') void restore(backupUi);
+      if (mode === 'pro' && !unsavedFirst()) void restore(backupUi);
     },
     importFromLink: () => {
       if (mode === 'pro') sendToOperator(IPC.links.open, { at: Date.now() });
