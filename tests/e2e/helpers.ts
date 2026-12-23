@@ -23,6 +23,7 @@ import { LeftRunning } from './left-running';
 import { selectLiveTool } from './live-tools';
 import { pEvidenceWanted } from './p-evidence';
 import { slowQuitStacks, slowQuitWho } from './slow-quit';
+import { E2E_DPR, sizeAtScale } from './window-size';
 
 /** Globals inside our pages, for code passed to page.evaluate(). */
 export type PageGlobals = typeof globalThis & { drashti: DrashtiBridge };
@@ -128,13 +129,14 @@ export async function launchApp(
   if (classic && process.platform !== 'darwin')
     throw new Error('DRASHTI_E2E_CLASSIC_SCROLLBARS asks AppKit for classic scrollbars: this Mac only');
   // One device pixel per CSS pixel, as CI's computers draw (GA28b, 13 Dec 2026): DRASHTI_E2E_DPR1=1 asks this run for it.
-  const dpr1 = process.env['DRASHTI_E2E_DPR1'] === '1' ? ['--force-device-scale-factor=1'] : [];
+  // Or as Windows at 125 or 150 %: DRASHTI_E2E_DPR=1.25 (window-size.ts).
+  const dpr = E2E_DPR !== '' ? E2E_DPR : process.env['DRASHTI_E2E_DPR1'] === '1' ? '1' : '';
   // Its start, by this computer's clock: a crash report written since is this start's (CRASH-IPS, crash-ips.ts).
   const launchedAt = Date.now();
   const app = await electron.launch({
     // Another build of Drashti can be run instead (an earlier commit's, for audience-pixels.spec.ts).
     args: [
-      ...dpr1,
+      ...(dpr === '' ? [] : [`--force-device-scale-factor=${dpr}`]),
       ...chromiumArgs,
       process.env['DRASHTI_E2E_APP_DIR'] ?? '.',
       ...(classic ? ['-AppleShowScrollBars', 'Always'] : []),
@@ -172,6 +174,16 @@ export async function launchApp(
       ...extraEnv,
     }),
   });
+  if (E2E_DPR !== '') {
+    // Playwright's own sizing would draw the page at one pixel to a pixel again (window-size.ts).
+    const keepScale = (page: Page): void => {
+      page.setViewportSize = async (size) => {
+        await sizeAtScale(app, page, size);
+      };
+    };
+    app.windows().forEach(keepScale);
+    app.on('window', keepScale);
+  }
   if (running) {
     leftRunning.started(app, running);
     app.once('close', () => leftRunning.closed(app));
