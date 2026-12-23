@@ -1047,7 +1047,10 @@ function night(seed: number, count: number): void {
       'Undo of the last change',
       () => {
         const { among, pres } = model.at;
+        const rows = model.rows.filter((r) => !r.gone).length;
         undo.pop()?.();
+        // A row back is one put in, to what Oops may bring back.
+        if (model.rows.filter((r) => !r.gone).length > rows) stir('row');
         // One put back beside the deleted one up, that it was never in a list with: before or after it, either is right.
         if (!model.at.slide || pres === null) return;
         model.at = { ...model.at, among: among ?? [] };
