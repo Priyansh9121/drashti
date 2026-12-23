@@ -14,7 +14,7 @@ import {
 } from '../../shared/wireless-camera';
 import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
 import { RateLimiter } from '../network/limits';
-import { connectionSeats, PairedSeats, socketSeat } from '../network/paired-seats';
+import { connectionSeats, HELLO_WITHIN_MS, PairedSeats, socketSeat } from '../network/paired-seats';
 import { listWebFiles, type WebFile } from '../network/web-files';
 import type { CameraSignalingHub, CameraInvitation, CameraPhoneLease } from './signaling-hub';
 
@@ -37,8 +37,6 @@ interface Client {
   alive: boolean;
   hello: ReturnType<typeof setTimeout> | null;
 }
-/** A hello over a slow or broken Wi-Fi takes seconds; until it comes, a phone holds only a waiting place. */
-const HELLO_MS = 15_000;
 const MAX_BUFFERED = 256 * 1024;
 /** Phones let in (CAMERA_INPUTS_MAX of them) keep their places; the oldest of those still waiting makes way. */
 const CLIENTS = {
@@ -292,7 +290,7 @@ export class CameraSecureServer {
       const client: Client = { socket: ws, seat, wire: socket, lease: null, alive: true, hello: null };
       const lose = () => this.lose(client);
       this.clients.add(client);
-      client.hello = setTimeout(lose, HELLO_MS);
+      client.hello = setTimeout(lose, HELLO_WITHIN_MS);
       client.hello.unref();
       const counted = () => {
         if (!this.pings.take(seat)) lose();
