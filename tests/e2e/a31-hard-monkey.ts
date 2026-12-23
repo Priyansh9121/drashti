@@ -574,7 +574,6 @@ interface Ids {
   message: string;
   lowerThird: string;
 }
-/** What the library holds, by kind, as Undo must bring it back. */
 /** What is kept, by kind and in its order: each thing's id, with all of it that an Undo has to bring back. */
 type Library = Record<string, Record<string, string>>;
 /** What can take something out of the library. */

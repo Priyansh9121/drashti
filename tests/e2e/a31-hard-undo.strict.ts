@@ -12,7 +12,7 @@ import {
 } from './helpers';
 import { PLAYLIST } from './placeholder-show';
 import { openPanel } from './sabha-flow';
-import { openToolPanel } from './tool-window';
+import { editorClosed, openEditor, openToolPanel } from './tool-window';
 
 /*
  * alpha.31, the hard testing: a hand that presses everything twice. Whatever has a Delete is deleted by a double click
@@ -37,24 +37,71 @@ async function twice(on: Locator): Promise<void> {
 
 const QUESTION = '[data-testid$="remove-confirm"], [data-testid$="delete-confirm"], [role="alertdialog"]';
 
+/** What is alone in the walk's Drashti, with one more before it and one after it: put back, it has a place to find. */
+async function threeOfEach({ win, ids }: Child): Promise<void> {
+  await win.evaluate(async ({ picture, sound }) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const must = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => {
+      if (!r.ok) throw new Error((r as unknown as { message: string }).message);
+      return r as Extract<T, { ok: true }>;
+    };
+    for (const which of ['middle', 'last']) {
+      must(
+        await d.messages.create({ name: `Placeholder ${which}`, template: `${which} {plate}`, fields: {} }),
+      );
+      const list = must(await d.music.create(`Placeholder ${which}`)).id ?? '';
+      for (let n = 0; n < 3; n++) must(await d.music.addTracks(list, [sound], null));
+    }
+    const middle = must(await d.wallpapers.add([picture], null)).ids[0] ?? '';
+    must(await d.wallpapers.add([picture], null));
+    must(await d.wallpapers.choose(middle));
+    for (const list of [
+      await d.messages.list(),
+      (await d.music.view()).playlists,
+      (await d.wallpapers.view()).wallpapers,
+    ])
+      if (list.length !== 3) throw new Error(`${String(list.length)} of a kind, not three`);
+  }, ids);
+}
+const musicMiddle = async (win: Page) => {
+  await openSection(win, 'audio');
+  const music = win.getByTestId('music-panel');
+  await music.getByTestId('music-playlist').filter({ hasText: 'Placeholder middle' }).click();
+  return music;
+};
+
+/** A change made before the one that is undone: a lower third deleted, which has an Undo of its own. */
+async function changeBefore(win: Page): Promise<void> {
+  await openSection(win, 'lower-thirds');
+  await win.evaluate(
+    (look) =>
+      (globalThis as PageGlobals).drashti.lowerThirds.save(null, {
+        lines: ['Placeholder before', '', ''],
+        look,
+        where: 'both',
+        animation: 'fade-quick',
+      }),
+    DEFAULT_LOWER_THIRD_LOOK,
+  );
+  await win.getByTestId('lower-thirds-panel').getByTestId('lower-third-delete').first().click();
+  await expect(win.getByTestId('undo-removal')).toContainText('Deleted “Placeholder');
+}
+
 /** Each kind: what deletes one, ready to be pressed. */
 const KINDS: Record<string, (win: Page) => Promise<Locator>> = {
   'a message': async (win) =>
-    (await openToolPanel(win, 'messages')).getByTestId('message-row').first().getByTestId('message-delete'),
-  'a sound of a music list': async (win) => {
-    await openSection(win, 'audio');
-    return win.getByTestId('music-panel').getByTestId('music-track-delete').first();
-  },
-  'a music list': async (win) => {
-    await openSection(win, 'audio');
-    return win.getByTestId('music-panel').getByTestId('music-delete');
-  },
+    (await openToolPanel(win, 'messages'))
+      .getByTestId('message-row')
+      .filter({ hasText: 'Placeholder middle' })
+      .getByTestId('message-delete'),
+  'a sound of a music list': async (win) => (await musicMiddle(win)).getByTestId('music-track-delete').nth(1),
+  'a music list': async (win) => (await musicMiddle(win)).getByTestId('music-delete'),
   'a wallpaper': async (win) => {
     await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
     await win
       .getByTestId('wallpaper-picker')
       .getByTestId('wallpaper-tile')
-      .filter({ hasText: 'Placeholder wall' })
+      .and(win.locator('[aria-pressed="true"]'))
       .click({ button: 'right' });
     return win.getByRole('menuitem', { name: 'Delete…' });
   },
@@ -99,7 +146,8 @@ test('each kind deleted by a double click comes back whole by a double click on 
   test.setTimeout(420_000);
   const child = await Child.start({ mode: 'pro', width: 1440, height: 900, colour: 's76' });
   const { win } = child;
-  const kept = async () => JSON.stringify(await child.lib(), null, 1);
+  const kept = async () =>
+    JSON.stringify([await child.lib(), (await child.engine()).chosenWallpaper ?? null], null, 1);
   const screens = async () => {
     const { live, layers, blackout } = await child.engine();
     return JSON.stringify([live, layers, blackout]);
@@ -108,24 +156,12 @@ test('each kind deleted by a double click comes back whole by a double click on 
   // Every kind is tried, whatever one before it came to.
   const wrong: string[] = [];
   try {
+    await threeOfEach(child);
     await child.step({ do: 'put', what: 'long slide', then: 900 });
     for (const [kind, trashOf] of Object.entries(KINDS)) {
       await test
         .step(kind, async () => {
-          // The change before it: a lower third deleted, which has an Undo of its own.
-          await win.evaluate(
-            (look) =>
-              (globalThis as PageGlobals).drashti.lowerThirds.save(null, {
-                lines: ['Placeholder before', '', ''],
-                look,
-                where: 'both',
-                animation: 'fade-quick',
-              }),
-            DEFAULT_LOWER_THIRD_LOOK,
-          );
-          await openSection(win, 'lower-thirds');
-          await win.getByTestId('lower-thirds-panel').getByTestId('lower-third-delete').first().click();
-          await expect(line).toContainText('Deleted “Placeholder');
+          await changeBefore(win);
           const before = await kept();
           const up = await screens();
 
@@ -166,6 +202,108 @@ test('each kind deleted by a double click comes back whole by a double click on 
   }
 });
 
+test('a timer deleted by a double click while a slide and a message show it and a row starts it comes back as itself, in its place', async () => {
+  test.setTimeout(180_000);
+  const child = await Child.start({ mode: 'pro', width: 1440, height: 900, colour: 's76' });
+  const { app, win, ids } = child;
+  const kept = async () => JSON.stringify([await child.lib(), (await child.engine()).timers], null, 1);
+  try {
+    // One before it (the show's own), one after it.
+    const row = await win.evaluate(
+      async ({ long, name }) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const must = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => {
+          if (!r.ok) throw new Error((r as unknown as { message: string }).message);
+          return r as Extract<T, { ok: true }>;
+        };
+        const make = async (which: string) =>
+          must(
+            await d.timers.create({
+              name: `Placeholder ${which}`,
+              kind: 'countdown',
+              durationMs: 300_000,
+              targetTime: null,
+              allowsOverrun: false,
+            }),
+          ).id;
+        const timerId = await make('middle');
+        await make('last');
+        const { doc, stamp } = must(await d.library.slidesForEdit(long));
+        const slide = doc.groups[0]?.slides[0];
+        const words = slide?.elements.find((e) => e.kind === 'text');
+        if (!slide || !words) throw new Error('no slide with words');
+        slide.elements.push({
+          id: 'placeholder-timer',
+          kind: 'timer',
+          timerId,
+          frame: { x: 0, y: 0, width: doc.width, height: doc.height / 4 },
+          style: words.style,
+        });
+        must(await d.library.saveSlides(long, doc, stamp));
+        const playlistId = (await d.playlists.tree()).find((n) => n.name === name)?.id ?? '';
+        const itemId = (await d.playlists.items(playlistId)).find((i) => i.kind === 'presentation')?.id ?? '';
+        must(await d.playlists.setTimers(itemId, [{ timerId, action: 'start' }]));
+        await d.engine.dispatch({ type: 'goLive', presentationId: long, slideIndex: 0 });
+        await d.engine.dispatch({
+          type: 'showMessage',
+          message: {
+            id: 'placeholder-timed',
+            text: 'Placeholder starts in',
+            parts: [
+              { kind: 'text', text: 'Placeholder starts in ' },
+              { kind: 'timer', timerId },
+            ],
+          },
+        });
+        return { playlistId, itemId };
+      },
+      { long: ids.long, name: PLAYLIST },
+    );
+    expect((await child.engine()).timers.map((t) => t.name)).toEqual([
+      'Sabha starts in',
+      'Placeholder middle',
+      'Placeholder last',
+    ]);
+    const hall = child.hall();
+    if (!hall) throw new Error('no audience window');
+    const onSlide = () =>
+      hall.locator('[data-layer="slide"] [data-timer-element]').first().getAttribute('data-time');
+    const onMessage = hall.locator('[data-layer="messages"]');
+    await expect.poll(onSlide).toBe('5:00');
+    await expect(onMessage).toContainText('5:00');
+
+    await changeBefore(win);
+    const before = await kept();
+    const panel = await openToolPanel(win, 'timers');
+    const timer = panel.getByTestId('timer-row').filter({ hasText: 'Placeholder middle' });
+    const small = await openEditor(app, timer.getByRole('button', { name: 'Edit' }), 'timers');
+    // The window goes with the first press; the second may find it gone.
+    await small
+      .getByRole('button', { name: 'Delete' })
+      .dblclick()
+      .catch(() => undefined);
+    await editorClosed(app, 'timers');
+    await expect(timer).toHaveCount(0);
+    await expect.poll(onSlide, { message: 'gone, its slide says so' }).toBe('--:--');
+    await expect(onMessage).toContainText('--:--');
+    expect(await child.step({ do: 'agree' }), 'LIVE, the hall and the engine say the same').toEqual([]);
+
+    const line = win.getByTestId('undo-removal');
+    await expect(line).toContainText('Deleted the timer “Placeholder middle”');
+    await twice(line.getByRole('button', { name: 'Undo' }));
+    await expect.poll(kept, { message: 'as it was, and the change before it still made' }).toBe(before);
+    await expect.poll(onSlide).toBe('5:00');
+    await expect(onMessage).toContainText('5:00');
+    await win.evaluate(
+      (row) => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'playItem', ...row }),
+      row,
+    );
+    await expect(timer, 'its row starts it').toHaveAttribute('data-running', 'true');
+  } finally {
+    await child.close();
+  }
+});
+
 test('the wallpaper’s question answers a hand quicker than it opens, and stays for a press beside it', async () => {
   test.setTimeout(180_000);
   const child = await Child.start({ mode: 'pro', width: 1440, height: 900, colour: 's76' });
@@ -174,6 +312,7 @@ test('the wallpaper’s question answers a hand quicker than it opens, and stays
   const askFor = KINDS['a wallpaper'];
   if (!askFor) throw new Error('no wallpaper to delete');
   try {
+    await threeOfEach(child);
     const before = await wallpapers();
     await (await askFor(win)).click();
     const question = win.getByTestId('wallpaper-delete-confirm');
