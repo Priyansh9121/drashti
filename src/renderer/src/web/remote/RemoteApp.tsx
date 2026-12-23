@@ -593,7 +593,7 @@ function Slides() {
   const live = useEngine((s) => s.state?.live ?? null);
   const shownIndex = useEngine((s) => {
     const shown = s.state?.layers.slide;
-    return shown && !shown.timer ? shown.slideIndex : null;
+    return shown && !shown.timer && s.state?.live.goneAt === undefined ? shown.slideIndex : null;
   });
   const timerAlone = useEngine((s) => Boolean(s.state?.layers.slide?.timer));
   // A slide a search found, once its presentation is open: into view.
@@ -712,6 +712,7 @@ export function SlidesView({ viewing, doc, items, focusSlideId, live, shownIndex
                 post('/api/v1/trigger/slide', {
                   presentationId: doc.id,
                   slideIndex: s.position,
+                  slideId: s.slide.id,
                   arrangementId: order.arrangementId,
                   playlist: item ? { playlistId: item.playlistId, itemId: item.itemId } : null,
                 }),

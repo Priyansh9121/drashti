@@ -74,7 +74,7 @@ function useLive(playlistId: string | null) {
   // The slide up from that row (a timer up alone is no slide of it).
   const slide = useEngine((s) => {
     const shown = s.state?.layers.slide;
-    return shown && !shown.timer ? shown.slideIndex : null;
+    return shown && !shown.timer && s.state?.live.goneAt === undefined ? shown.slideIndex : null;
   });
   return { item, slide };
 }
