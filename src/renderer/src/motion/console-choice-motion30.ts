@@ -52,7 +52,7 @@ export function knobFrames31(from: ChoiceRect30, to: ChoiceRect30): Keyframe[] {
     { ...end, offset: 1 },
   ];
 }
-type Box31 = Required<ChoiceRect30>;
+export type Box31 = Required<ChoiceRect30>;
 /** The pointer's own place, where a menu asked for with the right button begins. */
 const POINTED = 16;
 /**

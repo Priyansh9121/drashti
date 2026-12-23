@@ -74,6 +74,7 @@ export const lastPress31 = (): Pressed31 | null => (fresh ? last : null);
 export function openedBy31(dialog: Element, press: Pressed31 | null): void {
   opened.set(dialog, press);
 }
+export const whatOpened31 = (dialog: Element): Pressed31 | null => opened.get(dialog) ?? null;
 
 const seen = (control: HTMLElement): boolean =>
   control.isConnected && control.checkVisibility({ checkOpacity: true, visibilityProperty: true });

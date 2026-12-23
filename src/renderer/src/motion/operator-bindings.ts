@@ -5,6 +5,7 @@ import { animate } from 'motion/mini';
 import type { AnimationPlaybackControlsWithThen } from 'motion';
 import { sinceShowChanged, onShowChanged } from '../engine/show-changed';
 import { isPillNotice31 } from './notice31';
+import { pourTool31 } from './pour31';
 import { ownOperatorMotion } from './operator-owner';
 import { operatorChannels, type OperatorChannel } from './operator-items';
 import {
@@ -41,7 +42,8 @@ interface PaintPlan {
   channels: readonly OperatorChannel[];
   surface?: boolean;
   previous?: { transform: string; opacity: string };
-  change?: (paint: HTMLElement) => void;
+  /** Dresses the paint as it is made; the answer, if any, is run as the paint goes. */
+  change?: (paint: HTMLElement) => void | (() => void);
   frame?: (paint: HTMLElement, elapsedMs: number) => void;
   frames?: (channel: OperatorChannel) => readonly (string | number)[];
   origin?: string;
@@ -243,7 +245,7 @@ export function installOperatorMotion(doc: Document): () => void {
       if (plan.exitBox) paint.node.style.inset = '0';
       const animations: AnimationPlaybackControlsWithThen[] = [];
       paintByKey.set(request.key, paint.node);
-      plan.change?.(paint.node);
+      const undress = plan.change?.(paint.node);
       let cancelled = false;
       const cancel = () => {
         if (cancelled) return;
@@ -251,6 +253,7 @@ export function installOperatorMotion(doc: Document): () => void {
         for (const animation of animations) animation.cancel();
         if (paintByKey.get(request.key) === paint.node) paintByKey.delete(request.key);
         paint.remove();
+        undress?.();
         if (plan.detached) host.remove();
       };
       try {
@@ -476,12 +479,30 @@ export function installOperatorMotion(doc: Document): () => void {
               )
           : undefined,
     });
-    if (item === 'M1-08' && node.getAttribute('aria-modal') === 'true' && node.parentElement)
+    if (node.matches('[data-tool-body]')) pourTool31(node);
+    if (item === 'M1-08' && node.getAttribute('aria-modal') === 'true' && node.parentElement) {
+      const dim = node.parentElement.querySelector<HTMLElement>(':scope > [data-dim31]');
       play('M1-08', node.parentElement, 'open', 'face', {
         target: 'surface',
         surface: true,
         origin: '50% 50%',
+        // The dim itself comes, in the paint's place: over a dim that already stood there it went twice as dark, and
+        // back in one frame as the paint was taken away (alpha.31).
+        change: dim
+          ? (paint) => {
+              Object.assign(paint.style, {
+                inset: '0',
+                border: '0',
+                borderRadius: '0',
+                backgroundColor: win.getComputedStyle(dim).backgroundColor,
+                clipPath: dim.style.clipPath,
+              });
+              dim.style.visibility = 'hidden';
+              return () => (dim.style.visibility = '');
+            }
+          : undefined,
       });
+    }
   };
   // The HTML element a pointer event is on. A press on an icon lands on its svg (or a path in it), and the button it is
   // drawn in is the one pressed: its face, and a show control's quiet window (sc-specs3, 16 Dec: a header button pressed
