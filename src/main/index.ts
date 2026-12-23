@@ -6675,7 +6675,7 @@ function start(): void {
     startNoticeTaken = true;
     // The window is there, and the operator is told: from here on the restore is over.
     try {
-      if (restoredInUse) restoreSettled(app.getPath('userData'));
+      restoreSettled(app.getPath('userData'));
     } catch (error) {
       log.warn('A restore could not be noted as over; the next start tells of it once more', error);
     }
