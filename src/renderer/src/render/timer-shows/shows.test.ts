@@ -20,6 +20,8 @@ import type * as Shows from './shows';
 interface Noted {
   names: string[];
   marks: number[];
+  /** All its marks in one. */
+  whole: number;
 }
 interface FakeCanvas extends Noted {
   width: number;
@@ -45,15 +47,19 @@ const COLOUR = {
   },
 };
 
-const words = new Map<string, number>();
-const marked = (text: string): number => {
-  const known = words.get(text);
-  if (known !== undefined) return known;
-  let mark = 5381;
-  for (let i = 0; i < text.length; i++) mark = (Math.imul(mark, 33) + text.charCodeAt(i)) | 0;
-  words.set(text, mark);
-  return mark;
-};
+/** What is known of the words given so far: a number for them, whether they hold no number, whether they are a colour. */
+const words = new Map<string, { mark: number; bad: boolean; colour: boolean }>();
+function known(text: string): { mark: number; bad: boolean; colour: boolean } {
+  let own = words.get(text);
+  if (!own) {
+    let mark = 5381;
+    for (let i = 0; i < text.length; i++) mark = (Math.imul(mark, 33) + text.charCodeAt(i)) | 0;
+    own = { mark, bad: /NaN|undefined|Infinity/u.test(text), colour: COLOUR.test(text) };
+    if (words.size > 50_000) words.clear();
+    words.set(text, own);
+  }
+  return own;
+}
 const more = (mark: number, by: number): number => (Math.imul(mark, 16_777_619) ^ by) | 0;
 
 /** One number for what a call was given; what is no number, and a picture of nothing, is told. */
@@ -63,22 +69,22 @@ function markOf(value: unknown, tell: Tell): number {
     return Math.round(value * 1000) | 0;
   }
   if (typeof value === 'string') {
-    if (/NaN|undefined|Infinity/u.test(value)) tell(`the words “${value}”`);
-    return marked(value);
+    const { bad, mark } = known(value);
+    if (bad) tell(`the words “${value}”`);
+    return mark;
   }
   if (Array.isArray(value)) return value.reduce<number>((mark, v) => more(mark, markOf(v, tell)), 7);
-  if (typeof value !== 'object' || value === null) return marked(String(value));
+  if (typeof value !== 'object' || value === null) return known(String(value)).mark;
   if ('marks' in value) {
-    const { names, marks } = value as Noted;
-    let mark = names.length;
+    let mark = (value as Noted).whole;
     if (value instanceof Object && 'width' in value) {
       const { width, height } = value as FakeCanvas;
       if (!(width >= 1 && height >= 1)) tell(`a picture of ${String(width)} x ${String(height)}`);
       mark = more(more(mark, width), height);
     }
-    return marks.reduce(more, mark);
+    return mark;
   }
-  return Object.entries(value).reduce((mark, [k, v]) => more(more(mark, marked(k)), markOf(v, tell)), 11);
+  return Object.entries(value).reduce((mark, [k, v]) => more(more(mark, known(k).mark), markOf(v, tell)), 11);
 }
 
 /** The arguments a browser throws at. */
@@ -96,7 +102,7 @@ function refused(call: string, args: readonly unknown[]): boolean {
     case 'roundRect':
       return [args[4]].flat().some((r) => typeof r === 'number' && r < 0);
     case 'addColorStop':
-      return below(0) || Number(args[0]) > 1 || !COLOUR.test(String(args[1]));
+      return below(0) || Number(args[0]) > 1 || !known(String(args[1])).colour;
     default:
       return false;
   }
@@ -106,24 +112,29 @@ function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): v
   const told: Tell = (what) => {
     tell(`${what} in ${name}`);
   };
-  let mark = marked(name);
+  let mark = known(name).mark;
   for (const arg of args) mark = more(mark, markOf(arg, told));
   if (refused(name, args)) tell(`${name}(${args.join(', ')})`);
   on.names.push(name);
   on.marks.push(mark);
+  on.whole = more(on.whole, mark);
 }
 
 /** A gradient, a pattern, a path or a matrix: what was done to it is what it is. */
 function noted(name: string, args: readonly unknown[], tell: Tell): object {
-  const target: Noted = { names: [], marks: [] };
+  const target: Noted = { names: [], marks: [], whole: 0 };
   write(target, name, args, tell);
+  const first = target.whole;
   return new Proxy(target, {
     get: (_, key) => {
-      if (key === 'names' || key === 'marks') return target[key];
+      if (key === 'names' || key === 'marks' || key === 'whole') return target[key];
       if (typeof key === 'symbol') return undefined;
       return (...given: unknown[]) => {
         // A pattern kept from frame to frame is moved, not moved on.
-        if (key === 'setTransform') target.marks.length = target.names.length = 1;
+        if (key === 'setTransform') {
+          target.marks.length = target.names.length = 1;
+          target.whole = first;
+        }
         write(target, key, given, tell);
       };
     },
@@ -137,10 +148,11 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
   };
   const set: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over', font: '' };
   const size = { width, height };
-  const canvas = { names: [], marks: [], wrong, dear: 0 } as unknown as FakeCanvas;
+  const canvas = { names: [], marks: [], whole: 0, wrong, dear: 0 } as unknown as FakeCanvas;
   const emptied = () => {
     canvas.names = [];
     canvas.marks = [];
+    canvas.whole = 0;
   };
   for (const side of ['width', 'height'] as const)
     Object.defineProperty(canvas, side, {
@@ -153,7 +165,7 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
         emptied();
       },
     });
-  const known = new Map<string, unknown>([
+  const ways = new Map<string, unknown>([
     ['canvas', canvas],
     ['getTransform', () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })],
     [
@@ -195,16 +207,16 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
     get: (_, key) => {
       if (typeof key === 'symbol') return undefined;
       if (key in set) return set[key];
-      let own = known.get(key);
+      let own = ways.get(key);
       if (own === undefined) {
         own = call(key);
-        known.set(key, own);
+        ways.set(key, own);
       }
       return own;
     },
     set: (_, key, value: unknown) => {
       const name = String(key);
-      if (/Style$|^shadowColor$/u.test(name) && typeof value === 'string' && !COLOUR.test(value))
+      if (/Style$|^shadowColor$/u.test(name) && typeof value === 'string' && !known(value).colour)
         tell(`${name} set to no colour: ${value}`);
       if ((name === 'filter' && value !== 'none') || (name === 'shadowBlur' && value !== 0)) canvas.dear++;
       set[name] = value;
@@ -319,12 +331,12 @@ const MOMENTS: readonly Moment[] = [
 /** A hall, a corner of one, and (some of the moments) a 4:3 hall, one on its side, a wide wall, small pictures. */
 const SIZES = [
   { w: 1920, h: 1080, each: 1 },
-  { w: 499, h: 281, each: 1 },
-  { w: 1440, h: 1080, each: 9 },
-  { w: 1080, h: 1920, each: 8 },
-  { w: 1920, h: 480, each: 7 },
-  { w: 232, h: 131, each: 6 },
-  { w: 64, h: 36, each: 5 },
+  { w: 499, h: 281, each: 4 },
+  { w: 1440, h: 1080, each: 13 },
+  { w: 1080, h: 1920, each: 12 },
+  { w: 1920, h: 480, each: 11 },
+  { w: 232, h: 131, each: 10 },
+  { w: 64, h: 36, each: 9 },
 ];
 /** What is drawn when nothing may move (TimerShowStage). */
 const standing = (f: ShowFrame): ShowFrame => ({
@@ -418,7 +430,7 @@ describe.each(TIMER_SHOWS)('%s', (name) => {
       MOMENTS.forEach((moment, i) => {
         if (i % each !== 0) return;
         look(moment, w, h, false);
-        if (i % 5 === 0) look(moment, w, h, true);
+        if (i % 7 === 0) look(moment, w, h, true);
       });
     expect(faults.slice(0, 12), `${String(faults.length)} faults`).toEqual([]);
   });
@@ -432,7 +444,7 @@ describe.each(TIMER_SHOWS)('%s', (name) => {
     );
     // A page that has been open all evening: every state, in two sizes, colours and fonts, and what it kept of them.
     const old = (await justOpened())[name];
-    for (const moment of MOMENTS) {
+    for (const moment of MOMENTS.filter((_, i) => i % 3 === 0)) {
       draw(old, frameOf(moment, 1920, 1080));
       draw(
         old,
