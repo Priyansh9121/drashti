@@ -44,6 +44,33 @@ async function readFan(playlistId: string, itemId: string | null): Promise<FanPi
 /** Open from behind the picture as it is first drawn (card-fan31.css); closing until its pictures are back there. */
 type Fan31 = { pictures: FanPicture31[]; phase: 'open' | 'closing' } | null;
 
+/** How long the mouse rests on a card before its pictures are asked for: one that only crosses Today asks for none. */
+export const FAN_WAIT31 = 120;
+/** Reads once, as the mouse first rests there, and shows what was read each time it is there, if it still is. */
+export function fanAsk31<T>(read: () => Promise<T>, show: (pictures: T) => void) {
+  let got: Promise<T> | null = null;
+  let on = false;
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  const ask = () => {
+    got ??= read();
+    void got.then((pictures) => {
+      if (on) show(pictures);
+    });
+  };
+  return {
+    enter: () => {
+      on = true;
+      clearTimeout(wait);
+      if (got) ask();
+      else wait = setTimeout(ask, FAN_WAIT31);
+    },
+    leave: () => {
+      on = false;
+      clearTimeout(wait);
+    },
+  };
+}
+
 type Placed31 = Pick<HTMLElement, 'offsetTop' | 'offsetHeight'>;
 /**
  * Whether a card's words stand beside its picture, and so step aside for the fan, and not under it (a narrow middle).
@@ -62,18 +89,17 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
   useLayoutEffect(() => {
     const card = ref.current?.parentElement;
     if (!card) return;
-    let read: Promise<FanPicture31[]> | null = null;
-    let on = false;
+    const ask = fanAsk31(
+      () => readFan(playlistId, itemId).catch((): FanPicture31[] => []),
+      (pictures) => {
+        if (pictures.length > 0 && showpiece31()) setFan({ pictures, phase: 'open' });
+      },
+    );
     const enter = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || !showpiece31()) return;
-      on = true;
-      read ??= readFan(playlistId, itemId).catch(() => []);
-      void read.then((pictures) => {
-        if (on && pictures.length > 0 && showpiece31()) setFan({ pictures, phase: 'open' });
-      });
+      if (event.pointerType === 'mouse' && showpiece31()) ask.enter();
     };
     const leave = () => {
-      on = false;
+      ask.leave();
       setFan((now) => now && { ...now, phase: 'closing' });
     };
     card.addEventListener('pointerenter', enter);
@@ -81,6 +107,7 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
     window.addEventListener('blur', leave);
     window.addEventListener('keydown', leave, true);
     return () => {
+      ask.leave();
       card.removeEventListener('pointerenter', enter);
       card.removeEventListener('pointerleave', leave);
       window.removeEventListener('blur', leave);
