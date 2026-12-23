@@ -12,11 +12,17 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PICTURE_WIDTHS, pictureStep } from '../../shared/device-pictures';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 import { readPictureInfo } from './picture-info';
-import { renditionArgs, RenditionMaker, type RenditionRun, RENDITIONS_KEEP_FREE_BYTES } from './renditions';
+import {
+  FAILED_MS,
+  renditionArgs,
+  RenditionMaker,
+  type RenditionRun,
+  RENDITIONS_KEEP_FREE_BYTES,
+} from './renditions';
 
 /*
  * Pictures for phones and tablets at the width they draw them (Session 54, D1): the steps, the file itself where
@@ -186,6 +192,25 @@ describe('making and keeping pictures for devices (Session 54, D1)', () => {
     clock += 5 * 60_000;
     expect(await maker.get('broken', source, 640)).toBeNull();
     expect(run.calls).toHaveLength(3);
+  });
+
+  it('tries it again after those minutes, the computer’s clock set back or not (alpha.31)', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    try {
+      const run = fakeRun(0);
+      const maker = new RenditionMaker(join(dir, 'sized'), null, { run });
+      const source = { path: pngFile('broken.png', 4000, 2250), kind: 'image' as const };
+      expect(await maker.get('broken', source, 640)).toBeNull();
+      vi.setSystemTime(Date.now() - 3_600_000);
+      vi.advanceTimersByTime(FAILED_MS - 1000);
+      expect(await maker.get('broken', source, 640)).toBeNull();
+      expect(run.calls).toHaveLength(1);
+      vi.advanceTimersByTime(2000);
+      expect(await maker.get('broken', source, 640)).toBeNull();
+      expect(run.calls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('holds the folder to its size, the least recently used going first', async () => {

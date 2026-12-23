@@ -131,7 +131,7 @@ async function goLive(
 ): Promise<Seen> {
   // The steady clock too (alpha.31): the silence it fills is reckoned by it, so every run is given the same bytes.
   vi.useFakeTimers({
-    toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    toFake: ['Date', 'hrtime', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
   });
   vi.setSystemTime(new Date(2026, 11, 2, 21, 0, 0));
   const children: ExitFirstChild[] = [];

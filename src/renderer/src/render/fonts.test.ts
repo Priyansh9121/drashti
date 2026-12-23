@@ -46,6 +46,7 @@ describe('fonts at a page’s start', () => {
     vi.stubGlobal('location', { protocol });
     vi.stubGlobal('document', {
       fonts: {
+        addEventListener: () => undefined,
         load: (font: string) => {
           asked.push(font);
           return Promise.resolve([]);
@@ -64,6 +65,25 @@ describe('fonts at a page’s start', () => {
     await preloadFonts();
     expect(asked).toHaveLength(BUNDLED_FAMILIES.length * BUNDLED_WEIGHTS.length);
     expect(new Set(asked.map(familyOf))).toEqual(new Set(BUNDLED_FAMILIES));
+  });
+
+  it('a font that does not come keeps nothing back: the page draws once the others are in', async () => {
+    page('http:');
+    const others: string[] = [];
+    vi.stubGlobal('document', {
+      fonts: {
+        addEventListener: () => undefined,
+        load: async (font: string) => {
+          if (font === '500 48px "Noto Sans Gujarati"') throw new Error('A network error occurred.');
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          others.push(font);
+          return [];
+        },
+      },
+    });
+    const { BUNDLED_FAMILIES, BUNDLED_WEIGHTS, preloadFonts } = await import('./fonts');
+    await preloadFonts();
+    expect(others).toHaveLength(BUNDLED_FAMILIES.length * BUNDLED_WEIGHTS.length - 1);
   });
 
   it('the operator window’s first draw waits for fewer: Hindi only in the weight its small slides are drawn in', async () => {
@@ -106,6 +126,7 @@ describe('fonts at a page’s start', () => {
     vi.stubGlobal('location', { protocol: 'file:' });
     vi.stubGlobal('document', {
       fonts: {
+        addEventListener: () => undefined,
         load: (font: string) => {
           asked.push(familyOf(font));
           return Promise.resolve([]);
@@ -145,6 +166,7 @@ describe('fonts at a page’s start', () => {
     vi.stubGlobal('location', { protocol: 'file:' });
     vi.stubGlobal('document', {
       fonts: {
+        addEventListener: () => undefined,
         load: (font: string) =>
           new Promise<never[]>((resolve, reject) => {
             waiting.push({

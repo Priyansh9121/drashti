@@ -124,8 +124,8 @@ const heldForAMoment = (error: unknown) =>
  * `step`, tried again after each of LOCK_WAITS_MS while a Windows lock holds it (on Main's thread: it waits there; the
  * chat logs' last lines at quit too, chat-logs.ts flush).
  */
-export function throughLock(step: () => void): void {
-  for (const ms of LOCK_WAITS_MS) {
+export function throughLock(step: () => void, waits: readonly number[] = LOCK_WAITS_MS): void {
+  for (const ms of waits) {
     try {
       step();
       return;
@@ -143,10 +143,10 @@ const once = (step: () => void) => {
 };
 
 /** renameSync, through a moment's Windows lock (throughLock): on Main's thread, and it waits there. */
-export function renameThroughLock(from: string, to: string): void {
+export function renameThroughLock(from: string, to: string, waits?: readonly number[]): void {
   throughLock(() => {
     renameSync(from, to);
-  });
+  }, waits);
 }
 
 /** throughLock, off Main's thread (the day's chat; the remembered Wi-Fi details, F4: wifi-credential-store.ts). */

@@ -22,8 +22,10 @@ export interface PlayHistoryDeps {
     keepResume(mediaId: string, atMs: number, at: string): void;
     forgetResume(mediaId: string): void;
   };
-  /** The engine's clock (ms since the epoch). */
+  /** The engine's clock (ms since the epoch): the one its state goes by. */
   now(): number;
+  /** The computer's, for the day something was played (left out: `now`): the engine's is not set with it. */
+  date?(): number;
 }
 
 /** One showing of a file: what plays, from when. */
@@ -51,6 +53,10 @@ export class PlayHistory {
     this.showing = next;
   }
 
+  private today(now: number): string {
+    return new Date(this.deps.date?.() ?? now).toISOString();
+  }
+
   /** Drashti quitting: what plays now keeps where it is, as if taken off. */
   quitting(): void {
     const now = this.deps.now();
@@ -59,7 +65,7 @@ export class PlayHistory {
   }
 
   private counted(p: Playing, now: number): void {
-    const at = new Date(now).toISOString();
+    const at = this.today(now);
     const id = p.mediaId;
     // Each its own key: two plays in one moment are both counted.
     this.deps.later(`played:${id}:${String(this.writes++)}`, () => {
@@ -83,7 +89,7 @@ export class PlayHistory {
         this.deps.media.forgetResume(id);
       });
     else {
-      const at = new Date(now).toISOString();
+      const at = this.today(now);
       this.deps.later(`resume:${id}`, () => {
         this.deps.media.keepResume(id, atMs, at);
       });

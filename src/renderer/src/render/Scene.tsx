@@ -174,8 +174,10 @@ function BackgroundPicture({
   opaqueCanvas = false,
   cueStartFirst = false,
   cueStartTeller = false,
+  covered = false,
 }: {
   opaqueCanvas?: boolean;
+  covered?: boolean;
   /** The operator window's previews (QA23-CUELIVE-1): their work for a cue's Go moment after LIVE's picture's start. */
   cueStartFirst?: boolean;
   /** LIVE's preview alone: its cued picture says when it has started at Go (render/cue-started.ts). */
@@ -222,6 +224,7 @@ function BackgroundPicture({
         opaqueCanvas={opaqueCanvas}
         cueStartFirst={cueStartFirst}
         cueStartTeller={cueStartTeller}
+        covered={covered}
       />
     </>
   );
@@ -415,6 +418,8 @@ const SceneBody = memo(function SceneBody({
     ((heldUntil === wantedKey && drawnKey !== wantedKey) || (heldUntil === slideKey && slideComing))
       ? covers.held.cover
       : null;
+  // What the hall sees over the layers: what it hides is never seen going, as the next thing takes it off.
+  const hidden = coverNow !== null || heldCover !== null;
   // Over once what it waited for is drawn (or a box has the slides): it never comes back by itself.
   if (
     covers.held !== null &&
@@ -476,19 +481,21 @@ const SceneBody = memo(function SceneBody({
     done: boolean;
   }>(() => ({ was: background, wasNow: backgroundNow, keep: null, slide: false, n: 0, done: true }));
   if (back.wasNow !== backgroundNow) {
-    const keep = background === null && back.was !== null && drawnKey !== null ? back.was : null;
+    // None that a cover hid until this change: the hall had not seen it.
+    const unseen = covers.was !== null || covers.held !== null;
+    const keep = background === null && back.was !== null && drawnKey !== null && !unseen ? back.was : null;
     setBack({
       was: background,
       wasNow: backgroundNow,
       keep,
-      slide: slideComing,
+      // Clear background pressed by itself while a slide waits behind another's words: it goes at once, as pressed.
+      slide: slideComing && (drawnSlide === null || slideKey !== covers.slide),
       n: back.n + 1,
       done: keep === null,
     });
   }
   const holding =
-    back.keep !== null &&
-    (slideComing && back.slide ? drawnSlide === null : !back.done && nothingUpNow === 'wallpaper');
+    back.keep !== null && ((slideComing && back.slide) || (!back.done && nothingUpNow === 'wallpaper'));
   // Over once it holds nothing: the background never comes back when a slide drawn since is taken off.
   if (back.keep !== null && !holding && back.wasNow === backgroundNow)
     setBack({ ...back, keep: null, done: true });
@@ -542,12 +549,12 @@ const SceneBody = memo(function SceneBody({
   const pictures = useMemo(
     () => ({
       pictures: known.pictures,
-      liveZoom: state.liveZoom,
+      liveZoom: known.zoom,
       ...(known.opaque.length > 0 ? { opaque: known.opaque } : {}),
       // Sound and picture…'s Shape (alpha.20, x55): the videos drawn in a shape of their own.
-      ...(state.videoShapes ? { videoShapes: state.videoShapes } : {}),
+      videoShapes: known.shapes,
     }),
-    [known, state.liveZoom, state.videoShapes],
+    [known],
   );
   // The box as drawn: the one up, or the one going out (Take off) over the main picture, already whole again.
   const boxRun = run.layer !== null && boxHere(run.layer) ? run : null;
@@ -580,7 +587,14 @@ const SceneBody = memo(function SceneBody({
   /** One of the screen's pictures in the box, at the box's size: the slide there as designed, made small. */
   const inBox = (picture: PipPicture, size: Size, seen: boolean): ReactNode => {
     if (picture === 'background')
-      return <BackgroundPicture background={background} annotate={false} movement={look.movement} />;
+      return (
+        <BackgroundPicture
+          background={background}
+          annotate={false}
+          movement={look.movement}
+          covered={hidden}
+        />
+      );
     if (picture === 'slide')
       return (
         <SlideLayerView
@@ -594,6 +608,7 @@ const SceneBody = memo(function SceneBody({
           timers={state.timers}
           // The stream's page and the hall's screens draw a slide only once its pictures can be drawn (X19).
           picturesFirst={picturesFirst}
+          covered={hidden}
         />
       );
     const box = boxRun?.layer;
@@ -668,6 +683,7 @@ const SceneBody = memo(function SceneBody({
                           annotate={annotate}
                           movement={look.movement}
                           onDrawn={setDrawnKey}
+                          covered={hidden}
                           cueStartFirst={cueStartFirst}
                           cueStartTeller={cueStartTeller}
                         />
@@ -707,6 +723,7 @@ const SceneBody = memo(function SceneBody({
                         timers={state.timers}
                         // The stream's page and the hall's screens draw a slide only once its pictures can be drawn (X19).
                         picturesFirst={picturesFirst}
+                        covered={hidden}
                         onDrawn={setDrawnSlide}
                       />
                       {lowerThirds && shown('slide') && (
@@ -716,6 +733,7 @@ const SceneBody = memo(function SceneBody({
                           languages={look.languages}
                           canvas={canvas}
                           movement={look.movement}
+                          covered={hidden}
                         />
                       )}
                     </MainSlot>

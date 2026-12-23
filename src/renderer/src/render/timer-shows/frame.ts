@@ -26,6 +26,8 @@ export interface ShowFrame {
   since: number;
   /** Milliseconds to zero, below zero past it; null for a clock or a count up, which have no end. */
   left: number | null;
+  /** Milliseconds a count up has counted, still while it is paused; null for any other timer. */
+  counted: number | null;
   /** The time left, 1 to 0; 1 for a timer with no end. */
   share: number;
   /** Milliseconds since it went up: for what moves all the time. */

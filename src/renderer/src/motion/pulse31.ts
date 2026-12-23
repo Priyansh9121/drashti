@@ -109,7 +109,8 @@ export function pulse31(control: HTMLElement | null, was?: { box: DOMRect; look:
   playing.set(control, fades);
 }
 
-let confirmed: object | null = null;
+/** The press last answered; never kept for it, as the button pressed holds all of the window it stood in. */
+let confirmed: WeakRef<object> | null = null;
 /**
  * The work the last press asked for is done: the ring goes out from the button pressed, or from what opened the menu or
  * dialog it was in, now that this has closed. Once a press, and not for a press long ago: that work came to its end by
@@ -121,8 +122,9 @@ export function pulsePressed31({
   mine = false,
 }: { kept?: boolean; mine?: boolean } = {}): void {
   const press = lastPress31();
-  if (!press || confirmed === press || (!mine && performance.now() - press.at > PULSE31.within)) return;
-  confirmed = press;
+  if (!press || confirmed?.deref() === press || (!mine && performance.now() - press.at > PULSE31.within))
+    return;
+  confirmed = new WeakRef(press);
   // A dialog closes, and a menu has gone, in the frame this is said in.
   requestAnimationFrame(() => {
     const now = pressStands31(press);
@@ -134,8 +136,8 @@ export function pulsePressed31({
 export function pulseOwn31(control: HTMLElement | null): void {
   const press = lastPress31();
   if (press && (press.control === control || control?.contains(press.control))) {
-    if (confirmed === press) return;
-    confirmed = press;
+    if (confirmed?.deref() === press) return;
+    confirmed = new WeakRef(press);
   }
   pulse31(control);
 }

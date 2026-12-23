@@ -14,7 +14,6 @@ import {
   openSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -30,7 +29,7 @@ import { indexesAnewAtStart, searchAnewAtStart } from '../db/background-rebuild'
 import type { Db } from '../db/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../import/media-store';
 import { TRIM_RECORDS_FILE } from '../convert/trim-records';
-import { renameThroughLock, throughLockLater } from '../state-file';
+import { renameThroughLock, throughLock, throughLockLater } from '../state-file';
 import { SHARPENED_DIR } from '../media/sharpened';
 import { BLURRED_DIR } from '../media/blurred';
 import { DISPLAY_DIR } from '../media/display-copies';
@@ -541,6 +540,7 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
   };
 }
 
+const requestSchema = z.object({ from: z.string().min(1), anyway: z.boolean().optional() });
 /** Ask for a restore from `from` at the next start. */
 export function requestRestore(userData: string, from: string, anyway = false): void {
   writeFileSync(join(userData, REQUEST), JSON.stringify({ from, ...(anyway ? { anyway } : {}) }));
@@ -737,7 +737,7 @@ function writeJournal(file: string, journal: Journal | FromBefore): void {
   } finally {
     closeSync(fd);
   }
-  renameSync(partial, file);
+  renameThroughLock(partial, file);
   // The rename on the disk too (not on Windows, which cannot open a folder for it).
   if (process.platform !== 'win32')
     try {
@@ -754,7 +754,10 @@ function writeJournal(file: string, journal: Journal | FromBefore): void {
 
 /** A file's bytes on the disk itself, not only in the system's memory. Throws when they cannot be. */
 function flush(file: string): void {
-  const fd = openSync(file, 'r+');
+  let fd = -1;
+  throughLock(() => {
+    fd = openSync(file, 'r+');
+  });
   try {
     fsyncSync(fd);
   } finally {
@@ -807,6 +810,14 @@ function removeJournal(p: Placement): void {
   }
 }
 
+/**
+ * The Media folder moved: Windows moves no folder while a file in it is open, and a virus check can be reading gigabytes
+ * just copied in. No window is there yet, and the whole restore would have to be asked for again: it waits 5.7 s at most.
+ */
+const moveMedia = (from: string, to: string) => {
+  renameThroughLock(from, to, [25, 50, 100, 500, 1000, 2000, 2000]);
+};
+
 interface Move {
   run: () => void;
   back?: () => void;
@@ -829,18 +840,18 @@ function restoreMoves(p: Placement, j: Journal): Move[] {
       {
         // The media from before out, unless the backup's is in already (or there was none).
         run: () => {
-          if (existsSync(p.incomingMedia) && existsSync(p.mediaDir)) renameSync(p.mediaDir, keptMedia);
+          if (existsSync(p.incomingMedia) && existsSync(p.mediaDir)) moveMedia(p.mediaDir, keptMedia);
         },
         back: () => {
-          if (existsSync(keptMedia) && !existsSync(p.mediaDir)) renameSync(keptMedia, p.mediaDir);
+          if (existsSync(keptMedia) && !existsSync(p.mediaDir)) moveMedia(keptMedia, p.mediaDir);
         },
       },
       {
         run: () => {
-          if (existsSync(p.incomingMedia)) renameSync(p.incomingMedia, p.mediaDir);
+          if (existsSync(p.incomingMedia)) moveMedia(p.incomingMedia, p.mediaDir);
         },
         back: () => {
-          if (existsSync(p.mediaDir) && !existsSync(p.incomingMedia)) renameSync(p.mediaDir, p.incomingMedia);
+          if (existsSync(p.mediaDir) && !existsSync(p.incomingMedia)) moveMedia(p.mediaDir, p.incomingMedia);
         },
       },
     );
@@ -860,20 +871,22 @@ function restoreMoves(p: Placement, j: Journal): Move[] {
       // Move the old library's Trim records before the database swap. Even if the new library cannot
       // write its records at startup, a restart cannot read these cuts into it.
       run: () => {
-        if (existsSync(trimRecords)) renameSync(trimRecords, keptTrimRecords);
+        if (existsSync(trimRecords)) renameThroughLock(trimRecords, keptTrimRecords);
       },
       back: () => {
-        if (existsSync(keptTrimRecords) && !existsSync(trimRecords)) renameSync(keptTrimRecords, trimRecords);
+        if (existsSync(keptTrimRecords) && !existsSync(trimRecords))
+          renameThroughLock(keptTrimRecords, trimRecords);
       },
     },
     {
       run: () => {
         for (const name of upgradeCopies(p.userData))
-          renameSync(join(p.userData, name), join(p.keptIn, name));
+          renameThroughLock(join(p.userData, name), join(p.keptIn, name));
       },
       back: () => {
         for (const name of upgradeCopies(p.keptIn))
-          if (!existsSync(join(p.userData, name))) renameSync(join(p.keptIn, name), join(p.userData, name));
+          if (!existsSync(join(p.userData, name)))
+            renameThroughLock(join(p.keptIn, name), join(p.userData, name));
       },
     },
     {
@@ -881,7 +894,10 @@ function restoreMoves(p: Placement, j: Journal): Move[] {
       // them into it.
       backLast: true,
       run: () => {
-        for (const suffix of JOURNALS) rmSync(`${p.current}${suffix}`, { force: true });
+        for (const suffix of JOURNALS)
+          throughLock(() => {
+            rmSync(`${p.current}${suffix}`, { force: true });
+          });
       },
       back: () => {
         for (const suffix of JOURNALS) {
@@ -906,7 +922,7 @@ function putInPlace(p: Placement, j: Journal, finish: boolean): RestoreOutcome {
   if (finish)
     try {
       for (const move of moves) move.run();
-      renameSync(p.incomingDb, p.current);
+      renameThroughLock(p.incomingDb, p.current);
       swapped = true;
     } catch (error) {
       failure = error;
@@ -929,20 +945,37 @@ function putInPlace(p: Placement, j: Journal, finish: boolean): RestoreOutcome {
   // The journal first (reviewer27's INFO 1): a copy that cannot be removed then never leaves one a later start resumes.
   removeJournal(p);
   cleanUp(p);
-  // The kept copy's note says what is in it (reviewer27's NIT-1): undone, the Media folder from before is back in
-  // place, not in the copy. Written once the journal is gone, so a start after a stop never finds the note changed.
-  try {
-    const written = readNote(p.keptIn);
-    if (written?.media && !existsSync(join(p.keptIn, MEDIA)))
-      writeFileSync(join(p.keptIn, NOTE), noteText({ ...written, media: false }));
-  } catch {
-    // As written: Drashti refuses a copy that lacks the media its note claims.
-  }
+  // Undone, the Media folder from before is back in place, not in the copy. Written once the journal is gone, so a start
+  // after a stop never finds the note changed.
+  noteWhatIsKept(p);
   return {
     restored: false,
     code: 'swap-failed',
     message: `The library was not restored completely (${reason(failure)}). The library from before is kept in Backups/${basename(p.keptIn)} in Drashti’s data folder.`,
   };
+}
+
+/** The kept copy's note says what is in it (reviewer27's NIT-1): no media, when the Media folder never moved there. */
+function noteWhatIsKept(p: Placement): void {
+  try {
+    const written = readNote(p.keptIn);
+    if (!written?.media || existsSync(join(p.keptIn, MEDIA))) return;
+    // Its original documents never came there either: listed as there, they would have it refused for good.
+    const { originals, originalsLeftOut = [], ...rest } = written;
+    const leftOut = [
+      ...originalsLeftOut,
+      ...namedOriginals(join(p.keptIn, LIBRARY_FILE), originals?.files ?? []),
+    ];
+    // Beside it first: a full drive, or a stop now, leaves the note there is.
+    const note = join(p.keptIn, NOTE);
+    writeFileSync(
+      `${note}.tmp`,
+      noteText({ ...rest, media: false, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}) }),
+    );
+    renameThroughLock(`${note}.tmp`, note);
+  } catch {
+    // As written: Drashti refuses a copy that lacks the media its note claims.
+  }
 }
 
 /** The backup's library in place: its Trim records last, what was brought in tidied, the journal removed. */
@@ -952,7 +985,7 @@ function finished(p: Placement, j: Journal): RestoreOutcome {
   // it came from keeps them.
   if (j.trimRecords)
     try {
-      renameSync(p.incomingTrimRecords, join(p.userData, TRIM_RECORDS_FILE));
+      renameThroughLock(p.incomingTrimRecords, join(p.userData, TRIM_RECORDS_FILE));
     } catch {
       // As said above (or put in already, by the start that was stopped).
     }
@@ -963,7 +996,7 @@ function finished(p: Placement, j: Journal): RestoreOutcome {
   } catch {
     // The restore itself can have filled the drive: the journal, which says the same, takes the name.
     try {
-      renameSync(p.journal, fromBefore);
+      renameThroughLock(p.journal, fromBefore);
     } catch {
       // This start alone knows of it.
     }
@@ -1046,6 +1079,7 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
     const copying = copyingSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
     from = copying.from;
     const p = placement(userData, copying.keptIn);
+    noteWhatIsKept(p);
     const whole = existsSync(join(p.keptIn, NOTE));
     // The copying was over: only this file could not be removed then (held on Windows). Nothing to tell of.
     if (whole && !existsSync(p.incomingDb)) {
@@ -1053,6 +1087,8 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
       return null;
     }
     cleanUp(p);
+    // Again with that room, when the drive was full.
+    noteWhatIsKept(p);
     // With the library taken away since, what was kept of it may be the last of it: it stays.
     if (!whole && existsSync(p.current)) rmSync(p.keptIn, { recursive: true, force: true });
   } catch {
@@ -1131,24 +1167,29 @@ export function applyPendingRestore(
   if (before) return before;
   const requestFile = join(userData, REQUEST);
   if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
-  let from = '';
-  let anyway = false;
+  let request: unknown;
   try {
-    ({ from, anyway = false } = z
-      .object({ from: z.string().min(1), anyway: z.boolean().optional() })
-      .parse(JSON.parse(readFileSync(requestFile, 'utf8'))));
+    request = JSON.parse(readFileSync(requestFile, 'utf8'));
   } catch {
     // Handled below.
-  } finally {
-    // Asked once: a problem below must not repeat at every start.
-    rmSync(requestFile, { force: true });
   }
-  if (!from)
+  // Asked once: a problem below must not repeat at every start, nor a restore come back that was said not to be done.
+  try {
+    throughLock(() => {
+      rmSync(requestFile, { force: true });
+    });
+  } catch {
+    writeFileSync(requestFile, 'null');
+  }
+  if (request === null) return { restored: false, code: null, message: null };
+  const asked = requestSchema.safeParse(request);
+  if (!asked.success)
     return {
       restored: false,
       code: 'bad-request',
       message: 'The library was not restored: the request to restore could not be read.',
     };
+  const { from, anyway = false } = asked.data;
   const check = checkBackup(from, options.schema);
   if (!check.ok)
     return { restored: false, code: check.code, message: `The library was not restored. ${check.message}` };
@@ -1348,17 +1389,17 @@ function restBack(userData: string, kept: string, failedIn: string, out: readonl
   // Upgrade copies made while trying to open the restored library go with it; the old ones come back.
   for (const name of out)
     if (existsSync(join(userData, name)) && !existsSync(join(failedIn, name)))
-      renameSync(join(userData, name), join(failedIn, name));
-  for (const name of upgradeCopies(kept)) renameSync(join(kept, name), join(userData, name));
+      renameThroughLock(join(userData, name), join(failedIn, name));
+  for (const name of upgradeCopies(kept)) renameThroughLock(join(kept, name), join(userData, name));
   const keptNote = readNote(kept);
   if (existsSync(join(kept, MEDIA)) && (!keptNote?.originals || keptNote.media)) {
     const failedMedia = join(failedIn, MEDIA);
-    if (existsSync(mediaDir)) renameThroughLock(mediaDir, failedMedia);
+    if (existsSync(mediaDir)) moveMedia(mediaDir, failedMedia);
     try {
-      renameThroughLock(join(kept, MEDIA), mediaDir);
+      moveMedia(join(kept, MEDIA), mediaDir);
     } catch (error) {
       // Better the restored one's than none.
-      if (existsSync(failedMedia)) renameThroughLock(failedMedia, mediaDir);
+      if (existsSync(failedMedia)) moveMedia(failedMedia, mediaDir);
       throw error;
     }
   }
@@ -1374,7 +1415,7 @@ function restBack(userData: string, kept: string, failedIn: string, out: readonl
     `${note}.tmp`,
     noteText({ ...keptNote, media: keptNote.originals ? keptNote.media : existsSync(join(kept, MEDIA)) }),
   );
-  renameSync(`${note}.tmp`, note);
+  renameThroughLock(`${note}.tmp`, note);
 }
 
 export type RollBackOutcome =

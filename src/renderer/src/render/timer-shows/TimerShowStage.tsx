@@ -7,7 +7,8 @@ import type { ShowFrame } from './frame';
 import { holdShow } from './let-go';
 import { drawnFor, standing } from './moment';
 import { FULL_PACE, paceAfter } from './pace';
-import { canvasSize, drawShow, hidden, showFont } from './paint';
+import { canvasSize, drawShow, drawTime, hidden } from './paint';
+import { fontHere, fontLate, holdFont } from './show-font';
 
 /*
  * One animated timer on a screen (alpha.31): a canvas as sharp as it is seen and no sharper, drawn from the engine's
@@ -15,6 +16,9 @@ import { canvasSize, drawShow, hidden, showFont } from './paint';
  * the very same place, and so from the start on a page without a graphics chip. Nothing is drawn while nobody can see it:
  * a window behind others or minimized, a preview folded away, a Black-out over it. A computer that asks for less movement
  * has each time drawn once, standing.
+ *
+ * Its time never waits for its font (show-font.ts): a new timer has it in plain numbers soon, and one whose font was
+ * changed goes on in the one it had.
  */
 
 /**
@@ -23,6 +27,10 @@ import { canvasSize, drawShow, hidden, showFont } from './paint';
  */
 const digitsStand = (since: number): boolean =>
   !Number.isFinite(since) || (since % 1000 >= 450 && since % 1000 < 800);
+
+/** How many of the screen's own pixels wide a canvas is seen, whatever it is scaled by. */
+const seenOf = (canvas: HTMLCanvasElement): number =>
+  canvas.getBoundingClientRect().width * window.devicePixelRatio;
 
 export function TimerShowStage({
   show,
@@ -43,9 +51,9 @@ export function TimerShowStage({
   const ref = useRef<HTMLCanvasElement>(null);
   const still = usePageReducedMotion();
   const pace = useRef(FULL_PACE);
-  // The font whose digits are here, what was drawn last, and when its size was looked at, whether it had any, and whether
-  // it is larger than a slow page's.
-  const drawn = useRef({ font: '', last: '', sized: 0, seen: true, large: false });
+  // The font it was drawn in last ('': none yet) and what was drawn, and whether that was asked for since the page's last
+  // frame; when its size was looked at, how many screen pixels wide it was, and whether it is larger than a slow page's.
+  const drawn = useRef({ font: '', last: '', asked: false, sized: 0, seen: 0, large: false });
   /** Draws what is due (`asked`: whatever was drawn before), and says how long that took (ms). */
   const paint = useCallback(
     (asked: boolean): number => {
@@ -62,8 +70,8 @@ export function TimerShowStage({
       if (whole || shrinks || second !== was.sized) {
         was.sized = second;
         // As many pixels as it is seen at: the small pictures of the screens are drawn small, one folded away not at all.
-        const seen = canvas.getBoundingClientRect().width * window.devicePixelRatio;
-        was.seen = seen > 0;
+        const seen = seenOf(canvas);
+        was.seen = seen;
         const full = canvasSize(seen, width, height, false);
         const less = canvasSize(seen, width, height, true);
         const small = pace.current.small && (whole || shrinks || !was.large);
@@ -76,14 +84,20 @@ export function TimerShowStage({
         }
       }
       const frame = frameAt(now, canvas.width, canvas.height);
-      if (!was.seen || was.font !== frame.font) return 0;
+      // Its font as far as it is here, or the one it had until that is known; and with neither, soon the time alone.
+      const font = fontHere(frame.font) ?? was.font;
+      if (was.seen <= 0 || (font === '' && !fontLate(frame.font))) return 0;
+      was.font = font;
       const rests = still || pace.current.every === 0;
-      const key = drawnFor(frame, rests);
+      const key = `${font}|${drawnFor(frame, rests)}`;
       if (rests && !whole && key === was.last) return 0;
       was.last = key;
+      was.asked = asked;
       // eslint-disable-next-line no-restricted-properties -- how long the drawing took: a length of time, not the time
       const from = performance.now();
-      drawShow(ctx, show, rests ? standing(frame) : frame);
+      const moment = rests ? standing(frame) : frame;
+      if (font === '') drawTime(ctx, moment);
+      else drawShow(ctx, show, { ...moment, font });
       // While the clock is held (tests alone): which moment this is.
       if (clockHeld()) canvas.dataset['moment'] = String(now);
       // eslint-disable-next-line no-restricted-properties -- as above
@@ -91,51 +105,57 @@ export function TimerShowStage({
     },
     [show, frameAt, width, height, still, covered],
   );
+  // Another show may be a lighter one: how this page keeps up with it is not known yet.
+  useLayoutEffect(() => {
+    pace.current = FULL_PACE;
+  }, [show]);
+  // At once as it goes up, and whenever anything of it is another; the page's frames go on from there.
+  useLayoutEffect(() => {
+    paint(true);
+  }, [paint]);
   useEffect(() => {
     let frame = 0;
     let n = 0;
     let before: number | null = null;
-    const tick = (at: number | null, asked = false) => {
-      cancelAnimationFrame(frame);
+    const next = () => {
+      if (!clockHeld()) frame = requestAnimationFrame(tick);
+    };
+    const tick = (at: number) => {
       n++;
-      const took = !asked && pace.current.every === 2 && n % 2 === 1 ? 0 : paint(asked);
-      // Not judged while it stands or is covered: nothing of it is in those frames.
-      if (at !== null && before !== null && !still && !covered)
+      // What was asked for since the last frame is in this one already.
+      const took = drawn.current.asked || (pace.current.every === 2 && n % 2 === 1) ? 0 : paint(false);
+      drawn.current.asked = false;
+      // Not judged while it is covered or the computer asks for less movement: nothing of it is in those frames.
+      if (before !== null && !still && !covered)
         pace.current = paceAfter(pace.current, at - before, took, drawn.current.large);
       before = at;
-      if (!clockHeld())
-        frame = requestAnimationFrame((next) => {
-          tick(next);
-        });
+      next();
     };
     const whole = () => {
-      tick(null, true);
+      cancelAnimationFrame(frame);
+      paint(true);
+      before = null;
+      next();
     };
-    whole();
-    let here = true;
+    next();
     const { font } = frameAt(engineNow(), 2, 2);
-    if (drawn.current.font !== font)
-      void showFont(font).then(() => {
-        if (!here) return;
-        drawn.current.font = font;
-        whole();
-      });
+    const done = holdFont(font, whole);
     // The time alone until its rendered pictures are here, if it has any; and all of its own stays while it is up.
     const down = holdShow(show, whole);
     const off = onClockJump(whole);
-    const sized = new ResizeObserver(whole);
+    // It tells of the size it finds as well, which is drawn already.
+    const sized = new ResizeObserver(() => {
+      if (ref.current && seenOf(ref.current) !== drawn.current.seen) whole();
+    });
     if (ref.current) sized.observe(ref.current);
     return () => {
-      here = false;
+      done();
       down();
       off();
       sized.disconnect();
       cancelAnimationFrame(frame);
     };
   }, [show, paint, frameAt, still, covered]);
-  useLayoutEffect(() => {
-    paint(true);
-  }, [paint]);
   return (
     <canvas ref={ref} data-timer-show={show} aria-hidden="true" style={{ display: 'block', width, height }} />
   );

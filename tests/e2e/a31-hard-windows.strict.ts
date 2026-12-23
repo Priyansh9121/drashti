@@ -233,15 +233,18 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
           const all = await samples(app);
           const last = all.at(-1);
           now = { hall: last?.hall ?? '', stage: last?.stage ?? '' };
-          return (
-            all.length > 10 &&
-            all.every((s) => s.hall === now.hall && s.stage === now.stage) &&
-            /"third":"[^"]+".*"timer":true.*video plays/u.test(now.hall)
-          );
+          const steadily = all.every((s) => s.hall === now.hall && s.stage === now.stage);
+          const whole = /"third":"[^"]+".*"timer":true.*video plays/u.test(now.hall);
+          if (all.length > 10 && steadily && whole) return 'as it should be';
+          // Else what it was, for whoever reads why this failed.
+          const [halls, stages] = [all.map((s) => s.hall), all.map((s) => s.stage)].map((l) => [
+            ...new Set(l),
+          ]);
+          return { asked: all.length, halls, stages };
         },
-        { timeout: 40_000, message: `the hall is not as it should be: ${now.hall}` },
+        { timeout: 40_000, message: 'the hall for two seconds' },
       )
-      .toBe(true);
+      .toBe('as it should be');
     return now;
   };
   const before = await steady();

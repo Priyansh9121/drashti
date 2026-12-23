@@ -120,6 +120,10 @@ function refused(call: string, args: readonly unknown[]): boolean {
   }
 }
 
+/** A picture taken from or laid on a size below nothing: a canvas does not turn it over for that, it is laid as ever. */
+const overturned = (args: readonly unknown[]): boolean =>
+  (args.length === 9 ? [3, 4, 7, 8] : args.length === 5 ? [3, 4] : []).some((i) => Number(args[i]) < 0);
+
 function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): void {
   const told: Tell = (what) => {
     tell(`${what} in ${name}`);
@@ -132,6 +136,7 @@ function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): v
         tell(`${name} as far out as ${String(n)}`);
   }
   if (refused(name, args)) tell(`${name}(${args.join(', ')})`);
+  if (name === 'drawImage' && overturned(args)) tell('a picture turned over by a size below nothing');
   on.names.push(name);
   on.marks.push(mark);
   on.whole = more(on.whole, mark);
@@ -486,6 +491,23 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
     }
   });
 
+  // As the number of each of the last ten seconds comes, all look: what is made anew in each frame of that is a jerk.
+  it('makes its pictures once for each of its last ten seconds, not in every frame as the number comes', async () => {
+    const show = (await justOpened())[name];
+    const at = (left: number) => draw(show, frameOf({ name: '', left }, 1920, 1080));
+    for (const left of [11_990, 11_500, 10_990, 10_500]) at(left);
+    const dear: string[] = [];
+    for (let second = 10; second > 0; second--) {
+      const before = page.made.length;
+      for (const since of [0, 17, 50, 83, 117, 150, 200, 250, 400, 800]) at(second * 1000 - since);
+      const made = page.made.slice(before);
+      const pixels = made.reduce((sum, c) => sum + c.width * c.height, 0);
+      if (made.length > 20 || pixels > 6 * 1920 * 1080)
+        dear.push(`at ${String(second)}: ${String(made.length)} canvases, ${String(pixels)} pixels`);
+    }
+    expect(dear).toEqual([]);
+  });
+
   // Three are not read here: two draw their numbers in lines, and a barrel shows the numbers beside its own.
   const reads = name !== 'liquid' && name !== 'neon' && name !== 'drums';
 
@@ -573,6 +595,57 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
     expect(wrong).toEqual([]);
   });
 });
+
+it(
+  'the film’s hand goes round with the seconds of a count up, and stands while it is paused',
+  { timeout: 90_000 },
+  async () => {
+    const { film } = await justOpened();
+    /** How far round its hand is, 0 to 1. */
+    const hand = (moment: Omit<Moment, 'name'>): number => {
+      const turns: number[] = [];
+      const own = fakeCanvas(1920, 1080).context;
+      const context = new Proxy(own, {
+        get: (_, key) =>
+          key === 'createConicGradient'
+            ? (...[from, x, y]: [number, number, number]) => {
+                turns.push(from / (2 * Math.PI) + 0.25);
+                return own.createConicGradient(from, x, y);
+              }
+            : (Reflect.get(own, key) as unknown),
+      });
+      film(context, frameOf({ name: '', ...moment }, 1920, 1080));
+      return turns[0] ?? NaN;
+    };
+    // Put up at any moment of a second: the hand is at the top as the number changes, never as the timer went up.
+    const up = { kind: 'countup' } as const;
+    for (const [at, round] of [
+      [250, 0.25],
+      [5000, 0],
+      [65_500, 0.5],
+    ] as const)
+      expect(hand({ at, timer: up }), `${String(at)} ms counted`).toBeCloseTo(round);
+    for (const at of [0, 400, 5900])
+      expect(hand({ at, timer: { ...up, startedAt: null, elapsedMs: 5300 } }), 'paused').toBeCloseTo(0.3);
+    expect(hand({ at: 60_250, timer: { kind: 'clock' } }), 'a clock').toBeCloseTo(0.25);
+  },
+);
+
+it(
+  'the cubes’ time that counts on below zero is back in its row once the end is over',
+  { timeout: 90_000 },
+  async () => {
+    const { cubes } = await justOpened();
+    /** The height of the last digit on a block of its own, if it stands on one. */
+    const tall = (left: number, digit: string): number => {
+      draw(cubes, frameOf({ name: '', left, timer: { allowsOverrun: true } }, 1920, 1080));
+      return Math.max(0, ...page.made.filter((c) => [...c.says].join('') === digit).map((c) => c.height));
+    };
+    expect(tall(-2900, '2')).toBe(0);
+    expect(tall(-6300, '6')).toBeGreaterThan(0.2 * 1080);
+    expect(tall(-72_300, '2')).toBeGreaterThan(0.2 * 1080);
+  },
+);
 
 it('the volcano’s sky goes down to the picture’s foot, however high its crater stands: no black strip over the far ridges', async () => {
   await justOpened();
