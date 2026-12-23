@@ -19,7 +19,7 @@ import {
 } from '../../shared/editable-source';
 import { fitPage } from '../../shared/pictures';
 import { ofGround } from '../../shared/page-ground';
-import { turnsOfPage, underPatch, writeChangedPages } from '../../shared/page-picture';
+import { turnsOfPage, underPatch } from '../../shared/page-picture';
 import { turnedPage } from '../../shared/page-turn';
 import { editDocSchema, type EditDoc, type EditSlide } from '../../shared/slide-edit';
 import type { ContentRows } from '../db/content';
@@ -928,9 +928,7 @@ export class ImportedSlides {
     stamp: string,
   ): { ok: true; doc: EditDoc } | { ok: false; message: string } {
     const cached = this.prepared.get(edited.presentationId);
-    const sent = structuredClone(edited);
-    // The window writes a page anew as its own words change; what is stored never has the old picture under new words.
-    const doc = cached?.stamp === stamp ? writeChangedPages(cached.doc, sent, () => 0).doc : sent;
+    const doc = structuredClone(edited);
     const prepared = cached?.stamp === stamp ? allSlides(cached.doc) : [];
     const native = new Map(prepared.map((slide) => [slide.id, slide]));
     const storedDoc = editDocOf(before, edited.name).doc;
