@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { launchApp, operatorPage, operatorReady, useDisplay } from './helpers';
+import { launchApp, operatorPage, operatorReady, startWindowsStand, useDisplay } from './helpers';
 import { instanceLines } from './log-lines';
 import { hevcAnswerSaid } from './p-deck';
 
@@ -116,6 +116,7 @@ test('window.open is denied and webviews stay inert', async () => {
   try {
     const operator = await operatorPage(app);
     await operatorReady(operator);
+    await startWindowsStand(app);
     const before = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
     const result = await operator.evaluate(() => {
       const popup = window.open(new URL('audio.html', location.href).href);

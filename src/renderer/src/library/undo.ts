@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { OperatorMode } from '../../../shared/mode';
 import { useMode } from '../operator/mode-store';
+import { useNotice } from '../operator/notice-store';
 
 /*
  * Undo for removals and changes: presentations from the library, playlists
@@ -8,23 +9,27 @@ import { useMode } from '../operator/mode-store';
  * and themes. Each step knows how to bring itself back.
  */
 
-export interface Removal {
-  /** What the Undo bar says, for example "Removed “Song”" or "Moved “Song” up". */
-  text: string;
-  /**
-   * Puts it back. Resolved with `false`: nothing was put back, as main answered (gatekeeper27 P8; the step shows main's
-   * sentence), so the step goes and nothing is said as undone. Any other answer: put back.
-   */
-  restore: () => Promise<unknown>;
-  /**
-   * Retain its original place when restore fails or returns RETRY_UNDO, without saying Undone. Used for Main's kept
-   * revisions and accepted audio Trim tokens, whose owned data remains available for another try.
-   */
+/**
+ * What main answered an Undo: put back, or why not. `again`: refused only for now (a full drive, the library held by
+ * another program: main/ipc/handle.ts), so the step goes back where it was and can be pressed again.
+ */
+export interface UndoAnswer {
+  ok: boolean;
+  message?: string;
   again?: boolean;
 }
 
-/** An expected temporary refusal: retain an again:true step without rejecting its ordinary UI action. */
-export const RETRY_UNDO = Symbol('retry Undo');
+export interface Removal {
+  /** What the Undo bar says, for example "Removed “Song”" or "Moved “Song” up". */
+  text: string;
+  /** Puts it back, and gives main's answer on: refused, nothing is said as undone and the operator reads why. */
+  restore: () => Promise<UndoAnswer>;
+  /**
+   * Goes back where it was when restore fails outright too: main's kept revisions and accepted audio Trim tokens, whose
+   * owned data remains available for another try.
+   */
+  again?: boolean;
+}
 
 interface UndoStep extends Removal {
   /** Pro changes stay in history but are never offered or consumed by Simple Mode. */
@@ -130,6 +135,24 @@ export function pushRemoval(removal: Removal): void {
   say(removal.text, mode);
 }
 
+/**
+ * An Undo of several writes: refused for now half way, the next press goes on from there and does none a second time.
+ * One refused for good is passed over, and is the whole Undo's answer.
+ */
+export function inParts(parts: (() => Promise<UndoAnswer>)[]): () => Promise<UndoAnswer> {
+  const left = [...parts];
+  let answer: UndoAnswer = { ok: true };
+  return async () => {
+    for (let part = left[0]; part; part = left[0]) {
+      const back = await part();
+      if (back.again === true) return back;
+      if (!back.ok) answer = back;
+      left.shift();
+    }
+    return answer;
+  };
+}
+
 /** The last step this mode can undo; Pro Mode can undo steps made in either mode. */
 export function lastRemoval(stack: readonly UndoStep[], mode: OperatorMode | null): UndoStep | undefined {
   return stack.findLast((step) => mode !== 'simple' || step.mode === 'simple');
@@ -153,28 +176,27 @@ export async function undoRemoval(mode: OperatorMode = useMode.getState().mode ?
   const stack = useUndo.getState().stack;
   const before = new Set(stack.slice(0, stack.indexOf(last)));
   useUndo.setState((s) => ({ stack: s.stack.filter((step) => step !== last) }));
+  /** Back where it was, after the steps that came before it. */
   const retain = () => {
-    if (last.again === true)
-      useUndo.setState((s) => {
-        const at = s.stack.findLastIndex((step) => before.has(step)) + 1;
-        return { stack: [...s.stack.slice(0, at), last, ...s.stack.slice(at)].slice(-KEEP) };
-      });
+    useUndo.setState((s) => {
+      const at = s.stack.findLastIndex((step) => before.has(step)) + 1;
+      return { stack: [...s.stack.slice(0, at), last, ...s.stack.slice(at)].slice(-KEEP) };
+    });
   };
-  let back: unknown;
+  let back: UndoAnswer;
   try {
     back = await last.restore();
   } catch (error) {
-    // Refused (a full drive, the library busy): back where it was, after the steps that came before it.
-    retain();
+    if (last.again === true) retain();
     throw error;
   }
-  if (back === RETRY_UNDO) {
-    retain();
-    return false;
+  if (back.ok) {
+    say(`Undone: ${last.text}`, mode);
+    return true;
   }
-  if (back === false) return false;
-  say(`Undone: ${last.text}`, mode);
-  return true;
+  if (back.message !== undefined) useNotice.setState({ text: back.message });
+  if (back.again === true) retain();
+  return false;
 }
 
 /**

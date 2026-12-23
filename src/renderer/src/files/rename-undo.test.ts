@@ -10,8 +10,7 @@ import { type RenameWays, renameWithUndo } from './rename-undo';
 
 function drashti(refuse: (name: string) => string | null = () => null) {
   const asked: string[] = [];
-  const undos: { text: string; undo: () => Promise<void> }[] = [];
-  const said: string[] = [];
+  const undos: { text: string; undo: () => Promise<RenameAnswer> }[] = [];
   const ways: RenameWays = {
     keep: (name) => {
       asked.push(name);
@@ -21,11 +20,8 @@ function drashti(refuse: (name: string) => string | null = () => null) {
     offerUndo: (text, undo) => {
       undos.push({ text, undo });
     },
-    say: (text) => {
-      said.push(text);
-    },
   };
-  return { ways, asked, undos, said };
+  return { ways, asked, undos };
 }
 
 describe('Rename… kept, and its Undo', () => {
@@ -33,9 +29,8 @@ describe('Rename… kept, and its Undo', () => {
     const d = drashti();
     expect(await renameWithUndo('Placeholder dusk', ' Placeholder\u202E dawn\u200F ', d.ways)).toBeNull();
     expect(d.undos.map((u) => u.text)).toEqual(['Renamed “Placeholder dusk” to “Placeholder dawn”']);
-    await d.undos[0]?.undo();
+    expect(await d.undos[0]?.undo()).toEqual({ ok: true });
     expect(d.asked).toEqual([' Placeholder\u202E dawn\u200F ', 'Placeholder dusk']);
-    expect(d.said).toEqual([]);
   });
 
   it('offers no Undo when the name kept is the old one (only hidden characters were added)', async () => {
@@ -51,15 +46,16 @@ describe('Rename… kept, and its Undo', () => {
       'A name needs 1 to 200 characters.',
     );
     expect(d.undos).toEqual([]);
-    expect(d.said).toEqual([]);
   });
 
-  it('says why when Drashti refuses the Undo (the thing gone meanwhile, or an old name of hidden characters only)', async () => {
+  it('gives on why when Drashti refuses the Undo (the thing gone meanwhile, or an old name of hidden characters only)', async () => {
     const d = drashti((name) =>
       name === 'Placeholder dusk' ? 'That picture is no longer in the library.' : null,
     );
     expect(await renameWithUndo('Placeholder dusk', 'Placeholder dawn', d.ways)).toBeNull();
-    await d.undos[0]?.undo();
-    expect(d.said).toEqual(['That picture is no longer in the library.']);
+    expect(await d.undos[0]?.undo()).toEqual({
+      ok: false,
+      message: 'That picture is no longer in the library.',
+    });
   });
 });

@@ -16,9 +16,11 @@ import { idSchema } from '../../shared/model-schema';
 import type { StudioLiveMessage } from '../../shared/studio-live';
 import { ownWindowKey } from '../access/access-list-window';
 import { handle } from '../ipc/handle';
+import type { RendererWatchdog } from '../watchdog';
 import { windowIcon } from '../windows/app-icon';
+import { QuitQuestion } from '../windows/quit-question';
 import { loadPage } from '../windows/renderer';
-import { pageAlive, sendToPage } from '../windows/send';
+import { pageAlive, sendToPage, stillOpen } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 
 /*
@@ -60,6 +62,12 @@ export interface StudioDeps {
   closed?(): void;
   /** Its window minimized (true) or back (false): Live's stills pause meanwhile (alpha.22). */
   minimized?(on: boolean): void;
+  /** A quit waited for its question about changes not saved, and it closed: that quit goes on. */
+  quitAgain?(): void;
+  /** Loads its page again when that went down, as every window of Drashti's. */
+  watchdog?: Pick<RendererWatchdog, 'watch'>;
+  /** Its page went down with changes not saved; `closes`: as it asked about them, so its window closes. */
+  lost?(closes: boolean): void;
   log(line: string): void;
 }
 
@@ -71,6 +79,9 @@ export class LowerThirdsStudio {
   private dirty = false;
   /** Its page answered its question: close. */
   private mayClose = false;
+  private readonly quitQuestion = new QuitQuestion(() => {
+    this.deps.quitAgain?.();
+  });
   /** Its page asked, for the practice show or Simple Mode: answered as it closes, or is kept open. */
   private asked: { answer: Promise<StudioClosing>; settle: (how: StudioClosing) => void } | null = null;
 
@@ -79,7 +90,8 @@ export class LowerThirdsStudio {
   /** Open it on a lower third (or a new one, or as it was), or bring it forward and tell it which. */
   open(what: StudioOpen): void {
     const open = this.win;
-    if (open && !open.isDestroyed()) {
+    if (stillOpen(open)) {
+      this.quitQuestion.over();
       if (open.isMinimized()) open.restore();
       open.focus();
       if (what) sendToPage(open, IPC.lowerThirds.edit, what);
@@ -109,9 +121,11 @@ export class LowerThirdsStudio {
     win.on('close', (event) => {
       if (this.goingAway || this.mayClose || !this.dirty) return;
       event.preventDefault();
+      this.quitQuestion.over();
       sendToPage(win, IPC.lowerThirds.askClose, null);
     });
     this.win = win;
+    this.quitQuestion.opened(win);
     this.deps.track(win);
     this.deps.log('The Lower Thirds studio opens');
     win.once('ready-to-show', () => {
@@ -125,11 +139,18 @@ export class LowerThirdsStudio {
       this.asked?.settle('closed');
       this.deps.closed?.();
       this.deps.log('The Lower Thirds studio closed');
+      this.quitQuestion.closed();
     });
     // Its page gone (a crash): Live's stills stop until a new page asks again. Gone while it asked for the practice
     // show or Simple Mode, nothing is left to save: it closes.
-    win.webContents.on('render-process-gone', () => {
-      if (this.win !== win) return;
+    // Loaded again by the watchdog (alpha.31), else: it stood there blank, and with changes not saved not even its X
+    // closed it, as that waits for the page's answer. One that only hangs is left (operator-tool-windows.ts).
+    this.deps.watchdog?.watch(win.webContents, 'Lower Thirds studio', { hangMs: null });
+    win.webContents.on('render-process-gone', (_event, { reason }) => {
+      if (this.win !== win || win.isDestroyed() || (reason === 'clean-exit' && !this.asked)) return;
+      if (this.dirty && !this.mayClose) this.deps.lost?.(this.asked !== null);
+      this.dirty = false;
+      this.mayClose = false;
       this.deps.closed?.();
       if (this.asked) win.destroy();
     });
@@ -163,6 +184,8 @@ export class LowerThirdsStudio {
   /** Its page says whether it has changes not saved. */
   setDirty(dirty: boolean): void {
     this.dirty = dirty;
+    // Changed, or the question answered with the window kept open.
+    if (dirty) this.quitQuestion.over();
   }
 
   /** Its page answered its question: close it now. */
@@ -173,9 +196,27 @@ export class LowerThirdsStudio {
     win.close();
   }
 
+  /** Its window, when it has changes not saved. */
+  unsaved(): BrowserWindow | null {
+    return this.dirty && pageAlive(this.win) ? this.win : null;
+  }
+
+  /** Drashti is asked to quit: whether its page asks about changes not saved first (windows/quit-question.ts). */
+  asksBeforeQuit(): boolean {
+    const win = this.win;
+    return (
+      this.dirty &&
+      this.quitQuestion.asks(win, () => {
+        // It may be asking already, as the practice show or Simple Mode begins.
+        if (!this.asked) sendToPage(win, IPC.lowerThirds.askClose, null);
+      })
+    );
+  }
+
   /** Drashti is quitting (the operator said so): closing no longer waits for the page's question. */
   quitting(): void {
     this.goingAway = true;
+    this.quitQuestion.over();
   }
 
   /** The quit did not go ahead (bughunt S3-2): closing with changes not saved waits for its page's question again. */
@@ -216,6 +257,7 @@ export class LowerThirdsStudio {
 
   /** Its page, asked for the practice show or Simple Mode, kept it open. */
   keptOpen(): void {
+    this.quitQuestion.over();
     this.asked?.settle('kept');
   }
 

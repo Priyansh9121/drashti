@@ -1,11 +1,6 @@
 import { isLowerThirdStyle30 } from './lower-third-identity-30';
 import type { AnimationSpeed, LowerThirdAnimation } from './lower-third-animations';
-import {
-  animationById,
-  isAnimation,
-  LOWER_THIRD_ANIMATIONS,
-  searchAnimations,
-} from './lower-third-animations';
+import { animationById, isAnimation, searchAnimations } from './lower-third-animations';
 import type { LowerThirdMotion, LowerThirdStyle } from './lower-third-styles';
 import { MOTION_FEEL } from './lower-third-styles';
 import { isTemplateAnimation29, isTemplateStyle29 } from './lower-third-template-registration-29';
@@ -407,8 +402,3 @@ export function outName(id: string): string {
 
 /** How long one that hides itself may stay up (seconds). */
 export const HIDE_AFTER = LOWER_THIRD_SECONDS;
-
-/** Every animation the library has that the studio does not offer (left out of OFFERED, or never in it). */
-export const NOT_OFFERED: readonly LowerThirdAnimation[] = LOWER_THIRD_ANIMATIONS.filter(
-  (a) => !isOffered(a.id),
-);

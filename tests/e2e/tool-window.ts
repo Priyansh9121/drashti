@@ -1,4 +1,5 @@
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { windowShowing } from './helpers';
 import { selectLiveTool } from './live-tools';
 
 /*
@@ -35,12 +36,9 @@ export async function openEditor(
   press: Locator,
   kind: 'messages' | 'timers',
 ): Promise<Page> {
-  const existing = editorPages(app, kind)[0];
-  const opening = existing ? null : app.waitForEvent('window');
   await press.click();
-  const page = existing ?? (await opening);
-  if (!page) throw new Error('The small window did not open');
-  await page.waitForURL(/tools\.html/);
+  // Known by its address: the next window to come can be one of the start's own (startWindowsStand).
+  const page = await windowShowing(app, (p) => editorPages(app, kind).includes(p), 'small');
   const thing = kind === 'messages' ? 'message' : 'timer';
   await expect(page.getByRole('main', { name: new RegExp(`^(New|Edit) ${thing}$`) })).toBeVisible();
   await expect(page.getByTestId(kind === 'messages' ? 'message-form' : 'timer-form')).toBeVisible();

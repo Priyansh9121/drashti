@@ -5,7 +5,7 @@
  * Pure: no DOM, clock or Math.random.
  */
 import type { VolumeKeyframe29 } from '../lower-third-template-types-29';
-import type { LtInk29, LtKey29, LtMotionContext29 } from './contract';
+import type { LtKey29, LtMotionContext29 } from './contract';
 import { LT_GPU_REST_29, type LtGpuChannel29 } from './gpu';
 
 export const keys29 = (pairs: readonly (readonly [number, number])[]): readonly LtKey29[] =>
@@ -46,10 +46,6 @@ export function project29(p: Persp29, x: number, y: number, z: number): readonly
 }
 /** One coordinate as the flat twins write it: rounded to 3 decimals, never -0. */
 export const num29 = (n: number): string => String(round3(n));
-export const points29 = (pts: readonly (readonly [number, number])[]): string =>
-  pts.map(([x, y]) => `${num29(x)},${num29(y)}`).join(' ');
-export const pathOf29 = (pts: readonly (readonly [number, number])[]): string =>
-  pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${num29(x)} ${num29(y)}`).join(' ');
 
 /**
  * Where a takeover's reading ground (the native panel) stands, in authored px (band px / px): at morph 0 the outgoing
@@ -71,9 +67,6 @@ export function fromPlace29(
 export function ceiling29(ctx: LtMotionContext29, calmMax: number): number {
   return ctx.movement === 'calm' ? calmMax : 1;
 }
-
-/** The inks are the look's; these items name which one each node takes. */
-export type MaxbInks29 = Readonly<Record<string, LtInk29>>;
 
 /** GPU unit values are rounded to 6 decimals (1e-4 authored px), never -0. */
 export function round6(n: number): number {
