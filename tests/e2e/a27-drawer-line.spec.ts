@@ -122,9 +122,14 @@ test('Pro Mode: with no tool open, what is on the screens stands right under LIV
       );
       await expect(rows).toHaveCount(7);
       const timed = await read(win);
-      soft(timed?.rows.slice(0, 6), `${at}: a timer is up, and the six rows are as they were`).toEqual(
-        off.rows,
-      );
+      // The timer's own keys come in under Next (LivePreview.tsx, AudienceTimerUp), so the list has less room and starts
+      // lower; its six rows stay the first six, whole.
+      const told = (rows: typeof off.rows | undefined) =>
+        rows?.map(({ name, state, whole, cut }) => ({ name, state, whole, cut }));
+      soft(
+        told(timed?.rows.slice(0, 6)),
+        `${at}: a timer is up, and the six rows are there as before`,
+      ).toEqual(told(off.rows));
       soft(timed?.rows[6], `${at}: its own row is the last, whole in sight`).toMatchObject({
         name: 'Timer',
         state: 'Showing',
