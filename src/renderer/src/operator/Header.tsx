@@ -9,7 +9,7 @@ import './layout-topbar.css';
 import { shortcutText } from '../../../shared/keymap';
 import { LookMotion } from '../appearance/LookMotion';
 import { LiveSurfaces } from '../appearance/LiveSurfaces';
-import { Band, HeaderStates } from '../ui/Decoration';
+import { HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
 import { toolIdentityStyle } from '../ui/identity-colours';
 import { GujaratiName } from '../ui/Mark';
@@ -218,7 +218,7 @@ export function Header({
         data-header=""
         data-testid="app-header"
       >
-        <LookMotion where="header" />
+        <LookMotion />
         {/* The name, then its Gujarati 10 px on (Signature 3), where the bar has room (top-bar.ts). No diya before it since
             11 Dec 2026 (the owner: "Both of those", the top bar's and the empty places'). The name in the Layout's
             title face (alpha.28 UI pass, P1; top-bar.ts holds room for the widest of the three). */}
@@ -311,14 +311,6 @@ export function Header({
           {extra}
         </div>
       </header>
-      {arranged ? (
-        <div className="arrangement-header-band">
-          <Band />
-        </div>
-      ) : (
-        <Band />
-      )}
-      <LookMotion where="band" />
       <LiveSurfaces />
     </>
   );

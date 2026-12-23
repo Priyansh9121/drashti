@@ -18,7 +18,6 @@ describe('the owner’s exact white appearance', () => {
     expect(WHITE.moving).toBeUndefined();
     expect(headerImage(WHITE)).toBe('none');
     expect(stripImage(WHITE)).toBe('none');
-    expect(appearanceVars(WHITE)['--band-height']).toBe('0px');
   });
 
   it('keeps all words at 4.5:1 and crisp dividers and control edges at 3:1', () => {

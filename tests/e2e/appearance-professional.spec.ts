@@ -28,7 +28,7 @@ import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
 
-/** Compare two native palettes in the same Depth structure and six-pixel band. */
+/** Compare two native palettes in the same Depth structure. */
 async function controls(win: Page) {
   // The startup warm-up draws unseen words inside LIVE. Measure the show controls only once both layers have gone;
   // finite animations settling does not mean the GPU warm-up has finished. Keep every word, box and font in the check.
@@ -613,7 +613,6 @@ for (const { family, sets } of FAMILIES) {
           const drawn = await forced(win);
           await chooseMenuItem(app, `appearance-${a.id}`);
           await expect(html).toHaveAttribute('data-appearance', a.id);
-          await expect(win.locator('[data-band]')).toBeHidden();
           await expect.poll(() => forced(win)).toEqual(drawn);
           await win.emulateMedia({ forcedColors: 'none' });
         });

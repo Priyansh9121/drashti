@@ -116,9 +116,8 @@ export const BAND_MAX = 5;
 
 export type Decoration = Readonly<Record<DecorationToken, string>> & {
   /**
-   * The band: 2 to 5 colours drawn as flat blocks side by side in a thin strip under the header, the
-   * appearance's sign. Decoration only: no words on it, hidden from screen readers, gone in forced colours.
-   * Black and White have none.
+   * The old appearances' sign: 2 to 5 colours, drawn as a thin strip under the header until alpha.31. Nothing draws
+   * them now (the bar's line is its metal's); an old appearance's hues are still measured with them (rules.ts).
    */
   readonly band: readonly string[];
 };
@@ -169,7 +168,7 @@ export const MOTION_KINDS = [
   'sweep',
 ] as const;
 export type MotionKind = (typeof MOTION_KINDS)[number];
-/** What draws over the header (the rest draw over the band). */
+/** What draws over the header. The old band's own (shimmer, sparkle, glint) are drawn nowhere since alpha.31. */
 export const HEADER_MOTIONS: readonly MotionKind[] = [
   'drift',
   'glow',

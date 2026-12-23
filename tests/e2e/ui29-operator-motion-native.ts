@@ -701,7 +701,7 @@ export async function endEvidence(page: Page, key?: string): Promise<NativeEvide
 /** The approved token-backed length of each of an item's channels in this mode, read from the live document. */
 export async function approvedChannels(
   page: Page,
-  item: Exclude<OperatorItem, 'D-01' | 'D-02'>,
+  item: Exclude<OperatorItem, 'D-01'>,
   mode: 'lively' | 'calm',
   triggers: readonly string[],
 ): Promise<{ target: string; property: string; durationMs: number; token: string; spring: boolean }[]> {
@@ -751,8 +751,6 @@ export interface GuardFeed {
   declared: { property: string; durationMs: number; token: string; spring: boolean }[];
   /** The press that starts the case (its event type), or null where the owner is fed by a state change. */
   pressType: string;
-  /** Members of one stagger group (D-02's band blocks) and the group's whole span. */
-  stagger?: { members: number; groupMs: number };
   setMs: number;
   /** Starts inside the show's quiet window where the owner does not report its own show clock (the editor). */
   quietStarts?: number;
@@ -784,8 +782,8 @@ export function guardFaults(feed: GuardFeed): {
       after.peakTransient > before.peakTransient ? after.peakTransient : 0,
     ),
     ambientTargets: e.peaks.activeAmbient,
-    staggerMembers: feed.stagger?.members ?? 0,
-    staggerGroupMs: feed.stagger?.groupMs ?? 0,
+    staggerMembers: 0,
+    staggerGroupMs: 0,
     protectedMovingTargets: e.movedProtected,
     movingHitBoxes: e.movedWatched,
     nonPaintTargets: e.calls.filter((call) => call.paintKind === null && !call.beside).length,

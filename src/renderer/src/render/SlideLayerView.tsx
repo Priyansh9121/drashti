@@ -1379,8 +1379,7 @@ export function SlideLayerView({
             }}
           >
             {/* Its two boxes, as they have been since Session 58 (its Wipe's band boxes then; named for the Wipe alone
-                since Q60-2, as the operator window's header band is data-band, whose rule in app.css would make them
-                0 px tall): with a graphics chip they only fill its box, as ever, so the page draws exactly as before.
+                since Q60-2): with a graphics chip they only fill its box, as ever, so the page draws exactly as before.
                 Without one (X11) no band is drawn on them: the outer is the slide's shade box, where a deck's own
                 Cover or Uncover shades the slide it moves, inside its layer, and which a 4:3 slide's drawing is moved
                 back on when its box is made its own place (Q60-6). Always there, so a move starting or ending never
