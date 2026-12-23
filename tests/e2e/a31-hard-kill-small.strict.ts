@@ -115,7 +115,7 @@ test(`${String(ROUNDS)} kills of the library, media, backups and live state (see
       const start = lines.find((line) => line.open);
       if (start && shown.length > 0) {
         // The show as it stood within the last second before the kill, or one that was just being saved.
-        const may = shown.filter((one, i) => (shown[i + 1]?.at ?? Infinity) >= killedAt - SHOW_MS);
+        const may = shown.filter((_, i) => (shown[i + 1]?.at ?? Infinity) >= killedAt - SHOW_MS);
         const back = may.find((one) => one.slide === start.back);
         if (start.clean) say('the start took the kill for a quit on purpose');
         else if (!back && start.back !== (may.at(-1)?.slide ?? 0) + 1)

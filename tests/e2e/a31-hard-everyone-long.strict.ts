@@ -383,9 +383,16 @@ test('notes and words of every script are the same when they are read again, and
       if (!made.ok) throw new Error(made.message);
       const opened = await d.library.slidesForEdit(made.id);
       if (!opened.ok) throw new Error(opened.message);
+      let i = -1;
       const doc = {
         ...opened.doc,
-        slides: opened.doc.slides.map((s, i) => ({ ...s, notes: `${all[i] ?? ''}\n${all[i] ?? ''}` })),
+        groups: opened.doc.groups.map((g) => ({
+          ...g,
+          slides: g.slides.map((s) => {
+            i += 1;
+            return { ...s, notes: `${all[i] ?? ''}\n${all[i] ?? ''}` };
+          }),
+        })),
       };
       const saved = await d.library.saveSlides(made.id, doc, opened.stamp);
       if (!saved.ok) throw new Error(saved.message);
@@ -396,7 +403,9 @@ test('notes and words of every script are the same when they are read again, and
   const again = await win.evaluate(async (id) => {
     const opened = await (globalThis as PageGlobals).drashti.library.slidesForEdit(id);
     if (!opened.ok) throw new Error(opened.message);
-    return opened.doc.slides.map((s) => ({ notes: s.notes, words: JSON.stringify(s) }));
+    return opened.doc.groups
+      .flatMap((g) => g.slides)
+      .map((s) => ({ notes: s.notes, words: JSON.stringify(s) }));
   }, id);
   expect(again.length).toBe(all.length);
   all.forEach((words, i) => {
