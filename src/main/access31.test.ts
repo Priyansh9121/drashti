@@ -1,0 +1,166 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * What alpha.31's access check found, held to in every window's source: words that change in place are a box of their own,
+ * so the line they stand in no longer shortens them; a place that waits draws grey shapes, which say nothing; a count read
+ * out is several pieces; and a contrast theme or a small target needs its own rule. Read here from the sources, as
+ * forced-colors.test.ts reads its rules (renderer tests take no Node APIs); tests/e2e/a31-words-and-targets.spec.ts sees
+ * it in the window.
+ */
+const RENDERER = join(__dirname, '../renderer/src');
+const read = (path: string): string => readFileSync(join(RENDERER, path), 'utf8');
+const css = (path: string): string =>
+  read(path)
+    .replace(/\/\*[\s\S]*?\*\//gu, '')
+    .replace(/\s+/gu, ' ');
+const COMPONENTS = (readdirSync(RENDERER, { recursive: true }) as string[])
+  .map((path) => path.split(sep).join('/'))
+  .filter((path) => path.endsWith('.tsx') && !path.endsWith('.test.tsx'))
+  .sort();
+
+type Tag = ts.JsxOpeningElement | ts.JsxSelfClosingElement;
+const nameOf = (tag: Tag): string => tag.tagName.getText();
+const said = (tag: Tag, name: string): string | undefined =>
+  tag.attributes.properties
+    .find((a): a is ts.JsxAttribute => ts.isJsxAttribute(a) && a.name.getText() === name)
+    ?.getText();
+/** The elements round this one, the nearest first, in its own component. */
+function around(node: ts.Node): ts.JsxOpeningElement[] {
+  const out: ts.JsxOpeningElement[] = [];
+  for (let at: ts.Node | undefined = node.parent; at; at = at.parent)
+    if (ts.isJsxElement(at) && at.openingElement !== node) out.push(at.openingElement);
+  return out;
+}
+interface Found {
+  where: string;
+  tag: Tag;
+}
+/** Every element of these names, in every window. */
+function elements(...names: string[]): Found[] {
+  const out: Found[] = [];
+  for (const path of COMPONENTS) {
+    const text = read(path);
+    if (!names.some((name) => text.includes(`<${name}`))) continue;
+    const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const look = (node: ts.Node): void => {
+      if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && names.includes(nameOf(node)))
+        out.push({
+          where: `${path}:${String(file.getLineAndCharacterOfPosition(node.getStart()).line + 1)}`,
+          tag: node,
+        });
+      ts.forEachChild(node, look);
+    };
+    look(file);
+  }
+  return out;
+}
+
+describe('a long name in a line that shortens ends in "…"', () => {
+  const inLines = elements('Words31').filter(({ tag }) =>
+    /\btruncate\b|\$\{line\}/u.test(said(around(tag.parent)[0] ?? tag, 'className') ?? ''),
+  );
+  it('the words alone in such a line shorten themselves, the light on them too', () => {
+    expect(inLines.length).toBeGreaterThanOrEqual(5);
+    expect(css('ui/answers31.css')).toMatch(
+      /\.truncate > \[data-words31\]:only-child, \.truncate > \[data-words31\]:only-child > \[data-work-light31\] > i \{ overflow: hidden; text-overflow: ellipsis; \}/u,
+    );
+    expect(css('operator/layout-today.css')).toMatch(
+      /\.today-tile-name > \[data-help-link-words30\]:only-child \{ max-width: 100%; overflow: hidden; text-overflow: ellipsis;/u,
+    );
+  });
+  it('and the whole of them is the line’s tip', () => {
+    const cut = inLines.filter(
+      ({ tag }) =>
+        !said(tag, 'working') &&
+        !around(tag.parent)
+          .slice(0, 2)
+          .some((line) => said(line, 'title')),
+    );
+    expect(cut.map(({ where }) => where)).toEqual([]);
+  });
+});
+
+describe('what a screen reader is told', () => {
+  it('a list on its way says so beside its grey shapes', () => {
+    const lists = elements('OperatorSkeleton30').filter(({ tag }) => said(tag, 'rows') || said(tag, 'shape'));
+    expect(lists.length).toBeGreaterThanOrEqual(7);
+    // The shapes may stand in a row that is hidden from a screen reader, in a list which takes rows alone: the words are
+    // looked for outside both.
+    const silent = lists.filter(({ tag }) => {
+      const place = around(tag).find((at) => !said(at, 'aria-hidden') && nameOf(at) !== 'ul')?.parent;
+      return !place || !/<Loading\b|role="status"/u.test(place.getText());
+    });
+    expect(silent.map(({ where }) => where)).toEqual([]);
+  });
+  it('and never says it where a screen reader does not look', () => {
+    const hidden = elements('Loading').filter(({ tag }) => around(tag).some((at) => said(at, 'aria-hidden')));
+    // The stage preview is a picture, hidden whole, its words with it.
+    expect(hidden.map(({ where }) => where.split(':')[0])).toEqual(['operator/StageControls.tsx']);
+  });
+  it('words that say Drashti is looking, asking or reading are a status', () => {
+    const silent = elements('Words31').filter(({ tag }) => {
+      const words = ts.isJsxOpeningElement(tag) ? tag.parent.getText() : '';
+      return (
+        /Looking for|Asking|Reading/u.test(words) &&
+        !around(tag.parent).some((at) => /status|alert/u.test(said(at, 'role') ?? ''))
+      );
+    });
+    expect(silent.map(({ where }) => where)).toEqual([]);
+  });
+  it('a count in a place that is read out as it changes is read whole, never its new figures alone', () => {
+    const bare = elements('CountWords31', 'RollNumber30').filter(({ tag }) => {
+      const at = around(tag);
+      const live = at.findIndex((a) => said(a, 'aria-live')?.includes('polite') && !said(a, 'role'));
+      return live >= 0 && !at.slice(0, live + 1).some((a) => said(a, 'aria-atomic'));
+    });
+    expect(bare.map(({ where }) => where)).toEqual([]);
+    // The import's line stands in the cards' own place, which another component of the file draws.
+    const importing = elements('RollNumber30').filter(({ where }) =>
+      where.startsWith('operator/StatusBar.tsx'),
+    );
+    expect(importing.length).toBeGreaterThan(0);
+    for (const { tag, where } of importing)
+      expect(
+        around(tag).some((at) => said(at, 'aria-atomic')),
+        where,
+      ).toBe(true);
+  });
+});
+
+describe('a contrast theme', () => {
+  const forced = '@media (forced-colors: active) {';
+  it('draws the shapes of what is on its way by their edges, as it takes their grounds away', () => {
+    expect(css('operator/operator-skeleton30.css')).toContain(
+      `${forced} [data-skeleton-shape30] > i, [data-shape31='picture'] > [data-skeleton-face31] { border: 1px solid GrayText; } }`,
+    );
+  });
+  it('has no knob beside Pro and Simple, which are plain buttons there', () => {
+    expect(css('ui/console-choice-motion30.css')).toContain(
+      `${forced} .console-mode-group [data-console-choice-pill] { display: none !important; }`,
+    );
+  });
+});
+
+describe('small targets grown to their half of the gap (ui/hit-areas30.css)', () => {
+  const sheet = css('ui/hit-areas30.css');
+  it('takes in every button of a card and of a group that asks', () => {
+    expect(sheet).toMatch(/button:is\( \[data-notice-card\] button, \[data-targets31\] > button,/u);
+    const groups = COMPONENTS.flatMap((path) => read(path).match(/data-targets31="[^"]*"/gu) ?? []).sort();
+    expect(groups).toEqual(['data-targets31=""', 'data-targets31=""', 'data-targets31="close"']);
+    // The sheet comes with whatever names a group, in every window that draws it.
+    for (const path of COMPONENTS.filter((p) => read(p).includes('data-targets31=')))
+      expect(read(path), path).toMatch(/import '(?:\.\.\/)+ui\/hit-areas30';/u);
+  });
+  it('holds them in their own card or group, so what scrolls cuts them with it', () => {
+    expect(sheet).toMatch(/:is\(\[data-notice-card\], \[data-targets31\]\) \{ contain: layout; \}/u);
+  });
+  it('keeps them under a button that moves as it is pressed: each measure has a second answer', () => {
+    const measures = sheet.match(/anchor(?:-size)?\((?:left|top|width|height)[^;]*;/gu) ?? [];
+    expect(measures).toHaveLength(4);
+    for (const measure of measures)
+      expect(measure).toMatch(/^anchor(?:-size)?\(\w+, (?:-1px|calc\(100% \+ 2px\))\)/u);
+  });
+});
