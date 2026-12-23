@@ -289,8 +289,8 @@ export interface CopyOptions {
     folder: string;
     done: PiecesDone;
     list(): readonly Piece[];
-    /** All of them are there, in order: `args` joins them next. */
-    made(pieces: readonly Piece[]): void;
+    /** All of them are there, in order: `args` joins them next. Off Main's own time: a slide may be up. */
+    made(pieces: readonly Piece[]): Promise<void>;
     /** What the joined file, as `args` had it written, is proved by; `off`: the videos it goes wrong at already. */
     proof(tmp: string): { off: readonly number[] } | { seams: readonly Piece[] };
     /** It went wrong at these videos: whether `list` has another way to make them (never the same one twice). */
@@ -1473,10 +1473,11 @@ export class ConvertService {
     const end: FfmpegEnd = { code: -1, said: '', priorityFailed: false, outputFailed: false };
     const { folder, done } = wanted;
     const { tmp, job } = running;
+    const unwritten = { ...end, message: 'Drashti could not write in its own folder: ask the admin.' };
     try {
       mkdirSync(folder, { recursive: true });
     } catch {
-      return { ...end, message: 'Drashti could not write in its own folder: ask the admin.' };
+      return unwritten;
     }
     const stopping = () => end.priorityFailed || this.pauseForActivity(running, job.waitForShow) !== null;
     /** The encoder this computer uses: asked only when there is something to encode. */
@@ -1520,7 +1521,12 @@ export class ConvertService {
       });
       if (!made.pieces)
         return { ...end, ...(made.failed ? { message: wanted.failed(made.failed.from) } : {}) };
-      wanted.made(made.pieces);
+      try {
+        await wanted.made(made.pieces);
+      } catch {
+        return unwritten;
+      }
+      if (stopping()) return end;
       const joined = await this.ffmpegFor(
         ...([running, ffmpeg, copy.args(tmp), tmp, running.limitMs, () => undefined] as const),
         copy.stdout?.bind(copy),

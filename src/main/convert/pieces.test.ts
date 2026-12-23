@@ -171,27 +171,44 @@ describe('makePieces', () => {
     expect((await made).pieces?.map((one) => one.name)).toEqual(['a', 'b', 'c']);
   });
 
+  it('the video chip makes one at a time, the processor the others beside it', async () => {
+    const { live, job } = bench({ encoder: CHIP });
+    const made = makePieces([piece('s', { oneThread: true }), piece('a'), piece('b'), piece('c')], job);
+    const by = () => Object.fromEntries([...live].map((run) => [run.name, run.encoder]));
+    await seen();
+    expect(by()).toEqual({ s: SOFTWARE, a: CHIP, b: SOFTWARE });
+    [...live].find((run) => run.name === 'b')?.end();
+    await seen();
+    expect(by()).toEqual({ s: SOFTWARE, a: CHIP, c: SOFTWARE });
+    for (const run of [...live]) run.end();
+    expect((await made).pieces).toHaveLength(4);
+  });
+
   it('one the video chip cannot make is made by the processor, once; one that cannot be made at all stops the rest', async () => {
-    const { runs, live, job } = bench({ encoder: CHIP });
-    const made = makePieces([piece('a'), piece('b', { from: [1] })], job);
+    const { runs, live, job } = bench({ encoder: CHIP, threads: 4, encodes: 2 });
+    const made = makePieces([piece('a'), piece('b', { from: [1] }), piece('c')], job);
     await seen();
     runs[0]?.end({ code: 1, said: 'the chip gave up' });
     await seen();
     expect(runs.map((run) => [run.name, run.encoder])).toEqual([
       ['a', CHIP],
-      ['b', CHIP],
+      ['b', SOFTWARE],
       ['a', SOFTWARE],
     ]);
-    // Not whole, though FFmpeg said it was well (exit 0): the same.
-    runs[1]?.end({ pictures: 3 });
+    runs[2]?.end();
     await seen();
-    runs[3]?.end({ code: 1 });
+    expect([runs[3]?.name, runs[3]?.encoder]).toEqual(['c', CHIP]);
+    // Not whole, though FFmpeg said it was well (exit 0): the same.
+    runs[3]?.end({ pictures: 3 });
+    await seen();
+    expect([runs[4]?.name, runs[4]?.encoder]).toEqual(['c', SOFTWARE]);
+    runs[1]?.end({ code: 1 });
     await seen();
     expect(live.size).toBe(0);
     const { pieces, failed } = await made;
     expect(pieces).toBeNull();
     expect(failed?.from).toEqual([1]);
-    expect(runs[2]?.stopped).toBe(true);
+    expect(runs[4]?.stopped).toBe(true);
   });
 
   it('a copied stretch that did not come out whole is made anew in its place', async () => {

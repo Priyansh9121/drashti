@@ -1,13 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   combineRequestSchema,
@@ -367,14 +360,14 @@ export class CombineVideos {
         folder,
         done,
         list: () => made.plan?.pieces ?? [],
-        made: (pieces) => {
+        made: async (pieces) => {
           // The sound's pieces end to end, and the list of the picture's (combine-plan.ts), for the join.
           const sound = join(folder, COMBINE_SOUND);
-          writeFileSync(sound, '');
+          await writeFile(sound, '');
           const all = pieces as readonly CombinePiece[];
           for (const { kind, name } of all)
-            if (kind === 'sound') appendFileSync(sound, readFileSync(join(folder, name)));
-          writeFileSync(join(folder, COMBINE_LIST), combineList(all));
+            if (kind === 'sound') await appendFile(sound, await readFile(join(folder, name)));
+          await writeFile(join(folder, COMBINE_LIST), combineList(all));
           made.pieces = all;
           job.damaged = [...done.damaged].sort((a, b) => a - b).map((at) => sources[at]?.name ?? '');
         },

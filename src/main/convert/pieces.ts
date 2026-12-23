@@ -8,8 +8,8 @@ import type { Written } from './written';
  * A new video made in pieces, side by side (Combine videos…, alpha.31): as many at once as this computer has room for
  * while nothing is up, one at a time while something is (a still, a slide), all of them stopped at once when a video,
  * the stream or a recording starts. A finished piece stays in the work folder, so going on after a show makes only what
- * was not finished. One the video chip could not make is made by the processor, and a copied stretch that did
- * not come out whole is made anew.
+ * was not finished. The video chip makes one at a time, the processor the others beside it; one the chip could not make
+ * is made by the processor, and a copied stretch that did not come out whole is made anew.
  */
 export interface Piece {
   /** Its file's name in the work folder. */
@@ -114,7 +114,7 @@ interface Slot<P> {
   piece: P;
   /** The video chip could not make it: the processor does. */
   software: boolean;
-  going: { stop(): void; threads: number; spare: boolean } | null;
+  going: { stop(): void; threads: number; encoder: string; spare: boolean } | null;
   done: boolean;
   share: number;
 }
@@ -134,16 +134,15 @@ export async function makePieces<P extends Piece>(
   const tell = () => {
     job.progress(now.slots.reduce((sum, { piece, share }) => sum + piece.work * share, 0));
   };
-  const make = async (one: Slot<P>, by: string, threads: number): Promise<void> => {
+  const make = async (one: Slot<P>, encoder: string, threads: number): Promise<void> => {
     const { piece } = one;
     const file = join(job.folder, piece.name);
     const part = `${file}.part`;
-    const encoder = one.software ? SOFTWARE : by;
     const run = job.run(piece.args(part, encoder, threads), part, piece.lengthS, (seconds) => {
       one.share = Math.max(0, Math.min(0.99, seconds / Math.max(0.001, piece.lengthS)));
       tell();
     });
-    const going = { stop: () => run.stop(), threads, spare: false };
+    const going = { stop: () => run.stop(), threads, encoder, spare: false };
     one.going = going;
     const end = await run.ended;
     one.going = null;
@@ -211,13 +210,16 @@ export async function makePieces<P extends Piece>(
         Math.floor(room.threads / Math.min(room.encodes, Math.max(1, encodes))),
       );
       let encoding = now.slots.filter(({ piece, going: each }) => each && !piece.oneThread).length;
+      let chipFree = room.encoder !== SOFTWARE && going.every(({ encoder }) => encoder === SOFTWARE);
       // Those that need one thread first, so none waits behind an encode that took all there was.
       for (const one of waiting.sort((a, b) => Number(b.piece.oneThread) - Number(a.piece.oneThread))) {
         const threads = Math.min(one.piece.oneThread ? 1 : most, room.threads - used);
         if (threads < Math.min(2, most) && !(one.piece.oneThread && threads === 1)) continue;
         if (!one.piece.oneThread && ++encoding > room.encodes) continue;
         used += threads;
-        void make(one, room.encoder, threads).then(
+        const chip = chipFree && !one.piece.oneThread && !one.software;
+        if (chip) chipFree = false;
+        void make(one, chip ? room.encoder : SOFTWARE, threads).then(
           () => {
             now.wake();
           },
