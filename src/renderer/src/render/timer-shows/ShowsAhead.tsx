@@ -5,14 +5,14 @@ import { showOf } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
 import { engineNow } from '../clock';
 import { ClockStyleContext } from '../clock-style';
-import { framesAhead } from './ahead';
+import { framesAhead, showStands } from './ahead';
 import type { ShowFrame } from './frame';
 import { canvasSize, drawShow, hidden, showFont } from './paint';
 
 /*
  * The pictures of the library's animated timers, made before one goes up (alpha.31, ahead.ts), at the very size this
  * page has them: one frame at a time, one show after another, while the page has nothing to do, and never while a video
- * plays in it, a slide change runs or a timer's animation is up.
+ * plays in it, something of the show moves or has just changed, or a timer's animation is up.
  */
 
 /** The newest ones of the library, at the most: the shows keep about as many pictures. */
@@ -21,10 +21,9 @@ const MOST_TIMERS = 3;
 const BUSY_MS = 1000;
 const PAUSE_MS = 60;
 
-const busy = (): boolean =>
-  hidden() ||
-  document.querySelector('[data-transition], canvas[data-timer-show]') !== null ||
-  Array.from(document.querySelectorAll('video')).some((v) => !v.paused && !v.ended);
+/** When the show last changed on this page, by the engine's clock. */
+let changedAt = -Infinity;
+const busy = (): boolean => hidden() || !showStands(document, engineNow() - changedAt);
 
 /** Each draws its next frame, and says whether it has more. */
 const jobs = new Set<() => boolean>();
@@ -62,8 +61,10 @@ export function ShowsAhead({
   const ref = useRef<HTMLDivElement>(null);
   const style = useContext(ClockStyleContext);
   const now = useRef({ timers, style });
+  // With every change of the show, whatever it was.
   useEffect(() => {
     now.current = { timers, style };
+    changedAt = engineNow();
   });
   const [resized, setResized] = useState(0);
   const { width: across, height: down } = canvas;

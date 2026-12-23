@@ -43,7 +43,28 @@ describe('how often an animated timer is drawn', () => {
     // Hidden for a minute, held up for half a second, every second or so.
     let pace = FULL_PACE;
     for (const away of [60_000, 500, 400, 300, 251]) pace = paceAfter(run(pace, 900, 16.7), away, 0);
-    expect(pace).toEqual(FULL_PACE);
+    expect(pace).toEqual({ ...FULL_PACE, held: 0 });
+  });
+
+  it('stands within two seconds where every frame takes a quarter of a second or more, whatever is drawn', () => {
+    for (const gap of [251, 260, 300, 600])
+      for (const drawing of [0, 1, gap]) {
+        expect(run(FULL_PACE, 750, gap, drawing).every, `${String(gap)} ms, soon`).toBe(1);
+        expect(run(FULL_PACE, 1300, gap, drawing).every, `${String(gap)} ms`).toBe(0);
+      }
+    // At half the pace every other frame is quick: it is as slow all the same.
+    const half = run(FULL_PACE, 1700, 30);
+    expect(half.every).toBe(2);
+    expect(run(half, 2000, (_, n) => (n % 2 === 1 ? 16.7 : 400)).every).toBe(0);
+  });
+
+  it('is not slow for being held up twice, nor now and then with half a second of its usual frames between', () => {
+    let twice = run(FULL_PACE, 900, 16.7);
+    for (const away of [60_000, 60_000]) twice = paceAfter(twice, away, 0);
+    expect(run(twice, 60_000, 16.7).every).toBe(1);
+    let pace = FULL_PACE;
+    for (let i = 0; i < 40; i++) pace = paceAfter(run(pace, 600, 16.7), 300, 0);
+    expect(pace.every).toBe(1);
   });
 
   it('is drawn every frame again on a screen of 30 pictures a second, where nothing is won by less, and is asked no more', () => {

@@ -433,7 +433,7 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
       (left, i) => ({
         left,
         young: i % 3 === 0,
-        frame: i % 2 ? frameOf({ name: '', left }, 499, 281) : frameOf({ name: '', left }, 1920, 1080),
+        frame: frameOf({ name: '', left }, i % 2 ? 499 : 1920, i % 2 ? 281 : 1080),
       }),
     );
     // A page that has been open all evening: every state, in two sizes, colours and fonts, and what it kept of them.

@@ -77,12 +77,12 @@ const TimerShowStage = lazy(() =>
   ),
 );
 
-interface Ahead {
+interface AheadProps {
   timers: readonly TimerState[];
   canvas: Size;
   up: boolean;
 }
-const AheadOfTime = lazy<ComponentType<Ahead>>(() =>
+const AheadOfTime = lazy<ComponentType<AheadProps>>(() =>
   import('./timer-shows/ShowsAhead').then(
     (m) => ({ default: m.ShowsAhead }),
     () => ({ default: () => null }),
@@ -92,7 +92,7 @@ const AheadOfTime = lazy<ComponentType<Ahead>>(() =>
  * The animations of the library's timers, as soon as one has one: their code, and their pictures made while the page has
  * nothing to do, so that nothing waits for them as that timer goes up.
  */
-export function ShowsAhead(props: Ahead) {
+export function ShowsAhead(props: AheadProps) {
   const wanted = props.timers.some((t) => showOf(lookOf(t)) !== null);
   useEffect(() => {
     if (wanted) loadShows().catch(() => undefined);
