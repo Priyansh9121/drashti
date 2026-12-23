@@ -42,7 +42,7 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
   const services: StreamService[] = [];
   beforeEach(async () => {
     folder = await mkdtemp(join(tmpdir(), 'drashti-record-sound-'));
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date', 'hrtime'] });
   });
   afterEach(async () => {
     for (const stream of services.splice(0)) {
@@ -94,12 +94,12 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
     } as unknown as StreamServiceDeps);
     services.push(stream);
     /** The sound input's next 100 ms, as the stream's page sends it (after its page loaded). */
-    const send = (samples: Int16Array) => {
+    const send = (samples: Int16Array, startAt = Date.now() - 100, endAt = Date.now()) => {
       const speech = webContents.postMessage.mock.calls
         .filter((call) => call[1].role === 'recording-input')
         .at(-1)?.[2][0]?.incoming;
       speech?.emit('message', {
-        data: { kind: 'pcm', samples, startAt: Date.now() - 100, endAt: Date.now() },
+        data: { kind: 'pcm', samples, startAt, endAt },
       });
     };
     /** `ms` of time passing, the page sending `samples` every 100 ms (or nothing). */
@@ -124,7 +124,7 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
         { timeout: 10_000 },
       );
     };
-    return { stream, webContents, createStreamSound, notice, pass, onDisk };
+    return { stream, webContents, createStreamSound, notice, send, pass, onDisk };
   }
 
   it('off air, its quiet raises No sound in the sound recording’s own words, and sound clears it', async () => {
@@ -208,6 +208,25 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
     await vi.waitFor(() =>
       expect(stream.status().recording).toMatchObject({ kind: 'sound', state: 'recording' }),
     );
+  });
+
+  it('has no hole in it where the computer’s clock is set back an hour (alpha.31)', async () => {
+    const { stream, webContents, createStreamSound, notice, send, pass, onDisk } = service();
+    expect(stream.startSoundRecording()).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(createStreamSound).toHaveBeenCalledOnce());
+    webContents.emit('did-finish-load');
+    await pass(1000, TONE);
+    await onDisk(1);
+    const before = Date.now();
+    vi.setSystemTime(before - 3_600_000);
+    // One was on its way as the clock was set, one half gathered; then those of the new time.
+    send(TONE, before - 100, before);
+    send(TONE, before - 50, Date.now() + 50);
+    await pass(2000, TONE);
+    await onDisk(3.2);
+    expect(stream.status().recording).toMatchObject({ state: 'recording', warning: null });
+    expect(stream.status().noSound).toBeNull();
+    expect(notice).not.toHaveBeenCalled();
   });
 
   it('says nothing about FAT32 for a sound recording on such a drive (a WAV part holds 32 hours)', async () => {
