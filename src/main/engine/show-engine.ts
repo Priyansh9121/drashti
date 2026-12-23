@@ -21,7 +21,7 @@ import { followingItems } from './playlist-source';
 import { STOPPED_REFUSAL } from '../../shared/access';
 import { randomUUID } from 'node:crypto';
 import type { CommandResult, EngineCommand, EngineCommandType } from '../../shared/engine/commands';
-import { momentsMovedBy } from '../../shared/engine/moments';
+import { momentsMovedBy, PageTime } from '../../shared/engine/moments';
 import { diffState } from '../../shared/engine/patch';
 import { lowerThirdGoesAt } from '../../shared/lower-thirds';
 import type { EngineSnapshotMessage } from '../../shared/engine/protocol';
@@ -603,6 +603,7 @@ export class ShowEngine {
   private zeroWait: (SlideZero & { cancel: () => void }) | null = null;
   /** How far the computer's clock has been set in all since this run began (alpha.31): said with every message. */
   private clockSet = 0;
+  private readonly pageTime = new PageTime();
   /** Waiting for something up to go by itself (Session 55: a message's time up, a timer for the audience at zero). */
   private timedWait: { key: string; cancel: () => void } | null = null;
   /** Waiting for a lower third that hides itself to go (Session 55, Part 16, R): its key, and how to cancel. */
@@ -718,6 +719,19 @@ export class ShowEngine {
 
   get current(): EngineState {
     return this.state;
+  }
+
+  /**
+   * The show as Drashti's own pages have it (alpha.31, PageTime): what a page says of a showing names it by this one's
+   * moments, which stay when the computer's clock is set, as LIVE's words about it do.
+   */
+  get drawn(): EngineState {
+    return this.pageTime.of(this.state, this.clockSet);
+  }
+
+  /** The engine's time as `drawn` has it: the show's, whatever the clock was set by. */
+  drawnNow(): number {
+    return this.now() - this.clockSet;
   }
 
   /**

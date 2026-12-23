@@ -8781,8 +8781,8 @@ function start(): void {
       const deckClipLog = liveLines.deckClipsHeard(
         screenId,
         deckClipsIn(r.deckClips),
-        engine.current,
-        Date.now(),
+        engine.drawn,
+        engine.drawnNow(),
         screenWords().get(screenId) ?? screenId,
       );
       if (deckClipLog !== null) log.info(deckClipLog);
@@ -9776,7 +9776,7 @@ function start(): void {
     later: (run) => {
       setImmediate(run);
     },
-    state: () => engine.current,
+    state: () => engine.drawn,
     takeOff: (mediaId, startedAt) => engine.cannotPlay(mediaId, startedAt),
     tell: (text) => {
       sendToOperator(IPC.app.notice, { text });
@@ -9794,7 +9794,7 @@ function start(): void {
     if (screenId === undefined || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) return null;
     if (typeof startedAt !== 'number' || !Number.isFinite(startedAt)) return null;
     const file = media.kindAndName(mediaId);
-    if (file?.kind !== 'video' || !stillUp(engine.current, mediaId, startedAt)) return null;
+    if (file?.kind !== 'video' || !stillUp(engine.drawn, mediaId, startedAt)) return null;
     heartbeat.starting(screenId);
     const screenName = nameOfScreen(screenId) ?? screenId;
     if (liveLines.starting(mediaId, startedAt, screenId, screenName, file.name))
@@ -9812,8 +9812,8 @@ function start(): void {
     );
     return null;
   });
-  engine.onChange((state) => {
-    liveLines.showChanged(state);
+  engine.onChange(() => {
+    liveLines.showChanged(engine.drawn);
   });
   // A video whose element failed on a page that draws the show (Q60-31, the owner's own bug: the hall went black while
   // its sound played on, never taken off, nobody told): taken off as one whose picture cannot be drawn (its sound with
@@ -9863,7 +9863,7 @@ function start(): void {
             code,
             words,
             took,
-            stillUp: stillUp(engine.current, mediaId, startedAt),
+            stillUp: stillUp(engine.drawn, mediaId, startedAt),
           },
           startedAt,
         );

@@ -98,17 +98,16 @@ export function tellCannotPlay(
  * Q60-31): with no first frame within FIRST_FRAME_MS (Q60-44), said to Main as a background's is (its element's error
  * is said by its onError, tellCannotPlay). Only said: the element keeps loading, and its first frame, should it come
  * after this page said it could not play (on this try or an earlier one), is said too (tellPlaysHere). The watch, to
- * stop as it goes. `known`: when it went up as Main knows it (its clock may have been set since, shared/wall-clock.ts).
+ * stop as it goes.
  */
 export function watchFirstFrame(
   v: HTMLVideoElement,
   mediaId: string,
   startedAt: number,
   attempt: number,
-  known = startedAt,
 ): () => void {
   if (v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-    tellPlaysHere(mediaId, known);
+    tellPlaysHere(mediaId, startedAt);
     return () => undefined;
   }
   // Its first frame, whenever it comes while it is up: after the watch's word too.
@@ -116,7 +115,7 @@ export function watchFirstFrame(
   v.addEventListener(
     'loadeddata',
     () => {
-      tellPlaysHere(mediaId, known);
+      tellPlaysHere(mediaId, startedAt);
     },
     { signal: drawing.signal, once: true },
   );
@@ -126,7 +125,7 @@ export function watchFirstFrame(
     mediaId,
     (verdict, seen) => {
       listening.abort();
-      tellCannotPlay(mediaId, known, attempt, {
+      tellCannotPlay(mediaId, startedAt, attempt, {
         code: verdict === 'slow' ? NO_START_IN_TIME : NO_FIRST_FRAME,
         message: seen,
       });
