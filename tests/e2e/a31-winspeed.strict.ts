@@ -36,8 +36,11 @@ import {
   type PageGlobals,
   setUpScreen,
   showExtras,
+  slideEditorWindow,
+  windowShowing,
 } from './helpers';
 import { oldComputer } from './old-computer';
+import { dispatch } from './time-bar-helpers';
 import { LIST, writeFlows } from './sabha-flow-fixtures';
 import { testFfmpeg } from './stream-helpers';
 
@@ -358,7 +361,7 @@ const meter = (windows: Record<string, Wanted>) => {
     for (const img of root.querySelectorAll('img'))
       if ((!img.complete || img.naturalWidth === 0) && inView(img)) waiting.push('picture');
     for (const el of root.querySelectorAll<HTMLElement>(
-      '[data-operator-skeleton30], [aria-busy="true"], [data-media-loading], [data-picture-wanted]',
+      '[data-operator-skeleton30], [aria-busy="true"], [data-picture-wanted], [data-sample]:empty',
     )) {
       if (el.dataset['phase'] === 'leaving' || el.dataset['phase'] === 'gone') continue;
       if (inView(el) && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))
@@ -459,6 +462,8 @@ interface Place {
   ready?: string;
   /** A window of its own: its page's name in its address. */
   page?: string;
+  /** Opened in another window than the operator's, which `before` opened. */
+  where?: () => Promise<Page>;
   /** Its list. */
   list?: string;
   /** Its commonest action. */
@@ -800,6 +805,72 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
         await win.keyboard.press('Escape');
       },
     },
+    {
+      name: 'pip layouts',
+      open: async () => {
+        chosenAt = await win.evaluate(() => {
+          const at = performance.timeOrigin + performance.now();
+          (globalThis as PageGlobals).drashti.pip.openLayoutEditor(null);
+          return at;
+        });
+      },
+      root: id('pip-layout-editor'),
+    },
+    {
+      name: 'manual saved as PDF',
+      before: async () => {
+        await dispatch(win, { type: 'clearAll' });
+        await app.evaluate(
+          ({ dialog }, file) => {
+            dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: file });
+          },
+          join(tmpdir(), 'drashti-winspeed-manual.pdf'),
+        );
+        await menu('manual')();
+        await win.getByRole('button', { name: 'Save as PDF…' }).waitFor();
+      },
+      open: () => win.getByRole('button', { name: 'Save as PDF…' }).click(),
+      root: id('manual'),
+      ready: '[role="status"][title^="Saved"]',
+      after: () => win.getByTestId('slide-thumb').first().click(),
+    },
+    // In the slide editor's window, and in the Lower Thirds Studio's.
+    {
+      name: 'transitions',
+      before: async () => {
+        await win.evaluate(async () => {
+          const d = (globalThis as PageGlobals).drashti;
+          const [first] = await d.library.listPresentations();
+          await d.slideEditor.open(first?.id ?? '', null);
+        });
+      },
+      where: async () => (await slideEditorWindow(app)).ed,
+      open: async () => {
+        const { ed } = await slideEditorWindow(app);
+        await ed.getByTestId('slide-transition').click();
+      },
+      root: id('transition-gallery'),
+      list: '.tg31-scroll',
+      after: async () => {
+        await closeWindow(app, 'slide-editor');
+      },
+    },
+    {
+      name: 'lower third templates',
+      before: menu('tools-lower-thirds-studio'),
+      where: () => windowShowing(app, (p) => p.url().includes('lower-thirds.html'), 'the Studio'),
+      open: async () => {
+        const studio = app.windows().find((p) => p.url().includes('lower-thirds.html'));
+        await studio?.getByTestId('studio-templates').click();
+      },
+      root: '[role="dialog"]',
+      ready: id('studio-template'),
+      act: async (page) => {
+        await type(page.getByTestId('studio-template-search'), 'gold')();
+        await page.getByTestId('studio-template-search').fill('');
+      },
+      after: () => closeWindow(app, 'lower-thirds.html'),
+    },
     // Windows of their own.
     { name: 'window pip', open: press('open-pip'), page: 'pip.html', root: 'main' },
     { name: 'window zoom', open: menu('zoom-window'), page: 'zoom.html', root: 'body *' },
@@ -836,6 +907,16 @@ async function byMenu(app: ElectronApplication, item: string): Promise<void> {
       }),
     item,
   );
+}
+
+/** A window closed as by its own button. */
+async function closeWindow(app: ElectronApplication, name: string): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, name) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes(name))
+      ?.close();
+  }, name);
+  await expect.poll(() => app.windows().filter((p) => p.url().includes(name)).length).toBe(0);
 }
 
 // ---- measured ----------------------------------------------------------------------------------------------------
@@ -918,12 +999,14 @@ async function measure(
   };
   for (const turn of ['cold', 'warm', 'again'] as const) {
     await place.before?.();
-    await settled(win);
+    const at = (await place.where?.()) ?? win;
+    if (at !== win && !(await at.evaluate(() => 'a31Win' in globalThis))) await at.evaluate(meter, {});
+    await settled(at);
     const wanted: Wanted = { root: place.root, ready: place.ready ?? '', gone: false };
     await asksSince(app);
     const own = place.page;
-    await begin(win, own === undefined ? wanted : null);
-    const before = await counted(win);
+    await begin(at, own === undefined ? wanted : null);
+    const before = await counted(at);
     chosenAt = null;
     const coming = own === undefined ? null : app.waitForEvent('window', { timeout: 20_000 });
     if (traces !== undefined && turn !== 'again')
@@ -940,11 +1023,11 @@ async function measure(
         });
       });
     await place.open();
-    const page = (await coming) ?? win;
+    const page = (await coming) ?? at;
     const pressed = chosenAt;
     if (own === undefined && pressed !== null)
-      await win.evaluate((at) => {
-        (globalThis as Metered).a31Win?.pressedAt(at);
+      await at.evaluate((when) => {
+        (globalThis as Metered).a31Win?.pressedAt(when);
       }, pressed);
     if (own !== undefined) await page.waitForURL(new RegExp(own.replace('.', '\\.'), 'u'));
     await page.locator(place.root).first().waitFor({ timeout: 20_000 });
@@ -1025,19 +1108,14 @@ async function measure(
       line['actGap'] = Math.round(seen.gap);
     }
     if (own !== undefined) {
-      await app.evaluate(({ BrowserWindow }, name) => {
-        BrowserWindow.getAllWindows()
-          .find((w) => w.webContents.getURL().includes(name))
-          ?.close();
-      }, own);
-      await expect.poll(() => app.windows().filter((p) => p.url().includes(own)).length).toBe(0);
+      await closeWindow(app, own);
     } else {
       const stays = place.close !== undefined;
-      await begin(win, stays ? null : { root: place.root, ready: '', gone: true });
-      await (place.close ? place.close(win) : win.keyboard.press('Escape'));
-      if (!stays) await expect(win.locator(place.root)).toHaveCount(0);
-      await settled(win);
-      const seen = await end(win);
+      await begin(at, stays ? null : { root: place.root, ready: '', gone: true });
+      await (place.close ? place.close(at) : at.keyboard.press('Escape'));
+      if (!stays) await expect(at.locator(place.root)).toHaveCount(0);
+      await settled(at);
+      const seen = await end(at);
       line['close'] = ms(seen.pressed, stays ? seen.answer : seen.full);
       line['closeTask'] = Math.round(seen.task);
     }
