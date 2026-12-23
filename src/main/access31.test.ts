@@ -158,6 +158,34 @@ describe('small targets grown to their half of the gap (ui/hit-areas30.css)', ()
   it('holds them in their own card or group, so what scrolls cuts them with it', () => {
     expect(sheet).toMatch(/:is\(\[data-notice-card\], \[data-targets31\]\) \{ contain: layout; \}/u);
   });
+  it('holds a standing key’s in what stands round it: placed in the window, each was worked out again at every layout', () => {
+    const held =
+      /body\.operator :is\( (\[data-strip\]:not\(header, \[data-tool-strip\]\),.*?) \) \{ contain: layout; \}/u.exec(
+        sheet,
+      )?.[1];
+    expect(held).toBeDefined();
+    // A tool's are held round the box it scrolls in, never in it: a key scrolled away then takes its target with it.
+    expect(held).toContain(":has(> [data-targets-box31='tool'])");
+    expect(held).not.toMatch(/data-tool-keys31|data-empty-action/u);
+    const keys = /button:is\( (.*?) \):not\(\[inert\] \*\) \{ anchor-name/u.exec(sheet)?.[1] ?? '';
+    const standing = [...keys.matchAll(/\[data-testid='([\w-]+)'\]/gu)]
+      .map((m) => m[1] ?? '')
+      // The editor's three are the only ones of its window.
+      .filter((id) => !/^zoom-/u.test(id));
+    expect(standing.length).toBeGreaterThanOrEqual(12);
+    for (const id of standing)
+      expect(
+        held?.includes(`[data-testid='${id}']`) === true ||
+          held?.includes(`[data-testid^='${id.replace(/[a-z]+$/u, '')}']`) === true,
+        id,
+      ).toBe(true);
+    for (const row of [
+      '.arrangement-header-calendar',
+      '.arrangement-list-head',
+      '.arrangement-wallpaper-row',
+    ])
+      expect(held, row).toContain(row);
+  });
   it('ends them in a tool where the tool’s own box does, and with their key: one scrolled away takes no press', () => {
     expect(sheet).toMatch(/\[data-targets-box31\] \{ clip-path: inset\(0\); \}/u);
     expect(sheet).toMatch(

@@ -13,6 +13,34 @@
 body:is(.operator, .editor, [data-console-private30]) :is([data-notice-card], [data-targets31]) {
   contain: layout;
 }
+/* The standing keys' targets are held the same way, by what stands round them. Placed in the window itself, all of them
+   were worked out again at every layout anywhere in it: on a slow computer half the layout of a tool opening went to
+   them, and nothing else had changed. Holding is for speed alone: no target and no key lies anywhere else for it.
+   A tool's keys are held round the box it scrolls in, not in it: that box must stand between a target and what holds it
+   for position-visibility (below) to see its key go. */
+body.operator
+  :is(
+    [data-strip]:not(header, [data-tool-strip]),
+    [data-testid='sabha-flow'] > [data-strip],
+    .arrangement-list-head,
+    .arrangement-wallpaper-row,
+    :has(> [data-targets-box31='tool']),
+    :has(
+      > :is(
+        [data-testid='drashti-home'],
+        .arrangement-header-calendar,
+        [data-testid='screens-summary'],
+        [data-testid='help-toggle'],
+        [data-testid^='live-zoom-'],
+        [data-testid^='flow-zoom-'],
+        [data-testid^='sound-mute-'],
+        [data-testid='sound-status'],
+        [data-testid='sound-warning']
+      )
+    )
+  ) {
+  contain: layout;
+}
 /* A tool scrolls key by key under its edge. Held in its line, the 2px of a target round a key just gone out of sight went
    on taking presses there. So the box a tool scrolls in cuts its targets, wherever they are placed, and a target goes as
    its key does (position-visibility, below). Where a tool has no box of its own to scroll in, its keys have no target. */
