@@ -358,23 +358,41 @@ export function pourTool31(body: HTMLElement): void {
 }
 
 /**
- * A card on Today opens into its playlist: the card, words and picture, grows and goes as Today is cleared away from
- * the card's own place outwards. Both are pictures, laid over the playlist: that stands there from the first frame,
- * whole, and takes every press itself.
+ * A card's copy stands outside Today, and Today's width is what a card's measures and its layouts in a narrow window go by
+ * (its container, operator/layout-today.css): without it the picture took its share of the whole window, and the words
+ * were a letter or two wide. The frame that stands for Today round the copy is made as wide, and draws nothing.
+ */
+export function asWide31(copy: HTMLElement, today: Element): void {
+  const frame = copy.parentElement?.closest<HTMLElement>('[data-today]');
+  if (!frame) return;
+  const { container, width, padding } = getComputedStyle(today);
+  Object.assign(frame.style, {
+    position: 'fixed',
+    left: '0',
+    top: '0',
+    height: '0',
+    boxSizing: 'border-box',
+  });
+  Object.assign(frame.style, { container, width, padding });
+  frame.style.setProperty('display', 'block', 'important');
+}
+
+/**
+ * A card on Today opens into its playlist: that stands there whole from the first frame, and the card, words and picture,
+ * grows from its own place to the middle of it and goes. It is a picture, and every press is the playlist's own. Today
+ * leaves none of its own: a copy of all of it came out as an empty slab over the playlist's name (23 Dec).
  */
 export function openCard31(open: () => Promise<void>): Promise<void> {
   const card = lastPress31()?.control.closest<HTMLElement>('.today-card, .today-tile');
-  const today = card?.closest<HTMLElement>('[data-today-place]');
-  if (!card || !today || !showpiece31()) return open();
+  const page = card?.closest<HTMLElement>('[data-today-place]');
+  const today = card?.closest<HTMLElement>('[data-today]');
+  if (!card || !page || !today || !showpiece31()) return open();
   const box = card.getBoundingClientRect();
-  const to = today.getBoundingClientRect();
+  const to = page.getBoundingClientRect();
   const clip = clipInside(to, { width: innerWidth, height: innerHeight });
   const plan = { duration: POUR31.page, fill: 'forwards' as const };
-  if (today.querySelectorAll('*').length <= POUR31.most)
-    leave(today, 'sheet', { clip, background: backgroundOf(today) }, undefined, (copy, gone) => {
-      play31(copy, clearFrames31(box, to), { ...plan, easing: MORPH31 }, gone);
-    });
   leave(card, 'sheet', { clip, background: lookOf31(card).ground }, undefined, (copy, gone) => {
+    asWide31(copy, today);
     const size = Math.min(to.width / box.width, to.height / box.height, 2.4);
     const x = to.left + to.width / 2 - box.left - box.width / 2;
     const y = to.top + to.height / 2 - box.top - box.height / 2;
