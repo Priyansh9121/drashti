@@ -149,7 +149,7 @@ describe('a press while a dialog opens', () => {
       querySelectorAll: () => over,
       body: { append: (one: (typeof over)[number]) => over.push(one) },
     });
-    for (const kind of ['HTMLSelectElement', 'HTMLInputElement', 'MouseEvent']) vi.stubGlobal(kind, class {});
+    for (const kind of ['HTMLSelectElement', 'HTMLInputElement', 'MouseEvent']) vi.stubGlobal(kind, vi.fn());
     vi.stubGlobal('window', {});
     vi.stubGlobal('getComputedStyle', () => ({
       backgroundColor: 'rgb(20, 20, 24)',

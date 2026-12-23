@@ -1,4 +1,3 @@
-import type { Box31 } from './console-choice-motion30';
 import { CONSOLE_GLIDE30, CONSOLE_LINEAR30, CONSOLE_OUT30 } from './console-motion30';
 
 /*
@@ -269,7 +268,11 @@ export function layer31(kind: string, over: Element): HTMLSpanElement {
   if (hidden !== undefined && hidden !== null) node.setAttribute('data-report-private', hidden);
   return node;
 }
-export function standOver31(node: HTMLElement, box: Box31, out = 0): void {
+export function standOver31(
+  node: HTMLElement,
+  box: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>,
+  out = 0,
+): void {
   Object.assign(node.style, {
     left: `${String(box.left - out)}px`,
     top: `${String(box.top - out)}px`,
