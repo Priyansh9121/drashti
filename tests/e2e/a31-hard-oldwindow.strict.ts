@@ -51,12 +51,20 @@ test('Pro to Simple Mode and back twice: the window that went is let go of, thou
     // What a playlist deleted and brought back leaves, with the window it was done in still there.
     await dust(win);
     const before = await kept();
+    const nowhere = (k: { held: number; stand: number }): number => k.held - k.stand;
+    /** An empty window has some 1000 nodes: a third of one is no window. */
+    const PIECE = 330;
     const after: { held: number; stand: number }[] = [];
     for (let i = 0; i < 2; i++) {
       await cube(win);
       // A press on nothing, so that the button pressed last is not the old window's.
       await win.mouse.click(700, 5);
-      after.push(await kept());
+      // A button the mouse has only just left is kept for its 400 ms way back (ui/use-console-motion30.ts): what is
+      // still there seconds later is held.
+      const until = Date.now() + 10_000;
+      let now = await kept();
+      while (nowhere(now) - nowhere(before) >= PIECE && Date.now() < until) now = await kept();
+      after.push(now);
       // To see what holds them, before the next work done lets go: A31_HEAP=<file>.
       const heap = process.env['A31_HEAP'];
       if (heap && i === 0) await pageHeap(app, win, heap);
@@ -66,12 +74,10 @@ test('Pro to Simple Mode and back twice: the window that went is let go of, thou
       ({ held, stand }) => `${String(held)} held, ${String(stand)} in the window`,
     );
     console.log(`x3 old window: ${words[0] ?? ''}; after Simple Mode and back ${words.slice(1).join('; ')}`);
-    const nowhere = (k: { held: number; stand: number }): number => k.held - k.stand;
-    // An empty window has some 1000: a third of one is no window.
     expect(
       Math.max(...after.map(nowhere)) - nowhere(before),
       'nodes kept of the window that went',
-    ).toBeLessThan(330);
+    ).toBeLessThan(PIECE);
   } finally {
     await app.close();
   }
