@@ -305,10 +305,10 @@ test('every count’s first and last seconds, in letters, in dots and in each an
     await count(3600, LOOK, 'letters: a count-up', { kind: 'countup' });
     await count(3605, LOOK, 'letters: a countdown');
   }
-  for (const [i, show] of TIMER_SHOWS.entries())
-    if (i % OF === PART - 1) await count(3605, { ...LOOK, digits: show }, `${show}: a countdown`);
-  // The numbers looked at, for the report: never fewer than were asked for.
-  expect(looked).toBeGreaterThan(1200 / OF);
+  const shows = TIMER_SHOWS.filter((_, i) => i % OF === PART - 1);
+  for (const show of shows) await count(3605, { ...LOOK, digits: show }, `${show}: a countdown`);
+  // The numbers looked at, for the report: never fewer than were asked for, 60 and more of each animated timer.
+  expect(looked).toBeGreaterThan(60 * shows.length + (PART === 1 ? 700 : 0));
   writeFileSync(join(OUT, `counts-${String(PART)}-of-${String(OF)}.txt`), `${String(looked)} moments read\n`);
 });
 
