@@ -8,7 +8,8 @@ import { passOver } from './LookMotion';
 
 /*
  * Every light that moves by itself rests while the show is on (the owner, 23 Dec 2026: "such design can cause issues while
- * live sabha, distraction"): slowed down where it is, never cut, and on from there afterwards.
+ * live sabha, distraction"): slowed down where it is, never cut, and on from there once nothing has been live for five
+ * minutes on end, as between two kirtans the sabha is still on.
  */
 
 const show = (layers: object = {}, change: Partial<EngineState> = {}) => {
@@ -21,11 +22,16 @@ const stream = (live: string, recording: string) => {
   });
 };
 const SLIDE = { slide: {} };
-const { waitMs, easeMs, stepMs } = PACE31;
+const { waitMs, easeMs, stepMs, restMs } = PACE31;
+/** Something up long enough for every light to have come to rest. */
+const TO_REST = waitMs + easeMs + 2 * stepMs;
+/** Each test its own day: what was live in the one before is long over. */
+let day = Date.UTC(2026, 11, 23);
 
 let stop: (() => void) | undefined;
 beforeEach(() => {
-  vi.useFakeTimers();
+  day += 86_400_000;
+  vi.useFakeTimers({ now: day });
   useStream.setState({ status: null });
   show();
 });
@@ -61,12 +67,18 @@ describe('the pace of the moving lights', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('goes on by itself when the show is over, as gently', () => {
+  it('rests on when the show is over until nothing has been live for five minutes, then goes on by itself, as gently', () => {
     show(SLIDE);
     const said = follow();
     expect(said).toEqual([0]);
+    expect(vi.getTimerCount()).toBe(0);
     show();
-    vi.advanceTimersByTime(waitMs);
+    // One timer for all of it, and nothing said: the computer is not woken meanwhile.
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(restMs - 1);
+    expect(vi.getTimerCount()).toBe(1);
+    expect(said).toEqual([0]);
+    vi.advanceTimersByTime(1 + waitMs);
     expect(said).toEqual([0]);
     vi.advanceTimersByTime(stepMs);
     expect(said.at(-1)).toBeGreaterThan(0);
@@ -76,21 +88,87 @@ describe('the pace of the moving lights', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('never knows of one thing taking another’s place, and turns round where it is when the show changes its mind', () => {
+  it('counts the five minutes from the last thing that was live, whatever comes between, and has no timer while one is', () => {
+    const said = follow();
+    for (let kirtan = 0; kirtan < 3; kirtan++) {
+      show(SLIDE);
+      vi.advanceTimersByTime(TO_REST);
+      expect(said.at(-1)).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      show();
+      vi.advanceTimersByTime(restMs - 1000);
+    }
+    // A wallpaper over the empty screens is no show, and does not begin them again.
+    show({}, { wallpaper: true });
+    expect(vi.getTimerCount()).toBe(1);
+    const quiet = said.length;
+    expect(said.slice(-1)).toEqual([0]);
+    vi.advanceTimersByTime(1000 + waitMs);
+    expect(said).toHaveLength(quiet);
+    vi.advanceTimersByTime(easeMs + stepMs);
+    expect(said.at(-1)).toBe(1);
+  });
+
+  it('comes to rest for what was up for a moment only, and does not turn round when that is cleared as it slows', () => {
     const said = follow();
     show(SLIDE);
     vi.advanceTimersByTime(200);
     show();
-    vi.advanceTimersByTime(5000);
-    expect(said).toEqual([1]);
-    show(SLIDE);
-    vi.advanceTimersByTime(waitMs + 6 * stepMs);
-    const low = said.at(-1) ?? 0;
-    expect(low).toBeGreaterThan(0);
+    vi.advanceTimersByTime(waitMs - 200 + 6 * stepMs);
+    expect(said.at(-1)).toBeGreaterThan(0);
+    show({ messages: [{}] });
     show();
+    vi.advanceTimersByTime(TO_REST);
+    expect(said.at(-1)).toBe(0);
+    said.forEach((pace, i) => expect(pace).toBeLessThanOrEqual(said[i - 1] ?? 1));
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('turns round where it is when something goes live as it gathers way again', () => {
+    show(SLIDE);
+    const said = follow();
+    show();
+    vi.advanceTimersByTime(restMs + waitMs + 6 * stepMs);
+    const high = said.at(-1) ?? 0;
+    expect(high).toBeGreaterThan(0);
+    show(SLIDE);
     vi.advanceTimersByTime(stepMs);
-    expect(said.at(-1)).toBeGreaterThan(low);
+    expect(said.at(-1)).toBeLessThan(high);
     vi.advanceTimersByTime(easeMs);
+    expect(said.at(-1)).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('rests as long for a light that comes meanwhile: another colour, or the window seen again', () => {
+    // No light at all while the slide was up: a still colour.
+    show(SLIDE);
+    vi.advanceTimersByTime(60_000);
+    show();
+    vi.advanceTimersByTime(60_000);
+    follow();
+    stop?.();
+    expect(vi.getTimerCount(), 'none for a light that is gone').toBe(0);
+    vi.advanceTimersByTime(60_000);
+    const said = follow();
+    expect(said).toEqual([0]);
+    vi.advanceTimersByTime(restMs - 120_000 - 1);
+    expect(said).toEqual([0]);
+    vi.advanceTimersByTime(1 + TO_REST);
+    expect(said.at(-1)).toBe(1);
+    stop?.();
+    // And one that comes once they are over moves at once.
+    expect(follow()).toEqual([1]);
+  });
+
+  it('rests five minutes more, and no longer, should the computer’s clock be put back an hour', () => {
+    show(SLIDE);
+    const said = follow();
+    show();
+    vi.setSystemTime(day - 3_600_000);
+    show({}, { wallpaper: true });
+    vi.advanceTimersByTime(restMs - 1);
+    expect(said).toEqual([0]);
+    vi.advanceTimersByTime(1 + TO_REST);
     expect(said.at(-1)).toBe(1);
   });
 
@@ -107,11 +185,17 @@ describe('the pace of the moving lights', () => {
     ['the stream reconnecting', () => stream('reconnecting', 'off')],
     ['a recording', () => stream('off', 'recording')],
   ];
-  it.each(lights)('rests for %s', (_, up) => {
+  it.each(lights)('rests for %s, and five minutes after it', (_, up) => {
     const said = follow();
     up();
-    vi.advanceTimersByTime(waitMs + easeMs + 2 * stepMs);
+    vi.advanceTimersByTime(TO_REST);
     expect(said.at(-1)).toBe(0);
+    show();
+    stream('off', 'off');
+    vi.advanceTimersByTime(restMs - 1);
+    expect(said.at(-1)).toBe(0);
+    vi.advanceTimersByTime(1 + TO_REST);
+    expect(said.at(-1)).toBe(1);
   });
 
   it('moves on under a wallpaper that stands alone, and with the stream only looked at', () => {
@@ -124,7 +208,15 @@ describe('the pace of the moving lights', () => {
 
   it('rests until the show is known, as after a stop in the middle of one', () => {
     useEngine.setState({ state: null });
-    expect(follow()).toEqual([0]);
+    const said = follow();
+    expect(said).toEqual([0]);
+    vi.advanceTimersByTime(60_000);
+    expect(said).toEqual([0]);
+    expect(vi.getTimerCount()).toBe(0);
+    // Nothing was live: it begins as at every start, with no five minutes.
+    show();
+    vi.advanceTimersByTime(TO_REST);
+    expect(said.at(-1)).toBe(1);
   });
 });
 
@@ -171,7 +263,9 @@ describe('the light over a shiny bar', () => {
     expect(made[0]).toMatchObject({ playState: 'paused', calls: ['pause'] });
     expect(vi.getTimerCount()).toBe(0);
     show();
-    vi.advanceTimersByTime(waitMs + easeMs + 2 * stepMs);
+    vi.advanceTimersByTime(restMs - 1);
+    expect(made[0]).toMatchObject({ playState: 'paused', calls: ['pause'] });
+    vi.advanceTimersByTime(1 + TO_REST);
     expect(made[0]).toMatchObject({ playState: 'running', rate: 1, calls: ['pause', 'play'] });
   });
 
@@ -183,7 +277,7 @@ describe('the light over a shiny bar', () => {
     expect(made).toHaveLength(0);
     show();
     // 2.6 s in all: 1 s before, half a second as the slide went up; the rest from its whole pace on.
-    vi.advanceTimersByTime(waitMs + easeMs + 2 * stepMs);
+    vi.advanceTimersByTime(restMs + TO_REST);
     expect(made).toHaveLength(0);
     vi.advanceTimersByTime(1200);
     expect(made).toHaveLength(1);

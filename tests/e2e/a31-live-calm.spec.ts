@@ -5,9 +5,10 @@ import { decodePng } from './png-decode';
 
 /*
  * The window is calm while something is live (the owner, 23 Dec 2026, of the moving colours: "such design can cause issues
- * while live sabha, distraction"): every light that moves by itself slows down to rest where it stands, and goes on from
- * there once the show is over. In Bold, where the most moves, in a colour of each kind: Palace Sunrise's five pools and
- * its run along the metal, two Extreme masters' three pools, and a Shiny with the light over its bar alone.
+ * while live sabha, distraction"): every light that moves by itself slows down to rest where it stands, and stays there with
+ * the screens cleared, as between two kirtans. It goes on from there once nothing has been live for five minutes on end
+ * (light-pace31.test.ts, by a clock of its own). In Bold, where the most moves, in a colour of each kind: Palace Sunrise's
+ * five pools and its run along the metal, two Extreme masters' three pools, and a Shiny with the light over its bar alone.
  */
 
 type Action = Parameters<PageGlobals['drashti']['engine']['dispatch']>[0];
@@ -29,6 +30,13 @@ async function movingAgain(win: Page): Promise<void> {
   }
 }
 
+/** The window as it starts, with nothing live yet: the lights move. */
+async function started(win: Page): Promise<void> {
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  await expect(html(win)).toHaveAttribute('data-opened', '');
+  await expect(html(win)).toHaveAttribute('data-chip', 'yes');
+}
+
 async function shown(run: (win: Page) => Promise<void>): Promise<void> {
   const { app } = await launchApp({
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
@@ -39,9 +47,7 @@ async function shown(run: (win: Page) => Promise<void>): Promise<void> {
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     await operatorReady(win);
     await setUpPlaceholderShow(win);
-    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
-    await expect(html(win)).toHaveAttribute('data-opened', '');
-    await expect(html(win)).toHaveAttribute('data-chip', 'yes');
+    await started(win);
     await run(win);
   } finally {
     await app.close();
@@ -130,11 +136,15 @@ test('with a slide live not one pixel of the window changes in three seconds, ou
       ).toEqual(['none', 'none', 'none']);
       await dispatch(win, { type: 'clearAll' });
       await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'false');
+      // The next colour in a window that has shown nothing yet: in this one the lights rest for five minutes.
+      await win.reload();
+      await operatorReady(win);
+      await started(win);
     }
   });
 });
 
-test('a light slows down where it is and goes on from there: no jump, and nothing at all in the first half second after a slide goes up', async () => {
+test('a light slows down where it is and stays there with the screens cleared: no jump, and nothing at all in the first half second after a slide goes up', async () => {
   test.setTimeout(120_000);
   await shown(async (win) => {
     await choose(win, 's75');
@@ -173,13 +183,9 @@ test('a light slows down where it is and goes on from there: no jump, and nothin
     expect(rest?.at).toBeGreaterThan(300);
     expect(rest?.at).toBeLessThan(6500);
     await dispatch(win, { type: 'clearAll' });
-    await letTimePass(win, 3000, 'the lights go on');
-    const on = await passing(win);
-    // On from where it stood, or its way ended meanwhile: never from its beginning.
-    if (on) {
-      expect(on.state).toBe('running');
-      expect(on.at).toBeGreaterThan(rest?.at ?? Infinity);
-    }
+    await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'false');
+    await letTimePass(win, 3000, 'the screens are cleared, and the lights rest on');
+    expect(await passing(win), 'the light over the bar has not moved').toEqual(rest);
     const { seen, marks } = await win.evaluate(() => {
       const w = globalThis as unknown as {
         calmSeen: { t: number; pools: number[][]; rate: number }[];
@@ -212,12 +218,14 @@ test('a light slows down where it is and goes on from there: no jump, and nothin
       seen.filter(({ t }) => t >= marks.up && t < marks.up + 450).every(({ rate }) => rate === 1),
       'the light over the bar goes on untouched',
     ).toBe(true);
-    // No jump anywhere, down to rest and up again (their pace turns a little by itself, so a fifth more is allowed).
+    // No jump anywhere on the way to rest (their pace turns a little by itself, so a fifth more is allowed).
     expect(most(between(marks.up, Infinity)), 'no step longer than their own').toBeLessThanOrEqual(
       whole * 1.2,
     );
-    // At rest: nothing, until the show is over and half a second more.
-    expect(count(between(marks.up + 3500, marks.down + 400)), 'at rest').toBe(0);
-    expect(count(between(marks.down + 400, Infinity)), 'and on again').toBeGreaterThan(5);
+    // At rest: nothing at all, with the slide up and three seconds after Clear all.
+    expect(between(marks.down, Infinity).at(-1)?.t, 'looked at for three seconds more').toBeGreaterThan(
+      marks.down + 2900,
+    );
+    expect(count(between(marks.up + 3500, Infinity)), 'at rest, and still so').toBe(0);
   });
 });

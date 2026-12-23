@@ -62,7 +62,7 @@ The buttons are three-dimensional in every colour. One goes down when it is pres
 
 ## Moving appearances
 
-**What it is.** Since alpha.31 most of the colours have a light that moves, slowly. In **Palace Sunrise**, five lights drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light drifts behind the panels. In these, in **Master** and in **Shiny**, a soft light also passes over the top bar now and then. The five black and white colours of **Ultra Pro Max** and the two **Simple** ones are still. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
+**What it is.** Since alpha.31 most of the colours have a light that moves, slowly. In **Palace Sunrise**, five lights drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light drifts behind the panels. In these, in **Master** and in **Shiny**, a soft light also passes over the top bar now and then. The five black and white colours of **Ultra Pro Max** and the two **Simple** ones are still. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded, and for five minutes after. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
 
 **When you would use it.** Leave it on for the look. Turn it off if it draws your eye away from the show.
 
