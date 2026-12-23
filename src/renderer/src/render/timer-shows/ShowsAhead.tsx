@@ -1,0 +1,154 @@
+import { useContext, useEffect, useRef, useState } from 'react';
+import { lookOf, showSize } from '../../../../shared/audience-timer';
+import type { Size } from '../../../../shared/scaling';
+import { showOf } from '../../../../shared/timer-look';
+import type { TimerState } from '../../../../shared/timers';
+import { engineNow } from '../clock';
+import { ClockStyleContext } from '../clock-style';
+import { framesAhead } from './ahead';
+import type { ShowFrame } from './frame';
+import { canvasSize, drawShow, hidden, showFont } from './paint';
+
+/*
+ * The pictures of the library's animated timers, made before one goes up (alpha.31, ahead.ts), at the very size this
+ * page has them: one frame at a time, one show after another, while the page has nothing to do, and never while a video
+ * plays in it, a slide change runs or a timer's animation is up.
+ */
+
+/** The newest ones of the library, at the most: the shows keep about as many pictures. */
+const MOST_TIMERS = 3;
+/** How long a page that is busy is left alone before it is looked at again, and the pause after each frame. */
+const BUSY_MS = 1000;
+const PAUSE_MS = 60;
+
+const busy = (): boolean =>
+  hidden() ||
+  document.querySelector('[data-transition], canvas[data-timer-show]') !== null ||
+  Array.from(document.querySelectorAll('video')).some((v) => !v.paused && !v.ended);
+
+/** Each draws its next frame, and says whether it has more. */
+const jobs = new Set<() => boolean>();
+let asked = false;
+function ask(ms: number): void {
+  asked = true;
+  // eslint-disable-next-line no-restricted-syntax -- only when pictures nobody sees yet are made: it decides no frame
+  setTimeout(() => {
+    requestIdleCallback(turn);
+  }, ms);
+}
+function turn(): void {
+  asked = false;
+  const [job] = jobs;
+  if (!job) return;
+  if (busy()) {
+    ask(BUSY_MS);
+    return;
+  }
+  if (!job()) jobs.delete(job);
+  ask(PAUSE_MS);
+}
+
+export function ShowsAhead({
+  timers,
+  canvas,
+  up,
+}: {
+  timers: readonly TimerState[];
+  canvas: Size;
+  /** A timer is up, or going: the others wait. */
+  up: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const style = useContext(ClockStyleContext);
+  const now = useRef({ timers, style });
+  useEffect(() => {
+    now.current = { timers, style };
+  });
+  const [resized, setResized] = useState(0);
+  useEffect(() => {
+    const again = () => {
+      setResized((n) => n + 1);
+    };
+    window.addEventListener('resize', again);
+    return () => {
+      window.removeEventListener('resize', again);
+    };
+  }, []);
+  // What its pictures are made from; not where it stands: started, paused or reset it has the same ones.
+  const wanted = JSON.stringify(
+    timers
+      .filter((t) => showOf(lookOf(t)) !== null)
+      .slice(-MOST_TIMERS)
+      .reverse()
+      .map((t) => [t.id, t.kind, t.durationMs, t.targetTime, lookOf(t)]),
+  );
+  useEffect(() => {
+    // A browser without idle moments (Safari's, on a phone) makes them as the timer goes up.
+    if (up || typeof requestIdleCallback !== 'function') return;
+    const ids = (JSON.parse(wanted) as [string][]).map(([id]) => id);
+    let sheet: CanvasRenderingContext2D | null = null;
+    let ready = false;
+    let gone = false;
+    let frames: ShowFrame[] | null = null;
+    const over = () => {
+      gone = true;
+      jobs.delete(job);
+      if (sheet) sheet.canvas.width = sheet.canvas.height = 0;
+      sheet = null;
+    };
+    const job = (): boolean => {
+      const timer = now.current.timers.find((t) => t.id === ids[0]);
+      const look = timer && lookOf(timer);
+      const show = look ? showOf(look) : null;
+      const seen = (ref.current?.getBoundingClientRect().width ?? 0) * window.devicePixelRatio;
+      if (!timer || !look || show === null || seen <= 0) {
+        over();
+        return false;
+      }
+      if (frames === null) {
+        const { width, height } = showSize(look, canvas);
+        const { w, h } = canvasSize((seen * width) / canvas.width, width, height);
+        frames = framesAhead({ look, timer, style: now.current.style }, engineNow(), w, h);
+        ready = false;
+        void showFont(frames[0]?.font ?? '').then(() => {
+          ready = true;
+        });
+        return true;
+      }
+      if (!ready) return true;
+      const frame = frames.shift();
+      sheet ??= document.createElement('canvas').getContext('2d');
+      if (frame && sheet) {
+        const { canvas: own } = sheet;
+        if (own.width !== frame.w || own.height !== frame.h) {
+          own.width = frame.w;
+          own.height = frame.h;
+        }
+        drawShow(sheet, show, frame);
+        // Asked for as a picture, the graphics chip draws it now, and not as the timer goes up; nobody waits for it.
+        void createImageBitmap(own).then(
+          (made) => {
+            made.close();
+          },
+          () => undefined,
+        );
+      }
+      if (frames.length > 0) return true;
+      frames = null;
+      ids.shift();
+      if (ids.length > 0) return true;
+      over();
+      return false;
+    };
+    if (ids.length > 0) jobs.add(job);
+    if (!asked && !gone) ask(PAUSE_MS);
+    return over;
+  }, [wanted, up, resized, canvas.width, canvas.height]);
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      style={{ position: 'absolute', left: 0, top: 0, width: canvas.width, height: 0, visibility: 'hidden' }}
+    />
+  );
+}

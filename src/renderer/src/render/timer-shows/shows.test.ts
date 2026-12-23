@@ -33,7 +33,17 @@ interface FakeCanvas extends Noted {
 }
 type Tell = (what: string) => void;
 
-const COLOUR = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgb|hsl)a?\([\d.,%\s/e+-]+\)|[a-z]+)$/iu;
+/** What a browser takes for a colour; one mixed of two is known by its parts. */
+const PLAIN = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgb|hsl)a?\([\d.,%\s/e+-]+\)|[a-z]+)$/iu;
+const MIXED = /^color-mix\(in srgb, (.+?)(?: [\d.]+%)?, ([^,]+?)(?: [\d.]+%)?\)$/u;
+const COLOUR = {
+  test: (text: string): boolean => {
+    const [, one, other] = MIXED.exec(text) ?? [];
+    return (
+      PLAIN.test(text) || (one !== undefined && other !== undefined && PLAIN.test(one) && PLAIN.test(other))
+    );
+  },
+};
 
 const words = new Map<string, number>();
 const marked = (text: string): number => {
@@ -112,6 +122,8 @@ function noted(name: string, args: readonly unknown[], tell: Tell): object {
       if (key === 'names' || key === 'marks') return target[key];
       if (typeof key === 'symbol') return undefined;
       return (...given: unknown[]) => {
+        // A pattern kept from frame to frame is moved, not moved on.
+        if (key === 'setTransform') target.marks.length = target.names.length = 1;
         write(target, key, given, tell);
       };
     },

@@ -6,6 +6,7 @@ import {
   audienceTimerText,
   launchSecond,
   lookOf,
+  showSize,
   timeColor,
   timeLeftShare,
   timerDimmed,
@@ -75,12 +76,26 @@ const TimerShowStage = lazy(() =>
   ),
 );
 
-/** The animations' code, as soon as a timer in the library has one: it is there when that timer goes up. */
-export function useShowsAhead(timers: readonly TimerState[]): void {
-  const wanted = timers.some((t) => showOf(lookOf(t)) !== null);
+const AheadOfTime = lazy(() =>
+  import('./timer-shows/ShowsAhead').then(
+    (m) => ({ default: m.ShowsAhead }),
+    () => ({ default: () => null }),
+  ),
+);
+/**
+ * The animations of the library's timers, as soon as one has one: their code, and their pictures made while the page has
+ * nothing to do, so that nothing waits for them as that timer goes up.
+ */
+export function ShowsAhead(props: { timers: readonly TimerState[]; canvas: Size; up: boolean }) {
+  const wanted = props.timers.some((t) => showOf(lookOf(t)) !== null);
   useEffect(() => {
     if (wanted) loadShows().catch(() => undefined);
   }, [wanted]);
+  return wanted ? (
+    <Suspense fallback={null}>
+      <AheadOfTime {...props} />
+    </Suspense>
+  ) : null;
 }
 
 /** The ring's circle (a viewBox of 100): its radius and its whole length. */
@@ -470,8 +485,6 @@ function InTheMiddle({
   );
 }
 
-/** An animation in a corner: this much of the picture's width at its standard size, as wide as 16 by 9. */
-const SHOW_CORNER = 0.26;
 /** Behind an animation over what is up: dark enough for its light, and what is up still there. */
 const SHOW_SCRIM = 'rgba(4, 6, 12, 0.78)';
 
@@ -504,10 +517,7 @@ function ShowBlock({
   useFade(messageRef, message?.from ?? null, false);
   const full = look.place === 'full';
   const size = timeSize(look, canvas.height);
-  const width = full
-    ? canvas.width
-    : Math.round((canvas.width * SHOW_CORNER * size) / timeSize({ ...look, size: 0 }, canvas.height));
-  const height = full ? canvas.height : Math.round((width * 9) / 16);
+  const { width, height } = showSize(look, canvas);
   const label = look.label.trim();
   const frameAt = useCallback(
     (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
@@ -898,7 +908,6 @@ export function AudienceTimerView({
   /** Black-out or the Wallpaper lies over it (render/Scene.tsx): an animation is not drawn meanwhile. */
   covered?: boolean;
 }) {
-  useShowsAhead(timers);
   const went = useAsItWent(off, timers);
   // It fades out from when it was hidden; an animation that ends by itself, as its end is over or as something goes up.
   // Once going it goes: what went up may have gone itself, or be another by now.
@@ -914,18 +923,24 @@ export function AudienceTimerView({
   const shown =
     layer ?? (off && fadesAt !== null && engineNow() - fadesAt < AUDIENCE_TIMER_FADE_MS ? off.layer : null);
   const timer = layer ? timers.find((t) => t.id === layer.timerId) : went;
-  if (!shown || !timer) return null;
+  const up = Boolean(shown && timer);
   return (
-    <TimerUp
-      key={`${shown.timerId}@${String(shown.shownAt)}`}
-      state={state}
-      layer={shown}
-      off={layer ? null : fadesAt}
-      timer={timer}
-      canvas={canvas}
-      lift={lift}
-      drop={drop}
-      covered={covered}
-    />
+    <>
+      {/* A small picture of one look (no show behind it) has none to wait for. */}
+      {state && <ShowsAhead timers={timers} canvas={canvas} up={up} />}
+      {shown && timer && (
+        <TimerUp
+          key={`${shown.timerId}@${String(shown.shownAt)}`}
+          state={state}
+          layer={shown}
+          off={layer ? null : fadesAt}
+          timer={timer}
+          canvas={canvas}
+          lift={lift}
+          drop={drop}
+          covered={covered}
+        />
+      )}
+    </>
   );
 }
