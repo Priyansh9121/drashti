@@ -40,6 +40,28 @@
     --k3-shade: light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%));
     --k3-ball: radial-gradient(62% 62% at 38% 26%, #ffffff, #ececef 45%, #a4a6ad 100%);
 
+    /* Glass, for what is small and slides (9 and 10), drawn by gradients alone. The one light, from above, stands on it
+       as a point, goes through it and gathers at its foot; round its side the glass is thick, and dark. It is held in a
+       ring of the colour's own metal, bright where the light meets it, with a fine dark line about it: one of the two
+       is 3:1 on whatever it lies on (src/main/glass31.test.ts). */
+    --g31-point: radial-gradient(ellipse 30% 17% at 50% 21%, #ffffff 45%, rgb(255 255 255 / 0%) 100%);
+    --g31-gather: radial-gradient(
+      ellipse 50% 28% at 50% 94%,
+      rgb(255 255 255 / 75%),
+      rgb(255 255 255 / 0%) 100%
+    );
+    --g31-thick: radial-gradient(
+      circle closest-side,
+      rgb(0 0 0 / 0%) 50%,
+      light-dark(rgb(20 24 34 / 42%), rgb(0 0 0 / 54%)) 100%
+    );
+    --g31-bright: color-mix(in srgb, var(--console-set-top, #ffffff), #ffffff 50%);
+    --g31-metal: light-dark(
+      var(--console-set-ring, #a2a2aa),
+      color-mix(in srgb, var(--console-set-ring, #a2a2aa), #ffffff 14%)
+    );
+    --g31-line: light-dark(color-mix(in srgb, var(--k3-wall), #000000 40%), rgb(0 0 0 / 70%));
+
     /* What a key is made of, worked out on the key so that each takes its own colours. A state changes these alone: the key
        is drawn once, in 1. Up, it has a light along its top edge, shade at its foot and a long shadow. */
     & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
