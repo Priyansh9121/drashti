@@ -23,6 +23,7 @@ import { ShastraPanel } from '../shastra/ShastraPanel';
 import { SearchResults } from '../library/SearchResults';
 import { applyFilters, filtering, KirtanFilters, toggleFilters, useFilters } from '../library/KirtanFilters';
 import { presentationsView } from '../library/list-views';
+import { deleteKey, useRowPlace } from '../library/row-place';
 import { newFromWords } from '../library/words-store';
 import { ImportFilesButton, MediaList } from '../library/MediaList';
 import { ADD_LINE_HEIGHT, AddToPlaylistButton, rowMenu, usePlaylistOpen } from '../playlists/AddToPlaylist';
@@ -100,6 +101,7 @@ const PresentationRow = memo(function PresentationRow({
         type="button"
         draggable
         data-testid="presentation-row"
+        data-row-main=""
         aria-current={selected ? 'true' : undefined}
         data-marked={marked ? 'true' : undefined}
         onClick={(e) => {
@@ -309,6 +311,7 @@ export function PresentationList({ platform }: { platform: string }) {
   const rootRef = useRef<HTMLElement>(null);
   // Each side of it as it is opened: not for a letter typed in its search, nor as that is cleared again.
   useCascade31(rootRef, searching ? null : tab);
+  const ringed = useRowPlace(rootRef, listRef, rowIds);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   // Many chosen at once (Session 44): a box dragged from an empty place in the list (rows drawn or not, by
   // their places), Cmd-A, and Shift and Cmd clicks as before.
@@ -354,10 +357,17 @@ export function PresentationList({ platform }: { platform: string }) {
   useEffect(() => {
     latest.current = { rows, layout, heights };
   });
+  const lastChosen = useRef(selectedId);
   useEffect(() => {
     const ul = listRef.current;
+    const last = lastChosen.current;
+    lastChosen.current = selectedId;
     if (!ul || !selectedId || tab !== 'presentations' || searching) return;
     const { rows: now, layout: at, heights: sizes } = latest.current;
+    // The chosen one was deleted, and the keyboard is on the row next to it (row-place.ts): the list stays there, never
+    // brought to the first presentation, which the middle shows now, with the row that has the keyboard out of it.
+    const went = last !== null && !now.some((r) => r.kind === 'item' && r.p.id === last);
+    if (went && ul.contains(document.activeElement) && document.activeElement !== ul) return;
     const index = now.findIndex((r) => r.kind === 'item' && r.p.id === selectedId);
     // With its focus ring's room in view on both sides (alpha.27, review11 of ui-centre11 pass 2): brought back up,
     // the first presentation was scrolled to its place, 4, past the room above it, and its ring was cut 3 px.
@@ -376,7 +386,9 @@ export function PresentationList({ platform }: { platform: string }) {
     if (e.repeat) return;
     if (actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) === 'removeSelected') {
       e.preventDefault();
-      void requestRemoval();
+      // The row with the keyboard, not what the middle shows (the first presentation, once the chosen one is deleted).
+      const { anchorId } = useLibrary.getState();
+      deleteKey(e.target, { marked, anchorId, ringed: ringed.current }, (row) => void requestRemoval(row));
     }
   };
 

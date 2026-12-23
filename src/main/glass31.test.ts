@@ -39,11 +39,12 @@ it('costs no layer, and nothing of it moves by itself', () => {
     );
 });
 
-it('is not worn in forced colours, in more contrast, or in a colour of one’s own', () => {
+it('is not worn in forced colours or in more contrast; one’s own colour wears it too', () => {
   for (const { media, selectors, body } of [...saying31('--g31-bright:'), ...saying31('var(--g31-')]) {
     expect(media[0], body).toBe('@media (forced-colors: none) and (prefers-contrast: no-preference)');
     for (const selector of selectors) {
-      expect(selector).toContain(":not([data-appearance^='own-'])");
+      expect(selector).toContain('[data-appearance]');
+      expect(selector).not.toContain('own-');
       expect(selector).toContain('body:is(.operator, .editor, [data-console-private30])');
     }
   }

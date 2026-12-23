@@ -150,7 +150,8 @@ export async function selectPresentation(id: string): Promise<void> {
     nothingChosen: false,
     selectedId: id,
     marked: s.marked.includes(id) ? s.marked : [id],
-    anchorId: s.anchorId ?? id,
+    // The one last clicked, while the marks are still those it was clicked for: marked by itself, this one is.
+    anchorId: s.marked.includes(id) ? (s.anchorId ?? id) : id,
     unreadId: s.unreadId === id ? id : null,
   }));
   // A slow answer for a presentation that is no longer selected is ignored.
