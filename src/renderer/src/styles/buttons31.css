@@ -556,11 +556,23 @@
         inset 0 1px 2px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 65%)),
         0 1px 0 var(--k3-lip);
     }
+    /* A bead of glass in its groove: the level's own colour through it, larger than the 4 px it is, and paler where the
+       light comes in and goes out. */
     & .live-level::-webkit-slider-thumb {
-      background: var(--k3-ball);
+      border: 0;
+      background:
+        var(--g31-point), var(--g31-gather), var(--g31-thick),
+        linear-gradient(
+          180deg,
+          color-mix(in srgb, var(--live-level-fill), #ffffff 26%) 0%,
+          var(--live-level-fill) 42% 58%,
+          color-mix(in srgb, var(--live-level-fill), #ffffff 62%) 100%
+        );
       box-shadow:
-        0 0 0 1px rgb(0 0 0 / 50%),
-        0 2px 4px rgb(0 0 0 / 55%);
+        inset 0 1px 0 var(--g31-bright),
+        inset 0 0 0 1px var(--g31-metal),
+        0 0 0 1px var(--g31-line),
+        0 2px 4px rgb(0 0 0 / 50%);
     }
   }
 }
