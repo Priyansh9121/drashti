@@ -36,6 +36,12 @@ const FORBIDDEN =
 /** A tile lower than this is a row of a list (the wallpapers in a narrow column): rows never lean. */
 const ROW_HEIGHT = 44;
 
+/** What a card is drawn by, on itself: chosen or not, and its class. */
+const WORN = ['class', 'data-chosen', 'aria-pressed', 'aria-checked'];
+/** Whether what changed (on the card, or on the page) gives a card new paint: the copy that leans must wear it too. */
+export const newPaint31 = (changed: readonly (string | null)[]): boolean =>
+  changed.some((name) => name === 'data-appearance' || (name !== null && WORN.includes(name)));
+
 const within = (n: number) => Math.max(-1, Math.min(1, n));
 
 /** The turn for a pointer `x`, `y` from the card's top left. The side pointed at comes nearer. */
@@ -164,6 +170,7 @@ export function installCardTilt31(doc: Document): () => void {
   };
 
   const flatten = (ms: number) => {
+    wearing.disconnect();
     win.cancelAnimationFrame(frame);
     frame = 0;
     const card = held;
@@ -211,6 +218,14 @@ export function installCardTilt31(doc: Document): () => void {
     frame ||= win.requestAnimationFrame(lean);
   };
 
+  // Chosen, or in another colour, while it leans: its copy is painted again.
+  const worn = (records: MutationRecord[]) => {
+    if (!held || !newPaint31(records.map((record) => record.attributeName))) return;
+    repaint = true;
+    soon();
+  };
+  const wearing = new win.MutationObserver(worn);
+
   const pointed = (event: PointerEvent) => {
     const target = event.target instanceof win.Element ? event.target : null;
     const found = target?.closest<HTMLElement>(CARD) ?? null;
@@ -231,9 +246,11 @@ export function installCardTilt31(doc: Document): () => void {
     if (held?.host !== found) {
       flatten(CARD_TILT31.flatMs);
       if (found.offsetHeight < ROW_HEIGHT) return;
-      // Said before anything else hears this movement: a tile that leans is not also drawn aside (the magnet).
       found.setAttribute('data-tilting31', '');
       held = hold(found);
+      // One just let go comes back with the copy it had, from before it was chosen.
+      repaint = true;
+      wearing.observe(found, { attributes: true, attributeFilter: WORN });
     }
     soon();
   };
@@ -263,8 +280,9 @@ export function installCardTilt31(doc: Document): () => void {
     const y = event.clientY - top - button.offsetTop;
     if (x >= 0 && y >= 0 && x <= button.offsetWidth && y <= button.offsetHeight) button.click();
   };
-  const watching = new win.MutationObserver(() => {
+  const watching = new win.MutationObserver((records) => {
     if (!consolePointerEnabled30(doc)) stop();
+    else worn(records);
   });
   watching.observe(doc.documentElement, {
     attributes: true,

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { CARD_TILT31, cardTilt31 } from './card-tilt31';
+import { CARD_TILT31, cardTilt31, newPaint31 } from './card-tilt31';
 import { MAGNETIC30 } from './console-pointer-bindings30';
 
 it('leans the side pointed at nearer, flat in the middle, 7 degrees at most, and the light the other way', () => {
@@ -24,4 +24,10 @@ it('says nothing odd of a card with no size', () => {
 it('is never on a card the magnet draws aside too: both put its paint aside, and it would stay without any', () => {
   // Left out as soon as it can lean, not only while it does. Today's tiles carry both marks (operator/Today.tsx).
   expect(MAGNETIC30).toContain('[data-console-magnetic30]:not([data-tilt31])');
+});
+it('is painted again as it is chosen under the pointer, or the colour changes, and not as it merely moves', () => {
+  for (const name of ['class', 'data-chosen', 'aria-pressed', 'aria-checked', 'data-appearance'])
+    expect(newPaint31([null, name]), name).toBe(true);
+  expect(newPaint31(['style', 'data-tilting31', 'data-console-pointer30', null])).toBe(false);
+  expect(newPaint31([])).toBe(false);
 });
