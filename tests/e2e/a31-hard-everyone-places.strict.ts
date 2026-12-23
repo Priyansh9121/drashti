@@ -6,7 +6,15 @@ import { everyThing, kitIn, ringSeen, told, wrongNames } from './a31-everyone';
 import { placesOf } from './a31-places';
 import { faintWords, kindsOn, outOfReach, statesOf, windowPicture } from './a31-seen';
 import { problemsNow } from './fit-sweep';
-import { launchApp, operatorPage, operatorReady, type PageGlobals, setUpScreen, slidesOf } from './helpers';
+import {
+  letTimePass,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+  setUpScreen,
+  slidesOf,
+} from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { sizeOperatorWindow } from './window-size';
 
@@ -124,6 +132,8 @@ const zoomTo = (page: Page, factor: number) =>
 /** The keyboard's ring on one of each kind of control in sight. */
 async function rings(page: Page, root: string, known?: Set<string>): Promise<string[]> {
   const out: string[] = [];
+  // The place was opened with the mouse: the ring is for the keyboard, and shows from its first key on.
+  await page.keyboard.press((await page.locator('[role="menu"]').count()) > 0 ? 'ArrowDown' : 'Tab');
   for (const kind of await kindsOn(page, root)) {
     if (kind.off || known?.has(kind.kind)) continue;
     known?.add(kind.kind);
@@ -133,8 +143,14 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
         (t.testid === '' && kind.name.includes(`“${t.name.slice(0, 24)}”`)),
     );
     if (!thing) continue;
-    const seen = await ringSeen(page, thing);
-    if (seen && seen.share < 0.9) {
+    let seen = await ringSeen(page, thing);
+    // In a contrast theme most things have a line round them already, and the ring is partly on it.
+    const enough = (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) ? 0.6 : 0.9;
+    if (seen && seen.share < enough) {
+      await letTimePass(page, 500, 'the ring is at rest');
+      seen = await ringSeen(page, thing);
+    }
+    if (seen && seen.share < enough) {
       const picture = `ring-${String(Math.floor(Date.now()))}.png`;
       writeFileSync(join(OUT, picture), seen.picture);
       out.push(

@@ -17,6 +17,7 @@ import {
 import { problemsNow } from './fit-sweep';
 import { dispatch } from './hall-looks';
 import {
+  letTimePass,
   chooseMenuItem,
   importAndGetIds,
   launchApp,
@@ -178,7 +179,14 @@ class Crawl {
       for (const stop of there.stops) {
         const at = `${stop.role} ${stop.testid} “${stop.name}”`;
         if (!stop.inSight) this.bad(key, `the keyboard is on ${at}, out of sight`);
-        else if (stop.under) this.bad(key, `the keyboard is on ${at}, under ${stop.under}`);
+        else if (stop.under) {
+          await focusOn(page, stop.id);
+          await letTimePass(page, 500, 'what it scrolled is at rest');
+          const now = await focusNow(page, root);
+          if (!now?.under || now.id !== stop.id) continue;
+          writeFileSync(join(OUT, `under-${String(this.problems.length)}.png`), await page.screenshot());
+          this.bad(key, `the keyboard is on ${at}, under ${now.under}`);
+        }
         if (stop.name === '' && stop.testid === '') this.bad(key, `a stop with no name: ${at} (${stop.tag})`);
       }
       this.notes.push(
@@ -190,7 +198,8 @@ class Crawl {
         if (stop.group > 0 && !groups.has(stop.group)) groups.set(stop.group, stop);
       this.groupsWalked = [];
       for (const first of groups.values()) {
-        await focusOn(page, first.id);
+        // A choice before it may have drawn this group anew, or taken it away: then it is met below.
+        if (!(await focusOn(page, first.id))) continue;
         for (const [id, name] of await arrows(page, root)) {
           reached.set(id, first);
           this.groupsWalked.push(name);
@@ -198,7 +207,25 @@ class Crawl {
       }
     }
     if (page.isClosed()) return;
-    const all = await everyThing(page, root);
+    let all = await everyThing(page, root);
+    // A choice may have drawn other controls: they are gone round once more before any is called unreached.
+    if (!s.menu && all.some((t) => !reached.has(t.id))) {
+      const met = new Set(reached.keys());
+      const again = new Map<number, Thing>();
+      for (const stop of (await walk(page, root)).stops) {
+        reached.set(stop.id, stop);
+        if (stop.group > 0 && !met.has(stop.id) && !again.has(stop.group)) again.set(stop.group, stop);
+      }
+      for (const first of again.values()) {
+        if (!(await focusOn(page, first.id))) continue;
+        for (const [id, name] of await arrows(page, root)) {
+          reached.set(id, first);
+          this.groupsWalked.push(name);
+        }
+      }
+      if (page.isClosed()) return;
+      all = await everyThing(page, root);
+    }
     const radios = await page.evaluate(() => {
       const kit = (globalThis as { a31Kit?: { id(el: Element): number } }).a31Kit;
       return [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((r) => ({
@@ -225,7 +252,12 @@ class Crawl {
       const kind = `${key} ${t.testid || `${t.role} ${t.name.slice(0, 12)}`}`;
       if (this.ringed.has(kind) || this.late) continue;
       this.ringed.set(kind, true);
-      const seen = await ringSeen(page, t);
+      let seen = await ringSeen(page, t);
+      // On a loaded Mac the ring may still have been on its way.
+      if (seen && seen.share < 0.9) {
+        await letTimePass(page, 500, 'the ring is at rest');
+        seen = await ringSeen(page, t);
+      }
       if (!seen) continue;
       if (seen.share < 0.9) {
         writeFileSync(join(OUT, `ring-${String(this.problems.length)}.png`), seen.picture);

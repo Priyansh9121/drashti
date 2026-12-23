@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { letTimePass } from './helpers';
 import { decodePng } from './png-decode';
 
 /*
@@ -271,11 +272,18 @@ export async function arrows(page: Page, root: string, max = 60): Promise<Map<nu
   reached.set(first.id, called(first));
   for (const key of ['ArrowDown', 'ArrowRight']) {
     await focusOn(page, first.id);
+    let waited = false;
     for (let i = 0; i < max; i++) {
       await page.keyboard.press(key);
       const now = await focusNow(page, root);
-      if (!now || now.group !== first.group || reached.has(now.id)) break;
-      reached.set(now.id, called(now));
+      if (!now || now.group !== first.group) break;
+      if (!reached.has(now.id)) reached.set(now.id, called(now));
+      else if (waited) break;
+      else {
+        // A choice that main keeps may still be on its way: the next key builds on it once it is there.
+        waited = true;
+        await letTimePass(page, 400, 'the choice is kept');
+      }
     }
   }
   return reached;
