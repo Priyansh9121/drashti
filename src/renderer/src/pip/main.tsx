@@ -10,6 +10,7 @@ import { followCapability } from '../render/capability';
 import { reportRenderError } from '../ui/render-errors';
 import { WindowBoundary } from '../ui/WindowBoundary';
 import { installWindowEscape } from '../ui/window-escape';
+import { handShowKeys31 } from '../operator/handed-keys31';
 import { PipWindow } from './PipWindow';
 import { connectPipWindow } from './pip-window-store';
 
@@ -19,6 +20,7 @@ import { connectPipWindow } from './pip-window-store';
  */
 
 installWindowEscape(window);
+handShowKeys31(window, () => Boolean(useEngine.getState().state?.layers.pip));
 tellShowUp31();
 // How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
 followCapability();
