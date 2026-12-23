@@ -50,9 +50,9 @@ interface Ring {
 }
 /** From the inside out, in the order in which they lock. */
 const RINGS: readonly Ring[] = [
-  { kind: 'ticks', free: 1.05, lock: 1, end: 0.74, wide: 40, axis: 0, lean: 1, turn: 0 },
-  { kind: 'arc', free: 1.135, lock: 1.125, end: 0.85, wide: 20, axis: 0, lean: 1, turn: 0 },
-  { kind: 'wire', free: 1.2, lock: 1.215, end: 0.94, wide: 7, axis: 0, lean: 1, turn: 0.22 },
+  { kind: 'ticks', free: 1.05, lock: 1, end: 0.68, wide: 40, axis: 0, lean: 1, turn: 0 },
+  { kind: 'arc', free: 1.135, lock: 1.125, end: 0.785, wide: 20, axis: 0, lean: 1, turn: 0 },
+  { kind: 'wire', free: 1.2, lock: 1.215, end: 0.87, wide: 7, axis: 0, lean: 1, turn: 0.22 },
   { kind: 'glass', free: 1.27, lock: 1.33, end: 1.33, wide: 44, axis: 0.21, lean: -1.12, turn: 0.1 },
   { kind: 'gems', free: 1.36, lock: 1.5, end: 1.5, wide: 30, axis: 0.21, lean: -1.12, turn: 0.1 },
   { kind: 'wire', free: 1.44, lock: 1.65, end: 1.65, wide: 6, axis: -0.24, lean: 1.13, turn: -0.3 },
@@ -590,7 +590,7 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { f } = s;
   if (f.text === '') return;
   if (f.past !== null) {
-    const h = Math.min(tall(s, f.text, true) * 0.7, f.numbers.h);
+    const h = Math.min(tall(s, f.text, true) * 0.64, f.numbers.h);
     const p = between(f.past, 250, 900);
     if (f.past < 420)
       numerals(ctx, s, '1', tall(s, '1', true), { alpha: 1 - f.past / 420, scale: 1 + f.past / 1400 });
@@ -751,13 +751,12 @@ const calm = (): HTMLCanvasElement =>
   });
 
 /** The rings open like an iris: three wreaths of petals swing out, one after another, round a calm middle. */
-function rosette(ctx: CanvasRenderingContext2D, s: Scene, past: number): void {
-  const foot = 0.94 * s.lock;
+function rosette(ctx: CanvasRenderingContext2D, s: Scene, past: number, foot: number): void {
   const many = 24;
   for (const [i, long] of [
-    [2, 1.08],
-    [1, 0.82],
-    [0, 0.5],
+    [2, 0.84],
+    [1, 0.62],
+    [0, 0.4],
   ] as const) {
     const p = between(past, 240 + i * 180, 1400 + i * 220);
     if (p <= 0) continue;
@@ -864,8 +863,8 @@ export const ring: DrawShow = (ctx, f) => {
   const { u, hot } = s;
   const { past } = f;
   const rings = RINGS.map((r, i) => place(ctx, s, r, i));
-  const [first, arc] = rings;
-  if (!first || !arc) return;
+  const [first, arc, collar] = rings;
+  if (!first || !arc || !collar) return;
   const last = f.left === null ? 0 : 1 - between(f.left, 0, 60_000);
   // The end drawn small once, unseen, while there is time: its pictures and its brushes are then ready at zero.
   if (past === null && f.left !== null)
@@ -888,7 +887,7 @@ export const ring: DrawShow = (ctx, f) => {
   glow(ctx, '#3a66e8', s.x, s.y, first.r, 0.16 + 0.1 * last + 0.22 * beat);
   // Those in line, and the petals that open out of them.
   for (const p of rings) if (flat(p) && p.ring.lock > 1.3) drawRing(ctx, s, p, 'all');
-  if (past !== null) rosette(ctx, s, past);
+  if (past !== null) rosette(ctx, s, past, collar.r);
   for (const p of rings) if (flat(p) && p.ring.lock <= 1.3) drawRing(ctx, s, p, 'all');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // A wave of light runs out from every beat, and the great one from zero.
