@@ -913,6 +913,29 @@ describe('restart recovery', () => {
     writer.stop();
   });
 
+  it('puts the show back when the power went as it was being saved, and the disk has only zeros or nothing of it (alpha.31)', async () => {
+    const kept = { ...files, kept: join(dir, 'live-state.kept.json') };
+    const writer = new LiveStateWriter(kept, { throttleMs: 1 });
+    writer.start(live({ slideIndex: 1 }));
+    await vi.waitFor(() => {
+      expect(existsSync(kept.kept)).toBe(true);
+    });
+    writer.stop();
+    for (const torn of [Buffer.alloc(700), Buffer.alloc(0)]) {
+      writeFileSync(kept.state, torn);
+      expect(startupRecovery(kept).putBack?.slide?.slideIndex).toBe(1);
+      expect(startupRecovery(kept).cleanQuit).toBe(false);
+    }
+    // A whole one is the newer: never the one kept.
+    await saved(new LiveStateWriter(kept, { throttleMs: 1 }), live({ slideIndex: 3 }));
+    expect(toRestore(kept)?.slide?.slideIndex).toBe(3);
+    // And after a clean quit nothing comes back, torn or not.
+    writer.start(live({ slideIndex: 1 }));
+    writer.markClean();
+    writeFileSync(kept.state, Buffer.alloc(700));
+    expect(startupRecovery(kept)).toMatchObject({ cleanQuit: true, putBack: null });
+  });
+
   it('validates an optional background origin without a new engine version', async () => {
     const writer = new LiveStateWriter(files, { throttleMs: 10 });
     await saved(writer, live());

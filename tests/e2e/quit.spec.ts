@@ -8,11 +8,13 @@ import { networkOn } from './devices';
 import { dropboxStandIn, fileLink } from './dropbox-stand-in';
 import {
   importAndGetIds,
+  killApp,
   killMainOnly,
   launchApp,
   operatorPage,
   operatorReady,
   relaunchApp,
+  setUpScreen,
   type PageGlobals,
 } from './helpers';
 import { logText } from './log-lines';
@@ -521,4 +523,47 @@ test('quitting while the HEVC question still holds its own page (question 36): a
   expect(drashtiLog).not.toMatch(/HEVC video/u);
   expect(drashtiLog).not.toContain('Uncaught exception');
   expect(drashtiLog).not.toContain('did not stop cleanly');
+});
+
+test('whoever started Drashti has gone (alpha.31): its log stays small, and it goes on and quits as ever', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const mainPid = await app.evaluate(() => process.pid);
+  // A terminal closed, or a helper that ended: nobody reads what Drashti writes there any more.
+  const child = app.process();
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+  await app.evaluate(() => {
+    for (let line = 1; line <= 5; line++) {
+      console.log(`Placeholder line ${String(line)}`);
+      console.error(`Placeholder error line ${String(line)}`);
+    }
+  });
+  // It goes on: the main process still answers its operator window.
+  const id = await setUpScreen(win);
+  expect(id).not.toBe('');
+  const before = logText(userData);
+  expect(
+    before.split('Uncaught exception').length - 1,
+    'the lines nobody read each failed in the main process',
+  ).toBe(0);
+  // Quit as a person does, never through Playwright's close alone, which would wait as long as Drashti does.
+  await app.evaluate(({ app: drashti }) => {
+    setImmediate(() => {
+      drashti.quit();
+    });
+  });
+  try {
+    await expect
+      .poll(() => alive(mainPid), { timeout: 20_000, message: 'Drashti said Quitting and never quit' })
+      .toBe(false);
+  } finally {
+    if (alive(mainPid)) await killApp(app);
+  }
+  const log = logText(userData);
+  expect(log).toContain("Quit: Drashti's own stops took");
+  expect(log).not.toContain('Uncaught exception');
+  expect(log.length, 'the log of one short run, in letters').toBeLessThan(200_000);
 });
