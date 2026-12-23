@@ -583,14 +583,12 @@ export class ShowEngine {
   private cancelScheduled: (() => void) | null = null;
   /** An audio playlist's track waiting to end (its key), and how to cancel the wait. */
   private musicWait: { key: string; cancel: () => void } | null = null;
-  /** The slide up going on when a countdown on it reaches zero (Session 50): its key, and how to cancel the wait. */
-  private zeroWait: { key: string; cancel: () => void } | null = null;
+  /** The slide up going on when a countdown on it reaches zero (Session 50): when, its key, and how to cancel the wait. */
+  private zeroWait: { at: number; key: string; cancel: () => void } | null = null;
   /** Waiting for something up to go by itself (Session 55: a message's time up, a timer for the audience at zero). */
   private timedWait: { key: string; cancel: () => void } | null = null;
   /** Waiting for a lower third that hides itself to go (Session 55, Part 16, R): its key, and how to cancel. */
   private lowerThirdWait: { key: string; cancel: () => void } | null = null;
-  /** The last zero that came: it is not waited for again (a slide with nowhere to go holds at 0:00). */
-  private zeroDone: string | null = null;
   /** The background video waited for to end (Session 55, Part 6): its key, and how to cancel the wait. */
   private startWait: { key: string; cancel: () => void } | null = null;
   private cueWait: { key: string; cancel: () => void } | null = null;
@@ -4428,10 +4426,10 @@ export class ShowEngine {
   }
 
   /**
-   * When the slide up goes on at zero (Session 50): the soonest of its countdowns that say so and are running,
-   * that had not reached zero when it went up, while it is the live presentation's slide. Null when none.
+   * When the slide up goes on at zero (Session 50): the soonest after `after` of its countdowns that say so and are
+   * running, that had not reached zero when it went up, while it is the live presentation's slide. Null when none.
    */
-  private zeroFor(state: EngineState): { at: number; key: string } | null {
+  private zeroFor(state: EngineState, after: number): { at: number; key: string } | null {
     const slide = state.layers.slide;
     if (!slide || slide.timer || state.live.presentationId !== slide.presentationId) return null;
     let at: number | null = null;
@@ -4439,42 +4437,39 @@ export class ShowEngine {
       if (el.kind !== 'timer' || el.atZero !== 'next') continue;
       const t = state.timers.find((x) => x.id === el.timerId);
       const zero = t ? zeroAt(t, this.now()) : null;
-      if (zero !== null && zero > slide.shownAt && (at === null || zero < at)) at = zero;
+      if (zero !== null && zero > Math.max(slide.shownAt, after) && (at === null || zero < at)) at = zero;
     }
     return at === null ? null : { at, key: `${slide.slide.id}@${String(slide.shownAt)}>${String(at)}` };
   }
 
   /** Wait for the slide up to reach zero (again when that changed), when it goes on then. */
   private scheduleZero(): void {
-    const found = this.zeroFor(this.state);
-    // A zero already gone by unwaited for (the slide edited to go on at zero after it came): it holds.
-    if (found && found.at <= this.now() && found.key !== this.zeroWait?.key) this.zeroDone = found.key;
-    const want = found && found.key !== this.zeroDone ? found : null;
+    // A zero already gone by unwaited for (the slide edited to go on at zero after it came) holds, and is never in the
+    // way of the slide's other countdown (alpha.31); the one waited for may be a moment late.
+    const want = this.zeroFor(this.state, Math.min(this.now(), (this.zeroWait?.at ?? Infinity) - 1));
     if ((want?.key ?? null) === (this.zeroWait?.key ?? null)) return;
     this.zeroWait?.cancel();
     this.zeroWait = null;
     if (!want) return;
     const cancel = this.wait(Math.max(0, want.at - this.now()), () => {
       if (this.zeroWait?.key === want.key) this.zeroWait = null;
-      this.atZero(want.key);
+      this.atZero(want);
     });
-    this.zeroWait = { key: want.key, cancel };
+    this.zeroWait = { ...want, cancel };
   }
 
   /**
    * A countdown on the slide up reached zero: the next slide comes on with its transition, as Next would bring
    * it (on into the next playlist item at the end of a presentation). Nowhere to go: it holds at 0:00.
    */
-  private atZero(key: string): void {
+  private atZero({ at, key }: { at: number; key: string }): void {
     this.atOnce(() => {
-      const found = this.zeroFor(this.state);
-      if (found?.key !== key) return;
+      if (this.zeroFor(this.state, at - 1)?.key !== key) return;
       // A timer can come a moment early (its clock and this one differ by a millisecond or so): wait again.
-      if (this.now() < found.at) {
+      if (this.now() < at) {
         this.scheduleZero();
         return;
       }
-      this.zeroDone = key;
       const moved = this.step(1);
       if (moved.ok) this.apply(moved.actions);
     });
