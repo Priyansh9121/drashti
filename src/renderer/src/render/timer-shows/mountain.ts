@@ -71,7 +71,9 @@ export const ground = (): HTMLCanvasElement =>
       ),
     ];
     const down = <T>(of: (v: number) => T): T[] => Array.from({ length: TALL + 1 }, (_, j) => of(j / TALL));
-    const [halves, shafts] = [halfAt, shaftAt].map((of) => [0, 1].map((side) => down((v) => of(v, side))));
+    const onEachSide = (of: typeof halfAt) => [down((v) => of(v, 0)), down((v) => of(v, 1))] as const;
+    const halves = onEachSide(halfAt);
+    const shafts = onEachSide(shaftAt);
     // First how high the ground stands at each pixel, and where on the cone that is; then its light.
     const high = new Float32Array(gw * gh).fill(NaN);
     const spot = new Float32Array(gw * gh);
@@ -89,7 +91,7 @@ export const ground = (): HTMLCanvasElement =>
         const before = front[i] ?? 0;
         const v = (y - before) / (TALL - before);
         if (v < 0) continue;
-        const u = x / (halves?.[x < 0 ? 0 : 1]?.[Math.round(v * TALL)] ?? 1);
+        const u = x / (halves[x < 0 ? 0 : 1][Math.round(v * TALL)] ?? 1);
         if (Math.abs(u) >= 1) continue;
         const turn = Math.asin(u);
         const bend = noise(v * 2.8 + 5, turn * 2 + 9) * 1.3;
@@ -140,15 +142,13 @@ export const ground = (): HTMLCanvasElement =>
       const u = spot[at] ?? 0;
       const side = x < 0 ? 0 : 1;
       const rowAt = Math.max(0, Math.min(TALL, Math.round(y)));
-      const halfRow = halves?.[side];
-      const shaftRow = shafts?.[side];
       const crown = stony ? 1.6 * Math.exp(-near / (TALL * 0.022)) : 0;
       const nx = (stony ? 0 : u * 0.85) - slope(at, 1) * 1.25;
       const ny = (stony ? -0.25 - crown : -0.4) - slope(at, gw) * 1.25;
       const nz = stony ? 0.8 : 0.3 + 0.5 * Math.sqrt(1 - u * u);
       const long = Math.sqrt(nx * nx + ny * ny + nz * nz);
-      const solid = foot * unit(stony ? near : (1 - Math.abs(u)) * (halfRow?.[rowAt] ?? 0) * 0.45);
-      const open = stony ? -TALL : (shaftRow?.[rowAt] ?? 0) - Math.abs(x);
+      const solid = foot * unit(stony ? near : (1 - Math.abs(u)) * (halves[side][rowAt] ?? 0) * 0.45);
+      const open = stony ? -TALL : (shafts[side][rowAt] ?? 0) - Math.abs(x);
       const grain = sand(i, j);
       if (lit) {
         // The fire stands over the crater, in its smoke, and falls down the slopes; the shaft's edges have their own.

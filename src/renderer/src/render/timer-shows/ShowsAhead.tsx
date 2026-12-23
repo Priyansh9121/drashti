@@ -32,7 +32,7 @@ function ask(ms: number): void {
   asked = true;
   // eslint-disable-next-line no-restricted-syntax -- only when pictures nobody sees yet are made: it decides no frame
   setTimeout(() => {
-    // eslint-disable-next-line no-restricted-syntax -- the same: only when pictures nobody sees yet are made
+    // eslint-disable-next-line no-restricted-syntax -- the same: a moment in which the page has nothing to do
     requestIdleCallback(turn);
   }, ms);
 }
@@ -67,7 +67,6 @@ export function ShowsAhead({
     changedAt = engineNow();
   });
   const [resized, setResized] = useState(0);
-  const { width: across, height: down } = canvas;
   useEffect(() => {
     const again = () => {
       setResized((n) => n + 1);
@@ -107,8 +106,8 @@ export function ShowsAhead({
         return false;
       }
       if (frames === null) {
-        const { width, height } = showSize(look, { width: across, height: down });
-        const { w, h } = canvasSize((seen * width) / across, width, height);
+        const { width, height } = showSize(look, { width: canvas.width, height: canvas.height });
+        const { w, h } = canvasSize((seen * width) / canvas.width, width, height);
         frames = framesAhead({ look, timer, style: now.current.style }, engineNow(), w, h);
         ready = false;
         void showFont(frames[0]?.font ?? '').then(() => {
@@ -144,7 +143,7 @@ export function ShowsAhead({
     if (ids.length > 0) jobs.add(job);
     if (!asked) ask(PAUSE_MS);
     return over;
-  }, [wanted, up, resized, across, down]);
+  }, [wanted, up, resized, canvas.width, canvas.height]);
   return (
     <div
       ref={ref}
