@@ -270,9 +270,9 @@ export function portalPose30(
   return out;
 }
 
-/** How much of the slide's own ground lies over its words: whole as it starts, pale by the time they are four times the size. */
+/** How much of the slide's own ground lies over its words: whole as it starts, pale by the time they are three times the size. */
 export function portalMelt30(scale: number): number {
-  const t = Math.min(1, Math.max(0, Math.log(scale / 1.6) / Math.log(4 / 1.6)));
+  const t = Math.min(1, Math.max(0, Math.log(scale / 1.2) / Math.log(3 / 1.2)));
   return 0.88 * t * t * (3 - 2 * t);
 }
 
