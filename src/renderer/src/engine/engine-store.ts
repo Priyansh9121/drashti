@@ -5,6 +5,7 @@ import type { EngineState } from '../../../shared/engine/state';
 import { whenCueStarted } from '../render/cue-started';
 import { noteShowChange } from './show-changed';
 import { noteCover31 } from './cover-took31';
+import { somethingLive } from './something-live';
 
 interface EngineView {
   /** Drawing snapshot; imperative show decisions use getCurrentEngineState() instead. */
@@ -135,7 +136,10 @@ export function connectEngineSource(source: EngineSource, options: EngineConnect
       const keepPending = deferCleanup && pending?.id === start?.id;
       if (!keepPending) cancelPending();
       const defer = deferGo || deferCleanup;
-      if (!defer || deferGo) noteShowChange();
+      // The first copy a window gets of the show is no change of it, unless something is up in it: nothing moved in the
+      // window for its first 0.8 s (show-quiet.ts).
+      const changed = before !== null || (next !== null && (next.blackout || somethingLive(next.layers)));
+      if (changed && (!defer || deferGo)) noteShowChange();
       useEngine.setState({
         ...(defer ? {} : { state: next, drawnRev: mirror.rev }),
         ...(deferCleanup ? {} : { liveState: next, liveRev: mirror.rev }),

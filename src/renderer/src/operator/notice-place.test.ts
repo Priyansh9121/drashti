@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { inTool31 } from './notice-place';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fitInTool31, inTool31 } from './notice-place';
 
 /**
  * Pro Mode's notices' place (alpha.31, the owner's walk: at 1440 × 831 the status cards filled it, the import's messages
@@ -87,5 +87,62 @@ describe('the height and order of the notices in the tool slot', () => {
           for (const [from, to] of drawn) expect(from >= height || to <= height, where).toBe(true);
           if (front > 0) expect(drawn[frontFirst ? 0 : cards.length]?.[1], where).toBeLessThanOrEqual(height);
         }
+  });
+});
+
+describe('a status card that comes while a long message stands there', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A stand-in for the place at 1024 × 645 with no tool open, a slot of 222 px, and what stands in it. */
+  const slotOf = (clientHeight: number) => {
+    const holds = { front: 0, cards: [] as number[] };
+    const marks = new Set<string>();
+    const box = (height: number) => ({ height, offsetHeight: height });
+    let front = box(0);
+    vi.stubGlobal('getComputedStyle', (part: { height?: number }) => ({
+      height: `${String(part.height ?? 0)}px`,
+      paddingBottom: `${String(UNDER)}px`,
+      getPropertyValue: () => '28px',
+    }));
+    const place = {
+      scrollTop: 0,
+      style: { setProperty: vi.fn() },
+      parentElement: { clientHeight },
+      firstElementChild: { hasAttribute: () => false },
+      hasAttribute: (name: string) => marks.has(name),
+      toggleAttribute: (name: string, on: boolean) => (on ? marks.add(name) : marks.delete(name)),
+      querySelector: () => (holds.front > 0 ? front : null),
+      querySelectorAll: () => holds.cards.map(box),
+    };
+    return {
+      place,
+      /** `tall` px of message, a new one, and the status cards. */
+      stands: (tall: number, cards: number[]) => {
+        if (tall !== holds.front) front = box(tall);
+        Object.assign(holds, { front: tall, cards });
+        fitInTool31(place as unknown as HTMLElement);
+        return place.scrollTop;
+      },
+    };
+  };
+
+  it('is brought into sight with its button, though the message was shown from its start (scheduled-backups :210)', () => {
+    const { place, stands } = slotOf(222);
+    // “Library backed up to …”: 222 px in 190, its first words and its Dismiss in sight.
+    expect(stands(222, [])).toBe(-40);
+    // The browser keeps the words where they are as the warning comes under them.
+    place.scrollTop = -90;
+    expect(stands(222, [46])).toBe(0);
+    // Read on by hand, it stays there; until one more comes.
+    place.scrollTop = -60;
+    expect(stands(222, [46])).toBe(-60);
+    expect(stands(222, [46, 30])).toBe(0);
+  });
+
+  it('stays in sight as the message comes after it, and gives the end back to the message as it goes', () => {
+    const { stands } = slotOf(222);
+    expect(stands(0, [46])).toBe(0);
+    expect(stands(222, [46])).toBe(0);
+    expect(stands(222, [])).toBe(-40);
   });
 });

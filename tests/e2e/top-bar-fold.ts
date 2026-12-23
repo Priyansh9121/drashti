@@ -140,11 +140,11 @@ export function readTopBar(): TopBar {
   }
   // The group's words: whether any is drawn, and the group's and Picture in Picture's width with them and without,
   // the header put back as it was in the same task (nothing is drawn in between).
+  // Picture in Picture in the group (the tools on their rail) is the group's width already.
   const worded = () =>
-    [...header.querySelectorAll('[data-top-group], [data-top-pip]')].reduce(
-      (sum, part) => sum + part.getBoundingClientRect().width,
-      0,
-    );
+    [...header.querySelectorAll('[data-top-group], [data-top-pip]')]
+      .filter((part) => !part.parentElement?.closest('[data-top-group]'))
+      .reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
   const shownWords = [...header.querySelectorAll('[data-header-words]')].some(
     (part) => part.getBoundingClientRect().width > 1,
   );
