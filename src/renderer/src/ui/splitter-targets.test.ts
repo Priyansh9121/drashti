@@ -29,6 +29,7 @@ interface Handlers {
   onPointerMove: (e: PointerEvent<HTMLDivElement>) => void;
   onPointerUp: (e: PointerEvent<HTMLDivElement>) => void;
   onPointerCancel: (e: PointerEvent<HTMLDivElement>) => void;
+  onLostPointerCapture: (e: PointerEvent<HTMLDivElement>) => void;
   onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
   onDoubleClick: () => void;
 }
@@ -56,9 +57,11 @@ function handle(
     hasPointerCapture: (id: number) => captures.has(id),
     releasePointerCapture: vi.fn((id: number) => captures.delete(id)),
   };
-  const pointer = (x: number, y: number, button = 0) =>
+  // As Chromium gives it: on a move, `buttons` says what is still held (1, the left one).
+  const pointer = (x: number, y: number, button = 0, buttons = 1) =>
     ({
       button,
+      buttons,
       pointerId: 7,
       clientX: x,
       clientY: y,
@@ -115,6 +118,22 @@ describe('splitters: target geometry keeps the original resize behavior', () => 
     handlers.onPointerMove(pointer(30, 30));
     expect(target.releasePointerCapture).toHaveBeenCalledWith(7);
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('a button let go where it never heard it, and a lost hold: the mouse going over it resizes nothing (alpha.31)', () => {
+    for (const [what, buttons] of [
+      ['onPointerMove', 0],
+      ['onLostPointerCapture', 0],
+    ] as const) {
+      const { handlers, changed, pointer } = handle();
+      handlers.onPointerDown(pointer(0, 0));
+      handlers.onPointerMove(pointer(20, 0));
+      expect(changed).toHaveBeenLastCalledWith(400);
+      changed.mockClear();
+      handlers[what](pointer(40, 0, -1, buttons));
+      handlers.onPointerMove(pointer(60, 0));
+      expect(changed, what).not.toHaveBeenCalled();
+    }
   });
 
   it.each([

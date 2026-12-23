@@ -97,6 +97,11 @@ export function Splitter({
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
+    // Let go where this never heard it (a system box took the mouse): the column stays as it was left.
+    if ((e.buttons & 1) === 0) {
+      onPointerUp(e);
+      return;
+    }
     const asked = d.start + (at(e) - d.from) * grow;
     onChange(clamp(asked));
     // Past its limit only the handle gives, and springs back as it is let go: the column's width stops at the limit.
@@ -144,6 +149,7 @@ export function Splitter({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onLostPointerCapture={onPointerUp}
       onDoubleClick={reset}
       onKeyDown={onKeyDown}
       onBlur={() => {
