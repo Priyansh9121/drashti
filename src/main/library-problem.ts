@@ -1,4 +1,4 @@
-import { rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /*
@@ -23,6 +23,30 @@ export function libraryEmptied(file: string): boolean {
   } catch {
     // Not to be looked at: opening it says why.
     return false;
+  }
+}
+
+/**
+ * A library that was read-only once leaves journals beside it that are read-only too, which SQLite never makes writable
+ * again: made writable itself (the admin's part), it still could not be opened (alpha.31).
+ */
+export function journalsWritable(file: string): void {
+  const may = (path: string) => {
+    try {
+      accessSync(path, constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const journal of [`${file}-wal`, `${file}-shm`]) {
+    const found = statSync(journal, { throwIfNoEntry: false });
+    if (!found || may(journal) || !may(file)) continue;
+    try {
+      chmodSync(journal, found.mode | 0o200);
+    } catch {
+      // Another user's: opening the library says so.
+    }
   }
 }
 

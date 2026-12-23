@@ -6,9 +6,9 @@ import { SCHEDULED_FOLDER } from '../../shared/backups';
 import { formatBytes } from '../../shared/format';
 import type { EditSlidesResult } from '../../shared/slide-edit';
 import { DEFAULT_THEME } from '../../shared/themes';
-import { checkByHand } from '../backup/check-by-hand';
-import { BackupStopped, checkCopy, pooledBackup } from '../backup/pooled';
+import { BackupStopped, pooledBackup } from '../backup/pooled';
 import type { FromBackupWorker } from '../backup/protocol';
+import { readInWorker } from '../backup/read-in-worker';
 import { LATEST_VERSION, openDatabase } from '../db/database';
 import { PresentationRepo } from '../db/presentations';
 import { SettingsRepo } from '../db/settings';
@@ -27,8 +27,9 @@ import {
   rollBackRestore,
   sameDisk,
 } from './backup';
-import { backUp, restore, type BackupUi } from './backup-ui';
+import { backUp, handBackupRunning, restore, type BackupUi } from './backup-ui';
 import { namedOriginals } from './original-backup';
+import { readPages } from './pages';
 import { Revisions } from './revisions';
 import { registerSlidesIpc } from './slides-ipc';
 import { themeLook } from './themes';
@@ -126,7 +127,7 @@ function backupUi(w: World, notices: string[], free?: number): BackupUi {
     schema: LATEST_VERSION,
     notice: (text) => notices.push(text),
     progress: () => undefined,
-    check: (copy, library) => Promise.resolve(checkCopy(copy, library)),
+    read: (file, readonly) => Promise.resolve(readPages(file, { readonly })),
     restart: () => undefined,
     log: { info: () => undefined, warn: () => undefined },
     ...(free === undefined ? {} : { freeBytes: () => free }),
@@ -688,8 +689,15 @@ describe('a backup made by hand is read back', () => {
       expect(notices).toHaveLength(1);
 
       dialogs.next = [0, 0];
-      await backUp(backupUi(w, notices));
-      expect(notices.at(-1)).toContain('for its repair only');
+      const copying = backUp(backupUi(w, notices));
+      let held = false;
+      while (!notices.at(-1)?.includes('for its repair only')) {
+        if (readdirSync(w.drive).some((name) => name.startsWith('Drashti damaged')))
+          held ||= handBackupRunning();
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      await copying;
+      expect(held, 'no restore may restart Drashti in the middle of it').toBe(true);
       const [copy = ''] = readdirSync(w.drive).filter((name) => !good.includes(name));
       expect(copy).toMatch(/^Drashti damaged library /u);
       expect(existsSync(join(w.drive, copy, LIBRARY_FILE))).toBe(true);
@@ -706,9 +714,9 @@ describe('a backup made by hand is read back', () => {
       const notices: string[] = [];
       await backUp({
         ...backupUi(w, notices),
-        check: (copy, library) => {
-          writeFileSync(copy, 'placeholder rubbish '.repeat(500));
-          return Promise.resolve().then(() => checkCopy(copy, library));
+        read: (file) => {
+          if (file.startsWith(w.drive)) writeFileSync(file, 'placeholder rubbish '.repeat(500));
+          return Promise.resolve(readPages(file));
         },
       });
       expect(notices).toEqual([expect.stringContaining('The library itself is whole')]);
@@ -720,9 +728,9 @@ describe('a backup made by hand is read back', () => {
 
   it('the check’s answer, its words and a check that dies each come back from the backup worker', async () => {
     const worker = (answer: FromBackupWorker | null) => {
-      const heard = {
-        message: (_: FromBackupWorker) => undefined as void,
-        exit: (_: number) => undefined as void,
+      const heard: { message: (message: FromBackupWorker) => void; exit: (code: number) => void } = {
+        message: () => undefined,
+        exit: () => undefined,
       };
       return {
         post: () => {
@@ -734,14 +742,58 @@ describe('a backup made by hand is read back', () => {
         kill: () => undefined,
       };
     };
-    await expect(checkByHand(worker({ type: 'checked', pages: 'search' }), 'a', 'b')).resolves.toBe('search');
-    const damaged = checkByHand(
-      worker({ type: 'failed', code: 'damaged', message: 'placeholder' }),
-      'a',
-      'b',
+    await expect(readInWorker(worker({ type: 'read', pages: 'indexes' }), 'a', true)).resolves.toBe(
+      'indexes',
     );
-    await expect(damaged).rejects.toBeInstanceOf(BackupStopped);
-    await expect(damaged).rejects.toMatchObject({ code: 'damaged', message: 'placeholder' });
-    await expect(checkByHand(worker(null), 'a', 'b')).rejects.toThrow('stopped before its answer');
+    const gone = readInWorker(worker({ type: 'failed', code: 'ENOENT', message: 'placeholder' }), 'a', true);
+    await expect(gone).rejects.toBeInstanceOf(BackupStopped);
+    await expect(gone).rejects.toMatchObject({ code: 'ENOENT', message: 'placeholder' });
+    await expect(readInWorker(worker(null), 'a', true)).rejects.toThrow('stopped before its answer');
+  });
+
+  it('a damaged backup may be tried when it is the only one; a stick that cannot be read is not called damaged', async () => {
+    const w = originalWorld();
+    try {
+      const notices: string[] = [];
+      let restarts = 0;
+      const progress: unknown[] = [];
+      const ui = {
+        ...backupUi(w, notices),
+        restart: () => (restarts += 1),
+        progress: (now: unknown) => progress.push(now),
+      };
+      const { folder } = await backupLibrary(w.db, w.drive, options(null));
+      dialogs.folder = folder;
+      const request = join(w.userData, 'restore-request.json');
+      const damagedOnes = { ...ui, read: () => Promise.resolve('damaged' as const) };
+
+      dialogs.next = [0, 1];
+      await restore(damagedOnes);
+      expect(dialogs.boxes.at(-1)).toMatchObject({
+        message: 'Part of the library in that backup is damaged',
+        buttons: ['Try It', 'Cancel'],
+        defaultId: 1,
+      });
+      expect([existsSync(request), restarts], 'Cancel').toEqual([false, 0]);
+      expect(progress, 'said while it reads, and gone after').toEqual([
+        { label: 'Reading the backup…', fraction: 0 },
+        null,
+      ]);
+
+      dialogs.next = [0, 0];
+      await restore(damagedOnes);
+      expect(JSON.parse(readFileSync(request, 'utf8'))).toEqual({ from: folder, anyway: true });
+      expect(restarts).toBe(1);
+      rmSync(request);
+
+      await restore({ ...ui, read: () => Promise.reject(new Error('placeholder: pulled out')) });
+      expect(dialogs.boxes.at(-1)?.detail).toContain('cannot be read');
+      expect(existsSync(request)).toBe(false);
+
+      await restore(ui);
+      expect(JSON.parse(readFileSync(request, 'utf8'))).toEqual({ from: folder });
+    } finally {
+      w.clean();
+    }
   });
 });

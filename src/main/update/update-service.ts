@@ -32,7 +32,12 @@ const pendingSchema = z.object({
   sha512: z.string(),
   /** A node matching its Main's version (Session 30): only then is an older one installed. */
   matchMain: z.boolean().optional(),
+  /** A signed Mac was given it at a start, and no quit has come since (alpha.31). */
+  given: z.literal(true).optional(),
 });
+type Pending = z.infer<typeof pendingSchema>;
+const NOT_SAVED =
+  'This could not be saved on this computer’s disk. Free up some space, then choose it again.';
 const SHA512 = /^[A-Za-z0-9+/]{86}==$/u;
 
 /** A file's size, time and identity, as checked: one changed since is refused at quit. */
@@ -117,6 +122,8 @@ export class UpdateService {
   private installOnQuit = false;
   /** A signed Mac has taken the update: it installs when Drashti quits, whatever is said after. */
   private taken = false;
+  /** The say-so a signed Mac was given at this start. */
+  private given: Pending | null = null;
   private downloaded: string | null = null;
   private cancelled = false;
   private networkAbort = new AbortController();
@@ -149,10 +156,11 @@ export class UpdateService {
    * still matches it. The file is checked again in the background (a big installer takes a moment); until
    * then nothing is installed, and a quit meanwhile leaves the say-so for the next one.
    */
-  private takePending(p: z.infer<typeof pendingSchema>): void {
+  private takePending(p: Pending): void {
     const drop = (why: string | null) => {
       if (why) this.deps.log('warn', `Updates: the update waiting to install was not taken (${why})`);
       rmSync(join(this.deps.dir, PENDING), { force: true });
+      this.phase = 'idle';
     };
     const file = resolve(p.file);
     const rel = relative(resolve(this.deps.dir), file);
@@ -178,11 +186,12 @@ export class UpdateService {
       if ((await sha512Of(file)) !== p.sha512) {
         drop('its file changed after it was checked');
         rmSync(file, { force: true });
+        this.changed();
         return;
       }
       // A signed Mac is given it again: one that crashed as it took it has nothing to install at the quit (alpha.31).
       const mac = this.deps.platform === 'darwin';
-      const ready = mac ? await this.deps.installer.prepare(file, p.version) : { ok: true as const };
+      const ready = mac ? await this.giveAgain(p, file) : { ok: true as const };
       if (!ready.ok) {
         drop(ready.cause ?? 'this Mac would not take it');
         this.message = ready.message;
@@ -204,9 +213,34 @@ export class UpdateService {
       };
       this.changed();
     };
+    // Until it is ready no other is looked for: that one would have been offered, then this one again.
+    this.phase = 'checking';
     void read().catch(() => {
       drop('its file cannot be read');
+      this.changed();
     });
+  }
+
+  /** Once: a Mac that stopped again before a quit would be given it, and stop, at every start. */
+  private async giveAgain(p: Pending, file: string): ReturnType<Installer['prepare']> {
+    if (p.given)
+      return {
+        ok: false,
+        cause: 'Drashti stopped before it quit, after this Mac was given it at a start',
+        message:
+          'Drashti stopped after this Mac was given the update, so it is not given again by itself. To try once more, turn this on again.',
+      };
+    try {
+      this.keep({ ...p, given: true });
+    } catch {
+      return { ok: false, cause: 'its say-so could not be saved', message: NOT_SAVED };
+    }
+    this.given = p;
+    return this.deps.installer.prepare(file, p.version);
+  }
+
+  private keep(p: Pending): void {
+    writeFileSync(join(this.deps.dir, PENDING), `${JSON.stringify(p)}\n`);
   }
 
   /**
@@ -214,7 +248,14 @@ export class UpdateService {
    * data folder for good, some hundred MB at a time. Never the one that waits to install, nor a file named otherwise.
    */
   private clearInstalled(waiting: string | null): void {
-    try {
+    const gone = (run: () => void) => {
+      try {
+        run();
+      } catch {
+        this.deps.log('warn', 'Updates: the download of an installed update could not be removed');
+      }
+    };
+    gone(() => {
       for (const entry of readdirSync(this.deps.dir, { withFileTypes: true })) {
         const version = /^(\d+\.\d+\.\d+(?:-[\da-z.]+)?)-Drashti-/iu.exec(entry.name)?.[1];
         const file = join(this.deps.dir, entry.name);
@@ -224,14 +265,16 @@ export class UpdateService {
           (waiting !== null && resolve(waiting) === resolve(file))
         )
           continue;
-        if (compareVersions(version, this.deps.current) <= 0) rmSync(file, { force: true });
+        // Each by itself: Windows may still hold the installer that has just started Drashti.
+        if (compareVersions(version, this.deps.current) <= 0)
+          gone(() => {
+            rmSync(file, { force: true });
+          });
       }
-    } catch {
-      this.deps.log('warn', 'Updates: the download of an installed update could not be removed');
-    }
+    });
   }
 
-  private readPending(): z.infer<typeof pendingSchema> | null {
+  private readPending(): Pending | null {
     try {
       return pendingSchema.parse(JSON.parse(readFileSync(join(this.deps.dir, PENDING), 'utf8')));
     } catch {
@@ -461,7 +504,8 @@ export class UpdateService {
       return this.answer();
     }
     if (!m || !file) return { ok: false, message: 'Download the update first.' };
-    const want = this.fileFor(m)?.sha512;
+    // One kept from before a restart has no release beside it, only its own checksum (alpha.31: it was refused as changed).
+    const want = m.files.length > 0 ? this.fileFor(m)?.sha512 : (this.checkedSha512 ?? undefined);
     // Checked again now, as the say-so is given: at quit, only that it is still the same file.
     if (want === undefined || (await sha512Of(file).catch(() => '')) !== want) {
       this.message = FILE_CHANGED;
@@ -471,21 +515,17 @@ export class UpdateService {
     // Kept before the update is handed over: a signed Mac installs what it was given, kept or not.
     const note = join(this.deps.dir, PENDING);
     try {
-      writeFileSync(
-        note,
-        `${JSON.stringify({
-          version: m.version,
-          file,
-          sha512: want,
-          ...(this.node && this.askedFor === m.version ? { matchMain: true } : {}),
-        })}\n`,
-      );
+      this.keep({
+        version: m.version,
+        file,
+        sha512: want,
+        ...(this.node && this.askedFor === m.version ? { matchMain: true } : {}),
+      });
     } catch {
       // A full disk: said, and nothing installs at quit while the switch shows it off, nor what was kept before.
       this.installOnQuit = false;
       this.forget();
-      this.message =
-        'This could not be saved on this computer’s disk. Free up some space, then choose it again.';
+      this.message = NOT_SAVED;
       this.deps.log('warn', 'Updates: the update was not taken (its say-so could not be saved)');
       return this.answer();
     }
@@ -532,6 +572,13 @@ export class UpdateService {
     this.networkAbort.abort();
     if (this.dailyTimer) clearTimeout(this.dailyTimer);
     this.dailyTimer = null;
+    // A quit that starts Drashti again at once is no stop: the Mac may be given it again.
+    if (this.holdThisQuit && this.given && this.installOnQuit)
+      try {
+        this.keep(this.given);
+      } catch {
+        this.deps.log('warn', 'Updates: the note of an update to install could not be saved');
+      }
     if (!this.installOnQuit || !this.downloaded || this.checkedSha512 === null || this.holdThisQuit) return;
     if (this.deps.installer.mode !== 'at-quit') return;
     // The file as it was when it was checked (a look at its size, time and identity: quitting stays quick).
