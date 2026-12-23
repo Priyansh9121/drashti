@@ -174,7 +174,7 @@ describe('small targets grown to their half of the gap (ui/hit-areas30.css)', ()
     const standing = [...keys.matchAll(/\[data-testid='([\w-]+)'\]/gu)]
       .map((m) => m[1] ?? '')
       // The editor's three are the only ones of its window.
-      .filter((id) => !/^zoom-/u.test(id));
+      .filter((id) => !id.startsWith('zoom-'));
     expect(standing.length).toBeGreaterThanOrEqual(12);
     for (const id of standing) {
       // A sound's switch stands in its level's own row.

@@ -75,6 +75,12 @@ export const TIMER_SHOWS = [
   'film',
   'lotus',
   'mandir',
+  'chicks',
+  'lion',
+  'popcorn',
+  'elephant',
+  'race',
+  'penguins',
 ] as const;
 export type TimerShow = (typeof TIMER_SHOWS)[number];
 
@@ -101,6 +107,12 @@ export const DIGITS_NAMES: Record<TimerDigits, string> = {
   film: 'Old film',
   lotus: 'Lotus',
   mandir: 'Mandir rises',
+  chicks: 'Ten little chicks',
+  lion: 'Sleepy lion',
+  popcorn: 'Popcorn',
+  elephant: 'Elephant’s bath',
+  race: 'Tortoise and hare',
+  penguins: 'Penguin slide',
 };
 
 export interface AudienceTimerLook {

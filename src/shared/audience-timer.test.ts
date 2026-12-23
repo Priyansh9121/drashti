@@ -200,14 +200,14 @@ describe('a timer drawn in dots (alpha.31)', () => {
     expect(withDigits(dots, 'letters')).not.toHaveProperty('digits');
   });
 
-  it('the other fourteen are animations, each with a name of its own; letters and dots are none', () => {
+  it('the others are animations, each with a name of its own; letters and dots are none', () => {
     expect([undefined, 'letters', 'dots'].map((digits) => showOf({ digits } as AudienceTimerLook))).toEqual([
       null,
       null,
       null,
     ]);
     expect(TIMER_SHOWS.map((digits) => showOf({ digits }))).toEqual([...TIMER_SHOWS]);
-    expect(TIMER_SHOWS).toHaveLength(14);
+    expect(TIMER_SHOWS).toHaveLength(20);
     expect(new Set(Object.values(DIGITS_NAMES)).size).toBe(TIMER_DIGITS.length);
     for (const digits of TIMER_SHOWS) expect(readTimerLook(look({ digits }))).toEqual(look({ digits }));
   });

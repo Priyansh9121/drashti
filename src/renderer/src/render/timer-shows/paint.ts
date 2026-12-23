@@ -1,4 +1,5 @@
 import type { TimerShow } from '../../../../shared/timer-look';
+import { artHere, loadArt } from './art';
 import type { ShowFrame } from './frame';
 import { cells, fontOf, metalFill, metalFor, put } from './kit';
 import { SHOWS } from './shows';
@@ -26,6 +27,12 @@ function plain(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
 /** One moment of an animated timer on a canvas, whatever was on it before (alpha.31): a screen's, or a small picture. */
 export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame): void {
   wipe(ctx);
+  if (!artHere(show)) {
+    // The time is there at once; the show with its pictures.
+    void loadArt(show);
+    plain(ctx, frame);
+    return;
+  }
   ctx.save();
   try {
     SHOWS[show](ctx, frame);
@@ -37,6 +44,12 @@ export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, frame: 
   }
   ctx.restore();
 }
+
+/** All a show is drawn from: its font, then its pictures. */
+export const showReady = async (show: TimerShow, font: string): Promise<void> => {
+  await showFont(font);
+  await loadArt(show);
+};
 
 /**
  * The digits of a look's font, here to be drawn with (or known not to come). A show keeps pictures of its digits, so it is
