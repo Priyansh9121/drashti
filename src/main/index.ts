@@ -176,7 +176,7 @@ import { musicPlaySchema } from '../shared/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
 import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
-import { QUIT_DEADLINE_MS, quitDeadline } from './quit-deadline';
+import { QUIT_DEADLINE_MS, type QuitDeadline, quitDeadline, UPDATE_DEADLINE_MS } from './quit-deadline';
 import { UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
@@ -230,7 +230,7 @@ import { spawnImportWorker } from './import/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
-import { isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
+import { folderRefusal, isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
@@ -738,11 +738,13 @@ const stops = new StopList((name, error) => {
 stops.addLast('children let go', () => {
   killAllLetGo();
 });
+/** The last deadline of the quit under way (quit-deadline.ts). */
+let lastDeadline: QuitDeadline | null = null;
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {
   quitting = true;
   const finish = () => {
-    quitDeadline(null);
+    lastDeadline = quitDeadline(null);
     stops.run();
     app.exit(code);
   };
@@ -4550,7 +4552,10 @@ function start(): void {
   });
   // Before every other step of will-quit: no question can refuse the quit any more, and none of them may hold it for ever.
   app.prependOnceListener('will-quit', () => {
-    quitDeadline(startStopped ? null : liveWriter.cleanMark, testQuitDeadline ?? QUIT_DEADLINE_MS);
+    lastDeadline = quitDeadline(
+      startStopped ? null : liveWriter.forcedMark,
+      testQuitDeadline ?? QUIT_DEADLINE_MS,
+    );
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
@@ -7315,7 +7320,10 @@ function start(): void {
   });
   // The very last step: the installer may close Drashti as it starts, so everything else is done first.
   stops.addLast('updates (an install at quit)', () => {
+    // Its checks can take a slow computer a minute, and the library is closed by now.
+    lastDeadline?.later(UPDATE_DEADLINE_MS);
     updates.quit();
+    lastDeadline?.later(testQuitDeadline ?? QUIT_DEADLINE_MS);
   });
   const notUpdatesOperator = { ok: false as const, message: 'Only the operator window can update Drashti.' };
   handle(IPC.updates.view, () => updates.view());
@@ -12095,15 +12103,10 @@ function start(): void {
 }
 
 if (!app.requestSingleInstanceLock()) {
-  // No lock comes either where the data folder cannot be written (copied there by another user of the computer, say): no
-  // other Drashti runs then, and this one went without a word (alpha.31).
-  try {
-    const probe = join(app.getPath('userData'), 'drashti-may-write');
-    writeFileSync(probe, '');
-    rmSync(probe, { force: true });
-  } catch (error) {
-    log.error('The data folder cannot be written', error);
-    cannotOpenLibrary(error);
+  const refused = folderRefusal(app.getPath('userData'));
+  if (refused !== null) {
+    log.error('The data folder cannot be written');
+    dialog.showErrorBox('Drashti could not start', `${refused}\n\nFolder: ${app.getPath('userData')}`);
   }
   app.quit();
 } else {

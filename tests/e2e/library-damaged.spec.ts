@@ -53,7 +53,11 @@ function zeroTable(library: string, table: string): void {
 }
 
 /** Starts Drashti with that library: it says what is wrong, in plain words, and goes. */
-async function saysAndGoes(userData: string, why = 'The library file is damaged'): Promise<void> {
+async function saysAndGoes(
+  userData: string,
+  why = 'The library file is damaged',
+  title = 'Drashti cannot open its library',
+): Promise<void> {
   const said = join(mkdtempSync(join(tmpdir(), 'drashti-said-')), 'said.txt');
   // One that goes at once may be gone before Playwright has it.
   const child = await relaunchApp(userData, {}, {}, boxesInto(said)).then(
@@ -71,7 +75,7 @@ async function saysAndGoes(userData: string, why = 'The library file is damaged'
       })
       .toBe(true);
   const words = existsSync(said) ? readFileSync(said, 'utf8') : '';
-  expect(words, 'what it said before it went').toContain('Drashti cannot open its library');
+  expect(words, 'what it said before it went').toContain(title);
   expect(words).toContain(why);
   expect(words).not.toMatch(/SQLITE|EACCES|malformed/u);
 }
@@ -106,12 +110,20 @@ for (const [what, spoil] of SPOILED)
     await again.app.close();
   });
 
-const LOCKED: [string, (dir: string, to: 'locked' | 'open') => void][] = [
-  ['library', (dir, to) => chmodSync(join(dir, 'drashti.sqlite'), to === 'locked' ? 0o444 : 0o644)],
-  ['data folder', (dir, to) => chmodSync(dir, to === 'locked' ? 0o555 : 0o755)],
+const LOCKED: [string, (dir: string, to: 'locked' | 'open') => void, [why: string, title?: string]][] = [
+  [
+    'library',
+    (dir, to) => chmodSync(join(dir, 'drashti.sqlite'), to === 'locked' ? 0o444 : 0o644),
+    ['does not let Drashti open its own library file'],
+  ],
+  [
+    'data folder',
+    (dir, to) => chmodSync(dir, to === 'locked' ? 0o555 : 0o755),
+    ['does not let Drashti write to its own folder', 'Drashti could not start'],
+  ],
 ];
 
-for (const [what, set] of LOCKED)
+for (const [what, set, says] of LOCKED)
   test(`a ${what} that Drashti may not write to: it says so and goes, and opens once it may`, async () => {
     test.skip(process.platform === 'win32', 'Windows keeps no such modes');
     test.setTimeout(180_000);
@@ -120,7 +132,7 @@ for (const [what, set] of LOCKED)
     await first.app.close();
     set(first.userData, 'locked');
     try {
-      await saysAndGoes(first.userData, 'does not let Drashti open its own library file');
+      await saysAndGoes(first.userData, ...says);
     } finally {
       set(first.userData, 'open');
     }

@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /*
@@ -16,9 +16,14 @@ import { dirname, join } from 'node:path';
  */
 export function libraryEmptied(file: string): boolean {
   const size = (path: string) => statSync(path, { throwIfNoEntry: false })?.size;
-  if (size(join(dirname(file), 'live-state.json')) === undefined) return false;
-  const bytes = size(file);
-  return bytes === 0 || (bytes === undefined && (size(`${file}-wal`) ?? 0) > 0);
+  try {
+    const bytes = size(file);
+    if (bytes !== 0 && (bytes !== undefined || !size(`${file}-wal`))) return false;
+    return size(join(dirname(file), 'live-state.json')) !== undefined;
+  } catch {
+    // Not to be looked at: opening it says why.
+    return false;
+  }
 }
 
 const GUIDE = 'the admin’s guide, section 5, “When the library cannot be opened”';
@@ -64,4 +69,30 @@ export function libraryProblem(error: unknown): string {
     default:
       return `Start Drashti again. If this shows again, ask the admin to put back the last backup (${GUIDE}).`;
   }
+}
+
+/**
+ * The single-instance lock refused: why, when the data folder cannot be written (copied there by another user of the
+ * computer, say), as no other Drashti may run then and this one would go without a word (alpha.31). Null when the folder
+ * can be written, so another Drashti has the lock, or when nothing certain can be said.
+ */
+export function folderRefusal(dir: string): string | null {
+  // Its own name for each start: two at once never meet at one file.
+  const probe = join(dir, `drashti-may-write-${String(process.pid)}`);
+  try {
+    writeFileSync(probe, '');
+  } catch (error) {
+    const code = codeOf(error);
+    if (code === 'ENOSPC')
+      return 'This computer’s drive is full. If Drashti is already open, go on with that one.';
+    return code === 'EACCES' || code === 'EPERM' || code === 'EROFS'
+      ? 'This computer does not let Drashti write to its own folder: ask the admin.'
+      : null;
+  }
+  try {
+    rmSync(probe, { force: true });
+  } catch {
+    // Held for a moment (a virus scanner): an empty file stays.
+  }
+  return null;
 }
