@@ -71,6 +71,17 @@ function ringOn(picture: Decoded, page: Box) {
     bottom: (ring.y + ring.height - page.y) / page.height,
   };
 }
+/** In how many points two pictures are not the very same, and by how much at most (of 255). */
+function apart(a: Decoded, b: Decoded): string {
+  if (a.width !== b.width || a.height !== b.height) return 'another size';
+  let [points, most] = [0, 0];
+  for (let n = 0; n < a.rgba.length; n += 4) {
+    const by = Math.max(...[0, 1, 2].map((c) => Math.abs((a.rgba[n + c] ?? 0) - (b.rgba[n + c] ?? 0))));
+    if (by > 0) points += 1;
+    most = Math.max(most, by);
+  }
+  return `${String(points)} of ${String(a.rgba.length / 4)} points, by ${String(most)} at most`;
+}
 /** How many points differ between two pictures, outside a place. */
 function differ(a: Decoded, b: Decoded, but: Box): number {
   expect([b.width, b.height]).toEqual([a.width, a.height]);
@@ -173,11 +184,12 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
   const words = { x: paper.x, y: paper.y, width: paper.width, height: Math.floor(paper.height * 0.27) };
   const steady = await out.screenshot({ clip: words });
   let looks = 0;
-  let other = 0;
+  const others: Buffer[] = [];
   const saving = { on: true };
   const watch = (async () => {
     while (saving.on) {
-      if (!(await out.screenshot({ clip: words })).equals(steady)) other += 1;
+      const look = await out.screenshot({ clip: words });
+      if (!look.equals(steady)) others.push(look);
       looks += 1;
     }
   })();
@@ -188,7 +200,13 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
   saving.on = false;
   await watch;
   expect(looks, 'looked while it was saved').toBeGreaterThan(5);
-  expect(other, 'the hall showed something else while it was saved').toBe(0);
+  others.forEach((look, n) => {
+    keep(`page-3-other-${String(n + 1)}`, look);
+  });
+  expect(
+    others.map((look) => apart(decodePng(steady), decodePng(look))),
+    `the hall showed something else while it was saved, in ${String(looks)} looks`,
+  ).toEqual([]);
 
   const after = await hall('page-3-after');
   expect(where(after, light), 'the page stands where it stood').toEqual(paper);
@@ -242,7 +260,9 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
   const same = async (name: string) => {
     const shownInEditor = await editorPage(ed);
     keep(`${name}-editor`, await ed.screenshot());
-    const drawn = ringOn(shownInEditor, whole(shownInEditor));
+    // What is cut off is darker there: the page is what is light.
+    const left = where(shownInEditor, light);
+    const drawn = ringOn(shownInEditor, left);
     const picture = await hall(`${name}-hall`);
     const paper = where(picture, light);
     const shown = ringOn(picture, paper);
@@ -250,9 +270,12 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
       expect(Math.abs(shown[side] - drawn[side]) * paper.width, `${name}, ${side}`).toBeLessThanOrEqual(2);
     // Its own words too: the first dark line of the page stands at the same height.
     const dark = (rgb: readonly [number, number, number]) => rgb.every((c) => c < 90);
-    const [mine, theirs] = [where(shownInEditor, dark), where(picture, dark, round(paper, -4))];
+    const [mine, theirs] = [
+      where(shownInEditor, dark, round(left, -4)),
+      where(picture, dark, round(paper, -4)),
+    ];
     expect(
-      Math.abs(mine.y / shownInEditor.height - (theirs.y - paper.y) / paper.height) * paper.height,
+      Math.abs((mine.y - left.y) / left.height - (theirs.y - paper.y) / paper.height) * paper.height,
       `${name}, its words`,
     ).toBeLessThanOrEqual(6);
   };
@@ -265,6 +288,7 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
   await press('Cut the empty edge off');
   await press('Cut this page');
   await expect(ed.getByTestId('pdf-crop-dialog')).toHaveCount(0);
+  await expect(editor.getByTestId('page-cut')).toHaveCount(1);
   await saved();
   await same('cut');
   await app.close();
@@ -275,8 +299,8 @@ test('a page whose own words are changed says that its letters are Drashti’s n
   const { app, edit } = await open();
   const { ed, editor } = await edit();
   const page = editor.getByTestId('editor-slide');
-  await expect(page.locator('[data-page-words]')).toContainText('hand');
-  const line = page.locator('[data-page-words] [data-element]').filter({ hasText: 'hand' }).first();
+  // The first letters the reader found in one piece; a whole line changed is asked with the changed words.
+  const line = page.locator('[data-page-words] [data-element]').first();
   const box = await line.boundingBox();
   if (!box) throw new Error('no line');
   await ed.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
