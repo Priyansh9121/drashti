@@ -63,7 +63,10 @@ const faults: string[] = [];
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
-  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' }));
+  // One colour space for both runs: a Mac's screen may change its own between two pictures, and gold is then another gold.
+  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' }, undefined, {}, [
+    '--force-color-profile=srgb',
+  ]));
   win = await operatorPage(app);
   await operatorReady(win);
   await setUpScreen(win, 'Hall', 0);
