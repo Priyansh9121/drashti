@@ -66,6 +66,12 @@ async function hallSize(width: number, height: number): Promise<void> {
   });
 }
 
+/**
+ * A hall no larger than a show on a slow page is drawn (render/timer-shows/paint.ts): on a loaded computer one showing
+ * would shrink and another not, and their pictures be no more alike.
+ */
+const ALIKE = [1280, 720] as const;
+
 test.beforeEach(async () => {
   test.setTimeout(240_000);
   ({ app } = await launchApp(
@@ -280,6 +286,7 @@ test('An animation is found in two presses, plays while it is pointed at, and is
 });
 
 test('Its end plays whole whatever the timer does at zero; Black-out covers it, Clear all takes it, a new slide comes through', async () => {
+  await hallSize(...ALIKE);
   const slides = await makeSlides(
     win,
     'Placeholder slides',
@@ -413,14 +420,16 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
   const table: string[] = [];
   const poor: string[] = [];
   for (const show of SHOWS) {
-    for (const atZero of ['stay', 'message'] as const) {
+    for (const said of ['stay', 'message', 'two-lines'] as const) {
+      const atZero = said === 'stay' ? 'stay' : 'message';
       await holdClock(app, null);
       await dress({
         digits: show,
         over: 'wallpaper',
         label: 'Placeholder begins in',
         atZero,
-        zeroText: 'Placeholder message',
+        zeroText:
+          said === 'two-lines' ? 'Placeholder words that take two whole lines' : 'Placeholder message',
       });
       const zero = (await startAndShow()) + 120_000;
       // The words away, their calm there: what is behind each letter.
@@ -452,7 +461,7 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         const behind = `#${brightest.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
         const { labelColor, color } = DEFAULT_TIMER_LOOK;
         const ratio = contrastRatio(atZero === 'stay' ? labelColor : color, behind);
-        const line = `${show}, ${atZero === 'stay' ? 'label' : 'message'}, ${String(past)} ms past zero: ${ratio.toFixed(1)} to 1 over ${behind}`;
+        const line = `${show}, ${said === 'stay' ? 'label' : said}, ${String(past)} ms past zero: ${ratio.toFixed(1)} to 1 over ${behind}`;
         table.push(line);
         // A message comes in over its first moments, as strong as its calm: it is read once it is there.
         if (ratio < WORDS_CONTRAST_AIM) poor.push(line);
@@ -461,7 +470,7 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         (e as HTMLElement).remove();
       });
       await at(zero + 1200);
-      await still(`words-${show}-${atZero}`);
+      await still(`words-${show}-${said}`);
     }
   }
   writeFileSync(keptAt('contrast.txt'), `${table.join('\n')}\n`);
@@ -500,6 +509,7 @@ test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 ov
 });
 
 test('Its pictures are made before it goes up, never while a video plays, and nothing is drawn where nobody sees it', async () => {
+  await hallSize(...ALIKE);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-shows-'));
   const video = await makeTestVideo(hall, join(dir, 'Placeholder background.mp4'), {
     seconds: 12,
@@ -599,6 +609,39 @@ test('Its pictures are made before it goes up, never while a video plays, and no
     2000,
     'with reduced motion it changes with the time alone',
   );
+});
+
+test('On a slow page a show is drawn smaller, over the very same place, and never grows again', async () => {
+  await dress({ digits: 'sand', label: 'Placeholder begins in' });
+  await startAndShow();
+  await expect(stage()).toHaveCount(1);
+  await expect.poll(() => drawn(hall)).not.toBe('nothing');
+  const place = () =>
+    stage().evaluate((canvas) => {
+      const { x, y, width, height } = canvas.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+  const across = () => stage().evaluate((canvas) => (canvas as HTMLCanvasElement).width);
+  const before = await place();
+  expect(before).toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
+  // Something else holds every frame of the page up, for good: about fifteen a second.
+  await hall.evaluate(() => {
+    const g = globalThis as { a31Slow?: boolean };
+    g.a31Slow = true;
+    const hold = () => {
+      const from = performance.now();
+      while (performance.now() - from < 65);
+      if (g.a31Slow === true) requestAnimationFrame(hold);
+    };
+    requestAnimationFrame(hold);
+  });
+  await expect.poll(across, { timeout: 30_000 }).toBe(1280);
+  expect(await place()).toEqual(before);
+  expect(await drawn(hall)).not.toBe('nothing');
+  await hall.evaluate(() => {
+    (globalThis as { a31Slow?: boolean }).a31Slow = false;
+  });
+  await holdStill(async () => (await across()) === 1280, 2500, 'the page is quick again: it stays small');
 });
 
 test('Over a playing video the hall’s frames stay as smooth with the dearest two as with letters', async () => {
