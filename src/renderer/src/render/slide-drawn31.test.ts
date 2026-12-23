@@ -1,10 +1,11 @@
 import { act, createElement, StrictMode } from 'react';
-import type { Root } from 'react-dom/client';
+import type { createRoot as CreateRoot, Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackgroundLayer, EngineState, PipLayer, SlideLayer } from '../../../shared/engine/state';
 import { initialEngineState } from '../../../shared/engine/state';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import { TRANSITION_KINDS } from '../../../shared/transition-registry';
+import type { Scene as SceneView } from './Scene';
 
 /*
  * What stays on a hall screen while a new slide waits for its pictures (alpha.31): the wallpaper, a Black-out's or the
@@ -38,7 +39,7 @@ class FakeNode {
   ) {
     const style: Record<string, unknown> = {};
     style['setProperty'] = (k: string, v: string) => (style[k] = v);
-    style['removeProperty'] = (k: string) => delete style[k];
+    style['removeProperty'] = (k: string) => Reflect.deleteProperty(style, k);
     this.style = style;
   }
   get tagName() {
@@ -97,7 +98,8 @@ class FakeNode {
   contains(other: FakeNode | null): boolean {
     return other !== null && (other === this || this.contains(other.parentNode));
   }
-  setAttribute(name: string, value: string) {
+  /** Whatever it is given it keeps as text, as a page does. */
+  setAttribute(name: string, value: string | number | boolean) {
     this.attributes[name] = String(value);
     if (name === 'src') this.src = String(value);
     if (name.startsWith('data-'))
@@ -110,9 +112,12 @@ class FakeNode {
     return name in this.attributes;
   }
   removeAttribute(name: string) {
-    delete this.attributes[name];
+    Reflect.deleteProperty(this.attributes, name);
     if (name.startsWith('data-'))
-      delete this.dataset[name.slice(5).replace(/-(\w)/gu, (_m, c: string) => c.toUpperCase())];
+      Reflect.deleteProperty(
+        this.dataset,
+        name.slice(5).replace(/-(\w)/gu, (_m, c: string) => c.toUpperCase()),
+      );
   }
   addEventListener(type: string, fn: Listener) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
@@ -147,7 +152,9 @@ class FakeNode {
   getContext() {
     return null;
   }
-  load() {}
+  load() {
+    // Nothing is read here: a test says itself when its file has come.
+  }
   pause() {
     this.paused = true;
   }
@@ -161,12 +168,19 @@ class FakeNode {
   }
 }
 
-let createRoot: (typeof import('react-dom/client'))['createRoot'];
+let createRoot: typeof CreateRoot;
 let lessMotion = false;
 let doc: FakeNode & Record<string, unknown>;
 let root: Root;
 let host: FakeNode;
-let Scene: (typeof import('./Scene'))['Scene'];
+let Scene: typeof SceneView;
+
+/** Something done, and all that comes of it drawn. */
+const acted = (what: () => void): Promise<void> =>
+  act(() => {
+    what();
+    return Promise.resolve();
+  });
 
 beforeAll(async () => {
   const document = new FakeNode(9, '#document', null) as FakeNode & Record<string, unknown>;
@@ -186,8 +200,8 @@ beforeAll(async () => {
     defaultView: globalThis,
     fonts: {
       ready: Promise.resolve(),
-      addEventListener() {},
-      removeEventListener() {},
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
       check: () => true,
       load: () => Promise.resolve([]),
     },
@@ -207,11 +221,11 @@ beforeAll(async () => {
     pathname: '/',
     protocol: 'http:',
   });
-  vi.stubGlobal('HTMLIFrameElement', class {});
+  vi.stubGlobal('HTMLIFrameElement', class extends FakeNode {});
   vi.stubGlobal('HTMLElement', FakeNode);
   vi.stubGlobal(
     'HTMLMediaElement',
-    Object.assign(class {}, {
+    Object.assign(class extends FakeNode {}, {
       HAVE_METADATA: 1,
       HAVE_CURRENT_DATA: 2,
       HAVE_FUTURE_DATA: 3,
@@ -225,15 +239,15 @@ beforeAll(async () => {
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: lessMotion && query.includes('reduce'),
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
   }));
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      observe() {}
-      disconnect() {}
-      unobserve() {}
+      observe = () => undefined;
+      disconnect = () => undefined;
+      unobserve = () => undefined;
     },
   );
   vi.stubGlobal('requestAnimationFrame', (fn: (now: number) => void) =>
@@ -251,7 +265,9 @@ beforeEach(() => {
   root = createRoot(host as unknown as Element);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await acted(() => {
+    root.unmount();
+  });
   host.remove();
   vi.useRealTimers();
 });
@@ -302,7 +318,9 @@ async function draw(s: EngineState, props: Props = {}, strict = false) {
     picturesFirst: true,
     ...props,
   });
-  await act(async () => root.render(strict ? createElement(StrictMode, null, scene) : scene));
+  await acted(() => {
+    root.render(strict ? createElement(StrictMode, null, scene) : scene);
+  });
 }
 const pass = (ms: number) =>
   act(async () => {
@@ -468,7 +486,7 @@ for (const strict of [false, true])
         expect(host.querySelectorAll('video').length).toBeGreaterThan(0);
         expect(cover()).toBe('blackout');
         if (loads)
-          await act(async () => {
+          await acted(() => {
             for (const v of host.querySelectorAll('video')) {
               v.readyState = 4;
               for (const fn of [...(v.listeners.get('loadeddata') ?? [])])
