@@ -71,11 +71,13 @@ export function MidiDialog({ onClose }: { onClose: () => void }) {
           ))}
       </div>
       <p className="text-xs text-muted" aria-live="polite" data-testid="midi-last">
-        {s.learning
-          ? 'Press a pad, key or button on the controller…'
-          : s.last
-            ? `Last from the controller: ${inputName(s.last)}`
-            : 'Nothing from the controller yet.'}
+        {s.settings.deviceName === null
+          ? 'Choose the device first, then press Set… beside what a pad should do.'
+          : s.learning
+            ? 'Press a pad, key or button on the controller…'
+            : s.last
+              ? `Last from the controller: ${inputName(s.last)}`
+              : 'Nothing from the controller yet.'}
       </p>
       <section className="space-y-2">
         <SectionTitle>What the controller does</SectionTitle>
@@ -93,7 +95,7 @@ export function MidiDialog({ onClose }: { onClose: () => void }) {
               >
                 <span className="min-w-0 flex-1 truncate text-sm">{t.name}</span>
                 <span className="text-xs text-muted" data-testid="midi-input">
-                  {mapped ? inputName(mapped.input) : 'Not mapped'}
+                  {mapped ? inputName(mapped.input) : 'Not set'}
                 </span>
                 <Button
                   size="sm"
@@ -104,7 +106,7 @@ export function MidiDialog({ onClose }: { onClose: () => void }) {
                     learn(learning ? null : t.action);
                   }}
                 >
-                  {learning ? 'Cancel' : 'Learn'}
+                  {learning ? 'Cancel' : 'Set…'}
                 </Button>
                 {mapped && (
                   <Button

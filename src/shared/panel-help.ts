@@ -192,7 +192,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'MIDI controller',
     doc: 'operator',
-    text: 'A pad, keyboard or foot switch that runs Next, Back, Clear all, Black-out and the Wallpaper, in Simple Mode too. Plug it in, press MIDI controller… and choose it, then for each action press Learn and then the pad.',
+    text: 'A pad, keyboard or foot switch that runs Next, Back, Clear all, Black-out and the Wallpaper, in Simple Mode too. Plug it in, press MIDI controller… and choose it, then for each action press Set… and then the pad.',
     guide: '**MIDI controller.** In its tool',
   },
   osc: {

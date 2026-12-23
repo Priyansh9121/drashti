@@ -209,7 +209,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 1. Plug the controller in.
 2. Press **MIDI controller**, then **MIDI controller…**, and choose the device.
-3. For each action, press **Learn**, then the pad.
+3. For each action, press **Set…**, then the pad.
 4. Close it. The pads work in Simple Mode too.
 
 ![The MIDI controller window: the device, and each action's pad](../screenshots/midi-dialog.png)

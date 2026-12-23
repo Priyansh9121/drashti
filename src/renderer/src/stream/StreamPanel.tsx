@@ -218,7 +218,7 @@ export function StreamPanel() {
         </Notice>
       )}
       <section className="space-y-2">
-        <SectionTitle>Program</SectionTitle>
+        <SectionTitle>The stream’s picture</SectionTitle>
         <div
           // No taller than leaves On air's first lines in view as the panel opens: Go live… (or End the stream…), what
           // it says beside it, and the line under it (alpha.27, ui-top11's A pass: at 1024 × 645 the picture filled the
@@ -256,7 +256,7 @@ export function StreamPanel() {
           </section>
           <StreamLanguages />
           <section className="space-y-2">
-            <SectionTitle>Inputs</SectionTitle>
+            <SectionTitle>Camera and sound</SectionTitle>
             <Inputs status={status} />
             {status.inputs.message && <Notice tone="warning">{status.inputs.message}</Notice>}
             {profile && preset && (
