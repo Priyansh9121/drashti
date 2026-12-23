@@ -2,7 +2,10 @@ import type * as ChildProcesses from 'node:child_process';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
-import { exitFirstChild } from '../../testing/exit-first-child';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
 import { StreamPipeline } from './pipeline';
 
 /*
@@ -76,6 +79,69 @@ describe('the clock set to another time while the stream has no sound from its p
       const after = await secondsIn(10);
       expect(after, 'the encoder is given this many seconds in the 10 s after').toBeLessThan(usual + 1);
       expect(after, 'the stream stands still').toBeGreaterThan(usual - 1.5);
+    },
+  );
+});
+
+describe('the clock set to another time while Drashti streams and records', () => {
+  it.each([40_000, -40_000, HOUR, -HOUR, 3653 * 24 * HOUR, -3653 * 24 * HOUR])(
+    'by %d ms: the time on air and the recording’s go on from where they were',
+    async (by) => {
+      vi.useFakeTimers({
+        toFake: [
+          'Date',
+          'hrtime',
+          'performance',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+        ],
+      });
+      vi.setSystemTime(new Date(2026, 11, 23, 6, 0, 0));
+      const dir = mkdtempSync(join(tmpdir(), 'drashti-x7-since-'));
+      const children: ExitFirstChild[] = [];
+      spawn.mockImplementation(() => {
+        const child = exitFirstChild();
+        children.push(child);
+        process.nextTick(() => {
+          child.emit('spawn');
+        });
+        return child;
+      });
+      const p = new StreamPipeline({
+        status: () => undefined,
+        log: () => undefined,
+        freeBytes: () => 10 * 1024 ** 3,
+      });
+      pipeline = p;
+      try {
+        await p.start({
+          ffmpeg: 'placeholder-ffmpeg',
+          platform: process.platform,
+          preset: { ...STREAM_PRESETS.weak, width: 320, height: 180, videoKbps: 800 },
+          encoder: 'libx264',
+          caFile: null,
+        });
+        p.fromProgram({ kind: 'format', width: 16, height: 16, format: 'I420' });
+        p.goLive(['rtmp:', '', '127.0.0.1:1935', 'live2'].join('/'), 'made-up-placeholder');
+        p.record(join(dir, 'Placeholder recording.mkv'), 2 * 1024 ** 3);
+        for (const child of children) child.stderr.write('total_size=1000\nprogress=continue\n');
+        await vi.advanceTimersByTimeAsync(20_000);
+        const says = () => {
+          const { live, recording } = p.status();
+          return [live, recording].map(({ since }) =>
+            since === null ? null : Math.round((Date.now() - since) / 1000),
+          );
+        };
+        expect(says()).toEqual([20, 20]);
+        vi.setSystemTime(Date.now() + by);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(says(), 'seconds on air, and of the recording').toEqual([30, 30]);
+      } finally {
+        p.stop();
+        rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
     },
   );
 });

@@ -5,6 +5,7 @@ import { setPriority } from 'node:os';
 import { dirname } from 'node:path';
 import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream';
 import { diskFreeBytes } from '../../disk-free';
+import { ClockSteps } from '../../engine/clock-step';
 import { redact } from '../redact';
 import { SilenceFill } from './silence-fill';
 import { SoundTimeline } from './sound-timeline';
@@ -337,6 +338,7 @@ export class StreamPipeline {
   /** The encoders left for kept stopping (switchEncoder): never chosen again by this worker. */
   private readonly leftEncoders: string[] = [];
   private encodeProcess: ChildProcessWithoutNullStreams | null = null;
+  private readonly clock = new ClockSteps();
   /** FFmpegs let go that have not gone yet (letGo): whether each was asked to end, how to ask it, and its timers. */
   private readonly letGone = new Map<
     ChildProcess,
@@ -1606,7 +1608,20 @@ export class StreamPipeline {
 
   // ---- every second ------------------------------------------------------------------------
 
+  /** The computer's clock set to another time (alpha.31): the time on air and of the recording go on as they were. */
+  private followClock(): void {
+    const by = this.clock.take();
+    if (by === 0) return;
+    const moved = (at: number | null) => (at === null ? null : at + by);
+    this.recording = { ...this.recording, since: moved(this.recording.since) };
+    for (const c of this.connections) {
+      c.live = { ...c.live, since: moved(c.live.since) };
+      c.onAirAt = moved(c.onAirAt);
+    }
+  }
+
   private tick(): void {
+    this.followClock();
     this.watching((w) => {
       w.tick(
         this.connections.map((c, i) => ({
