@@ -76,6 +76,19 @@ body.operator [data-motion='notice'][data-pill31] > svg {
   display: inline-block;
   max-width: 100%;
 }
+/*
+ * Alone in a line that shortens, the words shorten themselves: no "…" is drawn by the line for a box that fits in it.
+ * The box is still no wider than its words, so the light on them is as wide as they are, and it hangs from the line's
+ * foot, so the line is no taller.
+ */
+.truncate > [data-words31]:only-child,
+.truncate > [data-words31]:only-child > [data-work-light31] > i {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.truncate > [data-words31]:only-child {
+  vertical-align: bottom;
+}
 
 /*
  * A band of light crosses words that say work is running. It is the same words in the band's colour, seen through a

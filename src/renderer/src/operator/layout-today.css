@@ -221,6 +221,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A name that leads on is a box of its own, for the line drawn under it (ui/arrow-hover30.css): too long for its tile, it
+   shortens itself, as "…" is not drawn for a box. */
+.today-tile-name > [data-help-link-words30]:only-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
 .today-tile-when {
   display: block;
   font-size: var(--text-xs);

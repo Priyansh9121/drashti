@@ -37,7 +37,7 @@ import { useExtras } from '../library/extras-store';
 import { MenuButton } from '../ui/Menu';
 import { rowClass } from '../ui/ListRow';
 import { RowDelete } from '../ui/RowDelete';
-import { EmptyState } from '../ui/States';
+import { EmptyState, Loading } from '../ui/States';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { useListMotion } from '../ui/structure-motion';
 import { useCascade31 } from '../motion/cascade31';
@@ -435,6 +435,9 @@ export function PresentationList({ platform }: { platform: string }) {
           <EmptyState icon={ListFilter} title="No kirtan has these details" compact className="flex-1">
             Choose Any for one of the filters above, or Clear filters.
           </EmptyState>
+        ) : presentations.length === 0 && !initialReadSettled ? (
+          // Not read yet is not empty: only its shapes stand there, and a screen reader hears that they are coming.
+          <Loading unseen label="Reading the library…" />
         ) : presentations.length === 0 ? (
           // Three beats (welcome audit E3): what lives here, and Import… Files…'s own handler as its button. Named
           // apart from Import… above it, so the sheet never has two buttons of one name.
