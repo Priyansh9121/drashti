@@ -1,6 +1,7 @@
 import {
   ANSWERS31,
   answering31,
+  channels31,
   drawTick31,
   end31,
   isTick31,
@@ -53,8 +54,13 @@ export function pillAt31(
     round,
   };
 }
-/** The pill, and the whole notice, as cuts of its face. */
-function cuts(node: HTMLElement, box: DOMRect, round: number): [pill: string, whole: string] {
+const LINES = ['Top', 'Right', 'Bottom', 'Left'] as const;
+/** The pill, and the whole notice, as cuts of its face; and as cuts of its ground, inside its line. */
+function cuts(
+  node: HTMLElement,
+  box: DOMRect,
+  seen: CSSStyleDeclaration,
+): Record<'face' | 'ground', [pill: string, whole: string]> {
   const icon = node.querySelector('svg');
   const at = icon?.getBoundingClientRect() ?? new DOMRect(box.left + 8, box.top + box.height / 2 - 8, 16, 16);
   const pill = pillAt31(box, {
@@ -63,19 +69,41 @@ function cuts(node: HTMLElement, box: DOMRect, round: number): [pill: string, wh
     width: at.width,
     height: at.height,
   });
-  const sides = [pill.top, pill.right, pill.bottom, pill.left].map((side) => `${String(side)}px`).join(' ');
-  return [`inset(${sides} round ${String(pill.round)}px)`, `inset(0px 0px 0px 0px round ${String(round)}px)`];
+  const lines = LINES.map((side) => parseFloat(seen[`border${side}Width`]));
+  const cut = (sides: number[], round: number, inside: number[]) => {
+    const [top = 0, right = 0, , left = 0] = inside;
+    const less = (by: number) => `${String(Math.max(0, round - by))}px`;
+    const at = sides.map((side, i) => `${String(side + (inside[i] ?? 0))}px`).join(' ');
+    return `inset(${at} round ${less(left)} ${less(right)} ${less(right)} ${less(left)} / ${less(top)})`;
+  };
+  const both = (inside: number[]): [string, string] => [
+    cut([pill.top, pill.right, pill.bottom, pill.left], pill.round, inside),
+    cut([0, 0, 0, 0], parseFloat(seen.borderTopLeftRadius), inside),
+  ];
+  return { face: both([]), ground: both(lines) };
 }
-const LINES = ['Top', 'Right', 'Bottom', 'Left'] as const;
-/** A notice's own ground and line, on another part. */
-function dress(part: HTMLElement, seen: CSSStyleDeclaration): void {
+/**
+ * A notice's own look on another part: its line, and on it its ground, so that the line goes round whatever the two are cut
+ * to. Where its ground lets what is behind it through, the line is a border of the one part.
+ */
+function faceOf(doc: Document, seen: CSSStyleDeclaration): { face: HTMLElement; ground: HTMLElement | null } {
+  const face = doc.createElement('span');
+  face.setAttribute('aria-hidden', 'true');
+  face.dataset['answerFace31'] = '';
+  face.style.borderRadius = seen.borderRadius;
+  if (seen.backgroundImage === 'none' && channels31(seen.backgroundColor, doc)[3] === 1) {
+    const ground = doc.createElement('span');
+    Object.assign(ground.style, { position: 'absolute', inset: '0', background: seen.backgroundColor });
+    const { borderLeftColor: edge, borderLeftWidth: wide, borderTopColor: line } = seen;
+    face.style.background = `linear-gradient(90deg, ${edge} ${wide}, ${line} ${wide}), ${seen.backgroundColor}`;
+    face.append(ground);
+    return { face, ground };
+  }
   for (const side of LINES)
-    part.style[`border${side}`] =
+    face.style[`border${side}`] =
       `${seen[`border${side}Width`]} ${seen[`border${side}Style`]} ${seen[`border${side}Color`]}`;
-  Object.assign(part.style, {
-    background: seen.background,
-    borderRadius: seen.borderRadius,
-  });
+  face.style.background = seen.background;
+  return { face, ground: null };
 }
 /** Its shadow, apart: it is outside what the face is cut to, and comes and goes with the whole of it. */
 function shadeOf(doc: Document, seen: CSSStyleDeclaration): HTMLElement | null {
@@ -93,6 +121,9 @@ const still = (node: HTMLElement): boolean =>
   node.closest('[data-show-control]') !== null ||
   node.querySelector('[data-show-control]') !== null;
 
+/** Into sight, to however solid it is: what cannot be pressed now is dim. */
+const COMES: Keyframe[] = [{ opacity: 0, offset: 0 }];
+
 /** Called as a notice comes, before it is drawn. False where it does not play, and what was there before does. */
 export function arriveNotice31(node: HTMLElement | null): boolean {
   if (!node || still(node) || cameWithItsPlace(node)) return false;
@@ -100,11 +131,8 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
   if (box.width === 0 || box.height === 0) return false;
   mine.add(node);
   const seen = getComputedStyle(node);
-  const [pill, whole] = cuts(node, box, parseFloat(seen.borderTopLeftRadius));
-  const face = node.ownerDocument.createElement('span');
-  face.setAttribute('aria-hidden', 'true');
-  face.dataset['answerFace31'] = '';
-  dress(face, seen);
+  const cut = cuts(node, box, seen);
+  const { face, ground } = faceOf(node.ownerDocument, seen);
   const shade = shadeOf(node.ownerDocument, seen);
   for (const part of [face, shade])
     if (part)
@@ -134,21 +162,19 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
   if (shade) node.append(shade);
   node.append(face);
   // The pill first, round the icon; then it opens.
-  const opens = play31(
-    face,
-    [
-      { clipPath: pill, easing: CONSOLE_LINEAR30 },
-      { clipPath: pill, offset: 0.2, easing: MORPH31 },
-      { clipPath: whole },
-    ],
-    { duration: ANSWERS31.pill, easing: CONSOLE_LINEAR30, fill: 'forwards' },
-    () => {
-      coming.delete(node);
-      Object.assign(style, kept);
-      face.remove();
-      shade?.remove();
-    },
-  );
+  const frames = ([pill, whole]: [string, string]) => [
+    { clipPath: pill, easing: CONSOLE_LINEAR30 },
+    { clipPath: pill, offset: 0.2, easing: MORPH31 },
+    { clipPath: whole },
+  ];
+  const plan = { duration: ANSWERS31.pill, easing: CONSOLE_LINEAR30, fill: 'forwards' as const };
+  if (ground) play31(ground, frames(cut.ground), plan);
+  const opens = play31(face, frames(cut.face), plan, () => {
+    coming.delete(node);
+    Object.assign(style, kept);
+    face.remove();
+    shade?.remove();
+  });
   coming.set(node, opens);
   play31(face, [{ opacity: 0 }, { opacity: 1 }], { duration: ANSWERS31.pill / 5, easing: CONSOLE_LINEAR30 });
   if (shade)
@@ -160,20 +186,22 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
     if (part instanceof SVGElement) {
       if (isTick31(part)) drawTick31(part);
       else
-        play31(part, [{ opacity: 0 }, { opacity: 1 }], {
+        play31(part, COMES, {
           duration: ANSWERS31.pill / 3,
           easing: CONSOLE_OUT30,
         });
       return;
     }
-    // The words come as the face passes them. Those that can be pressed or chosen only come into sight.
+    // Each comes as the face gets to it. Those that can be pressed or chosen only come into sight.
+    const at = part.getBoundingClientRect();
+    const share = (at.left + at.width / 2 - box.left) / box.width;
     const follow = {
-      duration: ANSWERS31.pill * 0.6,
-      delay: ANSWERS31.pill * 0.4,
+      duration: ANSWERS31.pill * 0.35,
+      delay: ANSWERS31.pill * (0.35 + 0.3 * Math.min(1, Math.max(0, share))),
       easing: CONSOLE_OUT30,
       fill: 'backwards' as const,
     };
-    play31(part, [{ opacity: 0 }, { opacity: 1 }], follow);
+    play31(part, COMES, follow);
     const words = [part, ...part.querySelectorAll('*')].filter(
       (one) => one instanceof HTMLElement && getComputedStyle(one).pointerEvents === 'none',
     );
@@ -193,11 +221,10 @@ export function leaveNotice31(node: HTMLElement): boolean {
   const opens = coming.get(node);
   if (opens) end31(opens);
   const seen = getComputedStyle(node);
-  const [pill, whole] = cuts(node, box, parseFloat(seen.borderTopLeftRadius));
+  const cut = cuts(node, box, seen);
   const paint = layer31('notice', node);
   standOver31(paint, box);
-  const face = doc.createElement('span');
-  dress(face, seen);
+  const { face, ground } = faceOf(doc, seen);
   const shade = shadeOf(doc, seen);
   for (const part of [shade, face])
     if (part) {
@@ -208,10 +235,12 @@ export function leaveNotice31(node: HTMLElement): boolean {
   if (icon) {
     const at = icon.getBoundingClientRect();
     const copy = icon.cloneNode(true) as SVGElement;
+    // From inside its line, where that is a border of the face.
+    const [left, top] = ground ? [0, 0] : [parseFloat(seen.borderLeftWidth), parseFloat(seen.borderTopWidth)];
     Object.assign(copy.style, {
       position: 'absolute',
-      left: `${String(at.left - box.left - parseFloat(seen.borderLeftWidth))}px`,
-      top: `${String(at.top - box.top - parseFloat(seen.borderTopWidth))}px`,
+      left: `${String(at.left - box.left - left)}px`,
+      top: `${String(at.top - box.top - top)}px`,
       margin: '0',
       color: getComputedStyle(icon).color,
     });
@@ -219,7 +248,9 @@ export function leaveNotice31(node: HTMLElement): boolean {
   }
   doc.body.append(paint);
   const plan = { duration: ANSWERS31.tuck, easing: CONSOLE_LINEAR30, fill: 'forwards' as const };
-  play31(face, [{ clipPath: whole }, { clipPath: pill }], { ...plan, easing: MORPH31 });
+  const folds = ([pill, whole]: [string, string]) => [{ clipPath: whole }, { clipPath: pill }];
+  play31(face, folds(cut.face), { ...plan, easing: MORPH31 });
+  if (ground) play31(ground, folds(cut.ground), { ...plan, easing: MORPH31 });
   if (shade) play31(shade, [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }], plan);
   play31(paint, [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], plan, () => paint.remove());
   return true;

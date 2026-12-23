@@ -48,6 +48,18 @@
   pointer-events: none;
 }
 
+/* A menu folding back into its button: its line's colour, and its own ground cut inside that (leaveChoiceMenu30). */
+[data-console-choice-exit]::before,
+[data-console-choice-exit]::after {
+  content: '';
+  position: absolute;
+  inset: var(--fold-edge31, 0);
+  background: var(--fold-line31, transparent);
+}
+[data-console-choice-exit]::after {
+  background: var(--fold-ground31, transparent);
+}
+
 /* Words that may change, or say that work is running, in a box of their own (Words31). */
 [data-words31] {
   position: relative;
@@ -103,6 +115,28 @@ html:not([data-console-motion30='on']) [data-work-light31] {
 @media (prefers-reduced-motion: reduce) {
   [data-work-light31] {
     display: none;
+  }
+}
+
+/* The ring of work just done goes out from the button's new edge, once its face has got there. */
+html[data-console-motion30='on']
+  body:is(.operator, .editor, [data-console-private30])
+  [data-console-ring30][data-answer-ring31] {
+  animation-name: answer-ring31;
+}
+@keyframes answer-ring31 {
+  from,
+  30% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--a30-ring-x), var(--a30-ring-y));
   }
 }
 

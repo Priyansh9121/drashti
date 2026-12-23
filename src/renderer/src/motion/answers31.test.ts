@@ -61,22 +61,25 @@ describe('words that say work is running', () => {
       ],
     },
   ] as const;
-  it.each(LOOKS)('keeps 7:1, or what the words had, at every moment of the light', ({ words, grounds, seen }) => {
-    const colours = workColours31(words, grounds);
-    if (!colours) throw new Error('no colours');
-    const hex = (c: readonly number[]) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-    const parts = (c: string) => [1, 3, 5].map((at) => parseInt(c.slice(at, at + 2), 16));
-    const [base, band] = [parts(colours.base), parts(colours.band)];
-    for (const ground of grounds) {
-      const least = Math.min(7, contrastRatio(hex(words), hex(ground)));
-      for (let share = 0; share <= 1; share += 0.1) {
-        const now = base.map((v, i) => Math.round(v * (1 - share) + (band[i] ?? 0) * share));
-        expect(contrastRatio(hex(now), hex(ground))).toBeGreaterThanOrEqual(least - 0.01);
+  it.each(LOOKS)(
+    'keeps 7:1, or what the words had, at every moment of the light',
+    ({ words, grounds, seen }) => {
+      const colours = workColours31(words, grounds);
+      if (!colours) throw new Error('no colours');
+      const hex = (c: readonly number[]) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+      const parts = (c: string) => [1, 3, 5].map((at) => parseInt(c.slice(at, at + 2), 16));
+      const [base, band] = [parts(colours.base), parts(colours.band)];
+      for (const ground of grounds) {
+        const least = Math.min(7, contrastRatio(hex(words), hex(ground)));
+        for (let share = 0; share <= 1; share += 0.1) {
+          const now = base.map((v, i) => Math.round(v * (1 - share) + (band[i] ?? 0) * share));
+          expect(contrastRatio(hex(now), hex(ground))).toBeGreaterThanOrEqual(least - 0.01);
+        }
       }
-    }
-    // And the light is seen: it is not the words' own colour again.
-    expect(contrastRatio(colours.base, colours.band)).toBeGreaterThan(seen);
-  });
+      // And the light is seen: it is not the words' own colour again.
+      expect(contrastRatio(colours.base, colours.band)).toBeGreaterThan(seen);
+    },
+  );
   it('does not guess over a picture', () => {
     expect(workColours31([255, 255, 255], [])).toBeNull();
   });

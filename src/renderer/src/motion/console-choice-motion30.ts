@@ -98,7 +98,7 @@ export const cutTo31 = (box: Box31, to: Box31, round: number, by = 0): string =>
     .map((side) => `${String(side)}px`)
     .join(' ')} round ${String(Math.max(0, Math.min(round, to.height / 2, to.width / 2) - by))}px)`;
 /** When each row of a menu follows its face, in ms: the first eight one after another, the rest with the eighth. */
-export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows - 1) + 2) * ANSWERS31.row;
+export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows - 1) + 3) * ANSWERS31.row;
 
 /** A menu's own ground stands aside while its face opens in its stead; the answer puts it back. */
 export function groundAside31(node: HTMLElement): () => void {
@@ -177,16 +177,19 @@ export function growMenu31(
   let row = 0;
   for (const part of rows.children) {
     const follow = {
-      duration: ANSWERS31.grow / 3,
+      duration: ANSWERS31.grow / 4,
       delay: rowDelay31(row),
-      easing: CONSOLE_OUT30,
+      easing: CONSOLE_LINEAR30,
       fill: 'backwards' as const,
     };
-    animations.push(part.animate([{ opacity: 0 }, { opacity: 1 }], follow));
+    // To however solid it is: a choice that cannot be made now is dim.
+    animations.push(part.animate([{ opacity: 0, offset: 0 }], follow));
     if (part.localName !== 'button') continue;
     if (row++ < ANSWERS31.rows)
       for (const word of part.querySelectorAll('.motionui-visual'))
-        animations.push(word.animate([{ translate: '0 -8px' }, { translate: '0 0' }], follow));
+        animations.push(
+          word.animate([{ translate: '0 -8px' }, { translate: '0 0' }], { ...follow, easing: CONSOLE_OUT30 }),
+        );
   }
   let over = false;
   return {
@@ -215,9 +218,9 @@ export const searchFrames30 = (open: boolean, share = 0.176): Keyframe[] =>
       ];
 /**
  * Back to the part of a menu nearest what it came out of, as wide as that is and as high as one row; from as far as it
- * had `grown`, for one closed as it opens.
+ * had `grown`, for one closed as it opens. `by` cuts what is inside its line.
  */
-export function foldFrames31(menu: Box31, from: Box31, round: number, grown = 1): Keyframe[] {
+export function foldFrames31(menu: Box31, from: Box31, round: number, grown = 1, by = 0): Keyframe[] {
   const width = Math.min(Math.max(from.width, FOLDED), menu.width);
   const height = Math.min(FOLDED, menu.height);
   const near = (at: number, size: number, start: number, room: number) =>
@@ -241,7 +244,7 @@ export function foldFrames31(menu: Box31, from: Box31, round: number, grown = 1)
     width: between(from.width, menu.width),
     height: between(from.height, menu.height),
   };
-  return [{ clipPath: cutTo31(menu, seen, round) }, { clipPath: cutTo31(menu, to, round) }];
+  return [{ clipPath: cutTo31(menu, seen, round, by) }, { clipPath: cutTo31(menu, to, round, by) }];
 }
 const FOLDED = 28;
 const exiting = new WeakMap<Document, Animation>();
@@ -278,12 +281,17 @@ export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
     pointerEvents: 'none',
     zIndex: '50',
   });
+  // Its line goes round whatever it is cut to, as growMenu31's: a ground in the line's colour and, on it, its own cut
+  // inside the line. Both are drawn by the one part (ui/answers31.css): it has no other in it.
+  const line = parseFloat(style.borderTopWidth);
+  paint.style.setProperty('--fold-line31', style.borderTopColor);
+  paint.style.setProperty('--fold-ground31', style.backgroundColor);
+  paint.style.setProperty('--fold-edge31', `-${String(line)}px`);
   doc.body.append(paint);
   const plan = { duration: ANSWERS31.fold, easing: MORPH31, fill: 'forwards' as const };
-  const animation = paint.animate(
-    foldFrames31(box, from, parseFloat(style.borderTopLeftRadius), grown),
-    plan,
-  );
+  const folds = (by: number) => foldFrames31(box, from, parseFloat(style.borderTopLeftRadius), grown, by);
+  const animation = paint.animate(folds(0), plan);
+  paint.animate(folds(line), { ...plan, pseudoElement: '::after' });
   const fade = paint.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], {
     ...plan,
     easing: CONSOLE_LINEAR30,
