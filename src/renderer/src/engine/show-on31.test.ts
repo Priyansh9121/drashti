@@ -5,7 +5,7 @@ import type { StreamStatus } from '../../../shared/stream';
 import { useStream } from '../stream/stream-store';
 import { noteCover31 } from './cover-took31';
 import { useEngine } from './engine-store';
-import { showOn31, showUp31 } from './show-on31';
+import { showOn31, showUp31, whenShowOn31 } from './show-on31';
 import { somethingLive } from './something-live';
 
 /*
@@ -124,6 +124,23 @@ describe('the show is on', () => {
       stream('off', recording);
       expect(showOn31(), recording).toBe(true);
     }
+  });
+
+  it('says so at once, whatever brings it on, and no more once let go (words that unfold end by it)', () => {
+    const told = vi.fn();
+    const leave = whenShowOn31(told);
+    useEngine.setState({ state: state({ wallpaper: true }) });
+    stream('off', 'off');
+    expect(told).not.toHaveBeenCalled();
+    useEngine.setState({ state: state({}, VIDEO) });
+    expect(told).toHaveBeenCalledTimes(1);
+    useEngine.setState({ state: state() });
+    expect(told).toHaveBeenCalledTimes(1);
+    stream('starting', 'off');
+    expect(told).toHaveBeenCalledTimes(2);
+    leave();
+    useEngine.setState({ state: state({ blackout: true }) });
+    expect(told).toHaveBeenCalledTimes(2);
   });
 
   it('until the show is known', () => {

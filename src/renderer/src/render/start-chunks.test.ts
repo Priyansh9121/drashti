@@ -121,6 +121,20 @@ describe('what each window starts without (sc-pstart)', () => {
       for (const file of without) expect(files.has(file), `${file} in the ${page}'s start`).toBe(false);
     });
 
+  // A page with no warm-up of its own (one a hall screen here drew whole counts for it) never loads them so: asked for
+  // once drawn and idle, the first Max lower third or transition on a hall screen or the stream never waits (alpha.31).
+  it('what draws an effect on the graphics chip: asked for once the hall’s and the stream’s pages have drawn', () => {
+    for (const page of ['output', 'stream']) {
+      const entry = PAGES[page]?.entry ?? '';
+      expect(eagerFiles(entry).has('renderer/src/render/three-backends.ts'), `in the ${page}'s start`).toBe(
+        false,
+      );
+      expect(sources[entry], page).toMatch(
+        /if \(!ready \|\| (?:stage|!drawsPicture) \|\| chipless\) return;\n\s+return onceDrawnAndIdle\(\(\) => void loadThreeBackends\(\)\.catch\(\(\) => undefined\)\);/u,
+      );
+    }
+  });
+
   // Its preload runs before each window's page, and only reads and draws: with zod, which checks files, it was twice
   // its size (a31).
   it('its preload, without zod', () => {

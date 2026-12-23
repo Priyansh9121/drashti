@@ -40,7 +40,7 @@
 .today-date {
   font-size: var(--text-xs);
   line-height: var(--text-xs--line-height);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-muted);
@@ -100,7 +100,7 @@
 .today-title {
   font-size: var(--text-xs);
   line-height: var(--text-xs--line-height);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-muted);

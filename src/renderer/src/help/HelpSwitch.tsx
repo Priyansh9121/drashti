@@ -72,6 +72,7 @@ export function HelpSwitch({
           type="button"
           aria-pressed={on}
           data-testid="help-toggle"
+          data-key31=""
           // It answers the pointer and a press, as the bar's other controls (alpha.28 UI pass, P1: audit topbar S4, S5;
           // operator/layout-topbar.css).
           data-bar-answer="quiet"

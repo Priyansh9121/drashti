@@ -7,6 +7,7 @@
 @import './look31.css';
 @import './buttons31.css';
 @import './fields31.css';
+@import './ticks31.css';
 @import './icons31.css';
 @import './shine31.css';
 @import './calm31.css';
@@ -36,15 +37,10 @@
       background-repeat: no-repeat;
       background-size: 100% 2px;
     }
-    /* 3. A choice's key stands close to the next, and the bar's to its line: a lower foot, up or down. */
-    & [data-key31],
+    /* 3. The bar's keys stand close to its line: a lower foot, up or down. */
     & [data-window-bar] [data-variant] {
       --k3-down: 2px;
       --k3-cast: transparent;
-    }
-    & [data-key31] {
-      border-radius: 11px;
-      translate: none;
     }
   }
 }

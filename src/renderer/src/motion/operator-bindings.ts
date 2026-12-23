@@ -114,6 +114,43 @@ export function wirePointerPlaces(win: EventTarget, places: { forget: () => void
   };
 }
 
+/**
+ * When LIVE's dot breathes its three breaths: something has gone live by the pointer (the dot lit up) and the show has
+ * been quiet since. Never for a press, nor as one slide follows another (alpha.31): each began them again, so in a sabha
+ * run with the mouse the dot hardly ever rested. `wait` calls back once the show is quiet, unless what it returns is
+ * called first.
+ */
+export function breathsOfLive(port: {
+  may: () => boolean;
+  wait: (then: () => void) => () => void;
+  breathe: () => void;
+}): { lit: (on: boolean) => void; changed: () => void; end: () => void; waiting: () => boolean } {
+  let stop: (() => void) | null = null;
+  const end = () => {
+    stop?.();
+    stop = null;
+  };
+  const begin = () => {
+    end();
+    stop = port.wait(() => {
+      stop = null;
+      port.breathe();
+    });
+  };
+  return {
+    lit: (on) => {
+      if (on && port.may()) begin();
+      else end();
+    },
+    /** The show changed once more: breaths that wait, wait on from here. */
+    changed: () => {
+      if (stop) begin();
+    },
+    end,
+    waiting: () => stop !== null,
+  };
+}
+
 /** Operator entry only: the audience's Look, Movement and rendering never enter this module. */
 export function installOperatorMotion(doc: Document): () => void {
   const win = doc.defaultView;
@@ -128,7 +165,6 @@ export function installOperatorMotion(doc: Document): () => void {
   const keys = new WeakMap<HTMLElement, Map<string, object>>();
   const paintByKey = new Map<object, HTMLElement>();
   const seen = new WeakSet<HTMLElement>();
-  const values = new WeakMap<HTMLElement, string>();
   const toggles = new WeakMap<HTMLElement, boolean>();
   const choiceDots = new Map<HTMLElement, Animation>();
   const toggleFrom = new WeakMap<HTMLElement, DOMRect>();
@@ -145,7 +181,6 @@ export function installOperatorMotion(doc: Document): () => void {
   const places = pointerPlaces();
   let anchor: DOMRect | null = null;
   let pressedKey: Element | null = null;
-  let quietTimer: number | null = null;
   let showPressedAt = -Infinity;
   let disposed = false;
   let animationFactoryStarts = 0;
@@ -353,8 +388,6 @@ export function installOperatorMotion(doc: Document): () => void {
         delayMs: Math.max(...channels.map((t) => t.delayMs)),
         ambient: item === 'M1-11',
         pointerOnly: item === 'M1-01' || item === 'M1-02' || item === 'M1-12',
-        // A roll's second is decided as it turns: skipped in the quiet window after a show change, whole once begun.
-        wholeThroughShow: item === 'M1-10',
         // A tooltip the pointer opened is the pointer's, however long the hand then rested (ui/Tooltip.tsx: opened-by).
         cause: options.state ? 'state' : options.pointer ? 'pointer' : cause(),
         safe: () => {
@@ -414,29 +447,31 @@ export function installOperatorMotion(doc: Document): () => void {
     if (paintByKey.has(keyFor(dot, 'M1-11:live-aura'))) return;
     play('M1-11', dot, 'play', 'ring', { state: true });
   };
-  const clearQuiet = () => {
-    if (quietTimer !== null) win.clearTimeout(quietTimer);
-    quietTimer = null;
-  };
+  const breaths = breathsOfLive({
+    may: () => {
+      const f = facts();
+      return mode() === 'lively' && f.opened && f.visible && f.finePointer && cause() === 'pointer';
+    },
+    wait: (then) => {
+      quietTimerStarts++;
+      const timer = win.setTimeout(then, 801);
+      return () => {
+        win.clearTimeout(timer);
+      };
+    },
+    breathe: aura,
+  });
   const sync = () => {
     runtime.sync();
     if (root.dataset['consoleMotion30'] !== 'on') {
       choiceDots.forEach((a) => a.cancel());
       choiceDots.clear();
     }
-    if (mode() !== 'lively' || doc.hidden || !fine.matches) clearQuiet();
+    if (mode() !== 'lively' || doc.hidden || !fine.matches) breaths.end();
   };
   const unshow = onShowChanged(() => {
     runtime.sync();
-    clearQuiet();
-    const f = facts();
-    if (mode() === 'lively' && f.opened && f.visible && f.finePointer && cause() === 'pointer') {
-      quietTimerStarts++;
-      quietTimer = win.setTimeout(() => {
-        quietTimer = null;
-        aura();
-      }, 801);
-    }
+    breaths.changed();
   });
   const surfaceFor = (node: HTMLElement): M1Item | null => {
     if (node.hasAttribute('data-tooltip-instant30')) return null;
@@ -569,7 +604,6 @@ export function installOperatorMotion(doc: Document): () => void {
         parent?.querySelector('[aria-selected="true"], [aria-expanded="true"]')?.getBoundingClientRect() ??
         null;
     }
-    aura();
   };
   const pointerUp = (event: Event) => {
     gesture = { kind: 'pointer', at: win.performance.now() };
@@ -643,7 +677,7 @@ export function installOperatorMotion(doc: Document): () => void {
     const element = source(event);
     if (element && event instanceof win.KeyboardEvent) bandCause.key(element, event.key);
     pressed = null;
-    clearQuiet();
+    breaths.end();
     runtime.cancelAll();
   };
   const drop = (event: Event) => {
@@ -657,16 +691,13 @@ export function installOperatorMotion(doc: Document): () => void {
   };
   const scroll = () => {
     gesture = { kind: 'keyboard', at: win.performance.now() };
-    clearQuiet();
+    breaths.end();
     runtime.cancelAll();
   };
   const focused = () => {
     runtime.cancelAll((request) => request.item === 'M1-03' || request.item === 'M1-12');
   };
   const selector = `[role="dialog"], [role="alertdialog"], [role="menu"], [role="tooltip"], ${OPERATOR_NOTICE_SELECTOR}, [data-testid="library-sheet"], [data-testid="sabha-flow"], [data-testid="tool-drawer"], [data-tool-body], [id$="-body"]`;
-  const recordValue = (node: HTMLElement) => {
-    values.set(node, node.textContent);
-  };
   /** `byPointer`: this write is the one a pointer's press on a choice started, landing (bandCause): its one sweep. */
   const sweep = (byPointer: boolean) => {
     // Apply the existing 3-target/345ms budget before constructing each paint-only band face.
@@ -804,46 +835,6 @@ export function installOperatorMotion(doc: Document): () => void {
     });
     runtime.play(request);
   };
-  const roll = (node: HTMLElement) => {
-    const next = node.textContent,
-      previous = values.get(node);
-    values.set(node, next);
-    if (!previous || previous === next || previous.length !== next.length || mode() === 'off') return;
-    const parts = ['old-digit-copy', 'new-digit-copy'];
-    const already = parts.filter((part) => paintByKey.has(keyFor(node, `M1-10:${part}`))).length;
-    if (3 - runtime.observation().activeTransient + already < 2) return;
-    let ground: string | null = null;
-    for (let around: HTMLElement | null = node; around; around = around.parentElement) {
-      const colour = win.getComputedStyle(around).backgroundColor;
-      if (colour !== 'transparent' && !/^rgba\([^)]*,\s*0\)$/u.test(colour)) {
-        ground = colour;
-        break;
-      }
-    }
-    if (!ground) return;
-    const background = ground;
-    for (const part of parts)
-      play('M1-10', node, 'play', 'digit', {
-        target: part,
-        state: true,
-        change: (paint) => {
-          paint.dataset['operatorNumber'] = part === 'old-digit-copy' ? previous : next;
-          paint.style.backgroundColor = background;
-        },
-      });
-  };
-  /**
-   * A time bar put in the page: a new one is read as it comes; one it knew, put back by a move (React's of it or of its
-   * row), rolls from the words it knew. Its tick can follow the move in the batch (React writes a node's own words
-   * after moving it, and a later commit in the same task comes after), and read here first, that second was lost
-   * (sc-review-2's nit on de7c40cd8d). Rolled here or at its tick's record, whichever comes first: the other sees no
-   * change.
-   */
-  const barCame = (node: HTMLElement) => {
-    if (values.has(node)) roll(node);
-    else recordValue(node);
-  };
-  doc.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(recordValue);
   /** A script moves it, or the page it comes with, already (Console's own): never two motions on one row (alpha.31). */
   const alreadyMoved = (row: HTMLElement): boolean => {
     for (let node: HTMLElement | null = row; node; node = node.parentElement)
@@ -860,7 +851,6 @@ export function installOperatorMotion(doc: Document): () => void {
     // A commit's records mostly share a few targets (a list's rows under one parent): each target's ancestors are
     // looked up once per batch, not once per record (alpha.29 sc-panim: this callback ran 10-26 ms a commit at 4x CPU).
     const owned = new Map<HTMLElement, boolean>();
-    const elapsedOf = new Map<HTMLElement, HTMLElement | null>();
     for (const record of records) {
       const target = record.target instanceof win.HTMLElement ? record.target : record.target.parentElement;
       if (!target) continue;
@@ -876,6 +866,8 @@ export function installOperatorMotion(doc: Document): () => void {
           bandSwept.drawn(look);
           sweep(bandCause.drawn(look));
         }
+        if (record.attributeName === 'data-lit' && target.id === 'live-preview-title')
+          breaths.lit(target.dataset['lit'] === 'true');
         if (record.attributeName === 'aria-checked' && target.getAttribute('role') === 'switch') {
           const checked = target.getAttribute('aria-checked') === 'true';
           const before = toggles.get(target);
@@ -907,10 +899,6 @@ export function installOperatorMotion(doc: Document): () => void {
       for (const node of record.addedNodes) {
         if (!(node instanceof win.HTMLElement) || node.hasAttribute('data-operator-motion-paint')) continue;
         rememberToggles(node);
-        // A time bar made after the owner began (a clip gone live, a row made anew) is read as it comes, as one there
-        // at the start is: roll needs the words it turns from, so without this its first second never rolled (j4w).
-        if (node.matches('[data-testid$="-elapsed"]')) barCame(node);
-        node.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(barCame);
         if (node.matches(selector)) arrive(node);
         node.querySelectorAll<HTMLElement>(selector).forEach(arrive);
         for (const row of [
@@ -922,12 +910,6 @@ export function installOperatorMotion(doc: Document): () => void {
           if (row.matches('[data-testid="presentation-row"], [data-testid="playlist-node"]'))
             addedRows.add(row);
       }
-      let elapsed = elapsedOf.get(target);
-      if (elapsed === undefined) {
-        elapsed = target.closest<HTMLElement>('[data-testid$="-elapsed"]');
-        elapsedOf.set(target, elapsed);
-      }
-      if (elapsed) roll(elapsed);
     }
     // The cascade's first three rows that are safe and seen, in the order they came; no row past them (an opened
     // Library brings every row at once) is measured, and nothing is measured with motion Off.
@@ -1006,7 +988,7 @@ export function installOperatorMotion(doc: Document): () => void {
       animationFactoryStarts,
       knobAnimationStarts,
       timerStarts: current.timerStarts + quietTimerStarts,
-      activeTimers: current.activeTimers + (quietTimer === null ? 0 : 1),
+      activeTimers: current.activeTimers + (breaths.waiting() ? 1 : 0),
       paintNodes: doc.querySelectorAll('[data-operator-motion-paint]').length,
     };
   };
@@ -1056,7 +1038,7 @@ export function installOperatorMotion(doc: Document): () => void {
     disposed = true;
     choiceDots.forEach((a) => a.cancel());
     choiceDots.clear();
-    clearQuiet();
+    breaths.end();
     observer.disconnect();
     runtime.destroy();
     unshow();

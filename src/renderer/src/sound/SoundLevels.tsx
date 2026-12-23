@@ -16,6 +16,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { connectSound, useSound } from '../screens/sound-store';
 import { latestSender } from './latest-sender';
 // The sliders' quiet rail and thumb (the LIVE column audit's L6), wherever the levels are drawn.
+import '../ui/level.css';
 import '../operator/layout-live.css';
 
 /*
@@ -127,7 +128,7 @@ function LevelLine({ kind, level, lead }: { kind: SoundKind; level: SoundLevel; 
         {NAMES[kind]}
       </span>
       {/* Drawn as quietly as the time bars (the LIVE column audit's L6): its own track a 4 px rail with the level filled
-          in the accent up to the thumb's centre, and the look's own 14 px thumb (layout-live.css, from --live-level); the
+          in the accent up to the thumb's centre, and the look's own 14 px thumb (ui/level.css, from --live-level); the
           native bar went, which at 100 % was a heavy bar louder than Next. Muted, the fill takes the muted colour, so the
           row reads muted beside its red switch (O7). The input is the row's own child and keeps its 24 px target
           (targets-24.spec.ts). */}
@@ -188,6 +189,7 @@ function MuteSwitch({ kind, muted, nameId }: { kind: SoundKind; muted: boolean; 
       data-testid={`sound-mute-${kind}`}
       data-space-next=""
       data-muted={muted ? 'true' : 'false'}
+      data-key31="switch"
       // A show control (the LIVE column audit's L5): what the hall hears changes at once. Pointed at, its edge takes its
       // words' colour; pressed, that edge is drawn twice as thick, inside it: colour only, at once, nothing moves.
       data-show-control=""

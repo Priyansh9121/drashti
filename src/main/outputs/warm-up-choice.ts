@@ -85,6 +85,13 @@ export function warmUpEndOf(raw: unknown): OutputWarmUpEnd | null {
 }
 
 /**
+ * Whether a warm-up drew every scene: to its end, or at its cap with the rest drawn at once or every pass drawn (a slow
+ * computer comes to its cap at every start). Then no page opened from now on needs one of its own, the stream's included.
+ */
+export const drewEveryScene = (end: Pick<OutputWarmUpEnd, 'how' | 'atOnce' | 'whole'>): boolean =>
+  end.how === 'drawn' || (end.how === 'cap' && (end.atOnce === true || end.whole === true));
+
+/**
  * Said once after an output's warm-up end when its cap came with scenes still to draw (render/WarmUp.tsx: its cap never
  * ends it unpainted, sc-warm): the rest drawn at once, then its frames once each, before the show. A line of its own,
  * so its end's words stay as they are read (warm-up.spec.ts, p-deck.ts); never "Warm-up:" or "Warm-up of".
