@@ -87,8 +87,9 @@ describe('the approved forty output transitions', () => {
       'letter-portal',
       'line-drawing',
       'whirlwind',
+      'curved-reveal',
     ]);
-    expect(new Set(TRANSITION_KINDS).size).toBe(72);
+    expect(new Set(TRANSITION_KINDS).size).toBe(73);
   });
 
   it.each(REVIEWED_PHASE2_IDS)('seeks %s without moving or clipping the picture channel', (kind) => {
