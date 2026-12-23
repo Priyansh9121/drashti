@@ -14,7 +14,6 @@ import {
   openSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -737,7 +736,7 @@ function writeJournal(file: string, journal: Journal | FromBefore): void {
   } finally {
     closeSync(fd);
   }
-  renameSync(partial, file);
+  renameThroughLock(partial, file);
   // The rename on the disk too (not on Windows, which cannot open a folder for it).
   if (process.platform !== 'win32')
     try {
@@ -829,18 +828,19 @@ function restoreMoves(p: Placement, j: Journal): Move[] {
       {
         // The media from before out, unless the backup's is in already (or there was none).
         run: () => {
-          if (existsSync(p.incomingMedia) && existsSync(p.mediaDir)) renameSync(p.mediaDir, keptMedia);
+          if (existsSync(p.incomingMedia) && existsSync(p.mediaDir)) renameThroughLock(p.mediaDir, keptMedia);
         },
         back: () => {
-          if (existsSync(keptMedia) && !existsSync(p.mediaDir)) renameSync(keptMedia, p.mediaDir);
+          if (existsSync(keptMedia) && !existsSync(p.mediaDir)) renameThroughLock(keptMedia, p.mediaDir);
         },
       },
       {
         run: () => {
-          if (existsSync(p.incomingMedia)) renameSync(p.incomingMedia, p.mediaDir);
+          if (existsSync(p.incomingMedia)) renameThroughLock(p.incomingMedia, p.mediaDir);
         },
         back: () => {
-          if (existsSync(p.mediaDir) && !existsSync(p.incomingMedia)) renameSync(p.mediaDir, p.incomingMedia);
+          if (existsSync(p.mediaDir) && !existsSync(p.incomingMedia))
+            renameThroughLock(p.mediaDir, p.incomingMedia);
         },
       },
     );
@@ -860,20 +860,22 @@ function restoreMoves(p: Placement, j: Journal): Move[] {
       // Move the old library's Trim records before the database swap. Even if the new library cannot
       // write its records at startup, a restart cannot read these cuts into it.
       run: () => {
-        if (existsSync(trimRecords)) renameSync(trimRecords, keptTrimRecords);
+        if (existsSync(trimRecords)) renameThroughLock(trimRecords, keptTrimRecords);
       },
       back: () => {
-        if (existsSync(keptTrimRecords) && !existsSync(trimRecords)) renameSync(keptTrimRecords, trimRecords);
+        if (existsSync(keptTrimRecords) && !existsSync(trimRecords))
+          renameThroughLock(keptTrimRecords, trimRecords);
       },
     },
     {
       run: () => {
         for (const name of upgradeCopies(p.userData))
-          renameSync(join(p.userData, name), join(p.keptIn, name));
+          renameThroughLock(join(p.userData, name), join(p.keptIn, name));
       },
       back: () => {
         for (const name of upgradeCopies(p.keptIn))
-          if (!existsSync(join(p.userData, name))) renameSync(join(p.keptIn, name), join(p.userData, name));
+          if (!existsSync(join(p.userData, name)))
+            renameThroughLock(join(p.keptIn, name), join(p.userData, name));
       },
     },
     {
@@ -906,7 +908,7 @@ function putInPlace(p: Placement, j: Journal, finish: boolean): RestoreOutcome {
   if (finish)
     try {
       for (const move of moves) move.run();
-      renameSync(p.incomingDb, p.current);
+      renameThroughLock(p.incomingDb, p.current);
       swapped = true;
     } catch (error) {
       failure = error;
@@ -952,7 +954,7 @@ function finished(p: Placement, j: Journal): RestoreOutcome {
   // it came from keeps them.
   if (j.trimRecords)
     try {
-      renameSync(p.incomingTrimRecords, join(p.userData, TRIM_RECORDS_FILE));
+      renameThroughLock(p.incomingTrimRecords, join(p.userData, TRIM_RECORDS_FILE));
     } catch {
       // As said above (or put in already, by the start that was stopped).
     }
@@ -963,7 +965,7 @@ function finished(p: Placement, j: Journal): RestoreOutcome {
   } catch {
     // The restore itself can have filled the drive: the journal, which says the same, takes the name.
     try {
-      renameSync(p.journal, fromBefore);
+      renameThroughLock(p.journal, fromBefore);
     } catch {
       // This start alone knows of it.
     }
@@ -1348,8 +1350,8 @@ function restBack(userData: string, kept: string, failedIn: string, out: readonl
   // Upgrade copies made while trying to open the restored library go with it; the old ones come back.
   for (const name of out)
     if (existsSync(join(userData, name)) && !existsSync(join(failedIn, name)))
-      renameSync(join(userData, name), join(failedIn, name));
-  for (const name of upgradeCopies(kept)) renameSync(join(kept, name), join(userData, name));
+      renameThroughLock(join(userData, name), join(failedIn, name));
+  for (const name of upgradeCopies(kept)) renameThroughLock(join(kept, name), join(userData, name));
   const keptNote = readNote(kept);
   if (existsSync(join(kept, MEDIA)) && (!keptNote?.originals || keptNote.media)) {
     const failedMedia = join(failedIn, MEDIA);
@@ -1374,7 +1376,7 @@ function restBack(userData: string, kept: string, failedIn: string, out: readonl
     `${note}.tmp`,
     noteText({ ...keptNote, media: keptNote.originals ? keptNote.media : existsSync(join(kept, MEDIA)) }),
   );
-  renameSync(`${note}.tmp`, note);
+  renameThroughLock(`${note}.tmp`, note);
 }
 
 export type RollBackOutcome =
