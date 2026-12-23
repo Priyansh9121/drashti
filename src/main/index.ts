@@ -175,6 +175,7 @@ import { musicPlaySchema } from '../shared/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
 import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
+import { UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
@@ -704,16 +705,26 @@ let automaticErrorRuntime: ErrorReportRuntime | null = null;
 // Whoever started Drashti (a terminal, a helper) may go first, and the log's lines written there then fail: uncaught, each
 // failure was a line of its own, without end, and Drashti never quit (alpha.31, 23 Dec: 10 MB of log a minute).
 for (const out of [process.stdout, process.stderr]) out.on('error', () => undefined);
-// The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them.
+/** The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them. */
+const uncaught = (line: string, what: string) =>
+  new UncaughtErrors((error, more) => {
+    log.error(more > 0 ? `${line} (and ${String(more)} more times since it was last said)` : line, error);
+    crashJournal.add(errorWords(what, error));
+    automaticErrorRuntime?.crash();
+  });
+const uncaughtErrors = uncaught(
+  'Uncaught exception in the main process',
+  'an error in the main process that nothing caught',
+);
+const unhandledRejections = uncaught(
+  'Unhandled promise rejection in the main process',
+  'a promise in the main process failed and nothing caught it',
+);
 process.on('uncaughtException', (error) => {
-  log.error('Uncaught exception in the main process', error);
-  crashJournal.add(errorWords('an error in the main process that nothing caught', error));
-  automaticErrorRuntime?.crash();
+  uncaughtErrors.came(error);
 });
 process.on('unhandledRejection', (reason) => {
-  log.error('Unhandled promise rejection in the main process', reason);
-  crashJournal.add(errorWords('a promise in the main process failed and nothing caught it', reason));
-  automaticErrorRuntime?.crash();
+  unhandledRejections.came(reason);
 });
 // What stops as Drashti quits, in one ordered list (lifecycle.ts, Session 23): run at will-quit, or
 // before an exit that skips it (app.exit).
