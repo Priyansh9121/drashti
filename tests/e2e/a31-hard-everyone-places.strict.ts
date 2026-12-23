@@ -76,6 +76,8 @@ test.beforeAll(async () => {
       DRASHTI_TEST_FAKE_DEVICES: '1',
       DRASHTI_TEST_NETWORK_LOCAL: '1',
       DRASHTI_DIAGNOSTICS: '1',
+      // As a new install starts. The tests' own start is calm: nothing moves there, asked for or not.
+      DRASHTI_TEST_MOTION_AT_START: 'lively',
     },
     undefined,
     {},
