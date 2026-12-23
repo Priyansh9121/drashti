@@ -31,6 +31,8 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       'a blur round a 11 px corner (C 0px 12px 14px -7px)',
       'a blur round a 10 px corner (C 0px 12px 14px -7px)',
       'a blur round a 9 px corner (C 0px 6px 8px -4px)',
+      // One pointed at stands higher; by itself, Oops and Next in s75, s76 and s79: 19 ms each time.
+      'a blur round a 11 px corner (C 0px 18px 20px -9px)',
       // The top bar's buttons, and the brand's tile beside them.
       'linear-gradient(C, C 55%)',
       'a blur round a 10 px corner (C 0px 8px 9px -5px)',

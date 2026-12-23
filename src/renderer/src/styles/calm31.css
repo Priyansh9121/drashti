@@ -25,8 +25,8 @@
 
     /* One line of metal, under the top bar; the others are the panels' own. */
     & :is([data-testid='layer-bar'], [data-testid='simple-buttons']) {
-      border-top: 1px solid var(--calm-line);
-      border-image: none;
+      border-top-width: 1px;
+      border-image: linear-gradient(var(--calm-line), var(--calm-line)) 1;
     }
     & [data-arrangement-slot='rail'] {
       background-image: none;
@@ -56,12 +56,9 @@
       pointer-events: none;
     }
 
-    /* 3. The live slide is a plate lifted off the ground, as every raised thing here: whiter on white, lighter on black. */
+    /* 3. The live slide's plate: whiter on white, lighter on black. Its mark is LIVE's red bar alone. */
     & [data-testid='slide-thumb'][aria-current='true'] {
       background-color: light-dark(var(--console-s1), var(--console-s2));
-      box-shadow:
-        inset 0 0 0 1px var(--calm-line),
-        0 8px 16px -10px var(--calm-cast);
     }
 
     /* 4. The slides' pictures lie on the ground, each with one fine edge. */

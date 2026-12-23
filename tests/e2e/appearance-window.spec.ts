@@ -131,7 +131,9 @@ test('Moving: On / Off says what the shown colour moves, or that it is still, an
   const moving = sheet(win).getByRole('switch', { name: 'Moving' });
   await expect(moving).toHaveAttribute('aria-checked', 'true');
   const words = sheet(win).getByTestId('appearance-moving-words');
-  await expect(words).toContainText(`${shown.name} moves: ${shown.moving?.words ?? 'nothing'}.`);
+  const says = (a: typeof shown) =>
+    a.moving ? `${a.name} moves: ${a.moving.words}.` : `${a.name} is still.`;
+  await expect(words).toContainText(says(shown));
   await moving.click();
   await expect(moving).toHaveAttribute('aria-checked', 'false');
   await expect(win.locator('html')).toHaveAttribute('data-moving', 'off');
@@ -149,7 +151,7 @@ test('Moving: On / Off says what the shown colour moves, or that it is still, an
   // A simple colour says it is still.
   for (const still of CATALOGUE.filter((a) => !a.moving)) {
     await sheet(win).locator(`[data-choice="${still.id}"]`).click();
-    await expect(words).toContainText(`${still.name} is still.`);
+    await expect(words).toContainText(says(still));
   }
   // However long its words are, the cards under them keep their place: moved, they were scrolled back under the pointer,
   // and any scroll ends the bar's sweep (D-02).
@@ -161,7 +163,7 @@ test('Moving: On / Off says what the shown colour moves, or that it is still, an
     )[0];
     if (!one) continue;
     await sheet(win).locator(`[data-choice="${one.id}"]`).click();
-    await expect(words).toContainText(one.name);
+    await expect(words).toContainText(says(one));
     places[one.name] = await cards.evaluate((el) => (el as HTMLElement).offsetTop);
   }
   expect(new Set(Object.values(places)).size, JSON.stringify(places)).toBe(1);

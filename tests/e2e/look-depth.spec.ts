@@ -37,6 +37,8 @@ const UNDER_LIVE = '[data-testid="column-right"] > .arrangement-side > [data-arr
 /** What a computer in dark or in light opens in: the owner's first dark and first light colour (23 Dec 2026). */
 const BLACK = DEFAULT_DARK;
 const WHITE = DEFAULT_LIGHT;
+/** Black, silver bar, gold: one of the shiny colours. */
+const SHINY = 's31';
 
 /**
  * The layer bar's top edge in Saral, the default Layout, since the alpha.28 UI pass: its warm lit line (--d-lit, P1's
@@ -246,17 +248,17 @@ const depthOf = (
   };
 };
 
-/** Whether Simple Mode's bar has the colour's own metal along its top (alpha.31, shine31.css), and how wide a line. */
-const barTrim = (win: Page, id: string) =>
-  win.getByTestId('simple-buttons').evaluate((bar, metal) => {
+/** Whether Simple Mode's bar has this line along its top, and how wide it is. */
+const barTrim = (win: Page, line: string) =>
+  win.getByTestId('simple-buttons').evaluate((bar, line) => {
     const probe = document.createElement('div');
-    probe.style.backgroundImage = `linear-gradient(90deg, ${metal})`;
+    probe.style.backgroundImage = line;
     document.body.append(probe);
     const wanted = getComputedStyle(probe).backgroundImage;
     probe.remove();
     const drawn = getComputedStyle(bar);
     return [wanted.includes('gradient(') && drawn.borderImageSource === wanted, drawn.borderTopWidth];
-  }, activePaint(id).ems);
+  }, line);
 
 /**
  * What would cost a computer without a graphics chip a new way of drawing (appearance-drawing.spec's rules): a blur
@@ -831,10 +833,11 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     right: black.right,
     splitter: black.splitter,
   });
-  expect(await barTrim(win, BLACK.id), 'Simple Mode: its bar under a line of the colour’s metal').toEqual([
-    true,
-    '2px',
-  ]);
+  // A black and white Ultra Pro Max keeps its metal for the top bar alone (calm31.css).
+  expect(
+    await barTrim(win, 'linear-gradient(var(--calm-line), var(--calm-line))'),
+    'Simple Mode: its bar under a fine line',
+  ).toEqual([true, '1px']);
   // The mode's own arrival over (a chosen row's shadow grows into its place).
   await settled(win);
   expect.soft(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
@@ -859,6 +862,18 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   });
   await chooseMenuItem(app, 'switch-mode');
   await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+  // A shiny colour has a line of its own metal there (shine31.css).
+  await chooseMenuItem(app, `appearance-${SHINY}`);
+  await win.getByRole('button', { name: 'Simple Mode' }).dblclick();
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  expect(
+    await barTrim(win, `linear-gradient(90deg, ${activePaint(SHINY).ems})`),
+    'Simple Mode: its bar under a line of the colour’s metal',
+  ).toEqual([true, '2px']);
+  await chooseMenuItem(app, 'switch-mode');
+  await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+  await chooseMenuItem(app, 'appearance-follow');
+  await expect(win.locator('html')).toHaveAttribute('data-appearance', BLACK.id);
 
   // Forced colours (a Windows contrast theme): the system's colours, and none of Depth's insets or rows. Depth's
   // own columns have no border now, so the inner viewport's 4 px margin is what says whether Depth applies.
