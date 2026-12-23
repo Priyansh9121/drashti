@@ -6744,6 +6744,7 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     track: (win) => appearance.track(win),
+    watchdog,
     // Picture in Picture's window opens on the kind last put in the box (pip/pip-places.ts), as its panel did.
     pipLast: () => pipPlaces.lastKind(),
   });
