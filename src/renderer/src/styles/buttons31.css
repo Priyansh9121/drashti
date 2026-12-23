@@ -48,6 +48,8 @@
        is drawn once, in 1. Up, it has a light along its top edge, shade at its foot and a long shadow. */
     & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
       --k3-words: var(--console-tx);
+      /* A second line on it is small, not paler: a paler one fell to 3:1 on the key's own light. */
+      --color-muted: var(--k3-words);
       --k3-down: 4px;
       --k3-face:
         radial-gradient(90% 116% at 50% -72%, var(--k3-gloss) 0 97%, transparent 100%),
@@ -96,16 +98,19 @@
       }
     }
 
-    /* A choice's key stands close to the next, as Help and the two sounds do to what is beside them: a lower foot. Its
-       second line is small, not paler: a paler one fell to 3:1 on the key's own light. */
+    /* A choice's key stands close to the next, as Help and the two sounds do to what is beside them: a lower foot. */
     & :where([data-key31]) {
       --k3-down: 2px;
       --k3-cast: transparent;
-      --color-muted: var(--k3-words);
       translate: none;
       & [data-chosen-mark] {
         color: inherit;
       }
+    }
+    /* In an open tool's heading they lie just over what comes next: on a lower foot, and a pixel up, to be seen whole. */
+    & .arrangement-tool-body [data-tool-strip] [data-variant='ghost'] {
+      --k3-down: 1px;
+      margin-block: -1px 1px;
     }
     /* Keys that lay joined in a tray stand on their own, a foot apart. */
     & [data-keys31] {

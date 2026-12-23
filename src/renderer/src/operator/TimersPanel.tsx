@@ -194,7 +194,7 @@ export function TimersPanel() {
       {...LIVE_SECTION}
       remember="timers"
       data-testid="timers"
-      bodyClassName="space-y-2 px-3 pb-3"
+      bodyClassName="space-y-2 px-3 pt-0.5 pb-3"
       actions={
         operateOnly ? undefined : (
           <>
