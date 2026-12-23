@@ -263,18 +263,19 @@ export async function walk(
 }
 
 /** The members of a composite its own arrows reach, from the one that has the keyboard. */
-export async function arrows(page: Page, root: string, max = 60): Promise<Set<number>> {
-  const reached = new Set<number>();
+export async function arrows(page: Page, root: string, max = 60): Promise<Map<number, string>> {
+  const reached = new Map<number, string>();
+  const called = (t: Thing) => `${t.role} ${t.testid} “${t.name}”`;
   const first = await focusNow(page, root);
   if (!first) return reached;
-  reached.add(first.id);
+  reached.set(first.id, called(first));
   for (const key of ['ArrowDown', 'ArrowRight']) {
     await focusOn(page, first.id);
     for (let i = 0; i < max; i++) {
       await page.keyboard.press(key);
       const now = await focusNow(page, root);
       if (!now || now.group !== first.group || reached.has(now.id)) break;
-      reached.add(now.id);
+      reached.set(now.id, called(now));
     }
   }
   return reached;
@@ -295,7 +296,7 @@ const light = (rgba: Uint8Array, at: number) =>
 export async function ringSeen(
   page: Page,
   thing: Thing,
-): Promise<{ share: number; best: number; changed: number } | null> {
+): Promise<{ share: number; best: number; changed: number; picture: Buffer } | null> {
   if (!(await focusOn(page, thing.id))) return null;
   const frames = () =>
     page.evaluate(
@@ -323,8 +324,32 @@ export async function ringSeen(
   const height = Math.min(box.vh, Math.ceil(box.y + box.h + 6)) - y;
   if (width < 4 || height < 4) return null;
   const clip = { x, y, width, height };
-  const on = decodePng(await page.screenshot({ clip, caret: 'hide' }));
+  const picture = await page.screenshot({ clip, caret: 'hide' });
+  const on = decodePng(picture);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await frames();
+  // A dialog keeps the keyboard: let go of, it may come back to this same thing. Then it goes to another one there.
+  await page.evaluate(
+    ({ id, clip }) => {
+      const el = (globalThis as KitWindow).a31Kit?.of(id);
+      const now = document.activeElement;
+      if (!el || !now || now === document.body || (now !== el && !el.contains(now))) return;
+      for (const other of (
+        now.closest('[role="dialog"], [role="menu"]') ?? document.body
+      ).querySelectorAll<HTMLElement>('button:enabled, input:enabled, [tabindex]')) {
+        const r = other.getBoundingClientRect();
+        const apart =
+          r.right < clip.x - 8 ||
+          r.left > clip.x + clip.width + 8 ||
+          r.bottom < clip.y - 8 ||
+          r.top > clip.y + clip.height + 8;
+        if (!apart || r.width === 0) continue;
+        other.focus({ preventScroll: true });
+        if (document.activeElement === other) return;
+      }
+    },
+    { id: thing.id, clip },
+  );
   await frames();
   const off = decodePng(await page.screenshot({ clip, caret: 'hide' }));
   await focusOn(page, thing.id);
@@ -349,6 +374,7 @@ export async function ringSeen(
     share: strong / (scale * scale) / round,
     best: ratios[Math.floor(ratios.length * 0.9)] ?? 1,
     changed: ratios.length,
+    picture,
   };
 }
 

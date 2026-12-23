@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   closeSync,
   createWriteStream,
   existsSync,
@@ -8,6 +9,7 @@ import {
   openSync,
   readFileSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
   writeSync,
@@ -105,6 +107,8 @@ function service(
     node?: boolean;
     packaged?: boolean;
     fetch?: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+    /** A Mac (signed: its installer takes an update at once). */
+    mac?: boolean;
     /** Another installer than the stand-in (D5: Windows' own, with a stand-in only for the run). */
     installer?: Installer;
   } = {},
@@ -127,7 +131,7 @@ function service(
   const make = () =>
     new UpdateService({
       current: extra.current ?? '1.0.0',
-      platform: 'win32',
+      platform: extra.mac ? 'darwin' : 'win32',
       arch: 'x64',
       base,
       dir,
@@ -210,6 +214,81 @@ describe('updates', () => {
     });
     u.quit();
     expect(t.installed).toHaveLength(1);
+  });
+
+  it('keep the say-so before the installer has the update, and until it is done with it (alpha.31)', async () => {
+    const body = Buffer.alloc(300_000, 7);
+    const name = 'Drashti-1.0.1-setup-x64.exe';
+    const r = await releases({ [name]: body }, (base) => {
+      const m = manifestFor(base, '1.0.1', name, body);
+      return { ...m, files: [...m.files, { ...m.files[0], platform: 'darwin', kind: 'zip' }] };
+    });
+    for (const mac of [false, true]) {
+      const did: string[] = [];
+      let takes = true;
+      const t = service(r.base, {
+        mac,
+        installer: {
+          mode: 'at-quit',
+          prepare: () => {
+            did.push(`prepare, ${kept() ? 'kept' : 'not kept'}`);
+            return Promise.resolve(takes ? { ok: true } : { ok: false, message: 'Placeholder refusal' });
+          },
+          atQuit: () => {
+            did.push(`install, ${kept() ? 'kept' : 'not kept'}`);
+            return { ok: true };
+          },
+        },
+      });
+      const note = join(t.dir, 'pending.json');
+      const kept = () => existsSync(note) && statSync(note).isFile();
+      const u = t.make();
+      await u.check();
+      u.download();
+      await until(() => u.view().phase === 'ready');
+      // A full disk: the installer never sees it (a Mac would install it all the same).
+      mkdirSync(note);
+      await u.setInstallOnQuit(true);
+      expect(did, 'handed over, though it was never kept').toEqual([]);
+      rmSync(note, { recursive: true });
+      // Refused: nothing is left that would install it after a restart.
+      takes = false;
+      await u.setInstallOnQuit(true);
+      expect(u.view()).toMatchObject({ installOnQuit: false, message: 'Placeholder refusal' });
+      expect(kept()).toBe(false);
+      takes = true;
+      await u.setInstallOnQuit(true);
+      expect(u.view()).toMatchObject({ installOnQuit: true, message: null });
+      expect(did).toEqual(['prepare, kept', 'prepare, kept']);
+      // Not after all: Windows leaves it; a Mac that has it cannot, and says so.
+      await u.setInstallOnQuit(false);
+      expect(u.view().installOnQuit).toBe(mac);
+      expect(kept()).toBe(mac);
+      if (mac) expect(u.view().message).toContain('can no longer be stopped');
+      else await u.setInstallOnQuit(true);
+      u.quit();
+      expect(did.at(-1), 'a quit cut off in the middle would lose it').toBe('install, kept');
+      expect(kept()).toBe(false);
+    }
+  });
+
+  it('a second say-so that cannot be saved takes the first with it, as its switch shows (alpha.31)', async () => {
+    const body = Buffer.alloc(300_000, 7);
+    const r = await releases({ 'Drashti-1.0.1-setup-x64.exe': body }, (base) =>
+      manifestFor(base, '1.0.1', 'Drashti-1.0.1-setup-x64.exe', body),
+    );
+    const t = service(r.base);
+    const u = t.make();
+    await u.check();
+    u.download();
+    await until(() => u.view().phase === 'ready');
+    await u.setInstallOnQuit(true);
+    chmodSync(join(t.dir, 'pending.json'), 0o444);
+    await u.setInstallOnQuit(true);
+    expect(u.view()).toMatchObject({ installOnQuit: false });
+    expect(existsSync(join(t.dir, 'pending.json')), 'the note of before stays').toBe(false);
+    u.quit();
+    expect(t.installed).toEqual([]);
   });
 
   it('carry a stopped download on only into the same version, as the release names never change', async () => {
