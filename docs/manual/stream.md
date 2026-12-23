@@ -52,7 +52,7 @@ When the stream starts following a show already running, the current picture is 
 
 **What it is.** A recording of the sabha on this computer: **Record sound** (the sound input alone) or **Record video** (the stream's picture with its sound). It works off air or on air.
 
-**When you would use it.** To keep the sabha, or the speaker's words for captions.
+**When you would use it.** To keep the sabha, or the speaker's words.
 
 **How:**
 

@@ -8,52 +8,8 @@ import type { OperatorMode } from '../shared/mode';
 import type { ScreenSwitch, ScreenSwitches } from '../shared/screen-switches';
 import { SETUP_TOOLS, TOOLS_MENU, type ToolsMenuItem } from '../shared/setup-tools';
 import { type LogPeriod, periodChoices } from '../shared/log-period';
-import { CAPTION_TARGET_NAMES, CAPTION_TARGETS, type CaptionTarget } from '../shared/caption-translation';
-import type { SpeechLanguage } from '../shared/speech';
 import { familyOf, FOLLOW, type Appearance } from '../shared/appearance/appearances';
 import { inWindowOrder } from '../shared/appearance/window-order';
-
-/** File › Speaker’s Language's choices (alpha.22), in the Live captions dialog's order. */
-const SPEAKER_LANGUAGES: readonly { id: SpeechLanguage | 'auto'; label: string }[] = [
-  { id: 'auto', label: 'As Heard (Gujarati, Hindi, Sanskrit or English)' },
-  { id: 'gu', label: 'Gujarati' },
-  { id: 'hi', label: 'Hindi' },
-  { id: 'sa', label: 'Sanskrit' },
-  { id: 'en', label: 'English' },
-];
-
-const speakerLanguageItem = (s: NonNullable<MenuActions['speakerLanguage']>): MenuItemConstructorOptions => ({
-  id: 'speaker-language',
-  label: 'Speaker’s Language',
-  submenu: SPEAKER_LANGUAGES.map(({ id, label }): MenuItemConstructorOptions => ({
-    id: `speaker-language-${id}`,
-    label,
-    type: 'radio',
-    checked: s.language === id,
-    click: () => {
-      s.choose(id);
-    },
-  })),
-});
-
-/**
- * File › Caption Language (alpha.24, QA24-CAPLANG-2): "Captions in", in the Live captions dialog's order; a
- * translation can be chosen only where it is offered on this computer (2f).
- */
-const captionLanguageItem = (c: NonNullable<MenuActions['captionLanguage']>): MenuItemConstructorOptions => ({
-  id: 'caption-language',
-  label: 'Caption Language',
-  submenu: CAPTION_TARGETS.map((id): MenuItemConstructorOptions => ({
-    id: `caption-language-${id}`,
-    label: CAPTION_TARGET_NAMES[id],
-    type: 'radio',
-    checked: c.target === id,
-    enabled: id === 'same' || c.offered,
-    click: () => {
-      c.choose(id);
-    },
-  })),
-});
 
 /** The main process's priority on Windows (Session 16): ticked is above normal, the default. */
 export interface PriorityItem {
@@ -140,31 +96,6 @@ export interface MenuActions {
   dropFolder: () => void;
   /** File › Opening… (Session 55): the photos and lines Drashti opens with, and whether it does. */
   opening: () => void;
-  /** File > Live Captions… (Session 55, Part 10; Pro Mode): left out where there is no such choice. */
-  liveCaptions?: () => void;
-  /**
-   * File › Speaker’s Language (alpha.22, Pro Mode): the language live captions listen for, as heard or one
-   * language, ticked as it is, chosen as the speakers change. Left out (or null) where there are no live captions.
-   */
-  speakerLanguage?: {
-    language: SpeechLanguage | 'auto';
-    choose: (language: SpeechLanguage | 'auto') => void;
-  } | null;
-  /**
-   * File › Caption Language (alpha.24, QA24-CAPLANG-2, Pro Mode): "Captions in", the language the audience screens
-   * and the stream show captions in (the speaker's own, or a translation), ticked as it is; a translation choice is
-   * disabled while it cannot translate here (`offered`). Left out (or null) where there are no live captions.
-   */
-  captionLanguage?: {
-    target: CaptionTarget;
-    offered: boolean;
-    choose: (target: CaptionTarget) => void;
-  } | null;
-  /**
-   * Help › Caption and Translation Models… (alpha.22, cap-pack; Pro Mode only): the offline model packs on this
-   * computer. Left out where there is no such choice.
-   */
-  modelPacks?: () => void;
   /** Help > Check for Updates… (Session 14, Pro Mode only). */
   checkForUpdates: () => void;
   /** Help > Keyboard Shortcuts… (Session 25, Pro Mode only): the keys sheet. */
@@ -352,11 +283,6 @@ export function installMenu(actions: MenuActions): void {
               { id: 'scheduled-backups', label: 'Scheduled Backups…', click: actions.scheduledBackups },
               { type: 'separator' },
               { id: 'drop-folder', label: 'Drop Folder…', click: actions.dropFolder },
-              ...(actions.liveCaptions
-                ? [{ id: 'live-captions', label: 'Live Captions…', click: actions.liveCaptions }]
-                : []),
-              ...(actions.speakerLanguage ? [speakerLanguageItem(actions.speakerLanguage)] : []),
-              ...(actions.captionLanguage ? [captionLanguageItem(actions.captionLanguage)] : []),
               ...(actions.deckAnimations
                 ? [
                     {
@@ -590,16 +516,6 @@ export function installMenu(actions: MenuActions): void {
         ? []
         : [
             { type: 'separator' } as MenuItemConstructorOptions,
-            // The offline caption and translation models (alpha.22): an admin's, beside the updates.
-            ...(actions.modelPacks
-              ? [
-                  {
-                    id: 'model-packs',
-                    label: 'Caption and Translation Models…',
-                    click: actions.modelPacks,
-                  } as MenuItemConstructorOptions,
-                ]
-              : []),
             { id: 'check-for-updates', label: 'Check for Updates…', click: actions.checkForUpdates },
           ]),
       // About Drashti (alpha.28, ui29 P13): last, after a line, in both modes.
