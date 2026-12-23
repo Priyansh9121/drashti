@@ -1,11 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineMessage } from '../../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, initialEngineState, type EngineState } from '../../../shared/engine/state';
 import type { StreamStatus } from '../../../shared/stream';
+import { followShow31, showAsked31 } from '../motion/show-asked31';
 import { useStream } from '../stream/stream-store';
 import { noteCover31 } from './cover-took31';
 import { useEngine } from './engine-store';
-import { showOn31, showUp31, whenShowOn31 } from './show-on31';
+import { showOn31, tellShowOn31 } from './show-on31';
+import { showUp31 } from './show-up31';
 import { somethingLive } from './something-live';
 
 /*
@@ -128,7 +132,13 @@ describe('the show is on', () => {
 
   it('says so at once, whatever brings it on, and no more once let go (words that unfold end by it)', () => {
     const told = vi.fn();
-    const leave = whenShowOn31(told);
+    // Followed before the window has said how to ask, as a movement set up first is: it hears all the same.
+    const leave = followShow31(() => {
+      if (showAsked31()) told();
+    });
+    expect(showAsked31(), 'never said how to ask').toBe(true);
+    tellShowOn31();
+    expect(showAsked31()).toBe(false);
     useEngine.setState({ state: state({ wallpaper: true }) });
     stream('off', 'off');
     expect(told).not.toHaveBeenCalled();
@@ -146,5 +156,23 @@ describe('the show is on', () => {
   it('until the show is known', () => {
     useEngine.setState({ state: null });
     expect(showOn31()).toBe(true);
+  });
+});
+
+describe('each window that has the engine and small movements says how to ask for the show, before they are set up', () => {
+  it.each([
+    ['operator/main.tsx', 'tellShowOn31();'],
+    ['lower-thirds/studio/main.tsx', 'tellShowUp31();'],
+    ['tools/main.tsx', 'tellShowUp31();'],
+    ['pip/main.tsx', 'tellShowUp31();'],
+    ['editor/window/main.tsx', 'tellShowUp31();'],
+  ])('%s', (entry, says) => {
+    const text = readFileSync(join(__dirname, '..', entry), 'utf8');
+    const at = text.indexOf(`\n${says}\n`);
+    expect(at).toBeGreaterThan(0);
+    for (const later of ['\ninstallCardTilt31(', '\ncreateRoot(']) {
+      const it = text.indexOf(later);
+      if (it >= 0) expect(at, later).toBeLessThan(it);
+    }
   });
 });

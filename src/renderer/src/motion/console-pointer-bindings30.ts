@@ -8,8 +8,8 @@ import {
   POINTER_CARD31,
   type Edges31,
 } from './console-pointer-drag30';
+import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
-import { useEngine } from '../engine/engine-store';
 import './console-pointer30.css';
 
 /** Explicitly private, positively gated, and never a screen-changing target. */
@@ -395,7 +395,7 @@ export function installConsolePointer30(doc: Document): () => void {
     ],
   });
   // Something went up while it was drawn aside or lit (a clicker, a phone): it is as it was.
-  const stopShow = useEngine.subscribe(() => {
+  const stopShow = followShow31(() => {
     if ((held || edge) && !flourish31()) release();
   });
   // Scrolled, or a window made larger: what was read stands somewhere else.
