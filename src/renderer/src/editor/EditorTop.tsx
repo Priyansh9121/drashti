@@ -6,7 +6,6 @@ import {
   Download,
   LayoutTemplate,
   ListPlus,
-  Monitor,
   Palette,
   Redo2,
   SlidersHorizontal,
@@ -53,7 +52,6 @@ export function EditorTop({
   blocked,
   dropped,
   onSave,
-  onShow,
   onGroup,
 }: {
   ref: Ref<HTMLElement>;
@@ -69,8 +67,6 @@ export function EditorTop({
   /** Where the tools fold in a short window: whether they are down over the slide. */
   dropped?: boolean;
   onSave: () => void;
-  /** This slide is in the hall now: saved, so shown there, and still open here. */
-  onShow?: () => void;
   onGroup: () => void;
 }) {
   const ready = useEditor((s) => s.doc !== null);
@@ -183,18 +179,6 @@ export function EditorTop({
       >
         <span className={more ? WORDS_WHEN_ROOM : undefined}>All tools</span>
       </Button>
-      {dirty && onShow && (
-        <Button
-          size="sm"
-          icon={Monitor}
-          disabled={saving || blocked}
-          data-testid="show-now"
-          title="Save it, so the screens show it now, and stay here"
-          onClick={onShow}
-        >
-          Show it now
-        </Button>
-      )}
       {dirty && (
         <Button
           size="sm"
