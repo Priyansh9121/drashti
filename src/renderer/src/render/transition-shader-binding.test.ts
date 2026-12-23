@@ -378,7 +378,7 @@ describe('production native-part shader binding', () => {
   });
 });
 
-it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing'] as const)(
+it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind'] as const)(
   'lets %s own captured content for its full clock, restoring DOM at settlement',
   async (shader) => {
     const x = fixture({ kind: shader, shader });

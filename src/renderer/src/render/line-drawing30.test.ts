@@ -63,7 +63,7 @@ it('draws the outline before native words fill, and leaves only exact incoming c
   expect(transitionPhase2Frame('line-drawing', 1, size, 1800)?.pictures).toEqual({ in: 1, out: 0 });
 });
 it('adds the1800ms owner selection and preserves all Fade comfort paths', () => {
-  expect(PHASE2_TRANSITIONS.at(-1)).toMatchObject({
+  expect(PHASE2_TRANSITIONS[43]).toMatchObject({
     kind: 'line-drawing',
     durationMs: 1800,
     family: 'Big moments',

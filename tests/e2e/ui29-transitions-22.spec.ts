@@ -450,21 +450,22 @@ async function expectSettled(page: Page, logo: string, label: string) {
   return expectClear(page, 'settled', logo, label);
 }
 
-// Keep the original22 and all four additions as required proofs, independently runnable while repairing their renderers.
+// Keep the original22 and all five additions as required proofs, independently runnable while repairing their renderers.
 for (const proof of [
   { name: '22 original non-rework transitions', rows: NEW22.filter((item) => !('nativeEffect' in item)) },
-  { name: 'four native big moments', rows: NEW22.filter((item) => 'nativeEffect' in item) },
+  { name: 'five native big moments', rows: NEW22.filter((item) => 'nativeEffect' in item) },
 ])
   test(`the ${proof.name} play frame by frame on audience and program and end clear`, async ({
     browserName: _browserName,
   }, info) => {
     test.setTimeout(420_000);
-    expect(NEW22).toHaveLength(26);
+    expect(NEW22).toHaveLength(27);
     expect(NEW22.filter((item) => 'nativeEffect' in item).map((item) => item.kind)).toEqual([
       'gold-dust',
       'photo-tunnel',
       'letter-portal',
       'line-drawing',
+      'whirlwind',
     ]);
     expect(GL).toHaveLength(7);
     const data = info.outputPath('retained-user-data');
@@ -908,7 +909,7 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
   }
 });
 
-test('without a graphics chip the 7 GL and 4 native transitions take the Fade and the 15 others still play', async ({
+test('without a graphics chip the 7 GL and 5 native transitions take the Fade and the 15 others still play', async ({
   browserName: _browserName,
 }, info) => {
   test.setTimeout(300_000);

@@ -4,6 +4,7 @@ import { createLineDrawingBackend30 } from './line-drawing30';
 import { createLetterPortalBackend30 } from './letter-portal30';
 import { createPhotoTunnelBackend30 } from './photo-tunnel30';
 import { createGoldDustBackend30 } from './gold-dust30';
+import { createWhirlwindBackend31 } from './whirlwind31';
 import type { Size } from '../../../shared/scaling';
 import type {
   Phase2TransitionKind,
@@ -111,7 +112,8 @@ export function bindTransitionShader(
       options.shader !== 'gold-dust' &&
       options.shader !== 'letter-portal' &&
       options.shader !== 'photo-tunnel' &&
-      options.shader !== 'line-drawing'
+      options.shader !== 'line-drawing' &&
+      options.shader !== 'whirlwind'
     )
       return;
     const p = Math.min(1, Math.max(0, last?.progress ?? 0));
@@ -291,7 +293,9 @@ export function bindTransitionShader(
               ? createLetterPortalBackend30
               : options.shader === 'line-drawing'
                 ? createLineDrawingBackend30
-                : createGoldDustBackend30
+                : options.shader === 'whirlwind'
+                  ? createWhirlwindBackend31
+                  : createGoldDustBackend30
           : threeBackendsNow()?.createOutputEffectBackend);
       if (!make) return 'pending';
       session ??= createOutputEffectSession(
@@ -357,7 +361,8 @@ export function bindTransitionShader(
         options.shader === 'gold-dust' ||
         options.shader === 'letter-portal' ||
         options.shader === 'photo-tunnel' ||
-        options.shader === 'line-drawing'
+        options.shader === 'line-drawing' ||
+        options.shader === 'whirlwind'
       )
         for (const root of roots()) root.style.opacity = '0';
       return 'painted';
