@@ -198,15 +198,10 @@ describe('a press outside the picker’s box', () => {
     ).toBe(false);
   });
 
-  it('leaves it open on the dim around a question of its own: a double click’s second press lands there', () => {
-    const dim = element({ '[data-dim31]': true });
-    expect(
-      pickerKeeps(
-        dim,
-        holder(() => false),
-        null,
-      ),
-    ).toBe(true);
+  it('leaves it open wherever the press lands while its question or editor stands over it, and shuts it there else', () => {
+    const picker = holder(() => false);
+    expect(pickerKeeps(element(), picker, null, true)).toBe(true);
+    expect(pickerKeeps(element(), picker, null, false)).toBe(false);
   });
 
   it('leaves it open, as before, inside it, on its ▾, and in a menu or dialog over it', () => {

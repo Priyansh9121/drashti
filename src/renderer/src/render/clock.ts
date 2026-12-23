@@ -46,6 +46,16 @@ let seenSet: number | null = null;
 const CLOCK_SET_MS = 1000;
 /** With no word from the engine for this long it is followed all the same (ms); a node asks Main every 5 s. */
 const WORD_WITHIN_MS = 8000;
+/**
+ * On Windows each program's Date.now() goes on by the processor's ticks and looks at the computer's clock once a minute
+ * (Chromium's time_win.cc, V8's time.cc): Main's word, or a node's, may come up to a minute before this page's clock
+ * shows it was set, or up to a minute after; and a node then asks Main first.
+ */
+const SHOWN_LATE =
+  (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent?.includes('Windows') ?? false;
+const LATE_WORD_WITHIN_MS = 70_000;
+/** What Main, or the node, has said this computer's clock was set by and this page's own does not show yet (ms): not taken off until it does. */
+let unshown = 0;
 
 /**
  * This computer's clock, as far as the show is drawn by it. Set to another time while the show runs (alpha.31), it goes
@@ -57,9 +67,15 @@ function computerNow(): number {
   // eslint-disable-next-line no-restricted-properties -- the page's own clock carries this computer's on while it waits
   const page = performance.now();
   if (waits && Math.abs(is - apart) >= CLOCK_SET_MS) {
-    seenSet ??= page;
-    if (page - seenSet < WORD_WITHIN_MS) return Math.round(page + apart);
-    queueMicrotask(tellListeners);
+    // What Main has said already is no news: taken off from here on, and nothing moves.
+    if (Math.abs(is - apart - unshown) >= CLOCK_SET_MS) {
+      seenSet ??= page;
+      const within = SHOWN_LATE ? LATE_WORD_WITHIN_MS : WORD_WITHIN_MS;
+      if (page - seenSet < within) return Math.round(page + apart);
+      queueMicrotask(tellListeners);
+    }
+    offset -= unshown;
+    unshown = 0;
   }
   apart = is;
   seenSet = null;
@@ -107,12 +123,32 @@ function takeComputersClock(): void {
   seenSet = null;
 }
 
-/** How far the show's time is from this computer's clock, as learned from Main (a phone, a node). */
-export function setClockOffset(ms: number): void {
+/**
+ * What this computer's clock is said to have been set by, if this page's own does not show it yet; else 0. Told by how
+ * far this page's is from the one it was said by (`off`), which nothing else puts as far apart.
+ */
+function notShown(said: number, off: number): number {
+  const shows = Math.abs(apartNow() - apart) >= CLOCK_SET_MS;
+  const late = SHOWN_LATE && !shows && Math.abs(off + said) < Math.abs(off);
+  return late && Math.abs(said) >= CLOCK_SET_MS ? said : 0;
+}
+
+/**
+ * How far the show's time is from this computer's clock, as learned from Main (a phone, a node). `at`: the time by the
+ * node's own program as it said so to its window.
+ */
+export function setClockOffset(ms: number, at?: number): void {
+  const is = Number.isFinite(ms) ? ms : 0;
+  const set = apartNow() - apart;
+  if (learned && is === offset - unshown && Math.abs(set) < CLOCK_SET_MS) return;
   changeClock(() => {
+    // eslint-disable-next-line no-restricted-properties -- told from the time the node wrote, never drawn
+    const off = at === undefined ? 0 : Date.now() - at;
+    unshown = learned ? notShown(offset - is, off) : 0;
     learned = true;
-    offset = Number.isFinite(ms) ? ms : 0;
-    takeComputersClock();
+    offset = is + unshown;
+    // This page saw the clock set and the node has not yet: it waits on for its word.
+    if (Math.abs(off) <= Math.abs(off - set)) takeComputersClock();
   });
   tellListeners();
 }
@@ -126,8 +162,12 @@ export function hearClock(sentAt: number, clockSet: number): boolean {
   let redraw = clockSet !== wallAhead();
   changeClock(() => {
     setWallAhead(clockSet);
-    if (!learned) offset = -clockSet;
     const set = apartNow() - apart;
+    if (!learned) {
+      // eslint-disable-next-line no-restricted-properties -- told from the time the engine wrote, never drawn
+      unshown = notShown(clockSet + offset, Date.now() - sentAt);
+      offset = unshown - clockSet;
+    }
     if (Math.abs(set) < CLOCK_SET_MS) return;
     // This computer's clock was set, or it slept: followed as soon as the engine has seen it too.
     // eslint-disable-next-line no-restricted-properties -- told from the time the engine wrote, never drawn
