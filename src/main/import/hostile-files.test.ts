@@ -19,6 +19,7 @@ import { openDatabase } from '../db/database';
 import { ImportRepo } from '../db/imports';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 import { MediaStore } from './media-store';
+import { checkDeck } from './deck-converters';
 import { runImport } from './pipeline';
 import { makeTestDocx } from './testing/make-docx';
 import { makeZip } from './testing/zip-writer';
@@ -141,6 +142,17 @@ describe('a stick pulled out, or files gone while they are read', () => {
     expect(items[0]?.outcome).toBe('failed');
     expectPlain(items);
   });
+
+  it.each(['pptx', 'ppt', 'key'] as const)(
+    'a .%s gone as its slides are read is not called damaged',
+    async (kind) => {
+      const check = await checkDeck(kind, join(dir, `gone.${kind}`));
+      expect(check).toEqual({
+        ok: false,
+        message: 'It is no longer there (was a drive taken out?): check the drive, then try again.',
+      });
+    },
+  );
 
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
     'a folder or a file Drashti may not open is said, never passed over in silence',
@@ -307,6 +319,47 @@ describe('bundles made badly, or to do harm', () => {
     );
     expect(run.status).toBe('cancelled');
     expect(items).toEqual([]);
+  });
+});
+
+describe('a file under another kind’s name', () => {
+  it('a picture named as a song is refused, never made into slides of signs', async () => {
+    const w = world();
+    const { items } = await w.bring([
+      w.put('picture.txt', PNG),
+      w.put('filled.txt', Buffer.concat([Buffer.from(SONG), Buffer.alloc(5000)])),
+      // Words as Windows’ Notepad saves them as “Unicode”: whole words, though every other byte is nothing.
+      w.put('notepad.txt', Buffer.from(`\uFEFF${SONG}`, 'utf16le')),
+      w.put('no mark.txt', Buffer.from(SONG, 'utf16le')),
+    ]);
+    expect(Object.fromEntries(items.map((i) => [i.name, i.outcome]))).toMatchObject({
+      'picture.txt': 'failed',
+      'filled.txt': 'failed',
+      notepad: 'imported',
+      'no mark': 'imported',
+    });
+    expectPlain(items);
+  });
+
+  it('a deck with a broken slide says so without the reader’s own words', async () => {
+    const w = world();
+    const { items } = await w.bring([
+      w.put('talk.pptx', makeZip([{ name: 'ppt/presentation.xml', data: '<p:presentation x=1>' }])),
+    ]);
+    expect(items[0]?.outcome).toBe('failed');
+    expectPlain(items);
+  });
+
+  it('a list of sounds, and captions alone, say how they come in', async () => {
+    const w = world();
+    const { items } = await w.bring(
+      ['list.m3u', 'list.m3u8', 'words.srt', 'words.vtt'].map((name) => w.put(name, 'Placeholder')),
+    );
+    const how = Object.fromEntries(items.map((i) => [i.name, i.message]));
+    expect(how['list.m3u']).toContain('in Audio, choose + › Import');
+    expect(how['list.m3u8']).toBe(how['list.m3u']);
+    expect(how['words.srt']).toContain('give both the same name');
+    expect(how['words.vtt']).toBe(how['words.srt']);
   });
 });
 

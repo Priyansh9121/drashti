@@ -45,6 +45,10 @@ describe('scanPaths', () => {
       'a/.DS_Store': 'x',
       'Thumbs.db': 'x',
       'desktop.ini': 'x',
+      // A stick's own, and what PowerPoint leaves beside a talk that was open as the stick was pulled out (alpha.31).
+      'autorun.inf': 'x',
+      '~$talk.pptx': 'x',
+      '$RECYCLE.BIN/$R1.pptx': 'x',
       ...(process.platform === 'win32' ? {} : { 'Icon\r': 'x' }),
       '__MACOSX/a/Song 1.txt': 'x',
       'notes.docx': 'x',
