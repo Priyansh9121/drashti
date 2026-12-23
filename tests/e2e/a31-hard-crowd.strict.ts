@@ -1369,6 +1369,11 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       );
     };
 
+    /** Whether a row's middle is seen where it stands. */
+    const seen = (row: Element) => {
+      const { x, y, width, height } = row.getBoundingClientRect();
+      return row.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    };
     await win.evaluate(() => {
       const { crowd } = globalThis as CrowdGlobals;
       crowd.looks = [];
@@ -1395,6 +1400,32 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
     } catch {
       wrong.push('a hand resting on the list: LIVE never came into view');
     }
+
+    // A slide in sight pressed, the list then rolled on to look at the next songs, the hand at rest there: it stays there.
+    await words1(0);
+    await comes(words.ids[0], 'the first words again');
+    const pressed = thumb(words.item, 2);
+    await pressed.evaluate((el) => {
+      el.scrollIntoView({ block: 'center' });
+    });
+    await pressed.click();
+    await comes(words.ids[2], 'a slide in sight pressed');
+    await win.mouse.wheel(0, 1400);
+    await expect(pressed, 'the list rolled on, LIVE out of sight').not.toBeInViewport();
+    let ahead = NaN;
+    await expect
+      .poll(async () => {
+        const was = ahead;
+        ahead = await thumb(last.id, 0).evaluate((el) => el.getBoundingClientRect().top);
+        return ahead === was;
+      })
+      .toBe(true);
+    await letTimePass(win, 2000, 'the hand rests on the next songs');
+    const after = await thumb(last.id, 0).evaluate((el) => el.getBoundingClientRect().top);
+    if (Math.abs(after - ahead) > 1 || (await pressed.evaluate(seen)))
+      wrong.push(
+        'a slide pressed, then the list rolled on and the hand at rest: the list went back by itself',
+      );
 
     // The mouse rests on the list, far from LIVE, and Next is pressed on the keyboard, four times quickly: LIVE is in view
     // in the first frame that marks it, each time.
