@@ -146,6 +146,8 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
     <div
       data-testid="screens-said"
       data-kind={said.kind}
+      // The hall shows the desktop, not the show: no message ever covers it (operator/notice-place.ts).
+      data-hall31={said.kind === 'mirroring' ? '' : undefined}
       data-notice-card=""
       className={cx(
         // Since alpha.28.1 a card with the notices (operator/StatusBar.tsx's NoticeArea), 4 px above it as theirs.
@@ -202,7 +204,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           </Button>
         </Tooltip>
       )}
-      {/* 24 × 24 (WCAG 2.5.8), as the notices' own. */}
+      {/* 24 × 24 (WCAG 2.5.8), as the notices' own; the 4 px beside it are its press area's (ui/hit-areas30.css). */}
       <Tooltip content={tips.dismiss} describes={false}>
         <button
           type="button"
@@ -210,7 +212,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           onClick={() => {
             close(said.id);
           }}
-          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-black/20"
+          className="mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-black/20"
         >
           <X size={13} aria-hidden="true" />
         </button>

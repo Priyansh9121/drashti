@@ -1,5 +1,6 @@
 import { end31, layer31, play31 } from './answers31';
 import { CONSOLE_LINEAR30, CONSOLE_MOTION30 } from './console-motion30';
+import { share31 } from './cut31';
 import './edge-light31.css';
 
 /*
@@ -71,12 +72,10 @@ export const lightFrames31 = (way: readonly Corner31[], disc: number, out = 0): 
   way.map(({ x, y, at }) => ({ offset: at, transform: discAt31(x + out, y + out, disc) }));
 /** The edge as far as the light has come: a cut from the middle that opens like a clock's hand going round. */
 export function drawnFrames31(way: readonly Corner31[], width: number, height: number): Keyframe[] {
-  const px = (n: number) => `${String(Math.round(n * 10) / 10)}px`;
-  const middle = `${px(width / 2)} ${px(height / 2)}`;
+  const point = (x: number, y: number) => `${share31(x, width)} ${share31(y, height)}`;
+  const middle = point(width / 2, height / 2);
   return way.map(({ at }, i) => {
-    const seen = way
-      .map((_, j) => way[Math.min(i, j)])
-      .map((stop) => (stop ? `${px(stop.x)} ${px(stop.y)}` : ''));
+    const seen = way.map((_, j) => way[Math.min(i, j)]).map((stop) => (stop ? point(stop.x, stop.y) : ''));
     return { offset: at, clipPath: `polygon(${[middle, ...seen].join(', ')})` };
   });
 }

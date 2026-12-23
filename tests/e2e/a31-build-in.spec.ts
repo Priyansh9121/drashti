@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { letGo, openingHeld, usedOnce } from './a31-build-in';
+import { letGo, openingHeld, simpleUsedOnce, usedOnce } from './a31-build-in';
 import { holdStill, type PageGlobals } from './helpers';
 
 /*
@@ -26,7 +26,7 @@ const STANDS_IN_SIMPLE = {
   Back: '[data-testid="show-back"]',
   'Black-out': '[data-testid="simple-blackout"]',
   'Clear all': '[data-testid="simple-clear-all"]',
-  'the Wallpapers': 'section:has([aria-label="Wallpapers"], [aria-label="No wallpapers yet"])',
+  'the Wallpapers': '[data-left-column] [data-testid="wallpapers"]',
   'the top bar': '[data-header]',
 } as const;
 const MOVES = {
@@ -54,12 +54,11 @@ interface Seen {
   frames: number;
   /** Whether the greeting's words unfolded, and whether the line was ever drawn under them a second time. */
   greeting: { unfolds: boolean; twice: boolean };
-  began: number | null;
-  pressed: number | null;
+  pressed: boolean;
   /** How far the part under that press was drawn from its place, in px. */
   pressedOff: number;
 }
-type SeenGlobals = typeof globalThis & { build31?: Seen };
+type SeenGlobals = typeof globalThis & { build31?: Seen; made31?: Animation[] };
 
 /** From here on the page itself notes every movement as it is made, and in every frame where each part is. */
 async function watch(win: Page, stands: Record<string, string> = STANDS): Promise<void> {
@@ -71,18 +70,19 @@ async function watch(win: Page, stands: Record<string, string> = STANDS): Promis
         furthest: 0,
         frames: 0,
         greeting: { unfolds: false, twice: false },
-        began: null,
-        pressed: null,
+        pressed: false,
         pressedOff: 0,
       };
       (globalThis as SeenGlobals).build31 = seen;
+      const made: Animation[] = [];
+      (globalThis as SeenGlobals).made31 = made;
       const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
       Element.prototype.animate = function (this: Element, frames, options) {
         const part = Object.entries(moves).find(([, words]) => this.matches(words))?.[0];
         const animation = own.call(this, frames, options);
         if (part) {
+          made.push(animation);
           const { delay = 0, duration } = animation.effect?.getTiming() ?? {};
-          seen.began = Math.min(seen.began ?? Infinity, performance.now() + delay);
           seen.movements.push({
             part,
             delay,
@@ -117,8 +117,8 @@ async function watch(win: Page, stands: Record<string, string> = STANDS): Promis
       addEventListener(
         'pointerdown',
         ({ target }) => {
-          if (seen.pressed !== null) return;
-          seen.pressed = performance.now();
+          if (seen.pressed) return;
+          seen.pressed = true;
           others.forEach((part, i) => {
             if (target instanceof Node && part.contains(target))
               seen.pressedOff = Math.max(seen.pressedOff, off(part, i));
@@ -176,15 +176,44 @@ const inPlace = (win: Page) =>
       ),
     )
     .toBe(0);
-/** `after` ms into the build, by the page's own clock. */
-const into = (win: Page, after: number) =>
-  win.evaluate(async (ms) => {
-    for (;;) {
-      const began = (globalThis as SeenGlobals).build31?.began ?? null;
-      if (began !== null && performance.now() >= began + ms) return;
-      await new Promise((drawn) => requestAnimationFrame(drawn));
+/**
+ * The photo goes on, and is held with the build as both stand `after` ms into it, so that the slowest computer is in the
+ * middle of it; how many movements are under way then.
+ */
+async function letGoAndHoldAt(win: Page, after: number): Promise<number> {
+  // The page waits for it before the photo goes on: however late this answers, it is held in time.
+  const held = win.evaluate(async (ms) => {
+    const CLEARS = 1550;
+    const BUILDS = 210;
+    const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
+    const { build31: now, made31: made = [] } = globalThis as SeenGlobals;
+    const photo = document.querySelector('[data-testid="opening-start"]');
+    while (made.length === 0) await frame();
+    for (const part of photo?.getAnimations({ subtree: true }) ?? []) {
+      part.pause();
+      part.currentTime = CLEARS + BUILDS + ms;
     }
+    const first = Math.min(...(now?.movements ?? []).map(({ delay }) => delay));
+    for (const move of made) {
+      move.pause();
+      move.currentTime = first + ms;
+    }
+    // From here on the photo takes no press.
+    while (photo && getComputedStyle(photo).pointerEvents !== 'none') {
+      if (!photo.isConnected) throw new Error('the opening was over before it could be held');
+      await frame();
+    }
+    await frame();
+    return made.filter(({ playState }) => playState === 'paused').length;
   }, after);
+  await letGo(win);
+  return held;
+}
+/** What is still held goes on to its place. */
+const goOn = (win: Page) =>
+  win.evaluate(() => {
+    for (const move of (globalThis as SeenGlobals).made31 ?? []) if (move.playState === 'paused') move.play();
+  });
 const middleOf = async (win: Page, words: string) => {
   const box = await win.locator(words).first().boundingBox();
   if (!box) throw new Error(`Not in the window: ${words}`);
@@ -246,16 +275,18 @@ for (const size of [
     }
   });
 
-test('in Simple Mode the playlists and the middle come in, and the show’s controls and the Wallpapers stand', async () => {
+test('in Simple Mode the playlists, the middle and its tools come in, and the show’s controls and the Wallpapers stand', async () => {
   test.setTimeout(120_000);
-  const { app, win } = await openingHeld(await usedOnce('s76', 'simple'));
+  const { app, win } = await openingHeld(await simpleUsedOnce());
   try {
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
     await watch(win, STANDS_IN_SIMPLE);
     await letGo(win);
     await over(win);
     await inPlace(win);
     const { movements, places, furthest } = await seen(win);
-    expect(await kinds(win)).toEqual(['lists', 'middle', 'shine']);
+    // Its Audio is a tool in the same rail as Pro Mode's; Today's cards are not there.
+    expect(await kinds(win)).toEqual(['lists', 'middle', 'shine', 'tools']);
     expect(movements.flatMap(({ show }) => show)).toEqual([]);
     for (const name of Object.keys(STANDS_IN_SIMPLE)) {
       expect(places[name], name).toHaveLength(1);
@@ -268,10 +299,9 @@ test('in Simple Mode the playlists and the middle come in, and the show’s cont
   }
 });
 
-for (const { what, after, moves, press, does } of [
+for (const { what, moves, press, does } of [
   {
     what: 'a tool before it is in its place',
-    after: 100,
     moves: true,
     press: '.placed-tool-trigger:has-text("Timers")',
     does: (win: Page) =>
@@ -279,39 +309,36 @@ for (const { what, after, moves, press, does } of [
   },
   {
     what: 'a card before it is in its place',
-    after: 100,
     moves: true,
     press: '.today-card button:has-text("Open playlist")',
     does: (win: Page) => expect(win.getByTestId('today')).toHaveCount(0),
   },
   {
     what: 'Black-out',
-    after: 100,
     moves: false,
     press: STANDS['Black-out'],
     does: (win: Page) => expect.poll(() => blackout(win)).toBe(true),
   },
 ])
-  test(`a press on ${what}, ${String(after)} ms after it begins, counts, and takes the rest of the photo away`, async () => {
+  test(`a press on ${what}, 100 ms after it begins, counts, and takes the rest of the photo away`, async () => {
     test.setTimeout(120_000);
     const { app, win } = await openingHeld(await usedOnce());
     try {
       const at = await middleOf(win, press);
       await watch(win);
-      await letGo(win);
-      await into(win, after);
+      expect(await letGoAndHoldAt(win, 100)).toBeGreaterThan(20);
+      await expect(win.getByTestId('opening-start')).toHaveCount(1);
       await win.mouse.click(at.x, at.y);
       await does(win);
       await over(win);
-      const { began, pressed, pressedOff } = await seen(win);
-      test.info().annotations.push({
-        type: 'pressed',
-        description: `${String(Math.round((pressed ?? 0) - (began ?? 0)))} ms after it began, ${pressedOff.toFixed(1)} px from its place`,
-      });
+      const { pressedOff } = await seen(win);
+      test
+        .info()
+        .annotations.push({ type: 'pressed', description: `${pressedOff.toFixed(1)} px from its place` });
       // What is pressed is drawn beside its place at that moment, and it is pressed where it will stand.
       if (moves) expect(pressedOff).toBeGreaterThan(5);
       else expect(pressedOff).toBe(0);
-      expect((pressed ?? 0) - (began ?? 0)).toBeGreaterThanOrEqual(after - 1);
+      await goOn(win);
       await inPlace(win);
     } finally {
       await app.close();
@@ -390,8 +417,7 @@ test('everything is in its place at once when something goes live in the middle 
   const { app, win } = await openingHeld(await usedOnce());
   try {
     await watch(win);
-    await letGo(win);
-    await into(win, 60);
+    expect(await letGoAndHoldAt(win, 100)).toBeGreaterThan(20);
     const left = await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       const deck = (await d.library.listPresentations())[0];

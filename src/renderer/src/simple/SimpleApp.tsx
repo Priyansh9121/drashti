@@ -207,9 +207,11 @@ function useDropsIntoPlaylist(): void {
         return undefined;
       });
     };
+    window.addEventListener('dragenter', over);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
+      window.removeEventListener('dragenter', over);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };

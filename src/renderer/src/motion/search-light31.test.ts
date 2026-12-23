@@ -45,17 +45,10 @@ describe('once round an edge', () => {
     const points = frames.map((cut) => cut.slice('polygon('.length, -1).split(', '));
     // The same points in each, so that one cut turns into the next.
     expect(new Set(points.map((cut) => cut.length))).toEqual(new Set([7]));
-    expect(points.every(([middle]) => middle === '100px 15px')).toBe(true);
-    expect(new Set(points[0]?.slice(1))).toEqual(new Set(['50px 0px']));
-    expect(points[2]?.slice(1, 4)).toEqual(['50px 0px', '200px 0px', '200px 30px']);
-    expect(points.at(-1)?.slice(1)).toEqual([
-      '50px 0px',
-      '200px 0px',
-      '200px 30px',
-      '0px 30px',
-      '0px 0px',
-      '50px 0px',
-    ]);
+    expect(points.every(([middle]) => middle === '50% 50%')).toBe(true);
+    expect(new Set(points[0]?.slice(1))).toEqual(new Set(['25% 0%']));
+    expect(points[2]?.slice(1, 4)).toEqual(['25% 0%', '100% 0%', '100% 100%']);
+    expect(points.at(-1)?.slice(1)).toEqual(['25% 0%', '100% 0%', '100% 100%', '0% 100%', '0% 0%', '25% 0%']);
   });
 });
 

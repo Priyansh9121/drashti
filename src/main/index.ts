@@ -4060,6 +4060,11 @@ function start(): void {
     said: (said) => {
       sayScreens(said);
     },
+    mirroringEnded: () => {
+      if (lastSaid?.kind !== 'mirroring') return;
+      lastSaid = null;
+      sendToPage(operatorWindow, IPC.screens.said, null);
+    },
     mirroredOnto: () => displayIds.mirroredOnto(),
     platform: process.platform,
     log: (message) => {
@@ -6593,11 +6598,13 @@ function start(): void {
   });
   stops.add('Messages and Timers windows', () => toolWindows?.close());
   // A small window to write a new message or timer in (edit null), or to change one (its id): alpha.28, P11.
-  handle(IPC.tools.open, (event, kind, edit) => {
+  handle(IPC.tools.open, (event, kind, edit, byKeyboard) => {
     const id = edit === null ? null : idSchema.safeParse(edit);
     if (!fromOperator(event) || !isToolWindowKind(kind) || (id !== null && !id.success))
       return { ok: false as const, message: 'This window cannot open that tool.' };
-    return toolWindows?.open(kind, id === null ? null : id.data) ?? { ok: true as const };
+    return (
+      toolWindows?.open(kind, id === null ? null : id.data, byKeyboard === true) ?? { ok: true as const }
+    );
   });
   handleToolWindowsClose({ fromOperator, windows: () => toolWindows });
   handle(IPC.tools.command, (event, command, seen) =>

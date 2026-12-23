@@ -7,6 +7,7 @@ import {
   relaunchApp,
   type PageGlobals,
 } from './helpers';
+import { holdOpeningFromItsStart } from './opening-hold';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -21,7 +22,7 @@ export const LIVELY = {
 } as const;
 
 /** A data folder that Today greets at its next start: three playlists, a slide put up from one of them, all off again. */
-export async function usedOnce(colour = 's76', mode: 'pro' | 'simple' = 'pro'): Promise<string> {
+export async function usedOnce(colour = 's76'): Promise<string> {
   const { app, userData } = await launchApp({ ...LIVELY, ...OWN_APPEARANCE });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -56,10 +57,19 @@ export async function usedOnce(colour = 's76', mode: 'pro' | 'simple' = 'pro'): 
     )
     .toBe(1);
   await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
-  if (mode === 'simple') {
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
-    await expect(win.getByTestId('simple-mode')).toBeVisible();
-  }
+  await app.close();
+  return userData;
+}
+
+/**
+ * A data folder whose Gmail has Simple access, so that every start of it is in Simple Mode: the mode is given with the
+ * access at the first start, and any other start after a clean quit is in Pro Mode.
+ */
+export async function simpleUsedOnce(colour = 's76'): Promise<string> {
+  const { app, userData } = await launchApp({ ...LIVELY, ...OWN_APPEARANCE }, undefined, { mode: 'simple' });
+  const win = await operatorPage(app);
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await win.evaluate((look) => (globalThis as PageGlobals).drashti.appearance.choose(look), colour);
   await app.close();
   return userData;
 }
@@ -76,20 +86,14 @@ export async function openingHeld(
     DRASHTI_TEST_OPENING: '1',
     ...env,
   });
+  await holdOpeningFromItsStart(app);
   const win = await operatorPage(app);
+  // Its parts made, and so held.
   await expect
-    .poll(
-      () =>
-        win.getByTestId('opening').evaluate((root) => {
-          const all = root.getAnimations({ subtree: true });
-          for (const a of all) {
-            a.pause();
-            a.play = () => undefined;
-          }
-          return all.length;
-        }),
-      { intervals: [50], timeout: 15_000 },
-    )
+    .poll(() => win.getByTestId('opening').evaluate((root) => root.getAnimations({ subtree: true }).length), {
+      intervals: [50],
+      timeout: 15_000,
+    })
     .toBeGreaterThan(0);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, size);

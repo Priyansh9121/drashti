@@ -111,16 +111,50 @@ function knob(
 
 /** The metal every key is set in (styles/buttons31.css): the ring and the side of the colour's own trim, and the lightest
     paint in it for the light: platinum in every master (the owner, 23 Dec: "blend with other master appearances"). Red is
-    LIVE's alone, and the two simple colours have no metal: their keys keep the plain ring. */
+    LIVE's alone: a colour whose own metal is red names another for its keys (`rm`). The two simple colours have no metal:
+    their keys keep the plain ring. */
 export function keyMetal30(
   paints: ApprovedColour30['t'] | undefined,
 ): readonly [top: string, ring: string, side: string] {
+  if (paints && 'rm' in paints) {
+    const [top = '', ring = '', side = ''] = paints.rm.split(',');
+    return [top, ring, side];
+  }
   const metal = paints?.ems.match(/#[0-9a-f]{6}/gu) ?? [];
   const [side, ring] = metal;
   const top = metal.toSorted((a, b) => luminance(b) - luminance(a))[0];
   const [r = 0, g = 0, b = 0] = rgb(ring ?? '') ?? [];
   if (!side || !ring || !top || r > 2.2 * Math.max(g, b)) return ['initial', 'initial', 'initial'];
   return [top, ring, side];
+}
+
+/** How far each stop of a metal line is from the ground it lies on: 1.35 along its whole length, and a little over for
+    what is mixed and rounded between two of them. */
+const TRIM31 = 1.4;
+/**
+ * The trim as a line on the colour's own ground: a stop too pale to be seen there goes towards the nearest one that is, in
+ * the same metal, by as little as shows. Without it a light colour's glints were as white as the panel, and the line under
+ * a dialog's name looked cut in two. The metal itself (`ems`) stays: the keys take their light from it.
+ */
+export function trimAcross31(paints: ApprovedColour30['t']): string {
+  const grounds = [paints.bg, paints.s1, paints.wbg, paints.w1];
+  const shows = (paint: string) => grounds.every((ground) => contrastRatio(paint, ground) >= TRIM31);
+  const stops = paints.ems.match(/#[0-9a-f]{6}/gu) ?? [];
+  let at = -1;
+  return paints.ems.replace(/#[0-9a-f]{6}/gu, (paint) => {
+    at++;
+    if (shows(paint)) return paint;
+    const near = stops
+      .map((stop, i) => ({ stop, far: Math.abs(i - at) }))
+      .filter(({ stop }) => shows(stop))
+      .toSorted((a, b) => a.far - b.far)[0];
+    if (!near) return paint;
+    for (let step = 1; step < 100; step++) {
+      const nearer = over(near.stop, step / 100, paint);
+      if (shows(nearer)) return nearer;
+    }
+    return near.stop;
+  });
 }
 
 /**
@@ -168,6 +202,22 @@ export function metalWords31(paints: ApprovedColour30['t']): string {
   return `${body} 0%,${body} 4%,${lit} 16%,${spark} 22%,${lit} 28%,${body} 46%,${body} 60%,${lit} 74%,${spark} 80%,${lit} 86%,${body} 96%,${body} 100%`;
 }
 
+/**
+ * The edge of a chosen row on a light colour (styles/layouts.css, --d-rail): the shaded side of the metal the keys are
+ * set in, as the left list's chosen row has its metal; the main colour is ink in most of them, a black bracket beside
+ * gold. Silver is darkened by as little as gives 3:1 on every ground a chosen row has or stands on. A dark colour, a red
+ * metal and the two simple colours keep the colour's own.
+ */
+export function chosenEdge31(paints: ApprovedColour30['t']): string {
+  const [, , side] = keyMetal30(paints);
+  if (side === 'initial' || luminance(paints.bg) < luminance(paints.tx)) return 'initial';
+  const grounds = [paints.bg, paints.wbg, paints.s1, paints.w1, chosenOn(paints)];
+  let edge = side;
+  for (let step = 1; grounds.some((ground) => contrastRatio(edge, ground) < 3); step++)
+    edge = over('#000000', step / 100, side);
+  return edge;
+}
+
 /** The light top of a key, where its face starts (styles/buttons31.css, --k3-face-a): the lightest a ring on it lies on. */
 export const keyTop30 = (paints: ApprovedColour30['t']): string =>
   luminance(paints.bg) < luminance(paints.tx)
@@ -195,7 +245,9 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-set-top': setTop,
     '--console-set-ring': setRing,
     '--console-set-side': setSide,
-    '--console-ems-down': paints ? trimDown31(paints.ems) : 'initial',
+    '--console-chosen-edge': paints ? chosenEdge31(paints) : 'initial',
+    '--console-ems-across': paints ? trimAcross31(paints) : 'initial',
+    '--console-ems-down': paints ? trimDown31(trimAcross31(paints)) : 'initial',
     '--console-big': paints ? metalWords31(paints) : 'initial',
     '--console-live-words': stateWords(paints, 'live'),
     '--console-onair-words': stateWords(paints, 'ac'),

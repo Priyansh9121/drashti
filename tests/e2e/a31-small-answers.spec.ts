@@ -2,9 +2,18 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
+import { openEditor, sourceWord } from './deck-edit-fixtures';
+import {
+  chooseMenuItem,
+  closeLibrary,
+  editorGroup,
+  importAndGetIds,
+  openLibrary,
+  type PageGlobals,
+} from './helpers';
+import { chooseInPanel, ENGLISH, openPanel, writeFlows } from './sabha-flow';
 import { makeTestVideo } from './test-media';
-import { launchMotionApp } from './ui29-operator-motion-native';
+import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -84,8 +93,9 @@ const letGo = (page: Page) =>
   });
 
 /**
- * Nothing plays any more but a light on words, and nothing that was painted for an answer is in the page. What is round
- * an open menu stays set back for as long as that is open (motion/focus31.ts), and no longer.
+ * Nothing plays any more but a light on words and the colour's own over the bar, and nothing that was painted for an
+ * answer is in the page. What is round an open menu stays set back for as long as that is open (motion/focus31.ts), and
+ * no longer.
  */
 async function nothingLeft(page: Page): Promise<void> {
   await expect
@@ -93,8 +103,12 @@ async function nothingLeft(page: Page): Promise<void> {
       page.evaluate(() => ({
         playing: document
           .getAnimations()
-          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.playState !== 'finished')
-          .length,
+          .filter(
+            (a) =>
+              a.effect?.getComputedTiming().iterations !== Infinity &&
+              a.playState !== 'finished' &&
+              !(a.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]'),
+          ).length,
         paint: [
           ...document.querySelectorAll<HTMLElement>(
             '[data-answer-old31], [data-answer-face31], [data-answer-layer31], [data-console-choice-exit], [data-dissolving31]',
@@ -117,8 +131,16 @@ const drawnOf = (face: Locator) =>
   face.evaluate((node) => {
     const box = node.getBoundingClientRect();
     const [cut = ''] = getComputedStyle(node).clipPath.split('round');
-    const sides = [...cut.matchAll(/-?[\d.]+(?=px)/gu)].map(Number);
-    const [top = 0, right = top, bottom = top, left = right] = sides;
+    // In shares of the face (motion/cut31.ts); the browser may leave out a side that is as another.
+    const sides = [...cut.matchAll(/(-?[\d.]+)%/gu)].map(([, share]) => Number(share) / 100);
+    if (sides.length === 0) throw new Error(`no shares in ${cut}`);
+    const [down = 0, across = down, up = down, back = across] = sides;
+    const [top, right, bottom, left] = [
+      down * box.height,
+      across * box.width,
+      up * box.height,
+      back * box.width,
+    ];
     return {
       x: box.left + left,
       y: box.top + top,
@@ -152,8 +174,17 @@ async function start(more: Record<string, string> = {}) {
     for (const name of ['Placeholder aarti', 'Placeholder kirtan'])
       await d.library.newFromWords(name, 'Placeholder words one\n\nPlaceholder words two');
   });
+  await quietOver(win);
   return { app, win, errors };
 }
+/**
+ * For 0.8 s after the show changes nothing starts to move (engine/show-quiet.ts). By the window's own clock, which says
+ * Infinity until the first change: the window's first copy of a show with nothing up in it is none.
+ */
+const quietOver = (win: Page) =>
+  expect
+    .poll(async () => (await owner(win)).sinceShow ?? 0, 'the show has not changed for 0.8 s')
+    .toBeGreaterThan(800);
 const motion = (win: Page) => expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
 
 test('a menu grows out of its own button, its first row pressed at once, and folds back; a right-click’s grows from the pointer', async () => {
@@ -434,6 +465,68 @@ test('Copy becomes Copied: its words, its icon and its tick, in a button that is
   }
 });
 
+test('Save in Edit Video, pressed by the mouse, has its own ground, edge and shadow again after Saving…', async () => {
+  test.setTimeout(120_000);
+  const { app, win, errors } = await start();
+  try {
+    const file = await makeTestVideo(
+      win,
+      join(mkdtempSync(join(tmpdir(), 'drashti-a31-')), 'Placeholder.webm'),
+      { seconds: 3, hue: 200, tone: 440 },
+    );
+    await importAndGetIds(win, [file]);
+    const library = await openLibrary(win);
+    await motion(win);
+    await library.getByRole('tab', { name: 'Media', exact: true }).click();
+    await win.getByTestId('media-row').first().click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    const dialog = win.getByTestId('edit-video');
+    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
+    const save = dialog.locator('footer [data-variant="primary"]');
+    const ground = () => save.evaluate((node) => getComputedStyle(node).backgroundImage);
+    await dialog.getByLabel('Speed').selectOption('2');
+    await expect(save).toBeEnabled();
+    const own = await ground();
+    expect(own).toContain('gradient');
+
+    // The hand on it: it is drawn aside, its ground on a face of its own. Then pressed where it stands.
+    const at = await boxOf(save);
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await expect
+      .poll(async () => {
+        await win.mouse.move(x - 4, y);
+        await win.mouse.move(x, y);
+        return save.getAttribute('data-console-magnetic-active30');
+      })
+      .toBe('');
+    await watch(win);
+    await win.mouse.down();
+    await win.mouse.up();
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveText('Save');
+    await expect(save.locator('[data-answer-old31], [data-answer-face31]')).toHaveCount(0);
+    expect((await on(win, '[data-answer-old31]')).length, 'its words changed as an answer').toBeGreaterThan(
+      0,
+    );
+    expect(
+      await save.evaluate((node) => {
+        const { background, borderColor, boxShadow } = (node as HTMLElement).style;
+        return { background, borderColor, boxShadow };
+      }),
+      'nothing is left on it',
+    ).toEqual({ background: '', borderColor: '', boxShadow: '' });
+
+    // The next change turns it on again, as it was.
+    await win.mouse.move(x, y - 200);
+    await dialog.getByLabel('Speed').selectOption('1');
+    await expect(save).toBeEnabled();
+    await expect.poll(ground).toBe(own);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 /** How clear working words are, and the light over them, on the ground of the box they are in. */
 const contrastOn = (words: Locator, box: string) =>
   words.evaluate((node, box) => {
@@ -450,7 +543,7 @@ const contrastOn = (words: Locator, box: string) =>
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const ground = light(getComputedStyle(node.closest(box) ?? node).backgroundColor);
-    return [node.firstElementChild, node.querySelector('[data-work-light31] > i')].map((part) => {
+    return [node.firstElementChild, node.querySelector('[data-work-light31] > [data-words]')].map((part) => {
       const [hi = 0, lo = 0] = [light(getComputedStyle(part ?? node).color), ground].sort((a, b) => b - a);
       return (hi + 0.05) / (lo + 0.05);
     });
@@ -516,6 +609,54 @@ test('words that say work is running have a light until the work ends, 7:1 at ev
       .toBe(0);
     expect(Math.min(...(await contrastOn(says, 'button')))).toBeGreaterThanOrEqual(7);
     expect(await again.evaluate((node) => getComputedStyle(node).opacity)).toBe('1');
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the light over “Loading the messages…” never makes the narrowest tool column scroll sideways', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    // The messages never come, so their words stay; the column is as narrow as it goes.
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('messages:list');
+      ipcMain.handle('messages:list', () => new Promise(() => undefined));
+    });
+    const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
+    await splitter.press('Home');
+    await expect
+      .poll(async () => splitter.getAttribute('aria-valuenow'))
+      .toBe(await splitter.getAttribute('aria-valuemin'));
+    // By its own button: the helper that opens a tool waits until the messages have come.
+    await win.getByTestId('tool-rail-messages').click();
+    // The tool itself, whose list comes with it: until its code is there, a stand-in says the same words. And open: on its
+    // way out of its button (motion/pour31.ts) it stands past the column itself.
+    const tool = win.getByTestId('tool-slot-messages');
+    await expect(tool.getByRole('list')).toHaveCount(1);
+    await expect(tool.locator('[data-answer-layer31="pour"]')).toHaveCount(0);
+    const words = win.getByTestId('tool-drawer-scroll').locator('[data-working31]');
+    await expect(words).toHaveText('Loading the messages…');
+    await expect(words).toBeVisible();
+    // At each moment of its three passes, and at rest after them.
+    const seen = await words.evaluate((node) => {
+      const light = node.querySelector('[data-work-light31]');
+      const plays = light?.getAnimations({ subtree: true }) ?? [];
+      const column = node.closest('[data-testid="tool-drawer-scroll"]');
+      const wider = new Set<number>();
+      for (const play of plays) play.pause();
+      for (let part = 0; part <= 60; part++) {
+        for (const play of plays)
+          play.currentTime = (Number(play.effect?.getComputedTiming().endTime) * part) / 60;
+        wider.add(column ? column.scrollWidth - column.clientWidth : NaN);
+      }
+      return { plays: plays.length, width: column?.clientWidth ?? 0, wider: [...wider] };
+    });
+    console.log(
+      `the tool column, ${String(seen.width)} px wide: ${JSON.stringify(seen.wider)} px to scroll sideways`,
+    );
+    expect(seen).toMatchObject({ plays: 2, wider: [0] });
     expect(errors).toEqual([]);
   } finally {
     await app.close();
@@ -724,6 +865,164 @@ test('a tick box fills and its tick draws itself, unticking wipes it back, a rad
       expect([now.width, now.height]).toEqual([place.width, place.height]);
     }
     expect(await words.evaluate((node) => node.getAnimations().length)).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+/** Press it three times, as a hand does: its menu opens, shuts, and opens; it stays shut after the second. */
+async function opensShutsOpens(page: Page, opener: Locator, name: string): Promise<void> {
+  const menu = page.getByRole('menu');
+  await opener.click();
+  await expect(menu, `${name}: the first press opens it`).toBeVisible();
+  await nothingLeft(page);
+  await opener.click();
+  await nothingLeft(page);
+  await expect(menu, `${name}: the second shuts it`).toHaveCount(0, { timeout: 2000 });
+  await opener.click();
+  await expect(menu, `${name}: the third opens it`).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+}
+/** The same button from the keyboard: Enter opens its menu, Esc shuts it, and a press shuts what a key opened. */
+async function byKey(page: Page, opener: Locator, name: string): Promise<void> {
+  const menu = page.getByRole('menu');
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu, `${name}: Enter opens it`).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu, `${name}: Esc shuts it`).toHaveCount(0);
+  await expect(opener, `${name}: the keyboard is back on it`).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu, `${name}: Enter opens it again`).toBeVisible();
+  await opener.click();
+  await nothingLeft(page);
+  await expect(menu, `${name}: a press shuts what Enter opened`).toHaveCount(0, { timeout: 2000 });
+}
+
+test('a second press on a menu’s own button shuts it: the slide editor’s, a playlist’s More, a flow row’s Actions', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    const menu = win.getByRole('menu');
+    await win.evaluate(async () => {
+      await (globalThis as PageGlobals).drashti.playlists.create('Placeholder playlist', null, false);
+    });
+    const line = win
+      .getByTestId('playlist-tree')
+      .locator('li')
+      .filter({ has: win.getByTestId('playlist-node').filter({ hasText: 'Placeholder playlist' }) });
+    await line.hover();
+    await opensShutsOpens(win, line.locator('button[aria-label^="More for "]'), 'a playlist’s More');
+    // More is the mouse's only: the keyboard opens the same menu on the playlist itself.
+    const node = line.getByTestId('playlist-node');
+    await node.focus();
+    await win.keyboard.press('Shift+F10');
+    await expect(menu, 'a playlist: its key opens it').toBeVisible();
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(node).toBeFocused();
+
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    await panel.getByTestId('flow-row').nth(1).hover();
+    const actions = panel.getByTestId('flow-row-more').nth(1);
+    await expect(actions, 'the list is narrow: its rows have their Actions').toBeVisible();
+    await opensShutsOpens(win, actions, 'a flow row’s Actions');
+    await byKey(win, actions, 'a flow row’s Actions');
+
+    const { ed, editor } = await openEditor(app, win, 'Placeholder aarti');
+    ed.on('pageerror', (e) => errors.push(e.message));
+    await editorGroup(ed, 'Insert');
+    for (const [id, name] of [
+      ['add-icon', 'Icon'],
+      ['add-shape', 'Shape'],
+      ['add-timer', 'Timer'],
+    ] as const) {
+      await opensShutsOpens(ed, editor.getByTestId(id), name);
+      await byKey(ed, editor.getByTestId(id), name);
+    }
+    // Another menu's button opens its own at the same press.
+    await editor.getByTestId('add-shape').click();
+    await expect(ed.getByRole('menu', { name: 'Add a shape' })).toBeVisible();
+    await editor.getByTestId('add-timer').click();
+    await expect(ed.getByRole('menu', { name: 'Add a timer' })).toBeVisible();
+    await expect(ed.getByRole('menu')).toHaveCount(1);
+    await ed.keyboard.press('Escape');
+    await expect(ed.getByRole('menu')).toHaveCount(0);
+
+    await sourceWord(editor, 'Placeholder words one').click();
+    await editorGroup(ed, 'Words');
+    for (const [id, name] of [
+      ['words-bullets-menu', 'Kinds of bullet'],
+      ['words-numbers-menu', 'Kinds of numbering'],
+    ] as const) {
+      await expect(editor.getByTestId(id)).toBeEnabled();
+      await opensShutsOpens(ed, editor.getByTestId(id), name);
+      await byKey(ed, editor.getByTestId(id), name);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a press on a disabled button shuts an open menu, and the wallpapers’ picker; a finger that only moves does not', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    const sheet = await openLibrary(win);
+    const importer = sheet.getByRole('button', { name: 'Import…', exact: true }),
+      maker = sheet.getByRole('button', { name: 'New…' }),
+      menu = win.getByRole('menu'),
+      off = win.getByRole('button', { name: /^Clear all/ });
+    await expect(off, 'nothing is up: there is nothing to clear').toBeDisabled();
+    const box = await off.boundingBox();
+    if (!box) throw new Error('Clear all is not in sight');
+    const across = box.y + box.height / 2;
+    const places = [
+      ['its edge', box.x + 6],
+      ['its words', box.x + box.width / 2],
+    ] as const;
+    for (const [place, x] of places) {
+      await importer.click();
+      await expect(menu).toBeVisible();
+      await nothingLeft(win);
+      await win.mouse.click(x, across);
+      await expect(menu, `the menu, pressed on ${place}`).toHaveCount(0, { timeout: 2000 });
+    }
+    // A finger that goes down on a button and moves away presses nothing, and the menu stays.
+    await importer.click();
+    await expect(menu).toBeVisible();
+    await nothingLeft(win);
+    const from = await maker.boundingBox();
+    if (!from) throw new Error('New… is not in sight');
+    const at = { x: Math.round(from.x + from.width / 2), y: Math.round(from.y + from.height / 2) };
+    const cdp = await win.context().newCDPSession(win);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    for (const by of [20, 50, 90])
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: at.x, y: at.y + by }],
+      });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await nothingLeft(win);
+    await expect(menu, 'a finger only moved').toBeVisible();
+    await expect(win.getByTestId('words-editor')).toHaveCount(0);
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await closeLibrary(win);
+
+    const picker = win.getByTestId('wallpaper-picker');
+    for (const [place, x] of places) {
+      await win.getByTestId('wallpaper-choose').click();
+      await expect(picker).toBeVisible();
+      await nothingLeft(win);
+      await win.mouse.click(x, across);
+      await expect(picker, `the picker, pressed on ${place}`).toHaveCount(0, { timeout: 2000 });
+    }
     expect(errors).toEqual([]);
   } finally {
     await app.close();

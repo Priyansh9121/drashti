@@ -28,7 +28,9 @@ describe('the sheet the cards lie by', () => {
 
   it('leaves “2 more” its whole target under the top edge of the place, which cuts what stands over it', () => {
     const px = (rule: RegExp) => Number(rule.exec(css)?.[1]);
-    expect(css).toMatch(/\[data-stack-pill31\]\) \{\s*grid-area: 1 \/ 1;\s*margin-top: var\(--over31\);/u);
+    expect(css).toMatch(
+      /\[data-stack-pill31\]\) \{\s*grid-area: var\(--row31, 1\) \/ 1;\s*margin-top: var\(--over31\);/u,
+    );
     const margin = px(/\n\[data-stack31\] \{[^}]*?--over31: (\d+)px;/u);
     const up = px(/\n\[data-stack-pill31\] \{[^}]*?\btop: -(\d+)px;/u);
     const over = px(/\[data-targets31\] > button \{\s*--compact-y-cap30: (\d+)px;/u);
@@ -48,13 +50,26 @@ describe('the sheet the cards lie by', () => {
     );
   });
 
+  it('has what is about the hall itself last of the status cards, so the first kept in sight in Pro Mode', () => {
+    expect(css).toMatch(
+      /\n\[data-in-tool31\] \[data-testid='status-cards'\] > :is\(\[data-hall31\], :has\(> \[data-hall31\]\)\) \{\s*order: 1;/u,
+    );
+    // A screen computer offline or out of step, and this computer's screen mirrored onto the hall's; no other card.
+    const bar = read('operator/StatusBar.tsx');
+    expect(bar).toMatch(/<StatusCard hall>\s*<NodeWarnings \/>/u);
+    expect(bar.match(/<StatusCard hall/gu)).toHaveLength(1);
+    expect(read('screens/ScreensSaid.tsx')).toContain(
+      "data-hall31={said.kind === 'mirroring' ? '' : undefined}",
+    );
+  });
+
   it('is never folded in a place too low for the front one with “2 more” over it, which is told alike open and folded', () => {
     // Drashti's shortest window: 44px of place. Open with no wait, and first of all by the place, no pointer needed.
     expect(css).toMatch(/&:is\(\[data-low31\], :has\([^{]*:focus\)\) \{\s*--open31: 1;\s*--home31: 0;/u);
     const script = read('motion/notice-stack31.ts');
-    expect(script).toContain(
-      "toggleAttribute('data-low31', holds && wantedWhole(place) > place.clientHeight + 1)",
-    );
+    expect(script).toContain('return wantedWhole(place) > place.clientHeight + 1;');
+    expect(script).toContain("if ('inTool31' in place.dataset) return !fitInTool31(place);");
+    expect(script).toContain("toggleAttribute('data-low31', low && area.hasAttribute('data-stack31'))");
     // The room over the front card is asked by its name: its margin is another one while they are open.
     expect(read('operator/notice-place.ts')).toContain("getPropertyValue('--over31')");
   });

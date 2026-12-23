@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { bigMomentRepeatSeconds30 } from '../../../shared/big-moments30';
+import { luminance, saturatedRedW3c } from '../../../shared/flash';
 import { PHASE2_TRANSITIONS, phase2TransitionPace } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
 import { transitionPhase2Frame } from './transitions-phase2';
@@ -18,6 +19,7 @@ import {
   whirlwindSharp31,
   whirlwindSparks31,
 } from './whirlwind31';
+import { WHIRLWIND_SHADERS31 } from './whirlwind-shaders31';
 
 const pieces = whirlwindPieces31(16 / 9);
 const all = (progress: number) => {
@@ -360,5 +362,39 @@ describe('the drawing', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('flies no saturated red, by W3C’s rule, only an ember as light, and leaves every other colour as it is', () => {
+    // ember()'s own sums with its own numbers, read out of the shader.
+    const wrong: string[] = [];
+    for (const shader of [WHIRLWIND_SHADERS31.ground, WHIRLWIND_SHADERS31.piece]) {
+      const found = /light\.gb \+= vec2\(([\d.]+), ([\d.]+)\) \* max\(0\., ([\d.]+) \* light\.r/u.exec(
+        shader,
+      );
+      const [toGreen = 0, toBlue = 0, most = 0] = (found ?? []).slice(1).map(Number);
+      expect(shader.match(/ember\(/gu)).toHaveLength(2);
+      expect(shader).toContain('light * dot(was, SEEN) / max(dot(light, SEEN), 1e-5)');
+      for (let r = 31; r <= 255; r += 8)
+        for (let g = 0; g <= 255; g += 15)
+          for (let b = 0; b <= 255; b += 15) {
+            const light = [r, g, b].map((c) => (c / 255) ** 2.2);
+            const [red = 0, green = 0, blue = 0] = light;
+            const more = Math.max(0, most * red - green - blue);
+            const seen = (one: number, two: number, three: number) =>
+              0.2126 * one + 0.7152 * two + 0.0722 * three;
+            const flies = [red, green + toGreen * more, blue + toBlue * more] as const;
+            const out = flies.map((c) =>
+              Math.round(255 * ((c * seen(red, green, blue)) / seen(...flies)) ** (1 / 2.2)),
+            );
+            const [x = 0, y = 0, z = 0] = out;
+            if (saturatedRedW3c(x, y, z))
+              wrong.push(`${String([r, g, b])} flies as ${String(out)}, still red`);
+            if (Math.abs(luminance(x, y, z) - luminance(r, g, b)) > 0.01)
+              wrong.push(`${String([r, g, b])} flies as ${String(out)}, not as light`);
+            if (green + blue >= most * red && String(out) !== String([r, g, b]))
+              wrong.push(`${String([r, g, b])} is changed to ${String(out)}`);
+          }
+    }
+    expect(wrong).toEqual([]);
   });
 });

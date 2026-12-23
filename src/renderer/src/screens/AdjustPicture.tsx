@@ -178,7 +178,7 @@ function NumberBox({
 }
 
 /** The picture of the display: the display's edge, the picture as it is warped (its grid), and the four corners. */
-function Preview({
+export function Preview({
   g,
   pixels,
   onCorners,
@@ -194,6 +194,9 @@ function Preview({
   const pad = { x: box.width * MARGIN, y: box.height * MARGIN };
   const svg = useRef<SVGSVGElement>(null);
   const dragging = useRef<number | null>(null);
+  const letGo = () => {
+    dragging.current = null;
+  };
   const m = warpMatrix(g, box);
   const warp = (p: Point) => (m ? applyMatrix(m, p) : p);
   const handles = pinnedCorners(g, box);
@@ -261,6 +264,12 @@ function Preview({
       viewBox={`${String(-pad.x)} ${String(-pad.y)} ${String(box.width + 2 * pad.x)} ${String(box.height + 2 * pad.y)}`}
       onPointerMove={(e) => {
         if (dragging.current === null) return;
+        // Let go where this never heard it (a system box took the mouse): the corner stays, and the hall's picture with
+        // it, however the mouse goes on over this.
+        if ((e.buttons & 1) === 0) {
+          letGo();
+          return;
+        }
         moveCorner(dragging.current, local(e), false);
       }}
       onPointerUp={(e) => {
@@ -268,6 +277,8 @@ function Preview({
         dragging.current = null;
         e.currentTarget.releasePointerCapture(e.pointerId);
       }}
+      onPointerCancel={letGo}
+      onLostPointerCapture={letGo}
     >
       <title>The display, with the picture’s corners</title>
       <rect

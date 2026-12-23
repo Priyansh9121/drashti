@@ -163,6 +163,11 @@ export function BoxCanvas({
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
+    // Let go where this never heard it: the box stays where it is.
+    if (e.buttons === 0) {
+      onPointerUp(e);
+      return;
+    }
     const p = pointOf(e);
     const within = e.altKey ? 0 : SNAP_PX / scale;
     if (d.kind === 'move') {
@@ -283,6 +288,7 @@ export function BoxCanvas({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onLostPointerCapture={onPointerUp}
         onKeyDown={onKeyDown}
       >
         <div

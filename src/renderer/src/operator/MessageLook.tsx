@@ -62,7 +62,7 @@ function previewItem(words: string, look: MessageLook, shownAt: number): Message
 }
 
 /** The small picture: the message in its look at its place; dragged, its middle goes where it is let go. */
-function MessagePreview({
+export function MessagePreview({
   words,
   look,
   onDrag,
@@ -88,6 +88,10 @@ function MessagePreview({
     if (!f || !d || f.width === 0) return null;
     return draggedTo((e.clientX + d.dx - f.left) / f.width, (e.clientY + d.dy - f.top) / f.height);
   };
+  const letGo = (e: ReactPointerEvent<HTMLDivElement>) => {
+    drag.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
   return (
     <div className="space-y-1">
       <div
@@ -97,7 +101,7 @@ function MessagePreview({
         aria-hidden="true"
         className="relative aspect-video w-full touch-none overflow-hidden rounded-md border border-line-strong bg-black select-none"
         onPointerDown={(e) => {
-          const band = bandAt(e);
+          const band = e.button === 0 ? bandAt(e) : null;
           if (!band) return;
           // Held by where it was taken, so it never jumps under the pointer.
           drag.current = {
@@ -107,6 +111,8 @@ function MessagePreview({
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
+          // Let go where this never heard it (a system box took the mouse): the message stays as it was left.
+          if (drag.current && (e.buttons & 1) === 0) letGo(e);
           const place = placeFor(e);
           if (place) onDrag(place);
         }}
@@ -115,9 +121,8 @@ function MessagePreview({
           drag.current = null;
           if (place) onDrag(place);
         }}
-        onPointerCancel={() => {
-          drag.current = null;
-        }}
+        onPointerCancel={letGo}
+        onLostPointerCapture={letGo}
       >
         <PlacedInParent content={CANVAS} mode="fit" className="absolute inset-0">
           {/* A grabbing hand while held (ui29 audit TL13), as the picture editor's. */}

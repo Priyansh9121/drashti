@@ -165,8 +165,9 @@ export function installAnswers31(doc: Document): () => void {
     watching?.();
     holds(target);
   };
-  const keyDown = (event: KeyboardEvent) => {
-    // What a key opens stands there at once, and what it has done is said in words.
+  const noPress = (event: Event) => {
+    // What a key opens stands there at once, and what it has done is said in words. And what a drop opens has to do with
+    // where it was dropped: it grew out of the row that was dragged, across the window.
     keyed31(event.target instanceof win.Element ? event.target : null);
   };
   const click = (event: Event) => {
@@ -190,14 +191,16 @@ export function installAnswers31(doc: Document): () => void {
 
   const quiet = { capture: true, passive: true };
   win.addEventListener('pointerdown', pointerDown, quiet);
-  win.addEventListener('keydown', keyDown, quiet);
+  win.addEventListener('keydown', noPress, quiet);
+  win.addEventListener('dragstart', noPress, quiet);
   win.addEventListener('click', click, quiet);
   doc.addEventListener('change', changed, quiet);
   doc.addEventListener('invalid', invalid, quiet);
   return () => {
     watching?.();
     win.removeEventListener('pointerdown', pointerDown, true);
-    win.removeEventListener('keydown', keyDown, true);
+    win.removeEventListener('keydown', noPress, true);
+    win.removeEventListener('dragstart', noPress, true);
     win.removeEventListener('click', click, true);
     doc.removeEventListener('change', changed, true);
     doc.removeEventListener('invalid', invalid, true);

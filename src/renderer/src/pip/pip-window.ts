@@ -32,6 +32,10 @@ export function lastKindFrom(search: string): PanelKind | null {
   return PANEL_KINDS.find((k) => k.id === last)?.id ?? null;
 }
 
+/** Whether the keyboard asked for this window, as its page's address says it (`?by=keyboard`). */
+export const byKeyboardFrom = (search: string): boolean =>
+  new URLSearchParams(search).get('by') === 'keyboard';
+
 /** The words of the window (shared with nothing: its own). */
 export const WINDOW_WORDS = {
   off: 'Nothing small on the screens',

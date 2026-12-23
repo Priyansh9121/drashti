@@ -63,19 +63,29 @@ export type OperatorPaintStyle = Pick<
 >;
 
 /**
+ * The colour of the edge a surface shows. One without a border shows none, though it still answers with a border colour:
+ * its words' own. A paint edged in that drew two black lines across the right column as Simple Mode came, one over Audio's
+ * panel and one over what it opens (alpha.31, the owner's walk).
+ */
+export const operatorEdge = (style: Pick<CSSStyleDeclaration, 'borderTopWidth'>, colour: string): string =>
+  parseFloat(style.borderTopWidth) === 0 ? 'transparent' : colour;
+
+/**
  * The host's style as a paint made now or a moment later will copy it, read ahead so that several paints of one event
  * are all read before any is made (sc-panim round 5, A226). Its position is the host's own: where an earlier paint holds
  * the host and made it relative, that paint may be gone by the time the next is made, so the host's own is static.
+ * A `surface` (a panel, a sheet) keeps the edge it shows.
  */
-export function operatorPaintStyle(host: HTMLElement): OperatorPaintStyle {
+export function operatorPaintStyle(host: HTMLElement, surface = false): OperatorPaintStyle {
   const view = host.ownerDocument.defaultView;
   if (!view) throw new Error('Operator paint needs its active window');
-  const { position, borderRadius, backgroundColor, borderColor, color, font } = view.getComputedStyle(host);
+  const style = view.getComputedStyle(host);
+  const { position, borderRadius, backgroundColor, borderColor, color, font } = style;
   return {
     position: hosts.get(host)?.madeRelative ? 'static' : position,
     borderRadius,
     backgroundColor,
-    borderColor,
+    borderColor: surface ? operatorEdge(style, borderColor) : borderColor,
     color,
     font,
   };

@@ -104,7 +104,8 @@ function TemplateRow({
             maxLength={120}
             onChange={(e) => setValues((v) => ({ ...v, [n]: e.target.value }))}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') show();
+              // Once a press: a held key would keep a message with a time of its own up for as long.
+              if (e.key === 'Enter' && !e.repeat) show();
             }}
           />
         );
@@ -114,7 +115,8 @@ function TemplateRow({
           {problem}
         </p>
       )}
-      <div className="flex flex-wrap gap-1">
+      {/* Take off goes as it is pressed: a double click's second lands on the line itself, and marks no words from there. */}
+      <div data-tool-use31="" className="flex flex-wrap gap-1 select-none">
         {/* Show controls (alpha.24): what the hall sees changes at once, and they never move. */}
         <Button variant="secondary" size="sm" instant onClick={show}>
           {shown ? 'Update' : 'Show'}

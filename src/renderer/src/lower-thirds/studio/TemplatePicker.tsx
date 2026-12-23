@@ -324,6 +324,8 @@ export function Gallery({
               {...(key === 'favourites' ? { ref: favouritesButton } : {})}
               variant={key === collection ? 'strong' : 'ghost'}
               size="sm"
+              // One line, as wide as the box at every size of the window: what is spare is shared out beside the words.
+              className="grow px-1!"
               aria-pressed={key === collection}
               onClick={() => {
                 setCollection(key);

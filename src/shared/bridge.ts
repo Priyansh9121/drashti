@@ -813,9 +813,14 @@ export interface DrashtiBridge {
     onMessageChanged(listener: (before: MessageTemplate) => void): () => void;
     /**
      * Open a tool's window, or bring it forward: Picture in Picture's (edit null), or a small window to write a new
-     * message or timer in (edit null) or to change the one with this id.
+     * message or timer in (edit null) or to change the one with this id. `byKeyboard`: asked for with the keyboard, which
+     * then goes to the chosen kind in Picture in Picture's.
      */
-    open(kind: ToolWindowKind, edit: string | null): Promise<{ ok: true } | { ok: false; message: string }>;
+    open(
+      kind: ToolWindowKind,
+      edit: string | null,
+      byKeyboard?: boolean,
+    ): Promise<{ ok: true } | { ok: false; message: string }>;
     command(command: EngineCommand): Promise<CommandResult>;
     /** Close the tool windows at once, Picture in Picture's too (the operator window, as the practice show begins). */
     close(): Promise<null>;
@@ -1427,7 +1432,7 @@ export interface DrashtiBridge {
     saidClosed(id: number): Promise<null>;
     /** The Stage preview window (alpha.22): opened, or brought forward. */
     openStagePreview(): Promise<null>;
-    onSaid(listener: (said: ScreensSaid) => void): () => void;
+    onSaid(listener: (said: ScreensSaid | null) => void): () => void;
     removeScreen(screenId: string): Promise<ScreensResult>;
     /** Put one of a node's displays into a group (Session 13). */
     assignNodeDisplay(groupId: string, nodeId: string, displayId: number): Promise<ScreensResult>;

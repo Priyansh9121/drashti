@@ -83,6 +83,11 @@
    DOM reading order, native targets and all of the explanatory content remain unchanged. Its picture waits for more
    room, as Pro Mode's does (look31.css): at 1440 × 831 it left the actions cut at the column's foot (alpha.31). */
 @media (height < 960px) {
+  /* The empty 12 px under its scroller are its own, and what scrolls ends in room of its own: they cut
+     From a Link… through at 1440 × 831 with two notices up (the owner's walk, alpha.31). */
+  :root[data-arrangement='console'] [data-testid='simple-mode'] [data-testid='live-rest'] {
+    padding-bottom: 0;
+  }
   :root[data-arrangement='console'] [data-testid='simple-mode'] [data-testid='music-empty'] {
     padding-block: 4px;
   }
@@ -106,6 +111,15 @@
    24(status)+40(name)+32(slider)+32(percent)+96(mute)+4×6(gaps)=248px, plus24px panel padding.
    The original wide row needs288px. All targets and words remain; no sound state changes its geometry. */
 @media (height >= 700px) {
+  /* Its two Sound on switches are keys on a foot: 10 px apart, not 6, so the first one's is seen whole. The 4 px are the
+     strip's own from above and below: nothing round it moves (alpha.31). */
+  [data-testid='simple-mode'] [data-testid='sound-levels'] {
+    padding-block: calc(6px - var(--live-give-levels-top, 0px))
+      calc(6px - var(--live-give-levels-bottom, 0px));
+    & > * + * {
+      margin-top: 10px;
+    }
+  }
   @container strip (width < 288px) {
     [data-testid='simple-mode'] [data-testid='sound-levels'] > [data-testid^='sound-level-'] {
       gap: 6px;

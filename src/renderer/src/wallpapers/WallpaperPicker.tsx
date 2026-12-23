@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type Ref } from 'react';
 import { createPortal } from 'react-dom';
+import { onPagePress } from '../ui/page-press';
 import type { WallpaperPickerBox } from './wallpaper-picker';
 import {
   dismissWallpaperPicker,
@@ -76,12 +77,11 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
     };
   }, [returnFocus]);
   useEffect(() => {
-    const outside = (event: MouseEvent) => {
-      const target = event.target;
+    const stopHearing = onPagePress((target) => {
       // The existing file menu, wallpaper editor/confirmation and its ?'s card are portals: usable over this picker.
       if (!(target instanceof Element) || pickerKeeps(target, ref.current, opener?.() ?? null)) return;
       onClose();
-    };
+    });
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       const target = event.target;
@@ -90,10 +90,9 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
       event.preventDefault();
       onClose();
     };
-    document.addEventListener('mousedown', outside, true);
     window.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', outside, true);
+      stopHearing();
       window.removeEventListener('keydown', escape);
     };
   }, [onClose, opener]);
