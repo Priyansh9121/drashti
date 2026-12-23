@@ -1064,3 +1064,155 @@ test('rows put back above the live one: nothing moves under the hand, and Next i
     await app.close();
   }
 });
+
+/** What one of the page's watchers of changes did: how often it was called, how often it searched, and through how much. */
+interface Watcher {
+  calls: number;
+  searches: number;
+  elements: number;
+  boxes: number;
+}
+type WatchersGlobals = typeof globalThis & { watchers31?: Record<string, Watcher> };
+
+/** Every MutationObserver of the page counts what it (and the frame it asks for) searches through. */
+function countWatchers(): void {
+  const all: Record<string, Watcher> = {};
+  (globalThis as WatchersGlobals).watchers31 = all;
+  let now: string | null = null;
+  const as = <A extends unknown[]>(key: string | null, work: (...given: A) => unknown) =>
+    function (this: unknown, ...given: A) {
+      const before = now;
+      now = key;
+      try {
+        return work.apply(this, given);
+      } finally {
+        now = before;
+      }
+    };
+  const of = (key: string) => (all[key] ??= { calls: 0, searches: 0, elements: 0, boxes: 0 });
+  const Native = globalThis.MutationObserver;
+  globalThis.MutationObserver = class extends Native {
+    constructor(heard: MutationCallback) {
+      const from = (new Error().stack ?? '').split('\n')[2]?.replace(/^.*\/(?=[^/]+$)/u, '') ?? '';
+      const key = `${from} ${heard.toString().replace(/\s+/gu, ' ').slice(0, 90)}`;
+      super(
+        as(key, function (this: unknown, records: MutationRecord[], observer: MutationObserver) {
+          of(key).calls++;
+          heard.call(observer, records, observer);
+        }),
+      );
+    }
+  };
+  const frame = globalThis.requestAnimationFrame.bind(globalThis);
+  globalThis.requestAnimationFrame = (draw) => frame(now === null ? draw : as(now, draw));
+  for (const kind of [Document.prototype, Element.prototype] as { querySelectorAll: unknown }[]) {
+    const search = kind.querySelectorAll as (this: ParentNode, asked: string) => NodeListOf<Element>;
+    kind.querySelectorAll = function (this: Document | Element, asked: string) {
+      if (now !== null) {
+        const one = of(now);
+        one.searches++;
+        one.elements += this.getElementsByTagName('*').length;
+      }
+      return search.call(this, asked);
+    };
+  }
+  const box = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    if (now !== null) of(now).boxes++;
+    return box.call(this);
+  };
+}
+
+/*
+ * What watches the window for changes is asked at every one of them, in every window: none may look through the whole
+ * window for it (ui/scroll-edges30.ts did, at every few rows a playlist drew).
+ */
+test('no watcher of the window searches the whole of it at each change', async () => {
+  test.setTimeout(600_000);
+  try {
+    await start(Math.min(...SHARES));
+    const lengths = [30, 100];
+    const names = await win.evaluate(async (lengths) => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const tree = (await playlists.tree()) as unknown as { id: string; name: string }[];
+      const names: string[] = [];
+      for (const [i, length] of lengths.entries()) {
+        const one = tree[i];
+        if (!one) throw new Error('no playlist');
+        const items = await playlists.items(one.id);
+        const done = await playlists.removeItems(items.slice(length).map((item) => item.id));
+        if (!done.ok) throw new Error(done.message);
+        names.push(one.name);
+      }
+      return names;
+    }, lengths);
+    await app.context().addInitScript(countWatchers);
+    await win.reload();
+    await operatorReady(win);
+    const told: string[] = [];
+    const worst: { what: string; watcher: string; elements: number; window: number }[] = [];
+    const say = async (what: string, action: () => Promise<void>) => {
+      await painted();
+      await win.evaluate(() => {
+        const all = (globalThis as WatchersGlobals).watchers31 ?? {};
+        for (const key of Object.keys(all)) Reflect.deleteProperty(all, key);
+      });
+      await action();
+      await painted();
+      const [all, held] = await win.evaluate(
+        () =>
+          [
+            (globalThis as WatchersGlobals).watchers31 ?? {},
+            document.getElementsByTagName('*').length,
+          ] as const,
+      );
+      told.push(`${what} (${String(held)} elements in the window)`);
+      for (const [watcher, { calls, searches, elements, boxes }] of Object.entries(all).sort(
+        ([, a], [, b]) => b.elements - a.elements || b.boxes - a.boxes || b.calls - a.calls,
+      )) {
+        if (searches + boxes > 0 || calls > 20)
+          told.push(
+            `  called ${String(calls)}, searched ${String(searches)} times through ${String(elements)}, boxes ${String(boxes)}: ${watcher}`,
+          );
+        worst.push({ what, watcher, elements, window: held });
+      }
+      writeFileSync(join(OUT, 'watchers.txt'), `${told.join('\n')}\n`);
+    };
+    for (const [i, length] of lengths.entries()) {
+      const rows = `${String(length)} rows`;
+      await say(`a playlist of ${rows} opened`, async () => {
+        await win
+          .getByTestId('playlist-tree')
+          .getByTestId('playlist-node')
+          .filter({ hasText: names[i] ?? '' })
+          .first()
+          .click();
+        await shows(length, true, names[i]);
+      });
+      const slides = win.locator('[data-item-row] [data-testid="slide-thumb"]');
+      await say(`a slide clicked, ${rows}`, async () => {
+        await slides.nth(0).click();
+        await win.waitForFunction(() => document.querySelector('[data-testid="slide-thumb"][aria-current]'));
+      });
+      for (const n of [1, 2])
+        await say(`Next, the ${n === 1 ? 'first' : 'second'} time, ${rows}`, async () => {
+          await win.keyboard.press('ArrowRight');
+          await win.waitForFunction(
+            (n) =>
+              document
+                .querySelector('[data-testid="slide-thumb"][aria-current]')
+                ?.getAttribute('data-index') === String(n),
+            n,
+          );
+        });
+      if (i === 0) await say(`the timers opened, ${rows}`, () => openSection(win, 'timers'));
+    }
+    // Only a list that opens is new as a whole; what a Next, a click or a tool changes is a few parts of the window.
+    const whole = worst.filter(
+      ({ what, elements, window }) => !what.startsWith('a playlist') && elements >= window / 2,
+    );
+    expect(whole, 'a watcher searched the whole window for a small change').toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
