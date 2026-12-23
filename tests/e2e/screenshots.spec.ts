@@ -39,7 +39,6 @@ import {
   outputPage,
   outputPages,
   outputReady,
-  QUIET,
   setUpScreen,
   showExtras,
   sizeSlideEditor,
@@ -97,17 +96,21 @@ import { chooseInPanel, ENGLISH, openPanel, rowAction, writeFlows } from './sabh
  *
  *   gh workflow run CI --ref <branch> -f os=macos -f screenshots=true
  *
- * or, when whoever is at the computer agrees (they need real windows),
+ * or on any Mac, hidden and muted, the ones the guides show (after pnpm build),
  *
- *   DRASHTI_E2E_LOUD=1 DRASHTI_SCREENSHOTS=1 pnpm exec playwright test tests/e2e/screenshots.spec.ts
+ *   node scripts/guide-pictures.mjs
  *
- * (after pnpm build). They are kept at CSS pixel size.
+ * They are kept at CSS pixel size.
  */
 
 test.skip(!process.env['DRASHTI_SCREENSHOTS'], 'set DRASHTI_SCREENSHOTS=1 to take the screenshots');
-test.skip(QUIET, 'Screenshots need real windows: take them on CI (or with DRASHTI_E2E_LOUD=1)');
 
-const folder = join(__dirname, '..', '..', 'docs', 'screenshots');
+// Hidden and muted windows draw as real ones do, so nothing here needs whoever is at the computer (alpha.31).
+// Two more switches, both the guides' command's (scripts/guide-pictures.mjs): another folder for a try, and only the
+// pictures it names, so the ones no guide shows take no time.
+const folder = process.env['DRASHTI_SCREENSHOTS_TO'] ?? join(__dirname, '..', '..', 'docs', 'screenshots');
+const only = process.env['DRASHTI_SCREENSHOTS_ONLY']?.split(',');
+const notAsked = (name: string) => only !== undefined && !only.includes(name);
 
 // The guides' pictures are in Black (Sessions 39–40), whatever the computer taking them is set to: every Drashti
 // this file starts begins in it (a test switch, ignored when packaged). Its outputs are windows of their own
@@ -145,6 +148,7 @@ test.afterAll(() => {
  * in, and the band is empty, Session 55).
  */
 async function shot(page: Page, name: string, hide: Locator[] = [], whole = false, held = false) {
+  if (notAsked(name)) return;
   mkdirSync(folder, { recursive: true });
   await letTimePass(page, 700, 'the docs’ picture: thumbnails and still frames settle');
   await page.screenshot({
@@ -160,6 +164,7 @@ async function shot(page: Page, name: string, hide: Locator[] = [], whole = fals
 
 /** A picture of part of the page: the box around these parts (Session 25's close-ups for the guides). */
 async function part(page: Page, name: string, parts: Locator[], hide: Locator[] = []) {
+  if (notAsked(name)) return;
   mkdirSync(folder, { recursive: true });
   await letTimePass(page, 700, 'the docs’ picture: thumbnails and still frames settle');
   const boxes = (await Promise.all(parts.map((p) => p.boundingBox()))).filter((b) => b !== null);
@@ -186,6 +191,7 @@ async function part(page: Page, name: string, parts: Locator[], hide: Locator[] 
  * bar's keys sit under its words, a fixed 64 px cut its words in half).
  */
 async function barAndStatus(page: Page, name: string) {
+  if (notAsked(name)) return;
   const bar = await page.getByTestId('layer-bar').boundingBox();
   const top = Math.floor(bar?.y ?? 720 - 64);
   await page.screenshot({
@@ -282,7 +288,7 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
   expect(offered.length, 'the colour sets after it').toBeGreaterThan(1);
   // Each picture's own time, as alpha.28's 26 had, for the sets offered now (the catalogue's 100).
   test.setTimeout(180_000 + offered.length * 3_000);
-  for (const [i, id] of offered.entries()) {
+  for (const [i, id] of (only ? [] : offered).entries()) {
     await chooseMenuItem(app, `appearance-${id}`);
     await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
     await shot(win, join('appearances', `${String(i + 1).padStart(2, '0')}-${id}`));
