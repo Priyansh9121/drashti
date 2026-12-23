@@ -227,7 +227,10 @@ export const wordsOnWords = (page: Page): Promise<string[]> =>
     return [...out];
   });
 
-/** One of each kind of control in sight (those drawn alike count once), marked for the browser's own tools. */
+/**
+ * One of each kind of control in sight (those drawn alike count once), marked for the browser's own tools. `button`: one
+ * of the app's own buttons, tabs and switches, not a row that is dragged by its press.
+ */
 export const kindsOn = (
   page: Page,
   root: string,
@@ -258,7 +261,9 @@ export const kindsOn = (
         kind,
         name: `${el.dataset['testid'] ?? el.tagName.toLowerCase()} “${(el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 24)}”`,
         off: el.matches(':disabled, [aria-disabled="true"]'),
-        button: el instanceof HTMLButtonElement,
+        button:
+          el.matches('[data-variant], [role="tab"], [role="switch"], [aria-pressed]') &&
+          !el.closest('[draggable="true"]'),
       });
     }
     return [...out.values()];
@@ -284,60 +289,81 @@ function apart(a: Decoded, b: Decoded, by: number): number {
   return n / all;
 }
 
-/** One kind of control: is a press on it seen, and is it told apart when it cannot be pressed? */
-export async function statesOf(
+/** One of kindsOn's, for as long as `use` takes with something else said of it than is so; what the page's own look makes of that. */
+async function saying(
   page: Page,
-  cdp: CDPSession,
-  kind: { n: string; button: boolean },
-): Promise<{ press: number; off: number; wordsOn: number; wordsOff: number } | null> {
-  const box = await page
-    .locator(`[data-a31-kind="${kind.n}"]`)
-    .first()
-    .boundingBox()
-    .catch(() => null);
-  if (!box) return null;
-  const clip = { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 };
-  const picture = async () => {
-    await frames(page);
-    return decodePng(await page.screenshot({ clip, caret: 'hide', animations: 'disabled' }));
-  };
-  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
-  const { nodeId } = await cdp.send('DOM.querySelector', {
-    nodeId: root.nodeId,
-    selector: `[data-a31-kind="${kind.n}"]`,
-  });
-  if (!nodeId) return null;
-  const hold = (forcedPseudoClasses: string[]) =>
-    cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses });
-  const rest = await picture();
-  await hold(['hover']);
-  const hover = await picture();
-  await hold(['hover', 'active']);
-  const down = await picture();
-  await hold([]);
-  const set = (off: boolean) =>
+  n: string,
+  attribute: string,
+  value: string | null,
+  use: () => Promise<unknown>,
+) {
+  const set = (value: string | null) =>
     page.evaluate(
-      ([n, off]) => {
+      ({ n, attribute, value }) => {
         const el = document.querySelector(`[data-a31-kind="${n}"]`);
-        if (off) el?.setAttribute('disabled', '');
-        else el?.removeAttribute('disabled');
+        const was = el?.getAttribute(attribute) ?? null;
+        if (value === null) el?.removeAttribute(attribute);
+        else el?.setAttribute(attribute, value);
+        return was;
       },
-      [kind.n, off] as const,
+      { n, attribute, value },
     );
-  let off = 1;
-  let words = [9, 1];
-  if (kind.button) {
-    await set(true);
-    const none = await picture();
-    await set(false);
-    off = apart(rest, none, 1.2);
-    const scale = rest.width / clip.width;
-    const face = { x: 6, y: 6, w: box.width - 4, h: box.height - 4 };
-    const [on, dim] = [standsOut(rest, scale, face), standsOut(none, scale, face)];
-    if (!on || !dim) return null; // Too small to be read: the caller counts it as not looked at.
-    words = [on.ratio, dim.ratio];
-  }
-  return { press: apart(hover, down, 1.1), off, wordsOn: words[0] ?? 9, wordsOff: words[1] ?? 1 };
+  const was = await set(value);
+  await use();
+  await set(was);
+}
+
+/** How a button looks in its states: the share of its own pixels that change by 1.2 to 1 or more. */
+export interface States {
+  /** The mouse goes down on it, and leaves it before it comes up: nothing is chosen. */
+  press?: number;
+  /** Lit, or chosen, and not. */
+  lit?: number;
+  /** Switched off, and not. */
+  off?: number;
+}
+export async function statesOf(page: Page, kind: { n: string; off: boolean }): Promise<States | null> {
+  const at = page.locator(`[data-a31-kind="${kind.n}"]`).first();
+  const box = await at.boundingBox().catch(() => null);
+  if (!box) return null;
+  const clip = { x: box.x - 3, y: box.y - 3, width: box.width + 6, height: box.height + 6 };
+  const picture = async () => {
+    // What a press or a change of state sets going has come to rest.
+    await page.evaluate(async () => {
+      const until = performance.now() + 400;
+      do await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+      while (performance.now() < until && document.getAnimations().some((a) => a.playState === 'running'));
+    });
+    return decodePng(await page.screenshot({ clip, caret: 'hide' }));
+  };
+  const of = (one: Decoded, other: Decoded) => apart(one, other, 1.2);
+  const [variant, pressed, selected, checked] = await Promise.all(
+    ['data-variant', 'aria-pressed', 'aria-selected', 'aria-checked'].map((name) => at.getAttribute(name)),
+  );
+  const out: States = {};
+  const rest = await picture();
+  const lit = [
+    ['aria-pressed', pressed],
+    ['aria-selected', selected],
+    ['aria-checked', checked],
+  ].find(([, value]) => value);
+  if (lit?.[0])
+    await saying(page, kind.n, lit[0], lit[1] === 'true' ? 'false' : 'true', async () => {
+      out.lit = of(rest, await picture());
+    });
+  // Only the app's own buttons are ever switched off; a row or a calendar's day never is.
+  if (variant !== null || kind.off)
+    await saying(page, kind.n, 'disabled', kind.off ? null : '', async () => {
+      out.off = of(rest, await picture());
+    });
+  if (kind.off) return out;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const hover = await picture();
+  await page.mouse.down();
+  out.press = of(hover, await picture());
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  return out;
 }
 
 /**

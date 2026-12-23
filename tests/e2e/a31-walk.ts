@@ -423,7 +423,7 @@ export class Walk {
 export const menuItems = (app: ElectronApplication): Promise<{ id: string; label: string }[]> =>
   app.evaluate(
     ({ Menu }) =>
-      new Promise((resolve) => {
+      new Promise<{ id: string; label: string }[]>((resolve) => {
         // As chooseMenuItem does: never in the middle of Main's other work.
         setImmediate(() => {
           const out: { id: string; label: string }[] = [];
@@ -457,8 +457,8 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
     await win.getByTestId(to === 'pro' ? 'simple-mode-switch' : 'simple-mode').waitFor();
     await kitIn(win);
   };
-  const cover = (on: boolean) =>
-    dispatch(win, { type: 'setBlackout', on }).then(() => dispatch(win, { type: 'setWallpaper', on }));
+  // One cover at a time: what goes on takes the other off (one-at-a-time.ts).
+  const cover = (which: 'setBlackout' | 'setWallpaper', on: boolean) => dispatch(win, { type: which, on });
   const nothing = () => Promise.resolve();
   const room = (
     name: string,
@@ -501,8 +501,8 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
     room(
       'Pro, covered',
       '#root',
-      () => cover(true),
-      () => cover(false),
+      () => cover('setBlackout', true),
+      () => cover('setBlackout', false),
     ),
     room(
       'home',
@@ -551,8 +551,8 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
     room(
       'Simple, covered',
       '#root',
-      () => mode('simple').then(() => cover(true)),
-      () => cover(false).then(() => mode('pro')),
+      () => mode('simple').then(() => cover('setWallpaper', true)),
+      () => cover('setWallpaper', false).then(() => mode('pro')),
     ),
     {
       ...room(

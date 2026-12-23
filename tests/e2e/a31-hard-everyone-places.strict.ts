@@ -17,7 +17,7 @@ import {
 } from './a31-seen';
 import { outFolder, showUp, Walk } from './a31-walk';
 import { problemsNow } from './fit-sweep';
-import type { PageGlobals } from './helpers';
+import { chooseMenuItem, type PageGlobals, windowShowing } from './helpers';
 import { type Decoded, decodePng } from './png-decode';
 import { sizeOperatorWindow } from './window-size';
 
@@ -90,7 +90,7 @@ async function chooseColour(id: string, simple: boolean): Promise<void> {
 let app: ElectronApplication;
 let win: Page;
 test.beforeAll(async () => {
-  ({ app, win } = await showUp({ width: 1280, height: 800 }));
+  ({ app, win } = await showUp({ width: 1280, height: 800 }, { DRASHTI_DIAGNOSTICS: '1' }));
   await win.emulateMedia({ reducedMotion: 'reduce' });
 });
 test.afterAll(async () => {
@@ -376,4 +376,36 @@ test('the colours, many at once', async () => {
     );
   }
   expect(Math.min(read, ringsRead.length), 'words and rings read').toBeGreaterThan(ids.length * 20);
+});
+
+/*
+ * One room, for a kind is drawn from the colour alone: Pro Mode, or with A31_ROOM=parts the list of the interface's parts,
+ * which has every button in each size, and switched off.
+ */
+test('a button pressed, lit and switched off, in every colour', async () => {
+  const ids = colours();
+  test.setTimeout(900_000);
+  const parts = process.env['A31_ROOM'] === 'parts';
+  if (parts) await chooseMenuItem(app, 'component-gallery');
+  const page = parts ? await windowShowing(app, (p) => p.url().includes('gallery.html'), 'the parts') : win;
+  await still(page);
+  const faults: string[] = [];
+  const read: string[] = [];
+  for (const id of ids) {
+    await chooseColour(id, false);
+    await still(page);
+    for (const kind of (await kindsOn(page, '#root')).filter((k) => k.button)) {
+      const seen = await statesOf(page, kind);
+      if (!seen) continue;
+      for (const [state, share] of Object.entries(seen) as [string, number][]) {
+        read.push(`${id} ${state} ${(share * 100).toFixed(1)}  ${kind.name}`);
+        if (share < 0.03)
+          faults.push(`${id}: ${kind.name} looks the same ${state} or not (${(share * 100).toFixed(1)} %)`);
+      }
+    }
+    writeFileSync(join(OUT, 'states.txt'), `${read.join('\n')}\n\n${faults.join('\n')}\n`);
+    console.log(`${id}: ${String(read.length)} looks, ${String(faults.length)} faults`);
+  }
+  expect(faults).toEqual([]);
+  expect(read.length, 'looks read').toBeGreaterThan(ids.length * 10);
 });
