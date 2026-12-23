@@ -9,7 +9,7 @@ import type { HallPicture } from '../../../shared/stage-layouts';
 import type { TimerState } from '../../../shared/timers';
 import { NO_AUDIENCE } from './audience-picture';
 import { fontFamilyFor } from './fonts';
-import { htmlLang, textLang } from './lang';
+import { htmlLang, OWN_DIRECTION, textLang } from './lang';
 import { translitSource } from '../../../shared/tracks';
 import { TimerText } from './TimerText';
 import { useNow } from './useNow';
@@ -124,6 +124,7 @@ export function StageText({
           data-prepared-translation={el.preparedTranslation ? 'true' : undefined}
           lang={el.lang ? htmlLang(el.lang, source) : undefined}
           style={{
+            ...OWN_DIRECTION,
             margin: '0 0 0.35em',
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',
@@ -348,6 +349,7 @@ export function StageView({
               data-testid="stage-notes"
               lang={textLang(slide.notes)}
               style={{
+                ...OWN_DIRECTION,
                 fontSize: 40,
                 lineHeight: 1.3,
                 color: '#fde68a',

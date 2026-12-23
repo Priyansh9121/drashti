@@ -20,7 +20,7 @@ import type {
 } from '../../../shared/model';
 import { boxArrivals, useFontArrivals } from './font-arrivals';
 import { fontFamilyFor } from './fonts';
-import { TranslitSourceContext, useHtmlLang } from './lang';
+import { OWN_DIRECTION, TranslitSourceContext, useHtmlLang } from './lang';
 import { translitSource } from '../../../shared/tracks';
 import { OBJECT_FIT } from './media-style';
 import { shapedFrame } from '../../../shared/video-shape';
@@ -232,7 +232,9 @@ function RevealRuns({
             data-reveal-empty={hasWords(line) ? undefined : ''}
             style={{
               position: 'relative',
-              ...(phase2 === 'line' && !paintOnly ? { display: 'inline-block', maxInlineSize: '100%' } : {}),
+              ...(phase2 === 'line' && !paintOnly
+                ? { ...OWN_DIRECTION, display: 'inline-block', maxInlineSize: '100%' }
+                : {}),
             }}
           >
             {line.pieces.map((piece, pi) => {
@@ -456,6 +458,7 @@ function ListedRuns({ el, runs, reveal }: { el: TextElement; runs: readonly Text
             data-rework-line={reveal === 'rework-lines' ? '' : undefined}
             data-reveal-empty={reveal && blank ? '' : undefined}
             style={{
+              ...OWN_DIRECTION,
               position: reveal ? 'relative' : undefined,
               fontSize: fitted(ownSize(lineSize, el)),
               ...paragraphLineStyle(line.mark, size, first.paragraph, {
@@ -683,6 +686,7 @@ function TextView({
         ref={words}
         data-darken={band ? 'band' : undefined}
         style={{
+          ...OWN_DIRECTION,
           inlineSize: el.style.noWrap ? 'max-content' : '100%',
           ...(el.style.noWrap ? { minInlineSize: '100%' } : {}),
           flexShrink: 0,
