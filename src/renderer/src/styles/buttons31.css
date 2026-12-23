@@ -37,10 +37,6 @@
     --k3-band: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 12%));
     --k3-tint: light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 5%));
     --k3-shade: light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%));
-    --k3-well: light-dark(
-      color-mix(in oklab, var(--console-s3), #000000 3%),
-      color-mix(in oklab, var(--console-bg), #000000 45%)
-    );
     --k3-ball: radial-gradient(62% 62% at 38% 26%, #ffffff, #ececef 45%, #a4a6ad 100%);
 
     /* A key's own two pictures, worked out on the key so that each takes its own colours: its face, and what it stands in. */
