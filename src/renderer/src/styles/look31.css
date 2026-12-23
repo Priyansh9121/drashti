@@ -210,6 +210,18 @@
         & > [data-testid='up-next-dot'] {
           display: none;
         }
+        /* Which slide comes, said beside "Up next": at its name's end a long name cut it off. */
+        &[data-up-next-slide31] > span:nth-of-type(2) {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          &::after {
+            content: var(--up-next-slide31);
+          }
+        }
+        & [data-up-next-number31] {
+          display: none;
+        }
         & > span:last-child {
           display: block;
           overflow: hidden;
@@ -308,6 +320,11 @@
         box-shadow: none;
       }
     }
+    /* NEXT's word reads at 7:1, so in 22 of the 55 colours it has the words' own: a line under it says whose it is, in the
+       colour of the bar at the card's edge. */
+    & [data-next-tag]:not([data-playlist-filmstrip='compact'] *) {
+      box-shadow: inset 0 -2px 0 var(--console-nx);
+    }
     & [data-zone='middle'] [data-testid='slide-thumb']:not([aria-current], [data-next]):hover,
     & [data-zone='middle'] [data-testid='slide-thumb'][data-next='true']:hover {
       background-color: color-mix(in oklab, var(--console-bg), var(--console-tx) 5%);
@@ -400,6 +417,7 @@
     /* What is on the screens, where the open tool goes while none is open. Its rows share the room they really have (their
        box is a size container): one column while each row has 22 px, else two, else three, where the dot says the state. */
     & .on-screen-list {
+      position: relative;
       padding: 10px 12px 0;
       & ul {
         display: grid;
@@ -440,6 +458,20 @@
       @container (height < 94px) {
         & ul {
           grid-template-columns: repeat(3, minmax(0, auto));
+        }
+      }
+      /* A timer's row comes after the six, which keep their places. Where they fill the room (all but 46 + 7 x 34 px and
+         more) it stands at the end of the title's line, as tall as that, so it is in sight at every size. */
+      & li:nth-child(7) {
+        @container (height < 284px) {
+          position: absolute;
+          top: 10px;
+          right: 12px;
+          height: 16px;
+          min-height: 0;
+        }
+        @container (height < 180px) {
+          top: 6px;
         }
       }
     }
@@ -485,8 +517,9 @@
       box-shadow: inset 0 0 0 2px var(--console-quiet-s1);
       opacity: 0.7;
     }
+    /* On the screens now, whatever it is: LIVE's red. The colour's accent is Next's too in all but one of the 55. */
     & .on-screen-dot-up {
-      background: var(--console-ac);
+      background: var(--console-live);
       box-shadow: none;
       opacity: 1;
     }
@@ -569,6 +602,13 @@
     }
     & :is(.today-tile, .today-quick-menu[data-variant]:not(:disabled)):hover {
       background-color: var(--console-s2);
+    }
+    /* Recent: two share the row rather than leave its half empty with their names cut; one alone is as wide as a start. */
+    & .today-recent {
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      & > li:only-child {
+        max-width: calc(50% - 0.3125rem);
+      }
     }
     & .today-quick .today-icon {
       border-color: transparent;

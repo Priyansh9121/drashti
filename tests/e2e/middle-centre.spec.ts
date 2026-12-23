@@ -1,5 +1,5 @@
 import { DEFAULT_DARK } from './approved-appearance-axis';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
 import {
@@ -67,16 +67,20 @@ const drawnIn = (win: Page, placeId: string) =>
       if (el.classList.contains('lamp-wisp') || getComputedStyle(el).display === 'none') continue;
       const r = el.getBoundingClientRect();
       if (r.width < 1 && r.height < 1) continue;
+      // The empty room round words drawn in a metal of their own (Today's greeting) is not drawn.
+      const cs = getComputedStyle(el);
+      const room = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
+        el.matches('h2, p') ? Number.parseFloat(cs[`padding${side}`]) : 0;
       const half =
         el instanceof SVGGeometryElement
           ? (Number.parseFloat(getComputedStyle(el).strokeWidth || '0') *
               (el.ownerSVGElement?.getScreenCTM()?.a ?? 1)) /
             2
           : 0;
-      inkTop = Math.min(inkTop, r.top - half);
-      inkBottom = Math.max(inkBottom, r.bottom + half);
-      inkLeft = Math.min(inkLeft, r.left - half);
-      inkRight = Math.max(inkRight, r.right + half);
+      inkTop = Math.min(inkTop, r.top - half + room('Top'));
+      inkBottom = Math.max(inkBottom, r.bottom + half - room('Bottom'));
+      inkLeft = Math.min(inkLeft, r.left - half + room('Left'));
+      inkRight = Math.max(inkRight, r.right + half - room('Right'));
     }
     return {
       down: (inkTop + inkBottom) / 2 - (top + bottom) / 2,
@@ -461,7 +465,7 @@ test('the first presentation, chosen again with the list scrolled to its end, co
   await app.close();
 });
 
-test('a slide’s name, cut with “…” where it is long, is whole on hover, as Truncate’s are', async () => {
+test('a slide’s words and its name, cut with “…” where they are long, are whole on hover, as Truncate’s are', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -469,11 +473,21 @@ test('a slide’s name, cut with “…” where it is long, is whole on hover, 
   const sheet = await openLibrary(win);
   await sheet.getByTestId('presentation-row').filter({ hasText: KIRTAN }).first().click();
   await closeLibrary(win);
-  const labels = win.getByTestId('slide-grid').getByTestId('slide-label');
-  await expect(labels.first()).toBeVisible();
   // Rc6: no title, the slide row's own name only for a screen reader.
-  for (const label of await labels.all())
-    await expect(label).toHaveAttribute('title', (await label.textContent()) ?? '');
+  const whole = async (part: Locator) => {
+    await expect(part.first()).toBeVisible();
+    for (const words of await part.all())
+      await expect(words).toHaveAttribute('title', (await words.textContent()) ?? '');
+  };
+  // Alone, its slides say their own words: the name stands above them (alpha.31).
+  const grid = win.getByTestId('slide-grid');
+  await whole(grid.getByTestId('slide-line'));
+  await expect(grid.getByTestId('slide-label').first()).toBeHidden();
+  // In a playlist, where several presentations stand together, the name stands under the words.
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  const open = win.getByTestId('open-playlist');
+  await whole(open.getByTestId('slide-line'));
+  await whole(open.getByTestId('slide-label'));
   await app.close();
 });
 

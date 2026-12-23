@@ -1,6 +1,6 @@
 import { SEARCHES31 } from './answers-bindings31';
 import { runEdge31 } from './edge-light31';
-import { followShow31 } from './show-asked31';
+import { followShow31, showAsked31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
 
 /*
@@ -22,7 +22,7 @@ export function handed31(box: Element, press: Press31, now: number): boolean {
   if (!press.on || now - press.at > HANDED_MS) return false;
   if (press.on === box) return true;
   const search = box.closest("[role='search']");
-  return search !== null && search.contains(press.on);
+  return search?.contains(press.on) ?? false;
 }
 
 export function installSearchLight31(doc: Document): () => void {
@@ -75,7 +75,7 @@ export function installSearchLight31(doc: Document): () => void {
     end?.();
   };
   const stopShow = followShow31(() => {
-    if (end && !flourish31()) end();
+    if (showAsked31()) end?.();
   });
   doc.addEventListener('pointerdown', pressed, { capture: true, passive: true });
   doc.addEventListener('focusin', given, true);

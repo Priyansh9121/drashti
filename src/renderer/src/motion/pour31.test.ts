@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONSOLE_MOTION30 } from './console-motion30';
-import { clearFrames31, nearest31, POUR31, pourFrames31, risingFrames31 } from './pour31';
+import { clearFrames31, nearest31, POUR31, pourFrames31, pourIn31, risingFrames31 } from './pour31';
 import { holedCut31, STAGE31 } from './stage31';
+
+vi.mock('./showpiece31', () => ({ showpiece31: () => true }));
 
 interface Place {
   left: number;
@@ -69,6 +71,63 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
     expect(POUR31.fold).toBeLessThan(POUR31.open);
     expect(risingFrames31(true)[0]?.['transform']).toBe('translateX(100%)');
     expect(CONSOLE_MOTION30.page).toBeLessThan(POUR31.page);
+  });
+});
+
+describe('a press while a dialog opens', () => {
+  type Heard = Map<string, (event: object) => void>;
+  /** As much of an element as the opening asks for. */
+  const part = (heard: Heard = new Map()) => ({
+    style: {},
+    dataset: {},
+    children: [],
+    ownerDocument: document,
+    matches: () => false,
+    closest: () => null,
+    querySelector: () => null,
+    setAttribute: () => undefined,
+    getBoundingClientRect: () => ({ left: 400, top: 200, width: 560, height: 420 }),
+    addEventListener: (name: string, does: (event: object) => void) => void heard.set(name, does),
+    animate: () => ({ addEventListener: () => undefined, cancel: () => undefined }),
+    remove() {
+      over = over.filter((one) => one !== this);
+    },
+  });
+  let over: object[] = [];
+  let heard: Heard = new Map();
+  beforeEach(() => {
+    heard = new Map();
+    vi.stubGlobal('document', {
+      createElement: () => part(heard),
+      elementFromPoint: () => null,
+      body: { append: (one: object) => over.push(one) },
+    });
+    vi.stubGlobal('getComputedStyle', () => ({
+      backgroundColor: 'rgb(20, 20, 24)',
+      borderTopLeftRadius: '0',
+    }));
+    expect(pourIn31(part() as unknown as HTMLElement)).toBe(true);
+    expect(over).toHaveLength(1);
+  });
+  afterEach(() => {
+    over = [];
+    vi.unstubAllGlobals();
+  });
+
+  it('is caught until its click has come', () => {
+    heard.get('pointerdown')?.({ button: 0 });
+    expect(over).toHaveLength(1);
+    heard.get('click')?.({});
+    expect(over).toEqual([]);
+  });
+  it.each([1, 2])('with button %i leaves nothing over the dialog, as no click comes of it', (button) => {
+    heard.get('pointerdown')?.({ button });
+    expect(over).toEqual([]);
+  });
+  it('that asks for a menu with Control, on a Mac, leaves nothing over it either', () => {
+    heard.get('pointerdown')?.({ button: 0 });
+    heard.get('contextmenu')?.({});
+    expect(over).toEqual([]);
   });
 });
 

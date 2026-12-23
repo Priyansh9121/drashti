@@ -30,8 +30,8 @@ import { sizeOperatorWindow } from './window-size';
 import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 
 /*
- * Native proof for the 22 new slide transitions that are not reworks (SC-SCOPE row 11): the 15 CSS ones and the 7
- * WebGL ones, played in the built app on a real audience screen and the stream's page, frame by frame from the shared
+ * Native proof for the 23 new slide transitions that are not reworks (SC-SCOPE row 11, and alpha.31's Curved reveal):
+ * the 16 CSS ones and the 7 WebGL ones, played in the built app on a real audience screen and the stream's page, frame by frame from the shared
  * held clock. Each must end on the incoming slide with its words and logo clear (BASICS point 12, as the review page's
  * end-state gate checks it: at the end and in the hold every incoming word is revealed, at least 95 % opaque, with
  * nothing that draws stacked above it; a GL tile's pixels settled by its end). Calm keeps only the Standard tier;
@@ -43,6 +43,10 @@ test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 const NEW22 = PHASE2_TRANSITIONS.filter((item) => !isTransitionRework(item.kind));
 const GL = NEW22.filter((item) => 'shader' in item);
 const FADE_MS = 500;
+/** UI29_KIND=<kind> plays that one alone, while it is worked on; the suite plays them all. */
+const ASKED = process.env['UI29_KIND'];
+if (ASKED && !NEW22.some((item) => item.kind === ASKED)) throw new Error('Unknown requested transition');
+const chosenOf = (rows: typeof NEW22) => (ASKED ? rows.filter((item) => item.kind === ASKED) : rows);
 /** The least pixel change from p 0.1 that shows a GL transition's picture moving on the GPU, on every GPU. */
 const MOVE_FLOOR = 0.5;
 /**
@@ -450,16 +454,16 @@ async function expectSettled(page: Page, logo: string, label: string) {
   return expectClear(page, 'settled', logo, label);
 }
 
-// Keep the original22 and all five additions as required proofs, independently runnable while repairing their renderers.
+// Keep the original22 with Curved reveal, and all five additions, as required proofs, independently runnable while repairing their renderers.
 for (const proof of [
-  { name: '22 original non-rework transitions', rows: NEW22.filter((item) => !('nativeEffect' in item)) },
-  { name: 'five native big moments', rows: NEW22.filter((item) => 'nativeEffect' in item) },
+  { name: '23 non-rework transitions', rows: chosenOf(NEW22.filter((item) => !('nativeEffect' in item))) },
+  { name: 'five native big moments', rows: chosenOf(NEW22.filter((item) => 'nativeEffect' in item)) },
 ])
   test(`the ${proof.name} play frame by frame on audience and program and end clear`, async ({
     browserName: _browserName,
   }, info) => {
     test.setTimeout(420_000);
-    expect(NEW22).toHaveLength(27);
+    expect(NEW22).toHaveLength(28);
     expect(NEW22.filter((item) => 'nativeEffect' in item).map((item) => item.kind)).toEqual([
       'gold-dust',
       'photo-tunnel',
@@ -757,7 +761,17 @@ for (const proof of [
               .poll(async () => (await sample(page)).pictures.in, { message: `${item.kind} at ${String(p)}` })
               .toBeGreaterThan(0);
             const frame = await sample(page);
-            expect(frame.pictures.in + frame.pictures.out, item.kind).toBeCloseTo(1, 6);
+            // Pictures dissolve, their opacities one whole; Curved reveal moves both slides whole, each cut on one arc.
+            if (item.kind === 'curved-reveal') {
+              expect(frame.pictures, item.kind).toEqual({ in: 1, out: 1 });
+              for (const part of [
+                frame.motion.words.in,
+                frame.motion.words.out,
+                frame.motion.ornaments.in,
+                frame.motion.ornaments.out,
+              ])
+                expect(part?.clip, item.kind).toMatch(/^shape\(/u);
+            } else expect(frame.pictures.in + frame.pictures.out, item.kind).toBeCloseTo(1, 6);
             frames.push(frame);
           }
           expect(frames[0]?.pictures.in, item.kind).toBeCloseTo(frames[1]?.pictures.in ?? -1, 6);
@@ -863,7 +877,7 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
 
     // Calm: the Standard tier plays as itself at its own length; Pro and Max are the 500 ms Fade.
     await setMovement(app, 'calm');
-    for (const item of NEW22) {
+    for (const item of chosenOf(NEW22)) {
       const standard = item.tier === 'standard' || ('calmSafe' in item && item.calmSafe);
       const at = await begin(app, win, id, item.kind, item.durationMs, pages);
       await holdClock(app, at + 1);
@@ -888,7 +902,7 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
     // Reduced on the audience screen only: there every one is the 500 ms Fade; the stream's page still plays it.
     await setMovement(app, 'bold');
     await audience.emulateMedia({ reducedMotion: 'reduce' });
-    for (const item of NEW22) {
+    for (const item of chosenOf(NEW22)) {
       const at = await begin(app, win, id, item.kind, item.durationMs, pages);
       await holdClock(app, at + 1);
       await expect(root(audience), `Reduced ${item.kind}`).toHaveAttribute('data-transition', 'dissolve');
@@ -909,7 +923,7 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
   }
 });
 
-test('without a graphics chip the 7 GL and 5 native transitions take the Fade and the 15 others still play', async ({
+test('without a graphics chip the 7 GL and 5 native transitions take the Fade and the 16 others still play', async ({
   browserName: _browserName,
 }, info) => {
   test.setTimeout(300_000);
@@ -934,7 +948,7 @@ test('without a graphics chip the 7 GL and 5 native transitions take the Fade an
     await outputReady(audience);
     await setMovement(app, 'bold');
     await audience.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const item of NEW22) {
+    for (const item of chosenOf(NEW22)) {
       const gl = 'shader' in item || 'nativeEffect' in item;
       const at = await begin(app, win, id, item.kind, item.durationMs, [audience]);
       await holdClock(app, at + 250);

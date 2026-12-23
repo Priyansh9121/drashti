@@ -78,8 +78,16 @@ export const PHASE2_TRANSITIONS = [
   { kind: 'gl-swirl', name: 'Swirl', family: 'WebGL', tier: 'max', durationMs: 1000, shader: 'swirl' },
   { kind: 'gl-pixel', name: 'Pixels settle', family: 'WebGL', tier: 'max', durationMs: 900, shader: 'pixel' },
   ...BIG_MOMENTS_30,
-  // alpha.31, after every kind there was, so none of their places in the catalogue changes. Never a default.
-  { kind: 'curved-reveal', name: 'Curved reveal', family: 'Reveal', tier: 'pro', durationMs: 900 },
+  // alpha.31, after every kind there was, so none of their places in the catalogue changes. Never a default. It plays
+  // where a volunteer chose it, on a Calm screen too (calmSafe, as the Big moments).
+  {
+    kind: 'curved-reveal',
+    name: 'Curved reveal',
+    family: 'Reveal',
+    tier: 'pro',
+    calmSafe: true,
+    durationMs: 900,
+  },
 ] as const;
 
 export type Phase2TransitionKind = (typeof PHASE2_TRANSITIONS)[number]['kind'];

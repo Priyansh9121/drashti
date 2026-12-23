@@ -29,6 +29,8 @@ it('the tools stand further apart only where the window has room, whatever is li
   const roomy = ALL.filter((r) => r.selectors.includes(rail) && r.body.includes('--room-tool: '));
   expect(roomy.map((r) => [r.media, r.body])).toEqual([
     [['@media (width >= 1200px) and (height >= 820px)'], '--room-tool: 12px;'],
+    // And nearer only where Drashti's least window on Windows has none.
+    [['@media (height < 614px)'], '--room-tool: 2px;'],
   ]);
 });
 

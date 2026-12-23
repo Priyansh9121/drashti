@@ -33,10 +33,12 @@
   gap: 4px;
 }
 
-/* The original compact alpha.28 controls, arranged alike at both required window heights. */
+/* The original compact alpha.28 controls, arranged alike at both required window heights. Audio's half has where the sound
+   goes too, 24 px and its 4 px gap: half of those more than half the row, less the 8 px between, so that the two sliders
+   are as long as each other (31 : 24 until alpha.31: 87 and 73 px). At the desk's least, 250 px, both still fit. */
 .sound-desk [data-testid='sound-levels'] {
   display: grid;
-  grid-template-columns: minmax(0, 31fr) minmax(0, 24fr);
+  grid-template-columns: minmax(0, calc(50% + 10px)) minmax(0, 1fr);
   align-items: start;
   gap: 8px;
   padding: 4px 8px;

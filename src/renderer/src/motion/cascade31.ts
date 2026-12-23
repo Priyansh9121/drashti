@@ -39,13 +39,19 @@ export const cascadeDelay31 = (row: number): number => Math.min(row, CASCADE31.r
 const playing = new Set<Animation>();
 let stopWatching: (() => void) | null = null;
 /** Plays a part in, from `from` to its place. The caller has asked whether it may (motion/showpiece31.ts). */
-export function comeIn31(node: Element, from: Keyframe, delay: number, ms: number = CASCADE31.ms): void {
+export function comeIn31(
+  node: Element,
+  from: Keyframe,
+  delay: number,
+  ms: number = CASCADE31.ms,
+  easing: string = MORPH31,
+): void {
   // To however it is drawn at rest: a row may be dim, or a part of it set aside by its own style.
   const animation = trackConsoleAnimation30(
     node.animate([{ ...from, offset: 0 }], {
       duration: ms,
       delay,
-      easing: MORPH31,
+      easing,
       fill: 'backwards',
     }),
   );
@@ -65,6 +71,27 @@ export function comeIn31(node: Element, from: Keyframe, delay: number, ms: numbe
   stopWatching ??= followShow31(() => {
     if (!flourish31()) for (const each of [...playing]) each.cancel();
   });
+}
+
+/** What is on its way in stands where it is drawn, or goes on from there; what was ended is left alone. */
+export function holdParts31(held: boolean): void {
+  const [now, does] = held ? (['running', 'pause'] as const) : (['paused', 'play'] as const);
+  for (const each of playing) if (each.playState === now) each[does]();
+}
+
+/**
+ * A part that slides to its place whole: at its full strength in half the time, so that the way it comes is seen and not
+ * only that it is there.
+ */
+export function slideIn31(
+  node: Element,
+  transform: string,
+  delay: number,
+  ms: number,
+  easing?: string,
+): void {
+  comeIn31(node, { opacity: 0 }, delay, ms / 2);
+  comeIn31(node, { transform }, delay, ms, easing);
 }
 
 /**
@@ -107,7 +134,7 @@ export function cascadeRows31(
  * never the show's, so here the card itself moves, and takes a press wherever it is drawn. From above and not from
  * below: drawn lower than its place, the last would give Today a scrollbar for a moment.
  */
-export const BENTO31 = { cards: 6, step: 45, ms: 260, over: 16, turn: 1.2, near: 1.05 } as const;
+export const BENTO31 = { cards: 6, step: 45, ms: 260, over: 16, turn: 0.9, near: 1.025 } as const;
 const CARDS31 = '.today-card, .today-recent > li, .today-quick > li, .today-steps > li';
 /** When a card starts: six one after another, the rest with the sixth. */
 export const bentoDelay31 = (card: number): number => Math.min(card, BENTO31.cards - 1) * BENTO31.step;
@@ -117,7 +144,8 @@ export function layToday31(after = 0): boolean {
   cards.forEach((card, i) => {
     const { cards: most, over, near, turn, ms } = BENTO31;
     const transform = `translateY(-${String(over)}px) scale(${String(near)}) rotate(${String(i % 2 === 0 ? -turn : turn)}deg)`;
-    comeIn31(card, { opacity: 0, ...(i < most && { transform }) }, after + bentoDelay31(i), ms);
+    if (i < most) slideIn31(card, transform, after + bentoDelay31(i), ms);
+    else comeIn31(card, { opacity: 0 }, after + bentoDelay31(i), ms);
   });
   return true;
 }

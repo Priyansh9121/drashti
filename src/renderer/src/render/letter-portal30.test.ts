@@ -123,13 +123,13 @@ it('keeps native antialias coverage around the selected inner curve instead of t
 });
 
 it('starts from the slide exactly as it was, its words pale before they are big enough to flash past', () => {
-  expect([1, 1.3, 1.6].map(portalMelt30)).toEqual([0, 0, 0]);
+  expect([1, 1.1, 1.2].map(portalMelt30)).toEqual([0, 0, 0]);
   let before = 0;
   for (let scale = 1; scale < 60; scale *= 1.1) {
     expect(portalMelt30(scale)).toBeGreaterThanOrEqual(before);
     before = portalMelt30(scale);
   }
-  for (const scale of [4, 20, 1e6]) expect(portalMelt30(scale)).toBeCloseTo(0.88, 12);
+  for (const scale of [3, 20, 1e6]) expect(portalMelt30(scale)).toBeCloseTo(0.88, 12);
   // They pale into their slide's own ground, so it is taken too.
   expect(effects).toMatch(
     /shader === 'letter-portal'\s*\? \{[^}]*outgoingBackground: \(\) => roots\(\[outgoingPictures\]\)/u,

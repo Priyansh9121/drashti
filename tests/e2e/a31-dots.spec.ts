@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
@@ -24,8 +24,16 @@ import { makeTestVideo } from './test-media';
  * A timer for the audience drawn in dots (alpha.31): chosen in the timer's look, a board of round lamps on the hall's
  * screens; its lamps change on the second, only those that differ; full screen, a countdown's last ten seconds stand
  * alone; its frames stay smooth over a playing video; and a timer in letters is drawn as it always was. Placeholder
- * words and generated pictures only. The stills and the sheet of the last three seconds are kept with the results.
+ * words and generated pictures only. A31_OUT=<folder> keeps its stills, the last three seconds and the frames' figures.
  */
+
+/** Where a picture or the figures go: A31_OUT keeps them when the tests pass too. */
+function keptAt(name: string): string {
+  const out = process.env['A31_OUT'];
+  if (!out) return test.info().outputPath(name);
+  mkdirSync(out, { recursive: true });
+  return join(out, name);
+}
 
 let app: ElectronApplication;
 let win: Page;
@@ -109,7 +117,7 @@ const settled = () =>
 async function still(name: string): Promise<Buffer> {
   await settled();
   const png = await hall.screenshot({ type: 'png' });
-  writeFileSync(test.info().outputPath(`${name}.png`), png);
+  writeFileSync(keptAt(`${name}.png`), png);
   return png;
 }
 
@@ -137,7 +145,7 @@ test('Dots is chosen in the timer’s look with a picture of each, kept with the
   await expect(look.getByText('last 10 seconds')).toBeVisible();
   await expect(look.getByTestId('timer-look-preview').locator('svg[data-digits="dots"]')).toHaveCount(1);
   await expectNoSeriousA11yIssues(win, 'a timer’s digits', '[data-testid="timer-look"]');
-  await look.screenshot({ path: test.info().outputPath('dialog.png') });
+  await look.screenshot({ path: keptAt('dialog.png') });
   await look.getByRole('button', { name: 'Save' }).click();
   await expect(look).toHaveCount(0);
   expect((await engineState(win)).timers.find((t) => t.id === timerId)?.look).toMatchObject({
@@ -275,11 +283,20 @@ test('its lamps on the hall: over black, a picture and a slide, in a corner, and
   await holdClock(app, again - 5000 + 60);
   await expect(onHall()).toHaveAttribute('data-second', '5');
   await expect.poll(async () => (await grown()).length).toBe(1);
+  // The second before is still going, at the strength the engine's clock gives it: no style of the panel's fades it.
+  const going = await hall.locator('[data-timer-was]').evaluate((e) => ({
+    asked: Number((e as HTMLElement).style.opacity),
+    drawn: Number(getComputedStyle(e).opacity),
+    animations: e.getAnimations().length,
+  }));
+  expect(going.asked).toBeGreaterThan(0.3);
+  expect(going.drawn).toBeCloseTo(going.asked, 2);
+  expect(going.animations).toBe(0);
   await hall.emulateMedia({ reducedMotion: 'reduce' });
   await holdClock(app, again - 4000 + 60);
   await expect(onHall()).toHaveAttribute('data-second', '4');
   await expect.poll(grown).toEqual([]);
-  await expect(hall.locator('[data-leaving]')).toHaveCount(0);
+  await expect(hall.locator('[data-timer-was]')).toHaveCount(0);
   await hall.emulateMedia({ reducedMotion: 'no-preference' });
 });
 
@@ -306,12 +323,12 @@ test('over a playing video its lamps turn on the second, and the hall’s frames
 
   const results: Record<string, unknown> = {};
   const p95: Record<string, number> = {};
-  for (const digits of ['letters', 'dots', 'letters', 'dots'] as const) {
+  for (const digits of ['letters', 'dots'] as const) {
     await run({ type: 'hideAudienceTimer' });
     await expect(onHall()).toHaveCount(0);
     await dress(
       digits === 'dots' ? { digits, label: 'Placeholder ends in' } : { label: 'Placeholder ends in' },
-      16_000,
+      14_000,
     );
     // When each second is first on the page, by the shared clock.
     await hall.evaluate(() => {
@@ -341,14 +358,13 @@ test('over a playing video its lamps turn on the second, and the hall’s frames
     );
     // Every second's lateness: the first is where it started.
     const late = turns.slice(1).map((t, i) => t.at - (started + (i + 1) * 1000));
-    const name = p95[digits] === undefined ? digits : `${digits}-again`;
-    results[name] = { frames: { ...frames, raw: undefined }, turns, late };
-    writeFileSync(test.info().outputPath('timing.json'), JSON.stringify(results, null, 2));
+    results[digits] = { frames: { ...frames, raw: undefined }, turns, late };
+    writeFileSync(keptAt('timing.json'), JSON.stringify(results, null, 2));
     expect(frames.count).toBeGreaterThan(100);
-    p95[digits] = Math.min(p95[digits] ?? Infinity, frames.p95);
+    p95[digits] = frames.p95;
     if (digits === 'dots') {
       expect(turns.map((t) => t.shows)).toEqual([
-        ...['0:16', '0:15', '0:14', '0:13', '0:12', '0:11'],
+        ...['0:14', '0:13', '0:12', '0:11'],
         ...['10', '9', '8', '7', '6', '5', '4', '3', '2', '1', '0:00'],
       ]);
       // On the second: within a few frames of it, where letters are read four times a second.

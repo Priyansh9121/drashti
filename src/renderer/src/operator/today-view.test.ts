@@ -212,7 +212,7 @@ describe('Today’s card pictures (the playlist’s own: never one of their own)
 
   it('draws a slide of words on one colour whole on that colour, and fills the place with any other', () => {
     const words = { kind: 'text' } as SlideElement;
-    const photo = { kind: 'media' } as SlideElement;
+    const photo = { kind: 'media' } as unknown as SlideElement;
     const shape = { kind: 'shape' } as SlideElement;
     expect(plainGround31({ background: '#101820', elements: [words, words] })).toBe('#101820');
     // A screen's own black, where the slide has no colour.

@@ -27,6 +27,12 @@
     &:is([data-appearance='s76'] *) {
       --k3-band: transparent;
     }
+    /* Its silver is as light as its panels: a key's ring takes more of the metal's own shade, a chosen one the blue. */
+    &:is([data-appearance='s80'] *) {
+      --k3-ring-top: color-mix(in oklab, var(--console-set-side) 22%, var(--console-set-ring));
+      --k3-ring: color-mix(in oklab, var(--console-set-side) 34%, var(--console-set-ring));
+      --k3-on: var(--console-acs);
+    }
 
     /* 2. The switches, Pro / Simple among them. */
     --console-knob: var(--console-tgi);

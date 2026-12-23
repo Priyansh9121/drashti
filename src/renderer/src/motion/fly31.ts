@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import type { NewItem } from '../../../shared/playlists';
-import { useEngine } from '../engine/engine-store';
 import { consolePress31 } from '../ui/use-console-motion30';
 import { CONSOLE_LINEAR30 } from './console-motion30';
 import { trackConsoleAnimation30 } from './console-transition30';
+import { followShow31 } from './show-asked31';
 import { showpiece31 } from './showpiece31';
 
 /*
@@ -94,7 +94,7 @@ export function flightFrames31(
     const y = way > 0 ? curve(start.y, bend.y, to.y) : between(from.y, start.y, open);
     const turn = place * 9 * open * (1 - way) + Math.sign(across) * 12 * Math.sin(Math.PI * way);
     const size = way > 0 ? between(FLY31.large, small, way ** 1.3) : between(0.3, FLY31.large, open);
-    const out = ends === 'edge' ? (way - 0.6) / 0.4 : (way - 0.95) / 0.05;
+    const out = ends === 'edge' ? (way - 0.6) / 0.4 : (way - 0.985) / 0.015;
     return {
       offset: t,
       transform: `translate(${tidy(x)}px, ${tidy(y)}px) rotate(${tidy(turn)}deg) scale(${tidy(size)})`,
@@ -187,7 +187,7 @@ function launch(from: Place31, going: readonly { what: NewItem; landing: Landing
   for (const { row } of made) row?.setAttribute('data-lands31', lands);
   useFlights31.setState({ flights: [...flights, ...made] });
   // The show moved on: the operator's eye belongs to it.
-  stopWatching ??= useEngine.subscribe(() => {
+  stopWatching ??= followShow31(() => {
     if (!showpiece31()) for (const { key } of useFlights31.getState().flights) landed31(key, false);
   });
   // Gone whatever happens to its animation.

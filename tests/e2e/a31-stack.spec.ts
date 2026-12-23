@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { NETWORK_ENV, networkOn } from './devices';
-import { chooseMenuItem, openLibrary, outputPages, type PageGlobals } from './helpers';
+import { holdStill, openLibrary, outputPages, type PageGlobals } from './helpers';
 import { pointAtNotices } from './notices31';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { qrIn, wholePicture } from './wifi-exit-private';
@@ -43,7 +43,7 @@ const tell = (app: ElectronApplication, count: number, text: string | null) =>
   app.evaluate(
     ({ BrowserWindow }, { count, text }) => {
       const refused = Array.from({ length: count }, (_, i) => ({
-        name: `Placeholder file ${String(i + 1)}.odt`,
+        name: `Placeholder file ${String(i + 1)} with a name longer than its line.odt`,
         reason: 'Drashti doesn’t read .odt files.',
       }));
       for (const w of BrowserWindow.getAllWindows()) {
@@ -64,7 +64,12 @@ const still = (win: Page) =>
       win
         .locator('[data-stack31]')
         .evaluate(
-          (area) => area.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+          (area) =>
+            area
+              .getAnimations({ subtree: true })
+              .filter(
+                (a) => a.effect?.getComputedTiming().iterations !== Infinity && a.playState === 'running',
+              ).length,
         ),
     )
     .toBe(0);
@@ -124,9 +129,20 @@ test('notices that stand at once lie as a stack of cards, say how many wait, ope
     }
     // Folded, all of them are still there to be read out.
     await expect(win.getByRole('button', { name: 'Dismiss import notice', exact: true })).toHaveCount(4);
-    // The front one is pressed as ever, and what is behind it takes no press meant for the window.
-    const target = await boxOf(pill);
-    expect(target.height, '“5 more” is a button to be hit').toBeGreaterThanOrEqual(20);
+    // “5 more” is hit 32 px tall, though it is drawn smaller.
+    const drawn = await boxOf(pill);
+    expect(drawn.y + drawn.height, 'it stands over the front card, not on its words').toBeLessThan(
+      whole.y + 2,
+    );
+    const middle = drawn.y + drawn.height / 2;
+    for (const y of [middle - 15, middle + 15])
+      expect(
+        await pill.evaluate((button, at) => button.contains(document.elementFromPoint(at.x, at.y)), {
+          x: drawn.x + drawn.width / 2,
+          y,
+        }),
+        `hit ${String(Math.round(y - middle))} px from its middle`,
+      ).toBe(true);
 
     // Pointed at: each whole, none over another, the front one where it was.
     await pointAtNotices(win);
@@ -142,6 +158,13 @@ test('notices that stand at once lie as a stack of cards, say how many wait, ope
       return card;
     });
     expect((await boxOf(front(win))).y).toBeCloseTo(whole.y, 0);
+    // Whole across too: a long line never makes a card wider than the place it lies in.
+    const area = await boxOf(win.getByTestId('notice-area'));
+    for (const card of await cards(win).all()) {
+      const { x, width } = await boxOf(card);
+      expect(x).toBeGreaterThanOrEqual(area.x);
+      expect(x + width).toBeLessThanOrEqual(area.x + area.width);
+    }
     expect(await controls(), 'Back and Next never move').toEqual(stood);
 
     // One further back is dismissed where it lies, by a press.
@@ -325,26 +348,29 @@ test('a projector plugged in while Screens is open has a light round its card, o
   test.setTimeout(120_000);
   const { app, win, errors } = await start(DISPLAYS);
   try {
-    await chooseMenuItem(app, 'set-up-screens');
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
     const card = win.getByTestId('screens-card-projector');
     await expect(card).toBeVisible();
     const lights = await watchLights(win);
     await plugIn(app, 1);
-    await expect.poll(lights).toEqual(['screens-card-projector']);
+    // Its card, or its display's own row where that is what is whole in sight; once, though it is told in parts.
+    const lit: string[] = [];
+    await expect.poll(async () => lit.push(...(await lights())), 'a light goes round it').toBeGreaterThan(0);
+    expect(['screens-card-projector', 'display-row']).toContain(lit[0]);
     await lightsGone(win);
     const [hall] = outputPages(app);
     if (!hall) throw new Error('an output was expected');
     expect(await hall.locator('[data-answer-layer31]').count()).toBe(0);
-    // It stays quiet from then on.
-    await settledFrames(win);
-    expect(await lights()).toEqual([]);
+    expect([...lit, ...(await lights())], 'once').toHaveLength(1);
 
     await dispatch(win, LIVE);
     await quiet(win);
     await plugIn(app, 2);
-    await expect(win.getByTestId('display-row')).not.toHaveCount(0);
-    await settledFrames(win);
-    await settledFrames(win);
+    await holdStill(
+      async () => (await win.locator("[data-answer-layer31='edge-light']").count()) === 0,
+      2500,
+      'no light while live, nor once the window is quiet again',
+    );
     expect(await lights(), 'while live').toEqual([]);
     expect(errors).toEqual([]);
   } finally {

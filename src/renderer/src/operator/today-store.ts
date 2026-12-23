@@ -67,26 +67,40 @@ export async function openRecent(playlistId: string): Promise<void> {
   });
 }
 
+/** The longest the slide to continue at is waited for: its deck is read, then drawn a few slides a turn (rows-drawn.ts). */
+const LOOKS_MS = 10_000;
+
 /**
- * The row (and slide) to continue at, scrolled to the middle of the open playlist once it is drawn: a few frames at
- * most. Only scrolled: a row's click puts it up (a show control), and a focused row would take Space or Enter.
+ * The row to continue at, scrolled to the middle of the open playlist once it is drawn, then its slide as soon as that
+ * is (alpha.31: a slide far down a deck comes some turns after its row, and only the row was brought). The operator's
+ * own wheel, press or key ends it, so the list never moves under a hand. Only scrolled: a row's click puts it up (a show
+ * control), and a focused row would take Space or Enter.
  */
 function bringIntoView(itemId: string, slideIndex: number | null): void {
-  let frames = 0;
+  const until = performance.now() + LOOKS_MS;
+  const over = new AbortController();
+  let atRow = false;
   const look = () => {
+    if (over.signal.aborted) return;
     const row = document.querySelector(`[data-item-row="${CSS.escape(itemId)}"]`);
     const slide =
       slideIndex === null
         ? null
         : row?.querySelector(`[data-testid="slide-thumb"][data-index="${String(slideIndex)}"]`);
-    const target = slide ?? row;
-    if (target) {
-      target.scrollIntoView({ block: 'center' });
-      return;
-    }
-    frames += 1;
-    if (frames < 60) requestAnimationFrame(look);
+    const target = slide ?? (atRow ? null : row);
+    target?.scrollIntoView({ block: 'center' });
+    atRow ||= row !== null;
+    if (slide || (atRow && slideIndex === null) || performance.now() > until) over.abort();
+    else requestAnimationFrame(look);
   };
+  for (const own of ['wheel', 'pointerdown', 'keydown'])
+    window.addEventListener(
+      own,
+      () => {
+        over.abort();
+      },
+      { capture: true, passive: true, signal: over.signal },
+    );
   requestAnimationFrame(look);
 }
 

@@ -157,7 +157,7 @@ export function paintCatalogueLayers(
   layers: CatalogueLayers,
   kind: TransitionKind,
   progress: number,
-  size: Size & { placeIn?: SlidePlace; placeOut?: SheetPlace },
+  size: Size & { placeIn?: SlidePlace; placeOut?: SlidePlace },
   durationMs?: number,
 ): void {
   // Next commits the interrupted slide before using it as the new outgoing slide.

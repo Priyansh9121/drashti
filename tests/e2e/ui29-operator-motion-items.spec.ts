@@ -3,6 +3,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ANSWERS31 } from '../../src/renderer/src/motion/answers31';
 import type { OperatorItem } from '../../src/renderer/src/motion/operator-runtime';
 import { CHAT_API } from '../../src/shared/chat';
 import { IPC } from '../../src/shared/ipc';
@@ -57,8 +58,14 @@ import {
  *
  * alpha.31: the approved Console motion (DESIGN.md "Movement", the owner's start of 20 Dec 2026) replaced M1-01 to
  * M1-04, M1-06, the menu's M1-07 close and D-01. What they protected is held on what plays now, in
- * console-motion-keeps.spec.ts. Where Console's own motion starts beside one that stayed (the unread mark and its count
+ * console-motion-keeps.spec.ts. A tool's panel and a dialog that grow out of the button pressed (pour31.ts, held in
+ * a31-nine-rules.spec.ts) have that one movement; M1-05 and M1-08 play where they do not, as on a computer that draws
+ * slowly, and are held there (SLOW). Where Console's own motion starts beside one that stayed (the unread mark and its count
  * beside the chat's M1-09), the case names it (`beside`), and it is held as they are.
+ *
+ * M1-09's arrival of a notice is Console's own too since the owner asked for messages that open from a pill (his twenty
+ * small movements of 23 Dec 2026, the seventeenth). It is no paint of the operator's layer, so it has a watch of its own
+ * below, with the same route, modes and strictness.
  */
 
 type M1Item = Exclude<OperatorItem, 'D-01' | 'D-02'>;
@@ -223,10 +230,13 @@ const atItsIcon = (button: Locator) =>
     const hit = document.elementFromPoint(at.x, at.y);
     return hit?.closest('button') === node ? at : null;
   });
+/** A computer that draws slowly: no showpiece plays on it (showpiece31.ts), and alpha.29's paint does. */
+const SLOW = { DRASHTI_TEST_PERFORMANCE: 'light' };
 const CASES: ItemCase[] = [
   {
     item: 'M1-05',
     title: 'Panel backplate as a tool’s body opens from the rail',
+    env: SLOW,
     own: '[data-tool-body], [id$="-body"], [data-testid="tool-drawer"]',
     pressType: 'click',
     arm: async ({ win }) => {
@@ -280,6 +290,7 @@ const CASES: ItemCase[] = [
   {
     item: 'M1-08',
     title: 'Dialog surface settle as New… opens the words editor',
+    env: SLOW,
     own: '[role="dialog"], [role="alertdialog"], :has(> [role="dialog"][aria-modal="true"])',
     pressType: 'click',
     arm: async ({ win }) => {
@@ -300,37 +311,6 @@ const CASES: ItemCase[] = [
     },
     declared: table('M1-08', ['open']),
     setMs: (declared) => longest(declared) + 40,
-  },
-  {
-    item: 'M1-09',
-    title: 'Notice arrival for the words editor’s own refusal',
-    own: '[data-notice], [data-testid="undo-removal"]',
-    pressType: 'click',
-    arm: async ({ win }) => {
-      await openLibrary(win);
-      if ((await win.getByTestId('words-editor').count()) > 0)
-        await win.getByTestId('words-editor').getByRole('button', { name: 'Cancel', exact: true }).click();
-      await win.getByTestId('library-tools').getByRole('button', { name: 'New…' }).click();
-      const editor = win.getByTestId('words-editor');
-      await expect(editor).toBeVisible();
-      await expect(editor.locator('[data-notice]')).toHaveCount(0);
-      await neutral(win);
-      return [editor.getByRole('button', { name: 'Make slides' })];
-    },
-    trigger: async ({ win }) => {
-      await win.getByTestId('words-editor').getByRole('button', { name: 'Make slides' }).click();
-    },
-    settled: async ({ win }) => {
-      await expect(win.getByTestId('words-editor').locator('[data-notice]')).toHaveText(
-        'Give the presentation a name.',
-      );
-    },
-    reset: async ({ win }) => {
-      await win.getByTestId('words-editor').getByRole('button', { name: 'Cancel', exact: true }).click();
-      await expect(win.getByTestId('words-editor')).toHaveCount(0);
-    },
-    declared: table('M1-09', ['play']),
-    setMs: longest,
   },
   {
     item: 'M1-10',
@@ -779,14 +759,22 @@ const HELD_D02: ItemCase[] = [600, 900].map((ms) => ({
  * own, which moves the part itself, is allowed only where the case names that part: short, once each, and played out.
  */
 function paintAlone(evidence: NativeEvidence): void {
+  // alpha.31 (the owner's twenty, 2): a count's new figure pops in over 300 ms out of a little blur, the old one goes in
+  // 130 (ui/RollNumber30.tsx). They rolled in 180 before, without blur. Held to exactly that; every other call as ever.
+  const figure = (call: NativeEvidence['calls'][number]) => call.beside && call.properties.includes('filter');
   for (const call of evidence.calls) {
     if (!call.beside) expect(call.paintKind, 'an operator animation on its own paint').not.toBeNull();
     expect(call.protected).toBe(false);
-    expect(call.properties.every((p) => p === 'transform' || p === 'opacity')).toBe(true);
+    if (figure(call)) {
+      expect([...call.properties].sort()).toEqual(['filter', 'opacity', 'transform']);
+      expect([call.durationMs, call.finals['filter']], 'a figure comes, clear at its end, or goes').toEqual(
+        call.finals['opacity'] === '1' ? [300, 'blur(0px)'] : [130, 'blur(2px)'],
+      );
+    } else expect(call.properties.every((p) => p === 'transform' || p === 'opacity')).toBe(true);
   }
   for (const call of evidence.calls.filter((made) => made.beside)) {
     expect(call.durationMs, 'Console’s own motion is short').toBeGreaterThan(0);
-    expect(call.durationMs).toBeLessThanOrEqual(240);
+    if (!figure(call)) expect(call.durationMs).toBeLessThanOrEqual(240);
     expect(call.status, 'and reaches its end').toBe('finished');
   }
 }
@@ -949,6 +937,233 @@ for (const c of [...CASES, ...HELD_D02])
       await app.close();
     }
   });
+
+interface PillPlay {
+  on: 'face' | 'ground' | 'its icon' | 'its words' | 'operator paint';
+  properties: string[];
+  /** Its wait and its length (ms). */
+  ms: number;
+  /** What of the notice its first and its last frame show: how far in from each side, in px. */
+  cuts: number[][];
+  end: 'running' | 'finished' | 'cancelled';
+}
+interface PillSeen {
+  plays: PillPlay[];
+  /** What a sheet moves on it: its arrival's name, or the property. A colour that eases moves nothing. */
+  bySheet: string[];
+  /** Frames in which the notice was there. */
+  frames: number;
+  /** What was not, in a later frame, where it was in the notice's first. */
+  moved: string[];
+  /** The notice's box, and its icon's in it, in its first frame. */
+  box: number[];
+  icon: number[];
+}
+type PillWindow = typeof globalThis & { pill31?: { seen: PillSeen; stop: () => void } };
+
+/**
+ * Watches the words editor from inside the page, before the press: each movement on its notice, and in every frame the
+ * notice has, where its words, its box and the editor's buttons are. Those are read from the editor's own corner: a
+ * refused press shakes all of the editor once, which a31-small-answers.spec.ts holds.
+ */
+const watchPill = (editor: Locator) =>
+  editor.evaluate((editor) => {
+    const w = globalThis as PillWindow;
+    w.pill31?.stop();
+    const seen: PillSeen = { plays: [], bySheet: [], frames: 0, moved: [], box: [], icon: [] };
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
+    Element.prototype.animate = function (this: Element, keyframes, options) {
+      const animation = own.call(this, keyframes, options);
+      const effect = animation.effect;
+      const face = this.closest('[data-answer-face31]');
+      if (!this.closest('[data-notice]') || !(effect instanceof KeyframeEffect)) return animation;
+      const frames = effect.getKeyframes();
+      const { delay, duration } = effect.getComputedTiming();
+      const play: PillPlay = {
+        on: this.closest('[data-operator-motion-paint]')
+          ? 'operator paint'
+          : face
+            ? this === face
+              ? 'face'
+              : 'ground'
+            : this.closest('svg')
+              ? 'its icon'
+              : 'its words',
+        properties: [...new Set(frames.flatMap((frame) => Object.keys(frame)))]
+          .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key))
+          .sort(),
+        ms: Math.round(Number(delay) + Number(duration)),
+        cuts: [frames[0], frames.at(-1)].map((frame) => {
+          const [sides = ''] = String(frame?.['clipPath'] ?? '').split('round');
+          const [top = 0, right = top, bottom = top, left = right] = [
+            ...sides.matchAll(/-?[\d.]+(?=px)/gu),
+          ].map(Number);
+          return [top, right, bottom, left];
+        }),
+        end: 'running',
+      };
+      seen.plays.push(play);
+      animation.finished.then(
+        () => (play.end = 'finished'),
+        () => (play.end = 'cancelled'),
+      );
+      return animation;
+    };
+    const from = (box: DOMRect, corner: DOMRect) => [
+      box.left - corner.left,
+      box.top - corner.top,
+      box.width,
+      box.height,
+    ];
+    let first: Map<string, number[]> | null = null;
+    let frame = 0;
+    const look = () => {
+      frame = requestAnimationFrame(look);
+      const notice = editor.querySelector('[data-notice]');
+      if (!notice) return;
+      seen.frames++;
+      for (const animation of notice.getAnimations({ subtree: true })) {
+        // One that takes no time (what a key opens keeps its arrival's name) moves nothing.
+        if (!Number(animation.effect?.getComputedTiming().duration)) continue;
+        const what =
+          animation instanceof CSSAnimation
+            ? animation.animationName
+            : animation instanceof CSSTransition
+              ? animation.transitionProperty
+              : null;
+        if (what !== null && !/colou?r|shadow|^fill$|^stroke$/u.test(what) && !seen.bySheet.includes(what))
+          seen.bySheet.push(what);
+      }
+      const corner = editor.getBoundingClientRect();
+      const now = new Map([['the notice', from(notice.getBoundingClientRect(), corner)]]);
+      const texts = document.createTreeWalker(notice, NodeFilter.SHOW_TEXT);
+      for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        now.set(`“${text.textContent ?? ''}”`, from(range.getBoundingClientRect(), corner));
+      }
+      for (const button of editor.querySelectorAll('button'))
+        now.set(`the button ${button.textContent}`, from(button.getBoundingClientRect(), corner));
+      if (!first) {
+        first = now;
+        seen.box = now.get('the notice') ?? [];
+        const icon = notice.querySelector(':scope > svg');
+        if (icon) seen.icon = from(icon.getBoundingClientRect(), notice.getBoundingClientRect());
+      }
+      for (const [name, box] of first)
+        if (
+          box.some((v, i) => !(Math.abs(v - (now.get(name)?.[i] ?? NaN)) <= 0.01)) &&
+          !seen.moved.includes(name)
+        )
+          seen.moved.push(name);
+    };
+    frame = requestAnimationFrame(look);
+    w.pill31 = {
+      seen,
+      stop: () => {
+        cancelAnimationFrame(frame);
+        Element.prototype.animate = own;
+        delete w.pill31;
+      },
+    };
+  });
+
+test('M1-09: the words editor’s own refusal opens out of the pill round its icon, its words and the buttons where they end from its first frame; by key and in Reduced it is simply there (Bold, Calm, saved Reduced, system Reduced)', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await launchMotionApp();
+  const report: Record<string, unknown>[] = [];
+  try {
+    await openLibrary(win);
+    const editor = win.getByTestId('words-editor');
+    const notice = editor.locator('[data-notice]');
+    const make = editor.getByRole('button', { name: 'Make slides' });
+    const playing = () =>
+      win.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
+            .length,
+      );
+    for (const run of MOTION_RUNS)
+      for (const by of ['pointer', 'key'] as const) {
+        const at = `${run.label}, ${by}`;
+        const opens = by === 'pointer' && !isReduced(run);
+        await applyRun(win, run);
+        await expect(win.locator('html')).toHaveAttribute(
+          'data-console-motion30',
+          isReduced(run) ? 'off' : 'on',
+        );
+        await win.getByTestId('library-tools').getByRole('button', { name: 'New…' }).click();
+        await expect(editor).toBeVisible();
+        await expect(notice).toHaveCount(0);
+        await expect.poll(playing, `${at}: the editor is there before the press`).toBe(0);
+
+        await watchPill(editor);
+        if (by === 'pointer') await make.click();
+        else await make.press('Enter');
+        await expect(notice).toHaveText('Give the presentation a name.');
+        // Long enough for an arrival to have started, and until it has ended.
+        await letTimePass(win, 400, 'longer than a notice takes to open');
+        await expect.poll(playing, `${at}: every movement ends`).toBe(0);
+        const seen = await win.evaluate(() => {
+          const watch = (globalThis as PillWindow).pill31;
+          if (!watch) throw new Error('nothing is watched');
+          watch.stop();
+          return watch.seen;
+        });
+        report.push({ run: run.label, by, ...seen });
+
+        expect(seen.frames, `${at}: it was watched in its frames`).toBeGreaterThan(1);
+        expect(seen.moved, `${at}: its words, its box and the buttons stand where they end`).toEqual([]);
+        expect(seen.bySheet, `${at}: nor does its old arrival play`).toEqual([]);
+        if (opens) {
+          const face = seen.plays.filter((play) => play.properties.includes('clipPath'));
+          // Its line and, where its colour is solid, its ground inside that: once each, for all of the table's time.
+          expect(
+            face.map((play) => play.on),
+            `${at}: its face opens, once`,
+          ).toEqual(face.length === 2 ? ['ground', 'face'] : ['face']);
+          for (const play of face) expect(play.ms, `${at}: in the table’s time`).toBe(ANSWERS31.pill);
+          const [pill = [], whole = []] = face.find((play) => play.on === 'face')?.cuts ?? [];
+          expect(whole, `${at}: to the whole of it`).toEqual([0, 0, 0, 0]);
+          const [top = 0, right = 0, bottom = 0, left = 0] = pill;
+          const [, , width = 0, height = 0] = seen.box;
+          const [x = 0, y = 0, wide = 0, high = 0] = seen.icon;
+          expect(wide, `${at}: it has an icon`).toBeGreaterThan(0);
+          expect(
+            [left <= x, top <= y, width - right >= x + wide, height - bottom >= y + high],
+            `${at}: from a pill with its icon in it`,
+          ).toEqual([true, true, true, true]);
+          expect(width - right - left, `${at}: and hardly more`).toBeLessThanOrEqual(wide + 24);
+          for (const play of seen.plays) {
+            expect(play.on, `${at}: alpha.29’s rise does not play beside it`).not.toBe('operator paint');
+            expect(play.ms, `${at}: nothing of it takes longer`).toBeLessThanOrEqual(ANSWERS31.pill);
+            expect(play.end, `${at}: and all of it ends`).toBe('finished');
+            expect(
+              play.properties.filter((property) => !['clipPath', 'opacity'].includes(property)),
+              `${at}: nothing of it goes from its place`,
+            ).toEqual([]);
+          }
+        } else expect(seen.plays, `${at}: it is simply there`).toEqual([]);
+        expect(
+          await notice.evaluate((node) => ({
+            painted: node.querySelectorAll('[data-answer-face31], [data-operator-motion-paint]').length,
+            style: node.getAttribute('style') ?? '',
+            playing: node.getAnimations({ subtree: true }).length,
+            opacity: getComputedStyle(node).opacity,
+          })),
+          `${at}: nothing is left on it`,
+        ).toEqual({ painted: 0, style: '', playing: 0, opacity: '1' });
+
+        await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await expect(editor).toHaveCount(0);
+      }
+  } finally {
+    await keep('M1-09-notice', report);
+    await app.close();
+  }
+});
 
 /*
  * The close ghosts (alpha.29's M1-08 and M1-09 'close' channels, Bold only). A dialog, tooltip, notice or chat that
@@ -1497,7 +1712,8 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
         item: 'M1-09',
         surface: '[data-testid="chat-pop"]',
         // The message counts as unread as it comes, on the rail's Chat button and where the count is, and the count rolls.
-        beside: '[data-unread-arrival30], [data-roll-number30] > span',
+        // (alpha.31: its figures move one by one, where the whole number did.)
+        beside: '[data-unread-arrival30], [data-roll-number30] i',
         watch: [blackout],
         act: async () => {
           await send(`Placeholder ${run.label} chat`);
@@ -1587,7 +1803,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
 
 test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its panel was, its edge on the panel’s edge, that goes within a frame of Off; Escape makes none', async () => {
   test.setTimeout(180_000);
-  const { app, win } = await launchMotionApp();
+  const { app, win } = await launchMotionApp(SLOW);
   try {
     await openLibrary(win);
     const newWords = win.getByTestId('library-tools').getByRole('button', { name: 'New…' });
@@ -1974,7 +2190,7 @@ test('M1-07: a runner that draws one frame in 1.6 s from the press is waited for
  */
 test('M1-08: a close whose runner draws no frame through its ghost is played again, and the replay is judged', async () => {
   test.setTimeout(120_000);
-  const { app, win } = await launchMotionApp();
+  const { app, win } = await launchMotionApp(SLOW);
   try {
     await openLibrary(win);
     // The words editor's own close, as M1-08's case above: Console's menus leave no ghost of the owner's (alpha.31).

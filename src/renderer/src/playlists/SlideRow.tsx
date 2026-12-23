@@ -28,7 +28,7 @@ import { useInputNamed } from '../video-inputs/video-inputs-store';
  * A slide's row (Session 55, Part 4: the bottom slides area went, and a presentation's slides are rows under its name
  * in the playlist, or, with none open, the library's chosen presentation's): its number for jumping to it, its
  * group's colour, a small picture of it (with its background, and what is missing marked as the slide grid marked
- * it), "<name>_N", a text slide's first line, its group's name where the group starts, the video input or sound it
+ * it), a text slide's first line, "<name>_N", its group's name where the group starts, the video input or sound it
  * brings, and LIVE. One click puts it up; a double click opens Edit slides at it (the first click put it up). In a
  * playlist it can be dragged (Part 4b): within its deck, or out of it into an item of its own; from the keyboard,
  * Alt+↑ ↓ moves it within its deck.
@@ -309,6 +309,11 @@ function useRowBody({
   const groupName = firstOfRun && group.name !== '' ? group.name : '';
   // The row after LIVE in the running order (the approved mockup): never the live row itself.
   const isNext = next && !live;
+  // A slide of words is picked by its words (alpha.31): its first line is the strong one, over the whole width, and its
+  // name the quiet one under it, in a playlist alone, where several presentations' slides stand together (the library's
+  // have it above them). One with no words keeps its name; the filmstrip's small card has its own two boxes.
+  const wordsFirst = line !== '' && !compact;
+  const wordsAlone = wordsFirst && itemId === undefined;
   return (
     <li
       hidden={hidden}
@@ -394,10 +399,26 @@ function useRowBody({
           {over && <OversetMark />}
           {sound?.missing === true && <SoundMissingBadge cue={sound} />}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-1.5">
+        <span className={cx('min-w-0 flex-1', wordsFirst && 'grid grid-cols-1')}>
+          <span
+            className={cx(
+              'flex min-w-0 items-center gap-1.5',
+              // The name's line keeps its room without the name, so a card is as tall as ever; with nothing in it, last.
+              wordsFirst && 'min-h-[calc(1lh+2px)] text-xs',
+              wordsAlone && groupName === '' && 'order-last',
+            )}
+          >
             {/* Its whole name on hover where a long one is cut (alpha.27, ui-centre11 pass 2), as Truncate's. */}
-            <span className="truncate text-sm font-medium" data-testid="slide-label" title={label}>
+            <span
+              className={cx(
+                'truncate',
+                // On LIVE's plate the quiet words fall under 7:1 in some colours: there it is quiet by its size alone.
+                wordsFirst ? cx('py-px', !live && 'text-muted') : 'text-sm font-medium',
+                wordsAlone && 'hidden',
+              )}
+              data-testid="slide-label"
+              title={label}
+            >
               {label}
             </span>
             {groupName !== '' && (
@@ -415,7 +436,14 @@ function useRowBody({
           {line !== '' && (
             // Its whole line on hover where a long one is cut, as its name's (BASICS point 4: only its accessible name
             // had the words an ellipsis hides).
-            <span className="block truncate py-px text-xs text-muted" data-testid="slide-line" title={line}>
+            <span
+              className={cx(
+                'block truncate',
+                wordsFirst ? 'order-first text-sm font-medium' : 'py-px text-xs text-muted',
+              )}
+              data-testid="slide-line"
+              title={line}
+            >
               {line}
             </span>
           )}

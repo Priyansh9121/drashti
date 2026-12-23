@@ -56,9 +56,10 @@ function badge(state: ScreenState, restarts?: number): { words: string; danger: 
       ...(restarts === undefined ? {} : { restarts }),
     }),
   );
-  const tag = /<[^>]*data-testid="dashboard-state"[^>]*>([^<]*)</u.exec(html);
+  // The badge up to its end; its words lie in a box of their own, which changes them.
+  const tag = /<(\w+)[^>]*data-testid="dashboard-state"[^>]*>(.*?)<\/\1>/u.exec(html);
   return {
-    words: tag?.[1] ?? '',
+    words: (tag?.[2] ?? '').replace(/<[^>]*>/gu, ''),
     danger: tag?.[0].includes('bg-danger-bg') ?? false,
     success: tag?.[0].includes('bg-success-bg') ?? false,
   };

@@ -123,6 +123,8 @@
 
 /* ---------- Continue ---------- */
 .today-card {
+  /* How far its picture reaches: also where its words begin. */
+  --picture31: 38cqi;
   position: relative;
   display: flex;
   align-items: center;
@@ -135,7 +137,7 @@
 }
 /* Its words stand on the card's own ground, clear of where the picture has melted into it. */
 .today-card > [data-today-words] {
-  margin-inline-start: calc(38cqi - var(--room-panel, 1.25rem));
+  margin-inline-start: calc(var(--picture31) - var(--room-panel, 1.25rem));
 }
 .today-kicker {
   font-size: var(--text-2xs);
@@ -184,21 +186,21 @@
   background: var(--color-panel-2);
 }
 /* Continue's fills the card's left part from edge to edge (alpha.31), over the card's own line, and melts into its
-   ground on the right: no frame, no cast, no words on it. A photo keeps its upper part, where faces are. */
+   ground on the right: no frame, no cast, no words on it. A photo keeps its upper part, where faces are; one on a slide stays as the slide has it. */
 .today-thumb[data-today-thumb='card'] {
   --melt31:
     #000 58%, rgb(0 0 0 / 94%) 65%, rgb(0 0 0 / 78%) 72%, rgb(0 0 0 / 55%) 79%, rgb(0 0 0 / 30%) 86%,
     rgb(0 0 0 / 11%) 93%, transparent;
   position: absolute;
   inset: -1px auto -1px -1px;
-  width: 38cqi;
+  width: var(--picture31);
   aspect-ratio: auto;
   border: 0;
   border-radius: 0;
   border-top-left-radius: inherit;
   border-bottom-left-radius: inherit;
   mask-image: linear-gradient(90deg, var(--melt31));
-  & :is(img, video, canvas) {
+  & :is(img, video, canvas):not([data-box] *) {
     object-position: 50% 15%;
   }
 }
@@ -521,12 +523,19 @@
   }
 }
 
-/* Where both of Continue's buttons cannot stand beside its picture, they keep a row of their own under it: the picture
-   fills the card's corner over them, and melts down into the ground too. */
-@container today (width < 31rem) {
+/* A 1280-wide window: a narrower picture, so that "Open playlist" and "Open at its last row" stand beside it. */
+@container today (width < 33rem) {
+  .today-card {
+    --picture31: 31cqi;
+  }
+}
+/* Where they cannot, they keep a row of their own under it: the picture fills the card's corner over them, and melts
+   down into the ground too. */
+@container today (width < 28.5rem) {
   :root .today-card {
+    --picture31: 36cqi;
     display: grid;
-    grid-template-columns: calc(38cqi - var(--room-panel, 1.25rem)) minmax(0, 1fr);
+    grid-template-columns: calc(var(--picture31) - var(--room-panel, 1.25rem)) minmax(0, 1fr);
     column-gap: 0;
     row-gap: 2px;
     align-items: stretch;
@@ -541,7 +550,7 @@
     grid-column: 1;
     grid-row: 1 / 4;
     /* From the card's corner, over its line and its room. */
-    width: 40cqi;
+    width: calc(var(--picture31) + 2cqi);
     min-height: 6.5rem;
     margin: calc(-1px - var(--room-panel, 1rem)) 0 0 calc(-1px - var(--room-panel, 1.25rem));
     border-bottom-left-radius: 0;
@@ -563,7 +572,7 @@
 
 /* Nor 12rem of words with a scrollbar's room (a 1024-wide window with Windows' 17 px scrollbar, at larger text): the
    picture goes over them, from edge to edge, and melts down. */
-@container today (width < 23rem) {
+@container today (width < 20.25rem) {
   :root .today-card {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -589,8 +598,10 @@
    (metalWords31, shared/appearance/approved-look30.ts); the words' own colour where the metal is red or rose, or there
    is none.
    While its words unfold (motion/WordReveal31.tsx) each wears its own part of the same gradient: a word there is drawn by
-   itself, and would not be seen through the line's. What a letter has over and under the line is drawn too: the paint is
-   cut at the box, so the box has room round it. */
+   itself, and would not be seen through the line's. While the mouse is over Today's upper part, and nothing is live, the
+   metal moves along so that a light of it lies under the hand, and goes back as the mouse leaves
+   (motion/headline-light31.ts): the letters never move. What a letter has over and under the line is drawn too: the
+   paint is cut at the box, so the box has room round it. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
     & .today-greeting,
@@ -602,8 +613,23 @@
       background-clip: text;
       -webkit-text-fill-color: transparent;
     }
+    & .today-greeting {
+      background-position-x: var(--light31, 0em);
+    }
     & .today-greeting .word31 > span {
       background-position-x: calc(var(--word31) * -1.8em);
+    }
+    /* Then the line itself draws none: it would draw each moving word a second time, where the line begins. */
+    & .today-greeting:has(.word31) {
+      background-image: none;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] .today-greeting {
+    transition: background-position-x 400ms var(--a30-out);
+    &[data-lit31] {
+      transition-duration: 160ms;
     }
   }
 }

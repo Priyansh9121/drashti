@@ -56,7 +56,9 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
     cards.sort((a, b) => (came.get(b) ?? 0) - (came.get(a) ?? 0));
     cards.forEach((card, behind) => {
       card.dataset['stand31'] = behind === 0 ? 'front' : 'behind';
-      card.style.setProperty('--nth31', String(behind));
+      if (behind > 0) card.style.setProperty('--nth31', String(behind));
+      // The front one, and one alone, has nothing of this in its own style.
+      else for (const name of ['--nth31', '--way31']) card.style.removeProperty(name);
     });
     measure();
     const undrawn = area.querySelector<HTMLElement>('[data-more31]')?.dataset['more31'];

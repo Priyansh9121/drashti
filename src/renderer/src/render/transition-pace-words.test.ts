@@ -175,13 +175,12 @@ describe('Steady is the reviewed frame; Quick, Reduced motion and Calm draw as b
   it.each(PHASE2_TRANSITIONS.map((item) => [item.kind, item.tier] as const))(
     '%s (%s): Calm keeps a Standard kind at its pace and fades the rest in 500 ms',
     (kind, tier) => {
+      const plays = tier === 'standard' || isBigMoment30(kind) || kind === 'curved-reveal';
       for (const pace of PHASE2_PACES) {
         const durationMs = phase2TransitionPace(kind, pace);
         const resolved = resolveTransitionKind(kind, { movement: 'calm', gpuAvailable: true });
-        expect(resolved).toBe(tier === 'standard' || isBigMoment30(kind) ? kind : 'dissolve');
-        expect(resolveTransitionDuration(kind, resolved, durationMs)).toBe(
-          tier === 'standard' || isBigMoment30(kind) ? durationMs : 500,
-        );
+        expect(resolved).toBe(plays ? kind : 'dissolve');
+        expect(resolveTransitionDuration(kind, resolved, durationMs)).toBe(plays ? durationMs : 500);
       }
     },
   );

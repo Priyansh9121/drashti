@@ -51,7 +51,7 @@ export function WordReveal31({
     <span
       ref={ref}
       data-word-reveal31=""
-      style={{ '--words31': `${String(building ?? 0)}ms` } as CSSProperties}
+      style={{ '--words-at31': `${String(building ?? 0)}ms` } as CSSProperties}
     >
       {words31(text).map((word, i) => (
         <span key={i}>

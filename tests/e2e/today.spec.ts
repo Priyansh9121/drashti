@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
+import { applyRun, launchMotionApp } from './ui29-operator-motion-native';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 
@@ -202,6 +203,61 @@ test('Today greets an operator with somewhere to continue, simply there; it puts
   await app.close();
 });
 
+/*
+ * alpha.31: a long deck is read, then drawn thirty slides at once and the rest a few a turn, all of them after its row.
+ * "Open at slide 50" stopped at the row, so the deck's first slides stood there and slide 50 far under them.
+ */
+test('Today’s “Open at slide 50” brings slide 50 of a 60-slide deck into sight in a window just opened, and puts nothing up', async () => {
+  test.setTimeout(120_000);
+  const first = await launchApp();
+  const win = await operatorPage(first.app);
+  await operatorReady(win);
+  await win.evaluate(async (sabha) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const words = Array.from({ length: 60 }, (_, i) => `Placeholder line ${String(i + 1)}`);
+    const deck = await d.library.newFromWords('Placeholder long deck', words.join('\n\n'));
+    if (!deck.ok) throw new Error(deck.message);
+    const long = (await d.library.listPresentations()).find((p) => p.name === 'Placeholder long deck');
+    if (!long) throw new Error('no long deck');
+    const made = await d.playlists.create(sabha, null, false);
+    if (!made.ok) throw new Error(made.message);
+    const playlistId = made.ids[0] ?? '';
+    const added = await d.playlists.addItems(playlistId, null, [
+      { kind: 'presentation', presentationId: long.id },
+    ]);
+    if (!added.ok) throw new Error(added.message);
+    const row = (await d.playlists.items(playlistId))[0];
+    if (!row) throw new Error('no row');
+    await d.engine.dispatch({
+      type: 'goLive',
+      presentationId: long.id,
+      slideIndex: 49,
+      playlist: { playlistId, itemId: row.id },
+    });
+  }, SABHA);
+  await expect
+    .poll(() =>
+      win.evaluate(
+        async () => (await (globalThis as PageGlobals).drashti.playlists.today()).continueAt?.slideIndex,
+      ),
+    )
+    .toBe(49);
+  await first.app.close();
+
+  const { app } = await relaunchApp(first.userData);
+  const again = await operatorPage(app);
+  await operatorReady(again);
+  const open = again.getByTestId('today-continue').getByTestId('today-open-at');
+  await expect(open).toHaveText('Open at slide 50');
+  await open.click();
+  await expect(again.getByTestId('open-playlist')).toContainText(SABHA);
+  // All of the deck is drawn, and slide 50 stays whole in sight.
+  await expect(again.getByTestId('open-playlist').getByTestId('slide-thumb')).toHaveCount(60);
+  await expect(again.locator('[data-testid="slide-thumb"][data-index="49"]')).toBeInViewport({ ratio: 1 });
+  expect((await live(again)).presentationId).toBeNull();
+  await app.close();
+});
+
 /** The four widths an operator's window is judged at (alpha.31), the first two with a small laptop's height. */
 const WIDTHS31 = [
   { width: 1024, height: 700 },
@@ -344,8 +400,66 @@ test('Continue’s picture fills its card to the edges, its words and buttons st
     }),
   );
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+  // No scrolling, with 8 px to spare; and there the buttons stand beside the picture (the lead's choice, 23 Dec).
   await expect
-    .poll(() => win.getByTestId('today').evaluate((place) => place.scrollHeight - place.clientHeight))
-    .toBeLessThanOrEqual(0);
+    .poll(() =>
+      win.getByTestId('today').evaluate((place) => {
+        const today = place.querySelector('[data-today]')?.getBoundingClientRect().height ?? Infinity;
+        return place.clientHeight - today;
+      }),
+    )
+    .toBeGreaterThanOrEqual(8);
+  const picture = await win.locator('[data-today-thumb="card"]').boundingBox();
+  const open = await win.getByTestId('today-open').boundingBox();
+  if (!picture || !open) throw new Error('no picture or no button');
+  expect(open.x).toBeGreaterThanOrEqual(picture.x + picture.width - 1);
+  await app.close();
+});
+
+test('a light in the greeting’s metal lies under the mouse, goes back as it leaves, and is still while something is live', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await launchMotionApp();
+  await applyRun(win, { label: 'Bold', saved: 'lively', systemReduced: false });
+  await todayToContinue31(win, 'રવિવારની સભા');
+  const greeting = win.locator('[data-today-greeting]');
+  // Its words have unfolded: the plain line is back.
+  await expect(greeting.locator('.word31')).toHaveCount(0);
+  const seen = () =>
+    greeting.evaluate((words) => {
+      const box = words.getBoundingClientRect();
+      const style = getComputedStyle(words);
+      return {
+        lit: words.hasAttribute('data-lit31'),
+        moved: Number.parseFloat(style.backgroundPositionX) / Number.parseFloat(style.fontSize),
+        letters: [words.innerHTML, box.left, box.top, box.width, box.height],
+      };
+    });
+  const still = await seen();
+  expect(still).toMatchObject({ lit: false, moved: 0 });
+  const box = await greeting.boundingBox();
+  if (!box) throw new Error('no greeting');
+  /** The mouse a third of the way along the words, a pixel to and fro: a flourish waits until the show has been quiet. */
+  let step = 0;
+  const point = () => win.mouse.move(box.x + box.width / 3 + (step++ % 2), box.y + box.height / 2);
+  const away = () => win.mouse.move(box.x + box.width / 2, box.y + box.height + 260);
+  const lit = async () => {
+    await point();
+    return (await seen()).lit;
+  };
+  await expect.poll(lit, { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => Math.abs((await seen()).moved)).toBeGreaterThan(0.5);
+  expect((await seen()).letters).toEqual(still.letters);
+  await away();
+  await expect.poll(seen).toEqual(still);
+
+  await expect.poll(lit, { timeout: 20_000 }).toBe(true);
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const deck = (await d.library.listPresentations())[0];
+    await d.engine.dispatch({ type: 'goLive', presentationId: deck?.id ?? '', slideIndex: 0 });
+  });
+  await expect.poll(async () => (await seen()).lit).toBe(false);
+  for (let i = 0; i < 6; i++) expect(await lit()).toBe(false);
+  await expect.poll(async () => (await seen()).moved).toBe(0);
   await app.close();
 });

@@ -5,6 +5,16 @@
  */
 [data-answer-layer31='edge-light'] {
   --metal-light31: var(--console-set-ring, var(--color-accent));
+  --core-light31: var(--console-set-top, #ffffff);
+  /* On white, gold's own light is nearly white: there it is the metal in its shade. */
+  :root[data-base='light'] & {
+    --metal-light31: color-mix(
+      in oklab,
+      var(--console-set-ring, var(--color-accent)) 62%,
+      var(--console-set-side, var(--color-accent))
+    );
+    --core-light31: var(--console-set-side, var(--color-accent));
+  }
 
   & > span {
     position: absolute;
@@ -19,12 +29,7 @@
   & > [data-card-edge31] > i {
     width: var(--disc31);
     height: var(--disc31);
-    background: radial-gradient(
-      circle,
-      var(--console-set-top, #ffffff) 0%,
-      var(--metal-light31) 34%,
-      transparent 70%
-    );
+    background: radial-gradient(circle, var(--core-light31) 0%, var(--metal-light31) 34%, transparent 70%);
   }
   & > [data-edge-glow31] {
     inset: -9px;

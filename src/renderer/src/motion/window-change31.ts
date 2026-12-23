@@ -16,8 +16,11 @@ import './window-change31.css';
 /** The cube is round within this, and the new mode is plain to read well before. */
 const TURN_MS31 = 520;
 const POUR_MS31 = 620;
-/** What came later than this simply stands there: its movement would answer no press any more. */
-export const LATE_MS31 = 250;
+/**
+ * What came later than this simply stands there. The movement begins with the change itself, so a busy computer's half
+ * second still belongs to its press; after most of a second the hand is somewhere else.
+ */
+export const LATE_MS31 = 800;
 
 /** Out of the hand at once, and to rest without a bounce. */
 const TURN = 'cubic-bezier(0.32, 0.12, 0.18, 1)';
