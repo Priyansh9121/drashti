@@ -85,6 +85,21 @@ export function piecesRoom(
 }
 /** The most threads one encode has use for. */
 const THREADS_MOST = 8;
+/**
+ * A save's own command, written for one thread beside a show, with all it has use for: nothing is up. Read from more
+ * than one place at once (a clip of several parts), only its encode has them, so its readers do not add up.
+ */
+export function manyThreads(
+  args: string[],
+  threads = Math.min(THREADS_MOST, availableParallelism()),
+): string[] {
+  const from = args.indexOf('-i') === args.lastIndexOf('-i') ? 0 : args.lastIndexOf('-i');
+  return args.map((arg, at) =>
+    at > from && arg === '1' && /^-(?:filter_|filter_complex_)?threads(?::v)?$/u.test(args[at - 1] ?? '')
+      ? String(threads)
+      : arg,
+  );
+}
 
 /**
  * Which of a piece's videos FFmpeg complained of: it names each by its place among the files it opened ("[in#1/mov…]",

@@ -28,7 +28,7 @@ import {
   TARGET_FORMAT,
 } from './plan';
 import { fileEncoder, SOFTWARE } from './file-encoder';
-import { makePieces, type Piece, type PieceJob, type PiecesDone, piecesRoom } from './pieces';
+import { makePieces, manyThreads, type Piece, type PieceJob, type PiecesDone, piecesRoom } from './pieces';
 import { removeAtQuit } from './quit-removal';
 import { PROBE_MS, readInfo } from './read-info';
 import { copyFinder, moveBack, moveMedia, type Moved, presentationsMoved } from './relink';
@@ -347,6 +347,8 @@ interface RunningFile {
   tmp: string;
   stop: Stop | null;
   limitMs: number;
+  /** Something went up beside an FFmpeg that has all the threads: it begins again on one. */
+  showUp: (() => void) | null;
 }
 /** How one FFmpeg of a file being made ended. */
 interface FfmpegEnd {
@@ -802,7 +804,9 @@ export class ConvertService {
   /** Stop an attempt as soon as the show, stream or recording starts. */
   activityChanged(): void {
     if (this.running) this.pauseForActivity(this.running, true);
-    if (this.runningFile) this.pauseForActivity(this.runningFile, this.runningFile.job.waitForShow);
+    const file = this.runningFile;
+    if (file && this.pauseForActivity(file, file.job.waitForShow) === null && this.deps.showBusy?.())
+      file.showUp?.();
   }
 
   private pauseForActivity(running: Running | RunningFile, waitForShow: boolean | 'playing'): Stop | null {
@@ -1430,6 +1434,33 @@ export class ConvertService {
   }
 
   /**
+   * A file made by one FFmpeg: on all the threads it has use for while nothing is up, on one (as its command is
+   * written) beside a slide or a picture. One going up while it runs begins it again on one, so the show never shares
+   * the processor with more; what is given up is short, made so many times as fast.
+   */
+  private async wholeFor(
+    running: RunningFile,
+    ffmpeg: string,
+    args: () => string[],
+    told: (ms: number) => void,
+    takes?: (chunk: Buffer) => void,
+  ): Promise<FfmpegEnd> {
+    const { tmp, limitMs } = running;
+    if (this.deps.showBusy?.() !== true) {
+      const { stop, ended } = this.ffmpegFor(running, ffmpeg, manyThreads(args()), tmp, limitMs, told, takes);
+      const show = { up: false };
+      running.showUp = () => {
+        show.up = true;
+        stop();
+      };
+      const end = await ended;
+      running.showUp = null;
+      if (!show.up || end.code === 0 || running.stop || end.priorityFailed || end.outputFailed) return end;
+    }
+    return this.ffmpegFor(running, ffmpeg, args(), tmp, limitMs, told, takes).ended;
+  }
+
+  /**
    * A file made in pieces (CopyOptions.pieces): the pieces side by side, joined, and the joined file proved. One that
    * does not pass is made again another way, by itself: the operator only waits longer.
    */
@@ -1582,6 +1613,7 @@ export class ConvertService {
     const running: RunningFile = {
       ...{ job, tmp, stop: null, limitMs: this.workMs(lengthMs) },
       children: new Set(),
+      showUp: null,
     };
     this.runningFile = running;
     job.options.progress?.(0);
@@ -1668,13 +1700,13 @@ export class ConvertService {
           : convertArgs('mp4', job.source, tmp, job.info, { maxHeight: job.options.maxHeight });
       end = job.copy?.pieces
         ? await this.piecesFor(running, ffmpeg, job.copy, job.copy.pieces)
-        : await this.ffmpegFor(
-            ...([running, ffmpeg, args(), tmp, running.limitMs] as const),
+        : await this.wholeFor(
+            ...([running, ffmpeg, args] as const),
             (ms) => {
               if (lengthMs) job.options.progress?.(Math.max(0, Math.min(1, ms / lengthMs)));
             },
             job.copy?.stdout?.bind(job.copy),
-          ).ended;
+          );
     } catch {
       done({
         ok: false,
