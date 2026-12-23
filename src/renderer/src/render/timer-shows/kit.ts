@@ -144,3 +144,20 @@ export function glow(
   ctx.drawImage(light(hex), x - r, y - r, 2 * r, 2 * r);
   ctx.globalAlpha = was;
 }
+
+/** Lotus, mandir: what is dear is made once for its key; past `most`, the one longest unused goes. */
+export function remembered<T>(most: number): (key: string, make: () => T) => T {
+  const kept = new Map<string, T>();
+  return (key, make) => {
+    const have = kept.get(key);
+    const made = have ?? make();
+    // Newest last.
+    kept.delete(key);
+    kept.set(key, made);
+    for (const oldest of kept.keys()) {
+      if (kept.size <= most) break;
+      kept.delete(oldest);
+    }
+    return made;
+  };
+}

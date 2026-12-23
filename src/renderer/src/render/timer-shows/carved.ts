@@ -1,20 +1,21 @@
 import type { Box, ShowFrame } from './frame';
-import { cells, fontOf, type Metal, metalFill, put, tone, unit } from './kit';
+import { cells, fontOf, type Metal, metalFill, put, remembered, tone, unit } from './kit';
 
 /*
  * The numbers of the lotus and of the mandir (alpha.31): each character cut from thick metal, lit from the upper left,
  * with the dark of the night close around it, so it is read before anything light. Made once for its size and colour.
  */
 
-const made = new Map<string, HTMLCanvasElement>();
+const made = remembered<HTMLCanvasElement>(24);
 /** Room round a character for its thickness and the dark about it, as a share of its height. */
 const ROOM = 0.5;
 
 function carved(f: ShowFrame, ch: string, h: number, metal: Metal): HTMLCanvasElement {
   // A picture made before the look's font has come is not the one kept.
   const key = [ch, h, metal[1], f.font, document.fonts.check(fontOf(f, 20))].join('|');
-  const kept = made.get(key);
-  if (kept) return kept;
+  return made(key, () => carve(f, ch, h, metal));
+}
+function carve(f: ShowFrame, ch: string, h: number, metal: Metal): HTMLCanvasElement {
   const room = Math.ceil(h * ROOM);
   const at = { x: room, y: room, w: Math.ceil(h * 0.7), h };
   const sheet = (): [HTMLCanvasElement, CanvasRenderingContext2D | null] => {
@@ -59,8 +60,6 @@ function carved(f: ShowFrame, ch: string, h: number, metal: Metal): HTMLCanvasEl
     }
     ctx.drawImage(face, 0, 0);
   }
-  if (made.size > 24) made.clear();
-  made.set(key, whole);
   return whole;
 }
 
