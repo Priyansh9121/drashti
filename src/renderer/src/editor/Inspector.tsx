@@ -177,7 +177,7 @@ export function Inspector({ className }: { className?: string } = {}) {
     return (
       <aside
         className={cx('w-72 shrink-0 border-l border-line bg-panel', className)}
-        aria-label="Inspector"
+        aria-label="Settings of what is chosen"
       />
     );
   const selected = slide.elements.filter((e) => selection.includes(e.id));
@@ -200,7 +200,7 @@ export function Inspector({ className }: { className?: string } = {}) {
   return (
     <aside
       className={cx('w-72 shrink-0 overflow-y-auto border-l border-line bg-panel', className)}
-      aria-label="Inspector"
+      aria-label="Settings of what is chosen"
       data-testid="inspector"
     >
       <div className="px-3 pt-2 empty:hidden">
@@ -324,7 +324,7 @@ function PlaceSection({ el, change }: { el: SlideElement; change: Change }) {
         />
         <NumberField
           stack
-          label="Opacity"
+          label="How solid"
           unit="%"
           value={Math.round(opacity * 100)}
           min={0}
@@ -402,8 +402,8 @@ function Readability({ el }: { el: TextElement }) {
       {el.text.trim() !== '' &&
         (overPicture ? (
           <p className="text-sm text-muted" data-testid="inspector-contrast" data-level="unknown">
-            Over a picture or a video the words’ contrast cannot be measured: darkening behind the words (the
-            slide’s own settings) keeps them readable.
+            Words over a picture or a video can be hard to read: darken behind them, in the slide’s own
+            settings.
           </p>
         ) : (
           ratio !== null &&
@@ -414,10 +414,10 @@ function Readability({ el }: { el: TextElement }) {
               data-level={contrastLevel}
             >
               {contrastLevel === 'warning'
-                ? `The words are ${ratio.toFixed(1)}:1 against what is behind them: below ${String(WORDS_CONTRAST_MIN)}:1 they fade on a projector. Choose another colour, or darken behind the words (the slide’s own settings).`
+                ? 'These words are hard to read on a projector: their colour is too near what is behind them. Choose another colour, or darken behind the words (the slide’s own settings).'
                 : contrastLevel === 'note'
-                  ? `The words are ${ratio.toFixed(1)}:1 against what is behind them: ${String(WORDS_CONTRAST_AIM)}:1 reads best.`
-                  : `The words are ${ratio.toFixed(1)}:1 against what is behind them.`}
+                  ? 'These words can be read, but a colour further from what is behind them reads better.'
+                  : 'These words are easy to read on what is behind them.'}
             </p>
           )
         ))}
@@ -539,7 +539,7 @@ function TextSection({ el, slideId, editing }: { el: TextElement; slideId: strin
           ))}
         </Select>
       </Field>
-      <Field label="Weight" layout="inline">
+      <Field label="Thickness" layout="inline">
         <Select
           data-testid="field-weight"
           value={String(shown.weight >= 650 ? 700 : shown.weight >= 450 ? 500 : 400)}
@@ -988,7 +988,7 @@ function TimerSection({ el, change }: { el: TimerElement; change: Change }) {
             setStyle({ fontSize: v }, `timer-size:${el.id}`);
           }}
         />
-        <Field label="Weight" layout="inline">
+        <Field label="Thickness" layout="inline">
           <Select
             data-testid="field-timer-weight"
             value={String(s.fontWeight >= 650 ? 700 : s.fontWeight >= 450 ? 500 : 400)}

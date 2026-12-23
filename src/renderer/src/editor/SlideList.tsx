@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
+import { drawnGroupColor } from '../../../shared/group-colors';
 import type { RenderSlide } from '../../../shared/model';
 import type { EditSlide } from '../../../shared/slide-edit';
 import { slidesOf } from '../../../shared/slide-edit';
@@ -246,7 +247,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
                 <span
                   aria-hidden="true"
                   className="h-3 w-3 shrink-0 rounded-sm border border-line-strong"
-                  style={{ background: g.color ?? 'transparent' }}
+                  style={{ background: drawnGroupColor(g.color) ?? 'transparent' }}
                 />
                 <Truncate text={g.name || 'No name'} />
               </h3>

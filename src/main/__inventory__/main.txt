@@ -17,8 +17,8 @@ colours.editor-marks = {"guide":"#ff4fd8","selection":"#2563eb"}
 colours.dark-states = {"danger":"#ff7b7b","danger-bg":"#3a1214","danger-fg":"#ffb4b4","danger-strong":"#c4262e","guide":"#ff4fd8","live":"#d42a31","live-edge":"#d42a31","next":"#f9901f","next-fg":"#f9901f","next-wash":"#34190a","onair":"#7c3aed","rec":"#ff5a5a","selection":"#2563eb","success":"#4cc26a","success-bg":"#0f2b18","success-fg":"#9be8b0","warning":"#f6d26f","warning-bg":"#3a2c08","warning-fg":"#ffe39a"}
 colours.light-states = {"danger":"#b91c1c","danger-bg":"#fde4e4","danger-fg":"#7f1d1d","danger-strong":"#b91c1c","guide":"#ff4fd8","live":"#d42a31","live-edge":"#d42a31","next":"#df7212","next-fg":"#a34b0b","next-wash":"#fdeee3","onair":"#6d28d9","rec":"#b42020","selection":"#2563eb","success":"#15803d","success-bg":"#dcf5e3","success-fg":"#14532d","warning":"#523900","warning-bg":"#f7d56b","warning-fg":"#3d2a00"}
 colours.shared-palette = {"section":"4","sha256":"6d60f618b61acbf44642568c78746a82dd9a0b87a37cf10141be3e6e7bd25f4e","spec":"BUILD-SPEC v2"}
-colours.group-colours = {"amber":"#ffc53d","cyan":"#00a2c7","indigo":"#3e63dd","orange":"#f76b15","purple":"#8e4ec6","teal":"#12a594"}
-colours.group-colour-order = ["#12a594","#3e63dd","#f76b15","#8e4ec6","#ffc53d","#00a2c7"]
+colours.group-colours = {"blue":"#3e63dd","cream":"#f0d9a8","gold":"#ffc53d","orange":"#f76b15","silver":"#a7b0c0","sky":"#8ec5ff"}
+colours.group-colour-order = ["#ffc53d","#3e63dd","#f76b15","#8ec5ff","#a7b0c0","#f0d9a8"]
 colours.slide-themes = ids=["?","?","?","?","?","?","?","?","?","?"] size=7817 sha=c088bd1fdfb1a047
 windows.pages = ["index","output","audio","stream","stream-sound","node","pdf","pdf-export","sharpen","display-copy","gallery","zoom","lock","access-list","lower-thirds","tools","slide-editor","pip"]
 windows.setup-tools = ids=["add-video-input","picture-in-picture","qr-code"] size=507 sha=bdf022e153423079

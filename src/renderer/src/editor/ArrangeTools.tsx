@@ -49,7 +49,7 @@ export function ArrangeTools() {
         <IconButton
           size="sm"
           icon={Group}
-          label="Group the selected elements"
+          label="Keep together: they move and turn as one"
           data-testid="arrange-group-elements"
           disabled={units.length < 2}
           onClick={() => edit('group')}
@@ -57,7 +57,7 @@ export function ArrangeTools() {
         <IconButton
           size="sm"
           icon={Ungroup}
-          label="Ungroup"
+          label="Take apart"
           data-testid="arrange-ungroup"
           disabled={!selected.some((el) => el.groupId)}
           onClick={() => edit('ungroup')}
@@ -103,7 +103,9 @@ export function ArrangeTools() {
         {(['snap', 'guides', 'rulers', 'grid'] as const).map((key) => (
           <Checkbox
             key={key}
-            label={{ snap: 'Snap', guides: 'Guides', rulers: 'Rulers', grid: '50 px grid' }[key]}
+            label={
+              { snap: 'Line up by itself', guides: 'Guide lines', rulers: 'Rulers', grid: 'Squares' }[key]
+            }
             data-testid={`arrange-${key}`}
             checked={aids[key]}
             onChange={(e) => aid(key, e.target.checked)}
@@ -118,7 +120,7 @@ export function ArrangeTools() {
             setGuidesOpen(true);
           }}
         >
-          Place guides…
+          Place guide lines…
         </Button>
       </Cluster>
       {guidesOpen && <GuideDialog onClose={() => setGuidesOpen(false)} />}
@@ -138,7 +140,7 @@ function GuideDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog
-      title="Place guides"
+      title="Place guide lines"
       size="sm"
       testId="editor-guide-settings"
       onClose={onClose}

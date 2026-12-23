@@ -1,0 +1,284 @@
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { TYPO, volunteerDeck } from './editor-decks31';
+import {
+  expectNoSeriousA11yIssues,
+  importAndGetIds,
+  launchApp,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+  sizeSlideEditor,
+  slideEditorClosed,
+  slideEditorWindow,
+} from './helpers';
+
+/*
+ * The slide editor as somebody opens it who has only ever typed a letter (alpha.31; the owner: "even a laymen should
+ * understand"): a PowerPoint file's slides, the one row of tools that follows what is chosen, and no More tools. Every
+ * press is counted, and what the window says is read as he reads it.
+ */
+
+const NAME = 'Placeholder Sunday slides';
+const slideOf = (editor: Locator) => editor.getByTestId('editor-slide');
+const thumbs = (editor: Locator) => editor.getByTestId('editor-slide-thumb');
+const said = (editor: Locator) => editor.getByTestId('editor-said');
+
+async function open(count = 10) {
+  const { app } = await launchApp({ DRASHTI_TEST_NO_CONVERTER: '1' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const { file, picture } = await volunteerDeck(win, NAME, count);
+  await importAndGetIds(win, [file]);
+  await openLibrary(win);
+  await win.getByTestId('presentation-list').getByRole('button', { name: NAME }).first().click();
+  await win.getByTestId('edit-slides').click();
+  const { ed, editor } = await slideEditorWindow(app, { simple: true });
+  await sizeSlideEditor(app, ed, { width: 1280, height: 800 });
+  let presses = 0;
+  /** One press of the mouse, counted. */
+  const press = async (what: Locator) => {
+    presses += 1;
+    await what.click();
+  };
+  const counted = () => {
+    const was = presses;
+    presses = 0;
+    return was;
+  };
+  return { app, win, ed, editor, picture, press, counted };
+}
+
+/** The computer's own box for choosing a file, answered with this one. */
+const chooses = (app: ElectronApplication, file: string) =>
+  app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, file);
+
+/** Where the words end in the window: just after the first `until` letters of the first line that holds them. */
+const after = (page: Page, words: string, until: number) =>
+  page.evaluate(
+    ([text, end]) => {
+      const walk = document.createTreeWalker(
+        document.querySelector('[data-testid="editor-slide"]') ?? document.body,
+        NodeFilter.SHOW_TEXT,
+      );
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        const at = (node.nodeValue ?? '').indexOf(text);
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, at + end - 1);
+        range.setEnd(node, at + end);
+        const box = range.getBoundingClientRect();
+        return { x: box.right - 1, y: box.top + box.height / 2 };
+      }
+      throw new Error(`No “${text}” on the slide`);
+    },
+    [words, until] as const,
+  );
+
+test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slides, each in a press or two', async () => {
+  test.setTimeout(180_000);
+  const { app, win, ed, editor, picture, press, counted } = await open();
+  const took: Record<string, number> = {};
+  const state = editor.getByTestId('editor-saved');
+  await expect(state).toHaveText('Saved');
+  await expect(editor.getByTestId('save-slides')).toHaveText(/^Close/u);
+  await expect(editor.getByRole('tablist', { name: 'The editor’s groups' })).toHaveCount(0);
+  await expect(editor.getByTestId('inspector')).toHaveCount(0);
+
+  await test.step('a wrong letter: a click where it is missing, and the letter', async () => {
+    const at = await after(ed, TYPO, 'Welcom'.length);
+    await ed.mouse.click(at.x, at.y);
+    await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'text');
+    await ed.keyboard.type('e');
+    await expect(slideOf(editor)).toContainText('Welcome everybody to the placeholder hall');
+    await expect(state).toHaveText('Not saved yet');
+    await expect(editor.getByTestId('save-slides')).toHaveAccessibleName('Save and close');
+    took['spelling'] = 1;
+    await ed.keyboard.press('Escape');
+  });
+
+  const title = slideOf(editor).locator('[data-element]').filter({ hasText: 'everybody to the' });
+  await test.step('the words larger, and gold', async () => {
+    counted();
+    const size = () =>
+      title.evaluate((el) => parseFloat(getComputedStyle(el.querySelector('span') ?? el).fontSize));
+    const before = await size();
+    await press(editor.getByTestId('quick-bigger'));
+    await expect.poll(size).toBeGreaterThan(before);
+    took['bigger'] = counted();
+    await press(editor.getByTestId('quick-colour'));
+    await press(ed.getByRole('menuitem', { name: 'Gold', exact: true }));
+    await expect(title.locator('span').first()).toHaveCSS('color', 'rgb(245, 189, 61)');
+    took['colour'] = counted();
+    // Words chosen: tools for words, and none for pictures.
+    for (const id of ['quick-fill', 'quick-crop', 'quick-front'])
+      await expect(editor.getByTestId(id)).toHaveCount(0);
+  });
+
+  await test.step('a picture put in, moved and made larger', async () => {
+    await chooses(app, picture);
+    await ed.keyboard.press('Escape');
+    await press(editor.getByTestId('quick-picture'));
+    await press(ed.getByRole('menuitem', { name: 'From this computer…' }));
+    const added = slideOf(editor).locator('[data-element] img');
+    await expect(added).toHaveCount(1);
+    await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'image');
+    took['picture'] = counted();
+    for (const id of ['quick-bold', 'quick-size']) await expect(editor.getByTestId(id)).toHaveCount(0);
+    const box = async () => {
+      const at = await added.boundingBox();
+      if (!at) throw new Error('No picture');
+      return at;
+    };
+    const drag = async (from: { x: number; y: number }, by: { x: number; y: number }) => {
+      await ed.mouse.move(from.x, from.y);
+      await ed.mouse.down();
+      await ed.mouse.move(from.x + by.x / 2, from.y + by.y / 2, { steps: 4 });
+      await ed.mouse.move(from.x + by.x, from.y + by.y, { steps: 4 });
+      await ed.mouse.up();
+    };
+    const first = await box();
+    await drag({ x: first.x + first.width / 2, y: first.y + first.height / 2 }, { x: 90, y: 40 });
+    await expect.poll(async () => (await box()).x).toBeGreaterThan(first.x + 40);
+    const corner = await editor.getByTestId('handle-se').boundingBox();
+    if (!corner) throw new Error('No corner to drag');
+    expect(
+      Math.min(corner.width, corner.height),
+      'a corner is large enough to take hold of',
+    ).toBeGreaterThanOrEqual(12);
+    const moved = await box();
+    await drag({ x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 }, { x: -120, y: -80 });
+    await expect.poll(async () => (await box()).width).toBeLessThan(moved.width - 50);
+    took['move and size'] = 2;
+  });
+
+  await test.step('slides: one out, one moved, one copied, each said with its Undo', async () => {
+    const heading = (at: number) => thumbs(editor).nth(at).innerText();
+    await press(thumbs(editor).nth(3));
+    await press(editor.getByTestId('slide-delete'));
+    await expect(thumbs(editor)).toHaveCount(9);
+    await expect(said(editor)).toContainText('deleted');
+    took['a slide out'] = counted();
+    await press(thumbs(editor).nth(4));
+    const moving = await heading(4);
+    await press(editor.getByTestId('slide-up'));
+    await expect.poll(() => heading(3)).toBe(moving);
+    await expect(said(editor)).toContainText('moved');
+    took['order'] = counted();
+    await press(editor.getByTestId('slide-duplicate'));
+    await expect(thumbs(editor)).toHaveCount(10);
+    took['copy'] = counted();
+    // Undo stands beside what was said, and takes back just that.
+    await editor.getByTestId('editor-said-undo').click();
+    await expect(thumbs(editor)).toHaveCount(9);
+    await editor.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect(thumbs(editor)).toHaveCount(10);
+  });
+
+  await test.step('a new slide says where to write', async () => {
+    counted();
+    await press(editor.getByTestId('slide-new'));
+    await press(editor.getByRole('button', { name: 'Click here to write' }));
+    await ed.keyboard.type('Placeholder words of my own');
+    await expect(slideOf(editor)).toContainText('Placeholder words of my own');
+    took['a slide with words'] = counted();
+    await ed.keyboard.press('Escape');
+    await ed.keyboard.press('Escape');
+  });
+
+  await test.step('how it comes in, and three steps back', async () => {
+    counted();
+    const comes = editor.getByTestId('motion-transition');
+    await press(comes);
+    await press(ed.locator('[data-testid="transition-gallery"] [data-kind="dissolve"]'));
+    await expect(comes).toHaveValue('dissolve');
+    took['comes in'] = counted();
+    const count = await thumbs(editor).count();
+    const undo = editor.getByRole('button', { name: 'Undo', exact: true });
+    await press(undo);
+    await expect(comes).toHaveValue('none');
+    await press(undo);
+    await press(undo);
+    await expect(thumbs(editor)).toHaveCount(count - 1);
+    took['three steps back'] = counted();
+  });
+
+  await test.step('saved, and in the list', async () => {
+    await press(editor.getByTestId('save-slides'));
+    await slideEditorClosed(app);
+    took['save'] = counted();
+    await expect(win.getByTestId('undo-removal')).toContainText(NAME);
+    await win.getByTestId('edit-slides').click();
+    const again = await slideEditorWindow(app, { simple: true });
+    await expect(slideOf(again.editor)).toContainText('Welcome everybody to the placeholder hall');
+    await expect(again.editor.getByTestId('editor-saved')).toHaveText('Saved');
+  });
+  console.log(`presses: ${JSON.stringify(took)}`);
+  for (const [what, presses] of Object.entries(took))
+    expect(presses, what).toBeLessThanOrEqual(what === 'three steps back' ? 3 : 2);
+  await app.close();
+});
+
+test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, whatever is chosen', async () => {
+  test.setTimeout(150_000);
+  const { app, ed, editor } = await open(3);
+  const cut = () =>
+    ed.evaluate(() => {
+      const row = document.querySelector('[data-testid="editor-quick"]');
+      const top = document.querySelector('[data-testid="slide-editor"] header');
+      const line = document.querySelector('[data-testid="editor-line"]');
+      if (!row || !top || !line) return ['a row is missing'];
+      return [row, top, line].flatMap((part) => {
+        const own = part.getBoundingClientRect();
+        return [...part.querySelectorAll('button, select, input:not([aria-hidden])')]
+          .filter((el) => el.getClientRects().length > 0)
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return (
+              r.right > own.right + 0.5 ||
+              r.left < own.left - 0.5 ||
+              r.bottom > own.bottom + 0.5 ||
+              Math.min(r.width, r.height) < 28 ||
+              (el instanceof HTMLButtonElement && el.scrollWidth > el.clientWidth + 1)
+            );
+          })
+          .map((el) => el.getAttribute('data-testid') ?? el.textContent ?? el.tagName);
+      });
+    });
+  for (const size of [
+    { width: 1024, height: 645 },
+    { width: 1280, height: 800 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await sizeSlideEditor(app, ed, size);
+    const what = `${String(size.width)} × ${String(size.height)}`;
+    await thumbs(editor).nth(2).click();
+    await ed.keyboard.press('Escape');
+    expect.soft(await cut(), `nothing chosen, ${what}`).toEqual([]);
+    for (const [kind, thing] of [
+      ['text', slideOf(editor).locator('[data-element]').filter({ hasText: 'heading 3' })],
+      ['image', slideOf(editor).locator('[data-element]:has(img)')],
+    ] as const) {
+      await thing.click();
+      await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', kind);
+      expect.soft(await cut(), `${kind}, ${what}`).toEqual([]);
+      if (size.width === 1280) await expectNoSeriousA11yIssues(ed, `the tools for ${kind}`);
+      await ed.keyboard.press('Escape');
+    }
+  }
+  await test.step('More tools: every group and the settings, and back, with the keyboard', async () => {
+    const more = editor.getByTestId('editor-more');
+    await more.focus();
+    await ed.keyboard.press('Enter');
+    await expect(editor.getByRole('tab')).toHaveCount(6);
+    await expect(editor.getByTestId('inspector')).toBeVisible();
+    await expect(more).toBeFocused();
+    await expect(more).toHaveAttribute('aria-pressed', 'true');
+    await ed.keyboard.press('Enter');
+    await expect(editor.getByTestId('quick-tools')).toBeVisible();
+    await expect(editor.getByRole('tab')).toHaveCount(0);
+  });
+  await app.close();
+});

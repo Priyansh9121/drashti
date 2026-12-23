@@ -235,7 +235,7 @@ export function DesignTools() {
         </div>
       </Cluster>
       <Divider />
-      <Cluster name="Shared master">
+      <Cluster name="On every slide">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1">
             <Button
@@ -254,12 +254,12 @@ export function DesignTools() {
                 if (next.master) showSlide(next.master.id);
               }}
             >
-              Edit master
+              What is on every slide…
             </Button>
             <IconButton
               size="sm"
               icon={Trash2}
-              label="Remove the master"
+              label="Take it off every slide"
               disabled={!master}
               onClick={() => {
                 finishTextEditing();
@@ -273,7 +273,7 @@ export function DesignTools() {
           </div>
           {master && !isMaster && (
             <Checkbox
-              label="Use master"
+              label="Show it on this slide"
               checked={!slide?.design?.skipMaster}
               disabled={locked}
               onChange={(e) => {
@@ -295,7 +295,7 @@ export function DesignTools() {
               disabled={locked}
               onClick={() => background(null)}
             >
-              Use master background
+              Use its background
             </Button>
           )}
         </div>
