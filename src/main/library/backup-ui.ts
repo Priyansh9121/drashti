@@ -23,7 +23,7 @@ import {
 } from './backup';
 import { isDamage, type Pages } from './pages';
 import type { FileUse } from '../plain-errors';
-import { fileProblem } from '../plain-errors';
+import { errorCode, fileProblem } from '../plain-errors';
 
 /*
  * File > Back Up Library… and Restore Library…: the questions the operator
@@ -65,8 +65,6 @@ const inside = (child: string, parent: string) => {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 };
 const bytesOf = (file: string) => (existsSync(file) ? statSync(file).size : 0);
-const errorCode = (error: unknown) =>
-  error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'error';
 
 let busy = false;
 
@@ -83,7 +81,7 @@ async function guarded(
   try {
     await flow(ui);
   } catch (error) {
-    ui.log.warn(`${what} stopped unexpectedly (${errorCode(error)})`);
+    ui.log.warn(`${what} stopped unexpectedly (${errorCode(error) ?? 'error'})`);
     ui.notice(`${what} stopped. ${fileProblem(error, use)}`);
   }
 }
@@ -239,7 +237,7 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
     } else ui.notice(`Library backed up to ${folder}`);
   } catch (error) {
     if (libraryDamaged(error)) throw error;
-    ui.log.warn(`The backup did not finish (${errorCode(error)})`);
+    ui.log.warn(`The backup did not finish (${errorCode(error) ?? 'error'})`);
     ui.notice(
       error instanceof BackupStopped
         ? error.message
@@ -308,7 +306,7 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
   try {
     pages = await ui.read(join(from, LIBRARY_FILE), true);
   } catch (error) {
-    return await refused({ code: errorCode(error), message: BACKUP_UNREAD });
+    return await refused({ code: errorCode(error) ?? 'error', message: BACKUP_UNREAD });
   } finally {
     busy = false;
     ui.progress(null);

@@ -19,8 +19,18 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { SCHEDULED_FOLDER } from '../../shared/backups';
 import { fileStamp } from '../../shared/format';
-import { filesIn, LIBRARY_FILE, MANIFEST, MEDIA, NOTE, readManifest, readNote } from '../library/backup';
+import {
+  filesIn,
+  freshFolder,
+  LIBRARY_FILE,
+  MANIFEST,
+  MEDIA,
+  NOTE,
+  readManifest,
+  readNote,
+} from '../library/backup';
 import { type Pages, readPages } from '../library/pages';
+import { errorCode } from '../plain-errors';
 
 /*
  * A scheduled backup (shared/backups.ts), as the backup worker makes it, in
@@ -101,16 +111,6 @@ export interface PooledResult {
 
 /** A media file's path in a backup's list: with forward slashes on every system. */
 const listed = (path: string) => path.split(sep).join('/');
-
-const errorCode = (error: unknown): string | undefined =>
-  error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
-
-/** A folder in `parent` that does not exist yet: "name", else "name (2)"... */
-function freshFolder(parent: string, name: string): string {
-  let folder = join(parent, name);
-  for (let n = 2; existsSync(folder); n++) folder = join(parent, `${name} (${String(n)})`);
-  return folder;
-}
 
 async function sizeOf(file: string): Promise<number | null> {
   try {

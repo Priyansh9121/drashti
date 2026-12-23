@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { errorCode } from '../plain-errors';
 
 /*
  * Whether a library file is whole: the one judge for every backup and every restore (alpha.31). Two that did not say the
@@ -15,10 +16,7 @@ const INDEXES =
   /fts5|^wrong # of entries in index |^row \d+ missing from index |^non-unique entry in index /iu;
 
 export const isDamage = (error: unknown): boolean =>
-  error instanceof Error &&
-  'code' in error &&
-  typeof error.code === 'string' &&
-  /^SQLITE_(?:CORRUPT|NOTADB)/u.test(error.code);
+  /^SQLITE_(?:CORRUPT|NOTADB)/u.test(errorCode(error) ?? '');
 
 /**
  * SQLite's quick check of every page (60 ms for 56 MB on this computer's own disk, far more on a stick), judged line by

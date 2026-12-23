@@ -40,6 +40,7 @@ import {
   retainedOriginals,
   type OriginalDescriptor,
 } from '../import/originals-store';
+import { errorCode } from '../plain-errors';
 import { isDamage, readPages } from './pages';
 import {
   copyOriginalSet,
@@ -173,14 +174,11 @@ function upgradeCopies(dir: string): string[] {
 const noteText = (note: BackupNote) => `${JSON.stringify(note, null, 2)}\n`;
 
 /** A folder in `parent` that does not exist yet: "name", else "name (2)"... */
-function freshFolder(parent: string, name: string): string {
+export function freshFolder(parent: string, name: string): string {
   let folder = join(parent, name);
   for (let n = 2; existsSync(folder); n++) folder = join(parent, `${name} (${String(n)})`);
   return folder;
 }
-
-const errorCode = (error: unknown): string | undefined =>
-  error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
 
 /** What is at `path` itself (a link as a link, not what it leads to), or null when nothing is. */
 function itself(path: string) {
