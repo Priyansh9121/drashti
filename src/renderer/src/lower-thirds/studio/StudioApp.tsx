@@ -344,6 +344,7 @@ export function StudioApp() {
                     role="tab"
                     aria-selected={t.id === tab}
                     aria-controls="studio-tab-panel"
+                    data-key31={t.id === tab ? undefined : 'quiet'}
                     tabIndex={t.id === tab ? 0 : -1}
                     className={cx(
                       'h-7 rounded-md px-1.5 text-sm',
