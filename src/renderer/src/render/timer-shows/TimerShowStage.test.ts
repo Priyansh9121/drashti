@@ -148,10 +148,10 @@ class Fonts extends EventTarget {
   async load(font: string): Promise<object[]> {
     const own = families(listOf(font)).filter((name) => name in web);
     await Promise.all(
-      own.map((name) => {
-        if (refused.has(name)) return Promise.reject(new Error('Placeholder: no such file'));
-        if (web[name] === 'here') return undefined;
-        return new Promise<void>((come, fail) => {
+      own.map(async (name) => {
+        if (refused.has(name)) throw new Error('Placeholder: no such file');
+        if (web[name] === 'here') return;
+        await new Promise<void>((come, fail) => {
           waiting.set(name, [...(waiting.get(name) ?? []), { come, fail }]);
         });
       }),
@@ -186,8 +186,13 @@ let root: Root;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: T0, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
-  [drawings, shown, seen, due, looks] = [[], [], 1920, new Map(), []];
-  [web, refused] = [{ 'Noto Sans': 'here' }, new Set()];
+  drawings = [];
+  shown = [];
+  seen = 1920;
+  due = new Map();
+  looks = [];
+  web = { 'Noto Sans': 'here' };
+  refused = new Set();
   waiting.clear();
   askAgain.mockClear();
   const page = new Page(9, '#document', null);
@@ -302,58 +307,58 @@ const times = (all: readonly Drawing[]) => [...new Set(all.map(({ text }) => tex
 
 describe('an animated timer whose font is not here yet', () => {
   it('has its time soon, in the next font, second after second; and its show once the font is here', async () => {
-    web['Slow'] = 'coming';
-    await up('volcano', { font: 'Slow' });
+    web['Hind'] = 'coming';
+    await up('volcano', { font: 'Hind' });
     // A font that is here in a moment, as nearly every one is, is never seen as another.
     expect(await frames(250)).toEqual([]);
     const late = await frames(4000);
     expect(kinds(late)).toEqual(['the time in Noto Sans']);
     expect(times(late)).toEqual(['5:00', '4:59', '4:58', '4:57', '4:56']);
-    await comes('Slow', 'here');
-    expect(kinds(await frames(500))).toEqual(['volcano in Slow']);
+    await comes('Hind', 'here');
+    expect(kinds(await frames(500))).toEqual(['volcano in Hind']);
     expect(askAgain).not.toHaveBeenCalled();
   });
 
   it('goes on in the font it had when the operator chooses another, until that one is here', async () => {
-    web['Slow'] = 'coming';
+    web['Hind'] = 'coming';
     await up('volcano');
     expect(kinds(await frames(1000))).toEqual(['volcano in Noto Sans']);
-    await up('volcano', { font: 'Slow' });
+    await up('volcano', { font: 'Hind' });
     const meanwhile = await frames(3000);
     expect(kinds(meanwhile)).toEqual(['volcano in Noto Sans']);
     expect(times(meanwhile).length).toBeGreaterThanOrEqual(3);
-    await comes('Slow', 'here');
-    expect(kinds(await frames(500))).toEqual(['volcano in Slow']);
+    await comes('Hind', 'here');
+    expect(kinds(await frames(500))).toEqual(['volcano in Hind']);
   });
 
   it('is drawn in the next font when its own does not come, asked for again, and in its own once that is there', async () => {
-    web['Slow'] = 'coming';
-    await up('volcano', { font: 'Slow' });
-    await comes('Slow', 'failed');
+    web['Hind'] = 'coming';
+    await up('volcano', { font: 'Hind' });
+    await comes('Hind', 'failed');
     expect(kinds(await frames(1000))).toEqual(['volcano in Noto Sans']);
     expect(askAgain).toHaveBeenCalled();
     // The shows keep their digits by the name of their font: these must never be taken for its own.
-    expect(shown.filter(({ font }) => font.includes('Slow'))).toEqual([]);
+    expect(shown.filter(({ font }) => font.includes('Hind'))).toEqual([]);
     shown = [];
-    await comes('Slow', 'here');
-    expect(kinds(await frames(500))).toEqual(['volcano in Slow']);
-    expect(shown.filter(({ font }) => !font.startsWith('"Slow"'))).toEqual([]);
+    await comes('Hind', 'here');
+    expect(kinds(await frames(500))).toEqual(['volcano in Hind']);
+    expect(shown.filter(({ font }) => !font.startsWith('"Hind"'))).toEqual([]);
   });
 
   it('has its time where no font of its list has come, and never goes back from its own to the next', async () => {
-    web = { 'Noto Sans': 'coming', Slow: 'coming' };
-    await up('volcano', { font: 'Slow' });
+    web = { 'Noto Sans': 'coming', Hind: 'coming' };
+    await up('volcano', { font: 'Hind' });
     expect(kinds(await frames(1000))).toEqual(['the time in sans-serif']);
-    await comes('Slow', 'failed');
+    await comes('Hind', 'failed');
     expect(kinds(await frames(1000))).toEqual(['the time in sans-serif']);
-    await comes('Slow', 'here');
-    expect(kinds(await frames(500))).toEqual(['volcano in Slow']);
+    await comes('Hind', 'here');
+    expect(kinds(await frames(500))).toEqual(['volcano in Hind']);
     await comes('Noto Sans', 'here');
-    expect(kinds(await frames(500))).toEqual(['volcano in Slow']);
+    expect(kinds(await frames(500))).toEqual(['volcano in Hind']);
   });
 
-  it('is in the next font of its list where the computer has none of that name, and asks for none', async () => {
-    await up('volcano', { font: 'Nobody Has It' });
+  it('is in the next font of its list on a page that has none of that name, and asks for none', async () => {
+    await up('volcano', { font: 'Montserrat' });
     expect(kinds(await frames(500))).toEqual(['volcano in Noto Sans']);
     expect(askAgain).not.toHaveBeenCalled();
   });

@@ -164,7 +164,8 @@ describe('an animated timer whose drawing fails', () => {
     for (let i = 0; i < 3; i++) {
       drawShow(ctx, 'volcano', FRAME);
       expect(wrote.map((one) => one.text).join('')).toBe('0:45');
-      for (const one of wrote.splice(0)) expect(one).toMatchObject({ clipped: false, moved: false, alpha: 1 });
+      for (const one of wrote.splice(0))
+        expect(one).toMatchObject({ clipped: false, moved: false, alpha: 1 });
       expect(stack).toEqual([]);
     }
   });
