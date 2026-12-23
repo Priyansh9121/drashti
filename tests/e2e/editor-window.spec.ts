@@ -168,7 +168,7 @@ for (const size of [CI_WINDOW, { width: 1280, height: 720 }] as const)
         const vh = innerHeight;
         const top = [
           ...document.querySelectorAll(
-            '[data-testid="slide-editor"] header > *, [data-testid="editor-ribbon"] button, [data-testid="editor-ribbon"] input, [data-testid="editor-ribbon"] select',
+            '[data-testid="slide-editor"] header > :first-child > *, [data-testid="slide-editor"] header [role="tab"], [data-testid="editor-ribbon"] button, [data-testid="editor-ribbon"] input, [data-testid="editor-ribbon"] select',
           ),
         ];
         const boxes = top.map((el) => ({ el, r: el.getBoundingClientRect() })).filter((b) => b.r.width > 0);
