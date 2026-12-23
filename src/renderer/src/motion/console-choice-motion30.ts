@@ -246,10 +246,57 @@ export function foldFrames31(menu: Box31, from: Box31, round: number, grown = 1,
   return [{ clipPath: cutTo31(menu, seen, round, by) }, { clipPath: cutTo31(menu, to, round, by) }];
 }
 const FOLDED = 28;
+/** How long a menu's words are seen in it as it goes back, in ms. */
+const WORDS_GO = 90;
+const ROW_LOOK = [
+  'font',
+  'letterSpacing',
+  'color',
+  'display',
+  'alignItems',
+  'justifyContent',
+  'padding',
+  'border',
+  'borderRadius',
+] as const;
+/**
+ * What a menu's rows say, where they say it: its icons and its words as they are drawn, for paint alone. In a closed root
+ * of its own, so nothing reads them, finds them or presses them.
+ */
+function drawnRows31(menu: HTMLElement, box: DOMRect, into: HTMLElement): HTMLElement {
+  const drawn = menu.ownerDocument.createElement('span');
+  Object.assign(drawn.style, { position: 'absolute', inset: '0', zIndex: '1' });
+  for (const part of menu.querySelectorAll<HTMLElement | SVGElement>(
+    'button :is(svg, .motionui-visual, span)',
+  )) {
+    const icon = part.localName === 'svg';
+    if (!icon && ![...part.childNodes].some((one) => one.nodeType === 3 && one.textContent?.trim())) continue;
+    const at = part.getBoundingClientRect();
+    const seen = getComputedStyle(part);
+    const copy = icon ? (part.cloneNode(true) as SVGElement) : menu.ownerDocument.createElement('span');
+    if (!icon) copy.textContent = part.textContent;
+    const look: readonly (typeof ROW_LOOK)[number][] = icon ? ['color'] : ROW_LOOK;
+    const row = part.closest('button');
+    Object.assign(copy.style, Object.fromEntries(look.map((name) => [name, seen[name]])), {
+      position: 'absolute',
+      boxSizing: 'border-box',
+      left: `${String(at.left - box.left)}px`,
+      top: `${String(at.top - box.top)}px`,
+      // A little over, or a line that just fits its own box may break here.
+      width: `${String(at.width + (icon ? 0 : 1))}px`,
+      height: `${String(at.height)}px`,
+      // A choice that cannot be made now is dim.
+      opacity: row ? getComputedStyle(row).opacity : '1',
+    });
+    drawn.append(copy);
+  }
+  into.attachShadow({ mode: 'closed' }).append(drawn);
+  return drawn;
+}
 const exiting = new WeakMap<Document, Animation>();
 /**
- * An inert background-only exit, never another menu or a second set of focusable controls: the menu's own box, folded
- * back towards what it came out of.
+ * An inert exit, never another menu or a second set of focusable controls: the menu's own box, folded back towards what it
+ * came out of, with what its rows say fading in it.
  */
 export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
   const doc = node.ownerDocument,
@@ -281,12 +328,19 @@ export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
     zIndex: '50',
   });
   // Its line goes round whatever it is cut to, as growMenu31's: a ground in the line's colour and, on it, its own cut
-  // inside the line. Both are drawn by the one part (ui/answers31.css): it has no other in it.
+  // inside the line. Both are drawn by the one part (ui/answers31.css); its words are over them, and cut with it.
   const line = parseFloat(style.borderTopWidth);
   paint.style.setProperty('--fold-line31', style.borderTopColor);
   paint.style.setProperty('--fold-ground31', style.backgroundColor);
   paint.style.setProperty('--fold-edge31', `-${String(line)}px`);
+  // From inside its line: that is a border of the part they are placed in.
+  const words = drawnRows31(node, new DOMRect(box.left + line, box.top + line, box.width, box.height), paint);
   doc.body.append(paint);
+  words.animate([{ opacity: grown }, { opacity: 0 }], {
+    duration: WORDS_GO,
+    easing: CONSOLE_LINEAR30,
+    fill: 'forwards',
+  });
   const plan = { duration: ANSWERS31.fold, easing: MORPH31, fill: 'forwards' as const };
   const folds = (by: number) => foldFrames31(box, from, parseFloat(style.borderTopLeftRadius), grown, by);
   const animation = paint.animate(folds(0), plan);
