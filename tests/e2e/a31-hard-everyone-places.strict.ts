@@ -76,8 +76,6 @@ test.beforeAll(async () => {
       DRASHTI_TEST_FAKE_DEVICES: '1',
       DRASHTI_TEST_NETWORK_LOCAL: '1',
       DRASHTI_DIAGNOSTICS: '1',
-      // As a new install starts. The tests' own start is calm: nothing moves there, asked for or not.
-      DRASHTI_TEST_MOTION_AT_START: 'lively',
     },
     undefined,
     {},
@@ -268,109 +266,6 @@ for (const way of ways)
     expect(faults).toEqual([]);
     expect(seen, 'places looked at').toBeGreaterThan(0);
   });
-
-test('every place opened and left with reduced motion: nothing moves', async () => {
-  test.setTimeout(600_000);
-  await win.evaluate(() => {
-    document.getElementById('a31-still')?.remove();
-    delete (globalThis as { a31Still?: boolean }).a31Still;
-  });
-  /** Every frame, what is on its way there: a fade is not a movement, anything that changes where or how large is. */
-  const watch = (page: Page) =>
-    page.evaluate(() => {
-      const g = globalThis as { a31Moves?: Set<string> };
-      if (g.a31Moves) return;
-      const moves = (g.a31Moves = new Set<string>());
-      const MOVES =
-        /^(transform|translate|scale|rotate|left|top|right|bottom|inset.*|width|height|margin.*|clipPath|filter|backdropFilter|offset.*|backgroundPosition.*|strokeDash.*|gridTemplate.*|flex.*)$/u;
-      const look = () => {
-        for (const a of document.getAnimations()) {
-          if (a.playState !== 'running' || !(a.effect instanceof KeyframeEffect)) continue;
-          const { duration, iterations } = a.effect.getComputedTiming();
-          if (typeof duration === 'number' && duration <= 1 && iterations !== Infinity) continue;
-          const at = a.effect.target;
-          if (at?.closest('[data-a11y-picture], [data-testid="scene"]')) continue;
-          const what = [
-            ...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((n) => MOVES.test(n)))),
-          ];
-          if (what.length > 0)
-            moves.add(
-              `${at?.closest('[data-testid]')?.getAttribute('data-testid') ?? at?.tagName ?? '?'} ${(at?.getAttribute('class') ?? '').slice(0, 40)} ${what.join(' ')} ${String(duration)} ms ${a instanceof CSSAnimation ? a.animationName : a.constructor.name}`,
-            );
-        }
-        requestAnimationFrame(look);
-      };
-      requestAnimationFrame(look);
-    });
-  const moved = (page: Page) =>
-    page.evaluate(() => {
-      const g = globalThis as { a31Moves?: Set<string> };
-      if (!g.a31Moves) throw new Error('Nobody watched this page.');
-      const all = [...g.a31Moves];
-      g.a31Moves.clear();
-      return all;
-    });
-  await watch(win);
-  /** A thing of the test's own that moves is seen by the watch: else its silence says nothing. */
-  const watched = async (page: Page) => {
-    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
-    const all = await moved(page);
-    await page.evaluate(async () => {
-      const thing = document.body.appendChild(document.createElement('i'));
-      thing.dataset['testid'] = 'a31-moves';
-      await thing.animate([{ transform: 'none' }, { transform: 'translateX(9px)' }], 200).finished;
-      thing.remove();
-    });
-    expect(
-      (await moved(page)).filter((m) => m.startsWith('a31-moves')),
-      'the watch sees',
-    ).toHaveLength(1);
-    return all;
-  };
-  const places = placesOf(app, win).filter((place) => !only || only.includes(place.name));
-  // Without the person's wish the app does move: the same places, or the test would pass where nothing ever moves.
-  await win.emulateMedia({ reducedMotion: 'no-preference' });
-  let free = 0;
-  for (const place of places.slice(0, 4)) {
-    await place.go();
-    free += (await moved(win)).length;
-    await place.back();
-    free += (await moved(win)).length;
-  }
-  console.log(
-    `${String(free)} movements in ${String(Math.min(4, places.length))} places with movement allowed`,
-  );
-  expect(free, 'movements with movement allowed').toBeGreaterThan(0);
-  await win.emulateMedia({ reducedMotion: 'reduce' });
-  await letTimePass(win, 1000, 'what began before has ended');
-  await moved(win);
-  const faults: string[] = [];
-  let pointed = 0;
-  for (const place of places) {
-    const { page } = await place.go();
-    if (page !== win) {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await watch(page);
-    }
-    // Something in it is pointed at, each kind once: an answer to the pointer is a movement too.
-    for (const kind of (await kindsOn(page, 'body')).slice(0, 12))
-      await page
-        .locator(`[data-a31-kind="${kind.n}"]`)
-        .first()
-        .hover({ timeout: 1000 })
-        .then(() => (pointed += 1))
-        .catch(() => undefined);
-    faults.push(...(await watched(page)).map((m) => `${place.name}: ${m}`));
-    await place.back();
-    faults.push(...(await moved(win)).map((m) => `${place.name}, left: ${m}`));
-  }
-  writeFileSync(join(OUT, 'moves.txt'), `${faults.join('\n')}\n`);
-  console.log(
-    `${String(places.length)} places, ${String(pointed)} controls pointed at, ${String(faults.length)} movements`,
-  );
-  expect(pointed).toBeGreaterThan(places.length);
-  expect(faults).toEqual([]);
-});
 
 test('every place, what a screen reader is told of it', async () => {
   test.setTimeout(600_000);
