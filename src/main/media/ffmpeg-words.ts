@@ -50,3 +50,6 @@ export function turnOf(words: string): number {
     (Math.round(Number(/rotation of (-?\d+(?:\.\d+)?) degrees/u.exec(line)?.[1] ?? Number.NaN)) + 360) % 360
   );
 }
+
+/** That its picture can be seen through: said by the file, apart from the pixels its decoder gives. */
+export const alphaTold = (words: string): boolean => /^[ \t]*alpha_mode[ \t]*:[ \t]*1[ \t]*$/imu.test(words);

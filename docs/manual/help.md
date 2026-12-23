@@ -162,7 +162,7 @@ Two screens with one name (two TVs of one model take their display's name) are t
 
 ## Drashti closed by itself
 
-**What it is.** Drashti started again puts back what was on the screens (the slide, the background, the sound, timers, messages and lower thirds) and says so at the top. A stream on air less than 5 minutes ago goes live again by itself.
+**What it is.** Drashti started again puts back what was on the screens (the slide, the background, the sound, timers, messages and lower thirds) and says so at the top. What you had cleared stays off, and **Next** carries on from there. A stream on air less than 5 minutes ago goes live again by itself.
 
 **When you would use it.** If Drashti ever closes during a sabha.
 

@@ -9,7 +9,14 @@ import type {
   VideoSeeks,
 } from '../../shared/engine/state';
 import type { PlaybackMarker } from '../../shared/markers';
-import { type PlaybackClip, type PlaybackSeek, playbackAtMs, playbackSpanMs } from '../../shared/media';
+import {
+  type PlaybackClip,
+  type PlaybackClock,
+  type PlaybackSeek,
+  playbackAtMs,
+  playbackLeftMs,
+  playbackSpanMs,
+} from '../../shared/media';
 import type { EngineAction } from './actions';
 import { sameData } from './reducer';
 
@@ -56,6 +63,37 @@ const NOT_PLAYING: Record<PlayingRef['layer'], string> = {
   slide: 'That video is not on the slide up any more.',
   pip: 'No video is in the picture-in-picture box.',
 };
+
+/**
+ * The operator's own sound on the audio layer (Session 55, Part 7): an audio playlist's track, or a sound the operator
+ * started (from Media, a playlist's row, Audio); null for none, or for a slide's or a deck's own sound.
+ */
+export function operatorSound(up: AudioLayer | null): AudioLayer | null {
+  return up !== null && up.mediaId !== null && up.cue === undefined && up.across === undefined ? up : null;
+}
+
+/**
+ * A video or sound played to its end point (Session 55): not going round, its length known, and not paused (a paused
+ * one stays paused, wherever it is). A click on its playlist row starts it again from its start point.
+ */
+export function playedToEnd(layer: PlaybackClock & { durationMs?: number }, now: number): boolean {
+  const { durationMs } = layer;
+  if (layer.loop || layer.seek?.paused === true || durationMs === undefined || durationMs <= 0) return false;
+  return playbackLeftMs(layer, durationMs, now) <= 0;
+}
+
+/**
+ * What was taken off at `off`, put back at `now` (alpha.31): where it would be by now, as it is; or, played to its end by
+ * then, going on from where it was (it would end in the same moment, and the press do nothing).
+ */
+export function ranOn<T extends PlaybackClock & { durationMs?: number; pausedAtMs?: number }>(
+  layer: T,
+  off: number,
+  now: number,
+): T {
+  if (!playedToEnd(layer, now) || playedToEnd(layer, off)) return layer;
+  return { ...layer, seek: { at: now, toMs: playbackAtMs(layer, layer.durationMs ?? 0, off) } };
+}
 
 const NO_LENGTH: Refused = {
   ok: false,
@@ -152,7 +190,7 @@ function ownOf(state: EngineState, playing: Playing): AbRepeat {
 }
 
 /** The layer with this jump for what plays: the background's and the sound's own, the rest by file. */
-function withSeek(state: EngineState, playing: Playing, seek: PlaybackSeek): EngineAction | null {
+export function withSeek(state: EngineState, playing: Playing, seek: PlaybackSeek): EngineAction | null {
   const by = (seeks: VideoSeeks | undefined): VideoSeeks => ({ ...seeks, [playing.mediaId]: seek });
   const { layers } = state;
   const ref = playing.ref;

@@ -13,7 +13,7 @@ import {
 } from '../../shared/controller-actions';
 import type { EngineCommand } from '../../shared/engine/commands';
 import type { DeviceAnswer } from '../../shared/network-api';
-import type { EngineMessage, EngineSnapshotMessage } from '../../shared/engine/protocol';
+import { type EngineMessage, type EngineSnapshotMessage, isClockWord } from '../../shared/engine/protocol';
 import type { EngineState } from '../../shared/engine/state';
 import type { PointedClip } from '../../shared/point-ahead';
 import type { EngineTransport } from '../../shared/engine/transport';
@@ -568,7 +568,16 @@ export class NodeService implements EngineTransport {
 
   // ---- engine messages ----------------------------------------------------------------------
 
+  /** Whether a node is linked now. */
+  get linked(): boolean {
+    return [...this.live.values()].some((node) => node.online);
+  }
+
   broadcast(message: EngineMessage): void {
+    if (isClockWord(message)) {
+      this.worker?.send({ type: 'engine', message });
+      return;
+    }
     const at = this.deps.now();
     this.revs.push({ at, rev: message.rev });
     while (this.revs.length > 2 && (this.revs[1]?.at ?? at) < at - 10_000) this.revs.shift();

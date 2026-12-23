@@ -978,7 +978,7 @@ describe('restart recovery', () => {
 
   it('has nothing to put back when nothing was live, or the files cannot be read', async () => {
     const writer = new LiveStateWriter(files, { throttleMs: 10 });
-    await saved(writer, live({ slideIndex: null, withBackground: false }));
+    await saved(writer, initialEngineState());
     expect(toRestore(files)).toBeNull();
     writeFileSync(files.state, '{ not json');
     expect(toRestore(files)).toBeNull();
@@ -1028,6 +1028,24 @@ describe('restart recovery', () => {
     writer.markClean();
     writeFileSync(kept.state, Buffer.alloc(700));
     expect(startupRecovery(kept)).toMatchObject({ cleanQuit: true, putBack: null });
+  });
+
+  it('keeps where the show is with every layer cleared (alpha.31), apart from the slide, so alpha.30 puts none up; one not understood costs only itself', async () => {
+    const cleared = live({ slideIndex: null, withBackground: false });
+    const state = { ...cleared, live: { ...cleared.live, goneAt: 2 } };
+    const place = { presentationId: 'p1', slideIndex: 2, slideId: 's', arrangementId: null, goneAt: 2 };
+    const writer = new LiveStateWriter(files, { throttleMs: 10, slideId: () => 's' });
+    await saved(writer, state);
+    expect(toRestore(files)).toMatchObject({ slide: null, place });
+    const raw = JSON.parse(readFileSync(files.state, 'utf8')) as object;
+    for (const bad of [7, 'p1', {}, { ...place, slideIndex: -1 }, { ...place, presentationId: 5 }]) {
+      writeFileSync(files.state, JSON.stringify({ ...raw, blackout: true, place: bad }));
+      expect(startupRecovery(files).putBack).toMatchObject({ slide: null, blackout: true });
+      expect(startupRecovery(files).putBack?.place).toBeUndefined();
+    }
+    // With a slide up it says its own place, as it always did; and a file of before has none.
+    await saved(writer, live());
+    expect(readFileSync(files.state, 'utf8')).not.toContain('"place"');
   });
 
   it('never loses the show for its slide’s id: a scripture passage’s is as long as its sections’ names, and one not understood is left out (alpha.31)', async () => {

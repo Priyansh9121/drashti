@@ -131,7 +131,7 @@ it('Go live went up: Space, the arrows, B, F1 and a clicker are the show’s, un
   doc.activeElement = button;
   // Not yet: a button that has the keyboard keeps Space and the arrows.
   expect(press(' ')).toEqual({ did: [], own: true });
-  giveKeysBack31(button as unknown as Element);
+  giveKeysBack31(button as unknown as HTMLElement);
   expect(all()).toEqual(DOES);
   expect(press(' ')).toEqual({ did: ['next'], own: false });
   press('Tab');
@@ -139,7 +139,7 @@ it('Go live went up: Space, the arrows, B, F1 and a clicker are the show’s, un
 });
 it('gives back nothing where the keyboard has gone on to something else', () => {
   doc.activeElement = field;
-  giveKeysBack31(button as unknown as Element);
+  giveKeysBack31(button as unknown as HTMLElement);
   expect(SHOW.map((key) => press(key))).toEqual(SHOW.map(() => ({ did: [], own: true })));
 });
 it('nothing has the keyboard there: the show has it. A choice or a button: the F-keys alone', () => {
@@ -168,8 +168,37 @@ it('the keyboard opened it: no key is the show’s until something there has the
   opened();
   hears['click']?.({ detail: 1 });
   expect(all()).toEqual(DOES);
-  // The page says which opened it, from its first line.
-  expect(page).toMatch(/handShowKeys31\([^;]*byKeyboardFrom\(window\.location\.search\),?\s*\);/u);
+  // The page says which opened it, and hears of it again (below), from its first line.
+  expect(page).toMatch(
+    /handShowKeys31\([^;]*byKeyboardFrom\(window\.location\.search\),\s*window\.drashti\.tools\.onByKeyboard,?\s*\);/u,
+  );
+});
+it('open already, the keyboard brings it forward: no key is the show’s until something there has the keyboard', () => {
+  for (const stop of stops.splice(0, 1)) stop();
+  let asked = () => undefined as unknown;
+  const heard = (listener: () => void) => {
+    asked = listener;
+    return () => undefined;
+  };
+  stops.unshift(handShowKeys31(win as unknown as Window, () => up, false, heard));
+  doc.activeElement = body;
+  expect(all()).toEqual(DOES);
+  asked();
+  expect(press('ArrowRight')).toEqual({ did: [], own: true });
+  hears['focusin']?.({});
+  expect(all()).toEqual(DOES);
+  // On something already: its own keys are kept, and the F-keys stay the show's.
+  doc.activeElement = button;
+  asked();
+  expect(all()).toEqual(['clearAll', 'oops']);
+  // After Go live, which gave its keys back and is where the keyboard was left: taken off it, so the chosen kind gets it.
+  const live = Object.assign(new Part('BUTTON', doc), { blur: () => (doc.activeElement = body) });
+  doc.activeElement = live;
+  giveKeysBack31(live as unknown as HTMLElement);
+  expect(press('ArrowRight').did).toEqual(['next']);
+  asked();
+  expect(doc.activeElement === body).toBe(true);
+  expect(press('ArrowRight')).toEqual({ did: [], own: true });
 });
 it('what the mouse pressed while a box is up keeps no key from the show: a corner, Swap', () => {
   const clicked = (detail: number) => {

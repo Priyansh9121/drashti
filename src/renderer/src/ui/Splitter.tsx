@@ -6,6 +6,7 @@ import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import './splitter-targets.css';
 import './splitter-forced-colors.css';
+import { stillHeld } from './still-held';
 
 /*
  * The handle between two panels. Drag it, or focus it and use the arrow
@@ -98,10 +99,7 @@ export function Splitter({
     const d = drag.current;
     if (!d) return;
     // Let go where this never heard it (a system box took the mouse): the column stays as it was left.
-    if ((e.buttons & 1) === 0) {
-      onPointerUp(e);
-      return;
-    }
+    if (!stillHeld(e, onPointerUp)) return;
     const asked = d.start + (at(e) - d.from) * grow;
     onChange(clamp(asked));
     // Past its limit only the handle gives, and springs back as it is let go: the column's width stops at the limit.
