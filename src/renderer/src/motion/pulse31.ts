@@ -66,6 +66,12 @@ export function pulse31(control: HTMLElement | null, was?: { box: DOMRect; look:
   const root = getComputedStyle(doc.documentElement);
   const paint = (name: string) => root.getPropertyValue(name).trim();
   const round = groundsUnder31(control.parentElement ?? doc.body);
+  // It goes 13 px past its button, over the window's own ground too, which on white is a shade darker than its panels.
+  const ground = paint('--console-bg');
+  if (ground !== '') {
+    const [r, g, b] = channels31(ground, doc);
+    round.push([r, g, b]);
+  }
   const colour =
     ringMetal31(
       paint('--console-set-ring'),
