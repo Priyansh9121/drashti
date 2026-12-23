@@ -44,6 +44,18 @@ async function readFan(playlistId: string, itemId: string | null): Promise<FanPi
 /** Open from behind the picture as it is first drawn (card-fan31.css); closing until its pictures are back there. */
 type Fan31 = { pictures: FanPicture31[]; phase: 'open' | 'closing' } | null;
 
+type Placed31 = Pick<HTMLElement, 'offsetTop' | 'offsetHeight'>;
+/**
+ * Whether a card's words stand beside its picture, and so step aside for the fan, and not under it (a narrow middle).
+ * Read from the first line of them: what holds the lines has no box of its own in the compact Console
+ * (layout-today.css), and would seem to stand at the card's top wherever they are.
+ */
+export function wordsBeside31(card: { querySelector: (selector: string) => Placed31 | null }): boolean {
+  const picture = card.querySelector('.today-thumb');
+  const line = card.querySelector('.today-kicker');
+  return !picture || !line || line.offsetTop < picture.offsetTop + picture.offsetHeight;
+}
+
 export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: string | null }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [fan, setFan] = useState<Fan31>(null);
@@ -88,10 +100,7 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
         width: `${String(picture.offsetWidth)}px`,
         height: `${String(picture.offsetHeight)}px`,
       });
-      // The card's words step aside where they stand beside the picture, not where a narrow middle puts them under it.
-      const words = card.querySelector<HTMLElement>('[data-today-words]');
-      const under = words && words.offsetTop >= picture.offsetTop + picture.offsetHeight;
-      node.toggleAttribute('data-beside31', !under);
+      node.toggleAttribute('data-beside31', wordsBeside31(card));
       // Something went up meanwhile (a clicker, a phone): it folds, as the card lies down.
       const stopShow = useEngine.subscribe(() => {
         if (!showpiece31()) setFan((now) => now && { ...now, phase: 'closing' });
