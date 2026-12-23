@@ -1,4 +1,4 @@
-import { drawCarved } from './carved';
+import { drawCarved, drawQuiet } from './carved';
 import { type DrawShow, END_MS } from './frame';
 import { chance, glow, light, METALS, metalFor, mix, remembered, settle, smooth, unit } from './kit';
 import { drawFlower, drawMirror, LIFT } from './lotus-flower';
@@ -341,6 +341,9 @@ export const lotus: DrawShow = (ctx, f) => {
     ctx.globalCompositeOperation = 'source-over';
   }
   const motes = done ? 170 : Math.round(12 + 26 * ten);
+  // As high as the picture, or as the label that stands above.
+  const label = (box.y + box.h / 2) / h > 0.525;
+  const high = label ? cy - r * 0.2 - h * 0.165 : cy * 0.9;
   for (let i = 0; i < motes; i++) {
     const life = 3400 + 2600 * chance(i, 41);
     const age = ((f.t + life * chance(i, 42)) % life) / life;
@@ -349,16 +352,23 @@ export const lotus: DrawShow = (ctx, f) => {
     const swirl = (i % 2) * Math.PI + age * 8 + (chance(i, 45) - 0.5) * (i % 5 === 0 ? 6 : 0.9);
     const out = r * (0.1 + 0.16 * age + 0.05 * chance(i, 43));
     const x = cx + Math.cos(swirl) * out;
-    const y = cy - r * 0.2 - age * (done ? cy * 0.9 : r * 0.9);
+    const y = cy - r * 0.2 - age * (done ? high : Math.min(high, r * 0.9));
     const size = h * (0.004 + 0.01 * chance(i, 44) ** 2) * (1.2 + 0.4 * Math.sin(swirl));
     glow(ctx, '#ffd070', x, y, size * 1.5, Math.sin(age * Math.PI) ** 0.7);
+  }
+
+  if (f.message) {
+    // Amber, and more of it on the heart: a black over its yellow would be olive.
+    const come = smooth(unit(past / 500));
+    glow(ctx, '#b4540a', cx, cy - r * 0.16, r * 0.62, 0.4 * come);
+    drawQuiet(ctx, f, '#5a1e06', 0.6 * come);
   }
 
   // The numbers above it; in the last ten seconds one number, in its heart; at zero they go up with the light.
   const metal = metalFor(f, METALS.gold);
   const arrive = (p: number) => ({
     dy: 0.07 * (1 - settle(p)),
-    alpha: smooth(unit(p * 2.4)),
+    alpha: smooth(unit(p * 3.2 - 0.3)),
     scale: mix(0.94, 1, settle(p)),
   });
   const leave = (p: number) => ({ dy: -0.12 * p, alpha: 1 - smooth(p), scale: 1 });
@@ -366,13 +376,13 @@ export const lotus: DrawShow = (ctx, f) => {
   const within = { ...box, y: box.y - box.h * 0.12, h: box.h * 1.1 };
   const n = Math.ceil((f.left ?? 0) / 1000);
   // The last number goes slowly, or at once when a message comes in its place.
-  const away = f.text === '' ? 300 : 800;
+  const away = f.message ? 240 : 560;
   if (last && n === 10) {
     // From the time above the flower to the ten alone in it.
-    const gone = unit(f.since / 220);
+    const gone = smooth(unit(f.since / 110));
     ctx.globalAlpha = 1 - gone;
     if (gone < 1) drawCarved(ctx, { ...f, text: f.was, since: Infinity }, above, metal, arrive, leave);
-    ctx.globalAlpha = smooth(unit(f.since / 130));
+    ctx.globalAlpha = smooth(unit((f.since - 30) / 95));
     drawCarved(ctx, { ...f, text: '10', since: Infinity }, within, metal, arrive, leave);
   } else if (last)
     drawCarved(ctx, { ...f, text: String(n), was: String(n + 1) }, within, metal, arrive, leave);
@@ -383,7 +393,7 @@ export const lotus: DrawShow = (ctx, f) => {
     drawCarved(ctx, { ...f, text: '1', since: Infinity }, up, metal, arrive, leave);
   } else {
     // It stays at 0:00, or counts on past it: the time comes back softly as the end settles.
-    const come = smooth(unit((past - END_MS + 1000) / 1000));
+    const come = smooth(unit((past - END_MS + 600) / 600));
     // Amber behind it first: the dark about the numbers would turn the yellow of the heart olive.
     if (f.text !== '') glow(ctx, '#b4540a', cx, above.y + above.h * 1.02, above.h * 1.15, 0.6 * come);
     ctx.globalAlpha = come;

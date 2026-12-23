@@ -151,12 +151,17 @@ it('a small plate under LIVE holds its key whole, and an open tool’s quiet key
   );
   const [plate] = saying(
     'styles/buttons31.css',
-    /\[data-testid='status-cards'\] > :has\(\[data-variant\]\)$/u,
-    /^padding-block-end: /u,
+    /\[data-testid='status-cards'\] \[data-notice-card\]:has\(\[data-variant\]\)$/u,
+    /^height: auto;\s*padding-block: /u,
   );
   const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
   // As above: three pixels more than it says are drawn under its box.
-  expect(Number(/(\d+)px/u.exec(plate?.body ?? '')?.[1])).toBeGreaterThan(down + 3);
+  const [, over, under] = /padding-block: (\d+)px (\d+)px;/u.exec(plate?.body ?? '') ?? [];
+  expect(Number(under)).toBeGreaterThan(down + 3);
+  // Its ring is drawn 2 px over its box: the first plate in sight stands at the place's own edge, which cut it flat.
+  expect(Number(over)).toBeGreaterThanOrEqual(2);
+  // Room round a plate is in no plate's height, so the notices' place would not be made for it (notice-place.ts).
+  expect(saying('styles/buttons31.css', /\[data-testid='status-cards'\] > /u, /padding|margin/u)).toEqual([]);
   // Their heading is as tall as the key: the room is given only where the window is tall enough.
   const sheet = readFileSync(join(import.meta.dirname, '../renderer/src/styles/look31.css'), 'utf8');
   expect(sheet).toMatch(

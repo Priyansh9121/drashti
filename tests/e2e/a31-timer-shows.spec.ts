@@ -133,10 +133,20 @@ async function startAndShow(): Promise<number> {
 }
 
 const stage = () => hall.locator('[data-layer="timer"] canvas[data-timer-show]');
-/** The hall at this moment, drawn. */
-async function at(moment: number): Promise<void> {
+/** The hall's clock held at this moment, and the show drawn for it: looked at with every frame. */
+async function heldAt(moment: number): Promise<void> {
   await holdClock(app, moment);
-  await expect(stage()).toHaveAttribute('data-moment', String(moment));
+  await hall.waitForFunction(
+    (moment) =>
+      document.querySelector<HTMLElement>('[data-layer="timer"] canvas[data-timer-show]')?.dataset[
+        'moment'
+      ] === moment,
+    String(moment),
+  );
+}
+/** The same, and on the screen. */
+async function at(moment: number): Promise<void> {
+  await heldAt(moment);
   await hall.evaluate(
     () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
@@ -284,23 +294,24 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
     else await expect(stage()).toHaveCount(0);
     await expect(hall.locator('[data-wallpaper-backdrop]')).toHaveCount(atZero === 'gone' ? 0 : 1);
   }
-  // The engine took one off at zero, and its end was the same all the same.
-  expect(seen['gone']).toEqual(seen['stay']);
-  expect(seen['wallpaper']).toEqual(seen['stay']);
+  // The engine took one off at zero, and its end was the same all the same: the finished scene alone, without the 0:00
+  // of one that stays.
+  expect(seen['gone']).toEqual(seen['wallpaper']);
+  for (const i of [2, 3]) expect(seen['gone']?.[i]).not.toBe(seen['stay']?.[i]);
 
   // A page that has just opened draws the same frame as one that has been up all along.
   let zero = await toZero({ atZero: 'gone' });
   await at(zero + 900);
-  expect(await drawn(hall)).toBe(seen['stay']?.[1]);
+  expect(await drawn(hall)).toBe(seen['gone']?.[1]);
   await hall.reload();
   await outputReady(hall);
-  await expect.poll(() => drawn(hall), { timeout: 30_000 }).toBe(seen['stay']?.[1]);
+  await expect.poll(() => drawn(hall), { timeout: 30_000 }).toBe(seen['gone']?.[1]);
 
   // Reset for the next time while its end plays: the hall still has the end.
   zero = await toZero({ atZero: 'gone' });
   await run({ type: 'resetTimer', timerId });
   await at(zero + 2000);
-  expect(await drawn(hall)).toBe(seen['stay']?.[2]);
+  expect(await drawn(hall)).toBe(seen['gone']?.[2]);
 
   // Black-out: black at once, and nothing is drawn under it.
   zero = await toZero({ atZero: 'gone' });
@@ -411,8 +422,7 @@ test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 ov
     const frames: LightGrid[] = [];
     const watch = redWatch();
     for (let i = -FPS; i <= ((SHOW_END_MS + 200) * FPS) / 1000; i++) {
-      await holdClock(app, zero + Math.round((i * 1000) / FPS));
-      await expect(stage()).toHaveAttribute('data-moment', String(zero + Math.round((i * 1000) / FPS)));
+      await heldAt(zero + Math.round((i * 1000) / FPS));
       frames.push(await gridOf(hall, undefined, watch));
     }
     const whole = swings(
@@ -444,6 +454,7 @@ test('Its pictures are made before it goes up, never while a video plays, and no
   await hall.evaluate(() => {
     const g = globalThis as { a31Made?: number };
     g.a31Made = 0;
+    /* eslint-disable @typescript-eslint/no-deprecated -- it counts the page's own calls: any other way to make an element would miss them */
     const make = document.createElement.bind(document) as (
       name: string,
       how?: ElementCreationOptions,
@@ -452,6 +463,7 @@ test('Its pictures are made before it goes up, never while a video plays, and no
       if (name.toLowerCase() === 'canvas') g.a31Made = (g.a31Made ?? 0) + 1;
       return make(name, how);
     }) as typeof document.createElement;
+    /* eslint-enable @typescript-eslint/no-deprecated */
   });
   const made = () => hall.evaluate(() => (globalThis as { a31Made?: number }).a31Made ?? 0);
   await run({
@@ -469,7 +481,8 @@ test('Its pictures are made before it goes up, never while a video plays, and no
   await dress({ digits: 'sand', over: 'wallpaper', label: 'Placeholder begins in' });
   await holdStill(
     async () => (await made()) === atFirst,
-    2500,
+    // Longer than the three seconds a show stands still before any is made (render/timer-shows/ahead.ts).
+    5000,
     'a video plays in the hall: no picture is made',
   );
 

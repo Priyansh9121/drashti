@@ -252,7 +252,9 @@ async function placeOf(loc: Locator, at = { x: 0.5, y: 0.5 }) {
   await one.waitFor({ state: 'visible', timeout: 3500 });
   await one.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: 'nearest' });
+    // Under its list's foot or a bar over it: brought into sight first, as a hand does.
+    const over = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    if (!over || !(el.contains(over) || over.contains(el))) el.scrollIntoView({ block: 'center' });
   });
   const box = await one.boundingBox();
   if (!box) throw new Error('nothing there to press');
@@ -318,7 +320,7 @@ const freePort = () =>
   });
 
 test('the owner’s walk', async () => {
-  test.setTimeout(420_000);
+  test.setTimeout(480_000);
   mkdirSync(join(OUT, 'films'), { recursive: true });
   const files = join(OUT, 'files');
   mkdirSync(files, { recursive: true });
@@ -410,15 +412,6 @@ test('the owner’s walk', async () => {
       );
       await letTimePass(win, 500, 'its slide is up for a moment, as at a sabha');
       await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
-      await app.evaluate(
-        ({ BrowserWindow }, [wide, high]) => {
-          BrowserWindow.getAllWindows()
-            .find((w) => w.webContents.getURL().includes('index.html'))
-            ?.setContentSize(wide, high);
-        },
-        [WIDE, HIGH] as const,
-      );
-      await filmsOn(win, 700);
       say(
         `made ready; window ${JSON.stringify(await win.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))}`,
       );
@@ -434,6 +427,18 @@ test('the owner’s walk', async () => {
   app.on('window', hear);
   const win = await operatorPage(app);
   hear(win);
+  // The app keeps no size from one start to the next: it is set as the window opens, and a smaller one must be there.
+  // (1440x900 is this Mac's whole screen: under its menu bar and the window's own title, 1440x831.)
+  await app.evaluate(
+    ({ BrowserWindow }, [wide, high]) => {
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().includes('index.html'))
+        ?.setContentSize(wide, high);
+    },
+    [WIDE, HIGH] as const,
+  );
+  await expect.poll(() => win.evaluate(() => innerWidth), { timeout: 5000 }).toBe(WIDE);
+  if (HIGH < 800) await expect.poll(() => win.evaluate(() => innerHeight), { timeout: 5000 }).toBe(HIGH);
   const pages = () => app.windows().filter((p) => !p.isClosed());
   const tell = (id: string) =>
     Promise.all(
@@ -450,6 +455,25 @@ test('the owner’s walk', async () => {
   const clearAll = async () => {
     await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
     await filmsOn(win, 950);
+  };
+  /** What stands in the open tool's slot, from its top to its foot: an empty room under the notices is seen here. */
+  const slotRoom = async () => {
+    const rows = await win.evaluate(() => {
+      const place = document.querySelector('[data-testid="notice-place"]');
+      const slot = place?.parentElement;
+      const box = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        const style = getComputedStyle(e);
+        return `${e.getAttribute('data-testid') ?? ((e.getAttribute('class') ?? '').slice(0, 40) || e.tagName)} ${String(Math.round(r.top))}-${String(Math.round(r.bottom))} pad ${style.paddingBottom} max ${style.maxHeight}`;
+      };
+      if (!place || !slot) return ['no slot'];
+      return [
+        box(slot),
+        ...[...slot.children].map((c) => ` ${box(c)}`),
+        ...[...place.querySelectorAll('*')].slice(0, 8).map((c) => `  ${box(c)}`),
+      ];
+    });
+    say(`the tool's slot: ${rows.join(' |')}`);
   };
   const libraryOpen = () => win.getByTestId('library-sheet').isVisible();
   const recover = async () => {
@@ -1325,6 +1349,7 @@ test('the owner’s walk', async () => {
       await soon('Messages opens', () => there(row));
       await filmsOn(win, 500);
       await shot(win, 'w-messages-open');
+      await slotRoom();
       await press(win, row.getByRole('textbox').first());
       await win.keyboard.type('PLACE 1', { delay: 20 });
       const shown = async () => (await row.getAttribute('data-shown')) === 'true';
@@ -1495,6 +1520,234 @@ test('the owner’s walk', async () => {
       ok('nothing is on', (await engine()).state.layers.slide === null, await state());
       await shot(win, 'w-cleared');
       if (hall) await shot(hall, 'w-hall-cleared');
+    });
+    /* ---- a timer's animation: chosen, looked at, and up in the hall to its end ---- */
+    const TIMER = 'Placeholder minute';
+    const timerRow = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: TIMER });
+    /** A button of a timer's row, brought into sight first, as a hand does. */
+    const pressRow = async (row: Locator, which: (row: Locator) => Locator) => {
+      await which(row).scrollIntoViewIfNeeded({ timeout: 3000 });
+      await filmsOn(win, 60);
+      await press(win, which(row));
+    };
+    const openTimers = async () => {
+      if (!(await there(win.getByTestId('timers')))) await press(win, win.getByTestId('tool-rail-timers'));
+      await soon('Timers opens', () => there(win.getByTestId('timers')));
+      if ((await timerRow.count()) === 0) {
+        const made = await win.evaluate(
+          (name) =>
+            (globalThis as PageGlobals).drashti.timers.create({
+              name,
+              kind: 'countdown',
+              durationMs: 60_000,
+              targetTime: null,
+              allowsOverrun: false,
+            }),
+          TIMER,
+        );
+        ok('a timer of one minute', made.ok);
+      }
+      await soon('its row', () => there(timerRow));
+      await timerRow.scrollIntoViewIfNeeded({ timeout: 3000 });
+      await filmsOn(win, 400);
+    };
+    await at('w-timer-look', 'how a timer looks for the audience', async () => {
+      await openTimers();
+      await shot(win, 'w-timers');
+      await slotRoom();
+      const dialog = win.getByTestId('timer-look');
+      await film(
+        win,
+        'w-timer-opens',
+        900,
+        async (f) => {
+          await pressRow(timerRow, (r) => r.getByRole('button', { name: 'How it looks for the audience…' }));
+          f.mark();
+          await soon('its window', () => there(dialog));
+        },
+        { every: 3 },
+      );
+      await shot(win, 'w-timer-look');
+      const card = (name: string) => dialog.getByTestId(`timer-digits-${name}`);
+      await press(win, card('mandir'));
+      ok('Mandir is chosen', (await card('mandir').getAttribute('aria-checked')) === 'true');
+      await filmsOn(win, 900);
+      await shot(win, 'w-timer-mandir');
+      for (const name of ['volcano', 'lotus']) {
+        await film(
+          win,
+          `w-timer-${name}`,
+          2500,
+          async (f) => {
+            await point(win, card(name));
+            f.mark();
+            await soon(
+              `${name} plays`,
+              async () => (await card(name).getAttribute('data-playing')) === 'true',
+            );
+          },
+          { every: 6 },
+        );
+        await shot(win, `w-timer-${name}`);
+      }
+      await dialog.getByRole('combobox', { name: 'At zero' }).selectOption({ label: 'It goes by itself' });
+      ok('Mandir is still the one', (await card('mandir').getAttribute('aria-checked')) === 'true');
+      const end = dialog.getByTestId('timer-look-end');
+      const from = Date.now();
+      await film(
+        win,
+        'w-timer-end',
+        900,
+        async (f) => {
+          await press(win, end);
+          f.mark();
+          await soon('it can be stopped', async () => (await end.innerText()).includes('Stop'));
+          await soon(
+            'its end is over by itself',
+            async () => (await end.innerText()).includes('See how'),
+            20_000,
+          );
+        },
+        { every: 10 },
+      );
+      say(`its end took ${String(Date.now() - from)} ms`);
+      await shot(win, 'w-timer-end-over');
+      await press(win, dialog.getByRole('button', { name: 'Save' }));
+      await soon('it is saved and shuts', async () => !(await there(dialog)));
+      await filmsOn(win, 400);
+      await left(win);
+    });
+    await at('w-timer-hall', 'the timer up in the hall, a slide under it, and one in its end', async () => {
+      if (!hall) throw new Error('no hall');
+      const SHORT = 'Placeholder short';
+      if (!(await there(slidesOf(win, KIRTAN)))) await press(win, node(PLAYLIST));
+      await openTimers();
+      const rowOf = (name: string) =>
+        win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: name });
+      // A second one in the same look, short: its end is met without another minute.
+      await win.evaluate(
+        async ([from, name]) => {
+          const d = (globalThis as PageGlobals).drashti;
+          const look = (await d.engine.snapshot()).state.timers.find((t) => t.name === from)?.look;
+          await d.timers.create({
+            name: name ?? '',
+            kind: 'countdown',
+            durationMs: 14_000,
+            targetTime: null,
+            allowsOverrun: false,
+            ...(look ? { look } : {}),
+          });
+        },
+        [TIMER, SHORT],
+      );
+      const up = hall.locator('[data-layer="timer"]');
+      const layers = async () => (await engine()).state.layers;
+      const timerUp = async () => ((await layers()).timer ?? null) !== null;
+      const second = async (name: string) =>
+        Number((await rowOf(name).getByTestId('timer-value').innerText()).split(':').at(-1));
+      const words = async () => (await hall.locator('[data-element]').allInnerTexts()).join('|');
+      const send = async (name: string, nth: number, ms: number) => {
+        const before = await words();
+        await film(
+          hall,
+          name,
+          ms,
+          async (f) => {
+            await press(win, slidesOf(win, KIRTAN).nth(nth));
+            f.mark();
+            await soon('the slide is in the hall', async () => (await words()) !== before);
+          },
+          { every: 1 },
+        );
+      };
+
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Start' }));
+      await film(
+        hall,
+        'w-timer-up',
+        1500,
+        async (f) => {
+          await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Show for the audience' }));
+          f.mark();
+          await soon('it is up in the hall', () => there(up));
+        },
+        { every: 4 },
+      );
+      await shot(hall, 'w-hall-timer');
+      await shot(win, 'w-timer-live');
+      await soon(
+        'its last ten seconds',
+        async () => (await second(TIMER)) <= 10 && (await second(TIMER)) > 0,
+        62_000,
+      );
+      await send('w-timer-under', 1, 700);
+      ok('the timer still lies over the new slide', await timerUp(), `${String(await second(TIMER))} s left`);
+      await shot(hall, 'w-hall-timer-over');
+      await film(
+        hall,
+        'w-timer-hide',
+        800,
+        async (f) => {
+          await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Hide', exact: true }));
+          f.mark();
+          await soon('Hide takes it off', async () => !(await timerUp()));
+        },
+        { every: 1 },
+      );
+      say(`hidden with ${String(await second(TIMER))} s left; ${await state()}`);
+      ok('nothing of it is left in the hall', (await up.count()) === 0);
+      await shot(hall, 'w-hall-timer-hidden');
+
+      // Its end, and a slide in it.
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Start' }));
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Show for the audience' }));
+      await soon('the short one is up', timerUp);
+      await soon('it goes by itself at zero', async () => !(await timerUp()), 20_000);
+      ok('its end plays on', (await up.count()) > 0);
+      await send('w-timer-end-slide', 2, 1500);
+      ok('its end gave way to the slide', (await up.count()) === 0);
+      await shot(hall, 'w-hall-end-slide');
+      say(await state());
+
+      // Its end with nothing sent into it.
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Reset' }));
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Start' }));
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Show for the audience' }));
+      await soon('the short one is up again', timerUp);
+      await soon('its last three seconds', async () => (await second(SHORT)) <= 3, 20_000);
+      await film(hall, 'w-timer-end-alone', 7000, () => Promise.resolve(), { every: 8 });
+      ok('its end is over', (await up.count()) === 0);
+      await shot(hall, 'w-hall-end-over');
+
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Reset' }));
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Start' }));
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Show for the audience' }));
+      await soon('the minute is up again', timerUp);
+      await filmsOn(win, 900);
+      await film(
+        hall,
+        'w-timer-clear',
+        900,
+        async (f) => {
+          await press(win, win.locator('[data-bar-room="clear-all"] button:not([aria-hidden="true"])'));
+          f.mark();
+          await soon('Clear all takes both away', async () => {
+            const l = await layers();
+            return l.slide === null && (l.timer ?? null) === null;
+          });
+        },
+        { every: 2 },
+      );
+      ok('nothing of the timer is left in the hall', (await up.count()) === 0);
+      await shot(hall, 'w-hall-timer-cleared');
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Reset' }));
+      await soon('Reset: one minute again', async () =>
+        (await timerRow.getByTestId('timer-value').innerText()).includes('1:00'),
+      );
+      await filmsOn(win, 300);
+      await shot(win, 'w-timer-reset');
+      await left(win);
+      await left(hall);
     });
     await at('w-turn-s76', 'to Simple Mode and back, s76', async () => {
       await colour('s76');
@@ -1703,6 +1956,11 @@ test('the owner’s walk', async () => {
         went7.join(' | ') || 'nothing went',
       );
       // A box over two rows, from beside them.
+      // In the middle of the list: at its foot a box scrolls it and takes more, as it should.
+      await row(7).evaluate((el) => {
+        el.scrollIntoView({ block: 'center' });
+      });
+      await filmsOn(win, 200);
       const list = await win.getByTestId('presentation-list').boundingBox();
       const top = await row(7).boundingBox();
       const foot = await row(8).boundingBox();

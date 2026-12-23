@@ -431,6 +431,8 @@ function shatter(
     // A cut stone throws the light about: each facet its own, and it changes as it turns.
     const fire = (looks ? 0.4 : 0.3) + 0.34 * Math.sin(dot(up, [5, 7, 2]) * 2.6 + k * 1.9) + 0.25 * lit ** 6;
     const v = mix(0.18 + 0.34 * lit + 0.14 * lit ** 10, fire, set);
+    // The table is clear: what is behind it is seen, darkened, so the time on it stays easy to read.
+    const table = k === 0 ? set : 0;
     const glass = ctx.createLinearGradient(p[0], p[1], q[0], q[1]);
     for (const [at, more] of [
       [0, 0.16],
@@ -440,12 +442,10 @@ function shatter(
       [0.53, 0.02],
       [1, -0.14],
     ] as const)
-      glass.addColorStop(at, sheen(SAPPHIRE, v + more));
+      glass.addColorStop(at, sheen(SAPPHIRE, mix(v + more, 0.12, smooth(unit(table * 1.6)))));
     trace(ctx, line);
-    // The table is clear: what is behind it is seen, darkened, so the time on it stays easy to read.
-    const table = k === 0 ? set : 0;
     ctx.globalAlpha = mix(mix(message ? 0.5 : 0.82, 1, set), 0.72, table);
-    ctx.fillStyle = table > 0.5 ? sheen(SAPPHIRE, 0.12) : glass;
+    ctx.fillStyle = glass;
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.strokeStyle = sheen(metal, 0.32 + 0.45 * lit + 0.3 * lit ** 8);
@@ -677,10 +677,14 @@ export const cubes: DrawShow = (ctx, f) => {
   const n = f.numbers;
   const side = Math.min(box.h * 0.9, box.w * 0.8);
   // How much of the last ten seconds' one great cube there is: it comes together from the row.
-  const come = second === null ? 0 : second === 10 ? settle(since / 420) : 1;
+  const come = second === null ? 0 : second === 10 ? smooth(unit(since / 340)) : 1;
   const now = rowOf(f.text, n);
   const before = rowOf(f.was === '' ? f.text : f.was, n);
-  const tall = mix(now[0]?.tall ?? side, side, second === null && f.past === null ? 0 : come);
+  const p = Number.isFinite(since) ? settle(since / 420) : 1;
+  // A row of one cube fewer stands taller: it grows to that as they roll.
+  const [one, was] = [now[0]?.tall ?? side, before[0]?.tall];
+  const row = second === null && f.past === null ? mix(was ?? one, one, p) : one;
+  const tall = mix(row, side, second === null && f.past === null ? 0 : come);
   const floor = Math.min(
     mix(n.y + n.h / 2 + tall * 0.53, box.y + box.h, f.past === null ? come : 1),
     h * 0.9,
@@ -693,7 +697,7 @@ export const cubes: DrawShow = (ctx, f) => {
     f.past === null ? 0 : smooth(between(past, 0, 320)) * (1 - 0.75 * smooth(between(past, 500, 2600)));
   const reach = Math.min(w * 0.52, h * 0.9);
   // The light goes with the jewel as it closes up.
-  const jewel = f.text === '' ? h * 0.76 : n.y + n.h / 2;
+  const jewel = f.message ? h * 0.76 : n.y + n.h / 2;
   const core = f.past === null ? eye.y : mix(eye.y, jewel, smooth(between(past, 900, 2300)));
   const air = ctx.createRadialGradient(w / 2, core, 0, w / 2, core, reach);
   air.addColorStop(0, `rgba(38, 92, 220, ${String((0.36 + 0.12 * late + 0.06 * beat) * (1 - 0.7 * burst))})`);
@@ -740,11 +744,20 @@ export const cubes: DrawShow = (ctx, f) => {
   if (!stage) return;
   if (f.past === null) {
     if (come < 1) {
-      const p = Number.isFinite(since) ? settle(since / 420) : 1;
       const more = before.length - now.length;
-      const blocks: Block[] = now.flatMap((to, i) => {
-        if (to.ch.trim() === '' || come > 0.97) return [];
-        const from = (p < 1 ? before[more + i] : undefined) ?? to;
+      // One character fewer: what leaves in front rolls over with the others, to an empty face, and is gone.
+      const first = now[0];
+      const leaving = p < 1 && first ? before.slice(0, Math.max(0, more)) : [];
+      const all = [
+        ...leaving.map((from) => ({
+          from,
+          to: { ...from, ch: '', x: (first?.x ?? 0) - tall, wide: 0, tall: 0 },
+          i: -1,
+        })),
+        ...now.map((to, i) => ({ from: (p < 1 ? before[more + i] : undefined) ?? to, to, i })),
+      ];
+      const blocks: Block[] = all.flatMap(({ from, to, i }) => {
+        if (from.ch.trim() === '' || (to.ch.trim() === '' && i >= 0) || come > 0.97) return [];
         const [wide, high] = [
           mix(from.wide, to.wide, p) * (1 - come),
           mix(from.tall, to.tall, p) * (1 - come),
@@ -773,7 +786,7 @@ export const cubes: DrawShow = (ctx, f) => {
             tip,
             says: { [FRONT]: to.ch, [UNDER]: from.ch },
             n: i,
-            sharp: to.tall,
+            sharp: to.tall || from.tall,
           },
         ];
       });
@@ -784,17 +797,22 @@ export const cubes: DrawShow = (ctx, f) => {
       }
     }
     if (second !== null) {
-      const size = side * mix(0.4, 1, come === 1 ? 1 : land(since / 420));
-      const half: V = [size / 2, size / 2, size / 2];
       const turnsUp = second % 2 === 1;
       const go = QUARTER * (1 - land(since / 440));
+      // On its edge it is a little farther off, or it would roll through the label over it.
+      const size = side * mix(0.1, 1, come) * (turnsUp ? 1 - 0.12 * Math.sin(2 * Math.abs(go)) : 1);
+      const half: V = [size / 2, size / 2, size / 2];
       const swing = 0.16 * Math.sin(t * 0.0013);
       const cube: Block = {
         at: [0, tall / 2 - over(half, turnsUp ? go : 0), -half[2]],
         half,
         yaw: swing + (turnsUp ? 0 : go),
         tip: turnsUp ? go : 0,
-        says: { [FRONT]: String(second), [turnsUp ? UNDER : LEFT]: String(second + 1) },
+        says: {
+          [FRONT]: String(second),
+          // One that stands has no number before it on its side.
+          ...(Number.isFinite(since) && { [turnsUp ? UNDER : LEFT]: String(second + 1) }),
+        },
         n: 3,
         sharp: side,
         breaks: second > 3 ? 0 : (3 - second + settle(since / 700)) / 3,
@@ -806,7 +824,7 @@ export const cubes: DrawShow = (ctx, f) => {
 
   if (f.past !== null) {
     // It breaks, and closes up as a jewel: behind the time, or below a message.
-    const message = f.text === '';
+    const { message } = f;
     const r = Math.min(h * (message ? 0.16 : 0.35), w * 0.4);
     const rock = Math.sin(past * 0.0011 + 0.6);
     const gem: Gem = {
@@ -838,7 +856,7 @@ export const cubes: DrawShow = (ctx, f) => {
         shines.push([x, y]);
       }
     const shows = between(past, 2350, 2750);
-    if (!message && shows > 0) {
+    if (f.text !== '' && shows > 0) {
       const picture = goldOn(f, metal, f.text, 460, 200);
       const size = ((r * 1.2) / 460) * mix(1.25, 1, settle(shows));
       const [x, y] = see(eye, add(gem.at, turned([0, 0, 0.32 * r], gem.yaw, gem.tip)));

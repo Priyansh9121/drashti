@@ -10,9 +10,9 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - In all but the Simple ones, buttons, what you point at, switches and levels each have a colour of their own, and a light passes over the top bar. Moving light rests while anything is live, on air or recorded, and for five minutes after. To stop it, turn Moving off in View › Appearance….
 - 3D buttons and tabs that go down when you press them, and levels and switches like drops of glass; a colour of your own has them too. Pro and Simple is one switch that slides.
 - Slide changes open as a gallery: point at one to see it move. Most you choose now play in the hall too, on slides saved before as well: there they were only a Fade. Two are new. Curved reveal: the next slide comes up behind a large curved edge. Whirlwind, a fifth Big moment: the slide breaks into gold-edged pieces; not for a slide with a murti or a saint's photo. With reduced motion, or where they cannot be drawn smoothly, they are a Fade.
-- Fourteen animated timers for the audience, such as Volcano, Rocket launch and Mandir rises, each with its own end at zero: choose one under Digits in How it looks for the audience…. With reduced motion they stand still; a slow computer draws them less often. Dots is new there too: full screen, its last ten seconds stand alone, large.
-- Today has a larger greeting, and Continue a picture from edge to edge. In lists, a slide of words says its own first line first.
-- Several notices at once lie as a stack that says how many wait: point at it or press the count to read and answer each.
+- Fourteen animated timers for the audience, full screen or in a corner, such as Fuse and fireworks, Liquid gold and Mandir rises: one large number in the last ten seconds, and an end of its own at zero. In Timers, How it looks for the audience…, point at a picture to see it play. On a slow computer they move less or stand still. Dots is new there too, and white letters can be read on a white page.
+- Today has a larger greeting, and Continue a picture from edge to edge. In lists, a slide of words shows its first line.
+- Several notices lie as a stack: point at it or press the count to answer each.
 - Small answers: ticks draw themselves, menus grow out of their button, a box that needs filling in shakes once. The Import button fills as the files come in. Next, Back, Oops, Black-out and Clear all always stay in their place.
 - Bigger movements, for the mouse and only while nothing is live: what you delete goes as gold dust and Undo gathers it back, what you add flies to its playlist, a ring of light runs out from a new colour's card, Pro and Simple turn like a cube, cards lean toward the mouse, and an import ends in confetti. They need Motion on Bold in View › Appearance…; a computer that had Drashti before keeps the Motion it had. A slow computer leaves out the biggest.
 - Small buttons are easier to hit, and a screen reader says what is loading and when done.
@@ -21,7 +21,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Pro Mode: with no tool open, what is on the screens is listed under LIVE, and Up next says which slide comes.
 - Mended: a first press while the window opens is no longer lost; a message at the top, or Simple Mode’s first steps, stands over the slides alone, so LIVE, Next, Back and Oops no longer move; the window is never larger than the screen it opens on; Through a letter no longer flashes; Chat's box to type in comes into sight as it opens; Open at slide always finds its slide; Drashti no longer waits for a display copy when it quits.
 - Files from phones and Share with Phones and Tablets are gone: phones have not sent or opened files since alpha.23.
-- Still open: rare quit crashes seen on test computers, an occasional slow Next, and sound and picture timing. Some older graphics lower thirds can pause briefly the first time they are shown: open all hall screens and take each lower third once before a show.
+- Still open: rare quit crashes seen on test computers, an occasional slow Next, and sound and picture timing. Some older graphics lower thirds can pause briefly the first time: open all hall screens and take each once before a show.
 
 ## 1.0.0-alpha.30 (21 Dec 2026)
 

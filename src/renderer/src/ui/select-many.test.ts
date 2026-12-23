@@ -1,8 +1,10 @@
+import { createElement } from 'react';
 import type { KeyboardEvent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clickedMany } from '../music/music-store';
 import { removingWhat } from '../playlists/playlist-store';
-import { boxChoice, isSelectAll, laidOutTouching } from './select-many';
+import { boxChoice, ChosenBar, isSelectAll, laidOutTouching } from './select-many';
 
 /* Choosing many (Session 44): what a box, a click and Cmd-A choose, and what deleting many says. */
 
@@ -115,5 +117,27 @@ describe('Select all leaves a text box its own Cmd/Ctrl+A', () => {
     expect(isSelectAll(at(list, { key: 'a' }), 'win32')).toBe(true);
     expect(isSelectAll(at(list, { key: 'અ' }), 'win32')).toBe(true);
     expect(isSelectAll(at(list, { key: 'ो', ctrlKey: false, metaKey: true }), 'darwin')).toBe(true);
+  });
+});
+
+describe('the bar over a list with several chosen', () => {
+  it('leaves out what they are where there is no room, never cut short; the status line always says it whole', () => {
+    const drawn = renderToStaticMarkup(
+      createElement(ChosenBar, {
+        count: 2,
+        noun: 'presentations',
+        onDelete: () => undefined,
+        onClear: () => undefined,
+      }),
+    );
+    const [said = '', bar = ''] = drawn.split('data-testid="chosen-bar"');
+    expect(said).toContain('>2 presentations chosen</p>');
+    const words = /<span class="[^"]*truncate[^"]*">(.*?chosen)<\/span>/u.exec(bar)?.[1] ?? '';
+    expect(words.replace(/<[^>]+>/gu, '')).toBe('2 presentations chosen');
+    // The Library's column at its usual width leaves under 20rem (alpha.31: "2 presentation…").
+    expect(bar).toMatch(/class="@container\/chosen /u);
+    expect(words.replace(/<span class="@max-\[20rem\]\/chosen:hidden">.*?<\/span>/u, '')).toMatch(
+      /(?:^|>)2(?:<\/span>)* chosen$/u,
+    );
   });
 });

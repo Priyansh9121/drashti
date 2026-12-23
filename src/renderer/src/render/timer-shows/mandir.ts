@@ -1,4 +1,4 @@
-import { drawCarved } from './carved';
+import { drawCarved, drawQuiet } from './carved';
 import { type DrawShow, END_MS, type ShowFrame } from './frame';
 import { between, chance, glow, METALS, metalFor, mix, remembered, settle, smooth, unit } from './kit';
 import {
@@ -468,7 +468,7 @@ export const mandir: DrawShow = (ctx, f) => {
 
   // Where it stands: as large as there is room under a label, on the ground; in a tall picture under the numbers.
   const label = (box.y + box.h / 2) / h > 0.525;
-  const k = Math.round(Math.min(w / 1640, (h * (label ? 0.85 : 0.92)) / 1000) * 512) / 512;
+  const k = Math.round(Math.min(w / 1640, (h * (label ? 0.79 : 0.92)) / 1000) * 512) / 512;
   const above = { ...box, h: Math.min(box.h * 0.66, box.w * 0.5) };
   const ground = Math.round(Math.min(h * 0.955, above.y + above.h + 1060 * k));
   const cx = Math.round(w / 2);
@@ -484,7 +484,7 @@ export const mandir: DrawShow = (ctx, f) => {
     while (n < LAYINGS.length && landsAt(n, total) >= left) n++;
   }
   const rise = done ? smooth(unit(past / 1700)) : 0;
-  const daylight = endless ? 0.62 : Math.round(mix(0.42 * grown ** 1.4, 1, rise) * 24) / 24;
+  const daylight = endless ? 0.62 : Math.round(mix(0.42 * grown ** 1.4, 1, rise) * 48) / 48;
   build(yard, k, n, daylight);
   const last = f.left !== null && f.left <= 10000 && !done;
   const pieces = done || endless ? 10 : last ? Math.min(10, 11 - Math.ceil(left / 1000)) : 0;
@@ -593,7 +593,7 @@ export const mandir: DrawShow = (ctx, f) => {
     ctx.globalAlpha = 1;
   };
   plane('back');
-  crownOf(ctx, f, yard, k, cx, Y(NECK - 2), pieces, last, daylight);
+  crownOf(ctx, f, yard, k, cx, Y(NECK - 2), pieces, last, daylight, label ? h * 0.155 : -Infinity);
   plane('middle');
   // The deep of the hall comes with its roof; in the last minute its lamps, one by one.
   const roofed = smooth(between(n, FIRST_ARCH, FIRST_ARCH + 14));
@@ -643,25 +643,27 @@ export const mandir: DrawShow = (ctx, f) => {
   }
   plane('steps');
 
-  if (done || endless) end(ctx, f, k, X, Y, done ? past : Infinity);
+  if (done || endless) end(ctx, f, k, X, Y, done ? past : Infinity, label);
+
+  if (f.message) drawQuiet(ctx, f, '#1c1016', 0.62 * smooth(unit(past / 500)));
 
   // The numbers in the sky before it; in the last ten seconds one number alone; at zero it goes up into the light.
   const metal = metalFor(f, METALS.gold);
   const arrive = (p: number) => ({
     dy: -0.09 * (1 - settle(p * 1.5)),
-    alpha: smooth(unit(p * 2.4)),
+    alpha: smooth(unit(p * 3.2 - 0.3)),
     scale: mix(1.05, 1, settle(p * 1.4)),
   });
   const leave = (p: number) => ({ dy: 0.03 * p, alpha: 1 - smooth(p), scale: mix(1, 0.96, p) });
   const bottom = top > box.y + box.h * 0.5 ? top - 14 * k : box.y + box.h * 1.04;
   const alone = { ...box, h: bottom - box.y };
   const second = Math.ceil(left / 1000);
-  const away = f.text === '' ? 300 : 800;
+  const away = f.message ? 240 : 560;
   if (last && second === 10) {
-    const gone = unit(f.since / 220);
+    const gone = smooth(unit(f.since / 110));
     ctx.globalAlpha = 1 - gone;
     if (gone < 1) drawCarved(ctx, { ...f, text: f.was, since: Infinity }, above, metal, arrive, leave);
-    ctx.globalAlpha = smooth(unit(f.since / 130));
+    ctx.globalAlpha = smooth(unit((f.since - 30) / 95));
     drawCarved(ctx, { ...f, text: '10', since: Infinity }, alone, metal, arrive, leave);
   } else if (last)
     drawCarved(ctx, { ...f, text: String(second), was: String(second + 1) }, alone, metal, arrive, leave);
@@ -677,7 +679,7 @@ export const mandir: DrawShow = (ctx, f) => {
       leave,
     );
   } else {
-    ctx.globalAlpha = smooth(unit((past - END_MS + 1000) / 1000));
+    ctx.globalAlpha = smooth(unit((past - END_MS + 600) / 600));
     drawCarved(ctx, f, above, metal, arrive, leave);
   }
   ctx.globalAlpha = 1;
@@ -746,6 +748,8 @@ function crownOf(
   pieces: number,
   last: boolean,
   light: number,
+  /** Where the label above ends: nothing comes down through it. */
+  under: number,
 ): void {
   if (pieces === 0) return;
   const c = yard.crown;
@@ -770,9 +774,11 @@ function crownOf(
   if (down > 0) part(PIECES[0] ?? 0, PIECES[down] ?? 0, 0, 1);
   if (p < 1) {
     const [from, to] = [PIECES[pieces - 1] ?? 0, PIECES[pieces] ?? 0];
-    const up = 150 * k * (1 - p) ** 2.2;
+    const up = mix(30, 150, unit((y - to * k - under) / (150 * k))) * k * (1 - p) ** 2.2;
     ctx.globalAlpha = 0.8 * Math.sin(p * Math.PI);
-    ctx.drawImage(shaft(), cx - 70 * k, y - to * k - up - 240 * k, 140 * k, 260 * k);
+    const foot = y - to * k - up + 20 * k;
+    const long = Math.min(260 * k, foot - under);
+    if (long > 0) ctx.drawImage(shaft(), cx - 70 * k, foot - long, 140 * k, long);
     part(from, to, up, smooth(unit(p * 3)));
   } else if (last) {
     // It is home: gold runs over its carving, and light goes out from it.
@@ -797,6 +803,7 @@ function end(
   X: (x: number) => number,
   Y: (y: number) => number,
   past: number,
+  label: boolean,
 ): void {
   const { t, w, h } = f;
   const pole = settle(unit((past - 200) / 800));
@@ -817,14 +824,14 @@ function end(
     if (out > 0) flag(ctx, x + 2 * k, foot - tall + 4 * k, k, out, t);
   }
   // The kalash takes the light.
-  const shine =
-    smooth(unit(past / 500)) * mix(1, 0.6, unit((past - 700) / 1500)) * (1 + 0.08 * Math.sin(t / 500));
+  const shine = settle(past / 420) * mix(1, 0.6, unit((past - 700) / 1500)) * (1 + 0.08 * Math.sin(t / 500));
   const [kx, ky] = [X(-13), Y(NECK + 142)];
   ctx.globalCompositeOperation = 'lighter';
-  glow(ctx, '#ffd879', kx, ky, 120 * k * shine, 0.8 * shine);
+  // Under a label its light is kept from the words.
+  glow(ctx, '#ffd879', kx, ky, (label ? 84 : 120) * k * shine, 0.8 * shine);
   for (const [long, thin] of [
     [190, 7],
-    [7, 150],
+    [7, label ? 80 : 150],
   ] as const) {
     ctx.globalAlpha = 0.8 * shine;
     ctx.drawImage(
@@ -856,11 +863,14 @@ function end(
     const p = (age % long) / long;
     const size = h * (0.009 + 0.012 * chance(i, 83));
     const x = w * (0.04 + 0.92 * chance(i, 84)) + Math.sin(age / 640 + i) * h * 0.03;
+    // Those in the middle come out from under the label, not through its words.
+    const y = mix(-size, h + size, p);
+    const seen = label && Math.abs(x - w / 2) < w * 0.3 ? between(y, h * 0.14, h * 0.22) : 1;
     ctx.save();
-    ctx.translate(x, mix(-size, h + size, p));
+    ctx.translate(x, y);
     ctx.rotate(age / (500 + 500 * chance(i, 85)) + i);
     ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(age / (260 + 200 * chance(i, 86)) + i)));
-    ctx.globalAlpha = unit(p * 12) * unit((1 - p) * 8);
+    ctx.globalAlpha = unit(p * 12) * unit((1 - p) * 8) * seen;
     ctx.drawImage(marigold(i % 3), -size, -size, 2 * size, 2 * size);
     ctx.restore();
   }

@@ -15,6 +15,21 @@ import { END_MS, type ShowFrame } from './frame';
  * every screen has the same one, and the dialog's small pictures are the hall's own.
  */
 
+/** A moment that stands: a time long since changed, nothing on its way, the end over. */
+export const standing = (f: ShowFrame): ShowFrame => ({
+  ...f,
+  since: Infinity,
+  t: 0,
+  past: f.past === null ? null : END_MS,
+});
+
+/**
+ * What a drawing that stands is drawn again for: the time, its warning and its end, and (`rests`) that the last one still
+ * moved. One that comes to stand half-way through a movement would else stay so: a burst frozen under a message at zero.
+ */
+export const drawnFor = (f: ShowFrame, rests: boolean): string =>
+  `${String(rests)}|${f.text}|${String(f.warn)}|${String(f.past === null)}`;
+
 /** What is seen of a timer, and since when. */
 export interface Shown {
   look: AudienceTimerLook;
@@ -46,12 +61,17 @@ export function showMoment(
   const zero = zeroAt(timer, now);
   // One that does not stay at zero never counts on below it while its end plays.
   const at = zero !== null && look.atZero !== 'stay' ? Math.min(now, zero) : now;
-  const changed = changedAt(timer, at);
+  const text = written(at);
+  // One started on a whole second has shown its first number since then, but has not changed: no number went before it.
+  const turned = changedAt(timer, at);
+  const was = turned === null ? text : written(turned - 1);
+  const changed = was === text ? null : turned;
   // A clock, a count up, and a countdown to no time have no end.
   const ends = countsDown(timer) && (timer.kind === 'countdown' || timer.targetTime !== null);
   const left = ends ? timerValue({ ...timer, allowsOverrun: true }, now) : null;
   // Its end, by its zero; paused past it, or with nothing to count, that is over.
   const past = left === null || left > 0 ? null : zero === null ? END_MS : Math.min(END_MS, now - zero);
+  const shows = audienceTimerShows(look, timer, now);
   const full = look.place === 'full';
   const labelled = look.label.trim() !== '';
   const tall = full ? 0.46 * 1.12 ** look.size : 0.52;
@@ -65,14 +85,16 @@ export function showMoment(
       w: w * 0.84,
       h: h * Math.min(tall, 0.66),
     },
-    // By this very time, not the page's last drawing: 0:00 never shows for a moment under a message.
-    text: audienceTimerShows(look, timer, now) === 'message' ? '' : written(at),
-    was: written(changed === null ? at : changed - 1),
+    // By this very time, not the page's last drawing: 0:00 stands only for one that stays at zero. Under a message, and
+    // where the timer goes or leaves the wallpaper, its finished scene stands without it.
+    text: shows === 'time' ? text : '',
+    was,
     since: changed === null ? Infinity : now - changed,
     left,
     share: timeLeftShare(timer, now, shownAt) ?? 1,
     t: Math.max(0, now - shownAt),
     past,
+    message: shows === 'message',
     color: chosen(look.color, DEFAULT_TIMER_LOOK.color),
     warn: warned ? chosen(look.warn?.color, DEFAULT_TIMER_LOOK.warn?.color) : null,
     font: fontFamilyFor(look.font, null),
