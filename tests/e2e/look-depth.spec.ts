@@ -767,7 +767,10 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     });
     const paint = activePaint(a.id);
     const red = rgb(paint.live);
-    expect(live.frame, `${a.name}: one red frame`).toEqual([red, '3px', 'solid']);
+    // 3 px, in whole pixels of the screen: 4 of them at 150 % (2.66667 px), 3 at 125 % (2.4 px); DRASHTI_E2E_DPR.
+    const dpr = await win.evaluate(() => devicePixelRatio);
+    const three = `${String(Number((Math.floor(3 * dpr) / dpr).toFixed(5)))}px`;
+    expect(live.frame, `${a.name}: one red frame`).toEqual([red, three, 'solid']);
     // Under the frame, wholly behind it, the picture's own line in the same red; nothing else, and no blur.
     expect(live.picture, `${a.name}: the picture's own line`).toBe(`${red} 0px 0px 0px 2px`);
     expect(live.row, `${a.name}: the live row`).toEqual([

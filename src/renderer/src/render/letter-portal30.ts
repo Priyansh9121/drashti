@@ -270,6 +270,12 @@ export function portalPose30(
   return out;
 }
 
+/** How much of the slide's own ground lies over its words: whole as it starts, pale by the time they are three times the size. */
+export function portalMelt30(scale: number): number {
+  const t = Math.min(1, Math.max(0, Math.log(scale / 1.2) / Math.log(3 / 1.2)));
+  return 0.88 * t * t * (3 - 2 * t);
+}
+
 /** Capture-time contour loops. Quadratic joins keep enlarged native glyph edges smooth. */
 export function portalContours30(shape: PortalShape30): Float32Array[] {
   const stride = shape.width + 1,
@@ -340,6 +346,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
         kind !== 'letter-portal' ||
         !frame.incoming ||
         !frame.outgoing ||
+        !frame.outgoingBackground ||
         context.isContextLost()
       )
         return false;
@@ -418,6 +425,13 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
       oldPen.clearRect(0, 0, width, height);
       oldPen.setTransform(scale, 0, 0, scale, pose[5] ?? 0, pose[6] ?? 0);
       oldPen.drawImage(frame.outgoing, 0, 0, width, height);
+      // Black on white as tall as the hall, each letter going past was a flash of its own.
+      const melt = portalMelt30(scale);
+      if (melt > 0) {
+        oldPen.globalAlpha = melt;
+        oldPen.drawImage(frame.outgoingBackground, 0, 0, width, height);
+        oldPen.globalAlpha = 1;
+      }
       if (sx > 0 && sy > 0) {
         oldPen.globalCompositeOperation = 'destination-out';
         oldPen.setTransform(sx, 0, 0, sy, x - shape.localX * sx, y - shape.localY * sy);

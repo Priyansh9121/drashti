@@ -174,6 +174,7 @@ export function CropShapes({
     <div
       role="radiogroup"
       aria-label="The crop’s shape"
+      data-keys31=""
       className="inline-flex rounded-md border border-line"
       data-testid={testId}
       onKeyDown={radioKeys(CROP_SHAPES, shape, choose)}
@@ -186,6 +187,7 @@ export function CropShapes({
           aria-checked={shape === s}
           tabIndex={radioTabIndex(shape === s, i, true)}
           data-testid={`${idPrefix}-${s}`}
+          data-key31=""
           className={`px-2.5 py-1 text-sm ${shape === s ? 'bg-primary text-on-primary' : 'text-fg hover:bg-panel-3'}`}
           onClick={() => {
             choose(s);

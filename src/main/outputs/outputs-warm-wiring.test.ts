@@ -69,4 +69,13 @@ describe('Main wires the one-at-a-time warm-up in (O47)', () => {
     expect(index.split('outputsWarmed.ended(').length).toBe(2);
     expect(index).toMatch(/\(\) => !pagesSkipWarmUp\(\),\n\);/u);
   });
+
+  it('the stream’s page goes by a hall screen’s warm-up only where the outputs’ own rule counts it (alpha.31)', () => {
+    expect(index).toMatch(
+      /const counted = outputsWarmed\.ended\(warmUpEnd, e\.sender\.id\);\n\s+if \(counted\) streamPageWarmUp\.hallEnded\(warmUpEnd\);/u,
+    );
+    // Beside it only an earlier start's, proven for this one (warmed-before.ts).
+    expect(index.split('streamPageWarmUp.hallEnded(').length).toBe(3);
+    expect(index).toMatch(/if \(counts\) streamPageWarmUp\.hallEnded\(\{ how: 'drawn' \}\);/u);
+  });
 });

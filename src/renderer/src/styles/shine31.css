@@ -18,6 +18,10 @@
       border-top: 2px solid transparent;
       border-image: var(--sh-across) 1;
     }
+    /* Under the name of a drawer or a dialog too, over the line that is there. */
+    & :is([role='dialog'], [role='alertdialog']) header {
+      border-image: var(--sh-across) 1;
+    }
     & [data-arrangement-slot='rail'] {
       box-shadow: none;
       background-image: var(--sh-down);
@@ -124,6 +128,11 @@
     /* The levels in the colour's own metal, in Simple Mode as in Pro. */
     & .live-level:not([data-muted='true'] *) {
       --live-level-fill: var(--console-sl, var(--color-primary));
+    }
+    /* A switch that is on: in a colour whose main button is as good as the track of one that is off, a paint of its own. */
+    & [aria-checked='true'] > [data-toggle-track] {
+      border-color: var(--console-tgf, var(--color-primary-hi));
+      background-color: var(--console-tg, var(--color-primary));
     }
 
     /* 5. Up next, a plate of the same glass, its picture in a metal frame. */

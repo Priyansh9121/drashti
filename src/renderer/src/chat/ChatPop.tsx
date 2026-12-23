@@ -7,7 +7,6 @@ import { usePopPlace } from '../operator/pop-place';
 import { toolHereNow } from '../simple/simple-features-store';
 import { X } from '../ui/icons';
 import { duration, motionOff } from '../ui/motion';
-import { openFromPill31 } from '../ui/notice-arrival31';
 import { arriveTransient, leaveTransient } from '../ui/transient-motion';
 import {
   arrivals,
@@ -45,9 +44,7 @@ export function ChatPopView({ pop, leaving, still, onOpen, onDismiss }: ChatPopV
   const words = pop ? popWords(pop) : null;
   const shown = pop !== null;
   useLayoutEffect(() => {
-    if (!shown) return;
-    arriveTransient(ref.current, 'notice', !still);
-    openFromPill31(ref.current);
+    if (shown) arriveTransient(ref.current, 'notice', !still);
   }, [shown, still]);
   const close = (then: () => void) => {
     if (!leaving && !still) leaveTransient(ref.current, 'notice');

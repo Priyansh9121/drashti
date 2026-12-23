@@ -1,4 +1,4 @@
-import { TransitionOptions30 } from '../ui/TransitionOptions30';
+import { TransitionSelect31 } from '../ui/TransitionOptions30';
 import { useState } from 'react';
 import {
   type DeckDrashtiTransition,
@@ -103,12 +103,15 @@ function OwnTransition({
   return (
     <div className="space-y-2">
       <Field label={label}>
-        <Select
+        <TransitionSelect31
           className="w-full"
           data-testid={testId}
           value={t === null ? 'deck' : t.kind}
-          onChange={(e) => {
-            const v = e.target.value;
+          plain={[
+            ['deck', 'The deck’s own'],
+            ['cut', 'Cut (at once)'],
+          ]}
+          onChoose={(v) => {
             if (v === 'deck') onChange(null);
             else {
               const transition: Transition =
@@ -125,11 +128,7 @@ function OwnTransition({
               onChange({ transition, mode: value?.mode ?? 'instead' });
             }
           }}
-        >
-          <option value="deck">The deck’s own</option>
-          <option value="cut">Cut (at once)</option>
-          <TransitionOptions30 />
-        </Select>
+        />
       </Field>
       {value && t && t.kind !== 'cut' && (
         <div className="space-y-2 pl-2">

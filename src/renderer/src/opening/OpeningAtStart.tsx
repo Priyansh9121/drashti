@@ -9,6 +9,8 @@ import {
   type OpeningFigures,
   type OpeningPlan,
 } from '../../../shared/opening';
+import { BUILD31, buildWindow31, endBuild31 } from '../motion/window-build31';
+import { cx } from '../ui/cx';
 import { motionOff } from '../ui/motion';
 import { type OpeningFrame, openingFigures } from './opening-figures';
 import {
@@ -43,6 +45,10 @@ import './opening-start.css';
  * (Session 58: its LIVE picture's, render/WarmUp.tsx), so its two seconds never share the GPU with it: on CI's Mac
  * the GPU was still making that warm-up's pipelines, every window waiting, as the opening moved. That hold is
  * OPENING_START_HOLD_MS at most, and then it moves as it would.
+ *
+ * As its photo clears, the window underneath builds itself (alpha.31, motion/window-build31.ts: with nothing live, in
+ * Lively, on a computer that draws fast enough). From the moment that begins, half the photo gone and the window's keys
+ * in sight, a press is the window's own: it lands on what is under the pointer, and takes the rest of the photo away.
  *
  * On a Mac with one display, a show screen restored over the whole window before the window was ever on screen
  * (alpha.28, a-openshown): the main process says so with its plan (`unseen`), and it holds, still, preparing neither
@@ -115,6 +121,9 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
   const warming = useRef(false);
   const playing = useRef(false);
   const dismissed = useRef(false);
+  /** The window builds itself as the photo clears: not asked yet, or whether it does; and since it began, it takes the presses. */
+  const builds = useRef<boolean | null>(null);
+  const [handed, setHanded] = useState(false);
   const end = useRef<(how: OpeningEnd) => void>(() => undefined);
   /**
    * Its figures for the log (Session 58, opening-figures.ts): when the main process said it plays, when it might move
@@ -178,9 +187,21 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
               end: OPENING_TIMES.end,
             }),
       );
-      setState(how === 'click' ? 'shield' : 'over');
+      if (how === 'key') endBuild31();
+      // The window has that press itself by then: nothing is left for the cover to take.
+      setState(how === 'click' && !handed ? 'shield' : 'over');
     };
   });
+  useEffect(() => {
+    if (!handed) return;
+    const press = () => {
+      end.current('click');
+    };
+    window.addEventListener('pointerdown', press, true);
+    return () => {
+      window.removeEventListener('pointerdown', press, true);
+    };
+  }, [handed]);
   // A key, from the main process (which kept it from the show).
   useEffect(
     () =>
@@ -354,7 +375,7 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
     <div
       data-testid="opening-start"
       data-state={state}
-      className="fixed inset-0 z-[1000]"
+      className={cx('fixed inset-0 z-[1000]', handed && 'pointer-events-none')}
       onPointerDown={(e) => {
         e.preventDefault();
         end.current('click');
@@ -388,6 +409,10 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
           coverWhilePreparing
           onFrame={(frame) => {
             figures.current.frames.push(frame);
+            const clearing = (frame.progress ?? 0) - OPENING_TIMES.fadeOut.start;
+            if (held || still || clearing <= 0) return;
+            builds.current ??= buildWindow31(Math.max(0, BUILD31.into - clearing));
+            if (builds.current && clearing >= BUILD31.into) setHanded(true);
           }}
           onDone={() => {
             end.current('itself');

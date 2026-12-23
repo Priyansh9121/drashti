@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Movement } from '../../../shared/looks';
 import { TRANSITION_KINDS, type TransitionKind } from '../../../shared/model';
-import { drawnSlideTransition } from './catalogue-motion';
+import {
+  drawnSlideTransition,
+  effectFailed,
+  type EffectFailures,
+  failedKindsAt,
+  resolveTransitionKind,
+} from './catalogue-motion';
+import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
+import effects from './TransitionShaderEffects.tsx?raw';
 
 /**
  * What a slide layer draws for a transition asked of it, and for how long: SlideLayerView runs its fade for this `ms`
@@ -70,5 +78,41 @@ describe('the length a slide layer draws (and shows as data-transition-ms)', () 
 
   it('with no transition running, the kind asked, never resolved', () => {
     expect(drawn('whip-pan', 100, 'calm', { fading: false }).kind).toBe('whip-pan');
+  });
+});
+
+describe('a change whose drawing failed', () => {
+  const none: EffectFailures = { gpu: false, kinds: [] };
+  const drawnAt = (failures: EffectFailures, key: string) =>
+    BIG_MOMENTS_30.map(({ kind }) => kind).filter(
+      (kind) =>
+        resolveTransitionKind(kind, {
+          movement: 'calm',
+          gpuAvailable: !failures.gpu,
+          failedKinds: failedKindsAt(failures, key),
+        }) === kind,
+    );
+  const all = BIG_MOMENTS_30.map(({ kind }) => kind);
+
+  it('is a Fade on the slide whose picture could not be taken (a video), and itself again on the next', () => {
+    const failures = effectFailed(none, 'whirlwind', 'slide', 'video@1');
+    expect(drawnAt(failures, 'video@1')).toEqual(all.filter((kind) => kind !== 'whirlwind'));
+    expect(drawnAt(failures, 'plain@2')).toEqual(all);
+    // Each slide with a video in turn, and each change.
+    const next = effectFailed(failures, 'gold-dust', 'slide', 'video@3');
+    expect(drawnAt(next, 'video@3')).toEqual(all.filter((kind) => kind !== 'gold-dust'));
+    expect(drawnAt(next, 'video@1')).toEqual(all);
+  });
+
+  it('is alone in it when the chip refuses Whirlwind: the others need no WebGL2', () => {
+    const failures = effectFailed(none, 'whirlwind', 'kind', 'a@1');
+    expect(drawnAt(failures, 'b@2')).toEqual(all.filter((kind) => kind !== 'whirlwind'));
+    expect(effectFailed(failures, 'whirlwind', 'kind', 'c@3').kinds).toEqual(['whirlwind']);
+    expect(effects).toContain("onFailure(kind, shader === 'whirlwind' ? 'kind' : 'chip')");
+    expect(effects).toContain("onFailure(kind, 'slide')");
+  });
+
+  it('takes every chip-drawn change with it when the chip itself has gone', () => {
+    expect(drawnAt(effectFailed(none, 'gl-ripple', 'chip', 'a@1'), 'b@2')).toEqual([]);
   });
 });

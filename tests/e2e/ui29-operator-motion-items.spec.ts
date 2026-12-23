@@ -3,7 +3,6 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OPERATOR_PROTECTED } from '../../src/renderer/src/motion/operator-paint';
 import type { OperatorItem } from '../../src/renderer/src/motion/operator-runtime';
 import { CHAT_API } from '../../src/shared/chat';
 import { IPC } from '../../src/shared/ipc';
@@ -335,7 +334,10 @@ const CASES: ItemCase[] = [
   },
   {
     item: 'M1-10',
-    title: 'Exact-value number ticker on the background video’s time bar',
+    // Until alpha.31 the figures rolled at each second. The owner's rule ("Numbers roll. Never a clock or countdown.") and
+    // his words of 23 Dec 2026 ("such design can cause issues while live sabha, distraction") ended it: the clock counts,
+    // and nothing of it moves, in any mode.
+    title: 'The background video’s time bar counts its seconds, and its clock stands still',
     own: '[data-testid$="-elapsed"]',
     pressType: 'state',
     env: { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' },
@@ -377,173 +379,34 @@ const CASES: ItemCase[] = [
       await neutral(win);
       return [elapsed];
     },
-    trigger: async ({ win }, run) => {
-      // The clip plays on by itself: its elapsed time changes at its next whole second.
+    trigger: async ({ win }) => {
+      // The clip plays on by itself: four of its seconds turn, each only in the clock's own words.
       const elapsed = liveRow(win, 'background').getByTestId('time-bar-elapsed');
-      // What the owner knew as it judged each second: this observer, made after the owner's own, runs just after it
-      // in the same moment, so its show clock and start count are the ones the owner's roll was judged on.
-      // With it, what the owner's roll reads as it judges a second (operator-bindings.ts roll, operatorTargetVisible):
-      // the words, an opaque ground under them, the box left in the window, the page's hidden flag and the paint budget
-      // in use. GitHub's Windows runner refused every second with none of its reasons in the log (round A3).
-      // And the runtime's own gates (operator-runtime.ts modeNow and allowed, operator-paint.ts): the saved mode and the
-      // chip, the window opened, forced colours, the input in the last 500 ms and a fine pointer, the box as the owner
-      // sees it (a hiding ancestor, an unseen style, every clipping ancestor) and whether it is safe (a protected or live
-      // row). Only noted, never judged.
-      await elapsed.evaluate(
-        (node, [key, guarded]) => {
-          const read = Reflect.get(document.documentElement, Symbol.for(key)) as () => {
-            sinceShow?: number;
-            factoryStarts: number;
-            activeTransient: number;
-            mode: string;
-            savedMode?: string | null;
-            chip?: string | null;
-            opened?: boolean;
-            recentInput?: string;
-            finePointer?: boolean;
-          };
-          const name = (el: Element) =>
-            `${el.localName}${el.id ? `#${el.id}` : ''}[${el.getAttribute('data-testid') ?? ''}]`;
-          // operatorTargetVisible, as the owner reads it.
-          const seenAsOwner = () => {
-            const target = node as HTMLElement;
-            if (!target.isConnected) return 'not in the page';
-            if (target.hidden) return 'hidden';
-            const hider = target.closest('[hidden], [inert], [data-aside="true"]');
-            if (hider) return `under ${name(hider)}`;
-            const rect = target.getBoundingClientRect();
-            let left = Math.max(0, rect.left),
-              right = Math.min(innerWidth, rect.right);
-            let top = Math.max(0, rect.top),
-              bottom = Math.min(innerHeight, rect.bottom);
-            for (let parent: HTMLElement | null = target; parent; parent = parent.parentElement) {
-              const style = getComputedStyle(parent);
-              if (style.visibility === 'hidden' || style.display === 'none' || style.opacity === '0')
-                return `unseen at ${name(parent)}: ${style.visibility}, ${style.display}, opacity ${style.opacity}`;
-              if (parent === target) continue;
-              const clipX = style.overflowX !== 'visible',
-                clipY = style.overflowY !== 'visible';
-              if (!clipX && !clipY) continue;
-              const box = parent.getBoundingClientRect();
-              if (clipX) {
-                left = Math.max(left, box.left + parent.clientLeft);
-                right = Math.min(right, box.left + parent.clientLeft + parent.clientWidth);
-              }
-              if (clipY) {
-                top = Math.max(top, box.top + parent.clientTop);
-                bottom = Math.min(bottom, box.top + parent.clientTop + parent.clientHeight);
-              }
-              if (!(right > left && bottom > top)) return `clipped to nothing at ${name(parent)}`;
-            }
-            return `${String(Math.round(right - left))}x${String(Math.round(bottom - top))} left`;
-          };
-          // operatorTargetSafe(host), as the roll's play asks it (not a surface).
-          const safeAsOwner = () => {
-            const target = node as HTMLElement;
-            const guard = target.closest(guarded);
-            if (guard) return `inside ${name(guard)}`;
-            const inner = target.querySelector(`${guarded}, [data-live-dot], [data-live-edge]`);
-            if (inner) return `holds ${name(inner)}`;
-            if (
-              target.matches(
-                ':disabled, [aria-disabled="true"], [aria-current="true"], [data-live="true"], [data-dragging]',
-              )
-            )
-              return 'its own state';
-            return 'safe';
-          };
-          const ground = () => {
-            for (
-              let around: HTMLElement | null = node as HTMLElement;
-              around;
-              around = around.parentElement
-            ) {
-              const colour = getComputedStyle(around).backgroundColor;
-              if (colour !== 'transparent' && !/^rgba\([^)]*,\s*0\)$/u.test(colour)) return colour;
-            }
-            return null;
-          };
-          const shown = () => {
-            const r = node.getBoundingClientRect();
-            const w = Math.min(innerWidth, r.right) - Math.max(0, r.left);
-            const h = Math.min(innerHeight, r.bottom) - Math.max(0, r.top);
-            return `${String(Math.round(Math.max(0, w)))}x${String(Math.round(Math.max(0, h)))} of ${String(Math.round(r.width))}x${String(Math.round(r.height))} in ${String(innerWidth)}x${String(innerHeight)}`;
-          };
-          const ticks: Record<string, unknown>[] = [];
-          (Reflect.get(globalThis, 'opmoTickWatch') as MutationObserver | undefined)?.disconnect();
-          const watch = new MutationObserver(() => {
-            const o = read();
-            ticks.push({
-              sinceShow: o.sinceShow ?? Number.NaN,
-              factoryStarts: o.factoryStarts,
-              words: node.textContent,
-              connected: node.isConnected,
-              hidden: document.hidden,
-              shown: shown(),
-              ground: ground(),
-              activeTransient: o.activeTransient,
-              mode: o.mode,
-              savedMode: o.savedMode,
-              chip: o.chip,
-              opened: o.opened,
-              forced: matchMedia('(forced-colors: active)').matches,
-              recentInput: o.recentInput,
-              finePointer: o.finePointer,
-              seenAsOwner: seenAsOwner(),
-              safe: safeAsOwner(),
-            });
-          });
-          watch.observe(node, { characterData: true, childList: true, subtree: true });
-          Reflect.set(globalThis, 'opmoTickWatch', watch);
-          Reflect.set(globalThis, 'opmoTicks', ticks);
-          Reflect.set(globalThis, 'opmoTickFrom', node.textContent);
-        },
-        [OPERATOR_OWNER, OPERATOR_PROTECTED] as const,
-      );
-      let starts = (await owner(win)).factoryStarts;
       for (let tick = 0; tick < 4; tick++) {
         const now = await elapsed.textContent();
         await expect(elapsed).not.toHaveText(now ?? '', { timeout: 5_000 });
-        if (isReduced(run)) return;
-        const seen = await win.evaluate(() =>
-          (Reflect.get(globalThis, 'opmoTicks') as { sinceShow: number; factoryStarts: number }[]).at(-1),
-        );
-        // By design nothing starts within 800 ms of a show change (any engine patch): when one landed with this
-        // second, the ticker stood down, and the next second is the one to watch. Any other refusal fails below.
-        // A second its observer missed (the words node made anew) is not judged: the next one is.
-        if (!seen) continue;
-        if (seen.factoryStarts > starts) {
-          // A played second's reading, so a runner that refuses can be set beside one that plays.
-          console.log('OPMO_M110_PLAYED', JSON.stringify({ run: run.label, tick: seen }));
-          return;
-        }
-        if (seen.sinceShow > 800) {
-          // Refused outside the quiet window: the verdict below fails it; this says what the roll read.
-          const refused = await win.evaluate(() => Reflect.get(globalThis, 'opmoTicks') as unknown[]);
-          const from = await win.evaluate(() => Reflect.get(globalThis, 'opmoTickFrom') as unknown);
-          console.log('OPMO_M110_REFUSED', JSON.stringify({ run: run.label, from, ticks: refused }));
-          test.info().annotations.push({
-            type: `M1-10 refused (${run.label})`,
-            description: JSON.stringify(refused.at(-1)),
-          });
-          return;
-        }
-        starts = seen.factoryStarts;
+        expect(
+          await elapsed.evaluate((node) => [
+            node.getAnimations({ subtree: true }).length,
+            node.childElementCount,
+          ]),
+          'its words alone: nothing moves on them, and nothing is laid over them',
+        ).toEqual([0, 0]);
       }
     },
     settled: async ({ win }) => {
       await expect(liveRow(win, 'background').getByTestId('time-bar-elapsed')).toHaveText(/^\d+:\d\d$/);
     },
-    declared: table('M1-10', ['play']),
+    silentIn: ['lively', 'calm'],
+    declared: () => Promise.resolve([]),
     setMs: longest,
     nativeWords: true,
-    againWhenCutByShow: true,
   },
   {
     item: 'M1-11',
-    title: 'Breathing LIVE aura after the show’s quiet period',
+    title: 'Breathing LIVE aura once a slide has gone live, after the show’s quiet period',
     own: '[data-testid="live-dot"]',
-    pressType: 'pointerdown',
+    pressType: 'state',
     ambient: true,
     silentIn: ['calm'],
     setup: async ({ win }) => {
@@ -565,14 +428,28 @@ const CASES: ItemCase[] = [
       expect(problem).toBe('');
       await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
     },
-    arm: ({ win }) => Promise.resolve([win.getByTestId('live-dot'), win.locator('#live-preview-title')]),
+    // It breathes as something goes live, and only then (alpha.31; the owner, 23 Dec 2026: "such design can cause issues
+    // while live sabha, distraction"). Until then any press of the mouse began it, and here one on LIVE's title did.
+    arm: async ({ win }) => {
+      await dispatch(win, { type: 'clearAll' });
+      await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'false');
+      await expect(win.getByTestId('put-back')).toBeVisible();
+      return [win.getByTestId('live-dot'), win.locator('#live-preview-title')];
+    },
     trigger: async ({ win }) => {
-      const box = await win.locator('#live-preview-title').boundingBox();
-      if (!box) throw new Error('LIVE’s title is not on screen');
-      await win.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
+      await win.getByTestId('put-back').click();
+      await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
     },
     settled: async ({ win }) => {
       await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
+      // The slide is up and the show quiet: a press on LIVE's own title begins no breath.
+      await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
+      const starts = (await owner(win)).factoryStarts;
+      const box = await win.locator('#live-preview-title').boundingBox();
+      if (!box) throw new Error('LIVE’s title is not on screen');
+      await win.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
+      await letTimePass(win, 1200, 'longer than the quiet a breath waits for');
+      expect(await owner(win)).toMatchObject({ activeAmbient: 0, factoryStarts: starts });
     },
     declared: table('M1-11', ['play']),
     setMs: longest,

@@ -23,12 +23,12 @@ const tones: Record<NoticeTone, { box: string; icon: Icon; iconClass: string }> 
     iconClass: 'text-accent',
   },
   success: {
-    box: 'border-success/50 border-l-success bg-success-bg text-success-fg',
+    box: 'border-success/75 border-l-success bg-success-bg text-success-fg',
     icon: CircleCheck,
     iconClass: '',
   },
   warning: {
-    box: 'border-warning/60 border-l-warning bg-warning-bg text-warning-fg',
+    box: 'border-warning/75 border-l-warning bg-warning-bg text-warning-fg',
     icon: AlertTriangle,
     iconClass: '',
   },
@@ -116,6 +116,7 @@ export function Notice({
           // 24 × 24 at least (WCAG 2.5.8); on the phones' pages 44 (app.css). Pointed at, a tint of the notice's own
           // words (alpha.28 UI pass, audit/tools.md X8: black at 20 % was almost nothing on Black's looks, and a muddy
           // patch on the warning and danger fills).
+          data-key31="quiet"
           className="-mt-1 -mr-1.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-[color-mix(in_oklab,currentColor_14%,transparent)]"
         >
           <X size={14} aria-hidden="true" className="motionui-visual pointer-events-none" />

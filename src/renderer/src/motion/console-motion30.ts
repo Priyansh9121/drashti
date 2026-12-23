@@ -1,12 +1,14 @@
-/** Owner-approved operator samples. The established panel/row spring remains separate. */
+/**
+ * Owner-approved operator samples. The established panel/row spring remains separate. An icon's swap goes further than its
+ * sample (180 ms from .6): the owner asked again on 23 Dec for icons that melt into each other, and it was hardly seen.
+ */
 export const CONSOLE_MOTION30 = {
   off: 0,
-  menuExit: 120,
   page: 200,
   press: 90,
   hover: 160,
   move: 240,
-  swap: 180,
+  swap: 240,
   ring: 420,
   progress: 180,
   handoff: 220,
@@ -15,7 +17,7 @@ export const CONSOLE_MOTION30 = {
   sheen: 1300,
   shine: 520,
   pressScale: 0.97,
-  iconScale: 0.6,
+  iconScale: 0.25,
   ringX: 1.12,
   ringY: 1.4,
 } as const;
@@ -70,7 +72,7 @@ export function workProgress30(
 
 /** Blur is confined to these small glyph plans; readable words never enter them. */
 export function consoleIconFrames30(incoming: boolean): Keyframe[] {
-  const soft = { opacity: 0, transform: 'scale(.6)', filter: 'blur(4px)' };
+  const soft = { opacity: 0, transform: `scale(${String(CONSOLE_MOTION30.iconScale)})`, filter: 'blur(4px)' };
   const clear = { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' };
   return incoming ? [soft, clear] : [clear, soft];
 }

@@ -8,3 +8,15 @@
 .playlist-empty-note {
   height: calc-size(auto, size + mod(max(0px, 100cqh - size), 2px));
 }
+/* In a short column its words and keys keep their room before its air, and then before its picture (alpha.31): at
+   Drashti's least window, with "What’s the difference?" unfolded, it scrolled by 14 px. */
+.playlist-empty-note > [data-empty] {
+  @container (height < 380px) {
+    padding-block: 4px;
+  }
+  @container (height < 340px) {
+    & > [data-empty-tile] {
+      display: none;
+    }
+  }
+}

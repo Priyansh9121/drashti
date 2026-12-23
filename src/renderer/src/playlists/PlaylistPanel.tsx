@@ -52,6 +52,7 @@ import { startRepeat, stopRepeat } from './repeat-actions';
 import { PlaylistsUnread } from './PlaylistsUnread';
 import { practisePlaylist } from '../practice/practice-store';
 import { useEngine } from '../engine/engine-store';
+import { showQuiet } from '../engine/show-quiet';
 import { droppedItems, fromLibrary, isRemoveKey, RenameField } from './playlist-shared';
 import {
   AddSlotDialog,
@@ -226,9 +227,9 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     glideHighlight(list ?? null, chosenWas.current, row, rowClass({ selected: true }));
     chosenWas.current = now;
   }, [selectedNodeId]);
-  // A folder pressed open or shut: the rows under it glide to their places, and its own fade in.
+  // A folder pressed open or shut: the rows under it glide to their places, and its own drop out of it one by one.
   useLayoutEffect(() => {
-    playRows30(listRef.current, 'data-select-id');
+    playRows30(listRef.current, 'data-select-id', true);
   }, [closed]);
 
   // The rows to show: everything not inside a shut folder, with how deep it is.
@@ -526,7 +527,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 // On its child rows' icon line: their 1 px edge, the chevron's slot and its gap (left audit A5).
                 style={{ paddingLeft: 7 + (depth + 1) * 14 + 23 }}
                 data-testid="folder-empty"
-                data-reveal31=""
+                data-reveal31={showQuiet() ? '' : undefined}
               >
                 {WHAT_EACH_IS.folder.line} Use its ⋯ menu (or right-click it) for New playlist here.
               </li>

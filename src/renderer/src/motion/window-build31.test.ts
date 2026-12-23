@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type * as Build from './window-build31';
+import type * as Piece from './showpiece31';
+
+/*
+ * When the window builds itself, and how far and how long: the movement itself, what never moves in it and a press in the
+ * middle of it are seen in tests/e2e/a31-build-in.spec.ts.
+ */
+const page = vi.hoisted(() => ({ live: false, lively: true, mouse: false, show: [] as (() => void)[] }));
+vi.mock('../ui/motion', () => ({ livelyNow: () => page.lively }));
+// No hand has touched the window as it starts.
+vi.mock('../ui/use-console-motion30', () => ({ consolePointerMotion30: () => page.mouse }));
+
+interface Played {
+  part: string;
+  from: Keyframe;
+  timing: { delay: number; duration: number };
+  gone: boolean;
+}
+let played: Played[] = [];
+let keys: (() => void)[] = [];
+
+/** As much of the page as it asks for: each part is told by the words that found it. */
+class Part {
+  offsetWidth = 280;
+  dataset: Record<string, string> = {};
+  style: Record<string, string> = {};
+  parentElement: Part | null = null;
+  constructor(readonly name: string) {}
+  setAttribute = () => undefined;
+  removeAttribute = () => undefined;
+  remove = () => undefined;
+  append(part: Part) {
+    part.parentElement = this;
+  }
+  querySelector = (words: string) => new Part(words);
+  getBoundingClientRect = () => ({ width: 1440, height: 56 });
+  animate(frames: Keyframe[] | PropertyIndexedKeyframes, timing: Played['timing']) {
+    const one: Played = {
+      part: this.name,
+      from: Array.isArray(frames) ? (frames[0] ?? {}) : {},
+      timing,
+      gone: false,
+    };
+    played.push(one);
+    const ends: (() => void)[] = [];
+    return {
+      finished: new Promise(() => undefined),
+      addEventListener: (kind: string, over: () => void) => kind === 'cancel' && ends.push(over),
+      cancel: () => {
+        one.gone = true;
+        for (const over of ends) over();
+      },
+    };
+  }
+}
+
+let build: typeof Build;
+let piece: typeof Piece;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  played = [];
+  keys = [];
+  Object.assign(page, { live: false, lively: true, mouse: false, show: [] });
+  vi.stubGlobal('document', {
+    documentElement: { dataset: { consoleMotion30: 'on', perf: 'capable' } },
+    body: new Part('body'),
+    createElement: () => new Part('light'),
+    querySelector: (words: string) => new Part(words),
+    querySelectorAll: (words: string) =>
+      Array.from({ length: words.includes('today') ? 8 : 10 }, (_, n) => new Part(`${words} ${String(n)}`)),
+  });
+  vi.stubGlobal('window', {
+    addEventListener: (_: string, heard: () => void) => keys.push(heard),
+    removeEventListener: () => undefined,
+  });
+  vi.stubGlobal('requestAnimationFrame', () => 0);
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  const show = await import('./show-asked31');
+  show.tellShow31(
+    () => page.live,
+    (changed) => page.show.push(changed),
+  );
+  build = await import('./window-build31');
+  piece = await import('./showpiece31');
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('is one movement of 700 ms at most, begun by its first part at once', () => {
+  expect(build.buildWindow31(100)).toBe(true);
+  const ends = played.map(({ timing }) => timing.delay + timing.duration);
+  expect(Math.min(...played.map(({ timing }) => timing.delay))).toBe(100);
+  expect(Math.max(...ends)).toBeLessThanOrEqual(100 + build.BUILD31.all);
+  expect(Math.max(...ends)).toBeGreaterThan(600);
+});
+
+it('moves nothing by more than 28 px, so a press lands where it is drawn', () => {
+  const { lists, middle, tools } = build.BUILD31;
+  for (const { from } of [lists, middle, tools]) expect(from).toBeLessThanOrEqual(28);
+});
+
+it('brings in the lists, the middle, Today’s cards and the tools one after another, and names nothing of the show', () => {
+  build.buildWindow31(0);
+  const parts = played.map(({ part }) => part);
+  expect(parts.filter((part) => part.includes('today'))).toHaveLength(8);
+  expect(parts.filter((part) => part.includes('tool-rail'))).toHaveLength(10);
+  expect(parts.join(' ')).not.toMatch(/live|layer-bar|show-|blackout|clear|wallpaper/u);
+  const tools = played.filter(({ part }) => part.includes('tool-rail')).map(({ timing }) => timing.delay);
+  expect(tools).toEqual([...tools].sort((a, b) => a - b));
+  expect(new Set(tools).size).toBe(10);
+});
+
+it('plays once in a page, and with no hand asked for only while it does', () => {
+  expect(piece.flourish31()).toBe(false);
+  expect(build.buildWindow31(0)).toBe(true);
+  expect(piece.flourish31()).toBe(true);
+  vi.runAllTimers();
+  expect(piece.flourish31()).toBe(false);
+  played = [];
+  expect(build.buildWindow31(0)).toBe(false);
+  expect(played).toEqual([]);
+});
+
+it.each([
+  ['something live', () => (page.live = true)],
+  ['Motion Calm, Off or reduced', () => (page.lively = false)],
+  ['a slow computer', () => (document.documentElement.dataset['perf'] = 'light')],
+  ['no graphics chip', () => (document.documentElement.dataset['consoleMotion30'] = 'off')],
+])('plays nothing with %s, and does not wait for another moment', (_, hold) => {
+  hold();
+  expect(build.buildWindow31(0)).toBe(false);
+  expect(played).toEqual([]);
+  Object.assign(page, { live: false, lively: true });
+  Object.assign(document.documentElement.dataset, { perf: 'capable', consoleMotion30: 'on' });
+  expect(build.buildWindow31(0)).toBe(false);
+});
+
+it.each([
+  ['a key', () => keys.forEach((heard) => heard())],
+  [
+    'something that goes live',
+    () => {
+      page.live = true;
+      for (const changed of page.show) changed();
+    },
+  ],
+])('everything is in its place at once for %s', (_, comes) => {
+  build.buildWindow31(0);
+  const parts = played.filter(({ part }) => part !== 'light');
+  expect(parts.some(({ gone }) => gone)).toBe(false);
+  comes();
+  expect(parts.every(({ gone }) => gone)).toBe(true);
+  expect(piece.useBuilding31.getState().words).toBeNull();
+});

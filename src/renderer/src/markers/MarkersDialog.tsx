@@ -9,6 +9,7 @@ import { mediaUrl } from '../../../shared/media';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import { type RowTrimView, type TrimMediaKind, trimmedTitle } from '../../../shared/trim';
 import { useEngine } from '../engine/engine-store';
+import { pulsePressed31 } from '../motion/pulse31';
 import { useNotice } from '../operator/actions';
 import { useTrimPreparing } from '../playlists/PreparingMark';
 import { exportMedia } from '../library/export-file';
@@ -274,6 +275,7 @@ function MarkersForm({
           })
         : await window.drashti.media.setMarkers(media.id, points);
       if (result.ok) {
+        pulsePressed31({ mine: true });
         if (trim?.kind === 'audio' && 'undoId' in result && typeof result.undoId === 'string') {
           rememberAudioTrim(media.name, trim.itemId, result.undoId);
         }

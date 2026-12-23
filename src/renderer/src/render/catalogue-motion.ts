@@ -24,6 +24,36 @@ export interface CatalogueMotionPolicy {
   fullSlide?: boolean;
 }
 
+/**
+ * What a change's drawing failed for. 'slide': these two slides' pictures could not be taken (a slide with a video).
+ * 'kind': this change, on this page. 'chip': every change the graphics chip draws.
+ */
+export type EffectFailure = 'slide' | 'kind' | 'chip';
+export interface EffectFailures {
+  gpu: boolean;
+  kinds: readonly Phase2TransitionKind[];
+  /** The slide coming on, whose own change is a Fade; the next slide's is what it asks for again. */
+  slide?: { key: string | null; kind: Phase2TransitionKind };
+}
+export function effectFailed(
+  old: EffectFailures,
+  kind: Phase2TransitionKind,
+  what: EffectFailure,
+  key: string | null,
+): EffectFailures {
+  if (what === 'slide') return { ...old, slide: { key, kind } };
+  return {
+    ...old,
+    gpu: old.gpu || what === 'chip',
+    kinds: old.kinds.includes(kind) ? old.kinds : [...old.kinds, kind],
+  };
+}
+/** The changes that are Fades as the slide `key` comes on. */
+export const failedKindsAt = (
+  { kinds, slide }: EffectFailures,
+  key: string | null,
+): readonly Phase2TransitionKind[] => (slide?.key === key ? [...kinds, slide.kind] : kinds);
+
 /** Adapt the shared pure policy to the additive catalogue, keeping legacy frame functions unchanged. */
 export function resolveTransitionKind(
   requested: TransitionKind,
@@ -35,6 +65,9 @@ export function resolveTransitionKind(
       ? 'dissolve'
       : requested;
   }
+  // Chosen by a volunteer, it plays on a Calm screen too; needs no graphics chip. Slides in another style keep Fade.
+  if (requested === 'curved-reveal')
+    return policy.prefersReducedMotion || policy.fullSlide === false ? 'dissolve' : requested;
   if (isAddedTransition(requested) && (policy.prefersReducedMotion || policy.movement === 'calm')) {
     const phase2 = PHASE2_TRANSITIONS.find((item) => item.kind === requested);
     if (policy.prefersReducedMotion || phase2?.tier !== 'standard') return 'dissolve';

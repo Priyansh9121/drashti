@@ -1,4 +1,5 @@
 import type { OutputWarmUpEnd } from '../../shared/screens';
+import { drewEveryScene } from '../outputs/warm-up-choice';
 
 /*
  * The stream's page's own GPU warm-up as it opens (Session 60, X21; C19's finding; the owner's answer A to Q60-1).
@@ -34,9 +35,9 @@ export class StreamPageWarmUp {
 
   constructor(private readonly log: (line: string) => void) {}
 
-  /** A hall screen on this computer said how its warm-up ended (Session 58, WU-2): only one drawn whole counts. */
-  hallEnded(how: OutputWarmUpEnd['how']): void {
-    if (how === 'drawn') this.hallDrew = true;
+  /** A hall screen on this computer said how its warm-up ended (Session 58, WU-2): counted as for the outputs. */
+  hallEnded(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce' | 'whole'>): void {
+    if (drewEveryScene(end)) this.hallDrew = true;
   }
 
   /** The GPU process stopped: the pipelines the warm-ups made went with it (a page's answer stays its own). */

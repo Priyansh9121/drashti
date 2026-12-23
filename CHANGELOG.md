@@ -4,21 +4,21 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 ## Unreleased
 
-- Untried on show hardware: test before going live.
-- Faster to open, on older Intel Macs and Windows too: the window is drawn first, and what it does not need yet waits.
-- Smoother at work: long playlists and decks draw a screenful at once, scrolling never shows an empty list, dragging a divider moves only the columns, and a first press while the window opens is no longer lost.
-- Lighter at rest: with nothing playing Drashti wakes the computer about 11 times a second, not 190, and the sound page rests.
-- A new look: 55 colours, all shiny but two. Six Ultra Pro Max: Black Royale, Black Ember, White Royale, White Platinum and White Onyx, plain black or white with a rich colour for each job (Next, the other buttons, what the mouse is on, switches, what is chosen, the sliders), in which nothing moves by itself; and Palace Sunrise with five slowly moving lights, 13 Extreme with moving light, 17 Master, 17 Shiny, and plain Black and White. An older colour opens as the nearest new one. The light stops with Motion Off and reduced motion.
-- 3D buttons: rich enamel set in the colour's own metal, that go down when pressed, even at a quick tap, one answer everywhere for arrows, folders, switches and levels, and a Pro and Simple switch that slides. Lower Thirds, Picture in Picture, the slide editor and the other windows wear the same look.
-- Movement you can see, and only when you press: a deleted playlist, slide or video goes as gold dust and Undo gathers it back, a new colour spreads from its card, Pro and Simple turn over like a cube, and an import ends in confetti. None of it plays while anything is live, or with Motion Off.
-- Simple Mode: the right column no longer shakes; Picture in Picture is in the top bar, on from the start.
-- Pro Mode: what is on the screens is listed under LIVE while no tool is open; what comes next is named in full.
-- With a projector connected the opening no longer stays up while the computer gets its pictures ready.
-- A fifth Big moment to choose for a slide, Whirlwind: the slide breaks into gold-edged pieces that spin up into a whirlwind and lock together as the next slide. It never plays unless chosen, and is a Fade with reduced motion or on a computer that cannot draw it smoothly.
-- Two messages at once at the top of a small window no longer hide Next, Back and Oops.
-- Chat in a small window: the box to type in comes into sight as it opens.
-- Quitting no longer waits for a display copy.
-- Files from phones and Share with Phones and Tablets are gone from the window; phones already allowed to add files no longer can.
+- Untried on show hardware: test before going live. Not yet tried on a real older Intel Mac, a Windows PC or a projector.
+- A new look with 55 colours. Ultra Pro Max: Black Royale, Black Ember, White Royale, White Platinum and White Onyx keep plain black or white behind every word, with one rich colour for each job: Next, the other buttons, what the mouse is on, switches, what is chosen, the sliders. Red is for LIVE, and nothing in them moves by itself. Palace Sunrise has five slowly moving lights. Then 13 Extreme master with a soft moving light, 17 Master, 17 Shiny, and Simple black and Simple white.
+- After updating, a colour from alpha.30 opens as the new one nearest to it, dark if it was dark. Colours of your own are kept. To hold the light still, turn Moving off in View › Appearance….
+- 3D buttons, set in the colour's own metal, that go down when you press them, even with a quick tap. Pro and Simple is one switch that slides. Lower Thirds, Picture in Picture, the slide editor and the other windows match.
+- Small answers to what you do: ticks draw themselves, menus grow out of their button, notices open from a pill, and a box that needs filling in shakes once. Next, Back, Oops, Black-out and Clear all always stay in their place.
+- Several notices at once lie as a stack of cards that says how many wait: point at it, or press the count, to read and answer each one. A light goes once round a search box as you click into it, and round a screen's card in Screens as it comes on.
+- Bigger movements, for the mouse and only while nothing is live: a deleted playlist, slide or video goes as gold dust and Undo gathers it back, a new colour spreads from its card, Pro and Simple turn over like a cube, cards lean toward the mouse, and a finished import ends in confetti. They need Motion on Bold in View › Appearance…; a computer that had Drashti before keeps the Motion it had.
+- A fifth Big moment for slides, Whirlwind: the slide breaks into gold-edged pieces that spin up and lock together as the next slide. It plays only where you choose it, and is a Fade with reduced motion or on a computer that cannot draw it smoothly. Not for a slide with a murti or a saint's photo.
+- A new slide change, Curved reveal: the next slide comes up from below behind one large curved edge that flattens as it lands. It plays only where you choose it, and is a Fade with reduced motion.
+- Quicker to open and to work in: the window is drawn first and the rest follows, long playlists and presentations draw a screenful at once, and dragging a divider moves only the columns.
+- Simple Mode: the right column no longer shakes, and Picture in Picture is in the top bar, on from the start.
+- Pro Mode: with no tool open, what is on the screens is listed under LIVE, and what comes next is named in full.
+- Mended: a first press while the window opens is no longer lost; a message at the top of the window stands over the slides alone, so LIVE, Next, Back and Oops no longer move or hide; Chat's box to type in comes into sight as it opens; Drashti no longer waits for a display copy when it quits.
+- Files from phones and Share with Phones and Tablets are gone from the window: phones have not sent or opened files since alpha.23.
+- Still open: rare quit crashes seen on test computers, an occasional slow Next, and sound and picture timing. Some older graphics lower thirds can pause briefly the first time they are shown: open all hall screens and take each lower third once before a show.
 
 ## 1.0.0-alpha.30 (21 Dec 2026)
 

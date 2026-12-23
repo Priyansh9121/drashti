@@ -1,6 +1,8 @@
+import { showQuiet } from '../engine/show-quiet';
 import { installAnswers31 } from '../motion/answers-bindings31';
 import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
+import { installSearchLight31 } from '../motion/search-light31';
 import { useSyncExternalStore } from 'react';
 import './smooth31.css';
 import {
@@ -17,6 +19,12 @@ let forced: MediaQueryList | undefined;
 let stop: (() => void) | undefined;
 /** The small answers of the window's fields, tick boxes and search boxes (alpha.31), while its motion is on. */
 let stopAnswers: (() => void) | undefined;
+function answersOf31(doc: Document): () => void {
+  const ends = [installAnswers31(doc), installSearchLight31(doc)];
+  return () => {
+    for (const end of ends) end();
+  };
+}
 let active = false;
 let pointer = false;
 let hand: Element | null = null;
@@ -49,15 +57,25 @@ function handOn(target: EventTarget | null): void {
     window.clearTimeout(left.get(next));
     left.delete(next);
   }
-  if (!['yes', 'down'].includes(hand?.getAttribute('data-hand31') ?? ''))
-    hand?.setAttribute('data-hand31', 'yes');
+  if (hand && !['yes', 'down'].includes(hand.getAttribute('data-hand31') ?? '') && mayStart(hand))
+    hand.setAttribute('data-hand31', 'yes');
 }
+/**
+ * Right after the show changed nothing starts to move (engine/show-quiet.ts): a button pointed at then swells at the
+ * mouse's first move after that. A show control's own face under the finger is as ever.
+ */
+const mayStart = (button: Element): boolean => showQuiet() || button.closest('[data-show-control]') !== null;
 /**
  * The press gives for as long as its way down takes, however short the tap: a trackpad's lets go within a few ms, before
  * a frame is drawn, and :active alone then shows nothing. The click is not held up; a show control stays as it was.
  */
 function give(button: Element): void {
   if (button.closest('[data-show-control]')) return;
+  if (!showQuiet()) {
+    // As a key leaves it: drawn as it was, and nothing gives.
+    if (button.hasAttribute('data-hand31')) button.setAttribute('data-hand31', 'key');
+    return;
+  }
   button.setAttribute('data-hand31', 'down');
   window.setTimeout(() => {
     if (button.getAttribute('data-hand31') === 'down') button.setAttribute('data-hand31', 'yes');
@@ -67,8 +85,26 @@ function give(button: Element): void {
 let press: { x: number; y: number; on: Element } | null = null;
 export const consolePress31 = () => press;
 export const consoleKeyboardEpoch30 = (): number => keyboardEpoch;
+/** A movement of the window's own may start now: for the mouse, with motion on, and not right after the show changed. */
 export function consolePointerMotion30(): boolean {
+  return consoleAnswerMotion30() && showQuiet();
+}
+/**
+ * An answer in its place may play, right after a change of the show too, for the mouse and with motion on: the ring round
+ * a Next that was done or a button whose work is, and the icon that says what a press has changed (alpha.30).
+ */
+export function consoleAnswerMotion30(): boolean {
   return active && pointer;
+}
+/**
+ * The movements the owner's nine rules ask for (alpha.31: a ring once work is done, a list that gives at its end): for
+ * the mouse, in Lively alone. Calm and reduced motion keep still. There while something is live too: they are small, and
+ * answer the hand that made them.
+ */
+export function handMotion31(doc?: Document): boolean {
+  return (
+    consolePointerMotion30() && (doc ?? document).documentElement.dataset['interfaceMotion'] === 'lively'
+  );
 }
 
 function compute(): boolean {
@@ -134,7 +170,7 @@ export function subscribe(listener: () => void): () => void {
     const changed = () => {
       active = compute();
       root.dataset['consoleMotion30'] = active ? 'on' : 'off';
-      if (active) stopAnswers ??= installAnswers31(document);
+      if (active) stopAnswers ??= answersOf31(document);
       else {
         stopConsoleAnimations30();
         stopAnswers?.();

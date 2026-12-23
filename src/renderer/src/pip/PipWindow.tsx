@@ -5,6 +5,7 @@ import { PIP_MOTIONS } from '../../../shared/engine/state';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip-layouts';
 import { useEngine } from '../engine/engine-store';
+import { showQuiet } from '../engine/show-quiet';
 import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip-panel';
 import { pipRect } from '../render/pip';
 import { pipShowTransform } from '../render/pip-layout';
@@ -514,7 +515,7 @@ export function PipWindow() {
             role="group"
             aria-label="Border and motion"
             data-testid="pip-window-look"
-            data-reveal31=""
+            data-reveal31={showQuiet() ? '' : undefined}
             className="space-y-2 rounded-md border border-line bg-panel-2 px-3 py-2"
           >
             <div className="flex flex-wrap gap-x-6 gap-y-1">

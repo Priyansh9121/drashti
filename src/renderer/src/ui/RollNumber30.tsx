@@ -6,14 +6,14 @@ import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion
 import './roll-number31.css';
 
 /** A digit's way in, the wait between two digits, and how fast the old one is gone (alpha.31, the owner's twenty, 2). */
-export const NUMBER_POP31 = { inMs: 260, apart: 35, outMs: 130 } as const;
+export const NUMBER_POP31 = { inMs: 300, apart: 35, outMs: 130 } as const;
 
 export function numberRollFrames30(from: number, to: number, enabled: boolean): Keyframe[] | null {
   return !enabled || from === to
     ? null
     : [
         {
-          transform: `translateY(${to > from ? 60 : -60}%) scale(.7)`,
+          transform: `translateY(${to > from ? 100 : -100}%) scale(.5)`,
           opacity: 0,
           filter: 'blur(3px)',
         },
@@ -129,7 +129,7 @@ function popFigures(
             { transform: 'none', opacity: 1, filter: 'blur(0px)' },
             { transform: `translateY(${to > from ? -45 : 45}%) scale(.8)`, opacity: 0, filter: 'blur(2px)' },
           ],
-          { duration: NUMBER_POP31.outMs, delay, easing: 'ease-out', fill: 'both' },
+          { duration: NUMBER_POP31.outMs, delay, easing: CONSOLE_OUT30, fill: 'both' },
         ),
       );
     }

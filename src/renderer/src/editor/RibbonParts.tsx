@@ -29,7 +29,8 @@ export function Cluster({
       aria-label={name}
       className={cx('flex shrink-0 flex-col items-center gap-0.5', className)}
     >
-      <div className="flex items-center gap-1">{children}</div>
+      {/* As tall as the tallest tools, so every group's name stands on one line (alpha.31). */}
+      <div className="flex min-h-8 items-center gap-1">{children}</div>
       <span aria-hidden="true" className="text-2xs leading-none whitespace-nowrap text-faint">
         {name}
       </span>

@@ -87,8 +87,9 @@ export async function chooseAppearance(choice: string): Promise<void> {
     await revealColours31(choice, async () => {
       const result = await window.drashti.appearance.choose(choice);
       useAppearance.setState({ problem: result.ok ? null : result.message });
-      await refresh();
+      return result.ok;
     });
+    await refresh();
   } finally {
     pendingChoices--;
     useAppearance.setState({ pending: pendingChoices > 0 });

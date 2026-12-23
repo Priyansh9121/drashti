@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { TodayFacts } from '../../../shared/today';
 import { useEngine } from '../engine/engine-store';
 import { clickPlaylist, usePlaylists } from '../playlists/playlist-store';
+import { layToday31 } from '../motion/cascade31';
+import { openCard31 } from '../motion/pour31';
 import { holdOpening } from '../ui/motion';
 import { type ContinueCard, todayAtStart } from './today-view';
 
@@ -36,8 +38,11 @@ export async function readToday(): Promise<void> {
 
 /** Today again ("Drashti" in the top bar). */
 export function showToday(): void {
+  const comes = !useToday.getState().shown;
   useToday.setState({ shown: true });
   void readToday();
+  // It is in the page by the next frame, and its cards are laid there from the first one it is seen in.
+  if (comes) requestAnimationFrame(() => layToday31());
 }
 
 /** The middle's own content again. */
@@ -47,15 +52,19 @@ export function leaveToday(): void {
 
 /** Open the playlist to continue: at its row and slide too when `atSlide` (brought into view, never put up). */
 export async function continueIn(card: ContinueCard, atSlide: boolean): Promise<void> {
-  leaveToday();
-  await clickPlaylist(card.node.id);
+  await openCard31(async () => {
+    leaveToday();
+    await clickPlaylist(card.node.id);
+  });
   if (atSlide && card.itemId !== null) bringIntoView(card.itemId, card.slideIndex);
 }
 
 /** Open a recent playlist. */
 export async function openRecent(playlistId: string): Promise<void> {
-  leaveToday();
-  await clickPlaylist(playlistId);
+  await openCard31(async () => {
+    leaveToday();
+    await clickPlaylist(playlistId);
+  });
 }
 
 /**

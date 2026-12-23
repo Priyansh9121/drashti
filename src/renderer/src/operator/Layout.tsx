@@ -68,7 +68,21 @@ const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min)
 export const liveColumnDefault = (windowWidth: number): number =>
   windowWidth >= RIGHT.wideFrom ? RIGHT.wide : RIGHT.initial;
 
-export function Columns({ left, middle, right }: { left: ReactNode; middle: ReactNode; right: ReactNode }) {
+export function Columns({
+  left,
+  alerts,
+  middle,
+  right,
+}: {
+  left: ReactNode;
+  /**
+   * The window's alerts, in the flow at the top of the middle alone (alpha.31), as Pro Mode's grid has them: they cover
+   * nothing, and LIVE, Back and Next stand still as one comes and goes.
+   */
+  alerts?: ReactNode;
+  middle: ReactNode;
+  right: ReactNode;
+}) {
   const width = useWindowWidth();
   const [leftWant, setLeft] = usePersistentState('layout.left', LEFT.initial, isNumber);
   const [rightStored, setRight] = usePersistentState<number | null>('layout.right', null, isWidthOrDefault);
@@ -111,6 +125,11 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
         data-testid="column-middle"
         data-zone="middle"
       >
+        {alerts !== undefined && (
+          <div className="arrangement-alerts" data-arrangement-alerts="">
+            {alerts}
+          </div>
+        )}
         {middle}
         {/* Keep this direct last child: pop-place.test.ts protects the chat card's place above the bottom bars.
             Depth can clip the existing direct main, without moving this anchor into a scrolling wrapper. It reaches

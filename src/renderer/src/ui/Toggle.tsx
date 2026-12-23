@@ -98,7 +98,7 @@ export function Checkbox({
     <label className={cx('inline-flex items-start gap-2 text-sm text-fg', className)}>
       <input
         type="checkbox"
-        className="mt-[calc((1lh-1rem)/2)] h-4 w-4 shrink-0 rounded-sm border-field accent-primary"
+        className="mt-[calc((1lh-1rem)/2)] h-4 w-4 shrink-0 rounded-sm border-field accent-accent"
         {...props}
       />
       <span>{label}</span>

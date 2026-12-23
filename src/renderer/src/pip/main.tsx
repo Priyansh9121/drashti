@@ -5,6 +5,7 @@ import '../render/fonts.css';
 import '../styles/app.css';
 import '../styles/windows31.css';
 import { connectEngine, useEngine } from '../engine/engine-store';
+import { tellShowUp31 } from '../engine/show-up31';
 import { reportRenderError } from '../ui/render-errors';
 import { WindowBoundary } from '../ui/WindowBoundary';
 import { installWindowEscape } from '../ui/window-escape';
@@ -17,6 +18,7 @@ import { connectPipWindow } from './pip-window-store';
  */
 
 installWindowEscape(window);
+tellShowUp31();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing Picture in Picture window root');

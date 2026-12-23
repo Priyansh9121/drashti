@@ -30,7 +30,13 @@ import { NativeDeckMotion } from './NativeDeckElement';
 import { drawsWithoutChip } from './chipless';
 import { useDrawsWithoutChip, useEffectsChip } from './capability';
 import { ScreenPictures } from './picture-looks';
-import { drawnSlideTransition } from './catalogue-motion';
+import {
+  drawnSlideTransition,
+  effectFailed,
+  type EffectFailure,
+  type EffectFailures,
+  failedKindsAt,
+} from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
@@ -852,28 +858,14 @@ export function SlideLayerView({
   // A screen that comes along later shows the slide as it is (no fade): the stream's page once its pictures can be drawn.
   const [showing, setShowing] = useState<Showing>(() => firstShowing(layer, engineNow(), picturesFirst));
   const [seen, setSeen] = useState(layer);
-  const [effectFailures, setEffectFailures] = useState<{
-    gpu: boolean;
-    kinds: readonly Phase2TransitionKind[];
-  }>({ gpu: false, kinds: [] });
+  const [effectFailures, setEffectFailures] = useState<EffectFailures>({ gpu: false, kinds: [] });
   const effectFailure = useCallback(
     (kind: TransitionReworkKind) =>
       setEffectFailures((old) => {
         if (old.kinds.includes(kind)) return old;
         const metadata = TRANSITION_REWORKS.find((item) => item.kind === kind);
-        return {
-          gpu: old.gpu || (metadata !== undefined && 'scene' in metadata),
-          kinds: [...old.kinds, kind],
-        };
+        return effectFailed(old, kind, metadata !== undefined && 'scene' in metadata ? 'chip' : 'kind', null);
       }),
-    [],
-  );
-  const shaderFailure = useCallback(
-    (kind: Phase2TransitionKind, gpu: boolean) =>
-      setEffectFailures((old) => ({
-        gpu: old.gpu || gpu,
-        kinds: old.kinds.includes(kind) ? old.kinds : [...old.kinds, kind],
-      })),
     [],
   );
   // A static render (renderToStaticMarkup: the Scene's unit tests) has no document: the operator's scope, which draws
@@ -928,6 +920,11 @@ export function SlideLayerView({
   const picturesBy = fade?.picturesBy;
   const initialPictures = fade?.initial === true;
   const onKey = on ? keyOf(on) : null;
+  const shaderFailure = useCallback(
+    (kind: Phase2TransitionKind, what: EffectFailure) =>
+      setEffectFailures((old) => effectFailed(old, kind, what, onKey)),
+    [onKey],
+  );
   useEffect(() => {
     if (!waiting || !on || !inRef.current) return;
     const shownAt = on.shownAt;
@@ -988,7 +985,7 @@ export function SlideLayerView({
       prefersReducedMotion: reduced,
       sharedRefrain: commonRefrain.length > 0,
       gpuAvailable: surfaceScope !== 'operator' && chip && !effectFailures.gpu,
-      failedKinds: effectFailures.kinds,
+      failedKinds: failedKindsAt(effectFailures, onKey),
       fullSlide: slides === 'designed',
     },
   });

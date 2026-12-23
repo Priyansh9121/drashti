@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { followPace31 } from './light-pace31';
 import { useLookMoving } from './LookMotion';
 import '../styles/light31.css';
 
@@ -10,7 +11,8 @@ import '../styles/light31.css';
  * Moved twelve times a second by hand, not by an endless animation: an endless one has the window drawn again 60 (or 120)
  * times a second, which an older Mac pays for all sabha long. At this pace (a few pixels a second, no edge to see) the
  * eye cannot tell. The holds are the app's own (shared/appearance/moving.ts): Moving Off, reduced motion, no graphics
- * chip, a slow computer that streams, a hidden window. Held, the light rests where it is.
+ * chip, a slow computer that streams, a hidden window. Held, the light rests where it is; so it does for as long as
+ * anything is live, on air or recorded, eased to its rest and into motion again (light-pace31.ts).
  *
  * An Ultra Pro Max colour ('blaze'; the owner, the same night: "more live colours") has five pools, a third quicker,
  * each swelling and fading in its own time so the colours together are never twice the same, and a light that runs along
@@ -60,9 +62,15 @@ function paint(el: HTMLCanvasElement): void {
   ink.fillRect(0, 0, SIDE, SIDE);
 }
 
+/** Where a pool's middle is after `at` seconds, in hundredths of the window's width and height: the colours' sums follow it. */
+export function poolAt31(pool: Pool, at: number, n: number): { x: number; y: number } {
+  return {
+    x: pool.x + pool.dx * Math.sin((at / pool.a) * 2 * Math.PI + n * 2),
+    y: pool.y + pool.dy * Math.cos((at / pool.b) * 2 * Math.PI + n),
+  };
+}
 function place(el: HTMLElement, at: number, pool: Pool, n: number): void {
-  const x = pool.x + pool.dx * Math.sin((at / pool.a) * 2 * Math.PI + n * 2);
-  const y = pool.y + pool.dy * Math.cos((at / pool.b) * 2 * Math.PI + n);
+  const { x, y } = poolAt31(pool, at, n);
   // Flat, not translate3d, which would make it a layer without a graphics chip too (light31.css).
   el.style.transform = `translate(${x.toFixed(2)}vw, ${y.toFixed(2)}vh)`;
 }
@@ -116,13 +124,23 @@ export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
       metal.style.top = `${String(Math.round(foot) - 2)}px`;
     });
     if (bar && metal) sized.observe(bar);
-    const timer = moving
-      ? window.setInterval(() => {
-          seconds.current += STEP_MS / 1000;
-          draw();
-        }, STEP_MS)
-      : 0;
+    let pace = 0;
+    let timer = 0;
+    const leave = moving
+      ? followPace31((now) => {
+          pace = now;
+          if (pace === 0) {
+            window.clearInterval(timer);
+            timer = 0;
+          } else if (timer === 0)
+            timer = window.setInterval(() => {
+              seconds.current += (STEP_MS / 1000) * pace;
+              draw();
+            }, STEP_MS);
+        })
+      : undefined;
     return () => {
+      leave?.();
       window.clearInterval(timer);
       window.clearTimeout(later);
       chosen.disconnect();

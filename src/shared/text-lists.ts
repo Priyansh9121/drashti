@@ -1,6 +1,5 @@
 import type { ListMark, NumberMark, TextElement, TextRun } from './model';
 import { isNumberMark, MAX_LIST_LEVEL } from './model';
-import { boxLines } from './tracks';
 
 /*
  * Bullets and numbering (Session 55, Part 17a), line by line as a presentation program has them. A line of a text box
@@ -126,11 +125,6 @@ export function lineMarks(lines: readonly (readonly TextRun[])[]): LineMark[] {
     counts[level] = { mark, n, startAt: continuing ? was.startAt : startAt };
     return { mark, level, label: listLabel(n, mark) };
   });
-}
-
-/** Each line of a text box's words, with its mark. */
-export function boxLineMarks(el: Pick<TextElement, 'text' | 'lang' | 'runs'>): LineMark[] {
-  return lineMarks(boxLines(el).map((l) => l.runs));
 }
 
 /** Whether any line of a box is one of a list (it is drawn line by line then). */

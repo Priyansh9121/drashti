@@ -3,8 +3,6 @@ import { markerTime, type MediaMarkers } from './markers';
 export const ANALYSIS_VERSION = 1;
 export const WAVEFORM_BUCKETS = 4096;
 export const STORY_FRAMES = 20;
-export const STORY_WIDTH = 160;
-export const STORY_HEIGHT = 90;
 export interface WaveformData {
   durationMs: number;
   peaks: [number, number][];

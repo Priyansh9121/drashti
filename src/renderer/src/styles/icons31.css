@@ -1,0 +1,22 @@
+/*
+ * alpha.31's icon lines. Every icon is drawn with a line of 2 on a grid of 24 and then shrunk, so its line came out 1.2 px
+ * at 14 px, 1.5 at 18 and 1.7 at 20: thinner than the words beside it, and no two sizes alike. The smaller the icon, the
+ * heavier its line on the grid: about 1.5 px in the window at every size. An icon that asks for a line of its own keeps
+ * it, and so does one in a picture of the screens. No box changes.
+ */
+:where(body:is(.operator, .editor, [data-console-private30]) :not([data-a11y-picture], [data-a11y-picture] *))
+  > svg.lucide[stroke-width='2'] {
+  &:is([width='10'], [width='11'], [width='12'], [width='13']) {
+    stroke-width: 2.75;
+  }
+  &:is([width='14'], [width='15'], [width='16']) {
+    stroke-width: 2.5;
+  }
+  &[width='18'] {
+    stroke-width: 2.25;
+  }
+}
+/* Next, Back and Oops, 14 px by their own sheet (arrangement-live.css), beside the boldest words of the window. */
+.arrangement-live-actions svg.lucide[stroke-width='2'] {
+  stroke-width: 2.75;
+}
