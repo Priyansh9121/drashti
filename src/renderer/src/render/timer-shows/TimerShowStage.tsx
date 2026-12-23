@@ -2,9 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { clockHeld, engineNow, onClockJump } from '../clock';
 import { usePageReducedMotion } from '../page-reduced-motion';
 import type { TimerShow } from '../../../../shared/timer-look';
-import { END_MS, type ShowFrame } from './frame';
+import type { ShowFrame } from './frame';
+import { drawnFor, standing } from './moment';
 import { FULL_PACE, paceAfter } from './pace';
-import { drawShow, showFont } from './paint';
+import { canvasSize, drawShow, hidden, showFont } from './paint';
 
 /*
  * One animated timer on a screen (alpha.31): a canvas as sharp as it is seen and no sharper, drawn from the engine's
@@ -12,20 +13,6 @@ import { drawShow, showFont } from './paint';
  * nobody can see it: a window behind others or minimized, a preview folded away, a Black-out over it. A computer that asks
  * for less movement has each time drawn once, standing.
  */
-
-/** Canvas pixels at the most: a 4K screen gets a full HD picture, which nobody tells from 4K across a hall. */
-const MOST = 1920 * 1080;
-
-/** A moment that stands: a time long since changed, nothing on its way, the end over. */
-const standing = (f: ShowFrame): ShowFrame => ({
-  ...f,
-  since: Infinity,
-  t: 0,
-  past: f.past === null ? null : END_MS,
-});
-
-const hidden = (): boolean =>
-  document.visibilityState === 'hidden' || document.documentElement.dataset['windowVisible'] === 'no';
 
 export function TimerShowStage({
   show,
@@ -64,9 +51,7 @@ export function TimerShowStage({
         // As many pixels as it is seen at: the small pictures of the screens are drawn small, one folded away not at all.
         const seen = canvas.getBoundingClientRect().width * window.devicePixelRatio;
         was.seen = seen > 0;
-        const scale = Math.min(seen / width, Math.sqrt(MOST / (width * height)));
-        const w = Math.max(2, Math.round(width * scale));
-        const h = Math.max(2, Math.round(height * scale));
+        const { w, h } = canvasSize(seen, width, height);
         if (seen > 0 && (canvas.width !== w || canvas.height !== h)) {
           canvas.width = w;
           canvas.height = h;
@@ -75,13 +60,15 @@ export function TimerShowStage({
       }
       const frame = frameAt(now, canvas.width, canvas.height);
       if (!was.seen || was.font !== frame.font) return 0;
-      const key = `${frame.text}|${String(frame.warn)}|${String(frame.past === null)}`;
       const rests = still || pace.current.every === 0;
+      const key = drawnFor(frame, rests);
       if (rests && !whole && key === was.last) return 0;
       was.last = key;
       // eslint-disable-next-line no-restricted-properties -- how long the drawing took: a length of time, not the time
       const from = performance.now();
       drawShow(ctx, show, rests ? standing(frame) : frame);
+      // While the clock is held (tests alone): which moment this is.
+      if (clockHeld()) canvas.dataset['moment'] = String(now);
       // eslint-disable-next-line no-restricted-properties -- as above
       return performance.now() - from;
     },

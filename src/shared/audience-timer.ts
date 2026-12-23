@@ -9,6 +9,7 @@ import {
 } from './timer-look';
 import type { AudienceTimerLayer, EngineState } from './engine/state';
 import type { ClockStyle } from './format';
+import type { Size } from './scaling';
 import { durationAs, FLASH_FOR_MS, FLASH_STEP_MS } from './stage-timer';
 import {
   countsDown,
@@ -64,6 +65,19 @@ export function timeSize(look: Pick<AudienceTimerLook, 'place' | 'size'>, height
   const base = look.place === 'full' ? 0.24 : 0.1;
   const step = Math.min(AUDIENCE_TIMER_SIZE.max, Math.max(AUDIENCE_TIMER_SIZE.min, Math.round(look.size)));
   return Math.round(height * base * 1.2 ** step);
+}
+
+/** Behind a label or a message over an animation (render/AudienceTimer.tsx, Calm). */
+export const SHOW_CALM = { color: '#030612', alpha: 0.8 } as const;
+
+/** An animation in a corner: this much of the picture's width at its standard size, as wide as 16 by 9. */
+const SHOW_CORNER = 0.26;
+/** An animation's place in the picture: the whole of it full screen, else a panel for its corner. */
+export function showSize(look: Pick<AudienceTimerLook, 'place' | 'size'>, canvas: Size): Size {
+  if (look.place === 'full') return canvas;
+  const times = timeSize(look, canvas.height) / timeSize({ ...look, size: 0 }, canvas.height);
+  const width = Math.round(canvas.width * SHOW_CORNER * times);
+  return { width, height: Math.round((width * 9) / 16) };
 }
 
 /**

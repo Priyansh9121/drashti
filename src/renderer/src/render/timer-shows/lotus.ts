@@ -266,7 +266,7 @@ export const lotus: DrawShow = (ctx, f) => {
   for (let k = 0; k < 7; k++) {
     const age = (since + k * 1000) / 7000;
     const rx = r * mix(0.3, 1.75, age ** 0.8);
-    const alpha = (1 - age) ** 1.3 * unit(age * 9) * (0.34 + 0.2 * ten);
+    const alpha = unit(1 - age) ** 1.3 * unit(age * 9) * (0.34 + 0.2 * ten);
     ring(rx, r * 0.013, 'rgba(4, 10, 28, 0.9)', alpha);
     ring(rx + r * 0.012, Math.max(0.8, r * 0.0052), rgbOf(heart), alpha);
   }

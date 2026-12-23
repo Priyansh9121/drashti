@@ -101,9 +101,12 @@ export const lava = (): HTMLCanvasElement =>
 /** How many puffs of each smoke there are, side by side in one picture, and how large each is. */
 export const PUFFS = 4;
 export const PUFF = 96;
-/** Round billows of smoke, each its own, lit in one colour from above (`up` -1) or below (1), dark on the other side. */
-export const puffs = (lit: string, dark: string, up: number): HTMLCanvasElement =>
-  picture(`puffs ${lit} ${dark} ${String(up)}`, PUFF * PUFFS, PUFF, (ctx) => {
+/**
+ * Round billows of smoke, each its own, lit in one colour from above (`up` -1) or below (1), dark on the other side;
+ * torn like old smoke, or `heaped` like steam that has just come out.
+ */
+export const puffs = (lit: string, dark: string, up: number, heaped = false): HTMLCanvasElement =>
+  picture(`puffs ${lit} ${dark} ${String(up)} ${String(heaped)}`, PUFF * PUFFS, PUFF, (ctx) => {
     const wide = PUFF * PUFFS;
     const tall = new Float32Array(wide * (PUFF + 1));
     for (let y = 0; y <= PUFF; y++)
@@ -113,6 +116,13 @@ export const puffs = (lit: string, dark: string, up: number): HTMLCanvasElement 
         const py = (2 * y) / PUFF - 1;
         const away = Math.hypot(px, py);
         if (away > 1.3) continue;
+        if (heaped) {
+          const lump = Math.abs(2 * noise(px * 1.7 + 20 * k + 9, py * 1.7 + 40) - 1);
+          const small = rough(px * 3.4 + 20 * k + 3, py * 3.4 + 90, 3) - 0.5;
+          tall[y * wide + x] =
+            0.95 * Math.sqrt(Math.max(0, 1 - away * away)) + 0.34 * lump + 0.42 * small - 0.4;
+          continue;
+        }
         const bend = rough(px * 1.5 + 20 * k, py * 1.5 + 70, 2);
         const n = rough(px * 1.7 + bend + 20 * k + 9, py * 1.7 + bend + 40, 3);
         tall[y * wide + x] = 0.94 - away * 1.22 + (n - 0.5) * 1.5;
@@ -190,4 +200,47 @@ export function fireIn(
   ctx.globalCompositeOperation = 'destination-in';
   ctx.drawImage(shape, 0, 0);
   return ctx.canvas;
+}
+
+export interface Star {
+  x: number;
+  y: number;
+  r: number;
+  a: number;
+}
+/** Stars over a sky `w` by `h`, each twinkling in its own time. */
+export function shine(
+  ctx: CanvasRenderingContext2D,
+  stars: readonly Star[],
+  w: number,
+  h: number,
+  t: number,
+): void {
+  ctx.fillStyle = '#dfe8ff';
+  for (const [i, star] of stars.entries()) {
+    ctx.globalAlpha = star.a * (0.75 + 0.25 * Math.sin(t / 700 + i * 2.4));
+    ctx.beginPath();
+    ctx.arc(star.x * w, star.y * h, (star.r * h) / 760, 0, 7);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Takes a scene to nothing at its sides, over so many px: never a hard edge, in a corner or over what is up. */
+export function fadeSides(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  left: number,
+  right = left,
+): void {
+  ctx.globalCompositeOperation = 'destination-out';
+  for (const side of [left, right - w]) {
+    const from = side > 0 ? 0 : w;
+    const ink = ctx.createLinearGradient(from, 0, Math.abs(side), 0);
+    for (let k = 0; k <= 4; k++) ink.addColorStop(k / 4, `rgba(0, 0, 0, ${String(1 - smooth(k / 4))})`);
+    ctx.fillStyle = ink;
+    ctx.fillRect(from === 0 ? 0 : w - right, 0, from === 0 ? left : right, h);
+  }
+  ctx.globalCompositeOperation = 'source-over';
 }

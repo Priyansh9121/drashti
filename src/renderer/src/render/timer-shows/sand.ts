@@ -37,11 +37,39 @@ const blend = (a: Pose, b: Pose, p: number): Pose => ({
   u: a.u * (b.u / a.u) ** p,
 });
 
+/** A label stands at the top: the numbers are lower then. */
+const labelled = (f: ShowFrame): boolean => f.numbers.y + f.numbers.h / 2 > f.h * 0.525;
+/** The label's room is kept calm: what comes before it fades out there. */
+function calm(ctx: CanvasRenderingContext2D, f: ShowFrame, strong: number): void {
+  if (strong <= 0 || !labelled(f)) return;
+  const room = picture('sand label', 128, 32, (c) => {
+    const across = c.createLinearGradient(0, 0, 128, 0);
+    const down = c.createLinearGradient(0, 0, 0, 32);
+    for (const [g, edge] of [
+      [across, 0.24],
+      [down, 0.42],
+    ] as const)
+      for (let i = 0; i <= 10; i++)
+        g.addColorStop(i / 10, `rgba(0, 0, 0, ${String(smooth(unit(Math.min(i, 10 - i) / 10 / edge)))})`);
+    c.fillStyle = across;
+    c.fillRect(0, 0, 128, 32);
+    c.globalCompositeOperation = 'destination-in';
+    c.fillStyle = down;
+    c.fillRect(0, 0, 128, 32);
+  });
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.globalAlpha = strong;
+  ctx.drawImage(room, f.w * 0.24, f.h * 0.01, f.w * 0.52, f.h * 0.19);
+  ctx.restore();
+}
+
 /** The poses and places of a canvas of this shape: beside the numbers on a wide one, above them on a tall one. */
 function stage(f: ShowFrame): { rest: Pose; near: Pose; middle: Pose; time: Box; single: Box } {
   const { w, h, numbers } = f;
   const right = numbers.x + numbers.w;
   const low = numbers.y + numbers.h;
+  const under = labelled(f);
   if (w > h * 1.1) {
     const u = Math.min(h * 0.88, w * 0.56);
     const rest = { x: w * 0.03 + u * 0.3, y: h * 0.485, u };
@@ -49,9 +77,9 @@ function stage(f: ShowFrame): { rest: Pose; near: Pose; middle: Pose; time: Box;
     return {
       rest,
       near: { x: w * 0.215, y: h * 0.45, u: u * 1.8 },
-      middle: { x: w * 0.5, y: h * 0.485, u: u * 0.94 },
+      middle: under ? { x: w * 0.5, y: h * 0.57, u: u * 0.8 } : { x: w * 0.5, y: h * 0.485, u: u * 0.94 },
       time: { ...numbers, x: from, w: right - from },
-      single: { x: w * 0.42, y: h * 0.07, w: w * 0.55, h: h * 0.86 },
+      single: { x: w * 0.42, y: h * (under ? 0.15 : 0.07), w: w * 0.55, h: h * (under ? 0.79 : 0.86) },
     };
   }
   const u = Math.min(h * 0.53, w * 1.4);
@@ -484,7 +512,7 @@ function single(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box, neck: Pos
   ctx.globalAlpha = 1;
   const face = (cell: Cell) => struck(f, cell, metal, metal);
   const size = land(since / 420) * (1 + 0.045 * smooth(since / 1000));
-  ctx.globalAlpha = smooth(between(since, 20, 150));
+  ctx.globalAlpha = smooth(between(since, 25, 130));
   const numbers = () => {
     for (const cell of places) lay(ctx, face(cell), cell, mix(0.9, 1, size));
   };
@@ -538,8 +566,8 @@ function gone(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box, n: number, 
   const metal = metalFor(f);
   for (const cell of cells({ ...f, text: String(n), was: '' }, box)) {
     const list = pointsOf(f, cell.ch);
-    ctx.globalAlpha = 1 - between(since, 0, 130);
-    if (since < 130) lay(ctx, struck(f, cell, metal, metal), cell, 1.045);
+    ctx.globalAlpha = 1 - between(since, 0, 110);
+    if (since < 110) lay(ctx, struck(f, cell, metal, metal), cell, 1.045);
     ctx.globalAlpha = 1 - p * p;
     INKS.forEach((ink, tone) => {
       grains(ctx, ink, MANY / 3, (i) => {
@@ -586,7 +614,7 @@ export const sand: DrawShow = (ctx, f) => {
   ctx.save();
   ctx.translate(pose.x, pose.y);
   ctx.scale(u, u);
-  if (f.text === '') ctx.globalAlpha = mix(1, 0.42, smooth(between(past ?? 0, 1500, 2700)));
+  if (f.text === '') ctx.globalAlpha = mix(1, 0.42, smooth(between(past ?? 0, 250, 1300)));
   const turn = Math.PI * over;
   const whole = (part: 'back' | 'front') => {
     const made = glassPictures(rest.u * 1.3, metal)[part];
@@ -691,13 +719,23 @@ export const sand: DrawShow = (ctx, f) => {
       ctx.globalAlpha = 1;
     }
     gone(ctx, f, alone, 1, past);
-    if (f.text === '') return;
-    ctx.globalAlpha = smooth(between(past, 2680, 3100));
-    time(ctx, { ...f, since: Infinity }, beside);
-    ctx.globalAlpha = 1;
-  } else if (left !== null && left <= 10_000) single(ctx, f, alone, pose, left);
-  else {
+    if (f.text !== '') {
+      ctx.globalAlpha = smooth(between(past, 2680, 3100));
+      time(ctx, { ...f, since: Infinity }, beside);
+      ctx.globalAlpha = 1;
+    }
+  } else if (left !== null && left <= 10_000) {
+    // The time gives way to the ten alone.
+    const was = 1 - between(f.since, 0, 110);
+    if (left > 9000 && was > 0) {
+      ctx.globalAlpha = was;
+      time(ctx, { ...f, text: f.was, since: Infinity }, beside);
+      ctx.globalAlpha = 1;
+    }
+    single(ctx, f, alone, pose, left);
+  } else {
     river(ctx, about, -(left ?? 0) / 1400, rise * (1 - close));
     time(ctx, f, beside);
   }
+  calm(ctx, f, 0.9 * (past === null ? close : 1 - smooth(between(past, 700, 1300))));
 };

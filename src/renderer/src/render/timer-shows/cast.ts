@@ -28,8 +28,9 @@ export interface Casting {
   /** How thick it stands, a share of its height, and its sides' colours, front and back. */
   deep: number;
   sides: readonly [string, string];
-  /** The light from below, and its own colour as it comes, white hot. */
+  /** The light from below, what its sides give back of it, and its own colour as it comes, white hot. */
   under: string;
+  edge: string;
   hot: string;
   /** How much the surface runs, like metal just poured: 0 is flat. */
   poured: number;
@@ -124,7 +125,7 @@ function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasEle
   const size = Math.round(cell.h);
   const room = Math.round(ROOM * size);
   const [w, h] = [Math.round(cell.w) + 2 * room, size + 2 * room];
-  const name = ['cast', f.font, ch, size, c.metal.join(), c.sides.join(), c.round].join('|');
+  const name = ['cast', f.font, ch, size, c.metal.join(), c.sides.join(), c.edge, c.round].join('|');
   return picture(name, 3 * w, h, (ctx) => {
     const middle = { x: room, y: room, w: w - 2 * room, h: size };
     const written = (ink: string, on: CanvasRenderingContext2D, down = 0): void => {
@@ -157,7 +158,7 @@ function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasEle
     ctx.drawImage(cut(BODY), 0, 0);
     ctx.translate(w * UNDER, 0);
     for (let d = thick; d > 0; d--)
-      written(`color-mix(in srgb, ${c.under} ${String(30 + (d / thick) * 70)}%, black)`, ctx, d);
+      written(`color-mix(in srgb, ${c.edge} ${String(30 + (d / thick) * 70)}%, black)`, ctx, d);
     ctx.globalCompositeOperation = 'destination-out';
     written('#fff', ctx);
     ctx.globalCompositeOperation = 'source-over';
@@ -169,7 +170,7 @@ function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasEle
 }
 
 /** A character cast in metal, in its place: seen `a`, lit from below by `under`, `white` hot, `size` times as large. */
-export function drawCast(
+function drawCast(
   ctx: CanvasRenderingContext2D,
   f: ShowFrame,
   cell: Cell,
