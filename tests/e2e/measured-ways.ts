@@ -46,7 +46,7 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       'a blur round a 11 px corner (C 0px 20px 20px -8px)',
       // The top bar's buttons, and the brand's tile beside them.
       'linear-gradient(C 0%, C 48%, C 100%)',
-      // One pointed at there, in the black and white Ultra Pro Max (calm31.css; timed with the keys before these).
+      // One pointed at there (calm31.css; timed with the keys before these).
       'linear-gradient(C, C 46%, C)',
       'a blur round a 10 px corner (C 0px 9px 9px -5px)',
       'a blur round a 8 px corner (C 0px 8px 10px -5px)',
