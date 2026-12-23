@@ -120,7 +120,7 @@ export async function heapSample(cdp: CDPSession, minute: number): Promise<HeapS
 }
 
 /** A heap snapshot of the page, written to `file` as it comes. */
-async function takeSnapshot(cdp: CDPSession, file: string): Promise<void> {
+export async function takeSnapshot(cdp: CDPSession, file: string): Promise<void> {
   const out = createWriteStream(file);
   const onChunk = (e: { chunk: string }) => {
     out.write(e.chunk);
