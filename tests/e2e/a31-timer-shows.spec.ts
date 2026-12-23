@@ -66,6 +66,13 @@ async function hallSize(width: number, height: number): Promise<void> {
   });
 }
 
+/**
+ * A hall no larger than a show on a slow page is drawn (render/timer-shows/paint.ts): on a loaded computer one showing
+ * would shrink and another not, and their pictures be no more alike. Half of 1280, as a Mac's screen has two pixels here
+ * for each of the page's.
+ */
+const ALIKE = [640, 360] as const;
+
 test.beforeEach(async () => {
   test.setTimeout(240_000);
   ({ app } = await launchApp(
@@ -241,13 +248,23 @@ test('An animation is found in two presses, plays while it is pointed at, and is
 
   // Pointed at it plays, and the others stand.
   const all = () => Promise.all(TIMER_SHOWS.map((show) => drawn(win, picture(show))));
-  const before = await all();
+  // The mouse off the gallery, where the last size of the window may have put a picture under it; then all of them rest.
+  await look.getByRole('heading', { name: 'How the numbers move' }).hover();
+  await expect(look.locator('[data-playing="true"]')).toHaveCount(0);
+  let before: string[] = [];
+  await expect
+    .poll(async () => {
+      const [last, now] = [before, await all()];
+      before = now;
+      return now.join() === last.join();
+    })
+    .toBe(true);
   await look.getByTestId('timer-digits-liquid').hover();
   await expect(look.locator('[data-playing="true"]')).toHaveCount(1);
   const liquid = TIMER_SHOWS.indexOf('liquid');
   await expect.poll(async () => (await all())[liquid]).not.toBe(before[liquid]);
   const playing = await all();
-  expect(playing.filter((word, i) => i !== liquid && word !== before[i])).toEqual([]);
+  expect(TIMER_SHOWS.filter((_, i) => i !== liquid && playing[i] !== before[i])).toEqual([]);
 
   // Chosen by a press, then along with the keyboard.
   await look.getByTestId('timer-digits-liquid').click();
@@ -280,6 +297,7 @@ test('An animation is found in two presses, plays while it is pointed at, and is
 });
 
 test('Its end plays whole whatever the timer does at zero; Black-out covers it, Clear all takes it, a new slide comes through', async () => {
+  await hallSize(...ALIKE);
   const slides = await makeSlides(
     win,
     'Placeholder slides',
@@ -413,14 +431,20 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
   const table: string[] = [];
   const poor: string[] = [];
   for (const show of SHOWS) {
-    for (const atZero of ['stay', 'message'] as const) {
+    for (const said of ['stay', 'message', 'two-lines', 'three-lines'] as const) {
+      const atZero = said === 'stay' ? 'stay' : 'message';
       await holdClock(app, null);
       await dress({
         digits: show,
         over: 'wallpaper',
         label: 'Placeholder begins in',
         atZero,
-        zeroText: 'Placeholder message',
+        zeroText: {
+          stay: 'Placeholder message',
+          message: 'Placeholder message',
+          'two-lines': 'Placeholder words in two whole lines',
+          'three-lines': 'Placeholder words that are long enough for three whole lines',
+        }[said],
       });
       const zero = (await startAndShow()) + 120_000;
       // The words away, their calm there: what is behind each letter.
@@ -428,6 +452,7 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         content:
           '[data-testid="audience-timer-label"], [data-testid="audience-timer-message"] { color: transparent !important; text-shadow: none !important; }',
       });
+      const lines = { stay: 1, message: 1, 'two-lines': 2, 'three-lines': 3 }[said];
       for (const past of atZero === 'stay'
         ? [-74_000, -7600, -1600, 200, 700, 1200, 1700, 2400, 3200]
         : [500, 1200, 2400, 3200]) {
@@ -438,8 +463,9 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         const words = hall.getByTestId(atZero === 'stay' ? 'audience-timer-label' : 'audience-timer-message');
         const box = await words.locator('[data-calm] + span').evaluate((e) => {
           const r = e.getBoundingClientRect();
-          return { x: r.x, y: r.y, width: r.width, height: r.height };
+          return { x: r.x, y: r.y, width: r.width, height: r.height, lines: e.getClientRects().length };
         });
+        expect(box.lines, said).toBe(lines);
         let brightest = [0, 0, 0];
         let most = -1;
         for (let y = Math.ceil(box.y); y < box.y + box.height; y++)
@@ -452,7 +478,7 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         const behind = `#${brightest.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
         const { labelColor, color } = DEFAULT_TIMER_LOOK;
         const ratio = contrastRatio(atZero === 'stay' ? labelColor : color, behind);
-        const line = `${show}, ${atZero === 'stay' ? 'label' : 'message'}, ${String(past)} ms past zero: ${ratio.toFixed(1)} to 1 over ${behind}`;
+        const line = `${show}, ${said === 'stay' ? 'label' : said}, ${String(past)} ms past zero: ${ratio.toFixed(1)} to 1 over ${behind}`;
         table.push(line);
         // A message comes in over its first moments, as strong as its calm: it is read once it is there.
         if (ratio < WORDS_CONTRAST_AIM) poor.push(line);
@@ -461,7 +487,7 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         (e as HTMLElement).remove();
       });
       await at(zero + 1200);
-      await still(`words-${show}-${atZero}`);
+      await still(`words-${show}-${said}`);
     }
   }
   writeFileSync(keptAt('contrast.txt'), `${table.join('\n')}\n`);
@@ -494,12 +520,13 @@ test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 ov
     );
     // A flash is there and back: two swings. At most three a second, over the frame or any ninth of it, red the same.
     if (whole > 3 || light.worst > 6 || red.worst > 6) failures.push(table.at(-1) ?? show);
+    writeFileSync(keptAt('flashes.txt'), `${table.join('\n')}\n`);
   }
-  writeFileSync(keptAt('flashes.txt'), `${table.join('\n')}\n`);
   expect(failures).toEqual([]);
 });
 
 test('Its pictures are made before it goes up, never while a video plays, and nothing is drawn where nobody sees it', async () => {
+  await hallSize(...ALIKE);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-shows-'));
   const video = await makeTestVideo(hall, join(dir, 'Placeholder background.mp4'), {
     seconds: 12,
@@ -599,6 +626,39 @@ test('Its pictures are made before it goes up, never while a video plays, and no
     2000,
     'with reduced motion it changes with the time alone',
   );
+});
+
+test('On a slow page a show is drawn smaller, over the very same place, and never grows again', async () => {
+  await dress({ digits: 'sand', label: 'Placeholder begins in' });
+  await startAndShow();
+  await expect(stage()).toHaveCount(1);
+  await expect.poll(() => drawn(hall)).not.toBe('nothing');
+  const place = () =>
+    stage().evaluate((canvas) => {
+      const { x, y, width, height } = canvas.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+  const across = () => stage().evaluate((canvas) => (canvas as HTMLCanvasElement).width);
+  const before = await place();
+  expect(before).toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
+  // Something else holds every frame of the page up, for good: about fifteen a second.
+  await hall.evaluate(() => {
+    const g = globalThis as { a31Slow?: boolean };
+    g.a31Slow = true;
+    const hold = () => {
+      const from = performance.now();
+      while (performance.now() - from < 65);
+      if (g.a31Slow === true) requestAnimationFrame(hold);
+    };
+    requestAnimationFrame(hold);
+  });
+  await expect.poll(across, { timeout: 30_000 }).toBe(1280);
+  expect(await place()).toEqual(before);
+  expect(await drawn(hall)).not.toBe('nothing');
+  await hall.evaluate(() => {
+    (globalThis as { a31Slow?: boolean }).a31Slow = false;
+  });
+  await holdStill(async () => (await across()) === 1280, 2500, 'the page is quick again: it stays small');
 });
 
 test('Over a playing video the hall’s frames stay as smooth with the dearest two as with letters', async () => {

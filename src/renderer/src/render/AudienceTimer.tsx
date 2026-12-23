@@ -614,6 +614,8 @@ function ShowBlock({
               fontWeight: 800,
               lineHeight: 1.15,
               textAlign: 'center',
+              // Two lines or three of one length: no last word alone.
+              textWrap: 'balance',
               overflowWrap: 'anywhere',
               textShadow: '0 0.04em 0.2em rgba(0, 0, 0, 0.95)',
             }}
