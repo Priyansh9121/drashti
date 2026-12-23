@@ -37,7 +37,7 @@ import { SHAPE_KINDS, SHAPE_NAMES, TIMER_FORMATS, type TimerFormat } from '../..
 import { wordsContrast, WORDS_CONTRAST_AIM, WORDS_CONTRAST_MIN } from '../../../shared/contrast';
 import { LANG_NAMES } from '../../../shared/themes';
 import { boxLines } from '../../../shared/tracks';
-import { Button, IconButton } from '../ui/Button';
+import { IconButton } from '../ui/Button';
 import { SectionTitle } from '../ui/SectionTitle';
 import { cx } from '../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../ui/Field';
@@ -1267,24 +1267,5 @@ function TimerSection({ el, change }: { el: TimerElement; change: Change }) {
         )}
       </div>
     </Section>
-  );
-}
-
-/** For the editor's toolbar: a button that adds something. */
-export function AddButton({
-  icon,
-  label,
-  onClick,
-  testId,
-}: {
-  icon: Icon;
-  label: string;
-  onClick: () => void;
-  testId?: string;
-}) {
-  return (
-    <Button size="sm" icon={icon} onClick={onClick} data-testid={testId}>
-      {label}
-    </Button>
   );
 }
