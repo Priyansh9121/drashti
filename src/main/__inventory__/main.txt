@@ -594,4 +594,4 @@ colours.console.s01 = "Simple black" "Simple" dark look=[] vars=416:3911e38e5a31
 colours.console.s02 = "Simple white" "Simple" light look=[] vars=416:0b0ae094c30384c5
 colours.console.follow-dark = s76 dark look=["sweep"] vars=416:f6a01cd52a0e3348
 colours.console.follow-light = s79 light look=["sweep"] vars=416:d4564dac84227da8
-colours.console.own-sample = dark look=["sweep"] vars=416:1938838f6f173a14
+colours.console.own-sample = dark look=["sweep"] vars=416:9567663bfc5573d4
