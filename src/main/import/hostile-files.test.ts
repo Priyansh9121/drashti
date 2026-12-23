@@ -65,6 +65,8 @@ function world(options: { ffmpeg?: boolean } = {}) {
   const logged: string[] = [];
   return {
     stick,
+    /** Every slide's elements as they are kept. */
+    words: () => JSON.stringify(db.prepare('SELECT props FROM elements').all()),
     /** The lines for Drashti's log. */
     logged,
     put(name: string, bytes: string | Buffer): string {
@@ -331,13 +333,24 @@ describe('a file under another kind’s name', () => {
       // Words as Windows’ Notepad saves them as “Unicode”: whole words, though every other byte is nothing.
       w.put('notepad.txt', Buffer.from(`\uFEFF${SONG}`, 'utf16le')),
       w.put('no mark.txt', Buffer.from(SONG, 'utf16le')),
+      // Some old programs end a text file with a zero or a few: the song without them.
+      w.put('ended.txt', `${SONG}\0`),
+      w.put('ended by four.txt', `${SONG}\0\0\0\0`),
+      w.put('ended wide.txt', Buffer.from(`\uFEFF${SONG}\0`, 'utf16le')),
+      w.put('ended by five.txt', `${SONG}\0\0\0\0\0`),
     ]);
     expect(Object.fromEntries(items.map((i) => [i.name, i.outcome]))).toMatchObject({
       'picture.txt': 'failed',
       'filled.txt': 'failed',
       notepad: 'imported',
       'no mark': 'imported',
+      ended: 'imported',
+      'ended by four': 'imported',
+      'ended wide': 'imported',
+      'ended by five.txt': 'failed',
     });
+    expect(w.words()).toContain('Placeholder line');
+    expect(w.words()).not.toContain('u0000');
     expectPlain(items);
   });
 

@@ -30,6 +30,12 @@ function utf16Guess(bytes: Uint8Array): 'utf-16le' | 'utf-16be' | null {
  * Windows editors wrote), with a warning in the report.
  */
 export function decodeText(bytes: Uint8Array): DecodedText {
+  const decoded = decodeAll(bytes);
+  // Some old programs end a text file with a zero, or a few: no part of the words.
+  return { ...decoded, text: decoded.text.replace(/\0{1,4}$/u, '') };
+}
+
+function decodeAll(bytes: Uint8Array): DecodedText {
   const issues: ImportIssue[] = [];
   let encoding: TextEncodingName;
   let body = bytes;
