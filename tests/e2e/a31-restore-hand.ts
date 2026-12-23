@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { existsSync, mkdirSync, readdirSync, writeFileSync, writeSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readdirSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { LATEST_VERSION, openDatabase } from '../../src/main/db/database';
 import { PresentationRepo } from '../../src/main/db/presentations';
@@ -21,12 +21,14 @@ import { chance } from './seeded';
  * alpha.31, sudden death in the middle of a restore (a31-hard-kill-restore.strict.ts bundles and runs this, and kills
  * it): a start of Drashti as index.ts has it, with no window. It carries out what was asked for, opens the library, now
  * and then finds that the restored one is of no use and goes back, else works a little, asks for the next restore and
- * ends, as Drashti restarts then. A line says a thing is done only once the code that does it has returned.
- *   argv: the data folder, a folder for backups by hand, a seed, the round
+ * ends, as Drashti restarts then. A line says a thing is done only once the code that does it has returned; it goes to a
+ * file, as what a pipe still held when its end was killed is lost.
+ *   argv: the data folder, a folder for backups by hand, a seed, the round, the file for the lines
  */
-const [dir = '', backups = '', seed = '1', round = '0'] = process.argv.slice(2);
+const [dir = '', backups = '', seed = '1', round = '0', told = ''] = process.argv.slice(2);
+const lines = openSync(told, 'w');
 const say = (what: Record<string, unknown>) => {
-  writeSync(1, `${JSON.stringify(what)}\n`);
+  writeSync(lines, `${JSON.stringify(what)}\n`);
 };
 const random = chance(Number(seed) * 100_003 + Number(round));
 const until = (n: number) => Math.floor(random() * n);
