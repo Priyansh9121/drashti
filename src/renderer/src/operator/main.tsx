@@ -2,6 +2,8 @@ import '../ui/arrow-hover30.css';
 import { installCollapseGlide30 } from '../ui/collapse-glide30';
 import '../ui/collapse-glide30.css';
 import '../ui/hit-areas30';
+import { installFocus31 } from '../motion/focus31';
+import { installRubber31 } from '../motion/rubber31';
 import { installScrollEdges30 } from '../ui/scroll-edges30';
 import '../ui/scroll-edges30.css';
 import { startLiveHealth } from '../engine/start-live-health';
@@ -71,6 +73,13 @@ if (import.meta.hot) import.meta.hot.dispose(stopCollapseGlide30);
 const stopScrollEdges30 = installScrollEdges30(document);
 window.addEventListener('pagehide', stopScrollEdges30, { once: true });
 if (import.meta.hot) import.meta.hot.dispose(stopScrollEdges30);
+
+const stopRubber31 = installRubber31(document);
+const stopFocus31 = installFocus31(document);
+for (const stop of [stopRubber31, stopFocus31]) {
+  window.addEventListener('pagehide', stop, { once: true });
+  if (import.meta.hot) import.meta.hot.dispose(stop);
+}
 
 // Verified file repairs also reach the page's still cache while its thumbnails are unmounted.
 watchMediaReady();
