@@ -16,6 +16,9 @@ export function installHeldPress(target: Window): () => void {
   const mouse = (event: PointerEvent) => {
     mouseHeld = event.type === 'pointerdown';
   };
+  const away = () => {
+    mouseHeld = false;
+  };
   const letGo = (event: KeyboardEvent) => {
     const at = event.target as Partial<Element> | null;
     if (mouseHeld && event.key === ' ' && at?.closest?.('button')) event.preventDefault();
@@ -23,10 +26,13 @@ export function installHeldPress(target: Window): () => void {
   const mouses = ['pointerdown', 'pointerup', 'pointercancel'] as const;
   target.addEventListener('keydown', key, true);
   target.addEventListener('keyup', letGo, true);
+  // Let go over another app, should that ever not be told: it is held no more.
+  target.addEventListener('blur', away);
   for (const type of mouses) target.addEventListener(type, mouse, true);
   return () => {
     target.removeEventListener('keydown', key, true);
     target.removeEventListener('keyup', letGo, true);
+    target.removeEventListener('blur', away);
     for (const type of mouses) target.removeEventListener(type, mouse, true);
   };
 }

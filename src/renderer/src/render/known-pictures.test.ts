@@ -80,8 +80,9 @@ describe('what a screen knows of its pictures (alpha.31)', () => {
     let known = knownPictures(null, state(null));
     for (let n = 0; n < 4000; n++) {
       const [up, next, edited] = [`p${String(one(20))}`, `p${String(one(20))}`, `p${String(one(20))}`];
-      if (one(3) === 0) looks.set(edited, { ...PLAIN, brightness: n / 4000 });
-      else if (one(3) === 0) looks.delete(edited);
+      const hand = one(9);
+      if (hand < 3) looks.set(edited, { ...PLAIN, brightness: n / 4000 });
+      else if (hand < 5) looks.delete(edited);
       const pictures: Record<string, PictureLook> = {};
       for (const id of [up, next]) {
         const look = looks.get(id);

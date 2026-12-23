@@ -193,6 +193,18 @@ interface SeenFrame {
   words: string;
 }
 
+/** Frames told in a line: each stretch of the same, what was seen in it and for how long. */
+function told(frames: readonly SeenFrame[]): string {
+  const stretches: { is: string; from: number; to: number }[] = [];
+  for (const f of frames) {
+    const is = `${f.seen || 'black'}${f.waiting ? ' (a slide waits)' : ''}`;
+    const last = stretches.at(-1);
+    if (last?.is === is) last.to = f.t;
+    else stretches.push({ is, from: f.t, to: f.t });
+  }
+  return stretches.map((s) => `${s.is} ${String(Math.round(s.to - s.from))} ms`).join(', then ');
+}
+
 /** From when this runs in the hall's page: what could be seen in every frame it draws. */
 function seenWatcher(): void {
   const frames: { t: number; seen: string; waiting: boolean; cover: string; words: string }[] = [];
@@ -354,7 +366,7 @@ test('what the hall shows stays until a slide put up can draw its picture, never
   // The same under Black-out, to a slide whose picture is loaded and to one whose picture comes late.
   for (const [hid, comes] of [
     [5, 2],
-    [2, 7],
+    [2, 4],
   ] as const) {
     await send({ type: 'setBlackout', on: true });
     await expect.poll(async () => (await now())?.cover).toBe('blackout');
@@ -452,7 +464,8 @@ test('the hall and the stream never show black, nor what a cover hid, while a sl
         plain(`${String(60 + n * 8)},${String(200 - n * 8)},90`),
       ),
     );
-  const film = await makeTestVideo(win, join(dir, 'Placeholder film.webm'), { seconds: 4 });
+  // Long: it plays once in the playlist below, and is still up when both pages have been opened again.
+  const film = await makeTestVideo(win, join(dir, 'Placeholder film.webm'), { seconds: 60 });
   const [video = '', wall = '', boxed = '', ...ids] = await importAndGetIds(win, [film, ...files]);
   await win.evaluate(async (wall) => {
     const d = (globalThis as PageGlobals).drashti;
@@ -534,7 +547,7 @@ test('the hall and the stream never show black, nor what a cover hid, while a sl
         from[name as keyof typeof from],
       );
       const waited = all.filter((f) => f.waiting);
-      expect(waited.length, `${what}, ${name}: its picture came late`).toBeGreaterThan(5);
+      expect(waited.length, `${what}, ${name}: its picture came late: ${told(all)}`).toBeGreaterThan(5);
       got.push({ name: `${what}, ${name}`, all, waited });
     }
     return got;

@@ -4,6 +4,7 @@ import { CONSOLE_MOTION30 } from './console-motion30';
 import {
   asItWas31,
   clearFrames31,
+  endPour31,
   faceOf31,
   nearest31,
   openCard31,
@@ -564,6 +565,8 @@ describe('a press while a dialog opens', () => {
   };
   let stands: object = standing;
   let heard: Heard = new Map();
+  /** What the window itself is listened to for. */
+  let win = new Map<string, () => void>();
   let resized: () => void = () => undefined;
   beforeEach(() => {
     heard = new Map();
@@ -581,7 +584,12 @@ describe('a press while a dialog opens', () => {
       elementFromPoint: () => over.findLast((one) => one.style.pointerEvents === 'auto') ?? stands,
       querySelectorAll: () => over,
       body: { append: (one: (typeof over)[number]) => over.push(one) },
+      defaultView: {
+        addEventListener: (name: string, does: () => void) => win.set(name, does),
+        removeEventListener: (name: string, does: () => void) => win.get(name) === does && win.delete(name),
+      },
     });
+    win = new Map();
     for (const kind of ['HTMLSelectElement', 'HTMLInputElement', 'MouseEvent']) vi.stubGlobal(kind, vi.fn());
     vi.stubGlobal('window', {});
     vi.stubGlobal('getComputedStyle', () => ({
@@ -692,6 +700,47 @@ describe('a press while a dialog opens', () => {
   it.each([1, 2])('with button %i leaves nothing over the dialog, as no click comes of it', (button) => {
     heard.get('pointerdown')?.({ button });
     expect(over).toEqual([]);
+  });
+  it('whose end nothing heard leaves nothing over the dialog: the next move has no button down', () => {
+    heard.get('pointerdown')?.({ button: 0 });
+    // Still down, by a hand that is not quite still.
+    heard.get('pointermove')?.({ buttons: 1 });
+    expect(over).toHaveLength(1);
+    heard.get('pointermove')?.({ buttons: 0 });
+    expect(over).toEqual([]);
+  });
+  it('is still caught as another window comes to the front, and nothing is left over the dialog as this one is back', () => {
+    heard.get('pointerdown')?.({ button: 0 });
+    win.get('blur')?.();
+    // It may be let go over this window yet: it counts.
+    expect(over).toHaveLength(1);
+    win.get('focus')?.();
+    expect(over).toEqual([]);
+    expect(win.size).toBe(0);
+  });
+  it('counts where this window was only then brought to the front by it', () => {
+    heard.get('pointerdown')?.({ button: 0 });
+    win.get('focus')?.();
+    heard.get('click')?.({});
+    expect(standing.dispatchEvent).toHaveBeenCalledOnce();
+    expect(win.size).toBe(0);
+  });
+  it('finds nothing left where a dialog was closed while it opened', () => {
+    const panel: { style: { pointerEvents?: string } } = part();
+    expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
+    expect(over).toHaveLength(2);
+    endPour31(panel as unknown as HTMLElement);
+    expect(over).toHaveLength(1);
+    expect(panel.style.pointerEvents).not.toBe('none');
+    // Once it is there, or never moved at all, there is nothing to end.
+    endPour31(panel as unknown as HTMLElement);
+    expect(over).toHaveLength(1);
+  });
+  it('has the keys that were held with it: with Shift or Cmd it chooses more than one', () => {
+    const keys = { shiftKey: true, metaKey: true, ctrlKey: false, altKey: true };
+    heard.get('pointerdown')?.({ button: 0 });
+    heard.get('click')?.({ clientX: 420, clientY: 230, detail: 1, ...keys });
+    expect(MouseEvent).toHaveBeenCalledExactlyOnceWith('click', expect.objectContaining(keys));
   });
   it('that asks for a menu with Control, on a Mac, leaves nothing over it either', () => {
     heard.get('pointerdown')?.({ button: 0 });

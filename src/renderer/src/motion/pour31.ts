@@ -237,6 +237,20 @@ function catchPresses31(node: HTMLElement, end: () => void, grew: () => void): (
   grows.observe(node);
   let held = false;
   let meant: Element | null = null;
+  const win = doc.defaultView;
+  /**
+   * Another window came to the front with the button down. Its end may still be heard here, and then it counts; if not,
+   * nothing is left lying over the panel once this window is back.
+   */
+  const away = () => {
+    if (held) win?.addEventListener('focus', drop);
+  };
+  const drop = () => {
+    cover.remove();
+    win?.removeEventListener('blur', away);
+    win?.removeEventListener('focus', drop);
+  };
+  win?.addEventListener('blur', away);
   const under = (event: MouseEvent) => {
     // Under every cover: a tool closed again while it opened leaves its own there for a moment.
     const covers = doc.querySelectorAll<HTMLElement>("[data-answer-layer31='catch']");
@@ -271,16 +285,15 @@ function catchPresses31(node: HTMLElement, end: () => void, grew: () => void): (
   });
   const over = (event: PointerEvent) => {
     if (held) {
-      if (!slides(meant)) return;
-      // Let go where nothing heard it (another window came to the front): the level stays where the hand left it.
-      if (event.buttons === 0) cover.remove();
-      else slideTo31(meant, event.clientX);
+      // Let go where nothing heard it: a level stays where the hand left it, and nothing lies here any longer.
+      if (event.buttons === 0) drop();
+      else if (slides(meant)) slideTo31(meant, event.clientX);
     } else if (drags(event)) end();
   };
   // Both: a hand that rests where the panel opens never moves onto it.
   for (const comes of ['pointerenter', 'pointermove'] as const) cover.addEventListener(comes, over);
   cover.addEventListener('lostpointercapture', () => {
-    cover.remove();
+    drop();
     if (!slides(meant)) return;
     meant.focus({ preventScroll: true });
     meant.dispatchEvent(new Event('change', { bubbles: true }));
@@ -289,25 +302,37 @@ function catchPresses31(node: HTMLElement, end: () => void, grew: () => void): (
   cover.addEventListener('mousedown', (event) => event.preventDefault());
   cover.addEventListener('click', (event) => {
     const now = under(event);
-    cover.remove();
+    drop();
     if (!meant || !now || !(now === meant || now.contains(meant) || meant.contains(now))) return;
-    const { clientX, clientY, detail } = event;
+    // The keys held with it too: with Shift or Cmd a row is chosen beside the others.
+    const { clientX, clientY, detail, shiftKey, metaKey, ctrlKey, altKey } = event;
+    const keys = { shiftKey, metaKey, ctrlKey, altKey };
     now
       .closest<HTMLElement>('input, textarea, select, button, a[href], [tabindex]')
       ?.focus({ preventScroll: true });
     // It answers to the press itself, and not to its click.
     if (now instanceof HTMLSelectElement && !now.disabled) now.showPicker();
     now.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX, clientY, detail }),
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+        clientX,
+        clientY,
+        detail,
+        ...keys,
+      }),
     );
   });
   for (const gone of ['contextmenu', 'pointercancel', 'pointerleave'])
-    cover.addEventListener(gone, () => held && cover.remove());
+    cover.addEventListener(gone, () => {
+      if (held) drop();
+    });
   doc.body.append(cover);
   return () => {
     grows.disconnect();
     node.style.pointerEvents = took;
-    if (!held) cover.remove();
+    if (!held) drop();
   };
 }
 
@@ -334,6 +359,8 @@ export interface PourOptions31 {
 }
 /** It is coming out of what was pressed just now, or being uncovered: it needs no other movement. */
 export const pours31 = (node: HTMLElement): boolean => pouring.has(node);
+/** It is taken away, though it may be opening yet: nothing of that is left lying where it stood. */
+export const endPour31 = (node: HTMLElement): void => pouring.get(node)?.();
 /** What the last press opened grows out of it. False: it is not to move now, and stands there. */
 export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolean {
   if (pouring.has(node)) return true;

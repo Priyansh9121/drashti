@@ -276,6 +276,14 @@
    Only while there is one, so LIVE keeps no more room than it has at rest. */
 .arrangement-live [data-testid='live-lower-rows']:has(> :not(:empty)) {
   padding-bottom: 10px;
+  /* With a video input's row over it, LIVE and the open tool's least (live-tool-split.ts) need 756 px of window. In a
+     shorter one the row stands whole first: it is 6 px less tall (styles/buttons31.css), and the room under it goes,
+     to none at 740 px. */
+  @media (width >= 1200px) and (700px <= height < 756px) {
+    [data-live-give='row'] ~ & {
+      padding-bottom: clamp(0px, 100vh - 740px, 10px);
+    }
+  }
 }
 /* LIVE's lower rows at a squeeze (the lead's split and B, 16 Dec: live-tool-split.ts, use-live-tool-split.ts, which set
    each one's share as its max-height and mark the live slot): the playing bar's room over Go and Cancel and the rows after
