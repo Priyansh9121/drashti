@@ -273,11 +273,18 @@ function PipDialogBody() {
   return (
     <Dialog
       title="Picture in Picture"
-      subtitle="Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Nothing goes up until you press Show in the box."
+      subtitle="Something small in a corner of the hall’s screens: a camera, a picture, or the slides."
       onClose={closePipDialog}
       closeLabel="Close Picture in Picture"
       size="lg"
       testId="pip-dialog"
+      note={
+        practising
+          ? null
+          : source === null
+            ? 'Choose what goes in the box first.'
+            : same && 'This is in the box now.'
+      }
       footer={
         <>
           {/* Take off where every dialog's buttons are (the owner's review, 8 Dec 2026, item 4), only while a box is

@@ -17,6 +17,7 @@ import { TabPanel, Tabs } from '../ui/Tabs';
 import { plural } from '../ui/text';
 import type { TrackChoice, TrackWords, WordsMode } from './words-store';
 import { cellText, closeWords, hasChanges, saveWords, trackEdits, typeLine, useWords } from './words-store';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /** How many groups and slides the words make, as the operator types. */
 function Count({ text }: { text: string }) {
@@ -274,10 +275,8 @@ export function WordsEditor({ platform }: { platform: string }) {
               useWords.setState({ shown: next });
             }}
           />
-          <p className="text-xs text-muted">
-            Each slide’s lines in each language. Changing a line changes it on the slide; a slide with nothing
-            in a language shows it as missing, and typing there adds it. Slides stay as they are: add or
-            remove slides in All words.
+          <p className="max-w-[66ch] text-sm text-muted">
+            Type under a slide to change or add its words. To add or remove a slide, use All words.
           </p>
           <div className="min-h-[45vh] flex-1 overflow-y-auto pr-1" onKeyDown={onKeyDown}>
             <TabPanel group="words-lang" id={shown}>
@@ -293,12 +292,18 @@ export function WordsEditor({ platform }: { platform: string }) {
               plain text yet: saving them would garble them. They are shown here as they are stored.
             </Notice>
           ) : (
-            <p className="text-xs text-muted">
-              A line in square brackets, such as [Verse 1] or [Chorus], starts a group; a blank line starts a
-              new slide. A header again with nothing under it repeats that group. Slides that are still there
-              keep their look, backgrounds and cues; slides without words, and hidden slides, are kept as they
-              are.
-            </p>
+            <div className="space-y-1">
+              <p className="text-sm text-muted">
+                A blank line starts a new slide. A name in square brackets, such as [Verse 1], starts a group.
+              </p>
+              <MoreAbout label="More about groups and slides">
+                <p>A group’s name again, with nothing under it, repeats that group.</p>
+                <p>
+                  Slides that are still there keep their look, backgrounds and cues. Slides without words, and
+                  hidden slides, stay as they are.
+                </p>
+              </MoreAbout>
+            </div>
           )}
           <Textarea
             aria-label="Words"

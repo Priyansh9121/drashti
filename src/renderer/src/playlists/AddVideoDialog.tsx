@@ -185,6 +185,7 @@ export function AddVideoDialog({ playlistId, onClose }: { playlistId: string; on
       size="md"
       onClose={onClose}
       testId="add-video-dialog"
+      note={chosen.length === 0 && 'Choose a video first.'}
       bodyClassName="flex min-h-0 flex-col gap-3"
       footer={
         <>

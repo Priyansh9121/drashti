@@ -852,6 +852,7 @@ function AddSoundsDialog({ playlistId }: { playlistId: string | null }) {
       onClose={close}
       closeLabel="Close add sounds"
       testId="music-add-dialog"
+      note={sounds.length > 0 && ticked.length === 0 && 'Tick the sounds to add.'}
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
@@ -865,14 +866,14 @@ function AddSoundsDialog({ playlistId }: { playlistId: string | null }) {
               });
             }}
           >
-            Add {ticked.length > 0 ? String(ticked.length) : ''}
+            {ticked.length > 0 ? `Add ${plural(ticked.length, 'sound')}` : 'Add sounds'}
           </Button>
         </>
       }
     >
       {sounds.length === 0 ? (
         <p className="text-sm text-muted">
-          The library has no sounds yet: import some (MP3, M4A, WAV) by dragging them onto the library.
+          Media has no sounds yet. Drag MP3, M4A or WAV files onto the library.
         </p>
       ) : (
         <ul className="max-h-96 space-y-1 overflow-y-auto" aria-label="Sounds in the library">

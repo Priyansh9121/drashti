@@ -555,8 +555,7 @@ export function BackgroundTab() {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted">
-        Calm ones first, then livelier ones. Each moves while the lower third is up, in the band’s colour, the
-        second colour (Style) and white.
+        Calm ones first, then livelier ones. Each moves while the lower third is up.
       </p>
       <Choices
         label="Moving behind the words"
@@ -600,7 +599,7 @@ export function TimingTab() {
       {seconds !== undefined && (
         <Field
           label="Seconds"
-          hint={`It goes by itself, playing its out, this long after it went up: ${String(LOWER_THIRD_SECONDS.min)} to ${String(LOWER_THIRD_SECONDS.max)} seconds.`}
+          hint={`It goes by itself after this long: ${String(LOWER_THIRD_SECONDS.min)} to ${String(LOWER_THIRD_SECONDS.max)} seconds.`}
         >
           <NumberInput
             min={LOWER_THIRD_SECONDS.min}

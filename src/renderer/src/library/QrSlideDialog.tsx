@@ -151,10 +151,11 @@ function QrSlideForm() {
   return (
     <Dialog
       title="QR code"
-      subtitle="A large code of a link or words: a slide, or a picture to save"
+      subtitle="A code phones can scan, as a slide or as a picture to save."
       onClose={close}
       testId="qr-dialog"
       size="md"
+      note={words === '' && 'Type a link or words first.'}
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
@@ -171,7 +172,7 @@ function QrSlideForm() {
         <div className="flex min-w-0 flex-col gap-3">
           <Field
             label="Link or words"
-            hint={`A web link, or words up to ${String(MAX)} letters. The code is made on this computer: no internet is needed.`}
+            hint={`A web link, or up to ${String(MAX)} letters. It needs no internet.`}
             error={
               words.length > MAX ? `That is ${String(words.length)} letters: ${String(MAX)} at most.` : null
             }

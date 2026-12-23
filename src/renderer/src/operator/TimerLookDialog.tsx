@@ -425,7 +425,6 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
   return (
     <Dialog
       title={`How it looks for the audience: ${timer.name}`}
-      subtitle="How this timer shows on the hall’s screens when it is up for the audience."
       size="full"
       onClose={onClose}
       closeLabel="Close the timer’s look"
@@ -446,13 +445,11 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
           <Preview timer={timer} look={look} ends={ends} />
           {/* An animation full screen is dark behind its numbers: no blue is seen. */}
           {!(animated && look.place === 'full') && (
-            <p className="text-xs text-faint">
-              The blue stands for what is up on the screens; over the wallpaper, the wallpaper shows instead.
-            </p>
+            <p className="text-xs text-faint">Blue stands for what is on the screens.</p>
           )}
         </div>
         <div className="min-h-0 flex-1 space-y-3 md:overflow-y-auto md:overscroll-contain md:px-5 md:pb-4">
-          <Field label="Label above it" hint="Placeholder words only, for example “Activity ends in”.">
+          <Field label="Label above it" hint="For example, “Sabha starts in”.">
             <TextInput
               aria-label="Label above it"
               value={look.label}
