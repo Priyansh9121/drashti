@@ -26,8 +26,9 @@ const PAUSE_MS = 60;
 
 const busy = (): boolean => hidden() || !showStands(document, sinceChange(engineNow()));
 
-/** Each draws its next frame, and says whether it has more. */
-const jobs = new Set<() => boolean>();
+/** Each draws its next frame, and says whether it has more; `later`: its page has no width, and it waits for one. */
+type Left = 'more' | 'none' | 'later';
+const jobs = new Set<() => Left>();
 let asked = false;
 function ask(ms: number): void {
   asked = true;
@@ -45,8 +46,11 @@ function turn(): void {
     ask(BUSY_MS);
     return;
   }
-  if (!job()) jobs.delete(job);
-  ask(PAUSE_MS);
+  const left = job();
+  if (left !== 'more') jobs.delete(job);
+  // The others go first meanwhile.
+  if (left === 'later') jobs.add(job);
+  ask(left === 'later' ? BUSY_MS : PAUSE_MS);
 }
 
 export function ShowsAhead({
@@ -105,15 +109,16 @@ export function ShowsAhead({
       if (sheet) sheet.canvas.width = sheet.canvas.height = 0;
       sheet = null;
     };
-    const job = (): boolean => {
+    const job = (): Left => {
       const timer = now.current.timers.find((t) => t.id === ids[0]);
       const look = timer && lookOf(timer);
       const show = look ? showOf(look) : null;
-      const seen = (ref.current?.getBoundingClientRect().width ?? 0) * window.devicePixelRatio;
-      if (!timer || !look || show === null || seen <= 0) {
+      if (!timer || !look || show === null) {
         over();
-        return false;
+        return 'none';
       }
+      const seen = (ref.current?.getBoundingClientRect().width ?? 0) * window.devicePixelRatio;
+      if (seen <= 0) return 'later';
       if (frames === null) {
         const { width, height } = showSize(look, { width: canvas.width, height: canvas.height });
         const { w, h } = canvasSize((seen * width) / canvas.width, width, height, drawsWithoutChip());
@@ -122,9 +127,9 @@ export function ShowsAhead({
         void showReady(show, frames[0]?.font ?? '').then(() => {
           ready = true;
         });
-        return true;
+        return 'more';
       }
-      if (!ready) return true;
+      if (!ready) return 'more';
       const frame = frames.shift();
       sheet ??= document.createElement('canvas').getContext('2d');
       if (frame && sheet) {
@@ -142,12 +147,12 @@ export function ShowsAhead({
           () => undefined,
         );
       }
-      if (frames.length > 0) return true;
+      if (frames.length > 0) return 'more';
       frames = null;
       ids.shift();
-      if (ids.length > 0) return true;
+      if (ids.length > 0) return 'more';
       over();
-      return false;
+      return 'none';
     };
     if (ids.length > 0) jobs.add(job);
     if (!asked) ask(PAUSE_MS);

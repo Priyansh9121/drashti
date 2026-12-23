@@ -362,7 +362,11 @@ export class SoundRecording {
     const session = this.session;
     if (!session || session.finishing) return;
     const now = this.now(session);
-    const before = session.begun ? 0 : session.startedAt - startAt;
+    // Only the first batch is measured against the start. One that ended a second and more before it was told by another
+    // time: the clock was set on as Record was pressed, and the sound's page has not heard of it yet.
+    const ahead = session.startedAt - startAt;
+    const told = ahead <= 1000 + (samples.length * 1000) / SPEECH_RATE;
+    const before = session.begun || !told ? 0 : ahead;
     const offset = Math.max(0, Math.ceil((before * SPEECH_RATE) / 1000));
     if (offset >= samples.length) return;
     session.begun = true;

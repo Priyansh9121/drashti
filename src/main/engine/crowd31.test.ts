@@ -426,8 +426,58 @@ describe('a start after a crash', () => {
     s.source.set('p', slides(now));
     const engine = new ShowEngine(s.source, new RecordingTransport(), () => 90_000, s.playlists);
     const put = engine.restore(saved);
-    return { put, hall: engine.current.layers.slide?.slide.id ?? null, next: engine.current.next };
+    /** What each press puts in the hall, one after another, from that start. */
+    const then = (...presses: ('next' | 'nextItem' | 'previousItem' | 'back')[]) =>
+      presses.map((type) => {
+        engine.dispatch({ type });
+        const { slide, background } = engine.current.layers;
+        return slide?.slide.id ?? (background?.kind === 'media' ? background.mediaId : null);
+      });
+    return { put, then, hall: engine.current.layers.slide?.slide.id ?? null, next: engine.current.next };
   };
+
+  it('whose slide does not come back: nothing goes up by itself, and Next, Back and Next item go on from where it was', () => {
+    const at =
+      (index: number, before: string, after = before) =>
+      () => {
+        const s = show();
+        s.press(PRESS_ROW(index));
+        if (before !== 'ABCDE') s.edit(before);
+        return again(s, after);
+      };
+    // Deleted while it was up; imported again; and only while Drashti was stopped.
+    for (const [start, next, back] of [
+      [at(1, 'ACDE'), 'C', 'A'],
+      [at(1, 'VWXYZ'), 'W', 'V'],
+      [at(1, 'ABCDE', 'ACDE'), 'C', 'A'],
+      [at(4, 'ABCD'), 'm-i-pic', 'D'],
+      // Fewer slides now: its place is the last one's.
+      [at(4, 'VW'), 'W', 'V'],
+    ] as const) {
+      const one = start();
+      expect(one).toMatchObject({ put: { slide: false }, hall: null });
+      const up =
+        one.next?.kind === 'slide' ? one.next.slide.id : one.next?.kind === 'media' && one.next.mediaId;
+      expect(up, 'Up next').toBe(next);
+      expect(one.then('next')).toEqual([next]);
+      expect(start().then('back')).toEqual([back]);
+      expect(start().then('nextItem', 'nextItem')).toEqual(['m-i-pic', 'X']);
+    }
+  });
+
+  it('whose presentation is gone from the library: Next goes on to the playlist’s next row', () => {
+    const s = show();
+    s.press(PRESS_ROW(1));
+    const saved = savedFrom(s.engine.current, 'run');
+    const source = new MemorySlideSource();
+    source.set('q', slides('XYZ'));
+    const [, ...rest] = [deck('i-p', 'p'), picture('i-pic'), deck('i-q', 'q')];
+    s.playlists.set('pl', [{ id: 'i-p', kind: 'skip', why: 'It is no longer in the library' }, ...rest]);
+    const engine = new ShowEngine(source, new RecordingTransport(), () => 90_000, s.playlists);
+    expect(engine.restore(saved).slide).toBe(false);
+    engine.dispatch({ type: 'next' });
+    expect(engine.current.layers.background).toMatchObject({ mediaId: 'm-i-pic' });
+  });
 
   it('with a slide up that was deleted: never the one after it by itself, but that it is gone', () => {
     const s = show();

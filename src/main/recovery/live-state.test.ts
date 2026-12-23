@@ -143,7 +143,7 @@ describe('restart recovery', () => {
     // Deleted by another helper while it was up (alpha.31): the start is told, and never takes its number for it.
     const gone = live();
     await saved(writer, { ...gone, live: { ...gone.live, goneAt: 2 } });
-    expect(toRestore(files)?.slide).toMatchObject({ slideId: 's', gone: true });
+    expect(toRestore(files)?.slide).toMatchObject({ slideId: 's', goneAt: 2 });
     // A file saved before has none: the slide comes back from the restart, as it did.
     const was = savedFrom(live(), 'crashed-run', new Date('2026-10-23T10:00:00.000Z'));
     writeFileSync(
@@ -1031,7 +1031,7 @@ describe('restart recovery', () => {
     expect(id.length).toBeGreaterThan(450);
     expect(startupRecovery(files)).toMatchObject({ cleanQuit: false, putBack: { slide: { slideId: id } } });
     const raw = JSON.parse(readFileSync(files.state, 'utf8')) as { slide: Record<string, unknown> };
-    for (const bad of [{ slideId: 7 }, { slideId: '' }, { slideId: 'x'.repeat(9000) }, { gone: 'yes' }]) {
+    for (const bad of [{ slideId: 7 }, { slideId: '' }, { slideId: 'x'.repeat(9000) }, { goneAt: 'yes' }]) {
       writeFileSync(files.state, JSON.stringify({ ...raw, slide: { ...raw.slide, ...bad } }));
       expect(startupRecovery(files)).toMatchObject({
         cleanQuit: false,

@@ -337,6 +337,15 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
     expect(wave.readUInt32LE(4)).toBe(36 + 2 * SPEECH_RATE * 2);
   });
 
+  /** Until so many batches are on the disk (or it is plain that they never come): it never falls behind in a test. */
+  const onDisk = async (batches: number) => {
+    const written = async () => {
+      const [file] = await readdir(dir);
+      return file ? (await stat(join(dir, file))).size : 0;
+    };
+    for (let i = 0; i < 500 && (await written()) < 44 + batches * TONE.byteLength; i++)
+      await new Promise((next) => setImmediate(next));
+  };
   /** Ten batches a second for `ms`, each second on the disk before the next. */
   let sent = 0;
   const speak = async (rec: SoundRecording, ms: number) => {
@@ -345,12 +354,7 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
         for (let i = 0; i < 10; i++) heard(rec);
       });
       sent += 10;
-      const written = async () => {
-        const [file] = await readdir(dir);
-        return file ? (await stat(join(dir, file))).size : 0;
-      };
-      for (let i = 0; i < 500 && (await written()) < 44 + sent * TONE.byteLength; i++)
-        await new Promise((next) => setImmediate(next));
+      await onDisk(sent);
     }
   };
   const HOUR = 3_600_000;
@@ -387,5 +391,36 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
     await speak(rec, 40_000);
     expect(rec.view(dir)).toMatchObject({ state: 'recording', warning: null });
     expect(notice).not.toHaveBeenCalled();
+  });
+
+  for (const by of [2000, 40_000, HOUR])
+    it(`keeps the first words when the clock is set on ${String(by / 1000)} s as Record is pressed, though the sound's page tells the new time only 3 s later (alpha.31)`, async () => {
+      const { rec, notice } = setup();
+      set = by;
+      for (let i = 0; i < 45; i++) {
+        clock += 100;
+        const page = clock + (i < 30 ? 0 : by);
+        rec.chunk(TONE, page, page - 100);
+        if (i % 10 !== 9) continue;
+        await vi.advanceTimersByTimeAsync(1000);
+        await onDisk(i + 1);
+      }
+      expect(rec.view(dir)).toMatchObject({ warning: null, message: null });
+      await rec.stop();
+      expect(notice).not.toHaveBeenCalled();
+      const [file] = await readdir(dir);
+      expect((await readFile(join(dir, file ?? ''))).readUInt32LE(40)).toBe(45 * TONE.byteLength);
+    });
+
+  it('leaves out what was said before Record was pressed, to the millisecond', async () => {
+    const { rec } = setup();
+    clock += 40;
+    heard(rec);
+    clock += 100;
+    heard(rec);
+    await rec.stop();
+    const [file] = await readdir(dir);
+    // 60 of the first batch's 100 ms came before.
+    expect((await readFile(join(dir, file ?? ''))).readUInt32LE(40)).toBe(1.4 * TONE.byteLength);
   });
 });
