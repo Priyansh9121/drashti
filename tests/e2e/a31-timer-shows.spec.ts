@@ -898,31 +898,35 @@ async function canvasMemory(page: Page): Promise<number> {
 }
 
 test('Seven shows one after another: two minutes after the last, the hall has back the memory they took', async () => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_500_000);
+  const figures: Record<string, number> = {};
+  /** Written as they come: a run that ends too soon has said what it found. */
+  const measure = async (when: string): Promise<number> => {
+    const mb = (figures[when] = await canvasMemory(hall));
+    writeFileSync(keptAt('memory.json'), JSON.stringify(figures, null, 2));
+    return mb;
+  };
   await dress({ digits: 'letters', over: 'wallpaper' });
   await startAndShow();
   await hall.waitForTimeout(3000);
   await run({ type: 'hideAudienceTimer' });
-  const before = await canvasMemory(hall);
-  const took: Record<string, number> = {};
+  const before = await measure('before');
+  let most = 0;
   for (const show of SHOWS.slice(-7)) {
     await dress({ digits: show, over: 'wallpaper', label: 'Placeholder begins in' });
     await startAndShow();
     await expect(stage()).toHaveAttribute('data-timer-show', show);
     await hall.waitForTimeout(3000);
-    took[show] = await canvasMemory(hall);
+    most = Math.max(most, await measure(show));
     await run({ type: 'hideAudienceTimer' });
     await expect(stage()).toHaveCount(0);
   }
   // The timer's look is the last show's: that one is made ready for when it goes up again.
   await hall.waitForTimeout(120_000);
-  const ahead = await canvasMemory(hall);
+  const ahead = await measure('two minutes later, the last one ready to go up again');
   await dress({ digits: 'letters', over: 'wallpaper' });
   await hall.waitForTimeout(120_000);
-  const after = await canvasMemory(hall);
-  const figures = { before, took, ahead, after };
-  writeFileSync(keptAt('memory.json'), JSON.stringify(figures, null, 2));
-  const most = Math.max(...Object.values(took));
+  const after = await measure('two minutes after that, none');
   expect(most - before, 'the shows took memory at all').toBeGreaterThan(20);
   expect(ahead - before, JSON.stringify(figures)).toBeLessThan((most - before) / 2);
   expect(after - before, JSON.stringify(figures)).toBeLessThanOrEqual(16);

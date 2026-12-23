@@ -511,6 +511,38 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
     expect(wrong).toEqual([]);
   });
 
+  // Drawn by paint.ts a show that fails is the time alone, and every page draws on: only here is it a failure.
+  it('is drawn as a page draws it, its rendered pictures with it, and nothing it fails at is passed over', async () => {
+    // What it was drawn from is let go a minute later (let-go.ts): no page is there any more.
+    vi.useFakeTimers();
+    vi.resetModules();
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal(
+      'Image',
+      class {
+        src = '';
+        decode = () => Promise.resolve();
+      },
+    );
+    vi.stubGlobal('createImageBitmap', () =>
+      Promise.resolve({ width: 512, height: 512, getContext: () => null, close: () => undefined }),
+    );
+    const { SHOWS } = await import('./shows');
+    const own = vi.spyOn(SHOWS, name);
+    const { drawShow } = await import('./paint');
+    const { loadArt } = await import('./art');
+    await loadArt(name);
+    for (const moment of MOMENTS) {
+      drawShow(fakeCanvas(1920, 1080).context, name, frameOf(moment, 1920, 1080));
+      drawShow(fakeCanvas(499, 281).context, name, standing(frameOf(moment, 499, 281)));
+    }
+    expect(said.mock.calls.map((call) => call.map(String).join(' '))).toEqual([]);
+    // By its own drawing each time, not as the time alone while its pictures are waited for.
+    expect(own).toHaveBeenCalledTimes(2 * MOMENTS.length);
+    said.mockRestore();
+    vi.useRealTimers();
+  });
+
   it('never shows a part of the time before as one digit goes: the noughts of 10:00 not without its 1', async () => {
     const show = (await justOpened())[name];
     const wrong: string[] = [];
