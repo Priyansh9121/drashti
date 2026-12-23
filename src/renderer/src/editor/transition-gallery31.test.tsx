@@ -105,8 +105,10 @@ describe('the gallery of slide changes (alpha.31)', () => {
     expect(transitionNote31('curved-reveal')).toBe(
       'The next slide comes up from below behind a curve, its picture too. With reduced motion, or on a slow computer, it is a Fade.',
     );
-    expect(transitionNote31('words')).toMatch(/^For titles and announcements/u);
-    expect(resolveTransitionKind('words', { movement: 'calm', kirtan: true })).toBe('dissolve');
+    expect(transitionNote31('words')).toBe(
+      'For titles and announcements: a kirtan’s slides play it as Line cascade.',
+    );
+    expect(resolveTransitionKind('words', { movement: 'calm', kirtan: true })).toBe('line-cascade');
     for (const kind of ['none', 'cut', 'deck', 'dissolve']) expect(transitionNote31(kind)).toBeNull();
     const html = draw('whirlwind');
     expect(html).toContain(`aria-description="${whirlwind}"`);
