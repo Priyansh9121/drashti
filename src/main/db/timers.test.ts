@@ -48,6 +48,28 @@ describe('timers in the library', () => {
     expect(repo.list()).toHaveLength(1);
   });
 
+  it('reads no length that never ends, whatever a restored library holds', () => {
+    const db = openDatabase(':memory:');
+    const repo = new TimerRepo(db);
+    const id = repo.create({
+      name: 'Placeholder countdown',
+      kind: 'countdown',
+      durationMs: 300_000,
+      targetTime: null,
+      allowsOverrun: false,
+    });
+    const day = 24 * 3_600_000;
+    for (const [kept, read] of [
+      ['9e999', 0],
+      ["'long'", 0],
+      ['1e15', day],
+      ['300000', 300_000],
+    ] as const) {
+      db.prepare(`UPDATE timers SET duration_ms = ${kept} WHERE id = ?`).run(id);
+      expect(repo.list()[0]?.durationMs, kept).toBe(read);
+    }
+  });
+
   it('keeps each timer’s look for the audience (Session 55), through an edit that leaves it out, and not after', () => {
     const repo = new TimerRepo(openDatabase(':memory:'));
     const look = { ...DEFAULT_TIMER_LOOK, place: 'top-right' as const, label: 'Placeholder ends in' };
