@@ -52,6 +52,10 @@ interface Crowd {
   looks: { rev: number; look: Look }[];
   /** When each key or click of the burst was made, by the computer's clock. */
   presses: number[];
+  /** Whether a button took the mouse's press: a greyed one takes none. */
+  clicked: boolean;
+  /** Whether Oops had something to put back, at the burst's beginning and after each change since. */
+  canOops: boolean[];
   look: () => Look;
 }
 type CrowdGlobals = PageGlobals & { crowd: Crowd };
@@ -67,6 +71,8 @@ async function listen(win: Page): Promise<void> {
       state: structuredClone(first.state),
       looks: [],
       presses: [],
+      clicked: false,
+      canOops: [],
       look: () => {
         const { layers, live, blackout, wallpaper, next } = crowd.state;
         return {
@@ -91,6 +97,7 @@ async function listen(win: Page): Promise<void> {
         }
       crowd.rev = message.rev;
       crowd.looks.push({ rev: message.rev, look: crowd.look() });
+      crowd.canOops.push(crowd.state.canOops === true);
     });
     const pressed = (event: Event) => {
       if (event instanceof KeyboardEvent && ['Shift', 'Meta', 'Control', 'Alt'].includes(event.key)) return;
@@ -98,6 +105,15 @@ async function listen(win: Page): Promise<void> {
     };
     addEventListener('keydown', pressed, true);
     addEventListener('pointerdown', pressed, true);
+    addEventListener(
+      'click',
+      ({ target, detail }) => {
+        const button = target instanceof Element ? target.closest('button') : null;
+        // The second press of a double-click is not for Put it back, which had just taken Clear all's place.
+        crowd.clicked = button !== null && !(detail > 1 && button.matches('[data-testid$="put-back"]'));
+      },
+      true,
+    );
   });
 }
 
@@ -329,6 +345,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
     const story: string[] = [];
     let presses = 0;
     let refused = 0;
+    let idle = 0;
     for (let burst = 1; burst <= BURSTS; burst++) {
       // Now and then the second computer's operator puts up a slide elsewhere, so no night ends at the last page.
       if (chance() < 0.2 || model.step(1) === null) {
@@ -351,6 +368,8 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
         const { crowd } = globalThis as CrowdGlobals;
         crowd.looks = [];
         crowd.presses = [];
+        crowd.clicked = false;
+        crowd.canOops = [crowd.state.canOops === true];
         return { rev: crowd.rev, session: crowd.session, look: crowd.look() };
       });
       expect(before.look, `burst ${String(burst)} begins where the last ended`).toEqual(lookOf(model));
@@ -413,6 +432,11 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       const said = `seed ${String(SEED)}, moment ${String(burst)}: ${burstOf.map((p) => `${p.who} ${p.what}`).join(' + ')}`;
       const answers = await Promise.all(burstOf.map((p) => p.does()));
       const own = burstOf.filter((p) => ['keyboard', 'mouse', 'clicker'].includes(p.who)).length;
+      /** The mouse's press on a greyed button: no press at all, and checked below to have been greyed rightly. */
+      const greyed =
+        burstOf.some((p) => p.who === 'mouse') &&
+        !(await win.evaluate(() => (globalThis as CrowdGlobals).crowd.clicked));
+      const taken = (p: Press) => !(greyed && p.who === 'mouse');
       presses += burstOf.length;
 
       const answer = (i: number) => answers[i] as { status: number; json: Record<string, unknown> };
@@ -431,6 +455,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
           const p = burstOf[i];
           if (!p) return null;
           const at = chain([lookOf(m)]);
+          if (!taken(p)) continue;
           if (p.what === 'next') m.next();
           else if (p.what === 'back') {
             const to = m.step(-1);
@@ -473,6 +498,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
             look: crowd.look(),
             rev: crowd.rev,
             presses: crowd.presses,
+            canOops: crowd.canOops,
             revs: crowd.looks.map((l) => l.rev),
           };
         });
@@ -489,8 +515,8 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
           async () => {
             const main = await answered(app);
             now = await heard();
-            const here = burstOf.filter((p) =>
-              ['keyboard', 'mouse', 'clicker', 'second computer'].includes(p.who),
+            const here = burstOf.filter(
+              (p) => ['keyboard', 'mouse', 'clicker', 'second computer'].includes(p.who) && taken(p),
             );
             if (main.count - asked < here.length)
               return `${String(main.count - asked)} of ${String(here.length)} presses answered`;
@@ -503,6 +529,17 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
         )
         .toBe('one order of these presses');
       expect(now.presses.length, `${said}: every key and click reached the window`).toBe(own);
+      if (greyed) {
+        idle += 1;
+        const what = burstOf.find((p) => p.who === 'mouse')?.what;
+        const looks = [before.look, ...now.looks];
+        const dark = looks.some((l) => l.slide === null && l.picture === null);
+        const rightly =
+          what === 'back' || what === 'clear' ? dark : what === 'oops' ? now.canOops.includes(false) : false;
+        expect(rightly, `${said}: the mouse’s press fell on a greyed button, with something to do`).toBe(
+          true,
+        );
+      }
       model = right()?.model ?? model;
       story.push(
         `${burstOf.map((p) => `${p.who} ${p.what}`).join(' + ')}: ${short([before.look, ...now.looks])}`,
@@ -525,7 +562,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       expect(await win.getByRole('alert').count(), `${said}: no error said`).toBe(0);
     }
     console.log(
-      `CROWD seed ${String(SEED)}: ${String(BURSTS)} moments, ${String(presses)} presses, ${String(refused)} of a phone's turned away as they should be; first press to the last one's picture, ms: p50 ${quantile(late, 0.5).toFixed(0)}, p95 ${quantile(late, 0.95).toFixed(0)}, most ${Math.max(...late).toFixed(0)}`,
+      `CROWD seed ${String(SEED)}: ${String(BURSTS)} moments, ${String(presses)} presses, ${String(refused)} of a phone's turned away as they should be, ${String(idle)} of the mouse's on a greyed button; first press to the last one's picture, ms: p50 ${quantile(late, 0.5).toFixed(0)}, p95 ${quantile(late, 0.95).toFixed(0)}, most ${Math.max(...late).toFixed(0)}`,
     );
     expect(
       quantile(late, 0.95),
