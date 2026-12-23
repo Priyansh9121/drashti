@@ -235,7 +235,8 @@ for (const colour of ['s58', 's37']) {
       await expect(dialog.getByTestId('updates-ready')).toContainText('Downloaded and checked', {
         timeout: 30_000,
       });
-      await expect(download).toHaveAccessibleName('Download');
+      // Done is said aloud since alpha.31 (4a639b768).
+      await expect(download).toHaveAccessibleName('Download — Done');
       await expect(download.locator('[data-console-work-label30]')).toHaveAttribute('data-done', '');
       await expect(download).not.toHaveAttribute('data-console-work-morph30', 'bar');
       await assertTarget();

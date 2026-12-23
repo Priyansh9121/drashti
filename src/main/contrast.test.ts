@@ -234,10 +234,9 @@ describe('more colourful appearances (Session 42): more places for colour', () =
     expect(WHITE.colours).toMatchObject(LIGHT_FAMILY_SIGNALS);
   });
 
-  it('Black and White draw no gradient and no band, and every zone their own surfaces', () => {
+  it('Black and White draw no gradient, and every zone their own surfaces', () => {
     for (const a of [BLACK, WHITE]) {
       const vars = appearanceVars(a);
-      expect(vars['--band-height']).toBe('0px');
       // Session 44: no gradient, and every zone its own surfaces.
       expect(vars['--header-image']).toBe('none');
       expect(vars['--strip-image']).toBe('none');
@@ -256,13 +255,7 @@ describe('more colourful appearances (Session 42): more places for colour', () =
       );
       expect(decorationLacks(a)).toEqual([]);
       const vars = appearanceVars(a);
-      expect(vars['--band-height']).toBe('6px');
       for (const name of DECORATION_TOKENS) expect(vars[`--color-${name}`], name).toBe(d[name]);
-      d.band.forEach((colour, i) => {
-        expect(vars[`--color-band-${String(i + 1)}`]).toBe(colour);
-        expect(vars[`--band-${String(i + 1)}`]).toBe('1');
-      });
-      for (let i = d.band.length; i < 5; i++) expect(vars[`--band-${String(i + 1)}`]).toBe('0');
     },
   );
 
@@ -476,11 +469,8 @@ describe('the tokens in app.css and the buttons in ui/Button.tsx', () => {
       ...Object.fromEntries(COLOUR_TOKENS.map((name) => [name, BLACK.colours[name]])),
       ...Object.fromEntries(DECORATION_TOKENS.map((name) => [name, BLACK.decoration[name]])),
     });
-    // No band before then: none of its blocks takes any room, and the strip is 0 px.
-    const root = block(/^:root\s*\{/mu);
-    expect(root).toMatch(/--band-height:\s*0px;/u);
-    for (let i = 1; i <= 5; i++) expect(root).toMatch(new RegExp(`--band-${String(i)}:\\s*0;`, 'u'));
     // Session 44: every zone Black's own surfaces, and no gradient.
+    const root = block(/^:root\s*\{/mu);
     for (const zone of ZONES)
       for (const t of ZONE_TOKENS)
         expect(root).toMatch(new RegExp(`--zone-${zone}-${t}:\\s*${BLACK.colours[t]};`, 'u'));

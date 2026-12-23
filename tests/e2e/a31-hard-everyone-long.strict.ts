@@ -303,15 +303,11 @@ test('long, empty and turned names are kept exactly or refused in words, and the
         p,
         p.ok ? ((await d.library.listPresentations()).find((x) => x.id === p.id)?.name ?? null) : null,
       );
-      const l = (await d.playlists.create(name, null, false)) as {
-        ok: boolean;
-        message?: string;
-        id?: string;
-      };
+      const l = await d.playlists.create(name, null, false);
       say(
         'a playlist',
         l,
-        l.ok ? ((await d.playlists.tree()).find((x) => x.id === l.id)?.name ?? null) : null,
+        l.ok ? ((await d.playlists.tree()).find((x) => x.id === l.ids[0])?.name ?? null) : null,
       );
       const t = await d.timers.create({
         name,

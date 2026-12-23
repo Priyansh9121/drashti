@@ -3,8 +3,16 @@ import { expect, test, type Page } from '@playwright/test';
 import { familyOf } from '../../src/shared/appearance/appearances';
 import { contrastRatio, over } from '../../src/shared/contrast';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import {
+  chooseMenuItem,
+  launchApp,
+  letTimePass,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { openEditor, openToolPanel } from './tool-window';
+import { livelyOnAChip, watchMovement } from './watch-movement';
 import { sizeOperatorWindow } from './window-size';
 
 async function escapeCloses(page: Page): Promise<void> {
@@ -30,12 +38,27 @@ for (const size of [
       const { app } = await launchApp({
         DRASHTI_TEST_APPEARANCE: appearance,
         DRASHTI_TEST_FAKE_DEVICES: '1',
+        // As a new install starts: the tests' own start is calm, where most of it would not move anyway.
+        DRASHTI_TEST_MOTION_AT_START: 'lively',
+        DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
       });
       try {
         const win = await operatorPage(app);
+        await win.emulateMedia({ reducedMotion: 'no-preference' });
         await operatorReady(win);
+        await expect(win.locator('html')).toHaveAttribute('data-opened', '');
         await sizeOperatorWindow(app, win, size);
+        // With movement allowed About comes in, and the watch sees it.
+        await livelyOnAChip(win);
+        const ran = await watchMovement(win, { inside: '[data-testid="about"]' });
+        await chooseMenuItem(app, 'about');
+        await expect(win.getByTestId('about')).toBeVisible();
+        await letTimePass(win, 400, 'it has come in');
+        expect(await ran(), 'About, movement allowed').not.toEqual([]);
+        await win.keyboard.press('Escape');
+        await expect(win.getByTestId('about')).toHaveCount(0);
         await win.emulateMedia({ reducedMotion: 'reduce' });
+        await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
         const input = await win.evaluate(async () => {
           const d = (globalThis as PageGlobals).drashti;
           const added = await d.videoInputs.add({
@@ -65,9 +88,12 @@ for (const size of [
           await expect(win.locator('[data-art]:not([aria-hidden="true"])')).toHaveCount(0);
           const opener = win.locator('button:visible:not([disabled])').first();
           await opener.focus();
+          await ran();
           await chooseMenuItem(app, 'about');
           const about = win.getByTestId('about');
           await expect(about).toBeVisible();
+          await letTimePass(win, 400, 'it would have come in');
+          expect(await ran(), 'About, with reduced motion').toEqual([]);
           await expectNoSeriousA11yIssues(win, `alpha.28 About ${mode} ${appearance} ${at}`);
           expect(await about.evaluate((el) => el.contains(document.activeElement))).toBe(true);
           expect(

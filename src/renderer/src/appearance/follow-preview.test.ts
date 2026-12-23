@@ -220,7 +220,7 @@ const COMBO_CORNER: Readonly<Record<string, string>> = {
 
 describe('prepared Depth previews: existing depth field can activate every palette only with matching CSS', () => {
   it.each(PALETTE_PREVIEWS)(
-    '$name ($id): retains native ground, zones, header, band, primary and measured LIVE frame/ring',
+    '$name ($id): retains native ground, zones, header, primary and measured LIVE frame/ring',
     (a) => {
       // Variable props deliberately allow the feature's red before the optional prop is implemented.
       const props = { appearance: a, depth: true };
@@ -254,11 +254,8 @@ describe('prepared Depth previews: existing depth field can activate every palet
       expect(contrastRatio(ringPaint, panel)).toBeGreaterThanOrEqual(1.5);
       expect(contrastRatio(a.colours['live-edge'], panel)).toBeGreaterThanOrEqual(3);
       const allStyles = picture.map((t) => t.attrs['style'] ?? '').join(';');
-      // One's own has its metal's line there, as the bar itself has (alpha.31), not the three pieces it had.
-      const own = a.id.startsWith('own-');
-      const band = picture.some((tag) => tag.attrs['data-testid'] === 'appearance-preview-band');
-      expect(band).toBe(!own && a.decoration.band.length > 0);
-      for (const colour of own ? [] : a.decoration.band) expect(allStyles).toContain(`background:${colour}`);
+      // One's own has its metal's line under the bar there, as the bar itself has (alpha.31).
+      expect(part(picture, 'metal') !== undefined).toBe(a.id.startsWith('own-'));
       expect(allStyles).toContain(`background:${a.colours.primary}`);
       expect(contrastRatio(a.colours.primary, a.colours['on-primary'])).toBeGreaterThanOrEqual(4.5);
       expect(picture.flatMap((t) => (t.attrs['tabindex'] === undefined ? [] : [t]))).toEqual([]);

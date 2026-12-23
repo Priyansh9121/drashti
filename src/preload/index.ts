@@ -5,7 +5,6 @@ import type { AppearanceNow } from '../shared/appearance/appearances';
 import { drawAppearance, type AppearanceRoot } from '../shared/appearance/draw';
 import { IPC } from '../shared/ipc';
 import { summariesOf } from '../shared/library';
-import { bandSweeps } from './band-sweep';
 import { refuseCapturesAsDevices } from './capture-guard';
 import { bridgeFor, pageOf } from './page-groups';
 import { EngineViewStamp } from './engine-seen';
@@ -1083,34 +1082,9 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
       made.observe(dom.document, { childList: true });
     }
   }
-  // Appearance changes never capture the document or defer their draw. Only the existing decorative band sweep
-  // needs the show-quiet guard; it changes no words and uses no snapshot.
-  let showChangedAt = 0;
-  ipcRenderer.on(IPC.engine.message, () => {
-    showChangedAt = Date.now();
-  });
-  let drawn = now;
+  // Appearance changes never capture the document or defer their draw.
   ipcRenderer.on(IPC.appearance.changed, (_event, next: AppearanceNow) => {
-    const sweep = bandSweeps({
-      looksOtherwise:
-        drawn !== null && (drawn.id !== next.id || drawn.base !== next.base || drawn.depth !== next.depth),
-      motion: next.motion,
-      chip: next.chip,
-      quiet: Date.now() - showChangedAt > 800,
-      reduced:
-        (globalThis as unknown as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia?.(
-          '(prefers-reduced-motion: reduce)',
-        ).matches === true,
-    });
-    drawn = next;
     draw(next);
-    // The band sweep's turn goes with the new look, before the flush below: the page restyles once per change. Written
-    // after it, it restyled the whole operator page a second time (53–58 ms on the dev Mac; the D-02 freeze, 16 Dec).
-    // The loop below leaves the sweep's CSS animations alone: it ends transitions and seeks only live-surface-drift.
-    if (sweep) {
-      const root = dom.document.documentElement;
-      if (root) root.dataset['bandSweep'] = root.dataset['bandSweep'] === 'a' ? 'b' : 'a';
-    }
     // getAnimations flushes styles, not pixels. End CSS transitions in this same task so old word colours never
     // interpolate over a newly drawn palette. Script effects (the live Help '?') and decorative loops stay separate.
     for (const animation of dom.document.getAnimations()) {
@@ -1126,8 +1100,8 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
       ) {
         const at = animation.currentTime;
         // A seek Web Animations refuses (a TypeError: an unresolved time where one is resolved) ends that seek alone:
-        // that clock's pause commits at its next drawn frame, as before P1, and every other clock, the transitions
-        // and the band sweep go on (U16, the hardening note on bbee4a848).
+        // that clock's pause commits at its next drawn frame, as before P1, and every other clock and the transitions
+        // go on (U16, the hardening note on bbee4a848).
         try {
           animation.currentTime = at;
         } catch {

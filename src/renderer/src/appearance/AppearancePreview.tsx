@@ -195,13 +195,6 @@ export function AppearancePreview({
           style={{ backgroundImage: `linear-gradient(90deg,${metal.ems})` }}
         />
       )}
-      {!metal && d.band.length > 0 && (
-        <div className="flex h-[3px] shrink-0" data-testid="appearance-preview-band">
-          {d.band.map((colour, i) => (
-            <span key={i} className="block flex-1" style={{ background: colour }} />
-          ))}
-        </div>
-      )}
       <div
         className="flex min-h-0 flex-1 gap-[2.5%] p-[2.5%]"
         style={{ background: depth ? c.ink : z.middle.ink }}
