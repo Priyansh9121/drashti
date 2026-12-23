@@ -42,6 +42,19 @@ const effect = (preset: number, cls: string, delay: number, children: string, ty
 const point = (name: string, value: number) => `<p:${name} x="${String(value)}" y="${String(value)}"/>`;
 
 describe('the owner’s effects, read from his decks’ own XML and played exactly', () => {
+  it('is done at once with a path whose number is thousands of digits, and no number', () => {
+    const from = performance.now();
+    oneClick(
+      effect(
+        10,
+        'entr',
+        0,
+        shown(3, 9) + fade(3, 10, 600) + motion(3, 11, `M 0 0 L ${'0'.repeat(40_000)}! 0 E`),
+      ),
+    );
+    expect(performance.now() - from).toBeLessThan(1000);
+  });
+
   it('plays a Fade with a motion path (p:animMotion) along its way from its own place', () => {
     // deck13 slide 1: a Fade with a path in from the left, 600 ms, decelerating over 60 % (39 effects so; 8 from below).
     const left = 'M -0.028125 0 L 0 0 E';

@@ -65,8 +65,12 @@ function named(html: string): string[] {
   const out: string[] = [];
   for (const m of withoutLinks(html).matchAll(/\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/giu))
     out.push(m[1] ?? m[2] ?? m[3] ?? '');
-  for (const m of html.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/giu))
-    out.push((m[1] ?? m[2] ?? m[3] ?? '').trim());
+  // Cut at each "url(", never looked for to the page's end from every one: a slide's words may say it thousands of times.
+  const styled = html.slice(0, html.lastIndexOf(')') + 1).split(/url\(/iu);
+  for (const rest of styled.slice(1)) {
+    const name = (rest.split(')', 1)[0] ?? '').trim();
+    out.push(/^(["'])(.*)\1$/su.exec(name)?.[2]?.trim() ?? name);
+  }
   return out;
 }
 
