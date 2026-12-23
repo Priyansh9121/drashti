@@ -1220,11 +1220,26 @@ test('M1-09: the words editor’s own refusal opens out of the pill round its ic
           await notice.evaluate((node) => ({
             painted: node.querySelectorAll('[data-answer-face31], [data-operator-motion-paint]').length,
             style: node.getAttribute('style') ?? '',
-            playing: node.getAnimations({ subtree: true }).length,
+            playing: node
+              .getAnimations({ subtree: true })
+              .map((a) =>
+                [
+                  a instanceof CSSAnimation ? a.animationName : 'not a sheet’s',
+                  a.effect?.getComputedTiming().duration,
+                  a.playState,
+                ].join(' '),
+              ),
             opacity: getComputedStyle(node).opacity,
           })),
           `${at}: nothing is left on it`,
-        ).toEqual({ painted: 0, style: '', playing: 0, opacity: '1' });
+        ).toEqual({
+          painted: 0,
+          style: '',
+          // What a key opens keeps its icon's arrival by name, with no length, so that a mouse moved next does not start it
+          // (transient-motion.css): over as it begins.
+          playing: by === 'key' && !isReduced(run) ? ['surface-in 0 finished'] : [],
+          opacity: '1',
+        });
 
         await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
         await expect(editor).toHaveCount(0);
