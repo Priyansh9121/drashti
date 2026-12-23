@@ -1215,7 +1215,7 @@ test('the owner’s walk', async () => {
           900,
           async (f) => {
             f.mark();
-            await press(win, mode('Simple'));
+            await press(win, mode('Simple'), { twice: true });
           },
           { every: 2 },
         );
@@ -1229,7 +1229,7 @@ test('the owner’s walk', async () => {
           900,
           async (f) => {
             f.mark();
-            await press(win, mode('Pro'));
+            await press(win, mode('Pro'), { twice: true });
           },
           { every: 2 },
         );
