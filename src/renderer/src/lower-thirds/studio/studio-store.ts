@@ -242,6 +242,8 @@ export async function remove(): Promise<void> {
     useStudio.setState({ problem: result.message });
     return;
   }
+  // A double click asks twice: the second finds it gone, and Undo stays the first one's.
+  if (result.ids.length === 0) return;
   load(null);
   useStudio.setState({ deleted: { ids: result.ids, name } });
 }
