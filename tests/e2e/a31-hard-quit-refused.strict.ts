@@ -1,7 +1,11 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { sourceFixture } from './deck-edit-fixtures';
 import {
   closePlaylistIfOpen,
+  editorGroup,
   importAndGetIds,
   killApp,
   launchApp,
@@ -11,6 +15,7 @@ import {
   outputPage,
   outputReady,
   setUpScreen,
+  slideEditorWindow,
   slidesOf,
 } from './helpers';
 import { logText } from './log-lines';
@@ -226,6 +231,44 @@ test('the computer sleeps for 40 s in the middle of a quit that was refused: awa
     await runsPastIt(l, 'slept in the middle');
     await showsStill(l, 'after the sleep');
     await quitsAtLast(l);
+  } finally {
+    if (alive(l.pid)) await killApp(l.app);
+  }
+});
+
+test('"Save changes?" of the slide editor stands open for 40 s, and Quit is pressed again: Drashti waits for the answer', async () => {
+  test.setTimeout(300_000);
+  const l = await live({ DRASHTI_NO_QUIT_CONFIRM: '0' });
+  try {
+    const file = join(mkdtempSync(join(tmpdir(), 'drashti-hard-refused-')), 'Placeholder unsaved.txt');
+    writeFileSync(file, 'Placeholder first slide\n\nPlaceholder second slide\n');
+    await importAndGetIds(l.win, [file]);
+    await openLibrary(l.win);
+    await l.win
+      .getByTestId('presentation-list')
+      .getByRole('button', { name: /^Placeholder unsaved/u })
+      .click();
+    await l.win.getByTestId('edit-slides').click();
+    const { ed, editor } = await slideEditorWindow(l.app);
+    await editorGroup(ed, 'Slides');
+    await editor.getByTestId('slides-notes').click();
+    await ed.getByTestId('slides-notes-text').fill('Placeholder notes not saved yet');
+    await expect(editor.getByTestId('save-slides')).toHaveText(/^Save/u);
+    for (const time of ['first', 'second']) {
+      await l.app.evaluate(({ app }) => {
+        app.quit();
+      });
+      await expect(ed.getByTestId('keep-changes'), `the ${time} quit asks`).toBeVisible();
+      await runsPastIt(l, `the ${time} quit's question stands open`);
+      await expect(ed.getByTestId('keep-changes'), `the ${time} quit's question still stands`).toBeVisible();
+    }
+    await ed
+      .getByTestId('keep-changes')
+      .getByRole('button', { name: 'Throw them away' })
+      .click({ noWaitAfter: true })
+      .catch(() => undefined);
+    await expect.poll(() => ed.isClosed()).toBe(true);
+    if (alive(l.pid)) await quitsAtLast(l);
   } finally {
     if (alive(l.pid)) await killApp(l.app);
   }

@@ -10859,7 +10859,11 @@ function start(): void {
   const confirmQuit = (): boolean => {
     // Stopped (Session 54): the screens are black and the stream has ended; Quit is the one thing that works.
     if (accessState().phase === 'stopped') return true;
-    if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse())) return true;
+    if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse()))
+      // With nothing on the screens that is not asked, and changes not saved ask for themselves, one window at a time.
+      return (
+        quitConfirmed || noQuitConfirm || ![slideEditor, studio].some((editor) => editor?.asksBeforeQuit())
+      );
     // The question holds the main thread up for as long as it is open: no quit from before watches it.
     unwatchQuit();
     const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;

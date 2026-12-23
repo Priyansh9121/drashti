@@ -71,6 +71,8 @@ export class LowerThirdsStudio {
   private dirty = false;
   /** Its page answered its question: close. */
   private mayClose = false;
+  /** Its page hangs, and can ask nothing. */
+  private hung = false;
   /** Its page asked, for the practice show or Simple Mode: answered as it closes, or is kept open. */
   private asked: { answer: Promise<StudioClosing>; settle: (how: StudioClosing) => void } | null = null;
 
@@ -112,6 +114,13 @@ export class LowerThirdsStudio {
       sendToPage(win, IPC.lowerThirds.askClose, null);
     });
     this.win = win;
+    this.hung = false;
+    win.on('unresponsive', () => {
+      this.hung = true;
+    });
+    win.on('responsive', () => {
+      this.hung = false;
+    });
     this.deps.track(win);
     this.deps.log('The Lower Thirds studio opens');
     win.once('ready-to-show', () => {
@@ -171,6 +180,22 @@ export class LowerThirdsStudio {
     if (!win || win.isDestroyed()) return;
     this.mayClose = true;
     win.close();
+  }
+
+  /**
+   * Drashti is asked to quit with nothing on the screens, where "Quit Drashti?" is not asked: with changes not saved, its
+   * page asks. Whether it does: that quit does not go ahead, and the next one does once they are saved or thrown away. A
+   * page gone or hung never holds a quit.
+   */
+  asksBeforeQuit(): boolean {
+    const win = this.win;
+    if (!this.dirty || this.hung || !pageAlive(win) || win.webContents.isCrashed()) return false;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    // It may be asking already, as the practice show or Simple Mode begins.
+    if (!this.asked) sendToPage(win, IPC.lowerThirds.askClose, null);
+    return true;
   }
 
   /** Drashti is quitting (the operator said so): closing no longer waits for the page's question. */
