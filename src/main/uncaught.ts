@@ -14,7 +14,7 @@ const KEPT = 50;
 function placeOf(error: unknown): string {
   if (!(error instanceof Error)) return typeof error;
   const from = error.stack?.split('\n').find((line) => line.trimStart().startsWith('at '));
-  return `${error.name} ${from?.trim() ?? error.message}`;
+  return from ? `${error.name} ${from.trim()}` : String(error);
 }
 
 export class UncaughtErrors {
