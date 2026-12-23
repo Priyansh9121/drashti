@@ -249,6 +249,27 @@
   outline-offset: -3px;
 }
 
+/* Rename and Delete stand over the chosen row's end while it has the keyboard, and are solid keys on a foot since
+   alpha.31: 28 px and the foot, in the row's 32, hid 56 px of the ring's lower line. So its two long lines are drawn
+   once more, over the keys. (In forced colours the row keeps room for the keys, and the system draws the ring.) */
+@media (forced-colors: none) {
+  [data-arrangement-before-line]
+    .arrangement-list-column
+    :is(
+      [data-testid='playlist-tree'],
+      [data-testid='playlist-folders'] > ul,
+      [data-testid='presentation-list']
+    )
+    .d-row.list-row-selected:focus-visible::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0 8px;
+    border-block: 2px solid var(--color-accent);
+    pointer-events: none;
+  }
+}
+
 [data-arrangement-before-line]
   .arrangement-list-column
   :is([data-testid='playlist-tree'], [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'])
@@ -270,6 +291,8 @@
   [data-testid='presentation-row'][aria-current='true']:focus-visible {
   --row-key-line: inset 6px 0 0 var(--color-accent);
   box-shadow: var(--row-key-line);
+  /* Clear of the metal rim of Add to playlist, right under it. */
+  outline-offset: -3px;
 }
 
 .arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']):focus-visible {
