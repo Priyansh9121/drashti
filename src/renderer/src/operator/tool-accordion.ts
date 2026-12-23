@@ -113,6 +113,44 @@ export function revealWholePart(panel: HTMLElement): void {
   if (delta !== 0) box.scrollTop += delta;
 }
 
+/** How far something more to scroll to fades out a box's edge (ui/scroll-edges30.css). */
+export const EDGE_FADE_PX = 16;
+
+/**
+ * How far down to scroll a box so that what a tool is opened for is in sight, clear of the fade at both its edges where
+ * there is room for that, else as far from the one as from the other. 0: it is, or would only be by scrolling up.
+ */
+export function reachDelta31(
+  use: { top: number; bottom: number },
+  box: { top: number; bottom: number },
+): number {
+  const spare = (box.bottom - box.top - (use.bottom - use.top)) / 2;
+  const clear = Math.max(0, Math.min(EDGE_FADE_PX, spare));
+  if (use.bottom + clear <= box.bottom) return 0;
+  return Math.max(0, Math.round(revealDelta({ top: use.top - clear, bottom: use.bottom + clear }, box)));
+}
+
+/**
+ * The first keys a tool is opened for (data-tool-use31: a message's Show) in sight as it opens, with the field over them
+ * that is filled in first (alpha.31: at 1280 × 720 Messages opened on a name and half a line, and both had to be looked
+ * for). Only the tool's own box scrolls, so LIVE, the notices and the Sound desk stay; in a room that shows them already,
+ * nothing does. The Sound desk's empty row is not lent instead: it is taken back as a sound starts, and the notices' keys
+ * and Chat's box to type in would move under the hand.
+ */
+export function revealToolUse31(panel: HTMLElement): void {
+  const keys = panel.querySelector<HTMLElement>('[data-tool-use31]');
+  if (!keys) return;
+  const box = scrollingBox(keys);
+  if (!box?.hasAttribute(WHOLE_BOX)) return;
+  const first = keys.parentElement?.querySelector(TYPED_IN) ?? keys;
+  const top = box.getBoundingClientRect().top + box.clientTop;
+  const delta = reachDelta31(
+    { top: first.getBoundingClientRect().top, bottom: keys.getBoundingClientRect().bottom },
+    { top, bottom: top + box.clientHeight },
+  );
+  if (delta !== 0) box.scrollTop += delta;
+}
+
 /**
  * What the operator does that makes the scroll theirs (followOpenTool stops at the first). A click alone too: what a
  * screen reader's or Voice Control's press sends, with no press or key before it. Help switched so with QR code open at

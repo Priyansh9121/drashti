@@ -6,6 +6,7 @@ import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip-layouts';
 import { useEngine } from '../engine/engine-store';
 import { showQuiet } from '../engine/show-quiet';
+import { giveKeysBack31 } from '../operator/handed-keys31';
 import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip-panel';
 import { pipRect } from '../render/pip';
 import { pipShowTransform } from '../render/pip-layout';
@@ -21,6 +22,7 @@ import { PipLayoutSlot } from './PipLayoutSlot';
 import {
   boxMedia,
   boxName,
+  byKeyboardFrom,
   chosenSource,
   goLive,
   lastKindFrom,
@@ -231,9 +233,17 @@ export function PipWindow() {
   const previewSmall = swapped && !shown ? behind : chosenName;
   const previewLarge = swapped && !shown ? chosenName : behind;
 
-  // Opened: the keyboard on the first choice (the chosen kind), as the panel's opening put it.
+  // Opened by the keyboard: it goes to the chosen kind, once what chooses it is read (until then Camera had it, beside a
+  // chosen Picture or video) and unless it is on something already. By the mouse: nothing has it, so one kind alone looks
+  // chosen and the show's keys stay the show's (operator/handed-keys31.ts).
+  const [byKeyboard] = useState(() => byKeyboardFrom(pageSearch()));
+  const placed = useRef(false);
+  const known = ready && inputs !== null && allMedia !== null;
   useEffect(() => {
+    if (!byKeyboard || !known || placed.current) return;
     const frame = requestAnimationFrame(() => {
+      placed.current = true;
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
       top.current
         ?.querySelector<HTMLElement>('[data-testid="pip-window-kind"] [tabindex="0"]')
         ?.focus({ preventScroll: true });
@@ -241,7 +251,7 @@ export function PipWindow() {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [byKeyboard, known]);
 
   const send = async (command: Parameters<typeof sendPip>[0]): Promise<boolean> => {
     pending.current += 1;
@@ -269,6 +279,8 @@ export function PipWindow() {
     if (await send(showCommand(choice, place, layouts.chosenId))) {
       setDraft({});
       setHintDone(true);
+      // The next key is the show's, as it was when this was a dialog that shut here.
+      giveKeysBack31(top.current?.querySelector('[data-testid="pip-window-go-live"]'));
     }
   };
 

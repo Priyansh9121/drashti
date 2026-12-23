@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ProbeRead } from '../../src/renderer/src/render/motion-probe';
-import { swings } from '../../src/shared/flash';
+import { redSwings, redWatch, swings } from '../../src/shared/flash';
 import {
   OPENING_DEFAULT_MOTION_URL,
   OPENING_DEFAULT_PHOTO_URL,
@@ -33,6 +33,7 @@ import {
   setUpScreen,
 } from './helpers';
 import { logLines } from './log-lines';
+import { fromThePagesStart, holdOpeningFromItsStart } from './opening-hold';
 import { PLACEHOLDER_OPENING_PHOTO, writePlaceholderOpeningPhoto } from './opening-photo';
 import { pEvidenceWanted, pHostLine, pOpeningSoundRead, pWindowsLine } from './p-evidence';
 import { lightOf } from './pixels';
@@ -258,34 +259,8 @@ function noteOpeningStart(): void {
   look();
 }
 
-/**
- * Have Main put noteOpeningStart in the operator page at its dom-ready, before its opening starts (as
- * opening-no-black.spec.ts follows its fade): asked as soon as Drashti has started again. A look from the test can come
- * after the opening has gone: a page.evaluate asked as the page loads was held until the opening ended (3.5 s, Black
- * here: the pack's sound test's start again with the default photo, as CI's Mac failed it both tries, 12 Dec).
- */
-async function noteOpeningFromItsStart(app: ElectronApplication): Promise<void> {
-  const script = `(${noteOpeningStart.toString()})()`;
-  await app.evaluate(({ app: electronApp, BrowserWindow }, put) => {
-    const operator = (w: BrowserWindow) => w.webContents.getURL().includes('/index.html');
-    const note = (w: BrowserWindow) => {
-      // Run as soon as the page can run it: at its dom-ready, or now if that has come.
-      void w.webContents.executeJavaScript(put).catch(() => undefined);
-    };
-    const follow = (w: BrowserWindow) => {
-      w.webContents.once('dom-ready', () => {
-        if (operator(w)) note(w);
-      });
-    };
-    for (const w of BrowserWindow.getAllWindows()) {
-      if (operator(w)) note(w);
-      else follow(w);
-    }
-    electronApp.on('browser-window-created', (_event, w) => {
-      follow(w);
-    });
-  }, script);
-}
+/** Noted from the operator page's first moments, before its opening starts (opening-hold.ts). */
+const noteOpeningFromItsStart = (app: ElectronApplication) => fromThePagesStart(app, noteOpeningStart);
 
 /** What the page noted (noteOpeningFromItsStart), once its cover has been visible: as long as a look would wait. */
 async function openingStartNoted(win: Page, timeout: number) {
@@ -300,6 +275,53 @@ async function openingStartNoted(win: Page, timeout: number) {
 /** The sources the page noted for its photo 0 (noteOpeningFromItsStart). */
 const photoSourcesNoted = (win: Page) =>
   win.evaluate(() => (globalThis as StartNoteGlobals).openingStartNote?.photoSources ?? []);
+
+/** The opening as it plays, read by the page itself as its parts have started: its whole two seconds are to come. */
+interface AsItPlays {
+  motion: string | null;
+  photos: string | null;
+  /** Its photo 0's source. */
+  source: string | null;
+  /** The most words, lights passing and sparkles there have been in it at once, to its end. */
+  words: number;
+  /** When its last part ends (ms from its start). */
+  ends: number;
+}
+type PlaysGlobals = typeof globalThis & { openingAsItPlays?: AsItPlays | null };
+
+/** In the operator page from its first moments: what a look at the opening as it plays would read, noted once. */
+function noteOpeningAsItPlays(words: string): void {
+  const g = globalThis as PlaysGlobals;
+  if (g.openingAsItPlays !== undefined) return;
+  g.openingAsItPlays = null;
+  const until = Date.now() + 120_000;
+  const look = () => {
+    const player = document.querySelector('[data-testid="opening-start"] [data-testid="opening"]');
+    const parts = player?.getAnimations({ subtree: true }) ?? [];
+    const noted = g.openingAsItPlays;
+    const inIt = player?.querySelectorAll(words).length ?? 0;
+    if (noted) noted.words = Math.max(noted.words, inIt);
+    else if (player && parts.length > 0)
+      g.openingAsItPlays = {
+        motion: player.getAttribute('data-opening-motion'),
+        photos: player.getAttribute('data-photos'),
+        source: player.querySelector('img[data-opening-photo="0"]')?.getAttribute('src') ?? null,
+        words: inIt,
+        ends: Math.max(0, ...parts.map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0))),
+      };
+    if ((player || !noted) && Date.now() < until) requestAnimationFrame(look);
+  };
+  look();
+}
+
+/** What the page noted of it as it played (noteOpeningAsItPlays): as long as a look would wait. */
+async function openingAsItPlayed(win: Page): Promise<AsItPlays> {
+  const noted = () => win.evaluate(() => (globalThis as PlaysGlobals).openingAsItPlays ?? null);
+  await expect.poll(noted, { message: 'the opening, playing', timeout: 15_000 }).not.toBeNull();
+  const played = await noted();
+  if (!played) throw new Error('The page noted nothing of the opening.');
+  return played;
+}
 
 /**
  * Wait, as long as a look at the attribute would have, until the page has noted this moment (latchOpening), and give
@@ -371,6 +393,16 @@ async function holdOpening(win: Page): Promise<void> {
     .toBeGreaterThan(0);
 }
 
+/**
+ * Drashti started again with its opening held from its first frame, for a test that holds it and never judges its own
+ * timing or end: since it no longer waits behind a full display (alpha.31) it can have played before the first look.
+ */
+async function relaunchHeld(...start: Parameters<typeof relaunchApp>): ReturnType<typeof relaunchApp> {
+  const started = await relaunchApp(...start);
+  await holdOpeningFromItsStart(started.app);
+  return started;
+}
+
 /** What the lamp-light's glow animates (alpha.28: its bloom and wash, transform and opacity; still, opacity only). */
 const glowMoves = (player: Locator) =>
   player.locator('[data-opening-glow]').evaluate((glow) =>
@@ -413,19 +445,17 @@ test('plays as Drashti starts, over the operator window only, once the hall’s 
   }, WINDOWED);
   // The screens draw at once (no warm-up, a test switch), so it moves as soon as they have.
   const { app } = await relaunchApp(userData, { ...ASK, ...WINDOWED, DRASHTI_TEST_SKIP_WARM_UP: '1' });
+  // Never held, since its own end is judged here: read by its page as it plays, as it can be over before a first look.
+  await noteOpeningFromItsStart(app);
+  await fromThePagesStart(app, noteOpeningAsItPlays, WORDS_AND_SPARKLES);
   const win = await operatorPage(app);
-  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
-  const player = win.getByTestId('opening');
-  await expect(player).toHaveAttribute('data-opening-motion', 'full');
-  await expect(player).toHaveAttribute('data-photos', '1');
-  await expect(player.locator('img[data-opening-photo="0"]')).toHaveAttribute(
-    'src',
-    /^drashti-media:\/\/(opening|media)\//u,
-  );
-  // No words, no light passing, no sparkles.
-  expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
+  await openingStartNoted(win, 15_000);
+  const played = await openingAsItPlayed(win);
+  expect(played.motion).toBe('full');
+  expect(played.photos).toBe('1');
+  expect(played.source).toMatch(/^drashti-media:\/\/(opening|media)\//u);
   // Two seconds, every part: the whole has gone into the window by then.
-  await expect.poll(async () => Math.max(0, ...(await endTimes(win)))).toBe(TWO_SECONDS);
+  expect(played.ends).toBe(TWO_SECONDS);
   // Underneath, the window has started: its controls are there and listening.
   await operatorReady(win);
   // Never on a hall screen.
@@ -435,6 +465,8 @@ test('plays as Drashti starts, over the operator window only, once the hall’s 
   await expect(output.getByTestId('opening-start')).toHaveCount(0);
   // Gone by itself once its two seconds are.
   await expect(opening(win)).toHaveCount(0, { timeout: 10_000 });
+  // No words, no light passing, no sparkles, from its start to its end.
+  expect((await openingAsItPlayed(win)).words).toBe(0);
   await expect.poll(() => openingLog(userData).join(' | ')).toContain('Opening: ended by itself after');
   const log = openingLog(userData);
   // The first start (a test not asking) said why it did not play; this one, that it did.
@@ -451,7 +483,7 @@ test('plays as Drashti starts, over the operator window only, once the hall’s 
 test('with nothing chosen, the default photo: the photo alone, coming in and slowly zooming for two seconds, no words, name, lamp, light or sparkles; File › Opening… previews it', async () => {
   test.setTimeout(120_000);
   const userData = await startedOnce();
-  const { app } = await relaunchApp(userData, ASK);
+  const { app } = await relaunchHeld(userData, ASK);
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   const player = win.getByTestId('opening');
@@ -519,7 +551,7 @@ test('with Interface motion Off, the default photo is still: it comes in and goe
     const off = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
     expect(off.ok).toBe(true);
   });
-  const { app } = await relaunchApp(userData, ASK);
+  const { app } = await relaunchHeld(userData, ASK);
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   const player = win.getByTestId('opening');
@@ -586,7 +618,7 @@ test('the default photo with its push-in clip (alpha.28): the clip plays in the 
   test.setTimeout(120_000);
   const photo = photoWithClip();
   const userData = await startedOnce();
-  const { app } = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_OPENING_PHOTO: photo });
+  const { app } = await relaunchHeld(userData, { ...ASK, DRASHTI_TEST_OPENING_PHOTO: photo });
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   const player = win.getByTestId('opening');
@@ -631,7 +663,7 @@ test('the push-in clip with Interface motion Off: today’s still photo, and the
     const off = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
     expect(off.ok).toBe(true);
   });
-  const { app } = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_OPENING_PHOTO: photo });
+  const { app } = await relaunchHeld(userData, { ...ASK, DRASHTI_TEST_OPENING_PHOTO: photo });
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   const player = win.getByTestId('opening');
@@ -653,7 +685,7 @@ test('a push-in clip that cannot be read: today’s still photo takes over, up a
   test.setTimeout(120_000);
   const photo = photoWithClip(true);
   const userData = await startedOnce();
-  const { app } = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_OPENING_PHOTO: photo });
+  const { app } = await relaunchHeld(userData, { ...ASK, DRASHTI_TEST_OPENING_PHOTO: photo });
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   const player = win.getByTestId('opening');
@@ -681,7 +713,7 @@ test('a push-in clip that cannot be read: today’s still photo takes over, up a
 test('the default photo’s file missing: the lamp lights alone, with no words, and the log says why', async () => {
   test.setTimeout(120_000);
   const userData = await startedOnce();
-  const { app } = await relaunchApp(userData, {
+  const { app } = await relaunchHeld(userData, {
     ...ASK,
     DRASHTI_TEST_OPENING_PHOTO: join(userData, 'no-such-photo.png'),
   });
@@ -810,7 +842,7 @@ test('any key ends it at once, and the show never hears that key: Space changes 
       },
     );
   });
-  const { app } = await relaunchApp(userData, ASK);
+  const { app } = await relaunchHeld(userData, ASK);
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   await holdOpening(win);
@@ -840,7 +872,7 @@ test('any key ends it at once, and the show never hears that key: Space changes 
 test('a click ends it at once and lands on nothing beneath; a tap ends it too', async () => {
   test.setTimeout(120_000);
   const userData = await startedOnce();
-  const first = await relaunchApp(userData, ASK);
+  const first = await relaunchHeld(userData, ASK);
   const win = await operatorPage(first.app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   await holdOpening(win);
@@ -864,7 +896,7 @@ test('a click ends it at once and lands on nothing beneath; a tap ends it too', 
   await expect.poll(() => openingLog(userData).at(-1) ?? '').toMatch(endedBy('click'));
 
   // A tap (a touch screen's finger): the same.
-  const second = await relaunchApp(userData, ASK);
+  const second = await relaunchHeld(userData, ASK);
   const again = await operatorPage(second.app);
   await expect(opening(again)).toBeVisible({ timeout: 15_000 });
   await holdOpening(again);
@@ -888,12 +920,14 @@ test('never after an unexpected stop: the show comes back first, as before', asy
     });
     await setUpScreen(win);
   });
-  // This first start keeps its full-display screen: on CI's one-display Mac it covers the operator window from its
-  // start, so the opening holds, black, waiting for the window to be on screen (alpha.28, a-openshown), and the Escape
-  // below ends it during that wait. Its Mac result proves that path too; on Windows, as before. Every check as before.
+  // This start keeps its full-display screen. Until alpha.31 the opening waited behind it, on CI's one-display Mac, till
+  // the Escape; with a hall screen it goes by itself now once the window is ready, before a busy computer gets to look:
+  // that it played is read from the log.
+  const plays = () => openingLog(userData).filter((line) => line.startsWith('Opening: plays')).length;
+  const before = plays();
   const first = await relaunchApp(userData, ASK);
   const win = await operatorPage(first.app);
-  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(plays, { timeout: 15_000 }).toBe(before + 1);
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
   await operatorReady(win);
@@ -939,8 +973,9 @@ test('after an unexpected stop more than three hours before, it plays again: tha
     JSON.stringify({ ...saved, savedAt: new Date(Date.now() - RECOVERY_MAX_AGE_MS - 60_000).toISOString() }),
   );
   const second = await relaunchApp(userData, ASK);
+  await noteOpeningFromItsStart(second.app);
   const win = await operatorPage(second.app);
-  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  await openingStartNoted(win, 15_000);
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
   await second.app.close();
@@ -957,8 +992,9 @@ test('never at a new version’s first start (an update’s), nor when the windo
   await updated.app.close();
   // The same version again: it plays; the window loaded again (as the watchdog reloads it): it does not.
   const again = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_VERSION: '1.0.0-alpha.99' });
+  await noteOpeningFromItsStart(again.app);
   const page = await operatorPage(again.app);
-  await expect(opening(page)).toBeVisible({ timeout: 15_000 });
+  await openingStartNoted(page, 15_000);
   await page.keyboard.press('Shift');
   await expect(opening(page)).toHaveCount(0);
   await again.app.evaluate(({ BrowserWindow }) => {
@@ -989,8 +1025,9 @@ test('on a library’s first start the welcome comes instead, never both; once i
   await win.getByTestId('welcome-skip').click();
   await first.app.close();
   const second = await relaunchApp(userData, WELCOME);
+  await noteOpeningFromItsStart(second.app);
   const next = await operatorPage(second.app);
-  await expect(opening(next)).toBeVisible({ timeout: 15_000 });
+  await openingStartNoted(next, 15_000);
   await expect(next.getByTestId('welcome')).toHaveCount(0);
   await second.app.close();
 });
@@ -998,7 +1035,7 @@ test('on a library’s first start the welcome comes instead, never both; once i
 test('in Simple Mode too, ended by a key the same way', async () => {
   test.setTimeout(120_000);
   const userData = await startedOnce(() => Promise.resolve(), {}, { mode: 'simple' });
-  const { app } = await relaunchApp(userData, ASK, { mode: 'simple' });
+  const { app } = await relaunchHeld(userData, ASK, { mode: 'simple' });
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   await holdOpening(win);
@@ -1037,7 +1074,7 @@ test('with Interface motion Off, or the computer asking for reduced motion (as i
     await win.keyboard.press('Space');
     await expect(opening(win)).toHaveCount(0);
   };
-  const off = await relaunchApp(userData, ASK);
+  const off = await relaunchHeld(userData, ASK);
   await still(off.app);
   await off.app.close();
   // Interface motion back to Calm; the computer asking for reduced motion instead, as soon as it does (here while the
@@ -1047,7 +1084,7 @@ test('with Interface motion Off, or the computer asking for reduced motion (as i
   await operatorReady(page);
   await page.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('calm'));
   await calm.app.close();
-  const reduced = await relaunchApp(userData, ASK);
+  const reduced = await relaunchHeld(userData, ASK);
   const moving = await operatorPage(reduced.app);
   await expect(moving.getByTestId('opening')).toHaveAttribute('data-opening-motion', 'full', {
     timeout: 15_000,
@@ -1094,7 +1131,7 @@ for (const { look, label, photo: colour } of SWING_WORST) {
       );
       expect(chosen.ok).toBe(true);
     }, OWN_APPEARANCE);
-    const { app } = await relaunchApp(userData, { ...ASK, ...OWN_APPEARANCE });
+    const { app } = await relaunchHeld(userData, { ...ASK, ...OWN_APPEARANCE });
     const win = await operatorPage(app);
     const player = win.getByTestId('opening');
     await expect(player).toBeVisible({ timeout: 15_000 });
@@ -1105,7 +1142,8 @@ for (const { look, label, photo: colour } of SWING_WORST) {
     const FPS = 60;
     const whole: number[] = [];
     const quads: number[][] = [[], [], [], []];
-    const red: number[] = [];
+    const red: { red: number; redW3c: number }[] = [];
+    const watch = redWatch();
     for (let i = 0; (i * 1000) / FPS <= TWO_SECONDS; i++) {
       const t = (i * 1000) / FPS;
       await player.evaluate(
@@ -1123,15 +1161,15 @@ for (const { look, label, photo: colour } of SWING_WORST) {
           }),
         t,
       );
-      const light = await lightOf(win);
+      const light = await lightOf(win, watch);
       whole.push(light.mean);
       for (const k of [0, 1, 2, 3]) quads[k]?.push(light.quad[k] ?? 0);
-      red.push(light.red);
+      red.push(light);
     }
     const worst = {
       whole: swings(whole, FPS).worst,
       quads: quads.map((q) => swings(q, FPS).worst),
-      red: swings(red, FPS, 0.1, 2).worst,
+      red: redSwings(red, FPS),
     };
     test.info().annotations.push({ type: 'swings', description: JSON.stringify(worst) });
     expect(worst.whole).toBeLessThanOrEqual(3);
@@ -1302,29 +1340,38 @@ interface SoundNote {
   at: number;
 }
 
+type SoundNotes = typeof globalThis & { openingSoundNotes?: SoundNote[] };
+
+/** In the operator page: the opening's sound noted every 25 ms from now, or once it is there (`onceThere`), for 15 s. */
+function noteSoundHere(onceThere: boolean): void {
+  const g = globalThis as SoundNotes;
+  if (onceThere && g.openingSoundNotes) return;
+  const notes: SoundNote[] = [];
+  g.openingSoundNotes = notes;
+  const t0 = performance.now();
+  const timer = setInterval(() => {
+    // The opening's sound's mark (opening-sound.ts, alpha.28: Web Audio from its own bytes, no element playing it).
+    const el = document.querySelector<HTMLElement>('[data-opening-sound]');
+    if (onceThere && notes.length === 0 && el === null) return;
+    notes.push({
+      t: Math.round(performance.now() - t0),
+      there: el !== null,
+      level: Number(el?.dataset['level'] ?? '-100'),
+      paused: el?.dataset['state'] !== 'playing',
+      at: Number(el?.dataset['at'] ?? '0'),
+    });
+    if (notes.length >= 600) clearInterval(timer);
+  }, 25);
+}
+
+/** What the page has noted of the opening's sound so far. */
+const soundNotes = (win: Page): Promise<SoundNote[]> =>
+  win.evaluate(() => (globalThis as SoundNotes).openingSoundNotes ?? []);
+
 /** Note the opening's sound in the page every 25 ms from now (for 15 s); what was noted so far, from the function. */
 async function noteSound(win: Page): Promise<() => Promise<SoundNote[]>> {
-  await win.evaluate(() => {
-    const notes: { t: number; there: boolean; level: number; paused: boolean; at: number }[] = [];
-    (globalThis as unknown as { openingSoundNotes: unknown }).openingSoundNotes = notes;
-    const t0 = performance.now();
-    const timer = setInterval(() => {
-      // The opening's sound's mark (opening-sound.ts, alpha.28: Web Audio from its own bytes, no element playing it).
-      const el = document.querySelector<HTMLElement>('[data-opening-sound]');
-      notes.push({
-        t: Math.round(performance.now() - t0),
-        there: el !== null,
-        level: Number(el?.dataset['level'] ?? '-100'),
-        paused: el?.dataset['state'] !== 'playing',
-        at: Number(el?.dataset['at'] ?? '0'),
-      });
-      if (notes.length >= 600) clearInterval(timer);
-    }, 25);
-  });
-  return () =>
-    win.evaluate(
-      () => (globalThis as unknown as { openingSoundNotes?: SoundNote[] }).openingSoundNotes ?? [],
-    );
+  await win.evaluate(noteSoundHere, false);
+  return () => soundNotes(win);
 }
 
 /**
@@ -1420,9 +1467,10 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   expect(openingLog(userData).join(' ')).not.toMatch(/SOUND\.WAV|1\.png/u);
 
   // As Drashti starts: with its photo, in the operator window only.
-  const first = await relaunchApp(userData, { ...ASK, ...WINDOWED, DRASHTI_TEST_SKIP_WARM_UP: '1' });
+  const first = await relaunchHeld(userData, { ...ASK, ...WINDOWED, DRASHTI_TEST_SKIP_WARM_UP: '1' });
+  // Its sound plays from its first frame, held or not: noted from the page's own start, as the photo is held from it.
+  await fromThePagesStart(first.app, noteSoundHere, true);
   const win = await operatorPage(first.app);
-  const notes = await noteSound(win);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   // The photo held where it is, so the sound's own end shows: it stops by itself at its two seconds.
   await holdOpening(win);
@@ -1481,7 +1529,7 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
       await pWindowsLine('P10', first.app, 'start');
     }
   }
-  heardGently(await notes());
+  heardGently(await soundNotes(win));
   const stopped = await win
     .locator('[data-opening-sound]')
     .evaluate((el: HTMLElement) => ({ at: Number(el.dataset['at']), level: el.dataset['level'] }));

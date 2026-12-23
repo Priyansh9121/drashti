@@ -61,6 +61,7 @@ import { SafeAreas } from './SafeAreas';
 import { connectSafeAreas } from './safe-areas-store';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { dragsOver } from '../ui/drags-over';
 import { ZoomIn, ZoomOut } from '../ui/icons';
 import { isMenuKey, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
 import type { Zoom } from './zoom';
@@ -886,7 +887,8 @@ export function Canvas({
           data-testid="editor-canvas"
           data-scale={scale.toFixed(4)}
           data-fit={fit.toFixed(4)}
-          className="absolute touch-none outline-offset-4 select-none"
+          // The line says where a black slide ends on a black colour's ground.
+          className="absolute touch-none shadow-[0_0_0_1px_var(--color-line-strong)] outline-offset-4 select-none"
           style={{ left, top, width, height, cursor: pdfTool ? 'crosshair' : undefined }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -902,11 +904,11 @@ export function Canvas({
             e.preventDefault();
             openObjectMenu(menuPlace(e), e.clientX === 0 && e.clientY === 0 ? undefined : pointOf(e));
           }}
-          onDragOver={(e) => {
+          {...dragsOver((e) => {
             if (!e.dataTransfer.types.includes('Files')) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
-          }}
+          })}
           onDrop={(e) => {
             if (!e.dataTransfer.types.includes('Files')) return;
             e.preventDefault();

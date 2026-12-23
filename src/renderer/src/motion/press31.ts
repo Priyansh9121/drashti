@@ -58,6 +58,8 @@ const OVER = "[role='menu'], [role='dialog'], [role='alertdialog']";
 let last: Pressed31 | null = null;
 /** The last thing done in the window was that press, not a key and not a press on nothing. */
 let fresh = false;
+/** When the mouse was last pressed, on anything at all. */
+let pressed = -Infinity;
 /** The press that opened a dialog, as the dialog knew it when it opened (pour31.ts); null where no press did. */
 const opened = new WeakMap<Element, Pressed31 | null>();
 
@@ -65,6 +67,7 @@ const opened = new WeakMap<Element, Pressed31 | null>();
 export function rememberPress31(target: Element | null, at: number, point?: { x: number; y: number }): void {
   const control = target?.closest<HTMLElement>(CONTROLS) ?? null;
   const over = target?.closest(OVER) ?? null;
+  pressed = at;
   fresh = control !== null;
   if (!control) {
     // On a dialog's own ground, or in a field of it: the way back to what opened it is kept.
@@ -81,12 +84,17 @@ export function rememberPress31(target: Element | null, at: number, point?: { x:
     home: over ? (opened.has(over) ? (opened.get(over) ?? null) : home) : null,
   };
 }
-/** A key was used: nothing comes out of a button for it. In a menu or a dialog, what opened that is still known. */
+/**
+ * A key was used, or what was pressed is dragged: nothing comes out of a button for it. In a menu or a dialog, what opened
+ * that is still known.
+ */
 export function keyed31(target: Element | null): void {
   fresh = false;
   if (!target?.closest(OVER)) last = null;
 }
 export const lastPress31 = (): Pressed31 | null => (fresh ? last : null);
+/** It is that press's doing: not a menu of the computer's own, nor something that ends by itself. */
+export const justPressed31 = (): boolean => performance.now() - pressed < 500;
 /** What this dialog came out of, for as long as it is open. */
 export function openedBy31(dialog: Element, press: Pressed31 | null): void {
   opened.set(dialog, press);

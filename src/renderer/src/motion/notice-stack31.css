@@ -26,6 +26,8 @@
 
 [data-stack31] {
   --wide31: min(24rem, 100%);
+  /* Above the front card is room for the edges, "2 more" and what of it can be pressed. */
+  --over31: 28px;
   display: grid;
   /* As wide as the place, never as its longest line. */
   grid-template-columns: minmax(0, 1fr);
@@ -42,8 +44,9 @@
     --home31: 0;
     transition: --open31 0s 120ms;
   }
-  /* The keyboard's, and "2 more" pressed: at once. */
-  &:has(:is([data-stand31], [data-more31], [data-stack-pill31]) :focus) {
+  /* The keyboard's, and "2 more" pressed: at once. And always where the place is too low for the front one with "2 more"
+     over it (Drashti's shortest window): folded, nobody would see that others wait. There they are scrolled to. */
+  &:is([data-low31], :has(:is([data-stand31], [data-more31], [data-stack-pill31]) :focus)) {
     --open31: 1;
     --home31: 0;
     transition: none;
@@ -72,10 +75,9 @@
   }
 
   @container style(--open31: 0) {
-    /* Above the front card is room for the edges, "2 more" and what of it can be pressed. */
     & :is([data-stand31], [data-more31], [data-stack-pill31]) {
-      grid-area: 1 / 1;
-      margin-top: 28px;
+      grid-area: var(--row31, 1) / 1;
+      margin-top: var(--over31);
     }
     & [data-stand31='front'] {
       box-shadow: 0 -1px 5px rgb(0 0 0 / 24%);
@@ -108,6 +110,15 @@
       }
     }
   }
+}
+/* Pro Mode, where not all of it goes under the open tool: the place shows its end, so the front message stands there,
+   under the status cards (operator/notice-place.ts, inTool31). */
+[data-front31] [data-testid='status-cards'] {
+  order: -20;
+  grid-row: 1;
+}
+[data-front31] > [data-stack31] {
+  --row31: 2;
 }
 /* Where the notices float over the window's foot, their own cards are what is pointed at. */
 [data-stack31]:not([data-testid='notice-place'] > *) [data-stand31] {

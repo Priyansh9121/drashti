@@ -443,6 +443,8 @@ function drawnAs(kind: TransitionKind, movement: Movement, gpu: boolean): Transi
   const item = PHASE2_TRANSITIONS.find((i) => i.kind === kind);
   if (movement === 'calm' && HELD_FADES31.includes(kind)) return FADE_500;
   if (item && ('shader' in item || 'scene' in item || 'nativeEffect' in item) && !gpu) return FADE_500;
+  // Curved reveal (alpha.31) moves and cuts two whole slides at every frame: a weak computer's is a Fade.
+  if (kind === 'curved-reveal' && !gpu) return FADE_500;
   return kind === 'refrain-hold' ? 'focus-pull' : kind;
 }
 

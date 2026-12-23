@@ -108,10 +108,14 @@ export function cascadeRows31(
     row,
     shows: row.matches(SHOW) || row.querySelector(SHOW) !== null,
     // Every place and style is read before the first of them moves.
-    parts: paintParts31(row).map((part) => ({
-      part,
-      stays: stays || i >= CASCADE31.rows || getComputedStyle(part).translate !== 'none',
-    })),
+    parts: paintParts31(row)
+      // The words of a show control in a row ("Show" beside a name) are there at once: only a row that is one itself,
+      // a playlist's, has what is drawn on it come in.
+      .filter((part) => [null, row].includes(part.closest(SHOW)))
+      .map((part) => ({
+        part,
+        stays: stays || i >= CASCADE31.rows || getComputedStyle(part).translate !== 'none',
+      })),
   }));
   plan.forEach(({ row, shows, parts }, i) => {
     const delay = after + cascadeDelay31(i);

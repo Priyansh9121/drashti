@@ -336,7 +336,16 @@ function StatusCards({
   pro: boolean;
 }) {
   return (
-    <div className="flex w-full flex-col items-end" data-testid="status-cards">
+    <div
+      // Its words are no text to mark: a double click beside them marked "Stage" in grey (alpha.31, the owner's walk).
+      className="flex w-full flex-col items-end select-none"
+      data-testid="status-cards"
+      // A double click's second click does nothing: its first dismissed a message, and the lowest card comes down to
+      // the same spot (notice-place.ts), so it would turn Stage on, or stop a save (ui/RowDelete.tsx has the same rule).
+      onClickCapture={(e) => {
+        if (e.detail > 1) e.stopPropagation();
+      }}
+    >
       <StatusCard>
         <SwitchedOffStatus />
       </StatusCard>

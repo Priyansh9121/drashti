@@ -157,9 +157,16 @@ for (const id of ['s58', 's37'])
       const begins = await face.evaluate((n) => {
         const box = n.getBoundingClientRect();
         const [cut = ''] = getComputedStyle(n).clipPath.split('round');
-        const [top = 0, right = top, bottom = top, left = right] = [...cut.matchAll(/-?[\d.]+(?=px)/gu)].map(
-          Number,
-        );
+        // In shares of the face (motion/cut31.ts); the browser may leave out a side that is as another.
+        const sides = [...cut.matchAll(/(-?[\d.]+)%/gu)].map(([, share]) => Number(share) / 100);
+        if (sides.length === 0) throw new Error(`no shares in ${cut}`);
+        const [down = 0, across = down, up = down, back = across] = sides;
+        const [top, right, bottom, left] = [
+          down * box.height,
+          across * box.width,
+          up * box.height,
+          back * box.width,
+        ];
         return {
           x: box.left + left,
           y: box.top + top,
@@ -178,12 +185,22 @@ for (const id of ['s58', 's37'])
       await win.locator(`[data-testid="playlist-node"][data-node-id="${fixture.list}"]`).click();
       const search = win.getByRole('search', { name: 'Find in playlist', exact: true }),
         searchButton = search.getByRole('button', { name: 'Find in playlist', exact: true });
+      // Its paint stands still from its first frame, so that it is looked at while the field is typed in: on a busy
+      // computer it was over by the time the typing was.
+      const paint = search.locator('[data-console-search-paint]');
+      await paint.evaluate((node) => {
+        const own = node.animate.bind(node);
+        node.animate = (frames, options) => {
+          const animation = own(frames, options);
+          animation.pause();
+          return animation;
+        };
+      });
       await searchButton.click();
       const field = search.getByRole('textbox', { name: 'Find in playlist', exact: true });
       await expect(field).toBeFocused();
       await field.fill('જય');
       await expect(win.getByTestId('playlist-find-count')).toHaveText('1 of 1');
-      const paint = search.locator('[data-console-search-paint]');
       await step(paint, 96);
       await photo('search-from-icon');
       await field.press('Escape');

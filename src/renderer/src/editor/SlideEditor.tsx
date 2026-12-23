@@ -17,6 +17,7 @@ import { Button, IconButton } from '../ui/Button';
 import { usePersistentState } from '../ui/persist';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
+import { dragsOver } from '../ui/drags-over';
 import { ConfirmDialog, Dialog, useFocusTrap } from '../ui/Dialog';
 import { KeepChangesDialog, SAVES_LIBRARY, savesLive } from '../ui/KeepChanges';
 import { plural } from '../ui/text';
@@ -1572,12 +1573,12 @@ function SlideList({
             aria-label={g.name || 'Slides without a group name'}
             data-testid="editor-group"
             data-group={g.name}
-            onDragOver={(e) => {
+            {...dragsOver((e) => {
               if (!dragging) return;
               e.preventDefault();
               // Over the group but no slide: at its end.
               if (e.target === e.currentTarget) setDropAt({ groupId: g.id, index: g.slides.length });
-            }}
+            })}
             onDrop={(e) => {
               e.preventDefault();
               drop();
@@ -1614,7 +1615,7 @@ function SlideList({
                     data-across={horizontal ? '' : undefined}
                     data-drop={marker}
                     className={cx('rounded-md', horizontal && 'w-36 shrink-0')}
-                    onDragOver={(e) => {
+                    {...dragsOver((e) => {
                       if (!dragging) return;
                       e.preventDefault();
                       const r = e.currentTarget.getBoundingClientRect();
@@ -1626,7 +1627,7 @@ function SlideList({
                           ? index + 1
                           : index,
                       });
-                    }}
+                    })}
                   >
                     <button
                       type="button"

@@ -87,9 +87,25 @@ export function useWorkWords31(label: RefObject<HTMLSpanElement | null>, done: b
   }, [label, done]);
 }
 
+/** Words written round a name (“{name}”…) are one run, as the page itself lays them: a part each, the button's gap parted them. */
+const inOneRun31 = (children: ReactNode): ReactNode => {
+  const parts = Children.toArray(children);
+  const said = (part: unknown): part is string | number =>
+    typeof part === 'string' || typeof part === 'number';
+  if (parts.length < 2 || !parts.some((part, i) => i > 0 && said(part) && said(parts[i - 1])))
+    return children;
+  const runs: typeof parts = [];
+  for (const part of parts) {
+    const last = runs.at(-1);
+    if (said(part) && said(last)) runs[runs.length - 1] = `${String(last)}${String(part)}`;
+    else runs.push(part);
+  }
+  return runs;
+};
+
 /** Only text nodes gain paint wrappers: a public button and its layout never move. */
 export function buttonWords30(children: ReactNode): ReactNode {
-  return Children.map(children, (child) => {
+  return Children.map(inOneRun31(children), (child) => {
     if ((typeof child === 'string' && child.trim()) || typeof child === 'number')
       return <ButtonWord30>{child}</ButtonWord30>;
     if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment)

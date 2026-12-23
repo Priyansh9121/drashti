@@ -4,6 +4,7 @@ import '../ui/collapse-glide30.css';
 import '../ui/hit-areas30';
 import { installFocus31 } from '../motion/focus31';
 import { installRubber31 } from '../motion/rubber31';
+import { installHeldPress } from '../ui/held-press';
 import { installScrollEdges30 } from '../ui/scroll-edges30';
 import '../ui/scroll-edges30.css';
 import { tellShowOn31 } from '../engine/show-on31';
@@ -40,12 +41,12 @@ import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe
 import { connectSlowVideoNotice } from './slow-video-notice';
 import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
-import { followCapability } from '../render/capability';
+import { followCapability, KEPT_WEBGL } from '../render/capability';
 import { connectAccess, useAccess } from '../access/access-store';
 import { installCardTilt31 } from '../motion/card-tilt31';
 import { installGroupLift31 } from '../motion/group-lift31';
 import { subscribe as followConsoleMotion30 } from '../ui/use-console-motion30';
-import { readPersisted } from '../ui/persist';
+import { readPersisted, writePersisted } from '../ui/persist';
 import { preloadFirstFonts } from './first-fonts';
 import { connectMode } from './mode-store';
 import { connectSingleKeys } from './single-keys-store';
@@ -77,6 +78,7 @@ const stopScrollEdges30 = installScrollEdges30(document);
 window.addEventListener('pagehide', stopScrollEdges30, { once: true });
 if (import.meta.hot) import.meta.hot.dispose(stopScrollEdges30);
 
+installHeldPress(window);
 const stopRubber31 = installRubber31(document);
 const stopFocus31 = installFocus31(document);
 for (const stop of [stopRubber31, stopFocus31]) {
@@ -122,6 +124,8 @@ installPutBackTestIfAsked();
 // Tests only (a test switch's, never an installed Drashti's): slide rows drawn as today's or alpha.25's, to time both.
 installRowPathTestIfAsked();
 // How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/capability.ts).
+// It asks anew each time, and the windows opened after it take its answer: an earlier run's may be another chip's.
+writePersisted(KEPT_WEBGL, null);
 followCapability();
 createRoot(root, {
   onUncaughtError: reportRenderError('operator window', 'uncaught', sendError),

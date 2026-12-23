@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
 import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/transition-registry';
+import { drawnSlideTransition, resolveTransitionKind } from '../render/catalogue-motion';
 import type * as DialogModule from '../ui/Dialog';
 import { transitionNote31, TransitionSelect31 } from '../ui/TransitionOptions30';
 import { TRANSITION_GROUPS31, TransitionGallery31 } from './TransitionGallery31';
@@ -76,10 +77,36 @@ describe('the gallery of slide changes (alpha.31)', () => {
       );
     for (const kind of ['crash-zoom', 'impact-cut', 'soft-flare'])
       expect(transitionNote31(kind), kind).toMatch(/^The hall’s screens play this as a Fade/u);
+    // Every screen moves calmly, and nothing in the app changes that (main/looks/look-service.ts): it names no choice.
+    const fades = TRANSITION_KINDS.filter((kind) => transitionNote31(kind)?.startsWith('The hall’s screens'));
+    expect(fades).toHaveLength(12);
+    for (const kirtan of [false, true])
+      for (const kind of fades)
+        expect(resolveTransitionKind(kind, { movement: 'calm', kirtan }), kind).toBe('dissolve');
+    const moves = TRANSITION_KINDS.filter(
+      (kind) => !fades.includes(kind) && !['cut', 'dissolve'].includes(kind),
+    );
+    // The nine that always moved there, and the 44 that play since alpha.31.
+    expect(moves).toHaveLength(BIG_MOMENTS_30.length + 1 + 9 + 44);
+    const policy = { movement: 'calm', prefersReducedMotion: false, sharedRefrain: true } as const;
+    for (const kind of moves)
+      expect(
+        drawnSlideTransition({
+          fading: true,
+          requested: kind,
+          requestedMs: 500,
+          native: false,
+          // Refrain hold is a kirtan’s: on any other slide it is Focus pull.
+          kirtan: kind === 'refrain-hold',
+          policy,
+        }).kind,
+        kind,
+      ).toBe(kind);
     expect(transitionNote31('curved-reveal')).toBe(
       'The next slide comes up from below behind a curve, its picture too. With reduced motion, or on a slow computer, it is a Fade.',
     );
     expect(transitionNote31('words')).toMatch(/^For titles and announcements/u);
+    expect(resolveTransitionKind('words', { movement: 'calm', kirtan: true })).toBe('dissolve');
     for (const kind of ['none', 'cut', 'deck', 'dissolve']) expect(transitionNote31(kind)).toBeNull();
     const html = draw('whirlwind');
     expect(html).toContain(`aria-description="${whirlwind}"`);

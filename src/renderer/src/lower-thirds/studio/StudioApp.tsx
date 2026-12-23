@@ -2,6 +2,8 @@ import '../../ui/hit-areas30';
 import { ConsoleChoicePill } from '../../ui/ConsoleChoicePill';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { isLowerThirdStyle30 } from '../../../../shared/lower-third-identity-30';
+import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
 import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-thirds';
 import { connectEngine, useEngine } from '../../engine/engine-store';
 import { Button } from '../../ui/Button';
@@ -240,6 +242,10 @@ export function StudioApp() {
   const behindWords = behind.kind === 'wallpaper' ? undefined : behind.words;
   const dirty = isDirty({ draft, saved });
   const hasWords = shownLines(draft.lines).length > 0;
+  // Every screen moves calmly: Pro and Max play in full only here, except alpha.30's own (authored-lower-third-30.tsx).
+  const { tier, drawing } = resolveLowerThirdTier(draft);
+  const fadesOnScreens =
+    tier !== 'standard' && drawing === 'tiered' && !isLowerThirdStyle30(draft.look.style);
   const saveWaits = hasWords ? {} : { title: SAVE_WAITS, 'aria-describedby': 'studio-save-waits' };
   const up = id !== null && id === upId;
   const tabIds = TABS.map((t) => t.id);
@@ -317,7 +323,10 @@ export function StudioApp() {
                 </div>
                 {/* text-pretty: never one word alone on the last line (alpha.27 A, ui-editor12). */}
                 <p className="text-xs text-pretty text-muted">
-                  This is how it plays on the screens. If it is up, Save changes it there too.
+                  {fadesOnScreens
+                    ? 'On the screens this one just fades in and out.'
+                    : 'This is how it plays on the screens.'}{' '}
+                  If it is up, Save changes it there too.
                 </p>
               </div>
             </section>
@@ -344,6 +353,7 @@ export function StudioApp() {
                     role="tab"
                     aria-selected={t.id === tab}
                     aria-controls="studio-tab-panel"
+                    data-key31={t.id === tab ? undefined : 'quiet'}
                     tabIndex={t.id === tab ? 0 : -1}
                     className={cx(
                       'h-7 rounded-md px-1.5 text-sm',

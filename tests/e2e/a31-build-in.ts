@@ -7,6 +7,7 @@ import {
   relaunchApp,
   type PageGlobals,
 } from './helpers';
+import { holdOpeningFromItsStart } from './opening-hold';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -60,6 +61,19 @@ export async function usedOnce(colour = 's76'): Promise<string> {
   return userData;
 }
 
+/**
+ * A data folder whose Gmail has Simple access, so that every start of it is in Simple Mode: the mode is given with the
+ * access at the first start, and any other start after a clean quit is in Pro Mode.
+ */
+export async function simpleUsedOnce(colour = 's76'): Promise<string> {
+  const { app, userData } = await launchApp({ ...LIVELY, ...OWN_APPEARANCE }, undefined, { mode: 'simple' });
+  const win = await operatorPage(app);
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await win.evaluate((look) => (globalThis as PageGlobals).drashti.appearance.choose(look), colour);
+  await app.close();
+  return userData;
+}
+
 /** Started again with the opening, its photo held still from its start until `letGo`. */
 export async function openingHeld(
   userData: string,
@@ -72,24 +86,18 @@ export async function openingHeld(
     DRASHTI_TEST_OPENING: '1',
     ...env,
   });
+  await holdOpeningFromItsStart(app);
   const win = await operatorPage(app);
+  // Its parts made, and so held.
   await expect
-    .poll(
-      () =>
-        win.getByTestId('opening').evaluate((root) => {
-          const all = root.getAnimations({ subtree: true });
-          for (const a of all) {
-            a.pause();
-            a.play = () => undefined;
-          }
-          return all.length;
-        }),
-      { intervals: [50], timeout: 15_000 },
-    )
+    .poll(() => win.getByTestId('opening').evaluate((root) => root.getAnimations({ subtree: true }).length), {
+      intervals: [50],
+      timeout: 15_000,
+    })
     .toBeGreaterThan(0);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, size);
-  await expect(win.getByTestId('today')).toBeVisible();
+  await expect(win.locator('[data-testid="today"], [data-testid="simple-mode"]')).toBeVisible();
   await expect(win.locator('html')).toHaveAttribute('data-opened', '');
   // Nothing but these animations' own pause holds it any more.
   await expect(win.getByTestId('opening')).toHaveAttribute('data-opening-held', 'false');

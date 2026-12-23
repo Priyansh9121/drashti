@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
-import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag';
+import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/drag';
 import { addWallpaperFiles, addWallpapers } from './wallpaper-store';
 import { WallpaperRow } from './WallpaperRow';
 import { WallpaperPicker } from './WallpaperPicker';
@@ -83,11 +83,11 @@ export function ArrangementWallpapers({
       ref={root}
       aria-label="Wallpaper"
       className="arrangement-wallpaper-control"
-      onDragOver={(event) => {
+      {...dragsOver((event) => {
         if (!takes(event)) return;
         event.preventDefault();
         event.stopPropagation();
-      }}
+      })}
       onDrop={(event) => {
         if (!takes(event)) return;
         event.preventDefault();

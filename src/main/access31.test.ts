@@ -65,7 +65,7 @@ describe('a long name in a line that shortens ends in "…"', () => {
   it('the words alone in such a line shorten themselves, the light on them too', () => {
     expect(inLines.length).toBeGreaterThanOrEqual(5);
     expect(css('ui/answers31.css')).toMatch(
-      /\.truncate > \[data-words31\]:only-child, \.truncate > \[data-words31\]:only-child > \[data-work-light31\] > i \{ overflow: hidden; text-overflow: ellipsis; \}/u,
+      /\.truncate > \[data-words31\]:only-child, \.truncate > \[data-words31\]:only-child > \[data-work-light31\] > \[data-words\]::before \{ overflow: hidden; text-overflow: ellipsis; \}/u,
     );
     expect(css('operator/layout-today.css')).toMatch(
       /\.today-tile-name > \[data-help-link-words30\]:only-child \{ max-width: 100%; overflow: hidden; text-overflow: ellipsis;/u,

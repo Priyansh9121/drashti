@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
-import { luminance, saturatedRed, swings } from '../../src/shared/flash';
+import { luminance, redSwings, redWatch, type RedWatch, saturatedRed, swings } from '../../src/shared/flash';
 import type { TemplateDesign29 } from '../../src/shared/lower-third-template-types-29';
 import type { LowerThirdTemplate } from '../../src/shared/lower-third-templates';
 import {
@@ -68,7 +68,8 @@ import { sizeOperatorWindow } from './window-size';
  * hall's output window and the stream's Program page, each recorded frame by frame as it is drawn (the DevTools
  * screencast), and measured as the design lab's flash check does (src/shared/flash.ts, as flash-pixels.spec.ts uses
  * it): the mean relative luminance over the frame, over each quarter, and the share of saturated red; a swing is a move
- * of at least 0.1 one way then back, counted when its darker end is below 0.8 (red: every swing); at most 3 in any
+ * of at least 0.1 one way then back, counted when its darker end is below 0.8 (red: every swing, by the lab's rule or
+ * W3C's own, whichever counts more); at most 3 in any
  * second (WCAG 2.3.1). A recording is put on a 60-a-second grid (the frame shown at each moment), as flash-pixels
  * samples its held frames. Also reported, not judged: the same count over each ninth of the screen (WCAG's flash area,
  * 341 x 256 of 1024 x 768, is about a ninth).
@@ -116,12 +117,13 @@ export interface Shot {
   png: Buffer;
 }
 
-/** One frame's light: over the frame, each quarter, each ninth, and the share of saturated red. */
+/** One frame's light: over the frame, each quarter, each ninth, and the share of saturated red (the lab's way, W3C's). */
 interface Light {
   mean: number;
   quad: number[];
   ninth: number[];
   red: number;
+  redW3c: number;
 }
 /** A part of a frame, in its pixels: what a surface recorded inside a page shows (an operator's or phone's picture). */
 interface Crop {
@@ -130,7 +132,11 @@ interface Crop {
   width: number;
   height: number;
 }
-function lightOfFrame(png: Buffer, cropFor: (pngWidth: number) => Crop | null = () => null): Light {
+function lightOfFrame(
+  png: Buffer,
+  cropFor: (pngWidth: number) => Crop | null = () => null,
+  watch: RedWatch = redWatch(),
+): Light {
   const decoded = decodePng(png);
   const crop = cropFor(decoded.width);
   const x0 = crop ? Math.max(0, Math.round(crop.x)) : 0;
@@ -141,6 +147,7 @@ function lightOfFrame(png: Buffer, cropFor: (pngWidth: number) => Crop | null = 
   const { rgba } = decoded;
   let sum = 0;
   let red = 0;
+  let redW3c = 0;
   const q = [0, 0, 0, 0];
   const qn = [0, 0, 0, 0];
   const g = Array.from({ length: 9 }, () => 0);
@@ -160,6 +167,7 @@ function lightOfFrame(png: Buffer, cropFor: (pngWidth: number) => Crop | null = 
       g[n] = (g[n] ?? 0) + l;
       gn[n] = (gn[n] ?? 0) + 1;
       if (saturatedRed(r, gr, b)) red++;
+      if (watch(y * width + x, r, gr, b)) redW3c++;
     }
   const n = Math.max(1, width * height);
   return {
@@ -167,6 +175,7 @@ function lightOfFrame(png: Buffer, cropFor: (pngWidth: number) => Crop | null = 
     quad: q.map((v, k) => v / Math.max(1, qn[k] ?? 0)),
     ninth: g.map((v, k) => v / Math.max(1, gn[k] ?? 0)),
     red: red / n,
+    redW3c: redW3c / n,
   };
 }
 
@@ -273,7 +282,8 @@ class Recorder {
     const first = frames[0];
     const prepended = before !== null && (!first || before.t < first.t);
     if (before !== null && prepended) frames.unshift({ ...before, t: first ? first.t - 1 / FPS : before.t });
-    const lights = frames.map((f) => lightOfFrame(f.png, (w) => this.cropOf(f, w)));
+    const watch = redWatch();
+    const lights = frames.map((f) => lightOfFrame(f.png, (w) => this.cropOf(f, w), watch));
     const shots = frames.map((f, i) => ({
       t: f.t,
       arrived: f.arrived,
@@ -378,12 +388,7 @@ function measured(rec: {
         FPS,
       ).worst,
   );
-  const red = swings(
-    grid.map((l) => l.red),
-    FPS,
-    0.1,
-    2,
-  ).worst;
+  const red = redSwings(grid, FPS);
   const fails: string[] = [];
   if (whole > 3 || quads.some((q) => q > 3)) fails.push('more than 3 swings a second');
   if (red > 3) fails.push('saturated red swings more than 3 times a second');

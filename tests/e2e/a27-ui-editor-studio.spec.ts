@@ -315,7 +315,7 @@ test('A: the studio’s Font and the Inspector’s Darken show every choice whol
   }
 });
 
-test('A: the Motion group on one row at 1024 × 645, its words on seconds told by Preview there and shown from 1280', async () => {
+test('A: the Motion group on one row at 1024 × 645 and 1280 × 720, its words on seconds told by Preview and not drawn beside it', async () => {
   test.setTimeout(120_000);
   const { app, ed } = await openSlideEditor('Placeholder A Motion');
   try {
@@ -333,8 +333,9 @@ test('A: the Motion group on one row at 1024 × 645, its words on seconds told b
         1,
       );
       await expect(ed.getByTestId('motion-preview')).toHaveAccessibleDescription(hint);
-      if (size === CI_WINDOW) await expect(ed.getByTestId('motion-preview')).toHaveAttribute('title', hint);
-      else await expect(ed.getByText(hint, { exact: true })).toBeVisible();
+      // They were drawn under it from 1280 until alpha.31 (ab247092c, one hint less): the pointer over it shows them.
+      await expect(ed.getByTestId('motion-preview')).toHaveAttribute('title', hint);
+      await expect(ed.getByText(hint, { exact: true })).toBeHidden();
     }
   } finally {
     await app.close();

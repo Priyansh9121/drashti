@@ -45,7 +45,7 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
-import { droppedPaths, hasFiles } from './drag';
+import { dragsOver, droppedPaths, hasFiles } from './drag';
 import './playlist-empty.css';
 import { libraryRowsDropped, libraryRowsOver } from './DropNewDialog';
 import { startRepeat, stopRepeat } from './repeat-actions';
@@ -181,11 +181,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   // as the column's drop area (alpha.28 UI P2, left audit B4: it took them with no visible target).
   const [listOver, setListOver] = useState(false);
   const listDrop = {
-    onDragOver: (e: DragEvent<HTMLElement>) => {
+    ...dragsOver((e) => {
       const taken = e.defaultPrevented;
       libraryRowsOver(e);
       setListOver(!taken && e.defaultPrevented);
-    },
+    }),
     onDragLeave: (e: DragEvent<HTMLElement>) => {
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setListOver(false);
     },
@@ -286,7 +286,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
         <span className="ml-auto inline-flex shrink-0">
           <MenuButton
             label="New"
-            className="@max-[250px]/playlist-head:px-1"
+            className="@max-[250px]/playlist-head:pr-[5px] @max-[250px]/playlist-head:pl-[3px]"
             magnetic
             title="New playlist or folder"
             icon={Plus}
@@ -606,16 +606,18 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                         requestRemoveNodes(markedNodes);
                       else requestRemoveNode(node.id);
                     }}
-                    onDragOver={(e) => {
+                    {...dragsOver((e) => {
                       if (!fromLibrary(e) && !hasFiles(e)) return;
                       e.preventDefault();
                       e.dataTransfer.dropEffect = 'copy';
                       setDropOn(node.id);
-                    }}
+                    })}
                     // Only on leaving the row itself, never as the pointer crosses into its icon or name (alpha.28 UI P2,
                     // left audit C4: the mark blinked along the row).
                     onDragLeave={(e) => {
-                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn(null);
+                      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                      // The next row is entered before this one is left.
+                      setDropOn((on) => (on === node.id ? null : on));
                     }}
                     onDrop={(e) => {
                       setDropOn(null);
@@ -941,10 +943,11 @@ function ViewTabs({ simple }: { simple: boolean }) {
       group="playlist-view"
       label="Playlists or templates"
       size="sm"
-      // In a narrow column (or large text) the tabs give way, their words whole in a tooltip, so New
-      // and What is this? beside them stay in reach.
+      // In a narrow column their icons go first, then a size of their words (alpha.31: both words whole at 1440 and at
+      // 1024, where they were "Pl…" and "Te…"). Narrower still (or in large text) the tabs give way, their words whole in
+      // a tooltip, so New and What is this? beside them stay in reach.
       shrink
-      className="min-w-0 flex-1"
+      className="min-w-0 flex-1 @max-[17.25rem]/playlist-head:[&_svg]:hidden @max-[14.375rem]/playlist-head:[&_button]:px-[5px] @max-[14.375rem]/playlist-head:[&_button]:text-2xs"
       value={view}
       onChange={setView}
       items={[

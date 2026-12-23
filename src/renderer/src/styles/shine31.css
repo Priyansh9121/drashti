@@ -6,7 +6,7 @@
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) body:not(#k3) {
-    --sh-across: linear-gradient(90deg, var(--console-ems));
+    --sh-across: linear-gradient(90deg, var(--console-ems-across));
     --sh-down: linear-gradient(180deg, var(--console-ems-down));
 
     /* 1. The trim: 2 px across, 1 px down. */
@@ -80,7 +80,8 @@
         [data-testid='presentation-row'],
         [data-testid='studio-row'] > button,
         [data-queue-item]:not([data-item-kind='header'])
-      )[aria-current='true'] {
+      )[aria-current='true'],
+    & .list-row-selected:has(> [data-testid='presentation-row']) {
       background-image: linear-gradient(180deg, var(--console-eds)), var(--l31-plate);
       background-origin: border-box;
       background-repeat: no-repeat;
@@ -99,8 +100,23 @@
         [data-testid='playlist-node'],
         [data-testid='presentation-row'],
         [data-queue-item]
-      )[aria-current='true']::before {
+      )[aria-current='true']::before,
+    & .list-row-selected:has(> [data-testid='presentation-row'])::before {
       content: none;
+    }
+    /* The Library's chosen row has Add to playlist under its name: the whole row is the plate, its name's button no
+       second one on it. The light ends where it did, so the words stand on the ground they had. */
+    & .list-row-selected:has(> [data-testid='presentation-row']) {
+      border-color: transparent;
+      border-radius: 11px;
+      background-color: var(--console-selected);
+      background-size:
+        4px 100%,
+        100% 3.5rem;
+      & > [data-testid='presentation-row']:not(:active) {
+        background: none;
+        box-shadow: var(--row-key-line, none);
+      }
     }
     & [data-testid='slide-thumb'][data-next='true'] {
       background-image: linear-gradient(180deg, var(--console-eds));

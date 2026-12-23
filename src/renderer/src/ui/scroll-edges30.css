@@ -24,6 +24,8 @@
     #000 calc(100% - var(--edge-bottom30)),
     transparent 100%
   );
+  /* Or it could begin again in the last part of a pixel (Windows at 125 and 150 %): a hairline of the row that fades. */
+  mask-repeat: no-repeat;
 }
 [data-scroll-edges30~='top'] {
   --edge-top30: 16px;

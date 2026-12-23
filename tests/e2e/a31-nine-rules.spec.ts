@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
@@ -19,7 +20,12 @@ interface Press {
   at: number;
   moving: string[];
 }
-type Seen = typeof globalThis & { moves31: Move[]; presses31: Press[]; dims31: number[] };
+type Seen = typeof globalThis & {
+  moves31: Move[];
+  presses31: Press[];
+  dims31: number[];
+  dragged31?: string;
+};
 
 const dispatch = (win: Page, action: Parameters<PageGlobals['drashti']['engine']['dispatch']>[0]) =>
   win.evaluate((a) => (globalThis as PageGlobals).drashti.engine.dispatch(a), action);
@@ -29,6 +35,31 @@ const middle = async (part: Locator) => {
   const box = await part.boundingBox();
   if (!box) throw new Error('it is not drawn');
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
+};
+
+/**
+ * One turn of a trackpad, `by` px down. Not Playwright's own wheel: whatever its px, each turn of that says it is a whole
+ * notch of a mouse's wheel (wheelDelta -120), and at a notch a list gives nothing (motion/rubber31.ts, notch31). A Mac's
+ * trackpad says three times its px.
+ */
+const trackpad = async (app: ElectronApplication, win: Page, at: { x: number; y: number }, by: number) => {
+  const native = await app.browserWindow(win);
+  await native.evaluate(
+    (w: BrowserWindow, { x, y, down }) => {
+      w.webContents.sendInputEvent({
+        type: 'mouseWheel',
+        x: Math.round(x),
+        y: Math.round(y),
+        deltaX: 0,
+        deltaY: -down,
+        wheelTicksX: 0,
+        wheelTicksY: (-down * 3) / 120,
+        hasPreciseScrollingDeltas: true,
+        canScroll: true,
+      });
+    },
+    { x: at.x, y: at.y, down: by },
+  );
 };
 
 /** From here on the page notes each movement asked for, and each press with what was moving as it came. */
@@ -106,6 +137,48 @@ async function pressedMeanwhile(win: Page, opener: Locator, at: { x: number; y: 
   });
   return moving.length > 0;
 }
+/**
+ * The same with what is dragged: the hand goes to `at` about 60 ms after the opener's press, takes what stands there and
+ * pulls. The browser starts the drag itself, so nothing laid over the row can hand it on. It is let go over the top bar.
+ */
+async function draggedMeanwhile(
+  win: Page,
+  opener: Locator,
+  at: { x: number; y: number },
+  what: string,
+): Promise<boolean> {
+  const from = await middle(opener);
+  await win.mouse.move(from.x, from.y);
+  await forget(win);
+  await win.evaluate(() => {
+    const page = globalThis as Seen;
+    delete page.dragged31;
+    const started = (event: DragEvent) => {
+      const on = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-testid]') : null;
+      page.dragged31 = on?.dataset['testid'] ?? 'nothing named';
+    };
+    addEventListener('dragstart', started, { capture: true, once: true });
+  });
+  await win.mouse.down();
+  await win.mouse.up();
+  const seen = await win.waitForFunction(() => {
+    const first = (globalThis as Seen).presses31[0];
+    if (first === undefined || performance.now() - first.at < 55) return null;
+    return { opening: document.querySelector("[data-answer-layer31='catch']") !== null };
+  });
+  const opening = (await seen.jsonValue())?.opening === true;
+  await win.mouse.move(at.x, at.y);
+  await win.mouse.down();
+  await win.mouse.move(at.x + 24, at.y + 6, { steps: 4 });
+  await expect.poll(() => win.evaluate(() => (globalThis as Seen).dragged31)).toBe(what);
+  await win.mouse.move(700, 8, { steps: 4 });
+  await win.mouse.up();
+  test.info().annotations.push({
+    type: 'dragged meanwhile',
+    description: opening ? 'as it opened' : 'too late',
+  });
+  return opening;
+}
 /** Does `once` until its press came while something moved: four goes, and every one of them must count. */
 async function whileItOpens(once: () => Promise<boolean>): Promise<void> {
   for (let go = 0; go < 4; go++) if (await once()) return;
@@ -142,7 +215,7 @@ const live = (win: Page) =>
   });
 const lively = () => launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
 
-test('no press is lost while something opens: a row under Today’s card, a tool’s panel, a dialog', async () => {
+test('no press is lost while something opens: a row under Today’s card, a tool’s panel, a dialog, a row dragged from the Library', async () => {
   test.setTimeout(150_000);
   const { app, win } = await lively();
   try {
@@ -204,6 +277,21 @@ test('no press is lost while something opens: a row under Today’s card, a tool
       const moving = await pressedMeanwhile(win, open, inDialog);
       await expect(editor).toHaveCount(0);
       return moving;
+    });
+
+    // A row of the Library, taken and pulled while that opens.
+    const sheet = win.getByTestId('library-sheet');
+    const inLibrary = await middle(sheet.getByTestId('presentation-row').first());
+    await whileItOpens(async () => {
+      await closeLibrary(win);
+      const opening = await draggedMeanwhile(
+        win,
+        win.getByTestId('library-button'),
+        inLibrary,
+        'presentation-row',
+      );
+      await expect(sheet).toBeVisible();
+      return opening;
     });
   } finally {
     await app.close();
@@ -379,8 +467,7 @@ test('a ring once the work is done and never before; a list, a slider and a colu
     expect(end).toBeGreaterThan(0);
     await win.mouse.move(over.x, over.y);
     await forget(win);
-    // A trackpad's turns: a whole notch of a wheel (120) gives nothing (motion/rubber31.ts, notch31).
-    for (let turn = 0; turn < 4; turn++) await win.mouse.wheel(0, 50);
+    for (let turn = 0; turn < 4; turn++) await trackpad(app, win, over, 47);
     await expect.poll(async () => (await given(win)).length).toBeGreaterThan(0);
     expect(Math.max(...(await given(win)))).toBeLessThanOrEqual(24);
     expect(await list.evaluate((node) => node.scrollTop)).toBe(end);

@@ -98,6 +98,7 @@ export function Tabs<T extends string>({
             aria-controls={tabPanelId(group, t.id)}
             tabIndex={selected ? 0 : -1}
             data-testid={`${group}-tab-${t.id}`}
+            data-key31={selected ? undefined : 'quiet'}
             title={shrink ? t.label : undefined}
             onClick={() => onChange(t.id)}
             className={cx(

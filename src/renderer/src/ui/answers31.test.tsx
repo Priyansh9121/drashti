@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteShowChange } from '../engine/show-changed';
 import { CannotPlayBadge } from '../library/MediaList';
 import { Words31 } from './Answers31';
 import { Button } from './Button';
 import type * as Paint from './ConsoleButtonPaint30';
-import { onlyCloses } from './Menu';
+import { menuButtonNow, noteMenuButton, onlyCloses } from './Menu';
 import type * as Motion from './use-console-motion30';
 
 /** The parts that answer (alpha.31), as they are drawn where the window's motion is on. */
@@ -48,6 +49,18 @@ describe('the light over words of work', () => {
   });
 });
 
+it('words that say work right after the show changed have no light', () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+  noteShowChange();
+  const words = <Words31>Saving…</Words31>;
+  clock.mockReturnValue(10_800);
+  expect(renderToStaticMarkup(words)).toContain('data-working31');
+  expect(renderToStaticMarkup(words)).not.toContain('data-work-light31');
+  clock.mockReturnValue(10_801);
+  expect(renderToStaticMarkup(words)).toContain('data-work-light31');
+  clock.mockRestore();
+});
+
 it('a button whose work is done says so to a screen reader, under the name it has', () => {
   const button = (name?: string) =>
     renderToStaticMarkup(
@@ -62,16 +75,24 @@ it('a button whose work is done says so to a screen reader, under the name it ha
 });
 
 describe('a press on the button of an open menu', () => {
+  /** A button of a menu or of something else; `says` its menu is open (aria-expanded), as MenuButton does. */
   class Part {
-    constructor(readonly open: boolean) {}
+    constructor(
+      readonly menu: boolean,
+      readonly says = false,
+    ) {}
     closest(selector: string) {
-      return this.open && selector.includes("[aria-expanded='true']") ? this : null;
+      return this.menu && selector === "[aria-haspopup='menu']" ? this : null;
+    }
+    matches(selector: string) {
+      return this.says && selector === "[aria-expanded='true']";
     }
     contains(one: unknown) {
       return one === this;
     }
   }
-  const press = (button: Part) => {
+  const note = (type: string, target: Part) => noteMenuButton({ type, target: target as never });
+  const press = (button: Part, opener: Element | null = null) => {
     vi.stubGlobal('Element', Part);
     const heard = new Map<string, (event: unknown) => void>();
     onlyCloses(
@@ -80,6 +101,7 @@ describe('a press on the button of an open menu', () => {
         addEventListener: (name: string, does: never) => void heard.set(name, does),
         removeEventListener: (name: string) => void heard.delete(name),
       } as never,
+      opener,
     );
     const click = (target: unknown, detail = 1) => {
       const stopPropagation = vi.fn();
@@ -89,7 +111,7 @@ describe('a press on the button of an open menu', () => {
     return { heard, click };
   };
   it('only closes it: the click does not open it again', () => {
-    const button = new Part(true);
+    const button = new Part(true, true);
     const { click, heard } = press(button);
     expect(click(button)).toBe(true);
     expect(click(new Part(false))).toBe(false);
@@ -98,7 +120,50 @@ describe('a press on the button of an open menu', () => {
     heard.get('pointerdown')?.({});
     expect(heard.has('click')).toBe(false);
   });
-  it('is any other button’s own', () => {
-    expect(press(new Part(false)).heard.size).toBe(0);
+  /** Where these buttons are written. */
+  const MENUS = import.meta.glob<string>(
+    [
+      '../editor/InsertTools.tsx',
+      '../editor/Ribbon.tsx',
+      '../editor/WordsGroup.tsx',
+      '../playlists/PlaylistPanel.tsx',
+    ],
+    { query: '?raw', import: 'default', eager: true },
+  );
+  it.each([
+    ['Insert’s Icon', 'editor/InsertTools.tsx', 'data-testid="add-icon"'],
+    ['the ribbon’s Shape', 'editor/Ribbon.tsx', 'testId="add-shape"'],
+    ['the ribbon’s Timer', 'editor/Ribbon.tsx', 'testId="add-timer"'],
+    ['Words’ kinds of bullet', 'editor/WordsGroup.tsx', 'data-testid="words-bullets-menu"'],
+    ['Words’ kinds of numbering', 'editor/WordsGroup.tsx', 'data-testid="words-numbers-menu"'],
+    ['a playlist’s More', 'playlists/PlaylistPanel.tsx', 'label={`More for ${node.name}`}'],
+  ])('%s does not say that its menu is open, and shuts it all the same', (_, file, mark) => {
+    const source = MENUS[`../${file}`] ?? '';
+    const at = source.indexOf(mark);
+    expect(at).toBeGreaterThan(-1);
+    const tag = source.slice(source.lastIndexOf('<', at), source.indexOf('onClick', at));
+    // What it is known by (the ribbon's Tool gives its button the same for `menu`).
+    expect(tag).toMatch(/aria-haspopup="menu"|^\s+menu$/mu);
+    vi.stubGlobal('Element', Part);
+    const button = new Part(true);
+    note('click', button);
+    expect(press(button, menuButtonNow()).click(button)).toBe(true);
   });
+  it('is another button’s own, another menu’s too: that one opens at the same press', () => {
+    expect(press(new Part(false)).heard.size).toBe(0);
+    vi.stubGlobal('Element', Part);
+    note('click', new Part(true));
+    expect(press(new Part(true), menuButtonNow()).heard.size).toBe(0);
+  });
+  it.each(['pointerdown', 'keydown', 'contextmenu'])(
+    'a menu that comes of a %s since then is not that button’s',
+    (type) => {
+      vi.stubGlobal('Element', Part);
+      const button = new Part(true);
+      note('click', button);
+      note(type, button);
+      expect(menuButtonNow()).toBeNull();
+      expect(press(button, menuButtonNow()).heard.size).toBe(0);
+    },
+  );
 });

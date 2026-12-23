@@ -347,12 +347,19 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     await letTimePass(win, 400, 'long enough for an arrival to have started');
     expect(await paints(), said('the layer paints nothing over the menu')).toEqual([]);
     expect(
-      (await moves()).filter((line) => line.startsWith('menu: ')),
+      (await moves()).filter((line) => /^menu(?:item)?: /u.test(line)),
       said('the menu grows once'),
     ).toEqual(
-      // Its face, that face's own first fade and its shadow; then its rows and what is in them.
+      // Its face, that face's own first fade and its shadow; then its rows, what is in them (which this page's watch
+      // knows by the row's name, not the menu's) and the lines between them.
       mode.console
-        ? ['menu: clipPath 220', 'menu: opacity 220', 'menu: opacity 55', 'menu: translate 55']
+        ? [
+            'menu: clipPath 220',
+            'menu: opacity 220',
+            'menuitem: opacity 55',
+            'menuitem: translate 55',
+            'menu: opacity 55',
+          ]
         : [],
     );
     // Grown, nothing is left on it: its choices are drawn as they stand.
@@ -402,8 +409,9 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     const notice = win.getByTestId('operator-notice');
     await expect(notice).toContainText(text);
     expect(await animationOf('[data-testid="operator-notice"]'), said('the notice')).toBe('none 0s');
+    // alpha.31: where it opens from its pill its words come with that alone, no longer rising as well (ui/answers31.css).
     expect(await animationOf('[data-testid="operator-notice"] > p'), said('its words')).toBe(
-      mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
+      mode.console || mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
     );
     await letTimePass(win, 400, 'long enough for an arrival to have started');
     // alpha.31: where Console's motion plays a notice opens from its pill (motion/notice31.ts), and the layer passes it

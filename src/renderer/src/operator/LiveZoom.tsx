@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { PointerEvent, ReactNode, WheelEvent } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
 import type { Size } from '../../../shared/scaling';
@@ -67,11 +67,14 @@ function zoomNow(state: EngineState | null): { zoom: number; x: number; y: numbe
   return { zoom: kept.zoom, x: kept.x, y: kept.y };
 }
 
-const send = (to: { zoom: number; x: number; y: number }) => {
+/** Zooms the picture of this showing alone: with another up by the time it arrives, the engine leaves that as it is. */
+const send = (to: { zoom: number; x: number; y: number }, showing: string) => {
   const f = framed({ ...PLAIN, ...to });
-  void window.drashti.engine.dispatch({ type: 'zoomLive', zoom: f.zoom, x: f.x, y: f.y }).then((r) => {
-    if (!r.ok) useNotice.setState({ text: r.message });
-  });
+  void window.drashti.engine
+    .dispatch({ type: 'zoomLive', zoom: f.zoom, x: f.x, y: f.y, showing })
+    .then((r) => {
+      if (!r.ok) useNotice.setState({ text: r.message });
+    });
 };
 
 /**
@@ -100,33 +103,52 @@ export function ZoomablePreview({
   const lastTap = useRef<{ at: number; x: number; y: number } | null>(null);
   const moved = useRef(false);
   // At most one zoom a frame: the latest wins.
-  const pending = useRef<{ zoom: number; x: number; y: number } | null>(null);
-  const queue = (to: { zoom: number; x: number; y: number }) => {
+  const pending = useRef<{ to: { zoom: number; x: number; y: number }; showing: string } | null>(null);
+  const queue = (to: { zoom: number; x: number; y: number }, showing: string) => {
     const first = pending.current === null;
-    pending.current = to;
+    pending.current = { to, showing };
     if (first)
       requestAnimationFrame(() => {
-        if (pending.current) send(pending.current);
+        if (pending.current) send(pending.current.to, pending.current.showing);
         pending.current = null;
       });
   };
   const now = zoomNow(state);
+  const target = zoomTarget(state);
+  const showing = target?.showing ?? null;
+  /*
+   * A hand holds the picture it took, and no other (alpha.31). While nothing here can be zoomed this box hears nothing,
+   * so a hand that let go meanwhile still held: the mouse only passing over LIVE then moved the next picture in the hall,
+   * and a finger never heard to lift made the next one's drag a pinch.
+   */
+  useLayoutEffect(() => {
+    fingers.current.clear();
+    pinch.current = null;
+    drag.current = null;
+    pending.current = null;
+  }, [showing]);
   // Always a box around the picture, without the zoom's mouse, trackpad and touch while nothing there can be zoomed
   // (Session 60, x36; Q60-23): a picture that can be zoomed live coming or going (a video put up after a picture, a
   // slide with a picture) once changed what held the picture, so LIVE's whole picture was drawn afresh, its background
   // starting empty: black until a late file drew, while the hall kept what it showed.
-  if (!now) return <div ref={box}>{children}</div>;
+  if (!now || showing === null) return <div ref={box}>{children}</div>;
+  /** This pointer holds nothing any more: cancelled, or let go where this never heard it. */
+  const letGo = (pointerId: number) => {
+    if (!fingers.current.delete(pointerId)) return;
+    pinch.current = null;
+    drag.current = null;
+  };
   const onWheel = (e: WheelEvent<HTMLDivElement>) => {
-    const at = pending.current ?? now;
+    const at = pending.current?.to ?? now;
     // A wheel's notch (100) zooms a fifth; a pinch on a trackpad comes as a wheel with Ctrl held: finer steps, as many.
     const factor = Math.exp(-e.deltaY / (e.ctrlKey ? 150 : 500));
-    queue({ ...at, zoom: Math.min(ZOOM.max, Math.max(ZOOM.min, at.zoom * factor)) });
+    queue({ ...at, zoom: Math.min(ZOOM.max, Math.max(ZOOM.min, at.zoom * factor)) }, showing);
   };
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const at = pending.current ?? now;
+    const at = pending.current?.to ?? now;
     const [a, b] = [...fingers.current.values()];
     if (a && b) {
       // A second finger: a pinch from here, never a drag.
@@ -139,7 +161,14 @@ export function ZoomablePreview({
     drag.current = { x: e.clientX, y: e.clientY, from: at };
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // The mouse passing over it moves nothing: only what was pressed here, for as long as it is held (a system box can
+    // take the mouse, and this never hears its button go).
+    if (!fingers.current.has(e.pointerId)) return;
+    if ((e.buttons & 1) === 0) {
+      letGo(e.pointerId);
+      return;
+    }
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const b = box.current?.getBoundingClientRect();
     if (!b || b.width === 0) return;
     const p = pinch.current;
@@ -161,16 +190,18 @@ export function ZoomablePreview({
           canvas,
           scaling,
         ),
+        showing,
       );
       return;
     }
     const d = drag.current;
     if (!d) return;
     if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4) moved.current = true;
-    queue(draggedTo(state, d.from, { x: e.clientX - d.x, y: e.clientY - d.y }, b, canvas, scaling));
+    queue(draggedTo(state, d.from, { x: e.clientX - d.x, y: e.clientY - d.y }, b, canvas, scaling), showing);
   };
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    fingers.current.delete(e.pointerId);
+    // Pressed here, and on this picture: else it is no tap on it.
+    if (!fingers.current.delete(e.pointerId)) return;
     const wasPinch = pinch.current !== null;
     if (fingers.current.size < 2) pinch.current = null;
     drag.current = null;
@@ -205,9 +236,10 @@ export function ZoomablePreview({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={(e) => {
-        fingers.current.delete(e.pointerId);
-        pinch.current = null;
-        drag.current = null;
+        letGo(e.pointerId);
+      }}
+      onLostPointerCapture={(e) => {
+        letGo(e.pointerId);
       }}
     >
       {children}
@@ -233,7 +265,7 @@ export function LiveZoomControls({ className }: { className?: string } = {}) {
   const zoomedLive = z?.mediaId === target.mediaId && z.showing === target.showing;
   const shown = zoomedLive ? liveZoomAt(z, engineNow()) : now;
   const by = (factor: number) => {
-    send({ ...now, zoom: Math.min(ZOOM.max, Math.max(ZOOM.min, now.zoom * factor)) });
+    send({ ...now, zoom: Math.min(ZOOM.max, Math.max(ZOOM.min, now.zoom * factor)) }, target.showing);
   };
   return (
     <div

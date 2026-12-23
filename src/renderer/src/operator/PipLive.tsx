@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { PointerEvent } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
 import type { LiveGroupLook } from '../../../shared/looks';
 import type { Size } from '../../../shared/scaling';
@@ -130,23 +131,44 @@ export function PipDragHandle({
    */
   band?: PipBand;
 }) {
-  const [drag, setDrag] = useState<{ x: number; y: number; scale: number; dx: number; dy: number } | null>(
-    null,
-  );
+  // The hand that holds it, and which showing of a box it took.
+  const [drag, setDrag] = useState<{
+    of: number;
+    pointerId: number;
+    x: number;
+    y: number;
+    scale: number;
+    dx: number;
+    dy: number;
+  } | null>(null);
   const boxLocked = !useToolHere('picture-in-picture');
-  const box = state.layers.pip;
-  // Moving the box is Pro Mode's (and Simple Mode's with Picture in Picture chosen for it, alpha.22).
-  if (boxLocked) return null;
+  const up = state.layers.pip;
   // Only where LIVE draws it: a box of the slides draws nothing with no slide up.
   const slidesAway = state.layers.slide === null || !look.layers.includes('slide');
-  if (!box || !pipShownFor(look) || (box.source.kind === 'slides' && slidesAway)) return null;
-  // A box in a layout (P10) is placed by its layout (Edit layouts…): a drag would only set the classic box's corner.
-  if (box.layout !== undefined) return null;
+  // Moving the box is Pro Mode's (and Simple Mode's with Picture in Picture chosen for it, alpha.22). One in a layout
+  // (P10) is placed by its layout (Edit layouts…): a drag would only set the classic box's corner.
+  const box =
+    up &&
+    pipShownFor(look) &&
+    !(up.source.kind === 'slides' && slidesAway) &&
+    !boxLocked &&
+    up.layout === undefined
+      ? up
+      : null;
+  // Taken off under the hand (alpha.31): that hand holds nothing of the next one, which began with its drag.
+  if (drag && drag.of !== box?.shownAt) setDrag(null);
+  if (!box) return null;
   const rect = pipRect(box.place, canvas, band);
   const landing = drag
     ? droppedPlace(box.place, canvas, drag.dx / drag.scale, drag.dy / drag.scale, band)
     : null;
   const ghost = landing ? pipRect(landing, canvas, band) : null;
+  /** The hand is gone, and no release was heard: the box stays where the hall has it. */
+  const letGo = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag?.pointerId !== e.pointerId) return;
+    setDrag(null);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
   return (
     <>
       <div
@@ -161,6 +183,8 @@ export function PipDragHandle({
           e.currentTarget.setPointerCapture(e.pointerId);
           const shown = e.currentTarget.getBoundingClientRect();
           setDrag({
+            of: box.shownAt,
+            pointerId: e.pointerId,
             x: e.clientX,
             y: e.clientY,
             scale: shown.width > 0 ? shown.width / rect.width : 1,
@@ -169,12 +193,19 @@ export function PipDragHandle({
           });
         }}
         onPointerMove={(e) => {
-          if (!drag) return;
+          if (drag?.pointerId !== e.pointerId) return;
+          // Only while the button is held: a system box can take the mouse, and this never hears it go.
+          if ((e.buttons & 1) === 0) {
+            letGo(e);
+            return;
+          }
           setDrag({ ...drag, dx: e.clientX - drag.x, dy: e.clientY - drag.y });
         }}
         onPointerUp={(e) => {
+          if (drag?.pointerId !== e.pointerId) return;
           setDrag(null);
-          if (!drag) return;
+          // Another button's (a right click's) never moves it.
+          if (e.button !== 0) return;
           // Where it was let go (not the last move drawn).
           const dx = e.clientX - drag.x;
           const dy = e.clientY - drag.y;
@@ -185,9 +216,8 @@ export function PipDragHandle({
             },
           );
         }}
-        onPointerCancel={() => {
-          setDrag(null);
-        }}
+        onPointerCancel={letGo}
+        onLostPointerCapture={letGo}
       >
         <Edge className={drag ? 'opacity-40' : 'opacity-0 group-hover:opacity-100'} />
       </div>
