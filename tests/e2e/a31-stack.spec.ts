@@ -43,7 +43,7 @@ const tell = (app: ElectronApplication, count: number, text: string | null) =>
   app.evaluate(
     ({ BrowserWindow }, { count, text }) => {
       const refused = Array.from({ length: count }, (_, i) => ({
-        name: `Placeholder file ${String(i + 1)}.odt`,
+        name: `Placeholder file ${String(i + 1)} with a name longer than its line.odt`,
         reason: 'Drashti doesn’t read .odt files.',
       }));
       for (const w of BrowserWindow.getAllWindows()) {
@@ -124,9 +124,17 @@ test('notices that stand at once lie as a stack of cards, say how many wait, ope
     }
     // Folded, all of them are still there to be read out.
     await expect(win.getByRole('button', { name: 'Dismiss import notice', exact: true })).toHaveCount(4);
-    // The front one is pressed as ever, and what is behind it takes no press meant for the window.
-    const target = await boxOf(pill);
-    expect(target.height, '“5 more” is a button to be hit').toBeGreaterThanOrEqual(20);
+    // “5 more” is hit 32 px tall, though it is drawn smaller.
+    const drawn = await boxOf(pill);
+    const middle = drawn.y + drawn.height / 2;
+    for (const y of [middle - 15, middle + 15])
+      expect(
+        await pill.evaluate((button, at) => button.contains(document.elementFromPoint(at.x, at.y)), {
+          x: drawn.x + drawn.width / 2,
+          y,
+        }),
+        `hit ${String(Math.round(y - middle))} px from its middle`,
+      ).toBe(true);
 
     // Pointed at: each whole, none over another, the front one where it was.
     await pointAtNotices(win);
@@ -142,6 +150,13 @@ test('notices that stand at once lie as a stack of cards, say how many wait, ope
       return card;
     });
     expect((await boxOf(front(win))).y).toBeCloseTo(whole.y, 0);
+    // Whole across too: a long line never makes a card wider than the place it lies in.
+    const area = await boxOf(win.getByTestId('notice-area'));
+    for (const card of await cards(win).all()) {
+      const { x, width } = await boxOf(card);
+      expect(x).toBeGreaterThanOrEqual(area.x);
+      expect(x + width).toBeLessThanOrEqual(area.x + area.width);
+    }
     expect(await controls(), 'Back and Next never move').toEqual(stood);
 
     // One further back is dismissed where it lies, by a press.

@@ -21,6 +21,8 @@
 [data-stack31] {
   --wide31: min(24rem, 100%);
   display: grid;
+  /* As wide as the place, never as its longest line. */
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   justify-items: end;
   isolation: isolate;
@@ -119,7 +121,7 @@
   }
   & > button {
     position: absolute;
-    bottom: -3px;
+    bottom: 2px;
     left: 12px;
   }
   &[data-targets31] > button {
