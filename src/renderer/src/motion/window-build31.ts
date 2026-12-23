@@ -38,8 +38,10 @@ interface Size {
   width: number;
   height: number;
 }
-/** How near the eye is to a tool: nearer, a small thing turns as plainly as a large one. */
+/** How near the eye is to a tool: nearer, a small thing turns as plainly as a large one. Never nearer than it is wide. */
 const TOOL_EYE = 420;
+/** A tool wider than this turns the less the wider it is, as Simple Mode's Audio, alone in its row, is. */
+const WIDE_TOOL = 240;
 /** And to a panel: further from a large one, whose corners the same lean would take further than a small one's. */
 const eye = ({ width, height }: Size): number => Math.max(1200, (width * height) / 220);
 
@@ -60,8 +62,10 @@ const listsFrom = (size: Size) => {
 const middleFrom = (size: Size) =>
   `perspective(${px(eye(size))}) translateY(${px(BUILD31.middle.from)}) rotateX(${deg(BUILD31.middle.turn)})`;
 /** A tool, its near side first, turning to face the operator. */
-const toolFrom = () =>
-  `perspective(${px(TOOL_EYE)}) translateX(${px(BUILD31.tools.from)}) rotateY(${deg(BUILD31.tools.turn)})`;
+const toolFrom = (width: number) => {
+  const turn = BUILD31.tools.turn * Math.min(1, WIDE_TOOL / width);
+  return `perspective(${px(Math.max(TOOL_EYE, width))}) translateX(${px(BUILD31.tools.from)}) rotateY(${deg(turn)})`;
+};
 
 /** The light over the metal of the top bar, once from end to end. */
 function shine(after: number): void {
@@ -106,6 +110,10 @@ export function buildWindow31(after: number): boolean {
   const listsStart = lists && listsFrom(size(lists));
   const middleStart = middle && today && middleFrom(size(middle));
   const slides = middle && !today ? seenRows31(middle) : [];
+  // The rail's empty room for its open tool's panel is no tool.
+  const tools = [
+    ...document.querySelectorAll<HTMLElement>('[data-testid="tool-rail-scroll"] > :not([data-tool-room])'),
+  ].map((tool) => ({ tool, start: toolFrom(tool.offsetWidth) }));
   shine(after + BUILD31.shine);
   // The two panels gather way as the photo thins, and are at their quickest once it has all but gone.
   if (listsStart) slideIn31(lists, listsStart, after + BUILD31.lists.at, BUILD31.lists.ms, CONSOLE_GLIDE30);
@@ -114,8 +122,8 @@ export function buildWindow31(after: number): boolean {
   else if (middle) comeIn31(middle, { opacity: 0 }, after + BUILD31.middle.at);
   if (today) layToday31(after + BUILD31.cards);
   else cascadeRows31(slides, undefined, after + BUILD31.cards);
-  document.querySelectorAll('[data-testid="tool-rail-scroll"] > *').forEach((tool, i) => {
-    slideIn31(tool, toolFrom(), after + toolDelay31(i), BUILD31.tools.ms);
+  tools.forEach(({ tool, start }, i) => {
+    slideIn31(tool, start, after + toolDelay31(i), BUILD31.tools.ms);
   });
   const over = () => {
     end = null;

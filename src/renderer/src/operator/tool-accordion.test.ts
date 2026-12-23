@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { revealDelta, toolGridPlace, toolGridVars } from './tool-accordion';
+import { EDGE_FADE_PX, reachDelta31, revealDelta, toolGridPlace, toolGridVars } from './tool-accordion';
 
 /*
  * A tool's panel right under its own button (the owner, 11 Dec 2026: "Right under its button (Recommended)"): the rows
@@ -52,4 +52,17 @@ describe('an opened tool brought into view', () => {
   it('scrolls up to its button when it is above the box', () => {
     expect(revealDelta({ top: 60, bottom: 200 }, box)).toBe(-40);
   });
+});
+
+it('a tool opens with what it is opened for in sight, clear of its box’s faded edges where there is room', () => {
+  // In sight already, whole and clear: nothing scrolls.
+  expect(reachDelta31({ top: 90, bottom: 164 }, { top: 0, bottom: 200 })).toBe(0);
+  // Under the foot: brought up, clear of the fade.
+  expect(reachDelta31({ top: 190, bottom: 264 }, { top: 0, bottom: 200 })).toBe(264 + EDGE_FADE_PX - 200);
+  // Messages at 1280 × 720: a room of about 100 px for 74, so 13 over them and 13 under.
+  expect(reachDelta31({ top: 98, bottom: 172 }, { top: 0, bottom: 100 })).toBe(85);
+  // A room smaller than they are: from their top, which is filled in first.
+  expect(reachDelta31({ top: 98, bottom: 172 }, { top: 0, bottom: 60 })).toBe(98);
+  // Never up.
+  expect(reachDelta31({ top: -40, bottom: 34 }, { top: 0, bottom: 200 })).toBe(0);
 });

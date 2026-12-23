@@ -6,6 +6,7 @@ import '../../styles/windows31.css';
 import { tellShowUp31 } from '../../engine/show-up31';
 import { preloadFonts } from '../../render/fonts';
 import { preloadStudioFonts } from '../../render/studio-fonts';
+import { installHeldPress } from '../../ui/held-press';
 import { reportRenderError } from '../../ui/render-errors';
 import { WindowBoundary } from '../../ui/WindowBoundary';
 import { installCardTilt31 } from '../../motion/card-tilt31';
@@ -26,6 +27,7 @@ preloadStudioFonts();
 followCapability();
 tellShowUp31();
 installCardTilt31(document);
+installHeldPress(window);
 const sendError = (report: Parameters<typeof window.drashti.app.renderError>[0]) =>
   window.drashti.app.renderError(report);
 createRoot(root, {

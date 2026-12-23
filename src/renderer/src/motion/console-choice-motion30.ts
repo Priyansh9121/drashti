@@ -3,6 +3,7 @@ import { trackConsoleAnimation30 } from './console-transition30';
 import { ANSWERS31, MORPH31 } from './answers31';
 import { CASCADE31, cascadeDelay31 } from './cascade31';
 import { CONSOLE_MOTION30, CONSOLE_OUT30, CONSOLE_GLIDE30, CONSOLE_LINEAR30 } from './console-motion30';
+import { inset31 } from './cut31';
 export interface ChoiceRect30 {
   left: number;
   top: number;
@@ -91,14 +92,16 @@ export function around31(a: Box31, b: Box31): Box31 {
 }
 /** A place in a box as a cut of it, `by` inside its edge. */
 export const cutTo31 = (box: Box31, to: Box31, round: number, by = 0): string =>
-  `inset(${[
-    to.top - box.top + by,
-    box.left + box.width - to.left - to.width + by,
-    box.top + box.height - to.top - to.height + by,
-    to.left - box.left + by,
-  ]
-    .map((side) => `${String(side)}px`)
-    .join(' ')} round ${String(Math.max(0, Math.min(round, to.height / 2, to.width / 2) - by))}px)`;
+  inset31(
+    box,
+    [
+      to.top - box.top + by,
+      box.left + box.width - to.left - to.width + by,
+      box.top + box.height - to.top - to.height + by,
+      to.left - box.left + by,
+    ],
+    `${String(Math.max(0, Math.min(round, to.height / 2, to.width / 2) - by))}px`,
+  );
 /** When each row of a menu follows its face, in ms: the first eight one after another, the rest with the eighth. */
 export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows - 1) + 3) * ANSWERS31.row;
 /** A menu this long is a list: while nothing is live its rows come as a list's do (motion/cascade31.ts). */
