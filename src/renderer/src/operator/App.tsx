@@ -24,6 +24,7 @@ import { connectAppearance, useArrangementSelection } from '../appearance/appear
 import { undoRemoval } from '../library/undo';
 import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
 import { dropFolders, loadTree, openImportDestination, watchPlaylists } from '../playlists/playlist-store';
+import { Flying31 } from '../playlists/Flying31';
 import { ScreensPanel } from '../screens/ScreensPanel';
 import { ScreensDashboard } from '../nodes/ScreensDashboard';
 import { closeDashboard, useNodes } from '../nodes/nodes-store';
@@ -254,6 +255,7 @@ export function App() {
         {mode === 'simple' ? <SimpleApp info={info} /> : <ProApp info={info} />}
       </PersistentLive>
       <CaptionCleanHost />
+      <Flying31 />
       <OscControl />
       {/* Keep these screens? (Session 50): in either mode, after a change that put an output on a display. */}
       <KeepScreensQuestion platform={info?.platform ?? 'darwin'} />

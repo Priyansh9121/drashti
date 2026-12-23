@@ -25,6 +25,7 @@ import {
 import { describeSome, pushRemoval } from './undo';
 import { dustAway31, gatherBack31 } from '../motion/dust31';
 import { burst31 } from '../motion/burst31';
+import { takeOff31 } from '../motion/fly31';
 
 /*
  * Imports, their reports, and removing presentations with Undo, as the
@@ -214,7 +215,7 @@ export const importFromButton31 = (
  */
 export async function importWithDialog(
   kind: 'files' | 'folder',
-  destination: ImportDestination | null = openImportDestination(),
+  destination: ImportDestination | null = openImportDestination(takeOff31()),
   workScope?: string,
 ): Promise<void> {
   const paths = await window.drashti.library.pickImportPaths(kind);
