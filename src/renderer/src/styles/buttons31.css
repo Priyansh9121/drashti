@@ -473,7 +473,7 @@
           0 2px 0 var(--k3-bar-side),
           0 3px 0 var(--k3-bar-ring),
           0 4px 0 rgb(255 255 255 / 34%),
-          0 5px 4px -4px rgb(0 0 0 / 40%);
+          0 7px 9px -5px rgb(0 0 0 / 40%);
       }
       /* Audience and Stage show no press (operator/ScreenSwitches.tsx, SWITCH_STILL): held, they stay the key they are. */
       &[role='switch']:active {
