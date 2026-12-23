@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
 import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/transition-registry';
+import { drawnSlideTransition, resolveTransitionKind } from '../render/catalogue-motion';
 import type * as DialogModule from '../ui/Dialog';
 import { transitionNote31, TransitionSelect31 } from '../ui/TransitionOptions30';
 import { TRANSITION_GROUPS31, TransitionGallery31 } from './TransitionGallery31';
@@ -67,11 +68,36 @@ describe('the gallery of slide changes (alpha.31)', () => {
       'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo. Reduced motion and screens that cannot draw them smoothly use Fade.';
     expect(transitionNote31('whirlwind')).toBe(whirlwind);
     expect(transitionNote31('gold-dust')).toMatch(/^Big moments are calm changes\./u);
-    expect(transitionNote31('wipe')).toMatch(/Look is Bold/u);
+    // Every screen moves calmly, and nothing in the app changes that (main/looks/look-service.ts): it names no choice.
+    const fades = TRANSITION_KINDS.filter((kind) => transitionNote31(kind)?.startsWith('On the screens'));
+    expect(transitionNote31('wipe')).toBe(
+      'On the screens this is a soft fade: only the Big moments, Curved reveal and nine others move there.',
+    );
+    for (const kirtan of [false, true])
+      for (const kind of fades)
+        expect(resolveTransitionKind(kind, { movement: 'calm', kirtan }), kind).toBe('dissolve');
+    const moves = TRANSITION_KINDS.filter(
+      (kind) => !fades.includes(kind) && !['cut', 'dissolve'].includes(kind),
+    );
+    expect(moves).toHaveLength(BIG_MOMENTS_30.length + 1 + 9);
+    const policy = { movement: 'calm', prefersReducedMotion: false } as const;
+    for (const kind of moves)
+      expect(
+        drawnSlideTransition({
+          fading: true,
+          requested: kind,
+          requestedMs: 500,
+          native: false,
+          kirtan: false,
+          policy,
+        }).kind,
+        kind,
+      ).toBe(kind);
     expect(transitionNote31('curved-reveal')).toBe(
       'The next slide comes up from below behind a curve, its picture too. With reduced motion, or on a slow computer, it is a Fade.',
     );
     expect(transitionNote31('words')).toMatch(/^For titles and announcements/u);
+    expect(resolveTransitionKind('words', { movement: 'calm', kirtan: true })).toBe('dissolve');
     for (const kind of ['none', 'cut', 'deck', 'dissolve']) expect(transitionNote31(kind)).toBeNull();
     const html = draw('whirlwind');
     expect(html).toContain(`aria-description="${whirlwind}"`);
