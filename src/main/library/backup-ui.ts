@@ -23,7 +23,7 @@ import {
 } from './backup';
 import { isDamage, type Pages } from './pages';
 import type { FileUse } from '../plain-errors';
-import { errorCode, fileProblem } from '../plain-errors';
+import { driveFull, errorCode, fileProblem, isFull } from '../plain-errors';
 import { isInsideOrSame } from '../media/contained';
 
 /*
@@ -240,8 +240,8 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
     ui.notice(
       error instanceof BackupStopped
         ? error.message
-        : errorCode(error) === 'ENOSPC'
-          ? 'The backup did not finish: the drive is full. Nothing was left there.'
+        : isFull(error)
+          ? `${driveFull('or choose another drive', 'The backup did not finish: the drive')} Nothing was left there.`
           : 'The backup did not finish (see the log). Nothing was left there.',
     );
   } finally {

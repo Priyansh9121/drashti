@@ -645,7 +645,23 @@ test('after a crash the first action lands on what recovery put back, never unde
     1500,
     'what the first action did stays',
   );
-  await second.app.close();
+
+  // Clear all, and stopped again: the hall stays dark, nothing is said to be back up, and Next goes on from there.
+  await win2.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
+  await savedLive(first.userData, (saved) => saved.slide === null && saved.place?.slideIndex === 2);
+  await killApp(second.app);
+  const third = await relaunchApp(first.userData);
+  const win3 = await operatorPage(third.app);
+  const shown = () =>
+    win3.evaluate(async () => {
+      const { layers, live } = (await (globalThis as PageGlobals).drashti.engine.snapshot()).state;
+      return { up: layers.slide?.slideIndex ?? null, at: live.slideIndex };
+    });
+  await expect(win3.getByTestId('recovery-notice')).toContainText('Drashti stopped unexpectedly.');
+  expect(await shown()).toEqual({ up: null, at: 2 });
+  await win3.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'next' }));
+  expect(await shown()).toEqual({ up: 3, at: 3 });
+  await third.app.close();
 });
 
 test('after a crash the screens come back, and how long that took is said: the recovery figure (Sessions 31–36, PERF-1)', async () => {

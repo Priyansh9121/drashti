@@ -150,7 +150,7 @@ describe('the operator’s edits while another program holds the library (alpha.
     const asked = Array.from({ length: 200 }, () => turns.turn());
     other.exec('COMMIT');
     const t = performance.now();
-    await Promise.all(asked);
+    for (const turn of asked) await turn;
     // At 5 ms and more for each: over a second.
     expect(performance.now() - t).toBeLessThan(700);
   });

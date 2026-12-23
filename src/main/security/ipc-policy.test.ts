@@ -203,6 +203,7 @@ describe('alpha.24 explicit window/channel policy', () => {
         'pip.openLayoutEditor',
         'pip.place',
         'tools.command',
+        'tools.onByKeyboard',
         'videoInputs.list',
         'videoInputs.onChanged',
       ].sort(),

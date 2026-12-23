@@ -11,7 +11,7 @@ import { keyframeOf } from '../convert/trim-saves';
 import { measureMotion } from '../import/deck/cut';
 import { findEdges, readSound } from '../sound/read-sound';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
-import { fileTimes, pictureLine, turnOf } from './ffmpeg-words';
+import { alphaTold, fileTimes, pictureLine, turnOf } from './ffmpeg-words';
 
 /*
  * A file's own words are never taken for FFmpeg's (alpha.31). FFmpeg prints a file's title and description among its own
@@ -162,6 +162,18 @@ describe('FFmpeg’s own lines about a file', () => {
       '  Stream #0:1: Video: h264 (High), yuv420p(progressive), 320x180, 25 fps (default)',
     );
     expect(pictureLine('  Stream #0:0[0x1](und): Audio: aac (LC), 48000 Hz, stereo, fltp')).toBe('');
+  });
+
+  it('that its picture can be seen through, and at once whatever a file’s tags are named', () => {
+    expect(alphaTold('  Stream #0:0: Video: vp9\r\n      Metadata:\r\n        alpha_mode      : 1\r\n')).toBe(
+      true,
+    );
+    expect(alphaTold('        alpha_mode      : 0\n        alpha_mode      : 10')).toBe(false);
+    // As FFmpeg prints a real MP4 of half a megabyte, each name of its 500 tags a thousand line breaks.
+    const words = `    ${'\n'.repeat(1000)}: x\n`.repeat(500);
+    const from = performance.now();
+    expect(alphaTold(words)).toBe(false);
+    expect(performance.now() - from).toBeLessThan(1000);
   });
 
   it('how far its picture is turned, in FFmpeg 9’s words and the ones before it', () => {

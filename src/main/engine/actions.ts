@@ -103,7 +103,7 @@ export type EngineAction =
       goneAt?: number;
       slideCount: number;
       arrangementId: string | null;
-      playlist?: PlaylistCursor;
+      playlist?: PlaylistCursor | null;
     }
   /** The cursor moves to a playlist item that is not a presentation (a picture, video or sound). */
   | { type: 'live/item'; playlist: PlaylistCursor }
