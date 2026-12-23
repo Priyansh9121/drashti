@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineCommand } from '../../shared/engine/commands';
+import { EngineMirror } from '../../shared/engine/mirror';
+import { momentsMovedBy, PageTime } from '../../shared/engine/moments';
 import type { EngineState } from '../../shared/engine/state';
 import { NEW_LOWER_THIRD } from '../../shared/lower-thirds';
 import { playbackAtMs, type PlaybackClock } from '../../shared/media';
 import { slideShowing } from '../../shared/picture-look';
 import { formatTimer, type TimerDefinition } from '../../shared/timers';
-import { CLOCK_LOOK_MS, ClockSteps, momentsMovedBy } from './clock-step';
+import { CLOCK_LOOK_MS, ClockSteps } from './clock-step';
 import { ShowEngine } from './show-engine';
 import { MemorySlideSource } from './slide-source';
 import { RecordingTransport, textSlide } from './testing';
@@ -101,7 +103,30 @@ function show() {
     }
     steady = end;
   };
-  return { engine, transport, elapse, now: wall, setClock: (by: number) => (set += by), runs: () => run };
+  // A page that has followed it from the start, every message a copy, as it comes over IPC or the network.
+  const mirror = new EngineMirror();
+  const time = new PageTime();
+  mirror.apply(structuredClone(engine.snapshot()));
+  let read = 0;
+  const page = () => {
+    for (; read < transport.messages.length; read++) {
+      const message = transport.messages[read];
+      if (message) mirror.apply(structuredClone(message));
+      if (mirror.state) time.of(mirror.state, mirror.clockSet);
+    }
+    if (!mirror.state) throw new Error('No show on the page');
+    return time.of(mirror.state, mirror.clockSet);
+  };
+  return {
+    engine,
+    transport,
+    elapse,
+    page,
+    steady: () => steady + START,
+    now: wall,
+    setClock: (by: number) => (set += by),
+    runs: () => run,
+  };
 }
 
 /** Everything the screens draw of a state, by how long it has been so. */
@@ -160,6 +185,10 @@ function everyMoment(value: unknown, now: number, key = ''): unknown {
       .map(([k, v]) => [k, everyMoment(v, now, k)]),
   );
 }
+
+/** Without what is not there: a patch says null for what the engine's own state leaves undefined. */
+const there = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value, (_, v: unknown) => (v === null ? undefined : v)) ?? 'null');
 
 /** A small seeded generator (mulberry32): the same numbers on every computer. */
 function seeded(seed: number): () => number {
@@ -322,6 +351,16 @@ describe('the computer’s clock set to another time while the show runs', () =>
             seen(jumped.engine.current, jumped.now()),
             `seed ${String(seed)}: ${said.join(', ')}`,
           ).toEqual(seen(quiet.engine.current, quiet.now()));
+          // On a page, by its own time, it is the show whose clock nobody set, to every moment and key.
+          const [drawn, still] = [jumped.page(), quiet.engine.current];
+          const at = `on a page, seed ${String(seed)}: ${said.join(', ')}`;
+          expect(jumped.steady(), at).toBe(quiet.now());
+          expect(there(seen(drawn, jumped.steady())), at).toEqual(there(seen(still, quiet.now())));
+          const parts = ({ layers, timers, liveZoom, autoAdvance }: EngineState) => {
+            const { slide, lowerThird, messages, timer: up, pip } = layers;
+            return there({ slide, lowerThird, messages, up, pip, timers, liveZoom, autoAdvance });
+          };
+          expect(parts(drawn), at).toEqual(parts(still));
         }
         expect(jumped.runs(), `seed ${String(seed)}`).toBeLessThan(quiet.runs() * 2 + 100);
       }
@@ -380,7 +419,12 @@ describe('the computer’s clock set to another time while the show runs', () =>
     s.setClock(-HOUR);
     s.elapse(60_000);
     expect(s.transport.messages).toHaveLength(told + 1);
-    expect(s.transport.last).toMatchObject({ kind: 'patch', rev: s.engine.rev });
+    expect(s.transport.last).toMatchObject({ kind: 'patch', rev: s.engine.rev, clockSet: -HOUR });
+    // Said from then on with every message, in all; and in a whole copy asked for before anything looked at the clock.
+    s.setClock(3 * HOUR);
+    expect(s.engine.snapshot()).toMatchObject({ clockSet: 2 * HOUR, sentAt: s.now() });
+    s.engine.sayClock();
+    expect(s.transport.last).toMatchObject({ kind: 'patch', ops: [], clockSet: 2 * HOUR });
   });
 
   it('small corrections by the network, and the computer asleep, are no such step', () => {

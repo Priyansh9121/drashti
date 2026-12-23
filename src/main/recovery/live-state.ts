@@ -32,7 +32,8 @@ import {
   type StageCall,
   stageColorSchema,
 } from '../../shared/stage-message';
-import { CLOCK_STEP_MS, momentsMovedBy } from '../engine/clock-step';
+import { momentsMovedBy } from '../../shared/engine/moments';
+import { CLOCK_STEP_MS } from '../engine/clock-step';
 
 /*
  * Restart recovery (PLAN.md Phase 1). What is live is saved to a small file

@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { EngineMirror } from '../../../shared/engine/mirror';
+import { PageTime } from '../../../shared/engine/moments';
 import type { EngineMessage } from '../../../shared/engine/protocol';
 import type { EngineState } from '../../../shared/engine/state';
-import { noteClockSet } from '../render/clock';
+import { clockHeard, engineNow, hearClock, waitForClockWord } from '../render/clock';
 import { whenCueStarted } from '../render/cue-started';
 import { noteShowChange } from './show-changed';
 import { noteCover31 } from './cover-took31';
@@ -59,14 +60,15 @@ export interface EngineSource {
 }
 
 let started = false;
-let currentMirror: EngineMirror | null = null;
+/** The window's copy, by its own time (PageTime). */
+let current: (() => EngineState | null) | null = null;
 
 /**
  * The current engine snapshot for imperative show decisions, including Go cleanup. Drawing and LIVE may still
  * hold older snapshots. Before a source is connected there is no deferred publication: the window's copy is current.
  */
 export function getCurrentEngineState(): EngineState | null {
-  return currentMirror ? currentMirror.state : useEngine.getState().state;
+  return current ? current() : useEngine.getState().state;
 }
 
 export interface EngineConnectionOptions {
@@ -83,7 +85,9 @@ export function connectEngineSource(source: EngineSource, options: EngineConnect
   if (started) return;
   started = true;
   const mirror = new EngineMirror();
-  currentMirror = mirror;
+  const time = new PageTime();
+  let state: EngineState | null = null;
+  current = () => state;
   let pending: { id: string; cancel: () => void } | null = null;
   const cancelPending = () => {
     const held = pending;
@@ -94,19 +98,22 @@ export function connectEngineSource(source: EngineSource, options: EngineConnect
     cancelPending();
     noteShowChange();
     useEngine.setState({
-      state: mirror.state,
+      state,
       drawnRev: mirror.rev,
-      liveState: mirror.state,
+      liveState: state,
       liveRev: mirror.rev,
     });
   };
   source.onMessage((message) => {
-    const before = mirror.state;
+    const before = state;
     const start = before?.videoStart;
     const result = mirror.apply(message);
     if (result === 'applied') {
-      const now = Date.now();
-      const next = mirror.state;
+      // The clock and the moments moved with it, in one step.
+      const clockMoved = hearClock(message.sentAt, mirror.clockSet);
+      state = mirror.state && time.of(mirror.state, mirror.clockSet);
+      const now = engineNow();
+      const next = state;
       noteCover31(before, next);
       const armed = next?.videoStart;
       const bg = next?.layers.background;
@@ -146,11 +153,11 @@ export function connectEngineSource(source: EngineSource, options: EngineConnect
         ...(deferCleanup ? {} : { liveState: next, liveRev: mirror.rev }),
         rev: mirror.rev,
         session: mirror.session,
-        sentAt: message.sentAt,
+        sentAt: message.sentAt - mirror.clockSet,
         connected: true,
         unread: false,
       });
-      noteClockSet();
+      if (clockMoved) clockHeard();
       const held = deferGo ? armed : deferCleanup ? start : null;
       if (held && !keepPending) {
         const timer = setTimeout(publish, Math.max(0, held.at + 250 - now));
@@ -186,6 +193,7 @@ export function connectEngine(
   options: EngineConnectionOptions = {},
 ): void {
   if (started) return;
+  waitForClockWord();
   let receive: ((message: EngineMessage) => void) | null = null;
   connectEngineSource(
     {

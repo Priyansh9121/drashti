@@ -60,6 +60,7 @@ import { whileScreensMove } from './slide-picture';
 import { audioRoutes } from './audio-routes';
 import { mirrorRoutes } from './mirror-routes';
 import { desktopRoutes } from './desktop-routes';
+import { ClockSteps } from '../engine/clock-step';
 import { engineForOlderPhone, type OlderPhone } from './phone-lower-third-motion';
 import { phoneRoutes } from './phone-routes';
 import { flowPagePng, flowRoutes } from './flow-routes';
@@ -485,6 +486,8 @@ export class NetworkServer {
   private devices = new Map<string, DeviceAuth>();
   private readonly clients = new Set<Client>();
   private readonly mirror = new EngineMirror();
+  /** The computer's clock set since the engine's last word (alpha.31): a round trip answered before its next is right too. */
+  private readonly steps = new ClockSteps();
   private allowed: { names: Set<string>; at: number } | null = null;
   private readonly perDevice = new RateLimiter(20, 40);
   private readonly perAddress = new RateLimiter(50, 200);
@@ -816,6 +819,7 @@ export class NetworkServer {
       return;
     }
     if (result !== 'applied') return;
+    this.steps.take();
     const state = this.mirror.state;
     // The video on the screens taken off (or another put up): what is still being sent of it stops now.
     const live = liveVideoOf(state);
@@ -1639,7 +1643,8 @@ export class NetworkServer {
       return;
     }
     if (message.type === 'clock' && typeof message.t0 === 'number' && Number.isFinite(message.t0)) {
-      this.send(client, { type: 'clock', t0: message.t0, server: Date.now() });
+      const clockSet = this.mirror.clockSet + this.steps.waiting();
+      this.send(client, { type: 'clock', t0: message.t0, server: Date.now(), ...(clockSet && { clockSet }) });
       return;
     }
     if (message.type === 'resync') this.sendSnapshot(client);
@@ -1657,6 +1662,7 @@ export class NetworkServer {
       // The run it is from (Session 53), as the engine's own pages and a node's link have it: a page left open
       // while Drashti restarted takes the new run's state at once, though its revisions started again from 0.
       session: this.mirror.session,
+      ...(this.mirror.clockSet && { clockSet: this.mirror.clockSet }),
     };
     this.send(client, {
       type: 'engine',

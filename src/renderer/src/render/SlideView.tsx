@@ -58,6 +58,7 @@ import {
   type StepTiming,
   videoShowsFrom,
 } from '../../../shared/deck-show';
+import { wallAhead } from '../../../shared/wall-clock';
 import { DeckStepView, useDeckCover } from './DeckStep';
 import { NativeDeckElement, useNativeDeckTiming } from './NativeDeckElement';
 
@@ -934,6 +935,7 @@ function SlideVideo({
     // The GPU processes this try began with (F17, alpha.28): Main's word that another started can come before this
     // try's own error (BackgroundMedia.tsx), and still tries it again.
     const triedWith = restartsNow.current;
+    const known = start + wallAhead();
     const p = startPlayback(v, {
       mediaId: el.mediaId,
       attempt: attempt + tries,
@@ -942,12 +944,12 @@ function SlideVideo({
       onError: (error) => {
         // Said to Main (Q60-31, x46's item 4): a slide's video waits paused where it is with its sound, the box comes
         // off, and the operator is told (unless a GPU process stopped then: it plays again here).
-        tellCannotPlay(el.mediaId, start, attempt + tries, error);
+        tellCannotPlay(el.mediaId, known, attempt + tries, error);
         setFailedWith(triedWith);
       },
     });
     // No first frame is said too (Q60-44; render/no-picture.ts watchFirstFrame says when).
-    const unwatch = watchFirstFrame(v, el.mediaId, start, attempt + tries);
+    const unwatch = watchFirstFrame(v, el.mediaId, start, attempt + tries, known);
     playback.current = p;
     return () => {
       unwatch();
@@ -981,7 +983,7 @@ function SlideVideo({
         onLoadedMetadata={(e) => {
           // A file whose picture this computer cannot draw plays as sound only (Session 60, x36): said, so the show
           // pauses it where it is (render/no-picture.ts).
-          if (hasNoPicture(e.currentTarget)) tellNoPicture(el.mediaId, start);
+          if (hasNoPicture(e.currentTarget)) tellNoPicture(el.mediaId, start + wallAhead());
           if (deck && Number.isFinite(e.currentTarget.duration))
             setDurationMs(Math.round(e.currentTarget.duration * 1000));
         }}

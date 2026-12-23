@@ -21,6 +21,7 @@ import { followingItems } from './playlist-source';
 import { STOPPED_REFUSAL } from '../../shared/access';
 import { randomUUID } from 'node:crypto';
 import type { CommandResult, EngineCommand, EngineCommandType } from '../../shared/engine/commands';
+import { momentsMovedBy } from '../../shared/engine/moments';
 import { diffState } from '../../shared/engine/patch';
 import { lowerThirdGoesAt } from '../../shared/lower-thirds';
 import type { EngineSnapshotMessage } from '../../shared/engine/protocol';
@@ -81,7 +82,6 @@ import { ownOrderItem } from '../../shared/order';
 import { NO_STAGE, type StageInput, type StageLayout, type StageState } from '../../shared/stage-layouts';
 import { type SoundLevels, type SoundState, soundFilesOf } from '../../shared/sound';
 import type { EngineAction } from './actions';
-import { momentsMovedBy } from './clock-step';
 import type { PipLayout } from '../../shared/pip-layouts';
 import { hidePip, leavingMedia, placePip, restoredPip, setPipLayout, showPip, swapPip } from './pip';
 import type { MediaMarkers, PlaybackMarker } from '../../shared/markers';
@@ -594,6 +594,8 @@ export class ShowEngine {
   private musicWait: { key: string; cancel: () => void } | null = null;
   /** The slide up going on when a countdown on it reaches zero (Session 50), and how to cancel the wait. */
   private zeroWait: (SlideZero & { cancel: () => void }) | null = null;
+  /** How far the computer's clock has been set in all since this run began (alpha.31): said with every message. */
+  private clockSet = 0;
   /** Waiting for something up to go by itself (Session 55: a message's time up, a timer for the audience at zero). */
   private timedWait: { key: string; cancel: () => void } | null = null;
   /** Waiting for a lower third that hides itself to go (Session 55, Part 16, R): its key, and how to cancel. */
@@ -672,6 +674,7 @@ export class ShowEngine {
   lookAtClock(): void {
     const by = this.options.clockStep?.() ?? 0;
     if (by === 0) return;
+    this.clockSet += by;
     const moved = momentsMovedBy(by);
     const reached = by > 0 && this.timeOfDayPassed(this.clock() - by, this.clock());
     // The zero waited for is as far off as it was; one at a time of day is not, and is looked for afresh.
@@ -694,11 +697,16 @@ export class ShowEngine {
     const prev = this.state;
     const next = moved(prev);
     this.state = next;
-    // Sent with nothing moved too: a page draws its clocks again then (render/clock.ts, noteClockSet).
+    // Sent with nothing moved too: a page takes the new time only with this word (render/clock.ts, hearClock).
     this.send(diffState(prev, next));
     if (this.disposed) return;
     this.settled(next);
     if (reached) this.atOnce(() => this.onAtZero());
+  }
+
+  /** The time said to every page with nothing changed: the computer woke up, and its clock went on (index.ts). */
+  sayClock(): void {
+    if (!this.disposed) this.send([]);
   }
 
   get current(): EngineState {
@@ -1235,6 +1243,7 @@ export class ShowEngine {
   }
 
   snapshot(): EngineSnapshotMessage {
+    if (this.at === null) this.lookAtClock();
     return {
       kind: 'snapshot',
       version: ENGINE_STATE_VERSION,
@@ -1242,6 +1251,7 @@ export class ShowEngine {
       state: this.state,
       sentAt: this.now(),
       session: this.session,
+      ...(this.clockSet === 0 ? {} : { clockSet: this.clockSet }),
     };
   }
 
@@ -4227,6 +4237,7 @@ export class ShowEngine {
       rev: this.revision,
       ops,
       sentAt: this.now(),
+      ...(this.clockSet === 0 ? {} : { clockSet: this.clockSet }),
     });
   }
 

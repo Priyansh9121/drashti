@@ -9386,6 +9386,7 @@ function start(): void {
   powerMonitor.on('resume', () => {
     heartbeat.awake();
     clockSteps.wakes();
+    engine.sayClock();
     dropFolder.rescan();
     // The stream's encoder watchdog never counts a sleep as an encoder stuck (alpha.27 encwatch).
     stream.resumed();

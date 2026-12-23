@@ -209,7 +209,7 @@ export type ToDevice =
   | { type: 'welcome'; device: { name: string; kind: DeviceKind } }
   | { type: 'engine'; message: EngineMessage }
   /** The answer to a clock message: the device's t0, and the engine's clock when it was answered. */
-  | { type: 'clock'; t0: number; server: number }
+  | { type: 'clock'; t0: number; server: number; clockSet?: number }
   /**
    * With 'presentations': the presentations that changed, when Drashti can name them (QA24-PHONE-C: a phone reads
    * again only those of its rows); left out, any may have changed.
