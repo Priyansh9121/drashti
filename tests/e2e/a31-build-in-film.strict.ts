@@ -6,16 +6,19 @@ import { openingHeld, usedOnce } from './a31-build-in';
 /*
  * The window that builds itself (alpha.31), moment by moment, to judge by eye (it judges nothing): the photo and every
  * part are held, then set to each moment in turn.
- *   A31_COLOUR=s76   A31_OUT=<a folder for the pictures>
+ *   A31_COLOUR=s76   A31_OUT=<a folder for the pictures>   A31_PHOTO=<another opening photo than the tests' own>
  */
 const colour = process.env['A31_COLOUR'] ?? 's76';
 const out = process.env['A31_OUT'] ?? join('test-results', 'a31-build-in-film');
 /** Since the photo began to clear. */
-const MOMENTS = [0, 120, 200, 260, 310, 360, 410, 460, 520, 580, 650, 730, 820, 920];
+const MOMENTS = [0, 100, 200, 250, 300, 350, 400, 450, 500, 560, 620, 700, 800, 920];
 
 test(`the window that builds itself, in ${colour}`, async () => {
   test.setTimeout(180_000);
-  const { app, win } = await openingHeld(await usedOnce(colour));
+  const { app, win } = await openingHeld(
+    await usedOnce(colour),
+    process.env['A31_PHOTO'] ? { DRASHTI_TEST_OPENING_PHOTO: process.env['A31_PHOTO'] } : {},
+  );
   try {
     await win.evaluate(() => {
       const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
