@@ -1,5 +1,5 @@
-import { useEngine } from '../engine/engine-store';
 import { consolePointerEnabled30 } from './console-pointer-bindings30';
+import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
 import './group-lift31.css';
 
@@ -154,7 +154,7 @@ export function installGroupLift31(doc: Document): () => void {
     attributes: true,
     attributeFilter: ['data-console-motion30', 'data-console-pointer30', 'data-arrangement'],
   });
-  const stopShow = useEngine.subscribe(() => {
+  const stopShow = followShow31(() => {
     if (group && !flourish31()) letGo();
   });
   const passive = { capture: true, passive: true } as const;

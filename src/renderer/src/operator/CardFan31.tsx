@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { RenderSlide } from '../../../shared/model';
 import type { PlaylistItemInfo } from '../../../shared/playlists';
-import { useEngine } from '../engine/engine-store';
+import { followShow31 } from '../motion/show-asked31';
 import { flourish31 } from '../motion/showpiece31';
 import { MediaStill } from '../render/MediaStill';
 import { PlacedInParent } from '../render/Placed';
@@ -129,7 +129,7 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
       });
       card.toggleAttribute('data-beside31', wordsBeside31(card));
       // Something went up meanwhile (a clicker, a phone): it folds, as the card lies down.
-      const stopShow = useEngine.subscribe(() => {
+      const stopShow = followShow31(() => {
         if (!flourish31()) setFan((now) => now && { ...now, phase: 'closing' });
       });
       return () => {
