@@ -230,6 +230,9 @@ for (const [zone, days] of Object.entries(DAYS))
     writeFileSync(join(OUT, `${zone.replace('/', '-')}.png`), await hall.screenshot());
   });
 
+/** A31_PART=1/3: a third of the animated timers in one short turn; left out, all of them. */
+const [PART = 1, OF = 1] = (process.env['A31_PART'] ?? '1/1').split('/').map(Number);
+
 test('every count’s first and last seconds, in letters, in dots and in each animated timer', async () => {
   test.setTimeout(1_200_000);
   await start({ DRASHTI_TEST_CLOCK_HOLD: '1', TZ: 'Asia/Kolkata' });
@@ -262,16 +265,20 @@ test('every count’s first and last seconds, in letters, in dots and in each an
     );
     await run({ type: 'hideAudienceTimer' });
   };
-  for (const seconds of [1, 59, 60, 3599, 3600, 86_400]) {
-    await count(seconds, LOOK, 'letters: a countdown');
-    await count(seconds, { ...LOOK, digits: 'dots' }, 'dots: a countdown');
+  // The letters and the dots with the first part.
+  if (PART === 1) {
+    for (const seconds of [1, 59, 60, 3599, 3600, 86_400]) {
+      await count(seconds, LOOK, 'letters: a countdown');
+      await count(seconds, { ...LOOK, digits: 'dots' }, 'dots: a countdown');
+    }
+    await count(60, LOOK, 'letters: a countdown going on past zero', { allowsOverrun: true });
+    await count(3600, LOOK, 'letters: a count-up', { kind: 'countup' });
   }
-  await count(60, LOOK, 'letters: a countdown going on past zero', { allowsOverrun: true });
-  await count(3600, LOOK, 'letters: a count-up', { kind: 'countup' });
-  for (const show of TIMER_SHOWS) await count(3605, { ...LOOK, digits: show }, `${show}: a countdown`);
+  for (const [i, show] of TIMER_SHOWS.entries())
+    if (i % OF === PART - 1) await count(3605, { ...LOOK, digits: show }, `${show}: a countdown`);
   // The numbers looked at, for the report: never fewer than were asked for.
-  expect(looked).toBeGreaterThan(1200);
-  writeFileSync(join(OUT, 'counts.txt'), `${String(looked)} moments read\n`);
+  expect(looked).toBeGreaterThan(1200 / OF);
+  writeFileSync(join(OUT, `counts-${String(PART)}-of-${String(OF)}.txt`), `${String(looked)} moments read\n`);
 });
 
 for (const [locale, zone] of [
