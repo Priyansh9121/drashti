@@ -207,8 +207,10 @@ export class Model {
   ): void {
     const was = within ? undefined : this.nexts.at(-1);
     const before = this.step(-1, within);
-    // A click of the slide up is undone first, whatever Next did before.
-    const clicked = this.up.slide !== null && this.at.pres !== null && (this.at.step ?? 0) > 0;
+    // A click of the slide up is undone first, whatever Next did before; but that Next came from a sound's row onto the
+    // slide still up, at its click already: that Next is what is undone.
+    const fromSound = was?.at.pres === null && was.up.slide?.id === this.up.slide?.id;
+    const clicked = this.up.slide !== null && this.at.pres !== null && (this.at.step ?? 0) > 0 && !fromSound;
     const undone = was && !clicked ? { at: was.at, up: this.fresh(was.up) } : null;
     const came = (to: To) => {
       // Of a chorus's places, which one.
