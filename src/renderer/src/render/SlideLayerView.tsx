@@ -989,6 +989,7 @@ export function SlideLayerView({
       prefersReducedMotion: reduced,
       sharedRefrain: commonRefrain.length > 0,
       gpuAvailable: surfaceScope !== 'operator' && chip && !effectFailures.gpu,
+      weak: !chip,
       failedKinds: failedKindsAt(effectFailures, onKey),
       fullSlide: slides === 'designed',
     },
