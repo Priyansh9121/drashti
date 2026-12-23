@@ -218,6 +218,9 @@ export function bindTransitionShader(
     typeof MutationObserver === 'undefined'
       ? null
       : new MutationObserver((records) => {
+          // A Big moment flies the two pictures it took: a Timer's next second is not a reason to take them again,
+          // which held every piece still until they came. Its digits are right again as the slide lands.
+          if (nativeMoment && images) return;
           if (
             records.some(
               (record) =>
