@@ -229,7 +229,7 @@ import { spawnImportWorker } from './import/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
-import { isLibraryProblem, libraryProblem } from './library-problem';
+import { isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
@@ -1477,6 +1477,8 @@ let libraryUpgraded = false;
 /** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
 function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
   try {
+    if (libraryEmptied(libraryFile()))
+      throw Object.assign(new Error('The library file is empty'), { code: 'SQLITE_NOTADB' });
     const opened = openDatabase(libraryFile(), undefined, {
       warn: (line) => {
         log.warn(line);

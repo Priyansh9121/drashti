@@ -1,9 +1,25 @@
+import { statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
 /*
  * Why Drashti could not open its library at start, and what to do, in words (Sessions 31–36, AI-3): never
  * SQLite's own text or code, which go to the log. The library is the file drashti.sqlite in the data folder;
  * the admin's guide (section 5, "When the library cannot be opened") says how to put a backup back without
  * the library.
  */
+
+/**
+ * Whether the library was emptied, by a power cut or a failing disk: no bytes, or gone with its journal left, in a data
+ * folder that a show has run from. SQLite would take it for a new one and open it with nothing in it, without a word
+ * (alpha.31). Never at a first start stopped as it made the library, nor after the guide's own steps, which move the
+ * library and its journal away.
+ */
+export function libraryEmptied(file: string): boolean {
+  const size = (path: string) => statSync(path, { throwIfNoEntry: false })?.size;
+  if (size(join(dirname(file), 'live-state.json')) === undefined) return false;
+  const bytes = size(file);
+  return bytes === 0 || (bytes === undefined && (size(`${file}-wal`) ?? 0) > 0);
+}
 
 const GUIDE = 'the admin’s guide, section 5, “When the library cannot be opened”';
 
