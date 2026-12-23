@@ -35,6 +35,7 @@ import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { Sparkles } from '../ui/icons';
 import { motionOff } from '../ui/motion';
+import { whenFree } from '../ui/when-free';
 import { transitionNote31 } from '../ui/TransitionOptions30';
 import './transition-gallery31.css';
 
@@ -657,29 +658,6 @@ const STILL: Partial<Record<TransitionKind, number>> = {
   'gl-swirl': 0.14,
   'gl-pixel': 0.22,
 };
-
-/*
- * Samples are drawn one after another, as the window is free: a Big moment's first picture reads its slides' every
- * point (some 40 ms, more on an old computer), and the gallery opens without waiting for it.
- */
-const waiting = new Set<() => void>();
-let asked = 0;
-function drawSome(time: IdleDeadline): void {
-  asked = 0;
-  for (const job of waiting) {
-    waiting.delete(job);
-    job();
-    if (time.timeRemaining() < 6) break;
-  }
-  if (waiting.size > 0) asked = requestIdleCallback(drawSome, { timeout: 150 });
-}
-function whenFree(job: () => void): () => void {
-  waiting.add(job);
-  asked ||= requestIdleCallback(drawSome, { timeout: 150 });
-  return () => {
-    waiting.delete(job);
-  };
-}
 
 /** The picture of one change: still, or playing it again and again (once while anything is live). */
 const Sample = memo(function Sample({ kind, playing }: { kind: TransitionKind; playing: boolean }) {

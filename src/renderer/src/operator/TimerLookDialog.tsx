@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LOWER_THIRD_FONTS, type LowerThirdFont } from '../../../shared/lower-thirds';
 import { STAGE_TIMER_FORMATS, type StageTimerFormat } from '../../../shared/stage-layouts';
 import {
@@ -11,12 +11,14 @@ import {
   type AudienceTimerLook,
   type AudienceTimerOver,
   type AudienceTimerPlace,
+  DEFAULT_TIMER_LOOK,
   DIGITS_NAMES,
   digitsOf,
   LABEL_MAX,
   OVER_NAMES,
   PLACE_NAMES,
   SHAPE_NAMES,
+  showOf,
   TIME_LEFT_SHAPES,
   type TimeLeftShape,
   TIMER_DIGITS,
@@ -24,26 +26,26 @@ import {
   withDigits,
   ZERO_TEXT_MAX,
 } from '../../../shared/timer-look';
-import { lookOf } from '../../../shared/audience-timer';
-import type { TimerState } from '../../../shared/timers';
+import { AUDIENCE_TIMER_FADE_MS, lookOf, SHOW_END_MS } from '../../../shared/audience-timer';
+import { countsDown, type TimerState } from '../../../shared/timers';
 import { AudienceTimerView } from '../render/AudienceTimer';
 import { engineNow } from '../render/clock';
-import { DotTime } from '../render/DotTime';
-import { fontFamilyFor } from '../render/fonts';
 import { PlacedInParent } from '../render/Placed';
 import { Button, IconButton } from '../ui/Button';
-import { choiceCard } from '../ui/choice';
+import { choiceCard, ChosenMark } from '../ui/choice';
 import { Dialog } from '../ui/Dialog';
 import { ColorInput, Field, NumberInput, Select, TextInput } from '../ui/Field';
-import { Minus, Plus } from '../ui/icons';
+import { Minus, Play, Plus, Square } from '../ui/icons';
+import { motionOff } from '../ui/motion';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Checkbox } from '../ui/Toggle';
 
 /*
  * A timer's look for the audience (Session 55, Part 15, shared/timer-look.ts), beside a small picture of it as the
  * hall's screens draw it: where it goes (full screen or a corner), over the wallpaper or over what is up, its size,
- * font and colours, a label above it, how it writes the time, letters or a board of dots, a ring or a bar of the time left, a warning colour and a
- * flash near the end, what it does at zero, and whether the stage screens show it too. Kept with the timer.
+ * font and colours, a label above it, how it writes the time, letters, a board of dots or an animation (alpha.31: a
+ * gallery of small pictures), a ring or a bar of the time left, a warning colour and a flash near the end, what it does at
+ * zero, and whether the stage screens show it too. Its end can be seen once in the picture. Kept with the timer.
  */
 
 const CANVAS = { width: 1920, height: 1080 };
@@ -59,7 +61,104 @@ const sizeWords = (n: number): string =>
     ? 'Standard'
     : `${String(Math.abs(n))} ${Math.abs(n) === 1 ? 'step' : 'steps'} ${n > 0 ? 'bigger' : 'smaller'}`;
 
-/** Letters or dots, each as a small still picture of a time in the look's own colour. */
+const TimerShowPicture = lazy(async () => ({
+  default: (await import('./TimerShowPicture')).TimerShowPicture,
+}));
+
+/** The end of a countdown is looked at from here: its last ten seconds. */
+const LAST_MS = 10_000;
+/** What comes at zero stands a moment before the picture is the timer's own again. */
+const AFTER_MS = 900;
+
+/** `timer` as a countdown running since `from` (the engine's clock), its last ten seconds to go. */
+function inItsLastSeconds(timer: TimerState, from: number): TimerState {
+  const durationMs = timer.kind === 'countdown' ? Math.max(LAST_MS, timer.durationMs) : 300_000;
+  return {
+    ...timer,
+    kind: 'countdown',
+    targetTime: null,
+    durationMs,
+    elapsedMs: durationMs - LAST_MS,
+    startedAt: from,
+  };
+}
+
+/** A timer as a hall's screen draws it, small. */
+function SmallScreen({
+  timer,
+  shownAt,
+  fadesAt = null,
+}: {
+  timer: TimerState;
+  shownAt: number;
+  /** It has gone by itself, and fades out from then. */
+  fadesAt?: number | null;
+}) {
+  const layer = { timerId: timer.id, shownAt };
+  return (
+    <PlacedInParent content={CANVAS} mode="fit" className="absolute inset-0">
+      <div className="relative h-[1080px] w-[1920px]">
+        <AudienceTimerView
+          layer={fadesAt === null ? layer : null}
+          off={fadesAt === null ? null : { layer, at: fadesAt }}
+          timers={[timer]}
+          canvas={CANVAS}
+        />
+      </div>
+    </PlacedInParent>
+  );
+}
+
+/** A countdown of five minutes, stopped with 7.6 s left: every small picture stands there. */
+const STOPPED: TimerState = {
+  id: 'picture',
+  name: '',
+  kind: 'countdown',
+  durationMs: 300_000,
+  targetTime: null,
+  allowsOverrun: false,
+  startedAt: null,
+  elapsedMs: 300_000 - 7600,
+};
+
+/** Letters or dots as a small picture of the hall's; pointed at, the last ten seconds over and over. */
+function PlainPicture({
+  digits,
+  color,
+  font,
+  playing,
+}: Pick<AudienceTimerLook, 'color' | 'font'> & { digits: TimerDigits; playing: boolean }) {
+  const [from, setFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (!playing) return;
+    const again = () => {
+      setFrom(engineNow());
+    };
+    const first = setTimeout(again, 0);
+    const round = setInterval(again, LAST_MS + 2000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(round);
+      setFrom(null);
+    };
+  }, [playing]);
+  const timer = useMemo(
+    () => ({
+      ...(from === null ? STOPPED : inItsLastSeconds(STOPPED, from)),
+      look: withDigits(
+        { ...DEFAULT_TIMER_LOOK, color, font, size: 4, over: 'wallpaper', warn: null },
+        digits,
+      ),
+    }),
+    [from, color, font, digits],
+  );
+  return <SmallScreen timer={timer} shownAt={0} />;
+}
+
+/**
+ * How the time is drawn: letters, dots or one of the animations (alpha.31), each a small picture in the look's own
+ * colour. The one pointed at, or with the keyboard on it, plays its end; the others stand still.
+ */
 function DigitsChoice({
   look,
   onChoose,
@@ -69,61 +168,166 @@ function DigitsChoice({
 }) {
   const id = useId();
   const chosen = digitsOf(look);
+  const [pointed, setPointed] = useState<TimerDigits | null>(null);
+  const leave = (d: TimerDigits) => {
+    setPointed((was) => (was === d ? null : was));
+  };
+  const along = radioKeys(TIMER_DIGITS, chosen, onChoose);
+  const still = motionOff();
+  // The one it has is in sight as the dialog opens, however far down the gallery it is.
+  const chosenRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    chosenRef.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <span id={id} className="text-xs font-medium text-muted">
         Digits
       </span>
       <div
         role="radiogroup"
         aria-labelledby={id}
-        className="grid grid-cols-2 gap-2"
-        onKeyDown={radioKeys(TIMER_DIGITS, chosen, onChoose)}
+        className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4"
+        onKeyDown={(e) => {
+          // Up and down go to the picture above and below; where there is none, along, as in any group of radio buttons.
+          const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+          const across = all.filter((r) => r.offsetTop === all[0]?.offsetTop).length;
+          const step = e.key === 'ArrowDown' ? across : e.key === 'ArrowUp' ? -across : 0;
+          const next = TIMER_DIGITS.indexOf(chosen) + step;
+          const there = TIMER_DIGITS[next];
+          if (step === 0 || there === undefined) {
+            along(e);
+            return;
+          }
+          e.preventDefault();
+          onChoose(there);
+          all[next]?.focus();
+        }}
       >
-        {TIMER_DIGITS.map((d, i) => (
-          <button
-            key={d}
-            type="button"
-            role="radio"
-            aria-checked={d === chosen}
-            aria-label={DIGITS_NAMES[d]}
-            tabIndex={radioTabIndex(d === chosen, i, true)}
-            data-testid={`timer-digits-${d}`}
-            onClick={() => {
-              onChoose(d);
-            }}
-            {...choiceCard(d === chosen, 'flex items-center gap-2 p-1.5 text-start')}
-          >
-            <span
-              data-a11y-picture
-              aria-hidden="true"
-              className="grid h-9 w-20 shrink-0 place-items-center rounded-control bg-black"
+        {TIMER_DIGITS.map((d, i) => {
+          const show = showOf({ digits: d });
+          const playing = d === pointed && !still;
+          const picture = { color: look.color, font: look.font, playing };
+          return (
+            <button
+              key={d}
+              ref={d === chosen ? chosenRef : undefined}
+              type="button"
+              role="radio"
+              aria-checked={d === chosen}
+              aria-label={DIGITS_NAMES[d]}
+              tabIndex={radioTabIndex(d === chosen, i, true)}
+              data-testid={`timer-digits-${d}`}
+              data-playing={playing ? 'true' : undefined}
+              onClick={() => {
+                onChoose(d);
+              }}
+              onFocus={() => {
+                // The keyboard's, not the focus a click gives (as the slide changes' gallery has it).
+                if (document.body.hasAttribute('data-by-key')) setPointed(d);
+              }}
+              onBlur={() => {
+                leave(d);
+              }}
+              onPointerMove={(e) => {
+                if (e.pointerType !== 'touch') setPointed(d);
+              }}
+              onPointerLeave={() => {
+                leave(d);
+              }}
+              {...choiceCard(d === chosen, 'flex min-w-0 flex-col p-1.5 text-start')}
             >
-              {d === 'dots' ? (
-                <DotTime text="4:59" was={null} at={null} pitch={3.5} color={look.color} testId={undefined} />
-              ) : (
-                <span
-                  className="tabular-nums"
-                  style={{
-                    color: look.color,
-                    fontFamily: fontFamilyFor(look.font, null),
-                    fontSize: 26,
-                    fontWeight: 700,
-                    lineHeight: 1,
-                  }}
-                >
-                  4:59
-                </span>
-              )}
-            </span>
-            <span className="text-sm font-medium text-fg">{DIGITS_NAMES[d]}</span>
-          </button>
-        ))}
+              <span
+                data-a11y-picture
+                aria-hidden="true"
+                className="relative block aspect-video w-full overflow-hidden rounded-control bg-black"
+              >
+                {show ? (
+                  <Suspense fallback={null}>
+                    <TimerShowPicture show={show} {...picture} />
+                  </Suspense>
+                ) : (
+                  <PlainPicture digits={d} {...picture} />
+                )}
+              </span>
+              <span className="flex min-h-8 w-full flex-1 items-center gap-0.5 pt-1 pl-0.5 text-sm leading-tight font-medium text-fg">
+                <span className="min-w-0 flex-1">{DIGITS_NAMES[d]}</span>
+                <ChosenMark chosen={d === chosen} />
+              </span>
+            </button>
+          );
+        })}
       </div>
       {chosen === 'dots' && look.place === 'full' && (
         <p className="text-xs text-faint">A countdown’s last 10 seconds stand alone, large.</p>
       )}
+      {showOf(look) !== null && (
+        <p className="text-xs text-faint">
+          An animation shows the time left itself: it has no ring, bar or flash.
+        </p>
+      )}
     </div>
+  );
+}
+
+/** The timer as the hall has it now, in this look, and, once at a press, its last ten seconds and what comes at zero. */
+function Preview({ timer, look, ends }: { timer: TimerState; look: AudienceTimerLook; ends: boolean }) {
+  // Up from when the dialog opened.
+  const [openedAt] = useState(() => engineNow());
+  const [from, setFrom] = useState<number | null>(null);
+  const [atZero, setAtZero] = useState(false);
+  useEffect(() => {
+    if (from === null) return;
+    const zero = setTimeout(() => {
+      setAtZero(true);
+    }, LAST_MS);
+    const over = setTimeout(
+      () => {
+        setFrom(null);
+      },
+      LAST_MS + SHOW_END_MS + AFTER_MS,
+    );
+    return () => {
+      clearTimeout(zero);
+      clearTimeout(over);
+      setAtZero(false);
+    };
+  }, [from]);
+  const shown = useMemo(
+    () => ({ ...(from === null ? timer : inItsLastSeconds(timer, from)), look }),
+    [timer, look, from],
+  );
+  // One that goes by itself fades out at zero, an animation as its end is over, as the hall has it.
+  const goes =
+    from === null || !atZero || look.atZero !== 'gone'
+      ? null
+      : from + LAST_MS + (showOf(look) === null ? 0 : SHOW_END_MS - AUDIENCE_TIMER_FADE_MS);
+  return (
+    <>
+      <div
+        data-testid="timer-look-preview"
+        data-a11y-picture
+        data-ending={from === null ? undefined : 'true'}
+        aria-hidden="true"
+        className="relative aspect-video w-full overflow-hidden rounded-md border border-line-strong bg-[#24324a]"
+      >
+        {/* Its end begins at once, not with the fade it goes up with. */}
+        <SmallScreen timer={shown} shownAt={from === null ? openedAt : from - 1000} fadesAt={goes} />
+      </div>
+      {ends && (
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={from === null ? Play : Square}
+          data-testid="timer-look-end"
+          onClick={() => {
+            setFrom(from === null ? engineNow() : null);
+          }}
+        >
+          {from === null ? 'See how it ends' : 'Stop'}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -133,8 +337,6 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
   const set = (patch: Partial<AudienceTimerLook>) => {
     setLook((l) => ({ ...l, ...patch }));
   };
-  // The small picture shows it as it is now, in this look, from when the dialog opened.
-  const [shownAt] = useState(() => engineNow());
   const save = async () => {
     const { name, kind, durationMs, targetTime, allowsOverrun } = timer;
     const result = await window.drashti.timers.update(timer.id, {
@@ -148,16 +350,17 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
     if (result.ok) onClose();
     else setProblem(result.message);
   };
-  const countsDown = timer.kind === 'countdown' || timer.kind === 'countdown_to_time';
+  const ends = countsDown(timer);
+  const animated = showOf(look) !== null;
   return (
     <Dialog
       title={`How it looks for the audience: ${timer.name}`}
       subtitle="How this timer shows on the hall’s screens when it is up for the audience."
-      size="lg"
+      size="full"
       onClose={onClose}
       closeLabel="Close the timer’s look"
       testId="timer-look"
-      bodyClassName="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+      bodyClassName="flex flex-col gap-4 md:flex-row md:gap-0 md:overflow-hidden! md:p-0!"
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -167,264 +370,265 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
         </>
       }
     >
-      <div className="space-y-2">
-        <div
-          data-testid="timer-look-preview"
-          data-a11y-picture
-          aria-hidden="true"
-          className="relative aspect-video w-full overflow-hidden rounded-md border border-line-strong bg-[#24324a]"
-        >
-          <PlacedInParent content={CANVAS} mode="fit" className="absolute inset-0">
-            <div className="relative h-[1080px] w-[1920px]">
-              <AudienceTimerView
-                layer={{ timerId: timer.id, shownAt }}
-                off={null}
-                timers={[{ ...timer, look }]}
-                canvas={CANVAS}
-              />
-            </div>
-          </PlacedInParent>
+      {/* Its picture always in sight, what can be set scrolling under it, and the gallery beside them. */}
+      <div className="flex min-h-0 shrink-0 flex-col gap-3 md:w-[26rem] md:pt-4 2xl:w-[32rem]">
+        <div className="shrink-0 space-y-2 md:px-5">
+          <Preview timer={timer} look={look} ends={ends} />
+          <p className="text-xs text-faint">
+            The blue stands for what is up on the screens; over the wallpaper, the wallpaper shows instead.
+          </p>
         </div>
-        <p className="text-xs text-faint">
-          The blue stands for what is up on the screens; over the wallpaper, the wallpaper shows instead.
-        </p>
-        <Field label="Label above it" hint="Placeholder words only, for example “Activity ends in”.">
-          <TextInput
-            aria-label="Label above it"
-            value={look.label}
-            maxLength={LABEL_MAX}
-            placeholder="Activity ends in"
+        <div className="min-h-0 flex-1 space-y-3 md:overflow-y-auto md:overscroll-contain md:px-5 md:pb-4">
+          <Field label="Label above it" hint="Placeholder words only, for example “Activity ends in”.">
+            <TextInput
+              aria-label="Label above it"
+              value={look.label}
+              maxLength={LABEL_MAX}
+              placeholder="Activity ends in"
+              onChange={(e) => {
+                set({ label: e.target.value });
+              }}
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Where">
+              <Select
+                aria-label="Where"
+                value={look.place}
+                onChange={(e) => {
+                  set({ place: e.target.value as AudienceTimerPlace });
+                }}
+              >
+                {AUDIENCE_TIMER_PLACES.map((p) => (
+                  <option key={p} value={p}>
+                    {PLACE_NAMES[p]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Behind it">
+              <Select
+                aria-label="Behind it"
+                value={look.over}
+                onChange={(e) => {
+                  set({ over: e.target.value as AudienceTimerOver });
+                }}
+              >
+                {AUDIENCE_TIMER_OVER.map((o) => (
+                  <option key={o} value={o}>
+                    {OVER_NAMES[o]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Font">
+              <Select
+                aria-label="Font"
+                value={look.font}
+                onChange={(e) => {
+                  set({ font: e.target.value as LowerThirdFont });
+                }}
+              >
+                {LOWER_THIRD_FONTS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Format">
+              <Select
+                aria-label="Format"
+                value={look.format}
+                onChange={(e) => {
+                  set({ format: e.target.value as StageTimerFormat });
+                }}
+              >
+                {STAGE_TIMER_FORMATS.map((f) => (
+                  <option key={f} value={f}>
+                    {FORMAT_NAMES[f]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-muted">Size</span>
+            <IconButton
+              size="sm"
+              variant="secondary"
+              icon={Minus}
+              label="Smaller"
+              disabled={look.size <= AUDIENCE_TIMER_SIZE.min}
+              onClick={() => {
+                set({ size: Math.max(AUDIENCE_TIMER_SIZE.min, look.size - 1) });
+              }}
+            />
+            <span aria-live="polite" className="min-w-24 text-center text-xs text-fg">
+              {sizeWords(look.size)}
+            </span>
+            <IconButton
+              size="sm"
+              variant="secondary"
+              icon={Plus}
+              label="Bigger"
+              disabled={look.size >= AUDIENCE_TIMER_SIZE.max}
+              onClick={() => {
+                set({ size: Math.min(AUDIENCE_TIMER_SIZE.max, look.size + 1) });
+              }}
+            />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Field label="Time colour" layout="inline">
+              <ColorInput
+                aria-label="Time colour"
+                value={look.color}
+                onChange={(e) => {
+                  set({ color: e.target.value });
+                }}
+              />
+            </Field>
+            <Field label="Label colour" layout="inline">
+              <ColorInput
+                aria-label="Label colour"
+                value={look.labelColor}
+                onChange={(e) => {
+                  set({ labelColor: e.target.value });
+                }}
+              />
+            </Field>
+          </div>
+          {animated && look.color === DEFAULT_TIMER_LOOK.color && (
+            <p className="text-xs text-faint">White leaves the animation its own colours.</p>
+          )}
+          {!animated && (
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="Time left">
+                <Select
+                  aria-label="Time left"
+                  value={look.timeLeft}
+                  onChange={(e) => {
+                    set({ timeLeft: e.target.value as TimeLeftShape });
+                  }}
+                >
+                  {TIME_LEFT_SHAPES.map((t) => (
+                    <option key={t} value={t}>
+                      {SHAPE_NAMES[t]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Its colour" layout="inline">
+                <ColorInput
+                  aria-label="Ring or bar colour"
+                  value={look.timeLeftColor}
+                  disabled={look.timeLeft === 'none'}
+                  onChange={(e) => {
+                    set({ timeLeftColor: e.target.value });
+                  }}
+                />
+              </Field>
+            </div>
+          )}
+          {!ends && (
+            <p className="text-xs text-faint">
+              {animated
+                ? 'A count up or a clock has no end: the animation goes on calmly.'
+                : 'A count up or a clock has no end: no ring or bar, warning, flash or zero.'}
+            </p>
+          )}
+          <Checkbox
+            label="A warning colour near the end"
+            checked={look.warn !== null}
             onChange={(e) => {
-              set({ label: e.target.value });
+              set({ warn: e.target.checked ? { fromMs: 60_000, color: '#f5a524' } : null });
             }}
           />
-        </Field>
-      </div>
-      <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Where">
-            <Select
-              aria-label="Where"
-              value={look.place}
+          {look.warn && (
+            <div className="flex flex-wrap items-center gap-3 pl-6">
+              <Field label="From (seconds left)" layout="inline">
+                <NumberInput
+                  aria-label="Warning from, in seconds left"
+                  min={1}
+                  max={3600}
+                  value={Math.round(look.warn.fromMs / 1000)}
+                  onChange={(e) => {
+                    const v = Math.round(Number(e.target.value));
+                    if (Number.isFinite(v) && v >= 1 && v <= 3600 && look.warn)
+                      set({ warn: { ...look.warn, fromMs: v * 1000 } });
+                  }}
+                />
+              </Field>
+              <ColorInput
+                aria-label="Warning colour"
+                value={look.warn.color}
+                onChange={(e) => {
+                  if (look.warn) set({ warn: { ...look.warn, color: e.target.value } });
+                }}
+              />
+            </div>
+          )}
+          {animated && look.warn && look.warn.color === DEFAULT_TIMER_LOOK.warn?.color && (
+            <p className="pl-6 text-xs text-faint">This amber leaves the animation its own colours.</p>
+          )}
+          {!animated && (
+            <Checkbox
+              label="Flash near the end"
+              checked={look.flash}
               onChange={(e) => {
-                set({ place: e.target.value as AudienceTimerPlace });
+                set({ flash: e.target.checked });
+              }}
+            />
+          )}
+          <Field label="At zero">
+            <Select
+              aria-label="At zero"
+              value={look.atZero}
+              onChange={(e) => {
+                set({ atZero: e.target.value as AudienceTimerAtZero });
               }}
             >
-              {AUDIENCE_TIMER_PLACES.map((p) => (
-                <option key={p} value={p}>
-                  {PLACE_NAMES[p]}
+              {AUDIENCE_TIMER_AT_ZERO.map((z) => (
+                <option key={z} value={z}>
+                  {AT_ZERO_NAMES[z]}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Behind it">
-            <Select
-              aria-label="Behind it"
-              value={look.over}
-              onChange={(e) => {
-                set({ over: e.target.value as AudienceTimerOver });
-              }}
-            >
-              {AUDIENCE_TIMER_OVER.map((o) => (
-                <option key={o} value={o}>
-                  {OVER_NAMES[o]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Font">
-            <Select
-              aria-label="Font"
-              value={look.font}
-              onChange={(e) => {
-                set({ font: e.target.value as LowerThirdFont });
-              }}
-            >
-              {LOWER_THIRD_FONTS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Format">
-            <Select
-              aria-label="Format"
-              value={look.format}
-              onChange={(e) => {
-                set({ format: e.target.value as StageTimerFormat });
-              }}
-            >
-              {STAGE_TIMER_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {FORMAT_NAMES[f]}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {look.atZero === 'message' && (
+            <Field label="Message at zero">
+              <TextInput
+                aria-label="Message at zero"
+                value={look.zeroText}
+                maxLength={ZERO_TEXT_MAX}
+                placeholder="Time is up"
+                onChange={(e) => {
+                  set({ zeroText: e.target.value });
+                }}
+              />
+            </Field>
+          )}
+          <Checkbox
+            label="On the stage screens too"
+            checked={look.stage}
+            onChange={(e) => {
+              set({ stage: e.target.checked });
+            }}
+          />
+          {problem && (
+            <p role="alert" className="text-xs text-warning-fg">
+              {problem}
+            </p>
+          )}
         </div>
+      </div>
+      <div className="min-h-0 min-w-0 flex-1 md:overflow-y-auto md:overscroll-contain md:border-l md:border-line md:px-5 md:py-4">
         <DigitsChoice
           look={look}
           onChoose={(digits) => {
             setLook((l) => withDigits(l, digits));
           }}
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted">Size</span>
-          <IconButton
-            size="sm"
-            variant="secondary"
-            icon={Minus}
-            label="Smaller"
-            disabled={look.size <= AUDIENCE_TIMER_SIZE.min}
-            onClick={() => {
-              set({ size: Math.max(AUDIENCE_TIMER_SIZE.min, look.size - 1) });
-            }}
-          />
-          <span aria-live="polite" className="min-w-24 text-center text-xs text-fg">
-            {sizeWords(look.size)}
-          </span>
-          <IconButton
-            size="sm"
-            variant="secondary"
-            icon={Plus}
-            label="Bigger"
-            disabled={look.size >= AUDIENCE_TIMER_SIZE.max}
-            onClick={() => {
-              set({ size: Math.min(AUDIENCE_TIMER_SIZE.max, look.size + 1) });
-            }}
-          />
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Field label="Time colour" layout="inline">
-            <ColorInput
-              aria-label="Time colour"
-              value={look.color}
-              onChange={(e) => {
-                set({ color: e.target.value });
-              }}
-            />
-          </Field>
-          <Field label="Label colour" layout="inline">
-            <ColorInput
-              aria-label="Label colour"
-              value={look.labelColor}
-              onChange={(e) => {
-                set({ labelColor: e.target.value });
-              }}
-            />
-          </Field>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label="Time left">
-            <Select
-              aria-label="Time left"
-              value={look.timeLeft}
-              onChange={(e) => {
-                set({ timeLeft: e.target.value as TimeLeftShape });
-              }}
-            >
-              {TIME_LEFT_SHAPES.map((t) => (
-                <option key={t} value={t}>
-                  {SHAPE_NAMES[t]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Its colour" layout="inline">
-            <ColorInput
-              aria-label="Ring or bar colour"
-              value={look.timeLeftColor}
-              disabled={look.timeLeft === 'none'}
-              onChange={(e) => {
-                set({ timeLeftColor: e.target.value });
-              }}
-            />
-          </Field>
-        </div>
-        {!countsDown && (
-          <p className="text-xs text-faint">
-            A count up or a clock has no end: no ring or bar, warning, flash or zero.
-          </p>
-        )}
-        <Checkbox
-          label="A warning colour near the end"
-          checked={look.warn !== null}
-          onChange={(e) => {
-            set({ warn: e.target.checked ? { fromMs: 60_000, color: '#f5a524' } : null });
-          }}
-        />
-        {look.warn && (
-          <div className="flex flex-wrap items-center gap-3 pl-6">
-            <Field label="From (seconds left)" layout="inline">
-              <NumberInput
-                aria-label="Warning from, in seconds left"
-                min={1}
-                max={3600}
-                value={Math.round(look.warn.fromMs / 1000)}
-                onChange={(e) => {
-                  const v = Math.round(Number(e.target.value));
-                  if (Number.isFinite(v) && v >= 1 && v <= 3600 && look.warn)
-                    set({ warn: { ...look.warn, fromMs: v * 1000 } });
-                }}
-              />
-            </Field>
-            <ColorInput
-              aria-label="Warning colour"
-              value={look.warn.color}
-              onChange={(e) => {
-                if (look.warn) set({ warn: { ...look.warn, color: e.target.value } });
-              }}
-            />
-          </div>
-        )}
-        <Checkbox
-          label="Flash near the end"
-          checked={look.flash}
-          onChange={(e) => {
-            set({ flash: e.target.checked });
-          }}
-        />
-        <Field label="At zero">
-          <Select
-            aria-label="At zero"
-            value={look.atZero}
-            onChange={(e) => {
-              set({ atZero: e.target.value as AudienceTimerAtZero });
-            }}
-          >
-            {AUDIENCE_TIMER_AT_ZERO.map((z) => (
-              <option key={z} value={z}>
-                {AT_ZERO_NAMES[z]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {look.atZero === 'message' && (
-          <Field label="Message at zero">
-            <TextInput
-              aria-label="Message at zero"
-              value={look.zeroText}
-              maxLength={ZERO_TEXT_MAX}
-              placeholder="Time is up"
-              onChange={(e) => {
-                set({ zeroText: e.target.value });
-              }}
-            />
-          </Field>
-        )}
-        <Checkbox
-          label="On the stage screens too"
-          checked={look.stage}
-          onChange={(e) => {
-            set({ stage: e.target.checked });
-          }}
-        />
-        {problem && (
-          <p role="alert" className="text-xs text-warning-fg">
-            {problem}
-          </p>
-        )}
       </div>
     </Dialog>
   );

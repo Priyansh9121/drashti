@@ -16,7 +16,7 @@ import type { AudienceTimerLayer, EngineState } from '../../../shared/engine/sta
 import type { Size } from '../../../shared/scaling';
 import { FLASH_DIM } from '../../../shared/stage-timer';
 import { type AudienceTimerLook, digitsOf, showOf, type TimerShow } from '../../../shared/timer-look';
-import { changedAt, countsDown, type TimerState, timerValue, zeroAt } from '../../../shared/timers';
+import { changedAt, type TimerState, zeroAt } from '../../../shared/timers';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { ClockStyleContext } from './clock-style';
 import { DotTime, Settling } from './DotTime';
@@ -26,8 +26,10 @@ import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
 import { END_MS, type ShowFrame } from './timer-shows/frame';
+import { showMoment } from './timer-shows/moment';
 import type * as StageModule from './timer-shows/TimerShowStage';
 import { useNow } from './useNow';
+import { useAsItWent } from './use-timer-ends';
 import { useTimerNow } from './use-timer-now';
 
 /*
@@ -47,14 +49,39 @@ import { useTimerNow } from './use-timer-now';
  */
 
 const loadShows = () => import('./timer-shows/TimerShowStage');
-/** Code that does not come leaves the timer without its picture, never a black screen (render/SceneBoundary.tsx). */
-const NoStage: typeof StageModule.TimerShowStage = () => <canvas hidden />;
+/** Code that does not come (a phone that lost the network just then) leaves the time in plain letters, never a black screen. */
+const PlainStage: typeof StageModule.TimerShowStage = ({ frameAt, width, height }) => {
+  const { text, numbers, color, warn } = frameAt(useNow(250), width, height);
+  return (
+    <div data-timer-show="" style={{ width, height, display: 'grid', placeItems: 'center' }}>
+      <span
+        style={{
+          color: warn ?? color ?? '#ffffff',
+          fontSize: fitting(numbers.h, text.length, numbers.w),
+          fontWeight: 700,
+          fontVariantNumeric: 'tabular-nums',
+          lineHeight: 1,
+        }}
+      >
+        {text}
+      </span>
+    </div>
+  );
+};
 const TimerShowStage = lazy(() =>
   loadShows().then(
     (m) => ({ default: m.TimerShowStage }),
-    () => ({ default: NoStage }),
+    () => ({ default: PlainStage }),
   ),
 );
+
+/** The animations' code, as soon as a timer in the library has one: it is there when that timer goes up. */
+export function useShowsAhead(timers: readonly TimerState[]): void {
+  const wanted = timers.some((t) => showOf(lookOf(t)) !== null);
+  useEffect(() => {
+    if (wanted) loadShows().catch(() => undefined);
+  }, [wanted]);
+}
 
 /** The ring's circle (a viewBox of 100): its radius and its whole length. */
 const RING_R = 46;
@@ -81,19 +108,38 @@ const LAUNCH_ACROSS = 11;
  * The wallpaper behind it: what a screen shows with nothing up (render/NothingUp.tsx, where Part 6 draws the chosen
  * one; black until one is chosen), over black, covering what is up.
  */
-function WallpaperBackdrop({ state, canvas }: { state: EngineState | undefined; canvas: Size }) {
+function WallpaperBackdrop({
+  state,
+  canvas,
+  from,
+}: {
+  state: EngineState | undefined;
+  canvas: Size;
+  /** It fades in from then (an animation's end is over); null: it is simply there. */
+  from: number | null;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFade(ref, from, false);
   return (
-    <div data-wallpaper-backdrop="" style={{ position: 'absolute', inset: 0, background: '#000000' }}>
+    <div
+      ref={ref}
+      data-wallpaper-backdrop=""
+      style={{ position: 'absolute', inset: 0, background: '#000000' }}
+    >
       {state && <NothingUp shows={nothingUpShows(state)} state={state} canvas={canvas} />}
     </div>
   );
 }
 
-/** Its opacity `t` ms into its fade in (or out), by the engine's clock. */
-function useFade(ref: RefObject<HTMLElement | null>, from: number, out: boolean): void {
+/** Its opacity as it fades in (or out) from a time by the engine's clock; null: it does not. */
+function useFade(ref: RefObject<HTMLElement | null>, from: number | null, out: boolean): void {
   const paint = useCallback((): boolean => {
     const el = ref.current;
     if (!el) return false;
+    if (from === null) {
+      el.style.opacity = '';
+      return false;
+    }
     const t = engineNow() - from;
     if (t >= AUDIENCE_TIMER_FADE_MS) {
       el.style.opacity = out ? '0' : '';
@@ -423,16 +469,25 @@ function ShowBlock({
   shownAt,
   canvas,
   message,
+  goes,
+  covered,
 }: {
   show: TimerShow;
   look: AudienceTimerLook;
   timer: TimerState;
   shownAt: number;
   canvas: Size;
-  /** At zero its message stands where the numbers stood. */
-  message: string | null;
+  /** At zero its message stands where the numbers stood, fading in from then (null: it is simply there). */
+  message: { text: string; from: number | null } | null;
+  /** Its end is over then, and it fades out: the wallpaper stands alone after it. */
+  goes: number | null;
+  covered: boolean;
 }) {
   const style = useContext(ClockStyleContext);
+  const ref = useRef<HTMLDivElement>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
+  useFade(ref, goes, true);
+  useFade(messageRef, message?.from ?? null, false);
   const full = look.place === 'full';
   const size = timeSize(look, canvas.height);
   const width = full
@@ -440,55 +495,25 @@ function ShowBlock({
     : Math.round((canvas.width * SHOW_CORNER * size) / timeSize({ ...look, size: 0 }, canvas.height));
   const height = full ? canvas.height : Math.round((width * 9) / 16);
   const label = look.label.trim();
-  const font = fontFamilyFor(look.font, null);
   const frameAt = useCallback(
-    (now: number, w: number, h: number): ShowFrame => {
-      const zero = zeroAt(timer, now);
-      // One that does not stay at zero never counts on below it while its end plays.
-      const at = zero !== null && look.atZero !== 'stay' ? Math.min(now, zero) : now;
-      const changed = changedAt(timer, at);
-      const share = timeLeftShare(timer, now, shownAt);
-      const left = countsDown(timer) ? timerValue({ ...timer, allowsOverrun: true }, now) : null;
-      const top = label === '' ? 0.18 : 0.26;
-      const tall = full ? 0.46 * 1.12 ** look.size : 0.52;
-      const text = audienceTimerText(look, timer, at, style);
-      return {
-        w,
-        h,
-        numbers: {
-          x: w * 0.08,
-          y: h * Math.max(top, 0.5 + (label === '' ? 0 : 0.04) - tall / 2),
-          w: w * 0.84,
-          h: h * Math.min(tall, 0.66),
-        },
-        text: message === null ? text : '',
-        was: changed === null ? text : audienceTimerText(look, timer, changed - 1, style),
-        since: changed === null ? Infinity : now - changed,
-        left,
-        share: share ?? 1,
-        t: Math.max(0, now - shownAt),
-        past: left !== null && zero !== null && now >= zero ? now - zero : null,
-        color: look.color === '#ffffff' ? null : look.color,
-        warn: timeColor(look, timer, now) === look.warn?.color ? look.warn.color : null,
-        font,
-      };
-    },
-    [timer, look, shownAt, label, full, style, message, font],
+    (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
+    [timer, look, shownAt, style],
   );
   return (
     <div
+      ref={ref}
       style={{
         position: 'relative',
         width,
         height,
         overflow: 'hidden',
-        fontFamily: font,
+        fontFamily: fontFamilyFor(look.font, null),
         borderRadius: full ? 0 : size * 0.15,
         background: look.over === 'content' ? SHOW_SCRIM : undefined,
       }}
     >
       <Suspense fallback={null}>
-        <TimerShowStage show={show} frameAt={frameAt} width={width} height={height} />
+        <TimerShowStage show={show} frameAt={frameAt} width={width} height={height} covered={covered} />
       </Suspense>
       {label !== '' && (
         <div
@@ -509,7 +534,10 @@ function ShowBlock({
         </div>
       )}
       {message !== null && (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+        <div
+          ref={messageRef}
+          style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}
+        >
           <div
             data-testid="audience-timer-message"
             style={{
@@ -523,7 +551,7 @@ function ShowBlock({
               textShadow: '0 0.04em 0.2em rgba(0, 0, 0, 0.95)',
             }}
           >
-            {message}
+            {message.text}
           </div>
         </div>
       )}
@@ -680,6 +708,7 @@ function TimerUp({
   canvas,
   lift,
   drop,
+  covered,
 }: {
   state: EngineState | undefined;
   layer: AudienceTimerLayer;
@@ -688,6 +717,7 @@ function TimerUp({
   canvas: Size;
   lift: number;
   drop: number;
+  covered: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const cornerRef = useRef<HTMLDivElement>(null);
@@ -704,9 +734,10 @@ function TimerUp({
   // One that goes by itself at zero shows its 0:00 until the engine takes it off then, and fades out from there as
   // any hidden one does; nothing once faded out.
   const said = audienceTimerShows(look, timer, now);
-  // An animation plays its end before the wallpaper stands alone.
-  const zero = show && said === 'wallpaper' ? zeroAt(timer, now) : null;
-  const ending = zero !== null && now - zero < END_MS;
+  // An animation plays its end before the wallpaper stands alone, which comes in over its last moments.
+  const zero = show ? zeroAt(timer, now) : null;
+  const goes = said === 'wallpaper' && zero !== null ? zero + END_MS - AUDIENCE_TIMER_FADE_MS : null;
+  const ending = zero !== null && goes !== null && now - zero < END_MS;
   const shows = said === 'gone' || ending ? 'time' : said;
   // In a bottom corner: above a lower third on air there (alpha.27, the A wave).
   useClearOfLowerThird(cornerRef, look.place, canvas, lift, drop, shows === 'time' || shows === 'message');
@@ -716,7 +747,7 @@ function TimerUp({
   const second = shows === 'time' ? launchSecond(look, timer, now) : null;
   const dim = shows === 'time' && show === null && second === null && timerDimmed(look, timer, now);
   const full = look.place === 'full';
-  const wallpaper = look.over === 'wallpaper' || shows === 'wallpaper';
+  const wallpaper = look.over === 'wallpaper' || shows === 'wallpaper' || ending;
   const size = timeSize(look, canvas.height);
   let body: ReactNode = null;
   // What it is changing from, full screen in dots: into, through or out of its last ten seconds.
@@ -738,7 +769,9 @@ function TimerUp({
           timer={timer}
           shownAt={layer.shownAt}
           canvas={canvas}
-          message={shows === 'message' ? look.zeroText : null}
+          message={shows === 'message' ? { text: look.zeroText, from: zero } : null}
+          goes={goes}
+          covered={covered}
         />
       </>
     );
@@ -797,7 +830,9 @@ function TimerUp({
       data-dim={dim ? 'true' : undefined}
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
     >
-      {wallpaper && <WallpaperBackdrop state={state} canvas={canvas} />}
+      {wallpaper && (
+        <WallpaperBackdrop state={state} canvas={canvas} from={look.over === 'wallpaper' ? null : goes} />
+      )}
       {body !== null && (
         <div
           ref={cornerRef}
@@ -835,6 +870,7 @@ export function AudienceTimerView({
   canvas,
   lift = 0,
   drop = 0,
+  covered = false,
 }: {
   /** The show, for the wallpaper behind it (left out in a small picture: black). */
   state?: EngineState;
@@ -845,23 +881,25 @@ export function AudienceTimerView({
   /** Canvas pixels kept clear at the bottom and the top for a corner: the standard messages' band (render/Scene.tsx). */
   lift?: number;
   drop?: number;
+  /** Black-out or the Wallpaper lies over it (render/Scene.tsx): an animation is not drawn meanwhile. */
+  covered?: boolean;
 }) {
-  // The animations' code, as soon as a timer in the library has one: it is there when that timer goes up.
-  const wanted = timers.some((t) => showOf(lookOf(t)) !== null);
-  useEffect(() => {
-    if (wanted) loadShows().catch(() => undefined);
-  }, [wanted]);
-  const now = engineNow();
+  useShowsAhead(timers);
+  const went = useAsItWent(off, timers);
   // It fades out from when it was hidden; an animation that ends by itself, as its end is over or as something goes up.
   // Once going it goes: what went up may have gone itself, or be another by now.
   const [gone, setGone] = useState<{ off: number; at: number } | null>(null);
-  const goes = off ? (state ? timerFadesAt(state, off) : off.at) : null;
+  const goes = off
+    ? state
+      ? timerFadesAt({ layers: state.layers, timers: went ? [went] : [] }, off)
+      : off.at
+    : null;
   const fadesAt = off && goes !== null && gone?.off === off.at ? Math.min(gone.at, goes) : goes;
   if (off && fadesAt !== null && (gone?.off !== off.at || gone.at !== fadesAt))
     setGone({ off: off.at, at: fadesAt });
   const shown =
-    layer ?? (off && fadesAt !== null && now - fadesAt < AUDIENCE_TIMER_FADE_MS ? off.layer : null);
-  const timer = shown ? timers.find((t) => t.id === shown.timerId) : undefined;
+    layer ?? (off && fadesAt !== null && engineNow() - fadesAt < AUDIENCE_TIMER_FADE_MS ? off.layer : null);
+  const timer = layer ? timers.find((t) => t.id === layer.timerId) : went;
   if (!shown || !timer) return null;
   return (
     <TimerUp
@@ -873,6 +911,7 @@ export function AudienceTimerView({
       canvas={canvas}
       lift={lift}
       drop={drop}
+      covered={covered}
     />
   );
 }
