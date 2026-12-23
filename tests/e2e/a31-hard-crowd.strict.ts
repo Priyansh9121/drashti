@@ -122,17 +122,19 @@ async function listen(win: Page): Promise<void> {
  * on its way is no press lost, and no moment is judged before the last of its presses. There is no public way to hear a
  * handler, so this wraps the one Electron keeps (as quick-ticks.spec.ts does), and says so should it be elsewhere.
  */
-type AnswerGlobals = typeof globalThis & { crowdAnswers: { count: number; rev: number } };
+type AnswerGlobals = typeof globalThis & { crowdAnswers: { count: number; rev: number; refused: string[] } };
 const countAnswers = (app: ElectronApplication) =>
   app.evaluate(({ ipcMain }, channel) => {
-    type Handler = (...args: unknown[]) => Promise<{ rev?: number }>;
+    type Handler = (...args: unknown[]) => Promise<{ rev?: number; error?: string }>;
     const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })._invokeHandlers;
     const run = handlers?.get(channel);
     if (!handlers || !run) throw new Error('No handler of the presses to listen to');
-    const said = ((globalThis as AnswerGlobals).crowdAnswers = { count: 0, rev: 0 });
+    const said: AnswerGlobals['crowdAnswers'] = { count: 0, rev: 0, refused: [] };
+    (globalThis as AnswerGlobals).crowdAnswers = said;
     handlers.set(channel, async (...args: unknown[]) => {
       const answer = await run(...args);
       said.count += 1;
+      if (answer.error !== undefined) said.refused.push(answer.error);
       said.rev = Math.max(said.rev, answer.rev ?? 0);
       return answer;
     });
@@ -346,6 +348,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
     let presses = 0;
     let refused = 0;
     let idle = 0;
+    let told = false;
     for (let burst = 1; burst <= BURSTS; burst++) {
       // Now and then the second computer's operator puts up a slide elsewhere, so no night ends at the last page.
       if (chance() < 0.2 || model.step(1) === null) {
@@ -428,7 +431,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       while (all.length > 2 + upTo(4)) all.splice(upTo(all.length), 1);
       // The order they are asked in, by seed; which comes first is the computers' affair.
       const burstOf = orders(all)[upTo(orders(all).length)] ?? all;
-      const asked = (await answered(app)).count;
+      const asked = await answered(app);
       const said = `seed ${String(SEED)}, moment ${String(burst)}: ${burstOf.map((p) => `${p.who} ${p.what}`).join(' + ')}`;
       const answers = await Promise.all(burstOf.map((p) => p.does()));
       const own = burstOf.filter((p) => ['keyboard', 'mouse', 'clicker'].includes(p.who)).length;
@@ -436,7 +439,28 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       const greyed =
         burstOf.some((p) => p.who === 'mouse') &&
         !(await win.evaluate(() => (globalThis as CrowdGlobals).crowd.clicked));
-      const taken = (p: Press) => !(greyed && p.who === 'mouse');
+      const here = burstOf.filter(
+        (p) =>
+          ['keyboard', 'mouse', 'clicker', 'second computer'].includes(p.who) &&
+          !(greyed && p.who === 'mouse'),
+      );
+      await expect
+        .poll(async () => (await answered(app)).count - asked.count, {
+          timeout: 8000,
+          message: `${said}: presses answered`,
+          intervals: [20, 50, 100, 250],
+        })
+        .toBe(here.length);
+      const main = await answered(app);
+      // Clear all as Put it back takes its place and another puts something up: turned away, and the window says so.
+      const refusals = main.refused.slice(asked.refused.length);
+      const tooLate = refusals.length > 0;
+      if (tooLate) {
+        expect(refusals, said).toEqual(['nothing-to-put-back']);
+        const offered = model.cleared !== null || burstOf.filter((p) => p.what === 'clear').length > 1;
+        expect(offered, `${said}: Put it back was there to press`).toBe(true);
+      }
+      const taken = (p: Press) => !((greyed || tooLate) && p.who === 'mouse');
       presses += burstOf.length;
 
       const answer = (i: number) => answers[i] as { status: number; json: Record<string, unknown> };
@@ -513,13 +537,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       await expect
         .poll(
           async () => {
-            const main = await answered(app);
             now = await heard();
-            const here = burstOf.filter(
-              (p) => ['keyboard', 'mouse', 'clicker', 'second computer'].includes(p.who) && taken(p),
-            );
-            if (main.count - asked < here.length)
-              return `${String(main.count - asked)} of ${String(here.length)} presses answered`;
             if (now.rev < main.rev) return `the window is at ${String(now.rev)} of ${String(main.rev)}`;
             return right()
               ? 'one order of these presses'
@@ -559,7 +577,10 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
         );
         if (painted !== null) late.push(painted - firstPress);
       }
-      expect(await win.getByRole('alert').count(), `${said}: no error said`).toBe(0);
+      // The words of a press turned away stay until the next one that is not.
+      if (here.length > 0) told = tooLate;
+      const alerts = await win.getByRole('alert').allTextContents();
+      if (!told) expect(alerts, `${said}: no error said`).toEqual([]);
     }
     console.log(
       `CROWD seed ${String(SEED)}: ${String(BURSTS)} moments, ${String(presses)} presses, ${String(refused)} of a phone's turned away as they should be, ${String(idle)} of the mouse's on a greyed button; first press to the last one's picture, ms: p50 ${quantile(late, 0.5).toFixed(0)}, p95 ${quantile(late, 0.95).toFixed(0)}, most ${Math.max(...late).toFixed(0)}`,
@@ -1270,5 +1291,158 @@ test('a verse shown in pieces, Drashti stopped dead: the same words are back in 
     }
   } finally {
     await app.close().catch(() => undefined);
+  }
+});
+
+/*
+ * What careless hands do all evening: the mouse half pressed as another's Next moves the list under it, the wrong button
+ * of the mouse, a press begun in one place and let go in another, a menu left open, a key and a click at once. Every
+ * fault is said at the end, one a line.
+ */
+test('careless hands: a list that moves under the mouse, the wrong mouse button, a press let go elsewhere, a menu left open, a clicked button held as Space comes', async () => {
+  test.setTimeout(5 * 60_000);
+  const show = await sabha();
+  const { app, win, hall, port, phone, model } = show;
+  const wrong: string[] = [];
+  try {
+    await begin(show);
+    const words = await wordsUp(show, 0);
+    const last = model.rows[3];
+    if (last?.item?.kind !== 'presentation') throw new Error('no last row');
+    const lastIds = (model.pres.get(last.item.presentationId) ?? []).map((s) => s.id);
+    const thumb = (item: string, index: number) =>
+      win.locator(`[data-item-row="${item}"] [data-testid="slide-thumb"][data-index="${String(index)}"]`);
+    const upNow = async () => (await look(win)).slide;
+    /** The slide named is up within two seconds, and is what the hall shows. */
+    const comes = async (id: string | undefined, why: string) => {
+      try {
+        await expect.poll(upNow, { timeout: 2000 }).toBe(id ?? 'none');
+        await expect.poll(async () => (await hallShows(hall)).slide, { timeout: 2000 }).toBe(id ?? 'none');
+      } catch {
+        const all = [
+          ...words.ids.map((s, i) => [s, `words ${String(i + 1)}`]),
+          ...lastIds.map((s, i) => [s, `page ${String(i + 1)}`]),
+        ];
+        const named = (s: string | null | undefined) => all.find(([one]) => one === s)?.[1] ?? String(s);
+        wrong.push(`${why}: ${named(await upNow())} is up, not ${named(id)}`);
+      }
+    };
+    const stays = async (id: string | undefined, why: string) => {
+      const over = performance.now() + 400;
+      let up = await upNow();
+      while (performance.now() < over && up === id) up = await upNow();
+      if (up !== id) wrong.push(`${why}: something else went up`);
+    };
+    const words1 = (index: number) =>
+      win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), {
+        type: 'goLive',
+        presentationId: words.id,
+        slideIndex: index,
+        playlist: { playlistId: show.playlistId, itemId: words.item },
+      });
+    /** The list wound to one of the last deck's pages, far from LIVE, and the mouse brought onto it. */
+    const aim = async (index: number) => {
+      await words1(0);
+      await comes(words.ids[0], 'the first words again');
+      const one = thumb(last.id, index);
+      await one.evaluate((el) => {
+        el.scrollIntoView({ block: 'center' });
+      });
+      const box = await one.boundingBox();
+      if (!box) throw new Error('no such slide in the list');
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await win.mouse.move(at.x - 60, at.y - 10);
+      await win.mouse.move(at.x, at.y, { steps: 6 });
+      return at;
+    };
+    const phoneNext = async () => {
+      const { rev, session } = await win.evaluate(() => (globalThis as CrowdGlobals).crowd);
+      await apiCall(port, '/api/v1/trigger/next', {
+        method: 'POST',
+        token: phone,
+        body: { rev, ...(session === null ? {} : { session }) },
+      });
+      await comes(words.ids[1], 'the phone’s Next');
+      await win.evaluate(
+        () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+      );
+    };
+
+    await win.evaluate(() => {
+      const { crowd } = globalThis as CrowdGlobals;
+      crowd.looks = [];
+    });
+    for (const index of [3, 6, 9]) {
+      await aim(index);
+      await win.mouse.down();
+      await phoneNext();
+      await win.mouse.up();
+      await comes(lastIds[index], 'a slide pressed as a phone’s Next came between down and up');
+
+      await aim(index);
+      await phoneNext();
+      await win.mouse.down();
+      await win.mouse.up();
+      await comes(lastIds[index], 'a slide aimed at, a phone’s Next just before the press');
+    }
+    // A hand that rests on the list: LIVE comes into view, as it always did.
+    await aim(9);
+    await letTimePass(win, 1500, 'the hand rests');
+    await phoneNext();
+    try {
+      await expect(thumb(words.item, 1)).toBeInViewport({ timeout: 1500 });
+    } catch {
+      wrong.push('a hand resting on the list: LIVE never came into view');
+    }
+
+    const next = await win.getByTestId('show-next').boundingBox();
+    if (!next) throw new Error('no Next');
+    const on = { x: next.x + next.width / 2, y: next.y + next.height / 2 };
+    const off = { x: on.x, y: on.y - 260 };
+    await words1(2);
+    await comes(words.ids[2], 'the third words');
+    for (const button of ['right', 'middle'] as const) {
+      await win.mouse.click(on.x, on.y, { button });
+      await stays(words.ids[2], `the ${button} mouse button on Next`);
+      await win.keyboard.press('Escape');
+    }
+    await win.mouse.move(on.x, on.y);
+    await win.mouse.down();
+    await win.mouse.move(off.x, off.y, { steps: 4 });
+    await win.mouse.up();
+    await stays(words.ids[2], 'Next pressed and let go elsewhere');
+    await win.mouse.move(off.x, off.y);
+    await win.mouse.down();
+    await win.mouse.move(on.x, on.y, { steps: 4 });
+    await win.mouse.up();
+    await stays(words.ids[2], 'the mouse pressed elsewhere and let go on Next');
+    // Next held by the mouse as Space comes: two presses, two steps.
+    await win.mouse.move(on.x, on.y);
+    await win.mouse.down();
+    await win.keyboard.press('Space');
+    await win.mouse.up();
+    await comes(words.ids[4], 'Next held by the mouse as Space came');
+    // Three quick clicks are three presses.
+    await win.mouse.click(on.x, on.y, { clickCount: 3 });
+    await comes(words.ids[7], 'Next clicked three times');
+    // A slide's menu left open: the clicker is the hall's still.
+    await words1(2);
+    await comes(words.ids[2], 'the third words');
+    await thumb(words.item, 4).click({ button: 'right' });
+    await expect(win.getByRole('menu')).toBeVisible();
+    await win.keyboard.press('PageDown');
+    await comes(words.ids[3], 'the clicker with a slide’s menu left open');
+    await win.keyboard.press('Escape');
+    // Black-out clicked, then the clicker and Space: Next each time, never Black-out again.
+    await words1(2);
+    await win.getByTestId('blackout-button').click();
+    await win.keyboard.press('Space');
+    await comes(words.ids[3], 'Space after Black-out was clicked');
+    if ((await look(win)).cover !== 'blackout')
+      wrong.push('Space after Black-out was clicked: took it off too');
+    await win.keyboard.press('b');
+    expect(wrong, wrong.join('\n')).toEqual([]);
+  } finally {
+    await app.close();
   }
 });
