@@ -64,6 +64,8 @@ const PlainStage: typeof StageModule.TimerShowStage = ({ frameAt, width, height 
       <span
         style={{
           color: warn ?? color ?? '#ffffff',
+          // Not the timer's own: a page still waiting for its code waits for that too, and shows no letter meanwhile.
+          fontFamily: fontFamilyFor(null, null),
           fontSize: fitting(numbers.h, text.length, numbers.w),
           fontWeight: 700,
           fontVariantNumeric: 'tabular-nums',

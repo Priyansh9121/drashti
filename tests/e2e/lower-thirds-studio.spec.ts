@@ -467,28 +467,40 @@ test('a template pressed and let go on is chosen, its picker closing, even when 
 });
 
 test('under Reduce motion a hovered template stays on its settled frame, and its Play preview button plays it (the lead, 10 Dec 2026)', async () => {
-  const { app, win } = await start();
+  // As a new install starts: the tests' own start is calm.
+  const { app, win } = await start({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   const studio = await openStudio(app, win);
   await sizeStudio(app, studio, CI_WINDOW);
-  await studio.emulateMedia({ reducedMotion: 'reduce' });
   const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
-  await studio.getByTestId('studio-templates').click();
   const tile = picker.getByRole('button', { name: 'Black slab, red edge', exact: true });
   const preview = tile.locator('[data-template-preview]');
-  // Marked if it starts coming in before Play preview is pressed.
-  await tile.evaluate((el) => {
-    const button = el as HTMLElement;
-    const observer = new MutationObserver(() => {
-      if (button.dataset['played'] === undefined && button.querySelector('[data-lt-phase="in"]'))
-        button.dataset['playedOnHover'] = '';
+  const openTemplates = async (reducedMotion: 'no-preference' | 'reduce') => {
+    await studio.emulateMedia({ reducedMotion });
+    await studio.getByTestId('studio-templates').click();
+    // Marked if it starts coming in before Play preview is pressed.
+    await tile.evaluate((el) => {
+      const button = el as HTMLElement;
+      const observer = new MutationObserver(() => {
+        if (button.dataset['played'] === undefined && button.querySelector('[data-lt-phase="in"]'))
+          button.dataset['playedOnHover'] = '';
+      });
+      observer.observe(button, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-lt-phase'],
+      });
     });
-    observer.observe(button, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-lt-phase'],
-    });
-  });
+  };
+  // With movement allowed it does come in as it is pointed at, and the mark says so.
+  await expect(studio.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
+  await openTemplates('no-preference');
+  await tile.hover();
+  await expect(tile, 'movement allowed').toHaveAttribute('data-played-on-hover', '');
+  await studio.mouse.move(0, 0);
+  await picker.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await openTemplates('reduce');
   await tile.hover();
   await expect(tile.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still');
   const play = picker.getByRole('button', { name: 'Play preview of Black slab, red edge' });

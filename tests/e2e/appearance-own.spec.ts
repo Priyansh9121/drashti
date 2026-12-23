@@ -2,6 +2,10 @@ import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { OwnAppearance } from '../../src/shared/appearance/appearances';
+import { approvedConsoleVars30 } from '../../src/shared/appearance/approved-look30';
+import { deriveAppearance } from '../../src/shared/appearance/derive';
+import { ownPaints31 } from '../../src/shared/appearance/own-paints31';
 import { SIMPLE_MODE_REFUSAL } from '../../src/shared/mode';
 import { expectNoSeriousA11yIssues } from './a11y';
 import {
@@ -122,7 +126,7 @@ test('make one’s own, use it, keep it over a restart, then delete it', async (
   await again.app.close();
 });
 
-test('one’s own gets a header and band from its accent, and a second colour of its own, checked as it is chosen (Session 42)', async () => {
+test('one’s own gets a header and its bar’s metal from its accent, and a second colour of its own, checked as it is chosen (Session 42)', async () => {
   test.setTimeout(120_000);
   const { app, userData } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);
@@ -153,21 +157,24 @@ test('one’s own gets a header and band from its accent, and a second colour of
   await form.getByTestId('appearance-make-save').click();
   await expect(form).toHaveCount(0);
   const file = JSON.parse(readFileSync(join(userData, 'drashti-appearance.json'), 'utf8')) as {
-    own: { id: string }[];
+    own: OwnAppearance[];
     seconds: Record<string, string>;
   };
-  const id = file.own[0]?.id ?? '';
+  const own = file.own[0];
+  if (!own) throw new Error('nothing of one’s own was kept');
+  const id = own.id;
   expect(file.seconds).toEqual({ [id]: '#3aa0d8' });
   await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
-  // Its own header and band, worked out from the accent.
+  // Its own header, worked out from the accent, and its bar's line in its own metal (alpha.31).
   const vars = await win.evaluate(() => {
     const css = getComputedStyle(document.documentElement);
-    return ['--color-header', '--color-panel', '--band-height', '--band-3', '--band-4'].map((v) =>
+    return ['--color-header', '--color-panel', '--console-ems-across'].map((v) =>
       css.getPropertyValue(v).trim(),
     );
   });
   expect(vars[0]).not.toBe(vars[1]);
-  expect(vars.slice(2)).toEqual(['6px', '1', '0']);
+  const paints = ownPaints31(deriveAppearance({ ...own, second: '#3aa0d8' }));
+  expect(vars[2]).toBe(approvedConsoleVars30(paints)['--console-ems-across']);
   await app.close();
 });
 

@@ -4,7 +4,9 @@ import {
   cells,
   chance,
   clear,
+  fontOf,
   glow,
+  labelled,
   land,
   lay,
   type Metal,
@@ -481,13 +483,29 @@ function time(
   }
 }
 
+/** Where a label of two lines and its shade end, and how high a number stands under one, in shares of the height. */
+const [LABEL_FOOT, UNDER_LABEL] = [0.26, 0.268];
+/** How long one of the last ten is pulled, and how much it grows in its second. */
+const [PULL_MS, GROWS] = [300, 0.03];
 /**
- * One of the last ten, as tall as the circle: pulled into the gate, a little askew, and then it stands. It comes from no
- * higher than a label's foot, and the one before is gone in 80 ms: the two lie over each other for two frames at most.
+ * How far the rim of one of the last ten stands above the middle of its place, at its largest, in shares of its height: a
+ * font's digits may be a good deal taller than most (Libre Baskerville, Oswald).
+ */
+function rises(ctx: CanvasRenderingContext2D, f: ShowFrame): number {
+  ctx.font = fontOf(f, 100);
+  const over = ctx.measureText('0123456789').actualBoundingBoxAscent / 100 - 1.12 * 0.357;
+  return (over + LACQUER.rim / 2) * (1 + GROWS);
+}
+
+/**
+ * One of the last ten, as tall as the circle, or as there is room under a label: pulled into the gate, a little askew, and
+ * then it stands. The one before is gone in 80 ms: the two lie over each other for two frames at most.
  */
 function single(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, n: number, since: number): void {
   const [face, rim] = [inkFor(f), metalFor(f)];
-  const tall = Math.min(gate.r * 1.86, f.h * 0.88);
+  const under = labelled(f);
+  const room = under ? (gate.y - f.h * UNDER_LABEL) / rises(ctx, f) : Infinity;
+  const tall = Math.min(gate.r * 1.86, f.h * 0.88, room);
   const box = { x: gate.x - gate.paper.w * 0.46, y: gate.y - tall / 2, w: gate.paper.w * 0.92, h: tall };
   const show = (value: number, by: number, size: number, a: number) => {
     if (a <= 0) return;
@@ -496,10 +514,15 @@ function single(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, n: numb
       lay(ctx, struck(f, cell, face, rim, LACQUER), { ...cell, y: cell.y + by }, size);
     ctx.globalAlpha = 1;
   };
-  const at = land(since / 300);
+  const at = land(since / PULL_MS);
   if (n < 10) show(n + 1, tall * 0.7 * settle(since / 220), 1.03, 1 - smooth(unit(since / 80)));
   if (n > 0)
-    show(n, -tall * 0.3 * (1 - at), 1 + 0.03 * smooth(unit(since / 1000)), smooth(between(since, 10, 85)));
+    show(
+      n,
+      -tall * (under ? 0.2 : 0.3) * (1 - at),
+      1 + GROWS * smooth(unit(since / 1000)),
+      smooth(between(since, 10, 85)),
+    );
 }
 
 /** The way the film falls at the end, seen from above: a long wave, then a curl wound close. In shares of a height. */
@@ -749,6 +772,12 @@ export const film: DrawShow = (ctx, f) => {
     age(ctx, f, gate, rise);
     if (last || (past !== null && past < 120)) {
       ctx.save();
+      if (labelled(f) && since < PULL_MS) {
+        // It is pulled in from behind the label's foot, never over the words.
+        ctx.beginPath();
+        ctx.rect(0, f.h * LABEL_FOOT, f.w, f.h);
+        ctx.clip();
+      }
       ctx.translate(gate.x, gate.y);
       ctx.rotate(0.03 * askew);
       ctx.translate(-gate.x, -gate.y);

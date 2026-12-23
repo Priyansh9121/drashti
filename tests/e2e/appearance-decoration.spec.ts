@@ -1,4 +1,4 @@
-import { barDrawn, filledAs, keyFace, panelsDrawn, panelsOf } from './panel-paints';
+import { barDrawn, drawnBytes, filledAs, keyFace, panelsDrawn, panelsOf, sameDrawn } from './panel-paints';
 import { approvedConsoleVars30, quietAnywhere } from '../../src/shared/appearance/approved-look30';
 import {
   ACTIVE_APPEARANCES,
@@ -25,7 +25,7 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
  * own new colours where White always drew everything. Placeholder content only.
  *
  * alpha.29: Dhaja and Tiranga are gone with the old appearances and no colour set has a band (their tests retired
- * below, a lead-approved supersede, 16 Dec); every set draws none (noBand).
+ * below, a lead-approved supersede, 16 Dec). alpha.31: nothing draws a band any more, one's own colour neither.
  */
 
 const CLEAR = 'rgba(0, 0, 0, 0)';
@@ -115,27 +115,11 @@ async function spaceHeadings(win: Page) {
  * catalogues alone (cf6f14bd1 "Start Main with the twenty bundled colour catalogues", on bc490edcf "Prepare strict
  * catalogue service mount"; 0fa3a7e34 sc-pstart), so `appearance-dhaja` and `appearance-tiranga` are no menu items, and
  * the two ids are read as legacy ids, Follow the computer's Black or White (59c653fd4 "Persist arrangement choices";
- * legacy-appearance-ids.v1.json). No catalogue set has a band: combinationAppearance gives every set `band: []`
- * (combination-appearance.ts), so vars.ts draws the band 0 px tall (`--band-height: 0px`). That a catalogue set draws no
- * band is held below, in Pro Mode, by noBand in the Black and White tests and the zones test (Saffron, Festival's Holi
- * Register, Black, White), and in forced colours for every catalogue set by appearance-professional.spec.ts's family
- * tests (`[data-band]` hidden).
+ * legacy-appearance-ids.v1.json). No catalogue set has a band (`band: []`, combination-appearance.ts).
  */
 
-/**
- * No band (above): a catalogue set has none (`band: []`), so the band under the header is 0 px tall (vars.ts
- * `--band-height: 0px`; app.css `[data-band] { height: var(--band-height) }`), drawn nowhere, and still hidden from
- * screen readers (ui/Decoration.tsx Band, in the arranged header's `.arrangement-header-band`, Header.tsx).
- */
-async function noBand(win: Page, a: Appearance) {
-  expect(a.decoration.band, `${a.name}: no band of its own`).toEqual([]);
-  const band = win.locator('[data-band]');
-  await expect(band).toHaveCount(1);
-  await expect(band).toHaveAttribute('aria-hidden', 'true');
-  await expect(band).toHaveText('');
-  await expect(band).toHaveCSS('height', '0px');
-  await expect(band).toBeHidden();
-}
+/** The strip of an old appearance's colours under the top bar went in alpha.31: no colour's page has one. */
+const noBand = (win: Page) => expect(win.locator('[data-band]')).toHaveCount(0);
 
 /*
  * Black and White as at 9ed5d00: what the header, the chosen tab, the chosen row and a heading draw, and where
@@ -304,13 +288,10 @@ async function fingerprint(win: Page) {
         box(header),
       ],
       name: [css(h1, 'color'), box(h1)],
-      stream: [css(stream, 'color'), css(stream, 'background-color'), box(stream, { x: moved })],
-      screens: [
-        css(screens, 'color'),
-        css(screens, 'border-top-color'),
-        css(screens, 'background-color'),
-        box(screens, { x: moved }),
-      ],
+      stream: [css(stream, 'color'), box(stream, { x: moved })],
+      screens: [css(screens, 'color'), css(screens, 'border-top-color'), box(screens, { x: moved })],
+      // Those two keys' fills, compared as they are drawn (smokedGlass), not as they are written.
+      barFills: [css(stream, 'background-color'), css(screens, 'background-color')],
       // LIVE's line: its colour; where it starts and how tall it is; and how far before the tools it ends (PLACES).
       live: [
         css(live, 'color'),
@@ -326,7 +307,7 @@ async function fingerprint(win: Page) {
       ],
       row: [css(row, 'border-top-color'), css(row, 'background-color')],
       heading: [css(heading, 'color')],
-      // What comes under the header: where the first panel sits (a band of 0 px must move nothing).
+      // What comes under the header: where the first panel sits.
       under: box(document.querySelector('section')),
       // Its name as a screen reader hears it: its fold button's (in the drawer a tool's strip holds no words of its own,
       // only the button named by its aria-label: ui/Panel.tsx, GA28c's small-window :75), else its words.
@@ -340,19 +321,18 @@ async function fingerprint(win: Page) {
 /**
  * What a colour draws where Black and White always drew everything, from the approved list's own paints (alpha.31): the
  * top bar in its own paint and words, its edge the metal trim (an image, so the border's colour is clear), its buttons
- * smoked glass so the metal shows through them; what is live said in the bar's words while nothing is; the chosen tab a
- * key standing in its tray; the chosen row its own solid tint and no edge; a panel's heading in the quiet words; each in
- * its place (PLACES).
+ * smoked glass so the metal shows through them (smokedGlass, below); what is live said in the bar's words while nothing
+ * is; the chosen tab a key standing in its tray; the chosen row its own solid tint and no edge; a panel's heading in the
+ * quiet words; each in its place (PLACES).
  */
 async function drawnFor(win: Page, a: Appearance) {
   const paint = activePaint(a.id);
   const words = rgb(paint.hdt);
-  const smoked = await filledAs(win, `oklch(from ${paint.hdt} calc(1 - l) 0 0 / 20%)`);
   return {
     header: [rgb(paint.hd), words, CLEAR, PLACES.header],
     name: [words, PLACES.name],
-    stream: [words, smoked, PLACES.stream],
-    screens: [words, CLEAR, smoked, PLACES.screens],
+    stream: [words, PLACES.stream],
+    screens: [words, CLEAR, PLACES.screens],
     live: [words, PLACES.live, PLACES.liveEnd],
     tab: [true, await keyFace(win)],
     row: [CLEAR, rgb(approvedConsoleVars30(paint)['--console-selected'] ?? '')],
@@ -362,6 +342,33 @@ async function drawnFor(win: Page, a: Appearance) {
     // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
     headingText: FIRST_PANEL_HEADING,
   };
+}
+
+/**
+ * The bar's keys are smoked glass: the other end of the grey its words are, at 20 %. Held in the bytes drawn, for since
+ * 006977a5b the sheet writes the same grey another way (`rgb(from …)`, so the page answers in `color(srgb …)`).
+ */
+async function smokedGlass(win: Page, a: Appearance, fills: readonly (string | null)[]) {
+  const [glass = [], ...keys] = await drawnBytes(win, [
+    `oklch(from ${activePaint(a.id).hdt} calc(1 - l) 0 0 / 20%)`,
+    ...fills,
+  ]);
+  expect(keys, `${a.name}: Stream and Screens read`).toHaveLength(2);
+  for (const [n, key] of keys.entries())
+    expect(
+      sameDrawn(key, glass),
+      `${a.name}: ${n === 0 ? 'Stream' : 'Screens'} is drawn ${key.join(' ')} (${String(fills[n])}), its glass is ${glass.join(' ')}`,
+    ).toBe(true);
+  // And another colour is told from it: 3 of 255 off in red, green, blue or alpha alone, either way, read the same way.
+  const off = glass.flatMap((_, i) =>
+    [-3, 3].map((by) => glass.map((byte, at) => (at === i ? byte + by : byte))),
+  );
+  const others = await drawnBytes(
+    win,
+    off.map(([r = 0, g = 0, b = 0, alpha = 0]) => `rgb(${r} ${g} ${b} / ${alpha / 255})`),
+  );
+  expect(others).toEqual(off);
+  expect(others.filter((other) => sameDrawn(other, glass))).toEqual([]);
 }
 
 test('Black, the Console catalogue’s since alpha.29, draws its own colours where Black always drew them: header, chosen tab and row, headings, and where everything sits', async () => {
@@ -374,10 +381,11 @@ test('Black, the Console catalogue’s since alpha.29, draws its own colours whe
   await expect(win.locator('html')).toHaveAttribute('data-appearance', black.id);
   await inAShow(win);
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-  const now = await fingerprint(win);
-  console.info(`Black: ${JSON.stringify(now)}`);
+  const { barFills, ...now } = await fingerprint(win);
+  console.info(`Black: ${JSON.stringify({ ...now, barFills })}`);
   expect(now).toEqual(await drawnFor(win, black));
-  await noBand(win, black);
+  await smokedGlass(win, black, barFills);
+  await noBand(win);
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
@@ -397,11 +405,12 @@ test('White, the Console catalogue’s since alpha.29 (the paper White gone with
   await expect(win.locator('html')).toHaveAttribute('data-appearance', white.id);
   await inAShow(win);
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-  const now = await fingerprint(win);
-  console.info(`White: ${JSON.stringify(now)}`);
+  const { barFills, ...now } = await fingerprint(win);
+  console.info(`White: ${JSON.stringify({ ...now, barFills })}`);
   const c = white.colours;
   expect(now).toEqual(await drawnFor(win, white));
-  await noBand(win, white);
+  await smokedGlass(win, white, barFills);
+  await noBand(win);
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
@@ -499,8 +508,7 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
     expect(
       new Set([a.zones.left.panel, a.zones.middle.panel, a.zones.right.panel, a.zones.bar.panel]).size,
     ).toBe(1);
-    // No band, in the plain sets and the festival's namesake alike (the decorated looks retired above).
-    await noBand(win, a);
+    await noBand(win);
     await expectNoSeriousA11yIssues(win, `${id}: its zones in a show`);
     await app.close();
   });
