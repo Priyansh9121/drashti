@@ -62,8 +62,7 @@ const inside = (child: string, parent: string) => {
 const hhmm = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
 
 export class ScheduledBackups {
-  private readonly startedAt: number;
-  /** Times up to here have been looked at. */
+  /** Times up to here have been looked at: from Drashti's start, and from now again once the clock is set back. */
   private checkedUpTo: number;
   /** A time that came and has not run yet (waiting for the stream, or a hand backup). */
   private pending: number | null = null;
@@ -75,8 +74,7 @@ export class ScheduledBackups {
   private lastSent = '';
 
   constructor(private readonly deps: ScheduledBackupDeps) {
-    this.startedAt = deps.now();
-    this.checkedUpTo = this.startedAt;
+    this.checkedUpTo = deps.now();
     this.check();
   }
 
@@ -193,7 +191,7 @@ export class ScheduledBackups {
     const s = this.schedule();
     if (s.enabled && s.folder) {
       // Times since the last look (never one from before Drashti started): the latest counts.
-      const due = scheduleTimes({ ...s, date: null }, Math.max(this.checkedUpTo, this.startedAt), now + 1);
+      const due = scheduleTimes({ ...s, date: null }, this.checkedUpTo, now + 1);
       const latest = due.at(-1);
       if (latest !== undefined && !this.running) this.pending = latest;
     }
