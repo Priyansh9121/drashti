@@ -1,6 +1,15 @@
 import Database from 'better-sqlite3';
 import type fs from 'node:fs';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +21,7 @@ import {
   journalsWritable,
   libraryEmptied,
   libraryProblem,
+  otherDrive,
   unsavedWords,
 } from './library-problem';
 
@@ -188,6 +198,35 @@ describe('a library that will not open', () => {
     // A virus scanner has the file for a moment, or the system is short of something.
     for (const code of ['EBUSY', 'EMFILE', 'EIO']) expect(refused({ write: code }), code).toBeNull();
     expect(refused({ remove: 'EPERM' })).toBeNull();
+  });
+
+  it('a data folder on another drive: which drive, and whether it is connected; the computer’s own is none', () => {
+    const drives = (...connected: string[]) => ({
+      systemDrive: 'C:',
+      there: (p: string) => connected.includes(p),
+    });
+    const mac = (folder: string, ...connected: string[]) =>
+      otherDrive(folder, { platform: 'darwin', ...drives(...connected) });
+    const windows = (folder: string, ...connected: string[]) =>
+      otherDrive(folder, { platform: 'win32', ...drives(...connected) });
+    expect(mac('/Volumes/Placeholder/Drashti', '/Volumes/Placeholder')).toEqual({
+      name: 'Placeholder',
+      connected: true,
+    });
+    expect(mac('/Volumes/Placeholder/Drashti')).toEqual({ name: 'Placeholder', connected: false });
+    expect(mac('/Users/placeholder/Library/Application Support/Drashti')).toBeNull();
+    expect(windows('D:\\Drashti', 'D:\\')).toEqual({ name: 'D:', connected: true });
+    expect(windows('E:\\Drashti')).toEqual({ name: 'E:', connected: false });
+    expect(windows('c:\\Users\\Placeholder\\AppData\\Roaming\\Drashti')).toBeNull();
+    // The folder in its usual place is a link to one on the drive, which leads nowhere while the drive is away.
+    if (process.platform === 'win32') return; // Making a link asks for rights there.
+    const link = join(mkdtempSync(join(tmpdir(), 'drashti-link-')), 'Drashti');
+    symlinkSync('/Volumes/Placeholder gone/Drashti', link);
+    expect(mac(link)).toEqual({ name: 'Placeholder gone', connected: false });
+    // And one higher up, with a link of its own on the way.
+    const home = join(mkdtempSync(join(tmpdir(), 'drashti-link-')), 'home');
+    symlinkSync(link, home);
+    expect(mac(join(home, 'Placeholder', 'Drashti'))).toEqual({ name: 'Placeholder gone', connected: false });
   });
 
   it('a library from a newer Drashti says to install that version again, without its schema numbers', () => {
