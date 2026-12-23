@@ -58,11 +58,13 @@ interface Disk {
   detach(): void;
   remove(): void;
 }
-function disk(): Disk {
+/** `asADrive`: where a Mac puts every drive that is plugged in; else in the test's own folder. */
+function disk(asADrive: boolean): Disk {
   const at = mkdtempSync(join(tmpdir(), 'drashti-disk-'));
   const image = join(at, 'small.sparseimage');
-  const mount = join(at, 'mount');
-  mkdirSync(mount);
+  const name = `Placeholder ${String(process.pid)}`;
+  const mount = asADrive ? join('/Volumes', name) : join(at, 'mount');
+  if (!asADrive) mkdirSync(mount);
   // Drashti imports only with 2 GB left beside the show: 3 GB to those who ask, some 15 MB of this Mac's own.
   run('/usr/bin/hdiutil', [
     'create',
@@ -73,12 +75,18 @@ function disk(): Disk {
     '-fs',
     'APFS',
     '-volname',
-    'Placeholder',
+    name,
     '-quiet',
     image,
   ]);
   const attach = () => {
-    run('/usr/bin/hdiutil', ['attach', image, '-nobrowse', '-quiet', '-mountpoint', mount]);
+    run('/usr/bin/hdiutil', [
+      'attach',
+      image,
+      '-nobrowse',
+      '-quiet',
+      ...(asADrive ? [] : ['-mountpoint', mount]),
+    ]);
   };
   const detach = () => {
     spawnSync('/usr/bin/hdiutil', ['detach', mount, '-force', '-quiet']);
@@ -325,7 +333,7 @@ for (const [trouble, make] of Object.entries(TROUBLES))
   test(`the disk with the library ${trouble} in the middle of a sabha: the show goes on, nothing is lost unsaid`, async () => {
     test.skip(ONLY !== undefined && !ONLY.includes(trouble), 'not asked for');
     test.setTimeout(300_000);
-    const d = disk();
+    const d = disk(trouble === 'pulled out');
     const wrong: string[] = [];
     let app: ElectronApplication | null = null;
     let mend: () => void = () => undefined;
@@ -405,6 +413,13 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       ({ app } = await relaunchApp(d.dir, { DRASHTI_WINDOWED_OUTPUTS: '1' }));
       win = await operatorPage(app);
       await operatorReady(win);
+      if (trouble === 'pulled out') {
+        await expect(win.getByText('Drashti’s library is on another drive (“Placeholder')).toBeVisible();
+        // As after any stop by itself: the show is on the hall's screen again, with no hand on anything.
+        await expect((await outputPage(app)).locator('[data-layer="slide"]').last()).toContainText(
+          'Placeholder',
+        );
+      }
       const now = await names(win);
       // A song given two new names has the second.
       const renamed = did.findLast((one) => one.has?.startsWith('Renamed') && one.how === 'done');

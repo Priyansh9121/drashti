@@ -1,5 +1,15 @@
-import { accessSync, chmodSync, constants, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  existsSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, resolve, win32 } from 'node:path';
 import { diskFreeBytes } from './disk-free';
 import { errorCode } from './plain-errors';
 
@@ -135,6 +145,41 @@ export function unsavedWords(error: unknown, file: string): string | null {
   if (isComputersProblem(error, file))
     return 'Not saved: this computer does not let Drashti write to its own library file. Ask the admin.';
   return `Not saved: the library file could not be written. After the sabha, start Drashti again. If this shows again, ask the admin to put back the last backup (${GUIDE}).`;
+}
+
+/** Where the data folder really is: through a link too, one that leads nowhere just now included. */
+function whereItIs(dir: string): string {
+  for (const find of [() => realpathSync(dir), () => resolve(dirname(dir), readlinkSync(dir))])
+    try {
+      return find();
+    } catch {
+      // Not there, or no link.
+    }
+  return dir;
+}
+
+/**
+ * The drive that the data folder is on, when that is not the computer's own, and whether it is connected (alpha.31).
+ * Pulled out while Drashti runs, it takes Drashti with it: SQLite reads its journal's index straight from the drive.
+ */
+export function otherDrive(
+  dir: string,
+  on: { platform: string; systemDrive: string; there: (path: string) => boolean } = {
+    platform: process.platform,
+    systemDrive: process.env['SystemDrive'] ?? 'C:',
+    there: existsSync,
+  },
+): { name: string; connected: boolean } | null {
+  const folder = whereItIs(dir);
+  const root =
+    on.platform === 'win32'
+      ? win32.parse(win32.normalize(folder)).root
+      : on.platform === 'darwin'
+        ? (/^\/Volumes\/[^/]+/u.exec(folder)?.[0] ?? '')
+        : '';
+  const name = root.replace(/^\/Volumes\//u, '').replace(/\\$/u, '');
+  if (name === '' || name.toUpperCase() === on.systemDrive.toUpperCase()) return null;
+  return { name, connected: on.there(root) };
 }
 
 /**

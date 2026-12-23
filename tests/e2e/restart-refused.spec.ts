@@ -89,9 +89,10 @@ for (const [what, menu] of [
 
       await asked(app, restarts, true, join(into, readdirSync(into)[0] ?? ''));
       await chooseMenuItem(app, menu);
-      await expect(win.getByText(refused), 'the operator is told').toBeVisible({ timeout: 30_000 });
-      expect(readFileSync(restarts, 'utf8'), 'no restart waits for a later quit').toBe('');
-      expect(readRole(userData), 'no node at the next start').not.toBe('node');
+      // Soft up to the crash: what is lost after it is shown as well.
+      await expect.soft(win.getByText(refused), 'the operator is told').toBeVisible({ timeout: 30_000 });
+      expect.soft(readFileSync(restarts, 'utf8'), 'no restart waits for a later quit').toBe('');
+      expect.soft(readRole(userData), 'no node at the next start').not.toBe('node');
       expect(await goLive(1), 'the show goes on').toMatchObject({ ok: true });
       await expect
         .poll(() => readFileSync(join(userData, 'live-state.json'), 'utf8'), {

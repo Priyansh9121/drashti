@@ -246,6 +246,7 @@ import {
   journalsWritable,
   libraryEmptied,
   libraryProblem,
+  otherDrive,
   unsavedWords,
 } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
@@ -1794,6 +1795,10 @@ function boot(): void {
   // What went wrong while Drashti last ran, said once (Sessions 31–36, ROB-6).
   const journalNote = journalNotice(crashJournal.takeUnshown(), (at) => formatClock(Date.parse(at), null));
   if (journalNote) startNotes.push(journalNote);
+  if (libraryDrive)
+    startNotes.push(
+      `Drashti’s library is on another drive (“${libraryDrive.name}”). Keep that drive connected: without it Drashti closes, and the screens with it.`,
+    );
   const userData = app.getPath('userData');
   // Roles and PINs are gone (Session 54, E5): an older Drashti's roles.json and what went with it are removed
   // before anything else, never read.
@@ -12352,8 +12357,12 @@ function start(): void {
   });
 }
 
-if (!app.requestSingleInstanceLock()) {
-  const refused = folderRefusal(app.getPath('userData'));
+const libraryDrive = otherDrive(app.getPath('userData'));
+const libraryDriveAway = libraryDrive?.connected === false;
+if (libraryDriveAway || !app.requestSingleInstanceLock()) {
+  const refused = libraryDriveAway
+    ? 'The drive with your library is not connected. Connect it, then open Drashti again.'
+    : folderRefusal(app.getPath('userData'));
   if (refused !== null) {
     log.error('The data folder cannot be written');
     dialog.showErrorBox('Drashti could not start', `${refused}\n\nFolder: ${app.getPath('userData')}`);
