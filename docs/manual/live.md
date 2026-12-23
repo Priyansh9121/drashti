@@ -35,6 +35,8 @@ Since alpha.31, with no tool open, **On screen** under the buttons lists **Slide
 3. **Shift+→** jumps to the start of the next item; **Shift+←** to the item before.
 4. A presentation's name clicked with nothing up: **Next** starts it from its first slide.
 
+Since alpha.31, when the slide or row that is live is taken out, by you or by another helper, it stays on the screens. **Next** and **Back** go on from where it was. For a slide, the line above **LIVE** says **a slide taken out since**.
+
 ![A deck's slide up at its first click, with its slides as rows in the middle](../screenshots/deck-live-click.png)
 
 ## Jump to a row by its number

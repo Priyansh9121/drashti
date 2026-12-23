@@ -17,7 +17,7 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
   const views: ScheduledBackupsView[] = [];
   const logs: string[] = [];
   const state = { onAir: false, busy: false, held: false };
-  let searchDamaged = 0;
+  let indexesDamaged = 0;
   const drive = mkdtempSync(join(tmpdir(), 'drashti-sched-'));
   const service = new ScheduledBackups({
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
@@ -50,8 +50,8 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
     log: (level, message) => {
       logs.push(`${level}: ${message}`);
     },
-    searchDamaged: () => {
-      searchDamaged++;
+    indexesDamaged: () => {
+      indexesDamaged++;
       if (state.held) throw new Error('placeholder: the library is held');
     },
     schedule: (ms, run) => {
@@ -83,7 +83,7 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
     ...over,
   });
   return {
-    searchDamaged: () => searchDamaged,
+    indexesDamaged: () => indexesDamaged,
     clock,
     settings,
     workers,
@@ -138,9 +138,9 @@ describe('scheduled backups', () => {
       bytesCopied: 0,
       removed: 0,
       poolRemoved: 0,
-      searchDamaged: true,
+      indexesDamaged: true,
     });
-    expect(t.searchDamaged()).toBe(1);
+    expect(t.indexesDamaged()).toBe(1);
     expect(t.service.view()).toMatchObject({ warning: null, last: { outcome: 'done' } });
   });
 
@@ -158,7 +158,7 @@ describe('scheduled backups', () => {
         bytesCopied: 0,
         removed: 0,
         poolRemoved: 0,
-        searchDamaged: true,
+        indexesDamaged: true,
       }),
     ).toThrow('held');
     expect(t.service.view().state).toBe('idle');
@@ -256,6 +256,18 @@ describe('scheduled backups', () => {
       poolRemoved: 0,
     });
     expect(t.logs.filter((line) => line.includes('removing older backups stopped'))).toHaveLength(1);
+  });
+
+  it('still start at their time once the computer’s clock is set back to before Drashti started (alpha.31)', () => {
+    const { clock, workers, service, tick, schedule } = setup();
+    service.save(schedule());
+    // Its battery flat, the computer started a day ahead; the network then sets it right.
+    clock.now -= 24 * 3_600_000;
+    service.check();
+    tick(59 * 60_000);
+    expect(workers).toHaveLength(0);
+    tick(2 * 60_000);
+    expect(workers, 'no backup at 21:00').toHaveLength(1);
   });
 
   it('skip a time when the folder is not there, with a warning until the next good one or dismissed', () => {

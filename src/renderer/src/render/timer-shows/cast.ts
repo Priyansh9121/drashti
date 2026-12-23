@@ -4,6 +4,7 @@ import {
   type Cell,
   cells,
   fontOf,
+  labelled,
   lastSecond,
   type Metal,
   mix,
@@ -121,7 +122,7 @@ const BODY = 0;
 const UNDER = 1;
 const HOT = 2;
 /** A character cast in metal, its three pictures side by side, made once for its size. */
-function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasElement {
+export function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasElement {
   const size = Math.round(cell.h);
   const room = Math.round(ROOM * size);
   const [w, h] = [Math.round(cell.w) + 2 * room, size + 2 * room];
@@ -175,14 +176,16 @@ function drawCast(
   f: ShowFrame,
   cell: Cell,
   c: Casting,
-  how: { ch?: string; a: number; under: number; white?: number; size?: number; up?: number },
+  how: { ch?: string; a: number; under: number; white?: number; size?: number; up?: number; hangs?: boolean },
 ): void {
-  const { ch = cell.ch, a, under, white = 0, size = 1, up = 0 } = how;
+  const { ch = cell.ch, a, under, white = 0, size = 1, up = 0, hangs = false } = how;
   if (a <= 0 || ch.trim() === '') return;
   const made = castOf(f, ch, cell, c);
   const [w, h] = [made.width / 3, made.height];
   let x = cell.x + (cell.w - w * size) / 2;
   let y = cell.y + (cell.h - h * size) / 2 - up;
+  // Its top stays where it is, and it grows down.
+  if (hangs) y += (cell.h * 0.8 * (size - 1)) / 2;
   // Standing still it lies on whole pixels, sharp.
   if (size === 1 && up === 0) [x, y] = [Math.round(x), Math.round(y)];
   const lay = (which: number, seen: number): void => {
@@ -224,7 +227,8 @@ export function castTime(
   const white = (1 - unit(f.since / 440)) ** 1.5;
   const last = lastSecond(f);
   const alone = (text: string, how: Parameters<typeof drawCast>[4]): void => {
-    for (const cell of cells({ ...f, text }, large)) drawCast(ctx, f, cell, c, how);
+    for (const cell of cells({ ...f, text }, large))
+      drawCast(ctx, f, cell, c, { ...how, hangs: labelled(f) });
   };
   if (last !== null) {
     if (last < 10) alone(String(last + 1), { a: gone, under, size: 1 + f.since / 700 });
@@ -234,18 +238,21 @@ export function castTime(
     return;
   }
   // Quicker away where a message comes in its place.
-  const goes = f.message ? 150 : 260;
+  const goes = f.message ? 150 : at.back === 0 ? 110 : 260;
   if (f.past !== null && f.past < goes) {
     const p = smooth(f.past / goes);
     alone('1', { a: 1 - p, under, white: 0.8 * p, size: 1 + f.past / 420 });
   }
-  const back = f.past === null ? 1 : smooth(between(f.past, at.back, at.back + 380));
+  const back = f.past === null || at.back === 0 ? 1 : smooth(between(f.past, at.back, at.back + 380));
   for (const cell of cells(f, usual)) {
-    if (!cell.changed || back < 1) {
+    // Where the time is there from the first moment after zero, all of it comes, in the place of the large one.
+    const all = f.past !== null && at.back === 0;
+    if ((!cell.changed && !all) || back < 1) {
       drawCast(ctx, f, cell, c, { a: back, under });
       continue;
     }
-    drawCast(ctx, f, cell, c, { ch: cell.was, a: gone, under, up: cell.h * 0.12 * settle(f.since / 200) });
+    if (!all)
+      drawCast(ctx, f, cell, c, { ch: cell.was, a: gone, under, up: cell.h * 0.12 * settle(f.since / 200) });
     const up = -cell.h * 0.14 * (1 - settle(f.since / 280));
     drawCast(ctx, f, cell, c, { a: come, under, white: white * 0.85, up: Math.abs(up) < 0.4 ? 0 : up });
   }

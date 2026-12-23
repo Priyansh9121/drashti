@@ -37,10 +37,12 @@ import {
   pairFinishSchema,
   pairStartSchema,
 } from '../../shared/nodes-schema';
+import { ClockSteps } from '../engine/clock-step';
 import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
 import { RateLimiter, WrongCodeLimiter } from '../network/limits';
 import {
   connectionSeats,
+  HELLO_WITHIN_MS,
   PairedSeats,
   PAIRED_SEATS_BUSY,
   PAIRED_SEATS_NOTICE,
@@ -147,8 +149,6 @@ const MAX_HELLO_MESSAGE = 4 * 1024;
 const MAX_CLIENTS = 120;
 const MAX_CLIENTS_PER_ADDRESS = 4;
 const MAX_BUFFERED = 8 * 1024 * 1024;
-/** A hello over a slow or broken network takes seconds; until it comes, a feed holds only a waiting place (PairedSeats). */
-const HELLO_WITHIN_MS = 15_000;
 /** A node that answers no ping for two beats is gone: the dashboard says so within about 10 s. */
 const HEARTBEAT_MS = 5000;
 /** A pairing's two steps must follow within this. */
@@ -262,6 +262,8 @@ export class LinkServer {
   private nodes = new Map<string, LinkNode>();
   private readonly clients = new Set<Client>();
   private readonly mirror = new EngineMirror();
+  /** The computer's clock set since the engine's last word (alpha.31): a round trip answered before its next is right too. */
+  private readonly steps = new ClockSteps();
   private offer: { code: string; expiresAt: number; wrong: number } | null = null;
   private readonly pairings = new Map<string, Pairing>();
   private readonly screens = new Map<string, NodeScreen[]>();
@@ -426,6 +428,7 @@ export class LinkServer {
       return;
     }
     if (result !== 'applied') return;
+    this.steps.take();
     const text = JSON.stringify({ type: 'engine', message } satisfies ToNode);
     for (const c of this.clients) if (c.node) this.sendText(c, text);
   }
@@ -703,7 +706,9 @@ export class LinkServer {
 
   private onUpgrade(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, head: Buffer): void {
     const refuse = (status: number, text: string) => {
-      socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+      socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () =>
+        socket.destroy(),
+      );
     };
     socket.on('error', () => socket.destroy());
     const address = plainAddress(req.socket.remoteAddress ?? '');
@@ -837,8 +842,15 @@ export class LinkServer {
     const nodeId = client.node.id;
     switch (message.type) {
       case 'clock':
-        if (typeof message.t0 === 'number' && Number.isFinite(message.t0))
-          this.send(client, { type: 'clock', t0: message.t0, server: Date.now() });
+        if (typeof message.t0 === 'number' && Number.isFinite(message.t0)) {
+          const clockSet = this.mirror.clockSet + this.steps.waiting();
+          this.send(client, {
+            type: 'clock',
+            t0: message.t0,
+            server: Date.now(),
+            ...(clockSet && { clockSet }),
+          });
+        }
         return;
       case 'resync':
         this.sendSnapshot(client);
@@ -907,6 +919,7 @@ export class LinkServer {
         state,
         sentAt: Date.now(),
         session: this.mirror.session ?? this.options.session,
+        ...(this.mirror.clockSet && { clockSet: this.mirror.clockSet }),
       },
     });
   }

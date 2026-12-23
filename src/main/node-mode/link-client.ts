@@ -4,7 +4,7 @@ import { request } from 'node:https';
 import { connect, type PeerCertificate } from 'node:tls';
 import WebSocket from 'ws';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { clockOffset } from '../../shared/network';
+import { CLOCK_DOUBT_MS, CLOCK_EVERY_MS, clockOffset, SILENT_MS } from '../../shared/network';
 import {
   DEFAULT_NODE_PORT,
   type FromNode,
@@ -428,13 +428,10 @@ export interface LinkEvents {
 const WAITS_MS = [500, 1000, 2000, 2000, 3000];
 /** Once refused for its version, try now and then (Main may have been updated). */
 const REFUSED_WAIT_MS = 30_000;
-const CLOCK_EVERY_MS = 5000;
 /**
- * Main is heard every few seconds, however quiet the show (its beats, the clock's answers). Silent this long, the link is
- * dead though nobody said so (alpha.31: a Wi-Fi that broke): Main has let it go by now, and this node would otherwise
- * show the old slide until its computer gave up, as long again as the break or a minute more.
+ * How often it is looked at whether Main was heard. After SILENT_MS Main has let the link go too, and this node would
+ * otherwise show the old slide until its computer gave up, as long again as the break or a minute more.
  */
-const SILENT_MS = 12_000;
 const LISTEN_EVERY_MS = 2000;
 
 export class LinkClient {
@@ -444,6 +441,9 @@ export class LinkClient {
   private clockTimer: NodeJS.Timeout | null = null;
   private listening: NodeJS.Timeout | null = null;
   private samples: { t0: number; t1: number; server: number }[] = [];
+  /** The show's time less this computer's clock, as last learned; and whether it was asked again out of turn, not answered yet. */
+  private offset = 0;
+  private asked = false;
   private stopped = false;
   private lastBye: { reason: NodeByeReason; mainVersion?: string } | null = null;
   private addressIndex = 0;
@@ -618,13 +618,20 @@ export class LinkClient {
         this.startClock();
         return;
       case 'clock': {
-        this.samples.push({ t0: message.t0, t1: this.localNow(), server: message.server });
+        // By the show's own time, which Main's clock being set never moves (shared/engine/moments.ts, PageTime).
+        this.samples.push({
+          t0: message.t0,
+          t1: this.localNow(),
+          server: message.server - (message.clockSet ?? 0),
+        });
         if (this.samples.length > 12) this.samples.shift();
         const best = this.samples.reduce<{ rtt: number } | null>((b, s) => {
           const rtt = s.t1 - s.t0;
           return rtt >= 0 && (!b || rtt < b.rtt) ? { rtt } : b;
         }, null);
         const offset = clockOffset(this.samples);
+        this.asked = false;
+        this.offset = offset ?? this.offset;
         if (offset !== null && best)
           this.events.clock({ offsetMs: offset, rttMs: best.rtt, at: message.server });
         return;
@@ -632,9 +639,20 @@ export class LinkClient {
       case 'bye':
         this.lastBye = { reason: message.reason, mainVersion: message.mainVersion };
         return;
+      case 'engine':
+        this.doubt(message.message.sentAt - (message.message.clockSet ?? 0));
+        this.events.message(message);
+        return;
       default:
         this.events.message(message);
     }
+  }
+
+  /** This computer's clock was set to another time (CLOCK_DOUBT_MS): asked now, not in 5 s. */
+  private doubt(sentAt: number): void {
+    if (this.asked || Math.abs(sentAt - this.localNow() - this.offset) < CLOCK_DOUBT_MS) return;
+    this.asked = true;
+    this.ping();
   }
 
   /** Bytes, not whole messages, are what is heard: a long one over a slow Wi-Fi is no silence. */
@@ -655,6 +673,7 @@ export class LinkClient {
 
   private startClock(): void {
     this.samples = [];
+    this.asked = false;
     for (let i = 0; i < 6; i++) setTimeout(this.ping, i * 120);
     if (this.clockTimer) clearInterval(this.clockTimer);
     this.clockTimer = setInterval(this.ping, CLOCK_EVERY_MS);

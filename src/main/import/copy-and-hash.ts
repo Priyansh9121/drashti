@@ -5,6 +5,9 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { SaidError } from '../plain-errors';
 
+/** Said of a file that is no longer the one that was looked at. */
+export const FILE_CHANGED = 'The file changed while it was being copied: import it again.';
+
 /** A complete file digest, with bounded buffers and optional cancellation between reads. */
 export async function sha256File(
   path: string,
@@ -37,7 +40,7 @@ export async function copyAndHash(
   const hashing = new Transform({
     transform(chunk: Buffer, _encoding, done) {
       if (bytes + chunk.length > options.maxBytes) {
-        done(new SaidError('The file changed while it was being copied: import it again.'));
+        done(new SaidError(FILE_CHANGED));
         return;
       }
       hash.update(chunk);

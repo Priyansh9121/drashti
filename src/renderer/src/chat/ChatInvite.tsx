@@ -4,7 +4,7 @@ import type { NetworkStatus } from '../../../shared/network';
 import { Button } from '../ui/Button';
 import { MessagesSquare } from '../ui/icons';
 import { SectionTitle } from '../ui/Panel';
-import { useNow } from '../render/useNow';
+import { useTimeOfDay } from '../render/useNow';
 import { QR_CARD31, QrCode } from '../network/QrCode';
 import { connectChat, useChat } from './chat-store';
 
@@ -78,7 +78,7 @@ export function ChatInviteView({
 
 /** The Chat QR in the Phones panel, as the main process has it (the chat's view, or the network's status). */
 export function ChatInviteSection({ status }: { status: NetworkStatus }) {
-  const now = useNow(1000);
+  const now = useTimeOfDay(1000);
   const fromChat = useChat((s) => s.view?.invite);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {

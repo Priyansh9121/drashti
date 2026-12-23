@@ -107,6 +107,26 @@ describe('a page’s first frame after it said a showing could not play (alpha.2
     stop();
   });
 
+  it('a background is known by Main’s moment, and waited for by the show’s own (the clock set before it went up, alpha.31)', () => {
+    for (const set of [3_600_000, -3_600_000]) {
+      started.length = 0;
+      const v = new FakeVideo();
+      const known = Date.now() + set;
+      const stop = watchStart(
+        v as unknown as HTMLVideoElement,
+        'clip-h',
+        () => undefined,
+        known,
+        known - set,
+      );
+      vi.advanceTimersByTime(1500);
+      expect(started, 'nothing 1.5 s after it went up').toEqual([]);
+      vi.advanceTimersByTime(1000);
+      expect(started, 'said 2.5 s after it went up').toEqual([['clip-h', known]]);
+      stop();
+    }
+  });
+
   it('drawn within 2 s, or watched without its start (a cued video before its Go): nothing said', () => {
     const quick = new FakeVideo();
     const stopQuick = watchStart(quick as unknown as HTMLVideoElement, 'clip-f', () => undefined, Date.now());

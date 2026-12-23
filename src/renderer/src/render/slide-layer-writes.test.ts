@@ -69,4 +69,27 @@ describe('a slide transition paints only what changed', () => {
     expect(written.length).toBeGreaterThan(0);
     expect(written.every((w) => w.startsWith('opacity='))).toBe(true);
   });
+
+  it('a slide laid over the going one leaves that one as it is: only the coming one’s opacity is written (alpha.31)', () => {
+    const coming = box();
+    const going = box();
+    const els: Layers = {
+      in: coming.element,
+      out: going.element,
+      black: null,
+      wordsIn: null,
+      wordsOut: null,
+    };
+    const opacity = (b: ReturnType<typeof box>) => Number(b.element.style.opacity);
+    paintLayers(els, dissolve, 0.3);
+    const [share, other] = [opacity(coming), opacity(going)];
+    expect(share + other).toBeCloseTo(1, 6);
+    // The same share of the coming slide, over the going one whole: share x new + (1 - share) x old, as light for light.
+    paintLayers(els, { ...dissolve, laid: true }, 0.3);
+    expect([opacity(coming), opacity(going)]).toEqual([share, 1]);
+    going.writes.length = coming.writes.length = 0;
+    paintLayers(els, { ...dissolve, laid: true }, 0.6);
+    expect(going.writes).toEqual([]);
+    expect(coming.writes).toEqual([`opacity=${String(opacity(coming))}`]);
+  });
 });

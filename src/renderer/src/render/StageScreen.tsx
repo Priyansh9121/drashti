@@ -26,11 +26,14 @@ import { CaptionsView } from './CaptionsView';
  * says the stage screens show it too (with Stage off the audience picture has it already).
  */
 function StageOver({
+  show,
   state,
   canvas,
   banner,
   below,
 }: {
+  /** The show as it came, the same one until it changes; `state` is it as this screen draws it. */
+  show: EngineState;
   state: EngineState;
   canvas: Size;
   banner: boolean;
@@ -43,7 +46,12 @@ function StageOver({
   return (
     <>
       {!here && (
-        <ShowsAhead timers={state.timers.filter((t) => lookOf(t).stage)} canvas={canvas} up={up !== null} />
+        <ShowsAhead
+          show={show}
+          timers={state.timers.filter((t) => lookOf(t).stage)}
+          canvas={canvas}
+          up={up !== null}
+        />
       )}
       {here && (
         <AudienceTimerView
@@ -166,7 +174,7 @@ export function StageScreen({
         )}
         {/* A video's last 10 seconds (Part 6): the time left across the top. */}
         <StageEndsIn left={endsLeft} canvas={canvas} />
-        <StageOver state={state} canvas={canvas} banner={false} below={below} />
+        <StageOver show={sourceState} state={state} canvas={canvas} banner={false} below={below} />
         {/* Live captions: placed at the top, below the strip while it shows (alpha.28, ui-output12's item 3). */}
         <CaptionsView state={state} canvas={canvas} screen="stage" below={below} />
       </>
@@ -185,7 +193,13 @@ export function StageScreen({
         />
       </Placed>
       <StageEndsIn left={endsLeft} canvas={canvas} />
-      <StageOver state={state} canvas={canvas} banner={stageBanner(layout)} below={below} />
+      <StageOver
+        show={sourceState}
+        state={state}
+        canvas={canvas}
+        banner={stageBanner(layout)}
+        below={below}
+      />
       <CaptionsView state={state} canvas={canvas} screen="stage" below={below} />
     </>
   );

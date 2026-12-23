@@ -209,7 +209,7 @@ export type ToDevice =
   | { type: 'welcome'; device: { name: string; kind: DeviceKind } }
   | { type: 'engine'; message: EngineMessage }
   /** The answer to a clock message: the device's t0, and the engine's clock when it was answered. */
-  | { type: 'clock'; t0: number; server: number }
+  | { type: 'clock'; t0: number; server: number; clockSet?: number }
   /**
    * With 'presentations': the presentations that changed, when Drashti can name them (QA24-PHONE-C: a phone reads
    * again only those of its rows); left out, any may have changed.
@@ -243,6 +243,19 @@ export const BYE_TEXT: Record<ByeReason, string> = {
   replaced: 'The chat is open on this device in another page: this one has stopped following it.',
   busy: 'Many phones are following the chat: try again in a moment.',
 };
+
+/** How often a page, or a node, asks the time. */
+export const CLOCK_EVERY_MS = 5000;
+/**
+ * Drashti answers each clock message at once: silent this long, a connection is dead though nobody said so (alpha.31: a
+ * Wi-Fi that broke, a phone that slept).
+ */
+export const SILENT_MS = 12_000;
+/**
+ * A change of the show this far (ms) from the time this device takes it to be: a slow network, or one of the two clocks
+ * set to another time (alpha.31), so it asks the time again at once and clockOffset says which.
+ */
+export const CLOCK_DOUBT_MS = 1000;
 
 /** Two computers' clocks drift apart by less than this between a few round trips: more, and one was put right. */
 const DRIFT_MS = 20;

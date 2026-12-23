@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { SCHEDULED_FOLDER } from '../../shared/backups';
-import { searchAnewAtStart } from '../db/background-rebuild';
+import { indexesAnewAtStart } from '../db/background-rebuild';
 import { openDatabase } from '../db/database';
 import { PresentationRepo } from '../db/presentations';
 import { SearchIndex } from '../db/search';
@@ -109,6 +109,41 @@ describe('scheduled backups into a shared media folder', () => {
     expect(JSON.parse(readFileSync(join(newest, 'media.json'), 'utf8'))).toEqual({
       files: ['b2.mp4', 'c3.jpg'],
     });
+  });
+
+  it('backups made while the clock stood years ahead never push out the good ones made since (alpha.31)', async () => {
+    const w = world();
+    w.add('first');
+    const run = async (now: Date) =>
+      (
+        await pooledBackup(
+          {
+            dbFile: w.dbFile,
+            mediaDir: w.mediaDir,
+            root: w.drive,
+            keep: 3,
+            app: '1.0',
+            schema: 5,
+            now,
+            reserveBytes: 0,
+          },
+          hooks(),
+        )
+      ).folder;
+    const there = () =>
+      readdirSync(join(w.drive, SCHEDULED_FOLDER))
+        .filter((f) => f.startsWith('Drashti backup'))
+        .sort();
+    const before = [await run(at(1)), await run(at(2))];
+    const wrong = await run(new Date(Date.UTC(2036, 9, 3, 21, 0)));
+    expect(there()).toEqual([...before, wrong].sort());
+    const since = [await run(at(4)), await run(at(5)), await run(at(6))];
+    expect(there(), 'the last three, by the right clock').toEqual(since.sort());
+    // The clock years behind: the one just made, and the newest of the others.
+    const behind = await run(new Date(Date.UTC(2001, 0, 1, 21, 0)));
+    expect(there()).toEqual([behind, ...since.slice(1)].sort());
+    w.db.close();
+    rmSync(w.base, { recursive: true, force: true });
   });
 
   it('restore like a backup made by hand, the media from the shared folder', async () => {
@@ -326,13 +361,13 @@ describe('scheduled backups into a shared media folder', () => {
     const libraryId = presentations.ensureLibrary('Default');
     for (let n = 0; n < 50; n++)
       presentations.insert({ libraryId, name: `Placeholder song ${String(n)}`, groups: [] });
-    expect(await backUp(w, 1)).not.toHaveProperty('searchDamaged');
+    expect(await backUp(w, 1)).not.toHaveProperty('indexesDamaged');
     db.unsafeMode(true);
     db.prepare('UPDATE search_fts_data SET block = zeroblob(length(block)) WHERE id > 10').run();
     db.unsafeMode(false);
-    expect(await backUp(w, 2)).toMatchObject({ searchDamaged: true });
+    expect(await backUp(w, 2)).toMatchObject({ indexesDamaged: true });
 
-    searchAnewAtStart(db);
+    indexesAnewAtStart(db);
     const index = new SearchIndex(db);
     const turns: (() => void)[] = [];
     expect(
@@ -343,6 +378,6 @@ describe('scheduled backups into a shared media folder', () => {
     expect(index.search('song 7').hits.map((hit) => hit.name)).toContain('Placeholder song 7');
     expect(db.pragma('quick_check(1)', { simple: true })).toBe('ok');
     db.close();
-    expect(await backUp(w, 3)).not.toHaveProperty('searchDamaged');
+    expect(await backUp(w, 3)).not.toHaveProperty('indexesDamaged');
   });
 });

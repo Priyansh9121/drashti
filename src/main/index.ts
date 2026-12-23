@@ -121,6 +121,7 @@ import type { SimplePhoneScope } from './simple-mode-phones';
 import { groupLookIn, type Movement, NO_LOOK } from '../shared/looks';
 import { hallPicture, type StageLayout } from '../shared/stage-layouts';
 import { DEFAULT_THEME } from '../shared/themes';
+import { CLOCK_LOOK_MS, ClockSteps } from './engine/clock-step';
 import type { SlideSource } from './engine/slide-source';
 import type { Db } from './db/database';
 import { LATEST_VERSION, leaveCopyingToImports, LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from './db/database';
@@ -129,7 +130,7 @@ import { carryInputName } from './db/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
 import { MediaRepo } from './db/media';
 import { PlaylistRepo } from './db/playlists';
-import { searchAnewAtStart } from './db/background-rebuild';
+import { indexesAnew, indexesAnewAtStart } from './db/background-rebuild';
 import { SearchIndex } from './db/search';
 import { TimerRepo } from './db/timers';
 import { ThemeRepo } from './db/themes';
@@ -176,7 +177,7 @@ import { musicPlaySchema } from '../shared/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
 import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
-import { QUIT_DEADLINE_MS, quitDeadline } from './quit-deadline';
+import { QUIT_DEADLINE_MS, type QuitDeadline, quitDeadline, UPDATE_DEADLINE_MS } from './quit-deadline';
 import { UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
@@ -230,7 +231,13 @@ import { spawnImportWorker } from './import/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
-import { isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
+import {
+  folderRefusal,
+  isLibraryProblem,
+  journalsWritable,
+  libraryEmptied,
+  libraryProblem,
+} from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
@@ -342,11 +349,13 @@ import {
   rollBackRestore,
   sameDisk,
 } from './library/backup';
+import { mendLibrary } from './library/pages';
 import { keepAccessAfterRestore } from './library/restore-access';
 import type { BackupUi } from './library/backup-ui';
 import { backUp, handBackupRunning, restore } from './library/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
 import type { ScheduledBackupsView } from '../shared/backups';
+import { readInWorker } from './backup/read-in-worker';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
 import { Revisions } from './library/revisions';
 import { styleNewText, themeLook } from './library/themes';
@@ -705,7 +714,7 @@ const errorWords = (what: string, error: unknown) =>
   `${what}: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`;
 let automaticErrorRuntime: ErrorReportRuntime | null = null;
 // Whoever started Drashti (a terminal, a helper) may go first, and the log's lines written there then fail: uncaught, each
-// failure was a line of its own, without end, and Drashti never quit (alpha.31, 23 Dec: 10 MB of log a minute).
+// failure would be a line of its own, without end, and Drashti would never quit.
 for (const out of [process.stdout, process.stderr]) out.on('error', () => undefined);
 /** The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them. */
 const uncaught = (line: string, what: string) =>
@@ -738,11 +747,13 @@ const stops = new StopList((name, error) => {
 stops.addLast('children let go', () => {
   killAllLetGo();
 });
+/** The last deadline of the quit under way (quit-deadline.ts). */
+let lastDeadline: QuitDeadline | null = null;
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {
   quitting = true;
   const finish = () => {
-    quitDeadline(null);
+    lastDeadline = quitDeadline(null);
     stops.run();
     app.exit(code);
   };
@@ -1478,11 +1489,15 @@ const libraryFile = () => join(app.getPath('userData'), 'drashti.sqlite');
 /** This start's open upgraded the library: never the start that removes its copy (library/upgrade-copies.ts). */
 let libraryUpgraded = false;
 
+/** What the opening of the library has to tell the operator, in the start notice. */
+let libraryNote: string | null = null;
+
 /** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
 function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
   try {
     if (libraryEmptied(libraryFile()))
       throw Object.assign(new Error('The library file is empty'), { code: 'SQLITE_NOTADB' });
+    journalsWritable(libraryFile());
     const opened = openDatabase(libraryFile(), undefined, {
       warn: (line) => {
         log.warn(line);
@@ -1493,6 +1508,18 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
       cleanRun,
     });
     try {
+      try {
+        if (indexesAnew(opened, mendLibrary))
+          log.info('The library’s indexes were built again, as the last backup or restore asked');
+      } catch (error) {
+        log.warn(
+          'The library’s indexes could not be built again; the next backup looks at them once more',
+          error,
+        );
+        if (error instanceof Error && 'code' in error && error.code === 'SQLITE_FULL')
+          libraryNote =
+            'The library needs mending, and there was no room for it: free some space on this computer’s drive, then start Drashti again.';
+      }
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
       // seeded. Never in the way of opening the library: if the look fails, they stay, and it is tried again
@@ -1527,7 +1554,7 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
   // What it means and what to do; the error itself is in the log ("Could not open the library").
   dialog.showErrorBox(
     'Drashti cannot open its library',
-    `${before}${libraryProblem(error)}\n\nFile: ${libraryFile()}`,
+    `${before}${libraryProblem(error, libraryFile())}\n\nFile: ${libraryFile()}`,
   );
 }
 
@@ -1792,6 +1819,25 @@ const accessShut = (): boolean => behind?.shut() ?? false;
 
 /** The start stopped in the middle and Drashti goes: what stops then is no quit on purpose. */
 let startStopped = false;
+/** The backup restored at this start, once its library has opened. */
+let justRestored: { from: string; rollBack: () => ReturnType<typeof rollBackRestore> } | null = null;
+
+/** The restored library opened, and stopped the start, as it would every start (alpha.31): the one from before again. */
+function putBackFromBefore({ from, rollBack }: NonNullable<typeof justRestored>, error: unknown): void {
+  // Closed first, with all that uses it: Windows moves no open file.
+  stops.run();
+  db?.close();
+  const back = rollBack();
+  if (!back.ok) {
+    cannotOpenLibrary(error, `${back.message}\n\n`);
+    return;
+  }
+  log.info('The library from before the restore is back');
+  dialog.showErrorBox(
+    'The backup could not be used',
+    `Drashti could not start with the library from “${from}”, so it put back the library from before the restore. Start Drashti again; if you have another backup, restore that one.\n\nThe backup itself is unchanged. The copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.`,
+  );
+}
 /**
  * The start stopped in the middle (alpha.31): a library damaged past its first page opens, and fails at a later read.
  * Before its window is there, nobody could tell: Drashti ran on with nothing on the screen, and starting it again only
@@ -1801,14 +1847,15 @@ function startFailed(error: unknown): void {
   log.error('The start stopped in the middle', error);
   crashJournal.add(errorWords('the start stopped in the middle', error));
   if (operatorWindow) return;
-  if (isLibraryProblem(error)) cannotOpenLibrary(error);
+  // No quit on purpose: the show from before a crash still comes back once Drashti opens again.
+  startStopped = true;
+  if (justRestored) putBackFromBefore(justRestored, error);
+  else if (isLibraryProblem(error)) cannotOpenLibrary(error);
   else
     dialog.showErrorBox(
       'Drashti could not start',
       'Something stopped it as it opened. Start Drashti again; if this shows again, restart the computer, then ask the admin.',
     );
-  // No quit on purpose: the show from before a crash still comes back once Drashti opens again.
-  startStopped = true;
   exitNow(1);
 }
 
@@ -2100,7 +2147,11 @@ function start(): void {
    */
   let operatorAsked = false;
   let startNotice = restored.restored
-    ? `Library restored from “${restored.from}”. The library from before is kept in Drashti’s data folder, in Backups/${restored.keptIn}.`
+    ? `Library restored from “${restored.from}”. The library from before is kept in Drashti’s data folder, in Backups/${restored.keptIn}.${
+        restored.damaged
+          ? '\n\nPart of it is damaged: some things may be missing, and Drashti makes no new backup of it until it is repaired. Ask the admin.'
+          : ''
+      }`
     : restored.message;
   for (const note of startNotes) startNotice = startNotice ? `${startNotice}\n\n${note}` : note;
   // The run before this one, if it quit on purpose: read before the library opens and before this run saves
@@ -2128,12 +2179,13 @@ function start(): void {
     : null;
   // The library restored at this start is the one in use (not put back for the one before it, below).
   let restoredInUse = restored.restored;
+  const rollBack = (keptIn: string) => rollBackRestore(app.getPath('userData'), keptIn, { now: new Date() });
   if ('error' in opened && restored.restored) {
     keptAccess = null;
     restoredInUse = false;
     // The restored library will not open: put back the one from before the restore, and say so.
     log.error('The restored library cannot be opened; putting back the library from before the restore');
-    const back = rollBackRestore(app.getPath('userData'), restored.keptIn, { now: new Date() });
+    const back = rollBack(restored.keptIn);
     if (!back.ok) {
       cannotOpenLibrary(opened.error, `${back.message}\n\n`);
       app.quit();
@@ -2148,6 +2200,10 @@ function start(): void {
     app.quit();
     return;
   }
+  db = opened.db;
+  if (libraryNote) startNotice = startNotice ? `${startNotice}\n\n${libraryNote}` : libraryNote;
+  if (restoredInUse && restored.restored)
+    justRestored = { from: restored.from, rollBack: () => rollBack(restored.keptIn) };
   if (keptAccess) {
     // Today's phones and node tokens, not the backup's (Sessions 31–36, SEC-6).
     const access = keepAccessAfterRestore(opened.db, keptAccess);
@@ -2162,7 +2218,6 @@ function start(): void {
       startNotice = `${startNotice ?? ''}\n\nWho was paired before the restore could not be read, so every phone and the node must be paired again (Phones in the header; Screens, then Pair a node).`;
     }
   }
-  db = opened.db;
   const libraryDb: Db = db;
   // Session Undo aliases never survive a restart or precede their owners/cleanup sweeps.
   beginMediaRepointSession(libraryDb);
@@ -2416,6 +2471,8 @@ function start(): void {
   /** A page as a cue's list sees it (engine/cue-participants.ts): none once its window is destroyed. */
   const cuePage = (contents: Electron.WebContents | null | undefined): CuePage | null =>
     contents && !contents.isDestroyed() ? { contentsId: contents.id, crashed: contents.isCrashed() } : null;
+  // The computer's clock set to another time while the show runs (alpha.31, engine/clock-step.ts).
+  const clockSteps = new ClockSteps();
   const engine = new ShowEngine(
     playable,
     new FanoutTransport([transport, networkTransport, nodesTransport]),
@@ -2426,6 +2483,7 @@ function start(): void {
       crossfadeMs: (id) => playlists.playOptions(id).crossfadeMs ?? 0,
     },
     {
+      clockStep: () => clockSteps.take(),
       defaultTransition: () => defaultTransition(settings),
       looks: { start: () => lookService?.start() ?? NO_LOOK },
       // Simple Mode refuses Pro Mode's commands, from the window, a phone or the API alike.
@@ -2579,6 +2637,9 @@ function start(): void {
       videoShape: (mediaId) => shapeOverride(playbackOfFile(mediaId).shape),
     },
   );
+  const clockLook = setInterval(() => engine.lookAtClock(), CLOCK_LOOK_MS);
+  clockLook.unref();
+  stops.add('clock steps', () => clearInterval(clockLook));
   cueNowId = () => engine.current.videoCue?.id;
   // Quitting: a slide moving on by itself, or an audio playlist's next track, never fires once the library
   // has closed (seen on CI Windows: "The database connection is not open" from an auto-advance at quit).
@@ -2704,6 +2765,7 @@ function start(): void {
         },
         allowed,
       ),
+    log: (line) => log.warn(line),
   });
   wirelessCameras = cameras;
   let revokeCameraSetup = (): void => undefined;
@@ -4550,7 +4612,10 @@ function start(): void {
   });
   // Before every other step of will-quit: no question can refuse the quit any more, and none of them may hold it for ever.
   app.prependOnceListener('will-quit', () => {
-    quitDeadline(startStopped ? null : liveWriter.cleanMark, testQuitDeadline ?? QUIT_DEADLINE_MS);
+    lastDeadline = quitDeadline(
+      startStopped ? null : liveWriter.forcedMark,
+      testQuitDeadline ?? QUIT_DEADLINE_MS,
+    );
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
@@ -7237,9 +7302,13 @@ function start(): void {
       if (level === 'warn') log.warn(message);
       else log.info(message);
     },
-    searchDamaged: () => {
-      log.warn('A search index of the library is damaged: both are built again at the next start');
-      searchAnewAtStart(db);
+    indexesDamaged: () => {
+      log.warn('An index of the library is damaged: all are built again at the next start');
+      try {
+        indexesAnewAtStart(libraryDb);
+      } catch (error) {
+        log.warn('The library could not be marked for it; the next backup looks at it once more', error);
+      }
     },
     ...(testBackupRate ? { bytesPerSecond: testBackupRate } : {}),
   });
@@ -7318,8 +7387,13 @@ function start(): void {
     ...(testUpdateRate ? { bytesPerSecond: testUpdateRate } : {}),
   });
   // The very last step: the installer may close Drashti as it starts, so everything else is done first.
+  // An install's checks can take a slow computer a minute, and the library is closed by now.
+  stops.addLast('longer for an install', () => {
+    lastDeadline?.later(UPDATE_DEADLINE_MS);
+  });
   stops.addLast('updates (an install at quit)', () => {
     updates.quit();
+    lastDeadline?.later(testQuitDeadline ?? QUIT_DEADLINE_MS);
   });
   const notUpdatesOperator = { ok: false as const, message: 'Only the operator window can update Drashti.' };
   handle(IPC.updates.view, () => updates.view());
@@ -8748,8 +8822,8 @@ function start(): void {
       const deckClipLog = liveLines.deckClipsHeard(
         screenId,
         deckClipsIn(r.deckClips),
-        engine.current,
-        Date.now(),
+        engine.drawn,
+        engine.drawnNow(),
         screenWords().get(screenId) ?? screenId,
       );
       if (deckClipLog !== null) log.info(deckClipLog);
@@ -9347,10 +9421,13 @@ function start(): void {
   // The computer asleep: the outputs' heartbeat counts none of that time against a page's limits (ALPHA30-DEFERRED #13).
   powerMonitor.on('suspend', () => {
     heartbeat.asleep();
+    clockSteps.sleeps();
   });
   // After the computer sleeps, the folder may have changed with no word of it.
   powerMonitor.on('resume', () => {
     heartbeat.awake();
+    clockSteps.wakes();
+    engine.sayClock();
     dropFolder.rescan();
     // The stream's encoder watchdog never counts a sleep as an encoder stuck (alpha.27 encwatch).
     stream.resumed();
@@ -9740,7 +9817,7 @@ function start(): void {
     later: (run) => {
       setImmediate(run);
     },
-    state: () => engine.current,
+    state: () => engine.drawn,
     takeOff: (mediaId, startedAt) => engine.cannotPlay(mediaId, startedAt),
     tell: (text) => {
       sendToOperator(IPC.app.notice, { text });
@@ -9758,7 +9835,7 @@ function start(): void {
     if (screenId === undefined || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) return null;
     if (typeof startedAt !== 'number' || !Number.isFinite(startedAt)) return null;
     const file = media.kindAndName(mediaId);
-    if (file?.kind !== 'video' || !stillUp(engine.current, mediaId, startedAt)) return null;
+    if (file?.kind !== 'video' || !stillUp(engine.drawn, mediaId, startedAt)) return null;
     heartbeat.starting(screenId);
     const screenName = nameOfScreen(screenId) ?? screenId;
     if (liveLines.starting(mediaId, startedAt, screenId, screenName, file.name))
@@ -9776,8 +9853,8 @@ function start(): void {
     );
     return null;
   });
-  engine.onChange((state) => {
-    liveLines.showChanged(state);
+  engine.onChange(() => {
+    liveLines.showChanged(engine.drawn);
   });
   // A video whose element failed on a page that draws the show (Q60-31, the owner's own bug: the hall went black while
   // its sound played on, never taken off, nobody told): taken off as one whose picture cannot be drawn (its sound with
@@ -9827,7 +9904,7 @@ function start(): void {
             code,
             words,
             took,
-            stillUp: stillUp(engine.current, mediaId, startedAt),
+            stillUp: stillUp(engine.drawn, mediaId, startedAt),
           },
           startedAt,
         );
@@ -11118,6 +11195,8 @@ function start(): void {
       if (operatorWindow && !operatorWindow.isDestroyed())
         operatorWindow.setProgressBar(progress ? progress.fraction : -1);
     },
+    read: (file, readonly) => readInWorker(spawnBackupWorker(), file, readonly),
+    showing: () => shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse()),
     restart: () => {
       // A clean quit, so the next start (with the restored library) puts nothing back on the
       // screens; and the operator has already agreed to the screens going black.
@@ -12099,15 +12178,10 @@ function start(): void {
 }
 
 if (!app.requestSingleInstanceLock()) {
-  // No lock comes either where the data folder cannot be written (copied there by another user of the computer, say): no
-  // other Drashti runs then, and this one went without a word (alpha.31).
-  try {
-    const probe = join(app.getPath('userData'), 'drashti-may-write');
-    writeFileSync(probe, '');
-    rmSync(probe, { force: true });
-  } catch (error) {
-    log.error('The data folder cannot be written', error);
-    cannotOpenLibrary(error);
+  const refused = folderRefusal(app.getPath('userData'));
+  if (refused !== null) {
+    log.error('The data folder cannot be written');
+    dialog.showErrorBox('Drashti could not start', `${refused}\n\nFolder: ${app.getPath('userData')}`);
   }
   app.quit();
 } else {

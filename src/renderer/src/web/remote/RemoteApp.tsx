@@ -17,7 +17,7 @@ import { liveVideoLink } from '../live-video';
 import { pipName } from '../../render/pip';
 import { Scene } from '../../render/Scene';
 import { textLang } from '../../render/lang';
-import { useNow } from '../../render/useNow';
+import { useTimeOfDay } from '../../render/useNow';
 import { groupLookIn, type LiveGroupLook } from '../../../../shared/looks';
 import {
   SCREEN_SWITCHES,
@@ -397,7 +397,7 @@ function NextLine({ state }: { state: EngineState | null }) {
  * running timer, beside the notes, in figures that do not jump (Sessions 31–36, SLD-6).
  */
 function ClockAndTimer({ state }: { state: EngineState | null }) {
-  const now = useNow();
+  const now = useTimeOfDay();
   const clock = useContext(ClockStyleContext);
   const timer = state?.timers.find((t) => t.kind !== 'clock' && isRunning(t)) ?? null;
   return (
@@ -455,6 +455,7 @@ function Notes({ state }: { state: EngineState | null }) {
           <p
             className={cx('text-lg whitespace-pre-wrap', live ? 'text-fg' : 'text-muted')}
             data-testid="remote-notes-live"
+            dir="auto"
             lang={live ? textLang(live) : undefined}
           >
             {live || (state?.layers.slide ? 'No notes on this slide.' : 'No slide on the screens.')}
@@ -467,7 +468,13 @@ function Notes({ state }: { state: EngineState | null }) {
               data-testid="remote-notes-next"
             >
               <span className="font-bold">Next: </span>
-              {next ? <span lang={textLang(next)}>{next}</span> : 'no notes'}
+              {next ? (
+                <span dir="auto" lang={textLang(next)}>
+                  {next}
+                </span>
+              ) : (
+                'no notes'
+              )}
             </p>
           )}
         </div>

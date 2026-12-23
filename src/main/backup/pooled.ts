@@ -19,7 +19,18 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { SCHEDULED_FOLDER } from '../../shared/backups';
 import { fileStamp } from '../../shared/format';
-import { filesIn, LIBRARY_FILE, MANIFEST, MEDIA, NOTE, readManifest, readNote } from '../library/backup';
+import {
+  filesIn,
+  freshFolder,
+  LIBRARY_FILE,
+  MANIFEST,
+  MEDIA,
+  NOTE,
+  readManifest,
+  readNote,
+} from '../library/backup';
+import { type Pages, readPages } from '../library/pages';
+import { errorCode } from '../plain-errors';
 
 /*
  * A scheduled backup (shared/backups.ts), as the backup worker makes it, in
@@ -44,7 +55,8 @@ const PART = '.part';
 
 export class BackupStopped extends Error {
   constructor(
-    readonly code: 'no-room' | 'cancelled' | 'no-folder' | 'damaged' | 'bad-copy',
+    /** 'no-room', 'cancelled', 'no-folder', 'damaged', 'bad-copy', or the code of what the worker met. */
+    readonly code: string,
     message: string,
   ) {
     super(message);
@@ -92,23 +104,13 @@ export interface PooledResult {
    */
   pruneError?: string;
   /** Only a search index of the library is damaged: all that matters is in the backup, and Drashti builds it again. */
-  searchDamaged?: boolean;
+  indexesDamaged?: boolean;
   /** Required originals missing or damaged in the library, so left out of this backup (alpha.15). */
   originalsLeftOut?: LeftOutOriginal[];
 }
 
 /** A media file's path in a backup's list: with forward slashes on every system. */
 const listed = (path: string) => path.split(sep).join('/');
-
-const errorCode = (error: unknown): string | undefined =>
-  error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
-
-/** A folder in `parent` that does not exist yet: "name", else "name (2)"... */
-function freshFolder(parent: string, name: string): string {
-  let folder = join(parent, name);
-  for (let n = 2; existsSync(folder); n++) folder = join(parent, `${name} (${String(n)})`);
-  return folder;
-}
 
 async function sizeOf(file: string): Promise<number | null> {
   try {
@@ -118,23 +120,19 @@ async function sizeOf(file: string): Promise<number | null> {
   }
 }
 
-/**
- * SQLite's quick check of every page of a library file (60 ms for 56 MB, in the worker). It looks at the search indexes
- * (FTS5) last, so a word against one of them means that all the rest is whole. A file that cannot be read at all (a
- * drive that fails, a file held) is thrown on: that is no damage of the library.
- */
-function checkPages(file: string): 'whole' | 'search' | 'damaged' {
-  const db = new Database(file, { fileMustExist: true });
-  try {
-    const said = String(db.pragma('quick_check(1)', { simple: true }));
-    return said === 'ok' ? 'whole' : /fts5/iu.test(said) ? 'search' : 'damaged';
-  } catch (error) {
-    if (/^SQLITE_(?:CORRUPT|NOTADB)/u.test(errorCode(error) ?? '')) return 'damaged';
-    throw error;
-  } finally {
-    db.close();
-  }
-}
+/** A backup's words for a library that is itself damaged. */
+export const LIBRARY_DAMAGED =
+  'The library file is damaged, so nothing was backed up and the older backups were kept: ask the admin to put back the last one (the admin’s guide, section 5, “When the library cannot be opened”).';
+
+/** Why a backup whose copy of the library is damaged is not kept, by how the library itself reads. */
+export const copyDamaged = (library: Pages): BackupStopped =>
+  library === 'damaged'
+    ? new BackupStopped('damaged', LIBRARY_DAMAGED)
+    : // The backup drive's fault, not the library's: never words that send anybody back to an older library.
+      new BackupStopped(
+        'bad-copy',
+        'The copy on the backup drive could not be read back, so it was not kept. The library itself is whole. Back up again; if it happens again, choose another drive.',
+      );
 
 /** Back up into the scheduled folder, then keep only the newest `keep`. */
 export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): Promise<PooledResult> {
@@ -176,18 +174,8 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
 
     // Page for page, the copy holds whatever harm a failing disk did to the library: made and pruned as ever, such copies
     // pushed out every good one before anybody saw a word (alpha.31).
-    const pages = checkPages(join(folder, LIBRARY_FILE));
-    // The backup drive's fault, not the library's: never words that send anybody back to an older library.
-    if (pages === 'damaged' && checkPages(options.dbFile) !== 'damaged')
-      throw new BackupStopped(
-        'bad-copy',
-        'The copy on the backup drive could not be read back, so it was not kept. The library itself is whole. Back up again; if it happens again, choose another drive.',
-      );
-    if (pages === 'damaged')
-      throw new BackupStopped(
-        'damaged',
-        'The library file is damaged, so nothing was backed up and the older backups were kept: ask the admin to put back the last one (the admin’s guide, section 5, “When the library cannot be opened”).',
-      );
+    const pages = readPages(join(folder, LIBRARY_FILE));
+    if (pages === 'damaged') throw copyDamaged(readPages(options.dbFile));
 
     // Enumerate after the snapshot: the gate may have let a complete import commit before it.
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
@@ -319,7 +307,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       files: files.length,
       bytesCopied: done,
       ...pruned,
-      ...(pages === 'search' ? { searchDamaged: true } : {}),
+      ...(pages === 'indexes' ? { indexesDamaged: true } : {}),
       ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
     };
   } catch (error) {
@@ -356,7 +344,11 @@ export async function prune(
       removed++;
     }
   }
-  finished.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  // One dated after the backup just made was made while the clock stood wrong (alpha.31): it goes before all the others,
+  // or the next years' backups would each be thrown away for it.
+  const made = finished.find((b) => b.dir === current)?.at ?? '';
+  const age = (at: string) => (made !== '' && at > made ? 1 : 0);
+  finished.sort((a, b) => age(a.at) - age(b.at) || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   const kept = finished.filter((b, i) => i < keep || b.dir === current);
   for (const b of finished)
     if (!kept.includes(b)) {

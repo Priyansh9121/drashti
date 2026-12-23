@@ -1851,8 +1851,10 @@ function LowerThirdPicture({
                   data-lt-unit={p.unit}
                   style={{
                     display: animation.unit === 'line' ? 'block' : 'inline-block',
-                    whiteSpace: designed ? 'pre-wrap' : 'pre',
-                    ...(designed ? { overflowWrap: 'anywhere' } : {}),
+                    // A long line goes on under itself in a line, a word or letters that come by themselves, too:
+                    // 'pre' ran it out of the band. 'break-spaces' keeps the room of a space at a piece's end, as 'pre'.
+                    whiteSpace: designed ? 'pre-wrap' : 'break-spaces',
+                    overflowWrap: 'anywhere',
                   }}
                 >
                   {p.text}
@@ -1871,6 +1873,7 @@ function LowerThirdPicture({
                   // join the next line's, so nothing moves for the room.
                   ...(designed ? { display: 'flow-root' } : {}),
                   fontFamily: fontFamilyFor(look.font, lang),
+                  overflowWrap: 'anywhere',
                   fontSize: i === 0 ? size : size * 0.7,
                   ...(style.textShadow ? { textShadow: style.textShadow } : {}),
                   ...(own as CSSProperties),

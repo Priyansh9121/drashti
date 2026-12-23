@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { MediaElement } from '../../shared/model';
 import { cannotPlayNotice, NO_START_IN_TIME } from '../../shared/no-picture';
-import { stillUp } from '../../shared/not-on-screens';
+import { EngineMirror } from '../../shared/engine/mirror';
+import { PageTime } from '../../shared/engine/moments';
+import { notOnScreensNow, stillUp } from '../../shared/not-on-screens';
 import { DEFAULT_PIP_PLACE } from '../../shared/pip';
 import { ShowEngine } from '../engine/show-engine';
 import { makeSource, RecordingTransport, textSlide } from '../engine/testing';
@@ -302,5 +304,107 @@ describe('words on LIVE while a screen waits for a video’s first frame (the ow
     s.engine.dispatch({ type: 'goLive', presentationId: 'other', slideIndex: 0 });
     s.follow.showChanged(s.engine.current);
     expect(s.starting()).toEqual([]);
+  });
+});
+
+describe('LIVE’s lines when the computer’s clock is set while they stand (alpha.31)', () => {
+  const HOUR = 3_600_000;
+  /** The show with a video on the slide, in the box or as the background, and a page that follows it. */
+  function clocked(where: 'slide' | 'pip' | 'background') {
+    const source = makeSource();
+    const words = textSlide('o1', 'Placeholder words');
+    source.set('onslide', [{ ...words, elements: [VIDEO, ...words.elements] }]);
+    let [wall, step] = [Date.UTC(2026, 11, 24, 10, 0), 0];
+    const transport = new RecordingTransport();
+    const engine = new ShowEngine(source, transport, () => wall, undefined, {
+      mediaLength: () => 40_000,
+      mediaKind: () => 'video',
+      clockStep: () => {
+        const by = step;
+        step = 0;
+        return by;
+      },
+    });
+    const mirror = new EngineMirror();
+    const time = new PageTime();
+    mirror.apply(structuredClone(engine.snapshot()));
+    let read = transport.messages.length;
+    const page = () => {
+      for (; read < transport.messages.length; read++) {
+        const message = transport.messages[read];
+        if (message) mirror.apply(structuredClone(message));
+      }
+      if (!mirror.state) throw new Error('No show on the page');
+      return time.of(mirror.state, mirror.clockSet);
+    };
+    const hallWords = new HallWords();
+    const follow = new LiveLinesFollow(hallWords, () => undefined);
+    engine.onChange(() => {
+      follow.showChanged(engine.drawn);
+    });
+    const put = () => {
+      wall += 1000;
+      engine.dispatch({ type: 'clearAll' });
+      if (where === 'slide') engine.dispatch({ type: 'goLive', presentationId: 'onslide', slideIndex: 0 });
+      else if (where === 'pip')
+        engine.dispatch({
+          type: 'showPip',
+          source: { kind: 'media', mediaId: 'onslide', media: 'video' },
+          place: DEFAULT_PIP_PLACE,
+        });
+      else
+        engine.dispatch({
+          type: 'setBackground',
+          background: { kind: 'media', mediaId: 'onslide', media: 'video', fit: 'fill', loop: true },
+        });
+      const { slide, pip, background } = page().layers;
+      const at =
+        where === 'background'
+          ? background?.kind === 'media' && background.startedAt
+          : (where === 'slide' ? slide : pip)?.shownAt;
+      if (typeof at !== 'number') throw new Error(`Nothing up: ${where}`);
+      return at;
+    };
+    return {
+      put,
+      engine,
+      /** The hall's page says it has no first frame of what went up at `at`, by the page's own time. */
+      says: (at: number) =>
+        stillUp(engine.drawn, 'onslide', at) &&
+        follow.starting('onslide', at, 'screen-hall', 'Placeholder Hall', 'Placeholder video'),
+      drew: (at: number) => follow.drew('onslide', at, 'screen-hall'),
+      setClock: (by: number) => {
+        wall += by;
+        step = by;
+        engine.lookAtClock();
+      },
+      live: () =>
+        notOnScreensNow(
+          follow.list((id) => NAMES[id]),
+          page(),
+        ).map((e) => e.starting),
+    };
+  }
+  const LINE = 'Starting on the screen “Placeholder Hall”…';
+
+  it.each(['slide', 'pip', 'background'] as const)('a video on the %s', (where) => {
+    for (const by of [HOUR, -HOUR, 1500]) {
+      const s = clocked(where);
+      const before = s.put();
+      expect(s.says(before)).toBe(true);
+      expect(s.live()).toEqual([LINE]);
+      s.setClock(by);
+      expect(s.live(), 'said before the clock was set').toEqual([LINE]);
+      expect(s.drew(before), 'its page says it draws, by the showing it said it of').toBe(true);
+      expect(s.live()).toEqual([]);
+      // One that goes up after the clock was set, and another setting of it.
+      const after = s.put();
+      expect(s.says(after), 'said after the clock was set').toBe(true);
+      expect(s.live()).toEqual([LINE]);
+      s.setClock(-by);
+      expect(s.live()).toEqual([LINE]);
+      s.engine.dispatch({ type: 'clearAll' });
+      expect(s.live(), 'off, so forgotten').toEqual([]);
+    }
   });
 });

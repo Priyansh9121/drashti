@@ -1,4 +1,4 @@
-import { useNow } from '../render/useNow';
+import { useTimeOfDay } from '../render/useNow';
 import { HumanDate30 } from '../ui/HumanDate30';
 import { useWorkProps30 } from './operator-work30';
 import { OperatorSkeleton30 } from './OperatorSkeleton30';
@@ -75,7 +75,7 @@ export function Today() {
   const tree = usePlaylists((s) => s.tree);
   const presentations = useLibrary((s) => s.presentations.length);
   // Relative dates advance at local midnight, without redrawing the whole welcome every minute.
-  const clock = useNow(60_000, (at) => dateLine(new Date(at)));
+  const clock = useTimeOfDay(60_000, (at) => dateLine(new Date(at)));
   const now = new Date(clock);
   useEffect(() => {
     void readToday();

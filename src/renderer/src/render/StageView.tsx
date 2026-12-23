@@ -15,6 +15,7 @@ import { TimerText } from './TimerText';
 import { useNow } from './useNow';
 import { ClockStyleContext } from './clock-style';
 import { type ClockStyle, formatClock } from '../../../shared/format';
+import { wallAhead } from '../../../shared/wall-clock';
 import { StageMessageOnStage } from './StageMessageBanner';
 import { createTextSizeObserver, type TextSizes } from './observe-text-sizes';
 
@@ -291,7 +292,7 @@ export function StageView({
   const next = state.next;
   // Main's way of writing the time (Sessions 31–36, I18N-8): given, or the page's.
   const pageStyle = useContext(ClockStyleContext);
-  const clock = formatClock(now, clockStyle ?? pageStyle);
+  const clock = formatClock(now + wallAhead(), clockStyle ?? pageStyle);
   const background = state.layers.background;
   const currentSlide = slide && !slide.slide.deck ? languageView(slide.slide, languages) : null;
   const nextSlide = next?.kind === 'slide' && !next.slide.deck ? languageView(next.slide, languages) : null;

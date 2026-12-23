@@ -38,6 +38,7 @@ import {
   UPLOADS_DIR,
 } from './media-store';
 import { isInside } from '../media/contained';
+import { decodeText } from './decode';
 import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
 import {
   fileNameOf,
@@ -66,7 +67,7 @@ import { extOf, formatOf, type ScannedFile, scanPaths } from './scan';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 import type { DrawPdf, PicturesResult } from '../../shared/pictures';
 import { pictureSourceOf } from '../../shared/pictures';
-import { fileProblem, SaidError } from '../plain-errors';
+import { errorCode, fileProblem, SaidError } from '../plain-errors';
 import {
   checkDeck,
   type Converter,
@@ -277,8 +278,31 @@ const SUPPORT_FILES: Record<string, { format: ImportFormat; message: string }> =
   },
   'cclidata.txt': { format: 'text', message: 'CCLI reporting data, not lyrics: not imported.' },
   librarydata: { format: 'pp7', message: 'Library settings, not a presentation: not imported.' },
+  // A backup's folder dropped here (alpha.31).
+  'drashti.sqlite': {
+    format: 'unknown',
+    message:
+      'This is a backup of Drashti, not something to import: to bring a whole library back, choose File › Restore Library… (in Pro Mode) and its folder.',
+  },
 };
+/** What to save another kind of file as, or do with it, by its extension (alpha.31: what a stick holds). */
+const AS_PPTX =
+  'Drashti reads PowerPoint Presentations: open this one in PowerPoint and save it as a PowerPoint Presentation (.pptx) or a PDF, then import that.';
+const UNPACK = 'Unpack it first (on most computers, double-click it), then import the folder that comes out.';
+const FONT =
+  'A font goes on the computer, not in the library: install it on this computer and on each node, then quit and start Drashti again.';
+const PLAYLIST_FILE =
+  'This is a list of sounds or videos, not the files themselves: in Audio, choose + › Import, then this file.';
+const CAPTIONS_ALONE =
+  'Captions come in with their video: give both the same name in one folder, then import the video. For a video already here, choose Captions… in its menu.';
 const SUPPORT_EXTENSIONS: Record<string, string> = {
+  m3u: PLAYLIST_FILE,
+  m3u8: PLAYLIST_FILE,
+  ...Object.fromEntries(['ppsx', 'pps', 'potx', 'pot', 'pptm', 'ppsm', 'odp'].map((ext) => [ext, AS_PPTX])),
+  ...Object.fromEntries(['zip', 'rar', '7z'].map((ext) => [ext, UNPACK])),
+  ...Object.fromEntries(['ttf', 'otf', 'ttc'].map((ext) => [ext, FONT])),
+  srt: CAPTIONS_ALONE,
+  vtt: CAPTIONS_ALONE,
   pro6dvd: 'DVD clip lists are not imported.',
   // Session 26f: Word lyrics are read from .docx files only.
   doc: 'An old Word document (.doc) is not read: open it in Word and save it as a Word Document (.docx), then import that.',
@@ -576,8 +600,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   const unread = (file: ScannedFile, error: unknown): string => {
     ctx.log?.(`Import: a .${extOf(file.path)} file was not read: ${forLog(error)}`);
     if (error instanceof ZipError && error.said) return error.message;
-    const code = String((error as { code?: unknown } | null)?.code);
-    if (error instanceof SaidError || /^(?:E[A-Z]+|SQLITE_\w+)$/u.test(code))
+    if (error instanceof SaidError || /^(?:E[A-Z]+|SQLITE_\w+)$/u.test(errorCode(error) ?? ''))
       return fileProblem(error, 'read');
     return file.format === 'kirtan-bundle' ? NOT_READABLE + FROM_NEWER : NOT_READABLE;
   };
@@ -1759,6 +1782,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const bytes = await readFile(await folderReadPath(file));
     const hash = sha256(bytes);
     t = time('read', t);
+    // Words never hold a zero: a picture, or an old Word file, named as text; or a copy filled up with nothing.
+    if (decodeText(bytes).text.includes('\0')) {
+      const message =
+        'What is inside is not words: it is damaged, or another kind of file named as text. Save its words as plain text again, then import that.';
+      failed(where, 'text', fileName, message, [{ severity: 'error', code: 'not-text', message, fix: null }]);
+      return;
+    }
     const parsed = parseLyricsText(bytes, file.path);
     time('parse', t);
     await importPresentation(file, where, 'text', hash, parsed);
@@ -1968,7 +1998,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       parsed = parsePp6(bytes, file.path);
     } catch (error) {
-      failed(where, 'pp6', basename(file.path), `Not a readable .pro6 file: ${unread(file, error)}`);
+      failed(where, 'pp6', basename(file.path), `Not a .pro6 file Drashti can read. ${unread(file, error)}`);
       return;
     }
     time('parse', t);
@@ -2034,7 +2064,12 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       parsed = parsePp7(bytes, namePath, kind);
     } catch (error) {
-      failed(where, 'pp7', basename(file.path), `Not a readable ${PP7_LABEL[kind]}: ${unread(file, error)}`);
+      failed(
+        where,
+        'pp7',
+        basename(file.path),
+        `Not a ${PP7_LABEL[kind]} Drashti can read. ${unread(file, error)}`,
+      );
       return;
     }
     time('parse', t);

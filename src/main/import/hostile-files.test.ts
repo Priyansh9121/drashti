@@ -19,8 +19,9 @@ import { openDatabase } from '../db/database';
 import { ImportRepo } from '../db/imports';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 import { MediaStore } from './media-store';
+import { checkDeck } from './deck-converters';
 import { runImport } from './pipeline';
-import { makeTestDocx } from './testing/make-docx';
+import { makeOldWordDoc, makeProtectedDocx, makeTestDocx } from './testing/make-docx';
 import { makeZip } from './testing/zip-writer';
 
 /*
@@ -64,6 +65,10 @@ function world(options: { ffmpeg?: boolean } = {}) {
   const logged: string[] = [];
   return {
     stick,
+    count: (table: 'arrangements') =>
+      (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n,
+    /** Every slide's elements as they are kept. */
+    words: () => JSON.stringify(db.prepare('SELECT props FROM elements').all()),
     /** The lines for Drashti's log. */
     logged,
     put(name: string, bytes: string | Buffer): string {
@@ -141,6 +146,17 @@ describe('a stick pulled out, or files gone while they are read', () => {
     expect(items[0]?.outcome).toBe('failed');
     expectPlain(items);
   });
+
+  it.each(['pptx', 'ppt', 'key'] as const)(
+    'a .%s gone as its slides are read is not called damaged',
+    async (kind) => {
+      const check = await checkDeck(kind, join(dir, `gone.${kind}`));
+      expect(check).toEqual({
+        ok: false,
+        message: 'It is no longer there (was a drive taken out?): check the drive, then try again.',
+      });
+    },
+  );
 
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
     'a folder or a file Drashti may not open is said, never passed over in silence',
@@ -307,6 +323,139 @@ describe('bundles made badly, or to do harm', () => {
     );
     expect(run.status).toBe('cancelled');
     expect(items).toEqual([]);
+  });
+});
+
+describe('a file under another kind’s name', () => {
+  it('a picture named as a song is refused, never made into slides of signs', async () => {
+    const w = world();
+    const { items } = await w.bring([
+      w.put('picture.txt', PNG),
+      w.put('filled.txt', Buffer.concat([Buffer.from(SONG), Buffer.alloc(5000)])),
+      // Words as Windows’ Notepad saves them as “Unicode”: whole words, though every other byte is nothing.
+      w.put('notepad.txt', Buffer.from(`\uFEFF${SONG}`, 'utf16le')),
+      w.put('no mark.txt', Buffer.from(SONG, 'utf16le')),
+      // Some old programs end a text file with a zero or a few: the song without them.
+      w.put('ended.txt', `${SONG}\0`),
+      w.put('ended by four.txt', `${SONG}\0\0\0\0`),
+      w.put('ended wide.txt', Buffer.from(`\uFEFF${SONG}\0`, 'utf16le')),
+      w.put('ended by five.txt', `${SONG}\0\0\0\0\0`),
+    ]);
+    expect(Object.fromEntries(items.map((i) => [i.name, i.outcome]))).toMatchObject({
+      'picture.txt': 'failed',
+      'filled.txt': 'failed',
+      notepad: 'imported',
+      'no mark': 'imported',
+      ended: 'imported',
+      'ended by four': 'imported',
+      'ended wide': 'imported',
+      'ended by five.txt': 'failed',
+    });
+    expect(w.words()).toContain('Placeholder line');
+    expect(w.words()).not.toContain('u0000');
+    expectPlain(items);
+  });
+
+  it.each([
+    ['broken', '<p:presentation x=1>'],
+    ['nested 20,000 deep', `${'<a>'.repeat(20_000)}${'</a>'.repeat(20_000)}`],
+  ])('a deck with a part %s says so without the reader’s own words', async (_how, data) => {
+    const w = world();
+    const slides = ['ppt/presentation.xml', 'ppt/_rels/presentation.xml.rels', 'ppt/slides/slide1.xml'];
+    const { items } = await w.bring([
+      w.put('talk.pptx', makeZip(slides.map((name) => ({ name, data, deflate: true })))),
+      w.put('song.docx', makeZip([{ name: 'word/document.xml', data, deflate: true }])),
+      w.put('song.pro6', data),
+    ]);
+    expect(items).toHaveLength(3);
+    expect(items.filter((i) => i.outcome === 'imported')).toEqual([]);
+    expectPlain(items);
+  });
+
+  it('a whole book of verses says what was left out once, and calls no verse without text that had some', async () => {
+    const w = world();
+    const verses = (n: number, words: string) =>
+      Array.from({ length: n }, (_, i) => `[Verse ${String(i % 2500)}]\n${words}\n`).join('\n');
+    const { items } = await w.bring([
+      w.put('book.txt', verses(3000, 'Placeholder line')),
+      w.put('headings.txt', `${verses(2500, '')}\n[Chorus]\nPlaceholder line\n`),
+    ]);
+    expect(items[0]?.issues.map((i) => i.message)).toEqual([
+      'Only the first 2,000 slides were imported; 1000 more were left out.',
+    ]);
+    const headings = items[1]?.issues.map((i) => i.message) ?? [];
+    expect(headings).toHaveLength(21);
+    expect(headings.at(-1)).toBe('2,480 more groups have no text, so they were left out.');
+    // Verses 0 to 499 come twice past the limit: that is no repeat of the ones that came in.
+    expect(w.count('arrangements')).toBe(0);
+  });
+
+  it('an empty text file, and a picture that is none, say what to do next', async () => {
+    const w = world({ ffmpeg: true });
+    const { items } = await w.bring([w.put('empty.txt', ''), w.put('words.png', 'placeholder words')]);
+    expect(said(items)).toEqual([
+      'failed: The file has no text to make slides from. If its words should be there, copy it again, then import it again.',
+      'failed: words.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.',
+    ]);
+  });
+
+  it('a deck locked with a password, or an old one with a new name, is not called damaged', async () => {
+    const w = world();
+    // Office saves every locked document the same way: only what is inside it differs.
+    const { items } = await w.bring([
+      w.put('locked.pptx', makeProtectedDocx()),
+      w.put('old.pptx', makeOldWordDoc()),
+    ]);
+    expect(said(items)).toEqual([
+      'failed: This PowerPoint file is protected with a password. Open it in PowerPoint, take the password off (File › Info › Protect Presentation), save it, and import it again.',
+      'failed: This is an old PowerPoint file with a .pptx name. Open it in PowerPoint and save it as a PowerPoint Presentation (.pptx), then import that.',
+    ]);
+  });
+
+  it('a Keynote deck locked with a password says so', async () => {
+    const w = world();
+    // Keynote keeps the zip and scrambles what is in it, with these two beside: a check of the password, and its hint.
+    const { items } = await w.bring([
+      w.put(
+        'locked.key',
+        makeZip([
+          { name: '.iwpv2', data: Buffer.alloc(100, 7) },
+          { name: '.iwph', data: 'Placeholder hint' },
+          { name: 'Index/Document.iwa', data: Buffer.alloc(400, 9) },
+        ]),
+      ),
+    ]);
+    expect(said(items)).toEqual([
+      'failed: This Keynote file is protected with a password. Open it in Keynote, take the password off (File › Change Password), save it, and import it again.',
+    ]);
+  });
+
+  it('a list of sounds, and captions alone, say how they come in', async () => {
+    const w = world();
+    const { items } = await w.bring(
+      ['list.m3u', 'list.m3u8', 'words.srt', 'words.vtt'].map((name) => w.put(name, 'Placeholder')),
+    );
+    const how = Object.fromEntries(items.map((i) => [i.name, i.message]));
+    expect(how['list.m3u']).toContain('in Audio, choose + › Import');
+    expect(how['list.m3u8']).toBe(how['list.m3u']);
+    expect(how['words.srt']).toContain('give both the same name');
+    expect(how['words.vtt']).toBe(how['words.srt']);
+  });
+
+  it.each([
+    ['show.ppsx', 'save it as a PowerPoint Presentation (.pptx)'],
+    ['old show.pps', 'save it as a PowerPoint Presentation (.pptx)'],
+    ['template.potx', 'save it as a PowerPoint Presentation (.pptx)'],
+    ['macros.pptm', 'save it as a PowerPoint Presentation (.pptx)'],
+    ['songs.zip', 'Unpack it first'],
+    ['songs.rar', 'Unpack it first'],
+    ['Gujarati.ttf', 'install it on this computer'],
+    ['drashti.sqlite', 'File › Restore Library…'],
+  ])('%s, which Drashti does not read, says what to do with it', async (name, how) => {
+    const w = world();
+    const { items } = await w.bring([w.put(name, '{}')]);
+    expect(items).toMatchObject([{ outcome: 'unsupported', name }]);
+    expect(items[0]?.message).toContain(how);
   });
 });
 

@@ -11,7 +11,6 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
-import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../src/shared/timer-look';
 import designs from '../e2e/a31-lower-thirds.json';
 import { beepAfterFlash, beepTimes, flashTimes, median, readFrames, readSound } from '../e2e/av-sync';
@@ -46,16 +45,18 @@ import {
   VIDEOS,
 } from './evening';
 import { type Judged, judged, type Point, warmed } from './growth';
-import { type AllocatorSummary, type SnapshotSummary, snapshot } from './heap';
+import { type AllocatorSummary, type SnapshotSummary, summarize, takeSnapshot } from './heap';
 import {
   allocators,
   forgetLoads,
   frames,
   installMeter,
+  type LongFrame,
   madeOf,
   pageHeap,
   type PageReading,
   type ProcessReading,
+  readMac,
   readPage,
   readProcesses,
   soundBehind,
@@ -98,6 +99,7 @@ interface Sample {
   phone: boolean;
   logMb: number;
   freeGb: number;
+  mac: { load: number; swapGb: number };
 }
 interface Rest {
   hour: number;
@@ -115,6 +117,8 @@ export interface Verdict {
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, Math.max(0, ms)));
 /** The longest a page's step may take before it is given up and said. */
 const HAND_MS = 15_000;
+/** A timer that is never shown nor deleted: its look is opened again and again while the others come and go. */
+const STANDING = 'Placeholder tea break';
 
 /** In a real mandir: what may never be passed, the evening's whole length and longer. */
 const LIMITS = {
@@ -245,7 +249,8 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       });
       await page.evaluate(installMeter);
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Performance.enable');
+      // By the thread's own clock: what else the computer does is not in it.
+      await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
       cdps[name] = cdp;
       if (!(await forgetLoads(page)))
         note(`Playwright's records of the loads of ${name} are counted in its memory`);
@@ -262,7 +267,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       allocators: Record<string, AllocatorSummary>;
     }[] = [];
     const recorded: { hour: number; behindMs: number; flashes: number; furthestMs: number }[] = [];
-    const longFrames: { page: string; ms: number; minute: number; who: string }[] = [];
+    const longFrames: (LongFrame & { page: string; minute: number })[] = [];
     let stood = 0;
     /** Hours of the evening so far: the rests are none of it. */
     const played = () => Math.max(0, Date.now() - began - stood) * (pace / (60 * MINUTE));
@@ -322,8 +327,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         const r = await readPage(page, cdp);
         read[name] = r;
         for (const l of r.long)
-          if (l.ms >= 100)
-            longFrames.push({ page: name, ms: l.ms, minute: (l.at - began) / MINUTE, who: l.who });
+          if (l.ms >= 100) longFrames.push({ ...l, page: name, minute: (l.at - began) / MINUTE });
       }
       const [hall, stage, stream] = await Promise.all([
         frames(s.hall),
@@ -369,13 +373,14 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         phone: status.phones >= 2,
         logMb: logSize(userData),
         freeGb: (disk.bavail * disk.bsize) / 1024 ** 3,
+        mac: await readMac(),
       };
       samples.push(sample);
       appendFileSync(file('samples.jsonl'), `${JSON.stringify(sample)}\n`);
       const mb = (name: string) => Math.round(processes.find((p) => p.name === name)?.mb ?? 0);
       const total = Math.round(processes.reduce((n, p) => n + p.mb, 0));
       console.log(
-        `x3 ${(at * 60).toFixed(1).padStart(6)} min  all ${String(total)} MB (main ${String(mb('main'))}, gpu ${String(mb('gpu'))}, operator ${String(mb('index'))}, hall ${String(mb('output 1'))}), nodes ${String(read['operator']?.nodes ?? 0)}/${String(read['hall']?.nodes ?? 0)}, hall canvases ${String(read['hall']?.canvases ?? 0)} of ${(read['hall']?.canvasMp ?? 0).toFixed(0)} MP, sound ${String(hallSound)}/${String(streamSound)} ms, hall frame ${String(hall.longest)} ms, stream ${status.live.state}, free ${sample.freeGb.toFixed(1)} GB`,
+        `x3 ${(at * 60).toFixed(1).padStart(6)} min  all ${String(total)} MB (main ${String(mb('main'))}, gpu ${String(mb('gpu'))}, operator ${String(mb('index'))}, hall ${String(mb('output 1'))}), nodes ${String(read['operator']?.nodes ?? 0)}/${String(read['hall']?.nodes ?? 0)}, hall canvases ${String(read['hall']?.canvases ?? 0)} of ${(read['hall']?.canvasMp ?? 0).toFixed(0)} MP, sound ${String(hallSound)}/${String(streamSound)} ms, hall frame ${String(hall.longest)} ms, stream ${status.live.state}, free ${sample.freeGb.toFixed(1)} GB; operator’s longest ${JSON.stringify(read['operator']?.long.map((l) => [l.ms, l.before, l.styles]) ?? [])}; the Mac: load ${String(sample.mac.load)}, swap ${String(sample.mac.swapGb)} GB`,
       );
       if (sample.freeGb < 8) throw new Error('less than 8 GB free on the disk: the run stops itself');
     };
@@ -397,13 +402,12 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       try {
         const all = await readProcesses(app);
         const pids = Object.fromEntries(all.map((p) => [p.name, p.pid]));
-        const snapshots: Record<string, SnapshotSummary> = {};
         for (const [name, page] of Object.entries(pages)) {
           const cdp = cdps[name];
+          const heap = file(`${label}-${name}.heapsnapshot`);
           // The phone's and the tablet's are pages of a browser of their own, not windows of Drashti.
-          if (page !== s.phone.page && page !== s.tablet)
-            snapshots[name] = await pageHeap(app, page, out, `${label}-${name}`, hour());
-          else if (cdp) snapshots[name] = await snapshot(cdp, out, `${label}-${name}`, hour() * 60);
+          if (page !== s.phone.page && page !== s.tablet) await pageHeap(app, page, heap);
+          else if (cdp) await takeSnapshot(cdp, heap);
         }
         const heaps = Date.now();
         const footprint: Record<string, Record<string, number>> = {};
@@ -412,7 +416,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         inside.push({
           label,
           hour: hour(),
-          snapshots,
+          snapshots: {},
           footprint,
           allocators: await allocators(app, out, label, hour(), pids),
         });
@@ -430,6 +434,21 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         stood += Date.now() - from;
       }
       note(`looked inside (${label}), ${String(Math.round((Date.now() - from) / 1000))} s`);
+    };
+
+    /**
+     * The heaps, summed up by kind once the evening is over: reading one of 200 MB holds everything here for a minute and
+     * a half on a busy computer. With A31_SOAK_KEEP=1 the files stay, to see what holds a thing.
+     */
+    const sumUp = (): void => {
+      for (const look of inside)
+        for (const name of Object.keys(pages)) {
+          const heap = file(`${look.label}-${name}.heapsnapshot`);
+          if (!existsSync(heap)) continue;
+          look.snapshots[name] = summarize(heap, `${look.label}-${name}`, look.hour * 60);
+          if (process.env['A31_SOAK_KEEP'] !== '1') rmSync(heap, { force: true });
+        }
+      writeFileSync(file('inside.json'), JSON.stringify(inside));
     };
 
     /** Twelve seconds of the flash and the beep, recorded as the stream sends them: sound against picture for the hall at home. */
@@ -484,9 +503,9 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         fault(
           `${what}: ${String((error as Error).message)
             .split('\n')
-            .slice(0, 3)
+            .slice(0, 6)
             .join(' | ')
-            .slice(0, 400)}`,
+            .slice(0, 600)}`,
         );
       }
     };
@@ -709,7 +728,18 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
           );
         } else if (Date.now() >= next) {
           const one = all[i++ % all.length];
-          if (one) await alone('hand', () => tried(`the hand: ${one.what}`, one.act));
+          if (one)
+            await alone('hand', () =>
+              tried(`the hand: ${one.what}`, async () => {
+                try {
+                  await one.act();
+                } catch (error) {
+                  // What it left open must not stand before all that comes after.
+                  await win.keyboard.press('Escape');
+                  throw error;
+                }
+              }),
+            );
           next = Date.now() + (pace === 1 ? 45_000 : 7000);
         }
       }
@@ -727,6 +757,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       await tried('the last look inside', () => lookInside('end'));
       await tried('the last measures', measure);
     }
+    sumUp();
     note(
       `over: ${String(slides)} slides, ${JSON.stringify(counts)}, the latest ${String(Math.round(late))} ms after its time`,
     );
@@ -829,6 +860,21 @@ async function setUp(
   }
   const [hall, stage] = [byRole.get('audience'), byRole.get('stage')];
   if (!hall || !stage) throw new Error('no hall or no stage screen');
+
+  await win.evaluate(
+    async ({ name, look }) => {
+      const made = await (globalThis as PageGlobals).drashti.timers.create({
+        name,
+        kind: 'countdown',
+        durationMs: 600_000,
+        targetTime: null,
+        allowsOverrun: false,
+        look,
+      });
+      if (!made.ok) throw new Error(made.message);
+    },
+    { name: STANDING, look: { ...DEFAULT_TIMER_LOOK, digits: 'flaps' as const } },
+  );
 
   const ids = await importAndGetIds(win, [...media.videos, ...media.songs, ...media.pictures, media.flash]);
   const [videos, sounds, pictures] = [
@@ -955,8 +1001,7 @@ function hands(win: Page): { what: string; act: () => Promise<unknown> }[] {
       what: 'the gallery of timers',
       act: async () => {
         await openSection(win, 'timers');
-        const row = win.getByTestId('timers').getByTestId('timer-row').first();
-        if ((await row.count()) === 0) return;
+        const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: STANDING });
         await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
         const look = win.getByTestId('timer-look');
         for (const show of ['volcano', 'lotus', 'liquid'])
@@ -993,21 +1038,35 @@ async function dust(win: Page): Promise<void> {
 
 /** Pro to Simple and back, two sides of a cube. */
 async function cube(win: Page): Promise<void> {
-  for (const mode of ['simple', 'pro'] as const) {
-    await win.locator('.console-mode-group').getByRole('button').first().dblclick();
-    await win.getByTestId('simple-mode').waitFor({ state: mode === 'simple' ? 'visible' : 'detached' });
+  const turn = async (simple: boolean, timeout?: number): Promise<void> => {
+    await win.locator('.console-mode-group').getByRole('button').first().dblclick({ timeout });
+    await win.getByTestId('simple-mode').waitFor({ state: simple ? 'visible' : 'detached', timeout });
     await sleep(1500);
+  };
+  try {
+    await turn(true);
+    await turn(false);
+  } catch (error) {
+    // It is told; but in Simple Mode nothing after it could be done.
+    await sleep(5000);
+    if (await win.getByTestId('simple-mode').isVisible()) await turn(false, 90_000);
+    throw error;
   }
 }
 
-/** A colour spreads from its card. */
+/** A colour spreads from its card: another each time, whichever this build offers. */
 async function colour(app: ElectronApplication, win: Page, n: number): Promise<void> {
   await chooseMenuItem(app, 'appearance-window');
-  const id = APPROVED_COLOURS_30[(7 * n + 3) % APPROVED_COLOURS_30.length]?.id ?? 's76';
-  await win.getByTestId('appearance-dialog').locator(`[role="radio"][data-choice="${id}"]`).first().click();
-  await sleep(1500);
-  await win.keyboard.press('Escape');
-  await win.getByTestId('appearance-dialog').waitFor({ state: 'detached' });
+  const dialog = win.getByTestId('appearance-dialog');
+  try {
+    const all = dialog.locator('[role="radio"][data-choice][aria-checked="false"]');
+    await all.first().waitFor({ state: 'visible' });
+    await all.nth((7 * n + 3) % (await all.count())).click();
+    await sleep(1500);
+  } finally {
+    await win.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+  }
 }
 
 // ---- the verdict -----------------------------------------------------------------------------------------
@@ -1017,7 +1076,7 @@ interface Seen {
   samples: Sample[];
   rests: Rest[];
   recorded: { hour: number; behindMs: number; flashes: number; furthestMs: number }[];
-  longFrames: { page: string; ms: number; minute: number; who: string }[];
+  longFrames: (LongFrame & { page: string; minute: number })[];
   faults: string[];
   inside: {
     label: string;
@@ -1175,6 +1234,19 @@ function judge(seen: Seen): Verdict {
     const mid = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? 0;
     return `| ${['first', 'middle', 'last'][part] ?? ''} third | ${String(mid(own.map((s) => s.frames['hall']?.longest ?? 0)))} | ${String(Math.max(0, ...own.map((s) => s.frames['hall']?.longest ?? 0)))} | ${String(own.reduce((n, s) => n + (s.pages['hall']?.over100 ?? 0), 0))} | ${String(own.reduce((n, s) => n + (s.pages['operator']?.over100 ?? 0), 0))} | ${String(mid(own.map((s) => Math.round(s.mainLoopP99Ms))))} |`;
   };
+  /** What a page's own thread worked in a third of the evening, of one core: in all, its scripts, styles and layout. */
+  const worked = (page: string) => {
+    const at = [0, 1, 2, 3].map((i) => samples[Math.round((i * (samples.length - 1)) / 3)]);
+    const of = (i: number) => {
+      const [was, is] = [at[i], at[i + 1]];
+      const [a, b] = [was?.pages[page], is?.pages[page]];
+      if (!was || !is || !a || !b || is.hour <= was.hour) return '';
+      const part = (k: 'taskS' | 'scriptS' | 'styleS' | 'layoutS') =>
+        ((b[k] - a[k]) / ((is.hour - was.hour) * 36)).toFixed(1);
+      return `${part('taskS')} (${part('scriptS')}, ${part('styleS')}, ${part('layoutS')})`;
+    };
+    return `| ${page} | ${of(0)} | ${of(1)} | ${of(2)} |`;
+  };
   const text = [
     `# The longest sabha: ${String(run.minutes)} minutes, ${pace === 1 ? 'in real time' : `pressed ${String(pace)} times`}`,
     '',
@@ -1211,12 +1283,21 @@ function judge(seen: Seen): Verdict {
     '|---|---:|---:|---:|---:|---:|',
     ...[0, 1, 2].map(third),
     '',
+    '## What each page’s own thread worked (% of one core: all of it; its scripts, styles, layout)',
+    '',
+    '| | first third | middle third | last third |',
+    '|---|---:|---:|---:|',
+    ...Object.keys(samples[0]?.pages ?? {}).map(worked),
+    '',
     'The longest frames of a page’s own thread:',
     '',
     ...[...longFrames]
       .sort((a, b) => b.ms - a.ms)
       .slice(0, 25)
-      .map((l) => `- ${l.page} ${String(l.ms)} ms at ${l.minute.toFixed(1)} min: ${l.who}`),
+      .map(
+        (l) =>
+          `- ${l.page} ${String(l.ms)} ms at ${l.minute.toFixed(1)} min (${String(l.before)} before it drew, ${String(l.styles)} styles, layout and paint): ${l.who}`,
+      ),
     '',
     ...insideWords(seen.inside),
   ].join('\n');

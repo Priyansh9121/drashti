@@ -7,8 +7,8 @@ import {
 } from '../../../shared/prepared-output-state';
 import type { CSSProperties, ReactNode, ComponentProps } from 'react';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { CalendarDay, CalendarLang } from '../../../shared/calendar';
-import { festivalsLine, samvatLine } from '../../../shared/calendar';
+import type { CalendarDay } from '../../../shared/calendar';
+import { samvatText } from '../../../shared/calendar';
 import type { BackgroundLayer, EngineState, MessageItem, PipLayer } from '../../../shared/engine/state';
 import { nothingUpBehindBox } from '../../../shared/engine/state';
 import type { GroupLayer, LiveGroupLook, Movement } from '../../../shared/looks';
@@ -23,7 +23,7 @@ import { useEntrance } from './entrance';
 import { NothingUp, nothingUpShows, WallpaperCover } from './NothingUp';
 import { LANG_FONT_STACK } from './fonts';
 import { OWN_DIRECTION, textLang } from './lang';
-import { SlideLayerView } from './SlideLayerView';
+import { keyOf, SlideLayerView } from './SlideLayerView';
 import { SlideLowerThird } from './LowerThird';
 import { LowerThirdView } from './LowerThirdView';
 import { BackgroundBox, ScreenPictures } from './picture-looks';
@@ -58,13 +58,6 @@ import { useHeightOf } from './height-of';
 import { AudienceTimerView } from './AudienceTimer';
 import { HallMessages } from './HallMessages';
 import { CaptionsView } from './CaptionsView';
-
-/** Today's Samvat date and tithi, with any festival; nothing when the calendars do not give today. */
-export function samvatText(calendar: CalendarDay | null, lang: CalendarLang): string {
-  if (!calendar) return '';
-  const festivals = festivalsLine(calendar, lang);
-  return festivals ? `${samvatLine(calendar, lang)} · ${festivals}` : samvatLine(calendar, lang);
-}
 
 /** A message's words, live timers and today's Samvat date. */
 function MessageText({
@@ -135,6 +128,8 @@ export function MessageBanner({
         fontSize: size,
         fontWeight: 500,
         textAlign: 'center',
+        // A long web address has no space to break at: it ran out of the picture (alpha.31).
+        overflowWrap: 'anywhere',
       }}
     >
       {messages.map((m, i) => (
@@ -363,8 +358,13 @@ const SceneBody = memo(function SceneBody({
   const wantedKey = background?.kind === 'media' || background?.kind === 'input' ? slotKey(background) : null;
   // Nothing of the background drawn yet (none before it): the screen shows what it shows with nothing up meanwhile.
   const nothingDrawnYet = wantedKey !== null && drawnKey === null;
-  // Black-out or the Wallpaper that the engine took off as a new background went up stays until that background's
-  // first frame: never the picture it hid, never black. A key and fill pair draws no cover.
+  // The slide drawn now, as its layer tells before each painting (alpha.31): one coming in waits for its pictures (X19,
+  // 3 s at most), and what the hall saw stays until then too, never black. The first one a screen draws is taken as drawn.
+  const slideKey = layers.slide !== null && shown('slide') ? keyOf(layers.slide) : null;
+  const [drawnSlide, setDrawnSlide] = useState<string | null>(slideKey);
+  // Black-out or the Wallpaper that the engine took off as a new background or a slide went up stays until that
+  // background's first frame, or until the slide is drawn: never the picture it hid, never black. A key and fill pair
+  // draws no cover.
   const coverNow: 'blackout' | 'wallpaper' | null = keyed
     ? null
     : state.blackout
@@ -375,18 +375,21 @@ const SceneBody = memo(function SceneBody({
   const [covers, setCovers] = useState<{
     was: 'blackout' | 'wallpaper' | null;
     key: string | null;
+    slide: string | null;
     held: { cover: 'blackout' | 'wallpaper'; until: string } | null;
-  }>(() => ({ was: coverNow, key: wantedKey, held: null }));
-  if (covers.was !== coverNow || covers.key !== wantedKey) {
-    let held = coverNow === null && covers.held?.until === wantedKey ? covers.held : null;
-    if (covers.was !== null && coverNow === null && wantedKey !== null && wantedKey !== covers.key)
-      held = { cover: covers.was, until: wantedKey };
-    setCovers({ was: coverNow, key: wantedKey, held });
+  }>(() => ({ was: coverNow, key: wantedKey, slide: slideKey, held: null }));
+  if (covers.was !== coverNow || covers.key !== wantedKey || covers.slide !== slideKey) {
+    const until = covers.held?.until;
+    let held =
+      coverNow === null && until !== undefined && (until === wantedKey || until === slideKey)
+        ? covers.held
+        : null;
+    if (covers.was !== null && coverNow === null) {
+      if (wantedKey !== null && wantedKey !== covers.key) held = { cover: covers.was, until: wantedKey };
+      else if (slideKey !== null && slideKey !== covers.slide) held = { cover: covers.was, until: slideKey };
+    }
+    setCovers({ was: coverNow, key: wantedKey, slide: slideKey, held });
   }
-  const heldCover =
-    covers.held !== null && covers.held.until === wantedKey && drawnKey !== wantedKey
-      ? covers.held.cover
-      : null;
   // The picture-in-picture box (Session 50, render/pip.ts): where this group's role shows it (else drawn as if
   // there were none), a video input only on this computer's own pages, and the slides in it only
   // while a slide is up and the group shows the slides.
@@ -400,11 +403,21 @@ const SceneBody = memo(function SceneBody({
   // A swap held for its new pictures on this screen (pip10): the box and the main picture's dissolve wait together.
   const [run, refreshRun, holder] = usePipRun(layers.pip, state.pipOff, look.movement, canvas);
   const up = boxHere(layers.pip) ? layers.pip : null;
+  // With a box up the slide may be in it, or its place taken by it: as before.
+  const slideComing = slideKey !== null && up === null && drawnSlide !== slideKey;
+  const heldUntil = covers.held?.until;
+  const heldCover =
+    covers.held !== null &&
+    ((heldUntil === wantedKey && drawnKey !== wantedKey) || (heldUntil === slideKey && slideComing))
+      ? covers.held.cover
+      : null;
   // One player for a video in the box, moved between the box and the main picture (pip10, A wave: PipPlayerView);
   // none where there is no page to move it on (a drawing to markup: the tests'), drawn there as before.
   const [player] = useState(() => (typeof document === 'undefined' ? null : pipPlayer()));
-  // Nothing on the main picture: no background drawn (none, or its first frame not come) and no slide.
-  const mainEmpty = (background === null || nothingDrawnYet) && (layers.slide === null || !shown('slide'));
+  // Nothing on the main picture: no background drawn (none, or its first frame not come) and no slide (none, or its
+  // pictures not come with no slide before it).
+  const mainEmpty =
+    (background === null || nothingDrawnYet) && (slideKey === null || (slideComing && drawnSlide === null));
   // Nothing up on these screens (the box counts), as the scene says it (data-nothing-up): what shows then (Session 55,
   // render/NothingUp.tsx: Part 6's chosen wallpaper; black with none chosen).
   // Q60-51 (the owner's "never black", x52's A11): with the box up over a background whose first frame has not come,
@@ -428,14 +441,27 @@ const SceneBody = memo(function SceneBody({
     was: BackgroundLayer | null;
     wasNow: string | null;
     keep: BackgroundLayer | null;
+    /** The slide that came in the change that took the background off: what it drew stays until that one is drawn. */
+    until: string | null;
     n: number;
     done: boolean;
-  }>(() => ({ was: background, wasNow: backgroundNow, keep: null, n: 0, done: true }));
+  }>(() => ({ was: background, wasNow: backgroundNow, keep: null, until: null, n: 0, done: true }));
   if (back.wasNow !== backgroundNow) {
     const keep = background === null && back.was !== null && drawnKey !== null ? back.was : null;
-    setBack({ was: background, wasNow: backgroundNow, keep, n: back.n + 1, done: keep === null });
+    setBack({
+      was: background,
+      wasNow: backgroundNow,
+      keep,
+      until: slideComing ? slideKey : null,
+      n: back.n + 1,
+      done: keep === null,
+    });
   }
-  const holding = !back.done && back.keep !== null && nothingUpNow === 'wallpaper';
+  const holding =
+    back.keep !== null &&
+    (slideComing && back.until === slideKey
+      ? drawnSlide === null
+      : !back.done && nothingUpNow === 'wallpaper');
   const endHold = useCallback((n: number) => {
     setBack((b) => (b.n === n && !b.done ? { ...b, done: true } : b));
   }, []);
@@ -645,6 +671,7 @@ const SceneBody = memo(function SceneBody({
                         timers={state.timers}
                         // The stream's page and the hall's screens draw a slide only once its pictures can be drawn (X19).
                         picturesFirst={picturesFirst}
+                        onDrawn={setDrawnSlide}
                       />
                       {lowerThirds && shown('slide') && (
                         <SlideLowerThird

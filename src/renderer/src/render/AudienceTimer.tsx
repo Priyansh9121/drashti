@@ -25,6 +25,7 @@ import { ClockStyleContext } from './clock-style';
 import { DotTime, Settling } from './DotTime';
 import { EASE, seg } from './easing';
 import { fontFamilyFor } from './fonts';
+import { OWN_DIRECTION } from './lang';
 import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
@@ -79,6 +80,7 @@ const TimerShowStage = lazy(() =>
 );
 
 interface AheadProps {
+  show: EngineState;
   timers: readonly TimerState[];
   canvas: Size;
   up: boolean;
@@ -256,6 +258,9 @@ function TimeBlock({
       <div
         data-testid={leaving ? undefined : 'audience-timer-label'}
         style={{
+          ...OWN_DIRECTION,
+          // One long word (a web address) ran off the screen, and pushed the time out of the middle.
+          overflowWrap: 'anywhere',
           color: look.labelColor,
           fontSize: size * 0.3,
           fontWeight: 500,
@@ -513,7 +518,7 @@ const fadingOut = (way: string, over: string): string => {
 const CALM_MASK = `${fadingOut('90deg', SIDE)}, ${fadingOut('180deg', EDGE)}`;
 function Calm({ color, children }: { color: string; children: string }) {
   return (
-    <span style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
+    <span style={{ ...OWN_DIRECTION, position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
       <span
         data-calm=""
         style={{
@@ -530,6 +535,9 @@ function Calm({ color, children }: { color: string; children: string }) {
     </span>
   );
 }
+
+/** How much smaller many words over an animation are: a message of 120 letters ran over the picture's top and bottom. */
+const smaller = (words: string, most: number): number => Math.min(1, Math.sqrt(most / words.length));
 
 /** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
 function ShowBlock({
@@ -590,7 +598,8 @@ function ShowBlock({
             insetInline: '4%',
             top: '6%',
             color: look.labelColor,
-            fontSize: Math.round(height * 0.075),
+            overflowWrap: 'anywhere',
+            fontSize: Math.round(height * 0.075 * smaller(label, 40)),
             fontWeight: 600,
             lineHeight: 1.2,
             textAlign: 'center',
@@ -610,7 +619,7 @@ function ShowBlock({
             style={{
               maxWidth: '84%',
               color: look.color,
-              fontSize: Math.round(height * 0.13),
+              fontSize: Math.round(height * 0.13 * smaller(message.text, 60)),
               fontWeight: 800,
               lineHeight: 1.15,
               textAlign: 'center',
@@ -860,6 +869,7 @@ function TimerUp({
       <div
         data-testid="audience-timer-message"
         style={{
+          ...OWN_DIRECTION,
           color: look.color,
           fontFamily: fontFamilyFor(look.font, null),
           fontSize: Math.round(size * (full ? 0.45 : 0.5)),
@@ -972,7 +982,7 @@ export function AudienceTimerView({
   return (
     <>
       {/* A small picture of one look (no show behind it) has none to wait for. */}
-      {state && <ShowsAhead timers={timers} canvas={canvas} up={up} />}
+      {state && <ShowsAhead show={state} timers={timers} canvas={canvas} up={up} />}
       {shown && timer && (
         <TimerUp
           key={`${shown.timerId}@${String(shown.shownAt)}`}

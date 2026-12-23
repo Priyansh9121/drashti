@@ -4,7 +4,7 @@ import { DEVICE_KIND_LABEL, DEVICE_NAME_MAX } from '../../../shared/network';
 import type { DeviceKind } from '../../../shared/network';
 import type { PhoneRelayConfig, PhoneRelayOffer, PhoneRelayStatus } from '../../../shared/phone-relay';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { useNow } from '../render/useNow';
+import { useTimeOfDay } from '../render/useNow';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
@@ -66,7 +66,7 @@ function RelayProControls({
   const [name, setName] = useState('');
   const [confirmForget, setConfirmForget] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const now = useNow(1000);
+  const now = useTimeOfDay(1000);
   const canPair = status.on && status.state === 'connected' && status.canEnable;
   const currentOffer =
     canPair && offer && Number.isFinite(offer.expiresAt) && offer.expiresAt > now ? offer : null;

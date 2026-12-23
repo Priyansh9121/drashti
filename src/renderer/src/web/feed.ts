@@ -5,16 +5,19 @@ import { ENGINE_STATE_VERSION } from '../../../shared/engine/state';
 import {
   BYE_TEXT,
   type ByeReason,
+  CLOCK_DOUBT_MS,
+  CLOCK_EVERY_MS,
   clockOffset,
   type DeviceKind,
   FEED_PATH,
   type FromDevice,
   type NetworkChange,
   PHONE_LOWER_THIRD_MOTIONS,
+  SILENT_MS,
   type ToDevice,
 } from '../../../shared/network';
 import { connectEngineSource } from '../engine/engine-store';
-import { setClockOffset } from '../render/clock';
+import { engineNow, setClockOffset } from '../render/clock';
 import { current, forgetPairing, paired } from './device';
 import { shouldReload } from './new-version';
 import { heardLetIn, heardStopped } from './stopped-store';
@@ -48,14 +51,11 @@ export const useFeed = create<FeedView>(() => ({
 }));
 
 const WAITS_MS = [1000, 2000, 4000, 8000];
-const CLOCK_EVERY_MS = 5000;
 /*
- * A connection can die without a word (alpha.31): a Wi-Fi that broke, a phone that slept. The browser would call it open
- * for minutes, the page "Connected" over an old slide. So Drashti, which answers each clock message at once, is to be
- * heard: within this of opening, of its last word, and of the page being shown again.
+ * A connection can die without a word (SILENT_MS), and the browser would call it open for minutes, the page "Connected"
+ * over an old slide. So Drashti is to be heard also within this of opening, and of the page being shown again.
  */
 const WELCOME_WITHIN_MS = 15_000;
-const SILENT_MS = 12_000;
 const SHOWN_AGAIN_MS = 4000;
 
 const changeListeners = new Set<(what: NetworkChange, ids?: readonly string[]) => void>();
@@ -103,6 +103,8 @@ let clock: ReturnType<typeof setInterval> | null = null;
 let silence: ReturnType<typeof setTimeout> | null = null;
 let bye: ByeReason | null = null;
 let samples: { t0: number; t1: number; server: number }[] = [];
+/** The clock asked again out of turn, not answered yet. */
+let asked = false;
 
 function send(message: FromDevice): void {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -168,6 +170,7 @@ function reloadForNewVersion(version: unknown): void {
 
 function startClock(): void {
   samples = [];
+  asked = false;
   for (let i = 0; i < 5; i++) setTimeout(ping, i * 150);
   if (clock) clearInterval(clock);
   clock = setInterval(ping, CLOCK_EVERY_MS);
@@ -185,10 +188,20 @@ function receive(message: ToDevice): void {
     case 'engine':
       // One this page cannot read means Drashti was updated: its copy would stay the old picture for good.
       if (message.message.version !== ENGINE_STATE_VERSION) reloadForNewVersion(message.message.version);
+      // This device's clock was set to another time: asked now, not in half a minute (CLOCK_DOUBT_MS). Drashti's own
+      // moves nothing here: the show's time goes on (shared/engine/moments.ts, PageTime).
+      if (
+        !asked &&
+        Math.abs(message.message.sentAt - (message.message.clockSet ?? 0) - engineNow()) >= CLOCK_DOUBT_MS
+      ) {
+        asked = true;
+        ping();
+      }
       engine?.(message.message);
       return;
     case 'clock': {
-      samples.push({ t0: message.t0, t1: Date.now(), server: message.server });
+      asked = false;
+      samples.push({ t0: message.t0, t1: Date.now(), server: message.server - (message.clockSet ?? 0) });
       if (samples.length > 8) samples.shift();
       const offset = clockOffset(samples);
       if (offset !== null) setClockOffset(offset);

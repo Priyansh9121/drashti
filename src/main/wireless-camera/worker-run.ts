@@ -10,6 +10,24 @@ import type {
 type CameraListener = Pick<CameraSecureServer, 'start' | 'stop'>;
 type CameraListenerFactory = (options: CameraSecureServerOptions, hub: CameraSignalingHub) => CameraListener;
 
+/** So many are told: a phone that makes one error after another fills no log. */
+const TROUBLES_TOLD = 20;
+
+/**
+ * One phone's bad message never ends the other cameras: their pairings are kept in this process alone, so an error nobody
+ * handled is told (its kind only) and the process goes on, as Main does.
+ */
+export function outlive(
+  on: Pick<NodeJS.EventEmitter, 'on'>,
+  post: (message: FromCameraWorker) => void,
+): void {
+  let told = 0;
+  on.on('uncaughtException', (error: unknown) => {
+    if (told++ < TROUBLES_TOLD)
+      post({ type: 'trouble', error: error instanceof Error ? error.name : typeof error });
+  });
+}
+
 /** The utility entry and lifecycle tests use this same production runtime and server factory. */
 export function runCameraWorker(
   post: (message: FromCameraWorker) => void,
