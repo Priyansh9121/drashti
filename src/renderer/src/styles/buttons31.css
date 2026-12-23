@@ -511,7 +511,8 @@
       & [data-console-mode-action] {
         border-radius: 999px;
         background: transparent !important;
-        color: #f1f1f4 !important;
+        /* Quieter than the word that is chosen, and still 7:1 in the groove. */
+        color: #b9b9c2 !important;
         @media (hover: hover) and (pointer: fine) {
           &:hover {
             color: #ffffff !important;
@@ -529,27 +530,50 @@
       }
       & [data-console-choice-pill] {
         border-radius: 999px;
-        background: var(--console-knob) !important;
+        /* The colour's metal under glass: the light stands above the word and gathers below it, never on it. */
+        background:
+          radial-gradient(ellipse 40% 4px at 50% 5px, #ffffff 25%, rgb(255 255 255 / 0%) 100%),
+          radial-gradient(ellipse 46% 5px at 50% 100%, rgb(255 255 255 / 80%), rgb(255 255 255 / 0%) 100%),
+          var(--console-knob) !important;
         box-shadow:
-          inset 0 1px 0 rgb(255 255 255 / 65%),
-          inset 0 -4px 5px -3px rgb(0 0 0 / 40%),
+          inset 0 -1px 0 var(--g31-metal),
+          inset 0 0 0 1px var(--g31-bright),
+          inset 0 0 0 2px rgb(0 0 0 / 26%),
+          inset 0 0 5px 2px rgb(0 0 0 / 26%),
           0 0 0 1px rgb(0 0 0 / 60%),
           0 2px 0 var(--console-knob-foot),
           0 5px 6px 1px rgb(0 0 0 / 65%) !important;
       }
     }
 
-    /* 10. Toggles and the two sound levels: a ball of steel in a groove. */
+    /* 10. Toggles and levels. */
     & [data-toggle-track] {
       box-shadow:
         inset 0 2px 4px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%)),
         0 1px 0 var(--k3-lip);
+      /* A bead of glass, the switch's own colour through it: empty while it is off; on, more light in it, and its
+         whole ring lit. */
       & > span {
-        background: var(--k3-ball);
+        --g31-in: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 48%));
+        --g31-out: light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 26%));
+        background:
+          var(--g31-point), var(--g31-gather), var(--g31-thick),
+          linear-gradient(180deg, var(--g31-in), var(--g31-out));
         box-shadow:
-          0 0 0 1px rgb(0 0 0 / 50%),
+          inset 0 1px 0 var(--g31-bright),
+          inset 0 0 0 1px var(--g31-metal),
+          0 0 0 1px var(--g31-line),
           0 2px 4px rgb(0 0 0 / 50%) !important;
       }
+    }
+    & [aria-checked='true'] > [data-toggle-track] > span {
+      --g31-in: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 60%));
+      --g31-out: light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 38%));
+      box-shadow:
+        inset 0 -1px 0 var(--g31-metal),
+        inset 0 0 0 1px var(--g31-bright),
+        0 0 0 1px var(--g31-line),
+        0 2px 4px rgb(0 0 0 / 50%) !important;
     }
     & .live-level::-webkit-slider-runnable-track {
       box-shadow:
@@ -664,7 +688,7 @@
       }
       @starting-style {
         & .console-mode-current {
-          color: #f1f1f4;
+          color: #b9b9c2;
         }
         & [data-console-mode-action] {
           color: var(--console-knob-words) !important;
