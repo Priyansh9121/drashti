@@ -48,7 +48,7 @@ test('a name of 90 letters ends in "…" in the smallest window and with the tex
     await expect(words).toContainText(LONG.slice(0, 80));
     // The whole name is its tip.
     await expect(line).toHaveAttribute('title', new RegExp(`^${LONG.slice(0, 80)}`, 'u'));
-    /** The words' own box: what they need, what they have, and how far it stands out of the line that cuts them. */
+    /** The words' own box: what they need, what they have, and whether it stands out of the line that cuts them. */
     const read = () =>
       words.evaluate((el) => {
         const row = el.parentElement?.getBoundingClientRect();
@@ -56,10 +56,10 @@ test('a name of 90 letters ends in "…" in the smallest window and with the tex
         return {
           short: el.scrollWidth - el.clientWidth > 40,
           ends: getComputedStyle(el).textOverflow,
-          past: Math.round(own.right - (row?.right ?? 0)),
+          past: own.right > (row?.right ?? 0) + 0.5,
         };
       });
-    const shortened = { short: true, ends: 'ellipsis', past: 0 };
+    const shortened = { short: true, ends: 'ellipsis', past: false };
     await expect.poll(read, 'at 1024 px').toEqual(shortened);
     // And it is drawn: with the rule taken off the words, the line's own end is another picture.
     const drawn = () => line.screenshot({ animations: 'disabled' });
@@ -178,16 +178,24 @@ const targets = (page: Page, buttons: string) =>
         size: [Math.round(box.right - box.x), Math.round(box.bottom - box.y)] as const,
       };
     });
-    const over = read.flatMap((a, i) =>
-      read
+    type Box = (typeof read)[number]['box'];
+    const crossed = (a: Box, b: Box) =>
+      Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0.1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0.1;
+    // Neither another's target, nor a key beside it in its card, its group or the header, as it is drawn.
+    const over = read.flatMap((a, i) => [
+      ...read
         .slice(i + 1)
-        .filter(
-          (b) =>
-            Math.min(a.box.right, b.box.right) - Math.max(a.box.x, b.box.x) > 0.1 &&
-            Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.y, b.box.y) > 0.1,
-        )
+        .filter((b) => crossed(a.box, b.box))
         .map((b) => `${a.name} over ${b.name}`),
-    );
+      ...[
+        ...(all[i]
+          ?.closest('[data-notice-card], [data-targets31], [data-header]')
+          ?.querySelectorAll('button') ?? []),
+      ]
+        .filter((b) => b !== all[i] && b.checkVisibility() && crossed(a.box, b.getBoundingClientRect()))
+        .map((b) => `${a.name} over the key ${b.getAttribute('aria-label') ?? b.textContent}`),
+    ]);
     const missed = all.flatMap((b, i) => {
       b.scrollIntoView({ block: 'nearest' });
       const { x, y, right, bottom } = boxOf(b);
@@ -319,9 +327,14 @@ test('the small buttons of the cards, the header and the studio take a press all
     await showCards(app, win);
     for (const id of ['link-stop', 'update-status', 'backup-warning', 'operator-notice'])
       await expect(win.getByTestId(id)).toBeVisible();
-    const small = '[data-notice-card] button, [data-testid="drashti-home"], .arrangement-header-calendar';
+    const small = [
+      '[data-notice-card] button',
+      '[data-testid="drashti-home"]',
+      '.arrangement-header-calendar',
+      '[data-testid="screens-summary"]',
+    ].join(', ');
     await sound(win, small);
-    expect((await targets(win, small)).found).toBeGreaterThanOrEqual(6);
+    expect((await targets(win, small)).found).toBeGreaterThanOrEqual(7);
     // A button that lifts to the pointer, as Saral's do, keeps its target as it goes.
     const lifted = await win.evaluate(() =>
       (globalThis as PageGlobals).drashti.appearance.setLayout('saral'),

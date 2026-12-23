@@ -158,6 +158,10 @@ describe('small targets grown to their half of the gap (ui/hit-areas30.css)', ()
   it('holds them in their own card or group, so what scrolls cuts them with it', () => {
     expect(sheet).toMatch(/:is\(\[data-notice-card\], \[data-targets31\]\) \{ contain: layout; \}/u);
   });
+  it('leaves the Screens key its own edge, 2 px beside the count of screens', () => {
+    expect(css('operator/header-arrangement.css')).toMatch(/\[data-top-group\] \{[^}]*gap: 2px;/u);
+    expect(sheet).toMatch(/\[data-testid='screens-summary'\] \{ --compact-right-cap30: 2px; \}/u);
+  });
   it('lets them take a press only where their button does: a notice behind another takes none', () => {
     expect(sheet).not.toContain('pointer-events');
   });
