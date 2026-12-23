@@ -133,6 +133,9 @@ const cloneUnavailable = (error: unknown): boolean =>
 /** In the media folder: the part-files of conversions going on (src/main/convert), not library content. */
 export const CONVERTING_DIR = '.converting';
 
+/** In the media folder: how the folder begins that a file is copied in before it has its own name, not library content. */
+export const IMPORTING = '.importing-';
+
 /** In the media folder: files phones are sending (Session 54, network/uploads.ts), not library content. */
 export const UPLOADS_DIR = '.phone-uploads';
 
@@ -420,7 +423,7 @@ export class MediaStore {
     try {
       signal?.throwIfAborted();
       // An exclusively created private directory makes cleanup belong to this call, even if opening a file fails.
-      temporary = await mkdtemp(join(this.dir, '.importing-'));
+      temporary = await mkdtemp(join(this.dir, IMPORTING));
       const partial = join(temporary, 'media');
       let cloned = true;
       try {
@@ -585,7 +588,7 @@ export class MediaStore {
       try {
         signal?.throwIfAborted();
         await mkdir(join(this.dir, hashed.sha256.slice(0, 2)), { recursive: true });
-        temporary = await mkdtemp(join(this.dir, '.importing-'));
+        temporary = await mkdtemp(join(this.dir, IMPORTING));
         const partial = join(temporary, 'media');
         let copied: { sha256: string; bytes: number };
         try {
