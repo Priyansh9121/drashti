@@ -110,8 +110,7 @@ export class TimerRepo {
   }
 
   /** Made with its look in one transaction (pairsafe27 SHOULD-2): a look refused makes no timer. */
-  create(fields: TimerFields): string {
-    const id = randomUUID();
+  create(fields: TimerFields, id: string = randomUUID()): string {
     this.db.transaction(() => {
       this.db
         .prepare(
@@ -156,6 +155,11 @@ export class TimerRepo {
       if (changed && fields.look) this.keepLook(id, stays ? withDigits(fields.look, stays) : fields.look);
       return changed;
     })();
+  }
+
+  /** A removed timer back as it was, by its id (alpha.31, Undo): rows, messages and stage layouts name it by that. */
+  put({ id, ...fields }: TimerDefinition): void {
+    if (!this.update(id, fields)) this.create(fields, id);
   }
 
   /** Removed with its look in one transaction (pairsafe27 SHOULD-2): its look's write refused, it stays. */
