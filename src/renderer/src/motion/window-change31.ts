@@ -120,11 +120,17 @@ export const turnWindow31 = (to: 'pro' | 'simple', change: () => Promise<boolean
     lay31('turn', ['cube', 'side-goes', 'side-comes'], ([cube, goes, comes]) => {
       if (!cube || !goes || !comes) return [];
       cube.dataset['way'] = to;
+      // On a pale window the shade is thin and gone before the turn is: what comes is a side turning into the light.
+      const pale = getComputedStyle(document.documentElement).colorScheme === 'light';
+      if (pale) cube.dataset['pale'] = '';
       const timing = { duration: TURN_MS31, easing: TURN, fill: 'both' } as const;
       return [
         cube.animate({ transform: [cube31(-10 * way), cube31(-90 * way)] }, timing),
         goes.animate({ opacity: [1, 1, 0] }, { ...timing, easing: CONSOLE_LINEAR30 }),
-        comes.animate({ opacity: [1, 0.85, 0] }, { ...timing, easing: CONSOLE_LINEAR30 }),
+        comes.animate(
+          pale ? { opacity: [1, 0.85, 0, 0], offset: [0, 0.35, 0.7, 1] } : { opacity: [1, 0.85, 0] },
+          { ...timing, easing: CONSOLE_LINEAR30 },
+        ),
       ];
     });
   });
