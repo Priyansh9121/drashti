@@ -10,6 +10,7 @@ import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import type { OutputGlobals, PageGlobals } from './helpers';
 import {
   holdStill,
+  letTimePass,
   importAndGetIds,
   launchApp,
   operatorPage,
@@ -230,7 +231,7 @@ async function sabha(env: Record<string, string> = {}, display = 0): Promise<Sho
   return { app, win, hall, port, phone, tablet, stage, playlistId: made.playlistId, model };
 }
 
-/** The first row put up by one click on its first slide, as a volunteer starts. */
+/** The first row's name clicked with nothing up, and Next: it starts from its first slide, as the manual says. */
 async function begin({ win, model }: Show): Promise<void> {
   const row = model.rows[0];
   if (row?.item?.kind !== 'presentation') throw new Error('no first row');
@@ -239,6 +240,7 @@ async function begin({ win, model }: Show): Promise<void> {
     .locator(`[data-item-row="${row.id}"]`)
     .getByTestId('playlist-item')
     .click();
+  await win.getByTestId('show-next').click();
   model.pressRow(row);
   await expect
     .poll(() => win.evaluate(() => (globalThis as CrowdGlobals).crowd.look()), { timeout: 20_000 })
@@ -262,8 +264,10 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
     const upTo = (n: number) => Math.floor(chance() * n);
     const places = await win.evaluate(() =>
       Object.fromEntries(
-        ['show-next', 'show-back', 'show-oops', 'blackout-button', 'clear-all-button'].map((id) => {
-          const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+        ['show-next', 'show-back', 'show-oops', 'blackout-button', 'clear-all'].map((id) => {
+          const r = document
+            .querySelector(id === 'clear-all' ? '[data-clear-identity="all"]' : `[data-testid="${id}"]`)
+            ?.getBoundingClientRect();
           return [id, r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null];
         }),
       ),
@@ -309,7 +313,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
         { who: 'mouse', what: 'back', does: click('show-back') },
         { who: 'mouse', what: 'oops', does: click('show-oops') },
         { who: 'mouse', what: 'black', does: click('blackout-button') },
-        { who: 'mouse', what: 'clear', does: click('clear-all-button') },
+        { who: 'mouse', what: 'clear', does: click('clear-all') },
       ];
       const keys: Press[] = [
         {
@@ -372,7 +376,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       refused += burstOf.filter((p, i) => byPhone(p) && !moved(i)).length;
 
       /** What these presses do in one order; null where that order cannot be the one that happened. */
-      const end = (order: number[]): { model: Model; looks: Look[] } | null => {
+      const end = (order: number[], swapped: boolean): { model: Model; looks: Look[] } | null => {
         const m = copy(model);
         const looks = [lookOf(m)];
         let slides = 0;
@@ -386,8 +390,11 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
             if (to) m.change(to, 'put');
           } else if (p.what === 'oops') m.takeBack();
           else if (p.what === 'black') m.coverPressed('blackout');
-          else if (p.what === 'clear') m.clearAll();
-          else if (byPhone(p)) {
+          else if (p.what === 'clear') {
+            // Straight after another's Clear all, Put it back is in its place, once the window has drawn it.
+            if (swapped && p.who === 'mouse' && m.cleared) m.putBack();
+            else m.clearAll();
+          } else if (byPhone(p)) {
             const onDeck = m.at.pres === [...m.pres.keys()][0] && m.up.slide !== null;
             if (moved(i)) {
               // Its Next is for the slide it saw: never on top of another's (the phones' own rule).
@@ -408,7 +415,9 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
         }
         return { model: m, looks };
       };
-      const ends = orders(burstOf.map((_, i) => i)).flatMap((order) => end(order) ?? []);
+      const ends = orders(burstOf.map((_, i) => i)).flatMap((order) =>
+        [false, true].flatMap((swapped) => end(order, swapped) ?? []),
+      );
       const heard = () =>
         win.evaluate(() => {
           const { crowd } = globalThis as CrowdGlobals;
@@ -714,8 +723,19 @@ test('Next during a video’s first frame, a long import, a mode switch, a dialo
       await expect.poll(async () => (await look(win)).row, { message: 'Back to the video' }).toBe(videoRow);
     }
 
-    // The window resized all the while.
+    // A clicker's button or an arrow key held down, its repeats coming about 30 times a second: one press.
     let { ids } = await wordsUp(show, 0);
+    for (const [i, key] of ['PageDown', 'ArrowRight', 'ArrowDown', 'Space', 'PageDown'].entries()) {
+      for (let n = 0; n < 12; n++) {
+        await win.keyboard.down(key);
+        await letTimePass(win, 35, 'a held key repeats about 30 times a second');
+      }
+      await win.keyboard.up(key);
+      await slideIs(win, hall, ids[i + 1] ?? '', `${key} held down is one Next`);
+    }
+
+    // The window resized all the while.
+    ({ ids } = await wordsUp(show, 0));
     const sizes = [
       [1024, 645],
       [1440, 831],
@@ -831,27 +851,42 @@ test('the next row’s presentation imported anew at the start of a long import:
     const old = await first();
     await expect.poll(async () => (await look(win)).next).toBe(old);
     file('Placeholder again', 'Placeholder new words', 3);
-    const many = Array.from({ length: 150 }, (_, i) =>
-      file(`Placeholder many ${String(i)}`, 'Placeholder', 40),
+    const many = Array.from({ length: 900 }, (_, i) =>
+      file(`Placeholder many ${String(i)}`, `Placeholder ${String(i)}`, 40),
     );
-    let over = false;
+    let over = 0;
+    const from = Date.now();
     const done = win
       .evaluate(
         (files) => (globalThis as PageGlobals).drashti.library.importPaths(files, { onConflict: 'replace' }),
         [again, ...many],
       )
-      .then(() => {
-        over = true;
+      .then((result) => {
+        over = Date.now() - from;
+        return result.ok ? result.run.totals.imported + result.run.totals.replaced : result.message;
       });
     await expect.poll(first, { timeout: 60_000, intervals: [20] }).not.toBe(old);
     const now = await first();
+    const wrote = Date.now() - from;
     await expect
-      .poll(async () => (await look(win)).next, { timeout: 1000, message: 'Up next has the new slide' })
+      .poll(async () => (await look(win)).next, {
+        timeout: 1000,
+        intervals: [20],
+        message: 'Up next has the new slide',
+      })
       .toBe(now);
-    expect(over, 'the import still goes on').toBe(false);
+    const named = Date.now() - from;
+    if (over > 0) expect(await done, 'files the import took').toBe(many.length + 1);
+    expect(
+      over,
+      `the import still goes on (written at ${String(wrote)} ms, named at ${String(named)} ms)`,
+    ).toBe(0);
     await next();
     await slideIs(win, hall, now, 'and Next puts it up');
-    await done;
+    expect(await done, 'files the import took').toBe(many.length + 1);
+    console.log(
+      `CROWD import: written at ${String(wrote)} ms, named at ${String(named)} ms, over at ${String(over)} ms`,
+    );
   } finally {
     await app.close();
   }
@@ -989,6 +1024,38 @@ test(`${String(ACTS)} times the projector is unplugged, plugged in, swapped, cha
     );
   } finally {
     await app.close();
+  }
+});
+
+test('Clear all double-clicked, as an icon is: the hall stays clear, and one press on Put it back after that brings it back', async () => {
+  const show = await sabha();
+  const { win, hall } = show;
+  try {
+    await begin(show);
+    const { ids } = await wordsUp(show, 2);
+    const slide = ids[2] ?? '';
+    const box = await win.locator('[data-clear-identity="all"]').boundingBox();
+    if (!box) throw new Error('no Clear all');
+    const press = async (nth: number) => {
+      await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await win.mouse.down({ clickCount: nth });
+      await win.mouse.up({ clickCount: nth });
+    };
+    for (const apart of [0, 60, 120, 250, 400]) {
+      await press(1);
+      if (apart > 0) await letTimePass(win, apart, 'the hand between the two presses of a double-click');
+      await press(2);
+      await slideIs(win, hall, null, `${String(apart)} ms apart: clear`);
+      await holdStill(
+        async () => (await look(win)).slide === null,
+        500,
+        `${String(apart)} ms apart: nothing is brought back`,
+      );
+      await win.getByTestId('put-back').click();
+      await slideIs(win, hall, slide, 'Put it back');
+    }
+  } finally {
+    await show.app.close();
   }
 });
 

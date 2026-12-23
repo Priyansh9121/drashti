@@ -428,6 +428,9 @@ export interface RestoreRequest {
   slide: {
     presentationId: string;
     slideIndex: number;
+    /** Its id, and whether it had been deleted while it was up (alpha.31); left out by files saved before. */
+    slideId?: string;
+    gone?: boolean;
     arrangementId?: string | null;
     shownAt?: number;
     /** Where the time bar had moved or paused its videos (Session 54): they carry on from there. */
@@ -516,6 +519,10 @@ interface Seen {
   slide: Place<PlayedSlide> | null;
   row: Place | null;
 }
+
+/** Whether its last slide is followed by its first: it goes round, and has another than the one up, unless that is gone. */
+const comesRound = (order: PlayOrder, goneAt: number | undefined): boolean =>
+  order.loop === true && order.slides.length > (goneAt === undefined ? 1 : 0);
 
 /** How many Nexts Back can undo, one after another. */
 const MAX_STEPS = 50;
@@ -1343,10 +1350,14 @@ export class ShowEngine {
     let slide = false;
     const playlist = request.playlist ? this.checkItem(request.playlist) : null;
     if (request.slide) {
-      const { presentationId, slideIndex, arrangementId, shownAt, seeks, step, stepAt, stepFromMs } =
-        request.slide;
+      const { presentationId, arrangementId, shownAt, seeks, step, stepAt, stepFromMs } = request.slide;
+      const savedIndex = request.slide.slideIndex;
       const order = this.source.order(presentationId, arrangementId);
-      const found = order?.slides[slideIndex];
+      // By its id (alpha.31); all of its presentation new since, by its number. Deleted while it was up, none goes up.
+      const { slideId, gone } = request.slide;
+      const at = order && slideId !== undefined ? nearestSlide(order.slides, slideId, savedIndex) : -1;
+      const slideIndex = at >= 0 ? at : savedIndex;
+      const found = gone === true && at < 0 ? undefined : order?.slides[slideIndex];
       if (order && found) {
         const from =
           playlist?.item.kind === 'presentation' && playlist.item.presentationId === presentationId;
@@ -1743,7 +1754,7 @@ export class ShowEngine {
     const was = this.seen.get(live)?.slide;
     // All of it new (imported again in its place): the slide at its number, or one gone before that gone still.
     const gone = live.goneAt === undefined ? null : { goneAt: Math.min(live.goneAt, order.slides.length) };
-    const now = (was && placeNow(was, order.slides)) ?? gone;
+    const now = (was && placeNow(was, order.slides, order.arrangementId !== live.arrangementId)) ?? gone;
     const place = now ? ('at' in now ? now.at : now.goneAt) : (live.slideIndex ?? 0);
     return {
       slideIndex: Math.max(0, Math.min(place, order.slides.length - 1)),
@@ -1803,7 +1814,9 @@ export class ShowEngine {
     const playing = live.presentationId === shown.presentationId;
     const slides = this.source.order(shown.presentationId, playing ? live.arrangementId : null)?.slides ?? [];
     const slideIndex = (playing ? live.slideIndex : null) ?? shown.slideIndex;
-    const played = slides[nearestSlide(slides, shown.slide.id, slideIndex)];
+    const played =
+      slides[nearestSlide(slides, shown.slide.id, slideIndex)] ??
+      this.source.order(shown.presentationId, null)?.slides.find((s) => s.id === shown.slide.id);
     const now = { ...shown, slideIndex, ...(played ? { slide: played.slide, notes: played.notes } : {}) };
     return sameData(now, shown) ? shown : now;
   }
@@ -2082,6 +2095,9 @@ export class ShowEngine {
           soundMissing: shown.soundMissing ?? null,
         }),
       ]);
+    // Its row gone from the order it plays in, but not from its presentation (a chorus's place taken out): its new words.
+    else if (shown?.presentationId === presentationId)
+      this.apply([{ type: 'slide/put', layer: this.slideClips(this.slideNow(shown, this.state.live)) }]);
     this.seeLive();
     return this.refreshNext();
   }
@@ -2321,9 +2337,13 @@ export class ShowEngine {
     return Object.values(this.state.look.groups).map((g) => g.movement);
   }
 
-  /** The order the live presentation plays in by its playlist item (undefined: the presentation's own). */
+  /**
+   * The order the live presentation plays in by its playlist item (undefined: the presentation's own); that item taken
+   * out by another helper, the order it played in still, so Next never puts up what it leaves out (alpha.31).
+   */
   private itemArrangement(live: LiveCursor): string | null | undefined {
     const found = live.playlist ? this.checkItem(live.playlist) : null;
+    if (live.playlist && !found) return live.arrangementId;
     return found?.item.kind === 'presentation' && found.item.presentationId === live.presentationId
       ? found.item.arrangementId
       : undefined;
@@ -2655,6 +2675,13 @@ export class ShowEngine {
 
   /** The next (or previous) item that can play, stepping over headers, placeholders and anything gone. */
   private stepItem(delta: 1 | -1, from: 'first' | 'last'): Resolved {
+    const { playlist } = this.state.live;
+    if (playlist && this.playlists.items(playlist.playlistId) === null)
+      return {
+        ok: false,
+        error: 'unknown-item',
+        message: 'The playlist that was playing is no longer there. Choose what goes up next.',
+      };
     const at = this.rowFrom(this.state.live, delta);
     if (!at) return NO_CHANGE;
     for (const item of this.followingPlaylistItems(at, delta)) {
@@ -3226,17 +3253,6 @@ export class ShowEngine {
    * After the slide layer is cleared the cursor stays put, so Next shows the
    * following slide.
    */
-  /**
-   * The place of the slide a row asks for: by its id where the row says it (alpha.31), as a phone's list, or the
-   * window's, is a moment behind another helper's change, and the number alone then put up the slide beside it.
-   */
-  private placeAsked(asked: Extract<EngineCommand, { type: 'goLive' }>): number {
-    const { presentationId, slideIndex, slideId, arrangementId } = asked;
-    const slides = slideId === undefined ? null : this.source.order(presentationId, arrangementId)?.slides;
-    const at = slides && slideId !== undefined ? nearestSlide(slides, slideId, slideIndex) : -1;
-    return at >= 0 ? at : slideIndex;
-  }
-
   /** What was cued (the arti at its time), from its first slide; in its playlist when the playlist has it. */
   private playCue(): Resolved | null {
     const cue = this.state.cue;
@@ -3304,7 +3320,7 @@ export class ShowEngine {
     if (delta < 0 && target >= count) target = count - 1;
     // A presentation that loops (alpha.27): a phone's Next goes round too, inside it, as Next by hand does (stepping);
     // Back at its first stays (reviewer27's SHOULD-1).
-    if (order.loop === true && count > 1 && delta > 0 && target === count) target = 0;
+    if (comesRound(order, goneAt) && delta > 0 && target === count) target = 0;
     if (target < 0 || target >= count) return NO_CHANGE;
     const entry: DeckEntry = delta < 0 ? 'back' : target === beside ? 'order' : 'jump';
     return this.showSlide(presentationId, target, order.arrangementId, playlist, entry);
@@ -3337,7 +3353,7 @@ export class ShowEngine {
         if (repeatPlaylistOf(presentationId) !== null && count > 0) target = (target + count) % count;
         // A presentation that loops (alpha.27, PowerPoint's "Loop continuously until Esc"): after its last slide its
         // first, by Next as by its slides' own time, never on to the next item; Back at its first stays.
-        else if (order.loop === true && count > 1 && delta > 0 && target === count) target = 0;
+        else if (comesRound(order, goneAt) && delta > 0 && target === count) target = 0;
         // A deck's slide comes in order from the one before it, or back in at its last step (Session 54, C2).
         const entry: DeckEntry = delta < 0 ? 'back' : target === beside ? 'order' : 'jump';
         if (target >= 0 && target < count)
@@ -3493,12 +3509,7 @@ export class ShowEngine {
       const order = this.source.order(live.presentationId, live.arrangementId);
       // Repeat Slides, and a presentation that loops (alpha.27), come round to their first slide after their last.
       const beside = placeBeside(live.slideIndex, live.goneAt, 1);
-      const index =
-        order &&
-        (repeatPlaylistOf(live.presentationId) !== null || order.loop === true) &&
-        order.slides.length > 1
-          ? beside % order.slides.length
-          : beside;
+      const index = order && comesRound(order, live.goneAt) ? beside % order.slides.length : beside;
       const following = order?.slides[index];
       if (following) return this.slideUpNext(live.presentationId, index, following, null, up, sound);
     }
@@ -3575,7 +3586,23 @@ export class ShowEngine {
       case 'goLive': {
         // One of a Repeat Slides playlist's slides put up: it goes round from there (Session 26d).
         const repeating = repeatPlaylistOf(command.presentationId);
-        const slideIndex = this.placeAsked(command);
+        // By its id where the row says it (alpha.31): a phone's list, or the window's, is a moment behind another
+        // helper's change, and its number alone then put up the slide beside it. Gone, none goes up that nobody pressed.
+        const { slideId } = command;
+        const slides =
+          slideId === undefined
+            ? null
+            : this.source.order(command.presentationId, command.arrangementId)?.slides;
+        const slideIndex =
+          slides && slideId !== undefined
+            ? nearestSlide(slides, slideId, command.slideIndex)
+            : command.slideIndex;
+        if (slideIndex < 0)
+          return {
+            ok: false,
+            error: 'unknown-slide',
+            message: 'That slide has just been taken out or replaced. Choose one from the list as it is now.',
+          };
         if (repeating !== null) return this.startRepeat(repeating, slideIndex);
         // Played from a playlist item: only when the item is that presentation, so Next knows where to go.
         const found = command.playlist ? this.checkItem(command.playlist) : null;
@@ -4142,13 +4169,14 @@ export class ShowEngine {
     // A new position (or a cue) has a new slide after it, and other items coming up. What Next says of a file missing
     // follows the background and the sound up too (Session 54 review): one carrying a deleted file on goes (cleared,
     // or music in the sound's place), and the next slide's missing file is said; and a deck's slide at another step
-    // (Session 54, C2) has its next step.
+    // (Session 54, C2) has its next step, or another version of it, imported again, its own clicks (alpha.31).
     const moved = next.live !== prev.live || next.cue !== prev.cue;
     if (
       moved ||
       next.layers.background !== prev.layers.background ||
       next.layers.audio !== prev.layers.audio ||
-      next.layers.slide?.step !== prev.layers.slide?.step
+      next.layers.slide?.step !== prev.layers.slide?.step ||
+      next.layers.slide?.slide !== prev.layers.slide?.slide
     ) {
       const upNext = this.upNext(
         next.live,
@@ -4379,7 +4407,7 @@ export class ShowEngine {
     const goesOn =
       stepsLeft(slide) ||
       placeBeside(slide.slideIndex, goneAt, 1) < order.slides.length ||
-      (order.loop === true && order.slides.length > 1);
+      comesRound(order, goneAt);
     if (!goesOn) return null;
     const before = prev.layers.slide;
     const same =
