@@ -136,7 +136,9 @@ test('a screen, and a group with one, ask before the hall goes dark; an empty gr
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
     const win = await operatorPage(app);
+    await operatorReady(win);
     await win.keyboard.press('b');
+    await expect(win.getByTestId('blackout-button')).toHaveAccessibleName(/^Black-out is on/u);
     await win.getByRole('button', { name: 'Screens', exact: true }).click();
     const groups = win.getByTestId('screen-group');
     const add = async (name: string, count: number) => {
