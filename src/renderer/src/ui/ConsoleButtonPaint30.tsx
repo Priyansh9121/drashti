@@ -26,7 +26,12 @@ import { useWorkLight31, WorkLight31 } from './Answers31';
 import { acceptSuccess30, CONSOLE_MOTION30, CONSOLE_OUT30, workProgress30 } from '../motion/console-motion30';
 import type { SuccessKey30 } from '../motion/console-motion30';
 import type { Icon } from './icons';
-import { consoleKeyboardEpoch30, consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
+import {
+  consoleAnswerMotion30,
+  consoleKeyboardEpoch30,
+  consolePointerMotion30,
+  useConsoleMotion30,
+} from './use-console-motion30';
 import './console-button-motion30.css';
 import { workPercent30 } from './work-morph30';
 
@@ -350,7 +355,7 @@ export function ButtonPaint30({
 
 /** Confirmed show feedback paints one inert ring without rerendering the LIVE transport. */
 export function pulseButton30(target: HTMLButtonElement | null): void {
-  if (!target?.isConnected || !consolePointerMotion30()) return;
+  if (!target?.isConnected || !consoleAnswerMotion30()) return;
   target.querySelector(':scope > [data-console-ring30]')?.remove();
   const paint = target.ownerDocument.createElement('span');
   paint.setAttribute('aria-hidden', 'true');

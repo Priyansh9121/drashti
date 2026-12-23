@@ -51,6 +51,7 @@ import { startRepeat, stopRepeat } from './repeat-actions';
 import { PlaylistsUnread } from './PlaylistsUnread';
 import { practisePlaylist } from '../practice/practice-store';
 import { useEngine } from '../engine/engine-store';
+import { showQuiet } from '../engine/show-quiet';
 import { droppedItems, fromLibrary, isRemoveKey, RenameField } from './playlist-shared';
 import {
   AddSlotDialog,
@@ -525,7 +526,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 // On its child rows' icon line: their 1 px edge, the chevron's slot and its gap (left audit A5).
                 style={{ paddingLeft: 7 + (depth + 1) * 14 + 23 }}
                 data-testid="folder-empty"
-                data-reveal31=""
+                data-reveal31={showQuiet() ? '' : undefined}
               >
                 {WHAT_EACH_IS.folder.line} Use its ⋯ menu (or right-click it) for New playlist here.
               </li>

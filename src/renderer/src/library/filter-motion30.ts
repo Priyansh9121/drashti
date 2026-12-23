@@ -1,4 +1,4 @@
-import { consolePointerEnabled30 } from '../motion/console-pointer-bindings30';
+import { consolePointerStarts30 } from '../motion/console-pointer-bindings30';
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import { CONSOLE_MOTION30, CONSOLE_GLIDE30 } from '../motion/console-motion30';
 const captures = new WeakMap<
@@ -28,7 +28,7 @@ export function captureKirtanFilter30(doc: Document) {
 /** Where a list's rows are, just before a press changes which of them show (a playlist folder too, alpha.31). */
 export function captureRows30(doc: Document, list: HTMLElement | null, attribute = 'data-structure-row') {
   captures.delete(doc);
-  if (!list || !consolePointerEnabled30(doc)) return;
+  if (!list || !consolePointerStarts30(doc)) return;
   captures.set(doc, {
     list,
     at: performance.now(),
@@ -46,7 +46,7 @@ export function playRows30(list: HTMLElement | null, attribute = 'data-structure
   const doc = list.ownerDocument,
     before = captures.get(doc);
   captures.delete(doc);
-  if (before?.list !== list || performance.now() - before.at > 500 || !consolePointerEnabled30(doc)) return;
+  if (before?.list !== list || performance.now() - before.at > 500 || !consolePointerStarts30(doc)) return;
   const top = list.getBoundingClientRect().top,
     by = top - before.top;
   for (const row of visibleRows30(list, attribute)) {

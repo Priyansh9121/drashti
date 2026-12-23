@@ -39,7 +39,9 @@
     }
   }
 
-  /* A press answers in the press's own time: a tab, a row, a choice or a toggle took its hover's 160 ms. A Button has a
+  /* What gives under the finger is the button the mouse is on (data-hand31: use-console-motion30.ts), which is not marked
+     right after the show changed.
+     A press answers in the press's own time: a tab, a row, a choice or a toggle took its hover's 160 ms. A Button has a
      press of its own (ui/Button.tsx). */
   html[data-console-motion30='on']
     body:is(.operator, .editor, [data-console-private30])
@@ -56,7 +58,7 @@
   }
   html[data-console-motion30='on']
     body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
-    button:not(:disabled):active
+    button:is([data-hand31='yes'], [data-hand31='down']):not(:disabled):active
     > [data-press31] {
     scale: var(--a30-press-scale);
     transition-duration: var(--a30-press);
@@ -95,7 +97,12 @@
   /* A toggle's knob widens under the finger, as in the approved sample (24 to 28 of its 30 px), then travels from that
      width (use-console-toggle30.ts). */
   @container style(--a30-hand: yes) {
-    [data-console-choice-toggle]:not([data-show-control], :disabled):active [data-toggle-track] > span {
+    [data-console-choice-toggle]:is([data-hand31='yes'], [data-hand31='down']):not(
+        [data-show-control],
+        :disabled
+      ):active
+      [data-toggle-track]
+      > span {
       scale: var(--a31-knob-pressed) 1;
       transition: scale var(--a30-press) var(--a30-out) !important;
     }

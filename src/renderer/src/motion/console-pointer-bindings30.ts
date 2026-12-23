@@ -1,3 +1,4 @@
+import { showQuiet } from '../engine/show-quiet';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
 import { magneticOffset30, pointerCardAllowed30, pointerLight30 } from './console-pointer-drag30';
 import './console-pointer30.css';
@@ -19,6 +20,10 @@ export function consolePointerEnabled30(doc?: PointerDocument30): boolean {
     !body.matches('.output,.web,.program')
   );
 }
+
+/** A movement may start now: as above, and never right after the show changed. One under way follows the hand on. */
+export const consolePointerStarts30 = (doc?: PointerDocument30): boolean =>
+  showQuiet() && consolePointerEnabled30(doc);
 
 export const consoleLayout30 = (doc?: PointerDocument30): boolean =>
   doc?.documentElement?.dataset?.['arrangement'] === 'console';
@@ -175,13 +180,15 @@ export function installConsolePointer30(doc: Document): () => void {
     const e = event as PointerEvent;
     const target = e.target instanceof win.Element ? e.target : null;
     const enabled = consolePointerEnabled30(doc);
+    const starts = showQuiet();
     const key = enabled && e.pointerType === 'mouse' ? target?.closest(keys) : null;
-    cross(key && !key.matches(MAGNETIC30) ? key : null);
+    cross(key && !key.matches(MAGNETIC30) && (starts || key === bandHost) ? key : null);
     if (!target || !pointerCardAllowed30(enabled, e.pointerType, !!target.closest(forbidden))) {
       release(true);
       return;
     }
-    const host = target.closest<HTMLElement>(MAGNETIC30);
+    const drawn = target.closest<HTMLElement>(MAGNETIC30);
+    const host = starts || drawn === held ? drawn : null;
     if (host !== held) {
       release();
       held = host;
@@ -197,7 +204,8 @@ export function installConsolePointer30(doc: Document): () => void {
       );
       for (const face of faces(host)) move(face, `${by.x}px ${by.y}px`, CONSOLE_MOTION30.press);
     }
-    const card = target.closest<HTMLElement>(cards);
+    const lit = target.closest<HTMLElement>(cards);
+    const card = starts || lit === lightHost ? lit : null;
     if (card !== lightHost) {
       light?.remove();
       light = null;

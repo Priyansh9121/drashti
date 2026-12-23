@@ -1,3 +1,4 @@
+import { showQuiet } from '../engine/show-quiet';
 import { installAnswers31 } from '../motion/answers-bindings31';
 import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
@@ -49,22 +50,37 @@ function handOn(target: EventTarget | null): void {
     window.clearTimeout(left.get(next));
     left.delete(next);
   }
-  if (!['yes', 'down'].includes(hand?.getAttribute('data-hand31') ?? ''))
-    hand?.setAttribute('data-hand31', 'yes');
+  if (hand && !['yes', 'down'].includes(hand.getAttribute('data-hand31') ?? '') && mayStart(hand))
+    hand.setAttribute('data-hand31', 'yes');
 }
+/**
+ * Right after the show changed nothing starts to move (engine/show-quiet.ts): a button pointed at then swells at the
+ * mouse's first move after that. A show control's own face under the finger is as ever.
+ */
+const mayStart = (button: Element): boolean => showQuiet() || button.closest('[data-show-control]') !== null;
 /**
  * The press gives for as long as its way down takes, however short the tap: a trackpad's lets go within a few ms, before
  * a frame is drawn, and :active alone then shows nothing. The click is not held up; a show control stays as it was.
  */
 function give(button: Element): void {
   if (button.closest('[data-show-control]')) return;
+  if (!showQuiet()) {
+    // As a key leaves it: drawn as it was, and nothing gives.
+    if (button.hasAttribute('data-hand31')) button.setAttribute('data-hand31', 'key');
+    return;
+  }
   button.setAttribute('data-hand31', 'down');
   window.setTimeout(() => {
     if (button.getAttribute('data-hand31') === 'down') button.setAttribute('data-hand31', 'yes');
   }, GIVE_MS);
 }
 export const consoleKeyboardEpoch30 = (): number => keyboardEpoch;
+/** A movement of the window's own may start now: for the mouse, with motion on, and not right after the show changed. */
 export function consolePointerMotion30(): boolean {
+  return consoleAnswerMotion30() && showQuiet();
+}
+/** The show's own answer may play, which a change of the show brings: the ring round a Next that was done. */
+export function consoleAnswerMotion30(): boolean {
   return active && pointer;
 }
 

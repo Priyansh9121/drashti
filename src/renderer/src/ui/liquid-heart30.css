@@ -19,7 +19,10 @@
   html[data-console-motion30='on'] body:not([data-by-key]) [data-liquid-heart30] {
     transition: transform var(--a30-move) var(--a30-heart-spring, var(--a30-spring));
   }
-  html[data-console-motion30='on'] body:not([data-by-key]) button:active > [data-liquid-heart30] {
+  html[data-console-motion30='on']
+    body:not([data-by-key])
+    button:is([data-hand31='yes'], [data-hand31='down']):active
+    > [data-liquid-heart30] {
     transform: scale(0.88);
   }
 }
