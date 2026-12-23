@@ -83,6 +83,11 @@
    DOM reading order, native targets and all of the explanatory content remain unchanged. Its picture waits for more
    room, as Pro Mode's does (look31.css): at 1440 × 831 it left the actions cut at the column's foot (alpha.31). */
 @media (height < 960px) {
+  /* The empty 12 px under its scroller are its own, and what scrolls ends in room of its own: they cut its keys through
+     (Create playlist and Import sounds… at 1280 × 720, From a Link… at 1440 × 831; the owner's walk, alpha.31). */
+  :root[data-arrangement='console'] [data-testid='simple-mode'] [data-testid='live-rest'] {
+    padding-bottom: 0;
+  }
   :root[data-arrangement='console'] [data-testid='simple-mode'] [data-testid='music-empty'] {
     padding-block: 4px;
   }
