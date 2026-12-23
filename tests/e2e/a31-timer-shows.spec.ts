@@ -294,23 +294,24 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
     else await expect(stage()).toHaveCount(0);
     await expect(hall.locator('[data-wallpaper-backdrop]')).toHaveCount(atZero === 'gone' ? 0 : 1);
   }
-  // The engine took one off at zero, and its end was the same all the same.
-  expect(seen['gone']).toEqual(seen['stay']);
-  expect(seen['wallpaper']).toEqual(seen['stay']);
+  // The engine took one off at zero, and its end was the same all the same: the finished scene alone, without the 0:00
+  // of one that stays.
+  expect(seen['gone']).toEqual(seen['wallpaper']);
+  for (const i of [2, 3]) expect(seen['gone']?.[i]).not.toBe(seen['stay']?.[i]);
 
   // A page that has just opened draws the same frame as one that has been up all along.
   let zero = await toZero({ atZero: 'gone' });
   await at(zero + 900);
-  expect(await drawn(hall)).toBe(seen['stay']?.[1]);
+  expect(await drawn(hall)).toBe(seen['gone']?.[1]);
   await hall.reload();
   await outputReady(hall);
-  await expect.poll(() => drawn(hall), { timeout: 30_000 }).toBe(seen['stay']?.[1]);
+  await expect.poll(() => drawn(hall), { timeout: 30_000 }).toBe(seen['gone']?.[1]);
 
   // Reset for the next time while its end plays: the hall still has the end.
   zero = await toZero({ atZero: 'gone' });
   await run({ type: 'resetTimer', timerId });
   await at(zero + 2000);
-  expect(await drawn(hall)).toBe(seen['stay']?.[2]);
+  expect(await drawn(hall)).toBe(seen['gone']?.[2]);
 
   // Black-out: black at once, and nothing is drawn under it.
   zero = await toZero({ atZero: 'gone' });
