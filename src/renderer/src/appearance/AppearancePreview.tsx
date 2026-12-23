@@ -138,6 +138,14 @@ export function AppearancePreview({
   const [setTop, setRing, setSide] = keyMetal30(metal ?? undefined);
   const setIn =
     setSide === 'initial' ? undefined : `0 -1px 0 ${setTop}, 0 0 0 1px ${setRing}, 0 2px 0 1px ${setSide}`;
+  // A quiet key: Back, and the show bar's.
+  const quietKey = (colours: ZoneColours): CSSProperties => ({
+    background: raised(colours),
+    borderColor: colours.field,
+    // A colour whose keys have an enamel of their own (the black and white Ultra Pro Max).
+    ...(metal && 'k2' in metal && { background: metal.k2 }),
+    ...(setIn && { borderColor: 'transparent', boxShadow: setIn }),
+  });
   const gradient = headerImage(appearance);
   // The chosen row's mark: an edge all round, or a combo's thicker frame or line under it.
   const chosenMark: CSSProperties =
@@ -262,13 +270,7 @@ export function AppearancePreview({
             <span
               className={cx('block h-[14px] w-[34%] border', button)}
               data-part="back"
-              style={{
-                background: raised(z.right),
-                borderColor: z.right.field,
-                // A colour whose keys have an enamel of their own (the black and white Ultra Pro Max).
-                ...(metal && 'k2' in metal && { background: metal.k2 }),
-                ...(setIn && { borderColor: 'transparent', boxShadow: setIn }),
-              }}
+              style={quietKey(z.right)}
             />
             <span
               className={cx('flex h-[14px] flex-1 items-center justify-center text-[7px] font-bold', button)}
@@ -287,24 +289,20 @@ export function AppearancePreview({
           </div>
         </div>
       </div>
-      {/* The layer bar in its zone's colours: a lit layer button (LIVE's edge) and two unlit ones. */}
+      {/* The show bar in its zone's colours: three of its keys, 2 px up for the side each stands on. */}
       <div
-        className="flex h-[10%] shrink-0 items-center gap-[2%] border-t px-[2.5%]"
+        className="flex h-[10%] shrink-0 items-center gap-[2%] border-t px-[2.5%] pb-[2px]"
         data-part="bar"
         style={{ background: z.bar.panel, borderColor: z.bar.line }}
       >
-        <span
-          className={cx('block h-[60%] w-[10%]', row, layerEdge)}
-          style={{ background: d.layer, borderColor: tokens?.['--clear-slide-edge'] ?? c['live-edge'] }}
-        />
-        <span
-          className={cx('block h-[60%] w-[10%]', row, layerEdge)}
-          style={{ borderColor: d['layer-edge'] }}
-        />
-        <span
-          className={cx('block h-[60%] w-[10%]', row, layerEdge)}
-          style={{ borderColor: d['layer-edge'] }}
-        />
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className={cx('block h-[60%] w-[10%]', button, layerEdge)}
+            data-part="bar-key"
+            style={quietKey(z.bar)}
+          />
+        ))}
       </div>
     </div>
   );
