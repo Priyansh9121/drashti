@@ -44,3 +44,10 @@ export interface EnginePatchMessage {
 }
 
 export type EngineMessage = EngineSnapshotMessage | EnginePatchMessage;
+
+/**
+ * The engine's word of the time and nothing else (ShowEngine.sayClock): a patch of nothing, at the revision there
+ * already is, so that no press made meanwhile is late by it. One that does not know it takes it for old news.
+ */
+export const isClockWord = (message: EngineMessage): boolean =>
+  message.kind === 'patch' && message.rev === message.baseRev;

@@ -11,7 +11,7 @@ import type {
 import { jobOf } from '../../shared/screens';
 
 /*
- * Screens that set themselves (Session 55, Part 1; Priyansh, 29 Oct 2026: a display plugged in had to be set up by
+ * Screens that set themselves (Session 55, Part 1; the owner, 29 Oct 2026: a display plugged in had to be set up by
  * hand, and Set Up Screens… went round in a loop). A display plugged in is used at once, with no question and no
  * click: the first that is not the one with the controls shows the audience picture, the next the stage (any more,
  * the audience picture too), and a one-line notice says so, with Change…. The display with the controls is never
@@ -235,7 +235,7 @@ export interface AutoScreensDeps {
  */
 export class AutoScreens {
   private told = 0;
-  /** The mirroring said, as it was said (said again only once it has stopped and started again). */
+  /** The mirroring said, as it was said: again only once it has stopped, or another line has taken its place. */
   private mirroringSaid = '';
 
   constructor(private readonly deps: AutoScreensDeps) {}
@@ -243,7 +243,6 @@ export class AutoScreens {
   /** Give the displays that have no job theirs; say it. */
   check(): void {
     if (!this.deps.on) return;
-    this.mirroring();
     const displays = this.deps.displays();
     const jobs = jobsFor(
       displays,
@@ -251,8 +250,9 @@ export class AutoScreens {
       this.deps.controlsDisplayId(),
       this.deps.notUsed.among(displays),
     );
-    if (jobs.length === 0) return;
-    this.give(jobs, displays);
+    if (jobs.length > 0) this.give(jobs, displays);
+    // After: the window shows one line, and mirroring's is the one that stays while it is so.
+    this.mirroring();
   }
 
   /**
@@ -284,6 +284,8 @@ export class AutoScreens {
     const text = sayJobs(jobs, displays);
     this.deps.log(`Screens: set by themselves: ${text}`);
     this.deps.said({ id: ++this.told, kind: 'set', text, displayIds: jobs.map((j) => j.display.id) });
+    // In mirroring's place: said again by the next look, if it is so still.
+    this.mirroringSaid = '';
   }
 
   private mirroring(): void {

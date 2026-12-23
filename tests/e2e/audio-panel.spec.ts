@@ -20,7 +20,7 @@ import { mouseDrag } from './mouse-drag';
 import { makeTestImage, makeTestTone } from './test-media';
 
 /*
- * The Audio panel (Session 44; Priyansh: "I can add by drag and drop, in audio and import audio via a small plus
+ * The Audio panel (Session 44; the owner: "I can add by drag and drop, in audio and import audio via a small plus
  * sign which says create playlist and import, only 2 options. remove arti section."): a + with exactly Create
  * playlist and Import; sound files dropped from the Finder or Explorer onto an audio playlist, and sounds
  * dragged from the library's sheet, go into it; and the Arti is gone from the window. Generated tones only.

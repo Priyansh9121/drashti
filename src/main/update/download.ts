@@ -16,6 +16,7 @@ import {
 import { rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { once } from 'node:events';
+import { driveFull, isFull } from '../plain-errors';
 import type { RateGate } from '../rate-gate';
 
 /*
@@ -62,8 +63,8 @@ const NOT_SAVED = 'The update could not be saved on this computer’s disk. Try 
 
 /** What a person is told when the disk fails under a download: full (or a quota), or another write error. */
 function diskWords(error: NodeJS.ErrnoException): string {
-  return error.code === 'ENOSPC' || error.code === 'EDQUOT'
-    ? 'The disk is full, so the update could not be saved. Free up some space, then download it again.'
+  return isFull(error)
+    ? driveFull('then download it again', 'The update was not saved: this computer’s drive')
     : NOT_SAVED;
 }
 

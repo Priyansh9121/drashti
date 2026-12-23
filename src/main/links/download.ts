@@ -1,6 +1,7 @@
 import { createWriteStream, existsSync, statSync } from 'node:fs';
 import { truncate } from 'node:fs/promises';
 import { once } from 'node:events';
+import { isFull } from '../plain-errors';
 import { type Get, LinkError, openLink, type OpenOptions, type Reply } from './http';
 import { nameFromDisposition } from './names';
 
@@ -67,7 +68,7 @@ const stoppedNow = (signal: AbortSignal): boolean => signal.aborted;
 
 /** A disk that failed under the part-file: full (or over a quota), or another write error. */
 const diskError = (error: NodeJS.ErrnoException): LinkError =>
-  new LinkError(error.code === 'ENOSPC' || error.code === 'EDQUOT' ? 'space' : 'short');
+  new LinkError(isFull(error) ? 'space' : 'short');
 
 /** Download the link into `part` (carrying on from what is there). Throws LinkError. */
 export async function fetchToFile(

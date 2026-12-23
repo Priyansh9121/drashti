@@ -162,6 +162,9 @@ export async function launchApp(
       // Calm as every new data folder started before alpha.24, until a spec asks with '' (an installed Drashti's new
       // install starts Lively: motion.spec.ts's new-install test).
       DRASHTI_TEST_MOTION_AT_START: 'calm',
+      // CI's Windows keeps the tests' data folders on D:, another drive than its own: said only to a test that asks
+      // with '' (a31-hard-disk.strict.ts).
+      DRASHTI_TEST_LIBRARY_DRIVE: 'said',
       // Crash files go into the test's own output folder (Session 39), which Playwright keeps only when the
       // test fails (playwright.config.ts, preserveOutput), so a failed run's report carries them.
       ...crashFilesHere(),
@@ -1000,6 +1003,8 @@ export interface SavedLive {
   messages?: { id: string; text: string }[];
   stageMessage?: string | null;
   timers?: { id: string; startedAt: number | null; elapsedMs: number }[];
+  /** Where the show is with no slide up (alpha.31). */
+  place?: { slideIndex: number } | null;
   lookId?: string | null;
   [more: string]: unknown;
 }
