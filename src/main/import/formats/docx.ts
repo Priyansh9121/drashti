@@ -50,23 +50,32 @@ const TOO_LARGE = `This Word file holds more words than a lyrics file can (over 
 /** An old-style compound file (a .doc, or Word's encrypted package): its first eight bytes. */
 const COMPOUND = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 
-/** Not a zip: what it is instead, from its first bytes (and, for a compound file, whether it is encrypted). */
-async function notAZip(path: string): Promise<DocxResult> {
+/**
+ * An Office file that is no zip: locked with a password, or of the old kind with a new name; null when it is neither,
+ * from its first bytes (and, for a compound file, whether it is encrypted).
+ */
+export async function compoundKind(path: string): Promise<'protected' | 'old' | null> {
   const fh = await open(path, 'r');
   try {
     const head = Buffer.alloc(8);
     await fh.read(head, 0, 8, 0);
-    if (!COMPOUND.every((b, i) => head[i] === b)) return { ok: false, code: 'damaged', message: DAMAGED };
+    if (!COMPOUND.every((b, i) => head[i] === b)) return null;
     // Its streams' names are UTF-16 in its directory: a password-protected Word file holds "EncryptedPackage".
     const { size } = await fh.stat();
     const body = Buffer.alloc(Math.min(size, 64 * 1024 * 1024));
     await fh.read(body, 0, body.length, 0);
-    return body.includes(Buffer.from('EncryptedPackage', 'utf16le'))
-      ? { ok: false, code: 'protected', message: PROTECTED }
-      : { ok: false, code: 'old-word', message: OLD_WORD };
+    return body.includes(Buffer.from('EncryptedPackage', 'utf16le')) ? 'protected' : 'old';
   } finally {
     await fh.close();
   }
+}
+
+async function notAZip(path: string): Promise<DocxResult> {
+  const kind = await compoundKind(path);
+  if (kind === 'protected') return { ok: false, code: 'protected', message: PROTECTED };
+  return kind === 'old'
+    ? { ok: false, code: 'old-word', message: OLD_WORD }
+    : { ok: false, code: 'damaged', message: DAMAGED };
 }
 
 // ---- fonts ------------------------------------------------------------------------------------
