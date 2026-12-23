@@ -300,6 +300,17 @@ function play(rows: readonly Drawn[], back: boolean, done?: () => void): (() => 
 const named = (id: string): string =>
   `:is([data-select-id="${CSS.escape(id)}"],[data-structure-row="${CSS.escape(id)}"])`;
 const ROW = ':is([data-select-id],[data-structure-row])';
+const idOf = (row: Element): string =>
+  row.getAttribute('data-select-id') ?? row.getAttribute('data-structure-row') ?? '';
+/** The rows of these ids, all in one look through the page: to look for each in turn held a list of 500 up. */
+function rowsOf(root: ParentNode, ids: { has(id: string): boolean }): Map<string, HTMLElement> {
+  const found = new Map<string, HTMLElement>();
+  for (const row of root.querySelectorAll<HTMLElement>(ROW)) {
+    const id = idOf(row);
+    if (ids.has(id) && !found.has(id)) found.set(id, row);
+  }
+  return found;
+}
 
 /** The part of the window a row's list shows of itself: a list that scrolls hides the rows above and below. */
 function shownIn(row: HTMLElement): { top: number; bottom: number } {
@@ -316,8 +327,9 @@ function shownIn(row: HTMLElement): { top: number; bottom: number } {
 /** The rows of these ids that can be seen now, a card by its own line, never the slides under it. */
 function seen(ids: readonly string[]): { id: string; row: HTMLElement; line: HTMLElement; box: DOMRect }[] {
   const found = [];
+  const all = rowsOf(document, new Set(ids));
   for (const id of ids) {
-    const row = document.querySelector<HTMLElement>(named(id));
+    const row = all.get(id);
     const line = row?.querySelector<HTMLElement>('[data-testid="playlist-item"]') ?? row;
     if (!row || !line) continue;
     const box = line.getBoundingClientRect();
@@ -348,8 +360,11 @@ function picturesOf(rows: ReturnType<typeof seen>): Drawn[] {
   return pictures;
 }
 
-/** Whenever the page changes, in the same turn and before it is drawn, until `now` says it is done; at most a moment. */
-function asChanged(now: () => boolean): void {
+/**
+ * Whenever the page changes, in the same turn and before it is drawn, until `now` says it is done; at most a moment.
+ * Gives how to stop sooner.
+ */
+function asChanged(now: () => boolean): () => void {
   const stop = (): void => {
     watch.disconnect();
     clearTimeout(late);
@@ -363,6 +378,7 @@ function asChanged(now: () => boolean): void {
   });
   const late = setTimeout(stop, 1500);
   watch.observe(document.body, { childList: true, subtree: true });
+  return stop;
 }
 
 /** What the rows under the dust are doing: one glide a row, so that a second delete takes each up from where it is. */
@@ -398,6 +414,33 @@ export function closeUp31(
   }
   return line;
 }
+/**
+ * Where the rows that stay are drawn, as `gone` are about to leave `list`: those in the window, and those that may come
+ * into it, so no farther off than all that goes is high, and a window more for a list that moves or a line that is added.
+ * The rest of a long list is not asked. The rows stand one under the other in the page's own order.
+ */
+export function topsNear31(
+  list: readonly Element[],
+  first: Element,
+  gone: ReadonlySet<string>,
+): Map<string, number> {
+  const going = list.filter((el) => gone.has(idOf(el)));
+  const high =
+    (going.at(-1)?.getBoundingClientRect().bottom ?? 0) - (going[0]?.getBoundingClientRect().top ?? 0);
+  const reach = innerHeight + Math.max(0, high);
+  let from = Math.max(0, list.indexOf(first));
+  while (from > 0 && (list[from - 1]?.getBoundingClientRect().bottom ?? 0) >= -reach) from -= 1;
+  const tops = new Map<string, number>();
+  for (const el of list.slice(from)) {
+    const { top } = el.getBoundingClientRect();
+    if (top > innerHeight + reach) break;
+    if (!gone.has(idOf(el))) tops.set(idOf(el), top);
+  }
+  return tops;
+}
+
+/** The dust that flies now, by what it was: Undo ends it as it brings those rows back. */
+const flying = new Set<{ ids: ReadonlySet<string>; end: () => void }>();
 let endGathering: (() => void) | null = null;
 
 /**
@@ -416,27 +459,38 @@ function goAsDust(ids: readonly string[]): void {
   endGathering?.();
   const rows = seen(ids);
   const pictures = picturesOf(rows);
-  if (pictures.length === 0) return;
+  const first = rows[0]?.row;
+  const list = first?.parentElement;
+  if (pictures.length === 0 || !first || !list) return;
+  const gone = new Set(ids);
   // By their ids: the list may be drawn anew without the rows that go.
-  const idOf = (el: Element): string =>
-    el.getAttribute('data-select-id') ?? el.getAttribute('data-structure-row') ?? '';
-  const tops = new Map(
-    [...(rows[0]?.row.parentElement?.querySelectorAll(ROW) ?? [])]
-      .filter((el) => !ids.includes(idOf(el)))
-      .map((el) => [idOf(el), el.getBoundingClientRect().top]),
-  );
+  const tops = topsNear31([...list.querySelectorAll(ROW)], first, gone);
   let left = rows.length;
   let began = 0;
   let line: Animation | undefined;
-  asChanged(() => {
-    const still = rows.filter(({ id }) => document.querySelector(named(id)) !== null).length;
+  let endDust: (() => void) | null = null;
+  const dust = {
+    ids: gone,
+    end: () => {
+      stop();
+      endDust?.();
+      dropGlides();
+      line?.cancel();
+    },
+  };
+  const stop = asChanged(() => {
+    const still = rows.filter(
+      ({ id, row }) => (row.isConnected && idOf(row) === id) || document.querySelector(named(id)) !== null,
+    ).length;
     if (still === left) return false;
     left = still;
     if (!showpiece31()) return true;
     // Several may go one by one: all of them are dust from the first, and the rows under them wait for the last.
     if (began === 0) {
       began = performance.now();
-      play(pictures, false, () => {
+      flying.add(dust);
+      endDust = play(pictures, false, () => {
+        flying.delete(dust);
         // Something is live now: nothing goes on gliding under it.
         if (showpiece31()) return;
         dropGlides();
@@ -445,11 +499,14 @@ function goAsDust(ids: readonly string[]): void {
     }
     dropGlides();
     line?.cancel();
-    // All are measured before any moves.
+    // All are measured before any moves; one out of the window where it was and where it is stays as it is.
+    const there = rowsOf(list.isConnected ? list : document, tops);
     const now = [...tops].flatMap(([id, start]) => {
-      const el = document.querySelector(named(id));
-      const box = el?.getBoundingClientRect();
-      return el && box ? [{ id, el, box, start, top: box.top, height: box.height, gap: gapOf31(el) }] : [];
+      const el = there.get(id);
+      if (!el) return [];
+      const box = el.getBoundingClientRect();
+      if (Math.max(start, box.top) + box.height < 0 || Math.min(start, box.top) > innerHeight) return [];
+      return [{ id, el, box, start, top: box.top, height: box.height, gap: gapOf31(el) }];
     });
     line = closeUp31(
       now,
@@ -473,6 +530,8 @@ function gather(ids: readonly string[]): void {
     if (document.querySelector(named(ids[0] ?? '')) === null) return false;
     if (!showpiece31()) return true;
     endGathering?.();
+    // Undone while their dust still flies: it has nothing to be the dust of, and there is no gap to close.
+    for (const dust of flying) if (ids.some((id) => dust.ids.has(id))) dust.end();
     const rows = seen(ids);
     const pictures = picturesOf(rows);
     if (pictures.length === 0) return true;
