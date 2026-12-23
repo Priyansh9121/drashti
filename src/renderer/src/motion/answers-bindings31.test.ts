@@ -131,7 +131,7 @@ afterEach(() => {
 describe('what a window listens for', () => {
   it('cannot hold up, stop or change a press or a key: every listener only looks', () => {
     listen();
-    expect(how).toHaveLength(5);
+    expect(how).toHaveLength(6);
     for (const options of how) expect(options).toEqual({ capture: true, passive: true });
   });
 });

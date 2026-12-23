@@ -172,10 +172,12 @@ describe('for a press made on the keyboard', () => {
       defaultView: win,
       querySelectorAll: searched,
     } as never);
-    // A key is heard for one thing only: that the last thing done was no press (press31.ts).
-    expect([...heard.keys()].sort()).toEqual(['change', 'click', 'invalid', 'keydown', 'pointerdown']);
+    // A key, and a drag, are heard for one thing only: that the last thing done was no press (press31.ts).
+    const names = ['change', 'click', 'dragstart', 'invalid', 'keydown', 'pointerdown'];
+    expect([...heard.keys()].sort()).toEqual(names);
     heard.get('pointerdown')?.({ target: new Part() });
     heard.get('keydown')?.({ target: new Part() });
+    heard.get('dragstart')?.({ target: new Part() });
     expect(searched).not.toHaveBeenCalled();
     stop();
     expect(heard.size).toBe(0);
