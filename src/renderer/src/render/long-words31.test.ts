@@ -59,18 +59,23 @@ it('the words over a timer go on to the next line inside a long word, in letters
 });
 
 it('a message at zero over an animation is smaller only where its words are more than fit', () => {
-  const at = (words: string) =>
+  const at = (words: string, label = words.slice(0, 80), digits: 'rocket' | 'mandir' = 'rocket') =>
     size(
       styleOf(
-        timer(
-          { digits: 'rocket', label: words.slice(0, 80), atZero: 'message', zeroText: words },
-          T0 + 90_000,
-        ),
+        timer({ digits, label, atZero: 'message', zeroText: words }, T0 + 90_000),
         'audience-timer-message',
       ),
     );
-  expect(at('P'.repeat(92))).toBe(140);
-  expect(at('P'.repeat(120))).toBe(123);
+  expect(at('P'.repeat(92))).toBe(73);
+  expect(at('P'.repeat(120))).toBe(66);
+  // Alone, it has the whole picture; over the mandir, the sky.
+  expect(at('P'.repeat(92), '')).toBe(140);
+  expect(at('P'.repeat(120), '')).toBe(123);
+  expect(at('P'.repeat(92), '', 'mandir')).toBe(108);
+  // A short one keeps its size, under a label and over the mandir too.
+  for (const digits of ['rocket', 'mandir'] as const)
+    for (const label of ['', 'Placeholder begins in'])
+      expect(at('Placeholder message', label, digits)).toBe(140);
 });
 
 it('a long line of a lower third goes on under itself, however it comes in', () => {
