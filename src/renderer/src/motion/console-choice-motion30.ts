@@ -104,13 +104,16 @@ export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows
 /** A menu this long is a list: while nothing is live its rows come as a list's do (motion/cascade31.ts). */
 export const longMenu31 = (rows: number, lively: boolean): boolean => lively && rows >= CASCADE31.rows;
 
-/** The lights within a box, of all its shadows. */
-export const insetOf31 = (shadows: string): string =>
+const shadowsOf = (shadows: string, within: boolean): string =>
   shadows
     .split(/,(?![^(]*\))/u)
-    .filter((shadow) => /\binset\b/u.test(shadow))
+    .filter((shadow) => /\binset\b/u.test(shadow) === within)
     .join(',')
     .trim() || 'none';
+/** The lights within a box, of all its shadows. */
+export const insetOf31 = (shadows: string): string => shadowsOf(shadows, true);
+/** The shadows outside it. */
+export const outsetOf31 = (shadows: string): string => shadowsOf(shadows, false);
 
 /** A menu's own ground stands aside while its face opens in its stead; the answer puts it back. */
 export function groundAside31(node: HTMLElement): () => void {
@@ -162,7 +165,8 @@ export function growMenu31(
     pointerEvents: 'none',
     zIndex: '-2',
     borderRadius: style.borderRadius,
-    boxShadow: style.boxShadow,
+    // Outside it alone: the lights within would be seen as a second edge where the face has not come yet.
+    boxShadow: outsetOf31(style.boxShadow),
   });
   // The light along the menu's edge (styles/buttons31.css) lies on its ground: here on the fill, at the menu's own place,
   // so that it comes in sight as the face gets there and does not appear all at once when the ground is back.

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { curvedEdge31, curvedRise31 } from '../../src/renderer/src/render/curved-reveal31';
-import { type LightGrid, ninths, swings } from '../../src/shared/flash';
+import { type LightGrid, ninths, redWatch, swings } from '../../src/shared/flash';
 import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
 import { timeMomentHall } from './big-moment-recording';
 import { dispatch, streamWatched } from './hall-looks';
@@ -587,12 +587,13 @@ test('Curved reveal: no part of the hall’s screen flashes more than 3 times a 
       await settled(app, [hall], await go(app, win, id, from));
       const at = await go(app, win, id, to);
       const frames: LightGrid[] = [];
+      const watch = redWatch();
       for (let i = 0; i <= 60; i++) {
         await moment(app, [hall], at, ms, i / 72);
-        frames.push(await gridOf(hall, clip));
+        frames.push(await gridOf(hall, clip, watch));
       }
       await settled(app, [hall], at);
-      for (let i = 0; i < 4; i++) frames.push(await gridOf(hall, clip));
+      for (let i = 0; i < 4; i++) frames.push(await gridOf(hall, clip, watch));
       const whole = frames.map(({ light }) => light.reduce((sum, value) => sum + value, 0) / light.length);
       const { light, red } = ninths(frames, 60);
       const most = { frame: swings(whole, 60).worst, ninth: light.worst, red: red.worst };

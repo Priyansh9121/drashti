@@ -13,7 +13,7 @@ import '../styles/light31.css';
  * eye cannot tell. The holds are the app's own (shared/appearance/moving.ts): Moving Off, reduced motion, no graphics
  * chip, a slow computer that streams, a hidden window; and any computer that draws slowly (Intel's own graphics, few
  * cores or little memory), where each step had the whole window put together again. Held, the light rests where it is;
- * so it does for as long as anything is live, on air or recorded, eased to its rest and into motion again
+ * so it does while anything is live, on air or recorded and five minutes after, eased to its rest and on again
  * (light-pace31.ts).
  *
  * An Ultra Pro Max colour ('blaze'; the owner, the same night: "more live colours") has five pools, a third quicker,

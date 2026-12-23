@@ -90,8 +90,9 @@ async function expectHeld(win: Page, count: number, why: string): Promise<void> 
 }
 
 /**
- * The show is on: every light rests where it is, and so does the bar's own, whose layer stays (light-pace31.ts). It has
- * half a second untouched and a second and a half to slow down in; then nothing of it moves at all.
+ * The show is on, or was in the last five minutes: every light rests where it is, and so does the bar's own, whose layer
+ * stays (light-pace31.ts). It has half a second untouched and a second and a half to slow down in; then nothing of it
+ * moves at all.
  */
 async function expectResting(win: Page, count: number, why: string): Promise<void> {
   const facts = async () =>
@@ -502,7 +503,8 @@ test('recording holds the light still on every computer: at once on a slow one (
       if (cores === '4') await expectHeld(win, ULTRA, 'recording on four cores');
       else await expectResting(win, ULTRA, 'recording on eight cores');
       await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.stopRecording());
-      await expectMoving(win, ULTRA, `${cores} cores, the recording ended`);
+      // Five minutes more, on either: light-pace31.test.ts has the way back.
+      await expectResting(win, ULTRA, `${cores} cores, the recording ended`);
     } finally {
       await app.close();
     }

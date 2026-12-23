@@ -1,3 +1,4 @@
+import { oklabMix } from '../../../shared/appearance/set-words';
 import { contrastRatio } from '../../../shared/contrast';
 import { handMotion31 } from '../ui/use-console-motion30';
 import { channels31, layer31, play31, standOver31 } from './answers31';
@@ -8,7 +9,7 @@ import { groundsUnder31, hex31 } from './work-light31';
 
 /*
  * Pulse to confirm (alpha.31, the first of the owner's nine rules, 23 Dec): one ring goes out from the button that was
- * pressed, in the button's own colour, once what it was pressed for is done: saved, copied, added, made, brought back.
+ * pressed, in the metal its key is set in, once what it was pressed for is done: saved, copied, added, made, brought back.
  * Never as it is pressed, never when the work was refused, and never from what changes the screens: Next has a ring of
  * its own (NextBack.tsx), and Back, Oops, Black-out and Clear all answer on the screens.
  *
@@ -22,10 +23,23 @@ export const confirms31 = (said: string): boolean =>
 
 /** The line of a colour is seen from this much on (WCAG's figure for what is no words). */
 const SEEN = 3;
-/** The first of a button's own colours that stands out from what is round it: its face, its edge, its words. */
+type Ground31 = readonly [number, number, number];
+/**
+ * The metal every key is set in (keyMetal30): itself where it is seen, else deeper in its own shade by as little as it
+ * takes, as the light under the mouse does on white (console-pointer30.css). None in the two simple colours.
+ */
+export function ringMetal31(ring: string, side: string, round: readonly Ground31[]): string | null {
+  if (![ring, side].every((paint) => /^#[0-9a-f]{6}$/iu.test(paint))) return null;
+  for (let share = 100; share >= 0; share -= 2) {
+    const metal = oklabMix(ring, share / 100, side);
+    if (round.every((ground) => contrastRatio(metal, hex31(ground)) >= SEEN)) return metal;
+  }
+  return null;
+}
+/** Without it, the first of the button's own colours that stands out: its face, its edge, its words. */
 export function ringColour31(
   own: readonly (readonly [number, number, number, number])[],
-  round: readonly (readonly [number, number, number])[],
+  round: readonly Ground31[],
 ): string | null {
   const solid = own.filter((colour) => colour[3] > 0.6);
   const worst = (colour: readonly [number, number, number, number]) =>
@@ -50,11 +64,15 @@ export function pulse31(control: HTMLElement | null, was?: { box: DOMRect; look:
   const faces = look.face.match(/(?:rgba?|oklch|oklab|color)\([^()]*\)/gu) ?? [];
   const middle = faces[Math.floor(faces.length / 2)];
   const root = getComputedStyle(doc.documentElement);
+  const paint = (name: string) => root.getPropertyValue(name).trim();
+  const round = groundsUnder31(control.parentElement ?? doc.body);
   const colour =
+    ringMetal31(paint('--console-set-ring'), paint('--console-set-side'), round) ??
     ringColour31(
       [...(middle ? [middle] : []), look.ground, look.edge, look.words].map((c) => channels31(c, doc)),
-      groundsUnder31(control.parentElement ?? doc.body),
-    ) ?? root.getPropertyValue('--color-primary');
+      round,
+    ) ??
+    paint('--color-primary');
   const { out, line, duration } = PULSE31;
   const ring = layer31('ring', control);
   standOver31(ring, box, out);

@@ -2,14 +2,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  chooseMenuItem,
-  closeLibrary,
-  importAndGetIds,
-  openLibrary,
-  openSection,
-  type PageGlobals,
-} from './helpers';
+import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
 import { makeTestVideo } from './test-media';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -91,8 +84,9 @@ const letGo = (page: Page) =>
   });
 
 /**
- * Nothing plays any more but a light on words, and nothing that was painted for an answer is in the page. What is round
- * an open menu stays set back for as long as that is open (motion/focus31.ts), and no longer.
+ * Nothing plays any more but a light on words and the colour's own over the bar, and nothing that was painted for an
+ * answer is in the page. What is round an open menu stays set back for as long as that is open (motion/focus31.ts), and
+ * no longer.
  */
 async function nothingLeft(page: Page): Promise<void> {
   await expect
@@ -100,8 +94,12 @@ async function nothingLeft(page: Page): Promise<void> {
       page.evaluate(() => ({
         playing: document
           .getAnimations()
-          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.playState !== 'finished')
-          .length,
+          .filter(
+            (a) =>
+              a.effect?.getComputedTiming().iterations !== Infinity &&
+              a.playState !== 'finished' &&
+              !(a.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]'),
+          ).length,
         paint: [
           ...document.querySelectorAll<HTMLElement>(
             '[data-answer-old31], [data-answer-face31], [data-answer-layer31], [data-console-choice-exit], [data-dissolving31]',
@@ -453,6 +451,68 @@ test('Copy becomes Copied: its words, its icon and its tick, in a button that is
   }
 });
 
+test('Save in Edit Video, pressed by the mouse, has its own ground, edge and shadow again after Saving…', async () => {
+  test.setTimeout(120_000);
+  const { app, win, errors } = await start();
+  try {
+    const file = await makeTestVideo(
+      win,
+      join(mkdtempSync(join(tmpdir(), 'drashti-a31-')), 'Placeholder.webm'),
+      { seconds: 3, hue: 200, tone: 440 },
+    );
+    await importAndGetIds(win, [file]);
+    const library = await openLibrary(win);
+    await motion(win);
+    await library.getByRole('tab', { name: 'Media', exact: true }).click();
+    await win.getByTestId('media-row').first().click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    const dialog = win.getByTestId('edit-video');
+    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
+    const save = dialog.locator('footer [data-variant="primary"]');
+    const ground = () => save.evaluate((node) => getComputedStyle(node).backgroundImage);
+    await dialog.getByLabel('Speed').selectOption('2');
+    await expect(save).toBeEnabled();
+    const own = await ground();
+    expect(own).toContain('gradient');
+
+    // The hand on it: it is drawn aside, its ground on a face of its own. Then pressed where it stands.
+    const at = await boxOf(save);
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await expect
+      .poll(async () => {
+        await win.mouse.move(x - 4, y);
+        await win.mouse.move(x, y);
+        return save.getAttribute('data-console-magnetic-active30');
+      })
+      .toBe('');
+    await watch(win);
+    await win.mouse.down();
+    await win.mouse.up();
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveText('Save');
+    await expect(save.locator('[data-answer-old31], [data-answer-face31]')).toHaveCount(0);
+    expect((await on(win, '[data-answer-old31]')).length, 'its words changed as an answer').toBeGreaterThan(
+      0,
+    );
+    expect(
+      await save.evaluate((node) => {
+        const { background, borderColor, boxShadow } = (node as HTMLElement).style;
+        return { background, borderColor, boxShadow };
+      }),
+      'nothing is left on it',
+    ).toEqual({ background: '', borderColor: '', boxShadow: '' });
+
+    // The next change turns it on again, as it was.
+    await win.mouse.move(x, y - 200);
+    await dialog.getByLabel('Speed').selectOption('1');
+    await expect(save).toBeEnabled();
+    await expect.poll(ground).toBe(own);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 /** How clear working words are, and the light over them, on the ground of the box they are in. */
 const contrastOn = (words: Locator, box: string) =>
   words.evaluate((node, box) => {
@@ -469,7 +529,7 @@ const contrastOn = (words: Locator, box: string) =>
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const ground = light(getComputedStyle(node.closest(box) ?? node).backgroundColor);
-    return [node.firstElementChild, node.querySelector('[data-work-light31] > i')].map((part) => {
+    return [node.firstElementChild, node.querySelector('[data-work-light31] > [data-words]')].map((part) => {
       const [hi = 0, lo = 0] = [light(getComputedStyle(part ?? node).color), ground].sort((a, b) => b - a);
       return (hi + 0.05) / (lo + 0.05);
     });
@@ -555,7 +615,13 @@ test('the light over “Loading the messages…” never makes the narrowest too
     await expect
       .poll(async () => splitter.getAttribute('aria-valuenow'))
       .toBe(await splitter.getAttribute('aria-valuemin'));
-    await openSection(win, 'messages');
+    // By its own button: the helper that opens a tool waits until the messages have come.
+    await win.getByTestId('tool-rail-messages').click();
+    // The tool itself, whose list comes with it: until its code is there, a stand-in says the same words. And open: on its
+    // way out of its button (motion/pour31.ts) it stands past the column itself.
+    const tool = win.getByTestId('tool-slot-messages');
+    await expect(tool.getByRole('list')).toHaveCount(1);
+    await expect(tool.locator('[data-answer-layer31="pour"]')).toHaveCount(0);
     const words = win.getByTestId('tool-drawer-scroll').locator('[data-working31]');
     await expect(words).toHaveText('Loading the messages…');
     await expect(words).toBeVisible();

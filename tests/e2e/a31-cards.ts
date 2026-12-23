@@ -1,4 +1,5 @@
 import { expect, type ElectronApplication, type Page } from '@playwright/test';
+import { settled } from './a11y';
 import type { PageGlobals } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
@@ -62,15 +63,17 @@ export const NAMES = { PLAYLIST, KIRTAN };
 
 /**
  * Every movement under way (in `within`, or anywhere) held at `at` ms from its start, once one has begun; how many there
- * are. Endless ones (a light while something is waited for) are held too.
+ * are. Endless ones (a light while something is waited for) are held too; the light over the bar is not, which has a pace
+ * of its own (light-pace31.ts).
  */
 export async function holdAt(win: Page, at: number, within = 'html'): Promise<number> {
   return win.evaluate(
     async ({ at: ms, within: where }) => {
       const mine = () =>
-        document
-          .getAnimations()
-          .filter((a) => (a.effect as KeyframeEffect | null)?.target?.closest(where) != null);
+        document.getAnimations().filter((a) => {
+          const target = (a.effect as KeyframeEffect | null)?.target;
+          return target?.closest(where) != null && !target.closest('[data-touch-layer]');
+        });
       for (let i = 0; i < 60 && mine().length === 0; i++)
         await new Promise((done) => requestAnimationFrame(done));
       const held = mine();
@@ -109,13 +112,19 @@ export const catchAt = (win: Page, at: number, within: string, all = within): Pr
       }),
     { at, within, all },
   );
-/** Let what was held go on to its end. */
-export const letGo = (win: Page) =>
-  win.evaluate(async () => {
-    const all = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity);
-    for (const a of all) if (a.playState === 'paused') a.play();
-    await Promise.allSettled(all.map((a) => a.finished));
+/** Let what was held go on to its end; the light over the bar rests on, as it does once something was live. */
+export const letGo = async (win: Page) => {
+  await win.evaluate(() => {
+    for (const a of document.getAnimations())
+      if (
+        a.playState === 'paused' &&
+        a.effect?.getTiming().iterations !== Infinity &&
+        !(a.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]')
+      )
+        a.play();
   });
+  await settled(win);
+};
 
 /** The main process answers on `channel` `ms` late, as a busy one does (quick-ticks.spec.ts); 0 puts it back. */
 export const answersLate = (app: ElectronApplication, channel: string, ms: number) =>

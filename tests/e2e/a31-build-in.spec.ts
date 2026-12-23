@@ -26,7 +26,7 @@ const STANDS_IN_SIMPLE = {
   Back: '[data-testid="show-back"]',
   'Black-out': '[data-testid="simple-blackout"]',
   'Clear all': '[data-testid="simple-clear-all"]',
-  'the Wallpapers': 'section:has([aria-label="Wallpapers"], [aria-label="No wallpapers yet"])',
+  'the Wallpapers': '[data-left-column] [data-testid="wallpapers"]',
   'the top bar': '[data-header]',
 } as const;
 const MOVES = {
@@ -275,7 +275,7 @@ for (const size of [
     }
   });
 
-test('in Simple Mode the playlists and the middle come in, and the show’s controls and the Wallpapers stand', async () => {
+test('in Simple Mode the playlists, the middle and its tools come in, and the show’s controls and the Wallpapers stand', async () => {
   test.setTimeout(120_000);
   const { app, win } = await openingHeld(await simpleUsedOnce());
   try {
@@ -285,7 +285,8 @@ test('in Simple Mode the playlists and the middle come in, and the show’s cont
     await over(win);
     await inPlace(win);
     const { movements, places, furthest } = await seen(win);
-    expect(await kinds(win)).toEqual(['lists', 'middle', 'shine']);
+    // Its Audio is a tool in the same rail as Pro Mode's; Today's cards are not there.
+    expect(await kinds(win)).toEqual(['lists', 'middle', 'shine', 'tools']);
     expect(movements.flatMap(({ show }) => show)).toEqual([]);
     for (const name of Object.keys(STANDS_IN_SIMPLE)) {
       expect(places[name], name).toHaveLength(1);

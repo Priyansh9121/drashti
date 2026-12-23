@@ -352,7 +352,8 @@ function FlowBody() {
     <>
       {/* The list keeps this part still; in PDF page the whole body can scroll it along with the zoom row. */}
       <div className="flex shrink-0 flex-col">
-        <div className="flex shrink-0 items-center gap-1 px-1.5 pt-1">
+        {/* Over the plate under it: Replace and Remove are keys, and their feet lie on it. */}
+        <div className="relative z-1 flex shrink-0 items-center gap-1 px-1.5 pt-1">
           <FileText size={14} aria-hidden="true" className="shrink-0 text-muted" />
           <span
             className="min-w-0 flex-1 truncate text-xs text-muted"

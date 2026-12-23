@@ -41,7 +41,7 @@ body,
      White and its combos (panel = panel-2 = panel-3) keep its shape. The same in every Layout. */
   --d-rest: var(--state-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)));
   --d-heading: color-mix(in oklab, var(--color-fg) 70%, var(--d-warm) 30%);
-  --d-rail: var(--color-second);
+  --d-rail: var(--console-chosen-edge, var(--color-second));
   --d-rail-hover: var(--color-field);
 }
 /* Ek: the same warmth, the sides the panel's own, and one warm ground under the floating panels, the header and the

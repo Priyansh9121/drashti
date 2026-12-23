@@ -585,6 +585,24 @@ describe('a slide whose Timer ticks while a change runs', () => {
       binding?.dispose();
     },
   );
+  it('and not again for a font that comes meanwhile, as on a screen just plugged in; the older shaders do', async () => {
+    const after = async (extra: Partial<ShaderBindingOptions>) => {
+      const x = fixture(extra);
+      const binding = bindTransitionShader(x.options, x.capture, x.factory);
+      binding?.paint(0.3, 0.3, size);
+      await decoded();
+      const [, come] = (x.doc.fonts.addEventListener as unknown as Mock).mock.calls.find(
+        ([name]) => name === 'loadingdone',
+      ) as [string, () => void];
+      come();
+      const result = binding?.paint(0.4, 0.4, size);
+      binding?.dispose();
+      return result;
+    };
+    expect(await after({ kind: 'whirlwind', shader: 'whirlwind' })).toBe('painted');
+    expect(await after({ kind: 'gold-dust', shader: 'gold-dust' })).toBe('painted');
+    expect(await after({})).toBe('pending');
+  });
   it('takes them again while they are still being taken, and for the older shaders, as before', async () => {
     const tick = ticking(),
       x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
