@@ -43,8 +43,10 @@ interface PaintPlan {
   channels: readonly OperatorChannel[];
   surface?: boolean;
   previous?: { transform: string; opacity: string };
-  /** Dresses the paint as it is made; the answer, if any, is run as the paint goes. */
-  change?: (paint: HTMLElement) => void | (() => void);
+  /** Dresses the paint as it is made. */
+  change?: (paint: HTMLElement) => void;
+  /** Run once, as the paint goes. */
+  undress?: () => void;
   frame?: (paint: HTMLElement, elapsedMs: number) => void;
   frames?: (channel: OperatorChannel) => readonly (string | number)[];
   origin?: string;
@@ -282,7 +284,7 @@ export function installOperatorMotion(doc: Document): () => void {
       if (plan.exitBox) paint.node.style.inset = '0';
       const animations: AnimationPlaybackControlsWithThen[] = [];
       paintByKey.set(request.key, paint.node);
-      const undress = plan.change?.(paint.node);
+      plan.change?.(paint.node);
       let cancelled = false;
       const cancel = () => {
         if (cancelled) return;
@@ -290,7 +292,7 @@ export function installOperatorMotion(doc: Document): () => void {
         for (const animation of animations) animation.cancel();
         if (paintByKey.get(request.key) === paint.node) paintByKey.delete(request.key);
         paint.remove();
-        undress?.();
+        plan.undress?.();
         if (plan.detached) host.remove();
       };
       try {
@@ -543,9 +545,11 @@ export function installOperatorMotion(doc: Document): () => void {
                 clipPath: dim.style.clipPath,
               });
               dim.style.visibility = 'hidden';
-              return () => (dim.style.visibility = '');
             }
           : undefined,
+        undress: () => {
+          if (dim) dim.style.visibility = '';
+        },
       });
     }
   };

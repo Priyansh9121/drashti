@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONSOLE_MOTION30 } from './console-motion30';
-import { POUR31, pourFrames31, risingFrames31, uncoverFrames31 } from './pour31';
+import { clearFrames31, nearest31, POUR31, pourFrames31, risingFrames31 } from './pour31';
 import { holedCut31, STAGE31 } from './stage31';
 
 interface Place {
@@ -51,13 +51,16 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
     }
   });
 
-  it('only uncovers what may not move', () => {
-    const frames = uncoverFrames31(button, panel, 12);
-    for (const frame of frames) {
-      expect(Object.keys(frame)).toEqual(['clipPath']);
-      expect(String(frame['clipPath'])).not.toContain('NaN');
-    }
-    expect(frames.at(-1)?.['clipPath']).toBe('inset(0px 0px 0px 0px round 12px)');
+  it('only clears away what lies over a page that may not move, from the part of it nearest the button', () => {
+    expect(nearest31(button, panel)).toEqual({ left: 400, top: 200, width: 120, height: 32 });
+    expect(nearest31({ ...button, left: 500, top: 300 }, panel)).toEqual({ ...button, left: 500, top: 300 });
+    const [first, last] = clearFrames31(button, panel).map((frame) => String(frame['clipPath']));
+    // The same drawing with other numbers, or the browser would jump from the one to the other.
+    const shape = (cut: string | undefined) => cut?.replace(/-?[\d.]+/gu, '#');
+    expect(shape(first)).toBe(shape(last));
+    expect(first).toContain('evenodd');
+    expect(first).not.toContain('NaN');
+    for (const frame of clearFrames31(button, panel)) expect(Object.keys(frame)).toEqual(['clipPath']);
   });
 
   it('is short: a dialog in a third of a second, a card’s page in 420 ms, and away more quickly than it came', () => {

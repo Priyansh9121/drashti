@@ -75,8 +75,10 @@ export function consolePointerMotion30(): boolean {
  * the mouse, in Lively alone. Calm and reduced motion keep still. There while something is live too: they are small, and
  * answer the hand that made them.
  */
-export function handMotion31(doc: Document = document): boolean {
-  return consolePointerMotion30() && doc.documentElement.dataset['interfaceMotion'] === 'lively';
+export function handMotion31(doc?: Document): boolean {
+  return (
+    consolePointerMotion30() && (doc ?? document).documentElement.dataset['interfaceMotion'] === 'lively'
+  );
 }
 
 function compute(): boolean {

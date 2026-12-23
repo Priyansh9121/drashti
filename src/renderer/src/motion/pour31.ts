@@ -1,10 +1,11 @@
 import { onShowChanged } from '../engine/show-changed';
 import { end31, layer31, MORPH31, play31, standOver31 } from './answers31';
-import { type Box31, cutTo31, foldFrames31 } from './console-choice-motion30';
+import type { Box31 } from './console-choice-motion30';
 import { CONSOLE_LINEAR30, CONSOLE_MOTION30 } from './console-motion30';
 import { lastPress31, lookOf31, openedBy31, pressStands31, whatOpened31, type Look31 } from './press31';
 import { showpiece31 } from './showpiece31';
-import { backgroundOf } from '../ui/fold';
+import { holedCut31 } from './stage31';
+import { backgroundOf, clipInside } from '../ui/fold';
 import { leave } from '../ui/motion';
 
 /*
@@ -15,7 +16,8 @@ import { leave } from '../ui/motion';
  *
  * Nothing waits for it. It has the keyboard and is read out from its first frame, where it will stand; a press made
  * meanwhile ends the movement at once and counts for what stands in that place. What holds the screens' pictures or a
- * control of the show is never moved: such a page is only uncovered, by an edge that starts at the button.
+ * control of the show is neither moved nor cut: a picture lies over it, and an edge that starts at the button clears
+ * that away. What is under it takes every press itself, as if nothing lay there.
  */
 export const POUR31 = {
   open: 340,
@@ -58,10 +60,26 @@ export function pourFrames31(from: Box31, to: Box31, corner: { from: number; to:
     },
   ];
 }
-/** The same for what may not move: uncovered from the part of it nearest the button. */
-export function uncoverFrames31(from: Box31, to: Box31, corner: number): Keyframe[] {
-  const start = foldFrames31(to, from, corner)[1]?.['clipPath'];
-  return [{ clipPath: start }, { clipPath: cutTo31(to, to, corner) }];
+/** The part of `to` nearest to `from`, as large as that is: where a page starts to be uncovered. */
+export function nearest31(from: Box31, to: Box31): Box31 {
+  const width = Math.min(from.width, to.width);
+  const height = Math.min(from.height, to.height);
+  return {
+    left: Math.min(Math.max(from.left, to.left), to.left + to.width - width),
+    top: Math.min(Math.max(from.top, to.top), to.top + to.height - height),
+    width,
+    height,
+  };
+}
+/** What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. */
+export function clearFrames31(from: Box31, to: Box31): Keyframe[] {
+  const start = nearest31(from, to);
+  const hole = (box: Box31) => ({ clipPath: holedCut31(to.width, to.height, [box]) });
+  return [
+    hole({ ...start, left: start.left - to.left, top: start.top - to.top }),
+    // A little farther than its edges, or its round corners would stay.
+    hole({ left: -20, top: -20, width: to.width + 40, height: to.height + 40 }),
+  ];
 }
 /** Nothing it came out of is known (the menu bar's choice): a dialog rises to its size, a sheet comes in from its side. */
 export const risingFrames31 = (side: boolean): Keyframe[] =>
@@ -76,39 +94,62 @@ export const risingFrames31 = (side: boolean): Keyframe[] =>
 const NOTHING = /^(?:transparent|rgba\([^)]*, 0\))$/u;
 /** What is on its way in, and how to end it now. */
 const pouring = new WeakMap<Element, () => void>();
-export const isPouring31 = (node: Element): boolean => pouring.has(node);
 
-/** The button's face over what grows out of it, going as that opens. */
-function faceOver31(node: HTMLElement, look: Look31, ms: number, moves: boolean): (() => void) | null {
-  if (look.face === 'none' && NOTHING.test(look.ground)) return null;
+/** The button's face over what grows out of it, going as that opens; over a page, the page's own ground, cleared away. */
+function faceOver31(
+  node: HTMLElement,
+  background: string,
+  frames: Keyframe[],
+  time: KeyframeAnimationOptions,
+) {
   const face = layer31('pour', node);
   Object.assign(face.style, {
     position: 'absolute',
     inset: '0',
     zIndex: '3',
     borderRadius: 'inherit',
-    background: look.face === 'none' ? look.ground : `${look.face} ${look.ground}`,
+    background,
   });
-  // What moves holds what is laid over it; what is only uncovered must be told to.
+  // What moves holds what is laid over it; a page that stays must be told to.
   const was = node.style.position;
-  const placed = !moves && getComputedStyle(node).position === 'static';
+  const placed = getComputedStyle(node).position === 'static';
   if (placed) node.style.position = 'relative';
   node.append(face);
-  const goes = play31(
-    face,
-    [{ opacity: 1 }, { opacity: 0 }],
-    { duration: ms * 0.4, easing: CONSOLE_LINEAR30, fill: 'forwards' },
-    () => {
-      face.remove();
-      if (placed) node.style.position = was;
-    },
-  );
-  return () => end31(goes);
+  return play31(face, frames, { fill: 'forwards', ...time }, () => {
+    face.remove();
+    if (placed) node.style.position = was;
+  });
 }
+/** The page's own ground over the page, cleared away by a moving edge; gone at once when something goes live. */
+function clearOver31(page: HTMLElement, frames: Keyframe[], duration: number): void {
+  const clears = faceOver31(page, backgroundOf(page), frames, { duration, easing: MORPH31 });
+  const end = () => end31(clears);
+  const unhear = onShowChanged(end);
+  const over = () => {
+    unhear();
+    if (pouring.get(page) === end) pouring.delete(page);
+  };
+  pouring.set(page, end);
+  clears.addEventListener('finish', over, { once: true });
+  clears.addEventListener('cancel', over, { once: true });
+}
+/**
+ * A tab's page is uncovered by an edge that goes the way of the tabs (the fifth of the nine rules: reveal with masks),
+ * in place of a fade. False where it is not to move now. `from`: more than 0 where the page is one farther on.
+ */
+export function wipeIn31(page: HTMLElement, from: number): boolean {
+  if (!showpiece31()) return false;
+  pouring.get(page)?.();
+  const gone = from > 0 ? 'inset(0px 100% 0px 0px)' : 'inset(0px 0px 0px 100%)';
+  clearOver31(page, [{ clipPath: 'inset(0px 0px 0px 0px)' }, { clipPath: gone }], POUR31.open);
+  return true;
+}
+const faceOf = ({ face, ground }: Look31): string | null =>
+  face === 'none' ? (NOTHING.test(ground) ? null : ground) : `${face} ${ground}`;
 
 /**
  * A press while something opens is a press in its place, wherever it is drawn just now: it is there at once, and the
- * press counts. All but one on a control of the show that was not uncovered yet: nobody presses what they cannot see.
+ * press counts. No press is ever lost.
  */
 function catchPresses31(node: HTMLElement, end: () => void): () => void {
   const doc = node.ownerDocument;
@@ -125,11 +166,9 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     return at;
   };
   cover.addEventListener('pointerdown', (event) => {
-    const seen = under(event);
     held = true;
     end();
-    const now = under(event);
-    meant = now?.closest('[data-show-control]') && !node.contains(seen) ? null : now;
+    meant = under(event);
   });
   // What has the keyboard keeps it until the press has found its own place.
   cover.addEventListener('mousedown', (event) => event.preventDefault());
@@ -141,6 +180,10 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     now
       .closest<HTMLElement>('input, textarea, select, button, a[href], [tabindex]')
       ?.focus({ preventScroll: true });
+    // Two that answer to the press itself, and not to its click.
+    if (now instanceof HTMLSelectElement && !now.disabled) now.showPicker();
+    else if (now instanceof HTMLInputElement && now.type === 'range' && !now.disabled)
+      slideTo31(now, clientX);
     now.dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX, clientY, detail }),
     );
@@ -153,17 +196,24 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   };
 }
 
+/** A slider pressed at `x`: set there, and said as the browser says it. */
+function slideTo31(field: HTMLInputElement, x: number): void {
+  const box = field.getBoundingClientRect();
+  const [least, most] = [Number(field.min || 0), Number(field.max || 100)];
+  const part = Math.min(1, Math.max(0, (x - box.left) / Math.max(1, box.width)));
+  // Past React's own note of the value, or it would think that nothing changed.
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+    field,
+    String(least + (most - least) * part),
+  );
+  for (const said of ['input', 'change']) field.dispatchEvent(new Event(said, { bubbles: true }));
+}
+
 export interface PourOptions31 {
-  /** What it grows out of, where that is more than the button pressed: the button's whole card. */
-  card?: { box: Box31; look: Look31 };
-  ms?: number;
   /** A sheet at the window's side. */
   side?: boolean;
   /** With no button to come out of, it is still. */
   only?: boolean;
-  /** Only ever uncovered: its slides may not be there yet, and they measure themselves as they come. */
-  cut?: boolean;
-  corner?: number;
 }
 /** What the last press opened grows out of it. False: it is not to move now, and stands there. */
 export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolean {
@@ -175,16 +225,15 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
     return false;
   const to = node.getBoundingClientRect();
   if (to.width === 0 || to.height === 0) return false;
-  const held = options.cut === true || heldIn31(node);
-  if (held && !press) return false;
-  const from = options.card ?? press;
-  const ms = options.ms ?? POUR31.open;
-  const corner = options.corner ?? (parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0);
-  const frames = !from
-    ? risingFrames31(options.side ?? false)
-    : held
-      ? uncoverFrames31(from.box, to, corner)
-      : pourFrames31(from.box, to, { from: from.look.round, to: corner });
+  if (heldIn31(node)) {
+    if (press) clearOver31(node, clearFrames31(press.box, to), POUR31.open);
+    return press !== null;
+  }
+  const ms = POUR31.open;
+  const corner = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0;
+  const frames = press
+    ? pourFrames31(press.box, to, { from: press.look.round, to: corner })
+    : risingFrames31(options.side ?? false);
   const end = () => end31(opens);
   const uncatch = catchPresses31(node, end);
   // What is drawn on its column's ground brings that ground along, or its words would cross what is under it.
@@ -192,10 +241,16 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
   const bare = NOTHING.test(getComputedStyle(node).backgroundColor);
   if (bare) {
     node.style.backgroundColor = backgroundOf(node);
-    if (!held) node.style.boxShadow = 'var(--shadow-overlay)';
+    node.style.boxShadow = 'var(--shadow-overlay)';
   }
-  const face = from ? faceOver31(node, from.look, ms, !held) : null;
-  const inside = held ? [] : [...node.children].filter((part) => !part.hasAttribute('data-answer-layer31'));
+  const ground = press && faceOf(press.look);
+  const face = ground
+    ? faceOver31(node, ground, [{ opacity: 1 }, { opacity: 0 }], {
+        duration: ms * 0.4,
+        easing: CONSOLE_LINEAR30,
+      })
+    : null;
+  const inside = [...node.children].filter((part) => !part.hasAttribute('data-answer-layer31'));
   const fades = inside.map((part) =>
     play31(
       part,
@@ -211,7 +266,7 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
     pouring.delete(node);
     uncatch();
     if (bare) Object.assign(node.style, { backgroundColor, boxShadow });
-    face?.();
+    if (face) end31(face);
     for (const fade of fades) end31(fade);
   });
   // Something goes live while it opens: it is there.
@@ -283,43 +338,38 @@ export function pourTool31(body: HTMLElement): void {
 }
 
 /**
- * A card on Today opens into its playlist: the card, words and picture, grows and goes as the page under it is
- * uncovered from the card's own place. The playlist is there from the first frame, and what is pressed in it counts.
+ * A card on Today opens into its playlist: the card, words and picture, grows and goes as Today is cleared away from
+ * the card's own place outwards. Both are pictures, laid over the playlist: that stands there from the first frame,
+ * whole, and takes every press itself.
  */
 export function openCard31(open: () => Promise<void>): Promise<void> {
   const card = lastPress31()?.control.closest<HTMLElement>('.today-card, .today-tile');
-  const page = card?.closest<HTMLElement>("[data-zone='middle']");
-  if (!card || !page || !showpiece31()) return open();
+  const today = card?.closest<HTMLElement>('[data-today-place]');
+  if (!card || !today || !showpiece31()) return open();
   const box = card.getBoundingClientRect();
-  const look = lookOf31(card);
-  const to = page.getBoundingClientRect();
-  leave(card, 'sheet', undefined, undefined, (copy, gone) => {
+  const to = today.getBoundingClientRect();
+  const clip = clipInside(to, { width: innerWidth, height: innerHeight });
+  const plan = { duration: POUR31.page, fill: 'forwards' as const };
+  if (today.querySelectorAll('*').length <= POUR31.most)
+    leave(today, 'sheet', { clip, background: backgroundOf(today) }, undefined, (copy, gone) => {
+      play31(copy, clearFrames31(box, to), { ...plan, easing: MORPH31 }, gone);
+    });
+  leave(card, 'sheet', { clip, background: lookOf31(card).ground }, undefined, (copy, gone) => {
     const size = Math.min(to.width / box.width, to.height / box.height, 2.4);
     const x = to.left + to.width / 2 - box.left - box.width / 2;
     const y = to.top + to.height / 2 - box.top - box.height / 2;
+    const grown = `translate(${String(x)}px, ${String(y)}px) scale(${String(size)})`;
     play31(
       copy,
-      [
-        { transform: 'translate(0px, 0px) scale(1)' },
-        { transform: `translate(${String(x)}px, ${String(y)}px) scale(${String(size)})` },
-      ],
-      { duration: POUR31.page, easing: MORPH31, fill: 'forwards' },
+      [{ transform: 'translate(0px, 0px) scale(1)' }, { transform: grown }],
+      { ...plan, easing: MORPH31 },
       gone,
     );
     play31(
       copy,
       [{ opacity: 1 }, { opacity: 0.9, offset: 0.1 }, { opacity: 0, offset: 0.55 }, { opacity: 0 }],
-      {
-        duration: POUR31.page,
-        easing: CONSOLE_LINEAR30,
-        fill: 'forwards',
-      },
+      { ...plan, easing: CONSOLE_LINEAR30 },
     );
   });
-  const opened = open();
-  // Once the playlist's page has taken Today's place, and before that is drawn.
-  requestAnimationFrame(() =>
-    pourIn31(page, { card: { box, look }, only: true, cut: true, ms: POUR31.page }),
-  );
-  return opened;
+  return open();
 }
