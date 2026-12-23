@@ -341,12 +341,19 @@ describe('a file under another kind’s name', () => {
     expectPlain(items);
   });
 
-  it('a deck with a broken slide says so without the reader’s own words', async () => {
+  it.each([
+    ['broken', '<p:presentation x=1>'],
+    ['nested 20,000 deep', `${'<a>'.repeat(20_000)}${'</a>'.repeat(20_000)}`],
+  ])('a deck with a part %s says so without the reader’s own words', async (_how, data) => {
     const w = world();
+    const slides = ['ppt/presentation.xml', 'ppt/_rels/presentation.xml.rels', 'ppt/slides/slide1.xml'];
     const { items } = await w.bring([
-      w.put('talk.pptx', makeZip([{ name: 'ppt/presentation.xml', data: '<p:presentation x=1>' }])),
+      w.put('talk.pptx', makeZip(slides.map((name) => ({ name, data, deflate: true })))),
+      w.put('song.docx', makeZip([{ name: 'word/document.xml', data, deflate: true }])),
+      w.put('song.pro6', data),
     ]);
-    expect(items[0]?.outcome).toBe('failed');
+    expect(items).toHaveLength(3);
+    expect(items.filter((i) => i.outcome === 'imported')).toEqual([]);
     expectPlain(items);
   });
 
