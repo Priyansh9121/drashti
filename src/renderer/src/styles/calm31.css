@@ -5,7 +5,7 @@
  * colour itself (approved-colours30.json). Red is LIVE's alone, and nothing here moves by itself.
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     --calm-lit: light-dark(#ffffff, rgb(255 255 255 / 10%));
     --calm-line: light-dark(rgb(20 24 30 / 10%), rgb(255 255 255 / 9%));

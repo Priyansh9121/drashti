@@ -157,24 +157,24 @@ describe('a copy’s canvases show what their originals show', () => {
 });
 
 describe('approved Console paint in a leaving copy', () => {
-  it('translates only the exact authored html Console root and its own exclusion', () => {
+  it('translates only the exact authored html Console root', () => {
     const selector =
-      "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-zone] [data-variant='primary']:not(:disabled):hover";
+      "html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-zone] [data-variant='primary']:not(:disabled):hover";
     expect(inCopy(selector)).toBe(
-      ":host([data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])) [data-zone] [data-variant='primary']:not(:disabled):hover",
+      ":host([data-arrangement='console'][data-window-look='depth'][data-appearance]) [data-zone] [data-variant='primary']:not(:disabled):hover",
     );
-    expect(inCopy('html[data-arrangement="console"]:not([data-appearance^="own-"]) [data-header]')).toBe(
-      ':host([data-arrangement="console"]:not([data-appearance^="own-"])) [data-header]',
+    expect(inCopy('html[data-arrangement="console"][data-appearance] [data-header]')).toBe(
+      ':host([data-arrangement="console"][data-appearance]) [data-header]',
     );
   });
   it('never adopts motion, another arrangement or extra root conditions through the Console path', () => {
     for (const selector of [
-      "html[data-arrangement='night'][data-window-look='depth']:not([data-appearance^='own-']) .x",
-      "html[data-arrangement='console'][data-window-look='depth'][data-chip='yes']:not([data-appearance^='own-']) .x",
-      "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])[data-interface-motion='lively'] .x",
-      "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']):hover .x",
-      "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']):is([data-interface-motion='calm'], [data-interface-motion='lively']) [data-variant='primary']",
-      ":where(html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])) .x",
+      "html[data-arrangement='night'][data-window-look='depth'][data-appearance] .x",
+      "html[data-arrangement='console'][data-window-look='depth'][data-chip='yes'][data-appearance] .x",
+      "html[data-arrangement='console'][data-window-look='depth'][data-appearance][data-interface-motion='lively'] .x",
+      "html[data-arrangement='console'][data-window-look='depth'][data-appearance]:hover .x",
+      "html[data-arrangement='console'][data-window-look='depth'][data-appearance]:is([data-interface-motion='calm'], [data-interface-motion='lively']) [data-variant='primary']",
+      ":where(html[data-arrangement='console'][data-window-look='depth'][data-appearance]) .x",
     ])
       expect(inCopy(selector), selector).toBe(selector);
   });

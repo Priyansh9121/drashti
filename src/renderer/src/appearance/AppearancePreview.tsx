@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
 import type { Appearance } from '../../../shared/appearance/appearances';
 import { APPROVED_COLOURS_30, keyMetal30 } from '../../../shared/appearance/approved-look30';
+import { OWN_PREFIX } from '../../../shared/appearance/derive';
+import { ownPaints31 } from '../../../shared/appearance/own-paints31';
 import { hasStrips, headerImage, stripImage } from '../../../shared/appearance/vars';
 import type { ZoneColours } from '../../../shared/appearance/zones';
 import { cx } from '../ui/cx';
@@ -92,9 +94,11 @@ function ComboRule({ detail, header }: { detail: ComboDetail; header: string }) 
   return <div className="h-[3px] shrink-0" data-part="rule" data-rule="plain" style={{ background: line }} />;
 }
 
-/** A shiny colour's own metal for its picture; none for a simple one, whose edges are plain lines. */
-function metalOf(id: string) {
-  const t = APPROVED_COLOURS_30.find((entry) => entry.id === id)?.t;
+/** A shiny colour's own metal for its picture, one's own among them; none for a simple one, whose edges are plain lines. */
+function metalOf(appearance: Appearance) {
+  const t =
+    APPROVED_COLOURS_30.find((entry) => entry.id === appearance.id)?.t ??
+    (appearance.id.startsWith(OWN_PREFIX) ? ownPaints31(appearance) : undefined);
   return !t || t.ems.startsWith('var(') ? null : t;
 }
 
@@ -133,7 +137,7 @@ export function AppearancePreview({
     depth ? (appearance.base === 'dark' ? colours['panel-3'] : colours.panel) : colours['panel-2'];
   const ring =
     appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 45%, transparent)` : '#d42a314b';
-  const metal = metalOf(appearance.id);
+  const metal = metalOf(appearance);
   // The ring and the side its keys are set in (styles/buttons31.css).
   const [setTop, setRing, setSide] = keyMetal30(metal ?? undefined);
   const setIn =

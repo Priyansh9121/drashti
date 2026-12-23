@@ -62,13 +62,13 @@
 }
 
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-variant='primary']:is(
       :not(:disabled),
       [data-console-work-state30='busy'],
       [data-console-work-state30='done']
     ),
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-zone]
     [data-variant='primary']:is(
       :not(:disabled),
@@ -87,9 +87,9 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
       0 3px 8px rgba(0, 0, 0, 0.16);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-variant='primary']:not(:disabled):hover,
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-zone]
     [data-variant='primary']:not(:disabled):hover {
     background-color: var(--color-primary-hi);
@@ -98,9 +98,9 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.28),
       0 0 0 4px var(--console-acg);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-variant='primary']:not(:disabled):active,
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-zone]
     [data-variant='primary']:not(:disabled):active {
     background-image: none;
@@ -111,8 +111,7 @@
 
 /* Signal fills and outlines keep their chosen red/gold; their words use the palette's 7:1 ink. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console']:not([data-appearance^='own-'])
-    :is(.text-live, .text-accent, .text-danger, .text-next) {
+  html[data-arrangement='console'][data-appearance] :is(.text-live, .text-accent, .text-danger, .text-next) {
     color: var(--color-fg);
   }
 }
@@ -120,7 +119,7 @@
 /* HeaderStates uses panel utilities in both modes. Keep those surfaces on the authored header,
    including light-body/dark-header palettes, rather than inheriting the body's pale panels. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console']:not([data-appearance^='own-']) [data-header] {
+  html[data-arrangement='console'][data-appearance] [data-header] {
     --color-panel: var(--color-header);
     --color-panel-2: var(--color-header);
     --color-panel-3: var(--color-header);
@@ -137,23 +136,23 @@
 /* Authored Console surfaces: the library, live desk and rail sit on s1; the workspace is bg.
    Preserve all existing boxes and output rendering: only local interface paint tokens change. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) body {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] body {
     --color-muted: var(--console-quiet-bg);
     --color-faint: var(--console-quiet-bg);
   }
   /* A menu, a badge and the cued video's card are a raised box of their own: their quiet words are the ones for it. */
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is([role='menu'], [data-badge], [data-testid='video-cue']):not([data-header] *) {
     --color-muted: var(--console-quiet-s2);
     --color-faint: var(--console-quiet-s2);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [role='menu']
     button:is(:enabled:hover, :focus-visible) {
     --color-muted: var(--console-tx);
     --color-faint: var(--console-tx);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is(
       [data-zone='left'],
       [data-zone='right'],
@@ -174,8 +173,7 @@
     --state-row: var(--console-s1);
     background-color: var(--console-s1);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-zone='middle'] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-zone='middle'] {
     --color-ink: var(--console-bg);
     --color-panel: var(--console-s1);
     --color-panel-2: var(--console-s2);
@@ -188,11 +186,11 @@
     --state-row: var(--console-s1);
     background-color: var(--console-bg);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     #live-preview-title[data-lit='true'] {
     color: var(--console-live);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='live-preview'].border-live-edge {
     border-color: transparent;
     border-radius: 11px;
@@ -202,7 +200,7 @@
 
 /* Keep the native strong-edge alternative when the computer requests extra contrast. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(:disabled):not(
       [data-header] *
     ) {
@@ -211,20 +209,20 @@
     border-radius: 11px;
     box-shadow: inset 0 0 0 1px var(--console-ln);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(:disabled):not(
       [data-header] *
     ):hover {
     background-color: var(--console-s3);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-variant='primary']:not(:disabled):not([data-header] *) {
     border-color: transparent;
     border-radius: 11px;
   }
   /* The chosen row, and its end under Rename and Delete (PlaylistPanel.tsx), in one fill. Held down, both go a step
      towards the ground, where the row's words read better still. */
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is(
       [data-testid='playlist-node'][aria-current='true'],
       [data-testid='presentation-row'][aria-current='true'],
@@ -232,11 +230,10 @@
     ) {
     --d-press: color-mix(in oklab, var(--console-selected), var(--console-bg) 40%);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-row-backing] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-row-backing] {
     --state-fill: var(--console-selected);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true'] {
     --color-muted: var(--console-quiet-selected);
     --color-faint: var(--console-quiet-selected);
@@ -245,39 +242,35 @@
     border-radius: 11px;
     box-shadow: inset 3px 0 0 var(--console-ac);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true']:active {
     background-color: var(--d-press);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .splitter-column-target
-    > span {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] .splitter-column-target > span {
     background-color: var(--console-ln);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-section-title] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-section-title] {
     font-family: var(--font-sans);
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--color-muted);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not([data-header] *) {
     --color-muted: var(--console-quiet-s3);
     --color-faint: var(--console-quiet-s3);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-variant]:focus-visible {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-variant]:focus-visible {
     outline-color: var(--console-fr);
   }
   /* Header and rail use their own ground; a low-contrast accent falls back to that palette's words. */
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-header]
     [data-variant]:focus-visible {
     outline-color: var(--color-header-ring);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .placed-tools[data-tool-placement='rail']
     [data-variant]:focus-visible {
     outline-color: var(--console-rail-ring);
@@ -286,7 +279,7 @@
 
 /* The approved board uses this solid kumkum pill in every palette; LIVE's frame keeps its own red. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live) {
     background-color: #d91e2a;
     color: #ffffff;
@@ -295,19 +288,19 @@
     max-width: 100%;
     padding-inline-end: 6px;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='live-status']
     [data-testid='live-text'] {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='live-status'][data-on-air]
     :is([data-badge].bg-live, .text-muted, .text-faint) {
     color: #ffffff;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='live-status']
     > [data-live-badge-room]
     > [data-badge].bg-live {
@@ -315,23 +308,22 @@
     border-color: transparent;
     color: #ffffff;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='next-up']:not([data-kind='none']) {
     border-color: var(--console-nx);
     box-shadow: 0 0 0 1px var(--console-nx);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-testid='up-next'] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-testid='up-next'] {
     background-color: var(--console-s2);
     border-radius: 11px;
   }
 }
 
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] {
     --font-display: var(--font-sans);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-today]
     :is([data-today-card], [data-today-tile], .today-step) {
     --color-muted: var(--console-quiet-s1);
@@ -341,24 +333,21 @@
     border-radius: 11px;
     box-shadow: inset 0 0 0 1px var(--console-ln);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-today-greeting] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-today-greeting] {
     font-weight: 700;
   }
 }
 
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-today-place] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-today-place] {
     background-color: var(--console-bg);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-today-greeting] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-today-greeting] {
     font-family: var(--font-sans);
     font-weight: 700;
     color: var(--console-tx);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-zone='left']
     [data-strip]
     :is(h2, h3).font-display {
@@ -369,20 +358,19 @@
     color: var(--console-quiet-s1);
   }
   /* Keep the existing transparent physical border: the stable line is painted above the picture. */
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-testid='live-preview'] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-testid='live-preview'] {
     border-color: transparent;
     border-radius: 11px;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='live-corners']::before {
     border-radius: 11px;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='live-corners'][data-lit='true']::before {
     border-color: var(--console-live);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='live-corners'][data-lit='true']
     [data-corner] {
     border-color: var(--console-live);
@@ -390,12 +378,12 @@
 }
 
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-testid='panel-kind-keeper'] {
     /* The warm chip still draws beneath its opaque cover; only its surrounding surface changes. */
     --color-panel: var(--console-s1);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     #live-preview-title[data-lit='true']
     [data-testid='live-dot'] {
     background-color: var(--console-live);
@@ -403,7 +391,7 @@
 }
 
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is(
       [data-testid='blackout-button'],
       [data-testid='simple-blackout'],
@@ -418,7 +406,7 @@
     border-radius: 11px;
     box-shadow: inset 0 0 0 1px var(--console-ln);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is(
       [data-testid='blackout-button'],
       [data-testid='simple-blackout'],
@@ -429,7 +417,7 @@
   }
 }
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-zone]
     :is(
       [data-testid='blackout-button'],
@@ -437,7 +425,7 @@
       [data-testid='wallpaper-button'],
       [data-testid='simple-wallpaper']
     )[data-lit='true'],
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-zone]
     :is(
       [data-testid='blackout-button'],
@@ -452,7 +440,7 @@
 
 /* Paint can be copied; shimmer cannot. The copy host deliberately carries no interface-motion attributes. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']):is(
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]:is(
       [data-interface-motion='calm'],
       [data-interface-motion='lively']
     )
@@ -465,14 +453,13 @@
 
 /* Authored live badges use the deep label red; raw live red remains the viewfinder paint. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-badge].bg-live {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-badge].bg-live {
     background-color: #d91e2a;
     color: #ffffff;
   }
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-header] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-header] {
     border-bottom-color: var(--console-ln);
     box-shadow: none;
   }
@@ -480,23 +467,23 @@
 
 /* Native header ornaments retain their marks and state; only their authored paint changes. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-header] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-header] {
     --color-header-field: var(--console-hdd);
   }
   /* The screens' count, on a solid disc its number reads on (7:1), with more contrast asked for too. */
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-header]
     .bg-header-field\/25 {
     background-color: var(--console-hdc);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-header]
     [data-testid='screen-switches']
     [data-on='true']
     > span[aria-hidden='true'].rounded-full {
     background-color: var(--console-hdd);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-header]
     [data-testid='screen-switches']
     [data-on='false']
@@ -505,19 +492,18 @@
     background-color: currentColor;
     opacity: 0.65;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-next-flame='under'] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-next-flame='under'] {
     background-color: var(--console-hdd);
   }
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .arrangement-wallpaper-row
     > .arrangement-wallpaper-main[data-variant]:not(:disabled) {
     border-start-end-radius: 0;
     border-end-end-radius: 0;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .arrangement-wallpaper-row
     > .arrangement-wallpaper-choose[data-variant]:not(:disabled) {
     border-start-start-radius: 0;
@@ -527,7 +513,7 @@
 
 /* These native sheets cover the playlist tree; their backgrounds must be opaque. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-zone='left']
     :is([data-testid='library-sheet'], [data-testid='sabha-flow']) {
     background-color: var(--console-s1);
@@ -536,15 +522,14 @@
 
 /* Third-look review: one gold Next mark; the native under-mark remains. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-next-flame='inside'] {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-next-flame='inside'] {
     display: none;
   }
 }
 
 /* Raw native bar controls do not carry data-variant. Keep their state and hit boxes. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
     :is([data-clear-room] > button, [data-testid='bar-lower-thirds']) {
     background-color: var(--console-s2);
@@ -552,13 +537,13 @@
     border-radius: 11px;
     box-shadow: inset 0 0 0 1px var(--console-ln);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
     :is([data-clear-room] > button, [data-testid='bar-lower-thirds']):not(:disabled):hover {
     background-color: var(--console-s3);
   }
   /* Actual rail gaps belong to tool-rail-placement; this rule owns only the approved tile paint. */
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .placed-tools[data-tool-placement='rail']
     :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:not(:disabled) {
     border-radius: 11px;
@@ -584,7 +569,7 @@
 
 /* Active dividers keep the quiet rest line; only their interaction paint gains contrast. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .splitter-column-target:is(:hover, :focus-visible, :active)
     > span {
     background-color: var(--console-divider-active);

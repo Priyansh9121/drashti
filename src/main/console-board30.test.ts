@@ -87,7 +87,7 @@ it('uses the authored deep live badge fill with readable white words', () => {
   const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
   expect(contrastRatio('#ffffff', '#d91e2a')).toBeGreaterThanOrEqual(4.5);
   expect(css).toMatch(
-    /:not\(\[data-appearance\^='own-'\]\)\s+\[data-badge\]\.bg-live\s*\{[^}]*background-color:\s*#d91e2a;[^}]*color:\s*#ffffff/u,
+    /\[data-appearance\]\s+\[data-badge\]\.bg-live\s*\{[^}]*background-color:\s*#d91e2a;[^}]*color:\s*#ffffff/u,
   );
 });
 

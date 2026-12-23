@@ -9,7 +9,7 @@
  * Nothing moves for the keyboard, with reduced motion or in forced colours.
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     /* The key's own light, for a window in dark or in light. */
     --k3-face-a: light-dark(
