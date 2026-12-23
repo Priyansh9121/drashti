@@ -336,7 +336,7 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
       className="flex items-center gap-2 rounded-md border border-line bg-panel-2 px-2.5 py-2"
       data-testid="device-row"
     >
-      <KindIcon size={16} aria-hidden="true" className="shrink-0 text-muted" />
+      <KindIcon data-lift-face31="" size={16} aria-hidden="true" className="shrink-0 text-muted" />
       <div className="min-w-0 flex-1">
         {renaming ? (
           <form
@@ -364,11 +364,11 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
             </Button>
           </form>
         ) : (
-          <span className="block truncate text-sm text-fg" title={device.name}>
+          <span data-lift-face31="" className="block truncate text-sm text-fg" title={device.name}>
             {device.name}
           </span>
         )}
-        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+        <span data-lift-face31="" className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <Badge tone="neutral">{DEVICE_KIND_LABEL[device.kind]}</Badge>
           <span className={cx(device.connected ? 'text-success-fg' : 'text-muted')} data-testid="device-seen">
             <span
@@ -441,7 +441,7 @@ export function Devices({ status }: { status: NetworkStatus }) {
       {status.devices.length === 0 ? (
         <p className="text-sm text-muted">None yet.</p>
       ) : (
-        <ul className="space-y-1.5" data-testid="device-list">
+        <ul className="space-y-1.5" data-testid="device-list" data-group-lift31="">
           {status.devices.map((d) => (
             <DeviceRow key={d.id} device={d} now={now} />
           ))}

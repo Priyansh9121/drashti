@@ -1,4 +1,5 @@
 import { Words31 } from '../ui/Answers31';
+import { RollNumber30 } from '../ui/RollNumber30';
 import { runWork30, useWorkProps30 } from '../operator/operator-work30';
 import { useMemo, useState } from 'react';
 import { create } from 'zustand';
@@ -208,7 +209,7 @@ function KirtanBundleForm() {
           </p>
         )}
         <p className="text-sm text-muted" role="status">
-          {String(selected.size)} chosen
+          <RollNumber30 value={selected.size} /> chosen
         </p>
         <Checkbox
           label="Include media files"

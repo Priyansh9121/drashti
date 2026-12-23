@@ -124,6 +124,31 @@ export function cardPicture(items: readonly PlaylistItemInfo[], itemId: string |
   return null;
 }
 
+/**
+ * What comes after a card's own picture, `count` at most, for the pictures fanned out behind it (CardFan31.tsx): the
+ * next rows', and, where the card's picture is a presentation's, that presentation, whose next slides stand in for
+ * rows that are not there.
+ */
+export function nextPictures31(
+  items: readonly PlaylistItemInfo[],
+  itemId: string | null,
+  count: number,
+): { rows: TodayPicture[]; deck: string | null } {
+  const pictured = items.flatMap((item) => {
+    const picture = pictureOf(item);
+    return picture ? [{ id: item.id, picture }] : [];
+  });
+  const at = Math.max(
+    0,
+    pictured.findIndex((row) => row.id === itemId),
+  );
+  const own = pictured[at]?.picture;
+  return {
+    rows: pictured.slice(at + 1, at + 1 + count).map((row) => row.picture),
+    deck: own?.kind === 'slide' ? own.presentationId : null,
+  };
+}
+
 function pictureOf(item: PlaylistItemInfo): TodayPicture | null {
   if (item.kind === 'presentation')
     return item.presentationName === null ? null : { kind: 'slide', presentationId: item.presentationId };

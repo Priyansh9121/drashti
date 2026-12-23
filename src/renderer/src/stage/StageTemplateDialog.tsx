@@ -243,6 +243,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   aria-describedby={`${id}-${t}`}
                   tabIndex={radioTabIndex(chosen, i, true)}
                   data-testid="stage-template"
+                  data-tilt31=""
                   data-template={t}
                   onClick={() => {
                     setTemplate(t);

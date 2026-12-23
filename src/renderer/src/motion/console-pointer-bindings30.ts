@@ -25,8 +25,9 @@ export const consoleLayout30 = (doc?: PointerDocument30): boolean =>
 
 const forbidden =
   '[data-show-control], [data-live-preview], [data-slide-id], [data-testid="live-preview"], [data-testid="slide-grid"]';
+/** A card that leans in 3D (motion/card-tilt31.ts) is not drawn aside as well. */
 const buttons =
-  '[data-console-magnetic30], [data-testid="empty-new-playlist"], [data-testid="playlist-new"], [data-testid="import-button"], [data-testid="library-import"]';
+  '[data-console-magnetic30]:not([data-tilting31]), [data-testid="empty-new-playlist"], [data-testid="playlist-new"], [data-testid="import-button"], [data-testid="library-import"]';
 /**
  * The keys a band of light crosses, besides the leaning ones: the editor's. In the operator window no other key has it
  * (motion/operator-motion.css), so that one pointed at is drawn once. Which of them now, styles/buttons31.css (12) says.

@@ -1,0 +1,24 @@
+/* Words that unfold (motion/WordReveal31.tsx): the edge is the word's own box, with room for the marks over and under
+   Gujarati letters. */
+.word31 {
+  display: inline-block;
+  clip-path: inset(-0.12em -0.4em -0.22em);
+}
+.word31 > span {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] .word31 > span {
+    animation: word-reveal31 420ms var(--a30-out) calc(var(--word31) * 70ms) backwards;
+  }
+}
+@keyframes word-reveal31 {
+  from {
+    opacity: 0;
+    transform: translateY(110%);
+    filter: blur(6px);
+  }
+  45% {
+    opacity: 1;
+  }
+}

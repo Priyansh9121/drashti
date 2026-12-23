@@ -1,0 +1,6 @@
+/* Who is pointed at in a group rises, its neighbours step aside (motion/group-lift31.ts). */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] [data-lifted31] {
+    transition: translate 200ms var(--a30-out) !important;
+  }
+}

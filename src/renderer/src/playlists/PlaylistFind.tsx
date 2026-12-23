@@ -1,3 +1,4 @@
+import { CountWords31 } from '../ui/CountWords31';
 import { retargetConsole30 } from '../motion/console-transition30';
 import { choicePlan30 } from '../motion/console-choice-motion30';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
@@ -154,7 +155,9 @@ export function PlaylistFind({
             className="text-xs whitespace-nowrap text-muted tabular-nums"
             data-testid={countTestId}
           >
-            {find.count ? `${String(find.index + 1)} of ${String(find.count)}` : '0 of 0'}
+            <CountWords31
+              words={find.count ? `${String(find.index + 1)} of ${String(find.count)}` : '0 of 0'}
+            />
           </span>
           <IconButton icon={X} label={`Close ${label.toLocaleLowerCase()}`} size="sm" onClick={close} />
         </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { CountWords31 } from '../ui/CountWords31';
 import type { LiveGroupLook } from '../../../shared/looks';
 import { groupLookIn } from '../../../shared/looks';
 import type { Lang } from '../../../shared/model';
@@ -117,7 +118,7 @@ function useShowing(groups: readonly ScreenGroupConfig[]): Map<string, number> {
 function ShowingBadge({ count }: { count: number }) {
   return (
     <Badge tone={count > 0 ? 'success' : 'neutral'} data-testid="card-showing">
-      {count > 0 ? `${String(count)} showing` : 'Not showing'}
+      <CountWords31 words={count > 0 ? `${String(count)} showing` : 'Not showing'} />
     </Badge>
   );
 }

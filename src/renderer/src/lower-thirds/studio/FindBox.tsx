@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { CountWords31 } from '../../ui/CountWords31';
 import type { QuickWord } from '../../../../shared/lower-third-search';
 import { Button } from '../../ui/Button';
 import { Field, TextInput } from '../../ui/Field';
@@ -95,7 +96,11 @@ export function FindBox({
       )}
       <div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
         <p role="status" data-testid={statusTestId} className="text-xs text-muted">
-          {nothing ? `Nothing matches “${asked}”${where ? ` in ${where}` : ''}.` : found}
+          {nothing ? (
+            `Nothing matches “${asked}”${where ? ` in ${where}` : ''}.`
+          ) : (
+            <CountWords31 words={found} />
+          )}
         </p>
         {nothing && (
           <Button

@@ -80,6 +80,7 @@ function VideoInputsOperate() {
       <EmptyState
         icon={Video}
         title="No video input on this computer yet"
+        first
         compact
         data-testid="video-inputs-none"
       >

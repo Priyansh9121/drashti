@@ -1,3 +1,4 @@
+import { RollNumber30 } from '../ui/RollNumber30';
 import { GlideDetails30 } from '../ui/GlideDetails30';
 import { importPlaylistFile, M3uReport } from './m3u-actions';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -287,6 +288,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             magnetic
             title="New playlist or folder"
             icon={Plus}
+            goo
             variant="secondary"
             entries={[
               {
@@ -378,8 +380,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                   className="mt-2 text-left [&:not([open])>:not(summary)]:hidden"
                   data-testid="what-each-is-more"
                 >
-                  <summary className="mx-auto w-max cursor-pointer rounded-sm text-center font-medium text-fg">
-                    What’s the difference?
+                  <summary
+                    data-help-text-link30=""
+                    className="mx-auto w-max cursor-pointer rounded-sm text-center font-medium text-fg"
+                  >
+                    <span data-help-link-words30="">What’s the difference?</span>
                   </summary>
                   <span className="mt-1.5 block space-y-1" data-testid="what-each-is">
                     <span className="block">{WHAT_EACH_IS.playlist.line}</span>
@@ -482,7 +487,9 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                   </Badge>
                 )}
                 {!node.isFolder && (
-                  <span className="shrink-0 text-xs text-muted tabular-nums">{node.itemCount}</span>
+                  <span className="shrink-0 text-xs text-muted tabular-nums">
+                    <RollNumber30 value={node.itemCount} />
+                  </span>
                 )}
               </>
             );
@@ -961,7 +968,7 @@ function TemplateList() {
           itself never goes on the screens.
         </p>
         {templates.length === 0 ? (
-          <EmptyState icon={BookTemplate} title="No templates yet" compact>
+          <EmptyState icon={BookTemplate} title="No templates yet" compact first>
             Open a playlist and choose Save as template in its menu.
           </EmptyState>
         ) : (
@@ -988,7 +995,9 @@ function TemplateList() {
                 >
                   <BookTemplate size={16} aria-hidden="true" className="shrink-0 text-muted" />
                   <Truncate text={t.name} className="flex-1" />
-                  <span className="shrink-0 text-xs text-muted tabular-nums">{t.itemCount}</span>
+                  <span className="shrink-0 text-xs text-muted tabular-nums">
+                    <RollNumber30 value={t.itemCount} />
+                  </span>
                 </button>
                 <Button
                   size="sm"

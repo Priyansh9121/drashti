@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Words31 } from '../ui/Answers31';
+import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { mediaUrl } from '../../../shared/media';
 import type { MediaSummary } from '../../../shared/playlists';
 import type { VideoInput } from '../../../shared/video-inputs';
@@ -100,6 +101,7 @@ export function MediaPicker({
 }) {
   const inputs = useVideoInputs((s) => s.inputs) ?? NO_INPUTS;
   const media = useMedia((s) => s.media);
+  const loaded = useMedia((s) => s.loaded || s.initialReadSettled);
   const [query, setQuery] = useState('');
   useEffect(() => {
     void loadMedia();
@@ -154,47 +156,57 @@ export function MediaPicker({
           </ul>
         </section>
       )}
-      {shown.length === 0 ? (
-        <EmptyState icon={sounds ? Music : Image} title={sounds ? 'No sounds' : 'No pictures or videos'}>
-          Drag {sounds ? 'sound files' : 'pictures and videos'} onto the library to import them, then choose
-          one here.
-        </EmptyState>
-      ) : (
-        <ul
-          className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto"
-          aria-label={sounds ? 'Sounds' : 'Pictures and videos'}
-        >
-          {shown.map((m) => (
-            <li key={m.id}>
-              <button
-                type="button"
-                data-testid="media-choice"
-                aria-label={`${KIND[m.kind]}: ${m.name}${m.missing ? ' (missing)' : ''}`}
-                disabled={m.missing || busy}
-                onClick={() => {
-                  onChoose(m);
-                }}
-                className="w-full overflow-hidden rounded-lg border-2 border-line bg-black text-left hover:border-field disabled:opacity-50"
-              >
-                <span
-                  className="pointer-events-none relative flex aspect-video w-full items-center justify-center"
-                  data-a11y-picture
+      <div className="relative flex min-h-52 flex-col">
+        {shown.length === 0 ? (
+          loaded && (
+            <EmptyState icon={sounds ? Music : Image} title={sounds ? 'No sounds' : 'No pictures or videos'}>
+              Drag {sounds ? 'sound files' : 'pictures and videos'} onto the library to import them, then
+              choose one here.
+            </EmptyState>
+          )
+        ) : (
+          <ul
+            className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto"
+            aria-label={sounds ? 'Sounds' : 'Pictures and videos'}
+          >
+            {shown.map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  data-testid="media-choice"
+                  aria-label={`${KIND[m.kind]}: ${m.name}${m.missing ? ' (missing)' : ''}`}
+                  disabled={m.missing || busy}
+                  onClick={() => {
+                    onChoose(m);
+                  }}
+                  className="w-full overflow-hidden rounded-lg border-2 border-line bg-black text-left hover:border-field disabled:opacity-50"
                 >
-                  {m.kind === 'audio' ? (
-                    <Music size={36} aria-hidden="true" className="text-muted" />
-                  ) : (
-                    !m.missing && <MediaStill mediaId={m.id} media={m.kind} />
-                  )}
-                </span>
-                <span className="flex h-7 items-center gap-2 bg-panel-2 px-2 text-xs text-muted">
-                  <Truncate text={m.name} className="min-w-0 flex-1" />
-                  {m.missing ? <MissingBadge /> : m.unplayable && <UnplayableBadge />}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <span
+                    className="pointer-events-none relative flex aspect-video w-full items-center justify-center"
+                    data-a11y-picture
+                  >
+                    {m.kind === 'audio' ? (
+                      <Music size={36} aria-hidden="true" className="text-muted" />
+                    ) : (
+                      !m.missing && (
+                        <>
+                          <MediaStill mediaId={m.id} media={m.kind} />
+                          <OperatorSkeleton30 identity={`media-choice-${m.id}`} />
+                        </>
+                      )
+                    )}
+                  </span>
+                  <span className="flex h-7 items-center gap-2 bg-panel-2 px-2 text-xs text-muted">
+                    <Truncate text={m.name} className="min-w-0 flex-1" />
+                    {m.missing ? <MissingBadge /> : m.unplayable && <UnplayableBadge />}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <OperatorSkeleton30 identity="media-picker" pending={!loaded} shape="tiles" />
+      </div>
     </Dialog>
   );
 }

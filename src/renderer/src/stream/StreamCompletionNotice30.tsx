@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { StreamCompletion } from '../../../shared/stream';
 import { completionWords30 } from '../../../shared/stream-completion30';
 import { useNotice } from '../operator/actions';
+import { LinkWords31 } from '../ui/LinkWords31';
 import { Button, IconButton } from '../ui/Button';
 import { Check, X } from '../ui/icons';
 import { useArrival, useLeaving } from '../ui/motion';
@@ -33,6 +34,7 @@ function Completion({ done, onDismiss }: { done: StreamCompletion; onDismiss: ()
         <Button
           size="sm"
           className="mt-2"
+          data-help-text-link30=""
           onClick={() => {
             if (!done.canOpen) {
               useStream.setState({ settingsOpen: true });
@@ -46,11 +48,13 @@ function Completion({ done, onDismiss }: { done: StreamCompletion; onDismiss: ()
             });
           }}
         >
-          {done.canOpen
-            ? done.kind === 'stream'
-              ? 'Open stream'
-              : 'Open recording'
-            : 'Open Stream settings'}
+          <LinkWords31>
+            {done.canOpen
+              ? done.kind === 'stream'
+                ? 'Open stream'
+                : 'Open recording'
+              : 'Open Stream settings'}
+          </LinkWords31>
         </Button>
       </div>
       <IconButton icon={X} size="sm" label="Dismiss completion" onClick={onDismiss} />

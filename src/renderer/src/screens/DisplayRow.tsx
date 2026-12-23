@@ -97,8 +97,8 @@ export function DisplayRow({
       data-display-id={display.id}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <Monitor size={18} aria-hidden="true" className="shrink-0 text-muted" />
-        <div className="min-w-0 flex-1">
+        <Monitor data-lift-face31="" size={18} aria-hidden="true" className="shrink-0 text-muted" />
+        <div data-lift-face31="" className="min-w-0 flex-1">
           <Truncate text={describeDisplay(display)} className="text-sm font-medium" />
           <div className="text-xs text-muted">
             scale {display.scaleFactor}x{display.primary ? ' · main display' : ''}

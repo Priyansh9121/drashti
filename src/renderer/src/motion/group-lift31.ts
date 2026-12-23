@@ -1,0 +1,149 @@
+import { consolePointerEnabled30 } from './console-pointer-bindings30';
+import './group-lift31.css';
+
+/*
+ * People, phones or screens that stand together (alpha.31, the owner's twenty, 8): the one pointed at rises and its
+ * neighbours step aside, less the further off they stand. `data-group-lift31` on what holds them; each child is one, or,
+ * where a row has buttons, what is marked `data-lift-face31` in it moves and the buttons keep their place.
+ *
+ * Which one is pointed at is read from where they stand at rest, so one that has risen from under the pointer does not
+ * fall and rise again.
+ */
+export const GROUP_LIFT31 = { rise: 6, aside: [0, 7, 3, 1], ms: 200 } as const;
+
+export interface Stood31 {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+const middle = (r: Stood31) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+const tenth = (n: number) => Math.round(n * 10) / 10 + 0;
+
+/** Where each one goes, with `on` pointed at: up, or straight away from it by how many places off it stands. */
+export function groupPlaces31(all: readonly Stood31[], on: number): { x: number; y: number }[] {
+  const from = all[on];
+  if (!from) return all.map(() => ({ x: 0, y: 0 }));
+  const centre = middle(from);
+  const away = all.map((r) => {
+    const m = middle(r);
+    return { x: m.x - centre.x, y: m.y - centre.y, far: Math.hypot(m.x - centre.x, m.y - centre.y) };
+  });
+  const nearest = Math.min(...away.filter((_, i) => i !== on).map((a) => a.far));
+  return away.map((a, i) => {
+    if (i === on) return { x: 0, y: -GROUP_LIFT31.rise };
+    const by = GROUP_LIFT31.aside[Math.round(a.far / Math.max(1, nearest))] ?? 0;
+    return { x: tenth((a.x / Math.max(1, a.far)) * by), y: tenth((a.y / Math.max(1, a.far)) * by) };
+  });
+}
+
+const GROUP = '[data-group-lift31]';
+const FACE = '[data-lift-face31]';
+
+export function installGroupLift31(doc: Document): () => void {
+  const win = doc.defaultView;
+  if (!win) return () => undefined;
+  let group: HTMLElement | null = null;
+  let members: { faces: HTMLElement[]; at: DOMRect }[] = [];
+  let on = -1;
+  const moved = new Set<HTMLElement>();
+
+  const rest = (node: HTMLElement) => {
+    node.style.removeProperty('translate');
+    node.removeAttribute('data-lifted31');
+    moved.delete(node);
+  };
+  const letGo = (now = false) => {
+    group = null;
+    members = [];
+    on = -1;
+    for (const node of [...moved]) {
+      if (now) {
+        rest(node);
+        continue;
+      }
+      node.style.translate = '0px';
+      void Promise.allSettled(node.getAnimations().map((a) => a.finished)).then(() => {
+        if (node.style.translate === '0px') rest(node);
+      });
+    }
+  };
+  const take = (next: HTMLElement) => {
+    letGo();
+    group = next;
+    members = [...next.children]
+      .filter((child): child is HTMLElement => child instanceof win.HTMLElement && child.offsetHeight > 0)
+      .map((child) => {
+        const inner = [...child.querySelectorAll<HTMLElement>(FACE)];
+        const at = child.getBoundingClientRect();
+        // One still on its way back from before is measured where it stands, not where it is drawn.
+        const [x = 0, y = 0] = win.getComputedStyle(child).translate.split(' ').map(Number.parseFloat);
+        return {
+          faces: inner.length > 0 ? inner : [child],
+          at: new win.DOMRect(at.x - (x || 0), at.y - (y || 0), at.width, at.height),
+        };
+      });
+  };
+  const pointed = (event: PointerEvent) => {
+    const target = event.target instanceof win.Element ? event.target : null;
+    const next = target?.closest<HTMLElement>(GROUP) ?? null;
+    if (next === null && group === null) return;
+    if (!next || event.pointerType !== 'mouse' || event.buttons !== 0 || !consolePointerEnabled30(doc)) {
+      letGo();
+      return;
+    }
+    if (next !== group) take(next);
+    if (members.length < 2) return;
+    const { clientX: x, clientY: y } = event;
+    const now = members.findIndex(({ at }) => x >= at.left && x <= at.right && y >= at.top && y <= at.bottom);
+    // Between two of them the last one keeps its place; the group's own edge lets go (pointerout).
+    if (now === -1 || now === on) return;
+    on = now;
+    const places = groupPlaces31(
+      members.map((m) => m.at),
+      on,
+    );
+    members.forEach(({ faces }, i) => {
+      const { x: left = 0, y: up = 0 } = places[i] ?? {};
+      for (const face of faces) {
+        if (!moved.has(face) && left === 0 && up === 0) continue;
+        if (!moved.has(face)) {
+          face.style.translate = '0px';
+          void win.getComputedStyle(face).translate;
+          face.setAttribute('data-lifted31', '');
+          moved.add(face);
+        }
+        face.style.translate = `${String(left)}px ${String(up)}px`;
+      }
+    });
+  };
+  const out = (event: PointerEvent) => {
+    const to = event.relatedTarget;
+    if (group && (!(to instanceof win.Node) || !group.contains(to))) letGo();
+  };
+  const stop = () => {
+    letGo(true);
+  };
+  const watching = new win.MutationObserver(() => {
+    if (!consolePointerEnabled30(doc)) stop();
+  });
+  watching.observe(doc.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-console-motion30', 'data-console-pointer30', 'data-arrangement'],
+  });
+  const passive = { capture: true, passive: true } as const;
+  doc.addEventListener('pointermove', pointed, passive);
+  doc.addEventListener('pointerout', out, passive);
+  doc.addEventListener('scroll', stop, passive);
+  win.addEventListener('blur', stop);
+  win.addEventListener('resize', stop);
+  return () => {
+    stop();
+    watching.disconnect();
+    doc.removeEventListener('pointermove', pointed, true);
+    doc.removeEventListener('pointerout', out, true);
+    doc.removeEventListener('scroll', stop, true);
+    win.removeEventListener('blur', stop);
+    win.removeEventListener('resize', stop);
+  };
+}

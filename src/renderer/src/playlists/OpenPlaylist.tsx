@@ -1,3 +1,4 @@
+import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { gridInsertionIndex } from './playlist-layout-geometry';
 import { PlaylistLayoutPicker, usePlaylistLayout } from './PlaylistLayout';
 import { filmstripProps } from './filmstrip';
@@ -1183,6 +1184,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const extras = useExtras((s) => s.on);
   const items = usePlaylists((s) => s.items);
   const itemsUnread = usePlaylists((s) => s.unread.itemsOf === openId);
+  const opening = usePlaylists((s) => s.opening === true);
   const arriving = useLivelyArrival(openId);
   const listRef = useRef<HTMLUListElement>(null);
   const focusFrom: PlaylistRowProps['focusFromRef'] = useRef(null);
@@ -1882,11 +1884,18 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         className="relative min-h-0 flex-1 scroll-py-2 space-y-1 overflow-y-auto px-3 py-2 focus:outline-none"
       >
         {compactFilmstrip && (
-          <li role="none" data-compact-playlist-details="">
+          <li role="none" data-compact-playlist-details="" className="[anchor-name:--compact-details]">
             {playlistDetails}
           </li>
         )}
         <BoxOverlay box={box.box} as="li" />
+        {/* Its rows on their way: under the compact view's own details, which stand already. */}
+        <li
+          role="none"
+          className="pointer-events-none absolute inset-x-0 top-[anchor(--compact-details_bottom,0px)] bottom-0 [--skeleton-gap31:32px] [--skeleton-ground31:var(--color-ink)] [--skeleton-in31:44px] [--skeleton-picture31:80px] [--skeleton-row31:57px]"
+        >
+          <OperatorSkeleton30 identity="open-playlist" pending={opening} shape="slides" />
+        </li>
         {rowsNow.map(({ item, index }, row) => {
           const isMarked = markedSet.has(item.id);
           // Where a dragged item lands: the one drop line, centred in the gap (ui/drop-line.css, audit middle J5).
@@ -1964,7 +1973,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             </EmptyState>
           </li>
         )}
-        {items.length === 0 && !itemsUnread && (
+        {items.length === 0 && !itemsUnread && !opening && (
           <li
             className={cx(
               'rounded-lg border border-dashed',
@@ -2005,7 +2014,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         {/* Add a video… (the owner's review, 8 Dec 2026, item 6), last in the list, in both modes: a video from the
             Library or a new video file, into this playlist (add-video.ts). Never in Repeat Slides (no videos there)
             or a template; the header keeps its one row (playlist-head.spec.ts). */}
-        {takesVideos(node) && !isTemplate && !itemsUnread && (
+        {takesVideos(node) && !isTemplate && !itemsUnread && !opening && (
           <li className="pt-1">
             <Button
               size="sm"

@@ -140,7 +140,7 @@ function LibraryRows({ platform }: { platform: string }) {
       ) : (
         <div className="relative flex min-h-0 flex-1 flex-col">
           <Loading label="Opening the presentation…" className="flex-1" />
-          <OperatorSkeleton30 identity={`presentation-${selectedId}`} pending rows />
+          <OperatorSkeleton30 identity={`presentation-${selectedId}`} pending shape="slides" />
         </div>
       )
     ) : todayUp ? null : (
@@ -360,6 +360,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
           <EmptyState
             icon={Presentation}
             title="No slides yet"
+            first
             // Edit slides at hand, as in the strip above (audit middle C2).
             action={
               editable ? (

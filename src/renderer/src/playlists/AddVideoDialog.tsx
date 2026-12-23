@@ -1,3 +1,5 @@
+import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
+import { cx } from '../ui/cx';
 import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { FilePlus, Film, Search } from '../ui/icons';
 import { useEffect, useId, useMemo, useState } from 'react';
@@ -74,44 +76,47 @@ export function AddVideoChoices({
             }}
           />
         </span>
-        {!loaded ? (
-          <p className="text-xs text-muted" data-testid="add-video-reading">
-            {unread
-              ? 'Drashti could not read the Library’s videos: close this and try again, or import a new file below.'
-              : 'Reading the Library…'}
-          </p>
-        ) : videos.length === 0 ? (
-          <p className="text-xs text-muted" data-testid="add-video-none">
-            {anyVideos
-              ? `No video in the Library has “${query.trim()}” in its name.`
-              : 'The Library has no videos yet: import one below.'}
-          </p>
-        ) : (
-          <ul
-            data-testid="add-video-list"
-            aria-label="The Library’s videos"
-            className="max-h-[40vh] min-h-0 space-y-0.5 overflow-y-auto"
-          >
-            {videos.map((v) => (
-              <li key={v.id}>
-                <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-panel-2">
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(v.id)}
-                    data-media-id={v.id}
-                    className="shrink-0"
-                    onChange={() => {
-                      onToggle(v.id);
-                    }}
-                  />
-                  <Film size={14} aria-hidden="true" className="shrink-0 text-muted" />
-                  <span className="min-w-0 flex-1 truncate">{v.name}</span>
-                  {v.note && <span className="shrink-0 text-xs text-faint">{v.note}</span>}
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className={cx('relative flex min-h-0 flex-col', !loaded && !unread && 'min-h-40')}>
+          {!loaded ? (
+            <p className="text-xs text-muted" data-testid="add-video-reading">
+              {unread
+                ? 'Drashti could not read the Library’s videos: close this and try again, or import a new file below.'
+                : 'Reading the Library…'}
+            </p>
+          ) : videos.length === 0 ? (
+            <p className="text-xs text-muted" data-testid="add-video-none">
+              {anyVideos
+                ? `No video in the Library has “${query.trim()}” in its name.`
+                : 'The Library has no videos yet: import one below.'}
+            </p>
+          ) : (
+            <ul
+              data-testid="add-video-list"
+              aria-label="The Library’s videos"
+              className="max-h-[40vh] min-h-0 space-y-0.5 overflow-y-auto"
+            >
+              {videos.map((v) => (
+                <li key={v.id}>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-panel-2">
+                    <input
+                      type="checkbox"
+                      checked={chosen.includes(v.id)}
+                      data-media-id={v.id}
+                      className="shrink-0"
+                      onChange={() => {
+                        onToggle(v.id);
+                      }}
+                    />
+                    <Film size={14} aria-hidden="true" className="shrink-0 text-muted" />
+                    <span className="min-w-0 flex-1 truncate">{v.name}</span>
+                    {v.note && <span className="shrink-0 text-xs text-faint">{v.note}</span>}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          <OperatorSkeleton30 identity="add-video" pending={!loaded && !unread} rows />
+        </div>
       </section>
       <section
         aria-labelledby={`${id}-new`}

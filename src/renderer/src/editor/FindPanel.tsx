@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { slidesOf } from '../../../shared/slide-edit';
+import { CountWords31 } from '../ui/CountWords31';
 import { Button, IconButton } from '../ui/Button';
 import { TextInput } from '../ui/Field';
 import { CaseSensitive, ChevronDown, ChevronUp, WholeWord, X } from '../ui/icons';
@@ -172,7 +173,7 @@ export function FindPanel({ onClose }: { onClose: () => void }) {
       )}
       <p className="flex min-h-4 items-center gap-2 text-xs text-muted" aria-live="polite">
         <span data-testid="find-count" className="font-medium tabular-nums">
-          {count}
+          <CountWords31 words={count} />
         </span>
         {match && context && (
           <span className="min-w-0 truncate" data-testid="find-where">

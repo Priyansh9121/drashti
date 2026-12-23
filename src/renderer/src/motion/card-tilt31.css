@@ -1,0 +1,51 @@
+/* A card that leans toward the pointer (motion/card-tilt31.ts): its paint and its things turn, its own box never does. */
+[data-tilting31] {
+  position: relative;
+  isolation: isolate;
+}
+[data-tilt-sheet31],
+[data-tilt-light31] {
+  position: absolute;
+  pointer-events: none;
+}
+[data-tilt-sheet31] {
+  z-index: -1;
+  box-sizing: border-box;
+}
+/* What keeps its place on a card (its buttons) keeps its own light too. */
+[data-tilting31] [data-tilt-still31] {
+  position: relative;
+  z-index: 1;
+}
+[data-tilt-light31] {
+  overflow: clip;
+  opacity: 0;
+}
+[data-tilt-light31][data-lit] {
+  opacity: 1;
+}
+[data-tilt-light31] > i {
+  position: absolute;
+  inset: -10% -60%;
+  background: linear-gradient(
+    105deg,
+    transparent 34%,
+    rgb(255 255 255 / 7%) 42%,
+    rgb(255 255 255 / 20%) 50%,
+    rgb(255 255 255 / 7%) 58%,
+    transparent 66%
+  );
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* `translate` is a part's own step aside (the words beside a fan, operator/card-fan31.css). */
+  html[data-console-motion30='on'] :is([data-tilt-part31], [data-tilt-light31] > i) {
+    transition:
+      transform var(--tilt-ms31, 140ms) var(--a30-out),
+      translate 200ms var(--a30-out) !important;
+  }
+  html[data-console-motion30='on'] [data-tilt-light31][data-tilt-part31] {
+    transition:
+      transform var(--tilt-ms31, 140ms) var(--a30-out),
+      opacity 200ms var(--a30-out) !important;
+  }
+}

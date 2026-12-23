@@ -1,32 +1,57 @@
 import { privatePhoneBadge30 } from './unread-motion30';
-import { retargetConsole30, trackConsoleAnimation30 } from '../motion/console-transition30';
+import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import { useLayoutEffect, useRef } from 'react';
-import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
+import { CONSOLE_OUT30 } from '../motion/console-motion30';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
+import './roll-number31.css';
+
+/** A digit's way in, the wait between two digits, and how fast the old one is gone (alpha.31, the owner's twenty, 2). */
+export const NUMBER_POP31 = { inMs: 260, apart: 35, outMs: 130 } as const;
+
 export function numberRollFrames30(from: number, to: number, enabled: boolean): Keyframe[] | null {
   return !enabled || from === to
     ? null
     : [
-        { transform: `translateY(${to > from ? 70 : -70}%)`, opacity: 0 },
-        { transform: 'none', opacity: 1 },
+        {
+          transform: `translateY(${to > from ? 60 : -60}%) scale(.7)`,
+          opacity: 0,
+          filter: 'blur(3px)',
+        },
+        { transform: 'none', opacity: 1, filter: 'blur(0px)' },
       ];
 }
-/** Text is always the real current value. A departing clone is inert, excluded from reading and removed on reversal. */
+
+/** The number's figures and its commas, each with what stood in its place before, counted from the right (9 to 10). */
+export function rollFigures31(from: number, to: number): { now: string; was: string }[] {
+  const now = to.toLocaleString('en');
+  const was = from.toLocaleString('en');
+  const long = Math.max(now.length, was.length);
+  return Array.from({ length: long }, (_, i) => ({
+    now: now.at(i - long) ?? '',
+    was: was.at(i - long) ?? '',
+  })).map((figure, i) => ({
+    now: i < long - now.length ? '' : figure.now,
+    was: i < long - was.length ? '' : figure.was,
+  }));
+}
+
+/**
+ * A number whose changed figures pop in one after another. The real number always stands in its place at its new width;
+ * while it changes, its figures are drawn over it (as generated content, so the text is never said or found twice), and
+ * all of that is taken away again as the last one lands.
+ */
 export function RollNumber30({ value, phone = false }: { value: number; phone?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const last = useRef(value);
   const enabled = useConsoleMotion30();
-  const running = useRef<{ incoming?: Animation; outgoing?: Animation; old?: HTMLElement }>({});
+  const running = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const host = ref.current;
     const before = last.current;
     last.current = value;
     // As it comes, or at rest: nothing to put right. A list brings its numbers by the hundred, and a style written on
     // each made every picture beside them measure the window again (alpha.31).
-    const { incoming: was, outgoing: leaves } = running.current;
-    if (!host || (before === value && !was && !leaves)) return;
-    const current = host.firstElementChild;
-    if (!current) return;
+    if (!host || (before === value && !running.current)) return;
     const frames = numberRollFrames30(
       before,
       value,
@@ -34,60 +59,10 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
       !host.closest('[data-show-control], [data-a11y-picture], body.output') &&
         ((enabled && consolePointerMotion30()) || (phone && privatePhoneBadge30(host.ownerDocument))),
     );
-    // Where it is drawn now, read only when it rolls: read as each number mounts, it restyled the window each time.
-    const observed = frames ? getComputedStyle(current) : null;
-    const position = observed ? { transform: observed.transform, opacity: observed.opacity } : null;
-    running.current.outgoing?.cancel();
-    host.querySelector('[data-roll-old30]')?.remove();
-    if (!frames || !position) {
-      running.current.incoming?.cancel();
-      Object.assign((current as HTMLElement).style, { transform: 'none', opacity: '1' });
-      running.current = {};
-      return;
-    }
-    const old = current.cloneNode(true) as HTMLElement;
-    old.textContent = before.toLocaleString('en');
-    old.setAttribute('aria-hidden', 'true');
-    old.dataset['rollOld30'] = '';
-    Object.assign(old.style, { position: 'absolute', inset: '0', ...position });
-    host.append(old);
-    const liveIncoming = running.current.incoming;
-    const phoneMotion = phone && privatePhoneBadge30(host.ownerDocument);
-    const wasMoving = liveIncoming?.playState === 'running' || liveIncoming?.playState === 'paused';
-    if (phoneMotion) liveIncoming?.cancel();
-    const incoming = phoneMotion
-      ? trackConsoleAnimation30(
-          current.animate(wasMoving ? [position, { transform: 'none', opacity: 1 }] : frames, {
-            duration: CONSOLE_MOTION30.swap,
-            easing: CONSOLE_OUT30,
-            fill: 'none',
-          }),
-        )
-      : retargetConsole30(
-          current as HTMLElement,
-          { transform: 'none', opacity: '1' },
-          { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
-          true,
-          { transform: String(frames[0]?.['transform']), opacity: '0' },
-        );
-    const outgoing = old.animate(
-      [position, { transform: `translateY(${value > before ? -70 : 70}%)`, opacity: 0 }],
-      { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
-    );
-    if (incoming) trackConsoleAnimation30(incoming);
-    trackConsoleAnimation30(outgoing);
-    outgoing.onfinish = () => old.remove();
-    outgoing.oncancel = () => old.remove();
-    running.current = { ...(incoming ? { incoming } : {}), outgoing, old };
+    running.current?.();
+    if (frames) running.current = popFigures(host, before, value, frames, () => (running.current = null));
   }, [value, enabled, phone]);
-  useLayoutEffect(
-    () => () => {
-      running.current.incoming?.cancel();
-      running.current.outgoing?.cancel();
-      running.current.old?.remove();
-    },
-    [],
-  );
+  useLayoutEffect(() => () => running.current?.(), []);
   return (
     <span
       ref={ref}
@@ -95,7 +70,6 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
       style={{
         position: 'relative',
         display: 'inline-block',
-        overflow: 'clip',
         verticalAlign: 'bottom',
         fontVariantNumeric: 'tabular-nums',
       }}
@@ -103,4 +77,65 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
       <span style={{ display: 'block' }}>{value.toLocaleString('en')}</span>
     </span>
   );
+}
+
+/** Draws the change over `host`; what it returns ends it at once. */
+function popFigures(host: HTMLElement, from: number, to: number, frames: Keyframe[], done: () => void) {
+  const over = host.ownerDocument.createElement('span');
+  over.setAttribute('aria-hidden', 'true');
+  over.dataset['rollFigures31'] = '';
+  const moves: Animation[] = [];
+  const figure = (text: string, old: boolean) => {
+    const node = host.ownerDocument.createElement('i');
+    node.dataset[old ? 'rollOld30' : 'rollNew31'] = text;
+    return node;
+  };
+  host.append(over);
+  host.dataset['rolling31'] = '';
+  let nth = 0;
+  for (const { now, was } of rollFigures31(from, to)) {
+    const place = host.ownerDocument.createElement('span');
+    over.append(place);
+    // What goes keeps no room of its own: the number has its new width from the first frame.
+    if (now) place.append(figure(now, false));
+    if (now === was) continue;
+    const delay = nth++ * NUMBER_POP31.apart;
+    if (now)
+      moves.push(
+        (place.firstElementChild as HTMLElement).animate(frames, {
+          duration: NUMBER_POP31.inMs,
+          delay,
+          easing: CONSOLE_OUT30,
+          fill: 'backwards',
+        }),
+      );
+    if (was) {
+      const old = figure(was, true);
+      place.append(old);
+      moves.push(
+        old.animate(
+          [
+            { transform: 'none', opacity: 1, filter: 'blur(0px)' },
+            { transform: `translateY(${to > from ? -45 : 45}%) scale(.8)`, opacity: 0, filter: 'blur(2px)' },
+          ],
+          { duration: NUMBER_POP31.outMs, delay, easing: 'ease-out', fill: 'both' },
+        ),
+      );
+    }
+  }
+  let over31 = false;
+  const end = () => {
+    if (over31) return;
+    over31 = true;
+    for (const move of moves) move.cancel();
+    over.remove();
+    delete host.dataset['rolling31'];
+    done();
+  };
+  for (const move of moves) {
+    trackConsoleAnimation30(move);
+    move.oncancel = end;
+  }
+  void Promise.allSettled(moves.map((move) => move.finished)).then(end);
+  return end;
 }

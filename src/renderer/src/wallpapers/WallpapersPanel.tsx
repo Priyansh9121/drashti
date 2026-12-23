@@ -1,3 +1,4 @@
+import { RollNumber30 } from '../ui/RollNumber30';
 import { useWorkProps30 } from '../operator/operator-work30';
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { useEffect, useId, useState } from 'react';
@@ -134,6 +135,7 @@ export function WallpaperTileView({
       <button
         type="button"
         data-testid="wallpaper-tile"
+        data-tilt31=""
         data-wallpaper-id={wallpaper.id}
         data-wallpaper-choice={picker ? '' : undefined}
         data-missing={missing ? missing.kind : undefined}
@@ -388,7 +390,11 @@ export function WallpapersPanel({
         >
           {!picker && <WallpaperIcon size={15} aria-hidden="true" className="shrink-0 text-muted" />}
           Wallpapers
-          {picker && <span data-testid="wallpaper-picker-count">{wallpapers.length}</span>}
+          {picker && (
+            <span data-testid="wallpaper-picker-count">
+              <RollNumber30 value={wallpapers.length} />
+            </span>
+          )}
         </h2>
         {/* Its ? before Import… (alpha.27, ui-top11, the lead's call C): its held room lies beside the heading, so
             Import… ends on the column's edge with Help off as on. */}
@@ -419,7 +425,12 @@ export function WallpapersPanel({
         )}
       </div>
       {chosenOne && <MissingNotice wallpaper={chosenOne} />}
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        className={cx(
+          'relative flex min-h-0 flex-1 flex-col',
+          picker ? '[--skeleton-tile31:9rem]' : '[--skeleton-tile31:4.5rem]',
+        )}
+      >
         {wallpapers.length === 0 ? (
           <div
             ref={emptyBox}
@@ -430,7 +441,13 @@ export function WallpapersPanel({
             className="min-h-0 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
             tabIndex={emptyScrolls ? 0 : undefined}
           >
-            <EmptyState icon={WallpaperIcon} title="No wallpapers yet" compact data-testid="wallpapers-empty">
+            <EmptyState
+              icon={WallpaperIcon}
+              title="No wallpapers yet"
+              compact
+              first
+              data-testid="wallpapers-empty"
+            >
               Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
               screens.
             </EmptyState>
@@ -456,7 +473,7 @@ export function WallpapersPanel({
             ))}
           </ul>
         )}
-        <OperatorSkeleton30 identity="wallpaper-list" pending={!initialReadSettled} rows />
+        <OperatorSkeleton30 identity="wallpaper-list" pending={!initialReadSettled} shape="tiles" />
       </div>
       {picker && (
         <div className="wallpaper-picker-hint">

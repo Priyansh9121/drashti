@@ -1,3 +1,4 @@
+import { CountWords31 } from '../ui/CountWords31';
 import { UnreadBadge30, useUnreadSource30 } from '../ui/UnreadBadge30';
 import { RollNumber30 } from '../ui/RollNumber30';
 import { useChatOpen } from './ChatPop';
@@ -114,7 +115,9 @@ export function ChatPeople({
         data-testid="chat-people-toggle"
       >
         <TurningChevron open={open} />
-        {`People in the chat (${String(members.length)})`}
+        <span>
+          <CountWords31 words={`People in the chat (${String(members.length)})`} />
+        </span>
       </button>
       {open && onRemoveAll && (
         // A line of one height with the button or without it, so nothing under it moves (a22-review-chat O-S1).
@@ -145,6 +148,7 @@ export function ChatPeople({
           <ul
             ref={list}
             aria-label="People in the chat"
+            data-group-lift31=""
             // Reached by the keyboard while it scrolls (Simple Mode's has no button in it).
             tabIndex={scrolls ? 0 : undefined}
             className={`h-28 space-y-1 overflow-y-auto pr-1 ${WHOLE_IN_ROOM}`}
@@ -157,7 +161,7 @@ export function ChatPeople({
                 className={cx(TOOL_ROW, 'd-row flex items-center gap-2 px-2 py-1')}
                 data-testid="chat-person"
               >
-                <span className="min-w-0 flex-1">
+                <span data-lift-face31="" className="min-w-0 flex-1">
                   <span
                     className={cx(
                       'block text-sm break-words [overflow-wrap:anywhere]',
@@ -195,7 +199,7 @@ export function ChatPeople({
 /** Nothing said yet today: who is in the chat, and how more join. */
 export function ChatEmpty({ operateOnly }: { operateOnly: boolean }) {
   return (
-    <EmptyState icon={MessagesSquare} title="No messages yet today" compact data-testid="chat-empty">
+    <EmptyState icon={MessagesSquare} title="No messages yet today" compact first data-testid="chat-empty">
       {operateOnly
         ? 'Everyone whose phone is paired with Drashti by QR code is in the chat.'
         : 'Everyone whose phone is paired with Drashti by QR code is in the chat. For more people, show the Chat QR code in Phones.'}

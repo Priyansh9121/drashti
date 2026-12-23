@@ -124,7 +124,7 @@ export function CalendarDialog() {
               </tbody>
             </table>
           ) : (
-            <EmptyState icon={CalendarDays} title="No calendars yet" compact>
+            <EmptyState icon={CalendarDays} title="No calendars yet" compact first>
               Load the mandir’s calendar file with Load a calendar… above, or drag it onto the library.
             </EmptyState>
           )}

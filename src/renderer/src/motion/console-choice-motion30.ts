@@ -100,6 +100,18 @@ export const cutTo31 = (box: Box31, to: Box31, round: number, by = 0): string =>
 /** When each row of a menu follows its face, in ms: the first eight one after another, the rest with the eighth. */
 export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows - 1) + 2) * ANSWERS31.row;
 
+/** A menu's own ground stands aside while its face opens in its stead; the answer puts it back. */
+export function groundAside31(node: HTMLElement): () => void {
+  const { backgroundColor, borderColor, boxShadow, isolation } = node.style;
+  Object.assign(node.style, {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    boxShadow: 'none',
+    isolation: 'isolate',
+  });
+  return () => Object.assign(node.style, { backgroundColor, borderColor, boxShadow, isolation });
+}
+
 /**
  * A menu's face grows out of its button. It is paint of its own under the menu's rows: a line and what is in it, cut to
  * the button's place and opened to the menu's. The menu itself, its rows and where they are pressed are in their final
@@ -141,18 +153,7 @@ export function growMenu31(
   });
   face.replaceChildren(fill);
   node.prepend(shadow);
-  const kept = {
-    backgroundColor: node.style.backgroundColor,
-    borderColor: node.style.borderColor,
-    boxShadow: node.style.boxShadow,
-    isolation: node.style.isolation,
-  };
-  Object.assign(node.style, {
-    backgroundColor: 'transparent',
-    borderColor: 'transparent',
-    boxShadow: 'none',
-    isolation: 'isolate',
-  });
+  const groundBack = groundAside31(node);
   // Held at its end until the menu's own ground is back, or one frame between the two would show the face uncut.
   const grow = { duration: ANSWERS31.grow, easing: MORPH31, fill: 'both' as const };
   const opens = (by: number) => [
@@ -194,7 +195,7 @@ export function growMenu31(
       if (over) return;
       over = true;
       for (const animation of animations.slice(0, FACE)) animation.cancel();
-      Object.assign(node.style, kept);
+      groundBack();
       face.style.display = 'none';
       face.replaceChildren();
       shadow.remove();

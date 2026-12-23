@@ -10,6 +10,7 @@ import { cx } from './cx';
 import type { Icon } from './icons';
 import { Check } from './icons';
 import { Kbd } from './Kbd';
+import { budMenu31 } from './goo-menu31';
 import { leave, useArrival } from './motion';
 import { leaveTransient } from './transient-motion';
 import { Tooltip } from './Tooltip';
@@ -87,11 +88,14 @@ export function Menu({
   label,
   entries,
   onClose,
+  goo = false,
 }: {
   at: MenuPlace;
   label: string;
   entries: readonly MenuEntry[];
   onClose: () => void;
+  /** Its choices bud out of the button like drops (ui/goo-menu31.ts): a plus menu's. */
+  goo?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const choiceSurface = useRef<HTMLSpanElement>(null);
@@ -175,14 +179,16 @@ export function Menu({
     const face = choiceSurface.current;
     const contents = choiceContents.current;
     if (!choicePlan30('menu', choiceMotion && consolePointerMotion30()) || !face || !contents) return;
-    // Its face alone grows, out of the button it was opened from. The menu's rows, and where they are pressed, are in
-    // their final place from the first frame.
-    const { animations, restore } = growMenu31(node, face, contents, from);
+    // Its face alone grows, out of the button it was opened from (a plus menu's buds out of it). The menu's rows, and
+    // where they are pressed, are in their final place from the first frame.
+    const { animations, restore } = goo
+      ? budMenu31(node, face, from)
+      : growMenu31(node, face, contents, from);
     choiceAnimations.current = animations.map(trackConsoleAnimation30);
     choiceRestore.current = restore;
     animations[0]?.addEventListener('finish', restore, { once: true });
     animations[0]?.addEventListener('cancel', restore, { once: true });
-  }, [placed, place.x, place.y, choiceMotion, opener, at]);
+  }, [placed, place.x, place.y, choiceMotion, opener, at, goo]);
 
   useEffect(() => {
     const outside = (e: MouseEvent) => {
@@ -369,6 +375,7 @@ export function MenuButton({
   workId,
   successKey,
   magnetic = false,
+  goo = false,
 }: {
   /** The menu's name, for screen readers. */
   label: string;
@@ -382,6 +389,8 @@ export function MenuButton({
   title?: string;
   testId?: string;
   magnetic?: boolean;
+  /** A plus: it turns into a cross, and the choices bud out of it. */
+  goo?: boolean;
 } & Pick<ButtonProps, 'workState' | 'workProgress' | 'workId' | 'successKey'>) {
   const work = { workState, workProgress, workId, successKey };
   const [at, setAt] = useState<MenuPlace | null>(null);
@@ -399,6 +408,7 @@ export function MenuButton({
   };
   const common = {
     'data-console-magnetic30': magnetic ? '' : undefined,
+    'data-goo31': goo ? '' : undefined,
     'aria-haspopup': 'menu' as const,
     'aria-expanded': at !== null,
     onClick: toggle,
@@ -426,6 +436,7 @@ export function MenuButton({
           at={at}
           label={label}
           entries={entries}
+          goo={goo}
           onClose={() => {
             setAt(null);
           }}

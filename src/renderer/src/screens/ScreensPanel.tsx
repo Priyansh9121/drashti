@@ -536,7 +536,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
         {!snapshot ? (
           <Loading label="Looking for displays…" />
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-2" data-group-lift31="">
             {snapshot.displays.map((d) => (
               <DisplayRow
                 key={d.id}
@@ -578,7 +578,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
           </Button>
         </form>
         {snapshot?.groups.every((g) => g.role === 'stream') && (
-          <EmptyState icon={Monitor} title="No screen groups yet" compact>
+          <EmptyState icon={Monitor} title="No screen groups yet" compact first>
             A group shows one picture on several displays, for example Main Hall. Add one above.
           </EmptyState>
         )}
