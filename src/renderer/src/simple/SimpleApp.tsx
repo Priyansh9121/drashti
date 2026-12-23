@@ -304,9 +304,9 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
     };
   }, [run]);
   return (
-    // As Pro Mode's (Session 15): never narrower or shorter than the columns need.
+    // As Pro Mode's (Session 15): never narrower or shorter than the columns need (arrangement-grid.css).
     <div
-      className="relative flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink"
+      className="relative flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink [@media(min-height:480px)]:min-h-[480px]"
       data-testid="simple-mode"
       data-light-ground31=""
     >

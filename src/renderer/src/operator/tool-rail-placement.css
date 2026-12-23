@@ -186,6 +186,12 @@
     --room-tool: 12px;
   }
 }
+/* All ten tools in sight at Drashti's least on Windows too, 601 px inside: 2 px between them, not 4. */
+@media (height < 614px) {
+  :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
+    --room-tool: 2px;
+  }
+}
 :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
   --room-rail-width: 100%;
   --room-rail-align: stretch;

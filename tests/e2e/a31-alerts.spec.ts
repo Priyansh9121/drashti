@@ -82,6 +82,10 @@ for (const mode of ['pro', 'simple'] as const)
         ...(mode === 'pro' ? { Oops: 5 } : {}),
       };
       for (const [width, height] of [
+        // Windows at 125 % on a 1366 × 768 laptop, at 150 % on a 1920 × 1080 one, and Drashti's least there.
+        [1077, 527],
+        [1264, 633],
+        [1008, 601],
         [1024, 645],
         [1024, 700],
         [1280, 700],

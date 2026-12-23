@@ -47,6 +47,10 @@ it('fits ten complete native tools in the smallest approved room while preservin
   expect(owner).toContain('--room-tool-min: 46px');
   expect(10 * 46 + 9 * 4 + 2 * 4).toBeLessThanOrEqual(700 - 56 - 54);
   expect(10 * 55 + 9 * 8 + 2 * 8).toBeLessThanOrEqual(780 - 56 - 54);
+  // And at Drashti's least on Windows, 601 px inside, 2 px apart (alpha.31).
+  expect(rail).toMatch(/@media \(height < 614px\) \{[^{}]+\{\s*--room-tool: 2px;/u);
+  expect(10 * 46 + 9 * 4 + 2 * 4).toBeLessThanOrEqual(614 - 56 - 54);
+  expect(10 * 46 + 9 * 2 + 2 * 4).toBeLessThanOrEqual(601 - 56 - 54);
 });
 it('aligns the native LIVE picture, above-picture frame and transport at the panel inset', () => {
   expect(css('styles/console-look30.css')).toContain('--room-live-outset: 0px');
