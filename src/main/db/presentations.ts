@@ -884,6 +884,17 @@ export class PresentationRepo {
    */
   clearPreparing(presentationId?: string): number {
     const marked = `s.deck IS NOT NULL AND json_valid(s.deck) AND json_extract(s.deck, '$.preparing') = 1`;
+    // An index of those alone, nearly always empty: without it every start read every deck there is before the window
+    // came (alpha.31: 317 MB in a library made for it, 9,900 decks of 30 KB). It is no migration, so an older Drashti
+    // still opens the library.
+    if (presentationId === undefined)
+      try {
+        this.db.exec(
+          `CREATE INDEX IF NOT EXISTS slides_preparing ON slides(group_id) WHERE ${marked.replaceAll('s.deck', 'deck')}`,
+        );
+      } catch {
+        // No room for it: every slide is looked at, as before.
+      }
     let cleared = 0;
     this.db.transaction(() => {
       const ids = (

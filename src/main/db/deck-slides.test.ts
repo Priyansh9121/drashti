@@ -1,7 +1,7 @@
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeckSlide } from '../../shared/deck';
 import { deckFromJson } from '../../shared/deck-schema';
 import { applySlideEdit, editDocOf } from '../library/slides';
@@ -229,5 +229,66 @@ describe('a deck’s slides still being prepared (Session 56)', () => {
     expect(decks(second)?.[0]).toBeNull();
     expect(repo.clearPreparing()).toBe(0);
     expect(rev(second)).toBe(before.second + 1);
+  });
+
+  it('are found at a start without a look at any other slide', () => {
+    const file = join(dir, 'library.sqlite');
+    const start = () => {
+      const db = openDatabase(file);
+      const asked = vi.spyOn(db, 'prepare');
+      const cleared = new PresentationRepo(db).clearPreparing();
+      const reads = asked.mock.calls
+        .map(([sql]) => sql)
+        .filter((sql) => /^\s*SELECT/u.test(sql) && !sql.includes('?'));
+      asked.mockRestore();
+      const plans = reads.flatMap((sql) =>
+        (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]).map((step) => step.detail),
+      );
+      return { db, cleared, plans };
+    };
+    const first = start();
+    expect(first.cleared).toBe(0);
+    expect(first.plans.length).toBeGreaterThan(0);
+    expect(
+      first.plans.filter((step) => step.startsWith('SCAN') && !step.includes('slides_preparing')),
+    ).toEqual([]);
+    // Cut short in the middle of an import: still found.
+    const repo = new PresentationRepo(first.db);
+    const id = repo.insert({
+      libraryId: repo.ensureLibrary('Default'),
+      name: 'Placeholder deck',
+      groups: [
+        {
+          name: '',
+          slides: [
+            { elements: [picture('p1')], deck: { ...DECK, preparing: true } },
+            { elements: [picture('p2')], deck: DECK },
+          ],
+        },
+      ],
+    });
+    first.db.close();
+    const next = start();
+    expect(next.cleared).toBe(1);
+    expect(new PresentationRepo(next.db).get(id)?.groups[0]?.slides.map((s) => s.slide.deck ?? null)).toEqual(
+      [null, DECK],
+    );
+    // An alpha.30 opens it as before: no newer library than its own.
+    expect(schemaVersion(next.db)).toBe(LATEST_VERSION);
+    next.db.close();
+  });
+
+  it('are found all the same where there is no room for that', () => {
+    const db = openDatabase(':memory:');
+    const repo = new PresentationRepo(db);
+    repo.insert({
+      libraryId: repo.ensureLibrary('Default'),
+      name: 'Placeholder deck',
+      groups: [{ name: '', slides: [{ elements: [picture('p1')], deck: { ...DECK, preparing: true } }] }],
+    });
+    vi.spyOn(db, 'exec').mockImplementation(() => {
+      throw Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' });
+    });
+    expect(repo.clearPreparing()).toBe(1);
   });
 });
