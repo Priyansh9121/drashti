@@ -151,7 +151,7 @@ Set up and pair cameras in Pro Mode. The named input can then be chosen like ano
 4. In the phone’s browser, choose the front or back camera and preferred picture size, then press **Start camera** and allow its camera. Its microphone stays off. Keep that page visible; hiding or closing it stops capture.
 5. Repeat for another named input. In **Media**, choose the input to put it up. **Change…** shows its preview and status, with **Pair or reconnect…** and **Disconnect**.
 
-After a temporary network loss, the same open browser tab can reconnect. Disconnecting a phone, stopping connections or restarting Drashti requires a fresh pairing. **Stop connections** stops the service; **Forget secure setup** also removes its saved configuration and leaves the named inputs listed. The secure setup is kept through the operating system’s secure storage; opening its window does not itself ask for the keychain.
+After a break in the Wi-Fi, the same open page comes back by itself (since alpha.31). Disconnecting a phone, stopping connections or restarting Drashti requires a fresh pairing. **Stop connections** stops the service; **Forget secure setup** also removes its saved configuration and leaves the named inputs listed. The secure setup is kept through the operating system’s secure storage; opening its window does not itself ask for the keychain.
 
 The camera address, certificate and phone trust must be supplied before setup; Drashti does not arrange them. A Sony FS700 uses an external HDMI/SDI wireless transmitter and receiver with a USB capture input, through the ordinary camera-input route.
 
