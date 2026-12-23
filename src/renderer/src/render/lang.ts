@@ -12,6 +12,12 @@ import { HTML_LANG } from './fonts';
 /** What the transliteration being drawn is of: given by a slide (SlideView) to its boxes. */
 export const TranslitSourceContext = createContext<TranslitSource | null>(null);
 
+/**
+ * Words someone typed, each paragraph in its own direction: Hebrew and Arabic from the right, their full stops at the
+ * left. Words from left to right are drawn exactly as without it.
+ */
+export const OWN_DIRECTION = { unicodeBidi: 'plaintext' } as const;
+
 /** The `lang` for words in a language; transliteration's from its source. */
 export function htmlLang(lang: Lang, source: TranslitSource | null = null): string {
   return lang === 'translit' ? `${source ?? 'gu'}-Latn` : HTML_LANG[lang];

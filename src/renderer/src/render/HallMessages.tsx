@@ -235,6 +235,7 @@ function MessageView({
         ref={bandRef}
         data-message-band=""
         lang={textLang(message.text)}
+        dir="auto"
         style={{ ...band, flex: behind === 'band' ? 1 : undefined }}
       >
         {pieces.map((p, i): ReactNode =>

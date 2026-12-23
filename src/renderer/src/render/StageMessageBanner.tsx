@@ -8,7 +8,7 @@ import {
   stageMessageLook,
 } from '../../../shared/stage-message';
 import { fontFamilyFor } from './fonts';
-import { textLang } from './lang';
+import { OWN_DIRECTION, textLang } from './lang';
 import { useNow } from './useNow';
 import { atMessageFit, messageAlign, runsPast, useStageMessageFit } from './stage-message-fit';
 
@@ -59,6 +59,7 @@ export function StageMessageOnStage({ state, now }: { state: EngineState; now: n
       // Its own size and flash (Session 55, Part 15).
       {...stageMessageData(state.stageCall)}
       style={{
+        ...OWN_DIRECTION,
         ...stageMessageColors(state.stageCall, now),
         fontSize: atMessageFit(`${String(size)}px`),
         fontWeight: 700,
@@ -117,6 +118,7 @@ export function StageMessageBanner({
         maxHeight: canvas.height - 96 * k - below,
         boxSizing: 'border-box',
         overflow: 'hidden',
+        ...OWN_DIRECTION,
         ...stageMessageColors(state.stageCall, now),
         fontFamily: fontFamilyFor(null, null),
         fontSize: atMessageFit(`${String(size)}px`),
