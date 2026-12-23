@@ -250,7 +250,7 @@
     display: flex;
     flex-direction: column;
     --chat-rest: 98px;
-    & [data-testid='chat-composer'] ~ * {
+    & > :not([data-testid='chat-messages-box'], [data-testid='chat-composer']) {
       order: 2;
     }
     & > [data-testid='chat-unreachable'] {

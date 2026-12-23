@@ -870,6 +870,75 @@ for (const [how, change] of [
   });
 
 /**
+ * A long playlist's rows are drawn a few at a time as a mode opens: each few cost what they are, never every row there
+ * is again. Counted in elements restyled, so it is the same on every computer.
+ */
+test('rows: a long playlist fills without restyling what is there', async () => {
+  await start(['Main Hall']);
+  // A row is a presentation of its own, as in a sabha's playlist: a hundred and twenty of them.
+  const slides = 120;
+  const id = await deck(1, () => null);
+  await win.evaluate(
+    async ({ id, more }) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const list = (await d.playlists.tree()).find((n) => n.name === 'Placeholder old list');
+      const added = await d.playlists.addItems(
+        list?.id ?? '',
+        null,
+        Array.from({ length: more }, () => ({ kind: 'presentation' as const, presentationId: id })),
+      );
+      if (!added.ok) throw new Error(added.message);
+    },
+    { id, more: slides - 1 },
+  );
+  await expect(win.getByTestId('slide-thumb')).toHaveCount(slides);
+  await letTimePass(win, 3000, 'the opening’s own work is done');
+  const pid = await app.evaluate(
+    ({ BrowserWindow }, url) =>
+      BrowserWindow.getAllWindows()
+        .find((b) => b.webContents.getURL() === url)
+        ?.webContents.getOSProcessId() ?? 0,
+    win.url(),
+  );
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-rows-'));
+  for (const [mode, key, there] of [
+    ['Simple', 'simple-mode-switch', 'simple-mode'],
+    ['Pro', 'simple-leave', 'tool-rail-audio'],
+  ] as const) {
+    await app.evaluate(({ contentTracing }) =>
+      contentTracing.startRecording({
+        included_categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'],
+        excluded_categories: ['*'],
+      }),
+    );
+    await win.getByTestId(key).dblclick();
+    await expect(win.getByTestId(there)).toBeVisible();
+    await expect(win.getByTestId('slide-thumb')).toHaveCount(slides);
+    await letTimePass(win, 1500, 'the last rows are drawn');
+    const file = join(dir, `${mode}.trace.json`);
+    await app.evaluate(({ contentTracing }, file) => contentTracing.stopRecording(file), file);
+    const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as {
+      traceEvents: { name: string; ph: string; pid: number; args: { elementCount?: number } }[];
+    };
+    const restyled = traceEvents
+      .filter((e) => e.name === 'UpdateLayoutTree' && e.ph === 'X' && e.pid === pid)
+      .map((e) => e.args.elementCount ?? 0);
+    const all = await win.evaluate(() => document.querySelectorAll('*').length);
+    const sum = restyled.reduce((a, b) => a + b, 0);
+    console.log(
+      `${mode} Mode, ${String(slides)} rows: ${String(all)} elements in the window, ${String(sum)} restyled in all, the most at once ${restyled
+        .toSorted((a, b) => b - a)
+        .slice(0, 12)
+        .join(', ')}`,
+    );
+    expect
+      .soft(sum / all, `${mode} Mode: how many times over the window was restyled as its rows came`)
+      .toBeLessThanOrEqual(2.5);
+  }
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/**
  * Every frame a running Fade shows, read as it goes to the screen: each colour of each is between the two slides' (none
  * darker than both, none brighter), and the coming slide never goes back. The frames read are counted against those the
  * page presented, so a film with frames missing says so.
