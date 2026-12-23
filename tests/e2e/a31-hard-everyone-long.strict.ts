@@ -406,10 +406,12 @@ test('notes and words of every script are the same when they are read again, and
   const again = await win.evaluate(async (id) => {
     const opened = await (globalThis as PageGlobals).drashti.library.slidesForEdit(id);
     if (!opened.ok) throw new Error(opened.message);
-    return opened.doc.groups
-      .flatMap((g) => g.slides)
-      // The slide's own words without its notes: they hold the same words, and would answer for them.
-      .map((s) => ({ notes: s.notes, words: JSON.stringify({ ...s, notes: '' }) }));
+    return (
+      opened.doc.groups
+        .flatMap((g) => g.slides)
+        // The slide's own words without its notes: they hold the same words, and would answer for them.
+        .map((s) => ({ notes: s.notes, words: JSON.stringify({ ...s, notes: '' }) }))
+    );
   }, id);
   expect(again.length).toBe(all.length);
   all.forEach((words, i) => {
