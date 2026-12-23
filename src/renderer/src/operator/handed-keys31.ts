@@ -52,9 +52,14 @@ export function giveKeysBack31(button: Element | null | undefined): void {
 
 /**
  * Hands the show's keys on from this window; `up`: whether a box is on the screens; `byKeyboard`: whether the keyboard
- * opened it. Returns how to stop.
+ * opened it, `onByKeyboard`: that it brings it forward again. Returns how to stop.
  */
-export function handShowKeys31(win: Window, up: () => boolean, byKeyboard = false): () => void {
+export function handShowKeys31(
+  win: Window,
+  up: () => boolean,
+  byKeyboard = false,
+  onByKeyboard?: (asked: () => void) => () => void,
+): () => void {
   const doc = win.document;
   let waits = byKeyboard;
   const channel = new BroadcastChannel(CHANNEL);
@@ -78,6 +83,9 @@ export function handShowKeys31(win: Window, up: () => boolean, byKeyboard = fals
     // A click a key made has no detail.
     free = e.detail > 0 && up() && at?.tagName === 'BUTTON' ? at : null;
   };
+  const stopAsked = onByKeyboard?.(() => {
+    waits = doc.activeElement === null || doc.activeElement === doc.body;
+  });
   // Before a row of choices takes the arrows (ui/radio.ts).
   win.addEventListener('keydown', key, true);
   win.addEventListener('focusin', placed);
@@ -86,6 +94,7 @@ export function handShowKeys31(win: Window, up: () => boolean, byKeyboard = fals
     win.removeEventListener('keydown', key, true);
     win.removeEventListener('focusin', placed);
     win.removeEventListener('click', click);
+    stopAsked?.();
     channel.close();
   };
 }
