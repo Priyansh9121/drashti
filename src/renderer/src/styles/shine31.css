@@ -113,10 +113,11 @@
       background-size:
         4px 100%,
         100% 3.5rem;
-      & > [data-testid='presentation-row']:not(:active) {
-        background: none;
-        box-shadow: var(--row-key-line, none);
-      }
+    }
+    /* By its parent alone, never after the :has() (src/main/has-whole-subtree.test.ts); the class twice for its weight. */
+    & .list-row-selected.list-row-selected > [data-testid='presentation-row']:not(:active) {
+      background: none;
+      box-shadow: var(--row-key-line, none);
     }
     & [data-testid='slide-thumb'][data-next='true'] {
       background-image: linear-gradient(180deg, var(--console-eds));

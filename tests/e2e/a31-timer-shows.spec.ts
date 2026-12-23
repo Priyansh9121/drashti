@@ -629,58 +629,67 @@ test('A label of any length ends above the digits of every show, whatever the ha
           table.push(line);
           if (foot > 0.245 || size < height * 0.025) wrong.push(line);
         }
-    // How high the digits go. Two pictures of one moment that differ in the digits' colour alone: what differs is them.
+    // How high the digits go. Two pictures of one moment that differ in the digits' font alone: what differs is them.
+    // (Their colour is in a show's frames too.)
     for (const show of SHOWS) {
-      let highest = { top: 1, left: 0 };
+      let highest = { top: 1, left: 9900 };
       await holdClock(app, null);
-      const look = { digits: show, over: 'wallpaper', label: 'Placeholder', warn: null } as const;
-      await dress({ ...look, color: '#ff4a3a' });
+      const look = { digits: show, over: 'wallpaper', label: 'Placeholder' } as const;
+      await dress(look);
       const zero = (await startAndShow()) + 120_000;
       for (const left of [74_400, 10_400, 9900, 9650, 9300, 4900, 4650, 4300, 900]) {
-        const tops: number[] = [];
-        for (const color of ['#ff4a3a', '#3ab0ff']) {
-          await dress({ ...look, color });
-          await expect(hall.locator('[data-layer="timer"] canvas[data-timer-show]')).toHaveCount(1);
-          // The colour comes with the next frame drawn: another moment first, then this one.
+        let top = NaN;
+        for (const font of ['Noto Sans', 'Libre Baskerville'] as const) {
+          await dress({ ...look, font });
+          // The look comes with the next frame drawn: another moment first, then this one.
           await at(zero - left - 1);
           await at(zero - left);
-          tops.push(
-            await hall.evaluate((where) => {
-              const page = globalThis as { before?: ImageData };
-              const canvas = document.querySelector<HTMLCanvasElement>(where);
-              const now = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height);
-              const { before } = page;
-              page.before = now;
-              if (!now || before?.width !== now.width || before.height !== now.height) return NaN;
-              for (let y = 0; y < now.height; y++) {
-                let there = 0;
-                for (let i = y * now.width * 4; i < (y + 1) * now.width * 4; i += 4)
-                  if (
-                    Math.abs(
-                      ((now.data[i] ?? 0) * (now.data[i + 3] ?? 0)) / 255 -
-                        ((before.data[i] ?? 0) * (before.data[i + 3] ?? 0)) / 255,
-                    ) > 70
-                  )
-                    there++;
-                if (there > now.width * 0.006) return y / now.height;
+          top = await hall.evaluate((where) => {
+            const page = globalThis as { before?: ImageData | undefined };
+            const canvas = document.querySelector<HTMLCanvasElement>(where);
+            const now = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height);
+            const { before } = page;
+            page.before = now;
+            if (!now || before?.width !== now.width || before.height !== now.height) return NaN;
+            // As much of a letter as no grain, spark or ring is: this wide and this high, all of it another.
+            const [wide, high] = [now.width * 0.012, now.height * 0.015];
+            const down = new Uint16Array(now.width);
+            // A glow that hardly covers counts for as little as is seen of it.
+            const seen = ({ data }: ImageData, i: number, c: number) =>
+              ((data[i + c] ?? 0) * (data[i + 3] ?? 0)) / 255;
+            for (let y = 0; y < now.height; y++) {
+              let run = 0;
+              for (let x = 0; x < now.width; x++) {
+                const i = (y * now.width + x) * 4;
+                const apart = [0, 1, 2].some((c) => Math.abs(seen(now, i, c) - seen(before, i, c)) > 70);
+                down[x] = apart ? (down[x] ?? 0) + 1 : 0;
+                run = (down[x] ?? 0) >= high ? run + 1 : 0;
+                if (run >= wide) return (y + 1 - high) / now.height;
               }
-              return 1;
-            }, ON_HALL),
-          );
+            }
+            return 1;
+          }, ON_HALL);
         }
-        const top = tops[1] ?? NaN;
-        if (!(top > lowest)) {
+        if (top < highest.top) highest = { top, left };
+        if (!(top >= lowest))
           wrong.push(
             `${shape}, ${show}, ${String(left)} ms left: its digits begin at ${top.toFixed(3)}, a label ends at ${lowest.toFixed(3)}`,
           );
-          await still(`label-${shape.replaceAll(' ', '')}-${show}-${String(left)}`);
-        }
-        if (top < highest.top) highest = { top, left };
       }
       table.push(
-        `${shape}, ${show}: its digits begin at ${highest.top.toFixed(3)} at the highest, ${String(highest.left)} ms left`,
+        `${shape}, ${show}: ${highest.top === 1 ? 'its digits have letters of their own' : `its digits begin at ${highest.top.toFixed(3)} at the highest, ${String(highest.left)} ms left`}`,
       );
-      writeFileSync(keptAt('labels.txt'), `${table.join('\n')}\n`);
+      writeFileSync(keptAt('labels.txt'), `${table.join('\n')}\n${wrong.join('\n')}\n`);
+      for (const font of highest.top < lowest
+        ? (['Noto Sans', 'Libre Baskerville'] as const)
+        : (['Noto Sans'] as const)) {
+        await dress({ ...look, font, label: 'Placeholder words go on '.repeat(4).slice(0, 80) });
+        await at(zero - highest.left - 1);
+        await at(zero - highest.left);
+        await still(
+          `label-${shape.replaceAll(' ', '')}-${show}-${String(highest.left)}-${font.slice(0, 5).trim()}`,
+        );
+      }
     }
   }
   expect(wrong).toEqual([]);

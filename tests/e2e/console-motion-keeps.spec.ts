@@ -261,14 +261,29 @@ async function watchMotion(
           ],
         };
       };
-      /** What a part is cut to: how far in from its top, right, bottom and left, and its corners; all in px. */
+      /**
+       * What a part is cut to: how far in from its top, right, bottom and left, and its corners, across and down; all in
+       * px. It is written in shares of the part's own box (motion/cut31.ts): a cut in px, which a 2x screen paints at
+       * half, reads as no cut at all here. The browser may leave out a side or a corner that is as another.
+       */
       const cutOf = (style: CSSStyleDeclaration) => {
-        const [sides = '', round = ''] = style.clipPath.split('round');
-        const [top = NaN, right = top, bottom = top, left = right] = [
-          ...sides.matchAll(/-?[\d.]+(?=px)/gu),
-        ].map(Number);
-        return { sides: [top, right, bottom, left], round: parseFloat(round) };
+        const box = { across: parseFloat(style.width), down: parseFloat(style.height) };
+        const inPx = (words: string, whole: number) =>
+          [...words.matchAll(/(-?[\d.]+)%/gu)].map(([, share]) => (Number(share) / 100) * whole);
+        const [cut = '', round = ''] = style.clipPath.split('round');
+        const [[top = NaN, , up = top], [first = NaN, right = first, , left = right]] = [
+          inPx(cut, box.down),
+          inPx(cut, box.across),
+        ];
+        const [across = '', down = across] = round.split('/');
+        return {
+          sides: [top, right, up, left],
+          round: [...inPx(across, box.across), ...inPx(down, box.down)],
+        };
       };
+      /** To a hundredth of a px: a share has four places. As many corners as there are, once if they are all the same. */
+      const said = (px: number[]) => px.map((one) => String(Math.round(one * 100) / 100));
+      const corners = (px: number[]) => [...new Set(said(px))].join(' ');
       let menu = menuAt();
       const press = () => {
         seen.pressedAt.push(sinceShow());
@@ -298,9 +313,9 @@ async function watchMotion(
                 paint: [
                   ground.backgroundColor,
                   line.backgroundColor,
-                  inner.sides.map((side, i) => side - (cut.sides[i] ?? NaN)).join(' '),
-                  String(cut.round),
-                  String(inner.round),
+                  said(inner.sides.map((side, i) => side - (cut.sides[i] ?? NaN))).join(' '),
+                  corners(cut.round),
+                  corners(inner.round),
                 ],
                 surfacePaint: menu?.paint ?? null,
               });

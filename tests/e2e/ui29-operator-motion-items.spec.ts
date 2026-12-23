@@ -888,12 +888,16 @@ const watchPill = (editor: Locator) =>
           .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key))
           .sort(),
         ms: Math.round(Number(delay) + Number(duration)),
-        cuts: [frames[0], frames.at(-1)].map((frame) => {
-          const [sides = ''] = String(frame?.['clipPath'] ?? '').split('round');
-          const [top = 0, right = top, bottom = top, left = right] = [
-            ...sides.matchAll(/-?[\d.]+(?=px)/gu),
-          ].map(Number);
-          return [top, right, bottom, left];
+        cuts: [frames[0], frames.at(-1)].flatMap((frame) => {
+          const clipPath = frame?.['clipPath'];
+          if (clipPath === undefined) return [];
+          // In shares of what is cut (motion/cut31.ts); the browser may leave out a side that is as another.
+          const [sides = ''] = String(clipPath).split('round');
+          const shares = [...sides.matchAll(/(-?[\d.]+)%/gu)].map(([, share]) => Number(share) / 100);
+          if (shares.length === 0) throw new Error(`no shares in ${String(clipPath)}`);
+          const [top = 0, right = top, bottom = top, left = right] = shares;
+          const { width, height } = this.getBoundingClientRect();
+          return [[top * height, right * width, bottom * height, left * width]];
         }),
         end: 'running',
       };

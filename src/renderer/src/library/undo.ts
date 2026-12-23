@@ -177,6 +177,14 @@ export async function undoRemoval(mode: OperatorMode = useMode.getState().mode ?
   return true;
 }
 
+/**
+ * The line's Undo pressed, once for a double click (as a row's trash, ui/TrashButton.tsx): after its first the line names
+ * the change before, and a second would take that back too. Enter and Space have no count (0).
+ */
+export function pressLineUndo(e: { detail: number }): void {
+  if (e.detail <= 1) void undoRemoval();
+}
+
 /** “Name” for one thing, or "3 presentations" for several. */
 export function describeSome(names: readonly string[], count: number, noun: string): string {
   const [first] = names;

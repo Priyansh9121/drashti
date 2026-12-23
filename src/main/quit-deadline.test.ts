@@ -125,6 +125,11 @@ describe('the watch over a quit until its windows have closed (alpha.31)', () =>
     ],
     ['refused while the watch still begins', RUNS_ON, `stop(); still(3000); process.exit(0);`],
     [
+      'refused, with the mark of the run before still there',
+      { byItself: true, marked: 'another run' },
+      `require('node:fs').writeFileSync(mark.file, 'another run'); stop(); process.exit(0);`,
+    ],
+    [
       'refused, then quit again, and still the second time',
       ENDED,
       `stop(); module.exports.watchQuit(mark, 900); still(60_000); process.exit(0);`,
@@ -133,6 +138,20 @@ describe('the watch over a quit until its windows have closed (alpha.31)', () =>
     '%s',
     async (_, how, then) => {
       expect(await quits(`const stop = module.exports.watchQuit(mark, 900); ${then}`)).toEqual(how);
+    },
+    30_000,
+  );
+
+  const LAST_SECOND = `const { readFileSync } = require('node:fs');
+    const marked = () => { try { return readFileSync(mark.file, 'utf8') === mark.text; } catch { return false; } };
+    const stop = module.exports.watchQuit(mark, 900); while (!marked()) still(5);`;
+  it.each([
+    ['lives on', `setTimeout(() => process.exit(0), 2500);`],
+    ['is told of a refusal at once', `stop(); process.exit(0);`],
+  ])(
+    'its main thread comes back in the very last second and %s: no mark stays, or a later crash is a quit on purpose',
+    async (_, then) => {
+      expect(await quits(`${LAST_SECOND} ${then}`)).toEqual(RUNS_ON);
     },
     30_000,
   );
