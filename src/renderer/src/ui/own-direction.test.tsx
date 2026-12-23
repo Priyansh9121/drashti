@@ -11,6 +11,12 @@ import { Textarea, TextInput } from './Field';
 const source = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
 
 describe('words go the way they are written', () => {
+  it('on one line, in every list', () => {
+    expect(source('styles/app.css')).toMatch(
+      /\.truncate,[^{}]*\[data-testid='live-text'\] \{\s*unicode-bidi: plaintext;\s*text-align: -webkit-match-parent;/u,
+    );
+  });
+
   it('as they are typed, in one line and in many', () => {
     expect(renderToStaticMarkup(<TextInput defaultValue="שלום" />)).toContain('dir="auto"');
     expect(renderToStaticMarkup(<Textarea defaultValue="שלום" />)).toContain('dir="auto"');
