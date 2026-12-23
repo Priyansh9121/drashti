@@ -454,6 +454,25 @@ test('the owner’s walk', async () => {
     await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
     await filmsOn(win, 950);
   };
+  /** What stands in the open tool's slot, from its top to its foot: an empty room under the notices is seen here. */
+  const slotRoom = async () => {
+    const rows = await win.evaluate(() => {
+      const place = document.querySelector('[data-testid="notice-place"]');
+      const slot = place?.parentElement;
+      const box = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        const style = getComputedStyle(e);
+        return `${e.getAttribute('data-testid') ?? (e.className.toString().slice(0, 40) || e.tagName)} ${String(Math.round(r.top))}-${String(Math.round(r.bottom))} pad ${style.paddingBottom} max ${style.maxHeight}`;
+      };
+      if (!place || !slot) return ['no slot'];
+      return [
+        box(slot),
+        ...[...slot.children].map((c) => ` ${box(c)}`),
+        ...[...place.querySelectorAll('*')].slice(0, 8).map((c) => `  ${box(c)}`),
+      ];
+    });
+    say(`the tool's slot: ${rows.join(' |')}`);
+  };
   const libraryOpen = () => win.getByTestId('library-sheet').isVisible();
   const recover = async () => {
     await win.mouse.up().catch(() => undefined);
@@ -1328,6 +1347,7 @@ test('the owner’s walk', async () => {
       await soon('Messages opens', () => there(row));
       await filmsOn(win, 500);
       await shot(win, 'w-messages-open');
+      await slotRoom();
       await press(win, row.getByRole('textbox').first());
       await win.keyboard.type('PLACE 1', { delay: 20 });
       const shown = async () => (await row.getAttribute('data-shown')) === 'true';
@@ -1525,6 +1545,7 @@ test('the owner’s walk', async () => {
     await at('w-timer-look', 'how a timer looks for the audience', async () => {
       await openTimers();
       await shot(win, 'w-timers');
+      await slotRoom();
       const dialog = win.getByTestId('timer-look');
       await film(
         win,
