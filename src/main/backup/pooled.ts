@@ -44,7 +44,7 @@ const PART = '.part';
 
 export class BackupStopped extends Error {
   constructor(
-    readonly code: 'no-room' | 'cancelled' | 'no-folder',
+    readonly code: 'no-room' | 'cancelled' | 'no-folder' | 'damaged',
     message: string,
   ) {
     super(message);
@@ -116,6 +116,18 @@ async function sizeOf(file: string): Promise<number | null> {
   }
 }
 
+/** Whether every page of a library's copy can be read (SQLite's quick check: 60 ms for 56 MB, in the worker). */
+function isWhole(file: string): boolean {
+  const db = new Database(file, { fileMustExist: true });
+  try {
+    return db.pragma('quick_check(1)', { simple: true }) === 'ok';
+  } catch {
+    return false;
+  } finally {
+    db.close();
+  }
+}
+
 /** Back up into the scheduled folder, then keep only the newest `keep`. */
 export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): Promise<PooledResult> {
   const stop = () => {
@@ -153,6 +165,14 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     } finally {
       db.close();
     }
+
+    // Page for page, the copy holds whatever harm a failing disk did to the library: made and pruned as ever, such copies
+    // pushed out every good one before anybody saw a word (alpha.31).
+    if (!isWhole(join(folder, LIBRARY_FILE)))
+      throw new BackupStopped(
+        'damaged',
+        'The library file is damaged, so nothing was backed up and the older backups were kept: ask the admin to put back the last one (the admin’s guide, section 5, “When the library cannot be opened”).',
+      );
 
     // Enumerate after the snapshot: the gate may have let a complete import commit before it.
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
