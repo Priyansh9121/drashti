@@ -42,6 +42,12 @@ it('a drawer’s shadow falls to its open side, in the same blur and spread as e
   expect(src('ui/Dialog.tsx')).toMatch(/right\s*\?\s*'h-full border-l shadow-drawer'/u);
 });
 
+it('ticks and rounds of the operator’s windows wear the colour’s accent', () => {
+  expect(src('styles/app.css')).toContain(
+    "body:is(.operator, .editor, [data-console-private30]) input:is([type='checkbox'], [type='radio']) {\n    accent-color: var(--color-accent);",
+  );
+});
+
 it('no sheet of the operator’s windows asks for a weight the app does not carry', () => {
   const carried = new Set(
     [...src('render/fonts.css').matchAll(/font-weight: (\d+)/gu)].map(([, weight]) => weight),

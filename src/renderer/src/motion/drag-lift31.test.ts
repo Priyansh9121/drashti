@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import drag from './console-native-drag30.ts?raw';
 import { POINTER_CARD31 } from './console-pointer-drag30';
 import { landingTop31, roomFor31, solid31 } from './drag-lift31';
 
@@ -45,7 +45,6 @@ it('reads how solid a ground is, however the browser writes its colour', () => {
   expect(solid31('oklch(0.6 0.1 80)')).toBe(1);
 });
 it('while the show is on the copy is the quiet one of before', () => {
-  const drag = readFileSync(new URL('./console-native-drag30.ts', import.meta.url), 'utf8');
   expect(drag).toMatch(/if \(flourish31\(\)\) \{\s*lift = liftDrag31/u);
   expect(drag).toContain("} else source.style.opacity = '.45';");
 });

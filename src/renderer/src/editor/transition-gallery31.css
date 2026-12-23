@@ -44,7 +44,7 @@
   padding: 2px 6px 2px 12px;
   border-radius: 11px;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
 }
 .tg31-name {
   display: flex;
@@ -54,7 +54,7 @@
   min-height: 2.7em;
   padding: 4px 0 1px 4px;
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
   /* Two lines of Devanagari or Gujarati, with their marks above and below, stand clear of each other. */
   line-height: 1.35;
 }
@@ -132,7 +132,7 @@
   top: 19%;
   color: #ffffff;
   font-size: 19.1cqw;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.12;
   text-align: center;
   white-space: nowrap;
@@ -140,7 +140,7 @@
 .tg31-sample p + p {
   top: 62%;
   font-size: 6.2cqw;
-  font-weight: 600;
+  font-weight: 500;
 }
 .tg31-sample[data-sample='refrain-hold'] p {
   top: 24%;

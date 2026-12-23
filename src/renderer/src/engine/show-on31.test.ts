@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineMessage } from '../../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, initialEngineState, type EngineState } from '../../../shared/engine/state';
@@ -159,6 +157,17 @@ describe('the show is on', () => {
   });
 });
 
+/** Each window's own start, as written. */
+const STARTS = import.meta.glob<string>(
+  [
+    '../operator/main.tsx',
+    '../lower-thirds/studio/main.tsx',
+    '../tools/main.tsx',
+    '../pip/main.tsx',
+    '../editor/window/main.tsx',
+  ],
+  { query: '?raw', import: 'default', eager: true },
+);
 describe('each window that has the engine and small movements says how to ask for the show, before they are set up', () => {
   it.each([
     ['operator/main.tsx', 'tellShowOn31();'],
@@ -167,7 +176,7 @@ describe('each window that has the engine and small movements says how to ask fo
     ['pip/main.tsx', 'tellShowUp31();'],
     ['editor/window/main.tsx', 'tellShowUp31();'],
   ])('%s', (entry, says) => {
-    const text = readFileSync(join(__dirname, '..', entry), 'utf8');
+    const text = STARTS[`../${entry}`] ?? '';
     const at = text.indexOf(`\n${says}\n`);
     expect(at).toBeGreaterThan(0);
     for (const later of ['\ninstallCardTilt31(', '\ncreateRoot(']) {

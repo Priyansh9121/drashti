@@ -171,17 +171,17 @@ describe('words that say work is running', () => {
   it('are measured in the colours their button is going to, as it turns itself off', () => {
     // On: dark words on gold. Off: pale words on black, which they ease to.
     const button: Part = new Part(['button'], () =>
-      button.style.transition === 'none' ? { backgroundColor: '#1b1b1e' } : { backgroundColor: '#f0c45c' },
+      button.style['transition'] === 'none' ? { backgroundColor: '#1b1b1e' } : { backgroundColor: '#f0c45c' },
     );
-    button.style.transition = 'color 1s';
+    button.style['transition'] = 'color 1s';
     const words = new Part([], () => ({
-      color: button.style.transition === 'none' ? '#c4c3c6' : '#17120a',
+      color: button.style['transition'] === 'none' ? '#c4c3c6' : '#17120a',
     }));
     button.append(words);
     lightWords31(node(words));
     for (const name of ['--work-base31', '--work-band31'])
       expect(contrastRatio(words.style[name] ?? '', '#1b1b1e'), name).toBeGreaterThanOrEqual(7);
-    expect(button.style.transition).toBe('color 1s');
+    expect(button.style['transition']).toBe('color 1s');
   });
   it('are measured against the moving light at its strongest, where it is behind them', () => {
     const ground = new Part(['[data-light-ground31]'], () => ({ backgroundColor: '#050506' }));
@@ -207,20 +207,20 @@ describe('words that change twice', () => {
     const button = new Part(['[data-console-button30]'], () => ({ borderTopWidth: '1px' }));
     const label = new Part();
     button.append(label);
-    button.style.background = 'gold';
+    button.style['background'] = 'gold';
     label.offsetWidth = button.clientWidth = 90;
     swapWords31(node(label), 'Save');
     const first = button.children.find((part) => 'answerOld31' in part.dataset)?.playing[0];
-    expect(button.style.background).toBe('transparent');
+    expect(button.style['background']).toBe('transparent');
     swapWords31(node(label), 'Saving…');
-    expect(button.style.background).toBe('transparent');
+    expect(button.style['background']).toBe('transparent');
     // The browser says the first is over only now.
     first?.finish();
-    expect(button.style.background).toBe('transparent');
+    expect(button.style['background']).toBe('transparent');
     const second = button.children.find((part) => 'answerOld31' in part.dataset)?.playing[0];
     expect(second).not.toBe(first);
     second?.finish();
-    expect(button.style.background).toBe('gold');
+    expect(button.style['background']).toBe('gold');
     expect(button.children).toEqual([label]);
   });
 });
