@@ -257,7 +257,7 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
           const steadily = all.every((s) => s.hall === now.hall && s.stage === now.stage);
           const whole =
             /"slide":"Placeholder.*"third":"[^"]+".*"timer":true.*video plays/u.test(now.hall) &&
-            /"slide":"Placeholder/u.test(now.stage);
+            now.stage.includes('"slide":"Placeholder');
           if (all.length > 10 && steadily && whole) return 'as it should be';
           // Else what it was, for whoever reads why this failed.
           const [halls, stages] = [all.map((s) => s.hall), all.map((s) => s.stage)].map((l) => [

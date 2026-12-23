@@ -124,7 +124,8 @@ export function watchQuit(mark: { file: string; text: string } | null, ms = QUIT
     void worker.terminate();
     try {
       // The run before this one's own stays.
-      if (mark && readFileSync(mark.file, 'utf8') === mark.text) rmSync(mark.file, { force: true });
+      const written = mark && readFileSync(mark.file, 'utf8');
+      if (mark && written === mark.text) rmSync(mark.file, { force: true });
     } catch {
       // None was written.
     }

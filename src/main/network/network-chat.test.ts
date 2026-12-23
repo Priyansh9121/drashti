@@ -56,7 +56,7 @@ function setup(
   const settings = new Map<string, unknown>();
   const sent: ToNetworkWorker[] = [];
   let toMain: ((m: FromNetworkWorker) => void) | null = null;
-  let exited: (() => void) | null = null;
+  let exited: ((code: number) => void) | null = null;
   const worker: NetworkWorker = {
     send: (m) => sent.push(m),
     onMessage: (l) => {
