@@ -375,11 +375,6 @@ test('Save leaves the window as it stood: the caret, the slide and Undo; and it 
       id,
     );
     expect(kept?.groups.flatMap((group) => group.slides)).toHaveLength(4);
-    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
-    await expect(slideOf(editor)).not.toContainText('Placeholder words');
-    await expect(state).toHaveText('Not saved yet');
-    await editor.getByRole('button', { name: 'Redo', exact: true }).click();
-    await expect(state).toHaveText('Saved');
   });
 
   await test.step('an arrow and Save at once, as a slow computer hands them on: the caret is where the arrow put it', async () => {
@@ -418,6 +413,19 @@ test('Save leaves the window as it stood: the caret, the slide and Undo; and it 
     await expect(live).toHaveCount(0);
     await expect.poll(async () => JSON.stringify(await onScreens())).not.toBe(JSON.stringify(before));
     expect((await onScreens())?.id).toBe(before?.id);
+  });
+
+  await test.step('Undo goes back past a Save', async () => {
+    const undo = editor.getByRole('button', { name: 'Undo', exact: true });
+    const many = await thumbs(editor).count();
+    await expect(undo).toBeEnabled();
+    while (await undo.isEnabled()) await undo.click();
+    await expect(thumbs(editor)).toHaveCount(many - 1);
+    await expect(state).toHaveText('Not saved yet');
+    const redo = editor.getByRole('button', { name: 'Redo', exact: true });
+    while (await redo.isEnabled()) await redo.click();
+    await expect(thumbs(editor)).toHaveCount(many);
+    await expect(state).toHaveText('Saved');
   });
   await ed.keyboard.press(`${mod}+Enter`);
   await slideEditorClosed(app);
