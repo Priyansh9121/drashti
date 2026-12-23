@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { type Playing, playingNow } from '../../../shared/engine/playing';
-import { playbackAtMs } from '../../../shared/media';
-import { dayWords, RESUME_OFFER_MS, type ResumePoint, resumeWords } from '../../../shared/play-history';
+import { dayWords, resumeOffered, type ResumePoint, resumeWords } from '../../../shared/play-history';
 import { useEngine } from '../engine/engine-store';
 import { dispatch } from '../operator/actions';
 import { useNow } from '../render/useNow';
@@ -51,9 +50,7 @@ function Offer({ playing, now }: { playing: Playing; now: number }) {
   }, [playing.mediaId]);
   const length = playing.durationMs;
   if (!point || pressed || length === undefined) return null;
-  if (now - playing.clock.startedAt > RESUME_OFFER_MS) return null;
-  // Played there (or past it) already: nothing to offer.
-  if (playbackAtMs(playing.clock, length, now) >= point.atMs - 2000) return null;
+  if (!resumeOffered(playing.clock, length, now, point)) return null;
   const day = dayWords(point.at);
   return (
     <div className="px-3 pt-2" data-testid="resume-offer" data-playing={playing.ref.layer}>
