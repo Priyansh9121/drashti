@@ -6,9 +6,9 @@ import { CONSOLE_GLIDE30, CONSOLE_LINEAR30, CONSOLE_OUT30 } from './console-moti
  * it is cleared, a tick box fills from its middle. Each is one shared part, so every control of its kind has it: here
  * the plans and the drawing; what listens for them in a window is answers-bindings31.ts.
  *
- * An answer about state, so a press made on the keyboard has them too (menus and presses stay still for a key). Only
- * with <html data-console-motion30='on'>: Drashti's own windows, a graphics chip, no reduced motion, no Moving Off.
- * Paint alone: what is pressed, read or typed into is in its final place from the first frame, and nothing is left.
+ * Nothing moves for a press made on the keyboard (DESIGN.md): for a key each is as it will be at once. Only with
+ * <html data-console-motion30='on'>: Drashti's own windows, a graphics chip, no reduced motion, no Moving Off. Paint
+ * alone: what is pressed, read or typed into is in its final place from the first frame, and nothing is left.
  */
 export const ANSWERS31 = {
   /** Words: how long a swap takes, how far they lift, and how soft they are half-way. */
@@ -39,9 +39,13 @@ const SWAY31 = 'cubic-bezier(0.37, 0, 0.63, 1)';
 
 /** What is playing, and what is left to do once each is over. */
 const playing = new Map<Animation, () => void>();
-/** The answers may play in this page now. */
-export const answering31 = (doc: Document = document): boolean =>
+/** This page moves at all. */
+export const moving31 = (doc: Document): boolean =>
   doc.documentElement.dataset['consoleMotion30'] === 'on' && !doc.hidden;
+/** What was pressed last was a key (ui/use-console-motion30.ts). */
+export const byKey31 = (doc: Document): boolean => doc.body.hasAttribute('data-by-key');
+/** The answers may play in this page now. */
+export const answering31 = (doc: Document = document): boolean => moving31(doc) && !byKey31(doc);
 
 /** Plays paint on a part; `done` runs once, however it ends. */
 export function play31(
@@ -117,7 +121,7 @@ function standsAt31(part: HTMLElement, holder: HTMLElement) {
   return { left, top, width: part.offsetWidth, height: part.offsetHeight };
 }
 
-const swaps = new WeakMap<Element, () => void>();
+const swaps = new WeakMap<Element, Animation>();
 /**
  * A label's new words rise in as the old ones lift out from where they stood. The old ones are paint: drawn from an
  * attribute, so nothing reads them, and nothing on the page is wider for them. A button that fits its words has its new
@@ -129,7 +133,8 @@ export function swapWords31(label: HTMLElement, was: string): void {
   const holder = control ?? label.parentElement;
   const now = holder && standsAt31(label, holder);
   if (!holder || !now || now.width === 0) return;
-  swaps.get(holder)?.();
+  const before = swaps.get(holder);
+  if (before) end31(before);
   play31(label, wordsIn31(), WORDS31);
   const style = getComputedStyle(holder);
   // Words on more lines than one have no one place to lift out of.
@@ -151,13 +156,12 @@ export function swapWords31(label: HTMLElement, was: string): void {
   old.style.left = `${String(now.left + (fits ? 0 : (now.width - wide) / 2))}px`;
   old.style.top = `${String(now.top + (now.height - old.offsetHeight) / 2)}px`;
   const face = control && fits ? faceFollows31(control, now.width - wide) : null;
-  const clear = () => {
-    if (swaps.get(holder) === clear) swaps.delete(holder);
+  const goes = play31(old, wordsOut31(), { ...WORDS31, fill: 'forwards' }, () => {
+    if (swaps.get(holder) === goes) swaps.delete(holder);
     old.remove();
     face?.();
-  };
-  swaps.set(holder, clear);
-  play31(old, wordsOut31(), { ...WORDS31, fill: 'forwards' }, clear);
+  });
+  swaps.set(holder, goes);
 }
 
 /**

@@ -222,17 +222,6 @@ export interface DeckSlide {
   stepTransitions?: Record<number, DeckDrashtiTransition>;
 }
 
-/** How the deck came in, for the import report and the library. */
-export interface DeckImport {
-  baker: DeckBaker;
-  /** How long the bake took, in ms (0 for pictures). */
-  bakeMs: number;
-  /** The movie's size and rate (a baked deck's). */
-  width?: number;
-  height?: number;
-  fps?: number;
-}
-
 /** How many steps a slide has: its deck's, or one for any other slide. */
 export function stepCount(deck: DeckSlide | undefined): number {
   return Math.max(1, nativeDeckMotion(deck)?.stepsMs.length ?? deck?.steps.length ?? 0);

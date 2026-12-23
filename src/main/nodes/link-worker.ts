@@ -39,28 +39,3 @@ export function spawnLinkWorker(log: (line: string) => void): LinkWorker {
     },
   };
 }
-
-/** The same worker in the calling process (unit tests, and the performance check's comparison). */
-export function inProcessLinkWorker(): LinkWorker {
-  const listeners: ((message: FromLinkWorker) => void)[] = [];
-  const exits: ((code: number) => void)[] = [];
-  const handle = runLinkWorker((message) => {
-    setImmediate(() => {
-      for (const l of listeners) l(message);
-    });
-  });
-  return {
-    send: (message) => {
-      handle(message);
-    },
-    onMessage: (listener) => {
-      listeners.push(listener);
-    },
-    onExit: (listener) => {
-      exits.push(listener);
-    },
-    kill: () => {
-      handle({ type: 'stop' });
-    },
-  };
-}

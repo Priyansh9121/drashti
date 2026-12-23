@@ -125,6 +125,3 @@ export function addToFolderParts(
   }
   return added;
 }
-
-/** A path's folder as its part's header names it (for the dialog's list). */
-export const partOf = (relative: string): string => partTitle(folderOf(relative));

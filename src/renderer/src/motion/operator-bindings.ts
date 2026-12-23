@@ -5,7 +5,9 @@ import { animate } from 'motion/mini';
 import type { AnimationPlaybackControlsWithThen } from 'motion';
 import { sinceShowChanged, onShowChanged } from '../engine/show-changed';
 import { isPillNotice31 } from './notice31';
+import { pourTool31 } from './pour31';
 import { ownOperatorMotion } from './operator-owner';
+import { CASCADE31, comingIn31, openList31 } from './cascade31';
 import { operatorChannels, type OperatorChannel } from './operator-items';
 import {
   operatorSpringProgress,
@@ -41,7 +43,8 @@ interface PaintPlan {
   channels: readonly OperatorChannel[];
   surface?: boolean;
   previous?: { transform: string; opacity: string };
-  change?: (paint: HTMLElement) => void;
+  /** Dresses the paint as it is made; the answer, if any, is run as the paint goes. */
+  change?: (paint: HTMLElement) => void | (() => void);
   frame?: (paint: HTMLElement, elapsedMs: number) => void;
   frames?: (channel: OperatorChannel) => readonly (string | number)[];
   origin?: string;
@@ -141,6 +144,7 @@ export function installOperatorMotion(doc: Document): () => void {
   // Where the pointer last was, and which: M1-02 answers the pointer's own move only (pointerPlaces).
   const places = pointerPlaces();
   let anchor: DOMRect | null = null;
+  let pressedKey: Element | null = null;
   let quietTimer: number | null = null;
   let showPressedAt = -Infinity;
   let disposed = false;
@@ -243,7 +247,7 @@ export function installOperatorMotion(doc: Document): () => void {
       if (plan.exitBox) paint.node.style.inset = '0';
       const animations: AnimationPlaybackControlsWithThen[] = [];
       paintByKey.set(request.key, paint.node);
-      plan.change?.(paint.node);
+      const undress = plan.change?.(paint.node);
       let cancelled = false;
       const cancel = () => {
         if (cancelled) return;
@@ -251,6 +255,7 @@ export function installOperatorMotion(doc: Document): () => void {
         for (const animation of animations) animation.cancel();
         if (paintByKey.get(request.key) === paint.node) paintByKey.delete(request.key);
         paint.remove();
+        undress?.();
         if (plan.detached) host.remove();
       };
       try {
@@ -476,12 +481,38 @@ export function installOperatorMotion(doc: Document): () => void {
               )
           : undefined,
     });
-    if (item === 'M1-08' && node.getAttribute('aria-modal') === 'true' && node.parentElement)
+    // Opened by its own button, its rows come in too (alpha.31); there because a mode or a side of the window came, not.
+    if (
+      (item === 'M1-05' || node.matches('[data-testid="sabha-flow"]')) &&
+      !node.matches('[data-testid="tool-drawer"]') &&
+      win.performance.now() - gesture.at < CASCADE31.wait &&
+      pressedKey?.matches('[data-testid^="tool-rail-"], [aria-expanded], [aria-controls]')
+    )
+      openList31(node);
+    if (node.matches('[data-tool-body]')) pourTool31(node);
+    if (item === 'M1-08' && node.getAttribute('aria-modal') === 'true' && node.parentElement) {
+      const dim = node.parentElement.querySelector<HTMLElement>(':scope > [data-dim31]');
       play('M1-08', node.parentElement, 'open', 'face', {
         target: 'surface',
         surface: true,
         origin: '50% 50%',
+        // The dim itself comes, in the paint's place: over a dim that already stood there it went twice as dark, and
+        // back in one frame as the paint was taken away (alpha.31).
+        change: dim
+          ? (paint) => {
+              Object.assign(paint.style, {
+                inset: '0',
+                border: '0',
+                borderRadius: '0',
+                backgroundColor: win.getComputedStyle(dim).backgroundColor,
+                clipPath: dim.style.clipPath,
+              });
+              dim.style.visibility = 'hidden';
+              return () => (dim.style.visibility = '');
+            }
+          : undefined,
       });
+    }
   };
   // The HTML element a pointer event is on. A press on an icon lands on its svg (or a path in it), and the button it is
   // drawn in is the one pressed: its face, and a show control's quiet window (sc-specs3, 16 Dec: a header button pressed
@@ -516,7 +547,8 @@ export function installOperatorMotion(doc: Document): () => void {
       }
       return;
     }
-    anchor = element.closest('button')?.getBoundingClientRect() ?? null;
+    pressedKey = element.closest('button');
+    anchor = pressedKey?.getBoundingClientRect() ?? null;
     const toggle = element.closest<HTMLElement>('button[role="switch"]');
     const knob = toggle?.querySelector<HTMLSpanElement>('[data-toggle-track] > span');
     if (toggle && knob) toggleFrom.set(toggle, knob.getBoundingClientRect());
@@ -903,7 +935,8 @@ export function installOperatorMotion(doc: Document): () => void {
       const rows: HTMLElement[] = [];
       for (const row of addedRows) {
         if (rows.length === 3) break;
-        if (operatorTargetSafe(row) && operatorTargetVisible(row) && !alreadyMoved(row)) rows.push(row);
+        if (operatorTargetSafe(row) && operatorTargetVisible(row) && !comingIn31(row) && !alreadyMoved(row))
+          rows.push(row);
       }
       rows.forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
     }

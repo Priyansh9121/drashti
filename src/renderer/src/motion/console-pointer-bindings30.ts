@@ -1,5 +1,15 @@
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
-import { magneticOffset30, pointerCardAllowed30, pointerLight30 } from './console-pointer-drag30';
+import {
+  magneticOffset30,
+  magneticReach31,
+  pointerCardAllowed30,
+  pointerLight30,
+  POINTER_CARD30,
+  POINTER_CARD31,
+  type Edges31,
+} from './console-pointer-drag30';
+import { flourish31 } from './showpiece31';
+import { useEngine } from '../engine/engine-store';
 import './console-pointer30.css';
 
 /** Explicitly private, positively gated, and never a screen-changing target. */
@@ -39,6 +49,19 @@ const keys =
   "body.editor :is([data-variant='secondary'], [data-variant='strong'], .placed-tool-trigger[data-variant], .placed-tool-more[data-variant]):not([data-show-control], [data-header] *)";
 const cards = '[data-console-pointer-light30], [data-today-tile], [data-today-card]';
 
+/*
+ * More to be felt while nothing is live (alpha.31, the owner: "could be more better in all sense, with buttons"): the
+ * one button that leads in its place is drawn too, up to 10 px where it stands alone, and a light runs along the edge
+ * of a card pointed at. What is pressed keeps its place; the keys of the show are never among them.
+ */
+const leads31 =
+  '[data-variant="primary"]:not([data-show-control], [data-header] *, [data-tilt31] *, [data-testid="layer-bar"] *, [data-testid="simple-buttons"] *)';
+const edged31 = `${cards}, [data-tilt31]`;
+/** What a face drawn aside must not reach. */
+const pressed31 = 'button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]';
+/** How far off the next button is looked for, on each side. */
+const LOOKED31 = [5, 13] as const;
+
 /** No clones or listeners per card. At most one card's light and one magnetic face are active. */
 export function installConsolePointer30(doc: Document): () => void {
   const win = doc.defaultView;
@@ -46,6 +69,22 @@ export function installConsolePointer30(doc: Document): () => void {
   let held: HTMLElement | null = null;
   let lightHost: HTMLElement | null = null;
   let light: HTMLSpanElement | null = null;
+  let edgeHost: HTMLElement | null = null;
+  let edge: HTMLSpanElement | null = null;
+  const dimming = new Set<HTMLElement>();
+  /** Where what is pointed at stands, and how far it may be drawn: read once, not at every movement. */
+  let boxes = new Map<Element, DOMRect>();
+  let reach: { x: number; y: number } = { x: POINTER_CARD30.magnetic, y: POINTER_CARD30.magnetic };
+  const boxOf = (node: Element): DOMRect => {
+    const known = boxes.get(node);
+    if (known) return known;
+    const box = node.getBoundingClientRect();
+    boxes.set(node, box);
+    return box;
+  };
+  const forget = () => {
+    boxes = new Map();
+  };
   const animations = new Map<HTMLElement, Animation>();
   const originals = new Map<HTMLElement, string>();
   const surfaces = new Map<
@@ -142,8 +181,100 @@ export function installConsolePointer30(doc: Document): () => void {
           (host.hasAttribute('data-today-tile') &&
             !child.hasAttribute('data-console-pointer-light-paint30'))),
     );
+  /** The room round a button: the ones beside it, and the box it is seen in. */
+  const reachOf = (host: HTMLElement) => {
+    const as30 = { x: POINTER_CARD30.magnetic, y: POINTER_CARD30.magnetic };
+    if (!flourish31()) return as30;
+    const box = boxOf(host);
+    const others = new Set<Element>();
+    for (const off of LOOKED31)
+      for (const part of [0.15, 0.5, 0.85]) {
+        const x = box.left + box.width * part;
+        const y = box.top + box.height * part;
+        for (const [atX, atY] of [
+          [box.left - off, y],
+          [box.right + off, y],
+          [x, box.top - off],
+          [x, box.bottom + off],
+        ] as const) {
+          const other = doc.elementFromPoint(atX, atY)?.closest(pressed31);
+          if (other && other !== host && !other.contains(host)) others.add(other);
+        }
+      }
+    const room: Edges31 = { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight };
+    for (let around = host.parentElement; around && around !== doc.body; around = around.parentElement) {
+      const { overflowX, overflowY } = win.getComputedStyle(around);
+      if (overflowX === 'visible' && overflowY === 'visible') continue;
+      const seen = around.getBoundingClientRect();
+      room.left = Math.max(room.left, seen.left);
+      room.top = Math.max(room.top, seen.top);
+      room.right = Math.min(room.right, seen.right);
+      room.bottom = Math.min(room.bottom, seen.bottom);
+    }
+    return magneticReach31(
+      box,
+      [...others].map((other) => other.getBoundingClientRect()),
+      room,
+    );
+  };
+  const dim = (now: boolean) => {
+    const going = edge;
+    edge = null;
+    edgeHost?.removeAttribute('data-card-edged31');
+    edgeHost = null;
+    if (now) {
+      going?.remove();
+      for (const left of dimming) left.remove();
+      dimming.clear();
+      return;
+    }
+    if (!going) return;
+    dimming.add(going);
+    const a = going.animate([{ opacity: 1 }, { opacity: 0 }], CONSOLE_MOTION30.hover);
+    a.onfinish = a.oncancel = () => {
+      dimming.delete(going);
+      going.remove();
+    };
+  };
+  /** One light, on the edge of the card pointed at; on a card that holds its button, round the button. */
+  const follow = (card: HTMLElement | null, x: number, y: number) => {
+    const inner = card?.dataset['tilt31'] ? card.querySelector<HTMLElement>(card.dataset['tilt31']) : card;
+    const host = inner?.matches(':disabled, [aria-disabled="true"]') || !flourish31() ? null : inner;
+    if (host !== edgeHost) {
+      dim(false);
+      if (host) {
+        const style = win.getComputedStyle(host);
+        edge = doc.createElement('span');
+        edge.setAttribute('data-card-edge31', '');
+        edge.setAttribute('aria-hidden', 'true');
+        edge.inert = true;
+        // On the card's own line; inside it where the card cuts what is drawn past its inside.
+        if (style.overflowX === 'visible')
+          edge.style.inset = [
+            style.borderTopWidth,
+            style.borderRightWidth,
+            style.borderBottomWidth,
+            style.borderLeftWidth,
+          ]
+            .map((width) => `-${width}`)
+            .join(' ');
+        edge.append(doc.createElement('i'));
+        if (style.position === 'static') host.setAttribute('data-card-edged31', '');
+        host.prepend(edge);
+        edge.animate([{ opacity: 0 }, { opacity: 1 }], CONSOLE_MOTION30.hover);
+      }
+      edgeHost = host;
+    }
+    if (!edge || !host) return;
+    const box = boxOf(host);
+    const half = POINTER_CARD31.edge / 2;
+    (edge.firstElementChild as HTMLElement).style.transform =
+      `translate(${String(x - box.left - half)}px, ${String(y - box.top - half)}px)`;
+  };
   const release = (immediate = false) => {
     const released = held;
+    dim(immediate);
+    forget();
     if (released)
       for (const face of faces(released)) {
         if (!immediate && consolePointerEnabled30(doc))
@@ -171,6 +302,13 @@ export function installConsolePointer30(doc: Document): () => void {
       for (const host of surfaces.keys()) restoreSurface(host);
     }
   };
+  /** The button that leads in its place, while nothing is live: as things were, it kept still. */
+  const leading = (target: Element) =>
+    held?.contains(target) && held.matches(leads31)
+      ? held
+      : flourish31()
+        ? target.closest<HTMLElement>(leads31)
+        : null;
   const pointed = (event: Event) => {
     const e = event as PointerEvent;
     const target = e.target instanceof win.Element ? e.target : null;
@@ -181,19 +319,21 @@ export function installConsolePointer30(doc: Document): () => void {
       release(true);
       return;
     }
-    const host = target.closest<HTMLElement>(MAGNETIC30);
+    const host = target.closest<HTMLElement>(MAGNETIC30) ?? leading(target);
     if (host !== held) {
       release();
       held = host;
+      if (host) reach = reachOf(host);
     }
     if (host && !host.matches(':disabled,[aria-disabled="true"]') && !host.closest(forbidden)) {
       surface(host);
-      const box = host.getBoundingClientRect();
+      const box = boxOf(host);
       const by = magneticOffset30(
         e.clientX - box.left - box.width / 2,
         e.clientY - box.top - box.height / 2,
         box.width / 2,
         box.height / 2,
+        reach,
       );
       for (const face of faces(host)) move(face, `${by.x}px ${by.y}px`, CONSOLE_MOTION30.press);
     }
@@ -212,17 +352,23 @@ export function installConsolePointer30(doc: Document): () => void {
       }
     }
     if (light && card) {
-      const box = card.getBoundingClientRect(),
+      const box = boxOf(card),
         p = pointerLight30(e.clientX - box.left, e.clientY - box.top);
       const paint = light.firstElementChild as HTMLElement;
       paint.style.transform = `translate(${p.x}px, ${p.y}px)`;
     }
+    follow(target.closest<HTMLElement>(edged31), e.clientX, e.clientY);
   };
   const out = (event: Event) => {
     const e = event as PointerEvent;
     const related = e.relatedTarget instanceof win.Node ? e.relatedTarget : null;
     if (!related) cross(null);
-    if (!related || (held && !held.contains(related)) || (lightHost && !lightHost.contains(related)))
+    if (
+      !related ||
+      (held && !held.contains(related)) ||
+      (lightHost && !lightHost.contains(related)) ||
+      (edgeHost && !edgeHost.contains(related))
+    )
       release();
   };
   const reset = () => release(true);
@@ -248,6 +394,13 @@ export function installConsolePointer30(doc: Document): () => void {
       'data-console-work-state30',
     ],
   });
+  // Something went up while it was drawn aside or lit (a clicker, a phone): it is as it was.
+  const stopShow = useEngine.subscribe(() => {
+    if ((held || edge) && !flourish31()) release();
+  });
+  // Scrolled, or a window made larger: what was read stands somewhere else.
+  doc.addEventListener('scroll', forget, { capture: true, passive: true });
+  win.addEventListener('resize', forget);
   doc.addEventListener('pointermove', pointed, { capture: true, passive: true });
   doc.addEventListener('pointerout', out, true);
   doc.addEventListener('keydown', reset, true);
@@ -257,6 +410,9 @@ export function installConsolePointer30(doc: Document): () => void {
     cross(null);
     reset();
     observer.disconnect();
+    stopShow();
+    doc.removeEventListener('scroll', forget, true);
+    win.removeEventListener('resize', forget);
     doc.removeEventListener('pointermove', pointed, true);
     doc.removeEventListener('pointerout', out, true);
     doc.removeEventListener('keydown', reset, true);

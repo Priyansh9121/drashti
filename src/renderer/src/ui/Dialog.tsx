@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { ButtonVariant } from './Button';
@@ -9,6 +9,8 @@ import { DialogStack } from './dialog-stack';
 import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
 import { X } from './icons';
 import { Words31 } from './Answers31';
+import { foldsBack31, pourIn31 } from '../motion/pour31';
+import { Dim31 } from './Dim31';
 import { useArrival, useLeaving } from './motion';
 import { usePlace31 } from './notice-arrival31';
 import { focusQuietly } from './quiet-focus';
@@ -300,7 +302,19 @@ export function Dialog({
   const right = placement === 'right';
   // It arrives (the dim fades, the dialog rises 4 px, 6 in Lively, or a sheet slides 8 px, 12 in Lively:
   // ui/transient-motion.css) and leaves more quickly.
-  const backdrop = useLeaving<HTMLDivElement>(right ? 'sheet' : 'dialog');
+  // With nothing live and by the mouse it grows out of the button that opened it, and goes back into it
+  // (motion/pour31.ts).
+  const backdrop = useLeaving<HTMLDivElement>(right ? 'sheet' : 'dialog', (node) => {
+    const paper = node.querySelector<HTMLElement>(':scope > [aria-modal]');
+    return paper ? foldsBack31(node, paper) : null;
+  });
+  useLayoutEffect(() => {
+    // Once what is in it has found its own places, and still before it is drawn.
+    const node = panel.current;
+    queueMicrotask(() => {
+      if (node?.isConnected) pourIn31(node, { side: right });
+    });
+  }, [right]);
   const scrim = useArrival('scrim');
   const arriving = useArrival(right ? 'sheet' : 'dialog');
   return createPortal(
@@ -308,11 +322,12 @@ export function Dialog({
       ref={backdrop}
       data-motion={scrim}
       className={cx(
-        'fixed inset-0 flex bg-black/60',
+        'fixed inset-0 flex',
         onTop ? 'z-50' : 'z-40',
         right ? 'justify-end' : 'items-center justify-center p-4',
       )}
     >
+      <Dim31 />
       <div
         ref={panel}
         data-motion={arriving}

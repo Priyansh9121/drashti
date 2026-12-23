@@ -1,39 +1,34 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import './answers31.css';
-import { channels31, drawTick31, ownAnswer31, sameButForNumbers31, swapWords31 } from '../motion/answers31';
-import { groundsUnder31, workColours31, workingWords31 } from '../motion/work-light31';
+import { drawTick31, ownAnswer31, sameButForNumbers31, swapWords31 } from '../motion/answers31';
+import { lightWords31, workingWords31 } from '../motion/work-light31';
 import { CircleCheck } from './icons';
 import { useConsoleMotion30 } from './use-console-motion30';
 
 /** What changes the look of a window, and so the ground its words stand on. */
 const LOOK = ['class', 'style', 'data-theme', 'data-appearance', 'data-window-look'];
 
-/** The two colours of the light on a box of words that say work is running, for as long as they do. */
-export function useWorkLight31(box: RefObject<HTMLElement | null>, words: string, saysSo = false): boolean {
-  const enabled = useConsoleMotion30();
-  const working = enabled && (saysSo || workingWords31(words));
+/**
+ * The two colours of the light on a box of words that say work is running, for as long as they do. `saysSo` where the
+ * words alone cannot tell: work that only waits its turn has the same ones.
+ */
+export function useWorkLight31(
+  box: RefObject<HTMLElement | null>,
+  words: string,
+  saysSo = workingWords31(words),
+): boolean {
+  const working = useConsoleMotion30() && saysSo;
   useLayoutEffect(() => {
     const node = box.current;
     if (!working || !node) return;
-    const clear = () => {
-      node.style.removeProperty('--work-base31');
-      node.style.removeProperty('--work-band31');
-    };
-    const measure = () => {
-      clear();
-      const [r, g, b] = channels31(getComputedStyle(node).color, node.ownerDocument);
-      const colours = workColours31([r, g, b], groundsUnder31(node));
-      if (!colours) return;
-      node.style.setProperty('--work-base31', colours.base);
-      node.style.setProperty('--work-band31', colours.band);
-    };
-    measure();
-    const look = new MutationObserver(measure);
+    lightWords31(node);
+    const look = new MutationObserver(() => lightWords31(node));
     look.observe(node.ownerDocument.documentElement, { attributes: true, attributeFilter: LOOK });
     return () => {
       look.disconnect();
-      clear();
+      node.style.removeProperty('--work-base31');
+      node.style.removeProperty('--work-band31');
     };
   }, [box, working]);
   return working;
@@ -49,10 +44,10 @@ export function WorkLight31({ words }: { words: string }) {
 
 /**
  * Words that change in place (motion/answers31.ts): the old lift out as the new rise in, and a band of light crosses
- * them while they say that work is running ("Importing…"; `working` for a word that says so in a longer line). As text to
- * everything that reads the page, and still text.
+ * them while they say that work is running ("Importing…"; `working` for a word that says so in a longer line, or for work
+ * that only waits). As text to everything that reads the page, and still text.
  */
-export function Words31({ children, working: saysSo = false }: { children: string; working?: boolean }) {
+export function Words31({ children, working: saysSo }: { children: string; working?: boolean }) {
   const box = useRef<HTMLSpanElement>(null);
   const said = useRef(children);
   const working = useWorkLight31(box, children, saysSo);

@@ -1,6 +1,7 @@
 import { consolePointerEnabled30 } from '../motion/console-pointer-bindings30';
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import { CONSOLE_MOTION30, CONSOLE_GLIDE30 } from '../motion/console-motion30';
+import { CASCADE31, cascadeRows31 } from '../motion/cascade31';
 const captures = new WeakMap<
   Document,
   { list: HTMLElement; at: number; top: number; rows: Map<string, number> }
@@ -41,7 +42,8 @@ export function captureRows30(doc: Document, list: HTMLElement | null, attribute
     ),
   });
 }
-export function playRows30(list: HTMLElement | null, attribute = 'data-structure-row') {
+/** Rows that were there glide to where they are now; new ones fade in or, where they `drop`, come down one by one. */
+export function playRows30(list: HTMLElement | null, attribute = 'data-structure-row', drop = false) {
   if (!list) return;
   const doc = list.ownerDocument,
     before = captures.get(doc);
@@ -49,7 +51,16 @@ export function playRows30(list: HTMLElement | null, attribute = 'data-structure
   if (before?.list !== list || performance.now() - before.at > 500 || !consolePointerEnabled30(doc)) return;
   const top = list.getBoundingClientRect().top,
     by = top - before.top;
-  for (const row of visibleRows30(list, attribute)) {
+  const rows = visibleRows30(list, attribute);
+  const known = (row: HTMLElement) => before.rows.has(row.getAttribute(attribute) ?? '');
+  const dropped =
+    drop &&
+    cascadeRows31(
+      rows.filter((row) => !known(row)).map((row) => ({ row })),
+      -CASCADE31.rise,
+    );
+  for (const row of rows) {
+    if (dropped && !known(row)) continue;
     const prior = before.rows.get(row.getAttribute(attribute) ?? '');
     const old = moves.get(row);
     old?.cancel();

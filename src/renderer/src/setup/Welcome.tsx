@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { useFocusTrap } from '../ui/Dialog';
 import { Monitor, Play } from '../ui/icons';
 import { LitLamp } from '../ui/Mark';
+import { Dim31 } from '../ui/Dim31';
 import { useLeaving } from '../ui/motion';
 import { openSetup } from './setup-store';
 
@@ -84,8 +85,9 @@ function WelcomeDialog() {
     <div
       ref={backdrop}
       data-motion="scrim"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center p-4"
     >
+      <Dim31 />
       <div
         ref={panel}
         role="dialog"
