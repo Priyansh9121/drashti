@@ -1,8 +1,9 @@
 import { type SavedVideoCue, savedVideoCueSchema, savedVideoCue } from './video-cue';
 import { pipLayoutSchema } from '../../shared/pip-layouts';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { z } from 'zod';
 import {
   audioChoiceSchema,
@@ -635,10 +636,24 @@ export class LiveStateWriter {
     this.saved ??= state;
     this.update(state);
     if (this.alive) return;
+    this.removeHalfSaves();
     this.alive = setInterval(() => {
       if (this.latest) this.update(this.latest);
     }, this.options.aliveMs ?? 60_000);
     this.alive.unref();
+  }
+
+  /** Saves the runs before were stopped in the middle of (alpha.31): each has a name of its own, so none is ever written over. */
+  private removeHalfSaves(): void {
+    const dir = dirname(this.files.state);
+    const saves = [this.files.state, this.files.cleanMark].map((file) => `${basename(file)}.`);
+    try {
+      for (const name of readdirSync(dir))
+        if (name.endsWith('.tmp') && saves.some((save) => name.startsWith(save)))
+          rmSync(join(dir, name), { force: true });
+    } catch {
+      // Tidying only.
+    }
   }
 
   /**
