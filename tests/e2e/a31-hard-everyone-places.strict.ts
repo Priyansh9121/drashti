@@ -413,3 +413,44 @@ test('a button pressed, lit and switched off, in every colour', async () => {
   expect(faults).toEqual([]);
   expect(read.length, 'looks read').toBeGreaterThan(ids.length * 10);
 });
+
+/* The looks above are told to Chromium. Here a real mouse goes down on one button of each kind: it sinks, and is heard. */
+const PRESSED = {
+  'a key': 'show-next',
+  'a round key': 'playlist-view',
+  'a tool': 'tool-rail-audio',
+  'a switch': 'switch-audience',
+};
+test('a real press arrives on each kind of button, and is seen to', async () => {
+  await still(win);
+  for (const [kind, testId] of Object.entries(PRESSED)) {
+    const button = win.getByTestId(testId).first();
+    await button.scrollIntoViewIfNeeded();
+    // Heard, and kept from doing its work: nothing goes on the screens here.
+    await button.evaluate((el) => {
+      addEventListener(
+        'click',
+        (e) => {
+          if (!el.contains(e.target as Node)) return;
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          el.toggleAttribute('data-a31-heard', true);
+        },
+        { capture: true, once: true },
+      );
+    });
+    const look = () => button.evaluate((el) => getComputedStyle(el).boxShadow);
+    const is = (state: string) => button.evaluate((el, state) => el.matches(state), state);
+    const box = await button.boundingBox();
+    if (!box) throw new Error(`${kind} (${testId}) is not in sight.`);
+    await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(() => is(':hover'), `${kind}: pointed at`).toBe(true);
+    const up = await look();
+    await win.mouse.down();
+    await expect.poll(() => is(':active'), `${kind}: down`).toBe(true);
+    // Audience and Stage stand still as they are pressed: they change the hall (ui/motion.css, SWITCH_STILL).
+    if (kind !== 'a switch') await expect.poll(look, `${kind}: seen to go down`).not.toBe(up);
+    await win.mouse.up();
+    await expect(button, `${kind}: heard`).toHaveAttribute('data-a31-heard', '');
+  }
+});
