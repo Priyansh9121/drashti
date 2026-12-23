@@ -21,7 +21,7 @@ import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 import { MediaStore } from './media-store';
 import { checkDeck } from './deck-converters';
 import { runImport } from './pipeline';
-import { makeTestDocx } from './testing/make-docx';
+import { makeOldWordDoc, makeProtectedDocx, makeTestDocx } from './testing/make-docx';
 import { makeZip } from './testing/zip-writer';
 
 /*
@@ -368,6 +368,19 @@ describe('a file under another kind’s name', () => {
     expect(items).toHaveLength(3);
     expect(items.filter((i) => i.outcome === 'imported')).toEqual([]);
     expectPlain(items);
+  });
+
+  it('a deck locked with a password, or an old one with a new name, is not called damaged', async () => {
+    const w = world();
+    // Office saves every locked document the same way: only what is inside it differs.
+    const { items } = await w.bring([
+      w.put('locked.pptx', makeProtectedDocx()),
+      w.put('old.pptx', makeOldWordDoc()),
+    ]);
+    expect(said(items)).toEqual([
+      'failed: This PowerPoint file is protected with a password. Open it in PowerPoint, take the password off (File › Info › Protect Presentation), save it, and import it again.',
+      'failed: This is an old PowerPoint file with a .pptx name. Open it in PowerPoint and save it as a PowerPoint Presentation (.pptx), then import that.',
+    ]);
   });
 
   it('a list of sounds, and captions alone, say how they come in', async () => {
