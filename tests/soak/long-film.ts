@@ -35,8 +35,10 @@ import { audioPage } from '../e2e/time-bar-helpers';
 import { fitted, type Judged, judged, type Point, warmed } from './growth';
 import { youtube } from './long-evening';
 import {
+  chromiumErrors,
   forgetLoads,
   installMeter,
+  pageOf,
   type PageReading,
   type ProcessReading,
   readMac,
@@ -179,6 +181,16 @@ export async function longFilm(run: {
   const port = await freePort();
   const receiver = youtube(run.ffmpeg, port);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const errors = new Map<string, number>();
+  chromiumErrors(app, (pid, words) => {
+    errors.set(words, (errors.get(words) ?? 0) + 1);
+    if (words.includes('tile memory'))
+      void pageOf(app, pid)
+        .catch(() => 'unknown')
+        .then((page) => {
+          console.log(`x3 film  Chromium, ${page}: ${words.slice(0, 300)}`);
+        });
+  });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -390,6 +402,8 @@ export async function longFilm(run: {
         (p) =>
           `| ${(p.at / 60).toFixed(1)} | ${String(p.behindMs)} | ${String(p.furthestMs)} | ${String(p.flashes.length)} | ${String(phase(p))} |`,
       ),
+      '',
+      `Chromium's own complaints: ${[...errors].map(([words, n]) => `${String(n)} times ${words}`).join('; ') || 'none'}.`,
       '',
       '| memory (MB) | from | to | an hour | unsure by | most |',
       '|---|---:|---:|---:|---:|---:|',

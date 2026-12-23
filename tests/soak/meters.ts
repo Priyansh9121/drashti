@@ -486,3 +486,28 @@ export async function forgetLoads(page: Page): Promise<boolean> {
   await line?.send('Network.disable');
   return line !== undefined;
 }
+
+/** Chromium's own ERROR lines as they come (`[pid:date:ERROR:file.cc:line] words`), without the pid and the date. */
+export function chromiumErrors(app: ElectronApplication, tell: (pid: number, words: string) => void): void {
+  const { stderr } = app.process();
+  let rest = '';
+  stderr?.on('data', (piece: Buffer) => {
+    const all = (rest + piece.toString()).split('\n');
+    rest = all.pop() ?? '';
+    for (const line of all) {
+      const [, pid, words] = /\[(\d+):[^\]]*ERROR:([^\]]+\].*)$/u.exec(line) ?? [];
+      if (pid !== undefined && words !== undefined) tell(Number(pid), words.trim());
+    }
+  });
+}
+
+/** Which page's process this is, or what else. */
+export const pageOf = (app: ElectronApplication, pid: number): Promise<string> =>
+  app.evaluate(({ app: a, webContents }, pid) => {
+    const page = webContents.getAllWebContents().find((w) => w.getOSProcessId() === pid);
+    return (
+      page?.getURL().split('/').at(-1) ??
+      a.getAppMetrics().find((m) => m.pid === pid)?.type ??
+      'a process that has gone'
+    );
+  }, pid);

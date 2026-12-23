@@ -48,12 +48,14 @@ import { type Judged, judged, type Point, warmed } from './growth';
 import { type AllocatorSummary, type SnapshotSummary, summarize, takeSnapshot } from './heap';
 import {
   allocators,
+  chromiumErrors,
   forgetLoads,
   frames,
   installMeter,
   type LongFrame,
   madeOf,
   pageHeap,
+  pageOf,
   type PageReading,
   type ProcessReading,
   readMac,
@@ -213,6 +215,22 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
   let stopped = '';
   app.process().once('exit', (code, signal) => {
     stopped = `Drashti stopped by itself (${String(code ?? signal)})`;
+  });
+  // What Chromium itself complains of: how often, on which page, and what went on.
+  const errors = new Map<string, number>();
+  let last = 'the start';
+  let lastHand = '';
+  chromiumErrors(app, (pid, words) => {
+    const kind = words.replace(/0x[\da-f]+|\d{4,}/gu, '#');
+    const times = (errors.get(kind) ?? 0) + 1;
+    errors.set(kind, times);
+    const when = `after ${last}${lastHand && `, the hand at ${lastHand}`}`;
+    if (times <= (words.includes('tile memory') ? 200 : 20))
+      void pageOf(app, pid)
+        .catch(() => 'unknown')
+        .then((page) => {
+          note(`Chromium, ${page}: ${words.slice(0, 300)} (${when})`);
+        });
   });
   let phone: Device | null = null;
   try {
@@ -699,6 +717,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         while (still) await sleep(100);
         late = Math.max(late, Date.now() - due());
         counts[h.what] = (counts[h.what] ?? 0) + 1;
+        last = `${h.what} ${String(h.n)}`;
         await tried(`${h.what} ${String(h.n)}`, () => act(h));
       }
       while (Date.now() < began + stood + length && !stopped) await sleep(250);
@@ -731,6 +750,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
           if (one)
             await alone('hand', () =>
               tried(`the hand: ${one.what}`, async () => {
+                lastHand = one.what;
                 try {
                   await one.act();
                 } catch (error) {
@@ -773,6 +793,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       counts,
       slides,
       late,
+      errors,
       file,
       userData,
     });
@@ -1087,6 +1108,7 @@ interface Seen {
   counts: Partial<Record<Happening['what'], number>>;
   slides: number;
   late: number;
+  errors: ReadonlyMap<string, number>;
   file: (name: string) => string;
   userData: string;
 }
@@ -1298,6 +1320,12 @@ function judge(seen: Seen): Verdict {
         (l) =>
           `- ${l.page} ${String(l.ms)} ms at ${l.minute.toFixed(1)} min (${String(l.before)} before it drew, ${String(l.styles)} styles, layout and paint): ${l.who}`,
       ),
+    '',
+    '## What Chromium itself complained of',
+    '',
+    ...(seen.errors.size === 0
+      ? ['Nothing.']
+      : [...seen.errors].sort((a, b) => b[1] - a[1]).map(([words, n]) => `- ${String(n)} times: ${words}`)),
     '',
     ...insideWords(seen.inside),
   ].join('\n');
