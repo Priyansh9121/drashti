@@ -46,3 +46,15 @@ export async function showFont(font: string): Promise<void> {
     ['500', '800'].map((weight) => document.fonts.load(`${weight} 40px ${font}`, '0123456789:-')),
   );
 }
+
+/** Canvas pixels at the most: a 4K screen gets a full HD picture, which nobody tells from 4K across a hall. */
+const MOST = 1920 * 1080;
+/** The canvas of a show `width` x `height` large in the picture, seen `seen` screen pixels wide: as sharp, no sharper. */
+export function canvasSize(seen: number, width: number, height: number): { w: number; h: number } {
+  const scale = Math.min(seen / width, Math.sqrt(MOST / (width * height)));
+  return { w: Math.max(2, Math.round(width * scale)), h: Math.max(2, Math.round(height * scale)) };
+}
+
+/** Nobody can see this page: its window is behind others, minimized or not up. */
+export const hidden = (): boolean =>
+  document.visibilityState === 'hidden' || document.documentElement.dataset['windowVisible'] === 'no';

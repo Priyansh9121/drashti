@@ -181,12 +181,13 @@ function DigitsChoice({
   }, []);
   return (
     <div className="space-y-1.5">
-      <span id={id} className="text-xs font-medium text-muted">
-        Digits
-      </span>
+      <h3 id={id} className="text-sm font-semibold text-fg">
+        How the numbers move
+      </h3>
       <div
         role="radiogroup"
-        aria-labelledby={id}
+        aria-label="Digits"
+        aria-describedby={id}
         className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4"
         onKeyDown={(e) => {
           // Up and down go to the picture above and below; where there is none, along, as in any group of radio buttons.
@@ -374,9 +375,12 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
       <div className="flex min-h-0 shrink-0 flex-col gap-3 md:w-[26rem] md:pt-4 2xl:w-[32rem]">
         <div className="shrink-0 space-y-2 md:px-5">
           <Preview timer={timer} look={look} ends={ends} />
-          <p className="text-xs text-faint">
-            The blue stands for what is up on the screens; over the wallpaper, the wallpaper shows instead.
-          </p>
+          {/* An animation full screen is dark behind its numbers: no blue is seen. */}
+          {!(animated && look.place === 'full') && (
+            <p className="text-xs text-faint">
+              The blue stands for what is up on the screens; over the wallpaper, the wallpaper shows instead.
+            </p>
+          )}
         </div>
         <div className="min-h-0 flex-1 space-y-3 md:overflow-y-auto md:overscroll-contain md:px-5 md:pb-4">
           <Field label="Label above it" hint="Placeholder words only, for example “Activity ends in”.">

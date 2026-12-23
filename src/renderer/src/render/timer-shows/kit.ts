@@ -178,7 +178,7 @@ export function sheen(metal: Metal, v: number): string {
 /** Canvas pixels kept at the most, all pictures together: about twenty of a full HD screen, or hundreds of small ones. */
 const KEPT = 40e6;
 const pictures = new Map<string, HTMLCanvasElement>();
-let kept = 0;
+let pixels = 0;
 /**
  * A picture made once and kept by its name (what it was made from, its size too); the ones used last stay. One page draws
  * a timer at several sizes at once (LIVE, the small screens), so they are counted by their pixels, never by their number.
@@ -200,10 +200,10 @@ export function picture(
   made.height = Math.max(1, Math.round(h));
   const ctx = made.getContext('2d');
   if (ctx) draw(ctx, made.width, made.height);
-  kept += made.width * made.height;
+  pixels += made.width * made.height;
   for (const [old, canvas] of pictures) {
-    if (kept <= KEPT) break;
-    kept -= canvas.width * canvas.height;
+    if (pixels <= KEPT) break;
+    pixels -= canvas.width * canvas.height;
     pictures.delete(old);
   }
   pictures.set(name, made);
@@ -212,22 +212,28 @@ export function picture(
 
 /** The room round a struck character, as a share of its height. */
 const ROOM = 0.12;
+/** How a struck character differs from solid gold on the dark: its shade, how wide its rim is, a gloss over its face. */
+export interface Strike {
+  shade: string;
+  rim: number;
+  gloss: number;
+}
+const PLAIN: Strike = { shade: 'rgba(8, 4, 0, 0.05)', rim: 0.034, gloss: 0 };
 /**
- * A character struck in metal, made once: deep, with a polished rim, and a fine line engraved inside its edge. `touch`
- * may work on its face alone (`kind` names what it does). Laid down with `lay`.
+ * A character struck in metal, made once: deep, with a polished rim, and a fine line engraved inside its edge. Laid down
+ * with `lay`.
  */
 export function struck(
   f: ShowFrame,
   cell: Cell,
   face: Metal,
   rim: Metal,
-  kind = '',
-  touch?: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  how: Strike = PLAIN,
 ): HTMLCanvasElement {
   const h = Math.round(cell.h);
   const room = h * ROOM;
   const at: Box = { x: room, y: room, w: cell.w, h };
-  const name = `struck|${f.font}|${cell.ch}|${String(h)}|${face.join()}|${rim.join()}|${kind}`;
+  const name = `struck|${f.font}|${cell.ch}|${String(h)}|${face.join()}|${rim.join()}|${Object.values(how).join()}`;
   return picture(name, cell.w + 2 * room, h + 2 * room, (ctx, w, tall) => {
     const top = document.createElement('canvas');
     top.width = w;
@@ -247,28 +253,37 @@ export function struck(
       c.strokeText(cell.ch, at.x + at.w / 2 + by * h, line + by * h);
     };
     // Its shade on what is behind it, then its depth, down and to the right: the light is at the upper left.
-    for (let wide = 0.18; wide > 0.05; wide -= 0.01) edge(ctx, wide, 'rgba(8, 4, 0, 0.05)', 0.012);
+    for (let wide = 0.18; wide > 0.05; wide -= 0.01) edge(ctx, wide, how.shade, 0.012);
     const deep = Math.max(2, Math.round(h * 0.04));
     for (let i = deep; i > 0; i--) {
       const ink = tone(rim[4], -0.75 + 0.45 * (1 - i / deep));
-      edge(ctx, 0.034, ink, (i / h) * 0.8);
+      edge(ctx, how.rim, ink, (i / h) * 0.8);
     }
     const lit = ctx.createLinearGradient(at.x, at.y, at.x + at.w * 0.7, at.y + h);
     [rim[0], rim[1], rim[0], rim[3], rim[4], rim[1]].forEach((ink, i) => {
       lit.addColorStop(i / 5, ink);
     });
-    edge(ctx, 0.034, lit);
+    edge(ctx, how.rim, lit);
     // The face by itself, so the engraved line stays inside it.
     const body = metalFill(on, face, at.y + h * 0.1, h * 0.8);
     on.fillStyle = body;
     on.fillText(cell.ch, at.x + at.w / 2, line);
     on.globalCompositeOperation = 'source-atop';
-    touch?.(on, w, tall);
     if (h > 60) {
       edge(on, 0.058, clear(face[0], 0.9), 0.004);
       edge(on, 0.058, clear(tone(face[4], -0.2), 0.75));
       edge(on, 0.047, body);
       edge(on, 0.01, clear(tone(face[4], -0.3), 0.45));
+    }
+    if (how.gloss > 0) {
+      // A lamp's reflection over its upper part, with a clean lower edge, as lacquer shows it.
+      const lamp = on.createLinearGradient(0, at.y, 0, at.y + h * 0.62);
+      lamp.addColorStop(0, `rgba(255, 214, 150, ${String(how.gloss)})`);
+      lamp.addColorStop(1, `rgba(255, 190, 110, ${String(how.gloss * 0.2)})`);
+      on.fillStyle = lamp;
+      on.beginPath();
+      on.ellipse(at.x + at.w * 0.3, at.y + h * 0.08, at.w * 1.15, h * 0.46, -0.32, 0, 2 * Math.PI);
+      on.fill();
     }
     ctx.drawImage(top, 0, 0);
   });
@@ -283,4 +298,137 @@ export function lay(ctx: CanvasRenderingContext2D, made: HTMLCanvasElement, cell
   const w = (cell.w + 2 * ROOM * cell.h) * size;
   const h = cell.h * (1 + 2 * ROOM) * size;
   ctx.drawImage(made, cell.x + (cell.w - w) / 2, cell.y + (cell.h - h) / 2, w, h);
+}
+
+/*
+ * Fuse and golden sparks: pictures made once and kept, a lamp out of focus, one number alone.
+ */
+
+/** A canvas to make a picture on, in whole pixels. */
+export function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.ceil(w));
+  c.height = Math.max(2, Math.ceil(h));
+  return [c, c.getContext('2d')];
+}
+/** Keeps what is dear to make; the oldest goes when there are `most` of them. */
+export function kept<T>(all: Map<string, T>, key: string, most: number, make: () => T): T {
+  const made = all.get(key);
+  if (made !== undefined) return made;
+  if (all.size >= most) all.delete(all.keys().next().value ?? '');
+  const now = make();
+  all.set(key, now);
+  return now;
+}
+/** A lamp out of focus: a disc, a little brighter within its rim. */
+export function lamp(ctx: CanvasRenderingContext2D, ink: string, x: number, y: number, r: number): void {
+  ctx.fillStyle = ink;
+  for (const far of [r, r * 0.85]) {
+    ctx.beginPath();
+    ctx.arc(x, y, far, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+}
+/** One number alone in the middle of the numbers' place, `h` tall, `up` above it. */
+export function numberAlone(f: ShowFrame, n: number, h: number, up = 0): Cell[] {
+  const box = f.numbers;
+  return cells({ ...f, text: String(n), was: '' }, { ...box, y: box.y + (box.h - h) / 2 - up, h });
+}
+/** How wide the font's digits are now: a digit drawn before its font came is not kept for after. */
+export function digitWidth(ctx: CanvasRenderingContext2D, f: ShowFrame): number {
+  ctx.font = fontOf(f, 100);
+  return Math.round(ctx.measureText('0').width * 10);
+}
+
+/** Dark and soft round the middle, for a message to be read over an end that shines; as strong as `a`. */
+export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
+  const pic = picture('quiet', 128, 128, (c) => {
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(3, 6, 18, 0.88)');
+    g.addColorStop(0.6, 'rgba(3, 6, 18, 0.72)');
+    g.addColorStop(1, 'rgba(3, 6, 18, 0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+  });
+  const middle = f.numbers.y + f.numbers.h / 2;
+  ctx.globalAlpha = unit(a);
+  ctx.drawImage(pic, f.w * 0.04, middle - f.h * 0.27, f.w * 0.92, f.h * 0.54);
+  ctx.globalAlpha = 1;
+}
+
+const sheets = new Map<string, CanvasRenderingContext2D>();
+/** A sheet to lay a part of the picture together on: always handed over empty. */
+export function bench(name: string, w: number, h: number): CanvasRenderingContext2D | null {
+  const key = `${name} ${String(w)} ${String(h)}`;
+  let ctx = sheets.get(key) ?? null;
+  if (!ctx) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    if (sheets.size > 12) sheets.clear();
+    sheets.set(key, ctx);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, w, h);
+  return ctx;
+}
+
+/** Gold as it is seen in a warm light: deeper than METALS.gold, for what is cast or poured. */
+export const RICH_GOLD: Metal = ['#fff0ae', '#fbbd2c', '#ffdf80', '#dd8d10', '#7d4306'];
+
+/** Four thin rays from one point, a flash of light on an edge: drawn small, and never for long. */
+export const sparkle = (): HTMLCanvasElement =>
+  picture('sparkle', 128, 128, (ctx) => {
+    for (const [wide, long] of [
+      [64, 5],
+      [5, 64],
+      [16, 16],
+    ] as const) {
+      ctx.setTransform(wide / 64, 0, 0, long / 64, 64, 64);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 64);
+      g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      g.addColorStop(0.3, 'rgba(255, 246, 220, 0.55)');
+      g.addColorStop(1, 'rgba(255, 240, 200, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-64, -64, 128, 128);
+    }
+  });
+
+/** Rays of light all round, uneven, gone at their ends: turned slowly behind the numbers. */
+export const rays = (metal: Metal): HTMLCanvasElement =>
+  picture(`rays ${metal[1]}`, 512, 512, (ctx) => {
+    const turn = ctx.createConicGradient(0, 256, 256);
+    for (let k = 0; k <= 34; k++)
+      turn.addColorStop(k / 34, clear(metal[1], k % 2 === 0 ? 0 : mix(0.15, 1, chance(k, 91) ** 1.5)));
+    ctx.fillStyle = turn;
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.globalCompositeOperation = 'destination-in';
+    const out = ctx.createRadialGradient(256, 256, 20, 256, 256, 256);
+    [0.2, 0.75, 0.4, 0.13, 0].forEach((a, i) => {
+      out.addColorStop(i / 4, `rgba(0, 0, 0, ${String(a)})`);
+    });
+    ctx.fillStyle = out;
+    ctx.fillRect(0, 0, 512, 512);
+  });
+
+/** Lotus, mandir: what is dear is made once for its key; past `most`, the one longest unused goes. */
+export function remembered<T>(most: number): (key: string, make: () => T) => T {
+  const kept = new Map<string, T>();
+  return (key, make) => {
+    const have = kept.get(key);
+    const made = have ?? make();
+    // Newest last.
+    kept.delete(key);
+    kept.set(key, made);
+    for (const oldest of kept.keys()) {
+      if (kept.size <= most) break;
+      kept.delete(oldest);
+    }
+    return made;
+  };
 }
