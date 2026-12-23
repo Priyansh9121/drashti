@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LOWER_THIRD_FONTS, type LowerThirdFont } from '../../../shared/lower-thirds';
 import { STAGE_TIMER_FORMATS, type StageTimerFormat } from '../../../shared/stage-layouts';
 import {
@@ -23,6 +23,7 @@ import {
   type TimeLeftShape,
   TIMER_DIGITS,
   type TimerDigits,
+  type TimerShow,
   withDigits,
   ZERO_TEXT_MAX,
 } from '../../../shared/timer-look';
@@ -30,9 +31,11 @@ import { AUDIENCE_TIMER_FADE_MS, lookOf, SHOW_END_MS } from '../../../shared/aud
 import { countsDown, type TimerState } from '../../../shared/timers';
 import { AudienceTimerView } from '../render/AudienceTimer';
 import { engineNow } from '../render/clock';
+import { fontFamilyFor } from '../render/fonts';
 import { PlacedInParent } from '../render/Placed';
 import { Button, IconButton } from '../ui/Button';
 import { choiceCard, ChosenMark } from '../ui/choice';
+import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { ColorInput, Field, NumberInput, Select, TextInput } from '../ui/Field';
 import { Minus, Play, Plus, Square } from '../ui/icons';
@@ -155,6 +158,50 @@ function PlainPicture({
   return <SmallScreen timer={timer} shownAt={0} />;
 }
 
+/** The colour an animation's numbers have of their own, where that is not its gold. */
+const OWN_COLOR: Partial<Record<TimerShow, string>> = { drums: '#fff8e6', neon: '#ff7a12' };
+
+/** An animation as a small picture; until that is drawn, its time in plain numbers, so no choice is ever empty. */
+function ShowPicture({
+  show,
+  color,
+  font,
+  playing,
+}: Pick<AudienceTimerLook, 'color' | 'font'> & { show: TimerShow; playing: boolean }) {
+  const [drawn, setDrawn] = useState(false);
+  const onDrawn = useCallback(() => {
+    setDrawn(true);
+  }, []);
+  const fades = 'absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none';
+  return (
+    <>
+      <svg
+        viewBox="0 0 160 90"
+        data-first-look={drawn ? undefined : 'true'}
+        className={cx(fades, 'size-full', drawn && 'opacity-0')}
+      >
+        <text
+          x="80"
+          y="45"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize="50"
+          fontWeight="700"
+          fontFamily={fontFamilyFor(font, null)}
+          fill={color === DEFAULT_TIMER_LOOK.color ? (OWN_COLOR[show] ?? '#f0c45c') : color}
+        >
+          8
+        </text>
+      </svg>
+      <span className={cx(fades, !drawn && 'opacity-0')}>
+        <Suspense fallback={null}>
+          <TimerShowPicture show={show} color={color} font={font} playing={playing} onDrawn={onDrawn} />
+        </Suspense>
+      </span>
+    </>
+  );
+}
+
 /**
  * How the time is drawn: letters, dots or one of the animations (alpha.31), each a small picture in the look's own
  * colour. The one pointed at, or with the keyboard on it, plays its end; the others stand still.
@@ -243,13 +290,7 @@ function DigitsChoice({
                 aria-hidden="true"
                 className="relative block aspect-video w-full overflow-hidden rounded-control bg-black"
               >
-                {show ? (
-                  <Suspense fallback={null}>
-                    <TimerShowPicture show={show} {...picture} />
-                  </Suspense>
-                ) : (
-                  <PlainPicture digits={d} {...picture} />
-                )}
+                {show ? <ShowPicture show={show} {...picture} /> : <PlainPicture digits={d} {...picture} />}
               </span>
               <span className="flex min-h-8 w-full flex-1 items-center gap-0.5 pt-1 pl-0.5 text-sm leading-tight font-medium text-fg">
                 <span className="min-w-0 flex-1">{DIGITS_NAMES[d]}</span>

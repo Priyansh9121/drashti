@@ -176,8 +176,28 @@ async function still(name: string): Promise<Buffer> {
 test('An animation is found in two presses, plays while it is pointed at, and is on the hall once saved', async () => {
   await openSection(win, 'timers');
   const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
+  // No choice is ever an empty black picture, from the first frame on: its time in plain numbers, then the picture.
+  await win.evaluate(() => {
+    const page = globalThis as { emptyPictures?: string[] };
+    const empty: string[] = (page.emptyPictures = []);
+    const until = performance.now() + 4000;
+    const look = () => {
+      for (const choice of document.querySelectorAll<HTMLElement>('[data-testid^="timer-digits-"]')) {
+        const first = choice.querySelector('svg text');
+        const picture = choice.querySelector('[data-show-picture]')?.parentElement;
+        if (!first) continue;
+        const strong =
+          Number(getComputedStyle(first.parentElement as Element).opacity) +
+          (picture ? Number(getComputedStyle(picture).opacity) : 0);
+        if (strong < 0.9) empty.push(`${choice.dataset['testid'] ?? ''} ${strong.toFixed(2)}`);
+      }
+      if (performance.now() < until) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
   const look = win.getByTestId('timer-look');
+  await expect(look.locator('[data-testid^="timer-digits-"] svg text')).toHaveCount(TIMER_SHOWS.length);
   const choices = look.getByRole('radiogroup', { name: 'Digits' });
   await expect(choices.getByRole('radio')).toHaveCount(TIMER_DIGITS.length);
   for (const digits of TIMER_DIGITS)
@@ -187,6 +207,9 @@ test('An animation is found in two presses, plays while it is pointed at, and is
     await expect
       .poll(() => drawn(win, picture(show)), { message: show, timeout: 30_000 })
       .not.toBe('nothing');
+
+  await expect(look.locator('[data-first-look]')).toHaveCount(0);
+  expect(await win.evaluate(() => (globalThis as { emptyPictures?: string[] }).emptyPictures)).toEqual([]);
 
   // Nothing cut off or out of reach in the smallest windows, and every one large enough to press.
   const size = win.viewportSize();
