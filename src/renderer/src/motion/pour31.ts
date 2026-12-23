@@ -30,6 +30,8 @@ export const POUR31 = {
   open: 340,
   /** A card into its whole page: farther to go. */
   page: 420,
+  /** Its words by then: later they would stand across the page's own. */
+  words: 90,
   fold: CONSOLE_MOTION30.handoff,
   /** How long after a press what opens is still that press's. A window's first dialog of a kind is read from the disk. */
   within: 1500,
@@ -103,16 +105,19 @@ function allBut31(inside: { left: number; top: number; right: number; bottom: nu
   ];
   return `polygon(evenodd, ${['0px 0px', '100% 0px', '100% 100%', '0px 100%', '0px 0px', ...hole, hole[0]].join(', ')})`;
 }
-/** What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. */
+/**
+ * What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. It fades as it
+ * goes, or its edge would cut hard through the words it crosses.
+ */
 export function clearFrames31(from: Box31, to: Box31): Keyframe[] {
   const start = nearest31(from, to);
   const [left, top] = [start.left - to.left, start.top - to.top];
   const right = to.width - left - start.width;
   const bottom = to.height - top - start.height;
   return [
-    { clipPath: allBut31({ left, top, right, bottom }) },
+    { clipPath: allBut31({ left, top, right, bottom }), opacity: 1 },
     // A little farther than its edges, or its round corners would stay.
-    { clipPath: allBut31({ left: -20, top: -20, right: -20, bottom: -20 }) },
+    { clipPath: allBut31({ left: -20, top: -20, right: -20, bottom: -20 }), opacity: 0 },
   ];
 }
 /** Nothing it came out of is known (the menu bar's choice): a dialog rises to its size, a sheet comes in from its side. */
@@ -206,6 +211,7 @@ export function faceOf31({ face, fit, place, ground }: Pick<Look31, 'face' | 'fi
  */
 function catchPresses31(node: HTMLElement, end: () => void): () => void {
   const doc = node.ownerDocument;
+  const there = node.getBoundingClientRect();
   const cover = layer31('catch', node);
   cover.inert = false;
   cover.style.pointerEvents = 'auto';
@@ -229,6 +235,20 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     for (const each of covers) each.style.pointerEvents = 'auto';
     return at;
   };
+  /**
+   * Whether what stands at this point can be dragged once the panel is there. A drag is the browser's own and cannot be
+   * handed on. The panel is drawn elsewhere just now, and smaller, as much both ways: so is the point.
+   */
+  const drags = ({ clientX, clientY }: MouseEvent) => {
+    const now = node.getBoundingClientRect();
+    const size = now.width / there.width;
+    const x = now.left + (clientX - there.left) * size;
+    const y = now.top + (clientY - there.top) * size;
+    return [...node.querySelectorAll("[draggable='true']")].some((part) => {
+      const { left, top, width, height } = part.getBoundingClientRect();
+      return x >= left && x < left + width && y >= top && y < top + height;
+    });
+  };
   cover.addEventListener('pointerdown', (event) => {
     // No click comes of another button: the cover goes with the movement, and its menu is for what stands there.
     held = event.button === 0;
@@ -239,9 +259,13 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     cover.setPointerCapture(event.pointerId);
     slideTo31(meant, event.clientX);
   });
-  cover.addEventListener('pointermove', (event) => {
-    if (held && slides(meant)) slideTo31(meant, event.clientX);
-  });
+  const over = (event: PointerEvent) => {
+    if (held) {
+      if (slides(meant)) slideTo31(meant, event.clientX);
+    } else if (drags(event)) end();
+  };
+  // Both: a hand that rests where the panel opens never moves onto it.
+  for (const comes of ['pointerenter', 'pointermove'] as const) cover.addEventListener(comes, over);
   cover.addEventListener('lostpointercapture', () => {
     cover.remove();
     if (!slides(meant)) return;
@@ -473,6 +497,8 @@ export function asItWas31(copy: HTMLElement, card: Element): void {
   copy.style.overflow = 'visible';
 }
 
+/** A card's own words, on its buttons too (operator/Today.tsx); those on its picture are the picture's. */
+const WORDS31 = 'p, .today-thumb + span, [data-console-label30]';
 /**
  * A card on Today opens into its playlist: that stands there whole from the first frame, and the card, words and picture,
  * grows from its own place to the middle of it and goes. It is a picture, and every press is the playlist's own. Today
@@ -505,6 +531,12 @@ export function openCard31(open: () => Promise<void>): Promise<void> {
       [{ opacity: 1 }, { opacity: 0.9, offset: 0.1 }, { opacity: 0, offset: 0.55 }, { opacity: 0 }],
       { ...plan, easing: CONSOLE_LINEAR30 },
     );
+    for (const words of copy.querySelectorAll(WORDS31))
+      play31(words, [{ opacity: 1 }, { opacity: 0 }], {
+        ...plan,
+        duration: POUR31.words,
+        easing: CONSOLE_LINEAR30,
+      });
   });
   return open();
 }

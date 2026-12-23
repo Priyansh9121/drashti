@@ -131,8 +131,8 @@ export async function applyRun(win: Page, run: MotionRun): Promise<void> {
 /** One Element.animate call, as the app's Motion made it, with how its playback ended. */
 export interface NativeCall {
   paintKind: string | null;
-  /** Console's own motion that the same press starts beside this one (alpha.31: the unread mark), named by a case. */
-  beside: boolean;
+  /** Console's own motion that the same press starts beside this one, by the name its case gives it (alpha.31). */
+  beside: string | null;
   protected: boolean;
   properties: string[];
   finals: Record<string, string>;
@@ -265,11 +265,12 @@ export async function beginEvidence(
   pressTypes: readonly string[],
   own: string,
   key = OPERATOR_OWNER,
-  beside: string | null = null,
+  /** Its selector, by its name. */
+  beside: Readonly<Record<string, string>> = {},
 ): Promise<OwnerObservation | null> {
   await watchTargets(page, watch);
   return page.evaluate(
-    async ({ symbol, types, ownSelector, besideSelector }) => {
+    async ({ symbol, types, ownSelector, besides }) => {
       const w = globalThis as typeof globalThis & { opmoEvidence?: Collector; opmoWatch?: Element[] };
       if (w.opmoEvidence) throw new Error('sc-opmo evidence already running');
       const read = () => {
@@ -377,7 +378,7 @@ export async function beginEvidence(
         );
         const call: NativeCall = {
           paintKind: paint?.getAttribute('data-operator-motion-paint') ?? null,
-          beside: !paint && besideSelector !== null && this.matches(besideSelector),
+          beside: paint ? null : (besides.find(([, at]) => this.matches(at))?.[0] ?? null),
           protected:
             this.closest('[data-show-control], [data-a11y-picture], body.output') !== null ||
             this.querySelector('[data-show-control], [data-a11y-picture]') !== null,
@@ -401,7 +402,7 @@ export async function beginEvidence(
         };
         c.calls.push(call);
         const animation = nativeAnimate.call(this, keyframes, options);
-        c.animations.push({ animation, target: this, beside: call.beside });
+        c.animations.push({ animation, target: this, beside: call.beside !== null });
         animation.finished.then(
           () => {
             call.status = 'finished';
@@ -588,7 +589,7 @@ export async function beginEvidence(
       };
       return read();
     },
-    { symbol: key, types: [...pressTypes], ownSelector: own, besideSelector: beside },
+    { symbol: key, types: [...pressTypes], ownSelector: own, besides: Object.entries(beside) },
   );
 }
 

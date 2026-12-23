@@ -45,7 +45,7 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
-import { droppedPaths, hasFiles } from './drag';
+import { dragsOver, droppedPaths, hasFiles } from './drag';
 import './playlist-empty.css';
 import { libraryRowsDropped, libraryRowsOver } from './DropNewDialog';
 import { startRepeat, stopRepeat } from './repeat-actions';
@@ -181,11 +181,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   // as the column's drop area (alpha.28 UI P2, left audit B4: it took them with no visible target).
   const [listOver, setListOver] = useState(false);
   const listDrop = {
-    onDragOver: (e: DragEvent<HTMLElement>) => {
+    ...dragsOver((e) => {
       const taken = e.defaultPrevented;
       libraryRowsOver(e);
       setListOver(!taken && e.defaultPrevented);
-    },
+    }),
     onDragLeave: (e: DragEvent<HTMLElement>) => {
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setListOver(false);
     },
@@ -606,16 +606,18 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                         requestRemoveNodes(markedNodes);
                       else requestRemoveNode(node.id);
                     }}
-                    onDragOver={(e) => {
+                    {...dragsOver((e) => {
                       if (!fromLibrary(e) && !hasFiles(e)) return;
                       e.preventDefault();
                       e.dataTransfer.dropEffect = 'copy';
                       setDropOn(node.id);
-                    }}
+                    })}
                     // Only on leaving the row itself, never as the pointer crosses into its icon or name (alpha.28 UI P2,
                     // left audit C4: the mark blinked along the row).
                     onDragLeave={(e) => {
-                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn(null);
+                      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                      // The next row is entered before this one is left.
+                      setDropOn((on) => (on === node.id ? null : on));
                     }}
                     onDrop={(e) => {
                       setDropOn(null);

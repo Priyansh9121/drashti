@@ -50,12 +50,14 @@ test('pictures through each movement of the cards and the arrivals', async () =>
     room = 26,
     /** Held once something of this moves, where it does not begin at once (the fan waits for a mouse that rests). */
     within?: string,
+    /** What is held with it. */
+    all = '[data-tilt31]',
   ) => {
     if (only && !only.includes(name.split('-')[0] ?? '')) return;
     for (const [i, at] of moments.entries()) {
       await away(win);
       await before();
-      const caught = within === undefined ? null : catchAt(win, at, within);
+      const caught = within === undefined ? null : catchAt(win, at, within, all);
       await act();
       const held = caught === null ? await holdAt(win, at) : await caught;
       console.log(name, at, held);
@@ -191,6 +193,9 @@ test('pictures through each movement of the cards and the arrivals', async () =>
           await away(win);
         },
         6,
+        // The page watches for it: a hover that comes back late would find it over.
+        name === 'arrow-lower' ? 'svg[data-opens-window]' : undefined,
+        '[data-testid="bar-lower-thirds"]',
       );
     // 12 and 15: a playlist slow to open, its waiting light, and its rows wiped in.
     const wants = (name: string) => !only || only.includes(name);
@@ -265,6 +270,7 @@ test('pictures through each movement of the cards and the arrivals', async () =>
         const held = catchAt(win, at, '[data-word-reveal31]');
         await win.getByTestId('tool-rail-audio').click();
         await held;
+        await letTimePass(win, 700, 'the panel has grown out of its button, its words held');
         await shot(`empty-${String(i + 1)}`, win.locator('[data-empty-title]:visible').first(), 60);
         await letGo(win);
       }
