@@ -32,8 +32,9 @@ import { engineState, goLive, holdClock, makeSlides, setTransition } from './pla
  *
  * The suite runs Whirlwind, the boldest, on the pairs and lengths that failed, and Through a letter, whose black letters
  * go past as tall as the hall (3.5 flashes a second on a portrait screen). UI29_FLASH_IDS=<kinds> (as
- * flash-pixels) judges those kinds, on every pair, shape and length: about 6 minutes a kind. FLASH_NINTHS_OUT=<folder>
- * keeps nine pictures of each, and the table; FLASH_NINTHS_PAIRS=<pairs, by name> judges those alone.
+ * flash-pixels) judges those kinds, on every pair, shape and length: 7 to 20 minutes a kind.
+ * FLASH_NINTHS_ONLY='white to white, 16:9, 1200 ms;red to red, 16:9' judges those alone. FLASH_NINTHS_OUT=<folder>
+ * keeps nine pictures of each 1200 ms change, and the table.
  */
 
 const FULL = Boolean(process.env['UI29_FLASH_IDS'] ?? process.env['UI29_FLASH_SLICE']);
@@ -44,7 +45,7 @@ const KINDS: readonly TransitionKind[] = FULL
     )
   : ['whirlwind', 'letter-portal'];
 const OUT = process.env['FLASH_NINTHS_OUT'];
-const ONLY = process.env['FLASH_NINTHS_PAIRS']?.split(',');
+const ONLY = process.env['FLASH_NINTHS_ONLY']?.split(';');
 
 const SHAPES = [
   { name: '16:9', width: 1920, height: 1080 },
@@ -270,14 +271,16 @@ for (const kind of KINDS)
         `${String(shape.width)}x${String(shape.height)}`,
       );
       for (const length of LENGTHS) {
-        const pairs = PAIRS.filter(
-          (pair) =>
-            (FULL || inSuite(kind, shape.name, pair.name, length.ms)) && (ONLY?.includes(pair.name) ?? true),
+        const nameOf = (pair: string) => `${pair}, ${shape.name}, ${String(length.ms)} ms`;
+        const pairs = PAIRS.filter(({ name }) =>
+          ONLY
+            ? ONLY.some((part) => nameOf(name).includes(part))
+            : FULL || inSuite(kind, shape.name, name, length.ms),
         );
         if (pairs.length === 0) continue;
         await setTransition(win, id, { kind, durationMs: length.ms });
         for (const pair of pairs) {
-          const name = `${kind}, ${pair.name}, ${shape.name}, ${String(length.ms)} ms`;
+          const name = `${kind}, ${nameOf(pair.name)}`;
           const pictures =
             OUT && length.ms === 1200 && shape.name !== '4:3'
               ? join(OUT, name.replace(/[^a-z0-9]+/giu, '-').toLowerCase())
