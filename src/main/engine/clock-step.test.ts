@@ -233,7 +233,9 @@ describe('the computer’s clock set to another time while the show runs', () =>
           const command = COMMANDS[pick(COMMANDS.length)]?.(pick(1000)) ?? { type: 'next' as const };
           // Set just before a command too: nothing may have looked at the clock since.
           if (pick(5) === 0) {
-            const by = jumps[pick(jumps.length)] ?? 0;
+            let by = jumps[pick(jumps.length)] ?? 0;
+            // Never more than ten years from the right time: a clock before 1973 is not moved (FIRST_MOMENT).
+            if (Math.abs(jumped.now() + by - quiet.now()) > YEARS + DAY) by = -by;
             said.push(`clock ${String(by)}`);
             jumped.setClock(by);
             const looked = pick(2) * pick(3000);
