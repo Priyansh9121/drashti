@@ -710,6 +710,8 @@ const SceneBody = memo(function SceneBody({
                   // In a corner, clear of the band of standard messages along its edge.
                   lift={lowerThirds ? 0 : standardBand}
                   drop={lowerThirds ? standardBand : 0}
+                  // An animated one is not drawn under a cover, as the lower third's loop waits.
+                  covered={(state.blackout || state.wallpaper || heldCover !== null) && !keyed}
                 />
                 {/* The band along the bottom: messages with the standard look, as every message was before. */}
                 {standard.length > 0 && (
