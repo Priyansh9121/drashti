@@ -1617,17 +1617,16 @@ test('the owner’s walk', async () => {
       await closeLib();
     });
     await at('n-next', 'the keyboard goes to the next row after a delete in the Library', async () => {
-      await importAndGetIds(win, songs(4, 'Placeholder next'));
+      await importAndGetIds(win, songs(9, 'Placeholder next'));
       await openLib();
       await press(win, win.getByTestId('library-tab-presentations'));
       const rows = win.getByTestId('presentation-row');
       const names = () =>
         rows.evaluateAll((all) => all.map((el) => el.querySelector('span')?.innerText ?? ''));
-      await soon('the new ones are there', async () => (await names()).some((n) => n.includes('next 004')));
+      await soon('the new ones are there', async () => (await names()).some((n) => n.includes('next 009')));
       await filmsOn(win, 500);
       const at0 = await names();
-      const nth = (n: string) => at0.findIndex((name) => name.includes(n));
-      const has = async (what: string, name: string | undefined, ring: boolean) => {
+      const has = async (what: string, name: string | undefined) => {
         const is = await win.evaluate(() => {
           const el = document.activeElement as HTMLElement | null;
           const s = el ? getComputedStyle(el) : null;
@@ -1635,12 +1634,21 @@ test('the owner’s walk', async () => {
             on: `${el?.tagName ?? ''} ${el?.dataset['testid'] ?? ''}`,
             name:
               el?.dataset['testid'] === 'presentation-row' ? (el.querySelector('span')?.innerText ?? '') : '',
-            visible: el?.matches(':focus-visible') ?? false,
-            ring: `${s?.outlineStyle ?? ''} ${s?.outlineWidth ?? ''}`,
+            ring: el?.matches(':focus-visible') ?? false,
+            line: `${s?.outlineStyle ?? ''} ${s?.outlineWidth ?? ''} ${s?.outlineColor ?? ''}`,
           };
         });
-        ok(`${what}: the keyboard is on the next row`, is.name === name, JSON.stringify(is));
-        ok(`${what}: ${ring ? 'a' : 'no'} ring`, is.visible === ring);
+        ok(`${what}: the keyboard is on ${name ?? 'a row'}`, is.name === name, JSON.stringify(is));
+        ok(`${what}: its ring is drawn`, is.ring);
+      };
+      /** One press of Delete takes `name` and nothing else. */
+      const key = async (what: string, name: string) => {
+        const was = await names();
+        await win.keyboard.press('Delete');
+        await filmsOn(win, 1200);
+        const now = await names();
+        const went = was.filter((n) => !now.includes(n));
+        ok(`${what}: Delete took ${name} alone`, went.length === 1 && went[0] === name, went.join(' | '));
       };
       const byMouse = async (name: string) => {
         const row = rows.filter({ hasText: name });
@@ -1651,28 +1659,55 @@ test('the owner’s walk', async () => {
         await soon(`${name} is gone`, async () => (await row.count()) === 0);
         await filmsOn(win, 700);
       };
-      const second = nth('next 002');
+      const n = (i: number) => at0.find((name) => name.includes(`next 00${String(i)}`)) ?? '';
+      const row = (i: number) => rows.filter({ hasText: `Placeholder next 00${String(i)}` });
       await byMouse('Placeholder next 002');
-      await has('by the mouse', at0[second + 1], false);
+      await has('by the mouse', n(3));
       await shot(win, 'n-next-mouse');
+      await key('by the key', n(3));
+      await has('by the key', n(4));
+      await shot(win, 'n-next-key');
+      // The next one Cmd-clicked in and out again: the first Delete takes the other, the second that one.
+      const more = process.platform === 'darwin' ? 'Meta' : 'Control';
+      await press(win, row(5));
+      await win.keyboard.down(more);
+      await press(win, row(6));
+      await filmsOn(win, 300);
+      await press(win, row(6));
+      await win.keyboard.up(more);
+      await filmsOn(win, 300);
+      await key('in and out', n(5));
+      await has('in and out', n(6));
+      await shot(win, 'n-next-in-and-out');
+      await key('in and out again', n(6));
+      // A box over two rows, from beside them.
+      const list = await win.getByTestId('presentation-list').boundingBox();
+      const top = await row(7).boundingBox();
+      const foot = await row(8).boundingBox();
+      if (!list || !top || !foot) throw new Error('no rows to draw a box over');
+      await win.mouse.move(list.x + 3, top.y + 6);
+      await win.mouse.down();
+      await win.mouse.move(list.x + 60, foot.y + foot.height / 2, { steps: 6 });
+      await filmsOn(win, 200);
+      await win.mouse.up();
+      await filmsOn(win, 300);
+      await shot(win, 'n-next-box');
       await win.keyboard.press('Delete');
       await filmsOn(win, 1200);
-      ok(
-        'Delete took that row, not the first',
-        !(await names()).includes(at0[second + 1] ?? '-'),
-        (await names()).join(' | '),
-      );
-      await has('by the key', at0[second + 2], true);
-      await shot(win, 'n-next-key');
-      const last = (await names()).at(-1) ?? '';
-      const before = (await names()).at(-2);
+      const kept = await names();
+      ok('the box: its two went', !kept.includes(n(7)) && !kept.includes(n(8)), kept.join(' | '));
+      await has('the box', n(9));
+      await shot(win, 'n-next-box-gone');
+      const last = kept.at(-1) ?? '';
+      const before = kept.at(-2);
       await byMouse(last);
-      await has('the last one', before, false);
+      await has('the last one', before);
+      await shot(win, 'n-next-last');
       const undo = win.getByTestId('undo-removal').getByRole('button', { name: /^Undo/u });
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 6; i++) {
         const n = await rows.count();
         await press(win, undo);
-        await soon('Undo brings one back', async () => (await rows.count()) === n + 1);
+        await soon('Undo brings back what went', async () => (await rows.count()) > n);
         await filmsOn(win, 500);
       }
       ok('all are back, in order', JSON.stringify(await names()) === JSON.stringify(at0));

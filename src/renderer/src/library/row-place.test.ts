@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteKeyTakes, heldAt, keepRowPlace, rowAfter } from './row-place';
+import { deleteKey, heldAt, keepRowPlace, rowAfter } from './row-place';
 
 /*
  * The keyboard's place as rows of the Library are deleted (alpha.31, the owner's walk), with a small stand-in for the
@@ -33,8 +33,9 @@ class El {
     const row = this.children.find((child) => child.attrs['data-structure-row'] === id);
     return row?.children.find((child) => child.hasAttribute('data-row-main')) ?? null;
   }
-  focus(options?: { preventScroll?: boolean }): void {
-    expect(options).toEqual({ preventScroll: true });
+  focus(options?: FocusOptions): void {
+    // Its ring drawn after a mouse too: the next Delete takes this row.
+    expect(options).toEqual({ preventScroll: true, focusVisible: true });
     page.activeElement = this;
   }
 }
@@ -104,6 +105,15 @@ describe('after a delete in the Library', () => {
     expect(deleted(search, ['A', 'B', 'C', 'D'], ['A', 'D'])).toBe('D');
   });
 
+  it('goes there from the list itself, which has it after a box drawn over the rows', () => {
+    const before = ['A', 'B', 'C', 'D'];
+    const held = heldAt(html(list), html(library), null);
+    page.activeElement = list;
+    draw(['A', 'D']);
+    keepRowPlace(html(list), held, before, ['A', 'D']);
+    expect(page.activeElement).toBe(main('D'));
+  });
+
   it('comes back from the place the focus keeper gave it meanwhile', () => {
     const held = heldAt(html(main('B') ?? list), html(library), null);
     library.attrs['data-focus-kept'] = '';
@@ -134,15 +144,25 @@ describe('after a delete in the Library', () => {
 });
 
 describe('the Delete key', () => {
-  const on = (el: El | null) => el as unknown as EventTarget;
+  /** What it takes on `el`: a row's id, "the chosen ones" or "nothing". */
+  const takes = (el: El | null, marked: readonly string[], anchorId: string | null): string => {
+    const remove = vi.fn<(row?: string) => void>();
+    deleteKey(el as unknown as EventTarget, marked, anchorId, remove);
+    const [call] = remove.mock.calls;
+    return call ? (call[0] ?? 'the chosen ones') : 'nothing';
+  };
   it('takes the row with the keyboard, never the one the middle went to', () => {
     // B deleted: the middle shows A, the first, and the keyboard is on C.
-    expect(deleteKeyTakes(on(main('C')), ['A'], 'A')).toBe('C');
-    expect(deleteKeyTakes(on(main('C')), [], null)).toBe('C');
+    expect(takes(main('C'), ['A'], 'A')).toBe('C');
+    expect(takes(main('C'), [], null)).toBe('C');
+    expect(takes(main('C'), [], 'C')).toBe('C');
+    expect(takes(main('B'), ['A', 'B'], 'B')).toBe('B');
   });
-  it('takes the chosen ones on the list itself, and on one a Cmd click just took out of them', () => {
-    expect(deleteKeyTakes(on(list), ['A', 'B'], 'A')).toBeUndefined();
-    expect(deleteKeyTakes(on(main('C')), ['A', 'B'], 'C')).toBeUndefined();
-    expect(deleteKeyTakes(on(main('B')), ['A', 'B'], 'B')).toBe('B');
+  it('takes the others on one a Cmd click just took out of the chosen ones', () => {
+    expect(takes(main('C'), ['A', 'B'], 'C')).toBe('the chosen ones');
+  });
+  it('takes the chosen ones on the list itself, and nothing when none is chosen', () => {
+    expect(takes(list, ['A', 'B'], 'A')).toBe('the chosen ones');
+    expect(takes(list, [], null)).toBe('nothing');
   });
 });

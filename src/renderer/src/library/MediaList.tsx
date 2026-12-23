@@ -32,7 +32,7 @@ import {
 import { conversionLabel, convertingWords, jobBusy } from './converting';
 import { EmptyState, Loading } from '../ui/States';
 import { importWithDialog } from './import-store';
-import { deleteKeyTakes, useRowPlace } from './row-place';
+import { deleteKey, useRowPlace } from './row-place';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, showScrolledRows, visibleRows } from '../ui/virtual';
 import {
@@ -486,7 +486,7 @@ function MediaFiles({ platform }: { platform: string }) {
             // Delete (Backspace on a Mac), as in the presentation list: asks first, then Undo (Session 26a).
             if (e.repeat || actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) !== 'removeSelected') return;
             e.preventDefault();
-            void requestMediaRemoval(deleteKeyTakes(e.target, marked, anchorId));
+            deleteKey(e.target, marked, anchorId, (row) => void requestMediaRemoval(row));
           }}
           onScroll={(e) => {
             showScrolledRows(e.currentTarget, layout, MARGIN, { start, end }, setView);

@@ -23,7 +23,7 @@ import { ShastraPanel } from '../shastra/ShastraPanel';
 import { SearchResults } from '../library/SearchResults';
 import { applyFilters, filtering, KirtanFilters, toggleFilters, useFilters } from '../library/KirtanFilters';
 import { presentationsView } from '../library/list-views';
-import { deleteKeyTakes, useRowPlace } from '../library/row-place';
+import { deleteKey, useRowPlace } from '../library/row-place';
 import { newFromWords } from '../library/words-store';
 import { ImportFilesButton, MediaList } from '../library/MediaList';
 import { ADD_LINE_HEIGHT, AddToPlaylistButton, rowMenu, usePlaylistOpen } from '../playlists/AddToPlaylist';
@@ -387,7 +387,7 @@ export function PresentationList({ platform }: { platform: string }) {
     if (actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) === 'removeSelected') {
       e.preventDefault();
       // The row with the keyboard, not what the middle shows (the first presentation, once the chosen one is deleted).
-      void requestRemoval(deleteKeyTakes(e.target, marked, useLibrary.getState().anchorId));
+      deleteKey(e.target, marked, useLibrary.getState().anchorId, (row) => void requestRemoval(row));
     }
   };
 

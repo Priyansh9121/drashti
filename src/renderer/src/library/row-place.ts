@@ -6,8 +6,8 @@ import type { RefObject } from 'react';
  * with what was deleted, and it fell to the Library as a whole (ui/focus-keeper.ts): the next Tab began again from the
  * tabs, and a second Delete did nothing. Now it goes to the next row, or to the one before when the last one went, in
  * the same commit that draws the list without the row, before the focus keeper looks (two frames on). Only while it was
- * in the Library and is lost: never taken from where the operator has gone since. Its ring is the browser's own: drawn
- * after a key, not after a mouse.
+ * in the Library and is lost: never taken from where the operator has gone since. Its ring is always drawn there, after
+ * a mouse too: one more Delete takes that row, and nothing else on it says so.
  */
 
 /** The row the keyboard goes to once `from` went: the next one still there, else the nearest before it. */
@@ -23,17 +23,20 @@ export function rowAfter(before: readonly string[], now: readonly string[], from
 }
 
 /**
- * What the Delete key takes on the row with the keyboard: that row (with all the chosen ones, when it is one of them), as
- * in a playlist. Undefined, the chosen ones, off the rows (the list itself), and on a row a Cmd or Ctrl click just took
- * out of them (`anchorId`, the last one clicked): there the others are meant, never that one.
+ * The Delete key in one of the lists: `remove` is given the row it takes, or nothing for the chosen ones. On a row it
+ * takes that row (with all the chosen ones, when it is one of them), as in a playlist; but on one a Cmd or Ctrl click
+ * just took out of the chosen ones (`anchorId`, the last one clicked), the others, never that one. On the list itself it
+ * takes the chosen ones, and with none chosen nothing: never what the middle shows, whose row may be out of sight.
  */
-export function deleteKeyTakes(
+export function deleteKey(
   target: EventTarget,
   marked: readonly string[],
   anchorId: string | null,
-): string | undefined {
+  remove: (row?: string) => void,
+): void {
   const row = rowOf(target);
-  return row === null || (row === anchorId && !marked.includes(row)) ? undefined : row;
+  if (row !== null && (marked.length === 0 || marked.includes(row) || row !== anchorId)) remove(row);
+  else if (marked.length > 0) remove();
 }
 
 const rowOf = (el: unknown): string | null =>
@@ -63,6 +66,8 @@ export function keepRowPlace(
   const lost =
     active === null ||
     active === document.body ||
+    // After a box drawn over the rows the list itself has it.
+    active === list ||
     (active.hasAttribute('data-focus-kept') && active.contains(list));
   if (!lost) return;
   const still = new Set(now);
@@ -73,7 +78,7 @@ export function keepRowPlace(
   // It has the place of the one that went, in view already.
   list
     .querySelector<HTMLElement>(`[data-structure-row="${CSS.escape(next)}"] [data-row-main]`)
-    ?.focus({ preventScroll: true });
+    ?.focus({ preventScroll: true, focusVisible: true });
 }
 
 /**
