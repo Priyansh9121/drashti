@@ -144,20 +144,6 @@
         background-color: var(--console-s3);
       }
     }
-    & [data-variant='ghost']:not(:disabled):not([data-header] *):not(.placed-tools *) {
-      background-color: transparent;
-      box-shadow: none;
-      &:hover {
-        background-color: var(--console-s2);
-      }
-    }
-    &
-      :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):disabled:not(
-        [data-header] *
-      ) {
-      border-color: transparent;
-      background-color: var(--console-s2);
-    }
     &
       :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
       :is([data-clear-room] > button, [data-testid='bar-lower-thirds']) {
