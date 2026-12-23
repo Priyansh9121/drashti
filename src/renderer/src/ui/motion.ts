@@ -25,8 +25,12 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
  * the frames: Drashti starting, or starting again after a stop in the middle of a show while the
  * screens are put back. Opening lasts until the page has loaded and so has the window's first data
  * (holdOpening: an empty library or playlist list that comes with it is simply there too), and the
- * page is then first idle (within a second); or until the operator's first key or click. The first
- * start's welcome is the one arrival on opening: the lamp lighting is its point.
+ * page is then first idle (within a second); or until the operator's first key or click. Two things alone
+ * arrive on opening. The first start's welcome: the lamp lighting is its point. And, since alpha.31 (the owner's
+ * hero movements, 23 Dec), the window itself, once, as the opening's photo clears: motion/window-build31.ts, 0.7 s
+ * at most, only after the window has opened, with nothing live, in Lively, on a computer that draws fast enough, and
+ * never LIVE, Up next, Back, Next, Oops, the bottom bar or the Wallpaper. Every press counts meanwhile. With no
+ * opening, in Calm or Off, after a stop in a show, as the window comes back or its mode changes: settled, as ever.
  */
 let opened = false;
 let loaded = false;

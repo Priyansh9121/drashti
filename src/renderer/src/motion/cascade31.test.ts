@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import listSource from '../operator/PresentationList.tsx?raw';
 import playlistSource from '../playlists/OpenPlaylist.tsx?raw';
-import { CASCADE31, cascadeDelay31, cascadeRows31, paintParts31 } from './cascade31';
+import { BENTO31, bentoDelay31, CASCADE31, cascadeDelay31, cascadeRows31, paintParts31 } from './cascade31';
 import { longMenu31 } from './console-choice-motion30';
 
 /** As much of an element as a row's parts are told by: what takes a press, and what is drawn in it. */
@@ -54,4 +54,8 @@ it('a menu of six rows or more comes in as a list does, and only while nothing i
 it('each side of the Library and each playlist opens once, and a letter typed in the search opens nothing', () => {
   expect(listSource).toContain('useCascade31(rootRef, searching ? null : tab)');
   expect(playlistSource).toContain('useCascade31(listRef, `${openId}:${shownFolder}`)');
+});
+it('Today’s cards are laid 45 ms apart, six of them moving, and all of it is done in 550 ms', () => {
+  expect([0, 1, 5, 6, 40].map(bentoDelay31)).toEqual([0, 45, 225, 225, 225]);
+  expect(bentoDelay31(40) + BENTO31.ms).toBeLessThanOrEqual(550);
 });

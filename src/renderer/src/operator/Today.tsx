@@ -60,8 +60,10 @@ import './layout-today.css';
  * when a calendar is loaded), the hall's screens and phones, Continue where you left off, Recent playlists, then
  * either the three first steps (a new library: done steps ticked, only the first undone one leads) or quick starts.
  *
- * It is simply there: nothing arrives, staggers or moves as it shows (the window opens settled, and the GPU warm-up's
- * check is unchanged); hover and press are the Layout's own (layout-today.css), colour only. It holds no show control and
+ * Its words unfold and its cards are laid on it one after another (alpha.31: motion/WordReveal31.tsx, cascade31.ts's
+ * layToday31) as "Drashti" is pressed by the mouse, and once as the window builds itself after the opening
+ * (motion/window-build31.ts); at every other time, and whenever anything is live, it is simply there. Hover and press are
+ * the Layout's own (layout-today.css), colour only. It holds no show control and
  * takes no keys: nothing in it has the keyboard until the operator Tabs there, so Space and the arrows stay the show's.
  * Its look per Layout (Saral, Ek, Rekha) is in layout-today.css, by [data-layout] on <html>.
  */

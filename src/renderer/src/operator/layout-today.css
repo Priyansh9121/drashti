@@ -8,7 +8,7 @@
  *
  * Every colour is the shown appearance's own, or one of the pass's shared mixes (styles/layouts.css: --d-hover,
  * --d-press, --d-lit, --d-heading, --d-warm, --d-side), each with today's surface as its fallback, so all 84
- * appearances draw it. Nothing here arrives, moves or blurs: the window opens settled, with Today simply there.
+ * appearances draw it. Nothing in this file arrives, moves or blurs: its words and cards come in by motion/ (Today.tsx says when).
  * Hover is a fill (and Rekha's rule) at once where a pointer can hover, eased by the Sutra's --dur-hover only once the
  * window has opened under Calm or Lively, never with reduced motion; a press shows at once on pointer-down. No
  * gradient, no shadow with a blur, no layer: the GPU warm-up's check is unchanged.
