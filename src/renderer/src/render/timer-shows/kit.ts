@@ -178,7 +178,7 @@ export function sheen(metal: Metal, v: number): string {
 /** Canvas pixels kept at the most, all pictures together: about twenty of a full HD screen, or hundreds of small ones. */
 const KEPT = 40e6;
 const pictures = new Map<string, HTMLCanvasElement>();
-let kept = 0;
+let pixels = 0;
 /**
  * A picture made once and kept by its name (what it was made from, its size too); the ones used last stay. One page draws
  * a timer at several sizes at once (LIVE, the small screens), so they are counted by their pixels, never by their number.
@@ -200,10 +200,10 @@ export function picture(
   made.height = Math.max(1, Math.round(h));
   const ctx = made.getContext('2d');
   if (ctx) draw(ctx, made.width, made.height);
-  kept += made.width * made.height;
+  pixels += made.width * made.height;
   for (const [old, canvas] of pictures) {
-    if (kept <= KEPT) break;
-    kept -= canvas.width * canvas.height;
+    if (pixels <= KEPT) break;
+    pixels -= canvas.width * canvas.height;
     pictures.delete(old);
   }
   pictures.set(name, made);
