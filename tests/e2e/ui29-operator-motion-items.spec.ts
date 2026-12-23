@@ -1704,7 +1704,8 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
         item: 'M1-09',
         surface: '[data-testid="chat-pop"]',
         // The message counts as unread as it comes, on the rail's Chat button and where the count is, and the count rolls.
-        beside: '[data-unread-arrival30], [data-roll-number30] > span',
+        // (alpha.31: its figures move one by one, where the whole number did.)
+        beside: '[data-unread-arrival30], [data-roll-number30] i',
         watch: [blackout],
         act: async () => {
           await send(`Placeholder ${run.label} chat`);
