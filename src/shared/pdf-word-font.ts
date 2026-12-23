@@ -12,4 +12,4 @@ export function pdfWordFont(words: string): { family: string; lang: Lang } {
 }
 
 export const PDF_WORD_FONT_NOTE =
-  'Editable PDF words use bundled Noto Sans, Noto Sans Gujarati and Noto Sans Devanagari instead of the PDF’s font subsets. New letters use these fonts on the screens and in Save a PDF copy. Line breaks and spacing may differ from the source.';
+  'Words you change are written in Drashti’s own letters (Noto Sans), in the hall and in the saved PDF, so a line may end in another place.';

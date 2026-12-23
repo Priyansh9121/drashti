@@ -19,7 +19,9 @@ import {
   allowSourceContent,
   beginGesture,
   commit,
+  currentLook,
   endGesture,
+  noteMade,
   revokeSourceContent,
   select,
   startEditing,
@@ -66,8 +68,9 @@ import { ZoomIn, ZoomOut } from '../ui/icons';
 import { isMenuKey, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
 import type { Zoom } from './zoom';
 import { scaleFor, zoomBy, zoomIn, zoomLabel, zoomOut, zoomScroll } from './zoom';
-import { pdfMark } from './pdf-marks';
-import type { PdfCanvasTool } from './pdf-marks';
+import { pdfMark, pdfWords } from './pdf-marks';
+import { PdfToolHint } from './PdfTools';
+import type { PdfMarkTool } from './pdf-marks';
 import { elementDescription } from './objects';
 import { ObjectMenu } from './ObjectMenu';
 import {
@@ -103,13 +106,13 @@ interface PdfPointerGesture {
   pointerId: number;
   slideId: string;
   before: EditDoc;
-  tool: PdfCanvasTool;
+  tool: PdfMarkTool;
   points: Point[];
 }
 interface PdfPointerPreview {
   slideId: string;
   before: EditDoc;
-  tool: PdfCanvasTool;
+  tool: PdfMarkTool;
   element: ShapeElement;
 }
 
@@ -369,6 +372,16 @@ export function Canvas({
       const now = useEditor.getState();
       if (!now.doc || now.slideId !== slide.id || !now.pdfTool) return;
       stage.current?.focus();
+      if (now.pdfTool === 'write') {
+        const look = currentLook();
+        if (!look) return;
+        const box = pdfWords(slide, pageSize, pagePoint(e), look);
+        useEditor.setState({ pdfTool: null });
+        noteMade(box.id);
+        commit(addElement(now.doc, slide.id, box), { select: [box.id] });
+        startEditing(box.id);
+        return;
+      }
       pdfPointer.current = {
         id: newId(),
         pointerId: e.pointerId,
@@ -659,7 +672,6 @@ export function Canvas({
       if (made && extent >= DRAG_PX)
         commit(addElement(mark.before, mark.slideId, made), { select: [made.id] });
       else revokeSourceContent(mark.slideId);
-      useEditor.setState({ pdfTool: null });
       return;
     }
     const d = drag.current;
@@ -868,6 +880,7 @@ export function Canvas({
 
   return (
     <div className="relative min-w-0 flex-1 bg-ink">
+      <PdfToolHint />
       <div
         ref={area}
         className={cx('absolute inset-0', zoom === 'fit' ? 'overflow-hidden' : 'overflow-auto')}
@@ -1002,7 +1015,10 @@ export function Canvas({
                 <ElementView el={visiblePdfDraft} media="still" />
               </div>
             )}
-            <Selection elements={selected} scale={scale} handles={!editing && single !== undefined} />
+            {/* While a mark's tool is on a drag draws; the last mark's handles come as the tool goes. */}
+            {!pdfTool && (
+              <Selection elements={selected} scale={scale} handles={!editing && single !== undefined} />
+            )}
             {aids.grid && (
               <svg
                 data-testid="editor-grid"

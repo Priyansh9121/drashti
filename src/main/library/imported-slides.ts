@@ -480,7 +480,7 @@ export class ImportedSlides {
               throw new Error('Source preparation cancelled.');
           }
           if (failed)
-            issues.push('Some source pages could not be prepared and stay as their saved pictures.');
+            issues.push('Some pages could not be opened for editing. They stay pictures, and show as before.');
         } catch {
           if (!allowed()) throw new Error('Source preparation cancelled.');
           issues.push(
@@ -531,7 +531,7 @@ export class ImportedSlides {
       return {
         ok: false,
         message:
-          'Some objects in that PDF cannot be copied. Open it in Edit slides and review its limits first.',
+          'Some things on that PDF’s pages cannot be copied. Open it in Edit slides to see which.',
       };
     const prepared = await this.prepare(sourceRows, source.doc, sourceStamp, guard);
     return this.adoptInsertion(baseline, prepared, guard);
@@ -565,7 +565,7 @@ export class ImportedSlides {
     if (!original.length || original.length > 400 || baseline.inserted.size + original.length > 400)
       return {
         ok: false,
-        message: 'Insert at most 400 PDF pages at a time. Save and reopen the editor before adding more.',
+        message: 'At most 400 pages can be added at a time. Save, open Edit slides again, then add more.',
       };
     if (
       original.some(
@@ -578,7 +578,7 @@ export class ImportedSlides {
       return {
         ok: false,
         message:
-          'The PDF source pages are not ready to copy. Restore its original and reopen it in Edit slides first.',
+          'That PDF’s pages cannot be copied: its file is missing. Bring it back from a backup first.',
       };
     const pages = original.map((page): EditSlide => {
       const rendered = renderEditedSlide(prepared.doc, page);
@@ -613,7 +613,7 @@ export class ImportedSlides {
     }
     first.slides.push(...pages);
     if (!editDocSchema.safeParse(baseline.doc).success)
-      return { ok: false, message: 'These pages exceed the editor limits. Insert a smaller PDF instead.' };
+      return { ok: false, message: 'There is too much on those pages. Choose a PDF with fewer pages.' };
     if (guard.signal.aborted || !guard.allowed()) throw new Error('Source preparation cancelled.');
     for (const page of pages) baseline.inserted.add(page.id);
     this.prepared.delete(baseline.doc.presentationId);
@@ -665,7 +665,7 @@ export class ImportedSlides {
         retainOutput ||= count.retainOutput === true;
         return {
           ok: false,
-          message: 'That PDF could not be prepared. Save an unprotected PDF copy and choose it again.',
+          message: 'That PDF could not be read. If it asks for a password, save it without one and choose it again.',
         };
       }
       if (!allowed()) throw new Error('Source preparation cancelled.');
@@ -679,7 +679,7 @@ export class ImportedSlides {
         return {
           ok: false,
           message:
-            'Insert at most 400 PDF pages at a time. Save the PDF in smaller parts, or save and reopen the editor before adding more.',
+            'At most 400 pages can be added at a time. Choose a PDF with fewer pages, or save, open Edit slides again and add more.',
         };
       const doc: EditDoc = {
         presentationId: sourceId,

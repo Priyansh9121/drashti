@@ -1,29 +1,43 @@
 import { useEffect, useRef, useState } from 'react';
+import type { EditDoc, EditSlide, PdfPageSource } from '../../../shared/slide-edit';
+import { slidesOf } from '../../../shared/slide-edit';
 import { Words31 } from '../ui/Answers31';
-import type { EditSlide, PdfPageSource } from '../../../shared/slide-edit';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { Field, Select } from '../ui/Field';
+import { FileText, FolderOpen } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Loading } from '../ui/States';
-import { Field, TextInput } from '../ui/Field';
+import { plural } from '../ui/text';
+import { PdfPageGrid } from './PdfPageGrid';
 
-/** Main owns file selection; both sources become one undoable insertion. */
+/** Where another PDF's pages go: beside the page shown, or in its place. */
+export type PdfPagesPlace = 'after' | 'before' | 'instead';
+
+/**
+ * Pages of another PDF (Main reads it): first which PDF, then which of its pages and where they go. What is put in is one
+ * step for Undo; `replace`: one page, in place of the one shown.
+ */
 export function PdfInsertDialog({
-  presentationId,
+  doc,
+  slideId,
   stamp,
   replace = false,
   onInserted,
   onClose,
 }: {
-  replace?: boolean;
-  presentationId: string;
+  doc: EditDoc;
+  slideId: string;
   stamp: string;
-  onInserted: (pages: EditSlide[], issues: string[]) => void;
+  replace?: boolean;
+  onInserted: (pages: EditSlide[], issues: string[], place: PdfPagesPlace) => void;
   onClose: () => void;
 }) {
-  const [pageNumber, setPageNumber] = useState('1');
+  const { presentationId } = doc;
   const [sources, setSources] = useState<PdfPageSource[] | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [read, setRead] = useState<{ pages: EditSlide[]; issues: string[] } | null>(null);
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  const [place, setPlace] = useState<PdfPagesPlace>(replace ? 'instead' : 'after');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const mounted = useRef(true);
@@ -44,119 +58,152 @@ export function PdfInsertDialog({
         if (live) setSources(items.filter((source) => source.id !== presentationId));
       })
       .catch(() => {
-        if (live) setProblem('The PDF list could not be read. Close this and try Insert pages again.');
+        if (live) setProblem('The PDFs in the library could not be read. Close this and try again.');
       });
     return () => {
       live = false;
     };
   }, [presentationId]);
-  const insert = async (fromFile = false) => {
-    if ((!fromFile && !selected) || working.current) return;
+  /** The PDF's pages, to choose from: from a file on this computer, or one of the library's. */
+  const open = async (source: string | null) => {
+    if (working.current) return;
     working.current = true;
     setBusy(true);
     setProblem(null);
     try {
-      const result = fromFile
-        ? await window.drashti.library.insertPdfFile(presentationId, stamp)
-        : selected
-          ? await window.drashti.library.insertPdfPages(presentationId, stamp, selected)
-          : null;
-      if (!result) return;
+      const result =
+        source === null
+          ? await window.drashti.library.insertPdfFile(presentationId, stamp)
+          : await window.drashti.library.insertPdfPages(presentationId, stamp, source);
       if (!mounted.current) return;
       if (result.ok) {
-        const index = Number(pageNumber) - 1;
-        const chosen = result.pages[index];
-        if (replace && (!Number.isInteger(index) || !chosen)) {
-          setProblem('Choose a page number in that PDF.');
-          return;
-        }
-        onInserted(replace && chosen ? [chosen] : result.pages, result.issues);
-        onClose();
+        setRead({ pages: result.pages, issues: result.issues });
+        const only = result.pages.length === 1 ? result.pages[0] : undefined;
+        setChosen(only ? [only.id] : []);
       } else if (!result.cancelled) setProblem(result.message);
     } catch {
-      if (mounted.current)
-        setProblem('Those pages could not be inserted. Close this and choose the PDF again.');
+      if (mounted.current) setProblem('That PDF could not be read. Close this and choose it again.');
     } finally {
       working.current = false;
       if (mounted.current) setBusy(false);
     }
   };
+  const shown = String(slidesOf(doc).findIndex((slide) => slide.id === slideId) + 1);
+  const count = plural(chosen.length, 'page');
   return (
     <Dialog
-      title={replace ? 'Replace PDF page' : 'Insert PDF pages'}
+      title={replace ? `Swap page ${shown} for another` : 'Add pages from another PDF'}
+      subtitle={
+        read
+          ? replace
+            ? 'Press the page to put here.'
+            : 'Tick the pages to put in.'
+          : 'First choose the PDF. It stays as it is.'
+      }
       testId="pdf-insert-dialog"
-      size="md"
+      size={read ? 'full' : 'md'}
+      bodyClassName={read ? 'flex min-h-0 flex-1 flex-col gap-3' : undefined}
       onClose={onClose}
       footer={
         <>
+          {read && (
+            <Button className="mr-auto" onClick={() => setRead(null)}>
+              Choose another PDF
+            </Button>
+          )}
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={!selected || busy} onClick={() => void insert()}>
-            {replace ? 'Replace page' : 'Insert pages'}
-          </Button>
+          {read && (
+            <Button
+              variant="primary"
+              disabled={chosen.length === 0}
+              title={chosen.length === 0 ? 'Tick a page first' : undefined}
+              onClick={() => {
+                onInserted(
+                  read.pages.filter((page) => chosen.includes(page.id)),
+                  read.issues,
+                  place,
+                );
+                onClose();
+              }}
+            >
+              {replace ? 'Swap the page' : chosen.length === 0 ? 'Put pages in' : `Put ${count} in`}
+            </Button>
+          )}
         </>
       }
     >
-      <Button disabled={busy} onClick={() => void insert(true)}>
-        Choose a PDF file…
-      </Button>
-      <p className="my-3 text-sm text-muted">
-        {replace
-          ? 'Choose a PDF and the page to put here. Undo brings this page back. The original files stay as they are.'
-          : 'Insert all pages of another PDF after this page. The PDF in the library stays as it is; Undo removes this insertion.'}
-      </p>
-      {replace && (
-        <Field label="Page number">
-          <TextInput
-            inputMode="numeric"
-            value={pageNumber}
+      {read ? (
+        <>
+          {!replace && (
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="Where they go">
+                <Select
+                  value={place}
+                  onChange={(e) => setPlace(e.target.value === 'before' ? 'before' : 'after')}
+                >
+                  <option value="after">After page {shown}</option>
+                  <option value="before">Before page {shown}</option>
+                </Select>
+              </Field>
+              <Button
+                disabled={chosen.length === read.pages.length}
+                onClick={() => setChosen(read.pages.map((page) => page.id))}
+              >
+                Tick all {read.pages.length}
+              </Button>
+            </div>
+          )}
+          <PdfPageGrid doc={doc} pages={read.pages} chosen={chosen} onChoose={setChosen} one={replace} />
+        </>
+      ) : (
+        <>
+          <Button
+            size="lg"
+            variant="primary"
+            icon={FolderOpen}
             disabled={busy}
-            onChange={(e) => setPageNumber(e.target.value)}
-          />
-        </Field>
-      )}
-      {sources === null && !problem && <Loading label="Reading PDFs…" />}
-      {sources?.length === 0 && (
-        <p className="text-sm text-muted">
-          No other PDFs are in the library. Choose a PDF file to insert its pages here.
-        </p>
-      )}
-      {!!sources?.length && (
-        <fieldset
-          disabled={busy}
-          className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-line p-2"
-          tabIndex={0}
-        >
-          <legend className="px-1 text-sm">PDF in the library</legend>
-          {sources.map((source) => (
-            <label
-              key={source.id}
-              data-testid="pdf-insert-source"
-              className="flex cursor-pointer items-center gap-2 rounded-sm p-2 text-sm hover:bg-panel-3"
-            >
-              <input
-                type="radio"
-                name="pdf-source"
-                value={source.id}
-                checked={selected === source.id}
-                onChange={() => setSelected(source.id)}
-              />
-              <span className="min-w-0 flex-1 break-words">{source.name}</span>
-              <span className="text-xs text-muted">
-                {source.pages} {source.pages === 1 ? 'page' : 'pages'}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {busy && (
-        <p role="status" className="mt-3 text-sm text-muted">
-          <Words31>Preparing the pages…</Words31> Cancel stops this job.
-        </p>
-      )}
-      {problem && (
-        <Notice tone="warning" className="mt-3">
-          {problem}
-        </Notice>
+            onClick={() => void open(null)}
+          >
+            Choose a PDF file…
+          </Button>
+          {sources === null && !problem && <Loading label="Looking for PDFs in the library…" />}
+          {sources && sources.length > 0 && (
+            <>
+              <h3 id="pdf-sources" className="mt-5 mb-2 text-sm font-bold">
+                Or one already in the library
+              </h3>
+              <ul aria-labelledby="pdf-sources" className="max-h-72 space-y-1 overflow-y-auto">
+                {sources.map((source) => (
+                  <li key={source.id}>
+                    <Button
+                      variant="ghost"
+                      size="lg"
+                      wrap
+                      icon={FileText}
+                      className="w-full justify-start! text-left"
+                      data-testid="pdf-insert-source"
+                      disabled={busy}
+                      onClick={() => void open(source.id)}
+                    >
+                      <span className="min-w-0 flex-1 break-words">{source.name}</span>
+                      <span className="text-sm text-muted">{plural(source.pages, 'page')}</span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {busy && (
+            <p role="status" className="mt-3 text-sm text-muted">
+              <Words31>Reading the pages…</Words31> Cancel stops it.
+            </p>
+          )}
+          {problem && (
+            <Notice tone="warning" className="mt-3">
+              {problem}
+            </Notice>
+          )}
+        </>
       )}
     </Dialog>
   );

@@ -6,6 +6,7 @@ import { findSlide } from './ops';
 import type { Measured } from '../render/measure';
 import type { Zoom } from './zoom';
 import type { PdfCanvasTool } from './pdf-marks';
+import { isPdfPage } from './pdf-context';
 import type { Point } from './geometry';
 import { groupedSelection } from '../../../shared/element-groups';
 import { sizeLook } from '../../../shared/slide-size';
@@ -386,6 +387,8 @@ export async function openSlideEditor(presentationId: string, name: string, slid
     sourceIssues: result.sourceIssues ?? [],
     preparingSource: new Set(result.preparingSource),
     slideId: start?.id ?? null,
+    // A PDF opens on what is done with its pages.
+    group: isPdfPage(result.doc, start?.id ?? null) ? 'pdf' : group,
   });
   if (result.preparingSource) {
     ready = true;

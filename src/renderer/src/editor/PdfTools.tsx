@@ -1,301 +1,248 @@
-// PDF page controls use the editor's normal content commands and native gestures.
-import { Words31 } from '../ui/Answers31';
+import type { ReactNode } from 'react';
+import { PDF_CUT_WAIT, PDF_PAGES_WAIT_NOTE } from '../../../shared/pdf-work';
 import { Button } from '../ui/Button';
 import {
+  Circle,
+  Copy,
+  Crop,
   Download,
   FilePlus,
+  Highlighter,
+  LayoutGrid,
   Pencil,
   Presentation,
+  RectangleHorizontal,
+  Replace,
   RotateCw,
-  Square,
-  SquarePen,
+  Rows2,
+  Scissors,
   Strikethrough,
-  Trash2,
+  Type,
   Underline,
+  type Icon,
 } from '../ui/icons';
+import { useEditor } from './editor-store';
+import type { PdfCanvasTool } from './pdf-marks';
 import { Cluster, Divider, GROUP_ROW } from './RibbonParts';
-import { PDF_CROP_WAIT, PDF_PAGES_WAIT_NOTE } from '../../../shared/pdf-work';
 
-export type PdfMarkTool = 'highlight' | 'underline' | 'strike' | 'draw' | 'cover';
-export type PdfPendingAction = 'insert-pages' | 'save-copy' | null;
-
-/** These are real capabilities supplied by the parent after native preparation. */
-export interface PdfToolAvailability {
-  highlight: boolean;
-  underline: boolean;
-  strike: boolean;
-  draw: boolean;
-  cover: boolean;
-  rotateRight: boolean;
-  deletePage: boolean;
-  insertPages: boolean;
-  saveCopy: boolean;
-  /** Make a slide… (alpha.21): this page, or a part of it, as a Drashti slide. */
-  makeSlide: boolean;
-}
-
-/**
- * Callbacks finish/retain typing and call the central conversion/history gate.
- * Async native dialogs and errors are owned by the parent; no detached promise
- * or dummy IPC is hidden behind one of these controls.
+/*
+ * What can be done with a PDF's page, in words anyone knows (alpha.31): on the page, the marks and words; to the page, or
+ * to all the pages ticked in the list, the rest. `all`: the jobs few people need too, after the others.
  */
-export interface PdfToolCallbacks {
-  onHighlight?: () => void;
-  onUnderline: () => void;
-  onStrikeThrough: () => void;
-  onDraw?: () => void;
-  onCover?: () => void;
-  onCropPage?: () => void;
-  onRotateRight: () => void;
-  onDeletePage: () => void;
-  onInsertPages?: () => void;
-  onSaveCopy?: () => void;
-  onMakeSlide?: () => void;
-  onExtractPages?: () => void;
-  onReplacePage?: () => void;
-  onSplit?: () => void;
-  onHandout?: () => void;
-}
 
-export interface PdfToolsProps extends PdfToolCallbacks {
-  available: PdfToolAvailability;
-  activeTool: PdfMarkTool | null;
-  /** Active run styles may be set even when no page-drawing tool is selected. */
+/** Each tool of the page: its button, and what to do once it is on. */
+const PAGE_TOOLS: Record<PdfCanvasTool, { name: string; icon: Icon; how: string }> = {
+  highlight: { name: 'Highlight', icon: Highlighter, how: 'Drag over the words to colour them.' },
+  underline: { name: 'Underline', icon: Underline, how: 'Drag along under the words.' },
+  circle: { name: 'Circle', icon: Circle, how: 'Drag across the words to put a ring round them.' },
+  draw: { name: 'Draw', icon: Pencil, how: 'Draw on the page.' },
+  write: { name: 'Write', icon: Type, how: 'Press the page where the words go, then type.' },
+  strike: { name: 'Cross out', icon: Strikethrough, how: 'Drag along through the words.' },
+  cover: {
+    name: 'Cover',
+    icon: RectangleHorizontal,
+    how: 'Drag over the part to hide in black. Its words stay in the file underneath.',
+  },
+};
+const FRONT: readonly PdfCanvasTool[] = ['highlight', 'underline', 'circle', 'draw', 'write'];
+const RARE: readonly PdfCanvasTool[] = ['strike', 'cover'];
+
+export interface PdfToolsProps {
+  /** The rare jobs too. */
+  all?: boolean;
+  /** The page tool that is on, until it is pressed again. */
+  tool: PdfCanvasTool | null;
+  /** The words chosen on the page are so already. */
   underlined: boolean;
   struckThrough: boolean;
-  pending: PdfPendingAction;
+  /** How many pages what is done to pages is done to. */
+  pages: number;
   /** Loading, library save, a source-warning dialog, or an unfinished page job. */
   blocked: boolean;
+  /** A PDF is being written. */
+  saving: boolean;
+  copied: number;
   /**
-   * The stream is on air or recording (or the editor does not know yet): Extract pages…, Replace page…, Split… and
-   * Hand-out… wait, and a note says so; everything else here goes on during a show.
+   * The stream is on air or recording (or the editor does not know yet): the jobs that read or change whole pages wait,
+   * and a note says so; everything else here goes on during a show.
    */
   pagesWait?: boolean;
+  canTurn: boolean;
+  canSplit: boolean;
+  onTool: (tool: PdfCanvasTool) => void;
+  onTurn: () => void;
+  onCut: () => void;
+  onAdd: () => void;
+  onAllPages: () => void;
+  onMakeSlide: () => void;
+  onSave: () => void;
+  onSwap: () => void;
+  onCopyOut: () => void;
+  onSplit: () => void;
+  onEveryPage: () => void;
 }
 
-export function PdfTools({
-  available,
-  activeTool,
-  underlined,
-  struckThrough,
-  pending,
-  blocked,
-  pagesWait = false,
-  onHighlight,
-  onUnderline,
-  onStrikeThrough,
-  onDraw,
-  onCover,
-  onCropPage,
-  onRotateRight,
-  onDeletePage,
-  onInsertPages,
-  onSaveCopy,
-  onMakeSlide,
-  onExtractPages,
-  onReplacePage,
-  onSplit,
-  onHandout,
-}: PdfToolsProps) {
-  const busy = blocked || pending !== null;
+export function PdfTools(p: PdfToolsProps) {
+  const { all = false, blocked, pages, pagesWait = false, tool } = p;
+  const busy = blocked || p.saving;
+  const pageTools = (names: readonly PdfCanvasTool[]) =>
+    names.map((name) => (
+      <PdfTool
+        key={name}
+        icon={PAGE_TOOLS[name].icon}
+        id={`pdf-${name}`}
+        disabled={busy}
+        on={tool === name || (name === 'underline' && p.underlined) || (name === 'strike' && p.struckThrough)}
+        onClick={() => p.onTool(name)}
+      >
+        {PAGE_TOOLS[name].name}
+      </PdfTool>
+    ));
+  const waits = { disabled: busy || pagesWait, title: pagesWait ? PDF_PAGES_WAIT_NOTE : undefined };
+  const these = pages > 1 ? `${String(pages)} pages` : 'page';
   return (
-    // Onto a second row where the window is narrower than its clusters (alpha.21's fit pass, GROUP_ROW), never
-    // scrolling sideways: Make a slide… made the row wider than CI's 1024-pixel window.
-    <div className={GROUP_ROW} data-testid="pdf-pages-group" aria-busy={pending !== null}>
-      <Cluster name="Mark this page">
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={SquarePen}
-          disabled={busy || !available.highlight || !onHighlight}
-          aria-pressed={activeTool === 'highlight'}
-          data-testid="pdf-highlight"
-          onClick={onHighlight}
-        >
-          Highlight
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Underline}
-          disabled={busy || !available.underline}
-          aria-pressed={underlined || activeTool === 'underline'}
-          data-testid="pdf-underline"
-          onClick={onUnderline}
-        >
-          Underline
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Strikethrough}
-          disabled={busy || !available.strike}
-          aria-pressed={struckThrough || activeTool === 'strike'}
-          data-testid="pdf-strike"
-          onClick={onStrikeThrough}
-        >
-          Strike through
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Pencil}
-          disabled={busy || !available.draw || !onDraw}
-          aria-pressed={activeTool === 'draw'}
-          data-testid="pdf-draw"
-          onClick={onDraw}
-        >
-          Draw
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Square}
-          disabled={busy || !available.cover || !onCover}
-          aria-pressed={activeTool === 'cover'}
-          data-testid="pdf-cover"
-          onClick={onCover}
-        >
-          Cover
-        </Button>
-      </Cluster>
+    <div className={GROUP_ROW} data-testid="pdf-pages-group" aria-busy={p.saving}>
+      <Cluster name="On the page">{pageTools(all ? [...FRONT, ...RARE] : FRONT)}</Cluster>
       <Divider />
       <Cluster name="Pages">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy || pagesWait || !onCropPage}
-          title={pagesWait ? PDF_CROP_WAIT : undefined}
-          data-testid="pdf-crop-page"
-          onClick={onCropPage}
-        >
-          Crop page…
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
+        <PdfTool
           icon={RotateCw}
-          disabled={busy || !available.rotateRight}
-          data-testid="pdf-rotate-right"
-          onClick={onRotateRight}
+          id="pdf-rotate-right"
+          disabled={busy || !p.canTurn}
+          title={pages > 1 ? 'Turn them a quarter to the right' : 'Turn it a quarter to the right'}
+          onClick={p.onTurn}
         >
-          Turn page right
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
+          Turn {these}
+        </PdfTool>
+        <PdfTool
+          icon={Crop}
+          id="pdf-crop-page"
+          disabled={busy || pagesWait}
+          title={pagesWait ? PDF_CUT_WAIT : 'Cut the white edge off, or show one part only'}
+          onClick={p.onCut}
+        >
+          Cut edges…
+        </PdfTool>
+        <PdfTool
           icon={FilePlus}
-          disabled={busy || !available.insertPages || !onInsertPages}
-          data-testid="pdf-insert-pages"
-          onClick={onInsertPages}
+          id="pdf-insert-pages"
+          disabled={busy}
+          title="Put pages of another PDF in, after this page"
+          onClick={p.onAdd}
         >
-          Insert pages…
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Trash2}
-          disabled={busy || !available.deletePage}
-          data-testid="pdf-delete-page"
-          onClick={onDeletePage}
+          Add pages…
+        </PdfTool>
+        <PdfTool
+          icon={LayoutGrid}
+          id="pdf-all-pages"
+          disabled={busy}
+          title="See the pages side by side, and go to one"
+          onClick={p.onAllPages}
         >
-          Delete page
-        </Button>
-      </Cluster>
-      <Divider />
-      <Cluster name="Drashti slide">
-        <Button
-          size="sm"
-          variant="ghost"
+          All pages…
+        </PdfTool>
+        <PdfTool
           icon={Presentation}
-          disabled={busy || !available.makeSlide || !onMakeSlide}
-          data-testid="pdf-make-slide"
+          id="pdf-make-slide"
+          disabled={busy}
           title="This page, or a part of it you drag out, as a slide of its own"
-          onClick={onMakeSlide}
+          onClick={p.onMakeSlide}
         >
           Make a slide…
-        </Button>
+        </PdfTool>
       </Cluster>
-      <Divider />
-      <Cluster name="Hand-out">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy || pagesWait || !onExtractPages}
-          title={pagesWait ? PDF_PAGES_WAIT_NOTE : undefined}
-          onClick={onExtractPages}
-        >
-          Extract pages…
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy || pagesWait || !onReplacePage}
-          title={pagesWait ? PDF_PAGES_WAIT_NOTE : undefined}
-          onClick={onReplacePage}
-        >
-          Replace page…
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy || pagesWait || !onSplit}
-          title={pagesWait ? PDF_PAGES_WAIT_NOTE : undefined}
-          onClick={onSplit}
-        >
-          Split…
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy || pagesWait || !onHandout}
-          title={pagesWait ? PDF_PAGES_WAIT_NOTE : undefined}
-          onClick={onHandout}
-        >
-          Hand-out…
-        </Button>
-      </Cluster>
-      <Divider />
-      <Cluster name="Copy">
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Download}
-          disabled={busy || !available.saveCopy || !onSaveCopy}
-          data-testid="pdf-save-copy"
-          onClick={onSaveCopy}
-        >
-          Save a PDF copy…
-        </Button>
-      </Cluster>
-      {pagesWait && (
-        <p className="ml-3 self-center text-xs text-muted" role="status" data-testid="pdf-crop-wait">
-          {PDF_CROP_WAIT}
-        </p>
+      {all && (
+        <>
+          <Divider />
+          <Cluster name="More for pages">
+            <PdfTool icon={Replace} id="pdf-swap" {...waits} onClick={p.onSwap}>
+              Swap this page…
+            </PdfTool>
+            <PdfTool icon={Copy} id="pdf-copy-out" {...waits} onClick={p.onCopyOut}>
+              Copy pages out…
+            </PdfTool>
+            <PdfTool
+              icon={Scissors}
+              id="pdf-split"
+              {...waits}
+              disabled={waits.disabled || !p.canSplit}
+              title={waits.title ?? (p.canSplit ? undefined : 'Go to the page the second part begins with')}
+              onClick={p.onSplit}
+            >
+              Split in two…
+            </PdfTool>
+            <PdfTool icon={Rows2} id="pdf-every-page" {...waits} onClick={p.onEveryPage}>
+              Words on every page…
+            </PdfTool>
+          </Cluster>
+        </>
       )}
+      <Divider />
+      <Cluster name="Share">
+        <PdfTool
+          icon={Download}
+          id="pdf-save-copy"
+          disabled={busy}
+          title="A PDF file of these pages as they are now. The first file stays as it is."
+          busy={p.saving}
+          successKey={p.copied}
+          onClick={p.onSave}
+        >
+          Save as PDF…
+        </PdfTool>
+      </Cluster>
       {pagesWait && (
         <p className="ml-3 self-center text-xs text-muted" role="status" data-testid="pdf-pages-wait">
-          {PDF_PAGES_WAIT_NOTE}
+          {PDF_CUT_WAIT} {all && PDF_PAGES_WAIT_NOTE}
         </p>
       )}
-      {pending !== null && (
-        <p className="ml-3 self-center text-xs text-muted" role="status" data-testid="pdf-pages-pending">
-          <Words31>{pending === 'insert-pages' ? 'Preparing the pages…' : 'Writing the PDF copy…'}</Words31>
-        </p>
-      )}
-      {activeTool !== null && pending === null && (
-        <p
-          className="ml-3 shrink-0 self-center text-xs whitespace-nowrap text-muted"
-          role="status"
-          data-testid="pdf-tool-instruction"
-        >
-          {activeTool === 'draw'
-            ? 'Draw on the page. Escape cancels.'
-            : activeTool === 'cover'
-              ? 'Drag a visual cover on the page. Escape cancels.'
-              : 'Drag across the part of the page to mark. Escape cancels.'}
-        </p>
-      )}
+    </div>
+  );
+}
+
+function PdfTool({
+  icon,
+  id,
+  on,
+  busy = false,
+  children,
+  ...rest
+}: {
+  icon: Icon;
+  id: string;
+  on?: boolean;
+  busy?: boolean;
+  disabled: boolean;
+  title?: string | undefined;
+  successKey?: number;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      icon={icon}
+      data-testid={id}
+      aria-pressed={on}
+      workState={busy ? 'busy' : undefined}
+      {...rest}
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** Over the page while one of its tools is on: what to do, and how to stop. */
+export function PdfToolHint() {
+  const tool = useEditor((s) => s.pdfTool);
+  if (!tool) return null;
+  return (
+    <div
+      className="absolute top-2 left-1/2 z-10 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line-strong bg-panel py-1 pr-1 pl-3 text-sm text-fg shadow-overlay"
+      data-testid="pdf-tool-hint"
+    >
+      <p role="status">{PAGE_TOOLS[tool].how}</p>
+      <Button onClick={() => useEditor.setState({ pdfTool: null })}>Stop</Button>
     </div>
   );
 }

@@ -525,7 +525,7 @@ describe('long and complex generated PDFs', () => {
       expect(after[1]?.elements).toEqual(saved[1]?.elements);
       expect(after[1]?.background).toBe(saved[1]?.background);
       expect(prepared.issues).toContain(
-        'Some source pages could not be prepared and stay as their saved pictures.',
+        'Some pages could not be opened for editing. They stay pictures, and show as before.',
       );
       expect(repo.content(id)).toEqual(rows);
       expect(readFileSync(world.source)).toEqual(source);

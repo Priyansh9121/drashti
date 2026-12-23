@@ -311,7 +311,7 @@ describe('imported editor provenance and legacy safety', () => {
       const opened = await open(imported.id);
       expect(opened.doc.groups[0]?.slides[0]?.elements.map(({ kind }) => kind)).toEqual(['image']);
       expect(opened.sourceIssues).toEqual([
-        'Some source pages could not be prepared and stay as their saved pictures.',
+        'Some pages could not be opened for editing. They stay pictures, and show as before.',
       ]);
     } finally {
       w.clean();

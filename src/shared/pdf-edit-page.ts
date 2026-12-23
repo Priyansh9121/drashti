@@ -988,10 +988,10 @@ export async function editablePdfPage(
   const assetOrder = new Map(elements.map(({ id }, index) => [id, index]));
   assets.sort((a, b) => (assetOrder.get(a.id) ?? 0) - (assetOrder.get(b.id) ?? 0));
   if (hasEffects && assets.length)
-    issues.push('Clipped or masked graphics stay as pictures. You can move or remove those pictures.');
+    issues.push('Some drawings are pictures here: they can be moved or deleted, not changed.');
   if (assets.length && groupedWords.size)
     issues.push(
-      'Words drawn in PDF transparency groups stay in pictures. Add a text box to write new words.',
+      'Some words are part of a picture and cannot be retyped. Use Write to put new words on the page.',
     );
   if (
     [...painted].some(
@@ -1000,7 +1000,7 @@ export async function editablePdfPage(
     )
   )
     issues.push(
-      'Some clipped, rotated, outlined or unusual-font text stays as a separate picture. It can be moved or removed, but its words cannot be retyped.',
+      'Some slanted or unusual words are pictures here: they can be moved or deleted, not retyped.',
     );
   if (
     !hasEffects &&
@@ -1009,7 +1009,7 @@ export async function editablePdfPage(
     )
   )
     issues.push(
-      'Some stroked or complex source drawings stay as separate pictures. They can be moved or removed; their control points cannot be edited.',
+      'Some line drawings are pictures here: they can be moved or deleted, not redrawn.',
     );
   return { width: base.width, height: base.height, elements: pdfParagraphs(elements), assets, issues };
 }

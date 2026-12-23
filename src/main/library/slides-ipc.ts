@@ -68,11 +68,11 @@ export interface SlidesIpcDeps {
   /**
    * Main's current Pro/access/sender authority, rechecked throughout preparation; `presentationId`, the presentation it
    * is for (Session 56: Simple Mode's slide editor, for a presentation its playlists hold), none for the library's PDFs
-   * listed for Insert pages.
+   * listed for Add pages.
    */
   mayPrepareSource?: (event: IpcMainInvokeEvent, presentationId?: string) => boolean;
   /**
-   * The stream on air or recording: Extract pages… to a new presentation, and its Undo and Redo, wait (PDF_PAGES_ON_AIR);
+   * The stream on air or recording: Copy pages out… to a new presentation, and its Undo and Redo, wait (PDF_PAGES_ON_AIR);
    * opening, preparing and saving PDF pages go on.
    */
   onAir?: () => boolean;
@@ -94,7 +94,7 @@ export interface SlidesIpcController {
 }
 
 const onlyOperator = { ok: false as const, message: 'Only the operator window can change slides.' };
-/** Why Insert pages stopped the reading behind the open editor (Session 57, the review's MEDIUM-2). */
+/** Why Add pages stopped the reading behind the open editor (Session 57, the review's MEDIUM-2). */
 const FOR_INSERT = { stoppedToInsert: true } as const;
 /*
  * Edit slides' PDF reading goes on after the show only once the show has stayed idle this long, looked at this often
@@ -103,7 +103,7 @@ const FOR_INSERT = { stoppedToInsert: true } as const;
 const SETTLED_MS = 2_000;
 const SETTLE_LOOK_MS = 250;
 const STOPPED_TO_INSERT =
-  'Reading the rest of this PDF stopped to insert pages: its other pages stay as their saved pictures for now. Save, then open Edit slides again to edit their words and shapes.';
+  'Not all pages of this PDF were read, because pages were added. Those stay pictures for now: save, then open Edit slides again to change their words.';
 const DEFAULT_TRANSITION = 'defaultTransition';
 const editSourceRequest = z.object({ requestId: idSchema, slideId: idSchema.nullable() }).strict();
 
@@ -250,7 +250,7 @@ export function registerSlidesIpc({
               busy: showBusy,
             }
           : undefined;
-        // Insert pages stops this reading (one reader at a time): the editor is told so, and what to do.
+        // Add pages stops this reading (one reader at a time): the editor is told so, and what to do.
         const stoppedToInsert = () => controller.signal.reason === FOR_INSERT;
         const preparing: Promise<EditSlidesResult> = imported
           .prepare(rows, doc, stamp.stamp, { signal: controller.signal, allowed }, progress)
@@ -360,7 +360,7 @@ export function registerSlidesIpc({
         })
         .catch((): InsertPdfPagesResult =>
           controller.signal.aborted
-            ? { ok: false, cancelled: true, message: 'Inserting the PDF pages was cancelled.' }
+            ? { ok: false, cancelled: true, message: 'No pages were put in.' }
             : {
                 ok: false,
                 message: 'Those PDF pages could not be inserted. Reopen the editor and choose the PDF again.',
@@ -415,11 +415,11 @@ export function registerSlidesIpc({
         })
         .catch((): InsertPdfPagesResult =>
           controller.signal.aborted
-            ? { ok: false, cancelled: true, message: 'Inserting the PDF pages was cancelled.' }
+            ? { ok: false, cancelled: true, message: 'No pages were put in.' }
             : {
                 ok: false,
                 message:
-                  'Those PDF pages could not be inserted. Choose an unprotected PDF copy and try again.',
+                  'That PDF could not be read. If it asks for a password, save it without one and choose it again.',
               },
         )
         .finally(() => {

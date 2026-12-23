@@ -211,10 +211,13 @@ function listDecorations(doc: PMNode, el: TextElement): DecorationSet {
 function commitWords(view: EditorView, elementId: string, slideId: string): void {
   const s = useEditor.getState();
   if (!s.doc) return;
-  const el = findSlide(s.doc, slideId)?.elements.find((e) => e.id === elementId);
+  const slide = findSlide(s.doc, slideId);
+  const el = slide?.elements.find((e) => e.id === elementId);
   if (el?.kind !== 'text') return;
   const made = s.made.includes(elementId);
-  const next = withRuns(el, runsOf(view.state.doc), made ? (currentLook()?.langs ?? {}) : undefined);
+  // On a PDF's page they keep the ink and size they were put there with: the theme's words are for its own ground.
+  const langs = slide?.documentPage?.ext === 'pdf' ? undefined : currentLook()?.langs;
+  const next = withRuns(el, runsOf(view.state.doc), made ? (langs ?? {}) : undefined);
   if (made && next.text.trim() === '') {
     commit(deleteElements(s.doc, slideId, [elementId]), { select: [] });
     return;
