@@ -128,6 +128,7 @@ test('a phone’s Clear and Back are done though a lower third, a message or bla
       await t.phoneShows(1);
       t.wifi.goAway();
       const sent = t.page.waitForRequest((r) => r.method() === 'POST');
+      const answered = t.page.waitForResponse((r) => r.request().method() === 'POST', { timeout: 60_000 });
       await t.page.getByTestId(id).click();
       await sent;
       for (const other of [
@@ -138,9 +139,11 @@ test('a phone’s Clear and Back are done though a lower third, a message or bla
       ])
         expect((await dispatch(t.win, other)).ok).toBe(true);
       t.wifi.comeBack();
-      await expect
-        .poll(() => slideUp(t.win), { message: `the phone’s ${name} was lost`, timeout: 20_000 })
-        .toBe(name === 'Back' ? 0 : null);
+      const said = await (await answered).text();
+      const after = name === 'Back' ? 0 : null;
+      expect(await slideUp(t.win), `the phone’s ${name} was lost, and answered ${said}`).toBe(after);
+      // The next round begins once the phone has seen this one: else its next press is an old one, rightly refused.
+      if (after !== null) await t.phoneShows(after);
     }
   } finally {
     await t.close();
