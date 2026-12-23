@@ -38,6 +38,7 @@ import {
   failedKindsAt,
 } from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
+import { notCutHere31 } from './curved-reveal31';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
 import { TransitionReworkEffects } from './TransitionReworkEffects';
@@ -858,7 +859,10 @@ export function SlideLayerView({
   // A screen that comes along later shows the slide as it is (no fade): the stream's page once its pictures can be drawn.
   const [showing, setShowing] = useState<Showing>(() => firstShowing(layer, engineNow(), picturesFirst));
   const [seen, setSeen] = useState(layer);
-  const [effectFailures, setEffectFailures] = useState<EffectFailures>({ gpu: false, kinds: [] });
+  const [effectFailures, setEffectFailures] = useState<EffectFailures>(() => ({
+    gpu: false,
+    kinds: notCutHere31(),
+  }));
   const effectFailure = useCallback(
     (kind: TransitionReworkKind) =>
       setEffectFailures((old) => {
