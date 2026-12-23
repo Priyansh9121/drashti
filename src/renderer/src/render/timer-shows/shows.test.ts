@@ -89,6 +89,13 @@ function markOf(value: unknown, tell: Tell): number {
   return Object.entries(value).reduce((mark, [k, v]) => more(more(mark, known(k).mark), markOf(v, tell)), 11);
 }
 
+/**
+ * What repeats is moved or turned within one round. A graphics card counts with 24 bits: far out, nothing is left of them
+ * for a part of a pixel, and a clock that has stood for days is torn in stripes, or its light hops.
+ */
+const REPEATS = /^(?:matrix|createConicGradient|lineDashOffset)$/u;
+const FAR = 16_384;
+
 /** The arguments a browser throws at. */
 function refused(call: string, args: readonly unknown[]): boolean {
   const below = (i: number) => Number(args[i] ?? 0) < 0;
@@ -115,7 +122,12 @@ function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): v
     tell(`${what} in ${name}`);
   };
   let mark = known(name).mark;
-  for (const arg of args) mark = more(mark, markOf(arg, told));
+  for (const arg of args) {
+    mark = more(mark, markOf(arg, told));
+    for (const n of [arg].flat())
+      if (typeof n === 'number' && Math.abs(n) > FAR && REPEATS.test(name))
+        tell(`${name} as far out as ${String(n)}`);
+  }
   if (refused(name, args)) tell(`${name}(${args.join(', ')})`);
   on.names.push(name);
   on.marks.push(mark);
@@ -338,6 +350,7 @@ const MOMENTS: readonly Moment[] = [
   { name: 'with a label', left: 8_300, look: { label: 'Placeholder ends in' } },
   { name: 'as small as it goes', left: 8_300, look: { size: -3 } },
   { name: 'as large as it goes', left: 8_300, look: { size: 4 } },
+  { name: 'a clock up for two months', at: 60 * 86_400_000 + 12_300, timer: { kind: 'clock' } },
   { name: 'in minutes alone', at: 40, look: { format: 'mss' }, timer: { durationMs: 7_200_000 } },
 ];
 /** A hall, a corner of one, and (some of the moments) a 4:3 hall, one on its side, a wide wall, small pictures. */

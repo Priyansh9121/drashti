@@ -214,6 +214,8 @@ const video = (mediaId: string, loop: boolean) =>
     background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop },
   }) as const;
 const bar = { layer: 'background' } as const;
+/** The shows made by chance (A31_SEEDS: more of them, by hand). */
+const SHOWS = Number(process.env['A31_SEEDS'] ?? 40);
 const COMMANDS: readonly ((n: number) => EngineCommand)[] = [
   () => ({ type: 'goLive', presentationId: 'deck', slideIndex: 0 }),
   () => ({ type: 'goLive', presentationId: 'still', slideIndex: 1 }),
@@ -320,9 +322,9 @@ describe('the computer’s clock set to another time while the show runs', () =>
 
   it(
     'through 40 shows of 60 commands each, its clock set again and again in every one',
-    { timeout: 120_000 },
+    { timeout: Math.max(120_000, SHOWS * 2000) },
     () => {
-      const shows = Number(process.env['A31_SEEDS'] ?? 40);
+      const shows = SHOWS;
       for (let seed = 1; seed <= shows; seed++) {
         const random = seeded(seed);
         const pick = (n: number) => Math.floor(random() * n);
