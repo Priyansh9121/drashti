@@ -56,4 +56,8 @@
     > header::after {
     animation-duration: var(--dur-instant);
   }
+  /* Nor on one that comes right after the show changed: nothing starts to move then (data-still31, ui/Dialog.tsx). */
+  body.operator :is([data-motion='dialog'], [data-motion='sheet'])[data-still31] > div > header::after {
+    animation-duration: var(--dur-instant);
+  }
 }

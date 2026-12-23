@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react';
+import { showQuiet } from '../engine/show-quiet';
 import { workingWords31 } from '../motion/work-light31';
 import { Words31 } from './Answers31';
 import type { DataAttributes } from './cx';
@@ -66,7 +67,8 @@ export function Notice({
 } & DataAttributes) {
   const ref = useRef<HTMLDivElement>(null);
   const body = interfaceBody();
-  const arriving = useArrival(body && !body.matches('.output, .web') ? 'notice' : null);
+  // Simply there right after the show changed, as all that comes then (engine/show-quiet.ts).
+  const arriving = useArrival(body && !body.matches('.output, .web') && showQuiet() ? 'notice' : null);
   useNoticeArrival31(ref);
   const look = tones[tone];
   const IconShape = look.icon;
