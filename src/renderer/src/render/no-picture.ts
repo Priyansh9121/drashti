@@ -171,6 +171,8 @@ export function watchStart(
   mediaId: string,
   said: (verdict: 'stalled' | 'slow', seen: string) => void,
   startedAt?: number,
+  /** When that was by the show's time here, where `startedAt` is only what it is known by (shared/wall-clock.ts). */
+  wentUpAt = startedAt,
 ): () => void {
   let watch = startWatch(engineNow());
   let looked = 0;
@@ -199,9 +201,9 @@ export function watchStart(
     const at = engineNow();
     // Its showing known (`startedAt`; not a cued one before its Go): no first frame STARTING_WORDS_MS after it went up
     // is said (QA23-HALLDROP-1 (a)), and its first frame after that too.
-    if (startedAt !== undefined) {
+    if (startedAt !== undefined && wentUpAt !== undefined) {
       if (v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) tellPlaysHere(mediaId, startedAt);
-      else if (at - startedAt >= STARTING_WORDS_MS) tellStarting(mediaId, startedAt);
+      else if (at - wentUpAt >= STARTING_WORDS_MS) tellStarting(mediaId, startedAt);
     }
     watch = startWatched(watch, {
       at,
