@@ -46,6 +46,15 @@ let seenSet: number | null = null;
 const CLOCK_SET_MS = 1000;
 /** With no word from the engine for this long it is followed all the same (ms); a node asks Main every 5 s. */
 const WORD_WITHIN_MS = 8000;
+/**
+ * On Windows each program's Date.now() goes on by the processor's ticks and looks at the computer's clock once a minute
+ * (Chromium's time_win.cc, V8's time.cc): Main's word may come up to a minute before this page's clock shows it was set,
+ * or up to a minute after.
+ */
+const SHOWN_LATE = /Windows/u.test(globalThis.navigator?.userAgent ?? '');
+const LATE_WORD_WITHIN_MS = 65_000;
+/** What Main has said its clock was set by and this page's own does not show yet (ms): not taken off until it does. */
+let unshown = 0;
 
 /**
  * This computer's clock, as far as the show is drawn by it. Set to another time while the show runs (alpha.31), it goes
@@ -57,9 +66,15 @@ function computerNow(): number {
   // eslint-disable-next-line no-restricted-properties -- the page's own clock carries this computer's on while it waits
   const page = performance.now();
   if (waits && Math.abs(is - apart) >= CLOCK_SET_MS) {
-    seenSet ??= page;
-    if (page - seenSet < WORD_WITHIN_MS) return Math.round(page + apart);
-    queueMicrotask(tellListeners);
+    // What Main has said already is no news: taken off from here on, and nothing moves.
+    if (Math.abs(is - apart - unshown) >= CLOCK_SET_MS) {
+      seenSet ??= page;
+      const within = SHOWN_LATE && !learned ? LATE_WORD_WITHIN_MS : WORD_WITHIN_MS;
+      if (page - seenSet < within) return Math.round(page + apart);
+      queueMicrotask(tellListeners);
+    }
+    offset -= unshown;
+    unshown = 0;
   }
   apart = is;
   seenSet = null;
@@ -112,6 +127,7 @@ export function setClockOffset(ms: number): void {
   changeClock(() => {
     learned = true;
     offset = Number.isFinite(ms) ? ms : 0;
+    unshown = 0;
     takeComputersClock();
   });
   tellListeners();
@@ -126,8 +142,15 @@ export function hearClock(sentAt: number, clockSet: number): boolean {
   let redraw = clockSet !== wallAhead();
   changeClock(() => {
     setWallAhead(clockSet);
-    if (!learned) offset = -clockSet;
     const set = apartNow() - apart;
+    if (!learned) {
+      const said = clockSet + offset;
+      // eslint-disable-next-line no-restricted-properties -- told from the time the engine wrote, never drawn
+      const off = Date.now() - sentAt;
+      const late = SHOWN_LATE && Math.abs(set) < CLOCK_SET_MS && Math.abs(off + said) < Math.abs(off);
+      unshown = late && Math.abs(said) >= CLOCK_SET_MS ? said : 0;
+      offset = unshown - clockSet;
+    }
     if (Math.abs(set) < CLOCK_SET_MS) return;
     // This computer's clock was set, or it slept: followed as soon as the engine has seen it too.
     // eslint-disable-next-line no-restricted-properties -- told from the time the engine wrote, never drawn

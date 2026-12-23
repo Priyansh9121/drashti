@@ -147,6 +147,13 @@ interface Frame {
   times: string[];
 }
 
+/** How long after the clock was set (ms) Main sees it, and the page's own clock shows it. */
+interface Seen {
+  main: number;
+  page: number;
+}
+const AT_ONCE: Seen = { main: SEEN_AFTER, page: 0 };
+
 /**
  * The show on `reader`'s page, Main's clock set by `by` as the slide has been up `after` ms (null: left alone), or a
  * node's own by `nodeBy`; the slide's picture can be drawn after `ready` ms.
@@ -157,6 +164,7 @@ async function film(
   after: number,
   ready: number,
   nodeBy: number | null = null,
+  seen: Seen = AT_ONCE,
 ) {
   vi.resetModules();
   vi.setSystemTime(START + (reader.away ?? 0));
@@ -199,7 +207,7 @@ async function film(
   const players = new Map<string, { v: Media; p: Playback; at: string }>();
   let begun = 0;
   let showing = firstShowing(null, engineNow());
-  let seen: EngineState['layers']['slide'] = null;
+  let slideWas: EngineState['layers']['slide'] = null;
   /** What plays, by the key its component or player knows it by; where it is told to be may change under that key. */
   const plays = (state: EngineState) => {
     const { background, pip, slide } = state.layers;
@@ -232,9 +240,9 @@ async function film(
   const common = { loop: true, volume: 1, kind: 'video' as const };
   let timings = new Map<string, { loop: boolean; seek?: { at: number; toMs: number } }>();
   const draw = (state: EngineState) => {
-    if (state.layers.slide !== seen) {
-      seen = state.layers.slide;
-      showing = nextShowing(showing, seen, engineNow(), state.slideOff ?? null, reader.picturesFirst);
+    if (state.layers.slide !== slideWas) {
+      slideWas = state.layers.slide;
+      showing = nextShowing(showing, slideWas, engineNow(), state.slideOff ?? null, reader.picturesFirst);
     }
     const now = plays(state);
     timings = new Map(now.map((s) => [s.key, { loop: s.loop, ...(s.seek ? { seek: s.seek } : {}) }]));
@@ -357,15 +365,20 @@ async function film(
   run(after);
   const before = { state: useEngine.getState().state, jumps: clockJumps() };
   if (nodeBy !== null) vi.setSystemTime(Date.now() + nodeBy);
-  if (by !== null) {
+  const pageSees = () => {
+    if (by !== null && reader.away === null) vi.setSystemTime(Date.now() + by);
+  };
+  const mainSees = () => {
+    if (by === null) return;
     set += by;
-    if (reader.away === null) vi.setSystemTime(Date.now() + by);
-  }
-  run(SEEN_AFTER);
-  if (by !== null) {
     clockSet += by;
     send(momentsMovedBy(by)(main));
-  }
+  };
+  const [first, last] = seen.page <= seen.main ? [pageSees, mainSees] : [mainSees, pageSees];
+  run(Math.min(seen.page, seen.main));
+  first();
+  run(Math.abs(seen.page - seen.main));
+  last();
   const now = { state: useEngine.getState().state, jumps: clockJumps() };
   run(2000);
   // A node's own clock set, and Main's answer that says so.
@@ -450,6 +463,26 @@ describe('the clock put right while a slide comes in, as every page reads it', (
     },
     120_000,
   );
+
+  // Chromium's Date.now() on Windows goes on by the processor's ticks and looks at the computer's clock once a minute;
+  // Main's sees one set back at once, and one set on within a minute too.
+  it('Windows, where each program sees the clock up to a minute late: nothing moves on Drashti’s own screens', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0' });
+    const hall = READERS[0];
+    if (!hall) throw new Error('No hall screen');
+    for (const seen of [
+      { main: SEEN_AFTER, page: 30_000 },
+      { main: 30_000, page: 0 },
+    ]) {
+      const still = await film(hall, null, 1000, 0, null, seen);
+      for (const by of BY)
+        sameShow(
+          await film(hall, by, 1000, 0, null, seen),
+          still,
+          `set by ${String(by)} ms, seen by Main after ${String(seen.main)} ms and by the page after ${String(seen.page)} ms`,
+        );
+    }
+  }, 120_000);
 
   it('a node’s own clock put right moves nothing on its screens either', async () => {
     const node = READERS[2];
