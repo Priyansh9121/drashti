@@ -1,5 +1,6 @@
 import { createContext, useContext, useId } from 'react';
 import type {
+  CSSProperties,
   InputHTMLAttributes,
   ReactNode,
   Ref,
@@ -8,6 +9,7 @@ import type {
 } from 'react';
 import { cx } from './cx';
 import { ChevronDown } from './icons';
+import './level.css';
 
 /*
  * Form fields. A Field gives a control its visible label, a hint and an
@@ -175,6 +177,21 @@ export function ColorInput({
   );
 }
 
+/** What a slider is drawn with (ui/level.css), as LIVE's volumes: the box and its height are the slider's own. */
+export const levelClass =
+  'live-level cursor-pointer appearance-none bg-transparent [--live-level-fill:var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40';
+
+/** How far along its range a value stands, 0 to 1, as the slider's rail is filled. */
+export function levelStyle(
+  value: number,
+  min: number | string = 0,
+  max: number | string = 100,
+): CSSProperties {
+  const [from, to] = [Number(min), Number(max)];
+  const share = to > from ? (value - from) / (to - from) : 0;
+  return { '--live-level': Math.min(1, Math.max(0, share)) } as CSSProperties;
+}
+
 /** A value along a range, with the value shown beside it. */
 export function Slider({
   value,
@@ -194,7 +211,8 @@ export function Slider({
         {...props}
         {...tie}
         aria-valuetext={format(value)}
-        className="h-1.5 min-w-24 flex-1 cursor-pointer accent-primary"
+        className={cx(levelClass, 'h-1.5 min-w-24 flex-1')}
+        style={{ ...props.style, ...levelStyle(value, props.min, props.max) }}
       />
       <output className="min-w-10 text-right text-xs whitespace-nowrap text-muted tabular-nums">
         {format(value)}

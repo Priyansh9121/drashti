@@ -216,7 +216,7 @@ function SoundStep() {
             <input
               type="radio"
               name={name}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
               checked={chosenId === d.id}
               onChange={() => {
                 useSetup.setState({ sound: d.id === '' ? null : { id: d.id, label: d.label } });

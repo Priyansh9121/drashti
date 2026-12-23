@@ -555,6 +555,12 @@ body.web {
     scrollbar-color: var(--color-line-strong) transparent;
   }
 
+  /* A tick or a round choice in the colour's own accent, never the computer's (alpha.31): 4.5:1 or more on its panel in
+     all 55 colours, where the main button's colour is as little as 1.2. In the operator's windows alone. */
+  body:is(.operator, .editor, [data-console-private30]) input:is([type='checkbox'], [type='radio']) {
+    accent-color: var(--color-accent);
+  }
+
   kbd {
     font-family: inherit;
   }
