@@ -134,10 +134,11 @@ async function seed(win: Page): Promise<void> {
     await d.engine.dispatch({ type: 'clearAll' });
   }, SABHA);
 }
+/** The slide that is up. (`state.live` keeps the place Clear all took off, for Next and Put it back.) */
 const live = (win: Page) =>
   win.evaluate(async () => {
     const { state } = await (globalThis as PageGlobals).drashti.engine.snapshot();
-    return state.live.presentationId === null ? null : state.live.slideIndex;
+    return state.layers.slide === null ? null : state.live.slideIndex;
   });
 const lively = () => launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
 
@@ -213,7 +214,9 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
     await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await seed(win);
     await quiet(win);
-    await openLibrary(win);
+    // The Library itself opens out of its button first: New… is where it stands once that is over.
+    const library = await openLibrary(win);
+    await expect.poll(() => library.evaluate((node) => node.getAnimations().length)).toBe(0);
     await watch(win);
     const open = win.getByTestId('library-tools').getByRole('button', { name: 'New…' });
     const editor = win.getByTestId('words-editor');
@@ -335,7 +338,10 @@ test('a ring once the work is done and never before; a list, a slider and a colu
       await d.engine.dispatch({ type: 'clearAll' });
     });
     const nodes = win.getByTestId('playlist-node');
-    await expect(nodes.filter({ hasText: 'Placeholder list 40' })).toHaveCount(1);
+    // By its name alone: a row's words end in how many are in it, and "list 4" with its 0 reads "list 40".
+    await expect(
+      win.getByTestId('playlist-node-name').filter({ hasText: /^Placeholder list 40$/u }),
+    ).toHaveCount(1);
     await quiet(win);
     await watch(win);
 
