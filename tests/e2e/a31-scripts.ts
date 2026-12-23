@@ -204,3 +204,80 @@ export async function fontsOf(page: Page, root: string, text: string): Promise<s
     await cdp.detach();
   }
 }
+
+type Lent = typeof globalThis & { a31Lent?: Map<Text, { was: string; now: string }> };
+
+/**
+ * Where a place shows a person's own words (the test's all begin with “Placeholder”), each kind once: a picture of a
+ * slide is not looked into. `wrongWay`: fields for such words that would not turn for a script from right to left.
+ */
+export async function ownWords(
+  page: Page,
+  root: string,
+  known: Set<string>,
+): Promise<{ own: { n: string; name: string }[]; wrongWay: string[] }> {
+  const { all, wrongWay } = await page.evaluate((root) => {
+    const top = [...document.querySelectorAll(root)].filter((el) => !el.closest('[inert]')).pop();
+    const all = new Map<string, { n: string; name: string }>();
+    const wrongWay: string[] = [];
+    if (!top) return { all: [], wrongWay };
+    const its = (el: Element) =>
+      el.closest('[data-testid]')?.getAttribute('data-testid') ?? el.tagName.toLowerCase();
+    const texts = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const el = node.parentElement;
+      const words = node.textContent ?? '';
+      if (
+        !el ||
+        !words.includes('Placeholder') ||
+        el.closest('[data-a11y-picture], [data-testid="scene"], svg, option')
+      )
+        continue;
+      if (
+        el.getClientRects().length === 0 ||
+        !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      )
+        continue;
+      const kind = `${its(el)} ${el.getAttribute('class') ?? ''}`;
+      if (all.has(kind)) continue;
+      const n = `${String(Math.floor(performance.now()))}-${String(all.size)}`;
+      el.setAttribute('data-a31-own', n);
+      all.set(kind, { n, name: `${its(el)} “${words.trim().slice(0, 40)}”` });
+    }
+    for (const field of top.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea'))
+      if (field.value.includes('Placeholder') && !field.closest('[dir="auto"]'))
+        wrongWay.push(`${its(field)} “${field.value.slice(0, 40)}”`);
+    return { all: [...all], wrongWay };
+  }, root);
+  const own = all.filter(([kind]) => !known.has(kind)).map(([, one]) => one);
+  for (const [kind] of all) known.add(kind);
+  return { own, wrongWay };
+}
+
+/** Other words there in their stead, once their fonts have come; or, for null, those that were there again. */
+export const inTheirPlace = (
+  page: Page,
+  own: readonly { n: string }[],
+  words: string | null,
+): Promise<void> =>
+  page.evaluate(
+    async ({ all, words }) => {
+      const lent = ((globalThis as Lent).a31Lent ??= new Map());
+      for (const [node, { was, now }] of lent) if (node.data === now) node.data = was;
+      lent.clear();
+      if (words === null) return;
+      for (const n of all)
+        for (const node of document.querySelector(`[data-a31-own="${n}"]`)?.childNodes ?? []) {
+          if (!(node instanceof Text) || !node.data.includes('Placeholder')) continue;
+          const was = node.data;
+          node.data = was.replace(/Placeholder(?: \w+)?/u, () => words);
+          lent.set(node, { was, now: node.data });
+          break;
+        }
+      const frame = () => new Promise((next) => requestAnimationFrame(next));
+      await frame().then(frame);
+      await document.fonts.ready;
+      await frame();
+    },
+    { all: own.map(({ n }) => n), words },
+  );

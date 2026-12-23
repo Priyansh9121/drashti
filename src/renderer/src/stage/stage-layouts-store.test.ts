@@ -5,6 +5,7 @@ import {
   addBox,
   bindStageTimerToBox,
   change,
+  closeStageLayouts,
   deleteBox,
   duplicate,
   lastStep,
@@ -79,6 +80,13 @@ it('an Undo the library refuses for now stays, and pressed again it takes the la
     expect(useStageLayouts.getState()).toMatchObject({ steps: [step], problem: REFUSED.message });
     expect(await undoStage()).toBe(true);
     expect(useStageLayouts.getState()).toMatchObject({ steps: [], problem: null });
+    // Refused as the editor is closed: nothing old is offered as it opens again.
+    answers.push(REFUSED);
+    templateMade({ id: 'placeholder-layout', name: 'Placeholder stage' }, null, null);
+    const waiting = undoStage();
+    closeStageLayouts();
+    await waiting;
+    expect(useStageLayouts.getState().steps).toEqual([]);
   } finally {
     delete (globalThis as { window?: unknown }).window;
   }

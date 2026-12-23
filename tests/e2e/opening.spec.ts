@@ -31,6 +31,7 @@ import {
   QUIET,
   relaunchApp,
   setUpScreen,
+  testDisplays,
 } from './helpers';
 import { logLines } from './log-lines';
 import { fromThePagesStart, holdOpeningFromItsStart } from './opening-hold';
@@ -395,7 +396,8 @@ async function holdOpening(win: Page): Promise<void> {
 
 /**
  * Drashti started again with its opening held from its first frame, for a test that holds it and never judges its own
- * timing or end: since it no longer waits behind a full display (alpha.31) it can have played before the first look.
+ * timing or end: with a hall screen it no longer waits for LIVE's warm-up (alpha.31), so a busy computer's first look can
+ * come after it has gone.
  */
 async function relaunchHeld(...start: Parameters<typeof relaunchApp>): ReturnType<typeof relaunchApp> {
   const started = await relaunchApp(...start);
@@ -920,16 +922,17 @@ test('never after an unexpected stop: the show comes back first, as before', asy
     });
     await setUpScreen(win);
   });
-  // This start keeps its full-display screen. Until alpha.31 the opening waited behind it, on CI's one-display Mac, till
-  // the Escape; with a hall screen it goes by itself now once the window is ready, before a busy computer gets to look:
-  // that it played is read from the log.
-  const plays = () => openingLog(userData).filter((line) => line.startsWith('Opening: plays')).length;
-  const before = plays();
-  const first = await relaunchApp(userData, ASK);
+  // This first start keeps its full-display screen: on CI's one-display Mac it covers the operator window from its
+  // start, so the opening holds, black, waiting for the window to be on screen (alpha.28, a-openshown), and the Escape
+  // below ends it during that wait (the wait itself: the covered starts, the last tests here). Elsewhere it plays, held
+  // from its first frame for the look.
+  const covered = process.platform === 'darwin' && !QUIET;
+  const first = await (covered ? relaunchApp : relaunchHeld)(userData, ASK);
   const win = await operatorPage(first.app);
-  await expect.poll(plays, { timeout: 15_000 }).toBe(before + 1);
+  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
+  await expect.poll(() => openingLog(userData).at(-1) ?? '').toMatch(endedBy('key'));
   await operatorReady(win);
   await goLive(win, id, 0);
   await expect.poll(() => readFileSync(join(userData, 'live-state.json'), 'utf8')).toContain('slideIndex');
@@ -1603,6 +1606,9 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
  * holds black, its photo and sound not made, until the window is on screen. On Windows, a start as any other. These
  * two carry, for that covered start, every check of the two tests above that start again windowed (WINDOWED): the
  * first test's, from the moment the window is on screen, with its sound heard; and the screens' test's.
+ * In a quiet run on a Mac no screen covers anything (windows/quiet.ts), so the window is not shown at all until the test
+ * shows it, and its display is named to Drashti (DRASHTI_TEST_CONTROLS_DISPLAY, which a real screen's run ignores): the
+ * same start to it, a show screen on the window's display and the window never yet on screen.
  */
 const WAITS = 'Opening: waits for the operator window to be on screen (a screen covers it)';
 const ON_SCREEN = 'Opening: the operator window is on screen';
@@ -1613,15 +1619,23 @@ function loggedAt(userData: string, text: string): number {
   return line === undefined ? Number.NaN : Date.parse(line.slice(0, line.indexOf(' ')));
 }
 
+/** A show screen on the operator window's own display; that display's id. */
+async function screenOverTheWindow(win: Page): Promise<string> {
+  await setUpScreen(win);
+  return String((await testDisplays(win))[0]?.id ?? 'no display');
+}
+
 /**
- * Drashti started again with its show screen restored over the whole operator window. On the Mac the test shows the
+ * Drashti started again with its show screen restored over the whole operator window (`over`: its display). On the Mac the test shows the
  * operator window itself once that screen is up over it (a test switch), so the window is covered from its start: the
  * opening holds black, nothing of it made, and never on that screen, past the screens' two seconds; then the screen
- * over it is turned off (Uncover the controls) and the window is on screen. `before` runs just before the window
- * could first prepare the opening (to start noting what follows). On Windows: never a wait.
+ * over it is turned off (Uncover the controls) and the window is on screen; in a quiet run, the window itself is shown
+ * then, and not before. `before` runs just before the window could first prepare the opening (to start noting what
+ * follows). On Windows: never a wait.
  */
 async function coveredStart(
   userData: string,
+  over: string,
   env: Record<string, string>,
   before: (win: Page) => Promise<void> = () => Promise.resolve(),
 ): Promise<{ app: ElectronApplication; win: Page }> {
@@ -1629,7 +1643,7 @@ async function coveredStart(
   const { app } = await relaunchApp(userData, {
     ...ASK,
     ...env,
-    ...(mac ? { DRASHTI_TEST_SHOW_OPERATOR: 'test' } : {}),
+    ...(mac ? { DRASHTI_TEST_SHOW_OPERATOR: 'test', DRASHTI_TEST_CONTROLS_DISPLAY: over } : {}),
   });
   const win = await operatorPage(app);
   if (!mac) {
@@ -1642,15 +1656,20 @@ async function coveredStart(
   const output = await outputPage(app);
   const screen = await app.browserWindow(output);
   await expect
-    .poll(() => screen.evaluate((w: BrowserWindow) => w.isVisible() && w.isAlwaysOnTop()), {
-      timeout: 30_000,
-    })
+    .poll(
+      () =>
+        screen.evaluate((w: BrowserWindow, quiet) => w.isVisible() && (quiet || w.isAlwaysOnTop()), QUIET),
+      {
+        timeout: 30_000,
+      },
+    )
     .toBe(true);
-  await (
-    await app.browserWindow(win)
-  ).evaluate((w: BrowserWindow) => {
-    w.show();
-  });
+  const operator = await app.browserWindow(win);
+  const show = () =>
+    operator.evaluate((w: BrowserWindow) => {
+      w.show();
+    });
+  if (!QUIET) await show();
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => openingLog(userData)).toContain(WAITS);
   const player = win.getByTestId('opening');
@@ -1667,21 +1686,23 @@ async function coveredStart(
   await expect(output.getByTestId('opening')).toHaveCount(0);
   await expect(output.getByTestId('opening-start')).toHaveCount(0);
   await expect(output.locator('[data-opening-sound]')).toHaveCount(0);
+  expect(openingLog(userData), 'nobody can see it yet').not.toContain(ON_SCREEN);
   await before(win);
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.screens.uncoverOperator());
+  if (QUIET) await show();
+  else await win.evaluate(() => (globalThis as PageGlobals).drashti.screens.uncoverOperator());
   await expect.poll(() => openingLog(userData)).toContain(ON_SCREEN);
   return { app, win };
 }
 
 test('on a Mac with one display, a show screen restored over the whole operator window: it holds black, nothing made, until the window is on screen, then plays as any start: one photo, no words, its sound heard gently, ended by itself two seconds on; on Windows at once, as before', async () => {
-  test.skip(QUIET, 'a real full-screen output over the operator window: CI only');
   test.setTimeout(240_000);
   const toneDir = mkdtempSync(join(tmpdir(), 'drashti-opening-tone-'));
   // Six seconds of a placeholder tone: longer than the opening, so its stopping at the two seconds shows.
   const tone = readFileSync(makeTestTone(join(toneDir, 'tone.wav'), { seconds: 6, hz: 440, rate: 48_000 }));
   // The pack's photo and sound, and a show screen over the whole operator window.
+  let over = '';
   const userData = await startedOnce(async (win, app) => {
-    await setUpScreen(win);
+    over = await screenOverTheWindow(win);
     await chooseMenuItem(app, 'opening');
     const dialog = win.getByTestId('opening-dialog');
     await expect(dialog).toBeVisible();
@@ -1691,9 +1712,14 @@ test('on a Mac with one display, a show screen restored over the whole operator 
   });
   // The screens draw at once (no warm-up, a test switch), so it moves as soon as the window can.
   let notes: () => Promise<SoundNote[]> = () => Promise.resolve([]);
-  const { app, win } = await coveredStart(userData, { DRASHTI_TEST_SKIP_WARM_UP: '1' }, async (page) => {
-    notes = await noteSound(page);
-  });
+  const { app, win } = await coveredStart(
+    userData,
+    over,
+    { DRASHTI_TEST_SKIP_WARM_UP: '1' },
+    async (page) => {
+      notes = await noteSound(page);
+    },
+  );
   // From here, the first test's checks (it starts windowed), each as there.
   const player = win.getByTestId('opening');
   await expect(player).toHaveAttribute('data-opening-motion', 'full');
@@ -1741,17 +1767,18 @@ test('on a Mac with one display, a show screen restored over the whole operator 
 });
 
 test('the same covered start while the hall’s screens are still getting ready: once on screen its photo is up at once, and its hand-off waits for them, at most two seconds, then it plays still', async () => {
-  test.skip(QUIET, 'a real full-screen output over the operator window: CI only');
   test.setTimeout(120_000);
+  let over = '';
   const userData = await startedOnce(async (win) => {
     const [photo = ''] = await pictures(win, [['235,235,215', '40,60,110']]);
     await choose(win, photo);
-    await setUpScreen(win);
+    over = await screenOverTheWindow(win);
   });
   // The screens' warm-up kept drawn and the motion probe, as in the screens' test above (it starts windowed).
   // Noted from just before the window is on screen (it holds while covered).
   const { app, win } = await coveredStart(
     userData,
+    over,
     {
       DRASHTI_TEST_HOLD_WARM_UP: '1',
       DRASHTI_TEST_MOTION_PROBE: '1',
