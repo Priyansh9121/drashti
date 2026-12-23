@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { openToday } from './a31-cards';
 import { neverMoves } from './every-frame';
 import type { PageGlobals } from './helpers';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, slidesOf } from './helpers';
@@ -106,23 +107,6 @@ test('Messages opens with its field and Show in sight and clear, and nothing pre
     const [soundId = ''] = await importAndGetIds(win, [
       makeTestTone(join(dir, 'Placeholder tone.wav'), { seconds: 60 }),
     ]);
-    // Today's four starts: Import…'s words stand as far in as its neighbours' (alpha.31).
-    for (const width of [1024, 1440]) {
-      await sizeOperatorWindow(app, win, { width, height: 831 });
-      const starts = await win.locator('.today-quick > li > button').evaluateAll((all) =>
-        all.map((tile) => {
-          const walk = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT);
-          const words = document.createRange();
-          while (walk.nextNode())
-            if (walk.currentNode.textContent?.trim() && walk.currentNode.parentElement?.checkVisibility())
-              break;
-          words.selectNodeContents(walk.currentNode);
-          return Math.round(words.getBoundingClientRect().left - tile.getBoundingClientRect().left);
-        }),
-      );
-      expect(starts.length).toBe(4);
-      expect(new Set(starts).size, `the words of ${String(starts)} at ${String(width)}`).toBe(1);
-    }
     await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
     await slidesOf(win, KIRTAN).nth(1).click();
     const row = win.getByTestId('message-row').first();
@@ -190,6 +174,35 @@ test('Messages opens with its field and Show in sight and clear, and nothing pre
       );
       await win.getByTestId('tool-rail-messages').click();
       await expect(win.getByTestId('on-screen-list')).toBeVisible();
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('Today’s Import… has its words as far in as its neighbours have theirs, in a small window too', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpPlaceholderShow(win);
+    await openToday(win);
+    await expect(win.locator('.today-quick > li')).toHaveCount(4);
+    for (const width of [1024, 1440]) {
+      await sizeOperatorWindow(app, win, { width, height: 831 });
+      const starts = await win.locator('.today-quick > li > button').evaluateAll((all) =>
+        all.map((tile) => {
+          const walk = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT);
+          const words = document.createRange();
+          while (walk.nextNode())
+            if (walk.currentNode.textContent?.trim() && walk.currentNode.parentElement?.checkVisibility())
+              break;
+          words.selectNodeContents(walk.currentNode);
+          return Math.round(words.getBoundingClientRect().left - tile.getBoundingClientRect().left);
+        }),
+      );
+      expect(starts.length).toBe(4);
+      expect(new Set(starts).size, `the words of ${String(starts)} at ${String(width)}`).toBe(1);
     }
   } finally {
     await app.close();

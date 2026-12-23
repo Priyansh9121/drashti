@@ -56,8 +56,9 @@ export interface InTool31 {
  * How high Pro Mode's place may be, whether the front message stands at its end (which is what is in sight), under the
  * status cards, and whether the messages may lie folded (alpha.31: three status cards filled the place, and a message
  * stood over its top edge, out of sight and of reach).
- * 1. All that is wanted is whole, wherever it goes under the open tool's header.
- * 2. Where it does not, the message comes first, then as many status cards as are whole: none is cut through.
+ * 1. All that is wanted is whole, wherever it leaves the open tool NOTICES_MIN_PX under its header: Show, Start and Stop.
+ * 2. Where it does not, the message comes first, then as many whole status cards as leave the tool that; the others are
+ *    scrolled to. The message itself is whole wherever it goes under the header, and a longer one with one card over it.
  * 3. But one longer than the place's usual most, with no room for a whole status card over it, stays over them as before,
  *    so that it takes no warning's OK out of sight (scheduled-backups :210); not in the shortest window, where nothing of
  *    it would be seen.
@@ -72,7 +73,8 @@ export function inTool31({ slot, under, front, count, cards }: InTool31): {
   const alone = under + front;
   const said = front === 0 ? under : alone + (count || CARD_GAP_PX);
   const wanted = said + cards.reduce((sum, card) => sum + CARD_GAP_PX + card, 0);
-  if (wanted <= room) return { height: Math.floor(Math.max(usual, wanted)), frontFirst: false, folds: true };
+  const most = Math.max(usual, room - NOTICES_MIN_PX);
+  if (wanted <= most) return { height: Math.floor(Math.max(usual, wanted)), frontFirst: false, folds: true };
   const withOne = alone + CARD_GAP_PX + (cards[0] ?? 0);
   if (front > 0 && cards.length > 0 && alone > usual && withOne > room && room >= NOTICES_MIN_PX)
     return { height: room, frontFirst: false, folds: false };
@@ -85,7 +87,10 @@ export function inTool31({ slot, under, front, count, cards }: InTool31): {
       tops.push(top + card);
       top += card + CARD_GAP_PX;
     }
-  return { height: tops.filter((at) => at <= room).at(-1) ?? room, frontFirst: front > 0, folds };
+  // At least the message, and the last card (a warning's OK) with one too long for the usual most.
+  const least = [tops[alone > usual ? 1 : 0], tops[0]].find((at) => at !== undefined && at <= room) ?? room;
+  const height = Math.max(least, tops.filter((at) => at <= most).at(-1) ?? 0);
+  return { height, frontFirst: front > 0, folds };
 }
 
 /** The messages that have stood in front in the tool slot, each brought into sight as it came there. */

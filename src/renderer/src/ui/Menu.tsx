@@ -127,6 +127,7 @@ export function Menu({
   const [opener] = useState(() =>
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
   );
+  const [button] = useState(menuButtonNow);
   useLayoutEffect(
     () => () => {
       // Still in the menu as it goes (or lost): back to what opened it.
@@ -194,7 +195,7 @@ export function Menu({
   useEffect(() => {
     const outside = (e: MouseEvent) => {
       if (ref.current?.contains(e.target as Node)) return;
-      onlyCloses(e.target, window);
+      onlyCloses(e.target, window, button);
       close.current();
     };
     // Esc is the menu's alone: heard on the window before anything on the page (a dialog's own Esc,
@@ -223,7 +224,7 @@ export function Menu({
       window.removeEventListener('keydown', keys, true);
       window.removeEventListener('blur', blur);
     };
-  }, []);
+  }, [button]);
 
   const move = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Tab') {
@@ -339,16 +340,31 @@ export function Menu({
   );
 }
 
+/** The menu button whose click is being answered: a menu that opens now is its. Anything else done since, and it is not. */
+let menuButton: Element | null = null;
+export function noteMenuButton(event: Pick<Event, 'type' | 'target'>): void {
+  menuButton =
+    event.type === 'click' && event.target instanceof Element
+      ? event.target.closest("[aria-haspopup='menu']")
+      : null;
+}
+export const menuButtonNow = (): Element | null => menuButton;
+if (typeof window !== 'undefined')
+  for (const type of ['click', 'pointerdown', 'keydown', 'contextmenu'])
+    window.addEventListener(type, noteMenuButton, { capture: true, passive: true });
+
 /**
- * A press outside closes an open menu as it goes down. On the button that opened it (it says its menu is open), that is
- * all the press does: its click is taken, or it would open the menu again.
+ * A press outside closes an open menu as it goes down. On the button that opened it (`opener`, or one that says its menu
+ * is open), that is all the press does: its click is taken, or it would open the menu again.
  */
 export function onlyCloses(
   target: EventTarget | null,
   win: Pick<Window, 'addEventListener' | 'removeEventListener'>,
+  opener: Element | null = null,
 ): void {
+  const pressed = target instanceof Element ? target.closest("[aria-haspopup='menu']") : null;
   const button =
-    target instanceof Element ? target.closest("[aria-haspopup='menu'][aria-expanded='true']") : null;
+    pressed && (pressed === opener || pressed.matches("[aria-expanded='true']")) ? pressed : null;
   if (!button) return;
   const take = (click: MouseEvent) => {
     if (click.detail > 0 && button.contains(click.target as Node)) click.stopPropagation();

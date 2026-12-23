@@ -14,10 +14,9 @@ const at = (slot: number, front: number, count: number, cards: readonly number[]
   inTool31({ slot, under: UNDER, front, count, cards });
 
 describe('the height and order of the notices in the tool slot', () => {
-  it('is all that stands there, whole, wherever it goes under the open tool', () => {
-    // With a tool open the walk's slot was 231 px: the place was 92 px, and the message out of sight.
-    expect(at(231, LINE, COUNT)).toEqual({ height: 162, frontFirst: false, folds: true });
-    expect(at(231, LINE, 0)).toEqual({ height: 138, frontFirst: false, folds: true });
+  it('is all that stands there, whole, wherever that leaves the open tool 72 px under its header', () => {
+    expect(at(266, LINE, COUNT)).toEqual({ height: 162, frontFirst: false, folds: true });
+    expect(at(242, LINE, 0)).toEqual({ height: 138, frontFirst: false, folds: true });
     // With none it was 295 px: messages never lay on each other over two status cards.
     expect(at(295, LINE, COUNT, [30, 30])).toEqual({ height: 134, frontFirst: false, folds: true });
     // The status cards alone, none cut through.
@@ -30,8 +29,13 @@ describe('the height and order of the notices in the tool slot', () => {
   });
 
   it('has the front message first where not all goes in, with how many wait, and only whole cards over it', () => {
-    // 152 px of room: the message, "2 more" and two of the three cards.
-    expect(at(184, LINE, COUNT)).toEqual({ height: 124, frontFirst: true, folds: true });
+    // With a tool open the walk's slot was 231 px: the place was 92 px, and the message out of sight. All of it whole left
+    // the tool 37 px.
+    expect(at(231, LINE, COUNT)).toEqual({ height: 124, frontFirst: true, folds: true });
+    expect(at(231, LINE, 0)).toEqual({ height: 100, frontFirst: true, folds: true });
+    // 152 px of room: the message and "2 more"; alone, with one card.
+    expect(at(184, LINE, COUNT)).toEqual({ height: 66, frontFirst: true, folds: true });
+    expect(at(184, LINE, 0)).toEqual({ height: 72, frontFirst: true, folds: true });
     // 72 px: the message and "2 more" alone.
     expect(at(104, LINE, COUNT)).toEqual({ height: 66, frontFirst: true, folds: true });
   });
@@ -46,7 +50,9 @@ describe('the height and order of the notices in the tool slot', () => {
   });
 
   it('has a long message first too where a whole status card goes over it, and in the shortest window', () => {
-    expect(at(231, 126, 0)).toEqual({ height: 196, frontFirst: true, folds: true });
+    expect(at(231, 126, 0)).toEqual({ height: 168, frontFirst: true, folds: true });
+    // Though the message alone would leave the tool its 72 px: the card may be a warning, with its OK.
+    expect(at(240, 126, 0, [30, 30])).toEqual({ height: 168, frontFirst: true, folds: true });
     expect(at(76, 126, 0)).toMatchObject({ height: 44, frontFirst: true });
   });
 
@@ -64,7 +70,10 @@ describe('the height and order of the notices in the tool slot', () => {
           const room = Math.max(44, slot - 32);
           expect(height, where).toBeLessThanOrEqual(room);
           // A longer message than the usual most is the case before this one.
-          if (UNDER + front > Math.min(room, Math.max(72, slot * 0.4))) continue;
+          const usual = Math.min(room, Math.max(72, slot * 0.4));
+          if (UNDER + front > usual) continue;
+          // The tool keeps its 72 px, but for the usual most, as before, and for the message with how many wait.
+          expect(height, where).toBeLessThanOrEqual(Math.max(usual, room - 72, UNDER + front + count));
           // Each one's foot and top, from the place's end up.
           const drawn: [number, number][] = [];
           let foot = UNDER;
