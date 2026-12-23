@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { EASE } from '../../src/renderer/src/render/easing';
-import { dipsAndOvershoots, type FrameLight, swings } from '../../src/shared/flash';
+import { dipsAndOvershoots, type FrameLight, redSwings, redWatch, swings } from '../../src/shared/flash';
 import { MAX_TRANSITION_MS, TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
 import { allowTestTime, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import type { PageGlobals } from './helpers';
@@ -128,7 +128,7 @@ async function framesOf(
   id: string,
   from: number,
   to: number,
-  read: (out: Page) => Promise<FrameLight> = lightOf,
+  read: typeof lightOf = lightOf,
 ): Promise<{ lights: FrameLight[][]; ms: number }> {
   await holdClock(app, null);
   await goLive(win, id, from);
@@ -146,12 +146,13 @@ async function framesOf(
     true,
   );
   const lights: FrameLight[][] = outs.map(() => []);
+  const watches = outs.map(() => redWatch());
   for (let i = -2; i * STEP <= ms + 300; i++) {
     const t = Math.round(i * STEP);
     await holdClock(app, shownAt + t);
     for (const [n, out] of outs.entries()) {
       await drawnAt(out, Math.min(1, Math.max(0, t / ms)));
-      lights[n]?.push(await read(out));
+      lights[n]?.push(await read(out, watches[n]));
     }
   }
   await holdClock(app, null);
@@ -176,12 +177,11 @@ const fontsReady = (waits: Waits, page: Page, what: string, root = 'output-root'
 function measured(lights: FrameLight[]) {
   const whole = lights.map((l) => l.mean);
   const quads = [0, 1, 2, 3].map((k) => lights.map((l) => l.quad[k] ?? 0));
-  const red = lights.map((l) => l.red);
   return {
     whole: swings(whole, FPS).worst,
     quads: quads.map((q) => swings(q, FPS).worst),
-    // Saturated red: every swing counts, however bright its ends (WCAG 2.3.1's red flash).
-    red: swings(red, FPS, 0.1, 2).worst,
+    // Saturated red: every swing counts, however bright its ends (WCAG 2.3.1's red flash), the lab's way or W3C's own.
+    red: redSwings(lights, FPS),
     ...dipsAndOvershoots(whole),
     // The left quarters are the same on both slides of the dark-to-bright pair: they must hold steady.
     sameDips: [0, 2].some((k) => dipsAndOvershoots(quads[k] ?? []).dips),
