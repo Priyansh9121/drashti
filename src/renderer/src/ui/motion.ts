@@ -557,6 +557,7 @@ export const FRAME_DROPS: readonly string[] = [
   'data-skeleton-wipe31',
   'data-skeleton-face31',
   'data-work-light31',
+  'data-words',
   'data-still31',
   'data-opens-window',
   'data-fold-chevron',
