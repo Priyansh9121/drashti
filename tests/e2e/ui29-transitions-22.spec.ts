@@ -36,7 +36,8 @@ import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
  * held clock. Each must end on the incoming slide with its words and logo clear (BASICS point 12, as the review page's
  * end-state gate checks it: at the end and in the hold every incoming word is revealed, at least 95 % opaque, with
  * nothing that draws stacked above it; a GL tile's pixels settled by its end). Calm plays each as itself but one that
- * is held (alpha.31: a chosen change plays; one that flashes, or that LIVE cannot show, does not); Reduced and a computer without a graphics chip get the 500 ms Fade.
+ * is held (alpha.31: a chosen change plays; one that flashes, or that LIVE cannot show, does not); Reduced and a
+ * computer without a graphics chip get the 500 ms Fade.
  * Generated pictures and placeholder words only.
  */
 

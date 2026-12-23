@@ -1,4 +1,3 @@
-import { isBigMoment30 } from '../../../shared/big-moments30';
 import { describe, expect, it } from 'vitest';
 import {
   PHASE2_PACES,
