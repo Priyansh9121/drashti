@@ -6,18 +6,6 @@ copied 94138ad8932d x2 src/main/lower-thirds/perf-lower-thirds.ts:screens | src/
 copied fe3bad736c5d x2 src/renderer/src/ui/Panel.tsx:(anonymous) | src/renderer/src/ui/Panel.tsx:(anonymous)
 dead src/main/network/relay/operator-ipc.ts unavailablePhoneRelayOperations (const)
 dead src/renderer/src/operator/status-priority.ts useStatusPriority (function)
-dead src/renderer/src/web/remote/PhoneFiles.tsx AddToDrashti (function)
-dead src/renderer/src/web/remote/PhoneFiles.tsx SharedFromDrashti (function)
-dead src/renderer/src/web/remote/RemotePlaying.tsx RemotePlaying (function)
-dead src/renderer/src/web/remote/StageTimers.tsx StageTimerList (function)
-dead src/renderer/src/web/remote/desktop-store.ts changeInputs (function)
-dead src/renderer/src/web/remote/desktop-store.ts changeMidi (function)
-dead src/renderer/src/web/remote/desktop-store.ts closeSheet (function)
-dead src/renderer/src/web/remote/desktop-store.ts openSheet (function)
-dead src/renderer/src/web/remote/desktop-store.ts startDesktop (function)
-dead src/renderer/src/web/remote/mirror-store.ts startMirror (function)
-dead src/renderer/src/web/remote/phone-files-store.ts startPhoneFiles (function)
-dead src/renderer/src/web/remote/repeat.ts startGoingRound (const)
 dead src/shared/appearance/core-surface-basis.ts CORE_DERIVED_ROLE_FIXES_SOURCE (const)
 dead src/shared/appearance/core-surface-basis.ts CORE_DERIVED_ROLE_FIXES_VERSION (const)
 dead src/shared/lt-motion-29/card-lift.ts CARD_LIFT_OPS (const)
@@ -76,7 +64,6 @@ test-only src/renderer/src/web/remote/phone-files-store.ts
 test-only src/renderer/src/web/remote/repeat.ts
 test-only src/renderer/src/web/remote/shared-files.ts
 test-only src/renderer/src/web/remote/upload-client.ts
-test-only src/renderer/src/web/remote/upload-transport.ts
 test-only src/shared/appearance/core-consumer-bindings.ts
 test-only src/shared/appearance/core-surface-basis.ts
 test-only src/shared/appearance/mop-core-consumer-bindings.ts
@@ -99,11 +86,6 @@ test-only src/shared/relay/publisher-config.ts
 test-only src/shared/relay/publisher-policy.ts
 test-only src/shared/relay/session.ts
 unreachable src/renderer/src/operator/status-priority.ts
-unreachable src/renderer/src/web/remote/PhoneFiles.tsx
-unreachable src/renderer/src/web/remote/Playing.tsx
-unreachable src/renderer/src/web/remote/RemotePlaying.tsx
-unreachable src/renderer/src/web/remote/StageTimers.tsx
-unreachable src/renderer/src/web/remote/shared-pages.ts
 unreachable src/shared/lt-motion-29/frame-cost.run.ts
 unresolved scripts/check-invariants.mjs -> .
 unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./arrangement-registration

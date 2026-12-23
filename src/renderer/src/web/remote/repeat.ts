@@ -1,6 +1,5 @@
 import type { EngineState } from '../../../../shared/engine/state';
 import type { PlaylistNode } from '../../../../shared/playlists';
-import { api } from '../device';
 
 /*
  * Repeat Slides from the phone (Session 54, D5 review), as the operator window and Simple Mode start it
@@ -20,10 +19,3 @@ export function repeatItemUp(state: EngineState | null, playlistId: string | nul
   if (playlistId === null || state?.repeat?.playlistId !== playlistId) return null;
   return state.layers.slide?.slide.id.split('/')[0] ?? null;
 }
-
-/** Start it going round: from its first step, or from an item's. */
-export const startGoingRound = (playlistId: string, itemId?: string) =>
-  api<{ rev?: number }>(`/api/v1/repeat/${encodeURIComponent(playlistId)}/start`, {
-    method: 'POST',
-    body: itemId === undefined ? {} : { itemId },
-  });
