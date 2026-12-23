@@ -5651,7 +5651,11 @@ function start(): void {
     },
     onWrote: (wrote) => {
       perfWatch?.note('import wrote a presentation');
-      if (wrote.replaced) slides.invalidate(wrote.presentationId);
+      if (wrote.replaced) {
+        slides.invalidate(wrote.presentationId);
+        // Up next names its new slides at once: Next already puts them up, long before the whole import is over.
+        engine.refreshLive(wrote.presentationId);
+      }
       // It names the presentation it wrote (F1, alpha.27), unless it changed media others show (wroteNames).
       libraryChanged(false, wroteNames(wrote));
     },

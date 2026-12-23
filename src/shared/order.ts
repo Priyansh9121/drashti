@@ -62,28 +62,6 @@ export function orderSlides(
 }
 
 /**
- * Where the slide at `position` in the old order is in a new one: its
- * occurrence nearest to the old position, or, if the new order leaves it
- * out, the old position (kept within the new order's length).
- */
-export function remapPosition(
-  oldOrder: readonly { slide: { id: string } }[],
-  newOrder: readonly { slide: { id: string } }[],
-  position: number,
-): number {
-  const slideId = oldOrder[position]?.slide.id;
-  let best = -1;
-  if (slideId !== undefined) {
-    newOrder.forEach((entry, i) => {
-      if (entry.slide.id === slideId && (best < 0 || Math.abs(i - position) < Math.abs(best - position)))
-        best = i;
-    });
-  }
-  if (best >= 0) return best;
-  return Math.max(0, Math.min(position, newOrder.length - 1));
-}
-
-/**
  * The order to play for an arrangement id (null: every slide): the
  * arrangement, unless the presentation has no such arrangement or it leaves
  * no slides, then every slide in order. Says which one it is.

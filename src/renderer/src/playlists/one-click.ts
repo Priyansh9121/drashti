@@ -131,6 +131,7 @@ export function clickSlideRow(
     row.at.position,
     row.arrangementId,
     repeat ? null : { playlistId: openId, itemId: item.id },
+    row.at.slide.id,
   );
   // Chosen as the playlist's item, so Next and Back go on from it.
   if (!repeat) void showItem({ ...item, playlistId: openId });

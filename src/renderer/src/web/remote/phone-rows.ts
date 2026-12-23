@@ -60,6 +60,7 @@ export function rowTap(row: MiddleRow, playlistId: string, repeat: boolean): Row
             body: {
               presentationId: row.presentationId,
               slideIndex: row.at.position,
+              slideId: row.at.slide.id,
               arrangementId: row.arrangementId,
               playlist: { playlistId, itemId: row.item.id },
             },

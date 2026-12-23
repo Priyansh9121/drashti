@@ -2188,6 +2188,7 @@ export function summary(state: EngineState): Record<string, unknown> {
     live: {
       presentationId: state.live.presentationId,
       slideIndex: state.live.slideIndex,
+      ...(state.live.goneAt === undefined ? {} : { goneAt: state.live.goneAt }),
       slideCount: state.live.slideCount,
       playlist: state.live.playlist,
       onScreen: slide !== null,

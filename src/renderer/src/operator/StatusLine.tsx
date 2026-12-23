@@ -152,7 +152,11 @@ export function liveLine({
   if (timerAlone !== null) place = `Timer · ${timerAlone}`;
   else if (live?.presentationId && live.slideIndex !== null) {
     // A deck's slide's click (Session 54, C2).
-    place = `${presentation ?? 'presentation'} · slide ${String(live.slideIndex + 1)} of ${String(live.slideCount)}${slideShown ? clickWords(layers?.slide) : ''}`;
+    const at =
+      live.goneAt === undefined
+        ? `slide ${String(live.slideIndex + 1)} of ${String(live.slideCount)}`
+        : 'a slide taken out since';
+    place = `${presentation ?? 'presentation'} · ${at}${slideShown ? clickWords(layers?.slide) : ''}`;
     cleared = !slideShown;
   } else if (live?.playlist) {
     place = item?.label ?? 'playlist item';
