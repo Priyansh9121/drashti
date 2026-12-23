@@ -143,6 +143,8 @@ const zoomTo = (page: Page, factor: number) =>
 
 /** The keyboard's ring on one of each kind of control in sight. */
 let ringsRead = 0;
+/** Which controls were asked for their ring, and which of them it could not be read on: no fault says neither. */
+let ringsTold: string[] = [];
 async function rings(page: Page, root: string, known?: Set<string>): Promise<string[]> {
   const out: string[] = [];
   let [asked, read] = [0, 0];
@@ -157,7 +159,10 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
         kind.name.startsWith(`${t.testid} “`) ||
         (t.testid === '' && kind.name.includes(`“${t.name.slice(0, 24)}”`)),
     );
-    if (!thing) continue;
+    if (!thing) {
+      ringsTold.push(`not found  ${root}  ${kind.name}`);
+      continue;
+    }
     let seen = await ringSeen(page, thing);
     // In a contrast theme most things have a line round them already, and the ring is partly on it.
     const enough = (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) ? 0.6 : 0.9;
@@ -165,6 +170,9 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
       await letTimePass(page, 500, 'the ring is at rest');
       seen = await ringSeen(page, thing);
     }
+    ringsTold.push(
+      `${seen ? `${seen.share.toFixed(2)} at ${seen.best.toFixed(1)}` : 'NOT READ  '}  ${root}  ${kind.name}`,
+    );
     if (seen) read += 1;
     if (seen && seen.share < enough) {
       const picture = `ring-${String(Math.floor(Date.now()))}.png`;
@@ -237,6 +245,7 @@ for (const way of ways)
     let read = 0;
     let seen = 0;
     ringsRead = 0;
+    ringsTold = [];
     const main = await win.context().newCDPSession(win);
     for (const place of placesOf(app, win)) {
       if (only && !only.includes(place.name)) continue;
@@ -295,6 +304,7 @@ for (const way of ways)
       await see(way, win, main, false);
     }
     writeFileSync(join(OUT, `${way.name}.txt`.replace(/ /gu, '-')), `${faults.join('\n')}\n`);
+    writeFileSync(join(OUT, `${way.name}-rings.txt`.replace(/ /gu, '-')), `${ringsTold.join('\n')}\n`);
     console.log(
       `${way.name}: ${String(seen)} places, ${String(read)} lines of words, ${String(ringsRead)} rings, ${String(faults.length)} faults`,
     );
