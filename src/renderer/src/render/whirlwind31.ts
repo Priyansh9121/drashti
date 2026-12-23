@@ -18,8 +18,11 @@ export const WHIRLWIND_PIECES31 = 240;
 export const WHIRLWIND_SPARKS31 = 1200;
 /** Drawn at most this large (1080p) and shown at the screen's size; the slide itself is sharp again before it ends. */
 export const WHIRLWIND_PIXELS31 = 1920 * 1080;
-/** How much of the change it may wait for its pictures, the old slide whole meanwhile, and still play all of itself. */
-export const WHIRLWIND_WAITS31 = 0.35;
+/**
+ * The first part of the change, the old slide still whole: its pictures are taken and its pieces cut meanwhile, and its
+ * crack is not missed. Always, and by the clock: a key and its fill, or two halls, never play it out of step.
+ */
+export const WHIRLWIND_WAITS31 = 0.1;
 /** Floats of each piece's pose: offset + away, turn (a quaternion), next/heat/landed/blur, home centre. */
 export const WHIRLWIND_POSE31 = 16;
 /** Floats of each spark: where it was, how wide, where it is, how bright. */
@@ -506,15 +509,15 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
         canvas.width = width;
         canvas.height = height;
       }
-      const p = clamp(frame.progress),
+      const p = clamp((frame.progress - WHIRLWIND_WAITS31) / (1 - WHIRLWIND_WAITS31)),
         sharp = whirlwindSharp31(p);
+      const scale = Math.min(1, Math.sqrt(WHIRLWIND_PIXELS31 / (width * height)));
+      const w = Math.max(1, Math.round(width * scale)),
+        h = Math.max(1, Math.round(height * scale));
       context.globalCompositeOperation = 'source-over';
       context.globalAlpha = 1;
       context.clearRect(0, 0, width, height);
-      if (sharp < 1) {
-        const scale = Math.min(1, Math.sqrt(WHIRLWIND_PIXELS31 / (width * height)));
-        const w = Math.max(1, Math.round(width * scale)),
-          h = Math.max(1, Math.round(height * scale));
+      if (p < 1) {
         if (scene.width !== w || scene.height !== h || !pieces) {
           scene.width = w;
           scene.height = h;
@@ -530,6 +533,8 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
           softW = Math.max(1, Math.round((softH * w) / h));
         if (shown[2] !== outgoingBackground) upload(2, outgoingBackground, softW, softH);
         if (shown[3] !== incomingBackground) upload(3, incomingBackground, softW, softH);
+      }
+      if (sharp < 1 && pieces) {
         for (let i = 0; i < WHIRLWIND_PIECES31; i++)
           whirlwindPose31(pieces, i, p, poses, i * WHIRLWIND_POSE31);
         whirlwindSparks31(chance, p, sparks, whirlwindReach31(pieces.aspect));

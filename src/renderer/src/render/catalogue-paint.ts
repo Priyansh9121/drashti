@@ -246,7 +246,7 @@ export function paintCatalogueLayers(
     }
     if (result !== 'painted' && result !== 'settled') {
       // Until Whirlwind's pictures are ready the old slide stands whole, or the next would ghost in and go back.
-      const waits = kind === 'whirlwind' && result === 'pending' ? WHIRLWIND_WAITS31 : 0;
+      const waits = kind === 'whirlwind' && result === 'pending' ? 2 * WHIRLWIND_WAITS31 : 0;
       const at = Math.max(0, (progress - waits) / (1 - waits));
       const fallback = catalogueFrame('dissolve', at, size);
       if (isBigMoment30(kind)) {
