@@ -1,4 +1,4 @@
-import { CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
+import { CONSOLE_LINEAR30, CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
 import { showpiece31 } from './showpiece31';
 import './window-change31.css';
 
@@ -127,8 +127,8 @@ export const turnWindow31 = (to: 'pro' | 'simple', change: () => Promise<boolean
       const timing = { duration: TURN_MS31, easing: TURN, fill: 'both' } as const;
       return [
         cube.animate({ transform: [cube31(-10 * way), cube31(-90 * way)] }, timing),
-        goes.animate({ opacity: [1, 1, 0] }, { ...timing, easing: 'linear' }),
-        comes.animate({ opacity: [1, 0.85, 0] }, { ...timing, easing: 'linear' }),
+        goes.animate({ opacity: [1, 1, 0] }, { ...timing, easing: CONSOLE_LINEAR30 }),
+        comes.animate({ opacity: [1, 0.85, 0] }, { ...timing, easing: CONSOLE_LINEAR30 }),
       ];
     });
   });

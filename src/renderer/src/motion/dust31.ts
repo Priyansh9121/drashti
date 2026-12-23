@@ -15,6 +15,8 @@ import { showpiece31 } from './showpiece31';
 
 export const DUST_MS31 = 980;
 export const GATHER_MS31 = 760;
+/** The rows below glide up into the place of the one that went. */
+const GLIDE_MS31 = 360;
 /** How long the glow takes to run along the row, as a share of the whole, and how long one grain lives. */
 const FRONT = 0.5;
 const LIFE = 0.46;
@@ -412,7 +414,7 @@ function goAsDust(ids: readonly string[]): void {
     for (const { id, el, by } of moved) {
       const glide = trackConsoleAnimation30(
         el.animate([{ translate: `0px ${String(by)}px` }, { translate: 'none' }], {
-          duration: 360,
+          duration: GLIDE_MS31,
           delay,
           easing: CONSOLE_GLIDE30,
           fill: 'backwards',

@@ -129,7 +129,7 @@ function popFigures(
             { transform: 'none', opacity: 1, filter: 'blur(0px)' },
             { transform: `translateY(${to > from ? -45 : 45}%) scale(.8)`, opacity: 0, filter: 'blur(2px)' },
           ],
-          { duration: NUMBER_POP31.outMs, delay, easing: 'ease-out', fill: 'both' },
+          { duration: NUMBER_POP31.outMs, delay, easing: CONSOLE_OUT30, fill: 'both' },
         ),
       );
     }
