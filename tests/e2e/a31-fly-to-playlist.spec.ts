@@ -23,7 +23,13 @@ interface Flown {
 type Seen = typeof globalThis & {
   flown31: Flown[];
   bounced31: number;
-  button31: { state: string | null; morph: string | null; share: number | null }[];
+  button31: {
+    state: string | null;
+    morph: string | null;
+    share: number | null;
+    /** What a screen reader hears of it as it shows its tick. */
+    ticked: string | null;
+  }[];
   changed31: number;
 };
 
@@ -141,7 +147,8 @@ async function start() {
 /** What the Import button showed from its press to its tick, each time it changed. */
 async function importMany(app: ElectronApplication, win: Page, files: string[]) {
   await pickNext(app, files);
-  const button = (await openLibrary(win)).getByRole('button', { name: 'Import…', exact: true });
+  // One button with two names: with its tick it says "Import… — Done" (ui/Button.tsx).
+  const button = (await openLibrary(win)).getByRole('button', { name: /^Import…(?: — Done)?$/u });
   await button.evaluate((el) => {
     const seen = globalThis as unknown as Seen;
     seen.button31 = [];
@@ -152,6 +159,9 @@ async function importMany(app: ElectronApplication, win: Page, files: string[]) 
         state: el.getAttribute('data-console-work-state30'),
         morph: el.getAttribute('data-console-work-morph30'),
         share: share === undefined ? null : Number(share),
+        ticked: el.querySelector('[data-console-work-label30][data-done]')
+          ? el.getAttribute('aria-label')
+          : null,
       });
     };
     new MutationObserver(look).observe(el, { subtree: true, childList: true, attributes: true });
@@ -160,7 +170,10 @@ async function importMany(app: ElectronApplication, win: Page, files: string[]) 
   await win.getByRole('menuitem', { name: 'Files…' }).click();
   await expect(button).toHaveAttribute('data-console-work-state30', 'busy');
   await expect(button).toHaveAttribute('data-console-work-state30', 'done', { timeout: 60_000 });
-  await expect(button.locator('[data-console-work-label30]')).toHaveAttribute('data-done', '');
+  // Its tick is there for a moment only, so it is asked of what the page saw.
+  await expect
+    .poll(() => win.evaluate(() => (globalThis as unknown as Seen).button31.map((s) => s.ticked)))
+    .toContain('Import… — Done');
   const seen = await win.evaluate(() => (globalThis as unknown as Seen).button31);
   const shares = seen.flatMap((s) => (s.share === null ? [] : [s.share]));
   // Files done only ever grow, and were seen part-way, not only at nought and at the end.
