@@ -197,7 +197,7 @@ function make(args: string[]): void {
   if (r.status !== 0) throw new Error(r.stderr.toString());
 }
 
-/** A second of FFmpeg's test picture, 64 × 48, and a tone, as the files Priyansh has. */
+/** A second of FFmpeg's test picture, 64 × 48, and a tone, as the files the owner has. */
 const PICTURE = ['-f', 'lavfi', '-i', 'testsrc2=s=64x48:r=10'];
 const TONE = ['-f', 'lavfi', '-i', 'sine=r=48000:d=1'];
 

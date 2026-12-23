@@ -12,7 +12,7 @@ import { testFfmpeg } from './stream-helpers';
 import { makeTestImage } from './test-media';
 
 /*
- * A folder playlist a folder at a time (Session 44; Priyansh: "if i open the main folder, its content which is
+ * A folder playlist a folder at a time (Session 44; the owner: "if i open the main folder, its content which is
  * not a folder shows up in middle main, all sub folders in bottom left side. if i click sub folders, their
  * material pops up in middle screen, i can go back to the main folder via clicking the playlist itself"). The
  * playlists have the whole left column; the library opens over it as a sheet from the Library button. Next,
