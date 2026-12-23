@@ -352,7 +352,7 @@
     --color-fg: var(--console-tx);
     --color-muted: var(--console-quiet-s1);
     --color-heading: var(--console-tx);
-    --color-field: var(--console-mu);
+    --color-field: var(--zone-left-field);
     --color-line: var(--console-ln);
     /* The roles alpha.29's sets gave this column, which no approved colour does: a role nobody sets makes its line void
        (rows marked for a move had no ground, a length was as loud as its name, Sabha flow's box had a line as bright as
