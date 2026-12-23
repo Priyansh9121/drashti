@@ -29,7 +29,7 @@
         "nxt": "#e9b949",
         "hdc": "#efca87",
         "ned": "transparent",
-        "sl": "#ecd6a8",
+        "sl": "#dc8b53",
         "hd": "#e5aa3e",
         "hdt": "#121214",
         "hdd": "#121214",
@@ -62,10 +62,10 @@
         "h1": "#a24d1a",
         "h2": "#86400e",
         "h3": "#6e3209",
-        "tg": "#b7d3ff",
-        "tgi": "linear-gradient(180deg,#eef5ff 0%,#b7d3ff 22%,#8db6f4 50%,#b0cefc 78%,#6b98dc 100%)",
-        "tgt": "#0c1524",
-        "tgf": "#2b4f8a",
+        "tg": "#76a7ff",
+        "tgi": "linear-gradient(180deg,#e2edff 0%,#76a7ff 22%,#5c92f5 50%,#74a4fd 78%,#4a80e6 100%)",
+        "tgt": "#0a1322",
+        "tgf": "#1f4488",
         "ch": "#cfd8e1"
       },
       "c": [
@@ -80,9 +80,9 @@
         ["Next", "#f0c45c"],
         ["Buttons", "#1b3a80"],
         ["Pointed at", "#86400e"],
-        ["Toggles", "#b7d3ff"],
+        ["Toggles", "#76a7ff"],
         ["Chosen", "#cfd8e1"],
-        ["Levels", "#ecd6a8"],
+        ["Levels", "#dc8b53"],
         ["LIVE", "#ff453a"]
       ],
       "swc": [
@@ -92,9 +92,9 @@
         "#f0c45c",
         "#1b3a80",
         "#86400e",
-        "#b7d3ff",
+        "#76a7ff",
         "#cfd8e1",
-        "#ecd6a8",
+        "#dc8b53",
         "#ff453a"
       ]
     },
