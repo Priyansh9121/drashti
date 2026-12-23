@@ -126,7 +126,7 @@
         "nxt": "#ff9a33",
         "hdc": "#feb971",
         "ned": "transparent",
-        "sl": "#e9b949",
+        "sl": "#76a7ff",
         "hd": "#fd8e1a",
         "hdt": "#121214",
         "hdd": "#121214",
@@ -179,7 +179,7 @@
         ["Pointed at", "#1b3a80"],
         ["Toggles", "#f1dfba"],
         ["Chosen", "#cfd8e1"],
-        ["Levels", "#e9b949"],
+        ["Levels", "#76a7ff"],
         ["LIVE", "#ff453a"]
       ],
       "swc": [
@@ -191,7 +191,7 @@
         "#1b3a80",
         "#f1dfba",
         "#cfd8e1",
-        "#e9b949",
+        "#76a7ff",
         "#ff453a"
       ]
     },
