@@ -25,7 +25,7 @@ import {
 import { describeSome, pushRemoval } from './undo';
 import { dustAway31, gatherBack31 } from '../motion/dust31';
 import { burst31 } from '../motion/burst31';
-import { takeOff31 } from '../motion/fly31';
+import { flownSince31, takeOff31 } from '../motion/fly31';
 
 /*
  * Imports, their reports, and removing presentations with Undo, as the
@@ -187,8 +187,10 @@ export function importPaths(
       return result;
     }
     finishedRun(result.run);
+    const placing = performance.now();
     await placeFiles(result.run, files);
-    if (importSucceeded30(result)) burst31('confetti', 'main');
+    // One thing to look at: files that fly into their playlist have had their showpiece, and paper fell over them.
+    if (importSucceeded30(result) && !flownSince31(placing)) burst31('confetti', 'main');
     return result;
   };
   return importAgain(paths);
