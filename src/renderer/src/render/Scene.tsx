@@ -488,14 +488,14 @@ const SceneBody = memo(function SceneBody({
       was: background,
       wasNow: backgroundNow,
       keep,
-      slide: slideComing,
+      // Clear background pressed by itself while a slide waits behind another's words: it goes at once, as pressed.
+      slide: slideComing && (drawnSlide === null || slideKey !== covers.slide),
       n: back.n + 1,
       done: keep === null,
     });
   }
   const holding =
-    back.keep !== null &&
-    (slideComing && back.slide ? drawnSlide === null : !back.done && nothingUpNow === 'wallpaper');
+    back.keep !== null && ((slideComing && back.slide) || (!back.done && nothingUpNow === 'wallpaper'));
   // Over once it holds nothing: the background never comes back when a slide drawn since is taken off.
   if (back.keep !== null && !holding && back.wasNow === backgroundNow)
     setBack({ ...back, keep: null, done: true });

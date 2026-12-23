@@ -780,6 +780,33 @@ for (const strict of [false, true])
       await pass(100);
       expect(drawnPictures()).toEqual(expect.arrayContaining(['seen', 'last']));
     });
+    it('back to a slide with no background of its own: the background stays behind the words until that slide is drawn', async () => {
+      await draw(state({}, { background: media('own'), slide: slide('b', T) }), {}, strict);
+      await comes('own');
+      await draw(withSlide('a', T + 5, 'late'), {}, strict);
+      expect(drawnPictures()).toContain('own');
+      await pass(1000);
+      expect(drawnPictures()).toContain('own');
+      await comes('late');
+      await pass(50);
+      expect(drawnPictures()).toEqual(['late']);
+      // A picture that never comes keeps it no longer than the slide waits.
+      await draw(state({}, { background: media('own', 9), slide: slide('b', Date.now()) }), {}, strict);
+      await comes('own');
+      await draw(withSlide('a', Date.now(), 'never'), {}, strict);
+      await pass(2900);
+      expect(drawnPictures()).toContain('own');
+      await pass(200);
+      expect(drawnPictures()).toEqual(['never']);
+      // Clear background pressed while a slide waits: at once.
+      await draw(state({}, { background: media('own', 20), slide: slide('b', Date.now()) }), {}, strict);
+      await comes('own');
+      const waits = slide('a', Date.now() + 1, 'waits');
+      await draw(state({}, { background: media('own', 20), slide: waits }), {}, strict);
+      expect(drawnPictures()).toContain('own');
+      await draw(state({}, { slide: waits }), {}, strict);
+      expect(drawnPictures()).not.toContain('own');
+    });
   });
 
 it('a photo zoomed live stays zoomed while it fades out, and goes back at once when the zoom is taken off it', async () => {
