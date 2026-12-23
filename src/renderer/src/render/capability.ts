@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import {
+  gpuKindOf,
   isGpuKind,
   isPerformanceMode,
   MAX_EFFECT_POWER_PREFERENCE,
@@ -11,6 +12,7 @@ import {
   type PerformanceMode,
   type WebGlReading,
 } from '../../../shared/capability-profile';
+import { readPersisted, writePersisted } from '../ui/persist';
 import { drawsWithoutChip, subscribeDrawsWithoutChip } from './chipless';
 
 /*
@@ -20,8 +22,8 @@ import { drawsWithoutChip, subscribeDrawsWithoutChip } from './chipless';
  * Main's word comes on <html> (data-perf-mode, put there by the preload from the window's arguments). Where Main said
  * nothing (a page Main did not make, a unit test) or pinned a profile, nothing is read from the computer and no WebGL
  * context is made: the page draws as that profile, 'capable' when unsaid, exactly as before. Only 'auto' reads: the
- * graphics chip Chromium said it has, WebGL's renderer (one one-pixel context, once a page, released at once, asked
- * with the Max effects' own power preference, so it is made on the GPU they draw on: on a Mac with an Intel and an AMD
+ * graphics chip Chromium said it has, WebGL's renderer (one one-pixel context, once a page, or once for all of
+ * Drashti's own windows: KEPT_WEBGL; released at once, asked with the Max effects' own power preference, so it is made on the GPU they draw on: on a Mac with an Intel and an AMD
  * GPU, the one Chromium draws them with, whichever drives the screens), Main's word on that GPU from Chromium's GPU
  * info (data-perf-gpu, where Main had it: it counts only where WebGL does not name its GPU), and the cores and memory
  * the page is told. The profile it draws as is on <html> too (data-perf, with data-perf-why), for the tests, and for
@@ -58,13 +60,42 @@ function readContext(canvas: ProbeCanvas, strict: boolean): WebGlReading | null 
 }
 
 /**
- * What WebGL says it draws with, read once a page: first a context that Chromium refuses where WebGL would be drawn in
- * software; only where it does, the plain one, to name it. Null where no context could be made at all.
+ * Where the first of Drashti's own windows to ask WebGL keeps its answer for the others (alpha.31): one opened in the
+ * middle of a sabha makes no context of its own on the graphics process it shares with the screens. The operator window
+ * empties it as it opens (operator/main.tsx), so no answer outlives its run.
+ */
+export const KEPT_WEBGL = 'webgl';
+
+interface KeptWebGl extends WebGlReading {
+  /** The Drashti that asked (its version stands in its user agent), and Chromium's word on its chip then. */
+  drashti: string;
+  chip: string;
+}
+
+/** Whether an answer kept there holds here: the same Drashti's, and of the chip and GPU this page is told of. */
+function holdsHere(value: unknown): value is KeptWebGl {
+  const kept = value as Partial<KeptWebGl> | null;
+  if (typeof kept?.renderer !== 'string' || typeof kept.vendor !== 'string') return false;
+  if (typeof kept.caveat !== 'boolean' || kept.drashti !== navigator.userAgent) return false;
+  if (kept.chip !== 'unknown' && kept.chip !== chipNow()) return false;
+  const kind = gpuKindOf(kept.renderer, kept.vendor);
+  const said = gpuSaid() ?? 'unknown';
+  return kind === said || kind === 'unknown' || said === 'unknown';
+}
+
+/**
+ * What WebGL says it draws with, read once a page (or taken, where another of Drashti's windows has asked): first a
+ * context that Chromium refuses where WebGL would be drawn in software; only where it does, the plain one, to name it.
+ * Null where no context could be made at all.
  */
 export function webglReading(): WebGlReading | null {
   if (probed !== undefined) return probed;
   probed = null;
   if (typeof document === 'undefined') return probed;
+  // A screen (never told data-chip) always asks itself: the store's first read can wait for the main process.
+  const shares = rootData()?.['chip'] !== undefined;
+  if (shares) probed = readPersisted<WebGlReading | null>(KEPT_WEBGL, null, holdsHere);
+  if (probed) return probed;
   try {
     const make = (): ProbeCanvas => {
       const canvas = document.createElement('canvas');
@@ -76,6 +107,8 @@ export function webglReading(): WebGlReading | null {
   } catch {
     probed = null;
   }
+  if (shares && probed)
+    writePersisted(KEPT_WEBGL, { ...probed, drashti: navigator.userAgent, chip: chipNow() });
   return probed;
 }
 

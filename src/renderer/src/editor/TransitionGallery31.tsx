@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react';
+import type { KeyboardEvent, PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
@@ -609,7 +609,7 @@ function Words({ lines }: { lines: readonly string[] }) {
 /** Where a change is told best with nothing moving, where that is not two fifths of the way. */
 const STILL: Partial<Record<TransitionKind, number>> = {
   'photo-tunnel': 0.3,
-  'letter-portal': 0.42,
+  'letter-portal': 0.34,
   'line-drawing': 0.3,
   whirlwind: 0.35,
   dissolve: 0.5,
@@ -880,9 +880,10 @@ export function TransitionGallery31({
     'data-testid': 'transition-tile',
     'data-kind': kind,
     'data-key31': '',
-    onFocus: (e: FocusEvent<HTMLElement>) => {
-      // The keyboard's, as it opens: not the focus a dialog opened with the mouse gives its first control.
-      if (e.currentTarget.matches(':focus-visible')) point(kind);
+    onFocus: () => {
+      // The keyboard's, as it opens: not the focus a gallery opened with the mouse gives the chosen one. The window's own
+      // word for the last hand (ui/use-console-motion30.ts): :focus-visible says yes there too after any typing.
+      if (document.body.hasAttribute('data-by-key')) point(kind);
     },
     onPointerMove: (e: PointerEvent) => {
       const at = `${String(e.clientX)} ${String(e.clientY)}`;
@@ -890,7 +891,8 @@ export function TransitionGallery31({
       mouse.current = at;
     },
     onPointerLeave: () => {
-      setPointed(null);
+      // Its own turn alone: the keyboard's tile scrolls others out from under a resting mouse.
+      setPointed((now) => (now === kind ? null : now));
     },
     onClick: () => {
       onChoose(kind);

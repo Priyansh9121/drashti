@@ -22,7 +22,7 @@ export function handed31(box: Element, press: Press31, now: number): boolean {
   if (!press.on || now - press.at > HANDED_MS) return false;
   if (press.on === box) return true;
   const search = box.closest("[role='search']");
-  return search !== null && search.contains(press.on);
+  return search?.contains(press.on) ?? false;
 }
 
 export function installSearchLight31(doc: Document): () => void {

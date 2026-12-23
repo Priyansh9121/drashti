@@ -271,10 +271,12 @@ export function portalPose30(
 }
 
 /** How much of the slide's own ground lies over its words: whole as it starts, pale by the time they are three times the size. */
-export function portalMelt30(scale: number): number {
+export function portalMelt30(scale: number, most: number): number {
   const t = Math.min(1, Math.max(0, Math.log(scale / 1.2) / Math.log(3 / 1.2)));
-  return 0.88 * t * t * (3 - 2 * t);
+  return most * t * t * (3 - 2 * t);
 }
+/** How pale they go, by the light of that ground (0 to 255): on a dark one a little less, or there is nothing left to see. */
+export const portalPale30 = (light: number) => 0.77 + 0.11 * Math.min(1, Math.max(0, (light - 40) / 60));
 
 /** Capture-time contour loops. Quadratic joins keep enlarged native glyph edges smooth. */
 export function portalContours30(shape: PortalShape30): Float32Array[] {
@@ -336,6 +338,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
   sampler.height = 540;
   let previous: CanvasImageSource | undefined,
     shape: PortalShape30 | null = null,
+    pale = 0,
     edge: Path2D | null = null,
     disposed = false;
   const pose = new Float32Array(7);
@@ -362,6 +365,13 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
       }
       if (!shape || previous !== frame.shape) {
         previous = frame.shape;
+        pen.clearRect(0, 0, 960, 540);
+        pen.drawImage(frame.outgoingBackground, 0, 0, 16, 9);
+        const ground = pen.getImageData(0, 0, 16, 9).data;
+        let light = 0;
+        for (let i = 0; i < ground.length; i += 4)
+          light += Math.max(ground[i] ?? 0, ground[i + 1] ?? 0, ground[i + 2] ?? 0) / 144;
+        pale = portalPale30(light);
         pen.clearRect(0, 0, 960, 540);
         if (frame.shape) pen.drawImage(frame.shape, 0, 0, 960, 540);
         const rough = portalShape30(pen.getImageData(0, 0, 960, 540));
@@ -426,7 +436,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
       oldPen.setTransform(scale, 0, 0, scale, pose[5] ?? 0, pose[6] ?? 0);
       oldPen.drawImage(frame.outgoing, 0, 0, width, height);
       // Black on white as tall as the hall, each letter going past was a flash of its own.
-      const melt = portalMelt30(scale);
+      const melt = portalMelt30(scale, pale);
       if (melt > 0) {
         oldPen.globalAlpha = melt;
         oldPen.drawImage(frame.outgoingBackground, 0, 0, width, height);

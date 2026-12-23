@@ -1,7 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONSOLE_MOTION30 } from './console-motion30';
-import { clearFrames31, nearest31, POUR31, pourFrames31, risingFrames31 } from './pour31';
+import {
+  clearFrames31,
+  faceOf31,
+  nearest31,
+  openCard31,
+  POUR31,
+  pourFrames31,
+  pourIn31,
+  risingFrames31,
+} from './pour31';
+import { rememberPress31 } from './press31';
+import { leave } from '../ui/motion';
 import { holedCut31, STAGE31 } from './stage31';
+
+vi.mock('./showpiece31', () => ({ showpiece31: () => true }));
+vi.mock('../ui/motion', async (own) => ({ ...(await own<object>()), leave: vi.fn() }));
 
 interface Place {
   left: number;
@@ -69,6 +83,237 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
     expect(POUR31.fold).toBeLessThan(POUR31.open);
     expect(risingFrames31(true)[0]?.['transform']).toBe('translateX(100%)');
     expect(CONSOLE_MOTION30.page).toBeLessThan(POUR31.page);
+  });
+});
+
+describe('what grows out of a button is made of the button’s stuff', () => {
+  const metal =
+    'linear-gradient(100deg, rgb(90, 60, 20) 0%, color(srgb 1 0.9 0.6 / 0.9) 50%, rgb(90, 60, 20) 100%)';
+  const light = 'radial-gradient(72% 41% at 50% 0%, rgba(255, 255, 255, 0.24), rgba(0, 0, 0, 0) 100%)';
+  const ground = 'rgb(200, 160, 60)';
+
+  it('each part of it as wide and from where it is on the button, and none of the lights that lie on a key', () => {
+    // A light is as large as what it lies on: over a page the gloss of a key was a white arc.
+    expect(
+      faceOf31({
+        face: `${light}, ${metal}`,
+        fit: '100% 100%, 250% 100%',
+        place: '0px 0px, 12px 0px',
+        ground,
+      }),
+    ).toBe(`${metal} 12px 0px / 250% 100% ${ground}`);
+    // One size said for all of them, as the browser reads it.
+    const enamel = 'linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6))';
+    expect(
+      faceOf31({
+        face: `${light}, ${light}, ${metal}, ${enamel}`,
+        fit: '100% 100%',
+        place: '0px 0px',
+        ground,
+      }),
+    ).toBe(`${metal} 0px 0px / 100% 100%, ${enamel} 0px 0px / 100% 100% ${ground}`);
+  });
+
+  it('its one colour where it has no more than lights on it, and nothing for a button of nothing', () => {
+    const plain = { fit: 'auto', place: '0% 0%' };
+    expect(faceOf31({ ...plain, face: 'none', ground })).toBe(ground);
+    expect(faceOf31({ ...plain, face: light, ground })).toBe(ground);
+    expect(faceOf31({ ...plain, face: 'none', ground: 'rgba(0, 0, 0, 0)' })).toBeNull();
+    expect(faceOf31({ ...plain, face: light, ground: 'transparent' })).toBeNull();
+  });
+});
+
+describe('a card on Today that opens into its playlist', () => {
+  afterEach(() => {
+    rememberPress31(null, 0);
+    vi.unstubAllGlobals();
+    vi.mocked(leave).mockReset();
+  });
+  /** Today's place, its part that says its width, a card in it and the button on that. */
+  const today = () => {
+    const at = (left: number, top: number, width: number, height: number) => ({
+      getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }),
+    });
+    const place = { is: 'place', ...at(280, 60, 860, 700) };
+    const part = { is: 'part' };
+    const card = {
+      is: 'card',
+      ...at(340, 260, 740, 170),
+      querySelector: () => null,
+      closest: (of: string) => (of === '[data-today-place]' ? place : of === '[data-today]' ? part : null),
+    };
+    const button = {
+      ...at(700, 380, 120, 32),
+      querySelector: () => null,
+      closest: (of: string) =>
+        of.startsWith('button') ? button : of.startsWith('.today-card') ? card : null,
+    };
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerHeight', 900);
+    vi.stubGlobal('getComputedStyle', (of: unknown) =>
+      of === part
+        ? { container: 'today / inline-size', width: '736px', padding: '32px' }
+        : { backgroundColor: 'rgb(20, 20, 24)', borderTopLeftRadius: '12px' },
+    );
+    return { card, button };
+  };
+
+  it('grows by itself, once: of the rest of Today no picture is left to lie over the playlist', async () => {
+    const { card, button } = today();
+    rememberPress31(button as unknown as Element, 0);
+    const opened = vi.fn(() => Promise.resolve());
+    await openCard31(opened);
+    expect(opened).toHaveBeenCalledOnce();
+    expect(vi.mocked(leave).mock.calls.map(([node]) => node)).toEqual([card]);
+  });
+
+  it('keeps the measures it has on Today, whose width they go by, though its copy stands outside it', async () => {
+    const { button } = today();
+    rememberPress31(button as unknown as Element, 0);
+    await openCard31(() => Promise.resolve());
+    const set: Record<string, string> = {};
+    const frame = { style: { setProperty: (name: string, to: string) => void (set[name] = to) } };
+    const closest = vi.fn(() => frame);
+    const plays: Keyframe[][] = [];
+    const copy = {
+      parentElement: { closest },
+      animate: (frames: Keyframe[]) => {
+        plays.push(frames);
+        return { addEventListener: () => undefined };
+      },
+    };
+    vi.mocked(leave).mock.calls[0]?.[4]?.(copy as unknown as HTMLElement, () => undefined);
+    // The frame that stands for Today round the copy (ui/motion.ts, frameLike): no class is left on it.
+    expect(closest).toHaveBeenCalledWith('[data-today]');
+    expect(frame.style).toMatchObject({
+      container: 'today / inline-size',
+      width: '736px',
+      padding: '32px',
+      boxSizing: 'border-box',
+      position: 'fixed',
+    });
+    // Drawn at all, or it would hold nothing: a copy's frame is `display: contents`.
+    expect(set).toEqual({ display: 'block' });
+    // From its own place, as large as it is and wholly there.
+    expect(plays.map(([first]) => first)).toEqual([
+      { transform: 'translate(0px, 0px) scale(1)' },
+      { opacity: 1 },
+    ]);
+  });
+});
+
+describe('a press while a dialog opens', () => {
+  type Heard = Map<string, (event: object) => void>;
+  /** As much of an element as the opening asks for. */
+  const part = (heard: Heard = new Map()) => ({
+    style: {},
+    dataset: {},
+    children: [],
+    ownerDocument: document,
+    matches: () => false,
+    closest: () => null,
+    querySelector: () => null,
+    setAttribute: () => undefined,
+    setPointerCapture: () => undefined,
+    getBoundingClientRect: () => ({ left: 400, top: 200, width: 560, height: 420 }),
+    addEventListener: (name: string, does: (event: object) => void) => void heard.set(name, does),
+    animate: () => ({ addEventListener: () => undefined, cancel: () => undefined }),
+    remove() {
+      over = over.filter((one) => one !== this);
+    },
+  });
+  let over: { style: { pointerEvents?: string } }[] = [];
+  const standing = {
+    contains: (one: unknown) => one === standing,
+    closest: () => null,
+    dispatchEvent: vi.fn(),
+  };
+  let stands: object = standing;
+  let heard: Heard = new Map();
+  beforeEach(() => {
+    heard = new Map();
+    stands = standing;
+    vi.stubGlobal('document', {
+      createElement: () => part(heard),
+      // The last one put there that takes a press, else what stands under them all.
+      elementFromPoint: () => over.findLast((one) => one.style.pointerEvents === 'auto') ?? stands,
+      querySelectorAll: () => over,
+      body: { append: (one: (typeof over)[number]) => over.push(one) },
+    });
+    for (const kind of ['HTMLSelectElement', 'HTMLInputElement', 'MouseEvent']) vi.stubGlobal(kind, vi.fn());
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('getComputedStyle', () => ({
+      backgroundColor: 'rgb(20, 20, 24)',
+      borderTopLeftRadius: '0',
+    }));
+    expect(pourIn31(part() as unknown as HTMLElement)).toBe(true);
+    expect(over).toHaveLength(1);
+  });
+  afterEach(() => {
+    over = [];
+    vi.unstubAllGlobals();
+  });
+
+  it('is caught until its click has come', () => {
+    heard.get('pointerdown')?.({ button: 0 });
+    expect(over).toHaveLength(1);
+    heard.get('click')?.({});
+    expect(over).toEqual([]);
+  });
+  it('finds what stands there under what a tool closed while it opened, and opened again, left over it too', () => {
+    expect(pourIn31(part() as unknown as HTMLElement)).toBe(true);
+    expect(over).toHaveLength(2);
+    heard.get('pointerdown')?.({ button: 0 });
+    heard.get('click')?.({});
+    expect(standing.dispatchEvent).toHaveBeenCalledOnce();
+  });
+  it('is caught where the panel is seen and no farther: a tool longer than its room covers nothing under that', () => {
+    const room = {
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 390, top: 180, right: 980, bottom: 380 }),
+    };
+    vi.stubGlobal('getComputedStyle', (of: unknown) => ({
+      backgroundColor: 'rgb(20, 20, 24)',
+      borderTopLeftRadius: '0',
+      overflowY: of === room ? 'auto' : 'visible',
+    }));
+    expect(pourIn31({ ...part(), parentElement: room } as unknown as HTMLElement)).toBe(true);
+    expect(over[1]?.style).toMatchObject({ left: '400px', top: '200px', width: '560px', height: '180px' });
+  });
+  it('on a level takes it along with the hand, and says so once more as it is let go', () => {
+    const said: string[] = [];
+    class Level {
+      type = 'range';
+      disabled = false;
+      min = '0';
+      max = '100';
+      at = '';
+      get value() {
+        return this.at;
+      }
+      set value(to: string) {
+        this.at = to;
+      }
+      focus = () => void said.push('focus');
+      dispatchEvent = (event: Event) => said.push(`${event.type} ${this.at}`);
+      getBoundingClientRect = () => ({ left: 500, width: 200 });
+    }
+    vi.stubGlobal('HTMLInputElement', Level);
+    stands = new Level();
+    heard.get('pointerdown')?.({ button: 0, pointerId: 1, clientX: 550 });
+    heard.get('pointermove')?.({ clientX: 650 });
+    heard.get('pointermove')?.({ clientX: 990 });
+    heard.get('lostpointercapture')?.({});
+    expect(said).toEqual(['input 25', 'input 75', 'input 100', 'focus', 'change 100']);
+  });
+  it.each([1, 2])('with button %i leaves nothing over the dialog, as no click comes of it', (button) => {
+    heard.get('pointerdown')?.({ button });
+    expect(over).toEqual([]);
+  });
+  it('that asks for a menu with Control, on a Mac, leaves nothing over it either', () => {
+    heard.get('pointerdown')?.({ button: 0 });
+    heard.get('contextmenu')?.({});
+    expect(over).toEqual([]);
   });
 });
 

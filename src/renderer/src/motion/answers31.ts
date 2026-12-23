@@ -169,8 +169,14 @@ export function swapWords31(label: HTMLElement, was: string): void {
  * of its own behind the words: the button is its new size already, and takes a press all over from the first frame.
  */
 function faceFollows31(control: HTMLElement, by: number): (() => void) | null {
-  // A button at work has a face of its own already (ui/console-button-motion30.css).
-  if (Math.abs(by) < 2 || control.querySelector(':scope > [data-console-work-face30]')) return null;
+  // A button at work has a face of its own already (ui/console-button-motion30.css), and so has one drawn aside by the
+  // pointer: its nothing would be kept here as the button's own, for good (motion/console-pointer-bindings30.ts).
+  if (
+    Math.abs(by) < 2 ||
+    control.matches('[data-console-magnetic-active30]') ||
+    control.querySelector(':scope > [data-console-work-face30]')
+  )
+    return null;
   const { style } = control;
   const kept = {
     background: style.background,
@@ -262,7 +268,11 @@ export function layer31(kind: string, over: Element): HTMLSpanElement {
   if (hidden !== undefined && hidden !== null) node.setAttribute('data-report-private', hidden);
   return node;
 }
-export function standOver31(node: HTMLElement, box: DOMRect, out = 0): void {
+export function standOver31(
+  node: HTMLElement,
+  box: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>,
+  out = 0,
+): void {
   Object.assign(node.style, {
     left: `${String(box.left - out)}px`,
     top: `${String(box.top - out)}px`,

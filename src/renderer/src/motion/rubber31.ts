@@ -44,6 +44,14 @@ export function atEnd31(
   return delta > 0 && at + view >= whole - 1 ? 1 : 0;
 }
 
+/**
+ * A whole notch of a mouse's wheel, by its older word for a turn (120 a notch, in whole ones on Windows). One notch alone
+ * is a pull of 100 px: a list at its end jumped its whole 24 px and sprang back at every one. Only a hand on a trackpad
+ * feels a give; its turns are of any size, and one that happens to be a notch's is one of many.
+ */
+export const notch31 = (turned: number | undefined): boolean =>
+  turned !== undefined && turned !== 0 && turned % 120 === 0;
+
 /** Holds `node` drawn `by` px off its place until it is let go. `cut`: it is a list, kept inside its own place. */
 export function pull31(node: HTMLElement, axis: Axis, by: number, cut = false): void {
   const before = holding.get(node);
@@ -101,7 +109,8 @@ export function installRubber31(doc: Document): () => void {
     if (list) letGo31(list.node);
     list = null;
   };
-  const wheel = (event: WheelEvent) => {
+  const wheel = (event: WheelEvent & { readonly wheelDelta?: number }) => {
+    if (notch31(event.wheelDelta)) return;
     win.clearTimeout(idle);
     idle = win.setTimeout(() => {
       back();

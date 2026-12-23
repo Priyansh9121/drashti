@@ -28,7 +28,7 @@ export function installFocus31(doc: Document): () => void {
     end();
     if (doc.querySelector("[aria-modal='true']")) return;
     const light = round.filter((node) => node !== null);
-    lift = stage31(over, dark, [over, ...light]);
+    lift = stage31(over, dark, light);
     if (!lift) return;
     of = over;
     unhear = onShowChanged(end);
@@ -37,7 +37,8 @@ export function installFocus31(doc: Document): () => void {
     for (const { addedNodes } of records)
       for (const node of addedNodes)
         if (node instanceof win.HTMLElement && node.matches(MENU)) {
-          // Opened by a key, nothing round it changes.
+          // Opened by a key, nothing round it changes. The menu itself stands above the dim on a ground of its own: a
+          // place kept clear for it would be seen round it as it grows and folds, and at its corners after.
           const press = lastPress31();
           if (press) begin(node, STAGE31.menu, [press.control]);
         }
@@ -48,7 +49,7 @@ export function installFocus31(doc: Document): () => void {
     // The card is in the hand once the browser has taken its picture.
     win.requestAnimationFrame(() => {
       const card = doc.querySelector(DRAGGED);
-      if (card) begin(card, STAGE31.drag, [card.closest(LISTS), ...doc.querySelectorAll(PLACES)]);
+      if (card) begin(card, STAGE31.drag, [card, card.closest(LISTS), ...doc.querySelectorAll(PLACES)]);
     });
   };
   win.addEventListener('dragstart', dragged, true);

@@ -64,7 +64,9 @@ interface Exit {
   children: number;
   box: number[];
   surfaceBox: number[] | null;
+  /** As it is drawn: its fill, its line's colour and how wide that is on each side, its corners and its fill's. */
   paint: string[];
+  /** The menu's own, as it was pressed away. */
   surfacePaint: string[] | null;
 }
 interface Seen {
@@ -245,12 +247,27 @@ async function watchMotion(
           (node) => node.getBoundingClientRect().width > 0,
         );
         if (!menu) return null;
-        const surface = menu.querySelector<HTMLElement>('[data-console-choice-surface30]');
-        const drawn = getComputedStyle(surface && surface.style.display !== 'none' ? surface : menu);
+        // Its own ground, line and corners: they are its own again once it has grown (`arm` waits for that).
+        const drawn = getComputedStyle(menu);
+        const [line, corner] = [parseFloat(drawn.borderTopWidth), parseFloat(drawn.borderTopLeftRadius)];
         return {
           box: boxOf(menu).map(Math.round),
-          paint: [drawn.backgroundColor, drawn.borderTopColor, drawn.borderTopWidth, drawn.borderRadius],
+          paint: [
+            drawn.backgroundColor,
+            drawn.borderTopColor,
+            [line, line, line, line].join(' '),
+            String(corner),
+            String(corner - line),
+          ],
         };
+      };
+      /** What a part is cut to: how far in from its top, right, bottom and left, and its corners; all in px. */
+      const cutOf = (style: CSSStyleDeclaration) => {
+        const [sides = '', round = ''] = style.clipPath.split('round');
+        const [top = NaN, right = top, bottom = top, left = right] = [
+          ...sides.matchAll(/-?[\d.]+(?=px)/gu),
+        ].map(Number);
+        return { sides: [top, right, bottom, left], round: parseFloat(round) };
       };
       let menu = menuAt();
       const press = () => {
@@ -266,7 +283,10 @@ async function watchMotion(
         for (const record of records)
           for (const node of record.addedNodes)
             if (node instanceof HTMLElement && node.dataset['consoleChoiceExit'] !== undefined) {
-              const drawn = getComputedStyle(node);
+              // Its line goes round whatever it is cut to, so it is no border: a ground in the line's colour, cut to the
+              // menu's corners, and on it the menu's own, cut inside the line (ui/answers31.css). Read in its first frame.
+              const [line, ground] = [getComputedStyle(node, '::before'), getComputedStyle(node, '::after')];
+              const [cut, inner] = [cutOf(getComputedStyle(node)), cutOf(ground)];
               const s = node.style;
               seen.exits.push({
                 hidden: node.getAttribute('aria-hidden'),
@@ -276,10 +296,11 @@ async function watchMotion(
                 box: [s.left, s.top, s.width, s.height].map((v) => Math.round(Number.parseFloat(v))),
                 surfaceBox: menu?.box ?? null,
                 paint: [
-                  drawn.backgroundColor,
-                  drawn.borderTopColor,
-                  drawn.borderTopWidth,
-                  drawn.borderRadius,
+                  ground.backgroundColor,
+                  line.backgroundColor,
+                  inner.sides.map((side, i) => side - (cut.sides[i] ?? NaN)).join(' '),
+                  String(cut.round),
+                  String(inner.round),
                 ],
                 surfacePaint: menu?.paint ?? null,
               });
@@ -389,10 +410,9 @@ async function onScreen(win: Page, live: boolean): Promise<void> {
     return (await engine.dispatch(live ? { type: 'showMessage', message } : { type: 'clearAll' })).ok;
   }, live);
   expect(done, live ? 'a message goes up' : 'the screens are cleared').toBe(true);
-  // The line's own sign, which asks what the movements ask; LIVE's heading does not light for a message.
-  const line = win.getByTestId('live-status');
-  if (live) await expect(line).toHaveAttribute('data-on-air', 'true');
-  else await expect(line).not.toHaveAttribute('data-on-air');
+  // LIVE's badge in the top bar, not the word over the picture: that one lights for a slide, a picture or a video alone.
+  const badge = win.getByTestId('live-status').locator('[data-live-badge-room] > [data-badge]');
+  await (live ? expect(badge).toHaveText('Live') : expect(badge).not.toHaveText('Live'));
 }
 
 /** What was seen, once every movement that ends has ended and two more frames are drawn. */
@@ -791,7 +811,9 @@ const CASES: KeepCase[] = [
       await row.click({ button: 'right' });
       const menu = win.getByRole('menu');
       await expect(menu).toBeVisible();
-      await expect.poll(() => menu.evaluate((node) => node.getAnimations().length)).toBe(0);
+      // Grown: its own ground stands again in its face's stead (motion/console-choice-motion30.ts, growMenu31).
+      await expect(menu.locator('[data-console-choice-surface30]')).toBeHidden();
+      await expect.poll(() => menu.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
       // The hand is over the menu, as the operator's is: a key pressed now is still a key.
       const at = await centre(menu);
       await win.mouse.move(at.x, at.y);
@@ -813,7 +835,7 @@ const CASES: KeepCase[] = [
       if (!exit) return;
       expect(exit).toMatchObject({ hidden: 'true', inert: true, words: '', children: 0 });
       expect(exit.box, 'it stands where the menu was').toEqual(exit.surfaceBox);
-      expect(exit.paint, 'in the menu’s own fill, edge and corners').toEqual(exit.surfacePaint);
+      expect(exit.paint, 'drawn in the menu’s own fill, edge and corners').toEqual(exit.surfacePaint);
     },
   },
 ];

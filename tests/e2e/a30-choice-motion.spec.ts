@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { chooseMenuItem, openLibrary, closeLibrary, type PageGlobals } from './helpers';
-import { launchMotionApp } from './ui29-operator-motion-native';
+import { launchMotionApp, OPERATOR_OWNER, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 /** Existing panel entrances are retained; compare targets only after their native arrival has finished. */
 async function settledSurface(surface: Locator) {
@@ -78,6 +78,14 @@ for (const id of ['s58', 's37'])
       const toggle = keys.getByTestId('keys-single'),
         knob = toggle.locator('[data-toggle-track]>span');
       await settledSurface(keys);
+      // The slide has just gone up: for 0.8 s after the show changes nothing starts to move (engine/show-quiet.ts), and a
+      // fast computer was here within it.
+      await expect
+        .poll(
+          async () => (await owner(win, OPERATOR_OWNER)).sinceShow ?? 0,
+          'the show has not changed for 0.8 s',
+        )
+        .toBeGreaterThan(800);
       await toggle.hover();
       const target = await toggle.boundingBox(),
         initial = await toggle.getAttribute('aria-checked');

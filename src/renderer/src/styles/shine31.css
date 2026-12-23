@@ -30,8 +30,10 @@
       background-position: left top;
     }
 
-    /* 2. The window's name in the same metal, where the bar is dark enough to show it. */
-    & [data-header] h1 {
+    /* 2. The window's name in the same metal, where the bar is dark enough to show it. The words that give under a press
+       (ui/smooth31.css) wear it themselves: on what is round them, they would leave their metal as they move. */
+    & [data-header] h1:not(:has([data-press31])),
+    & [data-header] h1 [data-press31] {
       background-image: linear-gradient(100deg, var(--console-wms));
       background-clip: text;
       -webkit-text-fill-color: transparent;

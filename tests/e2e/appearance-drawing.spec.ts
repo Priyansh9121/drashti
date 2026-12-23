@@ -239,7 +239,8 @@ async function newWaysToDraw(page: Page) {
     const name = (el: Element, pseudo: string | null) =>
       el.closest('.light31')
         ? `the moving light${document.documentElement.dataset['chip'] === 'yes' ? '' : ', without a chip'}: ${el.tagName.toLowerCase()}${pseudo ?? ''}`
-        : `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''} ${(el.getAttribute('class') ?? '').slice(0, 60)}`;
+        : // The window's name is its heading's letters, whichever part of it wears the metal (styles/shine31.css).
+          `${el.matches('h1 [data-press31]') ? 'h1' : (el.getAttribute('data-testid') ?? el.tagName.toLowerCase())}${pseudo ?? ''} ${(el.getAttribute('class') ?? '').slice(0, 60)}`;
     for (const el of document.querySelectorAll('body *')) {
       if (el.closest('[data-testid="scene"]')) continue;
       // The graphics chip's own warm-up (chipWarmUps below holds it to its own rules).

@@ -2,10 +2,18 @@ import { onShowChanged } from '../engine/show-changed';
 import { end31, layer31, MORPH31, play31, standOver31 } from './answers31';
 import type { Box31 } from './console-choice-motion30';
 import { CONSOLE_LINEAR30, CONSOLE_MOTION30 } from './console-motion30';
-import { lastPress31, lookOf31, openedBy31, pressStands31, whatOpened31, type Look31 } from './press31';
+import {
+  justPressed31,
+  lastPress31,
+  lookOf31,
+  openedBy31,
+  pressStands31,
+  whatOpened31,
+  type Look31,
+} from './press31';
 import { showpiece31 } from './showpiece31';
 import { holedCut31 } from './stage31';
-import { backgroundOf, clipInside } from '../ui/fold';
+import { backgroundOf, clipInside, seenOf } from '../ui/fold';
 import { leave } from '../ui/motion';
 
 /*
@@ -144,8 +152,24 @@ export function wipeIn31(page: HTMLElement, from: number): boolean {
   clearOver31(page, [{ clipPath: 'inset(0px 0px 0px 0px)' }, { clipPath: gone }], POUR31.open);
   return true;
 }
-const faceOf = ({ face, ground }: Look31): string | null =>
-  face === 'none' ? (NOTHING.test(ground) ? null : ground) : `${face} ${ground}`;
+/** The parts of a list, at its own commas. */
+const listed = (list: string): string[] =>
+  (list.match(/(?:[^,(]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))+/gu) ?? []).map((part) => part.trim());
+/**
+ * What a button is made of, as the ground of what grows out of it: its metal or enamel, as wide and from where it is drawn
+ * on the button. The lights on a key (its round gradients) stay with the key: they are as large as what they lie on, and
+ * on a page the key's gloss was a white arc across it. Null for a button of nothing.
+ */
+export function faceOf31({ face, fit, place, ground }: Pick<Look31, 'face' | 'fit' | 'place' | 'ground'>) {
+  const [fits, places] = [listed(fit), listed(place)];
+  const parts = listed(face).flatMap((part, i) =>
+    /^(?:none$|radial-gradient)/u.test(part)
+      ? []
+      : [`${part} ${places[i % places.length] ?? '0% 0%'} / ${fits[i % fits.length] ?? 'auto'}`],
+  );
+  if (parts.length === 0) return NOTHING.test(ground) ? null : ground;
+  return `${parts.join(', ')} ${ground}`;
+}
 
 /**
  * A press while something opens is a press in its place, wherever it is drawn just now: it is there at once, and the
@@ -156,19 +180,36 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   const cover = layer31('catch', node);
   cover.inert = false;
   cover.style.pointerEvents = 'auto';
-  standOver31(cover, node.getBoundingClientRect());
+  // No farther than the panel is seen: a tool longer than its room would lie over the levels and the bar under it.
+  standOver31(cover, seenOf(node));
   let held = false;
   let meant: Element | null = null;
   const under = (event: MouseEvent) => {
-    cover.style.pointerEvents = 'none';
+    // Under every cover: a tool closed again while it opened leaves its own there for a moment.
+    const covers = doc.querySelectorAll<HTMLElement>("[data-answer-layer31='catch']");
+    for (const each of covers) each.style.pointerEvents = 'none';
     const at = doc.elementFromPoint(event.clientX, event.clientY);
-    cover.style.pointerEvents = 'auto';
+    for (const each of covers) each.style.pointerEvents = 'auto';
     return at;
   };
   cover.addEventListener('pointerdown', (event) => {
-    held = true;
+    // No click comes of another button: the cover goes with the movement, and its menu is for what stands there.
+    held = event.button === 0;
     end();
     meant = under(event);
+    if (!held || !slides(meant)) return;
+    // A level goes with the hand from the press on, as it does when nothing lies over it.
+    cover.setPointerCapture(event.pointerId);
+    slideTo31(meant, event.clientX);
+  });
+  cover.addEventListener('pointermove', (event) => {
+    if (held && slides(meant)) slideTo31(meant, event.clientX);
+  });
+  cover.addEventListener('lostpointercapture', () => {
+    cover.remove();
+    if (!slides(meant)) return;
+    meant.focus({ preventScroll: true });
+    meant.dispatchEvent(new Event('change', { bubbles: true }));
   });
   // What has the keyboard keeps it until the press has found its own place.
   cover.addEventListener('mousedown', (event) => event.preventDefault());
@@ -180,15 +221,13 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     now
       .closest<HTMLElement>('input, textarea, select, button, a[href], [tabindex]')
       ?.focus({ preventScroll: true });
-    // Two that answer to the press itself, and not to its click.
+    // It answers to the press itself, and not to its click.
     if (now instanceof HTMLSelectElement && !now.disabled) now.showPicker();
-    else if (now instanceof HTMLInputElement && now.type === 'range' && !now.disabled)
-      slideTo31(now, clientX);
     now.dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX, clientY, detail }),
     );
   });
-  for (const gone of ['pointercancel', 'pointerleave'])
+  for (const gone of ['contextmenu', 'pointercancel', 'pointerleave'])
     cover.addEventListener(gone, () => held && cover.remove());
   doc.body.append(cover);
   return () => {
@@ -196,7 +235,9 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   };
 }
 
-/** A slider pressed at `x`: set there, and said as the browser says it. */
+const slides = (part: Element | null): part is HTMLInputElement =>
+  part instanceof HTMLInputElement && part.type === 'range' && !part.disabled;
+/** A slider with the hand at `x`: set there, and said as the browser says it. */
 function slideTo31(field: HTMLInputElement, x: number): void {
   const box = field.getBoundingClientRect();
   const [least, most] = [Number(field.min || 0), Number(field.max || 100)];
@@ -206,7 +247,7 @@ function slideTo31(field: HTMLInputElement, x: number): void {
     field,
     String(least + (most - least) * part),
   );
-  for (const said of ['input', 'change']) field.dispatchEvent(new Event(said, { bubbles: true }));
+  field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 export interface PourOptions31 {
@@ -245,7 +286,7 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
     node.style.backgroundColor = backgroundOf(node);
     node.style.boxShadow = 'var(--shadow-overlay)';
   }
-  const ground = press && faceOf(press.look);
+  const ground = press && faceOf31(press.look);
   const face = ground
     ? faceOver31(node, ground, [{ opacity: 1 }, { opacity: 0 }], {
         duration: ms * 0.4,
@@ -289,7 +330,9 @@ export function foldsBack31(
   panel: HTMLElement,
   into: 'its own button' | 'any' = 'any',
 ): Folding31 | null {
-  if (!showpiece31() || heldIn31(panel) || panel.querySelectorAll('*').length > POUR31.most) return null;
+  // Gone with a change of mode, or once a long task is done, it is no answer to a press: nothing folds away by itself.
+  if (!showpiece31() || !justPressed31()) return null;
+  if (heldIn31(panel) || panel.querySelectorAll('*').length > POUR31.most) return null;
   const to = panel.getBoundingClientRect();
   if (to.width === 0 || to.height === 0) return null;
   const press = whatOpened31(panel);
@@ -341,23 +384,41 @@ export function pourTool31(body: HTMLElement): void {
 }
 
 /**
- * A card on Today opens into its playlist: the card, words and picture, grows and goes as Today is cleared away from
- * the card's own place outwards. Both are pictures, laid over the playlist: that stands there from the first frame,
- * whole, and takes every press itself.
+ * A card's copy stands outside Today, and Today's width is what a card's measures and its layouts in a narrow window go by
+ * (its container, operator/layout-today.css): without it the picture took its share of the whole window, and the words
+ * were a letter or two wide. The frame that stands for Today round the copy is made as wide, and draws nothing.
+ */
+export function asWide31(copy: HTMLElement, today: Element): void {
+  const frame = copy.parentElement?.closest<HTMLElement>('[data-today]');
+  if (!frame) return;
+  const { container, width, padding } = getComputedStyle(today);
+  Object.assign(frame.style, {
+    position: 'fixed',
+    left: '0',
+    top: '0',
+    height: '0',
+    boxSizing: 'border-box',
+  });
+  Object.assign(frame.style, { container, width, padding });
+  frame.style.setProperty('display', 'block', 'important');
+}
+
+/**
+ * A card on Today opens into its playlist: that stands there whole from the first frame, and the card, words and picture,
+ * grows from its own place to the middle of it and goes. It is a picture, and every press is the playlist's own. Today
+ * leaves none of its own: a copy of all of it came out as an empty slab over the playlist's name (23 Dec).
  */
 export function openCard31(open: () => Promise<void>): Promise<void> {
   const card = lastPress31()?.control.closest<HTMLElement>('.today-card, .today-tile');
-  const today = card?.closest<HTMLElement>('[data-today-place]');
-  if (!card || !today || !showpiece31()) return open();
+  const page = card?.closest<HTMLElement>('[data-today-place]');
+  const today = card?.closest<HTMLElement>('[data-today]');
+  if (!card || !page || !today || !showpiece31()) return open();
   const box = card.getBoundingClientRect();
-  const to = today.getBoundingClientRect();
+  const to = page.getBoundingClientRect();
   const clip = clipInside(to, { width: innerWidth, height: innerHeight });
   const plan = { duration: POUR31.page, fill: 'forwards' as const };
-  if (today.querySelectorAll('*').length <= POUR31.most)
-    leave(today, 'sheet', { clip, background: backgroundOf(today) }, undefined, (copy, gone) => {
-      play31(copy, clearFrames31(box, to), { ...plan, easing: MORPH31 }, gone);
-    });
   leave(card, 'sheet', { clip, background: lookOf31(card).ground }, undefined, (copy, gone) => {
+    asWide31(copy, today);
     const size = Math.min(to.width / box.width, to.height / box.height, 2.4);
     const x = to.left + to.width / 2 - box.left - box.width / 2;
     const y = to.top + to.height / 2 - box.top - box.height / 2;

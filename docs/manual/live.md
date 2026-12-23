@@ -18,13 +18,13 @@ A cued video’s card is one row at every width of LIVE: its name shortens first
 
 When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
 
-Since alpha.31, with no tool open, **On screen** under the buttons lists **Slide**, **Background**, **Picture in Picture**, **Lower thirds**, **Messages** and **Audio**, each **Showing** or **Off**. It only tells: the buttons along the bottom clear them.
+Since alpha.31, with no tool open, **On screen** under the buttons lists **Slide**, **Background**, **Picture in Picture**, **Lower thirds**, **Messages** and **Audio**, each **Showing**, with a red dot, or **Off**. While a timer for the audience is up, **Timer** is listed too. It only tells: the buttons along the bottom clear them.
 
 ![The operator window as it looked before alpha.29: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
 
 ## Next and Back
 
-**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. **Up next**, between LIVE and the buttons, shows a small picture of what Next will put up, and its name. **Oops**, after **Next**, puts back what was up before the last change. With **Help** on, or while **Alt** is held (**Option ⌥** on a Mac), each shows its key where its icon was: **←** on **Back**, **Space** on **Next** and **F9** on **Oops**. Nothing in the row moves as the keys come and go.
+**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. **Up next**, between LIVE and the buttons, shows a small picture of what Next will put up, its name, and which slide it is (**Up next · slide 3**). **Oops**, after **Next**, puts back what was up before the last change. With **Help** on, or while **Alt** is held (**Option ⌥** on a Mac), each shows its key where its icon was: **←** on **Back**, **Space** on **Next** and **F9** on **Oops**. Nothing in the row moves as the keys come and go.
 
 **When you would use it.** For every slide of the sabha.
 

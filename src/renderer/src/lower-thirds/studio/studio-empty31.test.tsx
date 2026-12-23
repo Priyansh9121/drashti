@@ -55,7 +55,7 @@ const draw = (state: Record<string, unknown> = {}): string => {
 /** The opening tag of what has this test id. */
 const tag = (html: string, testId: string): string =>
   new RegExp(`<[a-z]+[^>]*data-testid="${testId}"[^>]*>`, 'u').exec(html)?.[0] ?? '';
-const isOff = (button: string): boolean => / disabled=""/u.test(button);
+const isOff = (button: string): boolean => button.includes(' disabled=""');
 
 describe('the Lower Thirds studio with nothing made yet', () => {
   it('its list says so, in the app’s one empty state, with one lit key that makes the first', () => {

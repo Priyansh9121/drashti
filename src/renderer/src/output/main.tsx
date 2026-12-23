@@ -33,7 +33,7 @@ import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-
 import { cueSaidWhileWarming, keyedCovered } from '../render/warming-cue';
 import { reportVideoCue } from '../render/video-cue-report';
 import { setDrawsWithoutChip } from '../render/chipless';
-import { capabilityChipChanged, followCapability } from '../render/capability';
+import { capabilityChipChanged, effectsChip, followCapability } from '../render/capability';
 import { ClockStyleContext } from '../render/clock-style';
 import { LiveHere, StagePreviewPage } from '../render/live-here';
 import { useStopFade } from '../render/StopFade';
@@ -366,10 +366,13 @@ function Output() {
     return preloadTemplateDesignsOnceDrawn29();
   }, [ready]);
   // And what draws an effect on the graphics chip (three-effects.ts), which a warm-up of its own loads: with none
-  // (alpha.31), the first Max lower third or transition here never waits for it.
+  // (alpha.31), the first Max lower third or transition here never waits for it. A slow computer plays none of
+  // them, and keeps the memory.
   useEffect(() => {
     if (!ready || stage || chipless) return;
-    return onceDrawnAndIdle(() => void loadThreeBackends().catch(() => undefined));
+    return onceDrawnAndIdle(() => {
+      if (effectsChip()) void loadThreeBackends().catch(() => undefined);
+    });
   }, [ready, stage, chipless]);
   useEffect(() => {
     connectOutput();

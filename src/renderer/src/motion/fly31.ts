@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import type { NewItem } from '../../../shared/playlists';
-import { useEngine } from '../engine/engine-store';
 import { consolePress31 } from '../ui/use-console-motion30';
 import { CONSOLE_LINEAR30 } from './console-motion30';
 import { trackConsoleAnimation30 } from './console-transition30';
+import { followShow31 } from './show-asked31';
 import { showpiece31 } from './showpiece31';
 
 /*
@@ -187,7 +187,7 @@ function launch(from: Place31, going: readonly { what: NewItem; landing: Landing
   for (const { row } of made) row?.setAttribute('data-lands31', lands);
   useFlights31.setState({ flights: [...flights, ...made] });
   // The show moved on: the operator's eye belongs to it.
-  stopWatching ??= useEngine.subscribe(() => {
+  stopWatching ??= followShow31(() => {
     if (!showpiece31()) for (const { key } of useFlights31.getState().flights) landed31(key, false);
   });
   // Gone whatever happens to its animation.

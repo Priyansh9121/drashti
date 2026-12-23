@@ -14,9 +14,10 @@ const KNOB = said31(SHEET, 'var(--console-knob) !important');
 const GROOVE = said31(SHEET, 'linear-gradient(180deg, #050506, #1b1b1f)');
 const OTHER = said31(SHEET, 'color: #b9b9c2 !important');
 /** The track of a switch that is on (shine31.css): a colour's own paint for it, else its main button's. */
-const TRACK = said31('styles/shine31.css', 'background-color: var(--console-tg, var(--color-primary))')[
-  'background-color'
-] as string;
+const TRACK =
+  said31('styles/shine31.css', 'background-color: var(--console-tg, var(--color-primary))')[
+    'background-color'
+  ] ?? '';
 const groove = GROOVE['background']?.match(/#[0-9a-f]{6}/gu) ?? [];
 
 it('a switch’s bead is found on its track, on and off, in all 55 colours: its ring or the line about it is 3:1', () => {

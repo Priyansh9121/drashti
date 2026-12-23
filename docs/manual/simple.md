@@ -13,7 +13,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 1. Open the night's playlist on the left.
 2. Click its first row to put it up.
 3. Press **Next** or **Back** (or their keys) for each slide.
-4. Read what **Next** will put up, in words under it.
+4. Read what **Next** will put up under it: a small picture and its words.
 
 ![Simple Mode: the playlists on the left, the open playlist in the middle, and LIVE with Next and Back](../screenshots/simple-mode-1280x720.png)
 

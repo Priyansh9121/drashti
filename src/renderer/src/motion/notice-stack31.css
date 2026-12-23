@@ -18,6 +18,12 @@
   initial-value: 1;
 }
 
+/* The place they scroll in keeps the room of a scroll bar that takes room (Windows'), as LIVE and the tool beside it: it
+   came as the stack opened under the pointer, and took Dismiss 11px from under it. None where bars float (a Mac's). */
+[data-testid='notice-place'] {
+  scrollbar-gutter: stable;
+}
+
 [data-stack31] {
   --wide31: min(24rem, 100%);
   display: grid;
@@ -108,21 +114,22 @@
   pointer-events: auto;
 }
 
-/* "2 more": a tab on the edges it speaks of. It has no height in the grid. */
+/*
+ * "2 more": a tab on the edges it speaks of, over the front card's words, never on them. Its place is drawn up and has no
+ * height in the grid; the button itself keeps the position every button has. The scrolling place cuts what stands over its
+ * top edge: 28px of margin less 24px leaves the button's target the 4px it has over it, so it is 32px tall.
+ */
 [data-stack-pill31] {
   display: none;
   position: relative;
+  top: -24px;
+  padding-left: 12px;
   z-index: 10;
   align-self: start;
   width: var(--wide31);
   height: 0;
   [data-stack31] > & {
     display: block;
-  }
-  & > button {
-    position: absolute;
-    bottom: 2px;
-    left: 12px;
   }
   &[data-targets31] > button {
     --compact-y-cap30: 4px;
