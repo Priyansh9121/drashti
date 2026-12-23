@@ -124,15 +124,19 @@ function expected(kind: TransitionKind, p: number): { left: number[]; right: num
     case 'speed-line-wipe':
     case 'crash-zoom':
     case 'impact-cut':
-    case 'wipe':
-    case 'push':
-    case 'zoom-dissolve':
     case 'lines':
     case 'words':
     case 'dissolve':
     case 'zoom': {
       // Calm's eased dissolve (Session 27): smoothstep, in + out = 1.
       const e = EASE.smooth(p);
+      return { left: mix(OLD.left, NEW.left, e), right: mix(OLD.right, NEW.right, e) };
+    }
+    // Chosen, these three are drawn on a Calm screen as on a Bold one (alpha.31): the pictures dissolve on Bold's curve.
+    case 'wipe':
+    case 'push':
+    case 'zoom-dissolve': {
+      const e = EASE.inOut(p);
       return { left: mix(OLD.left, NEW.left, e), right: mix(OLD.right, NEW.right, e) };
     }
     case 'fade-black': {

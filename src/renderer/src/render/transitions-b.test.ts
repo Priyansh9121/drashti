@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TransitionKind } from '../../../shared/model';
 import { TRANSITION_KINDS } from '../../../shared/model';
 import type { Size } from '../../../shared/scaling';
-import { CATALOGUE_TRANSITIONS } from '../../../shared/transition-registry';
+import { CATALOGUE_TRANSITIONS, HELD_FADES31 } from '../../../shared/transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 import { transitionBFrame } from './transitions-b';
@@ -79,14 +79,14 @@ describe.each(OWNED)('%s catalogue frames', (kind, durationMs) => {
     }
   });
 
-  it('takes the group design choice and local reduced preference, independent of operator comfort', () => {
+  it('plays where it is chosen, and takes the local reduced preference, independent of operator comfort', () => {
     for (const interfaceMotion of ['lively', 'calm', 'off']) {
       const bold = { movement: 'bold' as const, interfaceMotion };
       const calm = { movement: 'calm' as const, interfaceMotion };
       const reduced = { ...bold, prefersReducedMotion: true };
       expect(resolveTransitionKind(kind, bold)).toBe(kind);
-      // Final APPROVED-29 manifest: kept Pro transitions use the existing Fade in Calm.
-      expect(resolveTransitionKind(kind, calm)).toBe('dissolve');
+      // alpha.31: chosen, it plays on a Calm screen too, but for the two that throw a white flash.
+      expect(resolveTransitionKind(kind, calm)).toBe(HELD_FADES31.includes(kind) ? 'dissolve' : kind);
       expect(resolveTransitionKind(kind, reduced)).toBe('dissolve');
     }
   });

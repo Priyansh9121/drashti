@@ -4,11 +4,7 @@ import {
   PHASE2_TRANSITIONS,
   phase2TransitionPace,
 } from '../../../shared/phase2-transition-registry';
-import {
-  BOLD_ONLY_KINDS,
-  CATALOGUE_TRANSITIONS,
-  TRANSITION_KINDS,
-} from '../../../shared/transition-registry';
+import { WORD_MOVES31, CATALOGUE_TRANSITIONS, TRANSITION_KINDS } from '../../../shared/transition-registry';
 import {
   drawnSlideTransition,
   failedKindsAt,
@@ -68,7 +64,7 @@ describe('Curved reveal', () => {
   });
 
   it('plays where it was chosen, on a Calm screen too; reduced motion and a weak computer keep Fade', () => {
-    expect(BOLD_ONLY_KINDS).not.toContain('curved-reveal');
+    expect(WORD_MOVES31).not.toContain('curved-reveal');
     for (const policy of [
       { movement: 'calm', prefersReducedMotion: true },
       { movement: 'bold', prefersReducedMotion: true },

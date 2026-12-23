@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { ComponentProps, SyntheticEvent } from 'react';
 import { BIG_MOMENTS_30, isBigMoment30 } from '../../../shared/big-moments30';
 import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/model';
-import { BOLD_ONLY_KINDS } from '../../../shared/transition-registry';
+import { HELD_FADES31, WORD_MOVES31 } from '../../../shared/transition-registry';
 import { useLaterPart } from '../lower-thirds/studio/later-part';
 import { Select } from './Field';
 
@@ -35,12 +35,13 @@ export function TransitionOptions30({ repeat = false }: { repeat?: boolean }) {
 export function transitionNote31(kind: string): string | null {
   if (isBigMoment30(kind))
     return `${kind === 'whirlwind' ? 'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo.' : 'Big moments are calm changes.'} Reduced motion and screens that cannot draw them smoothly use Fade.`;
-  if (kind === 'words')
-    return 'For titles and announcements: a kirtan’s slides play it as Line cascade on Bold screens; other screens fade.';
+  if (kind === 'words') return 'For titles and announcements: a kirtan’s slides play it as Line cascade.';
   if (kind === 'curved-reveal')
     return 'The next slide comes up from below behind a curve, its picture too. With reduced motion, or on a slow computer, it is a Fade.';
-  return (BOLD_ONLY_KINDS as readonly string[]).includes(kind)
-    ? 'It moves the words only on screens whose Look is Bold; other screens fade. Pictures always fade.'
+  if ((HELD_FADES31 as readonly string[]).includes(kind))
+    return 'The hall’s screens play this as a Fade: its flash of light would be too much when Next is pressed quickly.';
+  return (WORD_MOVES31 as readonly string[]).includes(kind)
+    ? 'It moves the words; pictures always fade. With reduced motion, or on a slow computer, it is a Fade.'
     : null;
 }
 

@@ -16,8 +16,8 @@ import { chipOf } from './webgl-reading';
  * The Max transitions drawn as real volumes on the GPU (Depth shutters, Nested frame passage) end with no white frame.
  * When one ended, its layer left the page and its GPU context was let go at once; the next frame on screen was white
  * over the whole slide, the words' places cut out, on the hall or the stream (sc-orn12's flash sweep: up to 0.94 of
- * full light, from slides of 0.05 to 0.45). Each runs three times from each pair of slides, Bold (Calm draws these
- * kinds as a focus pull), on both screens: no frame may be lighter than both slides by more than flash-pixels' 0.1.
+ * full light, from slides of 0.05 to 0.45). Each runs three times from each pair of slides, Bold (Calm draws a chosen
+ * one alike), on both screens: no frame may be lighter than both slides by more than flash-pixels' 0.1.
  * Each Take waits until both screens have drawn the slide before in their own frames: a renderer stalled for seconds
  * (GA29f's Windows runner, software GPU) drew nothing, then black and the slide from two Takes back, then the slide
  * after, and the red slide before never at all (O7, 17 Dec). The lead's ruling there: only with no graphics chip, a

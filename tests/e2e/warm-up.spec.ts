@@ -6,7 +6,7 @@ import { LOWER_THIRD_FONT_CHOICES } from '../../src/shared/lower-third-fonts';
 import { type Movement, MOVEMENTS } from '../../src/shared/looks';
 import { TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
 import { PHASE2_TRANSITIONS } from '../../src/shared/phase2-transition-registry';
-import { isAddedTransition } from '../../src/shared/transition-registry';
+import { HELD_FADES31, isAddedTransition, WORD_MOVES31 } from '../../src/shared/transition-registry';
 import {
   launchApp,
   operatorPage,
@@ -432,19 +432,16 @@ const BOLD_APART: Record<string, string> = {
 const FADE_500 = 'the 500 ms Fade';
 
 /**
- * How alpha.29's motion policy draws a kind on a screen that moves `movement` (render/catalogue-motion.ts, 1f8470563
- * "Add approved transition poses and final Calm policy"; reports/ui29/motion/APPROVED-29.json: "A Calm Look draws Pro
- * and Max transitions as Fade", "no GPU → fallback"). On Calm every added kind but the Standard tier's is the 500 ms
- * Fade (catalogue-motion.test.ts:30, :45); so is a WebGL or 3D one where its page draws without the GPU (`gpu`); a
- * refrain is held only where both kirtan slides share one, else it is a Focus pull (catalogue-motion.test.ts:58). Every
- * other kind is drawn as itself, for the length it is asked. The five calmSafe native moments also play on Calm,
- * and use Fade without a chip; a capable hall must paint each one before its first show.
+ * How the motion policy draws a kind on a screen that moves `movement` (render/catalogue-motion.ts;
+ * reports/ui29/motion/APPROVED-29.json: "no GPU → fallback"). On Calm a kind held for its flash is the 500 ms Fade
+ * (alpha.31, chosen-plays31.test.ts; the ones that play there as on Bold are warmed once, on Bold); so is a WebGL or 3D
+ * one where its page draws without the GPU (`gpu`); a refrain is held only where both kirtan slides share one, else it
+ * is a Focus pull (catalogue-motion.test.ts). Every other kind is drawn as itself, for the length it is asked. The five
+ * native moments use Fade without a chip; a capable hall must paint each one before its first show.
  */
 function drawnAs(kind: TransitionKind, movement: Movement, gpu: boolean): TransitionKind | typeof FADE_500 {
   const item = PHASE2_TRANSITIONS.find((i) => i.kind === kind);
-  const calmSafe = item && 'calmSafe' in item && item.calmSafe;
-  if (isAddedTransition(kind) && movement === 'calm' && item?.tier !== 'standard' && !calmSafe)
-    return FADE_500;
+  if (movement === 'calm' && HELD_FADES31.includes(kind)) return FADE_500;
   if (item && ('shader' in item || 'scene' in item || 'nativeEffect' in item) && !gpu) return FADE_500;
   return kind === 'refrain-hold' ? 'focus-pull' : kind;
 }
@@ -514,6 +511,11 @@ async function expectWarmUp(
   for (const movement of MOVEMENTS)
     for (const kind of TRANSITION_KINDS.filter((k) => k !== 'cut')) {
       const s = scenes.find((x) => x.key === `${kind}/${movement}`);
+      // Drawn on Calm as on Bold where it is chosen (alpha.31): warmed once, so the start takes no longer.
+      if (movement === 'calm' && WORD_MOVES31.includes(kind)) {
+        expect(s, `${what}: ${kind} on calm is drawn once, on bold`).toBeUndefined();
+        continue;
+      }
       const drawn = drawnAs(kind, movement, gpu);
       if (drawn === FADE_500) {
         // Looked at 4 s into the 10 s the warm-up asks (render/WarmUp.tsx: PART 0.4 of MAX_TRANSITION_MS), its 500 ms

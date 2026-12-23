@@ -67,7 +67,12 @@ describe('the gallery of slide changes (alpha.31)', () => {
       'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo. Reduced motion and screens that cannot draw them smoothly use Fade.';
     expect(transitionNote31('whirlwind')).toBe(whirlwind);
     expect(transitionNote31('gold-dust')).toMatch(/^Big moments are calm changes\./u);
-    expect(transitionNote31('wipe')).toMatch(/Look is Bold/u);
+    expect(transitionNote31('wipe')).toBe(
+      'It moves the words; pictures always fade. With reduced motion, or on a slow computer, it is a Fade.',
+    );
+    expect(transitionNote31('gl-page')).toBe(transitionNote31('wipe'));
+    for (const kind of ['crash-zoom', 'impact-cut', 'soft-flare'])
+      expect(transitionNote31(kind), kind).toMatch(/^The hall’s screens play this as a Fade/u);
     expect(transitionNote31('curved-reveal')).toBe(
       'The next slide comes up from below behind a curve, its picture too. With reduced motion, or on a slow computer, it is a Fade.',
     );

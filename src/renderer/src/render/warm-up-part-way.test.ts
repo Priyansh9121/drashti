@@ -8,7 +8,7 @@ import { isDeckNativeTransition } from '../../../shared/deck-transition';
 import { MOVEMENTS } from '../../../shared/looks';
 import { TRANSITION_KINDS } from '../../../shared/model';
 import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
-import { isAddedTransition } from '../../../shared/transition-registry';
+import { isAddedTransition, WORD_MOVES31 } from '../../../shared/transition-registry';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
 import { nextShowing } from './SlideLayerView';
 import { warmScenes } from './WarmUp';
@@ -29,6 +29,8 @@ describe('the warm-up, part-way where it looks', () => {
     let capped = 0;
     for (const movement of MOVEMENTS)
       for (const kind of TRANSITION_KINDS.filter((k) => k !== 'cut')) {
+        // Drawn on Calm as on Bold where it is chosen (alpha.31), and warmed once.
+        if (movement === 'calm' && WORD_MOVES31.includes(kind)) continue;
         const scene = scenes.find((s) => s.key === `${kind}/${movement}`);
         const layer = scene?.state(true, AT).layers.slide;
         const asked = layer?.transition;

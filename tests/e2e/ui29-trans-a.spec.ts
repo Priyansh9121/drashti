@@ -84,7 +84,7 @@ async function sample(
   kind: TransitionKind,
   ms: number,
   progress = 0.4,
-  /** How long the screen plays it, when that is not the length asked for (Calm's own Fade). */
+  /** How long the screen plays it, when that is not the length asked for (the Fade of Reduce motion). */
   playedMs = ms,
 ) {
   await setTransition(win, id, { kind, durationMs: ms });
@@ -223,10 +223,9 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
         }
         await setMovement(app, 'calm');
         await expect(audience.getByTestId('output-root')).toHaveAttribute('data-movement', 'calm');
-        // Under Calm an added transition plays as the existing 500 ms Fade (trans-b's Calm policy; owner ruling
-        // 15 Dec 2026), whatever length was asked for.
-        await sample(app, win, audience, id, 'push-in', 780, 0.4, 500);
-        await expect(audience.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'dissolve');
+        // Under Calm a chosen transition plays as itself, at the length asked (alpha.31; the 500 ms Fade until then).
+        await sample(app, win, audience, id, 'push-in', 780);
+        await expect(audience.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'push-in');
         await setMovement(app, 'bold');
         await expect(audience.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
         await sample(app, win, audience, id, 'word-rise', 900);

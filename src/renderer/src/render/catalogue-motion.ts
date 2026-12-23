@@ -7,7 +7,7 @@ import {
   PHASE2_TRANSITIONS,
   type Phase2TransitionKind,
 } from '../../../shared/phase2-transition-registry';
-import { isAddedTransition } from '../../../shared/transition-registry';
+import { isAddedTransition, WORD_MOVES31 } from '../../../shared/transition-registry';
 
 export interface CatalogueMotionPolicy {
   /** Existing per-group design choice, independent of the operator window's comfort preference. */
@@ -56,11 +56,25 @@ export const failedKindsAt = (
   key: string | null,
 ): readonly Phase2TransitionKind[] => (slide?.key === key ? [...kinds, slide.kind] : kinds);
 
+/**
+ * Whether a change plays on a Calm screen because a volunteer chose it, drawn as a Bold screen draws it (alpha.31). It
+ * keeps to Curved reveal's rules: a Fade with reduced motion, on a weak computer, and where slides are drawn as a lower
+ * third. A kirtan's words never come word by word: there Word by word is Line cascade.
+ */
+export function playsAsChosen31(requested: TransitionKind, policy: CatalogueMotionPolicy): boolean {
+  if (policy.movement !== 'calm' || policy.prefersReducedMotion || policy.weak || policy.fullSlide === false)
+    return false;
+  return WORD_MOVES31.includes(requested) || (requested === 'words' && policy.kirtan === true);
+}
+
 /** Adapt the shared pure policy to the additive catalogue, keeping legacy frame functions unchanged. */
 export function resolveTransitionKind(
   requested: TransitionKind,
-  policy: CatalogueMotionPolicy,
+  asked: CatalogueMotionPolicy,
 ): TransitionKind {
+  const policy: CatalogueMotionPolicy = playsAsChosen31(requested, asked)
+    ? { ...asked, movement: 'bold' }
+    : asked;
   if (isPhase2Transition(requested) && policy.failedKinds?.includes(requested)) return 'dissolve';
   if (isBigMoment30(requested)) {
     return policy.prefersReducedMotion || policy.gpuAvailable === false || policy.fullSlide === false
@@ -127,7 +141,33 @@ export function drawnSlideTransition(input: {
     fading && !native && requested !== 'cut' && cataloguePolicy
       ? resolveTransitionKind(requested, { ...policy, kirtan })
       : requested;
-  return { kind, ms: native ? requestedMs : resolveTransitionDuration(requested, kind, requestedMs) };
+  if (native) return { kind, ms: requestedMs };
+  const ms = resolveTransitionDuration(requested, kind, requestedMs);
+  // alpha.29's first seventeen had no bounds of their own, and on a Calm screen their length was never seen: one saved
+  // at five seconds was the 500 ms Fade. Where one plays it keeps to the later kinds' bounds, so no words come late.
+  const unbounded = isAddedTransition(requested) && !isPhase2Transition(requested) && kind !== 'dissolve';
+  return {
+    kind,
+    ms: unbounded && playsAsChosen31(requested, { ...policy, kirtan }) ? boundedMs(requested, ms) : ms,
+  };
+}
+
+/** Between 300 ms and the longest its kind runs (1.5 s; a Big moment 3 s). */
+const boundedMs = (kind: TransitionKind, ms: number): number =>
+  Math.min(phase2Maximum30(kind), Math.max(300, ms));
+
+/**
+ * The Movement a slide layer draws its change by: its screen's, but Bold's where the change plays because it was chosen
+ * (`drawn`, as drawnSlideTransition has it), so the hall draws exactly what a Bold screen always did. One that came down
+ * to the Fade is the Calm Fade, and a deck's own Push or Wipe is the deck's.
+ */
+export function drawnMovement31(
+  requested: TransitionKind,
+  drawn: TransitionKind,
+  native: boolean,
+  policy: CatalogueMotionPolicy,
+): Movement {
+  return !native && drawn !== 'dissolve' && playsAsChosen31(requested, policy) ? 'bold' : policy.movement;
 }
 
 /** The approved fallback is the existing500ms Fade. Legacy saved durations remain untouched. */
@@ -137,7 +177,5 @@ export function resolveTransitionDuration(
   durationMs: number,
 ): number {
   if (isAddedTransition(requested) && resolved === 'dissolve') return 500;
-  return isPhase2Transition(requested)
-    ? Math.min(phase2Maximum30(requested), Math.max(300, durationMs))
-    : durationMs;
+  return isPhase2Transition(requested) ? boundedMs(requested, durationMs) : durationMs;
 }

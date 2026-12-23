@@ -116,7 +116,15 @@ export const CATALOGUE_TRANSITIONS = [
   })),
 ];
 
-export const BOLD_ONLY_KINDS: readonly TransitionKind[] = [
+/**
+ * Changes that stay a Fade on the hall's screens though they can be chosen (alpha.31): each throws a light of its own
+ * over the picture, a photo too, at every press (a white pulse over the whole screen, or Soft flare's glow in the
+ * middle), so four quick presses of Next would flash four times in a second. WCAG 2.3.1 allows three. One taken out of
+ * this list plays wherever it is chosen (chosen-plays31.test.ts measures them).
+ */
+export const HELD_FADES31: readonly TransitionKind[] = ['crash-zoom', 'impact-cut', 'soft-flare'];
+
+const MOVES: readonly TransitionKind[] = [
   'wipe',
   'push',
   'zoom-dissolve',
@@ -125,6 +133,13 @@ export const BOLD_ONLY_KINDS: readonly TransitionKind[] = [
     (item) => item.kind,
   ),
 ];
+
+/**
+ * The changes that move a slide's words and shapes, never its picture. Until alpha.31 they played on Bold screens only,
+ * and every screen is Calm: now each plays where a volunteer chose it (render/catalogue-motion.ts playsAsChosen31). The
+ * Standard tier, the Big moments and Curved reveal have rules of their own, and none of these is ever a default.
+ */
+export const WORD_MOVES31: readonly TransitionKind[] = MOVES.filter((kind) => !HELD_FADES31.includes(kind));
 
 export const isAddedTransition = (kind: TransitionKind): kind is AddedTransitionKind =>
   (ADDED_TRANSITION_KINDS as readonly TransitionKind[]).includes(kind) || isPhase2Transition(kind);

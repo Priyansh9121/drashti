@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
 import { PHASE2_TRANSITIONS, phase2TransitionPace } from '../../../shared/phase2-transition-registry';
-import { ADDED_TRANSITION_KINDS } from '../../../shared/transition-registry';
+import { ADDED_TRANSITION_KINDS, HELD_FADES31 } from '../../../shared/transition-registry';
 
 const size = { width: 1920, height: 1080 };
 function element() {
@@ -30,14 +30,20 @@ describe('approved phase-2 routing through the existing shared painter', () => {
     expect(resolveTransitionDuration('impact-cut', 'impact-cut', 2400)).toBe(2400);
     expect(resolveTransitionDuration('dissolve', 'dissolve', 3000)).toBe(3000);
   });
-  it.each(ADDED_TRANSITION_KINDS)('applies the final approved Calm Fade to kept Pro effect %s', (kind) => {
-    expect(resolveTransitionKind(kind, { movement: 'calm', kirtan: true, sharedRefrain: true })).toBe(
-      'dissolve',
-    );
-    expect(resolveTransitionKind(kind, { movement: 'bold', kirtan: false, sharedRefrain: true })).not.toBe(
-      'dissolve',
-    );
-  });
+  it.each(ADDED_TRANSITION_KINDS)(
+    'plays kept Pro effect %s in Calm as in Bold, but for one that flashes',
+    (kind) => {
+      for (const kirtan of [true, false])
+        expect(resolveTransitionKind(kind, { movement: 'calm', kirtan, sharedRefrain: true })).toBe(
+          HELD_FADES31.includes(kind)
+            ? 'dissolve'
+            : resolveTransitionKind(kind, { movement: 'bold', kirtan, sharedRefrain: true }),
+        );
+      expect(resolveTransitionKind(kind, { movement: 'bold', kirtan: false, sharedRefrain: true })).not.toBe(
+        'dissolve',
+      );
+    },
+  );
   it('routes the approved reveal rather than silently drawing the legacy Fade', () => {
     expect(catalogueFrame('clock-wipe', 0.2, size).words.in.clip).toMatch(/^polygon\(/u);
   });
@@ -78,13 +84,13 @@ describe('approved phase-2 routing through the existing shared painter', () => {
     expect(layers.wordsIn.style.zIndex).toBe('2');
   });
 
-  it('keeps Standard effects in Calm, makes Pro/Max Fade, and keeps operator comfort out of the output policy', () => {
+  it('keeps every effect in Calm but one that flashes, and keeps operator comfort out of the output policy', () => {
     for (const item of PHASE2_TRANSITIONS) {
       for (const interfaceMotion of ['lively', 'calm', 'off']) {
         const extra = { interfaceMotion };
         expect(resolveTransitionKind(item.kind, { movement: 'bold', ...extra })).toBe(item.kind);
         expect(resolveTransitionKind(item.kind, { movement: 'calm', ...extra })).toBe(
-          item.tier === 'standard' || 'calmSafe' in item ? item.kind : 'dissolve',
+          HELD_FADES31.includes(item.kind) ? 'dissolve' : item.kind,
         );
       }
       expect(resolveTransitionKind(item.kind, { movement: 'bold', prefersReducedMotion: true })).toBe(

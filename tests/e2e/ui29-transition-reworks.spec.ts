@@ -226,13 +226,17 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id])
             'data-transition-rework',
             'soft-cut',
           );
-        // Calm Fade and output-local Reduced are independent of the operator comfort preference.
+        // Calm (where a chosen change plays, alpha.31) and output-local Reduced are independent of the operator comfort
+        // preference.
         await setMovement(app, 'calm');
         const calmAt = await begin(app, win, id, 'dip-white', 1000, pages);
         await holdClock(app, calmAt + 250);
         for (const page of pages) {
-          await expect(root(page)).toHaveAttribute('data-transition', 'dissolve');
-          await expect(page.locator('[data-transition-rework]')).toHaveCount(0);
+          await expect(root(page)).toHaveAttribute('data-transition', 'dip-white');
+          await expect(root(page).locator('[data-transition-rework]')).toHaveAttribute(
+            'data-transition-rework',
+            'dip-white',
+          );
         }
         await setMovement(app, 'bold');
         await audience.emulateMedia({ reducedMotion: 'reduce' });

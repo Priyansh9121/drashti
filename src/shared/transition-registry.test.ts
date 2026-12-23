@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BOLD_ONLY_KINDS, TRANSITION_KINDS, TRANSITION_NAMES } from './model';
+import { TRANSITION_KINDS, TRANSITION_NAMES } from './model';
 import { transitionSchema } from './model-schema';
 import { REPEAT_TRANSITIONS, repeatSettingsSchema } from './repeat';
 import { isPhase2Transition } from './phase2-transition-registry';
+import { HELD_FADES31, WORD_MOVES31 } from './transition-registry';
 
 const legacyNames = {
   cut: 'Cut',
@@ -37,7 +38,7 @@ const additions = {
   'impact-cut': 'Impact cut',
 } as const;
 
-const catalogueBold = [
+const catalogueMoves = [
   'focus-pull',
   'line-cascade',
   'word-rise',
@@ -53,8 +54,6 @@ const catalogueBold = [
   'orbit',
   'dolly-zoom',
   'speed-line-wipe',
-  'crash-zoom',
-  'impact-cut',
 ];
 
 describe('the slide transition registry', () => {
@@ -83,13 +82,14 @@ describe('the slide transition registry', () => {
     },
   );
 
-  it('keeps the three alpha28 Bold kinds and marks the approved kept17 as Pro effects for Calm Fade', () => {
-    expect(BOLD_ONLY_KINDS.filter((kind) => !isPhase2Transition(kind))).toEqual([
+  it('plays the three alpha28 kinds and the approved kept17 where they are chosen, but the two that flash white', () => {
+    expect(WORD_MOVES31.filter((kind) => !isPhase2Transition(kind))).toEqual([
       'wipe',
       'push',
       'zoom-dissolve',
-      ...catalogueBold,
+      ...catalogueMoves,
     ]);
+    expect(HELD_FADES31.filter((kind) => !isPhase2Transition(kind))).toEqual(['crash-zoom', 'impact-cut']);
   });
 
   it('keeps every picker kind parseable and refuses invalid kinds and lengths', () => {

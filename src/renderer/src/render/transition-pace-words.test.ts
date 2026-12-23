@@ -7,6 +7,7 @@ import {
   phase2TransitionPace,
   type Phase2TransitionKind,
 } from '../../../shared/phase2-transition-registry';
+import { HELD_FADES31 } from '../../../shared/transition-registry';
 import { isTransitionRework } from '../../../shared/transition-reworks-29';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
 import { curvedEdge31 } from './curved-reveal31';
@@ -17,7 +18,7 @@ import { phase2PlainWordClock, phase2UnitFrame, transitionPhase2Frame } from './
  * stays fitted to 600 ms). A pace changes how long the pictures and the decoration take, never when the words can be
  * read: by 600 ms at every pace and any length. By the lead's 16 Dec ruling that holds at Steady for the three text-led
  * kinds too, which settled at 660–720 ms. Wherever 60 % of the length is already by 600 ms a kind draws as before, and
- * Reduced motion and Calm still fade.
+ * Reduced motion still fades (Calm too, until alpha.31).
  */
 
 const size = { width: 1920, height: 1080 };
@@ -172,10 +173,10 @@ describe('Steady is the reviewed frame; Quick, Reduced motion and Calm draw as b
     },
   );
 
-  it.each(PHASE2_TRANSITIONS.map((item) => [item.kind, item.tier] as const))(
-    '%s (%s): Calm keeps a Standard kind at its pace and fades the rest in 500 ms',
-    (kind, tier) => {
-      const plays = tier === 'standard' || isBigMoment30(kind) || kind === 'curved-reveal';
+  it.each(PHASE2_TRANSITIONS.map((item) => item.kind))(
+    '%s: Calm keeps a chosen kind at its pace, but fades one that flashes in 500 ms (alpha.31)',
+    (kind) => {
+      const plays = !HELD_FADES31.includes(kind);
       for (const pace of PHASE2_PACES) {
         const durationMs = phase2TransitionPace(kind, pace);
         const resolved = resolveTransitionKind(kind, { movement: 'calm', gpuAvailable: true });
