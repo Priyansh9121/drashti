@@ -1,4 +1,5 @@
 import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
+import { ownPaints31 } from '../shared/appearance/own-paints31';
 import { contrastRatio } from '../shared/contrast';
 import { LOWER_THIRD_DESIGNS_30 } from '../shared/lower-third-clock-30';
 import { createHash } from 'node:crypto';
@@ -207,25 +208,23 @@ function drawn(service: ReturnType<typeof appearanceService>['service'], id: str
   // Keep the old inventory golden intact. The four approved contrast roles are
   // extensions, checked independently rather than silently updating the snapshot.
   const extension = ['live-words', 'onair-words', 'divider-active', 'rail-ring'];
-  const paints = APPROVED_COLOURS_30.find((entry) => entry.id === now.id)?.t;
+  const approved = APPROVED_COLOURS_30.find((entry) => entry.id === now.id)?.t;
+  // One's own has the same paints, worked out from its main colour, and is held to the same (alpha.31).
+  const paints = approved ?? ownPaints31(service.shown());
   for (const role of extension) expect(Object.hasOwn(now.vars, `--console-${role}`), role).toBe(true);
-  if (paints) {
-    for (const [role, ground] of [
-      ['live-words', paints.live],
-      ['onair-words', paints.ac],
-    ] as const)
-      expect(contrastRatio(now.vars[`--console-${role}`] ?? '', ground)).toBeGreaterThanOrEqual(4.5);
-    for (const ground of [paints.bg, paints.s1, paints.s2, paints.s3])
-      expect(contrastRatio(now.vars['--console-divider-active'] ?? '', ground)).toBeGreaterThanOrEqual(3);
-    for (const ground of [paints.s1, paints.s2, paints.s3])
-      expect(contrastRatio(now.vars['--console-rail-ring'] ?? '', ground)).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio(now.vars['--color-header-ring'] ?? '', paints.hd)).toBeGreaterThanOrEqual(3);
-  } else {
-    for (const role of extension) expect(now.vars[`--console-${role}`]).toBe('initial');
-  }
+  for (const [role, ground] of [
+    ['live-words', paints.live],
+    ['onair-words', paints.ac],
+  ] as const)
+    expect(contrastRatio(now.vars[`--console-${role}`] ?? '', ground)).toBeGreaterThanOrEqual(4.5);
+  for (const ground of [paints.bg, paints.s1, paints.s2, paints.s3])
+    expect(contrastRatio(now.vars['--console-divider-active'] ?? '', ground)).toBeGreaterThanOrEqual(3);
+  for (const ground of [paints.s1, paints.s2, paints.s3])
+    expect(contrastRatio(now.vars['--console-rail-ring'] ?? '', ground)).toBeGreaterThanOrEqual(3);
+  expect(contrastRatio(now.vars['--color-header-ring'] ?? '', paints.hd)).toBeGreaterThanOrEqual(3);
   const omitted = new Set(extension.map((role) => `--console-${role}`));
   const pinned = Object.fromEntries(Object.entries(now.vars).filter(([role]) => !omitted.has(role)));
-  if (paints) pinned['--color-header-ring'] = paints.fr;
+  if (approved) pinned['--color-header-ring'] = approved.fr;
   return `${now.base} look=${canon(now.look)} vars=${Object.keys(pinned).length}:${digest(pinned)}`;
 }
 

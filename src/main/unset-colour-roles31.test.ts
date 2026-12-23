@@ -21,8 +21,7 @@ import {
  * Every such use is found here. A sheet names the role itself for the approved colours (a rule of its own under CONSOLE),
  * or gives a fallback, or is listed below with what paints the place instead.
  */
-const CONSOLE =
-  /^(?:html|:root)\[data-arrangement='console'\](?:\[[^\]]+\])*:not\(\[data-appearance\^='own-'\]\)/u;
+const CONSOLE = /^(?:html|:root)\[data-arrangement='console'\](?:\[[^\]]+\])*\[data-appearance\]/u;
 /** Rules of an arrangement alpha.31 has no more. */
 const RETIRED = /data-arrangement='(?!console')/u;
 
@@ -111,8 +110,7 @@ describe('a colour role that no approved colour sets', () => {
     expect(at('.a { --b: var(--zone-left-text); } .c { color: var(--b); }')).toHaveLength(1);
     expect(at('.a { color: var(--zone-bar-muted, red); }')).toEqual([]);
     expect(at('.a { border-color: var(--zone-bar-line); }')).toEqual([]);
-    const own =
-      ":root[data-arrangement='console']:not([data-appearance^='own-']) .bar { --zone-bar-muted: red; }";
+    const own = ":root[data-arrangement='console'][data-appearance] .bar { --zone-bar-muted: red; }";
     expect(at(`${own} ${bar}`)).toEqual([]);
   });
 

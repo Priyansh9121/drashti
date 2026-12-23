@@ -733,7 +733,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           items={pdfEditorTabs(GROUPS, pdfPage)}
           value={shownGroup}
           size="sm"
-          className="max-xl:[&_svg]:hidden"
+          className="max-xl:[&_svg]:hidden xl:gap-1"
           {...(ribbonFolded ? { expanded: dropped } : {})}
           onChange={(next) => {
             const now = useEditor.getState();
@@ -1653,9 +1653,12 @@ function SlideList({
                         showSlide(s.id);
                       }}
                       className={cx(
-                        'w-full overflow-hidden rounded-md border-2 bg-black text-left',
+                        // The black stops at the edge: under it, a light colour's thin line was a black frame on every slide.
+                        'w-full overflow-hidden rounded-md border-2 bg-black bg-clip-padding text-left',
                         // Chosen in the look's second colour; the accent is the focus ring's alone (audit middle M7).
-                        here ? 'border-second' : 'border-line hover:border-field',
+                        here
+                          ? 'border-[var(--console-chosen-edge,var(--color-second))]'
+                          : 'border-line hover:border-field',
                         !s.enabled && 'opacity-50',
                         dragging === s.id && 'opacity-40',
                       )}

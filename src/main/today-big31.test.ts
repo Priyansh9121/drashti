@@ -34,7 +34,7 @@ describe('Today’s greeting in the colour’s own metal', () => {
     expect(approvedConsoleVars30()['--console-big']).toBe('initial');
   });
 
-  it('is metal, with a light in it that is seen, but where the metal is red (LIVE’s alone) or rose, or there is none', () => {
+  it('is metal, with a light in it that is seen, but where the metal is rose, or there is none', () => {
     const plain: string[] = [];
     for (const { id, t } of APPROVED_COLOURS_30) {
       const metal = metalWords31(t);
@@ -47,7 +47,8 @@ describe('Today’s greeting in the colour’s own metal', () => {
       // It ends as it begins, so that it can go on past its end with no edge.
       expect(stops(metal)[0], id).toBe(stops(metal).at(-1));
     }
-    expect(plain).toEqual(['s75', 's54', 's17', 's18', 's25', 's01', 's02']);
+    // Red is LIVE's alone: the red colours have a metal of their own since every colour got one (the owner, 23 Dec).
+    expect(plain).toEqual(['s54', 's01', 's02']);
   });
 
   it('has room round its letters for what stands over and under the line, and takes no more room for it', () => {

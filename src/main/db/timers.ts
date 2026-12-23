@@ -4,6 +4,8 @@ import {
   digitsOf,
   readTimerLook,
   START_COUNTDOWN_LOOK,
+  TIMER_DIGITS,
+  type TimerDigits,
   withDigits,
 } from '../../shared/timer-look';
 import type { TimerDefinition, TimerFields, TimerKind } from '../../shared/timers';
@@ -20,10 +22,11 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const LOOKS = 'timer-looks';
 
 /**
- * The timers drawn in dots (alpha.31), by id, in a setting of their own beside the looks: a Drashti before alpha.31
- * refuses a look with anything new in it and lets the whole of it go, so the look is kept as it reads it.
+ * How the timers that are not in letters are drawn (alpha.31: dots, or an animation), by id, in a setting of their own
+ * beside the looks: a Drashti before alpha.31 refuses a look with anything new in it and lets the whole of it go, so the
+ * look is kept as it reads it.
  */
-const DOTTED = 'timer-dots';
+const DIGITS = 'timer-digits';
 
 interface TimerRow {
   id: string;
@@ -64,10 +67,16 @@ export class TimerRepo {
     return out;
   }
 
-  /** The ids of the timers drawn in dots. */
-  private dotted(): string[] {
-    const kept = this.settings.get(DOTTED);
-    return Array.isArray(kept) ? kept.filter((id): id is string => typeof id === 'string') : [];
+  /** How each timer that is not in letters is drawn, by id. */
+  private digits(): Map<string, TimerDigits> {
+    const kept = this.settings.get(DIGITS);
+    if (typeof kept !== 'object' || kept === null || Array.isArray(kept)) return new Map();
+    return new Map(
+      Object.entries(kept).flatMap(([id, value]) => {
+        const digits = TIMER_DIGITS.find((d) => d === value);
+        return digits && digits !== 'letters' ? [[id, digits] as const] : [];
+      }),
+    );
   }
 
   /** One timer's look kept (or let go, with null). */
@@ -77,18 +86,20 @@ export class TimerRepo {
       LOOKS,
       Object.fromEntries(look ? [...looks, [id, withDigits(look, 'letters')]] : looks),
     );
-    const was = this.dotted();
-    const dots = look !== null && digitsOf(look) === 'dots';
-    if (dots !== was.includes(id))
-      this.settings.set(DOTTED, dots ? [...was, id] : was.filter((kept) => kept !== id));
+    const drawn = this.digits();
+    const digits = look ? digitsOf(look) : 'letters';
+    if (digits === (drawn.get(id) ?? 'letters')) return;
+    if (digits === 'letters') drawn.delete(id);
+    else drawn.set(id, digits);
+    this.settings.set(DIGITS, Object.fromEntries(drawn));
   }
 
   list(): TimerDefinition[] {
     const looks = this.kept();
-    const dotted = new Set(this.dotted());
+    const drawn = this.digits();
     const lookOf = (id: string): AudienceTimerLook | undefined => {
       const look = Object.hasOwn(looks, id) ? looks[id] : undefined;
-      return look && dotted.has(id) ? withDigits(look, 'dots') : look;
+      return look && withDigits(look, drawn.get(id) ?? 'letters');
     };
     return (
       this.db
@@ -138,10 +149,10 @@ export class TimerRepo {
             fields.allowsOverrun ? 1 : 0,
             id,
           ).changes === 1;
-      // Countdown to the start's own look comes with each new time: letters or dots stays as chosen (alpha.31). Only
+      // Countdown to the start's own look comes with each new time: how it is drawn stays as chosen (alpha.31). Only
       // that very object: a look a volunteer saves, letters too, is always a copy that came over IPC.
-      const dots = fields.look === START_COUNTDOWN_LOOK && this.dotted().includes(id);
-      if (changed && fields.look) this.keepLook(id, dots ? withDigits(fields.look, 'dots') : fields.look);
+      const stays = fields.look === START_COUNTDOWN_LOOK ? this.digits().get(id) : undefined;
+      if (changed && fields.look) this.keepLook(id, stays ? withDigits(fields.look, stays) : fields.look);
       return changed;
     })();
   }
@@ -150,7 +161,7 @@ export class TimerRepo {
   remove(id: string): boolean {
     return this.db.transaction(() => {
       const removed = this.db.prepare('DELETE FROM timers WHERE id = ?').run(id).changes === 1;
-      if (removed && (Object.hasOwn(this.kept(), id) || this.dotted().includes(id))) this.keepLook(id, null);
+      if (removed && (Object.hasOwn(this.kept(), id) || this.digits().has(id))) this.keepLook(id, null);
       return removed;
     })();
   }

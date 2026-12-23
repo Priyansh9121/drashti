@@ -15,11 +15,11 @@ import {
  * its own classes say (forced-colors:hidden). a28-sig4.spec.ts measures it in the window; this pins that no style
  * sheet hides both marks. The alpha.30 Third look explicitly keeps only the gold under-mark in approved Console.
  * alpha.31's look (22 and 23 Dec 2026, "one gold button in a place"; styles/look31.css) has no line under Next at all in
- * the approved colours: Next itself is the metal key. One rule takes both marks away there, and only there: a colour of
- * one's own keeps both, and with more contrast asked for the gold one stays.
+ * any colour, one's own too: Next itself is the metal key. One rule takes both marks away there, and only there: with
+ * more contrast asked for the gold one stays.
  */
 
-const APPROVED = "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])";
+const APPROVED = "html[data-arrangement='console'][data-window-look='depth'][data-appearance]";
 const APPROVED_INNER = `${APPROVED} [data-next-flame='inside']`;
 const APPROVED_BOTH = `${APPROVED} [data-next-flame]`;
 

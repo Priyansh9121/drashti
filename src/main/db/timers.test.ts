@@ -3,7 +3,13 @@ import { openDatabase } from './database';
 import { TimerRepo } from './timers';
 import { z } from 'zod';
 import { startCountdownFields } from '../../shared/audience-timer';
-import { DEFAULT_TIMER_LOOK, START_COUNTDOWN_LOOK } from '../../shared/timer-look';
+import {
+  DEFAULT_TIMER_LOOK,
+  digitsOf,
+  START_COUNTDOWN_LOOK,
+  TIMER_DIGITS,
+  withDigits,
+} from '../../shared/timer-look';
 import { timerFieldsSchema } from '../../shared/timers';
 
 describe('timers in the library', () => {
@@ -88,7 +94,7 @@ describe('timers in the library', () => {
     const a = repo.create({ ...fields, look });
     const b = repo.create({ ...fields, look: plain });
     expect(repo.list().map((t) => t.look)).toEqual([look, plain]);
-    expect(setting('timer-dots')).toEqual([a]);
+    expect(setting('timer-digits')).toEqual({ [a]: 'dots' });
     // alpha.30's own check of a look (its timer-look.ts at 02871a79e): these fields and no other, or none of it.
     const hex = z.string().regex(/^#[0-9a-f]{6}$/iu);
     const alpha30 = z
@@ -128,15 +134,58 @@ describe('timers in the library', () => {
     // Letters again, then dots, then deleted: its entry goes with it.
     repo.update(a, { ...fields, look: plain });
     expect(repo.list()[0]?.look).toEqual(plain);
-    expect(setting('timer-dots')).toEqual([]);
+    expect(setting('timer-digits')).toEqual({});
     repo.update(a, { ...fields, look });
     repo.update(b, { ...fields, look });
     repo.remove(a);
-    expect(setting('timer-dots')).toEqual([b]);
+    expect(setting('timer-digits')).toEqual({ [b]: 'dots' });
     expect(Object.keys(setting('timer-looks') as object)).toEqual([b]);
     // Anything else found there is no timer's.
-    db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run('{"placeholder":1}', 'setting.timer-dots');
+    db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run(
+      JSON.stringify({ [b]: 'placeholder' }),
+      'setting.timer-digits',
+    );
     expect(repo.list()[0]?.look).toEqual(plain);
+  });
+
+  it('keeps every way a timer is drawn by its own name (alpha.31), and one it does not know is letters', () => {
+    const db = openDatabase(':memory:');
+    const repo = new TimerRepo(db);
+    const fields = {
+      name: 'Placeholder activity',
+      kind: 'countdown' as const,
+      durationMs: 300_000,
+      targetTime: null,
+      allowsOverrun: false,
+    };
+    const id = repo.create(fields);
+    const kept = () =>
+      JSON.parse(
+        db
+          .prepare<[], string>("SELECT value FROM app_meta WHERE key = 'setting.timer-digits'")
+          .pluck()
+          .get() ?? '{}',
+      ) as Record<string, unknown>;
+    for (const digits of TIMER_DIGITS) {
+      // As the look's dialog saves it: read over IPC, a copy.
+      const look = withDigits(DEFAULT_TIMER_LOOK, digits);
+      repo.update(id, timerFieldsSchema.parse(JSON.parse(JSON.stringify({ ...fields, look }))));
+      const [again] = new TimerRepo(db).list();
+      expect(again?.look).toEqual(look);
+      expect(digitsOf(again?.look ?? DEFAULT_TIMER_LOOK)).toBe(digits);
+      expect(kept()).toEqual(digits === 'letters' ? {} : { [id]: digits });
+    }
+    // A later version's own, or anything else: letters, and the rest of its look stays.
+    for (const strange of ['comet', '', 7, null, ['ring'], { ring: true }]) {
+      db.prepare("UPDATE app_meta SET value = ? WHERE key = 'setting.timer-digits'").run(
+        JSON.stringify({ [id]: strange }),
+      );
+      expect(repo.list()[0]?.look).toEqual(DEFAULT_TIMER_LOOK);
+    }
+    for (const strange of ['"ring"', '["ring"]', 'null', '3']) {
+      db.prepare("UPDATE app_meta SET value = ? WHERE key = 'setting.timer-digits'").run(strange);
+      expect(repo.list()[0]?.look).toEqual(DEFAULT_TIMER_LOOK);
+    }
   });
 
   it('keeps the dots chosen for Countdown to the start through a new time, and nothing else of its look', () => {

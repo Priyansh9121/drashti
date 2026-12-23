@@ -7,6 +7,9 @@ import { rowClass } from './ListRow';
 import { BookOpen, FileText, ListMusic, ListPlus, Search, Video, X } from './icons';
 import { cx } from './cx';
 import { EMPTY_TILE } from './empty-tile';
+// LOOK31 BEGIN answers
+import { FaintRow, SmallAnswers } from './small-answers-warm-up';
+// LOOK31 END answers
 
 const nativePictures = new WeakMap<HTMLCanvasElement, (frame: number) => void>();
 
@@ -844,6 +847,7 @@ function StructuralDrawing({
           <span data-variant="secondary" className="absolute top-16 left-1 h-8 w-18 rounded-md border" />
           <span data-row-backing="" className="absolute top-16 left-20 h-8 w-8" />
           <span className="absolute top-16 left-29 h-8 w-10 rounded-lg border border-l-3 border-line/60" />
+          <FaintRow style={{ left: 4, top: 98 }} />
         </div>
         <span
           className="absolute"
@@ -857,6 +861,7 @@ function StructuralDrawing({
             willChange: 'transform',
           }}
         />
+        <SmallAnswers />
         {/* LOOK31 END look */}
         <div data-warm-structure-copy="" className="absolute inset-0">
           <Sheet surface={false} />

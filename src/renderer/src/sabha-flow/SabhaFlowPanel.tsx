@@ -1,4 +1,3 @@
-import '../ui/hit-areas30';
 import { useConsolePage30 } from '../ui/use-console-page30';
 import { type DragEvent, useEffect, useId, useRef, useState } from 'react';
 import { droppedPaths, hasFiles } from '../playlists/drag';
@@ -354,7 +353,7 @@ function FlowBody() {
       {/* The list keeps this part still; in PDF page the whole body can scroll it along with the zoom row. */}
       <div className="flex shrink-0 flex-col">
         {/* Over the plate under it: Replace and Remove are keys, and their feet lie on it. */}
-        <div data-targets31="" className="relative z-1 flex shrink-0 items-center gap-1 px-1.5 pt-1">
+        <div className="relative z-1 flex shrink-0 items-center gap-1 px-1.5 pt-1">
           <FileText size={14} aria-hidden="true" className="shrink-0 text-muted" />
           <span
             className="min-w-0 flex-1 truncate text-xs text-muted"

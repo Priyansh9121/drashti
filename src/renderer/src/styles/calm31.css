@@ -2,10 +2,10 @@
  * One rich colour for one job (the owner, 23 Dec 2026: "multiple colours maybe 5-6 different colours, (different for buttons,
  * toggle, hover, etc.)" for the black and white Ultra Pro Max, then "bring the button and shiny and other required animations
  * in all appearances"): Next, the keys, what is pointed at, the switches, what is chosen, the levels, each named by the
- * colour itself (approved-colours30.json). Red is LIVE's alone, and nothing here moves by itself.
+ * colour itself (approved-colours30.json, and own-paints31.ts for one's own). Red is LIVE's alone, and nothing here moves by itself.
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     --calm-lit: light-dark(#ffffff, rgb(255 255 255 / 10%));
     --calm-line: light-dark(rgb(20 24 30 / 10%), rgb(255 255 255 / 9%));
@@ -16,8 +16,10 @@
     --k3-face-b: var(--console-k2);
     --k3-foot: var(--console-k3);
     --k3-top: light-dark(#ffffff, rgb(255 255 255 / 40%));
+    /* The light that crosses a key pointed at: as strong as white words on its copper allow. */
+    --k3-band: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 5%));
 
-    /* Its copper, pointed at, is as light as white words allow: no more light crosses it. */
+    /* This one's copper is as light as white words allow: no light crosses it. */
     &:is([data-appearance='s76'] *) {
       --k3-band: transparent;
     }
@@ -26,6 +28,27 @@
       --k3-ring-top: color-mix(in oklab, var(--console-set-side) 22%, var(--console-set-ring));
       --k3-ring: color-mix(in oklab, var(--console-set-side) 34%, var(--console-set-ring));
       --k3-on: var(--console-acs);
+    }
+
+    /* A picture is drawn in its key's own paint. One's own colour had a patch of another colour behind each tool's, and
+       the picture was lost on it. */
+    & :is([data-tool-icon], [data-clear-identity-dot]) {
+      background-color: transparent;
+    }
+    & [data-tool-icon-owner]:not([data-live]) > :is(svg, [data-console-icon30]):first-child {
+      background-color: transparent;
+      color: inherit;
+    }
+
+    /* The quiet keys, most of those in the other windows: the same enamel, thinned over the panel. Of the panel's stuff
+       alone they were plain grey beside the others. */
+    &
+      :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more), [data-key31='quiet']):where(
+        :not(:hover, [aria-pressed='true'], [aria-checked='true'])
+      ) {
+      --k3-face-a: color-mix(in oklab, var(--console-k1) 60%, var(--console-s2));
+      --k3-face-b: color-mix(in oklab, var(--console-k2) 60%, var(--console-s2));
+      --k3-foot: color-mix(in oklab, var(--console-k3) 60%, var(--console-s2));
     }
 
     /* 2. The switches, Pro / Simple among them. */

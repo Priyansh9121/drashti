@@ -343,9 +343,9 @@
 }
 
 /* Approved Console list rooms keep public paints locally: retired zone-selected roles must not erase inherited
-   palette colours. Geometry, saved custom appearances and forced system colours retain their own rules. */
+   palette colours. Geometry and forced system colours retain their own rules. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console']:not([data-appearance^='own-']) .arrangement-list-column {
+  html[data-arrangement='console'][data-appearance] .arrangement-list-column {
     --color-panel: var(--console-s1);
     --color-panel-2: var(--console-s2);
     --color-panel-3: var(--console-s3);

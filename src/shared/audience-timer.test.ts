@@ -6,20 +6,29 @@ import {
   goesAt,
   launchSecond,
   lookOf,
+  SHOW_CALM,
+  showSize,
   startCountdownFields,
   startTimeGone,
   timeColor,
   timeLeftShare,
   timerDimmed,
+  timerFadesAt,
   timeSize,
 } from './audience-timer';
+import { contrastRatio, over, WORDS_CONTRAST_AIM } from './contrast';
+import { initialEngineState, type Layers } from './engine/state';
 import {
   type AudienceTimerLook,
   audienceTimerLookSchema,
   DEFAULT_TIMER_LOOK,
+  DIGITS_NAMES,
   digitsOf,
   readTimerLook,
+  showOf,
   START_COUNTDOWN_LOOK,
+  TIMER_DIGITS,
+  TIMER_SHOWS,
   withDigits,
 } from './timer-look';
 import { type TimerState, timerFieldsSchema } from './timers';
@@ -121,6 +130,34 @@ describe('a timer for the audience', () => {
     expect(goesAt(look({ atZero: 'gone' }), { ...t, startedAt: null }, T0)).toBeNull();
   });
 
+  it('taken off, fades from then; an animation gone by itself at zero plays its end first, and gives way to what goes up', () => {
+    const zero = T0 + 120_000;
+    const off = { layer: { timerId: 't1', shownAt: T0 }, at: zero };
+    const from = (own: Partial<AudienceTimerLook>, at = zero, layers: Partial<Layers> = {}, run = {}) =>
+      timerFadesAt(
+        {
+          layers: { ...initialEngineState().layers, ...layers },
+          timers: [{ ...countdown({ ...run }), id: 't1', look: look({ atZero: 'gone', ...own }) }],
+        },
+        { ...off, at },
+      );
+    const show = { digits: 'rocket' } as const;
+    expect(from({})).toBe(zero);
+    expect(from({ digits: 'dots' })).toBe(zero);
+    expect(from(show)).toBe(zero + 2800);
+    // Hidden by hand, however near its zero, or no longer at that zero (reset since): from then.
+    expect(from(show, zero - 100)).toBe(zero - 100);
+    expect(from(show, zero + 100)).toBe(zero + 100);
+    expect(from(show, zero, {}, { startedAt: null })).toBe(zero);
+    // A slide up before it stays under it; one that goes up in it is seen at once.
+    const slide = (shownAt: number, stepAt?: number) =>
+      ({ slide: { shownAt, ...(stepAt === undefined ? {} : { stepAt }) } }) as Partial<Layers>;
+    expect(from(show, zero, slide(zero - 5000))).toBe(zero + 2800);
+    expect(from(show, zero, slide(zero + 700))).toBe(zero + 700);
+    expect(from(show, zero, slide(zero - 5000, zero + 900))).toBe(zero + 900);
+    expect(from(show, zero, { lowerThird: { shownAt: zero + 40 } } as Partial<Layers>)).toBe(zero + 40);
+  });
+
   it('writes the time in its format', () => {
     const t = countdown({ durationMs: 65 * 60_000 });
     expect(audienceTimerText(look(), t, T0, null)).toBe('1:05:00');
@@ -162,6 +199,26 @@ describe('a timer drawn in dots (alpha.31)', () => {
     expect(withDigits(dots, 'letters')).not.toHaveProperty('digits');
   });
 
+  it('the other fourteen are animations, each with a name of its own; letters and dots are none', () => {
+    expect([undefined, 'letters', 'dots'].map((digits) => showOf({ digits } as AudienceTimerLook))).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(TIMER_SHOWS.map((digits) => showOf({ digits }))).toEqual([...TIMER_SHOWS]);
+    expect(TIMER_SHOWS).toHaveLength(14);
+    expect(new Set(Object.values(DIGITS_NAMES)).size).toBe(TIMER_DIGITS.length);
+    for (const digits of TIMER_SHOWS) expect(readTimerLook(look({ digits }))).toEqual(look({ digits }));
+  });
+
+  it('an animation is the whole picture full screen, or a panel as wide as 16 by 9 in a corner', () => {
+    const canvas = { width: 1440, height: 1080 };
+    expect(showSize({ place: 'full', size: 3 }, canvas)).toEqual(canvas);
+    expect(showSize({ place: 'top-left', size: 0 }, canvas)).toEqual({ width: 374, height: 210 });
+    const largest = showSize({ place: 'top-left', size: 4 }, canvas);
+    expect(largest.width).toBeLessThan(canvas.width * 0.6);
+  });
+
   it('its last ten seconds stand alone, full screen: 10 to 1, each its own second', () => {
     const t = countdown();
     const at = (left: number) => launchSecond(dots, t, T0 + 120_000 - left);
@@ -182,5 +239,14 @@ describe('a timer drawn in dots (alpha.31)', () => {
     expect(launchSecond(dots, countdown({ kind: 'clock' }), at)).toBeNull();
     expect(launchSecond(dots, countdown({ durationMs: 6_000, startedAt: null }), at)).toBeNull();
     expect(launchSecond(dots, countdown({ startedAt: null, elapsedMs: 115_500 }), at)).toBe(5);
+  });
+});
+
+describe('the calm behind the words over an animation', () => {
+  it('keeps a label and a message in their usual colours at 7 to 1 over plain white, brighter than any show', () => {
+    const { color, alpha } = SHOW_CALM;
+    const behind = over(color, alpha, '#ffffff');
+    expect(contrastRatio(DEFAULT_TIMER_LOOK.labelColor, behind)).toBeGreaterThanOrEqual(WORDS_CONTRAST_AIM);
+    expect(contrastRatio(DEFAULT_TIMER_LOOK.color, behind)).toBeGreaterThanOrEqual(WORDS_CONTRAST_AIM);
   });
 });

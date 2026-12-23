@@ -1,21 +1,24 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AUDIENCE_TIMER_FADE_MS,
   audienceTimerShows,
   audienceTimerText,
   launchSecond,
   lookOf,
+  SHOW_CALM,
+  showSize,
   timeColor,
   timeLeftShare,
   timerDimmed,
+  timerFadesAt,
   timeSize,
 } from '../../../shared/audience-timer';
 import type { AudienceTimerLayer, EngineState } from '../../../shared/engine/state';
 import type { Size } from '../../../shared/scaling';
 import { FLASH_DIM } from '../../../shared/stage-timer';
-import { type AudienceTimerLook, digitsOf } from '../../../shared/timer-look';
-import { changedAt, type TimerState } from '../../../shared/timers';
+import { type AudienceTimerLook, digitsOf, showOf, type TimerShow } from '../../../shared/timer-look';
+import { changedAt, type TimerState, zeroAt } from '../../../shared/timers';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { ClockStyleContext } from './clock-style';
 import { DotTime, Settling } from './DotTime';
@@ -24,7 +27,11 @@ import { fontFamilyFor } from './fonts';
 import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
+import { END_MS, type ShowFrame } from './timer-shows/frame';
+import { showMoment } from './timer-shows/moment';
+import type * as StageModule from './timer-shows/TimerShowStage';
 import { useNow } from './useNow';
+import { useAsItWent } from './use-timer-ends';
 import { useTimerNow } from './use-timer-now';
 
 /*
@@ -38,7 +45,59 @@ import { useTimerNow } from './use-timer-now';
  * Its time is letters in its font, or, since alpha.31, a board of round lamps (render/DotTime.tsx) in its place: the
  * label, the ring or bar, the warning and zero are the same. A board is on a dark plate of its own, so its unlit lamps
  * and its colour are seen over any picture. Full screen, a countdown's last ten seconds stand alone in the middle.
+ *
+ * Or one of the animations (render/timer-shows/): a picture of its own, numbers and all, whose end plays at zero, also
+ * for a timer that goes by itself then. Its code comes with the first timer in the library that has one.
  */
+
+const loadShows = () => import('./timer-shows/TimerShowStage');
+/** Code that does not come (a phone that lost the network just then) leaves the time in plain letters, never a black screen. */
+const PlainStage: typeof StageModule.TimerShowStage = ({ frameAt, width, height }) => {
+  const { text, numbers, color, warn } = frameAt(useNow(250), width, height);
+  return (
+    <div data-timer-show="" style={{ width, height, display: 'grid', placeItems: 'center' }}>
+      <span
+        style={{
+          color: warn ?? color ?? '#ffffff',
+          fontSize: fitting(numbers.h, text.length, numbers.w),
+          fontWeight: 700,
+          fontVariantNumeric: 'tabular-nums',
+          lineHeight: 1,
+        }}
+      >
+        {text}
+      </span>
+    </div>
+  );
+};
+const TimerShowStage = lazy(() =>
+  loadShows().then(
+    (m) => ({ default: m.TimerShowStage }),
+    () => ({ default: PlainStage }),
+  ),
+);
+
+const AheadOfTime = lazy(() =>
+  import('./timer-shows/ShowsAhead').then(
+    (m) => ({ default: m.ShowsAhead }),
+    () => ({ default: () => null }),
+  ),
+);
+/**
+ * The animations of the library's timers, as soon as one has one: their code, and their pictures made while the page has
+ * nothing to do, so that nothing waits for them as that timer goes up.
+ */
+export function ShowsAhead(props: { timers: readonly TimerState[]; canvas: Size; up: boolean }) {
+  const wanted = props.timers.some((t) => showOf(lookOf(t)) !== null);
+  useEffect(() => {
+    if (wanted) loadShows().catch(() => undefined);
+  }, [wanted]);
+  return wanted ? (
+    <Suspense fallback={null}>
+      <AheadOfTime {...props} />
+    </Suspense>
+  ) : null;
+}
 
 /** The ring's circle (a viewBox of 100): its radius and its whole length. */
 const RING_R = 46;
@@ -53,6 +112,14 @@ const PLATE = 'rgba(0, 0, 0, 0.72)';
 /** The room round a board on its plate, as a share of the time's size. */
 const PLATE_ROOM = 0.22;
 
+/**
+ * Behind letters that stand over what is up with no plate: said on the letters themselves, so that it is as large as they
+ * are (on the box round them it was as large as 16 px words, and white digits were lost on a white page). Close behind
+ * them it is an edge, and further out soft; black, so on a dark picture it is not seen.
+ */
+const LETTERS_SHADOW =
+  '0 0.03em 0.15em rgba(0, 0, 0, 0.8), 0 0 0.08em rgba(0, 0, 0, 0.8), 0 0 0.03em rgba(0, 0, 0, 0.9)';
+
 /** A board's lamps, whole pixels apart: as tall as the size asks, or as wide as there is room for. */
 const pitchFor = (size: number, across: number, width: number): number =>
   Math.max(2, Math.floor(Math.min(size / LAMPS_DOWN, width / across)));
@@ -65,23 +132,47 @@ const LAUNCH_ACROSS = 11;
  * The wallpaper behind it: what a screen shows with nothing up (render/NothingUp.tsx, where Part 6 draws the chosen
  * one; black until one is chosen), over black, covering what is up.
  */
-function WallpaperBackdrop({ state, canvas }: { state: EngineState | undefined; canvas: Size }) {
+function WallpaperBackdrop({
+  state,
+  canvas,
+  from,
+}: {
+  state: EngineState | undefined;
+  canvas: Size;
+  /** It fades in from then (an animation's end is over); null: it is simply there. */
+  from: number | null;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFade(ref, from, false);
   return (
-    <div data-wallpaper-backdrop="" style={{ position: 'absolute', inset: 0, background: '#000000' }}>
+    <div
+      ref={ref}
+      data-wallpaper-backdrop=""
+      style={{ position: 'absolute', inset: 0, background: '#000000' }}
+    >
       {state && <NothingUp shows={nothingUpShows(state)} state={state} canvas={canvas} />}
     </div>
   );
 }
 
-/** Its opacity `t` ms into its fade in (or out), by the engine's clock. */
-function useFade(ref: RefObject<HTMLElement | null>, from: number, out: boolean): void {
+/** Its opacity as it fades in (or out) from a time by the engine's clock; null: it does not. */
+function useFade(ref: RefObject<HTMLElement | null>, from: number | null, out: boolean): void {
   const paint = useCallback((): boolean => {
     const el = ref.current;
     if (!el) return false;
+    if (from === null) {
+      el.style.opacity = '';
+      return false;
+    }
     const t = engineNow() - from;
     if (t >= AUDIENCE_TIMER_FADE_MS) {
       el.style.opacity = out ? '0' : '';
       return false;
+    }
+    // Not yet: an animation's end plays first.
+    if (t < 0 && out) {
+      el.style.opacity = '';
+      return !clockHeld();
     }
     const p = seg(t, 0, AUDIENCE_TIMER_FADE_MS, EASE.out);
     el.style.opacity = String(out ? 1 - p : p);
@@ -151,6 +242,9 @@ function TimeBlock({
   // what is up the whole timer has one already.)
   const plated = board !== null && look.place === 'full';
   const ring = share !== null && look.timeLeft === 'ring';
+  // Full screen over what is up, in letters: nothing is behind them. (In a corner the whole timer has its plate.)
+  const bare = look.over === 'content' && look.place === 'full' && !plated;
+  const behind = bare ? { textShadow: LETTERS_SHADOW } : {};
   const label =
     look.label.trim() === '' ? null : (
       <div
@@ -161,6 +255,7 @@ function TimeBlock({
           fontWeight: 500,
           lineHeight: 1.2,
           textAlign: 'center',
+          ...behind,
           ...(plated && ring
             ? {
                 background: PLATE,
@@ -213,6 +308,7 @@ function TimeBlock({
               color,
               fontSize: fitting(size, text.length, d * 0.78),
               fontVariantNumeric: 'tabular-nums',
+              ...behind,
             }}
           >
             {text}
@@ -236,6 +332,7 @@ function TimeBlock({
               fontVariantNumeric: 'tabular-nums',
               lineHeight: 1.05,
               textAlign: 'center',
+              ...behind,
             }}
           >
             {text}
@@ -272,7 +369,7 @@ function TimeBlock({
         gap: size * 0.12,
         fontFamily: font,
         fontWeight: 700,
-        textShadow: look.over === 'content' ? '0 0.03em 0.15em rgba(0, 0, 0, 0.8)' : undefined,
+        textShadow: look.over === 'content' && !bare ? '0 0.03em 0.15em rgba(0, 0, 0, 0.8)' : undefined,
         ...(plated && !ring
           ? { background: PLATE, padding: size * PLATE_ROOM, borderRadius: size * 0.2 }
           : {}),
@@ -386,6 +483,132 @@ function InTheMiddle({
         {alone(shows.second, now, false)}
       </Settling>
     </>
+  );
+}
+
+/** Behind an animation over what is up: dark enough for its light, and what is up still there. */
+const SHOW_SCRIM = 'rgba(4, 6, 12, 0.78)';
+
+/**
+ * Words over an animation, on a calm of their own: nothing moving or patterned is behind them (the owner's rule). Dark
+ * behind every letter and a little further, then fading out on every side; SHOW_CALM is dark enough for the usual colour
+ * of a label at 7 to 1 over plain white, brighter than any show.
+ */
+const [SIDE, EDGE] = ['1.4em', '0.5em'];
+const fadingOut = (way: string, over: string): string =>
+  `linear-gradient(${way}, transparent, #000 ${over}, #000 calc(100% - ${over}), transparent)`;
+const CALM_MASK = `${fadingOut('90deg', SIDE)}, ${fadingOut('180deg', EDGE)}`;
+function Calm({ children }: { children: string }) {
+  return (
+    <span style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
+      <span
+        data-calm=""
+        style={{
+          position: 'absolute',
+          inset: `calc(-1.1 * ${EDGE}) calc(-1.1 * ${SIDE})`,
+          background: SHOW_CALM.color,
+          opacity: SHOW_CALM.alpha,
+          maskImage: CALM_MASK,
+          maskComposite: 'intersect',
+        }}
+      />
+      <span style={{ position: 'relative' }}>{children}</span>
+    </span>
+  );
+}
+
+/** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
+function ShowBlock({
+  show,
+  look,
+  timer,
+  shownAt,
+  canvas,
+  message,
+  goes,
+  covered,
+}: {
+  show: TimerShow;
+  look: AudienceTimerLook;
+  timer: TimerState;
+  shownAt: number;
+  canvas: Size;
+  /** At zero its message stands where the numbers stood, fading in from then (null: it is simply there). */
+  message: { text: string; from: number | null } | null;
+  /** Its end is over then, and it fades out: the wallpaper stands alone after it. */
+  goes: number | null;
+  covered: boolean;
+}) {
+  const style = useContext(ClockStyleContext);
+  const ref = useRef<HTMLDivElement>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
+  useFade(ref, goes, true);
+  useFade(messageRef, message?.from ?? null, false);
+  const full = look.place === 'full';
+  const size = timeSize(look, canvas.height);
+  const { width, height } = showSize(look, canvas);
+  const label = look.label.trim();
+  const frameAt = useCallback(
+    (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
+    [timer, look, shownAt, style],
+  );
+  return (
+    <div
+      ref={ref}
+      style={{
+        position: 'relative',
+        width,
+        height,
+        overflow: 'hidden',
+        fontFamily: fontFamilyFor(look.font, null),
+        borderRadius: full ? 0 : size * 0.15,
+        background: look.over === 'content' ? SHOW_SCRIM : undefined,
+      }}
+    >
+      <Suspense fallback={null}>
+        <TimerShowStage show={show} frameAt={frameAt} width={width} height={height} covered={covered} />
+      </Suspense>
+      {label !== '' && (
+        <div
+          data-testid="audience-timer-label"
+          style={{
+            position: 'absolute',
+            insetInline: '4%',
+            top: '6%',
+            color: look.labelColor,
+            fontSize: Math.round(height * 0.075),
+            fontWeight: 600,
+            lineHeight: 1.2,
+            textAlign: 'center',
+            textShadow: '0 0.05em 0.25em rgba(0, 0, 0, 0.9)',
+          }}
+        >
+          <Calm>{label}</Calm>
+        </div>
+      )}
+      {message !== null && (
+        <div
+          ref={messageRef}
+          style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}
+        >
+          <div
+            data-testid="audience-timer-message"
+            style={{
+              maxWidth: '84%',
+              color: look.color,
+              fontSize: Math.round(height * 0.13),
+              fontWeight: 800,
+              lineHeight: 1.15,
+              textAlign: 'center',
+              overflowWrap: 'anywhere',
+              textShadow: '0 0.04em 0.2em rgba(0, 0, 0, 0.95)',
+            }}
+          >
+            <Calm>{message.text}</Calm>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -538,6 +761,7 @@ function TimerUp({
   canvas,
   lift,
   drop,
+  covered,
 }: {
   state: EngineState | undefined;
   layer: AudienceTimerLayer;
@@ -546,6 +770,7 @@ function TimerUp({
   canvas: Size;
   lift: number;
   drop: number;
+  covered: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const cornerRef = useRef<HTMLDivElement>(null);
@@ -554,27 +779,56 @@ function TimerUp({
   const look = lookOf(timer);
   // Lamps change as the second turns, not up to a quarter of a second after: asked for then too.
   const dots = digitsOf(look) === 'dots';
-  const turned = useTimerNow(dots ? timer : null);
-  const now = dots ? Math.max(polled, turned) : polled;
+  const show = showOf(look);
+  const turned = useTimerNow(dots || show ? timer : null);
+  const now = dots || show ? Math.max(polled, turned) : polled;
   const reduced = usePageReducedMotion();
+  const style = useContext(ClockStyleContext);
   // One that goes by itself at zero shows its 0:00 until the engine takes it off then, and fades out from there as
   // any hidden one does; nothing once faded out.
   const said = audienceTimerShows(look, timer, now);
-  const shows = said === 'gone' ? 'time' : said;
+  // An animation plays its end before the wallpaper stands alone, which comes in over its last moments.
+  const zero = show ? zeroAt(timer, now) : null;
+  const goes = said === 'wallpaper' && zero !== null ? zero + END_MS - AUDIENCE_TIMER_FADE_MS : null;
+  const ending = zero !== null && goes !== null && now - zero < END_MS;
+  const shows = said === 'gone' || ending ? 'time' : said;
   // In a bottom corner: above a lower third on air there (alpha.27, the A wave).
   useClearOfLowerThird(cornerRef, look.place, canvas, lift, drop, shows === 'time' || shows === 'message');
   if (off !== null && engineNow() - off >= AUDIENCE_TIMER_FADE_MS) return null;
   const warn = look.warn !== null && timeColor(look, timer, now) === look.warn.color && shows === 'time';
   // One of a countdown's last ten seconds, standing alone: it never flashes.
   const second = shows === 'time' ? launchSecond(look, timer, now) : null;
-  const dim = shows === 'time' && second === null && timerDimmed(look, timer, now);
+  const dim = shows === 'time' && show === null && second === null && timerDimmed(look, timer, now);
   const full = look.place === 'full';
-  const wallpaper = look.over === 'wallpaper' || shows === 'wallpaper';
+  const wallpaper = look.over === 'wallpaper' || shows === 'wallpaper' || ending;
   const size = timeSize(look, canvas.height);
   let body: ReactNode = null;
   // What it is changing from, full screen in dots: into, through or out of its last ten seconds.
   const came = dots && full && !reduced ? launchCame(look, timer, now) : null;
-  if (shows === 'time')
+  if (show && shows !== 'wallpaper')
+    body = (
+      <>
+        <span
+          data-testid="audience-timer-time"
+          data-time={audienceTimerText(look, timer, now, style)}
+          data-digits={show}
+          className="sr-only"
+        >
+          {audienceTimerText(look, timer, now, style)}
+        </span>
+        <ShowBlock
+          show={show}
+          look={look}
+          timer={timer}
+          shownAt={layer.shownAt}
+          canvas={canvas}
+          message={shows === 'message' ? { text: look.zeroText, from: zero } : null}
+          goes={goes}
+          covered={covered}
+        />
+      </>
+    );
+  else if (shows === 'time')
     body = (
       <TimeBlock
         look={look}
@@ -629,7 +883,9 @@ function TimerUp({
       data-dim={dim ? 'true' : undefined}
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
     >
-      {wallpaper && <WallpaperBackdrop state={state} canvas={canvas} />}
+      {wallpaper && (
+        <WallpaperBackdrop state={state} canvas={canvas} from={look.over === 'wallpaper' ? null : goes} />
+      )}
       {body !== null && (
         <div
           ref={cornerRef}
@@ -638,7 +894,7 @@ function TimerUp({
             ...(full
               ? { inset: 0, display: 'grid', placeItems: 'center' }
               : timerCorner(look.place as keyof typeof CORNER, lift, drop)),
-            ...(!full && look.over === 'content'
+            ...(!full && look.over === 'content' && show === null
               ? {
                   background: dots ? PLATE : 'rgba(0, 0, 0, 0.55)',
                   padding: size * 0.25,
@@ -667,6 +923,7 @@ export function AudienceTimerView({
   canvas,
   lift = 0,
   drop = 0,
+  covered = false,
 }: {
   /** The show, for the wallpaper behind it (left out in a small picture: black). */
   state?: EngineState;
@@ -677,21 +934,42 @@ export function AudienceTimerView({
   /** Canvas pixels kept clear at the bottom and the top for a corner: the standard messages' band (render/Scene.tsx). */
   lift?: number;
   drop?: number;
+  /** Black-out or the Wallpaper lies over it (render/Scene.tsx): an animation is not drawn meanwhile. */
+  covered?: boolean;
 }) {
-  const now = engineNow();
-  const shown = layer ?? (off && now - off.at < AUDIENCE_TIMER_FADE_MS ? off.layer : null);
-  const timer = shown ? timers.find((t) => t.id === shown.timerId) : undefined;
-  if (!shown || !timer) return null;
+  const went = useAsItWent(off, timers);
+  // It fades out from when it was hidden; an animation that ends by itself, as its end is over or as something goes up.
+  // Once going it goes: what went up may have gone itself, or be another by now.
+  const [gone, setGone] = useState<{ off: number; at: number } | null>(null);
+  const goes = off
+    ? state
+      ? timerFadesAt({ layers: state.layers, timers: went ? [went] : [] }, off)
+      : off.at
+    : null;
+  const fadesAt = off && goes !== null && gone?.off === off.at ? Math.min(gone.at, goes) : goes;
+  if (off && fadesAt !== null && (gone?.off !== off.at || gone.at !== fadesAt))
+    setGone({ off: off.at, at: fadesAt });
+  const shown =
+    layer ?? (off && fadesAt !== null && engineNow() - fadesAt < AUDIENCE_TIMER_FADE_MS ? off.layer : null);
+  const timer = layer ? timers.find((t) => t.id === layer.timerId) : went;
+  const up = Boolean(shown && timer);
   return (
-    <TimerUp
-      key={`${shown.timerId}@${String(shown.shownAt)}`}
-      state={state}
-      layer={shown}
-      off={layer ? null : (off?.at ?? null)}
-      timer={timer}
-      canvas={canvas}
-      lift={lift}
-      drop={drop}
-    />
+    <>
+      {/* A small picture of one look (no show behind it) has none to wait for. */}
+      {state && <ShowsAhead timers={timers} canvas={canvas} up={up} />}
+      {shown && timer && (
+        <TimerUp
+          key={`${shown.timerId}@${String(shown.shownAt)}`}
+          state={state}
+          layer={shown}
+          off={layer ? null : fadesAt}
+          timer={timer}
+          canvas={canvas}
+          lift={lift}
+          drop={drop}
+          covered={covered}
+        />
+      )}
+    </>
   );
 }

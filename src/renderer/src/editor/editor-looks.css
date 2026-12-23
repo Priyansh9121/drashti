@@ -53,8 +53,9 @@
 }
 
 /*
- * The current slide's rail (E5, Sutra's chosen rail): 4 px of the look's second colour along the thumbnail's leading
- * edge, a plain rectangle (no radius, blur or gradient: the Performance check), on the list item, not the button.
+ * The current slide's rail (E5, Sutra's chosen rail): 4 px of the look's second colour (in the approved colours its keys'
+ * metal, as every chosen row's: black beside gold was a bracket) along the thumbnail's leading edge, a plain rectangle
+ * (no radius, blur or gradient: the Performance check), on the list item, not the button.
  * Forced colours draw the system's own edge instead.
  */
 [data-editor-slide] {
@@ -67,7 +68,7 @@
   bottom: 4px;
   left: -6px;
   width: var(--rail, 4px);
-  background-color: var(--color-second);
+  background-color: var(--console-chosen-edge, var(--color-second));
   pointer-events: none;
 }
 [data-editor-slide][data-current][data-across]::before {

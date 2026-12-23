@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
+import { initialEngineState } from '../../../shared/engine/state';
 import type { TimerState } from '../../../shared/timers';
 import { AudienceTimerView } from './AudienceTimer';
 import { holdClock } from './clock';
@@ -52,6 +53,48 @@ const drawn = (t: TimerState, at: number): string => {
 };
 afterEach(() => {
   holdClock(null);
+});
+
+it('letters over what is up have their shadow on themselves, as large as they are; the dots and a corner as before', () => {
+  // On the box round them it was as large as 16 px words: white digits were lost on a white page.
+  const style = (html: string, id: string): string =>
+    new RegExp(`data-testid="${id}"[^>]*? style="([^"]*)"`, 'u').exec(html)?.[1] ?? '';
+  const shadow = 'text-shadow:0 0.03em 0.15em rgba(0, 0, 0, 0.8), 0 0 0.08em';
+  for (const timeLeft of ['none', 'ring', 'bar'] as const) {
+    const full = drawn(timer({ label: 'Placeholder label', timeLeft }), T0 + 1000);
+    for (const id of ['audience-timer-time', 'audience-timer-label']) {
+      expect(style(full, id), `${timeLeft} ${id}`).toContain(shadow);
+      expect(style(full, id), `${timeLeft} ${id}`).toMatch(/font-size:\d/u);
+    }
+    expect(full.match(/text-shadow/gu), timeLeft).toHaveLength(2);
+  }
+  // Over the wallpaper none, as before; the dots and a corner have their plate, and the shadow they had.
+  expect(drawn(timer({ over: 'wallpaper' }), T0 + 1000)).not.toContain('text-shadow');
+  for (const look of [DOTS, { place: 'top-right' }] as const) {
+    const html = drawn(timer({ label: 'Placeholder label', ...look }), T0 + 1000);
+    expect(html.match(/text-shadow:[^;"]*/gu)).toEqual(['text-shadow:0 0.03em 0.15em rgba(0, 0, 0, 0.8)']);
+  }
+});
+
+it('an animation’s end at zero plays on over what was up, and is gone once a slide has gone up in it', () => {
+  const zero = T0 + 300_000;
+  const ended = timer({ digits: 'volcano', atZero: 'gone' });
+  const at = (ms: number, slideAt: number | null) => {
+    holdClock(zero + ms);
+    const state = initialEngineState();
+    const slide = slideAt === null ? null : ({ shownAt: zero + slideAt } as typeof state.layers.slide);
+    return renderToStaticMarkup(
+      createElement(AudienceTimerView, {
+        state: { ...state, timers: [ended], layers: { ...state.layers, slide } },
+        layer: null,
+        off: { layer: { timerId: 't1', shownAt: T0 }, at: zero },
+        timers: [ended],
+        canvas: CANVAS,
+      }),
+    ).includes('data-layer="timer"');
+  };
+  expect([at(3100, null), at(3200, null)]).toEqual([true, false]);
+  expect([at(1300, -5000), at(1300, 1000), at(1400, 1000)]).toEqual([true, true, false]);
 });
 
 /** A board as its rows of lit ("#") and unlit (".") lamps, and no lamp (" "). */

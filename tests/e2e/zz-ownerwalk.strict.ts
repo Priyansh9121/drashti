@@ -24,6 +24,8 @@ import { drawPicture, plain } from './placeholder-slides';
 const OUT = process.env['OW_OUT'] ?? join('test-results', 'ownerwalk-pictures');
 const LIMIT = Number(process.env['OW_LIMIT'] ?? 218) * 1000;
 const ONLY = process.env['OW_ONLY']?.split(',');
+/** The operator window's size, as 1280x720. */
+const [WIDE = 1440, HIGH = 900] = (process.env['OW_SIZE'] ?? '').split('x').filter(Boolean).map(Number);
 const ENV = {
   ...OWN_APPEARANCE,
   DRASHTI_TEST_MOTION_AT_START: 'lively',
@@ -408,11 +410,14 @@ test('the owner’s walk', async () => {
       );
       await letTimePass(win, 500, 'its slide is up for a moment, as at a sabha');
       await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
-      await app.evaluate(({ BrowserWindow }) => {
-        BrowserWindow.getAllWindows()
-          .find((w) => w.webContents.getURL().includes('index.html'))
-          ?.setContentSize(1440, 900);
-      });
+      await app.evaluate(
+        ({ BrowserWindow }, [wide, high]) => {
+          BrowserWindow.getAllWindows()
+            .find((w) => w.webContents.getURL().includes('index.html'))
+            ?.setContentSize(wide, high);
+        },
+        [WIDE, HIGH] as const,
+      );
       await filmsOn(win, 700);
       say(
         `made ready; window ${JSON.stringify(await win.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))}`,
@@ -1211,28 +1216,28 @@ test('the owner’s walk', async () => {
         await film(
           win,
           simple,
-          900,
+          1200,
           async (f) => {
-            f.mark();
             await press(win, mode('Simple'), { twice: true });
+            f.mark();
+            await soon('Simple Mode', () => there(win.getByTestId('simple-mode')));
           },
           { every: 2 },
         );
-        await soon('Simple Mode', () => there(win.getByTestId('simple-mode')));
-        await filmsOn(win, 400);
+        await filmsOn(win, 300);
         await shot(win, simple);
         const back = `${name}-pro-${go}`;
         await film(
           win,
           back,
-          900,
+          1200,
           async (f) => {
-            f.mark();
             await press(win, mode('Pro'), { twice: true });
+            f.mark();
+            await soon('Pro Mode', async () => !(await there(win.getByTestId('simple-mode'))));
           },
           { every: 2 },
         );
-        await soon('Pro Mode', async () => !(await there(win.getByTestId('simple-mode'))));
         await filmsOn(win, 300);
         await shot(win, back);
         if (after(simple) && after(back)) break;
@@ -1609,6 +1614,145 @@ test('the owner’s walk', async () => {
       await filmsOn(win, 400);
       say(`the mouse away, ${await under()}`);
       await shot(win, 'n-line-away');
+      await closeLib();
+    });
+    await at('n-next', 'the keyboard goes to the next row after a delete in the Library', async () => {
+      await importAndGetIds(win, songs(9, 'Placeholder next'));
+      await openLib();
+      await press(win, win.getByTestId('library-tab-presentations'));
+      const rows = win.getByTestId('presentation-row');
+      const names = () =>
+        rows.evaluateAll((all) => all.map((el) => el.querySelector('span')?.innerText.split('\n')[0] ?? ''));
+      await soon('the new ones are there', async () => (await names()).some((n) => n.includes('next 009')));
+      await filmsOn(win, 500);
+      const at0 = await names();
+      const has = async (what: string, name: string | undefined) => {
+        const is = await win.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          const s = el ? getComputedStyle(el) : null;
+          return {
+            on: `${el?.tagName ?? ''} ${el?.dataset['testid'] ?? ''}`,
+            name:
+              el?.dataset['testid'] === 'presentation-row'
+                ? (el.querySelector('span')?.innerText.split('\n')[0] ?? '')
+                : '',
+            ring: el?.matches(':focus-visible') ?? false,
+            line: `${s?.outlineStyle ?? ''} ${s?.outlineWidth ?? ''} ${s?.outlineColor ?? ''}`,
+          };
+        });
+        ok(`${what}: the keyboard is on ${name ?? 'a row'}`, is.name === name, JSON.stringify(is));
+        ok(`${what}: its ring is drawn`, is.ring);
+      };
+      /** One press of Delete takes `name` and nothing else. */
+      const key = async (what: string, name: string) => {
+        const was = await names();
+        await win.keyboard.press('Delete');
+        await filmsOn(win, 1200);
+        const now = await names();
+        const went = was.filter((n) => !now.includes(n));
+        ok(`${what}: Delete took ${name} alone`, went.length === 1 && went[0] === name, went.join(' | '));
+      };
+      const byMouse = async (name: string) => {
+        const row = rows.filter({ hasText: name });
+        await press(win, row, { button: 'right' });
+        const item = win.getByRole('menuitem', { name: 'Delete…' });
+        await soon('its menu', () => there(item));
+        await press(win, item);
+        await soon(`${name} is gone`, async () => (await row.count()) === 0);
+        await filmsOn(win, 700);
+      };
+      const n = (i: number) => at0.find((name) => name.includes(`next 00${String(i)}`)) ?? '';
+      const row = (i: number) => rows.filter({ hasText: `Placeholder next 00${String(i)}` });
+      await byMouse('Placeholder next 002');
+      await has('by the mouse', n(3));
+      await shot(win, 'n-next-mouse');
+      await key('by the key', n(3));
+      await has('by the key', n(4));
+      await shot(win, 'n-next-key');
+      // The next one Cmd-clicked in and out again: the first Delete takes the other, the second that one.
+      const more = process.platform === 'darwin' ? 'Meta' : 'Control';
+      await press(win, row(5));
+      await win.keyboard.down(more);
+      await press(win, row(6));
+      await filmsOn(win, 300);
+      await press(win, row(6));
+      await win.keyboard.up(more);
+      await filmsOn(win, 300);
+      await key('in and out', n(5));
+      await has('in and out', n(6));
+      await shot(win, 'n-next-in-and-out');
+      await key('in and out again', n(6));
+      // A right click on a row, its menu let go by a click beside it: Delete is still the chosen one's.
+      await press(win, row(1));
+      await filmsOn(win, 300);
+      await press(win, row(7), { button: 'right' });
+      await soon('its menu', () => there(win.getByRole('menuitem', { name: 'Delete…' })));
+      const tools = await win.getByTestId('library-tools').boundingBox();
+      if (!tools) throw new Error('nowhere beside it to click');
+      await win.mouse.click(tools.x + tools.width - 4, tools.y + tools.height - 3);
+      await filmsOn(win, 400);
+      const was7 = await names();
+      await win.keyboard.press('Delete');
+      await filmsOn(win, 1200);
+      const now7 = await names();
+      const went7 = was7.filter((name) => !now7.includes(name));
+      // The chosen one, or nothing when the keyboard is no longer in the list: never the one right-clicked.
+      ok(
+        'a right click let go: never the one it was on',
+        went7.every((name) => name === n(1)),
+        went7.join(' | ') || 'nothing went',
+      );
+      // A box over two rows, from beside them.
+      const list = await win.getByTestId('presentation-list').boundingBox();
+      const top = await row(7).boundingBox();
+      const foot = await row(8).boundingBox();
+      if (!list || !top || !foot) throw new Error('no rows to draw a box over');
+      await win.mouse.move(list.x + 3, top.y + 6);
+      await win.mouse.down();
+      await win.mouse.move(list.x + 60, foot.y + foot.height / 2, { steps: 6 });
+      await filmsOn(win, 200);
+      await win.mouse.up();
+      await filmsOn(win, 300);
+      await shot(win, 'n-next-box');
+      await win.keyboard.press('Delete');
+      await filmsOn(win, 1200);
+      const kept = await names();
+      ok('the box: its two went', !kept.includes(n(7)) && !kept.includes(n(8)), kept.join(' | '));
+      await has('the box', n(9));
+      await shot(win, 'n-next-box-gone');
+      const last = kept.at(-1) ?? '';
+      const before = kept.at(-2);
+      await byMouse(last);
+      await has('the last one', before);
+      await shot(win, 'n-next-last');
+      const undo = win.getByTestId('undo-removal').getByRole('button', { name: /^Undo/u });
+      for (let i = 0; i < 7 && (await rows.count()) < at0.length; i++) {
+        const n = await rows.count();
+        await press(win, undo);
+        await soon('Undo brings back what went', async () => (await rows.count()) > n);
+        await filmsOn(win, 500);
+      }
+      ok('all are back, in order', JSON.stringify(await names()) === JSON.stringify(at0));
+      await shot(win, 'n-next-back');
+      // Media: the only chosen file Cmd-clicked out, then Delete.
+      await press(win, win.getByTestId('library-tab-media'));
+      const media = win.getByTestId('media-item');
+      await soon('its files', () => there(media));
+      await filmsOn(win, 500);
+      const files0 = await media.count();
+      await press(win, media.first());
+      await win.keyboard.down(more);
+      await press(win, media.first());
+      await win.keyboard.up(more);
+      await filmsOn(win, 300);
+      await win.keyboard.press('Delete');
+      await filmsOn(win, 900);
+      ok(
+        'Media: nothing is chosen, and Delete takes nothing',
+        (await media.count()) === files0 && !(await there(win.getByRole('alertdialog'))),
+        `${String(files0)} to ${String(await media.count())}`,
+      );
+      await press(win, win.getByTestId('library-tab-presentations'));
       await closeLib();
     });
     await at('r2-simple', 'Simple Mode at 1280 x 720 in White Royale', async () => {

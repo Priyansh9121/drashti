@@ -16,7 +16,7 @@ const metals = APPROVED_COLOURS_30.map(({ id, t }) => [id, metalWords31(t)] as c
 );
 
 it('knows where the two lights of every colour’s metal stand', () => {
-  expect(metals.length).toBe(48);
+  expect(metals.length).toBe(52);
   for (const light of LIGHTS31)
     expect([22, 80].map((at) => alongLine(at / 100).toFixed(2))).toContain(light.toFixed(2));
   for (const [id, metal] of metals)

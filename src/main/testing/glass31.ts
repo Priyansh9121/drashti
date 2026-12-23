@@ -24,9 +24,6 @@ export function said31(file: string, mark: string): Vars {
 }
 const ROOM = said31('styles/buttons31.css', '--g31-bright:');
 const CALM = said31('styles/calm31.css', '--console-knob:');
-const CALM_IDS = saying31('--console-knob:')
-  .filter((r) => r.file === 'styles/calm31.css')
-  .flatMap((r) => [...r.selectors.join().matchAll(/\[data-appearance='(\w+)'\]/gu)].map((m) => m[1]));
 
 /** A list split at its own commas. */
 export function parts31(list: string): string[] {
@@ -49,8 +46,6 @@ const share = (part: string): [string, number | undefined] => {
 export interface Glass31 {
   /** The window is a dark one. */
   dark: boolean;
-  /** One of the black and white Ultra Pro Max, whose switches have a colour of their own. */
-  calm: boolean;
   vars: Vars;
   /** A plain colour of the sheets', worked out. */
   paint: (value: string) => Paint31;
@@ -59,14 +54,13 @@ export interface Glass31 {
 }
 /** What a colour makes of the sheets' values. */
 export function glass31(entry: ApprovedColour30): Glass31 {
-  const calm = CALM_IDS.includes(entry.id);
   const vars: Vars = {
     ...Object.fromEntries(
       Object.entries(approvedAppearance30(entry).colours).map(([k, v]) => [`--color-${k}`, v]),
     ),
     ...approvedConsoleVars30(entry.t),
     ...ROOM,
-    ...(calm ? CALM : {}),
+    ...CALM,
   };
   const paint = (value: string): Paint31 => {
     if (/^#[0-9a-f]{6}$/iu.test(value)) return { hex: value.toLowerCase(), a: 1 };
@@ -95,5 +89,5 @@ export function glass31(entry: ApprovedColour30): Glass31 {
     const { hex, a } = paint(value);
     return over(hex, a, ground);
   };
-  return { dark: entry.dark, calm, vars, paint, on };
+  return { dark: entry.dark, vars, paint, on };
 }

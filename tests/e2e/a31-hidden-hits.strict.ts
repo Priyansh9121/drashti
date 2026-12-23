@@ -8,7 +8,7 @@ import { sizeOperatorWindow } from './window-size';
  * scrolled or folded out of sight must leave nothing behind that takes a press meant for what is drawn there.
  */
 const COMPACT =
-  '[data-testid="help-toggle"],[data-testid="zoom-out"],[data-testid="zoom-fit"],[data-testid="zoom-in"],[data-testid^="live-zoom-"],[data-testid^="flow-zoom-"],[data-testid="sound-status"],[data-testid="sound-warning"],[data-testid="sound-mute-audio"],[data-testid="sound-mute-video"],[data-strip] button,[data-targets31] button,[data-empty-action] button,.arrangement-list-head > button,.arrangement-wallpaper-row > button';
+  '[data-testid="help-toggle"],[data-testid="zoom-out"],[data-testid="zoom-fit"],[data-testid="zoom-in"],[data-testid^="live-zoom-"],[data-testid^="flow-zoom-"],[data-testid="sound-status"],[data-testid="sound-warning"],[data-testid="sound-mute-audio"],[data-testid="sound-mute-video"],[data-strip] button,[data-targets31] button,[data-tool-keys31] button,[data-empty-action] button,.arrangement-list-head > button,.arrangement-wallpaper-row > button';
 
 const strays = (win: Page) =>
   win.evaluate(async (compact) => {
@@ -57,10 +57,27 @@ const strays = (win: Page) =>
     );
     for (const [i, s] of scrollers.entries()) {
       const was = s.scrollTop;
+      const name = `${s.dataset['testid'] ?? s.className.slice(0, 30)} #${String(i)}`;
       for (const part of [0.25, 0.5, 0.75, 1]) {
         s.scrollTop = (s.scrollHeight - s.clientHeight) * part;
         await settle();
-        look(`${s.dataset['testid'] ?? s.className.slice(0, 30)} #${String(i)} at ${String(part)}`);
+        look(`${name} at ${String(part)}`);
+      }
+      // And with each control just gone past an edge, a pixel or two: what its target has past its button is there still.
+      s.scrollTop = 0;
+      const box = s.getBoundingClientRect();
+      const past = new Set<number>();
+      for (const n of s.querySelectorAll<HTMLElement>(compact)) {
+        const b = n.getBoundingClientRect();
+        if (!b.width || !b.height) continue;
+        for (const px of [1, 2])
+          for (const at of [b.bottom - box.top + px, b.top - box.bottom - px])
+            if (at > 0 && at < s.scrollHeight - s.clientHeight) past.add(Math.round(at));
+      }
+      for (const at of [...past].sort((a, b) => a - b).slice(0, 60)) {
+        s.scrollTop = at;
+        await settle();
+        look(`${name} at ${String(at)} px`);
       }
       s.scrollTop = was;
       await settle();

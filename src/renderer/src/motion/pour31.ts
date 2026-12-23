@@ -128,38 +128,52 @@ const NOTHING = /^(?:transparent|rgba\([^)]*, 0\))$/u;
 /** What is on its way in, and how to end it now. */
 const pouring = new WeakMap<Element, () => void>();
 
+/** What is told to hold what lies over it: how it was placed before, and how many lie there. */
+const holding = new WeakMap<Element, { was: string; layers: number }>();
+
 /** The button's face over what grows out of it, going as that opens; over a page, the page's own ground, cleared away. */
 function faceOver31(
   node: HTMLElement,
   background: string,
   frames: Keyframe[],
   time: KeyframeAnimationOptions,
-  { inset = '0', gone }: { inset?: string; gone?: () => void } = {},
+  gone?: () => void,
 ) {
   const face = layer31('pour', node);
   Object.assign(face.style, {
     position: 'absolute',
-    inset,
+    inset: '0',
     margin: '0',
     zIndex: '3',
     borderRadius: 'inherit',
     background,
   });
-  // What moves holds what is laid over it; a page that stays must be told to.
-  const was = node.style.position;
-  const placed = getComputedStyle(node).position === 'static';
-  if (placed) node.style.position = 'relative';
+  // What moves holds what is laid over it; a page that stays must be told to, for as long as anything lies there.
+  const holds =
+    holding.get(node) ??
+    (getComputedStyle(node).position === 'static' ? { was: node.style.position, layers: 0 } : null);
+  if (holds) {
+    holds.layers += 1;
+    holding.set(node, holds);
+    node.style.position = 'relative';
+  }
   // First, not last: under all but its last part a panel keeps a gap, and it would be 8 px taller for as long.
   node.prepend(face);
-  return play31(face, frames, { fill: 'forwards', ...time }, () => {
+  const goes = play31(face, frames, { fill: 'forwards', ...time }, () => {
     face.remove();
     gone?.();
-    if (placed) node.style.position = was;
+    if (!holds) return;
+    holds.layers -= 1;
+    if (holds.layers > 0) return;
+    holding.delete(node);
+    node.style.position = holds.was;
   });
+  return { face, goes };
 }
 /** The page's own ground over the page, cleared away by a moving edge; gone at once when something goes live. */
 function clearOver31(page: HTMLElement, frames: Keyframe[], duration: number, gone?: () => void): void {
-  const clears = faceOver31(page, backgroundOf(page), frames, { duration, easing: MORPH31 }, { gone });
+  const time = { duration, easing: MORPH31 };
+  const { goes: clears } = faceOver31(page, backgroundOf(page), frames, time, gone);
   const end = () => end31(clears);
   const unhear = onShowChanged(end);
   const over = () => {
@@ -343,33 +357,28 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
   /**
    * It got its rows, which may hold the show's own keys (Messages), and those never move: it stands in its place at once
    * and every press on it is its own. What is drawn on its column's ground has no edge that would jump, and is only
-   * uncovered from there on, by the end it had: from what was seen of it, where the button's face goes as it was going.
+   * uncovered from there on, by the end it had: from what was seen of it, where the button's face goes on going. All is
+   * asked before anything is changed, or the window would work its styles out again at each question.
    */
+  let stays = false;
   const grew = () => {
     const at = Number(opens.currentTime ?? ms);
-    const done = opens.effect?.getComputedTiming().progress ?? 1;
+    if (bare && press && at < ms) {
+      const seen = between31(press.box, to, opens.effect?.getComputedTiming().progress ?? 1);
+      const now = { left: to.left, top: to.top, width: node.offsetWidth, height: node.offsetHeight };
+      stays = true;
+      clearOver31(node, clearFrames31(seen, now), ms - at, () => {
+        if (slab) end31(slab.goes);
+      });
+      const sides = [
+        seen.top - now.top,
+        now.left + now.width - seen.left - seen.width,
+        now.top + now.height - seen.top - seen.height,
+        seen.left - now.left,
+      ];
+      if (slab) slab.face.style.inset = sides.map((side) => `${String(side)}px`).join(' ');
+    }
     end();
-    if (!bare || !press || at >= ms) return;
-    const now = node.getBoundingClientRect();
-    const seen = between31(press.box, to, done);
-    let slab: Animation | null = null;
-    clearOver31(node, clearFrames31(seen, now), ms - at, () => {
-      if (slab) end31(slab);
-    });
-    if (!ground || at >= faces) return;
-    const sides = [
-      seen.top - now.top,
-      now.left + now.width - seen.left - seen.width,
-      now.top + now.height - seen.top - seen.height,
-      seen.left - now.left,
-    ];
-    slab = faceOver31(
-      node,
-      ground,
-      [{ opacity: 1 - at / faces }, { opacity: 0 }],
-      { duration: faces - at, easing: CONSOLE_LINEAR30 },
-      { inset: sides.map((side) => `${String(side)}px`).join(' ') },
-    );
   };
   const uncatch = catchPresses31(node, end, grew);
   // What is drawn on its column's ground brings that ground along, or its words would cross what is under it.
@@ -380,10 +389,9 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
     node.style.boxShadow = 'var(--shadow-overlay)';
   }
   const ground = press && faceOf31(press.look);
-  const faces = ms * 0.4;
-  const face = ground
+  const slab = ground
     ? faceOver31(node, ground, [{ opacity: 1 }, { opacity: 0 }], {
-        duration: faces,
+        duration: ms * 0.4,
         easing: CONSOLE_LINEAR30,
       })
     : null;
@@ -400,10 +408,10 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
   );
   const opens = play31(node, frames, { duration: ms, easing: MORPH31 }, () => {
     unhear();
-    pouring.delete(node);
+    if (pouring.get(node) === end) pouring.delete(node);
     uncatch();
     if (bare) Object.assign(node.style, { backgroundColor, boxShadow });
-    if (face) end31(face);
+    if (slab && !stays) end31(slab.goes);
     for (const fade of fades) end31(fade);
   });
   // Something goes live while it opens: it is there.

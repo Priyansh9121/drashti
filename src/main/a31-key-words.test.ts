@@ -6,6 +6,10 @@ import {
   approvedConsoleVars30,
   type ApprovedColour30,
 } from '../shared/appearance/approved-look30';
+import { madeAppearance } from '../shared/appearance/derive';
+import { oklchToHex } from '../shared/appearance/oklch';
+import { ownPaints31 } from '../shared/appearance/own-paints31';
+import { appearanceProblems } from '../shared/appearance/rules';
 import { oklabMix } from '../shared/appearance/set-words';
 import { contrastRatio, over } from '../shared/contrast';
 import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
@@ -114,7 +118,9 @@ function grey(l: number): string {
   return hexOf([c, c, c]);
 }
 /** A plain colour as the sheets write them. */
-function paint(value: string): Paint {
+function paint(said: string): Paint {
+  // A long one is broken over lines, with room inside its brackets.
+  const value = said.replace(/\(\s+/gu, '(').replace(/\s+\)/gu, ')');
   if (value === 'transparent') return { hex: '#000000', a: 0 };
   if (/^#[0-9a-f]{6}$/iu.test(value)) return { hex: value.toLowerCase(), a: 1 };
   const { args } = inside(value, 0);
@@ -194,6 +200,7 @@ function gradient(value: string, size: string): (x: number, y: number) => Paint 
 function least(
   key: { words: string; ground: string; image: string; fit?: string; washes?: string[] },
   [top, foot]: readonly [number, number],
+  across = ACROSS,
 ): number {
   const fits = parts(key.fit ?? '100% 100%');
   const layers = parts(key.image)
@@ -203,7 +210,7 @@ function least(
   const washes = (key.washes ?? []).map(paint);
   let worst = Infinity;
   for (let y = top; y <= foot + 1e-9; y += 0.05)
-    for (const x of ACROSS) {
+    for (const x of across) {
       let under = paint(key.ground).hex;
       for (const layer of layers) {
         const p = layer?.(x, y);
@@ -231,11 +238,9 @@ const BAR = said(KEYS, '--k3-bar-key:');
 const CALM_ROOM = said(CALM, '--calm-lit:');
 const CALM_TOOLS = said(CALM, '--k3-face-a:', /\.placed-tools$/u);
 const CALM_POINTED = said(CALM, '--k3-face-a: var(--console-h1)');
-const COPPER = said(CALM, '--k3-band:');
+const CALM_QUIET = said(CALM, '--k3-face-a: color-mix(in oklab, var(--console-k1) 60%');
+const COPPER = said(CALM, '--k3-band: transparent');
 const SILVER = said(CALM, '--k3-on:');
-/** The room of a colour of the black and white Ultra Pro Max, which is not the others'. */
-const calm = (id: string) =>
-  CALM.some((r) => r.selectors.some((s) => s.includes(`[data-appearance='${id}']`)));
 
 /** Words in the middle of a key, and under a tool's or a choice's picture. */
 const MIDDLE = [0.28, 0.72] as const;
@@ -244,7 +249,7 @@ const ANYWHERE = [0.28, 0.88] as const;
 /** Everything a key of this colour is drawn from. */
 function roomOf({ id, t, dark }: ApprovedColour30): Vars {
   const colours = approvedAppearance30({
-    ...APPROVED_COLOURS_30.find((c) => c.id === id),
+    ...(APPROVED_COLOURS_30.find((c) => c.id === id) ?? APPROVED_COLOURS_30[0]),
     t,
     dark,
   } as ApprovedColour30).colours as unknown as Vars;
@@ -253,7 +258,7 @@ function roomOf({ id, t, dark }: ApprovedColour30): Vars {
     '--console-primary-image': t.acbi,
     ...Object.fromEntries(Object.entries(colours).map(([k, v]) => [`--color-${k}`, v])),
     ...ROOM,
-    ...(calm(id) ? CALM_ROOM : {}),
+    ...CALM_ROOM,
     ...(id === 's76' ? COPPER : {}),
     ...(id === 's80' ? SILVER : {}),
     ...KEY,
@@ -261,7 +266,7 @@ function roomOf({ id, t, dark }: ApprovedColour30): Vars {
 }
 
 function every(colour: ApprovedColour30): Record<string, number> {
-  const { id, t, dark } = colour;
+  const { t, dark } = colour;
   const base = roomOf(colour);
   const out: Record<string, number> = {};
   /** One kind of key in each state: `own` says what it is, `pointed` what it takes when pointed at. */
@@ -290,9 +295,9 @@ function every(colour: ApprovedColour30): Record<string, number> {
       drawn('chosen, pressed', { ...pointed, ...DOWN, ...CHOSEN });
     }
   };
-  const hover = calm(id) ? CALM_POINTED : {};
+  const hover = CALM_POINTED;
   kind('a plain key', {}, hover, {}, ANYWHERE);
-  kind('a tool', calm(id) ? CALM_TOOLS : {}, hover, {}, ANYWHERE);
+  kind('a tool', CALM_TOOLS, hover, {}, ANYWHERE);
   kind('the main button', MAIN, {}, MAIN_DOWN, MIDDLE);
   kind('a key that asks for care', CARE, {}, {}, MIDDLE);
   kind('a red key', RED, {}, {}, MIDDLE);
@@ -301,7 +306,7 @@ function every(colour: ApprovedColour30): Record<string, number> {
     MIDDLE,
   );
   {
-    const vars = { ...base, ...QUIET };
+    const vars = { ...base, ...QUIET, ...CALM_QUIET };
     const now = (value: string) => plain(value, vars, dark);
     out['a quiet key, at rest'] = least(
       { words: now('var(--k3-words)'), ground: now('var(--k3-face-b)'), image: now('var(--k3-face)') },
@@ -317,7 +322,6 @@ function every(colour: ApprovedColour30): Record<string, number> {
     ['pointed at', '44%'],
   ] as const) {
     const fill = paint(now((BAR['background-color'] ?? '').replace('20%', glass)));
-    if (state === 'pointed at' && calm(id)) continue;
     out[`a key on the bar, ${state}`] = Math.min(
       ...metal.map((ground) =>
         least(
@@ -349,7 +353,35 @@ function every(colour: ApprovedColour30): Record<string, number> {
   return out;
 }
 
+/** Colours a person might make, dark and light, as the window draws them (own-paints31.ts). */
+const HUES = Array.from({ length: 12 }, (_, i) => i * 30);
+const OWN: ApprovedColour30[] = (['dark', 'light'] as const).flatMap((base) =>
+  ['#888888', ...HUES.flatMap((h) => [0.45, 0.65, 0.8].map((l) => oklchToHex({ l, c: 0.13, h })))]
+    .map((accent) => madeAppearance(`own-${base}${accent}`, accent, base, accent))
+    .filter((made) => appearanceProblems(made).length === 0)
+    .map(
+      (made) =>
+        ({
+          ...APPROVED_COLOURS_30[0],
+          id: made.id,
+          name: made.name,
+          dark: base === 'dark',
+          t: ownPaints31(made),
+        }) as ApprovedColour30,
+    ),
+);
+
 describe('the words on every key', () => {
+  it('read as well in a colour of one’s own', () => {
+    expect(OWN.length).toBeGreaterThan(25);
+    const short = OWN.flatMap((colour) =>
+      Object.entries(every(colour))
+        .filter(([, ratio]) => ratio < 4.5)
+        .map(([where, ratio]) => `${colour.id} ${where}: ${ratio.toFixed(2)}`),
+    );
+    expect(short).toEqual([]);
+  });
+
   it('read at 4.5:1 or more in all 55 colours, in every state, under every light', () => {
     expect(APPROVED_COLOURS_30).toHaveLength(55);
     const short = APPROVED_COLOURS_30.flatMap((colour) =>
@@ -372,6 +404,38 @@ describe('the words on every key', () => {
 
   it('are one colour on a choice card: its second line takes the first one’s, worked out above', () => {
     expect(said(KEYS, '--color-muted:')['--color-muted']).toBe('var(--k3-words)');
+  });
+});
+
+describe('the ring of what is chosen, and the keyboard’s on a tool', () => {
+  it('is 3:1 or more on every ground it crosses, to the edges of the key, in all 55', () => {
+    const short = APPROVED_COLOURS_30.flatMap((colour) => {
+      const { id, t, dark } = colour;
+      const base = roomOf(colour);
+      const now = (own: Vars) => (value: string) => plain(value, { ...base, ...own }, dark);
+      const words = now({})('var(--console-rail-ring)');
+      expect(words, id).toBe(t.ch);
+      const [tool, chosenTool, chosenKey] = [CALM_TOOLS, { ...CALM_TOOLS, ...CHOSEN }, CHOSEN].map((own) => ({
+        words,
+        ground: now(own)('var(--k3-face-b)'),
+        image: now(own)(own === CALM_TOOLS ? 'var(--k3-face)' : (CHOSEN['background-image'] ?? '')),
+      }));
+      const on: Record<string, number> = {};
+      for (const [what, key] of Object.entries({
+        'a tool': tool,
+        'a chosen tool': chosenTool,
+        'a chosen key': chosenKey,
+      }))
+        if (key) on[what] = least(key, [0, 1], [0, 0.25, 0.5, 0.75, 1]);
+      // Outside it: the page, and the rail's glass with the whole of the colour's own light behind it.
+      on['the page'] = Math.min(
+        ...[t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg].map((ground) => contrastRatio(words, ground)),
+      );
+      return Object.entries(on).flatMap(([what, ratio]) =>
+        ratio < 3 ? [`${id} on ${what}: ${ratio.toFixed(2)}`] : [],
+      );
+    });
+    expect(short).toEqual([]);
   });
 });
 

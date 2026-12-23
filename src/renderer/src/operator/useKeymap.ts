@@ -79,6 +79,16 @@ function pressesItself(target: unknown, keyboardFocused: (target: unknown) => bo
   );
 }
 
+/**
+ * A show button clicked beside a long read (the Manual while the show is on: ui/beside-show31.ts), which has the keyboard
+ * since. The show's keys wait while that is open, so Space there is no Next; nor is it the button's: it would press
+ * Black-out, Clear all or Back again.
+ */
+function besideDialog(target: unknown): boolean {
+  if (!(target instanceof HTMLElement) || target.tagName !== 'BUTTON') return false;
+  return target.closest('[data-show-control]') !== null && target.closest('[aria-modal="true"]') === null;
+}
+
 /** Space alone (no Cmd, Ctrl, Alt or Shift), as Next's key. */
 const plainSpace = (event: KeyPress) =>
   (event.key === ' ' || event.key === 'Spacebar') &&
@@ -121,7 +131,11 @@ export function keyListener(
         const slot = quickSlotFor(event);
         if (slot !== null) run(action, slot);
       } else run(action);
-    } else if (keymap.some((b) => b.action === action && b.shownInMenu === true)) event.preventDefault();
+    } else if (
+      keymap.some((b) => b.action === action && b.shownInMenu === true) ||
+      (plainSpace(event) && besideDialog(event.target))
+    )
+      event.preventDefault();
   };
 }
 
