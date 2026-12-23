@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import designs from './a31-lower-thirds.json';
 import { faultsIn, fontsOf, SCRIPTS, seenAs } from './a31-scripts';
+import { DEFAULT_TIMER_LOOK } from '../../src/shared/timer-look';
 import { dispatch, streamWatched } from './hall-looks';
 import {
   launchApp,
@@ -204,6 +205,51 @@ test('messages and the stage message: every way a message comes in', async () =>
   expect(faults).toEqual([]);
 });
 
+test('a timer’s words over it and its message at the end, in letters and in an animation', async () => {
+  test.setTimeout(EVERY ? 1_200_000 : 240_000);
+  const faults: string[] = [];
+  for (const [script, { words }] of some)
+    for (const digits of ['letters', 'rocket'] as const) {
+      const short = words.replace(/ 2026.$/u, '!').slice(0, 80);
+      const id = await win.evaluate(
+        async (look) => {
+          const made = await (globalThis as PageGlobals).drashti.timers.create({
+            name: 'Placeholder timer',
+            kind: 'countdown',
+            durationMs: 6000,
+            targetTime: null,
+            allowsOverrun: false,
+            look,
+          } as never);
+          if (!made.ok) throw new Error(made.message);
+          return made.id;
+        },
+        { ...DEFAULT_TIMER_LOOK, digits, label: short, atZero: 'message', zeroText: words } as const,
+      );
+      await dispatch(win, { type: 'startTimer', timerId: id });
+      await dispatch(win, { type: 'showAudienceTimer', timerId: id });
+      faults.push(
+        ...(await judge(
+          hall,
+          '[data-testid="audience-timer-label"]',
+          `the words over a timer (${digits})`,
+          script,
+          short,
+        )),
+        ...(await judge(
+          hall,
+          '[data-testid="audience-timer-message"]',
+          `a timer’s message at the end (${digits})`,
+          script,
+          words,
+        )),
+      );
+      await dispatch(win, { type: 'hideAudienceTimer' });
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.timers.remove(id), id);
+    }
+  expect(faults).toEqual([]);
+});
+
 test('lower thirds: the designs, and the older ones by line, word and letter', async () => {
   test.setTimeout(EVERY ? 3_600_000 : 420_000);
   const look = {
@@ -249,7 +295,8 @@ test('lower thirds: the designs, and the older ones by line, word and letter', a
       faults.push(
         ...(await judge(
           hall,
-          '[data-lt-line], [data-lt30]',
+          // Not the unseen words a drawn design keeps for a screen reader.
+          '[data-lt-line]:not([data-lt-reading-plane] *), [data-lt30-placement]',
           design ? `lower third ${design.id}` : `a lower third (${animation})`,
           script,
           short,

@@ -565,6 +565,15 @@ body.web {
     font-family: inherit;
   }
 
+  /* A name or a slide's words on one line go the way they are written, Hebrew and Arabic from the right (alpha.31), and
+     stand where the row's other names stand. */
+  .truncate,
+  .arrangement-queue-name,
+  [data-testid='live-text'] {
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent;
+  }
+
   /* A row's rail is drawn in its own box (ui/motion.css, the d-row hook): a row placed otherwise keeps its place. */
   .d-row {
     position: relative;

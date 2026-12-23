@@ -39,15 +39,35 @@ const lightAt = (p: Decoded, at: number) =>
   0.0722 * (linear[p.rgba[at + 2] ?? 0] ?? 0);
 const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-/** Where the two differ: how many pixels, and how far apart the middle one and the furthest tenth are. */
-function apart(a: Decoded, b: Decoded): { n: number; middle: number; most: number } {
+/** What each kind of eyes sees of a colour, in light (Machado, Oliveira and Fernandes 2009, the whole deficiency). */
+const SEES: Record<(typeof EYES)[number], readonly number[]> = {
+  none: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+  protanopia: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
+  deuteranopia: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881],
+  tritanopia: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039],
+  achromatopsia: [0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722],
+};
+const seenBy = (eyes: (typeof EYES)[number], p: Decoded, at: number) => {
+  const [r, g, b] = [0, 1, 2].map((i) => linear[p.rgba[at + i] ?? 0] ?? 0) as [number, number, number];
+  const m = SEES[eyes];
+  const of = (row: number) =>
+    Math.min(1, Math.max(0, (m[row] ?? 0) * r + (m[row + 1] ?? 0) * g + (m[row + 2] ?? 0) * b));
+  return 0.2126 * of(0) + 0.7152 * of(3) + 0.0722 * of(6);
+};
+
+/** Where the two differ: how many pixels, and how far apart the middle one and the furthest tenth are, for these eyes. */
+function apart(
+  a: Decoded,
+  b: Decoded,
+  eyes: (typeof EYES)[number] = 'none',
+): { n: number; middle: number; most: number } {
   const all: number[] = [];
   for (let at = 0; at < a.width * a.height * 4; at += 4) {
     const colour =
       Math.abs((a.rgba[at] ?? 0) - (b.rgba[at] ?? 0)) +
       Math.abs((a.rgba[at + 1] ?? 0) - (b.rgba[at + 1] ?? 0)) +
       Math.abs((a.rgba[at + 2] ?? 0) - (b.rgba[at + 2] ?? 0));
-    if (colour > 24) all.push(ratio(lightAt(a, at), lightAt(b, at)));
+    if (colour > 24) all.push(ratio(seenBy(eyes, a, at), seenBy(eyes, b, at)));
   }
   all.sort((x, y) => x - y);
   return {
@@ -111,7 +131,6 @@ const startedAt = async (id: string) => {
 
 test('the figures of every timer animation stand out for every eye, as it runs, in its warning and at its last seconds', async () => {
   test.setTimeout(900_000);
-  const cdp = await hall.context().newCDPSession(hall);
   const faults: string[] = [];
   const lines: string[] = [];
   const picture = async () => {
@@ -132,18 +151,10 @@ test('the figures of every timer animation stand out for every eye, as it runs, 
       const one = await picture();
       if (when !== 'as it runs' || digits !== 'letters')
         writeFileSync(join(OUT, `${digits}-${when.replace(/ /gu, '-')}.png`), one);
-      const pictures: Record<string, [Buffer, Buffer]> = {};
-      for (const eyes of EYES) {
-        await cdp.send('Emulation.setEmulatedVisionDeficiency', { type: eyes });
-        pictures[eyes] = [await hall.screenshot({ caret: 'hide' }), Buffer.alloc(0)];
-      }
       await holdClock(app, from + b);
-      await picture();
+      const [first, second] = [decodePng(one), decodePng(await picture())];
       for (const eyes of EYES) {
-        await cdp.send('Emulation.setEmulatedVisionDeficiency', { type: eyes });
-        const had = pictures[eyes];
-        if (!had) continue;
-        const seen = apart(decodePng(had[0]), decodePng(await hall.screenshot({ caret: 'hide' })));
+        const seen = apart(first, second, eyes);
         lines.push(
           `${digits}, ${when}, ${eyes}: ${String(seen.n)} px, middle ${seen.middle.toFixed(1)}, most ${seen.most.toFixed(1)}`,
         );
@@ -152,7 +163,6 @@ test('the figures of every timer animation stand out for every eye, as it runs, 
         else if (seen.most < 3)
           faults.push(`${digits}, ${when}, ${eyes}: its figures stand out by ${seen.most.toFixed(1)} only`);
       }
-      await cdp.send('Emulation.setEmulatedVisionDeficiency', { type: 'none' });
     }
     await holdClock(app, null);
     await dispatch(win, { type: 'hideAudienceTimer' });

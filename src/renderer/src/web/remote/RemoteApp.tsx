@@ -455,6 +455,7 @@ function Notes({ state }: { state: EngineState | null }) {
           <p
             className={cx('text-lg whitespace-pre-wrap', live ? 'text-fg' : 'text-muted')}
             data-testid="remote-notes-live"
+            dir="auto"
             lang={live ? textLang(live) : undefined}
           >
             {live || (state?.layers.slide ? 'No notes on this slide.' : 'No slide on the screens.')}
@@ -467,7 +468,13 @@ function Notes({ state }: { state: EngineState | null }) {
               data-testid="remote-notes-next"
             >
               <span className="font-bold">Next: </span>
-              {next ? <span lang={textLang(next)}>{next}</span> : 'no notes'}
+              {next ? (
+                <span dir="auto" lang={textLang(next)}>
+                  {next}
+                </span>
+              ) : (
+                'no notes'
+              )}
             </p>
           )}
         </div>
