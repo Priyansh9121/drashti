@@ -236,7 +236,9 @@ export class UpdateService {
       return { ok: false, cause: 'its say-so could not be saved', message: NOT_SAVED };
     }
     this.given = p;
-    return this.deps.installer.prepare(file, p.version);
+    const ready = await this.deps.installer.prepare(file, p.version);
+    if (!ready.ok) this.given = null;
+    return ready;
   }
 
   private keep(p: Pending): void {
@@ -572,8 +574,8 @@ export class UpdateService {
     this.networkAbort.abort();
     if (this.dailyTimer) clearTimeout(this.dailyTimer);
     this.dailyTimer = null;
-    // A quit that starts Drashti again at once is no stop: the Mac may be given it again.
-    if (this.holdThisQuit && this.given && this.installOnQuit)
+    // A quit while the Mac is still given it, or one that starts Drashti again at once, is no stop: it may be given again.
+    if (this.given && (this.holdThisQuit || !this.installOnQuit))
       try {
         this.keep(this.given);
       } catch {
