@@ -552,9 +552,9 @@ const SceneBody = memo(function SceneBody({
       liveZoom: known.zoom,
       ...(known.opaque.length > 0 ? { opaque: known.opaque } : {}),
       // Sound and picture…'s Shape (alpha.20, x55): the videos drawn in a shape of their own.
-      ...(state.videoShapes ? { videoShapes: state.videoShapes } : {}),
+      videoShapes: known.shapes,
     }),
-    [known, state.videoShapes],
+    [known],
   );
   // The box as drawn: the one up, or the one going out (Take off) over the main picture, already whole again.
   const boxRun = run.layer !== null && boxHere(run.layer) ? run : null;

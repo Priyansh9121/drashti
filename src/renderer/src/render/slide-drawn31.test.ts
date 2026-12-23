@@ -6,6 +6,7 @@ import { initialEngineState } from '../../../shared/engine/state';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import { type LiveZoom, slideShowing } from '../../../shared/picture-look';
 import { TRANSITION_KINDS } from '../../../shared/transition-registry';
+import { setDrawsWithoutChip } from './chipless';
 import type { Scene as SceneView } from './Scene';
 
 /*
@@ -32,6 +33,7 @@ class FakeNode {
   currentTime = 0;
   paused = true;
   src = '';
+  frames: (() => void)[] = [];
   coming: { resolve: () => void; reject: (e: Error) => void }[] = [];
   constructor(
     readonly nodeType: number,
@@ -155,6 +157,17 @@ class FakeNode {
   }
   load() {
     // Nothing is read here: a test says itself when its file has come.
+  }
+  /** A video's frame is on the screen soon after its file has come, not before. */
+  requestVideoFrameCallback(fn: (now: number, frame: { mediaTime: number }) => void) {
+    const look = () =>
+      this.readyState >= 2 ? fn(performance.now(), { mediaTime: 0 }) : void (id = setTimeout(look, 16));
+    let id = setTimeout(look, 16);
+    this.frames.push(() => clearTimeout(id));
+    return this.frames.length;
+  }
+  cancelVideoFrameCallback(id: number) {
+    this.frames[id - 1]?.();
   }
   pause() {
     this.paused = true;
@@ -361,6 +374,16 @@ async function comes(name: string, fails = false) {
     await Promise.resolve();
   });
 }
+/** The videos on the page can be drawn. */
+const loaded = () =>
+  acted(() => {
+    for (const v of host.querySelectorAll('video')) {
+      Object.assign(v, { readyState: 4, duration: 10 });
+      for (const type of ['loadedmetadata', 'loadeddata'])
+        for (const fn of [...(v.listeners.get(type) ?? [])])
+          fn({ type, target: v, currentTarget: v, bubbles: false, timeStamp: 0 } as never);
+    }
+  });
 const T = 1_000_000;
 const media = (id: string, startedAt = 1) =>
   ({ kind: 'media', mediaId: id, media: 'image', fit: 'cover', startedAt }) as unknown as BackgroundLayer;
@@ -487,20 +510,7 @@ for (const strict of [false, true])
         await draw(state({}, { slide: film(loads ? 'loads' : 'never', Date.now()) }), {}, strict);
         expect(host.querySelectorAll('video').length).toBeGreaterThan(0);
         expect(cover()).toBe('blackout');
-        if (loads)
-          await acted(() => {
-            for (const v of host.querySelectorAll('video')) {
-              v.readyState = 4;
-              for (const fn of [...(v.listeners.get('loadeddata') ?? [])])
-                fn({
-                  type: 'loadeddata',
-                  target: v,
-                  currentTarget: v,
-                  bubbles: false,
-                  timeStamp: 0,
-                } as never);
-            }
-          });
+        if (loads) await loaded();
         await pass(loads ? 20 : 3100);
         expect([cover(), nothingUp()]).toEqual([null, null]);
       }
@@ -823,4 +833,92 @@ it('a photo zoomed live stays zoomed while it fades out, and goes back at once w
   await draw(withSlide('a', T, 'a', { liveZoom }));
   await draw(withSlide('a', T, 'a'));
   expect(zoomed()).toBe('');
+});
+
+describe('a video with a Shape of its own keeps it while it fades out', () => {
+  const styles = () => {
+    const video = host.querySelector('video');
+    return JSON.stringify([video?.parentNode?.style, video?.style]);
+  };
+  const clip = (id: string, at: number) => {
+    const s = slide(id, at, id);
+    return {
+      ...s,
+      slide: { ...s.slide, elements: s.slide.elements.map((e) => ({ ...e, kind: 'video', fit: 'fit' })) },
+    } as unknown as SlideLayer;
+  };
+  it('on a slide', async () => {
+    await draw(state({ videoShapes: { a: '1:1' } }, { slide: clip('a', T) }));
+    await pass(3100);
+    const before = styles();
+    await draw(state({ videoShapes: {} }, { slide: going(slide('b', Date.now(), 'b'), 'dissolve') }));
+    expect(host.querySelector('[data-layer="slide"]')?.getAttribute('data-fading')).toBe('true');
+    expect(styles()).toBe(before);
+  });
+  it('as the background', async () => {
+    const video = (id: string, at: number) =>
+      ({ ...media(id, at), media: 'video', loop: true, startFrom: 0 }) as unknown as BackgroundLayer;
+    await draw(state({ videoShapes: { a: '1:1' } }, { background: video('a', T) }));
+    await loaded();
+    await pass(100);
+    const before = styles();
+    expect(before).toContain('container');
+    const next = { ...media('b', Date.now()), fade: { at: Date.now(), durationMs: 600 } } as BackgroundLayer;
+    await draw(state({ videoShapes: {} }, { background: next }));
+    expect(host.querySelectorAll('video').length).toBe(1);
+    expect(styles()).toBe(before);
+  });
+  it('and one taken off it while it is up goes at once', async () => {
+    await draw(state({ videoShapes: { a: '1:1' } }, { slide: clip('a', T) }));
+    const before = styles();
+    await draw(state({ videoShapes: {} }, { slide: clip('a', T) }));
+    expect(styles()).not.toBe(before);
+  });
+});
+
+describe('without a graphics chip, a Fade between two whole photos', () => {
+  beforeEach(() => {
+    vi.stubGlobal('CSS', { escape: (s: string) => s, supports: () => true });
+    setDrawsWithoutChip(true);
+  });
+  afterEach(() => {
+    setDrawsWithoutChip(false);
+  });
+  const whole = { opaquePictures: ['a', 'b'] };
+  const both = () => {
+    const at = (s: string) => host.querySelector(s)?.style;
+    return {
+      going: Number(at('[data-slide-out]')?.['opacity']),
+      coming: Number(at('[data-slide-in]')?.['opacity']),
+      added: at('[data-slide-in]')?.['mixBlendMode'] === 'plus-lighter',
+    };
+  };
+  const start = async () => {
+    await draw(withSlide('a', T, 'a', whole));
+    await comes('a');
+    await pass(50);
+    await draw(state(whole, { slide: going(slide('b', Date.now(), 'b'), 'dissolve') }));
+  };
+  it('lays the coming one over the going one, which stays whole', async () => {
+    await start();
+    await comes('b');
+    await pass(300);
+    expect(both().going).toBe(1);
+    expect(both().added).toBe(false);
+  });
+  for (const [what, damaged] of [
+    ['is damaged', true],
+    ['is later than 3 s', false],
+  ] as const)
+    it(`whose coming photo ${what} fades the going one out, never keeps it whole and then cuts to black`, async () => {
+      await start();
+      if (damaged) await comes('b', true);
+      else await pass(3020);
+      await pass(300);
+      const half = both();
+      expect(half.coming).toBeGreaterThan(0.2);
+      expect(half.coming).toBeLessThan(0.8);
+      expect(half.going).toBeCloseTo(1 - half.coming, 5);
+      expect(half.added).toBe(true);
+    });
 });

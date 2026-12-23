@@ -34,7 +34,7 @@ describe('what a screen knows of its pictures (alpha.31)', () => {
 
   it('one on the screens is as the state says: a look taken off it goes at once, and a file put in its place too', () => {
     const first = knownPictures(null, state('a', { a: bright }, ['a']));
-    expect(knownPictures(first, state('a'))).toEqual({ pictures: {}, opaque: [], zoom: null });
+    expect(knownPictures(first, state('a'))).toEqual({ pictures: {}, opaque: [], zoom: null, shapes: {} });
   });
 
   it('says the same thing while nothing changes, so nothing is drawn again', () => {
