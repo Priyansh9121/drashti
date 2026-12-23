@@ -26,9 +26,19 @@ async function stopScreens(app: ElectronApplication, win: Page, count: number): 
   }));
   await app.evaluate(
     ({ BrowserWindow }, snapshot) => {
-      BrowserWindow.getAllWindows()
-        .find((b) => b.webContents.getURL().includes('index.html'))
-        ?.webContents.send('screens:changed', snapshot);
+      const page = BrowserWindow.getAllWindows().find((b) =>
+        b.webContents.getURL().includes('index.html'),
+      )?.webContents;
+      if (!page) throw new Error('no operator window');
+      // Main's own word of the screens (this computer's display changed, say) keeps these stopped, as a true one would.
+      const held = page as typeof page & { told?: typeof page.send; stopped?: unknown };
+      const told = (held.told ??= page.send.bind(page));
+      held.stopped = snapshot.status;
+      page.send = (channel, ...args: unknown[]) => {
+        if (channel === 'screens:changed') told(channel, { ...(args[0] as object), status: held.stopped });
+        else told(channel, ...args);
+      };
+      page.send('screens:changed', snapshot);
     },
     { ...now, status },
   );
@@ -149,7 +159,15 @@ const badlyPlaced = (win: Page) =>
       '[data-testid="column-middle"] :is(main, [aria-labelledby="practice-slides"])',
     );
     const live = document.querySelector('[data-testid="column-right"]');
-    if (!place || !first || !slides || !live) return ['the alerts, the slides or LIVE missing'];
+    if (!place || !first || !slides || !live)
+      return Object.entries({
+        'the alerts’ place': place,
+        'an alert': first,
+        'the slides': slides,
+        LIVE: live,
+      })
+        .filter(([, el]) => !el)
+        .map(([name]) => `missing: ${name}`);
     const [p, a, s, l] = [place, first, slides, live].map((el) => el.getBoundingClientRect()) as [
       DOMRect,
       DOMRect,
