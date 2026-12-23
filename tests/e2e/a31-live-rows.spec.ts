@@ -95,3 +95,103 @@ test('Pause and Back 15 s are whole, with no fade over them, while a video and a
     await app.close();
   }
 });
+
+test('Messages opens with its field and Show in sight and clear, and nothing pressed moves as a sound starts', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpPlaceholderShow(win);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-tool-room-'));
+    const [soundId = ''] = await importAndGetIds(win, [
+      makeTestTone(join(dir, 'Placeholder tone.wav'), { seconds: 60 }),
+    ]);
+    // Today's four starts: Import…'s words stand as far in as its neighbours' (alpha.31).
+    for (const width of [1024, 1440]) {
+      await sizeOperatorWindow(app, win, { width, height: 831 });
+      const starts = await win.locator('.today-quick > li > button').evaluateAll((all) =>
+        all.map((tile) => {
+          const walk = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT);
+          const words = document.createRange();
+          while (walk.nextNode())
+            if (walk.currentNode.textContent?.trim() && walk.currentNode.parentElement?.checkVisibility())
+              break;
+          words.selectNodeContents(walk.currentNode);
+          return Math.round(words.getBoundingClientRect().left - tile.getBoundingClientRect().left);
+        }),
+      );
+      expect(starts.length).toBe(4);
+      expect(new Set(starts).size, `the words of ${String(starts)} at ${String(width)}`).toBe(1);
+    }
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    await slidesOf(win, KIRTAN).nth(1).click();
+    const row = win.getByTestId('message-row').first();
+    const parts = ['live-preview', 'show-back', 'show-next', 'show-oops', 'sound-levels'].map(
+      (id) => `[data-testid="${id}"]`,
+    );
+    for (const [width, height] of [
+      [1280, 720],
+      [1366, 768],
+      [1440, 831],
+      [1024, 645],
+    ] as const) {
+      const at = `${String(width)} × ${String(height)}`;
+      await sizeOperatorWindow(app, win, { width, height });
+      await neverMoves(win, parts, `Messages opened at ${at}`, async () => {
+        await win.getByTestId('tool-rail-messages').click();
+        await expect(row).toBeVisible();
+      });
+      const seen = () =>
+        row.evaluate((node) => {
+          const box = node.closest('[data-testid="tool-drawer-scroll"]');
+          const field = node.querySelector('input')?.getBoundingClientRect();
+          const show = node.querySelector('[data-tool-use31] button')?.getBoundingClientRect();
+          if (!box || !field || !show) throw new Error('no field or Show');
+          const room = box.getBoundingClientRect();
+          return {
+            room: box.clientHeight,
+            scrolled: box.scrollTop,
+            over: Math.round(field.top - room.top),
+            under: Math.round(room.top + box.clientHeight - show.bottom),
+          };
+        });
+      // Its list is read as it opens, and the tool settles.
+      await expect
+        .poll(async () => (await seen()).under, `${at}: Show is in sight`)
+        .toBeGreaterThanOrEqual(0);
+      const opened = await seen();
+      console.log('TOOL_ROOM', at, JSON.stringify(opened));
+      expect(opened.over, `${at}: so is its field`).toBeGreaterThanOrEqual(0);
+      const name = `messages-${String(width)}x${String(height)}`;
+      await win.screenshot({ path: test.info().outputPath(`${name}.png`) });
+      await neverMoves(
+        win,
+        [
+          ...parts,
+          '[data-testid="notice-place"]',
+          '[data-testid="message-row"] input',
+          '[data-testid="message-row"] [data-tool-use31] button',
+        ],
+        `a sound started at ${at}`,
+        async () => {
+          await win.evaluate(
+            (mediaId) =>
+              (globalThis as PageGlobals).drashti.engine.dispatch({
+                type: 'playAudio',
+                audio: { id: 'placeholder-tone', title: 'Placeholder tone', mediaId, volume: 0, loop: true },
+              }),
+            soundId,
+          );
+          await expect(win.locator('.sound-desk [data-testid="time-bar-row"]')).toHaveCount(1);
+        },
+      );
+      await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearLayer', layer: 'audio' }),
+      );
+      await win.getByTestId('tool-rail-messages').click();
+      await expect(win.getByTestId('on-screen-list')).toBeVisible();
+    }
+  } finally {
+    await app.close();
+  }
+});
