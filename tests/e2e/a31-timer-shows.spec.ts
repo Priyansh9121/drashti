@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
@@ -6,8 +6,8 @@ import { SHOW_END_MS } from '../../src/shared/audience-timer';
 import { contrastRatio, WORDS_CONTRAST_AIM } from '../../src/shared/contrast';
 import { type LightGrid, luminance, ninths, redWatch, swings } from '../../src/shared/flash';
 import {
-  CHILDREN_SHOWS,
   type AudienceTimerLook,
+  CHILDREN_SHOWS,
   DEFAULT_TIMER_LOOK,
   DIGITS_NAMES,
   TIMER_DIGITS,
@@ -28,6 +28,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
+import { streamWatched } from './hall-looks';
 import { gridOf, PLAIN_COLOURS } from './pixels';
 import { engineState, goLive, holdClock, makeSlides } from './placeholder-slides';
 import { decodePng } from './png-decode';
@@ -43,6 +44,16 @@ import { makeTestVideo } from './test-media';
  */
 
 const SHOWS = TIMER_SHOWS.filter((s) => (process.env['A31_SHOWS'] ?? s).split(',').includes(s));
+/** Those drawn from pictures rendered beforehand (render/timer-shows/art.ts). */
+const SHOWS_AT = join('src', 'renderer', 'src', 'render', 'timer-shows');
+const CODE = readdirSync(SHOWS_AT)
+  .filter((file) => file.endsWith('.ts'))
+  .map((file) => readFileSync(join(SHOWS_AT, file), 'utf8'))
+  .join('\n');
+const RENDERED = SHOWS.filter((show) => new RegExp(`\\bart\\(\\s*'${show}'`, 'u').test(CODE));
+const FILES = CODE.match(/from '\.\/pictures\/[^']+\.webp'/gu)?.length ?? 0;
+/** As many shows keep theirs on a page. */
+const KEPT = 4;
 /** Where a picture or the figures go: A31_OUT keeps them when the tests pass too. */
 function keptAt(name: string): string {
   const out = process.env['A31_OUT'];
@@ -683,6 +694,188 @@ test('On a slow page a show is drawn smaller, over the very same place, and neve
     (globalThis as { a31Slow?: boolean }).a31Slow = false;
   });
   await holdStill(async () => (await across()) === 1280, 2500, 'the page is quick again: it stays small');
+});
+
+/** What a page has done with rendered pictures, and how its files come from now on. */
+interface Files {
+  come: 'at once' | 'late' | 'never';
+  asked: number;
+  /** Decoded and not let go. */
+  alive: number;
+}
+/** One canvas of a show: how often it was drawn, and how many pictures were in it the last time (the time alone has none). */
+interface Drawing {
+  times: number;
+  pictures: number;
+}
+type WatchedCanvas = HTMLCanvasElement & { a31Drawing?: Drawing };
+/** Watches the files and the drawings of a page, before it has any; its pixels need not be read. */
+async function watchFiles(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const files: Files = { come: 'at once', asked: 0, alive: 0 };
+    (globalThis as { a31Files?: Files }).a31Files = files;
+    const rendered = /webp/u;
+    /* eslint-disable @typescript-eslint/unbound-method -- each is called on what it was called on */
+    const { decode } = HTMLImageElement.prototype;
+    HTMLImageElement.prototype.decode = async function (this: HTMLImageElement) {
+      if (rendered.test(this.src)) {
+        files.asked++;
+        while (files.come === 'late') await new Promise((later) => setTimeout(later, 20));
+        if (files.come === 'never') throw new Error('Placeholder: it does not come');
+      }
+      await decode.call(this);
+    };
+    const make = globalThis.createImageBitmap.bind(globalThis);
+    globalThis.createImageBitmap = (async (from: ImageBitmapSource) => {
+      const made = await make(from);
+      if (from instanceof HTMLImageElement && rendered.test(from.src)) {
+        files.alive++;
+        const close = made.close.bind(made);
+        made.close = () => {
+          files.alive--;
+          close();
+        };
+      }
+      return made;
+    }) as typeof globalThis.createImageBitmap;
+    const { clearRect, drawImage } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.clearRect = function (...at) {
+      const canvas = this.canvas as WatchedCanvas;
+      if (canvas.isConnected) canvas.a31Drawing = { times: (canvas.a31Drawing?.times ?? 0) + 1, pictures: 0 };
+      clearRect.apply(this, at);
+    };
+    CanvasRenderingContext2D.prototype.drawImage = function (
+      this: CanvasRenderingContext2D,
+      ...all: unknown[]
+    ) {
+      const { a31Drawing } = this.canvas as WatchedCanvas;
+      if (a31Drawing) a31Drawing.pictures++;
+      (drawImage as (...all: unknown[]) => void).apply(this, all);
+    } as typeof drawImage;
+    /* eslint-enable @typescript-eslint/unbound-method */
+  });
+}
+const files = (page: Page) =>
+  page.evaluate(() => {
+    const { asked, alive } = (globalThis as unknown as { a31Files: Files }).a31Files;
+    return { asked, alive };
+  });
+const filesCome = (page: Page, come: Files['come']) =>
+  page.evaluate((come) => {
+    (globalThis as unknown as { a31Files: Files }).a31Files.come = come;
+  }, come);
+const drawing = (page: Page, where: string): Promise<Drawing> =>
+  page.evaluate(
+    (where) => document.querySelector<WatchedCanvas>(where)?.a31Drawing ?? { times: 0, pictures: 0 },
+    where,
+  );
+const ON_HALL = '[data-layer="timer"] canvas[data-timer-show]';
+
+test('A show whose rendered pictures come late has its time until then, on the same canvas; only the last four used keep theirs', async () => {
+  test.skip(RENDERED.length === 0, 'no show is drawn from rendered pictures');
+  await hall.reload();
+  await outputReady(hall);
+  await watchFiles(hall);
+  const eachAsked: number[] = [];
+  for (const show of RENDERED) {
+    await run({ type: 'hideAudienceTimer' });
+    await expect(stage()).toHaveCount(0);
+    await filesCome(hall, 'late');
+    const { asked } = await files(hall);
+    await dress({ digits: show, over: 'wallpaper' });
+    await startAndShow();
+    await expect(stage()).toHaveAttribute('data-timer-show', show);
+    // The hall does not wait: the time stands there, second after second, and the page goes on.
+    await expect
+      .poll(async () => (await drawing(hall, ON_HALL)).times, { message: show })
+      .toBeGreaterThan(20);
+    expect((await drawing(hall, ON_HALL)).pictures, show).toBe(0);
+    expect(Math.max(...(await gridOf(hall)).light), `${show}: its time stands there`).toBeGreaterThan(0.05);
+    eachAsked.push((await files(hall)).asked - asked);
+    expect(eachAsked.at(-1), `${show}: its files, each once`).toBeGreaterThan(0);
+    await stage().evaluate((canvas) => {
+      canvas.dataset['first'] = 'true';
+    });
+    await filesCome(hall, 'at once');
+    await expect
+      .poll(async () => (await drawing(hall, ON_HALL)).pictures, { message: show })
+      .toBeGreaterThan(0);
+    await expect(stage()).toHaveAttribute('data-first', 'true');
+    await still(`rendered-${show}`);
+  }
+  // Every file was asked for once, and what is not used any more is let go.
+  const all = (list: readonly number[]) => list.reduce((sum, n) => sum + n, 0);
+  expect(await files(hall)).toEqual({ asked: all(eachAsked), alive: all(eachAsked.slice(-KEPT)) });
+});
+
+test('Rendered pictures that do not come leave the time, asked for now and then; once they come, a paused timer has them too', async () => {
+  test.skip(RENDERED.length === 0, 'no show is drawn from rendered pictures');
+  const [show = 'sand'] = RENDERED;
+  await hall.reload();
+  await outputReady(hall);
+  await watchFiles(hall);
+  await filesCome(hall, 'never');
+  await dress({ digits: show, over: 'wallpaper' });
+  await startAndShow();
+  await expect.poll(async () => (await drawing(hall, ON_HALL)).times).toBeGreaterThan(5);
+  const { asked } = await files(hall);
+  await holdStill(
+    async () => (await files(hall)).asked === asked,
+    3000,
+    'drawn in every frame, its files are not asked for in every frame',
+  );
+  await run({ type: 'pauseTimer', timerId });
+  await hall.emulateMedia({ reducedMotion: 'reduce' });
+  expect((await drawing(hall, ON_HALL)).pictures).toBe(0);
+  await filesCome(hall, 'at once');
+  // Nothing else on the page changes: it is drawn again because they are here.
+  await expect
+    .poll(async () => (await drawing(hall, ON_HALL)).pictures, { timeout: 15_000 })
+    .toBeGreaterThan(0);
+});
+
+test('The gallery has every rendered picture drawn, and lets go of what it does not need', async () => {
+  test.skip(RENDERED.length === 0, 'no show is drawn from rendered pictures');
+  await openSection(win, 'timers');
+  await watchFiles(win);
+  const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
+  await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
+  const look = win.getByTestId('timer-look');
+  await expect(look.locator('[data-first-look]')).toHaveCount(0, { timeout: 60_000 });
+  for (const show of RENDERED)
+    expect((await drawing(win, `[data-show-picture="${show}"]`)).pictures, show).toBeGreaterThan(0);
+  const { asked, alive } = await files(win);
+  if (RENDERED.length > KEPT) expect(alive).toBeLessThan(asked);
+  // Loaded one show after another, none is let go before it is drawn: no file is loaded twice.
+  if (SHOWS.length === TIMER_SHOWS.length) expect(asked).toBe(FILES);
+  await look.getByRole('button', { name: 'Cancel' }).click();
+  await expect(look).toHaveCount(0);
+  writeFileSync(
+    keptAt('gallery-files.json'),
+    JSON.stringify({ asked, alive, after: await files(win), shows: RENDERED }, null, 2),
+  );
+});
+
+test('The hall and the stream have the same rendered show at the same moment', async () => {
+  test.skip(RENDERED.length === 0, 'no show is drawn from rendered pictures');
+  const [show = 'sand'] = RENDERED;
+  await dress({ digits: show, label: 'Placeholder begins in' });
+  const stream = await streamWatched(app, win);
+  await watchFiles(hall);
+  await watchFiles(stream);
+  const started = await startAndShow();
+  for (const page of [hall, stream])
+    await expect
+      .poll(async () => (await drawing(page, 'canvas[data-timer-show]')).pictures, { timeout: 30_000 })
+      .toBeGreaterThan(0);
+  await holdClock(app, started + 3300);
+  for (const page of [hall, stream])
+    await expect(page.locator('canvas[data-timer-show]')).toHaveAttribute(
+      'data-moment',
+      String(started + 3300),
+    );
+  writeFileSync(keptAt('stream.png'), await stream.screenshot());
+  await still('stream-hall');
 });
 
 test('Over a playing video the hall’s frames stay as smooth with the dearest two as with letters', async () => {
