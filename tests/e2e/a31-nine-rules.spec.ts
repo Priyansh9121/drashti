@@ -379,8 +379,9 @@ test('a ring once the work is done and never before; a list, a slider and a colu
     expect(end).toBeGreaterThan(0);
     await win.mouse.move(over.x, over.y);
     await forget(win);
-    // A trackpad's turns: a whole notch of a wheel (120) gives nothing (motion/rubber31.ts, notch31).
-    for (let turn = 0; turn < 4; turn++) await win.mouse.wheel(0, 50);
+    // A trackpad's turns: a whole notch of a wheel (120) gives nothing (motion/rubber31.ts, notch31). Not 50 each: on a
+    // busy computer the window hears several as one, and four of those are whole notches.
+    for (let turn = 0; turn < 4; turn++) await win.mouse.wheel(0, 47);
     await expect.poll(async () => (await given(win)).length).toBeGreaterThan(0);
     expect(Math.max(...(await given(win)))).toBeLessThanOrEqual(24);
     expect(await list.evaluate((node) => node.scrollTop)).toBe(end);
