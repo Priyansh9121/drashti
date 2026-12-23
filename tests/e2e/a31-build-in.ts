@@ -21,7 +21,7 @@ export const LIVELY = {
 } as const;
 
 /** A data folder that Today greets at its next start: three playlists, a slide put up from one of them, all off again. */
-export async function usedOnce(colour = 's76'): Promise<string> {
+export async function usedOnce(colour = 's76', mode: 'pro' | 'simple' = 'pro'): Promise<string> {
   const { app, userData } = await launchApp({ ...LIVELY, ...OWN_APPEARANCE });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -56,6 +56,10 @@ export async function usedOnce(colour = 's76'): Promise<string> {
     )
     .toBe(1);
   await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
+  if (mode === 'simple') {
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+  }
   await app.close();
   return userData;
 }
@@ -89,7 +93,7 @@ export async function openingHeld(
     .toBeGreaterThan(0);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, size);
-  await expect(win.getByTestId('today')).toBeVisible();
+  await expect(win.locator('[data-testid="today"], [data-testid="simple-mode"]')).toBeVisible();
   await expect(win.locator('html')).toHaveAttribute('data-opened', '');
   // Nothing but these animations' own pause holds it any more.
   await expect(win.getByTestId('opening')).toHaveAttribute('data-opening-held', 'false');
