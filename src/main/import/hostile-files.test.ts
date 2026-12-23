@@ -381,6 +381,22 @@ describe('a file under another kind’s name', () => {
     expect(how['words.srt']).toContain('give both the same name');
     expect(how['words.vtt']).toBe(how['words.srt']);
   });
+
+  it.each([
+    ['show.ppsx', 'save it as a PowerPoint Presentation (.pptx)'],
+    ['old show.pps', 'save it as a PowerPoint Presentation (.pptx)'],
+    ['template.potx', 'save it as a PowerPoint Presentation (.pptx)'],
+    ['macros.pptm', 'save it as a PowerPoint Presentation (.pptx)'],
+    ['songs.zip', 'Unpack it first'],
+    ['songs.rar', 'Unpack it first'],
+    ['Gujarati.ttf', 'install it on this computer'],
+    ['drashti.sqlite', 'File › Restore Library…'],
+  ])('%s, which Drashti does not read, says what to do with it', async (name, how) => {
+    const w = world();
+    const { items } = await w.bring([w.put(name, '{}')]);
+    expect(items).toMatchObject([{ outcome: 'unsupported', name }]);
+    expect(items[0]?.message).toContain(how);
+  });
 });
 
 describe.skipIf(!ffmpegHere(ffmpeg))('a copy to the stick that stopped part-way', () => {
