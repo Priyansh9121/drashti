@@ -75,7 +75,7 @@ for (const { perf, leaves, ...context } of COMPUTERS.flatMap((computer) =>
    * alpha.31 (325d0ca11): that is a slow computer's now. On any other the panel goes back into its button as alpha.28's
    * copy: its name and its QR (or its password, shown) are painted once more, so what is judged is the mask again, as
    * 29a06731d had it: one copy, in a closed root, inert, hidden from assistive tech, its host marked private over the whole
-   * window, and both of the report's pictures plain grey where it stood.
+   * window, and both of the report's pictures plain grey where it stood. The mode switch still makes neither.
    */
   test(`leaving Phones report pixels, a ${leaves}: ${context.route} ${context.form ? 'revealed form' : 'saved QR/name'} ${context.width}x${context.height}`, async () => {
     const testInfo = test.info();
@@ -144,7 +144,7 @@ for (const { perf, leaves, ...context } of COMPUTERS.flatMap((computer) =>
       await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
       await observeExitGhosts(win);
       const pointer = context.route !== 'mode';
-      if (pointer) await observeWifiExit(win);
+      await observeWifiExit(win);
       const copyFacts = () => wifiExitFacts(win, SSID, PASSWORD, context.form);
       if (context.route === 'mode') {
         // The switch comes from the app's menu, not the panel.
@@ -164,9 +164,9 @@ for (const { perf, leaves, ...context } of COMPUTERS.flatMap((computer) =>
         await expect.poll(() => exitGhostFacts(win).then((ghosts) => ghosts.length)).toBe(1);
       else
         await holdStill(
-          () => exitGhostFacts(win).then((ghosts) => ghosts.length === 0),
+          async () => (await exitGhostFacts(win)).length === 0 && (await copyFacts()) === null,
           600,
-          'the mode switch’s close makes no ghost, for longer than any approved exit (--dur-exit)',
+          'the mode switch’s close makes no ghost and no copy, for longer than any approved exit (--dur-exit)',
         );
       const ghosts = await exitGhostFacts(win);
       expect(
