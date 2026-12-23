@@ -42,6 +42,7 @@ describe('the LIVE warm-up in a contrast theme', () => {
       'render/WarmUp.tsx',
       'render/LiveAppearanceWarmUp.tsx',
       'ui/structure-warm-up.tsx',
+      'ui/small-answers-warm-up.tsx',
     ])
       expect(read(path), path).not.toMatch(/forced-color-adjust-auto|forcedColorAdjust: '(?!none')/u);
   });

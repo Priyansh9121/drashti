@@ -16,7 +16,9 @@ const look31 =
   /^[\t ]*(?:\/\/|\{\/\*) LOOK31 BEGIN (\w+)(?: \*\/\})?\n[\s\S]*?^[\t ]*(?:\/\/|\{\/\*) LOOK31 END \1(?: \*\/\})?\n/gmu;
 it('preserves the entire old warm-up source outside the single four-command border paint', () => {
   const looked = readFileSync('src/renderer/src/ui/structure-warm-up.tsx', 'utf8');
-  expect([...looked.matchAll(look31)].map((block) => block[1])).toEqual(['again', 'look']);
+  // And, the same evening, the small answers' own pieces (small-answers-warm-up.tsx): their import, and their places in
+  // the look's block.
+  expect([...looked.matchAll(look31)].map((block) => block[1])).toEqual(['answers', 'again', 'look']);
   const marked = looked.replace(look31, '');
   expect([...marked.matchAll(warm11)].map((block) => block[1])).toEqual(['analytic', 'paint', 'border']);
   // Alpha.30 warms the actual shared Video launcher (f9076c77e5), whose five native
