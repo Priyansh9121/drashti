@@ -90,7 +90,7 @@ A lit clear shows its word and its key, with no icon, at any width. From 1280 px
 
 **What it is.** **Oops** (**F9**) puts back what was on the screens before the last change: the slide, the background, the sound, every layer and **Black-out** or the **Wallpaper**, one step a press, up to the last 20.
 
-Since alpha.31 what plays counts too, and the slide stays where it is. Music started by mistake goes off, or the music before it comes back. After the music's **Next track** or **Previous track**, the track you left comes back. After **Pause**, the video or the sound plays on; after **Play**, it waits again. A move along the time bar, **A-B** and **Loop** are not steps.
+Since alpha.31 what plays counts too, and the slide stays where it is. Music started by mistake goes off, or the music before it comes back. After the music's **Next track** or **Previous track**, the track you left comes back. After **Pause**, the video or the sound plays on; after **Play**, it waits again. A move along the time bar, **A-B** and the loop button are not steps.
 
 **When you would use it.** Right after a wrong click.
 
