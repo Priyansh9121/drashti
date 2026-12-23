@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { RenderSlide } from '../../../shared/model';
 import type { PlaylistItemInfo } from '../../../shared/playlists';
 import { useEngine } from '../engine/engine-store';
-import { showpiece31 } from '../motion/showpiece31';
+import { flourish31 } from '../motion/showpiece31';
 import { MediaStill } from '../render/MediaStill';
 import { PlacedInParent } from '../render/Placed';
 import { SlideView } from '../render/SlideView';
@@ -53,11 +53,11 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
     let read: Promise<FanPicture31[]> | null = null;
     let on = false;
     const enter = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || !showpiece31()) return;
+      if (event.pointerType !== 'mouse' || !flourish31()) return;
       on = true;
       read ??= readFan(playlistId, itemId).catch(() => []);
       void read.then((pictures) => {
-        if (on && pictures.length > 0 && showpiece31()) setFan({ pictures, phase: 'open' });
+        if (on && pictures.length > 0 && flourish31()) setFan({ pictures, phase: 'open' });
       });
     };
     const leave = () => {
@@ -94,7 +94,7 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
       card.toggleAttribute('data-beside31', !under);
       // Something went up meanwhile (a clicker, a phone): it folds, as the card lies down.
       const stopShow = useEngine.subscribe(() => {
-        if (!showpiece31()) setFan((now) => now && { ...now, phase: 'closing' });
+        if (!flourish31()) setFan((now) => now && { ...now, phase: 'closing' });
       });
       return () => {
         card.removeAttribute('data-beside31');

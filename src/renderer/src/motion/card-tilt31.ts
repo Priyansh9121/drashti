@@ -1,6 +1,6 @@
 import { useEngine } from '../engine/engine-store';
 import { consolePointerEnabled30 } from './console-pointer-bindings30';
-import { showpiece31 } from './showpiece31';
+import { flourish31 } from './showpiece31';
 import './card-tilt31.css';
 
 /*
@@ -222,7 +222,7 @@ export function installCardTilt31(doc: Document): () => void {
       !found.matches(':disabled, [aria-disabled="true"]') &&
       target?.closest(FORBIDDEN) === null &&
       consolePointerEnabled30(doc) &&
-      showpiece31();
+      flourish31();
     if (!may) {
       flatten(CARD_TILT31.flatMs);
       return;
@@ -277,7 +277,7 @@ export function installCardTilt31(doc: Document): () => void {
   });
   // Something went up while a card leant (a clicker, a phone): it lies down.
   const stopShow = useEngine.subscribe(() => {
-    if (held && !showpiece31()) flatten(CARD_TILT31.flatMs);
+    if (held && !flourish31()) flatten(CARD_TILT31.flatMs);
   });
   const passive = { capture: true, passive: true } as const;
   doc.addEventListener('pointermove', pointed, passive);
