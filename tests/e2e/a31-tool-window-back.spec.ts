@@ -1,13 +1,16 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import type { ToolWindowKind } from '../../src/shared/tool-windows';
 import {
+  chooseMenuItem,
   holdStill,
   launchApp,
   needsRealScreen,
   operatorPage,
   operatorReady,
   type PageGlobals,
+  windowShowing,
 } from './helpers';
+import { logText } from './log-lines';
 import { setUpPlaceholderShow } from './placeholder-show';
 
 /*
@@ -24,11 +27,12 @@ const NAMED: Readonly<Record<Kind, string>> = {
   pip: 'the Picture in Picture window',
   zoom: 'the window for Zoom',
 };
-const PAGE: Readonly<Record<Kind, string>> = {
+const PAGE: Readonly<Record<Kind | 'accessList', string>> = {
   messages: 'tools.html?tool=messages',
   timers: 'tools.html?tool=timers',
   pip: 'pip.html',
   zoom: 'zoom.html',
+  accessList: 'access-list.html',
 };
 const NONE = { windows: 0, pid: 0, shows: '' };
 
@@ -46,7 +50,7 @@ const LOOK = `(() => {
 })()`;
 
 /** The kind's one window as Main has it: its process, and what its page shows, once it is there: words, or a picture. */
-const windowOf = (app: ElectronApplication, kind: Kind) =>
+const windowOf = (app: ElectronApplication, kind: keyof typeof PAGE) =>
   app.evaluate(
     async ({ BrowserWindow }, [page, look]) => {
       const found = BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes(page));
@@ -109,9 +113,14 @@ async function diesAndIsBack(app: ElectronApplication, kind: Kind, was: { pid: n
 }
 
 /** A show with a slide up, the operator window in front. */
-async function sabha(): Promise<{ app: ElectronApplication; win: Page; slideUp: () => Promise<number> }> {
+async function sabha(): Promise<{
+  app: ElectronApplication;
+  win: Page;
+  userData: string;
+  slideUp: () => Promise<number>;
+}> {
   // The stream's picture, which the window for Zoom shows, opens no real camera here (zoom-window.spec.ts).
-  const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
+  const { app, userData } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
   const { kirtanId } = await setUpPlaceholderShow(win);
@@ -126,7 +135,7 @@ async function sabha(): Promise<{ app: ElectronApplication; win: Page; slideUp: 
       async () =>
         (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.slide?.slideIndex ?? -1,
     );
-  return { app, win, slideUp };
+  return { app, win, userData, slideUp };
 }
 
 for (const kind of KINDS)
@@ -224,5 +233,77 @@ test('each comes back behind the operator window, which keeps the keyboard: Spac
     });
     await expect.poll(slideUp, { message: `Next with ${kind} back` }).not.toBe(before);
   }
+  await app.close();
+});
+
+test('a Messages window that keeps dying: said once, given up on, and its button opens it at once', async () => {
+  test.setTimeout(180_000);
+  const { app, win, userData, slideUp } = await sabha();
+  const up = await slideUp();
+  await open(app, win, 'messages');
+  const messages = () => windowOf(app, 'messages');
+  for (let death = 1; death <= 6; death++) {
+    await expect.poll(async () => (await messages()).pid, { timeout: 30_000 }).not.toBe(0);
+    process.kill((await messages()).pid, 'SIGKILL');
+    if (death === 1)
+      await expect(
+        win.getByText('Anything typed in it and not saved is gone.'),
+        'what was typed is said to be gone',
+      ).toBeVisible();
+  }
+  await expect
+    .poll(() => logText(userData), { message: 'given up on' })
+    .toMatch(/Watchdog: Messages window gave-up/u);
+  expect(await messages(), 'empty, and one').toEqual({ windows: 1, pid: 0, shows: '' });
+  await open(app, win, 'messages');
+  expect(await slideUp(), 'the hall').toBe(up);
+  await app.close();
+});
+
+test('the window for Zoom whose picture is refused once asks for it again', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await sabha();
+  await open(app, win, 'zoom');
+  const zoom = await windowShowing(app, (page) => page.url().includes(PAGE.zoom), 'the window for Zoom');
+  await zoom.addInitScript(() => {
+    const devices = navigator.mediaDevices;
+    const real = devices.getDisplayMedia.bind(devices);
+    let asked = 0;
+    // Its page asks twice as it is made (StrictMode, in development only): refused for its first half second.
+    const until = Date.now() + 500;
+    devices.getDisplayMedia = (options) => {
+      asked += 1;
+      document.documentElement.dataset['asked'] = String(asked);
+      return Date.now() < until || asked === 1
+        ? Promise.reject(new DOMException('Placeholder refusal', 'NotReadableError'))
+        : real(options);
+    };
+  });
+  await zoom.reload();
+  await expect(zoom.locator('html'), 'refused once at least').toHaveAttribute('data-asked', /^[1-9]/u);
+  await expect
+    .poll(async () => (await windowOf(app, 'zoom')).shows, {
+      message: 'the picture is there',
+      timeout: 20_000,
+    })
+    .toBe('a picture');
+  await app.close();
+});
+
+test('the owner’s Access List whose process dies is back by itself with its list, and says what is gone', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({}, undefined, { as: 'owner' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await chooseMenuItem(app, 'access-list');
+  const list = async () => (await windowOf(app, 'accessList')).shows;
+  await expect.poll(list, { message: 'its list is there', timeout: 30_000 }).toMatch(/Gmail/u);
+  const { pid } = await windowOf(app, 'accessList');
+  process.kill(pid, 'SIGKILL');
+  await expect(
+    win.getByText('The Access List window stopped by itself. Drashti opens it again;'),
+  ).toBeVisible();
+  await expect.poll(list, { message: 'its list is back', timeout: 30_000 }).toMatch(/Gmail/u);
+  expect((await windowOf(app, 'accessList')).pid).not.toBe(pid);
   await app.close();
 });

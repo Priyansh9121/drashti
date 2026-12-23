@@ -546,6 +546,11 @@ export function requestRestore(userData: string, from: string, anyway = false): 
   writeFileSync(join(userData, REQUEST), JSON.stringify({ from, ...(anyway ? { anyway } : {}) }));
 }
 
+/** The restart for it was refused (alpha.31): never at some later start, over what was changed since. */
+export function withdrawRestore(userData: string): void {
+  rmSync(join(userData, REQUEST), { force: true });
+}
+
 type CheckFailure = Extract<BackupCheck, { ok: false }>['code'];
 
 export type RestoreOutcome =
