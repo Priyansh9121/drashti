@@ -29,7 +29,11 @@ const elements = (node: ReactNode): View[] =>
       ? [node, ...elements(node.props['children'] as ReactNode)]
       : [];
 const box = { left: 0, top: 0, right: 1000, bottom: 540, width: 1000, height: 540 };
-const place = { getBoundingClientRect: () => box, focus: () => undefined, querySelector: (): object => place };
+const place = {
+  getBoundingClientRect: () => box,
+  focus: () => undefined,
+  querySelector: (): object => place,
+};
 const hears = (on: View, what: string, event: object = {}) =>
   (on.props[what] as ((event: object) => void) | undefined)?.({
     button: 0,
