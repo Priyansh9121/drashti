@@ -389,7 +389,10 @@ async function onScreen(win: Page, live: boolean): Promise<void> {
     return (await engine.dispatch(live ? { type: 'showMessage', message } : { type: 'clearAll' })).ok;
   }, live);
   expect(done, live ? 'a message goes up' : 'the screens are cleared').toBe(true);
-  await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', live ? 'true' : 'false');
+  // The line's own sign, which asks what the movements ask; LIVE's heading does not light for a message.
+  const line = win.getByTestId('live-status');
+  if (live) await expect(line).toHaveAttribute('data-on-air', 'true');
+  else await expect(line).not.toHaveAttribute('data-on-air');
 }
 
 /** What was seen, once every movement that ends has ended and two more frames are drawn. */
