@@ -510,7 +510,8 @@ function Calm({ children }: { children: string }) {
         data-calm=""
         style={{
           position: 'absolute',
-          inset: `calc(-1.1 * ${EDGE}) calc(-1.1 * ${SIDE})`,
+          // Past the words by more than it fades over: a font's own box is taller than its line.
+          inset: `calc(-1.4 * ${EDGE}) calc(-1.2 * ${SIDE})`,
           background: SHOW_CALM.color,
           opacity: SHOW_CALM.alpha,
           maskImage: CALM_MASK,
