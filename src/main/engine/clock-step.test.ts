@@ -132,9 +132,9 @@ function show() {
 /** Everything the screens draw of a state, by how long it has been so. */
 function seen(s: EngineState, now: number) {
   const { slide, background, audio, messages, lowerThird, timer: up } = s.layers;
-  const file = (mediaId: string, clock: PlaybackClock) => [
+  const file = (mediaId: string | null, clock: PlaybackClock) => [
     mediaId,
-    playbackAtMs(clock, LENGTHS[mediaId] ?? 0, now),
+    playbackAtMs(clock, LENGTHS[mediaId ?? ''] ?? 0, now),
   ];
   return {
     slide: slide && [slide.slide.id, now - slide.shownAt],
