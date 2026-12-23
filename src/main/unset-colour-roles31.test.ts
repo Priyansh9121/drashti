@@ -129,6 +129,52 @@ describe('a colour role that no approved colour sets', () => {
   });
 });
 
+/**
+ * In a contrast theme the system paints every ground its own, but a clear one stays clear. The approved colours' rules
+ * are left out there, so a role that nobody sets made the left column's panel colour void, and the Library lay over the
+ * playlists as clear as glass, its words on theirs.
+ */
+function voidPanels(rules: readonly StyleRule[]): string[] {
+  const names = unset();
+  const there = rules.filter(
+    (r) => !r.media.some((m) => /not \(forced-colors: active\)|forced-colors: none/u.test(m)),
+  );
+  const panels = (r: StyleRule) =>
+    declarationsOf(r.body).filter(({ property }) =>
+      /^--(?:color-(?:panel|field)|wallpaper-surface)/u.test(property),
+    );
+  const given = (file: string, selector: string, property: string, after: number) =>
+    there.some(
+      (r, i) =>
+        r.file === file &&
+        (r.selectors.every((s) => CONSOLE.test(s)) || (i > after && r.selectors.includes(selector))) &&
+        declarationsOf(r.body).some(
+          (d) => d.property === property && !bare(d.value).some((n) => names.has(n)),
+        ),
+    );
+  return there.flatMap((r, i) =>
+    r.selectors
+      .filter((s) => !RETIRED.test(s))
+      .flatMap((s) =>
+        panels(r)
+          .filter(({ value }) => bare(value).some((n) => names.has(n) && !given(r.file, s, n, i)))
+          .filter(({ property }) => !given(r.file, s, property, i))
+          .map(({ property, value }) => `${r.file}: ${s} { ${property}: ${value} }`),
+      ),
+  );
+}
+
+it('a contrast theme: no panel’s colour is void, so nothing shows through what lies over it', () => {
+  const column = '.column { --color-panel: var(--zone-left-surface); }';
+  const at = (css: string) => voidPanels(styleRulesOf('operator/x.css', css));
+  expect(at(column)).toHaveLength(1);
+  expect(at(`${column} @media not (forced-colors: active) { .column { --color-panel: red; } }`)).toHaveLength(
+    1,
+  );
+  expect(at(`${column} @media (forced-colors: active) { .column { --color-panel: Canvas; } }`)).toEqual([]);
+  expect(voidPanels(windowStyleRules())).toEqual([]);
+});
+
 it('a clear with nothing up is quieter than one that can be pressed, and still read, in all 55 colours', () => {
   const [rule] = windowStyleRules().filter(
     (r) => r.file === 'operator/arrangement-bottom.css' && r.body.includes('--zone-bar-muted: '),
