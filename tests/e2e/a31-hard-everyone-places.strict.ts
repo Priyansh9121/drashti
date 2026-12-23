@@ -341,6 +341,8 @@ test('every place, in every colour', async () => {
   const pressed = new Map(ids.map((id) => [id, new Set<string>()]));
   let [read, looked, small] = [0, 0, 0];
   ringsRead = 0;
+  ringsTold = [];
+  const done: string[] = [];
   for (const place of placesOf(app, win)) {
     if (only && !only.includes(place.name)) continue;
     try {
@@ -372,7 +374,10 @@ test('every place, in every colour', async () => {
         for (const line of await wordsOnWords(page)) say(line);
         read += words;
         for (const f of faint) say(`too faint: ${f}`);
+        const before = ringsTold.length;
         for (const line of await rings(page, root, known.get(id))) say(line);
+        for (let i = before; i < ringsTold.length; i += 1)
+          ringsTold[i] = `${place.name}, ${id}: ${ringsTold[i] ?? ''}`;
         for (const kind of await kindsOn(page, root)) {
           const had = pressed.get(id);
           if (kind.off || !had || had.has(kind.kind)) continue;
@@ -400,8 +405,12 @@ test('every place, in every colour', async () => {
     await place.back().catch((error: unknown) => {
       faults.push(`${place.name}: does not close: ${String(error).split('\n')[0] ?? ''}`);
     });
+    // After every place: a turn cut short has still said what it saw, and how far it came.
+    done.push(place.name);
+    writeFileSync(join(OUT, 'colours.txt'), `${faults.join('\n')}\n`);
+    writeFileSync(join(OUT, 'colours-rings.txt'), `${ringsTold.join('\n')}\n`);
+    writeFileSync(join(OUT, 'colours-places.txt'), `${ids.join(' ')}\n${done.join('\n')}\n`);
   }
-  writeFileSync(join(OUT, 'colours.txt'), `${faults.join('\n')}\n`);
   console.log(
     `${String(ids.length)} colours, ${String(read)} lines of words, ${String(looked)} kinds of control (${String(small)} could not be read), ${String(ringsRead)} rings, ${String(faults.length)} faults`,
   );
