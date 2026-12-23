@@ -50,7 +50,9 @@ The library holds everything on this computer that can go on the screens: presen
 
 Folder imports skip file links that point outside the chosen folder and name each skipped link in the import report. Links within the folder still import; to import an outside file, choose that file itself.
 
-A file that does not come in has a notice saying why, and what to do. When a file is empty or damaged, its copy may have stopped part-way: copy it again, then import it again. A bundle inside another bundle is not opened: save it as a file of its own, then import that.
+While files come in, a line says how many are done. **Cancel** beside it stops the import at once, even with a slow USB stick (since alpha.31). What came in before that stays in the library. You can go on with the show and with your edits meanwhile.
+
+A file that does not come in has a notice saying why, and what to do. When a file is empty or damaged, its copy may have stopped part-way: copy it again, then import it again. A Word, PowerPoint or Keynote file locked with a password must have it taken off first, in its own app; the notice says where. A link to a file that is not there is skipped: copy the file itself. A bundle inside another bundle is not opened: save it as a file of its own, then import that.
 
 ## New… from words
 

@@ -1,8 +1,9 @@
 import { type SavedVideoCue, savedVideoCueSchema, savedVideoCue } from './video-cue';
 import { pipLayoutSchema } from '../../shared/pip-layouts';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { z } from 'zod';
 import {
   audioChoiceSchema,
@@ -76,9 +77,9 @@ export interface SavedLive {
   slide: {
     presentationId: string;
     slideIndex: number;
-    /** Its id, and whether it had been deleted while it was up (alpha.31); left out in files before. */
+    /** Its id, and, deleted while it was up, the place it left (alpha.31); left out in files before. */
     slideId?: string;
-    gone?: boolean;
+    goneAt?: number;
     arrangementId: string | null;
     shownAt?: number;
     /** Where the time bar had moved or paused its videos (Session 54): put back, they carry on from there. */
@@ -209,14 +210,16 @@ const savedSchema = z.object({
   session: z.string().min(1).max(64),
   engineVersion: z.number(),
   savedAt: z.string(),
-  clockSet: z.number().int().optional(),
+  // One not understood never costs the show, as the slide's id below (alpha.31).
+  clockSet: z.number().int().optional().catch(undefined),
   slide: z
     .object({
       presentationId: idSchema,
       slideIndex: z.number().int().min(0),
-      // Its id, and whether it had been deleted while it was up (alpha.31); files saved before have none.
-      slideId: z.string().min(1).max(200).optional(),
-      gone: z.boolean().optional(),
+      // Its id, and, deleted while it was up, the place it left (alpha.31); files saved before have none. A passage's id
+      // has its sections' names in it, so it is long; one not understood never costs the rest of the show.
+      slideId: z.string().min(1).max(2000).optional().catch(undefined),
+      goneAt: z.number().int().min(0).optional().catch(undefined),
       // Files saved before arrangements played every slide in order.
       arrangementId: idSchema.nullable().default(null),
       // Files saved before Session 51 have none: the slide comes back from the restart.
@@ -297,7 +300,7 @@ const audioLayerSchema = z.intersection(
 const markSchema = z.object({
   session: z.string().min(1).max(64),
   /** The quit's last deadline wrote it (quit-deadline.ts): on purpose, but the library was perhaps never closed. */
-  forced: z.boolean().optional(),
+  forced: z.boolean().optional().catch(undefined),
 });
 
 /** The picture-in-picture box as it is, without what it was animating (Session 50). */
@@ -335,7 +338,7 @@ export function savedFrom(state: EngineState, session: string, now = new Date(),
             presentationId: cursor.presentationId,
             slideIndex: cursor.slideIndex,
             arrangementId: cursor.arrangementId,
-            ...(cursor.goneAt === undefined ? {} : { gone: true }),
+            ...(cursor.goneAt === undefined ? {} : { goneAt: cursor.goneAt }),
           }
         : null
       : slide
@@ -345,7 +348,7 @@ export function savedFrom(state: EngineState, session: string, now = new Date(),
             slideId: slide.slide.id,
             ...(cursor.goneAt === undefined || cursor.presentationId !== slide.presentationId
               ? {}
-              : { gone: true }),
+              : { goneAt: cursor.goneAt }),
             arrangementId: state.live.arrangementId,
             shownAt: slide.shownAt,
             ...(slide.seeks ? { seeks: slide.seeks } : {}),
@@ -646,10 +649,24 @@ export class LiveStateWriter {
     this.saved ??= state;
     this.update(state);
     if (this.alive) return;
+    this.removeHalfSaves();
     this.alive = setInterval(() => {
       if (this.latest) this.update(this.latest);
     }, this.options.aliveMs ?? 60_000);
     this.alive.unref();
+  }
+
+  /** Saves the runs before were stopped in the middle of (alpha.31): each has a name of its own, so none is ever written over. */
+  private removeHalfSaves(): void {
+    const dir = dirname(this.files.state);
+    const saves = [this.files.state, this.files.cleanMark].map((file) => `${basename(file)}.`);
+    try {
+      for (const name of readdirSync(dir))
+        if (name.endsWith('.tmp') && saves.some((save) => name.startsWith(save)))
+          rmSync(join(dir, name), { force: true });
+    } catch {
+      // Tidying only.
+    }
   }
 
   /**

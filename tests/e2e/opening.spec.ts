@@ -1054,6 +1054,17 @@ test('with Interface motion Off, or the computer asking for reduced motion (as i
     const off = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
     expect(off.ok).toBe(true);
   });
+  /** What its animations change, each once. */
+  const changes = (player: Locator) =>
+    player.evaluate((root) => [
+      ...new Set(
+        root
+          .getAnimations({ subtree: true })
+          .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
+          .flatMap((k) => Object.keys(k))
+          .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
+      ),
+    ]);
   const still = async (app: ElectronApplication) => {
     const win = await operatorPage(app);
     await expect(opening(win)).toBeVisible({ timeout: 15_000 });
@@ -1063,14 +1074,7 @@ test('with Interface motion Off, or the computer asking for reduced motion (as i
     await expect(player.locator('[data-opening-photo]')).toHaveCount(1);
     expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
     // What changes: only opacity (the photo's coming in, and the whole at its end); no transform anywhere.
-    const changed = await player.evaluate((root) =>
-      root
-        .getAnimations({ subtree: true })
-        .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
-        .flatMap((k) => Object.keys(k))
-        .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
-    );
-    expect([...new Set(changed)]).toEqual(['opacity']);
+    expect(await changes(player)).toEqual(['opacity']);
     await win.keyboard.press('Space');
     await expect(opening(win)).toHaveCount(0);
   };
@@ -1091,6 +1095,8 @@ test('with Interface motion Off, or the computer asking for reduced motion (as i
   });
   await holdOpening(moving);
   const player = moving.getByTestId('opening');
+  // With movement allowed the same look sees more than a fade.
+  expect(await changes(player), 'movement allowed').toContain('transform');
   await player.evaluate((root) => {
     const [fade] = root.getAnimations();
     if (!fade) throw new Error('The opening fade did not start.');

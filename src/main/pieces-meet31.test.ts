@@ -101,22 +101,33 @@ it('what lights a button’s edge or wears its face keeps to the button’s own 
 
 it('the keys of LIVE’s own rows stand inside their row, and the last row stands off the open tool', () => {
   const rows = ['live-repeating', 'live-timer', 'live-audience-timer', 'live-pip'];
-  const [row] = saying(
+  const both = saying(
     'styles/buttons31.css',
     /\[data-testid='live-audience-timer'\][^)]*\)$/u,
     /^padding-block: /u,
   );
+  const inShort = (rule: (typeof RULES)[number]) => rule.media.some((m) => m.includes('height'));
+  const row = both.find((rule) => !inShort(rule));
+  const short = both.find(inShort);
+  const room = (rule: (typeof RULES)[number] | undefined) =>
+    (/^padding-block: (\d+)px (\d+)px;/u.exec(rule?.body ?? '') ?? []).slice(1).map(Number);
   const [key] = saying(
     'styles/buttons31.css',
     /\[data-testid='live-audience-timer'\][^)]*\) \[data-variant\]$/u,
     /--k3-down: /u,
   );
-  for (const rule of [row, key])
+  for (const rule of [row, short, key])
     for (const name of rows) expect(rule?.selectors.join(', '), name).toContain(`[data-testid='${name}']`);
-  const under = Number(/^padding-block: \d+px (\d+)px;/u.exec(row?.body ?? '')?.[1]);
+  const [over = NaN, under = NaN] = room(row);
+  const [shortOver = NaN, shortUnder = NaN] = room(short);
   const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
   // The side it stands on is drawn that far under its box, and three pixels more: the tray, its line and what it touches.
   expect(under).toBeGreaterThan(down + 3);
+  expect(shortUnder).toBeGreaterThan(down + 3);
+  // At 1280 × 740 LIVE with a video input's row has 46 px for this one, all told, over the open tool's least (76 px, the
+  // Sound desk under it): the 8 px over it, its 28 px keys, its two lines, and nothing under it (tests/e2e/pip-panel.spec.ts).
+  expect(8 + 1 + shortOver + 28 + shortUnder + 1).toBeLessThanOrEqual(46);
+  expect(over + under).toBeGreaterThan(shortOver + shortUnder);
   // What it stands off: the same room as from the picture's own words to Back and Next, only while there is a row.
   const [last] = saying(
     'operator/arrangement-live.css',
@@ -151,7 +162,7 @@ it('a small plate under LIVE holds its key whole, and an open tool’s quiet key
   );
   const [plate] = saying(
     'styles/buttons31.css',
-    /\[data-testid='status-cards'\] \[data-notice-card\]:has\(\[data-variant\]\)$/u,
+    /\[data-testid='status-cards'\] \[data-notice-card\]:not\(\[data-testid='screens-said'\]\):has\(\[data-variant\]\)$/u,
     /^height: auto;\s*padding-block: /u,
   );
   const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
@@ -160,6 +171,25 @@ it('a small plate under LIVE holds its key whole, and an open tool’s quiet key
   expect(Number(under)).toBeGreaterThan(down + 3);
   // Its ring is drawn 2 px over its box: the first plate in sight stands at the place's own edge, which cut it flat.
   expect(Number(over)).toBeGreaterThanOrEqual(2);
+  // The screens' line stays 24 px high (tests/e2e/screens-said-still.spec.ts): its key is lower, and whole in it from its
+  // ring to its foot, 1 px round it more than it is down. Its shadow would fall past the line: it has none.
+  const [low] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='screens-said'\] \[data-variant\]$/u,
+    /--said-key31: /u,
+  );
+  const px = (name: string) => Number(new RegExp(`${name}: (\\d+)px;`, 'u').exec(low?.body ?? '')?.[1]);
+  const above = (24 - px('--said-key31') - px('margin-block-end')) / 2;
+  expect(above).toBeGreaterThanOrEqual(2);
+  expect(24 - above - px('--said-key31')).toBeGreaterThanOrEqual(down + 1);
+  // Room for its words, one line of 16 px, inside its two edges: on whole pixels, their middle the line's.
+  const room = px('--said-key31') - 2 - px('padding-block-start');
+  expect(room).toBeGreaterThanOrEqual(16);
+  expect(above + 1 + px('padding-block-start') + room / 2).toBe(24 / 2);
+  expect(low?.body).toMatch(/--k3-tray: transparent;\s*--k3-contact: transparent;/u);
+  const said = readFileSync(join(import.meta.dirname, '../renderer/src/screens/ScreensSaid.tsx'), 'utf8');
+  expect(said).toContain("const KEY_HEIGHT = 'h-(--said-key31,1.5rem)!';");
+  expect(said.match(/className=\{KEY_HEIGHT\}/gu)).toHaveLength(2);
   // Room round a plate is in no plate's height, so the notices' place would not be made for it (notice-place.ts).
   expect(saying('styles/buttons31.css', /\[data-testid='status-cards'\] > /u, /padding|margin/u)).toEqual([]);
   // Their heading is as tall as the key: the room is given only where the window is tall enough.

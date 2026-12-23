@@ -2,7 +2,8 @@
  * How often an animated timer is drawn on this page, and how large (alpha.31): it gives way before anything else does, a
  * playing video first of all. What the graphics chip does is in no clock of the script's, so the page's own frames are
  * watched: while they come slowly it is drawn smaller, seen as large as before; when that is not enough, half as often;
- * and at last it stands, drawn as its time changes. Each is decided once, over about a second, and it never grows again.
+ * and at last it stands, drawn as its time changes. Each is decided once, over about a second, and it never grows again;
+ * but one that stands is tried again after a minute, for what held the page may be long over (a heavy slide that loaded).
  * A pure function of the frames so far.
  */
 
@@ -15,6 +16,9 @@ export interface Pace {
   readonly asks: boolean;
   /** Seen not to be ours to mend: a screen of 30 pictures a second. It is drawn every frame, and asked no more. */
   readonly slowScreen: boolean;
+  /** How many times it has stood, and how often it was drawn before the last. */
+  readonly stood: number;
+  readonly before: 1 | 2;
   /** How long this pace has been going (ms), and since it settled: how many frames, how long they took, how many came quickly. */
   readonly waited: number;
   readonly frames: number;
@@ -27,9 +31,30 @@ export interface Pace {
 }
 
 const AFRESH = { waited: 0, frames: 0, time: 0, quick: 0, drawing: 0, held: null };
-export const FULL_PACE: Pace = { every: 1, small: false, asks: false, slowScreen: false, ...AFRESH };
+export const FULL_PACE: Pace = {
+  every: 1,
+  small: false,
+  asks: false,
+  slowScreen: false,
+  stood: 0,
+  before: 1,
+  ...AFRESH,
+};
 /** One that stands is drawn small too: each second's drawing holds the page for as long as it takes. */
-const STANDS = { every: 0, small: true, asks: false, ...AFRESH } as const;
+const stands = (pace: Pace, before: 1 | 2): Pace => ({
+  ...pace,
+  ...AFRESH,
+  every: 0,
+  small: true,
+  asks: false,
+  stood: pace.stood + 1,
+  before,
+});
+/**
+ * It is tried again, as often as before and small, once it has stood this long; and where that is too much again, after
+ * twice as long each time: a computer that cannot draw it is slow for a second or two at every try.
+ */
+const AGAIN_MS = 60_000;
 
 /** The start, and each change of pace, settles this long before it is judged; then it is, over this long. */
 const SETTLE_MS = 500;
@@ -55,11 +80,16 @@ const DEAR_MS = 10;
  * whether it is `large`, so that it would be any smaller drawn small. One that is not gives way in its pace alone.
  */
 export function paceAfter(pace: Pace, gap: number, drawing: number, large: boolean): Pace {
-  if (pace.every === 0) return pace;
+  if (pace.every === 0) {
+    const waited = pace.waited + gap;
+    return waited < AGAIN_MS * 2 ** (pace.stood - 1)
+      ? { ...pace, waited }
+      : { ...pace, ...AFRESH, every: pace.before };
+  }
   if (gap > AWAY_MS) {
     const before = pace.waited < SETTLE_MS ? pace.held : null;
     const held = before === null ? 0 : before + Math.min(gap, MOST_OF_ONE_MS);
-    return held < LOOK_MS ? { ...pace, ...AFRESH, held } : { ...pace, ...STANDS };
+    return held < LOOK_MS ? { ...pace, ...AFRESH, held } : stands(pace, pace.every);
   }
   if (pace.waited < (pace.asks ? ASK_SETTLE_MS : SETTLE_MS)) return { ...pace, waited: pace.waited + gap };
   const looked = {
@@ -88,6 +118,6 @@ export function paceAfter(pace: Pace, gap: number, drawing: number, large: boole
     const asks = dear <= DEAR_MS && !pace.slowScreen && apart <= TOO_SLOW_MS;
     return asks ? { ...afresh, every: 2, asks } : smaller;
   }
-  if (apart > TOO_SLOW_MS || dear > 2 * DEAR_MS) return shrinks ? smaller : { ...pace, ...STANDS };
+  if (apart > TOO_SLOW_MS || dear > 2 * DEAR_MS) return shrinks ? smaller : stands(pace, 2);
   return screen ? { ...afresh, every: 1, slowScreen: true } : afresh;
 }

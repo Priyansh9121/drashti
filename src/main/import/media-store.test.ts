@@ -673,7 +673,8 @@ describe('every video and sound read with FFmpeg at import (Session 50)', () => 
       issue: {
         severity: 'error',
         code: 'not-media',
-        message: 'Placeholder notes.ts is not a video Drashti can read.',
+        message:
+          'Placeholder notes.ts is not a video Drashti can read. Copy it again, or save it as an MP4, then import that.',
         fix: null,
       },
     });
@@ -771,7 +772,7 @@ describe('every picture type, every way in (Session 55, Part 5)', () => {
         severity: 'error',
         code: 'not-a-picture',
         message:
-          'Placeholder broken.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name).',
+          'Placeholder broken.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.',
         fix: null,
       },
     });

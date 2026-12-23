@@ -70,16 +70,9 @@ const TABLE: Record<string, string> = {
   'rail-hover': '2px',
   'dur-thread': '180ms',
   thread: '2px',
-  // Lively (Session 42): the band sweeps in once as the appearance changes, a block every 40 ms, all of it within
-  // the motion skills' 500 ms (one entry under 800 ms, the stagger under 500 ms in all).
-  'dur-sweep': '320ms',
-  'stagger-sweep': '40ms',
-  // Live appearances (Session 60, the owner's Q60-36 (3)): slow loops in the header and the band, on a sine curve.
+  // Live appearances (Session 60, the owner's Q60-36 (3)): slow loops in the header, on a sine curve.
   'dur-look-fade': '1200ms',
   'dur-look-drift': '40000ms',
-  'dur-look-shimmer': '9600ms',
-  'dur-look-glint': '14000ms',
-  'dur-look-sparkle': '2400ms',
   'dur-look-glow': '4800ms',
   'dur-look-petal': '12000ms',
   'dur-look-puff': '16000ms',

@@ -45,7 +45,7 @@ export async function fillLibrary(win: Page): Promise<Filled> {
       const step = async (name: string, work: () => Promise<unknown>) => {
         try {
           const said = (await work()) as { ok?: boolean; message?: string } | null | undefined;
-          if (said && said.ok === false) left.push(`${name}: ${String(said.message)}`);
+          if (said?.ok === false) left.push(`${name}: ${String(said.message)}`);
           else done.push(name);
         } catch (error) {
           left.push(`${name}: ${String(error).slice(0, 160)}`);
@@ -196,7 +196,7 @@ export async function fillLibrary(win: Page): Promise<Filled> {
           contrast: 0.1,
           colour: 0.2,
           sharpness: 0,
-        } as never),
+        }),
       );
       await step('video marks', () =>
         d.media.setMarkers(show.videoMediaId ?? '', { startMs: 200, endMs: 1700, markers: [] }),
@@ -284,14 +284,12 @@ export async function fillLibrary(win: Page): Promise<Filled> {
       });
       await step('a star', async () => d.appearance.setFavourite(ids['ownColour'] ?? '', true));
       await step('a colour of its own', async () => {
-        const own = (await d.appearance.view()).list.filter((a) => a.id.startsWith('own-') === false);
+        const own = (await d.appearance.view()).list.filter((a) => !a.id.startsWith('own-'));
         ids['colour'] = own.at(-1)?.id ?? '';
         return d.appearance.choose(ids['colour']);
       });
       await step('motion', () =>
-        d.appearance
-          .setMotion('bold' as never)
-          .then((r) => (r.ok ? r : d.appearance.setMotion('lively' as never))),
+        d.appearance.setMotion('bold' as never).then((r) => (r.ok ? r : d.appearance.setMotion('lively'))),
       );
       await step('moving off', () => d.appearance.setMoving(false));
       return { done, left, ids };

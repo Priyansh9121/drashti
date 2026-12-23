@@ -28,7 +28,7 @@ const killer = new Worker(
 );
 if (from === 'start') killer.postMessage(Number(end));
 const say = (what: Record<string, unknown>) => {
-  writeSync(1, `${JSON.stringify(what)}\n`);
+  writeSync(1, `${JSON.stringify({ ...what, at: Date.now() })}\n`);
 };
 const random = chance(Number(seed) * 100_003 + Number(round));
 const until = (n: number) => Math.floor(random() * n);
@@ -128,7 +128,7 @@ async function hand(): Promise<void> {
     if (n % 3 === 0) {
       slide += 1;
       writer.update(show());
-      say({ slide, at: Date.now() });
+      say({ slide });
     } else EDITS[until(EDITS.length)]?.(`${round}-${String(n)}`);
     for (let turn = until(20); turn > 0; turn--) await soon();
   }

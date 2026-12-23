@@ -148,7 +148,8 @@ class Crawl {
     // The arrows may choose, and what is chosen may draw other controls: each is known by its words, too.
     const called = (t: Thing) => `${t.role} ${t.testid} “${t.name}”`;
     if (s.menu) {
-      for (const id of (await arrows(page, root)).keys()) reached.set(id, start as Thing);
+      const met = await arrows(page, root);
+      if (start) for (const id of met.keys()) reached.set(id, start);
     } else {
       const there = await walk(page, root);
       for (const stop of there.stops) reached.set(stop.id, stop);
@@ -269,7 +270,10 @@ class Crawl {
     }
     for (const line of wrongNames(await told(page))) this.bad(key, line);
     // The main window's own floating drawers lie over its columns, rightly: fit-sweep.spec.ts opens each of those.
-    if (root !== '#root')
+    if (root === '#root') return;
+    // Closed by itself meanwhile (a notice, a menu whose time is over): said, and nothing more is looked for in it.
+    if ((await page.locator(root).count()) === 0) this.notes.push(`${key}: gone before its fit was read`);
+    else
       for (const line of await problemsNow(page.locator(root).last(), ['access-table']))
         this.bad(key, `does not fit: ${line}`);
   }
@@ -341,7 +345,8 @@ class Crawl {
     await this.check(s);
     if (depth <= 0) return;
     const { page, root, key } = s;
-    for (let guard = 0; guard < 160 && !this.late && !page.isClosed(); guard++) {
+    const late = () => this.late;
+    for (let guard = 0; guard < 160 && !late() && !page.isClosed(); guard++) {
       if ((s.modal || s.menu) && !(await this.over(page)).some((o) => o.sel === root)) return;
       const next = (await everyThing(page, root)).find((t) => {
         const kind = `${key}|${t.testid || `${t.role} ${t.name}`}`;
@@ -414,6 +419,9 @@ class Crawl {
         const fresh = now.filter((t) => !things.has(t.testid || t.name));
         if (!(await focusNow(page, root)) && !page.isClosed())
           this.bad(key, `after Enter on ${next.role} ${next.testid} “${next.name}” the keyboard is nowhere`);
+        // Its own Close: the place is gone, and what is seen now is what it lay over.
+        if (!page.isClosed() && !['#root', 'body'].includes(root) && (await page.locator(root).count()) === 0)
+          return;
         if (fresh.length >= 3) {
           await this.settled(page);
           const again: Surface = { ...s, key: `${key} after ${next.testid || next.name}`, trail };
@@ -437,7 +445,7 @@ class Crawl {
             .some(
               (a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity,
             ) ||
-            /Loading/u.test(document.querySelector('[aria-modal="true"]')?.textContent ?? ''))
+            (document.querySelector('[aria-modal="true"]')?.textContent ?? '').includes('Loading'))
         )
           await new Promise((next) => requestAnimationFrame(next));
       })

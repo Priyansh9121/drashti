@@ -46,6 +46,7 @@ import {
   type OwnOrder,
   placeOfRow,
   slideRowAt,
+  type SlideRowAt,
   stepSlideWithin,
   takeSlideOut,
 } from './slide-order';
@@ -1069,12 +1070,14 @@ async function writeSlideOrder(
 /**
  * A slide's row dragged within its deck or presentation (Session 55, Part 4b): this playlist's own order of the item's
  * slides, the one at `from` now before the one at `to` (the end at the item's length), as one Undo step. The
- * library's presentation never changes.
+ * library's presentation never changes. The row is known by what it plays, not by its number as it was picked up: a slide
+ * deleted above it meanwhile, by another helper, had its neighbour moved (alpha.31). Gone itself, nothing moves.
  */
-export async function moveSlide(itemId: string, from: number, to: number): Promise<void> {
+export async function moveSlide(itemId: string, row: SlideRowAt, to: number): Promise<void> {
   const found = itemWithSlides(itemId);
   if (!found) return;
   const { item, doc } = found;
+  const from = placeOfRow(item, doc, row);
   const order = moveSlideWithin(item, doc, from, to);
   if (!order) return;
   await writeSlideOrder(item, doc, from, order, (name) => `Moved “${name}” in this playlist`);
@@ -1085,10 +1088,12 @@ export async function moveSlide(itemId: string, from: number, to: number): Promi
  * its own there (the same presentation, that slide alone), the deck's item keeping the rest, as one Undo step. The
  * item's only slide: the item itself moves there. The new item's id (null when none was made).
  */
-export async function slideOut(itemId: string, position: number, at: number): Promise<string | null> {
+export async function slideOut(itemId: string, row: SlideRowAt, at: number): Promise<string | null> {
   const found = itemWithSlides(itemId);
   if (!found) return null;
   const { item, doc } = found;
+  const position = placeOfRow(item, doc, row);
+  if (position < 0) return null;
   const taken = takeSlideOut(item, doc, position);
   if (!taken) {
     await moveItems([itemId], at);
@@ -1115,11 +1120,12 @@ export async function slideOut(itemId: string, position: number, at: number): Pr
  * drag out of the deck does, the new item straight after the deck's. Nothing on the item's only slide (it is one
  * already). The new item's id, or null.
  */
-export async function slideOutBelow(itemId: string, position: number): Promise<string | null> {
+export async function slideOutBelow(itemId: string, row: SlideRowAt): Promise<string | null> {
   const found = itemWithSlides(itemId);
-  if (!found || takeSlideOut(found.item, found.doc, position) === null) return null;
+  if (!found || takeSlideOut(found.item, found.doc, placeOfRow(found.item, found.doc, row)) === null)
+    return null;
   const at = usePlaylists.getState().items.findIndex((i) => i.id === itemId);
-  return at < 0 ? null : slideOut(itemId, position, at + 1);
+  return at < 0 ? null : slideOut(itemId, row, at + 1);
 }
 
 /** Moves one at a time, each from the order the last one left (a held Alt+↑ never moves from an old order). */

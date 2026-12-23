@@ -181,7 +181,7 @@ describe('a timer on the wall, pressed at every moment', () => {
           if (x && went && left(x) > 0) return;
           expect(main, what).toBe(wanted);
           looked += 1;
-          if (x && x.kind === 'countdown' && Math.abs(left(x)) <= 1) atZeros += 1;
+          if (x?.kind === 'countdown' && Math.abs(left(x)) <= 1) atZeros += 1;
         };
         const send = (type: 'startTimer' | 'pauseTimer' | 'resetTimer' | 'showAudienceTimer', id: string) => {
           said.push(`${type} ${id}`);

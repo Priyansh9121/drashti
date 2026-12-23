@@ -1,6 +1,7 @@
 import { contrastRatio, over } from '../contrast';
 import type { ApprovedColour30 } from './approved-look30';
 import type { Appearance } from './appearances';
+import { neverWantedHue31, ownFamily31 } from './derive';
 import { hexToOklch, oklchToHex } from './oklch';
 
 type Paints = ApprovedColour30['t'];
@@ -8,11 +9,13 @@ type Paints = ApprovedColour30['t'];
 /** LIVE's red, as a hue: nothing else in a colour is red, so another job's hue stops this far from it. */
 const LIVE_HUE = 27;
 const AWAY = 32;
-function offRed(hue: number): number {
+/** `warm`: on orange's side, never on pink's, unless the hue is well inside pink itself: the main colour's own paints. */
+function offRed(hue: number, warm = false): number {
   const h = ((hue % 360) + 360) % 360;
   const from = ((h - LIVE_HUE + 540) % 360) - 180;
   if (Math.abs(from) >= AWAY) return h;
-  return (LIVE_HUE + (from < 0 ? -AWAY : AWAY) + 360) % 360;
+  const pink = warm ? neverWantedHue31(h, -15) : from < 0;
+  return (LIVE_HUE + (pink ? -AWAY : AWAY) + 360) % 360;
 }
 
 /** The lightness nearest to `from`, towards `to`, whose paint holds `least` against every one of `against`. */
@@ -46,12 +49,14 @@ const enamel = (light: string, face: string, shade: string, foot: string): strin
 export function ownPaints31({ base, colours: c, decoration: d }: Appearance): Paints {
   const dark = base === 'dark';
   const towards = dark ? 1 : 0;
-  const main = hexToOklch(c.primary);
+  const own = hexToOklch(c.primary);
+  // A yellow turns olive as it gets darker: its paints are in gold.
+  const main = { ...own, h: own.h > 88 && own.h < 115 ? 80 : own.h };
   const second = hexToOklch(d.second);
   const grounds = [c.ink, c.panel, c['panel-2'], c['panel-3']];
   // A grey main colour keeps grey metal; its second colour still tells the keys and the switches from it.
   const inHue = (hue: number, most: number) => (l: number) =>
-    oklchToHex({ l, c: Math.min(main.c, most), h: offRed(hue) });
+    oklchToHex({ l, c: Math.min(main.c, most), h: offRed(hue, true) });
   const inSecond = (most: number) => (l: number) =>
     oklchToHex({ l, c: Math.min(second.c, most), h: offRed(second.h) });
   const mu = holding(inHue(main.h, 0.015), dark ? 0.72 : 0.46, towards, [c.ink, c.panel, c['panel-2']], 7.05);
@@ -92,8 +97,16 @@ export function ownPaints31({ base, colours: c, decoration: d }: Appearance): Pa
   const gloss = inHue(main.h, 0.045)(0.94);
   const ch = holding(metal, dark ? 0.77 : 0.52, towards, grounds, 3.05);
 
-  // 4. The levels, on the main colour's other side.
-  const other = main.h - (((second.h - main.h + 540) % 360) - 180);
+  // 4. The levels, on the main colour's other side; in the second colour's hue where that side is one never wanted; and
+  // in copper beside two blues, as a blue on light has them.
+  const across = main.h - (((second.h - main.h + 540) % 360) - 180);
+  const blue = (x: typeof main) => x.c >= 0.02 && x.h > 230 && x.h < 290;
+  const other =
+    !dark && blue(main) && blue(second)
+      ? LIVE_HUE + AWAY
+      : neverWantedHue31(across, 6) && !ownFamily31(c.primary)
+        ? second.h
+        : across;
   const sl = holding(inHue(other, 0.1), dark ? 0.84 : 0.5, towards, grounds, 3.05);
 
   // 5. The bar: its own deep shade in long, soft reflections, none so light that its words are hard to read.

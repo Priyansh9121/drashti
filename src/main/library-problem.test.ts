@@ -7,10 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from './db/database';
 import {
   folderRefusal,
+  isComputersProblem,
   isLibraryProblem,
   journalsWritable,
   libraryEmptied,
   libraryProblem,
+  unsavedWords,
 } from './library-problem';
 
 /* The words for a library that will not open (Sessions 31–36, AI-3): what it means and what to do, never its code. */
@@ -91,6 +93,26 @@ describe('a library that will not open', () => {
     expect(libraryProblem(coded('SQLITE_IOERR_READ'), join(tmpdir(), 'none', 'x.sqlite'))).toContain(
       'Start Drashti again',
     );
+  });
+
+  it('no room, another program or no permission is the computer’s doing: no reason to give a restored library up (alpha.31)', () => {
+    const file = join(tmpdir(), 'placeholder.sqlite');
+    disk.room = 40_000_000_000;
+    for (const code of [
+      'SQLITE_FULL',
+      'SQLITE_BUSY_RECOVERY',
+      'SQLITE_LOCKED',
+      'SQLITE_READONLY',
+      'ENOSPC',
+      'EBUSY',
+    ])
+      expect(isComputersProblem(coded(code), file), code).toBe(true);
+    for (const code of ['SQLITE_CORRUPT', 'SQLITE_NOTADB', 'SQLITE_IOERR_READ'])
+      expect(isComputersProblem(coded(code), file), code).toBe(false);
+    expect(isComputersProblem(new TypeError('placeholder'), file)).toBe(false);
+    // A full Mac's own word for no room.
+    disk.room = 5_000_000;
+    expect(isComputersProblem(coded('SQLITE_IOERR_SHMSIZE'), file)).toBe(true);
   });
 
   it('a library emptied where a show has run is no new one; a first start’s, or one an admin moved away, is (alpha.31)', () => {
@@ -174,5 +196,34 @@ describe('a library that will not open', () => {
     );
     expect(words).toContain('newer version of Drashti');
     expect(words).not.toMatch(/schema|99|42/u);
+  });
+});
+
+describe('a change the library refused while Drashti runs', () => {
+  const file = join(tmpdir(), 'drashti.sqlite');
+  it('says it was not saved, why, and what to do: never the code or the system’s text', () => {
+    disk.room = 1e12;
+    const words = {
+      SQLITE_FULL: 'drive is full',
+      SQLITE_BUSY: 'another program is using',
+      SQLITE_BUSY_SNAPSHOT: 'another program is using',
+      SQLITE_READONLY_DBMOVED: 'does not let Drashti write',
+      SQLITE_CANTOPEN: 'does not let Drashti write',
+      SQLITE_IOERR_WRITE: 'After the sabha, start Drashti again',
+      SQLITE_CORRUPT: 'After the sabha, start Drashti again',
+    };
+    for (const [code, part] of Object.entries(words)) {
+      const said = unsavedWords(coded(code), file);
+      expect(said, code).toContain(part);
+      expect(said, code).toMatch(/^Not saved: /u);
+      expect(said, code).not.toMatch(/SQLITE|placeholder/u);
+    }
+    // A Mac's full drive: SQLite says only that something went wrong.
+    disk.room = 1_000_000;
+    expect(unsavedWords(coded('SQLITE_IOERR_WRITE'), file)).toContain('drive is full');
+  });
+  it('leaves a fault of Drashti’s own alone', () => {
+    expect(unsavedWords(new TypeError('placeholder'), file)).toBeNull();
+    expect(unsavedWords(coded('SQLITE_CONSTRAINT_UNIQUE'), file)).toBeNull();
   });
 });

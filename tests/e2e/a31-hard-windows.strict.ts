@@ -3,7 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { AGAIN_MS } from '../../src/main/keeps-failing';
 import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
+import { DEFAULT_TIMER_LOOK } from '../../src/shared/timer-look';
 import { networkOn } from './devices';
 import { makeClip } from './hall-looks';
 import {
@@ -28,9 +30,13 @@ import { freePort, setUpStream, testFfmpeg } from './stream-helpers';
  * network on. A sampler in the main process reads the hall every 50 ms: how long it is not as it was, and that it comes
  * back by itself with the same slide, lower third, timer and video. It records meanwhile, and the Messages and Timers
  * windows are open: the recording goes on or starts again by itself, and every file of it can be read afterwards.
- *   A31_VICTIM=hall,gpu    those alone       A31_TIMES=3   how often each is killed (its last kills sooner than it mends)
+ * Each is killed again only more than a minute after its last time: a page that fails twice within one with a video up
+ * has that video taken off, on purpose (src/main/keeps-failing.ts, the owner's Q60-50 A), and it stays off.
+ *   A31_VICTIM=hall,gpu    those alone       A31_TIMES=3   how often each is killed, in rounds
  */
 const ONLY = process.env['A31_VICTIM']?.split(',');
+/** Those of its processes which are a window's page; the rest (sound, network) come and go as they are needed. */
+const PAGES = /^(?:index|audio|output \d+|stream|stream-sound|tools’*)$/u;
 const TIMES = Number(process.env['A31_TIMES'] ?? '2');
 /** The most the hall may be without its picture: its own process killed, the graphics chip's (gpu-crash.spec.ts), another. */
 const OWN_MS = 3000;
@@ -42,7 +48,7 @@ interface Sample {
   hall: string;
   stage: string;
 }
-type Sampled = typeof globalThis & { a31Hall?: { samples: Sample[]; timer: NodeJS.Timeout } };
+type Sampled = typeof globalThis & { a31Hall?: { samples: Sample[] } };
 
 /** What a screen draws, in words, asked of its page; its video as whether it moves. */
 const LOOK = `(() => {
@@ -56,7 +62,10 @@ const LOOK = `(() => {
   g.a31Since = moves ? Date.now() : (g.a31Since ?? 0);
   const video = !v ? 'no video' : v.videoWidth === 0 ? 'video without a picture' : Date.now() - g.a31Since < 700 ? 'video plays' : 'video stands';
   return JSON.stringify({
-    slide: text('[data-layer="slide"] [data-lang]') || text('[data-layer="slide"]'),
+    slide:
+      text('[data-testid="stage-current"]') ||
+      text('[data-layer="slide"] [data-lang]') ||
+      text('[data-layer="slide"]'),
     third: text('[data-testid="lower-third-layer"]'),
     timer: text('[data-testid="audience-timer-time"]') !== '',
     video,
@@ -77,13 +86,16 @@ const startSampling = (app: ElectronApplication, hallId: number, stageId: number
           new Promise<string>((resolve) => setTimeout(() => resolve('no answer'), 400)),
         ]);
       };
-      const timer = setInterval(() => {
-        const at = Date.now();
-        void Promise.all([read(hallId), read(stageId)]).then(([hall, stage]) => {
-          samples.push({ at, hall, stage });
-        });
-      }, 50);
-      g.a31Hall = { samples, timer };
+      g.a31Hall = { samples };
+      // On Main's own turn (e2e-main-evaluate.test.ts): a timer started inside the call itself can hang Main.
+      setImmediate(() => {
+        setInterval(() => {
+          const at = Date.now();
+          void Promise.all([read(hallId), read(stageId)]).then(([hall, stage]) => {
+            samples.push({ at, hall, stage });
+          });
+        }, 50);
+      });
     },
     { hallId, stageId, look: LOOK },
   );
@@ -106,7 +118,7 @@ const processes = (app: ElectronApplication) =>
       if (m.type === 'Browser') continue;
       const page = pages.get(m.pid);
       let name = page
-        ? /output\.html/u.test(page.url)
+        ? page.url.includes('output.html')
           ? `output ${String(page.id)}`
           : (/([\w-]+)\.html/u.exec(page.url)?.[1] ?? 'page')
         : m.type === 'GPU'
@@ -168,9 +180,17 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
   );
   const [mediaId = ''] = await importAndGetIds(win, [clip]);
   await win.evaluate(
-    async ({ kirtanId, mediaId, third }) => {
+    async ({ kirtanId, mediaId, third, look }) => {
       const d = (globalThis as PageGlobals).drashti;
-      const timer = (await d.engine.snapshot()).state.timers[0]?.id ?? '';
+      const made = await d.timers.create({
+        name: 'Placeholder in a corner',
+        kind: 'countdown',
+        durationMs: 3_600_000,
+        targetTime: null,
+        allowsOverrun: false,
+        look,
+      });
+      if (!made.ok) throw new Error(made.message);
       const music = await d.music.create('Placeholder music');
       if (!music.ok) throw new Error(music.message);
       const list = (await d.music.view()).playlists[0]?.id ?? '';
@@ -186,14 +206,20 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
           type: 'showLowerThird',
           lowerThird: { ...third, id: 'deaths-third', lines: ['Placeholder name', 'Placeholder title', ''] },
         },
-        { type: 'startTimer', timerId: timer },
-        { type: 'showTimer', timerId: timer },
+        { type: 'startTimer', timerId: made.id },
+        { type: 'showAudienceTimer', timerId: made.id },
       ]) {
         const done = await d.engine.dispatch(command as never);
         if (!done.ok) throw new Error(`${command.type}: ${JSON.stringify(done)}`);
       }
     },
-    { kirtanId: show.kirtanId, mediaId, third: NEW_LOWER_THIRD },
+    {
+      kirtanId: show.kirtanId,
+      mediaId,
+      third: NEW_LOWER_THIRD,
+      // In a corner, over the slide: the hall has all of them at once.
+      look: { ...DEFAULT_TIMER_LOOK, place: 'top-right' as const, over: 'content' as const },
+    },
   );
   const ids = await app.evaluate(async ({ BrowserWindow }) => {
     const found = { hall: 0, stage: 0 };
@@ -230,15 +256,20 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
           const all = await samples(app);
           const last = all.at(-1);
           now = { hall: last?.hall ?? '', stage: last?.stage ?? '' };
-          return (
-            all.length > 10 &&
-            all.every((s) => s.hall === now.hall && s.stage === now.stage) &&
-            /"third":"[^"]+".*"timer":true.*video plays/u.test(now.hall)
-          );
+          const steadily = all.every((s) => s.hall === now.hall && s.stage === now.stage);
+          const whole =
+            /"slide":"Placeholder.*"third":"[^"]+".*"timer":true.*video plays/u.test(now.hall) &&
+            now.stage.includes('"slide":"Placeholder');
+          if (all.length > 10 && steadily && whole) return 'as it should be';
+          // Else what it was, for whoever reads why this failed.
+          const [halls, stages] = [all.map((s) => s.hall), all.map((s) => s.stage)].map((l) => [
+            ...new Set(l),
+          ]);
+          return { asked: all.length, halls, stages };
         },
-        { timeout: 40_000, message: `the hall is not as it should be: ${now.hall}` },
+        { timeout: 40_000, message: 'the hall for two seconds' },
       )
-      .toBe(true);
+      .toBe('as it should be');
     return now;
   };
   const before = await steady();
@@ -247,11 +278,15 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
   const wrong: string[] = [];
   const all = Object.keys(await processes(app));
   console.log(`Its processes: ${all.join(', ')}`);
-  for (const raw of all) {
-    const name =
-      raw === `output ${String(ids.hall)}` ? 'hall' : raw === `output ${String(ids.stage)}` ? 'stage' : raw;
-    if (ONLY && !ONLY.some((o) => name.includes(o))) continue;
-    for (let time = 1; time <= TIMES; time++) {
+  const lastKilled = new Map<string, number>();
+  for (let time = 1; time <= TIMES; time++) {
+    for (const raw of all) {
+      const name =
+        raw === `output ${String(ids.hall)}` ? 'hall' : raw === `output ${String(ids.stage)}` ? 'stage' : raw;
+      if (ONLY && !ONLY.some((o) => name.includes(o))) continue;
+      // The same one again only after the minute in which a page's second failure takes the video off (keeps-failing.ts).
+      const mayBeKilled = (lastKilled.get(raw) ?? 0) + AGAIN_MS + 1000;
+      await expect.poll(() => Date.now() >= mayBeKilled, { intervals: [500], timeout: 0 }).toBe(true);
       const pid = (await processes(app))[raw];
       if (pid === undefined) {
         // One that comes only when it is needed.
@@ -260,6 +295,7 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
       }
       await samples(app);
       const killedAt = Date.now();
+      lastKilled.set(raw, killedAt);
       process.kill(pid, 'SIGKILL');
       await expect
         .poll(async () => (await processes(app))[raw] !== pid, { message: `${name} never went` })
@@ -269,15 +305,22 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
       const stageMay = name === 'stage' ? OWN_MS : name === 'gpu' ? GPU_MS : OTHER_MS;
       const seen: Sample[] = [];
       const until = killedAt + Math.max(6000, hallMay + 2000);
-      while (Date.now() < until) {
-        await app.evaluate(
-          () => new Promise<void>((resolve) => setImmediate(() => setTimeout(resolve, 500))),
-        );
-        seen.push(...(await samples(app)));
-      }
+      await expect
+        .poll(
+          async () => {
+            seen.push(...(await samples(app)));
+            return Date.now() >= until;
+          },
+          { intervals: [500], timeout: 0 },
+        )
+        .toBe(true);
       const hall = away(seen, 'hall', before.hall, killedAt);
       const stage = away(seen, 'stage', before.stage, killedAt);
-      const back = (await processes(app))[raw];
+      const now = await processes(app);
+      const back = now[raw];
+      // Every page of Drashti's that ran runs again: the operator's, the screens', the sounds', the stream's, the tools'.
+      for (const page of all.filter((one) => PAGES.test(one) && now[one] === undefined))
+        wrong.push(`${name} killed: ${page} does not run again`);
       if (ffmpeg) {
         const was = recorded();
         const goesOn = await expect

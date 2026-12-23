@@ -1,4 +1,4 @@
-import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
+import type { ComponentProps, ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AUDIENCE_TIMER_FADE_MS,
@@ -20,14 +20,17 @@ import type { Size } from '../../../shared/scaling';
 import { FLASH_DIM } from '../../../shared/stage-timer';
 import { type AudienceTimerLook, digitsOf, showOf, type TimerShow } from '../../../shared/timer-look';
 import { changedAt, type TimerState, zeroAt } from '../../../shared/timers';
+import { fittedSize } from './audience-picture';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { ClockStyleContext } from './clock-style';
 import { DotTime, Settling } from './DotTime';
 import { EASE, seg } from './easing';
-import { fontFamilyFor } from './fonts';
+import { type ArrivalFilter, useFontArrivals } from './font-arrivals';
+import { facesChange, familiesIn, fontFamilyFor } from './fonts';
 import { OWN_DIRECTION } from './lang';
 import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
+import { LABEL, MESSAGE, messageRoom, showWords } from './show-words';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
 import { END_MS, type ShowFrame } from './timer-shows/frame';
 import { showMoment } from './timer-shows/moment';
@@ -61,6 +64,8 @@ const PlainStage: typeof StageModule.TimerShowStage = ({ frameAt, width, height 
       <span
         style={{
           color: warn ?? color ?? '#ffffff',
+          // Not the timer's own: a page still waiting for its code waits for that too, and shows no letter meanwhile.
+          fontFamily: fontFamilyFor(null, null),
           fontSize: fitting(numbers.h, text.length, numbers.w),
           fontWeight: 700,
           fontVariantNumeric: 'tabular-nums',
@@ -71,6 +76,22 @@ const PlainStage: typeof StageModule.TimerShowStage = ({ frameAt, width, height 
       </span>
     </div>
   );
+};
+/** Code that comes at once, as in the hall's own windows, leaves no time for the plain letters. */
+const PLAIN_AFTER_MS = 300;
+/** Until the code has come (a stage or stream page opened on slow Wi-Fi with the timer up), the time in plain letters. */
+const PlainMeanwhile = (props: ComponentProps<typeof PlainStage>) => {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line no-restricted-syntax -- how long this page waits for its code: no frame of a show has it
+    const timer = setTimeout(() => {
+      setLate(true);
+    }, PLAIN_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  return late ? <PlainStage {...props} /> : null;
 };
 const TimerShowStage = lazy(() =>
   loadShows().then(
@@ -259,6 +280,8 @@ function TimeBlock({
         data-testid={leaving ? undefined : 'audience-timer-label'}
         style={{
           ...OWN_DIRECTION,
+          // One long word (a web address) ran off the screen, and pushed the time out of the middle.
+          overflowWrap: 'anywhere',
           color: look.labelColor,
           fontSize: size * 0.3,
           fontWeight: 500,
@@ -496,7 +519,7 @@ function InTheMiddle({
 }
 
 /** Behind an animation over what is up: dark enough for its light, and what is up still there. */
-const SHOW_SCRIM = 'rgba(4, 6, 12, 0.78)';
+const SHOW_SCRIM = 'rgba(4, 6, 12, 0.82)';
 
 /**
  * Words over an animation, on a calm of their own: nothing moving or patterned is behind them (the owner's rule). Dark
@@ -529,10 +552,14 @@ function Calm({ color, children }: { color: string; children: string }) {
           maskComposite: 'intersect',
         }}
       />
-      <span style={{ position: 'relative' }}>{children}</span>
+      {/* Over every such calm of its timer: a long message's reaches up to the label. */}
+      <span style={{ position: 'relative', zIndex: 1 }}>{children}</span>
     </span>
   );
 }
+
+/** A message of one line stands in the middle, in this share of the height; one of more grows up from there. */
+const MESSAGE_HIGH = 0.24;
 
 /** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
 function ShowBlock({
@@ -558,44 +585,72 @@ function ShowBlock({
 }) {
   const style = useContext(ClockStyleContext);
   const ref = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
   const messageRef = useRef<HTMLDivElement>(null);
+  const wordsRef = useRef<HTMLDivElement>(null);
   useFade(ref, goes, true);
   useFade(messageRef, message?.from ?? null, false);
   const full = look.place === 'full';
   const size = timeSize(look, canvas.height);
   const { width, height } = showSize(look, canvas);
   const label = look.label.trim();
+  const said = message?.text ?? '';
+  const words = showWords(label, said, show, { width, height });
+  // Worked out from their letters; then measured, for a font with wider ones: smaller yet, never larger.
+  const family = fontFamilyFor(look.font, null);
+  const ofIts = useCallback<ArrivalFilter>((faces) => facesChange(familiesIn([family]), faces), [family]);
+  const fonts = useFontArrivals(ofIts);
+  useLayoutEffect(() => {
+    const fit = (box: HTMLElement, size: number, high: number) => {
+      const draw = (px: number) => {
+        box.style.fontSize = `${String(px)}px`;
+        return box.offsetHeight <= high + 1;
+      };
+      draw(fittedSize(size, draw));
+    };
+    const [over, room, box] = [labelRef.current, messageRef.current, wordsRef.current];
+    if (over) fit(over, words.label, height * LABEL.high);
+    if (!room || !box) return;
+    const { top, high } = messageRoom(over && over.offsetTop + over.offsetHeight, show, height);
+    room.style.paddingTop = `${String(top)}px`;
+    fit(box, words.message, high);
+  }, [label, said, words.label, words.message, show, width, height, family, fonts]);
   const frameAt = useCallback(
     (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
     [timer, look, shownAt, style],
   );
+  const stage = { show, frameAt, width, height, covered };
   return (
     <div
       ref={ref}
       style={{
         position: 'relative',
+        // Its words are over its own calms alone, never over what covers the timer.
+        isolation: 'isolate',
         width,
         height,
         overflow: 'hidden',
-        fontFamily: fontFamilyFor(look.font, null),
+        fontFamily: family,
         borderRadius: full ? 0 : size * 0.15,
         background: look.over === 'content' ? SHOW_SCRIM : undefined,
       }}
     >
-      <Suspense fallback={null}>
-        <TimerShowStage show={show} frameAt={frameAt} width={width} height={height} covered={covered} />
+      <Suspense fallback={<PlainMeanwhile {...stage} />}>
+        <TimerShowStage {...stage} />
       </Suspense>
       {label !== '' && (
         <div
+          ref={labelRef}
           data-testid="audience-timer-label"
           style={{
             position: 'absolute',
             insetInline: '4%',
             top: '6%',
             color: look.labelColor,
-            fontSize: Math.round(height * 0.075),
+            overflowWrap: 'anywhere',
+            fontSize: words.label,
             fontWeight: 600,
-            lineHeight: 1.2,
+            lineHeight: LABEL.line,
             textAlign: 'center',
             textShadow: '0 0.05em 0.25em rgba(0, 0, 0, 0.9)',
           }}
@@ -606,16 +661,30 @@ function ShowBlock({
       {message !== null && (
         <div
           ref={messageRef}
-          style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            boxSizing: 'border-box',
+            paddingTop: words.top,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+          }}
         >
           <div
+            ref={wordsRef}
             data-testid="audience-timer-message"
             style={{
+              flex: 'none',
+              display: 'grid',
+              placeContent: 'center',
+              minHeight: height * MESSAGE_HIGH,
               maxWidth: '84%',
               color: look.color,
-              fontSize: Math.round(height * 0.13),
+              fontSize: words.message,
               fontWeight: 800,
-              lineHeight: 1.15,
+              lineHeight: MESSAGE.line,
               textAlign: 'center',
               // Two lines or three of one length: no last word alone.
               textWrap: 'balance',
@@ -625,6 +694,7 @@ function ShowBlock({
           >
             <Calm color={look.color}>{message.text}</Calm>
           </div>
+          <div style={{ flex: `0 1 ${String(height * (1 - MESSAGE.foot))}px` }} />
         </div>
       )}
     </div>

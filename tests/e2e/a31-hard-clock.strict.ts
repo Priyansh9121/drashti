@@ -402,7 +402,7 @@ const watch = (ms: number) =>
             at: performance.now(),
             now: Date.now(),
             // An animated one is drawn in dots of its own, and says beside them what it draws.
-            time: time?.textContent || (time?.dataset['time'] ?? ''),
+            time: [time?.textContent, time?.dataset['time']].find(Boolean) ?? '',
             timer: shown(time),
             video: v?.currentTime ?? -1,
             playing: v !== null && !v.paused && !v.ended,

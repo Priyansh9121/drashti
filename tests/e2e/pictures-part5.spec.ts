@@ -167,7 +167,7 @@ test('every picture type comes in and shows, a TIFF converted by itself; a broke
   expect(line('Placeholder broken.png')).toMatchObject({
     outcome: 'failed',
     message:
-      'Placeholder broken.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name).',
+      'Placeholder broken.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.',
   });
   expect(line('Placeholder new phone.jxl')).toMatchObject({
     outcome: 'unsupported',

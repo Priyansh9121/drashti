@@ -10,7 +10,7 @@ import { DialogStack } from './dialog-stack';
 import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
 import { X } from './icons';
 import { Words31 } from './Answers31';
-import { foldsBack31, pourIn31 } from '../motion/pour31';
+import { endPour31, foldsBack31, pourIn31 } from '../motion/pour31';
 import { Dim31 } from './Dim31';
 import { keepBeside31 } from './beside-show31';
 import { useArrival, useLeaving } from './motion';
@@ -327,6 +327,11 @@ export function Dialog({
     queueMicrotask(() => {
       if (node?.isConnected) pourIn31(node, { side: right });
     });
+    // Closed while it still opens, what catches the presses on it goes with it: a drag from under that took nothing.
+    // Its picture that goes back into the button is made by now (useLeaving, above).
+    return () => {
+      if (node) endPour31(node);
+    };
   }, [right]);
   const scrim = useArrival('scrim');
   const arriving = useArrival(right ? 'sheet' : 'dialog');

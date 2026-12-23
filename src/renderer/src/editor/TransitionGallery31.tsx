@@ -34,6 +34,7 @@ import { choiceCard, ChosenMark } from '../ui/choice';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { Sparkles } from '../ui/icons';
+import { inSight31 } from '../ui/in-sight31';
 import { motionOff } from '../ui/motion';
 import { whenFree } from '../ui/when-free';
 import { transitionNote31 } from '../ui/TransitionOptions30';
@@ -670,9 +671,9 @@ const Sample = memo(function Sample({ kind, playing }: { kind: TransitionKind; p
     if (!node || seen) return;
     let cancel: (() => void) | undefined;
     const watching = new IntersectionObserver(
-      ([entry]) => {
+      (said) => {
         cancel?.();
-        cancel = entry?.isIntersecting ? whenFree(() => flushSync(() => setSeen(true))) : undefined;
+        cancel = inSight31(said) ? whenFree(() => flushSync(() => setSeen(true))) : undefined;
       },
       // A row ahead of the scrolling, so it comes into sight drawn.
       { root: node.closest('.tg31-scroll'), rootMargin: '160px' },

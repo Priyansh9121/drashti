@@ -92,6 +92,11 @@ describe('no :has() turns every change under it into a restyle of the whole subt
  * or null where that names a class, an id or an attribute, or is the :has() element itself.
  */
 function bareAfterHas(selector: string): string | null {
+  const last = afterHas(selector);
+  return last === null ? null : bare(last);
+}
+/** The last part of a selector where a :has() stands before it on another element, or null. */
+function afterHas(selector: string): string | null {
   const own: string[] = [];
   let depth = 0;
   let part = '';
@@ -105,7 +110,7 @@ function bareAfterHas(selector: string): string | null {
     }
   }
   const last = own.pop() ?? '';
-  return own.some((one) => one.includes(':has(')) ? bare(last) : null;
+  return own.some((one) => one.includes(':has(')) ? last : null;
 }
 function bare(part: string): string | null {
   // Any one of an :is() list is enough: Chromium keeps each of them.
@@ -192,5 +197,80 @@ describe('a surface holding a show control still keeps all of its children still
     expect(flat).toContain(
       '@container style(--show-control-leaving: held) { [data-leaving][data-leaving] * { animation: none !important; transition: none !important; } }',
     );
+  });
+});
+
+/** Whether what a selector styles under a :has() is found by its test's name alone. */
+function testNameAfterHas(selector: string): boolean {
+  const last = afterHas(selector)?.replace(/:(?:not|has)\([^)]*\)/gu, '') ?? '';
+  return last.includes('[data-testid') && !/[.#]/u.test(last.replace(/\[[^\]]*\]/gu, ''));
+}
+
+/*
+ * The same fault by a test's name (alpha.31): of `[data-testid='presentation-row']` Chromium keeps for its :has() list
+ * that the element has a data-testid, not which, and nearly every part of the window has one. As a tool opened, all of
+ * them round it were restyled at each thing put in it.
+ */
+describe('no :has() turns everything with a test’s name into a restyle', () => {
+  it('reads the selectors this guard is about', () => {
+    expect(testNameAfterHas(".row:has(> [data-testid='a']) > [data-testid='a']:not(:active)")).toBe(true);
+    expect(testNameAfterHas(".row:has(.b) [data-testid^='a']")).toBe(true);
+    expect(testNameAfterHas(".row > [data-testid='a']:not(:active)")).toBe(false);
+    expect(testNameAfterHas(".row:has(.b) .c[data-testid='a']")).toBe(false);
+    expect(testNameAfterHas(".row:has(> [data-testid='a'])::before")).toBe(false);
+  });
+
+  it('in every stylesheet of the window', () => {
+    const found = windowStyleRules().flatMap(({ file, selectors }) =>
+      selectors.filter(testNameAfterHas).map((selector) => `${file}: ${selector}`),
+    );
+    expect(found).toEqual([]);
+  });
+});
+
+/** Whether a selector styles any element at all that comes after another (`.a > * + *`, `.a ~ *`). */
+function anyoneAfter(selector: string): boolean {
+  let depth = 0;
+  let part = '';
+  let sibling = false;
+  let found = false;
+  for (const ch of `${selector.trim()} `) {
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    if (depth > 0 || !/[\s>+~]/u.test(ch)) part += ch;
+    else {
+      if (part !== '') {
+        found = sibling && bare(part) === '*';
+        sibling = false;
+        part = '';
+      }
+      if (ch === '+' || ch === '~') sibling = true;
+    }
+  }
+  return found;
+}
+
+/*
+ * alpha.31's `[data-testid='sound-levels'] > * + *`, for 4 px between two rows: an element put in anywhere in the window
+ * may then be the second of two, whatever they are, so Chromium restyled all of what it was put into. A long playlist
+ * draws its rows a few at a time (ui/rows-drawn.ts): each few restyled every row there was, 440 to 880 ms eleven times
+ * over on an old computer, Next waiting behind them.
+ */
+describe('no rule is for any element at all that follows another', () => {
+  it('reads the selectors this guard is about', () => {
+    expect(anyoneAfter(".a [data-testid='sound-levels'] > * + *")).toBe(true);
+    expect(anyoneAfter('.a ~ *')).toBe(true);
+    expect(anyoneAfter('.a + :not(.b)')).toBe(true);
+    expect(anyoneAfter('.a > * + .b')).toBe(false);
+    expect(anyoneAfter('.a + .b *')).toBe(false);
+    expect(anyoneAfter('.a > p + p')).toBe(false);
+    expect(anyoneAfter('.a:not(* + .b) > *')).toBe(false);
+  });
+
+  it('in every stylesheet of the window', () => {
+    const found = windowStyleRules().flatMap(({ file, selectors }) =>
+      selectors.filter(anyoneAfter).map((selector) => `${file}: ${selector}`),
+    );
+    expect(found).toEqual([]);
   });
 });

@@ -26,6 +26,31 @@ it('leaves the press itself, other keys, and what is no button', () => {
   expect(pressed({ key: 'Enter' }, null)).toBe(true);
   expect(pressed({ key: ' ' }, null)).toBe(true);
 });
+it('Space let go while the mouse holds a button does not press it too, and does once the mouse has let go', () => {
+  const target = new EventTarget();
+  const remove = installHeldPress(target as unknown as Window);
+  /** Whether the browser may still act on Space let go on a button. */
+  const letGo = () => {
+    const event = Object.assign(new Event('keyup', { cancelable: true }), { key: ' ' });
+    Object.defineProperty(event, 'target', { value: { closest: () => ({}) } });
+    target.dispatchEvent(event);
+    return !event.defaultPrevented;
+  };
+  expect(letGo()).toBe(true);
+  target.dispatchEvent(new Event('pointerdown'));
+  expect(letGo()).toBe(false);
+  target.dispatchEvent(new Event('pointerup'));
+  expect(letGo()).toBe(true);
+  // A press that became a drag ends without its button let go.
+  target.dispatchEvent(new Event('pointerdown'));
+  target.dispatchEvent(new Event('pointercancel'));
+  expect(letGo()).toBe(true);
+  // Let go over another app, and never told: Space presses again once the window has been left.
+  target.dispatchEvent(new Event('pointerdown'));
+  target.dispatchEvent(new Event('blur'));
+  expect(letGo()).toBe(true);
+  remove();
+});
 it('is there in every window with a button that changes the screens', () => {
   const pages = import.meta.glob<string>(
     [

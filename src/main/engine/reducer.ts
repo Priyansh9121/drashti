@@ -9,6 +9,7 @@ import {
   type LowerThirdLayer,
   type LowerThirdTakeover,
   type MessageItem,
+  type SlideLayer,
 } from '../../shared/engine/state';
 import type { EngineAction } from './actions';
 import { withRecent } from '../../shared/stage-message';
@@ -92,6 +93,25 @@ function upsert<T extends { id: string }>(items: T[], item: T): T[] | null {
 }
 
 /**
+ * The slide up, when it is the one at this place, shown again or with new content (imported again, it has another id).
+ * Never the one up when that is gone from the order (alpha.31): the slide in its place now is another. With a sound's
+ * row live over it, its number is not kept up with changes to the slides: by its id then.
+ */
+export function theOneUp(
+  { live, layers: { slide: up } }: EngineState,
+  presentationId: string,
+  slideIndex: number,
+  id: string,
+): SlideLayer | null {
+  if (up?.presentationId !== presentationId) return null;
+  const is =
+    live.presentationId === null
+      ? up.slide.id === id
+      : up.slideIndex === slideIndex && live.goneAt === undefined;
+  return is ? up : null;
+}
+
+/**
  * The show engine's pure state transition. Returns the same object when an
  * action changes nothing, so callers can skip broadcasting.
  */
@@ -129,13 +149,8 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
         live.slideCount === slideCount &&
         live.arrangementId === arrangementId &&
         sameData(live.playlist, playlist);
-      const current = state.layers.slide;
-      // Never the one up when that is gone from the order (alpha.31): the slide in its place now is another.
-      const samePlace =
-        current !== null &&
-        current.presentationId === presentationId &&
-        current.slideIndex === slideIndex &&
-        live.goneAt === undefined;
+      const current = theOneUp(state, presentationId, slideIndex, slide.id);
+      const samePlace = current !== null;
       // The video input its cue named that is not on this computer (Session 51): as the action says (its cues as they
       // found it, restart recovery's, an edit's), or, left out, as the slide up said.
       const missing =
@@ -147,6 +162,7 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
       // Its videos' points as the library has them now (Session 52): new ones are new content, as an edit is.
       const sameSlide =
         samePlace &&
+        current.slideIndex === slideIndex &&
         current.notes === notes &&
         sameData(current.slide, slide) &&
         current.inputMissing === (missing ?? undefined) &&

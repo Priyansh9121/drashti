@@ -35,7 +35,7 @@ Since alpha.31, with no tool open, **On screen** under the buttons lists **Slide
 3. **Shift+→** jumps to the start of the next item; **Shift+←** to the item before.
 4. A presentation's name clicked with nothing up: **Next** starts it from its first slide.
 
-Since alpha.31, when the slide or row that is live is taken out, by you or by another helper, it stays on the screens. **Next** and **Back** go on from where it was. For a slide, the line above **LIVE** says **a slide taken out since**.
+Since alpha.31, when the slide or row that is live is taken out, by you or by another helper, it stays on the screens. **Next** and **Back** go on from where it was. For a slide, the line above **LIVE** says **a slide taken out since**. If the whole playlist has gone, **Next** says so: click what goes up next. A click on a slide that has just been taken out puts nothing up, and Drashti says so.
 
 ![A deck's slide up at its first click, with its slides as rows in the middle](../screenshots/deck-live-click.png)
 
@@ -97,6 +97,8 @@ A lit clear shows its word and its key, with no icon, at any width. From 1280 px
 1. Press **Oops** beside **Next**, or **F9**.
 2. Press it again to go back one more step.
 3. It is dimmed when there is nothing to put back.
+
+A video comes back where it would be by now. If it would be over by now, it goes on from where it was taken off (since alpha.31). **Back** and **Put it back** do the same.
 
 ![Earlier LIVE controls; Oops is now beside Next](../screenshots/time-bar.png)
 

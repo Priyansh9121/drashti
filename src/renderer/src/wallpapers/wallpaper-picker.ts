@@ -49,13 +49,16 @@ export function wallpaperGridIndex(current: number, key: string, count: number, 
  * Whether a press outside the picker's own box leaves it open: on its ▾ (which toggles it itself), in a menu or dialog
  * of its own (a wallpaper's menu, its editor, Delete's question: portals over it), or in the open card of its own ?
  * (Help's card is a portal too: alpha.28's panel stayed in sight as Got it closed its card, so the picker does).
+ * `asked`: its editor or question stands over it. The picker draws them, so it would take them with it: no press is its
+ * own then, also not on what is dimmed round them, where a double click's second press lands.
  */
 export function pickerKeeps(
   target: Element,
   picker: Pick<Element, 'contains' | 'querySelector'> | null,
   opener: Pick<Element, 'contains'> | null,
+  asked = false,
 ): boolean {
-  if (picker?.contains(target) || opener?.contains(target)) return true;
+  if (asked || picker?.contains(target) || opener?.contains(target)) return true;
   if (target.closest('[role="menu"], [role="dialog"], [role="alertdialog"]')) return true;
   const card = target.closest('[data-testid="what-is-this"]');
   return (

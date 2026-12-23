@@ -864,9 +864,12 @@ const PlaylistRow = memo(function PlaylistRow({
   // Slides playlist's steps.
   const canMoveSlides =
     !isRepeat && item.kind === 'presentation' && item.presentationName !== null && doc !== undefined;
+  /** The row at that place, by what it plays: it is found again though the list changes while it is dragged. */
+  const rowNow = (position: number) =>
+    item.kind === 'presentation' && doc ? slideRowAt(item, doc, position) : null;
   // Alt+↑ ↓ on a slide's row: a place within its deck, the keyboard going with the row in each new order.
   const moveSlideRow = (position: number, step: -1 | 1, pressed: Element) => {
-    const to = item.kind === 'presentation' && doc ? slideRowAt(item, doc, position) : null;
+    const to = rowNow(position);
     if (!to) return;
     slideFocusRef.current = { itemId: item.id, row: to, on: pressed };
     slideMovesRef.current += 1;
@@ -879,7 +882,7 @@ const PlaylistRow = memo(function PlaylistRow({
   // gave it back to the row it was opened on, which now shows another slide, or is gone), in the commit that
   // draws the new item (madeFocus); a frame later still, should that commit not have had its row.
   const makeOwnItem = (position: number) => {
-    const to = item.kind === 'presentation' && doc ? slideRowAt(item, doc, position) : null;
+    const to = rowNow(position);
     if (!to) return;
     const row = { slideId: to.slideId, time: 0 };
     const still = (now: Element) => Boolean(slideRowsOf(item.id)?.contains(now));
@@ -889,7 +892,7 @@ const PlaylistRow = memo(function PlaylistRow({
       row,
       still,
     });
-    void slideOutBelow(item.id, position).then((made) => {
+    void slideOutBelow(item.id, to).then((made) => {
       dropMadeFocus(want);
       if (made === null) return;
       requestAnimationFrame(() => {
@@ -1106,7 +1109,8 @@ const PlaylistRow = memo(function PlaylistRow({
                 onDragStart={
                   canMoveSlides
                     ? (e) => {
-                        startDrag(e, 'slide', [item.id, String(r.at.position)]);
+                        const row = rowNow(r.at.position);
+                        if (row) startDrag(e, 'slide', [item.id, row.slideId, String(row.time)]);
                       }
                     : undefined
                 }
@@ -1554,10 +1558,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     if (kind === 'slide') {
       const within = slideSpotFor(e);
       setSlideSpot(null);
-      const [itemId, position] = droppedIds(e, 'slide');
-      if (itemId === undefined || position === undefined) return;
-      if (within) void moveSlide(itemId, Number(position), within.before);
-      else if ('at' in where) void slideOut(itemId, Number(position), where.at);
+      const [itemId, slideId, time] = droppedIds(e, 'slide');
+      if (itemId === undefined || slideId === undefined) return;
+      const row = { slideId, time: Number(time) };
+      if (within) void moveSlide(itemId, row, within.before);
+      else if ('at' in where) void slideOut(itemId, row, where.at);
       return;
     }
     if (kind === 'items') {

@@ -40,10 +40,40 @@ describe('how often an animated timer is drawn', () => {
     expect(run(then, 60_000, 16.7).every).toBe(2);
   });
 
-  it('stands when half as often is still too slow, for good', () => {
+  it('stands when half as often is still too slow, and is tried again after a minute, as often as before', () => {
     const stands = run(FULL_PACE, 4000, 60);
     expect(stands.every).toBe(0);
-    expect(run(stands, 60_000, 16.7)).toBe(stands);
+    expect(run(stands, 55_000, 16.7).every).toBe(0);
+    // What held the page is over: it moves again, and goes on so.
+    expect(run(stands, 63_000, 16.7).every).toBe(2);
+    expect(run(stands, 600_000, 16.7).every).toBe(2);
+  });
+
+  it('is tried half as often each time on a computer that cannot draw it, and for two seconds at the most', () => {
+    // Every frame that has any of it takes as long as this.
+    for (const slow of [60, 400]) {
+      let pace = run(FULL_PACE, 5000, slow);
+      expect(pace.every, String(slow)).toBe(0);
+      const tries: number[] = [];
+      let moved = 0;
+      for (let t = 0; t < 32 * 60_000;) {
+        const was = pace.every;
+        const gap = was === 0 ? 16.7 : slow;
+        pace = paceAfter(pace, gap, 1, false);
+        if (was === 0 && pace.every > 0) tries.push(Math.round(t / 60_000));
+        if (was > 0) moved += gap;
+        t += gap;
+      }
+      expect(tries, String(slow)).toEqual([1, 3, 7, 15, 31]);
+      expect(moved / tries.length, String(slow)).toBeLessThan(2000);
+    }
+  });
+
+  it('moves again on every frame, small, a minute after a heavy slide held the page three times', () => {
+    let pace = run(FULL_PACE, 5000, 16.7, 1, true);
+    for (const gap of [600, 600, 600]) pace = paceAfter(pace, gap, 1, true);
+    expect(pace).toMatchObject({ every: 0, small: true });
+    expect(run(pace, 62_000, 16.7)).toMatchObject({ every: 1, small: true });
   });
 
   it('counts neither the first half second, nor a page that was away', () => {
@@ -124,10 +154,14 @@ describe('how large an animated timer is drawn', () => {
   });
 
   it('never grows again, however quick the page is then', () => {
-    for (const pace of [large(2100, costs(30)), large(4000, costs(60)), large(9000, costs(400))]) {
+    for (const pace of [large(2100, costs(30)), large(4000, costs(60))]) {
       expect(pace.small).toBe(true);
       expect(large(60_000, 8.3, 0, pace)).toMatchObject({ every: pace.every, small: true });
     }
+    // One that stood moves again (above), as small as it was.
+    const stands = large(9000, costs(400));
+    expect(stands).toMatchObject({ every: 0, small: true });
+    expect(large(120_000, 8.3, 0, stands)).toMatchObject({ every: 1, small: true });
   });
 
   it('keeps its size and every frame on a screen of 30 pictures a second, where nothing is won', () => {

@@ -15,6 +15,7 @@ import {
 import { logText } from './log-lines';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { alive, type Proc, stillRunning, under } from './processes';
+import { startAlone } from './started-alone';
 
 /*
  * alpha.31, sudden death: a quit that never ends, and an error that feeds itself. A sabha is live; one of Drashti's
@@ -24,6 +25,8 @@ import { alive, type Proc, stillRunning, under } from './processes';
  */
 /** What a volunteer waits before he pulls the plug: the stream's 5 s and the source's 5 s included. */
 const QUIT_MS = 15_000;
+/** With a process that stands still: the last deadline (30 s, quit-deadline.ts), its second, and a crowded computer. */
+const DEADLINE_MS = 45_000;
 
 interface Live {
   app: ElectronApplication;
@@ -44,16 +47,18 @@ async function live(): Promise<Live> {
   return { app, win, userData, pid: await app.evaluate(() => process.pid) };
 }
 
-/** Ask Drashti to quit, and how long until its main process has gone (null: not within the promise). */
-async function quitTime({ app, pid }: Live): Promise<number | null> {
-  await app.evaluate(({ app: drashti }) => {
+/** Ask Drashti to quit, or press its window's own X; and how long until its main process has gone (null: not within it). */
+async function quitTime({ app, pid }: Live, within = QUIT_MS, x = false): Promise<number | null> {
+  await app.evaluate(({ app: drashti, BrowserWindow }, x) => {
+    const operator = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('index.html'));
     setImmediate(() => {
-      drashti.quit();
+      if (x) operator?.close();
+      else drashti.quit();
     });
-  });
+  }, x);
   const asked = Date.now();
   await expect
-    .poll(() => alive(pid), { timeout: QUIT_MS, intervals: [100] })
+    .poll(() => alive(pid), { timeout: within, intervals: [100] })
     .toBe(false)
     .catch(() => undefined);
   return alive(pid) ? null : Date.now() - asked;
@@ -74,6 +79,32 @@ const named = (app: ElectronApplication) =>
       .map((m) => ({ pid: m.pid, name: pages.get(m.pid) ?? m.name ?? m.serviceName ?? m.type }));
   });
 
+test('its graphics process standing still, and its window closed by its own X: Drashti still quits', async () => {
+  test.skip(process.platform === 'win32', 'Windows cannot stop a process from outside this way');
+  test.setTimeout(180_000);
+  const l = await live();
+  let helpers: Proc[] = [];
+  try {
+    helpers = under(l.pid);
+    const held = (await named(l.app)).filter((p) => p.name === 'GPU').map((p) => p.pid);
+    expect(held, 'the graphics process').toHaveLength(1);
+    for (const pid of held) process.kill(pid, 'SIGSTOP');
+    const ms = await quitTime(l, DEADLINE_MS, true);
+    console.log(
+      `GPU standing still, by the X: ${ms === null ? 'NEVER QUIT' : `gone after ${String(ms)} ms`}`,
+    );
+    expect(ms, `Drashti had not gone ${String(DEADLINE_MS)} ms after its window was closed`).not.toBeNull();
+  } finally {
+    if (alive(l.pid)) await killApp(l.app);
+    for (const p of stillRunning(helpers))
+      try {
+        process.kill(p.pid, 'SIGKILL');
+      } catch {
+        // Gone since.
+      }
+  }
+});
+
 test('with any one of its processes standing still, Drashti still quits', async () => {
   test.skip(process.platform === 'win32', 'Windows cannot stop a process from outside this way');
   test.setTimeout(900_000);
@@ -93,17 +124,22 @@ test('with any one of its processes standing still, Drashti still quits', async 
     try {
       helpers = under(l.pid);
       for (const pid of held) process.kill(pid, 'SIGSTOP');
-      const ms = await quitTime(l);
+      const ms = await quitTime(l, DEADLINE_MS);
       const left = stillRunning(helpers).filter((p) => !held.includes(p.pid));
       console.log(
         `${name} (${String(held.length)}) standing still: ${ms === null ? 'NEVER QUIT' : `gone after ${String(ms)} ms`}; left running: ${left.map((p) => p.name).join(', ') || 'none'}; held ones left: ${String(held.filter(alive).length)}`,
       );
       if (held.length === 0) wrong.push(`${name}: not found the second time`);
       if (ms === null)
-        wrong.push(`${name} standing still: Drashti had not gone ${String(QUIT_MS)} ms after Quit`);
+        wrong.push(`${name} standing still: Drashti had not gone ${String(DEADLINE_MS)} ms after Quit`);
     } finally {
       if (alive(l.pid)) await killApp(l.app);
-      for (const p of stillRunning(helpers)) process.kill(p.pid, 'SIGKILL');
+      for (const p of stillRunning(helpers))
+        try {
+          process.kill(p.pid, 'SIGKILL');
+        } catch {
+          // Gone since.
+        }
     }
   }
   expect(wrong).toEqual([]);
@@ -134,19 +170,22 @@ const mainOver = (app: ElectronApplication, ms: number) =>
   app.evaluate(
     (_electron, ms) =>
       new Promise<{ longest: number; cpu: number }>((resolve) => {
-        const cpu = process.cpuUsage();
-        const from = performance.now();
-        let last = from;
-        let longest = 0;
-        const tick = setInterval(() => {
-          const now = performance.now();
-          longest = Math.max(longest, now - last - 5);
-          last = now;
-          if (now - from < ms) return;
-          clearInterval(tick);
-          const used = process.cpuUsage(cpu);
-          resolve({ longest, cpu: (used.user + used.system) / 1000 / (now - from) });
-        }, 5);
+        // On Main's own turn (e2e-main-evaluate.test.ts): a timer started inside the call itself can hang Main.
+        setImmediate(() => {
+          const cpu = process.cpuUsage();
+          const from = performance.now();
+          let last = from;
+          let longest = 0;
+          const tick = setInterval(() => {
+            const now = performance.now();
+            longest = Math.max(longest, now - last - 5);
+            last = now;
+            if (now - from < ms) return;
+            clearInterval(tick);
+            const used = process.cpuUsage(cpu);
+            resolve({ longest, cpu: (used.user + used.system) / 1000 / (now - from) });
+          }, 5);
+        });
       }),
     ms,
   );
@@ -166,9 +205,11 @@ for (const logGone of [false, true])
       }
       const lettersBefore = logGone ? 0 : logText(l.userData).length;
       await l.app.evaluate((_electron, every) => {
-        setInterval(() => {
-          throw new Error('Placeholder error that comes again');
-        }, every);
+        setImmediate(() => {
+          setInterval(() => {
+            throw new Error('Placeholder error that comes again');
+          }, every);
+        });
       }, ERROR_EVERY_MS);
       const during = await mainOver(l.app, 15_000);
       const letters = logGone ? 0 : logText(l.userData).length - lettersBefore;
@@ -197,3 +238,20 @@ for (const logGone of [false, true])
       }
     }
   });
+
+test('started by a program that goes away at once, and asked to go by the system: Drashti quits', async () => {
+  test.skip(process.platform === 'win32', 'Windows has no such request to a process');
+  test.setTimeout(120_000);
+  const { pid, userData } = await startAlone();
+  try {
+    process.kill(pid, 'SIGTERM');
+    const asked = Date.now();
+    await expect
+      .poll(() => alive(pid), { timeout: QUIT_MS, message: 'Drashti said Quitting and never quit' })
+      .toBe(false);
+    console.log(`started by a program that has gone: gone after ${String(Date.now() - asked)} ms`);
+    expect(logText(userData)).toContain("Quit: Drashti's own stops took");
+  } finally {
+    if (alive(pid)) process.kill(pid, 'SIGKILL');
+  }
+});

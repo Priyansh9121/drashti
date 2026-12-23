@@ -205,7 +205,8 @@ function wing(ctx: Ctx, from: HTMLCanvasElement, b: Bird, m: Marks, i: 0 | 1, ya
   const e = i === 0 ? -1 : 1;
   const s = b.swing ?? 0;
   const [dx, dy, dz] = [e * Math.sin(a), -Math.cos(a) * Math.sin(s), -Math.cos(a) * Math.cos(s)];
-  let [x, up] = [0, 0];
+  let x: number;
+  let up: number;
   if (b.lies) {
     // Lying down: back along its body, and out from it.
     x = -Math.cos(a) * (b.lies === 'belly' ? 1 : 0.7);

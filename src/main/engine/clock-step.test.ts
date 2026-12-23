@@ -149,9 +149,9 @@ function show() {
 /** Everything the screens draw of a state, by how long it has been so. */
 function seen(s: EngineState, now: number) {
   const { slide, background, audio, messages, lowerThird, timer: up } = s.layers;
-  const file = (mediaId: string, clock: PlaybackClock) => [
+  const file = (mediaId: string | null, clock: PlaybackClock) => [
     mediaId,
-    playbackAtMs(clock, LENGTHS[mediaId] ?? 0, now),
+    playbackAtMs(clock, LENGTHS[mediaId ?? ''] ?? 0, now),
   ];
   return {
     slide: slide && [slide.slide.id, now - slide.shownAt],
@@ -204,8 +204,12 @@ function everyMoment(value: unknown, now: number, key = ''): unknown {
 }
 
 /** Without what is not there: a patch says null for what the engine's own state leaves undefined. */
-const there = (value: unknown): unknown =>
-  JSON.parse(JSON.stringify(value, (_, v: unknown) => (v === null ? undefined : v)) ?? 'null');
+const there = (value: unknown): unknown => {
+  // JSON writes nothing for what is not there.
+  const written = (): string | undefined =>
+    JSON.stringify(value, (_, v: unknown) => (v === null ? undefined : v));
+  return JSON.parse(written() ?? 'null');
+};
 
 /** A small seeded generator (mulberry32): the same numbers on every computer. */
 function seeded(seed: number): () => number {
@@ -258,16 +262,15 @@ const COMMANDS: readonly ((n: number) => EngineCommand)[] = [
     type: 'showMessage',
     message: { id: `m${String(n % 3)}`, text: 'Placeholder words', seconds: 5 + (n % 40) },
   }),
-  (n) =>
-    ({
-      type: 'showLowerThird',
-      lowerThird: {
-        ...NEW_LOWER_THIRD,
-        id: `l${String(n)}`,
-        lines: ['Placeholder', '', ''],
-        ...(n % 2 ? { seconds: 12 } : {}),
-      },
-    }) as EngineCommand,
+  (n) => ({
+    type: 'showLowerThird',
+    lowerThird: {
+      ...NEW_LOWER_THIRD,
+      id: `l${String(n)}`,
+      lines: ['Placeholder', '', ''],
+      ...(n % 2 ? { seconds: 12 } : {}),
+    },
+  }),
   () => ({ type: 'hideLowerThird' }),
   (n) => ({ type: 'startTimer', timerId: `t${String(1 + (n % 3))}` }),
   (n) => ({ type: 'startTimer', timerId: `t${String(1 + (n % 3))}` }),
@@ -333,7 +336,9 @@ describe('the computer’s clock set to another time while the show runs', () =>
         );
       }
       expect(quiet.engine.current.layers.messages).toEqual([]);
-      expect(formatTimer(jumped.engine.current.timers[0]!, jumped.now())).toBe('0:00');
+      const [timer] = jumped.engine.current.timers;
+      if (!timer) throw new Error('its timer has gone');
+      expect(formatTimer(timer, jumped.now())).toBe('0:00');
     },
   );
 
@@ -506,7 +511,13 @@ describe('the computer’s clock set to another time while the show runs', () =>
     steps.sleeps();
     wall += HOUR;
     expect(steps.take()).toBe(0);
-    steps.wakes();
+    expect(steps.wakes()).toBe(0);
+    expect(steps.take()).toBe(0);
+    // Asleep, and put back by the network meanwhile: said once, as it wakes, and to the show no step at all.
+    steps.sleeps();
+    wall -= DAY;
+    expect(steps.take()).toBe(0);
+    expect(steps.wakes()).toBe(-DAY);
     expect(steps.take()).toBe(0);
     // Then set right by the network.
     wall -= DAY;

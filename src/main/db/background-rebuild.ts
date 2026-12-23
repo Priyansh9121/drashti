@@ -82,18 +82,31 @@ const STEP_BUDGET_MS = 8;
 /** Rows read at a time by a step. */
 const PAGE = 64;
 
+/** The library's search index and the books' are both built again at the next start (alpha.31). */
+export function searchAnewAtStart(db: Db): void {
+  db.prepare("DELETE FROM app_meta WHERE key IN ('search.version', 'shastra.search.version')").run();
+}
+
 const ANEW = 'indexes.anew';
 
-/** A check found an index damaged (alpha.31): all of them, search's too, are built again at the next start. */
+/** A check found an index damaged, or the free pages miscounted (alpha.31): all are mended at the next start. */
 export function indexesAnewAtStart(db: Db): void {
-  db.prepare("DELETE FROM app_meta WHERE key IN ('search.version', 'shastra.search.version')").run();
+  searchAnewAtStart(db);
   db.prepare('INSERT INTO app_meta (key, value) VALUES (?, 1) ON CONFLICT (key) DO NOTHING').run(ANEW);
 }
 
-/** At a start, before anything reads the library: SQLite's own indexes built again if a check asked for it, once. */
-export function indexesAnew(db: Db): boolean {
-  if (db.prepare('DELETE FROM app_meta WHERE key = ?').run(ANEW).changes === 0) return false;
-  db.exec('REINDEX');
+/** At a start, before anything reads the library: what a check asked for, by `mend` (library/pages.ts's mendLibrary). */
+export function indexesAnew(db: Db, mend: (db: Db) => void): boolean {
+  if (db.prepare('SELECT 1 FROM app_meta WHERE key = ?').get(ANEW) === undefined) return false;
+  const done = () => db.prepare('DELETE FROM app_meta WHERE key = ?').run(ANEW);
+  try {
+    mend(db);
+  } catch (error) {
+    // With room again, the next start does it. Any other failure is not met anew at every start.
+    if (!(error instanceof Error && 'code' in error && error.code === 'SQLITE_FULL')) done();
+    throw error;
+  }
+  done();
   return true;
 }
 

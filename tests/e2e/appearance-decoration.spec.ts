@@ -25,7 +25,7 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
  * own new colours where White always drew everything. Placeholder content only.
  *
  * alpha.29: Dhaja and Tiranga are gone with the old appearances and no colour set has a band (their tests retired
- * below, a lead-approved supersede, 16 Dec); every set draws none (noBand).
+ * below, a lead-approved supersede, 16 Dec). alpha.31: nothing draws a band any more, one's own colour neither.
  */
 
 const CLEAR = 'rgba(0, 0, 0, 0)';
@@ -115,27 +115,11 @@ async function spaceHeadings(win: Page) {
  * catalogues alone (cf6f14bd1 "Start Main with the twenty bundled colour catalogues", on bc490edcf "Prepare strict
  * catalogue service mount"; 0fa3a7e34 sc-pstart), so `appearance-dhaja` and `appearance-tiranga` are no menu items, and
  * the two ids are read as legacy ids, Follow the computer's Black or White (59c653fd4 "Persist arrangement choices";
- * legacy-appearance-ids.v1.json). No catalogue set has a band: combinationAppearance gives every set `band: []`
- * (combination-appearance.ts), so vars.ts draws the band 0 px tall (`--band-height: 0px`). That a catalogue set draws no
- * band is held below, in Pro Mode, by noBand in the Black and White tests and the zones test (Saffron, Festival's Holi
- * Register, Black, White), and in forced colours for every catalogue set by appearance-professional.spec.ts's family
- * tests (`[data-band]` hidden).
+ * legacy-appearance-ids.v1.json). No catalogue set has a band (`band: []`, combination-appearance.ts).
  */
 
-/**
- * No band (above): a catalogue set has none (`band: []`), so the band under the header is 0 px tall (vars.ts
- * `--band-height: 0px`; app.css `[data-band] { height: var(--band-height) }`), drawn nowhere, and still hidden from
- * screen readers (ui/Decoration.tsx Band, in the arranged header's `.arrangement-header-band`, Header.tsx).
- */
-async function noBand(win: Page, a: Appearance) {
-  expect(a.decoration.band, `${a.name}: no band of its own`).toEqual([]);
-  const band = win.locator('[data-band]');
-  await expect(band).toHaveCount(1);
-  await expect(band).toHaveAttribute('aria-hidden', 'true');
-  await expect(band).toHaveText('');
-  await expect(band).toHaveCSS('height', '0px');
-  await expect(band).toBeHidden();
-}
+/** The strip of an old appearance's colours under the top bar went in alpha.31: no colour's page has one. */
+const noBand = (win: Page) => expect(win.locator('[data-band]')).toHaveCount(0);
 
 /*
  * Black and White as at 9ed5d00: what the header, the chosen tab, the chosen row and a heading draw, and where
@@ -326,7 +310,7 @@ async function fingerprint(win: Page) {
       ],
       row: [css(row, 'border-top-color'), css(row, 'background-color')],
       heading: [css(heading, 'color')],
-      // What comes under the header: where the first panel sits (a band of 0 px must move nothing).
+      // What comes under the header: where the first panel sits.
       under: box(document.querySelector('section')),
       // Its name as a screen reader hears it: its fold button's (in the drawer a tool's strip holds no words of its own,
       // only the button named by its aria-label: ui/Panel.tsx, GA28c's small-window :75), else its words.
@@ -347,7 +331,8 @@ async function fingerprint(win: Page) {
 async function drawnFor(win: Page, a: Appearance) {
   const paint = activePaint(a.id);
   const words = rgb(paint.hdt);
-  const smoked = await filledAs(win, `oklch(from ${paint.hdt} calc(1 - l) 0 0 / 20%)`);
+  // The other end of the grey its words are, at 20 %, written as the sheet does (buttons31.css), to the last figure.
+  const smoked = await filledAs(win, `rgb(from oklch(from ${paint.hdt} calc(1 - l) 0 0) r g b / 20%)`);
   return {
     header: [rgb(paint.hd), words, CLEAR, PLACES.header],
     name: [words, PLACES.name],
@@ -377,7 +362,7 @@ test('Black, the Console catalogue’s since alpha.29, draws its own colours whe
   const now = await fingerprint(win);
   console.info(`Black: ${JSON.stringify(now)}`);
   expect(now).toEqual(await drawnFor(win, black));
-  await noBand(win, black);
+  await noBand(win);
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
@@ -401,7 +386,7 @@ test('White, the Console catalogue’s since alpha.29 (the paper White gone with
   console.info(`White: ${JSON.stringify(now)}`);
   const c = white.colours;
   expect(now).toEqual(await drawnFor(win, white));
-  await noBand(win, white);
+  await noBand(win);
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
@@ -499,8 +484,7 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
     expect(
       new Set([a.zones.left.panel, a.zones.middle.panel, a.zones.right.panel, a.zones.bar.panel]).size,
     ).toBe(1);
-    // No band, in the plain sets and the festival's namesake alike (the decorated looks retired above).
-    await noBand(win, a);
+    await noBand(win);
     await expectNoSeriousA11yIssues(win, `${id}: its zones in a show`);
     await app.close();
   });

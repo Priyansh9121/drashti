@@ -363,7 +363,7 @@ export class MediaStore {
       issue: {
         severity: 'error' as const,
         code: 'not-a-picture',
-        message: `${name} is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name).`,
+        message: `${name} is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.`,
         fix: null,
       },
     };
@@ -553,7 +553,7 @@ export class MediaStore {
         issue: {
           severity: 'error',
           code: 'not-media',
-          message: `${name} is not a video Drashti can read.`,
+          message: `${name} is not a video Drashti can read. Copy it again, or save it as an MP4, then import that.`,
           fix: null,
         },
       };
@@ -577,7 +577,7 @@ export class MediaStore {
         hashed = { sha256: fast.sha256, bytes: fast.bytes };
         newlyStored = true;
         publication = fast.publication;
-      } else hashed = await sha256File(await folderReadPath({ path, folderRoot }));
+      } else hashed = await sha256File(await folderReadPath({ path, folderRoot }), signal);
       if (hashed.bytes >= LARGE_MEDIA_BYTES) this.stagedLargeSizes.add(hashed.bytes);
     } catch (error) {
       if (error instanceof OutsideImportFolder) throw error;
@@ -929,10 +929,11 @@ export class MediaStore {
     },
     path: string,
     mediaId: string,
+    signal?: AbortSignal,
   ): Promise<MediaImportResult | null> {
     let hashed: { sha256: string; bytes: number };
     try {
-      hashed = await sha256File(path);
+      hashed = await sha256File(path, signal);
     } catch (error) {
       return {
         outcome: 'failed',
@@ -994,6 +995,7 @@ export class MediaStore {
     mediaId: string,
     path: string,
     repoint: (fromId: string, toId: string) => void = () => undefined,
+    signal?: AbortSignal,
   ): Promise<MediaImportResult> {
     const row = this.db
       .prepare(
@@ -1027,10 +1029,10 @@ export class MediaStore {
     // it. Found, it is in the library again as itself, its kept file the same; another file of its name is not taken
     // for it (nothing is copied in for it).
     if (row.kept === 1 && row.sha256 !== null) {
-      const revived = await this.foundDeleted(row, path, mediaId);
+      const revived = await this.foundDeleted(row, path, mediaId, signal);
       if (revived !== null) return revived;
     }
-    const stage = await this.stage(path);
+    const stage = await this.stage(path, undefined, signal);
     if (!stage.ok) return { outcome: 'failed', issue: stage.issue };
     const stored = stage.staged;
     // Its own bytes (QA24-WALLBLACK-1): a row deleted from the library keeps its sha256 once its file has gone at a

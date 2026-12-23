@@ -129,6 +129,7 @@ async function goLive(
   stallWatch?: StallWatch | null,
   startsNot: (args: readonly string[]) => boolean = () => false,
 ): Promise<Seen> {
+  // The steady clock too (alpha.31): the silence it fills is reckoned by it, so every run is given the same bytes.
   vi.useFakeTimers({
     toFake: ['Date', 'hrtime', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
   });
