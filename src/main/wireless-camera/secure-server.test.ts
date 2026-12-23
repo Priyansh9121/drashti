@@ -1,9 +1,10 @@
 import { once } from 'node:events';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { get } from 'node:https';
-import { connect, type Socket } from 'node:net';
+import { connect, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { connect as tlsConnect } from 'node:tls';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { BadWifi } from '../../../tests/e2e/bad-wifi';
@@ -16,6 +17,7 @@ const servers: CameraSecureServer[] = [];
 const directories: string[] = [];
 const clients: WebSocket[] = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const client of clients.splice(0)) client.terminate();
   for (const server of servers.splice(0)) await server.stop();
   for (const directory of directories.splice(0))
@@ -116,6 +118,37 @@ async function rejected(client: WebSocket): Promise<number> {
       client.terminate();
     });
   });
+}
+
+/** Every connection from here on comes from one address on the local network, as one phone's do. */
+function oneAddress(): void {
+  const peer = Socket.prototype as unknown as { _getpeername(): object };
+  const own = peer._getpeername;
+  vi.spyOn(peer, '_getpeername').mockImplementation(function (this: Socket) {
+    return { ...own.call(this as never), address: '192.168.1.50' };
+  });
+}
+/** A feed asked for by hand: what came back first, `behind` sent in one piece with the request. */
+async function byHand(origin: string, path: string, behind = Buffer.alloc(0)): Promise<string> {
+  const { host, port } = new URL(origin);
+  const socket = tlsConnect({ host: '127.0.0.1', port: Number(port), rejectUnauthorized: false });
+  socket.on('error', () => undefined);
+  await once(socket, 'secureConnect');
+  const request = [
+    `GET ${path} HTTP/1.1`,
+    `Host: ${host}`,
+    `Origin: ${origin}`,
+    'Upgrade: websocket',
+    'Connection: Upgrade',
+    'Sec-WebSocket-Version: 13',
+    'Sec-WebSocket-Key: cGxhY2Vob2xkZXIta2V5IQ==',
+    `Sec-WebSocket-Protocol: ${CAMERA_SESSION_PROTOCOL}`,
+  ];
+  const answer = once(socket, 'data');
+  socket.write(Buffer.concat([Buffer.from(`${request.join('\r\n')}\r\n\r\n`), behind]));
+  const [first] = (await answer) as [Buffer];
+  socket.destroy();
+  return first.toString('latin1').split('\r\n')[0] ?? '';
 }
 
 describe('camera-only trusted TLS and WebSocket transport', () => {
@@ -311,6 +344,73 @@ describe('camera-only trusted TLS and WebSocket transport', () => {
       type: 'paired',
     });
     expect(camera.readyState, 'the camera let in before').toBe(WebSocket.OPEN);
+  });
+
+  // An error nobody listens for ends the cameras' whole process, every camera and its pairing with it: vitest fails on it.
+  it('a connection refused for want of a place, a broken frame behind its request, ends nothing but itself (alpha.31)', async () => {
+    oneAddress();
+    const f = await fixture();
+    const cameras: WebSocket[] = [];
+    for (let i = 0; i < 4; i++) {
+      const invitation = f.hub.invite(`Placeholder phone ${i}`);
+      if (!invitation) throw new Error('Expected an invitation');
+      const camera = await f.open();
+      await exchange(camera, { type: 'join', invitation: invitation.secret });
+      cameras.push(camera);
+    }
+    for (const broken of [[0xff, 0xff, 0, 0], [0x81, 0xff], []])
+      expect(await byHand(f.origin, '/camera-signal', Buffer.from(broken))).toBe(
+        'HTTP/1.1 503 Service Unavailable',
+      );
+    // And one let in to wait, or on another path, that breaks off there.
+    f.hub.disconnect(f.hub.view()[0]?.id ?? '');
+    await vi.waitFor(() => expect(cameras[0]?.readyState).toBe(WebSocket.CLOSED));
+    expect(await byHand(f.origin, '/camera-signal', Buffer.from([0xff, 0xff, 0, 0]))).toBe(
+      'HTTP/1.1 101 Switching Protocols',
+    );
+    expect(await byHand(f.origin, '/elsewhere', Buffer.from([0xff, 0xff, 0, 0]))).toBe(
+      'HTTP/1.1 403 Forbidden',
+    );
+    await new Promise((resolve) => {
+      setTimeout(resolve, 200);
+    });
+    expect(cameras.slice(1).map((camera) => camera.readyState)).toEqual([1, 1, 1]);
+  });
+
+  it('the oldest of one phone’s own waiting connections makes way for its newest (alpha.31)', async () => {
+    oneAddress();
+    const f = await fixture();
+    const invitation = f.hub.invite('Placeholder phone');
+    if (!invitation) throw new Error('Expected an invitation');
+    const waiting = [await f.open(), await f.open(), await f.open(), await f.open()];
+    const oldest = waiting[0];
+    const newest = await f.open();
+    expect(await exchange(newest, { type: 'join', invitation: invitation.secret })).toMatchObject({
+      type: 'paired',
+    });
+    await vi.waitFor(() => expect(oldest?.readyState).toBe(WebSocket.CLOSED));
+    expect(waiting.slice(1).map((client) => client.readyState)).toEqual([1, 1, 1]);
+  });
+
+  it('a camera too slow for its messages is let go, never told it is refused (alpha.31)', async () => {
+    const f = await fixture();
+    const invitation = f.hub.invite('Placeholder phone');
+    if (!invitation) throw new Error('Expected an invitation');
+    const client = await f.open();
+    await exchange(client, { type: 'join', invitation: invitation.secret });
+    client.send(JSON.stringify({ type: 'ready', ready: true }));
+    await vi.waitFor(() => expect(f.hub.view()[0]?.state).toBe('ready'));
+    const receiver = f.hub.attach(invitation.cameraId, { signal: vi.fn(), closed: vi.fn() });
+    if (!receiver) throw new Error('Expected a receiver');
+    const [held] = (f.server as unknown as { clients: Set<{ socket: WebSocket }> }).clients;
+    Object.defineProperty(held?.socket, 'bufferedAmount', { value: 256 * 1024 });
+    const closed = once(client, 'close');
+    receiver.signal(
+      JSON.stringify({ type: 'offer', sessionId: receiver.sessionId, sdp: 'placeholder offer' }),
+    );
+    const [code] = (await closed) as [number, Buffer];
+    expect(code, 'why the phone’s page heard its camera ended').not.toBe(1008);
+    expect(f.hub.view()[0]?.state).toBe('disconnected');
   });
 
   it('pings without end end their connection, not Drashti’s memory (alpha.31)', async () => {
