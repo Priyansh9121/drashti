@@ -114,4 +114,75 @@ describe('an animated timer whose drawing fails', () => {
       ['output', 'animation', 'rocket: ReferenceError: ours is not defined'],
     ]);
   });
+
+  it('leaves nothing of it over the time, in a browser that cannot reset a canvas (Safari before 17)', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    /** A canvas with a browser's own stack: a clip, where it was moved to and its alpha are saved with the rest. */
+    let now = { clipped: false, moved: false, alpha: 1 };
+    const stack: (typeof now)[] = [];
+    const wrote: (typeof now & { text: string })[] = [];
+    const own: Record<string, unknown> = {
+      canvas: { width: 640, height: 360 },
+      reset: undefined,
+      save: () => stack.push({ ...now }),
+      restore: () => {
+        now = stack.pop() ?? now;
+      },
+      clip: () => {
+        now.clipped = true;
+      },
+      translate: () => {
+        now.moved = true;
+      },
+      setTransform: () => {
+        now.moved = false;
+      },
+      fillText: (text: string) => wrote.push({ ...now, text }),
+    };
+    const ctx = new Proxy(own, {
+      get: (_, name) =>
+        name in own
+          ? own[String(name)]
+          : /^create|^measure/u.test(String(name))
+            ? () => ({ addColorStop: () => undefined, width: 10 })
+            : () => undefined,
+      set: (_, name, value) => {
+        if (name === 'globalAlpha') now.alpha = value as number;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    vi.spyOn(SHOWS, 'volcano').mockImplementation((on) => {
+      // As far in as the shows go: a part of a part of a part.
+      for (let i = 0; i < 6; i++) {
+        on.save();
+        on.translate(40, 40);
+        on.clip();
+        on.globalAlpha = 0.1;
+      }
+      throw new ReferenceError('ours is not defined');
+    });
+    for (let i = 0; i < 3; i++) {
+      drawShow(ctx, 'volcano', FRAME);
+      expect(wrote.map((one) => one.text).join('')).toBe('0:45');
+      for (const one of wrote.splice(0)) expect(one).toMatchObject({ clipped: false, moved: false, alpha: 1 });
+      expect(stack).toEqual([]);
+    }
+  });
+
+  it('is not asked for on a canvas of a few pixels, as a panel has while it opens: its time alone', () => {
+    const drawn = vi.spyOn(SHOWS, 'volcano').mockImplementation(() => undefined);
+    for (const [w, h, times] of [
+      [2, 2, 0],
+      [20, 11, 0],
+      [27, 15, 0],
+      [9, 640, 0],
+      [64, 36, 1],
+    ] as const) {
+      drawn.mockClear();
+      const { ctx, wrote } = paper();
+      drawShow(ctx, 'volcano', { ...FRAME, w, h });
+      expect(drawn, `${String(w)} x ${String(h)}`).toHaveBeenCalledTimes(times);
+      expect(wrote.join('')).toBe(times === 0 ? '0:45' : '');
+    }
+  });
 });

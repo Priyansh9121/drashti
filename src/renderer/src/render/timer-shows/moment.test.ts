@@ -98,6 +98,11 @@ describe('the moment an animated timer draws', () => {
     expect(at(T0, { startedAt: null, durationMs: 0 }).past).toBe(END_MS);
   });
 
+  it('is never before its end’s beginning: one of no length, on a page whose clock is a little behind', () => {
+    for (const early of [1, 40, 1388, 10_321])
+      expect(at(T0 - early, { durationMs: 0 }).past, `${String(early)} ms`).toBe(0);
+  });
+
   it('has no end for a clock, a count up and a countdown to no time', () => {
     const none = { left: null, share: 1, past: null };
     expect(at(T0, { kind: 'clock' })).toMatchObject(none);
