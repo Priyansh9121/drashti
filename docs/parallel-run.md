@@ -255,7 +255,7 @@ Drashti can take a phone as a remote and a tablet as a stage screen. It is off u
 **A phone as a remote:**
 
 1. The phone joins the **same Wi-Fi** as this computer.
-2. In **Phones**, type a name (for example "Remote: Priyansh's phone") and press **Pair a Remote device**. A QR code and a six-digit code appear for two minutes.
+2. In **Phones**, type a name (for example "Remote: Stage phone") and press **Pair a Remote device**. A QR code and a six-digit code appear for two minutes.
 3. On the phone, scan the QR code with the camera and open the link, or open the address in the browser and type the code.
 4. The remote opens and the top says **Connected**. Since alpha.23 it shows the live picture with its lines, the slide's notes and what comes next, the **Sabha flow** and the **Chat**. In Pro Mode it also lists the playlist's PowerPoint and PDF items: a tap on a slide puts it up, and **Next** and **Back** at the bottom move inside it (never on to the next item or a video). In Simple Mode it has no controls. It never plays or changes videos, pictures or sounds, timers, messages or the stage, and never sets up Drashti: those stay on this computer.
 

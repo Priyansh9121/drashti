@@ -46,6 +46,9 @@ export interface Hall {
   pages: Record<string, Page>;
   cdps: Record<string, CDPSession>;
   songs: string[];
+  /** The long playlist's rows: every song, video and picture. */
+  playlist: string;
+  rows: string[];
   videos: string[];
   sounds: string[];
   pictures: string[];
@@ -98,7 +101,7 @@ export async function smallHall(media: string, stream: boolean): Promise<Hall> {
     ...six.map((n) => file(`song ${two(n)}.m4a`)),
     ...six.map((n) => file(`picture ${String(n + 1)}.png`)),
   ]);
-  const songs = await win.evaluate(
+  const evening = await win.evaluate(
     async ({ words, videos, pictures, standing, look }) => {
       const d = (globalThis as PageGlobals).drashti;
       const made: string[] = [];
@@ -116,6 +119,7 @@ export async function smallHall(media: string, stream: boolean): Promise<Hall> {
         ...[...videos, ...pictures].map((mediaId) => ({ kind: 'media' as const, mediaId })),
       ]);
       if (!added.ok) throw new Error(added.message);
+      const rows = (await d.playlists.items(list.ids[0] ?? '')).map((i) => i.id);
       // What the volunteer's hand opens and deletes (long-evening.ts, hands and dust).
       const spare = await d.playlists.create('Placeholder spare one', null, false);
       if (!spare.ok) throw new Error(spare.message);
@@ -128,7 +132,7 @@ export async function smallHall(media: string, stream: boolean): Promise<Hall> {
         look,
       });
       if (!tea.ok) throw new Error(tea.message);
-      return made;
+      return { songs: made, playlist: list.ids[0] ?? '', rows };
     },
     {
       words: Array.from({ length: SONGS }, (_, n) => songWords(n)),
@@ -190,7 +194,7 @@ export async function smallHall(media: string, stream: boolean): Promise<Hall> {
     win,
     pages,
     cdps,
-    songs,
+    ...evening,
     videos: ids.slice(0, 6),
     sounds: ids.slice(6, 12),
     pictures: ids.slice(12),
@@ -268,6 +272,18 @@ export const KINDS: Record<string, Kind> = {
     once: async (h, n) => {
       await must(h.win, { type: 'goLive', presentationId: pick(h.songs, n), slideIndex: n % 4 });
       await sleep(800);
+    },
+  },
+  /** The whole long playlist, row after row, by its rows and Next, as an evening goes through it. */
+  playlist: {
+    times: 100,
+    warm: 16,
+    anHour: 230,
+    once: async (h, n) => {
+      if (n % 4 === 0)
+        await must(h.win, { type: 'playItem', playlistId: h.playlist, itemId: pick(h.rows, (n / 4) * 31) });
+      else await dispatch(h.win, { type: 'next' });
+      await sleep(1000);
     },
   },
   pictures: {

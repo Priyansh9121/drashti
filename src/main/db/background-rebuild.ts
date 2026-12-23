@@ -1,5 +1,5 @@
 import type { Statement } from 'better-sqlite3';
-import type { Db } from './database';
+import { type Db, withoutWaiting } from './database';
 import { isBusy, RETRY_MS } from './later-writes';
 
 /*
@@ -132,16 +132,12 @@ export function dropBuild(db: Db, made: BuildNames): void {
 }
 
 /** Run `work` taking the library's write lock without waiting for it: undefined when another connection has it. */
-function withoutWaiting<T>(db: Db, work: () => T): { value: T } | undefined {
-  const previous = db.pragma('busy_timeout', { simple: true }) as number;
-  db.pragma('busy_timeout = 0');
+function ifFree<T>(db: Db, work: () => T): { value: T } | undefined {
   try {
-    return { value: db.transaction(work)() };
+    return { value: withoutWaiting(db, () => db.transaction(work)()) };
   } catch (error) {
     if (isBusy(error)) return undefined;
     throw error;
-  } finally {
-    db.pragma(`busy_timeout = ${String(previous)}`);
   }
 }
 
@@ -213,7 +209,7 @@ class BackgroundRebuild implements Rebuild {
     // What was built goes (the old index and its version stay, so the next start builds again); with the library
     // busy or closed it is left, and the next start drops it.
     if (!this.db.open || this.db.inTransaction) return;
-    withoutWaiting(this.db, () => {
+    ifFree(this.db, () => {
       dropBuild(this.db, this.plan.made);
     });
   }
@@ -248,7 +244,7 @@ class BackgroundRebuild implements Rebuild {
     this.end('stopped');
     try {
       if (this.db.open && !this.db.inTransaction)
-        withoutWaiting(this.db, () => {
+        ifFree(this.db, () => {
           dropBuild(this.db, this.plan.made);
         });
     } catch {
@@ -275,7 +271,7 @@ class BackgroundRebuild implements Rebuild {
     };
     let done: { value: Progress } | undefined;
     try {
-      done = withoutWaiting(this.db, work);
+      done = ifFree(this.db, work);
     } catch (error) {
       this.fail(error);
       return;

@@ -175,7 +175,7 @@ describe('motion in the interface is tokens', () => {
     ]);
     // alpha.28 UI pass, P8: Start here is kept, unused; Today is simply there.
     const ONE_AFTER_ANOTHER = new Set([join('operator', 'StartHere.tsx'), join('setup', 'Welcome.tsx')]);
-    // Lively (Session 40), Priyansh's choice beside Calm: a playlist's cards just opened arrive one after another,
+    // Lively (Session 40), the owner's choice beside Calm: a playlist's cards just opened arrive one after another,
     // and a folded panel's insides as it opens; never a show control, never while the show changes (ui/motion.ts).
     // alpha.24 (uimotion): a tab's panel arrives as another tab is chosen (Lively), in ui/Tabs.tsx.
     const LIVELY = new Set([

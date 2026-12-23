@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Db, LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from '../db/database';
+import { type Db, openDatabase } from '../db/database';
 import { parseFfmpegInfo, type MediaInfo } from './plan';
 import { Reread } from './reread';
 
@@ -70,7 +70,6 @@ function sweep(
       },
       convert: (id) => converted.push(id),
       log: () => undefined,
-      busyTimeoutMs: LIBRARY_BUSY_TIMEOUT_MS,
     },
     1000,
   );
@@ -184,7 +183,6 @@ describe('the idle sweep: what FFmpeg never read, read once', () => {
           }),
         convert: () => undefined,
         log: () => undefined,
-        busyTimeoutMs: LIBRARY_BUSY_TIMEOUT_MS,
       },
       0,
     );

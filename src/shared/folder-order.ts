@@ -1,5 +1,5 @@
 /*
- * A folder's files in a playlist's order (Session 26c; Priyansh's answer of
+ * A folder's files in a playlist's order (Session 26c; the owner's answer of
  * 14 Oct 2026): folder by folder, depth first. The top folder's own files
  * first, then each subfolder A→Z the same way, and its subfolders in turn.
  * Within a folder, by kind (videos first, then decks, then the rest), each

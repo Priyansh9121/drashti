@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { LIBRARY_BUSY_TIMEOUT_MS, type Db } from '../db/database';
+import { type Db, withoutWaiting } from '../db/database';
 import { isBusy } from '../db/later-writes';
 import { mediaInUse } from '../library/media-uses';
 import { isTaken } from '../library/media-taken';
@@ -99,35 +99,35 @@ export async function registerProxyFile(options: {
     for (;;) {
       guard();
       combined.throwIfAborted();
-      const previous = db.pragma('busy_timeout', { simple: true }) as number;
       try {
-        db.pragma('busy_timeout = 0');
-        const mediaId = db
-          .transaction(
-            () =>
-              store.addStaged(
-                {
-                  kind: 'video',
-                  name: options.name ?? '1080p playing copy',
-                  rel: relative,
-                  sha256: hashed.sha256,
-                  bytes: hashed.bytes,
-                  durationMs: info.durationMs ?? undefined,
-                  probe: {
+        const mediaId = withoutWaiting(db, () =>
+          db
+            .transaction(
+              () =>
+                store.addStaged(
+                  {
                     kind: 'video',
-                    playable: true,
-                    format: hasAlpha(info)
-                      ? 'VP9 video with transparency (WebM)'
-                      : info.video?.codec === 'vp9'
-                        ? 'VP9 video (WebM)'
-                        : 'H.264 video (MP4)',
+                    name: options.name ?? '1080p playing copy',
+                    rel: relative,
+                    sha256: hashed.sha256,
+                    bytes: hashed.bytes,
+                    durationMs: info.durationMs ?? undefined,
+                    probe: {
+                      kind: 'video',
+                      playable: true,
+                      format: hasAlpha(info)
+                        ? 'VP9 video with transparency (WebM)'
+                        : info.video?.codec === 'vp9'
+                          ? 'VP9 video (WebM)'
+                          : 'H.264 video (MP4)',
+                    },
+                    readBy: 'ffmpeg',
                   },
-                  readBy: 'ffmpeg',
-                },
-                { kind: 'drashti', path: file },
-              ).mediaId,
-          )
-          .immediate();
+                  { kind: 'drashti', path: file },
+                ).mediaId,
+            )
+            .immediate(),
+        );
         own.kept = true;
         return mediaId;
       } catch (error) {
@@ -138,8 +138,6 @@ export async function registerProxyFile(options: {
           Date.now() >= until
         )
           throw error;
-      } finally {
-        db.pragma(`busy_timeout = ${String(previous)}`);
       }
       await delay(25, undefined, { signal: combined });
     }
@@ -281,22 +279,6 @@ export async function discardUnlisted(options: {
     for (const sha of done.shas)
       if (allowed()) await removeDerived(options.mediaDir, sha).catch(() => undefined);
     return done.removed;
-  }
-}
-
-/**
- * `run` (synchronous: never an await inside) with Main's wait for the library's write lock set to 0, so an import
- * holding the lock makes it fail at once instead of holding Main up to 5 s; the wait is put back in the same turn.
- * As nothing else can run in between, two removals cannot interleave here; and a wait read as 0 (left so by anything
- * else) is put back as the library's own, never left at 0 (a22-review-combine2 MUST-C1).
- */
-function withoutWaiting<T>(db: Db, run: () => T): T {
-  const previous = db.pragma('busy_timeout', { simple: true }) as number;
-  db.pragma('busy_timeout = 0');
-  try {
-    return run();
-  } finally {
-    db.pragma(`busy_timeout = ${String(previous > 0 ? previous : LIBRARY_BUSY_TIMEOUT_MS)}`);
   }
 }
 

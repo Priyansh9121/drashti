@@ -349,7 +349,7 @@ export async function ringsAtOnce(
   cdp: CDPSession,
   kinds: readonly { n: string; name: string }[],
   rest: Decoded,
-): Promise<{ name: string; share: number; best: number; picture: Buffer }[]> {
+): Promise<{ n: string; name: string; share: number; best: number; picture: Buffer }[]> {
   const boxes = await page.evaluate(
     (ns) =>
       ns.map((n) => {
@@ -373,7 +373,7 @@ export async function ringsAtOnce(
     else groups.push([it]);
   });
   const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
-  const out: { name: string; share: number; best: number; picture: Buffer }[] = [];
+  const out: { n: string; name: string; share: number; best: number; picture: Buffer }[] = [];
   for (const group of groups) {
     const nodes: number[] = [];
     for (const { n } of group) {
@@ -391,7 +391,7 @@ export async function ringsAtOnce(
     await hold([]);
     const on = decodePng(picture);
     if (on.width !== rest.width || on.height !== rest.height) continue;
-    for (const { name, box } of group) {
+    for (const { n, name, box } of group) {
       const scale = on.width / box.vw;
       const x0 = Math.max(0, Math.floor((box.x - 6) * scale));
       const y0 = Math.max(0, Math.floor((box.y - 6) * scale));
@@ -411,6 +411,7 @@ export async function ringsAtOnce(
         }
       ratios.sort((a, b) => a - b);
       out.push({
+        n,
         name,
         share: strong / (scale * scale) / (2 * (box.w + box.h)),
         best: ratios[Math.floor(ratios.length * 0.9)] ?? 1,

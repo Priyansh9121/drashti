@@ -4,6 +4,7 @@ import type { ImportOptions, ImportProgress, ImportResult, ImportRunSummary } fr
 import type { PicturesResult } from '../../shared/pictures';
 import type { HevcKinds } from '../convert/plays-hevc';
 import { finishNames } from '../library-changes';
+import { errorCode, fileProblem } from '../plain-errors';
 import type { FromWorker, StartMessage, ToWorker } from './protocol';
 
 /*
@@ -148,8 +149,6 @@ export class ImportService {
   readonly wayStats = {
     /** Edits during an import that found the write lock free at once. */
     free: 0,
-    /** ...that found it free before the import had given way (its group's own commit). */
-    freedMeanwhile: 0,
     asked: 0,
     answeredWaiting: 0,
     answeredAtOnce: 0,
@@ -413,6 +412,17 @@ export class ImportService {
       this.deps.onFinished(run, finishNames({ job: job.job, finished: run !== null, shownChanged }));
       this.next();
     };
+    /** The pictures Main makes for the worker, or why there are none, in words that may reach a phone. */
+    const pictures = (requestId: string, made?: Promise<PicturesResult>) => {
+      void (made ?? Promise.resolve<PicturesResult>({ ok: false, message: 'Pictures cannot be made here.' }))
+        .catch((error: unknown): PicturesResult => {
+          this.deps.log('warn', `Import: pictures were not made (${errorCode(error) ?? 'unknown'})`);
+          return { ok: false, message: fileProblem(error, 'own') };
+        })
+        .then((result) => {
+          if (!settled) worker.postMessage({ type: 'drawn', requestId, result });
+        });
+    };
     worker.onMessage((m) => {
       // Nor what one given up says after all.
       if (this.stopped || settled) return;
@@ -458,28 +468,12 @@ export class ImportService {
             });
           break;
         }
-        case 'draw-pdf': {
-          const drawn = this.deps.drawPdf
-            ? this.deps.drawPdf(m.pdf, m.outDir, active.drawing.signal, m.readPageText)
-            : Promise.resolve<PicturesResult>({ ok: false, message: 'Pictures cannot be made here.' });
-          void drawn
-            .catch((error: unknown): PicturesResult => ({ ok: false, message: String(error) }))
-            .then((result) => {
-              if (!settled) worker.postMessage({ type: 'drawn', requestId: m.requestId, result });
-            });
+        case 'draw-pdf':
+          pictures(m.requestId, this.deps.drawPdf?.(m.pdf, m.outDir, active.drawing.signal, m.readPageText));
           break;
-        }
-        case 'quicklook': {
-          const looked = this.deps.quickLookPictures
-            ? this.deps.quickLookPictures(m.file, m.outDir, active.drawing.signal)
-            : Promise.resolve<PicturesResult>({ ok: false, message: 'Pictures cannot be made here.' });
-          void looked
-            .catch((error: unknown): PicturesResult => ({ ok: false, message: String(error) }))
-            .then((result) => {
-              if (!settled) worker.postMessage({ type: 'drawn', requestId: m.requestId, result });
-            });
+        case 'quicklook':
+          pictures(m.requestId, this.deps.quickLookPictures?.(m.file, m.outDir, active.drawing.signal));
           break;
-        }
         case 'ask-on-air':
           worker.postMessage({
             type: 'on-air',
