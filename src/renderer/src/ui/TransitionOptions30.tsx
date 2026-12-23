@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { ComponentProps, SyntheticEvent } from 'react';
 import { BIG_MOMENTS_30, isBigMoment30 } from '../../../shared/big-moments30';
 import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/model';
-import { HELD_FADES31, WORD_MOVES31 } from '../../../shared/transition-registry';
+import { CHIP_FADES31, FLASH_FADES31, WORD_MOVES31 } from '../../../shared/transition-registry';
 import { useLaterPart } from '../lower-thirds/studio/later-part';
 import { Select } from './Field';
 
@@ -38,7 +38,9 @@ export function transitionNote31(kind: string): string | null {
   if (kind === 'words') return 'For titles and announcements: a kirtan’s slides play it as Line cascade.';
   if (kind === 'curved-reveal')
     return 'The next slide comes up from below behind a curve, its picture too. With reduced motion, or on a slow computer, it is a Fade.';
-  if ((HELD_FADES31 as readonly string[]).includes(kind))
+  if ((CHIP_FADES31 as readonly string[]).includes(kind))
+    return 'The hall’s screens play this as a Fade, so that LIVE shows what they show.';
+  if ((FLASH_FADES31 as readonly string[]).includes(kind))
     return 'The hall’s screens play this as a Fade: its flash of light would be too much when Next is pressed quickly.';
   return (WORD_MOVES31 as readonly string[]).includes(kind)
     ? 'It moves the words; pictures always fade. With reduced motion, or on a slow computer, it is a Fade.'

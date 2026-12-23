@@ -907,12 +907,11 @@ const shownSeen = (page: Page) =>
  * Each kind from each pair of slides (both, unless `pairs` says), as the audience sees it at each movement, on the
  * screens `setup` gives. `repeats` runs each more than once (the label then ends in its run); a run's frames are
  * recorded from before it starts until after it settles. `drawn`, when given, is what the first screen's slide layer
- * must say it draws for a kind at a movement (its kind and length; null: not asked), checked on every run.
- * `durationMs` is the length asked of each, or of each kind (100 unless given: the policy draws each kind at its own
- * shortest). `shown`, when given, is a selector every recorded screen must have shown (see watchShown) in at least one
- * of each kind's runs. `before`, when given, runs once the screens are up, before anything else. `drawnBefore`: before
- * each run's Take, each screen must have drawn the slide before in its own frames (Recorder.drawnSince), not only in
- * its page, within 20 s.
+ * must say it draws for a kind at a movement (its kind and length): checked on every run. `durationMs` is the length
+ * asked of each (100 unless given: the policy draws each kind at its own shortest). `shown`, when given, is a selector
+ * every recorded screen must have shown (see watchShown) in at least one of each kind's runs. `before`, when given, runs
+ * once the screens are up, before anything else. `drawnBefore`: before each run's Take, each screen must have drawn the
+ * slide before in its own frames (Recorder.drawnSince), not only in its page, within 20 s.
  */
 export async function flashTransitions(
   kinds: readonly TransitionKind[],
@@ -933,10 +932,10 @@ export async function flashTransitions(
     repeats?: number;
     pairs?: readonly TransitionPair[];
     setup?: ScreenSetup;
-    drawn?: (kind: TransitionKind, movement: Movement) => { kind: TransitionKind; ms: number } | null;
+    drawn?: (kind: TransitionKind, movement: Movement) => { kind: TransitionKind; ms: number };
     /** Each recording, frame by frame as it arrived, for `keepEvidence` should the spec's judge fail. */
     evidence?: FlashEvidence[];
-    durationMs?: number | ((kind: TransitionKind) => number);
+    durationMs?: number;
     shown?: string;
     /** Run once the screens are up, before anything is made or recorded (a spec's own look at them: it may skip). */
     before?: (surfaces: readonly { name: string; page: Page }[], app: ElectronApplication) => Promise<void>;
@@ -1019,8 +1018,7 @@ export async function flashTransitions(
                     `FLASH29-DRAWN-CAP ${JSON.stringify({ label, surface: s.name, ms, ...slow })}`,
                   );
               }
-            const askedMs = typeof durationMs === 'number' ? durationMs : durationMs(kind);
-            await setTransition(win, id, { kind, durationMs: askedMs });
+            await setTransition(win, id, { kind, durationMs });
             if (drawn) await watchDrawn(first.page);
             if (shown) for (const s of surfaces) await watchShown(s.page, shown);
             results[label] = await recordBoth(
@@ -1043,10 +1041,9 @@ export async function flashTransitions(
             );
             if (drawn) {
               const want = drawn(kind, movement);
-              if (want)
-                expect(await drawnSeen(first.page), `${label}: what the ${first.name} drew`).toEqual([
-                  `${want.kind} ${String(want.ms)}`,
-                ]);
+              expect(await drawnSeen(first.page), `${label}: what the ${first.name} drew`).toEqual([
+                `${want.kind} ${String(want.ms)}`,
+              ]);
             }
             if (shown)
               for (const s of surfaces) {

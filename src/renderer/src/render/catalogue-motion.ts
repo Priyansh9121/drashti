@@ -59,7 +59,7 @@ export const failedKindsAt = (
 /**
  * Whether a change plays on a Calm screen because a volunteer chose it, drawn as a Bold screen draws it (alpha.31). It
  * keeps to Curved reveal's rules: a Fade with reduced motion, on a weak computer, and where slides are drawn as a lower
- * third. A kirtan's words never come word by word: there Word by word is Line cascade.
+ * third. The ones held for their flash, or because LIVE could not show them, are not in WORD_MOVES31. A kirtan's words never come word by word: there Word by word is Line cascade.
  */
 export function playsAsChosen31(requested: TransitionKind, policy: CatalogueMotionPolicy): boolean {
   if (policy.movement !== 'calm' || policy.prefersReducedMotion || policy.weak || policy.fullSlide === false)
@@ -143,18 +143,14 @@ export function drawnSlideTransition(input: {
       : requested;
   if (native) return { kind, ms: requestedMs };
   const ms = resolveTransitionDuration(requested, kind, requestedMs);
-  // alpha.29's first seventeen had no bounds of their own, and on a Calm screen their length was never seen: one saved
-  // at five seconds was the 500 ms Fade. Where one plays it keeps to the later kinds' bounds, so no words come late.
-  const unbounded = isAddedTransition(requested) && !isPhase2Transition(requested) && kind !== 'dissolve';
-  return {
-    kind,
-    ms: unbounded && playsAsChosen31(requested, { ...policy, kirtan }) ? boundedMs(requested, ms) : ms,
-  };
+  if (kind === 'dissolve' || !playsAsChosen31(requested, { ...policy, kirtan })) return { kind, ms };
+  // On a Calm screen the length of most was never seen (one saved at five seconds was the 500 ms Fade), and a Slow one
+  // may ask a second and a half. Where one plays it is over in about a second, whatever was saved.
+  return { kind, ms: Math.min(LONGEST_CHOSEN_MS31, isAddedTransition(requested) ? Math.max(300, ms) : ms) };
 }
 
-/** Between 300 ms and the longest its kind runs (1.5 s; a Big moment 3 s). */
-const boundedMs = (kind: TransitionKind, ms: number): number =>
-  Math.min(phase2Maximum30(kind), Math.max(300, ms));
+/** The longest a change runs that plays because it was chosen (the lead, 23 Dec: nothing over about a second). */
+export const LONGEST_CHOSEN_MS31 = 1100;
 
 /**
  * The Movement a slide layer draws its change by: its screen's, but Bold's where the change plays because it was chosen
@@ -177,5 +173,7 @@ export function resolveTransitionDuration(
   durationMs: number,
 ): number {
   if (isAddedTransition(requested) && resolved === 'dissolve') return 500;
-  return isPhase2Transition(requested) ? boundedMs(requested, durationMs) : durationMs;
+  return isPhase2Transition(requested)
+    ? Math.min(phase2Maximum30(requested), Math.max(300, durationMs))
+    : durationMs;
 }

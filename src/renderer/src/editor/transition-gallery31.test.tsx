@@ -70,7 +70,10 @@ describe('the gallery of slide changes (alpha.31)', () => {
     expect(transitionNote31('wipe')).toBe(
       'It moves the words; pictures always fade. With reduced motion, or on a slow computer, it is a Fade.',
     );
-    expect(transitionNote31('gl-page')).toBe(transitionNote31('wipe'));
+    for (const kind of ['gl-page', 'barn-doors-v', 'zoom-through'])
+      expect(transitionNote31(kind), kind).toBe(
+        'The hall’s screens play this as a Fade, so that LIVE shows what they show.',
+      );
     for (const kind of ['crash-zoom', 'impact-cut', 'soft-flare'])
       expect(transitionNote31(kind), kind).toMatch(/^The hall’s screens play this as a Fade/u);
     expect(transitionNote31('curved-reveal')).toBe(

@@ -117,12 +117,25 @@ export const CATALOGUE_TRANSITIONS = [
 ];
 
 /**
- * Changes that stay a Fade on the hall's screens though they can be chosen (alpha.31): each throws a light of its own
- * over the picture, a photo too, at every press (a white pulse over the whole screen, or Soft flare's glow in the
- * middle), so four quick presses of Next would flash four times in a second. WCAG 2.3.1 allows three. One taken out of
- * this list plays wherever it is chosen (chosen-plays31.test.ts measures them).
+ * Each throws a light of its own over the picture, a photo too, at every press (a white pulse over the whole screen, or
+ * Soft flare's glow in the middle), so four quick presses of Next would flash four times in a second. WCAG 2.3.1 allows
+ * three (chosen-plays31.test.ts measures them).
  */
-export const HELD_FADES31: readonly TransitionKind[] = ['crash-zoom', 'impact-cut', 'soft-flare'];
+export const FLASH_FADES31: readonly TransitionKind[] = ['crash-zoom', 'impact-cut', 'soft-flare'];
+
+/**
+ * The WebGL and 3D changes (alpha.29's). LIVE in the operator window makes no such drawing, so it would show a Fade while
+ * the hall played them, and LIVE shows what the hall shows (the lead, 23 Dec); the three longest of all are among them.
+ */
+export const CHIP_FADES31: readonly TransitionKind[] = PHASE2_TRANSITIONS.filter(
+  (item) => 'shader' in item || 'scene' in item,
+).map((item) => item.kind);
+
+/**
+ * Changes that stay a Fade on the hall's screens though they can be chosen (alpha.31). One taken out of these lists
+ * plays wherever it is chosen.
+ */
+export const HELD_FADES31: readonly TransitionKind[] = [...FLASH_FADES31, ...CHIP_FADES31];
 
 const MOVES: readonly TransitionKind[] = [
   'wipe',

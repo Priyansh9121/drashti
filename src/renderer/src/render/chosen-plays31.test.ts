@@ -1,7 +1,8 @@
 /**
  * A change a volunteer chose plays in the hall (alpha.31). Every screen is Calm, and until then 56 kinds that move a
- * slide's words only ever came as the Fade there. Reduced motion, a weak computer, slides drawn as a lower third and
- * the kinds that flash keep the Fade; a deck's own changes and what nobody chose are as they were.
+ * slide's words only ever came as the Fade there. Reduced motion, a weak computer, slides drawn as a lower third, the
+ * kinds that flash and the ones LIVE cannot show keep the Fade; a deck's own changes and what nobody chose are as they
+ * were.
  */
 import { describe, expect, it } from 'vitest';
 import { swings } from '../../../shared/flash';
@@ -9,6 +10,8 @@ import { CUT, TRANSITION_KINDS, type TransitionKind } from '../../../shared/mode
 import { isPhase2Transition, PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import {
   CATALOGUE_TRANSITIONS,
+  CHIP_FADES31,
+  FLASH_FADES31,
   HELD_FADES31,
   isAddedTransition,
   WORD_MOVES31,
@@ -17,6 +20,7 @@ import {
   type CatalogueMotionPolicy,
   drawnMovement31,
   drawnSlideTransition,
+  LONGEST_CHOSEN_MS31,
   playsAsChosen31,
 } from './catalogue-motion';
 import { catalogueFrame } from './catalogue-paint';
@@ -55,9 +59,21 @@ function hall(
 }
 
 describe('a change the volunteer chose', () => {
-  it('counts the 56 that were only ever a Fade: 53 play, three are held', () => {
-    expect(WORD_MOVES31).toHaveLength(53);
-    expect(HELD_FADES31).toEqual(['crash-zoom', 'impact-cut', 'soft-flare']);
+  it('counts the 56 that were only ever a Fade: 44 play, three are held for their flash and nine for LIVE', () => {
+    expect(WORD_MOVES31).toHaveLength(44);
+    expect(FLASH_FADES31).toEqual(['crash-zoom', 'impact-cut', 'soft-flare']);
+    expect([...CHIP_FADES31].sort()).toEqual([
+      'barn-doors-v',
+      'gl-curtain',
+      'gl-noise',
+      'gl-page',
+      'gl-particles',
+      'gl-pixel',
+      'gl-ripple',
+      'gl-swirl',
+      'zoom-through',
+    ]);
+    expect(HELD_FADES31).toHaveLength(12);
     expect(new Set([...WORD_MOVES31, ...HELD_FADES31]).size).toBe(56);
   });
 
@@ -94,18 +110,22 @@ describe('a change the volunteer chose', () => {
       }
   });
 
-  it('is a Fade where its page draws no 3D or WebGL, or its drawing failed: the calm Fade, its words still', () => {
-    const chip = PHASE2_TRANSITIONS.filter((item) => 'shader' in item || 'scene' in item).map(
-      (item) => item.kind,
-    );
-    expect(chip).toHaveLength(9);
-    for (const kind of chip)
-      for (const more of [{ gpuAvailable: false }, { failedKinds: [kind] }])
-        expect(hall(kind, more), kind).toEqual({ kind: 'dissolve', ms: 500, movement: 'calm', words: null });
-    // The others need neither.
-    for (const kind of WORD_MOVES31)
-      if (!(chip as readonly TransitionKind[]).includes(kind))
-        expect(hall(kind, { gpuAvailable: false }).kind, kind).not.toBe('dissolve');
+  it('is the same change, for as long, in LIVE, which draws no 3D or WebGL: so the nine that need them are held', () => {
+    for (const kind of [...WORD_MOVES31, ...HELD_FADES31])
+      for (const kirtan of [false, true])
+        expect(hall(kind, { gpuAvailable: false }, { kirtan }), kind).toEqual(hall(kind, {}, { kirtan }));
+    for (const kind of HELD_FADES31)
+      expect(hall(kind), kind).toEqual({ kind: 'dissolve', ms: 500, movement: 'calm', words: null });
+  });
+
+  it('is the calm Fade, its words still, where its own drawing failed', () => {
+    for (const { kind } of PHASE2_TRANSITIONS.filter((item) => WORD_MOVES31.includes(item.kind)))
+      expect(hall(kind, { failedKinds: [kind] }), kind).toEqual({
+        kind: 'dissolve',
+        ms: 500,
+        movement: 'calm',
+        words: null,
+      });
   });
 
   it('never brings a kirtan’s words word by word or letter by letter', () => {
@@ -118,14 +138,17 @@ describe('a change the volunteer chose', () => {
     expect(hall('words')).toEqual({ kind: 'words', ms: 800, movement: 'calm', words: 'words' });
   });
 
-  it('brings no words late: an old saved length of ten seconds is a second and a half', () => {
-    for (const kind of WORD_MOVES31.filter((kind) => isAddedTransition(kind))) {
-      expect(hall(kind, {}, { requestedMs: 10_000 }).ms, kind).toBe(1500);
+  it('is over in about a second, whatever was saved or paced; its usual pace is never cut', () => {
+    expect(LONGEST_CHOSEN_MS31).toBe(1100);
+    for (const kind of WORD_MOVES31)
+      for (const requestedMs of [1500, 10_000])
+        expect(hall(kind, {}, { requestedMs }).ms, kind).toBe(LONGEST_CHOSEN_MS31);
+    for (const kind of WORD_MOVES31.filter((kind) => isAddedTransition(kind)))
       expect(hall(kind, {}, { requestedMs: 100 }).ms, kind).toBe(300);
-    }
-    // At their usual pace, all but these three are over within 1.1 s.
-    const long = CATALOGUE_TRANSITIONS.filter((t) => WORD_MOVES31.includes(t.kind) && t.durationMs > 1100);
-    expect(long.map((t) => t.kind)).toEqual(['barn-doors-v', 'zoom-through', 'gl-particles']);
+    for (const { kind, durationMs } of CATALOGUE_TRANSITIONS.filter((t) => WORD_MOVES31.includes(t.kind)))
+      expect(hall(kind, {}, { requestedMs: durationMs }).ms, kind).toBe(durationMs);
+    // A kirtan's Word by word, drawn as Line cascade, too.
+    expect(hall('words', {}, { kirtan: true, requestedMs: 5000 }).ms).toBe(LONGEST_CHOSEN_MS31);
   });
 });
 
@@ -186,8 +209,8 @@ describe('the light a change throws over the picture', () => {
     return swings(series, FPS).worst;
   }
 
-  it('is more than three flashes in a second for the three that are held, over a photo’s middle tones', () => {
-    for (const kind of HELD_FADES31) expect(flashes(kind, 0.45), kind).toBeGreaterThan(6);
+  it('is more than three flashes in a second for the three held for it, over a photo’s middle tones', () => {
+    for (const kind of FLASH_FADES31) expect(flashes(kind, 0.45), kind).toBeGreaterThan(6);
   });
 
   it('is none at all for every change that plays, over a dark slide, a photo and a bright one', () => {

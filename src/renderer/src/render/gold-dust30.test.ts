@@ -31,9 +31,7 @@ it('keeps existing Max admission and comfort fallbacks', () => {
     expect(resolveTransitionKind('gold-dust', policy)).toBe('dissolve');
   expect(resolveTransitionKind('gold-dust', { movement: 'bold', gpuAvailable: true })).toBe('gold-dust');
   expect(resolveTransitionKind('gold-dust', { movement: 'calm', gpuAvailable: true })).toBe('gold-dust');
-  // alpha.31: chosen, a Max change plays on a Calm screen too, by the same rules.
-  expect(resolveTransitionKind('gl-page', { movement: 'calm', gpuAvailable: true })).toBe('gl-page');
-  expect(resolveTransitionKind('gl-page', { movement: 'calm', gpuAvailable: false })).toBe('dissolve');
+  expect(resolveTransitionKind('gl-page', { movement: 'calm', gpuAvailable: true })).toBe('dissolve');
 });
 it('makes a fixed deterministic cloud from the real nontransparent shapes, not a generic rectangle', () => {
   const points = goldDustPoints30(image(1), image(5));

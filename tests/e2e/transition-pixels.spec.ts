@@ -254,8 +254,13 @@ test('each transition is the same on two screens at the same moment, and gives t
         'data-fade-start',
         String(shownAt),
       );
+    // Timed by its length as drawn: a chosen Wipe, Push or Zoom is over in about a second (alpha.31), whatever was asked.
+    const ms = Number(await one.locator('[data-layer="slide"]').getAttribute('data-transition-ms'));
+    expect(ms, `${kind}: its length as drawn`).toBe(
+      ['wipe', 'push', 'zoom-dissolve'].includes(kind) ? 1100 : MS,
+    );
     for (const at of [0.25, 0.5, 0.75]) {
-      await hold(app, shownAt + at * MS);
+      await hold(app, shownAt + at * ms);
       for (const p of both)
         await expect(p.locator('[data-layer="slide"]')).toHaveAttribute('data-fade', at.toFixed(3));
       const [a, b] = [await canvasPixels(one, POINTS), await canvasPixels(two, POINTS)];

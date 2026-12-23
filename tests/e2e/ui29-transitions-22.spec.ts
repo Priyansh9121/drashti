@@ -36,7 +36,7 @@ import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
  * held clock. Each must end on the incoming slide with its words and logo clear (BASICS point 12, as the review page's
  * end-state gate checks it: at the end and in the hold every incoming word is revealed, at least 95 % opaque, with
  * nothing that draws stacked above it; a GL tile's pixels settled by its end). Calm plays each as itself but one that
- * flashes (alpha.31: a chosen change plays); Reduced and a computer without a graphics chip get the 500 ms Fade.
+ * is held (alpha.31: a chosen change plays; one that flashes, or that LIVE cannot show, does not); Reduced and a computer without a graphics chip get the 500 ms Fade.
  * Generated pictures and placeholder words only.
  */
 
@@ -848,7 +848,7 @@ for (const proof of [
     }
   });
 
-test('Calm plays every chosen change but one that flashes, and each screen’s own Reduced takes the 500 ms Fade', async ({
+test('Calm plays every chosen change but one that is held, and each screen’s own Reduced takes the 500 ms Fade', async ({
   browserName: _browserName,
 }, info) => {
   skipOnCiEpyc7763('ui29-transitions-22, Calm and Reduced');
@@ -877,7 +877,7 @@ test('Calm plays every chosen change but one that flashes, and each screen’s o
     const pages = [audience, program];
     for (const page of pages) await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-    // Calm: every tier plays as itself at its own length (alpha.31); one held for its flash is the 500 ms Fade.
+    // Calm: every tier plays as itself at its own length (alpha.31); one that is held is the 500 ms Fade.
     await setMovement(app, 'calm');
     for (const item of chosenOf(NEW22)) {
       const plays = !HELD_FADES31.includes(item.kind);
@@ -891,7 +891,7 @@ test('Calm plays every chosen change but one that flashes, and each screen’s o
         );
         await expect(page.locator('[data-transition-parts]')).toHaveCount(plays ? 1 : 0);
         await expect(page.locator('canvas[data-transition-shader]')).toHaveCount(
-          'nativeEffect' in item || 'shader' in item ? 1 : 0,
+          'nativeEffect' in item ? 1 : 0,
         );
       }
       const length = plays ? item.durationMs : FADE_MS;

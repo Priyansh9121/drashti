@@ -174,7 +174,7 @@ describe('Steady is the reviewed frame; Quick, Reduced motion and Calm draw as b
   );
 
   it.each(PHASE2_TRANSITIONS.map((item) => item.kind))(
-    '%s: Calm keeps a chosen kind at its pace, but fades one that flashes in 500 ms (alpha.31)',
+    '%s: Calm keeps a chosen kind at its pace, but fades one that is held in 500 ms (alpha.31)',
     (kind) => {
       const plays = !HELD_FADES31.includes(kind);
       for (const pace of PHASE2_PACES) {

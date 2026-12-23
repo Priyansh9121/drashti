@@ -19,7 +19,7 @@ import {
  * (Depth shutters, Nested frame passage) once released at once, and
  * the next frame on screen was white over the whole slide (sc-orn12's flash sweep), so theirs now goes 250 ms after the
  * layer leaves (render/gpu-release.ts; flash-29-gpu-end.spec.ts holds them to it). flash-29-gpu-end covers those two
- * only; this holds the seven shader kinds to the same bar: Bold (Calm draws a chosen one alike), each run's GPU layer
+ * only; this holds the seven shader kinds to the same bar: Bold (Calm draws them as the Fade), each run's GPU layer
  * shown (its canvas painted, so the WebGL path itself is judged, never only its Fade), and no frame lighter than both
  * slides by more than flash-pixels' 0.1. Asked 1 s (each kind's own length is 0.9-1.3 s): its two pictures are
  * captured before it draws, so a shortest 300 ms run could end before it painted.

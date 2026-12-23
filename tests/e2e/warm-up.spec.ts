@@ -433,8 +433,8 @@ const FADE_500 = 'the 500 ms Fade';
 
 /**
  * How the motion policy draws a kind on a screen that moves `movement` (render/catalogue-motion.ts;
- * reports/ui29/motion/APPROVED-29.json: "no GPU → fallback"). On Calm a kind held for its flash is the 500 ms Fade
- * (alpha.31, chosen-plays31.test.ts; the ones that play there as on Bold are warmed once, on Bold); so is a WebGL or 3D
+ * reports/ui29/motion/APPROVED-29.json: "no GPU → fallback"). On Calm a kind that is held is the 500 ms Fade
+ * (alpha.31, HELD_FADES31, chosen-plays31.test.ts; the ones that play there as on Bold are warmed once, on Bold); so is a WebGL or 3D
  * one where its page draws without the GPU (`gpu`); a refrain is held only where both kirtan slides share one, else it
  * is a Focus pull (catalogue-motion.test.ts). Every other kind is drawn as itself, for the length it is asked. The five
  * native moments use Fade without a chip; a capable hall must paint each one before its first show.

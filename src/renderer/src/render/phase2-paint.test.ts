@@ -84,7 +84,7 @@ describe('approved phase-2 routing through the existing shared painter', () => {
     expect(layers.wordsIn.style.zIndex).toBe('2');
   });
 
-  it('keeps every effect in Calm but one that flashes, and keeps operator comfort out of the output policy', () => {
+  it('keeps every effect in Calm but one that is held, and keeps operator comfort out of the output policy', () => {
     for (const item of PHASE2_TRANSITIONS) {
       for (const interfaceMotion of ['lively', 'calm', 'off']) {
         const extra = { interfaceMotion };

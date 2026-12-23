@@ -43,11 +43,11 @@ describe('the length a slide layer draws (and shows as data-transition-ms)', () 
     expect(drawn('whip-pan', 100, 'bold')).toEqual({ kind: 'whip-pan', ms: 100 });
   });
 
-  it('chosen on a Calm screen, it runs as long as asked, but between 300 and 1500 ms (alpha.31)', () => {
+  it('chosen on a Calm screen, it runs as long as asked, but between 300 and 1100 ms (alpha.31)', () => {
     for (const [asked, ms] of [
       [100, 300],
       [620, 620],
-      [4000, 1500],
+      [4000, 1100],
     ] as const)
       expect(drawn('whip-pan', asked, 'calm')).toEqual({ kind: 'whip-pan', ms });
   });
