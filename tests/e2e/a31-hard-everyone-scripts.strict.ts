@@ -13,7 +13,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
-import { goLive, makeSlides } from './placeholder-slides';
+import { engineState, goLive, holdClock, makeSlides, setMovement } from './placeholder-slides';
 
 /*
  * alpha.31: words of every script (tests/e2e/a31-scripts.ts) everywhere Drashti shows words: the library, the slides,
@@ -50,7 +50,11 @@ const PROGRAM = '[data-testid="program-root"]';
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
-  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' }));
+  ({ app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_EXTRA_DISPLAYS: '1',
+    DRASHTI_TEST_CLOCK_HOLD: '1',
+  }));
   win = await operatorPage(app);
   await operatorReady(win);
   const ids = [await setUpScreen(win, 'Hall', 0), await setUpScreen(win, 'Stage', 1)];
@@ -109,7 +113,11 @@ test('names and slides: the library, the slides’ rows, the hall, the stage and
       { name: words, words: `${words}\n${words}` },
     );
     const sheet = await openLibrary(win);
-    const row = sheet.getByTestId('presentation-row').filter({ hasText: words }).first();
+    // By its last two words: a letter with its marks may be kept in fewer pieces than it was typed in.
+    const row = sheet
+      .getByTestId('presentation-row')
+      .filter({ hasText: words.split(' ').slice(-2).join(' ') })
+      .first();
     await row.scrollIntoViewIfNeeded();
     faults.push(
       ...(await judge(
@@ -255,6 +263,7 @@ test('lower thirds: the designs, and the older ones by line, word and letter', a
 test('moving words: a slide’s words word by word and letter by letter stand where they will rest', async () => {
   test.setTimeout(420_000);
   const faults: string[] = [];
+  await setMovement(app, 'bold');
   for (const kind of MOVING)
     for (const [script, { words }] of some) {
       const id = await makeSlides(win, `Moving ${kind} ${script}`, [{ words: 'Placeholder' }, { words }], {
@@ -262,12 +271,21 @@ test('moving words: a slide’s words word by word and letter by letter stand wh
         durationMs: 3000,
       } as never);
       await goLive(win, id, 0);
+      await letTimePass(win, 500, 'the first slide is up');
+      // The clock held just before the end: every word and letter has nearly come to its place.
+      await holdClock(app, 0);
       await goLive(win, id, 1);
-      const unit =
-        '[data-slide-in] :is([data-reveal-word], [data-reveal-grapheme], [data-rework-word], [data-reveal-line])';
-      await expect.poll(() => hall.locator(unit).count(), { timeout: 8000 }).toBeGreaterThan(0);
-      const seen = await seenAs(hall, `${HALL} [data-slide-in] [data-element]`, words);
+      const at = (await engineState(win)).layers.slide?.shownAt ?? 0;
+      await holdClock(app, at + 2950);
+      const units =
+        '[data-words-in] :is([data-reveal-word], [data-reveal-grapheme], [data-rework-word], [data-reveal-line])';
+      await expect
+        .poll(() => hall.locator(units).count(), { timeout: 8000 })
+        .toBeGreaterThan(0)
+        .catch(() => faults.push(`moving words (${kind}), ${script}: no word of it moves by itself`));
+      const seen = await seenAs(hall, `${HALL} [data-words-in]`, words);
       faults.push(...faultsIn(`moving words (${kind})`, script, { ...seen, outside: [] }));
+      await holdClock(app, null);
     }
   expect(faults).toEqual([]);
 });

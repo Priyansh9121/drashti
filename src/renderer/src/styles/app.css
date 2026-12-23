@@ -578,6 +578,22 @@ body.web {
   outline-offset: -2px;
 }
 
+/* In a contrast theme an edge is as strong as the ring, and a ring lying on that edge only gave it another colour (in a
+   light theme 1.1:1). So one that lies inside its control is twice as thick there: a whole line of it stands within the
+   edge. Important: the rings inside are set in many places, each its own way. */
+@media (forced-colors: active) {
+  :is(
+    [data-focus-kept],
+    :is([data-testid='live-scroll'], .arrangement-tool-body) *,
+    .arrangement-playlist-queue *,
+    [class*=':-outline-offset-2'],
+    [class*='outline-offset-[-2px]']
+  ):focus-visible {
+    outline-width: 4px !important;
+    outline-offset: -4px !important;
+  }
+}
+
 /*
  * What moves (Session 26g): things arriving and leaving, each with its token. `data-motion` on an
  * element says how it arrives; ui/motion.ts plays a copy's exit (`data-leaving`) as it goes.
