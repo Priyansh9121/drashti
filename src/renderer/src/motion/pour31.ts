@@ -208,6 +208,7 @@ export function faceOf31({ face, fit, place, ground }: Pick<Look31, 'face' | 'fi
  */
 function catchPresses31(node: HTMLElement, end: () => void): () => void {
   const doc = node.ownerDocument;
+  const there = node.getBoundingClientRect();
   const cover = layer31('catch', node);
   cover.inert = false;
   cover.style.pointerEvents = 'auto';
@@ -231,6 +232,20 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     for (const each of covers) each.style.pointerEvents = 'auto';
     return at;
   };
+  /**
+   * Whether what stands at this point can be dragged once the panel is there. A drag is the browser's own and cannot be
+   * handed on. The panel is drawn elsewhere just now, and smaller, as much both ways: so is the point.
+   */
+  const drags = ({ clientX, clientY }: MouseEvent) => {
+    const now = node.getBoundingClientRect();
+    const size = now.width / there.width;
+    const x = now.left + (clientX - there.left) * size;
+    const y = now.top + (clientY - there.top) * size;
+    return [...node.querySelectorAll("[draggable='true']")].some((part) => {
+      const { left, top, width, height } = part.getBoundingClientRect();
+      return x >= left && x < left + width && y >= top && y < top + height;
+    });
+  };
   cover.addEventListener('pointerdown', (event) => {
     // No click comes of another button: the cover goes with the movement, and its menu is for what stands there.
     held = event.button === 0;
@@ -241,9 +256,13 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     cover.setPointerCapture(event.pointerId);
     slideTo31(meant, event.clientX);
   });
-  cover.addEventListener('pointermove', (event) => {
-    if (held && slides(meant)) slideTo31(meant, event.clientX);
-  });
+  const over = (event: PointerEvent) => {
+    if (held) {
+      if (slides(meant)) slideTo31(meant, event.clientX);
+    } else if (drags(event)) end();
+  };
+  // Both: a hand that rests where the panel opens never moves onto it.
+  for (const comes of ['pointerenter', 'pointermove'] as const) cover.addEventListener(comes, over);
   cover.addEventListener('lostpointercapture', () => {
     cover.remove();
     if (!slides(meant)) return;
