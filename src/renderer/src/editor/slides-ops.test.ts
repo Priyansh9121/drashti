@@ -323,6 +323,10 @@ describe('choosing several slides (alpha.31)', () => {
     expect(slidesToActOn(useEditor.getState())).toEqual([]);
     chooseSlide('b', 'toggle');
     expect(slidesToActOn(useEditor.getState())).toEqual(['b']);
+    // The arrows go on to a slide that does not lie beside it, and what is ticked stays ticked.
+    chooseSlide('c1', 'show');
+    expect(useEditor.getState().slideId).toBe('c1');
+    expect(chosen()).toEqual(['b']);
   });
 
   it('keeps them in the presentation’s order, and drops one that is gone, by Undo and Redo too', () => {
