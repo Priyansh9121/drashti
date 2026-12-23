@@ -91,13 +91,13 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
       // The card's words step aside where they stand beside the picture, not where a narrow middle puts them under it.
       const words = card.querySelector<HTMLElement>('[data-today-words]');
       const under = words && words.offsetTop >= picture.offsetTop + picture.offsetHeight;
-      node.toggleAttribute('data-beside31', !under);
+      card.toggleAttribute('data-beside31', !under);
       // Something went up meanwhile (a clicker, a phone): it folds, as the card lies down.
       const stopShow = useEngine.subscribe(() => {
         if (!showpiece31()) setFan((now) => now && { ...now, phase: 'closing' });
       });
       return () => {
-        node.removeAttribute('data-beside31');
+        card.removeAttribute('data-beside31');
         stopShow();
       };
     }
