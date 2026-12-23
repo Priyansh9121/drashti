@@ -129,7 +129,9 @@ async function goLive(
   stallWatch?: StallWatch | null,
   startsNot: (args: readonly string[]) => boolean = () => false,
 ): Promise<Seen> {
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  vi.useFakeTimers({
+    toFake: ['Date', 'hrtime', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
   vi.setSystemTime(new Date(2026, 11, 2, 21, 0, 0));
   const children: ExitFirstChild[] = [];
   const spawns: string[] = [];
