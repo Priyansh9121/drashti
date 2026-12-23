@@ -356,7 +356,11 @@ export async function prune(
       removed++;
     }
   }
-  finished.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  // One dated after the backup just made was made while the clock stood wrong (alpha.31): it goes before all the others,
+  // or the next years' backups would each be thrown away for it.
+  const made = finished.find((b) => b.dir === current)?.at ?? '';
+  const age = (at: string) => (made !== '' && at > made ? 1 : 0);
+  finished.sort((a, b) => age(a.at) - age(b.at) || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   const kept = finished.filter((b, i) => i < keep || b.dir === current);
   for (const b of finished)
     if (!kept.includes(b)) {
