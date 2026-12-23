@@ -52,6 +52,27 @@ export function inWarmGroup<Of>(
   return { list: [...last, ...group], turned: last.length };
 }
 
+/** How many of LIVE's are in at once where a person may be at work in the window meanwhile. */
+export const WARM_GIVES_SCENES = 3;
+/** How soon it looks again whether they are. */
+const LOOK_AGAIN_MS = 250;
+
+/** Once nobody has pressed or typed in this window lately (Chromium's own word: some five seconds) and it is idle. */
+export function handsOff(): Promise<void> {
+  return new Promise((resolve) => {
+    const look = () => {
+      // eslint-disable-next-line no-restricted-syntax -- paces the unseen warm-up's drawing: no frame waits on it
+      if (navigator.userActivation.isActive) setTimeout(look, LOOK_AGAIN_MS);
+      // eslint-disable-next-line no-restricted-syntax -- the same
+      else
+        requestIdleCallback(() => {
+          resolve();
+        });
+    };
+    look();
+  });
+}
+
 /** The moments each group is drawn at: part-way, a moment on (drawn again in part), and at rest, its changes over. */
 export type WarmMoment = 'part-way' | 'on' | 'rest';
 
@@ -69,6 +90,7 @@ export async function drawWarmGroups({
   frame,
   warming,
   hasty,
+  between,
 }: {
   /** How many there are. */
   groups: number;
@@ -79,10 +101,14 @@ export async function drawWarmGroups({
   warming: () => boolean;
   /** Told how many of them have been drawn. */
   hasty: (drawn: number) => boolean;
+  /** Before each group but the first: takes the last one out and waits for its turn (LIVE's, under a person's hands). */
+  between?: () => Promise<void>;
 }): Promise<'all' | 'once' | 'ended'> {
   let drew: 'all' | 'once' = 'all';
   for (let n = 0; n < groups; n += 1) {
     if (n > 0) {
+      await between?.();
+      if (!warming()) return 'ended';
       moment('part-way');
       put({ n, turned: true });
     }

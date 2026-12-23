@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   drawWarmGroups,
+  handsOff,
   inWarmGroup,
   WARM_HELD_BYTES,
   warmGroups,
@@ -145,4 +146,67 @@ describe('its groups, one after another', () => {
       expect(how).toBe('ended');
     },
   );
+});
+
+describe('LIVE’s, drawn while a person may be at work in the window (alpha.31)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('takes each group out before it waits for the next one’s turn', async () => {
+    const said: string[] = [];
+    await drawWarmGroups({
+      groups: 3,
+      put: ({ n, turned }) => {
+        said.push(`${String(n)}${turned ? '' : ' before'}`);
+      },
+      moment: () => undefined,
+      frame: () => Promise.resolve(),
+      warming: () => true,
+      hasty: () => true,
+      between: () => {
+        said.push('waits');
+        return Promise.resolve();
+      },
+    });
+    expect(said).toEqual(['1 before', 'waits', '1', '2 before', 'waits', '2']);
+  });
+
+  it('puts nothing more in when something went live as it waited', async () => {
+    let warming = true;
+    const put = vi.fn();
+    const how = await drawWarmGroups({
+      groups: 3,
+      put,
+      moment: () => undefined,
+      frame: () => Promise.resolve(),
+      warming: () => warming,
+      hasty: () => true,
+      between: () => {
+        warming = false;
+        return Promise.resolve();
+      },
+    });
+    expect(how).toBe('ended');
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits while somebody presses or types, then for an idle moment', async () => {
+    vi.useFakeTimers();
+    const userActivation = { isActive: true };
+    vi.stubGlobal('navigator', { userActivation });
+    const idle = vi.fn((run: () => void) => {
+      run();
+    });
+    vi.stubGlobal('requestIdleCallback', idle);
+    const turn = vi.fn();
+    void handsOff().then(turn);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(turn).not.toHaveBeenCalled();
+    expect(idle).not.toHaveBeenCalled();
+    userActivation.isActive = false;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(turn).toHaveBeenCalledTimes(1);
+  });
 });
