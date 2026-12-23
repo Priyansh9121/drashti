@@ -1,5 +1,5 @@
 import { DEFAULT_DARK } from './approved-appearance-axis';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
 import {
@@ -461,7 +461,7 @@ test('the first presentation, chosen again with the list scrolled to its end, co
   await app.close();
 });
 
-test('a slide’s name, cut with “…” where it is long, is whole on hover, as Truncate’s are', async () => {
+test('a slide’s words and its name, cut with “…” where they are long, are whole on hover, as Truncate’s are', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -469,11 +469,21 @@ test('a slide’s name, cut with “…” where it is long, is whole on hover, 
   const sheet = await openLibrary(win);
   await sheet.getByTestId('presentation-row').filter({ hasText: KIRTAN }).first().click();
   await closeLibrary(win);
-  const labels = win.getByTestId('slide-grid').getByTestId('slide-label');
-  await expect(labels.first()).toBeVisible();
   // Rc6: no title, the slide row's own name only for a screen reader.
-  for (const label of await labels.all())
-    await expect(label).toHaveAttribute('title', (await label.textContent()) ?? '');
+  const whole = async (part: Locator) => {
+    await expect(part.first()).toBeVisible();
+    for (const words of await part.all())
+      await expect(words).toHaveAttribute('title', (await words.textContent()) ?? '');
+  };
+  // Alone, its slides say their own words: the name stands above them (alpha.31).
+  const grid = win.getByTestId('slide-grid');
+  await whole(grid.getByTestId('slide-line'));
+  await expect(grid.getByTestId('slide-label').first()).toBeHidden();
+  // In a playlist, where several presentations stand together, the name stands under the words.
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  const open = win.getByTestId('open-playlist');
+  await whole(open.getByTestId('slide-line'));
+  await whole(open.getByTestId('slide-label'));
   await app.close();
 });
 
