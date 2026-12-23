@@ -6882,10 +6882,13 @@ function start(): void {
       if (rows) presentations.setContent(styleNewText(rows, themes.themeOrDefault(null)));
     },
   });
-  /** A window's question that a quit waited for is answered, and the window closed: once that is done, on it goes. */
+  /**
+   * A window's question that a quit waited for is answered, and the window closed: once that is done, on it goes. With a
+   * show begun meanwhile it is over: "Quit Drashti?" would open over the show, for a quit from before it.
+   */
   const quitAgain = () => {
     setImmediate(() => {
-      app.quit();
+      if (!shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse())) app.quit();
     });
   };
   // The slide editor (Session 55, Part 17a): a window of its own, so the show goes on in the operator window meanwhile.
@@ -10992,7 +10995,7 @@ function start(): void {
     const choice = parent ? dialog.showMessageBoxSync(parent, options) : dialog.showMessageBoxSync(options);
     quitConfirmed = choice === 1;
     const goTo = unsaved[choice - 2];
-    if (goTo) bringForward(goTo.win);
+    if (goTo && !goTo.win.isDestroyed()) bringForward(goTo.win);
     return quitConfirmed;
   };
 
@@ -11066,10 +11069,10 @@ function start(): void {
         sure();
       },
       refused: () => {
-        refused();
         sendToOperator(IPC.app.notice, {
           text: 'Drashti did not restart: something in it was still at work. Nothing was changed. Try again in a moment.',
         });
+        refused();
       },
     };
     quitConfirmed = true;

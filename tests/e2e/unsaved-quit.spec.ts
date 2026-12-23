@@ -164,6 +164,44 @@ test('slides and a lower third changed and not saved: one quit asks about each i
   }
 });
 
+test('a show begun while the question stands: once answered, the quit from before the show is over', async () => {
+  const d = await open();
+  try {
+    const ed = await typed(d);
+    await quit(d.app);
+    await expect(ed.getByTestId('keep-changes'), 'the quit asks').toBeVisible();
+    await setUpScreen(d.win);
+    await outputReady(await outputPage(d.app));
+    const asked = join(mkdtempSync(join(tmpdir(), 'drashti-unsaved-')), 'asked.txt');
+    await d.app.evaluate(({ dialog }, asked) => {
+      dialog.showMessageBoxSync = () => {
+        process.getBuiltinModule('node:fs').writeFileSync(asked, 'asked');
+        return 0;
+      };
+    }, asked);
+    await closes(ed, 'Throw them away');
+    // Main has heard that its window closed, and has done what it does after that.
+    await expect
+      .poll(() =>
+        d.app.evaluate(
+          ({ BrowserWindow }) =>
+            new Promise<boolean>((resolve) => {
+              const open = BrowserWindow.getAllWindows().some((w) =>
+                w.webContents.getURL().includes('slide-editor.html'),
+              );
+              setImmediate(() => setImmediate(() => resolve(open)));
+            }),
+        ),
+      )
+      .toBe(false);
+    expect(existsSync(asked), 'no "Quit Drashti?" over the running show').toBe(false);
+    expect(alive(d.pid), 'Drashti stays').toBe(true);
+    await outputReady(await outputPage(d.app));
+  } finally {
+    if (alive(d.pid)) await killApp(d.app);
+  }
+});
+
 for (const [what, type] of [
   ['the slide editor', typed],
   ['the Lower Thirds studio', typedName],
