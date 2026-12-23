@@ -48,14 +48,17 @@ const overThePlaylists = (space: Locator) =>
 
 /**
  * The space over the playlists from the first look: what it covers shut off, its height and its two sizes already its
- * own. It may come in from the side by the page's 32 px at most (use-console-page30.ts, the approved Movement of
- * DESIGN.md; 18 until alpha.31's bdfaae1dd, "far enough to be seen"), and rests exactly over them.
+ * own. It may come in from the side by the page's 32 px at most, and by 18 as ever on a computer that draws slowly
+ * (use-console-page30.ts; 18 on all of them until alpha.31's bdfaae1dd), and rests exactly over them.
  */
 async function comesOverThePlaylists(space: Locator): Promise<void> {
   const first = await overThePlaylists(space);
   expect(first.inert, 'the playlists shut off at once').toBe(true);
   expect(first.off?.slice(1), 'its top and sizes its own at once').toEqual([0, 0, 0]);
-  expect(Math.abs(first.off?.[0] ?? Number.NaN), 'no further aside than the page').toBeLessThanOrEqual(32);
+  const perf = await space.page().locator('html').getAttribute('data-perf');
+  expect(Math.abs(first.off?.[0] ?? Number.NaN), 'no further aside than the page').toBeLessThanOrEqual(
+    perf === 'light' || perf === 'minimal' ? 18 : 32,
+  );
   await expect.poll(() => overThePlaylists(space)).toEqual({ off: [0, 0, 0, 0], inert: true });
 }
 
