@@ -139,7 +139,7 @@ const placed = (b: { left: number; top: number; width: number; height: number })
   height: `${String(b.height)}%`,
 });
 
-function EditorForm({
+export function EditorForm({
   media,
   start,
   photo,
@@ -177,7 +177,12 @@ function EditorForm({
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY, from: look };
   };
+  const letGo = () => {
+    drag.current = null;
+  };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    // Let go where this never heard it (a system box took the mouse): the picture stays as it was left.
+    if ((e.buttons & 1) === 0) letGo();
     const d = drag.current;
     const b = frame.current?.getBoundingClientRect();
     if (!d || !b || b.width === 0) return;
@@ -264,9 +269,9 @@ function EditorForm({
             className="relative aspect-video w-full cursor-grab touch-none overflow-hidden rounded-md border border-line bg-black active:cursor-grabbing"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
-            onPointerUp={() => {
-              drag.current = null;
-            }}
+            onPointerUp={letGo}
+            onPointerCancel={letGo}
+            onLostPointerCapture={letGo}
             onWheel={onWheel}
           >
             {blurredBehind && (
@@ -354,6 +359,10 @@ function EditorForm({
                 if (e.key === ' ' || e.key === 'Enter') setBefore(true);
               }}
               onKeyUp={() => {
+                setBefore(false);
+              }}
+              // Another window took the keyboard, or Tab did: the key's letting go is heard there and not here.
+              onBlur={() => {
                 setBefore(false);
               }}
             >
