@@ -150,6 +150,21 @@
       --k3-down: 2px;
       --k3-cast: transparent;
     }
+    /* The keys of LIVE's own rows (a repeat, a timer, Picture in Picture) stand inside their row: a lower foot, with the
+       row's edge under it. It hung over the edge, on what came next. */
+    &
+      :is(
+        [data-testid='live-repeating'],
+        [data-testid='live-timer'],
+        [data-testid='live-audience-timer'],
+        [data-testid='live-pip']
+      ) {
+      padding-block: 5px 9px;
+      & [data-variant] {
+        --k3-down: 2px;
+        --k3-cast: transparent;
+      }
+    }
     /* Keys that lay joined in a tray stand on their own, a foot apart. */
     & [data-keys31] {
       gap: 6px;
