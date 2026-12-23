@@ -50,6 +50,8 @@ export function parseLyrics(text: string, maxSlides = 2000): ParsedLyrics {
   let pending: string[] = [];
   let slides = 0;
   let droppedSlides = 0;
+  /** Groups whose slides came past the limit: neither without words nor repeats. */
+  const past = new Set<LyricsGroup>();
   const flush = () => {
     if (pending.length === 0) return;
     if (!current) {
@@ -61,6 +63,7 @@ export function parseLyrics(text: string, maxSlides = 2000): ParsedLyrics {
       slides++;
     } else {
       droppedSlides++;
+      past.add(current);
     }
     pending = [];
   };
@@ -92,6 +95,7 @@ export function parseLyrics(text: string, maxSlides = 2000): ParsedLyrics {
       if (!byName.has(key)) byName.set(key, groups.length - 1);
       continue;
     }
+    if (past.has(g)) continue;
     const earlier = byName.get(key);
     if (earlier !== undefined) {
       order.push(earlier);

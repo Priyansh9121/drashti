@@ -65,6 +65,8 @@ function world(options: { ffmpeg?: boolean } = {}) {
   const logged: string[] = [];
   return {
     stick,
+    count: (table: 'arrangements') =>
+      (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n,
     /** Every slide's elements as they are kept. */
     words: () => JSON.stringify(db.prepare('SELECT props FROM elements').all()),
     /** The lines for Drashti's log. */
@@ -368,6 +370,24 @@ describe('a file under another kind’s name', () => {
     expect(items).toHaveLength(3);
     expect(items.filter((i) => i.outcome === 'imported')).toEqual([]);
     expectPlain(items);
+  });
+
+  it('a whole book of verses says what was left out once, and calls no verse without text that had some', async () => {
+    const w = world();
+    const verses = (n: number, words: string) =>
+      Array.from({ length: n }, (_, i) => `[Verse ${String(i % 2500)}]\n${words}\n`).join('\n');
+    const { items } = await w.bring([
+      w.put('book.txt', verses(3000, 'Placeholder line')),
+      w.put('headings.txt', `${verses(2500, '')}\n[Chorus]\nPlaceholder line\n`),
+    ]);
+    expect(items[0]?.issues.map((i) => i.message)).toEqual([
+      'Only the first 2,000 slides were imported; 1000 more were left out.',
+    ]);
+    const headings = items[1]?.issues.map((i) => i.message) ?? [];
+    expect(headings).toHaveLength(21);
+    expect(headings.at(-1)).toBe('2,480 more groups have no text, so they were left out.');
+    // Verses 0 to 499 come twice past the limit: that is no repeat of the ones that came in.
+    expect(w.count('arrangements')).toBe(0);
   });
 
   it('a deck locked with a password, or an old one with a new name, is not called damaged', async () => {
