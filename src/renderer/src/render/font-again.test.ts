@@ -79,7 +79,8 @@ describe('a font that did not come', () => {
 
   it('is asked for after 2, 10 and 30 s, then each minute, from its own rule, and no more once it is there', async () => {
     comesAt = 160_000;
-    void askAgainForFonts();
+    askAgainForFonts();
+    askAgainForFonts();
     await vi.advanceTimersByTimeAsync(600_000);
     expect(asked.map(({ at }) => at)).toEqual([2000, 12_000, 42_000, 102_000, 162_000]);
     expect(new Set(asked.map(({ file }) => file))).toEqual(
@@ -91,7 +92,7 @@ describe('a font that did not come', () => {
 
   it('is put in only once no slide is changing', async () => {
     changing = true;
-    void askAgainForFonts();
+    askAgainForFonts();
     await vi.advanceTimersByTimeAsync(9000);
     expect(asked).toHaveLength(1);
     expect(added).toEqual([]);

@@ -46,6 +46,7 @@ describe('fonts at a page’s start', () => {
     vi.stubGlobal('location', { protocol });
     vi.stubGlobal('document', {
       fonts: {
+        addEventListener: () => undefined,
         load: (font: string) => {
           asked.push(font);
           return Promise.resolve([]);
@@ -71,6 +72,7 @@ describe('fonts at a page’s start', () => {
     const others: string[] = [];
     vi.stubGlobal('document', {
       fonts: {
+        addEventListener: () => undefined,
         load: async (font: string) => {
           if (font === '500 48px "Noto Sans Gujarati"') throw new Error('A network error occurred.');
           await new Promise((resolve) => setTimeout(resolve, 5));
@@ -124,6 +126,7 @@ describe('fonts at a page’s start', () => {
     vi.stubGlobal('location', { protocol: 'file:' });
     vi.stubGlobal('document', {
       fonts: {
+        addEventListener: () => undefined,
         load: (font: string) => {
           asked.push(familyOf(font));
           return Promise.resolve([]);
@@ -163,6 +166,7 @@ describe('fonts at a page’s start', () => {
     vi.stubGlobal('location', { protocol: 'file:' });
     vi.stubGlobal('document', {
       fonts: {
+        addEventListener: () => undefined,
         load: (font: string) =>
           new Promise<never[]>((resolve, reject) => {
             waiting.push({

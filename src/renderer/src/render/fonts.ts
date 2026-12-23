@@ -1,7 +1,7 @@
 import { familiesIn, familyKey, STUDIO_FAMILIES } from '../../../shared/font-families';
 import { fontChoice, LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
 import type { Lang, TextElement } from '../../../shared/model';
-import { askAgainForFonts } from './font-again';
+import { askAgainForFonts, askAgainOnFailure } from './font-again';
 
 export const BUNDLED_FAMILIES = ['Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari'] as const;
 export const BUNDLED_WEIGHTS = [400, 500, 700] as const;
@@ -91,7 +91,8 @@ export function preloadFonts(): Promise<void> {
       BUNDLED_WEIGHTS.map((weight) => document.fonts.load(`${weight} 48px "${family}"`, SAMPLES[family])),
     ),
   ).then((fonts) => {
-    if (fonts.some((font) => font.status === 'rejected')) void askAgainForFonts();
+    if (fonts.some((font) => font.status === 'rejected')) askAgainForFonts();
+    askAgainOnFailure();
   });
   return loading;
 }

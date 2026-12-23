@@ -55,8 +55,7 @@ const done = new WeakSet<FontFace>();
 const missing = (): FontFace[] =>
   Array.from(document.fonts).filter((face) => face.status === 'error' && !done.has(face));
 
-/** Asks again for the fonts that did not come, until all of them have. */
-export async function askAgainForFonts(): Promise<void> {
+async function askAgain(): Promise<void> {
   for (let time = 0; missing().length > 0; time++) {
     await wait(AGAIN_MS[time] ?? THEN_EVERY_MS);
     const come: FontFace[] = [];
@@ -76,4 +75,22 @@ export async function askAgainForFonts(): Promise<void> {
     // Loaded before they were added, so the browser says nothing of them: what fitted its words fits them again.
     document.fonts.dispatchEvent(new Event('loadingdone'));
   }
+}
+
+let asking = false;
+/**
+ * Asks again for the fonts that did not come, until all of them have: whoever finds one missing calls it, however often.
+ * Each that comes is told as the browser tells it, by `loadingdone` on document.fonts.
+ */
+export function askAgainForFonts(): void {
+  if (asking) return;
+  asking = true;
+  void askAgain().finally(() => {
+    asking = false;
+  });
+}
+
+/** Asks by itself from now on, for any face that fails; where the browser says so, which Safari's engine does not. */
+export function askAgainOnFailure(): void {
+  document.fonts.addEventListener('loadingerror', askAgainForFonts);
 }
