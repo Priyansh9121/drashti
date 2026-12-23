@@ -37,6 +37,7 @@ export function PipLiveStrip() {
     <div
       role="status"
       data-testid="live-pip"
+      data-targets31=""
       data-swapped={box.swapped ? 'true' : 'false'}
       className="flex min-h-9 items-center gap-1.5 rounded-md border border-line bg-panel-2 py-1 pr-1 pl-2 text-xs"
     >

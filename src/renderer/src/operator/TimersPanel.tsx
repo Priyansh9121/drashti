@@ -41,6 +41,7 @@ function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook:
       data-running={running ? 'true' : undefined}
       // A tool's row (ui/cards.ts), answering the pointer as its Layout draws it (operator/tools-layout.css).
       data-tool-row=""
+      data-targets31=""
       // relative: its words for a screen reader (sr-only, absolute) stay inside the scrolling column.
       className={cx(TOOL_ROW, 'relative flex items-center gap-1 py-1 pr-1 pl-2.5')}
     >
