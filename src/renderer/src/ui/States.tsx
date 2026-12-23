@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Words31 } from './Answers31';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import type { Icon } from './icons';
@@ -143,7 +144,7 @@ export function Loading({
         data-shown={shown ? 'true' : undefined}
       >
         <Loader size={16} aria-hidden="true" className="animate-spin" />
-        {label}
+        <Words31>{label}</Words31>
       </span>
     </div>
   );

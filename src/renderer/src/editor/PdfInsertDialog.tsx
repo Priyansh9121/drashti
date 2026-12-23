@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import type { EditSlide, PdfPageSource } from '../../../shared/slide-edit';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -149,7 +150,7 @@ export function PdfInsertDialog({
       )}
       {busy && (
         <p role="status" className="mt-3 text-sm text-muted">
-          Preparing the pages… Cancel stops this job.
+          <Words31>Preparing the pages…</Words31> Cancel stops this job.
         </p>
       )}
       {problem && (

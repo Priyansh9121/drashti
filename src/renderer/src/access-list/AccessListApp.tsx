@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import {
   EDIT_WORDS,
   editsFor,
@@ -109,7 +110,7 @@ function ChosenBar({ person }: { person: AccessPerson | null }) {
             </p>
           </div>
           <span role="status" className="text-xs text-muted">
-            {busy ? 'Asking the access list…' : ''}
+            {busy && <Words31>Asking the access list…</Words31>}
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {editsFor(person).map((kind) => (
@@ -134,7 +135,7 @@ function ChosenBar({ person }: { person: AccessPerson | null }) {
             again, change how long access lasts or what they may use, or a note.
           </p>
           <span role="status" className="text-xs text-muted">
-            {busy ? 'Asking the access list…' : ''}
+            {busy && <Words31>Asking the access list…</Words31>}
           </span>
         </>
       )}

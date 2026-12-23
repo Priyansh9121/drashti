@@ -1,3 +1,4 @@
+import { installAnswers31 } from '../motion/answers-bindings31';
 import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
 import { useSyncExternalStore } from 'react';
@@ -14,6 +15,8 @@ const listeners = new Set<() => void>();
 let reduced: MediaQueryList | undefined;
 let forced: MediaQueryList | undefined;
 let stop: (() => void) | undefined;
+/** The small answers of the window's fields, tick boxes and search boxes (alpha.31), while its motion is on. */
+let stopAnswers: (() => void) | undefined;
 let active = false;
 let pointer = false;
 let hand: Element | null = null;
@@ -128,7 +131,12 @@ export function subscribe(listener: () => void): () => void {
     const changed = () => {
       active = compute();
       root.dataset['consoleMotion30'] = active ? 'on' : 'off';
-      if (!active) stopConsoleAnimations30();
+      if (active) stopAnswers ??= installAnswers31(document);
+      else {
+        stopConsoleAnimations30();
+        stopAnswers?.();
+        stopAnswers = undefined;
+      }
       // Every button draws itself again as motion comes on: once the page is idle, or the window's first press waited for
       // it (30 ms on a fast Mac; alpha.31).
       if (active && !document.hidden) requestIdleCallback(say, { timeout: 1000 });
@@ -169,6 +177,8 @@ export function subscribe(listener: () => void): () => void {
     stop = () => {
       stopPointer();
       stopConsoleAnimations30();
+      stopAnswers?.();
+      stopAnswers = undefined;
       document.removeEventListener('pointerdown', input, true);
       document.removeEventListener('pointermove', input, true);
       window.removeEventListener('keydown', input, true);

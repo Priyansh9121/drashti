@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import { formatBytes } from '../../../shared/format';
 import type { LinkQuality, LinkView, YouTubeType } from '../../../shared/links';
 import {
@@ -314,7 +315,9 @@ export function LinkStatus({ platform }: { platform: string }) {
       {text && (
         <span role="status" title={text} className="flex min-w-0 items-center gap-1.5 text-accent">
           <Download size={13} aria-hidden="true" className="shrink-0" />
-          <span className="truncate">{text}</span>
+          <span className="truncate">
+            <Words31>{text}</Words31>
+          </span>
         </span>
       )}
       {canStop && (

@@ -1,3 +1,4 @@
+import { Words31 } from '../ui/Answers31';
 import { GlideDetails30 } from '../ui/GlideDetails30';
 import { humanDate30 } from '../ui/human-date30';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -95,7 +96,11 @@ export function OnOff({ status }: { status: NetworkStatus }) {
       />
       <div className="text-sm" data-testid="network-state" aria-live="polite">
         {!status.on && <p className="text-muted">Off. Nothing on the network can reach Drashti.</p>}
-        {status.state === 'starting' && <p className="text-muted">Starting…</p>}
+        {status.state === 'starting' && (
+          <p className="text-muted">
+            <Words31>Starting…</Words31>
+          </p>
+        )}
         {listening && (
           <div className="space-y-1">
             <p className="text-fg">On. On a phone connected to this computer’s Wi-Fi, open:</p>

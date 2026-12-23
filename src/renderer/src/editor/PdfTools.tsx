@@ -1,4 +1,5 @@
 // PDF page controls use the editor's normal content commands and native gestures.
+import { Words31 } from '../ui/Answers31';
 import { Button } from '../ui/Button';
 import {
   Download,
@@ -279,7 +280,7 @@ export function PdfTools({
       )}
       {pending !== null && (
         <p className="ml-3 self-center text-xs text-muted" role="status" data-testid="pdf-pages-pending">
-          {pending === 'insert-pages' ? 'Preparing the pages…' : 'Writing the PDF copy…'}
+          <Words31>{pending === 'insert-pages' ? 'Preparing the pages…' : 'Writing the PDF copy…'}</Words31>
         </p>
       )}
       {activeTool !== null && pending === null && (

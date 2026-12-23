@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Words31 } from '../ui/Answers31';
 import { Select } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
@@ -52,7 +53,11 @@ export function SoundOutput() {
           ))}
         </Select>
       </label>
-      {!checked && <p className="text-xs text-muted">Looking for sound outputs…</p>}
+      {!checked && (
+        <p className="text-xs text-muted">
+          <Words31>Looking for sound outputs…</Words31>
+        </p>
+      )}
       {missing && (
         <Notice tone="warning">
           {`"${chosen.label}" is not connected. Sound is playing on the system default until it is back.`}

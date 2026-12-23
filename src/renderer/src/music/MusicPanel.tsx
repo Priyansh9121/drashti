@@ -1,3 +1,4 @@
+import { Words31 } from '../ui/Answers31';
 import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { useWorkProps30 } from '../operator/operator-work30';
 import { useMode } from '../operator/mode-store';
@@ -107,7 +108,9 @@ function CannotPlay({ mediaId }: { mediaId: string }) {
     connectConversions();
   }, []);
   return (
-    <span data-testid={busy ? 'track-converting' : undefined}>{busy ? 'Converting…' : 'Cannot play'}</span>
+    <span data-testid={busy ? 'track-converting' : undefined}>
+      <Words31>{busy ? 'Converting…' : 'Cannot play'}</Words31>
+    </span>
   );
 }
 
@@ -554,11 +557,11 @@ function AudioPlaylists({
                     onDelete(deleting(p.id));
                   }}
                 >
-                  {playingId === p.id ? (
-                    <Play size={13} aria-hidden="true" className="shrink-0 text-live-edge" />
-                  ) : (
-                    <ListMusic size={13} aria-hidden="true" className="shrink-0 text-muted" />
-                  )}
+                  <ConsoleIcon30
+                    icon={playingId === p.id ? Play : ListMusic}
+                    size={13}
+                    className={cx('shrink-0', playingId === p.id ? 'text-live-edge' : 'text-muted')}
+                  />
                   <Truncate text={p.name} className="min-w-0 flex-1 text-sm" />
                   <span className="shrink-0 text-xs text-muted">{plural(p.tracks.length, 'sound')}</span>
                 </button>

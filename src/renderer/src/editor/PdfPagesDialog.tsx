@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import { pdfPageSelection } from '../../../shared/pdf-page-selection';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -92,7 +93,7 @@ export function PdfPagesDialog({
       )}
       {busy && (
         <p role="status" className="mt-3 text-sm">
-          Preparing the pages…
+          <Words31>Preparing the pages…</Words31>
         </p>
       )}
       {problem && <Notice tone="warning">{problem}</Notice>}

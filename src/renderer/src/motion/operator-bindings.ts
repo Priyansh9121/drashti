@@ -4,6 +4,7 @@ import './operator-motion.css';
 import { animate } from 'motion/mini';
 import type { AnimationPlaybackControlsWithThen } from 'motion';
 import { sinceShowChanged, onShowChanged } from '../engine/show-changed';
+import { isPillNotice31 } from './notice31';
 import { ownOperatorMotion } from './operator-owner';
 import { operatorChannels, type OperatorChannel } from './operator-items';
 import {
@@ -437,7 +438,8 @@ export function installOperatorMotion(doc: Document): () => void {
     if (node.matches('[role="menu"][data-console-choice-menu]')) return null;
     if (node.id === 'wallpaper-picker' || node.matches('[role="menu"], [role="tooltip"]')) return 'M1-07';
     if (node.matches('[role="dialog"], [role="alertdialog"]')) return 'M1-08';
-    if (operatorNoticeHost(node)) return 'M1-09';
+    // A notice that opens out of its pill (motion/notice31.ts) has its movement already.
+    if (operatorNoticeHost(node)) return isPillNotice31(node) ? null : 'M1-09';
     if (node.matches('[data-testid="library-sheet"], [data-testid="sabha-flow"]')) return 'M1-06';
     if (
       node.matches('[data-testid="tool-drawer"], [data-tool-body]') ||

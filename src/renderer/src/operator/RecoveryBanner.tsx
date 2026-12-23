@@ -4,6 +4,7 @@ import { recoveryText } from '../../../shared/recovery';
 import { Button } from '../ui/Button';
 import { RotateCcw } from '../ui/icons';
 import { useArrival, useLeaving } from '../ui/motion';
+import { useNoticeArrival31 } from '../ui/notice-arrival31';
 
 /** After an unexpected stop: what Drashti put back on the screens by itself, until the operator says OK. */
 export function RecoveryBanner() {
@@ -19,6 +20,7 @@ function RecoveryCard({ notice, onDismiss }: { notice: RecoveryNotice; onDismiss
   const ref = useLeaving<HTMLDivElement>('notice');
   // Shown as Drashti opens again after a stop, while the screens are put back: it arrives settled.
   const arriving = useArrival('notice');
+  useNoticeArrival31(ref);
   return (
     <div
       ref={ref}

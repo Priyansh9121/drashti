@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { Words31 } from '../ui/Answers31';
 import {
   ACCESS_NAME_MAX,
   ACCESS_NOTE_MAX,
@@ -231,7 +232,7 @@ export function LengthDialog({ kind, gmail }: { kind: LengthEdit; gmail: string 
       )}
       {busy && (
         <p role="status" className="text-xs text-muted">
-          Asking the access list…
+          <Words31>Asking the access list…</Words31>
         </p>
       )}
       {problem && <Notice tone="danger">{problem}</Notice>}
@@ -285,7 +286,7 @@ export function ModeDialog({ gmail }: { gmail: string }) {
       />
       {busy && (
         <p role="status" className="text-xs text-muted">
-          Asking the access list…
+          <Words31>Asking the access list…</Words31>
         </p>
       )}
       {problem && <Notice tone="danger">{problem}</Notice>}
@@ -393,7 +394,7 @@ export function AddGmailDialog() {
       <ModeField value={mode} onChange={setMode} disabled={busy} hint={MODE_HINT} testId="access-add-mode" />
       {busy && (
         <p role="status" className="text-xs text-muted">
-          Asking the access list…
+          <Words31>Asking the access list…</Words31>
         </p>
       )}
       {problem && <Notice tone="danger">{problem}</Notice>}
@@ -444,7 +445,7 @@ export function NoteDialog({ gmail }: { gmail: string }) {
       </Field>
       {busy && (
         <p role="status" className="mt-2 text-xs text-muted">
-          Asking the access list…
+          <Words31>Asking the access list…</Words31>
         </p>
       )}
       {problem && (

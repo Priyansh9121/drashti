@@ -3,6 +3,7 @@ import { relinkMedia } from '../library/import-store';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { AlertTriangle, CircleCheck } from '../ui/icons';
+import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { cx } from '../ui/cx';
 import { checkReady, closeReady, useReady } from './ready-store';
 
@@ -35,7 +36,7 @@ function Line({ line, missing }: { line: ReadyLine; missing: string[] }) {
       data-ready={line.ok ? 'green' : 'amber'}
       data-unknown={line.unknown === true ? 'true' : undefined}
     >
-      <Icon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
+      <ConsoleIcon30 icon={Icon} size={18} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
         {/* Each part its own box (P0's Ek/Rekha fit sweep: a wrapped inline span's box spans both lines and meets the
             title's), so the said words wrap on their own. */}

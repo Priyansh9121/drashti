@@ -269,7 +269,7 @@ export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
         )}
         data-testid={missing ? 'sound-warning' : 'sound-status'}
       >
-        <IconShape size={14} aria-hidden="true" className="shrink-0" />
+        <ConsoleIcon30 icon={IconShape} size={14} className="shrink-0" />
       </button>
     </Tooltip>
   );

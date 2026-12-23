@@ -1,8 +1,11 @@
 import { useState } from 'react';
+import type { StreamCompletion } from '../../../shared/stream';
 import { completionWords30 } from '../../../shared/stream-completion30';
 import { useNotice } from '../operator/actions';
 import { Button, IconButton } from '../ui/Button';
 import { Check, X } from '../ui/icons';
+import { useArrival, useLeaving } from '../ui/motion';
+import { useNoticeArrival31 } from '../ui/notice-arrival31';
 import { STREAM_FAILED } from './stream-failed-words';
 import { streamAction, useStream } from './stream-store';
 /** A single calm completion card in the existing notice place, in both modes. */
@@ -10,8 +13,15 @@ export function StreamCompletionNotice30() {
   const done = useStream((state) => state.status?.lastCompletion);
   const [dismissed, setDismissed] = useState<string | null>(null);
   if (!done || dismissed === done.id) return null;
+  return <Completion key={done.id} done={done} onDismiss={() => setDismissed(done.id)} />;
+}
+
+function Completion({ done, onDismiss }: { done: StreamCompletion; onDismiss: () => void }) {
+  const ref = useLeaving<HTMLDivElement>('notice');
+  useNoticeArrival31(ref, useArrival('notice'));
   return (
     <div
+      ref={ref}
       role="status"
       data-testid="stream-completion30"
       data-notice-card=""
@@ -43,7 +53,7 @@ export function StreamCompletionNotice30() {
             : 'Open Stream settings'}
         </Button>
       </div>
-      <IconButton icon={X} size="sm" label="Dismiss completion" onClick={() => setDismissed(done.id)} />
+      <IconButton icon={X} size="sm" label="Dismiss completion" onClick={onDismiss} />
     </div>
   );
 }

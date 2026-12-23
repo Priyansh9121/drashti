@@ -5,6 +5,7 @@ import { cx } from './cx';
 import { newMotionNow, whenArrived } from './fold';
 import type { Icon } from './icons';
 import { duration, glideFrom } from './motion';
+import { usePlace31 } from './notice-arrival31';
 import { ConsoleChoicePill, consoleChoicePaintOwned30 } from './ConsoleChoicePill';
 
 export interface TabItem<T extends string> {
@@ -162,6 +163,7 @@ export function TabPanel({
   const panel = useRef<HTMLDivElement>(null);
   const arriving = useTabArrival(id, panel);
   useConsoleTabPage30(panel, group, id);
+  usePlace31(panel);
   return (
     <div
       ref={panel}

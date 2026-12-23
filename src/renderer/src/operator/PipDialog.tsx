@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PipMotion, PipPlace, PipSource } from '../../../shared/engine/state';
 import { PIP_CORNERS, PIP_MOTIONS, PIP_SIZES } from '../../../shared/engine/state';
@@ -366,7 +367,9 @@ function PipDialogBody() {
             )}
             {kind === 'input' &&
               (inputs === null ? (
-                <p className="text-xs text-muted">Looking for video inputs…</p>
+                <p className="text-xs text-muted">
+                  <Words31>Looking for video inputs…</Words31>
+                </p>
               ) : inputs.length === 0 ? (
                 <p className="text-xs text-muted" data-testid="pip-no-inputs">
                   No video inputs yet: name one under Video inputs in Media first.
@@ -390,7 +393,9 @@ function PipDialogBody() {
               ))}
             {kind === 'media' &&
               (!mediaLoaded ? (
-                <p className="text-xs text-muted">Looking for pictures and videos…</p>
+                <p className="text-xs text-muted">
+                  <Words31>Looking for pictures and videos…</Words31>
+                </p>
               ) : media.length === 0 ? (
                 <p className="text-xs text-muted" data-testid="pip-no-media">
                   No pictures or videos in Media yet: import some first.

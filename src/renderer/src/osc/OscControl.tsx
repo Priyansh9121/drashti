@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import type { OscStatus } from '../../../shared/osc';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -128,13 +129,15 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
       {error && <Notice tone="danger">{error}</Notice>}
       {status.message && <Notice tone="warning">{status.message}</Notice>}
       <p role="status" className="text-sm" data-testid="osc-state">
-        {status.state === 'listening'
-          ? 'Listening for listed senders'
-          : status.state === 'failed'
-            ? 'Could not listen'
-            : status.state === 'starting'
-              ? 'Starting…'
-              : 'OSC is off'}
+        <Words31>
+          {status.state === 'listening'
+            ? 'Listening for listed senders'
+            : status.state === 'failed'
+              ? 'Could not listen'
+              : status.state === 'starting'
+                ? 'Starting…'
+                : 'OSC is off'}
+        </Words31>
       </p>
       <Toggle
         label="Enable OSC control"

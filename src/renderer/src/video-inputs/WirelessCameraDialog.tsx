@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import type { LiveFit } from '../../../shared/engine/state';
 import type { VideoInput } from '../../../shared/video-inputs';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
@@ -242,13 +243,15 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
         <div {...insetCard('space-y-2')}>
           <p className="text-sm font-bold">
             Secure camera connections:{' '}
-            {status?.state === 'connected'
-              ? 'On'
-              : status?.state === 'starting'
-                ? 'Starting…'
-                : status?.state === 'failed'
-                  ? 'Could not start'
-                  : 'Off'}
+            <Words31>
+              {status?.state === 'connected'
+                ? 'On'
+                : status?.state === 'starting'
+                  ? 'Starting…'
+                  : status?.state === 'failed'
+                    ? 'Could not start'
+                    : 'Off'}
+            </Words31>
           </p>
           <div className="flex flex-wrap gap-2">
             {status?.configured && (

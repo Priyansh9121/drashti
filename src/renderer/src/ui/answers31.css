@@ -1,0 +1,119 @@
+/*
+ * alpha.31's small answers (motion/answers31.ts, ui/Answers31.tsx): what their paint looks like. None of it takes the
+ * pointer, is read out, or outlives its movement. Only a window's own pages draw any of it.
+ */
+
+/* Paint over the page: a refused field's edge, a search box's words, a tick box half-way. */
+[data-answer-layer31] {
+  position: fixed;
+  z-index: 95;
+  pointer-events: none;
+}
+[data-answer-layer31='edge'] {
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-danger),
+    0 0 0 3px color-mix(in oklab, var(--color-danger) 32%, transparent);
+}
+[data-answer-layer31='words'] {
+  overflow: hidden;
+  white-space: pre;
+}
+[data-dissolving31]::placeholder {
+  color: transparent;
+}
+[data-answer-layer31='words'] > span {
+  display: inline-flex;
+}
+[data-answer-layer31='words'] i {
+  font-style: inherit;
+}
+
+/* Words drawn from an attribute: nothing reads them, finds them or copies them. */
+[data-answer-old31]::before,
+[data-answer-layer31='words'] i::before,
+[data-work-light31] > i::before {
+  content: attr(data-words) / '';
+}
+[data-answer-old31] {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  white-space: pre;
+  pointer-events: none;
+}
+[data-answer-face31] {
+  position: absolute;
+  z-index: -1;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* Words that may change, or say that work is running, in a box of their own (Words31). */
+[data-words31] {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+/*
+ * A band of light crosses words that say work is running. It is the same words in the band's colour, seen through a
+ * window that crosses them: the window goes one way and the words in it the other, so they stand still, and the graphics
+ * chip does it all without drawing them again. Both colours are measured against their ground (workColours31).
+ */
+[data-working31] {
+  position: relative;
+}
+[data-working31] > span:first-child {
+  color: var(--work-base31, inherit);
+}
+[data-work-light31] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(100deg, transparent 28%, #000 46% 54%, transparent 72%);
+  animation: work-light31 var(--a30-sheen) linear infinite;
+}
+[data-work-light31] > i {
+  position: absolute;
+  inset: 0;
+  color: var(--work-band31, inherit);
+  font-style: inherit;
+  animation: work-words31 var(--a30-sheen) linear infinite;
+}
+@keyframes work-light31 {
+  from {
+    transform: translateX(-85%);
+  }
+  to {
+    transform: translateX(85%);
+  }
+}
+@keyframes work-words31 {
+  from {
+    transform: translateX(85%);
+  }
+  to {
+    transform: translateX(-85%);
+  }
+}
+html:not([data-console-motion30='on']) [data-work-light31] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-work-light31] {
+    display: none;
+  }
+}
+
+/* The tick of work just done, beside its word and in the room the button has kept for the words it had. */
+[data-answer-done31] {
+  position: relative;
+}
+[data-answer-done31] > svg {
+  position: absolute;
+  top: calc(50% - 0.5em);
+  right: calc(100% + 0.25em);
+  width: 1em;
+  height: 1em;
+}

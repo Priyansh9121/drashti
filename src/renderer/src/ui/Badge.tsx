@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Words31 } from './Answers31';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import type { Icon } from './icons';
@@ -43,7 +44,8 @@ export function Badge({
       {...data}
     >
       {IconShape && <IconShape size={11} aria-hidden="true" strokeWidth={2.5} />}
-      {children}
+      {/* LIVE and what else is on the screens never moves. */}
+      {typeof children === 'string' && tone !== 'live' ? <Words31>{children}</Words31> : children}
     </span>
   );
 }

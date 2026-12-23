@@ -1,5 +1,6 @@
 import { trackConsoleAnimation30 } from './console-transition30';
-import { CONSOLE_MOTION30, CONSOLE_OUT30, CONSOLE_GLIDE30 } from './console-motion30';
+import { ANSWERS31, MORPH31 } from './answers31';
+import { CONSOLE_MOTION30, CONSOLE_OUT30, CONSOLE_GLIDE30, CONSOLE_LINEAR30 } from './console-motion30';
 export interface ChoiceRect30 {
   left: number;
   top: number;
@@ -51,20 +52,156 @@ export function knobFrames31(from: ChoiceRect30, to: ChoiceRect30): Keyframe[] {
     { ...end, offset: 1 },
   ];
 }
-export const menuFrames30 = (open: boolean): Keyframe[] =>
-  open
-    ? [
-        { transform: 'scale(.94)', opacity: 0 },
-        { transform: 'scale(1)', opacity: 1 },
-      ]
-    : [
-        { transform: 'scale(1)', opacity: 1 },
-        { transform: 'scale(.94)', opacity: 0 },
-      ];
-export const menuOrigin30 = (
-  trigger: { left: number; top: number; width: number; height: number },
-  menu: { left: number; top: number },
-) => `${trigger.left + trigger.width / 2 - menu.left}px ${trigger.top + trigger.height / 2 - menu.top}px`;
+type Box31 = Required<ChoiceRect30>;
+/** The pointer's own place, where a menu asked for with the right button begins. */
+const POINTED = 16;
+/**
+ * What a menu grows out of: the button that opened it, where the menu stands beside it; or the place it was asked for
+ * (a right-click's menu begins at the pointer, on a row it has nothing else to do with).
+ */
+export function menuSource31(menu: Box31, at: { x: number; y: number }, opener: Box31 | null): Box31 {
+  if (opener && opener.width > 0) {
+    const inside =
+      at.x > opener.left &&
+      at.x < opener.left + opener.width &&
+      at.y > opener.top &&
+      at.y < opener.top + opener.height;
+    const away = Math.max(
+      opener.left - (menu.left + menu.width),
+      menu.left - (opener.left + opener.width),
+      opener.top - (menu.top + menu.height),
+      menu.top - (opener.top + opener.height),
+    );
+    if (!inside && away <= POINTED) return opener;
+  }
+  return { left: at.x - POINTED / 2, top: at.y - POINTED / 2, width: POINTED, height: POINTED };
+}
+/** Everything a menu's face covers on its way: its button's place and its own. */
+export function around31(a: Box31, b: Box31): Box31 {
+  const left = Math.min(a.left, b.left);
+  const top = Math.min(a.top, b.top);
+  return {
+    left,
+    top,
+    width: Math.max(a.left + a.width, b.left + b.width) - left,
+    height: Math.max(a.top + a.height, b.top + b.height) - top,
+  };
+}
+/** A place in a box as a cut of it, `by` inside its edge. */
+export const cutTo31 = (box: Box31, to: Box31, round: number, by = 0): string =>
+  `inset(${[
+    to.top - box.top + by,
+    box.left + box.width - to.left - to.width + by,
+    box.top + box.height - to.top - to.height + by,
+    to.left - box.left + by,
+  ]
+    .map((side) => `${String(side)}px`)
+    .join(' ')} round ${String(Math.max(0, Math.min(round, to.height / 2, to.width / 2) - by))}px)`;
+/** When each row of a menu follows its face, in ms: the first eight one after another, the rest with the eighth. */
+export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows - 1) + 2) * ANSWERS31.row;
+
+/**
+ * A menu's face grows out of its button. It is paint of its own under the menu's rows: a line and what is in it, cut to
+ * the button's place and opened to the menu's. The menu itself, its rows and where they are pressed are in their final
+ * place from the first frame; the rows only come into sight as the face passes them.
+ */
+export function growMenu31(
+  node: HTMLElement,
+  face: HTMLElement,
+  rows: HTMLElement,
+  from: Box31,
+): { animations: Animation[]; restore: () => void } {
+  const box = node.getBoundingClientRect();
+  const style = getComputedStyle(node);
+  const round = parseFloat(style.borderTopLeftRadius);
+  const line = parseFloat(style.borderTopWidth);
+  // A menu taller than the window cuts what is drawn outside it: it opens inside itself.
+  const whole = style.overflowY === 'visible' ? around31(from, box) : box;
+  const doc = node.ownerDocument;
+  const [shadow, fill] = [doc.createElement('span'), doc.createElement('span')];
+  Object.assign(face.style, {
+    display: 'block',
+    position: 'absolute',
+    left: `${String(whole.left - box.left - line)}px`,
+    top: `${String(whole.top - box.top - line)}px`,
+    width: `${String(whole.width)}px`,
+    height: `${String(whole.height)}px`,
+    pointerEvents: 'none',
+    zIndex: '-1',
+    backgroundColor: style.borderTopColor,
+  });
+  Object.assign(fill.style, { position: 'absolute', inset: '0', backgroundColor: style.backgroundColor });
+  Object.assign(shadow.style, {
+    position: 'absolute',
+    inset: `-${String(line)}px`,
+    pointerEvents: 'none',
+    zIndex: '-2',
+    borderRadius: style.borderRadius,
+    boxShadow: style.boxShadow,
+  });
+  face.replaceChildren(fill);
+  node.prepend(shadow);
+  const kept = {
+    backgroundColor: node.style.backgroundColor,
+    borderColor: node.style.borderColor,
+    boxShadow: node.style.boxShadow,
+    isolation: node.style.isolation,
+  };
+  Object.assign(node.style, {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    boxShadow: 'none',
+    isolation: 'isolate',
+  });
+  // Held at its end until the menu's own ground is back, or one frame between the two would show the face uncut.
+  const grow = { duration: ANSWERS31.grow, easing: MORPH31, fill: 'both' as const };
+  const opens = (by: number) => [
+    { clipPath: cutTo31(whole, from, round, by) },
+    { clipPath: cutTo31(whole, box, round, by) },
+  ];
+  const animations = [
+    face.animate(opens(0), grow),
+    fill.animate(opens(line), grow),
+    face.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1 }], {
+      ...grow,
+      easing: CONSOLE_LINEAR30,
+    }),
+    // Its shadow is the whole menu's: it comes as the face gets there.
+    shadow.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], {
+      ...grow,
+      easing: CONSOLE_LINEAR30,
+    }),
+  ];
+  const FACE = animations.length;
+  let row = 0;
+  for (const part of rows.children) {
+    const follow = {
+      duration: ANSWERS31.grow / 3,
+      delay: rowDelay31(row),
+      easing: CONSOLE_OUT30,
+      fill: 'backwards' as const,
+    };
+    animations.push(part.animate([{ opacity: 0 }, { opacity: 1 }], follow));
+    if (part.localName !== 'button') continue;
+    if (row++ < ANSWERS31.rows)
+      for (const word of part.querySelectorAll('.motionui-visual'))
+        animations.push(word.animate([{ translate: '0 -8px' }, { translate: '0 0' }], follow));
+  }
+  let over = false;
+  return {
+    animations,
+    restore: () => {
+      if (over) return;
+      over = true;
+      for (const animation of animations.slice(0, FACE)) animation.cancel();
+      Object.assign(node.style, kept);
+      face.style.display = 'none';
+      face.replaceChildren();
+      shadow.remove();
+    },
+  };
+}
+
 export const searchFrames30 = (open: boolean, share = 0.176): Keyframe[] =>
   open
     ? [
@@ -75,9 +212,43 @@ export const searchFrames30 = (open: boolean, share = 0.176): Keyframe[] =>
         { transform: 'scaleX(1)', opacity: 1 },
         { transform: `scaleX(${share})`, opacity: 0 },
       ];
+/**
+ * Back to the part of a menu nearest what it came out of, as wide as that is and as high as one row; from as far as it
+ * had `grown`, for one closed as it opens.
+ */
+export function foldFrames31(menu: Box31, from: Box31, round: number, grown = 1): Keyframe[] {
+  const width = Math.min(Math.max(from.width, FOLDED), menu.width);
+  const height = Math.min(FOLDED, menu.height);
+  const near = (at: number, size: number, start: number, room: number) =>
+    Math.max(start, Math.min(at + size / 2, start + room));
+  const to = {
+    left: Math.min(
+      Math.max(menu.left, near(from.left, from.width, menu.left, menu.width) - width / 2),
+      menu.left + menu.width - width,
+    ),
+    top: Math.min(
+      Math.max(menu.top, near(from.top, from.height, menu.top, menu.height) - height / 2),
+      menu.top + menu.height - height,
+    ),
+    width,
+    height,
+  };
+  const between = (a: number, b: number) => a + (b - a) * grown;
+  const seen = {
+    left: between(from.left, menu.left),
+    top: between(from.top, menu.top),
+    width: between(from.width, menu.width),
+    height: between(from.height, menu.height),
+  };
+  return [{ clipPath: cutTo31(menu, seen, round) }, { clipPath: cutTo31(menu, to, round) }];
+}
+const FOLDED = 28;
 const exiting = new WeakMap<Document, Animation>();
-/** An inert background-only exit, never another menu or a second set of focusable controls. */
-export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
+/**
+ * An inert background-only exit, never another menu or a second set of focusable controls: the menu's own box, folded
+ * back towards what it came out of.
+ */
+export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
   const doc = node.ownerDocument,
     win = doc.defaultView;
   if (
@@ -87,9 +258,8 @@ export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
   )
     return;
   exiting.get(doc)?.cancel();
-  const surface = node.querySelector<HTMLElement>('[data-console-choice-surface30]');
   const box = node.getBoundingClientRect(),
-    style = win.getComputedStyle(surface && surface.style.display !== 'none' ? surface : node),
+    style = win.getComputedStyle(node),
     paint = doc.createElement('span');
   paint.setAttribute('aria-hidden', 'true');
   paint.inert = true;
@@ -104,21 +274,19 @@ export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
     border: style.border,
     borderRadius: style.borderRadius,
     boxShadow: style.boxShadow,
-    transformOrigin: origin,
     pointerEvents: 'none',
     zIndex: '50',
   });
   doc.body.append(paint);
-  const frames = menuFrames30(false);
-  frames[0] = { transform: style.transform, opacity: style.opacity };
+  const plan = { duration: ANSWERS31.fold, easing: MORPH31, fill: 'forwards' as const };
   const animation = paint.animate(
-    frames.map((frame) => ({ transform: frame['transform'] })),
-    { duration: CONSOLE_MOTION30.menuExit, easing: CONSOLE_OUT30 },
+    foldFrames31(box, from, parseFloat(style.borderTopLeftRadius), grown),
+    plan,
   );
-  const fade = paint.animate(
-    frames.map((frame) => ({ opacity: frame['opacity'] })),
-    { duration: CONSOLE_MOTION30.move / 2, easing: CONSOLE_OUT30, fill: 'forwards' },
-  );
+  const fade = paint.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], {
+    ...plan,
+    easing: CONSOLE_LINEAR30,
+  });
   trackConsoleAnimation30(animation);
   trackConsoleAnimation30(fade);
   exiting.set(doc, animation);

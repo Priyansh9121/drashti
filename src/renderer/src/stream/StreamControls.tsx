@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import type { StreamStatus } from '../../../shared/stream';
 import { placeName, STREAM_PRESETS } from '../../../shared/stream';
 import { Button } from '../ui/Button';
+import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { cx } from '../ui/cx';
 import { ConfirmDialog } from '../ui/Dialog';
 import { HardDrive, Radio, Square, Wifi, WifiOff } from '../ui/icons';
@@ -183,17 +185,19 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
           </Button>
         )}
         <span className="text-sm text-muted" data-testid="stream-live-state" aria-live="polite">
-          {live.state === 'live'
-            ? 'On air'
-            : live.state === 'starting'
-              ? 'Starting…'
-              : live.state === 'reconnecting'
-                ? 'Reconnecting…'
-                : live.state === 'ending'
-                  ? // End lets each place take what was encoded before it and send it (endtail27; the owner's ruling
-                    // of 10 Dec 2026): up to 30 s, or until Stop waiting.
-                    'Finishing the recording…'
-                  : 'Not on air'}
+          <Words31>
+            {live.state === 'live'
+              ? 'On air'
+              : live.state === 'starting'
+                ? 'Starting…'
+                : live.state === 'reconnecting'
+                  ? 'Reconnecting…'
+                  : live.state === 'ending'
+                    ? // End lets each place take what was encoded before it and send it (endtail27; the owner's ruling
+                      // of 10 Dec 2026): up to 30 s, or until Stop waiting.
+                      'Finishing the recording…'
+                    : 'Not on air'}
+          </Words31>
         </span>
         {live.state === 'ending' && (
           <Button
@@ -237,11 +241,11 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
               data-testid="stream-place"
               data-state={d.state}
             >
-              {d.state === 'live' ? (
-                <Wifi size={14} aria-hidden="true" className="text-success-fg" />
-              ) : (
-                <WifiOff size={14} aria-hidden="true" className="text-warning-fg" />
-              )}
+              <ConsoleIcon30
+                icon={d.state === 'live' ? Wifi : WifiOff}
+                size={14}
+                className={d.state === 'live' ? 'text-success-fg' : 'text-warning-fg'}
+              />
               <span className="font-medium">{capitalize(d.name)}</span>
               <span className="text-muted">
                 {d.state === 'live'
@@ -264,11 +268,7 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
           <div className="rounded-md border border-line bg-panel-2 px-2.5 py-1.5">
             <div className="text-2xs font-bold tracking-wide text-muted uppercase">Connection</div>
             <div className={cx('flex items-center gap-1 text-sm', healthTone)} data-testid="stream-health">
-              {live.health === 'good' ? (
-                <Wifi size={14} aria-hidden="true" />
-              ) : (
-                <WifiOff size={14} aria-hidden="true" />
-              )}
+              <ConsoleIcon30 icon={live.health === 'good' ? Wifi : WifiOff} size={14} />
               {healthWords[live.health]}
             </div>
           </div>

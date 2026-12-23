@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { Words31 } from '../ui/Answers31';
 import type { UpdateView } from '../../../shared/updates';
 import { formatBytes } from '../../../shared/format';
 import { insetCard } from '../ui/cards';
@@ -115,7 +116,7 @@ export function UpdatesDialog() {
       <div className="space-y-4 text-sm" data-testid="updates-body" data-phase={view.phase}>
         <p>
           This is Drashti <strong data-testid="updates-current">{view.current}</strong>.{' '}
-          {view.phase === 'checking' && 'Looking for a newer one…'}
+          {view.phase === 'checking' && <Words31>Looking for a newer one…</Words31>}
           {view.phase === 'up-to-date' && 'It is the newest.'}
         </p>
         {offer && view.phase !== 'up-to-date' && (

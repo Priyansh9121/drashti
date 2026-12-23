@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { renderEditedSlide } from '../../../shared/slide-design';
 import { PlacedInParent } from '../render/Placed';
@@ -212,7 +213,7 @@ export function SourceLinkDialog({
       )}
       {busy && (
         <p role="status" className="mt-3 text-sm">
-          Preparing the reading copy… Cancel stops this job.
+          <Words31>Preparing the reading copy…</Words31> Cancel stops this job.
         </p>
       )}
       {problem && (
