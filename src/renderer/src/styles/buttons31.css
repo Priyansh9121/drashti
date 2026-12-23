@@ -125,6 +125,10 @@
         color: inherit;
       }
     }
+    /* Help in the bar stands on the same foot as Black-out beside it, 8 px off. */
+    & :is([data-testid='layer-bar'], [data-testid='simple-buttons']) [data-testid='help-toggle'] {
+      --k3-down: 4px;
+    }
     /* Whose words stood on the column's edge, before it had an edge of its own to stand there. */
     & [data-variant='ghost']:is(.-ml-2, .-mr-2) {
       margin-inline: 0;
