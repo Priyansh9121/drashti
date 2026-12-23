@@ -69,7 +69,13 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
       off();
     };
   }, []);
-  const [pageAction, setPageAction] = useState<PdfPageAction | null>(null);
+  const [pageAction, setAction] = useState<PdfPageAction | null>(null);
+  // Known as an event comes, for the Save keys: under an open window they would put away what is chosen in it.
+  const pageWindow = useRef(false);
+  const setPageAction = (action: PdfPageAction | null) => {
+    pageWindow.current = action !== null;
+    setAction(action);
+  };
   const [replacing, setReplacing] = useState(false);
   const [pdfPending, setPdfPending] = useState<'insert-pages' | 'save-copy' | null>(null);
   const [pdfCopySuccess, setPdfCopySuccess] = useState(0);
@@ -86,7 +92,7 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
       alive.current = false;
     };
   }, []);
-  const atWork = useCallback(() => pdfJob.current, []);
+  const atWork = useCallback(() => pdfJob.current || pageWindow.current, []);
   const insertingPages = useCallback(() => insertBase.current !== null, []);
   const page = isPdfPage(doc, slideId);
   const shownGroup = visibleEditorGroup(group, page);

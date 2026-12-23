@@ -58,7 +58,7 @@ async function open(count: number) {
     }, path);
   await chooses(file);
   await press(win.getByTestId('library-button'));
-  await press(win.getByTestId('import-button').first());
+  await press(win.getByRole('button', { name: 'Import…', exact: true }));
   await press(win.getByRole('menuitem', { name: 'Files…' }));
   const row = win.getByTestId('presentation-row').filter({ hasText: 'Placeholder programme' });
   await expect(row).toBeVisible({ timeout: 60_000 });
@@ -337,5 +337,25 @@ test('a PDF’s row and its windows fit from 1024 to 1920 wide, and the pages ar
   await expect(tile(1)).toBeFocused();
   await ed.keyboard.press('Escape');
   await expect(all).toHaveCount(0);
+  await app.close();
+});
+
+test('the Save keys leave an open window of the pages, and what is chosen in it, alone', async () => {
+  const { app, ed, press, button } = await open(3);
+  await press(button('Turn page'));
+  for (const [opens, window] of [
+    ['Cut edges…', 'pdf-crop-dialog'],
+    ['All pages…', 'pdf-all'],
+  ] as const) {
+    await press(button(opens));
+    const shown = ed.getByTestId(window);
+    await expect(shown).toBeVisible();
+    await ed.keyboard.press('ControlOrMeta+s');
+    await settled(ed);
+    await expect(shown).toBeVisible();
+    await ed.keyboard.press('Escape');
+    await expect(shown).toHaveCount(0);
+  }
+  await expect(ed.getByTestId('editor-saved')).toHaveText('Not saved yet');
   await app.close();
 });
