@@ -101,7 +101,15 @@ function recording(n: number): Buffer {
   return Buffer.concat([head, Buffer.alloc(bytes)]);
 }
 
+/** A time something stood still: from when (the computer's clock), and for how long. */
+interface Still {
+  from: number;
+  ms: number;
+}
+const STILL_MS = 200;
+
 type Told = typeof globalThis & {
+  a31Still?: Still[];
   a31Report?: ImportReport | { failed: string } | null;
   a31Shown?: { slide: number; at: number }[];
   a31Edits?: { asked: number; failed: string[]; done: number; longest: number };
@@ -118,6 +126,7 @@ test('Next, pressed every second while a slow stick is brought in and the playli
   const build = process.env['DRASHTI_E2E_APP_DIR'];
   process.env['DRASHTI_E2E_APP_DIR'] = onSlowStick(resolve(build ?? '.'));
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
+  let beat: NodeJS.Timeout | undefined;
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -153,21 +162,53 @@ test('Next, pressed every second while a slow stick is brought in and the playli
       'Next goes along the long kirtan before anything is measured',
     ).toBeVisible();
 
-    // The hall says when each slide is first in one of its frames.
-    await hall.evaluate(() => {
+    // The hall says when each slide is first in one of its frames, and when it drew none.
+    await hall.evaluate((limit) => {
       const shown: { slide: number; at: number }[] = [];
+      const still: Still[] = [];
       (globalThis as Told).a31Shown = shown;
+      (globalThis as Told).a31Still = still;
+      let last = Date.now();
       const look = () => {
+        const now = Date.now();
+        if (now - last > limit) still.push({ from: last, ms: now - last });
+        last = now;
         const slides = [...document.body.textContent.matchAll(/Placeholder line (\d+)/gu)];
         const slide = Math.max(0, ...slides.map((m) => Number(m[1])));
         if (slide > (shown.at(-1)?.slide ?? 2)) shown.push({ slide, at: Date.now() });
         requestAnimationFrame(look);
       };
       look();
-    });
-    await win.evaluate(() => {
-      (globalThis as Told).a31Edits = { asked: 0, failed: [], done: 0, longest: 0 };
-    });
+    }, STILL_MS);
+    await win.evaluate((limit) => {
+      const told = globalThis as Told;
+      told.a31Edits = { asked: 0, failed: [], done: 0, longest: 0 };
+      const still: Still[] = [];
+      told.a31Still = still;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries())
+          if (e.duration > limit)
+            still.push({ from: performance.timeOrigin + e.startTime, ms: Math.round(e.duration) });
+      }).observe({ type: 'longtask' });
+    }, STILL_MS);
+    // Main and this test, each by a beat of its own: a Mac out of breath holds both up, an import only Main.
+    await app.evaluate((_e, limit) => {
+      const still: Still[] = [];
+      (globalThis as Told).a31Still = still;
+      let last = Date.now();
+      setInterval(() => {
+        const now = Date.now();
+        if (now - last > limit) still.push({ from: last, ms: now - last });
+        last = now;
+      }, 20);
+    }, STILL_MS);
+    const own: Still[] = [];
+    let last = Date.now();
+    beat = setInterval(() => {
+      const now = Date.now();
+      if (now - last > STILL_MS) own.push({ from: last, ms: now - last });
+      last = now;
+    }, 20);
 
     await win.evaluate((path) => {
       const told = globalThis as Told;
@@ -182,7 +223,7 @@ test('Next, pressed every second while a slow stick is brought in and the playli
     }, stick);
     let presses = 0;
     const began = Date.now();
-    /** When the n-th press (from 0) was due: whatever holds the test up holds a volunteer's finger up as well. */
+    /** When the n-th press (from 0) was due. A stop of the test's own counts as well: it is told beside the times. */
     const due = (n: number) => began + n * 1000;
     while (presses < SLIDES - 3 && (await win.evaluate(() => (globalThis as Told).a31Report === null))) {
       // An edit of the operator's own, as a header is renamed; not waited for, as nobody waits before Next.
@@ -226,14 +267,33 @@ test('Next, pressed every second while a slow stick is brought in and the playli
       (_, n) => (shown.find((s) => s.slide >= n + 3)?.at ?? Infinity) - due(n),
     );
     const sorted = [...took].sort((a, b) => a - b);
+    const main = await app.evaluate(() => (globalThis as Told).a31Still ?? []);
+    const stood = {
+      'the test itself': own,
+      Main: main,
+      'the window': await win.evaluate(() => (globalThis as Told).a31Still ?? []),
+      'the hall': await hall.evaluate(() => (globalThis as Told).a31Still ?? []),
+    };
+    const inTime = (all: Still[]) =>
+      all.map((s) => `${((s.from - began) / 1000).toFixed(1)} s: ${String(s.ms)}`).join(', ') || 'never';
     console.log(
       `press due to hall, ms, ${String(took.length)} presses, one a second: ${took.join(' ')}\n` +
-        `the middle one ${String(sorted[Math.floor(sorted.length / 2)])}, the longest ${String(sorted.at(-1))}; the longest edit ${String(Math.round(edits?.longest ?? 0))}`,
+        `the middle one ${String(sorted[Math.floor(sorted.length / 2)])}, the longest ${String(sorted.at(-1))}; the longest edit ${String(Math.round(edits?.longest ?? 0))}\n` +
+        Object.entries(stood)
+          .map(
+            ([who, all]) =>
+              `${who} stood still over ${String(STILL_MS)} ms, from the first press: ${inTime(all)}`,
+          )
+          .join('\n'),
     );
     expect(took.length, 'the import was over before Next could be tried').toBeGreaterThan(15);
     softly(edits?.failed, 'edits refused').toEqual([]);
+    softly(Math.max(0, ...main.map((s) => s.ms)), 'Main stood still, and Next with it, ms').toBeLessThan(
+      LIMIT_MS,
+    );
     expect(sorted.at(-1), 'the longest from Next to the hall, ms').toBeLessThan(LIMIT_MS);
   } finally {
+    clearInterval(beat);
     await app.close();
     if (build === undefined) delete process.env['DRASHTI_E2E_APP_DIR'];
     else process.env['DRASHTI_E2E_APP_DIR'] = build;
