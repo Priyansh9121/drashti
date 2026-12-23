@@ -98,6 +98,9 @@ export function ScreensSaidNotice({ onChange }: { onChange: ((displayId: number)
   );
 }
 
+/** 24 px, the line's own height; lower where the key stands on a foot, both whole in the line (styles/buttons31.css). */
+const KEY_HEIGHT = 'h-(--said-key31,1.5rem)!';
+
 /** Each kind's icon: Stage's as the bar's Stage off has it. */
 const ICONS = { 'no-stage': MonitorOff, set: Monitor, mirroring: Info } as const;
 
@@ -176,7 +179,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           <Button
             size="sm"
             icon={Settings}
-            className="h-6!"
+            className={KEY_HEIGHT}
             aria-description={tips.described ?? undefined}
             data-testid="screens-said-change"
             onClick={() => {
@@ -192,7 +195,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           <Button
             size="sm"
             icon={Tv}
-            className="h-6!"
+            className={KEY_HEIGHT}
             aria-label={SET_UP_STAGE}
             aria-description={tips.described ?? undefined}
             data-testid="screens-said-set-up-stage"
