@@ -190,6 +190,16 @@ describe('Delete… in the middle’s menu (Session 50)', () => {
     await confirmRemoval();
     expect(open()).toMatchObject({ selectedId: 'A', nothingChosen: false });
   });
+
+  it('the row given is the one deleted, not the first, which the middle went to (alpha.31: Delete pressed twice)', async () => {
+    inPlaylists = {};
+    useLibrary.setState({ marked: ['B'], anchorId: 'B' });
+    await requestRemoval('B');
+    expect(open()).toMatchObject({ selectedId: 'A', marked: ['A'] });
+    // The keyboard is on Charlie, the next row (row-place.ts).
+    await requestRemoval('C');
+    expect(stored.filter((p) => p.removed).map((p) => p.id)).toEqual(['B', 'C']);
+  });
 });
 
 describe('Delete from the library… while a playlist item is open (Session 51)', () => {

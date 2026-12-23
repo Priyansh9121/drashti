@@ -32,6 +32,7 @@ import {
 import { conversionLabel, convertingWords, jobBusy } from './converting';
 import { EmptyState, Loading } from '../ui/States';
 import { importWithDialog } from './import-store';
+import { deleteKeyTakes, useRowPlace } from './row-place';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, showScrolledRows, visibleRows } from '../ui/virtual';
 import {
@@ -230,6 +231,7 @@ const MediaRow = memo(function MediaRow({
           type="button"
           draggable
           data-testid="media-item"
+          data-row-main=""
           data-marked={marked ? 'true' : undefined}
           aria-pressed={marked}
           onClick={(e) => {
@@ -358,6 +360,8 @@ function MediaFiles({ platform }: { platform: string }) {
   // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
   const rowIds = useMemo(() => media.map((m) => m.id), [media]);
   useListMotion(listRef, rowIds, mediaView(dropOnly, dropped), 'data-structure-row', layout);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useRowPlace(rootRef, listRef, rowIds);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   const markedSet = new Set(marked);
   // Many chosen at once (Session 44): a box dragged from an empty place (rows by their places), Cmd-A.
@@ -408,7 +412,7 @@ function MediaFiles({ platform }: { platform: string }) {
   }, []);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={rootRef} className="relative flex min-h-0 flex-1 flex-col">
       {dropped > 0 && (
         <div className="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5 text-xs">
           <Button
@@ -482,7 +486,7 @@ function MediaFiles({ platform }: { platform: string }) {
             // Delete (Backspace on a Mac), as in the presentation list: asks first, then Undo (Session 26a).
             if (e.repeat || actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) !== 'removeSelected') return;
             e.preventDefault();
-            void requestMediaRemoval();
+            void requestMediaRemoval(deleteKeyTakes(e.target, marked, anchorId));
           }}
           onScroll={(e) => {
             showScrolledRows(e.currentTarget, layout, MARGIN, { start, end }, setView);
