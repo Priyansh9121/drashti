@@ -813,9 +813,14 @@ export interface DrashtiBridge {
     onMessageChanged(listener: (before: MessageTemplate) => void): () => void;
     /**
      * Open a tool's window, or bring it forward: Picture in Picture's (edit null), or a small window to write a new
-     * message or timer in (edit null) or to change the one with this id.
+     * message or timer in (edit null) or to change the one with this id. `byKeyboard`: asked for with the keyboard, which
+     * then goes to the chosen kind in Picture in Picture's.
      */
-    open(kind: ToolWindowKind, edit: string | null): Promise<{ ok: true } | { ok: false; message: string }>;
+    open(
+      kind: ToolWindowKind,
+      edit: string | null,
+      byKeyboard?: boolean,
+    ): Promise<{ ok: true } | { ok: false; message: string }>;
     command(command: EngineCommand): Promise<CommandResult>;
     /** Close the tool windows at once, Picture in Picture's too (the operator window, as the practice show begins). */
     close(): Promise<null>;
