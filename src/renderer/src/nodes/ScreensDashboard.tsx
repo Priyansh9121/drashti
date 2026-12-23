@@ -238,7 +238,7 @@ export function DisplayCard({
       </div>
       {removing && screen && (
         <ConfirmDialog
-          title={`Remove ${screen.name}?`}
+          title={`Remove “${screen.name}”?`}
           confirmLabel="Remove"
           onCancel={() => {
             setRemoving(false);
@@ -411,7 +411,7 @@ function NodeSection({ node, simple }: { node: NodeInfo; simple: boolean }) {
       />
       {removing && (
         <ConfirmDialog
-          title={`Remove ${node.name}?`}
+          title={`Remove “${node.name}”?`}
           confirmLabel="Remove"
           onCancel={() => {
             setRemoving(false);

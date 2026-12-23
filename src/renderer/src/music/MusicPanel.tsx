@@ -313,7 +313,7 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
         <ConfirmDialog
           title={
             removing.length === 1
-              ? `Delete music “${lists.find((p) => p.id === removing[0])?.name ?? ''}”?`
+              ? `Delete the audio playlist “${lists.find((p) => p.id === removing[0])?.name ?? ''}”?`
               : `Delete ${String(removing.length)} audio playlists?`
           }
           confirmLabel="Delete"
@@ -586,7 +586,7 @@ function AudioPlaylists({
                     }}
                   />
                   <TrashButton
-                    label={`Delete music “${p.name}”`}
+                    label={`Delete “${p.name}”`}
                     testId="music-delete"
                     onPress={() => {
                       onDelete(deleting(p.id));

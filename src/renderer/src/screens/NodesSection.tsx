@@ -197,7 +197,7 @@ function NodeCard({
       )}
       {removing && (
         <ConfirmDialog
-          title={`Remove ${node.name}?`}
+          title={`Remove “${node.name}”?`}
           confirmLabel="Remove"
           onCancel={() => {
             setRemoving(false);

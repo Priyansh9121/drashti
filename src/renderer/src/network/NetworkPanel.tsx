@@ -72,7 +72,6 @@ export const HOTSPOT = 'This computer is on a phone’s hotspot: phones must joi
 const firstLower = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
 export function OnOff({ status }: { status: NetworkStatus }) {
-  const [port, setPort] = useState(String(status.port));
   const notEncryptedId = useId();
   const listening = status.state === 'listening';
   // alpha.28: while a Remote or Stage pairing will be secure (its address opens at the first one), the secure lines
@@ -156,6 +155,15 @@ export function OnOff({ status }: { status: NetworkStatus }) {
             'Drashti’s secure address is not open: Remote and Stage phones pair on the plain address.'}
         </Notice>
       )}
+    </section>
+  );
+}
+
+/** Which port Phones listens on: seldom touched, so behind its own line at the foot (alpha.31). */
+function Port({ status }: { status: NetworkStatus }) {
+  const [port, setPort] = useState(String(status.port));
+  return (
+    <MoreAbout label="Change the port">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -179,7 +187,7 @@ export function OnOff({ status }: { status: NetworkStatus }) {
           </div>
         </Field>
       </form>
-    </section>
+    </MoreAbout>
   );
 }
 
@@ -525,6 +533,7 @@ export function NetworkPanel() {
               networks on Windows.
             </p>
           </MoreAbout>
+          <Port status={status} />
         </>
       )}
     </Dialog>

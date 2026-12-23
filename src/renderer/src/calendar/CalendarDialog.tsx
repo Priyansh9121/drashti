@@ -144,7 +144,7 @@ export function CalendarDialog() {
       </div>
       {removing && (
         <ConfirmDialog
-          title={`Remove ${removing.name}?`}
+          title={`Remove “${removing.name}”?`}
           confirmLabel="Remove"
           testId="calendar-remove-confirm"
           onConfirm={() => {
