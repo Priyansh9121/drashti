@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
 import { type DrawShow, END_MS, type ShowFrame } from './frame';
-import { showMoment } from './moment';
+import { showMoment, standing } from './moment';
 import type * as Shows from './shows';
 
 /*
@@ -338,14 +338,6 @@ const SIZES = [
   { w: 232, h: 131, each: 10 },
   { w: 64, h: 36, each: 9 },
 ];
-/** What is drawn when nothing may move (TimerShowStage). */
-const standing = (f: ShowFrame): ShowFrame => ({
-  ...f,
-  since: Infinity,
-  t: 0,
-  past: f.past === null ? null : END_MS,
-});
-
 function frameOf({ timer: own, look, at, left = 0 }: Moment, w: number, h: number): ShowFrame {
   const t = timer(own);
   return showMoment(
