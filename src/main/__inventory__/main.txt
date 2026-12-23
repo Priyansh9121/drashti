@@ -10,7 +10,7 @@ layouts.interface-motions = ["calm","lively","off"]
 layouts.appearance-families = ["Plain","Colour combos","Flags","Dusk","Festivals","Nature","Jewels","Crafts and textiles","Mandir materials","Show tools"]
 layouts.motion-kinds = ["drift","shimmer","sparkle","glint","glow","petals","puffs","rain","kites","clouds","light","blaze","sweep"]
 layouts.header-motions = ["drift","glow","petals","puffs","rain","kites","clouds","sweep"]
-colours.approved-30 = ids=["s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=119644 sha=57923d72987a2a51
+colours.approved-30 = ids=["s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=119646 sha=00f2def7bc459da7
 colours.colour-tokens = ["ink","panel","panel-2","panel-3","line","line-strong","field","fg","muted","faint","accent","primary-hi","primary","primary-lo","on-primary","primary-edge","live","live-edge","next","next-fg","next-wash","warning","warning-bg","warning-fg","success","success-bg","success-fg","danger","danger-strong","danger-bg","danger-fg","onair","rec","guide","selection"]
 colours.decoration-tokens = ["header","on-header","on-header-muted","header-ring","header-field","second","heading","header-2","strip","strip-2","layer","layer-edge"]
 colours.editor-marks = {"guide":"#ff4fd8","selection":"#2563eb"}
@@ -585,11 +585,11 @@ colours.console.s19 = "Shiny blue on black" "Shiny" dark look=["sweep"] vars=428
 colours.console.s20 = "Shiny blue on white" "Shiny" light look=["sweep"] vars=428:aa4d023d33fcb768
 colours.console.s21 = "Piano black" "Shiny" dark look=["sweep"] vars=428:5026f441d5750d12
 colours.console.s22 = "Pearl white" "Shiny" light look=["sweep"] vars=428:5f1c67c2fdcf547e
-colours.console.s23 = "Shiny champagne on black" "Shiny" dark look=["sweep"] vars=428:795cdf1bd2fa5e1a
+colours.console.s23 = "Shiny champagne on black" "Shiny" dark look=["sweep"] vars=428:a0138e614cbce1c4
 colours.console.s24 = "Shiny champagne on ivory" "Shiny" light look=["sweep"] vars=428:4421bfecca1daf6d
 colours.console.s25 = "Shiny ruby on black" "Shiny" dark look=["sweep"] vars=429:cdac4eae8888e6b4
 colours.console.s26 = "Shiny saffron on white" "Shiny" light look=["sweep"] vars=428:de7b3bf433fc9729
-colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] vars=428:3f900772c463f2b2
+colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] vars=428:1f7fa5f072284f97
 colours.console.s01 = "Simple black" "Simple" dark look=[] vars=428:41683c71b2031dbf
 colours.console.s02 = "Simple white" "Simple" light look=[] vars=428:7daa348c2eaa006a
 colours.console.follow-dark = s76 dark look=["sweep"] vars=428:b4788b7b091ad3ef
