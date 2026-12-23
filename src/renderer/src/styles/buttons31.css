@@ -35,7 +35,7 @@
     --k3-lip: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 9%));
     --k3-contact: light-dark(rgb(30 30 40 / 26%), rgb(0 0 0 / 70%));
     --k3-cast: light-dark(rgb(30 30 40 / 30%), rgb(0 0 0 / 70%));
-    --k3-band: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 12%));
+    --k3-band: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 9%));
     --k3-tint: light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 5%));
     --k3-shade: light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%));
     --k3-ball: radial-gradient(62% 62% at 38% 26%, #ffffff, #ececef 45%, #a4a6ad 100%);
@@ -89,6 +89,18 @@
         --k3-roll: transparent;
         --k3-tray: transparent;
         --k3-cast: transparent;
+      }
+    }
+
+    /* A choice's key stands close to the next, as Help and the two sounds do to what is beside them: a lower foot. Its
+       second line is small, not paler: a paler one fell to 3:1 on the key's own light. */
+    & :where([data-key31]) {
+      --k3-down: 2px;
+      --k3-cast: transparent;
+      --color-muted: var(--k3-words);
+      translate: none;
+      & [data-chosen-mark] {
+        color: inherit;
       }
     }
 
@@ -179,7 +191,7 @@
     & [data-variant='primary']:not(:disabled, [aria-disabled='true']) {
       --k3-face-b: var(--console-acb);
       --k3-face:
-        radial-gradient(72% 58% at 50% 0%, var(--console-kg, rgb(255 255 255 / 24%)), transparent 100%),
+        radial-gradient(72% 41% at 50% 0%, var(--console-kg, rgb(255 255 255 / 24%)), transparent 100%),
         var(--console-primary-image, none);
       --k3-fit: 100% 100%, var(--console-ks, 250% 100%);
       --k3-top: rgb(255 255 255 / 75%);
@@ -232,6 +244,7 @@
       --k3-roll: rgb(0 0 0 / 30%);
       --k3-gap: rgb(0 0 0 / 60%);
       --k3-tint: transparent;
+      --k3-band: transparent;
       --k3-words: #ffffff;
       /* No lighter pointed at: white words on red have nothing to spare. */
       filter: none;
@@ -285,7 +298,7 @@
         [aria-pressed='true'],
         [aria-selected='true']
       ),
-    & [data-key31]:is([aria-checked='true'], [aria-pressed='true']),
+    & [data-key31='']:is([aria-checked='true'], [aria-pressed='true']),
     &
       [data-variant]:not(
         [data-variant='primary'],
@@ -302,6 +315,16 @@
         inset 0 0 0 99px var(--k3-wash),
         var(--k3-stand),
         0 8px 6px -5px var(--k3-cast);
+    }
+
+    /* A sound that is off: its key stays down, the other way round, in the words' colour. */
+    & [data-key31='switch'][data-muted='true'] {
+      --k3-words: var(--console-s1);
+      --k3-face-b: var(--console-tx);
+      --k3-face: none;
+      --k3-in: 3px;
+      --k3-edge: rgb(128 128 128 / 60%);
+      --k3-wash: transparent;
     }
 
     /* A setup card's icon lies in a well sunk in its key. */
@@ -339,7 +362,7 @@
         [data-console-work-state30='busy'],
         [data-console-work-state30='done']
       ):disabled {
-      opacity: 0.55;
+      opacity: 0.68;
       &:not([data-header] *) {
         color: var(--console-tx);
       }
@@ -355,6 +378,7 @@
           [data-variant='warning']
         ),
         [data-header] [data-variant],
+        [data-key31],
         :is([data-testid='layer-bar'], [data-testid='simple-buttons']) [data-console-button30]
       ):not(.arrangement-wallpaper-row > *, [data-console-choice-group] *) {
       border-radius: 11px;
@@ -609,7 +633,7 @@
         transition-duration: 80ms;
       }
     }
-    & :is([data-show-control], [data-show-control] *)[data-console-button30]:active {
+    & :is([data-show-control], [data-show-control] *):is([data-console-button30], [data-key31]):active {
       transition-duration: 0s;
     }
     & [data-console-button30]:is([data-variant='ghost'], [data-header] *):not(.placed-tools *) {

@@ -188,6 +188,7 @@ function MuteSwitch({ kind, muted, nameId }: { kind: SoundKind; muted: boolean; 
       data-testid={`sound-mute-${kind}`}
       data-space-next=""
       data-muted={muted ? 'true' : 'false'}
+      data-key31="switch"
       // A show control (the LIVE column audit's L5): what the hall hears changes at once. Pointed at, its edge takes its
       // words' colour; pressed, that edge is drawn twice as thick, inside it: colour only, at once, nothing moves.
       data-show-control=""

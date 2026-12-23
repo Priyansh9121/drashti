@@ -367,14 +367,6 @@
         font-weight: 700;
       }
     }
-    & :is([data-testid='sound-mute-audio'], [data-testid='sound-mute-video']) {
-      border-color: transparent;
-      background-color: var(--console-s2);
-      &[data-muted='true'] {
-        background-color: var(--console-tx);
-        color: var(--console-s1);
-      }
-    }
     & .sound-desk [data-testid^='sound-level-']:not(:has([data-muted='true'])) .live-level {
       --live-level-fill: var(--console-sl, var(--color-primary));
     }
