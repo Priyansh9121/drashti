@@ -1401,31 +1401,51 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       wrong.push('a hand resting on the list: LIVE never came into view');
     }
 
-    // A slide in sight pressed, the list then rolled on to look at the next songs, the hand at rest there: it stays there.
-    await words1(0);
-    await comes(words.ids[0], 'the first words again');
-    const pressed = thumb(words.item, 2);
-    await pressed.evaluate((el) => {
-      el.scrollIntoView({ block: 'center' });
-    });
-    await pressed.click();
-    await comes(words.ids[2], 'a slide in sight pressed');
-    await win.mouse.wheel(0, 1400);
-    await expect(pressed, 'the list rolled on, LIVE out of sight').not.toBeInViewport();
-    let ahead = NaN;
-    await expect
-      .poll(async () => {
-        const was = ahead;
-        ahead = await thumb(last.id, 0).evaluate((el) => el.getBoundingClientRect().top);
-        return ahead === was;
-      })
-      .toBe(true);
-    await letTimePass(win, 2000, 'the hand rests on the next songs');
-    const after = await thumb(last.id, 0).evaluate((el) => el.getBoundingClientRect().top);
-    if (Math.abs(after - ahead) > 1 || (await pressed.evaluate(seen)))
-      wrong.push(
-        'a slide pressed, then the list rolled on and the hand at rest: the list went back by itself',
-      );
+    // A slide in sight pressed, or the last strip of one at the edge of the list, the list then rolled on to look at the
+    // next songs, the hand at rest there: it stays there.
+    for (const [index, strip] of [
+      [2, false],
+      [5, true],
+    ] as const) {
+      await words1(0);
+      await comes(words.ids[0], 'the first words again');
+      const pressed = thumb(words.item, index);
+      const by = strip ? 'by its last strip at the edge of the list' : 'in sight';
+      const at = await pressed.evaluate((el, strip) => {
+        el.scrollIntoView({ block: strip ? 'start' : 'center' });
+        let list = el.parentElement;
+        while (
+          list &&
+          !(list.scrollHeight > list.clientHeight && getComputedStyle(list).overflowY !== 'visible')
+        )
+          list = list.parentElement;
+        const above = el.getBoundingClientRect().top - (list?.getBoundingClientRect().top ?? 0);
+        if (strip) list?.scrollBy({ top: above + el.clientHeight * 0.7, behavior: 'instant' });
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height * (strip ? 0.88 : 0.5) };
+      }, strip);
+      expect(await pressed.evaluate(seen), `the slide to press ${by}: its middle in sight`).toBe(!strip);
+      await win.mouse.move(at.x, at.y);
+      await win.mouse.down();
+      await win.mouse.up();
+      await comes(words.ids[index], `a slide pressed ${by}`);
+      await win.mouse.wheel(0, 1400);
+      await expect(pressed, 'the list rolled on, LIVE out of sight').not.toBeInViewport();
+      let ahead = NaN;
+      await expect
+        .poll(async () => {
+          const was = ahead;
+          ahead = await thumb(last.id, 0).evaluate((el) => el.getBoundingClientRect().top);
+          return ahead === was;
+        })
+        .toBe(true);
+      await letTimePass(win, 2000, 'the hand rests on the next songs');
+      const after = await thumb(last.id, 0).evaluate((el) => el.getBoundingClientRect().top);
+      if (Math.abs(after - ahead) > 1 || (await pressed.evaluate(seen)))
+        wrong.push(
+          `a slide pressed ${by}, then the list rolled on and the hand at rest: the list went back by itself`,
+        );
+    }
 
     // The mouse rests on the list, far from LIVE, and Next is pressed on the keyboard, four times quickly: LIVE is in view
     // in the first frame that marks it, each time.
