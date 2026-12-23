@@ -16,6 +16,7 @@ import {
   NO_ACTIVITY,
   NO_CONTACT,
 } from '../../shared/access-protocol';
+import { ClockSetInAll, ClockSteps } from '../engine/clock-step';
 import { flushesLeftOut } from '../testing/unit-no-flush';
 import { AccessClient, type AccessResult, type KeptCheck, nodeTransport, type SignedAnswer } from './client';
 import { accessState, isLetIn, isOwner, setAccessState } from './gate';
@@ -1677,6 +1678,68 @@ describe('15 days without the internet (Session 55, the owner’s decision of 29
       await pass(EVERY);
       expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact' });
     });
+
+  // How a clock put right by the network as the computer sleeps, or just before, came to add its 20 days to the 15.
+  for (const [when, putRight] of [
+    ['during a sleep', ['sleeps', 'back', 'wakes']],
+    ['during a sleep, and looked at before Drashti hears it woke', ['sleeps', 'back', 'look', 'wakes']],
+    ['in the seconds before a sleep', ['back', 'sleeps', 'wakes']],
+  ] as const)
+    it(`stops after 15 days when the clock was set on by weeks and put right ${when} (alpha.31)`, async () => {
+      const steps = new ClockSteps(
+        () => clock.wall,
+        () => clock.t,
+      );
+      const set = new ClockSetInAll(steps);
+      keep();
+      const s = make({ ...DAYS, clockSet: () => set.now() });
+      s.start();
+      await clock.move(0);
+      list.check_ = 'silent';
+      clock.wall += 20 * DAY;
+      await pass(EVERY);
+      expect(accessState().phase).not.toBe('stopped');
+      for (const step of putRight)
+        if (step === 'back') clock.wall -= 20 * DAY;
+        else if (step === 'look') set.now();
+        else set[step]();
+      // Then a Mac asleep a day at a time, awake for one check between.
+      let days = 0;
+      while (isLetIn() && days < 60) {
+        set.sleeps();
+        clock.macSleep(DAY);
+        set.wakes();
+        days++;
+        await pass(EVERY);
+      }
+      expect(days).toBe(15);
+      expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact' });
+    });
+
+  it('a clock found set back by weeks on waking, and then put right, makes no day free (alpha.31)', async () => {
+    const steps = new ClockSteps(
+      () => clock.wall,
+      () => clock.t,
+    );
+    const set = new ClockSetInAll(steps);
+    keep();
+    const s = make({ ...DAYS, clockSet: () => set.now() });
+    s.start();
+    await clock.move(0);
+    list.check_ = 'silent';
+    await pass(EVERY);
+    set.sleeps();
+    clock.wall -= 20 * DAY;
+    set.wakes();
+    await pass(EVERY);
+    clock.wall += 20 * DAY;
+    await pass(EVERY);
+    set.sleeps();
+    clock.macSleep(15 * DAY);
+    set.wakes();
+    await pass(EVERY);
+    expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact' });
+  });
 
   it('a start with the clock still set on by weeks says to ask for access again, as before (alpha.31)', async () => {
     await setWhileOpen(20 * DAY);
