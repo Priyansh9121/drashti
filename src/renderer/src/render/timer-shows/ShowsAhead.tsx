@@ -5,6 +5,7 @@ import { showOf } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
 import { engineNow } from '../clock';
 import { ClockStyleContext } from '../clock-style';
+import { drawsWithoutChip } from '../chipless';
 import { framesAhead, showStands } from './ahead';
 import type { ShowFrame } from './frame';
 import { canvasSize, drawShow, hidden, showFont } from './paint';
@@ -107,7 +108,7 @@ export function ShowsAhead({
       }
       if (frames === null) {
         const { width, height } = showSize(look, { width: canvas.width, height: canvas.height });
-        const { w, h } = canvasSize((seen * width) / canvas.width, width, height);
+        const { w, h } = canvasSize((seen * width) / canvas.width, width, height, drawsWithoutChip());
         frames = framesAhead({ look, timer, style: now.current.style }, engineNow(), w, h);
         ready = false;
         void showFont(frames[0]?.font ?? '').then(() => {
