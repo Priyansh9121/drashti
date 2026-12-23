@@ -12,7 +12,7 @@ const THEN_EVERY_MS = 60_000;
 /** While a slide changes, looked at again this soon. */
 const CHANGING_MS = 500;
 
-const wait = (ms: number): Promise<void> =>
+export const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     // eslint-disable-next-line no-restricted-syntax -- when a font that is not there is asked for: it decides no frame
     setTimeout(resolve, ms);

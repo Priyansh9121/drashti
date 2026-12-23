@@ -3,7 +3,15 @@ import type { ElectronApplication } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import {
+  chooseMenuItem,
+  launchApp,
+  letTimePass,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
+import { livelyOnAChip, watchMovement } from './watch-movement';
 import { cutOff, sizeOperatorWindow } from './window-size';
 
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
@@ -14,7 +22,11 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
   }, info) => {
     const userData = info.outputPath('motion-user-data');
     mkdirSync(userData, { recursive: true });
-    const env = { DRASHTI_TEST_APPEARANCE: appearance, DRASHTI_TEST_MOTION_AT_START: '' };
+    const env = {
+      DRASHTI_TEST_APPEARANCE: appearance,
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      DRASHTI_TEST_MOTION_AT_START: '',
+    };
     let active: ElectronApplication | null = (await launchApp(env, userData)).app;
     try {
       let win = await operatorPage(active);
@@ -30,6 +42,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
         await choices.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-motion-choice'))),
       ).toEqual(['lively', 'calm', 'off']);
 
+      const ran = await watchMovement(win, { inside: '[data-testid="appearance-motion"]' });
       for (const size of [
         { width: 1024, height: 645 },
         { width: 1280, height: 720 },
@@ -56,8 +69,19 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
         await expect(bold).toBeFocused();
         await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
 
+        // Pointed at, a choice's own sample fades: the watch sees it, so its silence with reduced motion says something.
+        const pointed = async () => {
+          await win.mouse.move(1, 1);
+          await ran();
+          await section.locator('[data-motion-choice="calm"]').hover();
+          await letTimePass(win, 400, 'its sample has begun, where it may');
+          return ran();
+        };
+        await livelyOnAChip(win);
+        expect(await pointed(), 'movement allowed').not.toEqual([]);
         await win.emulateMedia({ reducedMotion: 'reduce' });
         await expect(section).toContainText('This computer is set to reduce motion');
+        expect(await pointed(), 'with reduced motion').toEqual([]);
         expect(
           await win.evaluate(
             async () => (await (globalThis as PageGlobals).drashti.appearance.view()).motion,

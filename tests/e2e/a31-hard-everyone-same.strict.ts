@@ -63,7 +63,10 @@ const faults: string[] = [];
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
-  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' }));
+  // One colour space for both runs: a Mac's screen may change its own between two pictures, and gold is then another gold.
+  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' }, undefined, {}, [
+    '--force-color-profile=srgb',
+  ]));
   win = await operatorPage(app);
   await operatorReady(win);
   await setUpScreen(win, 'Hall', 0);
@@ -131,7 +134,7 @@ function lit(picture: Buffer): boolean {
 }
 
 /** What stands there now: kept, and set beside what stood there before. */
-async function look(key: string, selector: string, rest: boolean): Promise<Buffer> {
+async function look(key: string, selector: string, rest: boolean, around?: string): Promise<Buffer> {
   await frames();
   const now = await lettersIn(selector);
   seen[key] = now;
@@ -161,8 +164,25 @@ async function look(key: string, selector: string, rest: boolean): Promise<Buffe
   if (!existsSync(join(BEFORE, file))) return picture;
   const [a, b] = [decodePng(readFileSync(join(BEFORE, file))), decodePng(picture)];
   let other = a.width === b.width && a.height === b.height ? 0 : Infinity;
-  for (let i = 0; i < a.rgba.length && other !== Infinity; i += 4)
+  // The whole picture, or only the ground these words stand on: an animation's own picture is not the same twice.
+  let [x0, y0, x1, y1] = [0, 0, a.width, a.height];
+  if (around !== undefined) {
+    const at = now.find((line) => line.text === around)?.at ?? [];
+    if (at.length === 0) faults.push(`${key}: “${around}” is not there to look around`);
+    const scale = a.width / (await hall.evaluate(() => innerWidth));
+    x0 = Math.floor((Math.min(...at.map((box) => box[0] ?? 0)) - 4) * scale);
+    y0 = Math.floor((Math.min(...at.map((box) => box[1] ?? 0)) - 4) * scale);
+    x1 = Math.ceil((Math.max(...at.map((box) => (box[0] ?? 0) + (box[2] ?? 0))) + 4) * scale);
+    y1 = Math.ceil((Math.max(...at.map((box) => (box[1] ?? 0) + (box[3] ?? 0))) + 4) * scale);
+  }
+  let looked = 0;
+  for (let i = 0; i < a.rgba.length && other !== Infinity; i += 4) {
+    const [x, y] = [(i / 4) % a.width, Math.floor(i / 4 / a.width)];
+    if (x < x0 || x >= x1 || y < y0 || y >= y1) continue;
+    looked++;
     if ([0, 1, 2].some((k) => Math.abs((a.rgba[i + k] ?? 0) - (b.rgba[i + k] ?? 0)) > 24)) other++;
+  }
+  if (looked < 1000) faults.push(`${key}: only ${String(looked)} pixels were compared`);
   if (other > 40) faults.push(`${key}: ${String(other)} pixels of the picture are not as they were`);
   return picture;
 }
@@ -282,7 +302,12 @@ test('the words over a timer stand where they stood, full screen and in a corner
         const shown = (await engineState(win)).layers.timer?.shownAt;
         if (!shown) throw new Error('No timer is on the screen.');
         await holdClock(app, shown + 10_500);
-        await look(`timer in ${digits}, ${place}, ${label.length > 25 ? 'many' : 'few'} words`, words, true);
+        await look(
+          `timer in ${digits}, ${place}, ${label.length > 25 ? 'many' : 'few'} words`,
+          words,
+          true,
+          digits === 'rocket' ? label : undefined,
+        );
         await holdClock(app, null);
         await dispatch(win, { type: 'hideAudienceTimer' });
         await win.evaluate((id) => (globalThis as PageGlobals).drashti.timers.remove(id), id);

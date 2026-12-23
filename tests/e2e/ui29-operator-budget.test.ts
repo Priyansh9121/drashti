@@ -60,13 +60,10 @@ describe('binding operator DIRECTION budgets, without runtime PASS from fixtures
     s.transientTargets = NaN;
     expect(operatorBudgetFaults(s)).toContain('invalid: transientTargets');
   });
-  it('permits320ms only for the exact existing step/sweep tokens', () => {
-    for (const token of ['--dur-step', '--dur-sweep']) {
-      const s = sample();
-      s.transients = [{ durationMs: 320, durationToken: token, spring: null, overshootPercent: 0 }];
-      expect(operatorBudgetFaults(s)).toEqual([]);
-    }
+  it('permits320ms only for the exact existing step token', () => {
     const s = sample();
+    s.transients = [{ durationMs: 320, durationToken: '--dur-step', spring: null, overshootPercent: 0 }];
+    expect(operatorBudgetFaults(s)).toEqual([]);
     s.transients = [{ durationMs: 241, durationToken: '--dur-panel', spring: null, overshootPercent: 0 }];
     expect(operatorBudgetFaults(s)).toContain('transient duration exceeds its token allowance');
   });

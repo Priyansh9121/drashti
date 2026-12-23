@@ -45,6 +45,11 @@ describe("a chosen row's keyboard ring in the playlists' column", () => {
     expect(left).toContain(
       `${LISTS} .d-row:is(.list-row-selected, .list-row-marked, .list-row-drop):focus-visible { outline-offset: -3px; }`,
     );
+    // Rename and Delete, solid keys on a foot since alpha.31, stand over its end: its long lines are drawn over them, on
+    // the ring's own two pixels (a pixel in from the row's 1 px frame, 2 px thick, as the ring 3 px in is).
+    expect(left).toContain(
+      `@media (forced-colors: none) { ${LISTS} .d-row.list-row-selected:focus-visible::after { content: ''; position: absolute; z-index: 1; inset: 0 8px; border-block: 2px solid var(--color-accent); pointer-events: none; } }`,
+    );
     // The backing under the chosen row's Rename and Delete, 1 px in from its top and foot, stands clear of the ring.
     expect(left).toContain(
       `${LISTS} span:has(> .d-row:focus-visible) + [data-row-backing] { inset-block: 4px; }`,
@@ -57,7 +62,7 @@ describe("a chosen row's keyboard ring in the playlists' column", () => {
     );
     // The Library's row, whose edge is on its own button (alpha.31).
     expect(left).toContain(
-      `[data-arrangement-before-line] .arrangement-list-column [data-testid='presentation-row'][aria-current='true']:focus-visible { --row-key-line: inset 6px 0 0 var(--color-accent); box-shadow: var(--row-key-line); }`,
+      `[data-arrangement-before-line] .arrangement-list-column [data-testid='presentation-row'][aria-current='true']:focus-visible { --row-key-line: inset 6px 0 0 var(--color-accent); box-shadow: var(--row-key-line); outline-offset: -3px; }`,
     );
     expect(left).toContain(
       `.arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']):focus-visible { --row-key-line: inset 3px 0 0 var(--color-accent); box-shadow: var(--row-key-line); }`,
