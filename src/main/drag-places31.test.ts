@@ -33,3 +33,20 @@ it('every place that takes a drag hears it come to anything inside it, too', () 
     ]),
   );
 });
+
+it('the windows themselves hear files come as they hear them over, with one and the same function, and let go of both', () => {
+  for (const [file, places] of [
+    ['operator/App.tsx', 2],
+    ['simple/SimpleApp.tsx', 1],
+  ] as const) {
+    const text = readFileSync(join(src, file), 'utf8');
+    for (const does of ['add', 'remove']) {
+      const heard = (what: string) =>
+        [...text.matchAll(new RegExp(`window\\.${does}EventListener\\('${what}', (\\w+)\\)`, 'gu'))].map(
+          ([, name]) => name,
+        );
+      expect(heard('dragover'), `${file}, ${does}`).toHaveLength(places);
+      expect(heard('dragenter'), `${file}, ${does}`).toEqual(heard('dragover'));
+    }
+  }
+});

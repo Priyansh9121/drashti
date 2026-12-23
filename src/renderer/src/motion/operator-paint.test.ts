@@ -226,6 +226,26 @@ describe('operator paint preserves the existing control geometry, words and sour
     expect(s.host.style).toMatchObject({ position: '', isolation: '' });
   });
 
+  it('draws no edge round a surface that shows none, whatever its border colour says (alpha.31)', () => {
+    const s = scene();
+    const view = s.doc.defaultView;
+    const read = view.getComputedStyle;
+    const edged = (borderTopWidth: string, surface: boolean) => {
+      view.getComputedStyle = (node) => ({ ...read(node), borderTopWidth });
+      const paint = createOperatorPaint(
+        s.element(s.host),
+        'face',
+        operatorPaintStyle(s.element(s.host), surface),
+      );
+      paint.remove();
+      return paint.node.style.border;
+    };
+    expect(edged('0px', true)).toBe('1px solid transparent');
+    expect(edged('1px', true)).toBe('1px solid rgb(30, 30, 30)');
+    // A button's own face is as it was.
+    expect(edged('0px', false)).toBe('1px solid rgb(30, 30, 30)');
+  });
+
   it('keeps a host’s own position when it is read ahead (A226)', () => {
     const s = scene();
     s.host.style['position'] = 'absolute';

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contrastRatio } from '../../../shared/contrast';
 import { lookOf31, pressStands31, type Pressed31 } from './press31';
-import { confirms31, PULSE31, ringColour31 } from './pulse31';
+import { confirms31, PULSE31, ringColour31, ringMetal31 } from './pulse31';
 
 describe('the ring that says the work is done (the owner’s nine rules, 1)', () => {
   it('goes out for work that has ended well, in the app’s own words, and for nothing else', () => {
@@ -29,7 +29,19 @@ describe('the ring that says the work is done (the owner’s nine rules, 1)', ()
     expect(PULSE31.duration).toBeLessThan(500);
   });
 
-  it('is the button’s own colour: its face where that stands out, else its edge, else its words', () => {
+  it('is in the metal of the colour’s own keys, and on white as deep in its shade as it takes to be seen', () => {
+    const [dark, light] = [[16, 16, 18] as const, [244, 244, 246] as const];
+    expect(ringMetal31('#f0c45c', '#7a5210', [dark])).toBe('#f0c45c');
+    const shaded = ringMetal31('#f0c45c', '#7a5210', [light]) ?? '';
+    expect(contrastRatio(shaded, '#f4f4f6')).toBeGreaterThanOrEqual(3);
+    // No deeper than that: it is still gold, and not its dark side.
+    expect(contrastRatio(shaded, '#f4f4f6')).toBeLessThan(3.2);
+    // The two simple colours have none, and a metal nobody would see is no ring: the button's own colours then.
+    expect(ringMetal31('', '', [dark])).toBeNull();
+    expect(ringMetal31('#2a2a2e', '#1c1c1f', [dark])).toBeNull();
+  });
+
+  it('is the button’s own colour where there is no metal: its face where that stands out, else its edge, else its words', () => {
     const [dark, light] = [[20, 24, 40] as const, [246, 246, 250] as const];
     const gold = [232, 180, 60, 1] as const;
     const grey = [34, 38, 56, 1] as const;

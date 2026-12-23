@@ -169,6 +169,36 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
       expect(contrastRatio(t.tx, colours.muted), `${id}: quieter`).toBeGreaterThanOrEqual(1.5);
     });
   });
+  it('edges a chosen row of a light colour in its keys’ metal, 3:1 or more on every ground', () => {
+    const own: string[] = [];
+    const darker: string[] = [];
+    for (const { id, dark, t } of APPROVED_COLOURS_30) {
+      const vars = approvedConsoleVars30(t);
+      const [edge = '', side = '', chosen = ''] = [
+        '--console-chosen-edge',
+        '--console-set-side',
+        '--console-selected',
+      ].map((name) => vars[name]);
+      if (dark) {
+        expect(edge, id).toBe('initial');
+        continue;
+      }
+      if (edge === 'initial') {
+        // The colour's own, as before: it reads there too.
+        own.push(id);
+        for (const ground of [t.bg, t.s1, chosen])
+          expect(contrastRatio(t.ac, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(3);
+        continue;
+      }
+      if (edge !== side) darker.push(id);
+      for (const ground of [t.bg, t.wbg, t.s1, t.w1, chosen])
+        expect(contrastRatio(edge, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(own).toEqual(['s75', 's18', 's02']);
+    // The silver ones, by as little as reads; and one gold, by a shade, where its dawn light is strongest.
+    expect(darker).toEqual(['s59', 's16', 's22', 's24', 's27']);
+    expect(approvedConsoleVars30()['--console-chosen-edge']).toBe('initial');
+  });
   it('keeps every header ring at least 3:1 using only its own accent or words', () => {
     let fallbacks = 0;
     APPROVED_APPEARANCES_30.forEach((appearance, index) => {
