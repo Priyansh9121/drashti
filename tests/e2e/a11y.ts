@@ -23,17 +23,17 @@ const ACCEPTED = (
 
 /**
  * Wait for things still arriving (a dialog rising, a sheet sliding in: Session 26g) to settle, so a
- * check sees the window as people do once it has, not part-way through a fade.
+ * check sees the window as people do once it has, not part-way through a fade. One that is held has settled too: the
+ * light over the bar stands where it is for as long as a slide is live (appearance/light-pace31.ts), and never ends.
  */
 export async function settled(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  );
+  await page.evaluate(async () => {
+    const coming = document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    while (coming.some((a) => a.playState === 'running'))
+      await new Promise((next) => requestAnimationFrame(next));
+  });
 }
 
 export async function expectNoSeriousA11yIssues(
