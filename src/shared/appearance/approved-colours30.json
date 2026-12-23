@@ -3984,7 +3984,9 @@
         "run": "transparent,transparent",
         "pa": "100%",
         "wbg": "#050506",
-        "w1": "#0e0e10"
+        "w1": "#0e0e10",
+        "tg": "#c3c8cf",
+        "tgf": "#6f7681"
       },
       "c": [
         ["Words", "18.9"],
@@ -4068,7 +4070,9 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff"
+        "w1": "#ffffff",
+        "tg": "#2e2e34",
+        "tgf": "#17171a"
       },
       "c": [
         ["Words", "17.2"],
