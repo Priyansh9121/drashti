@@ -30,12 +30,13 @@ describe('what is pulled past its end gives a little (the owner’s nine rules, 
 
   it('never draws a list outside its own place', () => {
     // Pulled up at its end: what leaves over the top is cut. Pulled down at its start: over the bottom.
-    expect(pulledFrame31('y', -12)).toEqual({
+    const list = { width: 200, height: 400 };
+    expect(pulledFrame31('y', -12, list)).toEqual({
       transform: 'translateY(-12px)',
-      clipPath: 'inset(12px 0px 0px 0px)',
+      clipPath: 'inset(3% 0% 0% 0%)',
     });
-    expect(pulledFrame31('y', 12).clipPath).toBe('inset(0px 0px 12px 0px)');
-    expect(pulledFrame31('x', -8).clipPath).toBe('inset(0px 0px 0px 8px)');
-    expect(pulledFrame31('x', 8).clipPath).toBe('inset(0px 8px 0px 0px)');
+    expect(pulledFrame31('y', 12, list).clipPath).toBe('inset(0% 0% 3% 0%)');
+    expect(pulledFrame31('x', -8, list).clipPath).toBe('inset(0% 0% 0% 4%)');
+    expect(pulledFrame31('x', 8, list).clipPath).toBe('inset(0% 4% 0% 0%)');
   });
 });

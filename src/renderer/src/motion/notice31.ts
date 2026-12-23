@@ -12,6 +12,7 @@ import {
   standOver31,
 } from './answers31';
 import { CONSOLE_LINEAR30, CONSOLE_OUT30 } from './console-motion30';
+import { inset31, type Sides31 } from './cut31';
 
 /*
  * A notice opens out of a pill round its icon and folds back into it (alpha.31, the owner's twenty small movements).
@@ -89,11 +90,13 @@ function cuts(
     height: at.height,
   });
   const lines = LINES.map((side) => parseFloat(seen[`border${side}Width`]));
-  const cut = (sides: number[], round: number, inside: number[]) => {
-    const [top = 0, right = 0, , left = 0] = inside;
+  const cut = (sides: Sides31, round: number, [top = 0, right = 0, bottom = 0, left = 0]: number[]) => {
     const less = (by: number) => `${String(Math.max(0, round - by))}px`;
-    const at = sides.map((side, i) => `${String(side + (inside[i] ?? 0))}px`).join(' ');
-    return `inset(${at} round ${less(left)} ${less(right)} ${less(right)} ${less(left)} / ${less(top)})`;
+    return inset31(
+      box,
+      [sides[0] + top, sides[1] + right, sides[2] + bottom, sides[3] + left],
+      `${less(left)} ${less(right)} ${less(right)} ${less(left)} / ${less(top)}`,
+    );
   };
   const both = (inside: number[]): [string, string] => [
     cut([pill.top, pill.right, pill.bottom, pill.left], pill.round, inside),

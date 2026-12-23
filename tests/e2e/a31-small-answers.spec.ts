@@ -2,7 +2,16 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
+import { openEditor, sourceWord } from './deck-edit-fixtures';
+import {
+  chooseMenuItem,
+  closeLibrary,
+  editorGroup,
+  importAndGetIds,
+  openLibrary,
+  type PageGlobals,
+} from './helpers';
+import { chooseInPanel, ENGLISH, openPanel, writeFlows } from './sabha-flow';
 import { makeTestVideo } from './test-media';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -84,8 +93,9 @@ const letGo = (page: Page) =>
   });
 
 /**
- * Nothing plays any more but a light on words, and nothing that was painted for an answer is in the page. What is round
- * an open menu stays set back for as long as that is open (motion/focus31.ts), and no longer.
+ * Nothing plays any more but a light on words and the colour's own over the bar, and nothing that was painted for an
+ * answer is in the page. What is round an open menu stays set back for as long as that is open (motion/focus31.ts), and
+ * no longer.
  */
 async function nothingLeft(page: Page): Promise<void> {
   await expect
@@ -93,8 +103,12 @@ async function nothingLeft(page: Page): Promise<void> {
       page.evaluate(() => ({
         playing: document
           .getAnimations()
-          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.playState !== 'finished')
-          .length,
+          .filter(
+            (a) =>
+              a.effect?.getComputedTiming().iterations !== Infinity &&
+              a.playState !== 'finished' &&
+              !(a.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]'),
+          ).length,
         paint: [
           ...document.querySelectorAll<HTMLElement>(
             '[data-answer-old31], [data-answer-face31], [data-answer-layer31], [data-console-choice-exit], [data-dissolving31]',
@@ -117,8 +131,16 @@ const drawnOf = (face: Locator) =>
   face.evaluate((node) => {
     const box = node.getBoundingClientRect();
     const [cut = ''] = getComputedStyle(node).clipPath.split('round');
-    const sides = [...cut.matchAll(/-?[\d.]+(?=px)/gu)].map(Number);
-    const [top = 0, right = top, bottom = top, left = right] = sides;
+    // In shares of the face (motion/cut31.ts); the browser may leave out a side that is as another.
+    const sides = [...cut.matchAll(/(-?[\d.]+)%/gu)].map(([, share]) => Number(share) / 100);
+    if (sides.length === 0) throw new Error(`no shares in ${cut}`);
+    const [down = 0, across = down, up = down, back = across] = sides;
+    const [top, right, bottom, left] = [
+      down * box.height,
+      across * box.width,
+      up * box.height,
+      back * box.width,
+    ];
     return {
       x: box.left + left,
       y: box.top + top,
@@ -846,6 +868,104 @@ test('a tick box fills and its tick draws itself, unticking wipes it back, a rad
       expect([now.width, now.height]).toEqual([place.width, place.height]);
     }
     expect(await words.evaluate((node) => node.getAnimations().length)).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+/** Press it three times, as a hand does: its menu opens, shuts, and opens; it stays shut after the second. */
+async function opensShutsOpens(page: Page, opener: Locator, name: string): Promise<void> {
+  const menu = page.getByRole('menu');
+  await opener.click();
+  await expect(menu, `${name}: the first press opens it`).toBeVisible();
+  await nothingLeft(page);
+  await opener.click();
+  await nothingLeft(page);
+  await expect(menu, `${name}: the second shuts it`).toHaveCount(0, { timeout: 2000 });
+  await opener.click();
+  await expect(menu, `${name}: the third opens it`).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+}
+/** The same button from the keyboard: Enter opens its menu, Esc shuts it, and a press shuts what a key opened. */
+async function byKey(page: Page, opener: Locator, name: string): Promise<void> {
+  const menu = page.getByRole('menu');
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu, `${name}: Enter opens it`).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu, `${name}: Esc shuts it`).toHaveCount(0);
+  await expect(opener, `${name}: the keyboard is back on it`).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu, `${name}: Enter opens it again`).toBeVisible();
+  await opener.click();
+  await nothingLeft(page);
+  await expect(menu, `${name}: a press shuts what Enter opened`).toHaveCount(0, { timeout: 2000 });
+}
+
+test('a second press on a menu’s own button shuts it: the slide editor’s, a playlist’s More, a flow row’s Actions', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    const menu = win.getByRole('menu');
+    await win.evaluate(async () => {
+      await (globalThis as PageGlobals).drashti.playlists.create('Placeholder playlist', null, false);
+    });
+    const line = win
+      .getByTestId('playlist-tree')
+      .locator('li')
+      .filter({ has: win.getByTestId('playlist-node').filter({ hasText: 'Placeholder playlist' }) });
+    await line.hover();
+    await opensShutsOpens(win, line.locator('button[aria-label^="More for "]'), 'a playlist’s More');
+    // More is the mouse's only: the keyboard opens the same menu on the playlist itself.
+    const node = line.getByTestId('playlist-node');
+    await node.focus();
+    await win.keyboard.press('Shift+F10');
+    await expect(menu, 'a playlist: its key opens it').toBeVisible();
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(node).toBeFocused();
+
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    await panel.getByTestId('flow-row').nth(1).hover();
+    const actions = panel.getByTestId('flow-row-more').nth(1);
+    await expect(actions, 'the list is narrow: its rows have their Actions').toBeVisible();
+    await opensShutsOpens(win, actions, 'a flow row’s Actions');
+    await byKey(win, actions, 'a flow row’s Actions');
+
+    const { ed, editor } = await openEditor(app, win, 'Placeholder aarti');
+    ed.on('pageerror', (e) => errors.push(e.message));
+    await editorGroup(ed, 'Insert');
+    for (const [id, name] of [
+      ['add-icon', 'Icon'],
+      ['add-shape', 'Shape'],
+      ['add-timer', 'Timer'],
+    ] as const) {
+      await opensShutsOpens(ed, editor.getByTestId(id), name);
+      await byKey(ed, editor.getByTestId(id), name);
+    }
+    // Another menu's button opens its own at the same press.
+    await editor.getByTestId('add-shape').click();
+    await expect(ed.getByRole('menu', { name: 'Add a shape' })).toBeVisible();
+    await editor.getByTestId('add-timer').click();
+    await expect(ed.getByRole('menu', { name: 'Add a timer' })).toBeVisible();
+    await expect(ed.getByRole('menu')).toHaveCount(1);
+    await ed.keyboard.press('Escape');
+    await expect(ed.getByRole('menu')).toHaveCount(0);
+
+    await sourceWord(editor, 'Placeholder words one').click();
+    await editorGroup(ed, 'Words');
+    for (const [id, name] of [
+      ['words-bullets-menu', 'Kinds of bullet'],
+      ['words-numbers-menu', 'Kinds of numbering'],
+    ] as const) {
+      await expect(editor.getByTestId(id)).toBeEnabled();
+      await opensShutsOpens(ed, editor.getByTestId(id), name);
+      await byKey(ed, editor.getByTestId(id), name);
+    }
     expect(errors).toEqual([]);
   } finally {
     await app.close();
