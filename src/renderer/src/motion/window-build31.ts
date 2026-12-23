@@ -1,4 +1,4 @@
-import { cascadeRows31, comeIn31, layToday31, seenRows31, slideIn31 } from './cascade31';
+import { cascadeRows31, comeIn31, holdParts31, layToday31, seenRows31, slideIn31 } from './cascade31';
 import { CONSOLE_GLIDE30, CONSOLE_MOTION30 } from './console-motion30';
 import { stopConsoleAnimations30 } from './console-transition30';
 import { followShow31, showAsked31 } from './show-asked31';
@@ -79,6 +79,7 @@ function shine(after: number): void {
   });
 }
 
+const PRESS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
 let asked = false;
 let end: (() => void) | null = null;
 
@@ -121,6 +122,8 @@ export function buildWindow31(after: number): boolean {
     clearTimeout(timer);
     leave();
     window.removeEventListener('keydown', endBuild31, true);
+    for (const kind of PRESS) window.removeEventListener(kind, press, true);
+    holdParts31(false);
     useBuilding31.setState({ words: null });
   };
   const timer = setTimeout(over, after + BUILD31.all + CONSOLE_MOTION30.move);
@@ -128,6 +131,11 @@ export function buildWindow31(after: number): boolean {
     if (showAsked31()) endBuild31();
   });
   window.addEventListener('keydown', endBuild31, true);
+  // What is pressed stands still under the finger until it is let go, or the click would find something else there.
+  const press = (event: Event) => {
+    holdParts31(event.type === 'pointerdown');
+  };
+  for (const kind of PRESS) window.addEventListener(kind, press, true);
   end = over;
   return true;
 }

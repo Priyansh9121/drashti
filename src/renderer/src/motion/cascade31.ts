@@ -73,6 +73,12 @@ export function comeIn31(
   });
 }
 
+/** What is on its way in stands where it is drawn, or goes on from there; what was ended is left alone. */
+export function holdParts31(held: boolean): void {
+  const [now, does] = held ? (['running', 'pause'] as const) : (['paused', 'play'] as const);
+  for (const each of playing) if (each.playState === now) each[does]();
+}
+
 /**
  * A part that slides to its place whole: at its full strength in half the time, so that the way it comes is seen and not
  * only that it is there.
