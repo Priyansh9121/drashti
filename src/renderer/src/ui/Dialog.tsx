@@ -1,6 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { showQuiet } from '../engine/show-quiet';
 import type { ButtonVariant } from './Button';
 import { Button, IconButton } from './Button';
 import { cx } from './cx';
@@ -317,6 +318,8 @@ export function Dialog({
   }, [right]);
   const scrim = useArrival('scrim');
   const arriving = useArrival(right ? 'sheet' : 'dialog');
+  // Right after the show changed nothing starts to move (engine/show-quiet.ts): its thread is not drawn.
+  const [moves] = useState(showQuiet);
   return createPortal(
     <div
       ref={backdrop}
@@ -331,6 +334,7 @@ export function Dialog({
       <div
         ref={panel}
         data-motion={arriving}
+        data-still31={moves ? undefined : ''}
         role={role}
         aria-modal="true"
         aria-labelledby={titleId}

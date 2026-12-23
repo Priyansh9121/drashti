@@ -14,6 +14,22 @@ it('the light over words of work passes three times, then rests; their button is
   expect(answers).toMatch(/\[data-variant\]:disabled:has\(\[data-working31\]\) \{\s*opacity: 1 !important;/u);
 });
 
+it('the light moves inside the words’ own box, so nothing they are in can scroll sideways for it', () => {
+  const answers = css('ui/answers31.css');
+  // The box over the words stays and cuts; the window in it and the words in that are what move.
+  const box = /\n\[data-work-light31\] \{([^}]*)\}/u.exec(answers)?.[1] ?? '';
+  expect(box).toContain('inset: 0;');
+  expect(box).toContain('overflow: hidden;');
+  expect(box).not.toMatch(/animation|transform|translate|mask/u);
+  for (const [part, name] of [
+    ['i', 'work-light31'],
+    ['i::before', 'work-words31'],
+  ] as const)
+    expect(answers).toMatch(
+      new RegExp(`\\n\\[data-work-light31\\] > ${part} \\{[^}]*animation: ${name} `, 'u'),
+    );
+});
+
 it('quiet words on a menu, a badge and the cued video’s card read 7 to 1 in every colour', () => {
   expect(css('styles/console-look30.css')).toMatch(
     /:is\(\[role='menu'\], \[data-badge\], \[data-testid='video-cue'\]\):not\(\[data-header\] \*\) \{\s*--color-muted: var\(--console-quiet-s2\);\s*--color-faint: var\(--console-quiet-s2\);/u,

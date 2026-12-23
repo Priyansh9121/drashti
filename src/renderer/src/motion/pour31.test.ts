@@ -75,7 +75,10 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
     expect(shape(first)).toBe(shape(last));
     expect(first).toContain('evenodd');
     expect(first).not.toContain('NaN');
-    for (const frame of clearFrames31(button, panel)) expect(Object.keys(frame)).toEqual(['clipPath']);
+    // It fades as it goes: no edge cuts hard through a word.
+    const frames = clearFrames31(button, panel);
+    for (const frame of frames) expect(Object.keys(frame)).toEqual(['clipPath', 'opacity']);
+    expect(frames.map((frame) => frame['opacity'])).toEqual([1, 0]);
   });
 
   it('covers all of a panel that gets its rows a moment after it opened, but for the place at its button', () => {
@@ -241,6 +244,39 @@ describe('a card on Today that opens into its playlist', () => {
       { opacity: 1 },
     ]);
   });
+
+  it('loses its words before they stand across the playlist’s, and nothing but them any sooner', async () => {
+    const { button } = today();
+    rememberPress31(button as unknown as Element, 0);
+    await openCard31(() => Promise.resolve());
+    const plays: [string, Keyframe[], KeyframeAnimationOptions][] = [];
+    const drawn = (is: string) => ({
+      animate: (frames: Keyframe[], how: KeyframeAnimationOptions) => {
+        plays.push([is, frames, how]);
+        return { addEventListener: () => undefined };
+      },
+    });
+    const words = [drawn('name'), drawn('label')];
+    const copy = {
+      ...drawn('card'),
+      style: {},
+      parentElement: null,
+      querySelectorAll: (of: string) => (of === '*' ? [] : words),
+    };
+    vi.mocked(leave).mock.calls[0]?.[4]?.(copy as unknown as HTMLElement, () => undefined);
+    const fades = plays.filter(([, [first]]) => first?.['opacity'] !== undefined);
+    expect(fades.map(([is, frames, { duration }]) => [is, frames.at(-1)?.['opacity'], duration])).toEqual([
+      ['card', 0, POUR31.page],
+      ['name', 0, POUR31.words],
+      ['label', 0, POUR31.words],
+    ]);
+    expect(POUR31.words).toBeLessThanOrEqual(90);
+    // Only that: a word moves with its card, and stays gone.
+    for (const [is, frames, how] of fades.slice(1)) {
+      expect(frames, is).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+      expect(how.fill, is).toBe('forwards');
+    }
+  });
 });
 
 describe('the copy of a card', () => {
@@ -376,6 +412,25 @@ describe('a press while a dialog opens', () => {
     panel.offsetHeight = 300;
     resized();
     expect(panel.style.pointerEvents).not.toBe('none');
+  });
+  it('is a row’s own where the row can be dragged: the panel is there as soon as the hand is over its place', () => {
+    const [there, drawn] = [
+      { left: 400, top: 200, width: 560, height: 420 },
+      { left: 100, top: 100, width: 280, height: 210 },
+    ];
+    // Its row at 40 to 80 px under its top, drawn at half the size just now.
+    const row = { getBoundingClientRect: () => ({ left: 100, top: 120, width: 280, height: 20 }) };
+    let box = there;
+    const panel = { ...part(), getBoundingClientRect: () => box, querySelectorAll: () => [row] };
+    expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
+    expect(over).toHaveLength(2);
+    box = drawn;
+    // Where the row is only drawn, and beside its place: the panel goes on opening.
+    heard.get('pointermove')?.({ clientX: 150, clientY: 130 });
+    heard.get('pointermove')?.({ clientX: 500, clientY: 290 });
+    expect(over).toHaveLength(2);
+    heard.get('pointermove')?.({ clientX: 500, clientY: 260 });
+    expect(over).toHaveLength(1);
   });
   it('finds what stands there under what a tool closed while it opened, and opened again, left over it too', () => {
     expect(pourIn31(part() as unknown as HTMLElement)).toBe(true);
