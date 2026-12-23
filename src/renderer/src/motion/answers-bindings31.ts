@@ -8,7 +8,6 @@ import {
   tickBox31,
 } from './answers31';
 import { keyed31, rememberPress31 } from './press31';
-import { placesIn31, settlePlaces31 } from './notice31';
 
 /*
  * What a window listens for, once, so that every field, tick box and search box in it answers (motion/answers31.ts):
@@ -159,7 +158,6 @@ export function installAnswers31(doc: Document): () => void {
 
   const pointerDown = (event: PointerEvent) => {
     const target = event.target instanceof win.Element ? event.target : null;
-    settlePlaces31(placesIn31(doc));
     const now = win.performance.now();
     notePress31(target, now);
     rememberPress31(target, now, event.button === 2 ? { x: event.clientX, y: event.clientY } : undefined);
@@ -167,7 +165,6 @@ export function installAnswers31(doc: Document): () => void {
     holds(target);
   };
   const keyDown = (event: KeyboardEvent) => {
-    if (!event.repeat) settlePlaces31(placesIn31(doc));
     // What a key opens stands there at once, and what it has done is said in words.
     keyed31(event.target instanceof win.Element ? event.target : null);
   };

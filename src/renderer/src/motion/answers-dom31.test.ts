@@ -137,7 +137,7 @@ describe('for a press made on the keyboard', () => {
     expect(answering31(doc)).toBe(false);
     expect(moving31(doc)).toBe(true);
   });
-  it('nothing is listened for, and no press has the window searched', () => {
+  it('no key has an answer of its own to look for, and no press or key has the window searched', () => {
     const heard = new Map<string, (event: unknown) => void>();
     const listens = {
       addEventListener: (name: string, does: (event: unknown) => void) => void heard.set(name, does),
@@ -157,8 +157,10 @@ describe('for a press made on the keyboard', () => {
       defaultView: win,
       querySelectorAll: searched,
     } as never);
-    expect([...heard.keys()].sort()).toEqual(['change', 'click', 'invalid', 'pointerdown']);
+    // A key is heard for one thing only: that the last thing done was no press (press31.ts).
+    expect([...heard.keys()].sort()).toEqual(['change', 'click', 'invalid', 'keydown', 'pointerdown']);
     heard.get('pointerdown')?.({ target: new Part() });
+    heard.get('keydown')?.({ target: new Part() });
     expect(searched).not.toHaveBeenCalled();
     stop();
     expect(heard.size).toBe(0);
