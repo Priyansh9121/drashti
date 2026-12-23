@@ -57,6 +57,24 @@ export function setClockOffset(ms: number): void {
   for (const listener of listeners) listener();
 }
 
+/** This computer's clock less the page's own, which nobody can set: further apart than it was, the clock was set. */
+// eslint-disable-next-line no-restricted-properties -- only how far apart the two are, never a time drawn
+const apartNow = (): number => Date.now() - performance.now();
+let apart = apartNow();
+
+/**
+ * This computer's clock was set to another time (alpha.31): Main moved what is up with it (engine/clock-step.ts there)
+ * and said so, so everything here is drawn by the new time at once. Asked at each word of Main's (engine-store.ts).
+ */
+export function noteClockSet(): void {
+  const is = apartNow();
+  const set = Math.abs(is - apart) >= 1000;
+  apart = is;
+  if (!set) return;
+  jumps += 1;
+  for (const listener of listeners) listener();
+}
+
 /** Tests only: hold the clock at `ms` (the engine's time), or let it run again (null). */
 export function holdClock(ms: number | null): void {
   held = ms !== null && Number.isFinite(ms) ? ms : null;

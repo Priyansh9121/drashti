@@ -80,6 +80,7 @@ import { ownOrderItem, remapPosition } from '../../shared/order';
 import { NO_STAGE, type StageInput, type StageLayout, type StageState } from '../../shared/stage-layouts';
 import { type SoundLevels, type SoundState, soundFilesOf } from '../../shared/sound';
 import type { EngineAction } from './actions';
+import { momentsMovedBy } from './clock-step';
 import type { PipLayout } from '../../shared/pip-layouts';
 import { hidePip, leavingMedia, placePip, restoredPip, setPipLayout, showPip, swapPip } from './pip';
 import type { MediaMarkers, PlaybackMarker } from '../../shared/markers';
@@ -322,6 +323,8 @@ export interface LookSource {
 }
 
 export interface EngineOptions {
+  /** How far the computer's clock was set since this was last asked (clock-step.ts): 0 when it was not. */
+  clockStep?: () => number;
   /** Trusted identities of the local pages that must load the cued first frame. */
   videoCueParticipants?: () => string[];
   /** The stream page's frame grid (S5, a21-s5), told while a cue waits: a manual Go is placed on its frames. */
@@ -632,12 +635,38 @@ export class ShowEngine {
   /** Make one change at one time. */
   private atOnce<T>(change: () => T): T {
     if (this.at !== null) return change();
+    this.lookAtClock();
     this.at = this.clock();
     try {
       return change();
     } finally {
       this.at = null;
     }
+  }
+
+  /**
+   * The computer's clock set to another time since this last looked (alpha.31, clock-step.ts): everything up goes on as
+   * it was, and what can still come back with it. Looked at before every change, and every CLOCK_LOOK_MS (index.ts).
+   */
+  lookAtClock(): void {
+    const by = this.options.clockStep?.() ?? 0;
+    if (by === 0) return;
+    const moved = momentsMovedBy(by);
+    this.cleared = moved(this.cleared);
+    this.steps = moved(this.steps);
+    this.oopsSteps = moved(this.oopsSteps);
+    this.inputWas = moved(this.inputWas);
+    if (this.crossfadeHold) this.crossfadeHold.since += by;
+    if (this.heldGo) this.heldGo.boundAt += by;
+    // A slide's and the box's showing are known by when they went up, which moves.
+    for (const layer of ['slide', 'pip'] as const)
+      for (const held of this.heldPoints[layer].values()) held.startedAt += by;
+    const prev = this.state;
+    const next = moved(prev);
+    this.state = next;
+    // Sent with nothing moved too: a page draws its clocks again then (render/clock.ts, noteClockSet).
+    this.send(diffState(prev, next));
+    if (!this.disposed) this.settled(next);
   }
 
   get current(): EngineState {
@@ -4007,8 +4036,6 @@ export class ShowEngine {
     if (next === prev) return this.unchanged();
     const ops = diffState(prev, next);
     this.state = next;
-    const baseRev = this.revision;
-    this.revision += 1;
     // Live captions, or the operator's levels and mutes (X33), alone: never a change to the show.
     const captionsOnly = ops.every(
       (op) => op.path[0] === 'captions' || (op.path[0] === 'sound' && levelsAlone(prev.sound, next.sound)),
@@ -4016,7 +4043,21 @@ export class ShowEngine {
     // Bookkeeping also preserves undo history for real changes (a failed video removed, the next music track).
     // Exempt only metadata; any real change produced during this same apply still invalidates an older press.
     const metadataOnly = this.bookkeeping && cause === null && pressMetadataOnly(prev, next);
-    if (!captionsOnly && !metadataOnly) this.showRevision = this.revision;
+    if (!captionsOnly && !metadataOnly) this.showRevision = this.revision + 1;
+    this.send(ops);
+    // Live captions alone (Session 55, Part 10): the screens have them (the patch); nothing in the main process reads
+    // them, so its listeners (the recovery file, the menus, the phones' counts…) and timers are spared the work, every
+    // second or so while someone speaks: the show comes first. The same for the operator's levels and mutes alone
+    // (X33): only the pages that play sound read them, several times a second while a level is dragged.
+    if (captionsOnly) return { ok: true, changed: true, rev: this.revision };
+    this.settled(next);
+    return { ok: true, changed: true, rev: this.revision };
+  }
+
+  /** Every page's copy follows the state, at its next revision. */
+  private send(ops: ReturnType<typeof diffState>): void {
+    const baseRev = this.revision;
+    this.revision += 1;
     this.transport.broadcast({
       kind: 'patch',
       version: ENGINE_STATE_VERSION,
@@ -4025,11 +4066,10 @@ export class ShowEngine {
       ops,
       sentAt: this.now(),
     });
-    // Live captions alone (Session 55, Part 10): the screens have them (the patch); nothing in the main process reads
-    // them, so its listeners (the recovery file, the menus, the phones' counts…) and timers are spared the work, every
-    // second or so while someone speaks: the show comes first. The same for the operator's levels and mutes alone
-    // (X33): only the pages that play sound read them, several times a second while a level is dragged.
-    if (captionsOnly) return { ok: true, changed: true, rev: this.revision };
+  }
+
+  /** What follows a change of the show: the main process hears of it, and what goes by itself is waited for again. */
+  private settled(next: EngineState): void {
     for (const listener of this.listeners) listener(next);
     this.scheduleAdvance();
     this.scheduleMusic();
@@ -4038,7 +4078,6 @@ export class ShowEngine {
     this.scheduleVideoCue();
     this.scheduleTimed();
     this.scheduleLowerThird();
-    return { ok: true, changed: true, rev: this.revision };
   }
 
   /**
