@@ -43,6 +43,8 @@ interface Seen {
   /** The furthest any edge of the lists, the middle, a tool or a card was drawn from its place, in px. */
   furthest: number;
   frames: number;
+  /** Whether the greeting's words unfolded, and whether the line was ever drawn under them a second time. */
+  greeting: { unfolds: boolean; twice: boolean };
   began: number | null;
   pressed: number | null;
 }
@@ -52,7 +54,15 @@ type SeenGlobals = typeof globalThis & { build31?: Seen };
 async function watch(win: Page): Promise<void> {
   await win.evaluate(
     ({ stands, moves }) => {
-      const seen: Seen = { movements: [], places: {}, furthest: 0, frames: 0, began: null, pressed: null };
+      const seen: Seen = {
+        movements: [],
+        places: {},
+        furthest: 0,
+        frames: 0,
+        greeting: { unfolds: false, twice: false },
+        began: null,
+        pressed: null,
+      };
       (globalThis as SeenGlobals).build31 = seen;
       const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
       Element.prototype.animate = function (this: Element, frames, options) {
@@ -93,6 +103,11 @@ async function watch(win: Page): Promise<void> {
       const homes = others.map(edgesOf);
       const look = () => {
         seen.frames++;
+        const line = document.querySelector('[data-today-greeting]:has([data-word-reveal31])');
+        if (line) {
+          seen.greeting.unfolds = true;
+          if (getComputedStyle(line).backgroundImage !== 'none') seen.greeting.twice = true;
+        }
         for (const [name, words] of Object.entries(stands)) {
           const box = document.querySelector(words)?.getBoundingClientRect();
           const at = box
@@ -172,7 +187,7 @@ for (const size of [
       await inPlace(win);
       await expect(win.locator('[data-today] [data-word-reveal31]')).toHaveCount(0);
 
-      const { movements, places, furthest, frames } = await seen(win);
+      const { movements, places, furthest, frames, greeting } = await seen(win);
       expect(await kinds(win)).toEqual(['cards', 'lists', 'middle', 'shine', 'tools']);
       expect(movements.filter(({ part }) => part === 'cards').length).toBeGreaterThan(3);
       expect(movements.filter(({ part }) => part === 'tools').length).toBeGreaterThan(5);
@@ -186,6 +201,7 @@ for (const size of [
       ]);
       expect(movements.flatMap(({ show }) => show)).toEqual([]);
       expect(frames).toBeGreaterThan(10);
+      expect(greeting).toEqual({ unfolds: true, twice: false });
       for (const name of Object.keys(STANDS)) {
         expect(places[name], `${name}, in ${String(frames)} frames`).toHaveLength(1);
         expect(places[name], name).not.toContain('not there');
@@ -201,9 +217,8 @@ for (const size of [
       await win.evaluate(async () => {
         for (let frame = 0; frame < 30; frame++) await new Promise((drawn) => requestAnimationFrame(drawn));
       });
-      expect(
-        (await seen(win)).movements.filter(({ part }) => part === 'lists' || part === 'shine'),
-      ).toHaveLength(2);
+      const again = (await seen(win)).movements.slice(movements.length);
+      expect(again.filter(({ part }) => part === 'lists' || part === 'shine')).toEqual([]);
     } finally {
       await app.close();
     }
@@ -351,11 +366,12 @@ test('Today’s cards are laid one after another as the mouse opens it, and are 
     await expect(win.getByTestId('today')).toBeVisible();
     await expect.poll(async () => (await laid()).length).toBeGreaterThan(3);
     const cards = await laid();
-    expect(cards.slice(0, 6).map(({ delay }) => delay)).toEqual(
-      [0, 45, 90, 135, 180, 225].slice(0, cards.length),
-    );
-    expect(cards.slice(0, 6).every(({ properties }) => properties.includes('transform'))).toBe(true);
-    expect(cards.slice(6).some(({ properties }) => properties.includes('transform'))).toBe(false);
+    // Seven are there: Continue, two recent playlists and four quick starts. Six slide, the seventh only comes up.
+    const slide = cards.filter(({ properties }) => properties.includes('transform'));
+    expect(slide.map(({ delay }) => delay)).toEqual([0, 45, 90, 135, 180, 225]);
+    expect(cards.filter(({ properties }) => properties.includes('opacity'))).toHaveLength(7);
+    await expect(win.locator('[data-today-greeting] [data-word-reveal31]')).toHaveCount(0);
+    expect((await seen(win)).greeting).toEqual({ unfolds: true, twice: false });
     expect(Math.max(...cards.map(({ delay, ms }) => delay + ms))).toBeLessThanOrEqual(550);
     await inPlace(win);
 

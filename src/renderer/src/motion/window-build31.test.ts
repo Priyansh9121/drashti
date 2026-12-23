@@ -152,8 +152,8 @@ it.each([
 it('brings in the lists, the middle, Today’s cards and the tools one after another, and names nothing of the show', () => {
   build.buildWindow31(0);
   const parts = played.map(({ part }) => part);
-  expect(parts.filter((part) => part.includes('today'))).toHaveLength(8);
-  expect(parts.filter((part) => part.includes('tool-rail'))).toHaveLength(10);
+  expect(new Set(parts.filter((part) => part.includes('today'))).size).toBe(8);
+  expect(new Set(parts.filter((part) => part.includes('tool-rail'))).size).toBe(10);
   expect(parts.join(' ')).not.toMatch(/live|layer-bar|show-|blackout|clear|wallpaper/u);
   const tools = played.filter(({ part }) => part.includes('tool-rail')).map(({ timing }) => timing.delay);
   expect(tools).toEqual([...tools].sort((a, b) => a - b));
