@@ -1,6 +1,6 @@
 import { drawCarved } from './carved';
 import { type DrawShow, END_MS } from './frame';
-import { chance, glow, light, METALS, metalFor, mix, settle, smooth, unit } from './kit';
+import { chance, glow, light, METALS, metalFor, mix, remembered, settle, smooth, unit } from './kit';
 import { drawFlower, drawMirror, LIFT } from './lotus-flower';
 
 /*
@@ -17,16 +17,8 @@ function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext
   return [c, c.getContext('2d')];
 }
 
-const kept = new Map<string, HTMLCanvasElement>();
 /** A picture made once for its key. */
-function once(key: string, make: () => HTMLCanvasElement): HTMLCanvasElement {
-  const have = kept.get(key);
-  if (have) return have;
-  if (kept.size > 24) kept.clear();
-  const made = make();
-  kept.set(key, made);
-  return made;
-}
+const once = remembered<HTMLCanvasElement>(24);
 
 /** The night: sapphire about the far edge of the water, the moon high on the left; to nothing at every side. */
 const night = (w: number, h: number, far: number): HTMLCanvasElement =>
@@ -391,7 +383,10 @@ export const lotus: DrawShow = (ctx, f) => {
     drawCarved(ctx, { ...f, text: '1', since: Infinity }, up, metal, arrive, leave);
   } else {
     // It stays at 0:00, or counts on past it: the time comes back softly as the end settles.
-    ctx.globalAlpha = smooth(unit((past - END_MS + 1000) / 1000));
+    const come = smooth(unit((past - END_MS + 1000) / 1000));
+    // Amber behind it first: the dark about the numbers would turn the yellow of the heart olive.
+    if (f.text !== '') glow(ctx, '#b4540a', cx, above.y + above.h * 1.02, above.h * 1.15, 0.6 * come);
+    ctx.globalAlpha = come;
     drawCarved(ctx, f, above, metal, arrive, leave);
   }
   ctx.globalAlpha = 1;
