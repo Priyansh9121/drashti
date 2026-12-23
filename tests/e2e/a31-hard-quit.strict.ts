@@ -1,5 +1,4 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { spawn } from 'node:child_process';
 import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import { networkOn } from './devices';
 import {
@@ -16,6 +15,7 @@ import {
 import { logText } from './log-lines';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { alive, type Proc, stillRunning, under } from './processes';
+import { startAlone } from './started-alone';
 
 /*
  * alpha.31, sudden death: a quit that never ends, and an error that feeds itself. A sabha is live; one of Drashti's
@@ -242,30 +242,15 @@ for (const logGone of [false, true])
 test('started by a program that goes away at once, and asked to go by the system: Drashti quits', async () => {
   test.skip(process.platform === 'win32', 'Windows has no such request to a process');
   test.setTimeout(120_000);
-  // As launchApp starts it, but with no test program attached: Node waits for a debugger at a process's very end.
-  const first = await launchApp();
-  await operatorReady(await operatorPage(first.app));
-  const env = await first.app.evaluate(() => ({ ...process.env }));
-  const program = await first.app.evaluate(() => process.execPath);
-  await first.app.close();
-  const child = spawn(program, [process.env['DRASHTI_E2E_APP_DIR'] ?? '.'], {
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const pid = child.pid ?? 0;
+  const { pid, userData } = await startAlone();
   try {
-    child.stdout.destroy();
-    child.stderr.destroy();
-    const starts = () => logText(first.userData).split('Start: operator window drawn').length;
-    const before = starts();
-    await expect.poll(starts, { timeout: 60_000, message: 'it did not start' }).toBeGreaterThan(before);
     process.kill(pid, 'SIGTERM');
     const asked = Date.now();
     await expect
       .poll(() => alive(pid), { timeout: QUIT_MS, message: 'Drashti said Quitting and never quit' })
       .toBe(false);
     console.log(`started by a program that has gone: gone after ${String(Date.now() - asked)} ms`);
-    expect(logText(first.userData)).toContain("Quit: Drashti's own stops took");
+    expect(logText(userData)).toContain("Quit: Drashti's own stops took");
   } finally {
     if (alive(pid)) process.kill(pid, 'SIGKILL');
   }

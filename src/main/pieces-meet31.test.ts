@@ -162,7 +162,7 @@ it('a small plate under LIVE holds its key whole, and an open tool’s quiet key
   );
   const [plate] = saying(
     'styles/buttons31.css',
-    /\[data-testid='status-cards'\] \[data-notice-card\]:has\(\[data-variant\]\)$/u,
+    /\[data-testid='status-cards'\] \[data-notice-card\]:not\(\[data-testid='screens-said'\]\):has\(\[data-variant\]\)$/u,
     /^height: auto;\s*padding-block: /u,
   );
   const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
@@ -171,6 +171,23 @@ it('a small plate under LIVE holds its key whole, and an open tool’s quiet key
   expect(Number(under)).toBeGreaterThan(down + 3);
   // Its ring is drawn 2 px over its box: the first plate in sight stands at the place's own edge, which cut it flat.
   expect(Number(over)).toBeGreaterThanOrEqual(2);
+  // The screens' line stays 24 px high (tests/e2e/screens-said-still.spec.ts), and so does its key's own box
+  // (status-bar-still.spec.ts). What is drawn of the key is lower, on a layer of its own by every key's paint, and whole
+  // in the line from its ring to its foot, a pixel more round it than it is down. Its shadow would fall past the line.
+  const said = readFileSync(join(import.meta.dirname, '../renderer/src/screens/ScreensSaid.tsx'), 'utf8');
+  expect(said.match(/className="h-6!"/gu)).toHaveLength(2);
+  const line = (part: RegExp, body: RegExp) => saying('styles/buttons31.css', part, body)[0]?.body ?? '';
+  const box = line(/\[data-testid='screens-said'\] \[data-variant\]$/u, /isolation: isolate;/u);
+  expect(box).toMatch(/--k3-tray: transparent;\s*--k3-contact: transparent;/u);
+  expect(box).toMatch(/background: none;\s*box-shadow: none;/u);
+  const layer = /\[data-testid='screens-said'\] \[data-variant\]::after$/u;
+  const [, over2 = '', beside = '', under2 = ''] =
+    /inset: (\d+)px (\d+)px (\d+)px;/u.exec(line(layer, /inset: /u)) ?? [];
+  // From the button's 1 px edge, which its box has and this place is counted from. Its ring is drawn 2 px over it.
+  expect(1 + Number(over2)).toBeGreaterThanOrEqual(2);
+  expect(1 + Number(beside)).toBe(2);
+  expect(1 + Number(under2)).toBeGreaterThan(down + 1);
+  expect(line(layer, /background-image: var\(--k3-face\);/u)).toContain('var(--k3-stand)');
   // Room round a plate is in no plate's height, so the notices' place would not be made for it (notice-place.ts).
   expect(saying('styles/buttons31.css', /\[data-testid='status-cards'\] > /u, /padding|margin/u)).toEqual([]);
   // Their heading is as tall as the key: the room is given only where the window is tall enough.

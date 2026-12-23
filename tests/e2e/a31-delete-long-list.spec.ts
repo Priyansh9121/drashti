@@ -57,8 +57,8 @@ async function openList(win: Page, name: string, count: number, mediaId: string)
     { name, count, mediaId },
   );
   await win.getByTestId('playlist-node').filter({ hasText: name }).click();
-  // A long list is drawn a few rows at a time.
-  await expect(items(win)).toHaveCount(count, { timeout: 60_000 + count * 100 });
+  // A long list is drawn a few rows at a time: only the longest, timed by hand, wait longer.
+  await expect(items(win)).toHaveCount(count, { timeout: Math.max(60_000, count * 100) });
 }
 
 /** From here on the page writes down each row that is moved, and how often its style or a row is asked for. */

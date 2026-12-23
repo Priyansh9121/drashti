@@ -86,6 +86,35 @@ describe('a playlist’s presentations, shown together as they come', () => {
     expect(shown()).toEqual(['A', 'B']);
   });
 
+  // Each change draws the whole list again, every number under the new slides changed with them. Forty slides at a time,
+  // a hundred presentations put back into a playlist of three hundred drew it fifty times: seconds with no answer.
+  const LONG = Array.from({ length: 300 }, (_, i) => `D${String(i)}`);
+  const allCome = async () => {
+    for (const id of [...waiting.keys()]) await answer(id, 20);
+  };
+
+  it('draws a long playlist a few times as it opens, not once a screenful', async () => {
+    release = wantDocs(LONG);
+    await allCome();
+    expect(shown()).toHaveLength(300);
+    expect(changes, 'the list drawn again as 300 presentations came').toBeLessThanOrEqual(9);
+  });
+
+  it('draws a long playlist a few times as a hundred of its rows are put back, not once a screenful', async () => {
+    release = wantDocs(LONG);
+    await allCome();
+    const short = wantDocs(LONG.filter((_, i) => i < 50 || i >= 150));
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown()).toHaveLength(200);
+    changes = 0;
+    release = wantDocs(LONG);
+    short();
+    await allCome();
+    expect(shown()).toHaveLength(300);
+    expect(changes, 'the list drawn again as 100 presentations came back').toBeLessThanOrEqual(2);
+  });
+
   it('never keeps one waiting longer than 100 ms for another', async () => {
     release = wantDocs(['A', 'B']);
     await answer('A');
