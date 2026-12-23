@@ -358,13 +358,16 @@ const OWN: ApprovedColour30[] = (['dark', 'light'] as const).flatMap((base) =>
   ['#888888', ...HUES.flatMap((h) => [0.45, 0.65, 0.8].map((l) => oklchToHex({ l, c: 0.13, h })))]
     .map((accent) => madeAppearance(`own-${base}${accent}`, accent, base, accent))
     .filter((made) => appearanceProblems(made).length === 0)
-    .map((made) => ({
-      ...(APPROVED_COLOURS_30[0] as ApprovedColour30),
-      id: made.id,
-      name: made.name,
-      dark: base === 'dark',
-      t: ownPaints31(made),
-    })),
+    .map(
+      (made) =>
+        ({
+          ...APPROVED_COLOURS_30[0],
+          id: made.id,
+          name: made.name,
+          dark: base === 'dark',
+          t: ownPaints31(made),
+        }) as ApprovedColour30,
+    ),
 );
 
 describe('the words on every key', () => {
