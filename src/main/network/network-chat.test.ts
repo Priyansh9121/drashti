@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -610,7 +610,26 @@ describe('whether phones reach the chat, told to its open section as it changes 
     const closing = closed.service.close();
     closed.fromWorker({ type: 'stopped' });
     await closing;
+    closed.service.cancelQuitting();
     expect(closed.views).toEqual([]);
+  });
+
+  it('a quit that is called off: what changed meanwhile is told then', () => {
+    const { service, views, fromWorker } = setup();
+    service.setOn(true);
+    views.length = 0;
+    service.quitting();
+    fromWorker(started);
+    expect(views).toEqual([]);
+    service.cancelQuitting();
+    expect(views.map((v) => v.reachable)).toEqual([true]);
+  });
+
+  it('the window’s copy goes out half a second later: never once Drashti’s stops have run (index.ts)', () => {
+    const index = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8').replace(/\s+/gu, ' ');
+    expect(index).toContain(
+      'setTimeout(() => { chatViewWaiting = false; if (stops.done) return; sendToOperator(IPC.chat.changed, net.chatView()); }, 500);',
+    );
   });
 });
 

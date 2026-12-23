@@ -2014,6 +2014,7 @@ export class NetworkService implements EngineTransport {
   /** The quit was called off (a window kept open): a worker that stopped meanwhile starts again; one running is left. */
   cancelQuitting(): void {
     this.quitGoing = false;
+    if (!this.closed) this.serverChanged();
     if (this.closed || !this.stoppedInQuit) return;
     this.stoppedInQuit = false;
     if (this.on && !this.worker) this.startServer();
