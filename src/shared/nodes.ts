@@ -253,24 +253,9 @@ export function versionMismatch(mainVersion: string, nodeVersion: string): strin
 
 // ---- pairing (HTTPS on the node link) -------------------------------------------------------
 
-/** The node's first step: its share of the key exchange, its name and version. */
-export interface PairStart {
-  /** The node's public value, hexadecimal. */
-  x: string;
-  name: string;
-  version: string;
-  protocol: number;
-}
-
 export type PairStartAnswer =
   | { ok: true; session: string; y: string; main: { id: string; name: string; version: string } }
   | { ok: false; message: string; mainVersion?: string };
-
-/** The node's proof that it knows the code and saw Main's own certificate. */
-export interface PairFinish {
-  session: string;
-  confirm: string;
-}
 
 export type PairFinishAnswer =
   | {

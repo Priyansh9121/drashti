@@ -94,4 +94,12 @@ it('only reports an actual completed import with no failed files as success', ()
       run: { ...completed.run, totals: { ...completed.run.totals, failed: 1 } },
     }),
   ).toBe(false);
+  // No Done, tick or confetti while the status bar says that a file was not taken (alpha.31).
+  for (const kept of ['unsupported', 'conflicts'] as const)
+    expect(
+      importSucceeded30({
+        ...completed,
+        run: { ...completed.run, totals: { ...completed.run.totals, imported: 2, [kept]: 1 } },
+      }),
+    ).toBe(false);
 });

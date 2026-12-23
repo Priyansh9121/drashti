@@ -1,4 +1,4 @@
-import { consolePointerEnabled30 } from '../motion/console-pointer-bindings30';
+import { consolePointerEnabled30, consolePointerStarts30 } from '../motion/console-pointer-bindings30';
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import { CONSOLE_OUT30 } from '../motion/console-motion30';
 /** Existing private section bodies keep their owner; only following, safe siblings glide to their new places. */
@@ -8,7 +8,7 @@ export function installCollapseGlide30(doc: Document): () => void {
   const moves = new Map<HTMLElement, Animation>(),
     frames = new Set<number>();
   const click = (event: MouseEvent) => {
-    if (event.detail === 0 || !consolePointerEnabled30(doc)) return;
+    if (event.detail === 0 || !consolePointerStarts30(doc)) return;
     const button =
       event.target instanceof win.Element ? event.target.closest<HTMLElement>('button[aria-expanded]') : null;
     if (

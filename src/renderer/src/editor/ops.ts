@@ -18,7 +18,7 @@ import type { EditDoc, EditSlide, SlideLook } from '../../../shared/slide-edit';
 import { newGroupColor } from '../../../shared/group-colors';
 import { editingCanvas } from '../../../shared/document-page';
 import { mainLang } from '../../../shared/text-runs';
-import { boundsOf, centerOf, normalizeAngle, type Point, rotatePoint } from './geometry';
+import { centerOf, normalizeAngle, type Point, rotatePoint } from './geometry';
 import { freshGroups } from '../../../shared/element-groups';
 import { NEW_TEXT_LINE_HEIGHT } from '../../../shared/model';
 import { DEFAULT_DRAWING } from '../../../shared/shape-path';
@@ -78,14 +78,6 @@ export function moveElements(doc: EditDoc, slideId: string, ids: readonly string
     ...el,
     frame: { ...el.frame, x: round(el.frame.x + d.x), y: round(el.frame.y + d.y) },
   }));
-}
-
-/** Move each element by its own amount (lining up and spacing out). */
-export function moveEach(doc: EditDoc, slideId: string, moves: ReadonlyMap<string, Point>): EditDoc {
-  return mapElements(doc, slideId, [...moves.keys()], (el) => {
-    const d = moves.get(el.id) ?? { x: 0, y: 0 };
-    return { ...el, frame: { ...el.frame, x: round(el.frame.x + d.x), y: round(el.frame.y + d.y) } };
-  });
 }
 
 /**
@@ -453,12 +445,6 @@ export function styleBox(el: TextElement, patch: TextPatch, box: BoxPatch = {}):
   if (!('lang' in patch) && next.lang === null && runs) next.lang = mainLang(runs);
   return next;
 }
-
-/** Whether an element can be seen with its frame here: its upright bounds meet the slide. */
-export const onSlide = (el: SlideElement, size: { width: number; height: number }): boolean => {
-  const b = boundsOf(el);
-  return b.x < size.width && b.y < size.height && b.x + b.width > 0 && b.y + b.height > 0;
-};
 
 // ---- slides and groups -----------------------------------------------------------------
 

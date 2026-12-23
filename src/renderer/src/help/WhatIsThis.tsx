@@ -331,6 +331,7 @@ export function useWhatIsThis(
           aria-controls={shown ? id : undefined}
           data-testid={`what-is-this-${topic}`}
           data-what-is-this=""
+          data-key31="quiet"
           onClick={() => {
             if (!shown) document.dispatchEvent(new Event(CARD_OPEN));
             setOpenIn(shown ? null : round);
@@ -377,6 +378,7 @@ export function DialogAsk({ topic }: { topic: PanelHelpId }): ReactNode {
         aria-label={`What is this? ${help.title}`}
         data-testid={`what-is-this-${topic}`}
         data-what-is-this=""
+        data-key31="quiet"
         onClick={() => {
           void openManual(help);
         }}

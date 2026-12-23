@@ -9,9 +9,6 @@ import type { Outline, Rect, SlideElement, TextRun } from './model';
  * The curves are PowerPoint's own, measured frame by frame on its movie of deck13 (11 Dec 2026: 750 and 800 ms Morphs).
  */
 
-/** Which of a slide's parts Morph pairs: whole shapes (PowerPoint's default), or each word or letter of their text. */
-export type MorphOption = 'object' | 'word' | 'char';
-
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
 /**

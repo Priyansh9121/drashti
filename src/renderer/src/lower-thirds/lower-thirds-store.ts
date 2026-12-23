@@ -84,8 +84,9 @@ export function showOrHide(lowerThird: LowerThird, up: boolean): Promise<void> {
 export async function deleteLowerThirds(ids: readonly string[]): Promise<void> {
   const list = useLowerThirds.getState().list ?? [];
   const names = ids.map((id) => lowerThirdName(list.find((l) => l.id === id)?.lines ?? []));
+  const asked = window.drashti.lowerThirds.remove([...ids]);
   dustAway31(ids);
-  const result = await window.drashti.lowerThirds.remove([...ids]);
+  const result = await asked;
   useLowerThirds.setState({ marked: [], anchor: null });
   if (!result.ok) {
     useNotice.setState({ text: result.message });

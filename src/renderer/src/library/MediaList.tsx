@@ -73,6 +73,7 @@ export function CannotPlayBadge({ mediaId }: { mediaId: string }) {
     <Badge
       tone="info"
       icon={Wand2}
+      working={job.state === 'converting'}
       data-testid="badge-converting"
       title={
         job.maxHeight === undefined
@@ -152,7 +153,7 @@ function MediaNote({ m, job }: { m: MediaSummary; job: ConversionJob | undefined
         title={job.note ?? convertingWords(job)}
         data-testid="media-note"
       >
-        <Words31>{convertingWords(job)}</Words31>
+        <Words31 working={job.state === 'converting'}>{convertingWords(job)}</Words31>
       </span>
     );
   if (job?.state === 'failed')

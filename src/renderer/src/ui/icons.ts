@@ -17,13 +17,13 @@ export { Send } from 'lucide-react';
 // The chat with paired phones (alpha.23, QA23-CHAT-1): the operator's section and the phone's page.
 export { MessageCircle, MessagesSquare } from 'lucide-react';
 // Looks (what each screen group shows), stage layouts, masks, key and fill, and MIDI.
-export { Blend, Frame, KeyboardMusic, LayoutTemplate, SwatchBook } from 'lucide-react';
+export { Blend, KeyboardMusic, LayoutTemplate } from 'lucide-react';
 // Lower Thirds (Session 44).
 export { Captions } from 'lucide-react';
 // The Wallpaper (Session 55, Part 13): the chosen wallpaper up instead of the picture, in the Logo's place.
 export { Wallpaper } from 'lucide-react';
 // Ready? and the quick bar (Session 55, Part 8): the check before the sabha, an item pinned and taken off.
-export { ListChecks, Pin, PinOff } from 'lucide-react';
+export { Pin, PinOff } from 'lucide-react';
 export { Group, Heart, Star, Table2, Ungroup } from 'lucide-react';
 // Pictures (Session 55, Part 5): the Picture editor's Crop, Turn and Flip, and Save picture….
 export { Crop, FlipHorizontal2, FlipVertical2, ImageDown } from 'lucide-react';
@@ -36,13 +36,13 @@ export { ArrowUpRight } from 'lucide-react';
 // The Access List (Session 54, E4): the Gmails let in, adding one, and its columns' sorting.
 export { ArrowUpDown, UserPlus, Users } from 'lucide-react';
 // Shastra texts, the arti, the calendar and the idle rotation (Session 12).
-export { BookOpen, CalendarDays, Flame, GalleryHorizontalEnd, Quote } from 'lucide-react';
+export { BookOpen, CalendarDays, GalleryHorizontalEnd } from 'lucide-react';
 // Leaving the first start's practice show (Session 26g).
 export { LogOut } from 'lucide-react';
 // Scheduled backups, updates, music and markers (Session 14).
-export { Bookmark, Download, RefreshCw, ShieldCheck, Shuffle } from 'lucide-react';
+export { Bookmark, Download, RefreshCw, Shuffle } from 'lucide-react';
 // Import from a Link (Session 25b): a link, Dropbox (a cloud) and YouTube (a played video).
-export { Cloud, Link2, MonitorPlay } from 'lucide-react';
+export { Link2 } from 'lucide-react';
 // Session 26a: the open playlist's Add files… and Repeat Slides (More tools' wrench went in alpha.22).
 export { FilePlus, Repeat2 } from 'lucide-react';
 // Session 26c: a smart playlist, following a folder.
@@ -90,7 +90,6 @@ export {
   ArrowRight,
   ArrowUp,
   ArrowUpToLine,
-  AudioLines,
   Ban,
   BookTemplate,
   BringToFront,
@@ -106,7 +105,6 @@ export {
   Copy,
   CopyPlus,
   Eraser,
-  Eye,
   EyeOff,
   FileQuestion,
   FileText,
@@ -114,13 +112,11 @@ export {
   Folder,
   FolderOpen,
   FolderPlus,
-  GripVertical,
   Image,
   ImagePlus,
   Import,
   Info,
   Italic,
-  Keyboard,
   Languages,
   Layers,
   LayoutGrid,
@@ -130,13 +126,11 @@ export {
   ListPlus,
   Loader,
   Lock,
-  Magnet,
   Maximize2,
   Minus,
   MessageSquare,
   Monitor,
   MonitorOff,
-  MonitorSpeaker,
   MoreHorizontal,
   Music,
   Palette,
@@ -160,16 +154,13 @@ export {
   Square,
   SquareDashed,
   SquarePen,
-  Stamp,
   StepBack,
   StepForward,
-  Sticker,
   Timer,
   Trash2,
   Tv,
   Type,
   Undo2,
-  Unlock,
   Upload,
   Volume2,
   VolumeX,

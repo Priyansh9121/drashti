@@ -288,6 +288,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
               key={kind}
               type="button"
               data-testid={`pair-${kind}`}
+              data-key31=""
               onClick={() =>
                 void networkAction(() =>
                   window.drashti.network.startPairing(kind, name.trim() || undefined),

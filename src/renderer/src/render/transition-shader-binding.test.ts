@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { OutputEffectBackend, OutputEffectFrame } from './output-effect-session';
 import {
   bindTransitionShader,
@@ -544,4 +544,119 @@ it('recaptures changed document font density even when a monitor change keeps th
     expect.objectContaining({ size, reuseSnapshot: false }),
   );
   binding?.dispose();
+});
+
+describe('a slide whose Timer ticks while a change runs', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** The digits change the page, once a second. */
+  const ticking = () => {
+    const ticks: MutationCallback[] = [];
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(callback: MutationCallback) {
+          ticks.push(callback);
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    return () => {
+      for (const tick of ticks) tick([{ type: 'characterData' } as MutationRecord], {} as MutationObserver);
+    };
+  };
+  it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind'] as const)(
+    '%s flies on with the two pictures it took',
+    async (shader) => {
+      const tick = ticking(),
+        x = fixture({ kind: shader, shader });
+      const binding = bindTransitionShader(x.options, x.capture, x.factory);
+      binding?.paint(0, 0, size);
+      await decoded();
+      const taken = x.capture.mock.calls.length;
+      for (const progress of [0.4, 0.6, 0.8]) {
+        tick();
+        expect(binding?.paint(progress, progress, size)).toBe('painted');
+        expect(x.backend.draw).toHaveBeenLastCalledWith(shader, expect.objectContaining({ progress }));
+      }
+      expect(x.capture).toHaveBeenCalledTimes(taken);
+      // The screen's own size is another matter.
+      expect(binding?.paint(0.9, 0.9, { width: 960, height: 540 })).toBe('pending');
+      binding?.dispose();
+    },
+  );
+  it('takes them again while they are still being taken, and for the older shaders, as before', async () => {
+    const tick = ticking(),
+      x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
+    const binding = bindTransitionShader(x.options, x.capture, x.factory);
+    binding?.paint(0, 0, size);
+    const taken = x.capture.mock.calls.length;
+    tick();
+    binding?.paint(0.01, 0.01, size);
+    expect(x.capture).toHaveBeenCalledTimes(taken * 2);
+    binding?.dispose();
+    const old = fixture();
+    const legacy = bindTransitionShader(old.options, old.capture, old.factory);
+    legacy?.paint(0.3, 0.3, size);
+    await decoded();
+    tick();
+    expect(legacy?.paint(0.4, 0.4, size)).toBe('pending');
+    legacy?.dispose();
+  });
+});
+
+describe('Whirlwind, its pictures not ready at once', () => {
+  const late = async (ready: number) => {
+    const x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
+    const binding = bindTransitionShader(x.options, x.capture, x.factory);
+    binding?.paint(0, 0, size);
+    expect(binding?.paint(ready, ready, size)).toBe('pending');
+    await decoded();
+    const drawn = (progress: number) => {
+      binding?.paint(progress, progress, size);
+      return vi.mocked(x.backend.draw).mock.lastCall?.[1].progress;
+    };
+    return { binding, first: vi.mocked(x.backend.draw).mock.lastCall?.[1].progress, drawn };
+  };
+  it('begins at its beginning, not with the slide already in pieces, and ends when it should', async () => {
+    const x = await late(0.2);
+    expect(x.first).toBe(0);
+    expect(x.drawn(0.6)).toBeCloseTo(0.5, 12);
+    expect(x.drawn(0.999)).toBeGreaterThan(0.998);
+    // Sought back to before that: the clock's own time again.
+    expect(x.drawn(0.1)).toBe(0.1);
+    expect(x.drawn(0.6)).toBe(0.6);
+    x.binding?.dispose();
+  });
+  it('too late for that, or on a page that came in part-way, is where the clock is', async () => {
+    const x = await late(0.5);
+    expect(x.first).toBe(0.5);
+    x.binding?.dispose();
+  });
+  it('leaves the old slide whole meanwhile, then fades: the next never ghosts in and goes back', () => {
+    const x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
+    const [next, wordsIn] = x.incoming as HTMLDivElement[],
+      [old, wordsOut] = x.outgoing as HTMLDivElement[];
+    const binding = bindTransitionShader(x.options, () => new Promise<never>(() => undefined), x.factory);
+    const at = (progress: number) => {
+      paintCatalogueLayers(
+        {
+          in: next ?? null,
+          out: old ?? null,
+          wordsIn: wordsIn ?? null,
+          wordsOut: wordsOut ?? null,
+          effects: x.options.host,
+        },
+        'whirlwind',
+        progress,
+        size,
+      );
+      return [next, wordsIn, old, wordsOut].map((part) => Number(part?.style.opacity));
+    };
+    for (const progress of [0, 0.1, 0.34]) expect(at(progress)).toEqual([0, 0, 1, 1]);
+    const [half = 0] = at(0.675);
+    expect(half).toBeCloseTo(0.5, 1);
+    expect(at(1)).toEqual([1, 1, 0, 0]);
+    binding?.dispose();
+  });
 });

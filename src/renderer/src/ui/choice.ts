@@ -26,10 +26,17 @@ export function choiceCard(
   chosen: boolean,
   className?: string,
   shape: keyof typeof CORNER = 'card',
-): { className: string; 'data-choice-card': ''; 'data-chosen': 'true' | undefined } {
+): {
+  className: string;
+  'data-choice-card': '';
+  'data-key31': 'quiet';
+  'data-chosen': 'true' | undefined;
+} {
   return {
     className: cx(CORNER[shape], CARD, className),
     'data-choice-card': '',
+    // In the approved colours it is a low key, and a full one once it is chosen (styles/buttons31.css).
+    'data-key31': 'quiet',
     'data-chosen': chosen ? 'true' : undefined,
   };
 }

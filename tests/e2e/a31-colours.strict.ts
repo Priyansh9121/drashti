@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
+import { APPROVED_COLOURS_30, VEIL31 } from '../../src/shared/appearance/approved-look30';
 import { launchApp, operatorPage, operatorReady, setUpScreen, type PageGlobals } from './helpers';
 
 /*
@@ -11,13 +11,13 @@ import { launchApp, operatorPage, operatorReady, setUpScreen, type PageGlobals }
  */
 const OWNERS_OWN = ['s52', 's54'];
 
-/** The window's ground where the light is strongest: `wbg` is it, or (the middle on glass too) what glass makes of it. */
+/** The window's ground where the light is strongest: `wbg` is what the middle's veil (with five lights, its glass) makes
+    of it. */
 function strongest(t: (typeof APPROVED_COLOURS_30)[number]['t']): string | null {
   if (t.p1 === 'transparent') return null;
-  if (t.p4 === 'transparent') return t.wbg;
-  const glass = Number.parseFloat(t.pa) / 100;
+  const [over, much] = t.p4 === 'transparent' ? [t.bg, VEIL31 / 100] : [t.s1, Number.parseFloat(t.pa) / 100];
   const part = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
-  const back = [1, 3, 5].map((at) => (part(t.wbg, at) - part(t.s1, at) * glass) / (1 - glass));
+  const back = [1, 3, 5].map((at) => (part(t.wbg, at) - part(over, at) * much) / (1 - much));
   return `rgb(${back.map((v) => String(Math.min(255, Math.max(0, Math.round(v))))).join(' ')})`;
 }
 

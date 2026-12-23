@@ -4,6 +4,7 @@ import type {
   Phase2TransitionKind,
   TransitionTextureEffect,
 } from '../../../shared/phase2-transition-registry';
+import type { EffectFailure } from './catalogue-motion';
 import { bindTransitionShader } from './transition-shader-binding';
 
 export function TransitionShaderEffects({
@@ -35,7 +36,7 @@ export function TransitionShaderEffects({
   scope: 'output' | 'preview' | 'operator';
   gpu: boolean;
   reducedPreview: boolean;
-  onFailure: (kind: Phase2TransitionKind, gpu: boolean) => void;
+  onFailure: (kind: Phase2TransitionKind, what: EffectFailure) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // Which canvas: a fresh one each time the binding gave its context back and is asked to draw again.
@@ -61,8 +62,9 @@ export function TransitionShaderEffects({
       visible: true,
       gpu,
       reducedPreview,
-      onFailure: () => onFailure(kind, true),
-      onCaptureFailure: () => onFailure(kind, false),
+      // Whirlwind alone needs WebGL2: a chip that refuses it still draws every other change.
+      onFailure: () => onFailure(kind, shader === 'whirlwind' ? 'kind' : 'chip'),
+      onCaptureFailure: () => onFailure(kind, 'slide'),
       incoming: () =>
         shader === 'photo-tunnel' || shader === 'whirlwind'
           ? roots([incomingPictures, incomingOrnaments, incoming])

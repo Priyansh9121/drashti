@@ -28,6 +28,7 @@ export function progressWork30(scope: string, id: string, progress: number | und
   if (current?.id !== id || current.state !== 'busy') return;
   const value =
     progress === undefined || !Number.isFinite(progress) ? undefined : Math.max(0, Math.min(1, progress));
+  if (current.progress === value) return;
   useOperatorWork30.setState((state) => ({
     entries: { ...state.entries, [scope]: { ...current, progress: value } },
   }));
@@ -48,12 +49,12 @@ export function settleWork30(scope: string, id: string, succeeded: boolean): voi
 }
 export async function runWork30<T>(
   scope: string,
-  run: () => Promise<T>,
+  run: (id: string) => Promise<T>,
   successful: (result: T) => boolean,
 ): Promise<T> {
   const id = beginWork30(scope);
   try {
-    const result = await run();
+    const result = await run(id);
     settleWork30(scope, id, successful(result));
     return result;
   } catch (error) {
@@ -71,8 +72,15 @@ export function useWorkProps30(scope: string): WorkProps30 {
   };
 }
 
+/** Every file asked for came in: one that failed, is of a kind Drashti does not take, or waits for an answer is not Done. */
 export const importSucceeded30 = (result: ImportResult | null): boolean =>
-  Boolean(result?.ok && result.run.status === 'done' && result.run.totals.failed === 0);
+  Boolean(
+    result?.ok &&
+    result.run.status === 'done' &&
+    result.run.totals.failed === 0 &&
+    result.run.totals.unsupported === 0 &&
+    result.run.totals.conflicts === 0,
+  );
 export const exportSucceeded30 = (result: ExportFileResult): boolean => result.ok && result.path !== null;
 export const streamPhaseWork30 = (phase: string): boolean | null =>
   phase === 'live' ? true : phase === 'off' ? false : null;

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { selectorsOf, windowStyleRules } from './testing/window-style-rules';
 
 /*
  * sc-panim (alpha.29): Chromium keeps one :has() invalidation for the whole page. A selector with a `*` after a
@@ -12,13 +13,15 @@ import { describe, expect, it } from 'vitest';
 
 const renderer = join(__dirname, '..', 'renderer', 'src');
 
-function cssFiles(dir: string): string[] {
+function files(dir: string, kind: RegExp): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return cssFiles(path);
-    return name.endsWith('.css') ? [path] : [];
+    if (statSync(path).isDirectory()) return files(path, kind);
+    return kind.test(name) ? [path] : [];
   });
 }
+const cssFiles = (dir: string): string[] => files(dir, /\.css$/u);
+const sources = (dir: string): string[] => files(dir, /(?<!\.test)\.tsx?$/u);
 
 /** Each selector of each style rule (split at its own commas, never at those inside brackets). */
 function selectors(css: string): string[] {
@@ -81,6 +84,88 @@ describe('no :has() turns every change under it into a restyle of the whole subt
         .map((selector) => `${file.slice(renderer.length + 1)}: ${selector}`),
     );
     expect(found).toEqual([]);
+  });
+});
+
+/**
+ * What a selector styles, where a :has() stands before it on another element: the bare tag (or `*`) of its last part,
+ * or null where that names a class, an id or an attribute, or is the :has() element itself.
+ */
+function bareAfterHas(selector: string): string | null {
+  const own: string[] = [];
+  let depth = 0;
+  let part = '';
+  for (const ch of `${selector} `) {
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    if (depth > 0 || !/[\s>+~]/u.test(ch)) part += ch;
+    else if (part !== '') {
+      own.push(part);
+      part = '';
+    }
+  }
+  const last = own.pop() ?? '';
+  return own.some((one) => one.includes(':has(')) ? bare(last) : null;
+}
+function bare(part: string): string | null {
+  // Any one of an :is() list is enough: Chromium keeps each of them.
+  const list = /^:(?:is|where)\((.*)\)$/su.exec(part)?.[1];
+  if (list !== undefined)
+    return (
+      selectorsOf(list)
+        .map((one) => bare(one.split(/[\s>+~]+/u).at(-1) ?? ''))
+        .find((tag) => tag !== null) ?? null
+    );
+  const tag = /^(?:[a-z][\w-]*|\*)?/iu.exec(part)?.[0] ?? '';
+  const named = /[.#[]/u.test(part.slice(tag.length).replace(/:(?:not|has)\(.*\)/su, ''));
+  return named ? null : tag === '' ? '*' : tag.toLowerCase();
+}
+/** Tags so few in a window that restyling each costs nothing: a dialog's one header. */
+const FEW = ['header'];
+
+/*
+ * The same fault by a tag (alpha.31): `.today-card:has(…) p`, `.today-tile:has(…) > .today-thumb + span` and
+ * `[data-strip]:has(…) > svg:first-child` put every p, span and svg into the page's one :has() list, so pointing in or
+ * out of a playlist item restyled each of those in all its open slides, live too. The mark goes on the element that is
+ * asked for (a data attribute, or :has() on the styled element itself).
+ */
+describe('no :has() turns every p, span or svg under it into a restyle', () => {
+  it('reads the selectors this guard is about', () => {
+    expect(bareAfterHas('.today-card:has(> .card-fan31[data-beside31]) p')).toBe('p');
+    expect(bareAfterHas(".today-tile:has(> .card-fan31[data-card-fan31='open']) > .today-thumb + span")).toBe(
+      'span',
+    );
+    expect(bareAfterHas("[data-strip]:has(> [data-testid='playlist-title']) > svg:first-child")).toBe('svg');
+    expect(bareAfterHas('.a:has(.b) > :is(.c, .d span)')).toBe('span');
+    expect(bareAfterHas('.a:has(.b) p:not(.c)::before')).toBe('p');
+    expect(bareAfterHas('.a:has(.b) > *')).toBe('*');
+    expect(bareAfterHas('.a:has(.b) > :first-child')).toBe('*');
+    expect(bareAfterHas(".a > svg:first-child:has(~ [data-testid='playlist-title'])")).toBeNull();
+    expect(bareAfterHas('.a:has(.b) p.c')).toBeNull();
+    expect(bareAfterHas('.a:has(.b) span[data-c]')).toBeNull();
+    expect(bareAfterHas('.a[data-b] p')).toBeNull();
+  });
+
+  it('in every stylesheet of the renderer, through its nesting', () => {
+    const rules = windowStyleRules();
+    expect(rules.length).toBeGreaterThan(1000);
+    const found = rules.flatMap(({ file, selectors }) =>
+      selectors.flatMap((selector) => {
+        const tag = bareAfterHas(selector);
+        return tag === null || FEW.includes(tag) ? [] : [`${file}: ${selector}`];
+      }),
+    );
+    expect([...new Set(found)]).toEqual([]);
+  });
+
+  it('nor by a class of the kind `has-[…]:[&_svg]:…`, which Tailwind writes as such a rule', () => {
+    const variant =
+      /(?:has-\[|:has\()[^\s'"`]*\]:(?:\*{1,2}:|(?:[^\s'"`]*:)?\[&[^\]]*[_>+~](?:[a-z]\w*|\*)\]:)/u;
+    expect(variant.test('group-has-[:focus-visible]:[&_svg]:size-4')).toBe(true);
+    expect(variant.test('has-[:checked]:*:opacity-100')).toBe(true);
+    expect(variant.test('group-has-[>span:hover]:visible')).toBe(false);
+    const found = sources(renderer).filter((file) => variant.test(readFileSync(file, 'utf8')));
+    expect(found.map((file) => file.slice(renderer.length + 1))).toEqual([]);
   });
 });
 

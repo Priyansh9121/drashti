@@ -30,7 +30,9 @@
   }
 }
 /* 26 px on the Continue card's 128 px picture, and as much for its size on a tile's; to the right a little less, where
-   the card's words step aside for it. Its buttons, under the picture's foot, stay where they are. */
+   the card's words step aside for it. Its buttons, under the picture's foot, stay where they are. The card says so itself
+   (data-beside31): a bare `p` or `span` after a :has() restyled every one under an open playlist item each time the mouse
+   came or went (main/has-whole-subtree.test.ts). */
 .card-fan31 > [data-side='right'] {
   --fan-x31: 15%;
   --fan-turn31: 8deg;
@@ -39,10 +41,10 @@
   --fan-x31: -20.3%;
   --fan-turn31: -8deg;
 }
-.today-card:has(> .card-fan31[data-beside31]) p {
+.today-card[data-beside31] p {
   translate: 22px;
 }
-.today-tile:has(> .card-fan31[data-card-fan31='open']) > .today-thumb + span {
+.today-tile[data-beside31] > .today-thumb + span {
   translate: 9px;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

@@ -2,6 +2,7 @@ import { type SyntheticEvent, useId, useState } from 'react';
 import type { SabhaFlow, SabhaFlowEdit, SabhaFlowItem } from '../../../shared/sabha-flow';
 import { SABHA_FLOW_LIMITS, sameItem } from '../../../shared/sabha-flow';
 import { cellHeader } from '../../../shared/sabha-flow-lines';
+import { pulsePressed31 } from '../motion/pulse31';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
@@ -93,8 +94,10 @@ export function FlowItemDialog({
     setSaving(true);
     const refused = await editFlow(change);
     setSaving(false);
-    if (refused === null) onClose();
-    else setProblem(refused);
+    if (refused === null) {
+      pulsePressed31({ mine: true });
+      onClose();
+    } else setProblem(refused);
   };
 
   return (

@@ -163,7 +163,7 @@ export function TabPanel({
   const panel = useRef<HTMLDivElement>(null);
   const arriving = useTabArrival(id, panel);
   useConsoleTabPage30(panel, group, id);
-  usePlace31(panel);
+  usePlace31(panel, id);
   return (
     <div
       ref={panel}
