@@ -17,6 +17,7 @@ import type {
 import { type EditDoc, type EditSlide, type SlideLook, slidesOf } from '../../../shared/slide-edit';
 import { newGroupColor } from '../../../shared/group-colors';
 import { editingCanvas } from '../../../shared/document-page';
+import { readableOn } from '../../../shared/stage-message';
 import { mainLang } from '../../../shared/text-runs';
 import { centerOf, normalizeAngle, type Point, rotatePoint } from './geometry';
 import { freshGroups } from '../../../shared/element-groups';
@@ -473,13 +474,33 @@ export function styleBox(el: TextElement, patch: TextPatch, box: BoxPatch = {}):
 
 // ---- slides and groups -----------------------------------------------------------------
 
-/** A blank slide (with the look's background colour). */
-export function newSlide(look: SlideLook | null): EditSlide {
+/** The look for words on a ground: words whose colour would hardly show on it are black or white there. */
+export function lookOn(look: SlideLook, ground: string | null): SlideLook {
+  if (ground === null) return look;
+  const words = (was: string) => {
+    const color = readableOn(was, ground);
+    return color === was ? {} : { color, shadow: false };
+  };
+  return {
+    ...look,
+    style: { ...look.style, ...words(look.style.color) },
+    langs: Object.fromEntries(
+      Object.entries(look.langs).map(([lang, run]) => [
+        lang,
+        { ...run, ...(run.color ? words(run.color) : {}) },
+      ]),
+    ),
+  };
+}
+
+/** A blank slide (with the look's background colour), on the ground of the slide it comes `after`. */
+export function newSlide(look: SlideLook | null, after?: EditSlide): EditSlide {
   return {
     id: newId(),
     label: '',
     notes: '',
-    background: look?.background ?? null,
+    background: after?.background ?? look?.background ?? null,
+    ...(after?.design?.backdrop ? { design: { backdrop: after.design.backdrop } } : {}),
     darken: look?.darken ?? null,
     enabled: true,
     transition: null,

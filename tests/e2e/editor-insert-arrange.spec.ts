@@ -467,39 +467,42 @@ test('a guide can be moved on the canvas with one Undo, and is saved with its sl
   }
 });
 
-test('Save while a picture’s size is being read waits for the picture and keeps it', async () => {
-  const { app, win, ed, editor, presentationId } = await start();
-  try {
-    const file = await drawPicture(
-      win,
-      join(mkdtempSync(join(tmpdir(), 'drashti-pending-picture-')), 'Placeholder pending.png'),
-      halves('240,20,20', '20,220,20'),
-    );
-    const [mediaId = ''] = await importAndGetIds(win, [file]);
-    await editorGroup(ed, 'Insert');
-    await editor.getByTestId('add-media').click();
-    await holdPictureSize(ed);
-    await ed
-      .getByTestId('media-picker')
-      .getByRole('button', { name: /^Picture: Placeholder pending/ })
-      .click();
-    await ed.keyboard.press(`${mod}+S`);
-    await expect(ed.getByTestId('media-picker-busy')).toBeVisible();
-    await expect(editor.getByTestId('save-slides')).toBeDisabled();
-    await releasePictureSize(ed);
-    await slideEditorClosed(app);
-    const saved = await win.evaluate(
-      (id) => (globalThis as PageGlobals).drashti.library.slidesForEdit(id),
-      presentationId,
-    );
-    if (!saved.ok) throw new Error(saved.message);
-    expect(saved.doc.groups[0]?.slides[0]?.elements).toEqual(
-      expect.arrayContaining([expect.objectContaining({ mediaId, kind: 'image' })]),
-    );
-  } finally {
-    await app.close();
-  }
-});
+// Cmd/Ctrl+S saves and stays (alpha.31), Cmd/Ctrl+Enter saves and closes.
+for (const key of ['S', 'Enter'])
+  test(`Save while a picture’s size is being read waits for the picture and keeps it (${key})`, async () => {
+    const { app, win, ed, editor, presentationId } = await start();
+    try {
+      const file = await drawPicture(
+        win,
+        join(mkdtempSync(join(tmpdir(), 'drashti-pending-picture-')), 'Placeholder pending.png'),
+        halves('240,20,20', '20,220,20'),
+      );
+      const [mediaId = ''] = await importAndGetIds(win, [file]);
+      await editorGroup(ed, 'Insert');
+      await editor.getByTestId('add-media').click();
+      await holdPictureSize(ed);
+      await ed
+        .getByTestId('media-picker')
+        .getByRole('button', { name: /^Picture: Placeholder pending/ })
+        .click();
+      await ed.keyboard.press(`${mod}+${key}`);
+      await expect(ed.getByTestId('media-picker-busy')).toBeVisible();
+      await expect(editor.getByTestId('save-slides')).toBeDisabled();
+      await releasePictureSize(ed);
+      if (key === 'S') await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
+      else await slideEditorClosed(app);
+      const saved = await win.evaluate(
+        (id) => (globalThis as PageGlobals).drashti.library.slidesForEdit(id),
+        presentationId,
+      );
+      if (!saved.ok) throw new Error(saved.message);
+      expect(saved.doc.groups[0]?.slides[0]?.elements).toEqual(
+        expect.arrayContaining([expect.objectContaining({ mediaId, kind: 'image' })]),
+      );
+    } finally {
+      await app.close();
+    }
+  });
 
 test('a picture whose size is pending goes onto the slide it was chosen for when another slide is requested', async () => {
   const initial = await start();

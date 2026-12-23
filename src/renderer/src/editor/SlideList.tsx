@@ -170,7 +170,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       aria-label={word === 'page' ? 'Pages' : 'Slides'}
       className={cx(
         'flex shrink-0 bg-panel',
-        horizontal ? 'h-40 w-full border-t border-line' : 'w-54 flex-col border-r border-line',
+        horizontal ? 'h-40 w-full border-t border-line' : 'w-56 flex-col border-r border-line',
       )}
       data-testid="editor-slides"
       data-direction={horizontal ? 'across' : 'down'}
@@ -186,7 +186,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       <div
         className={cx(
           'flex shrink-0 gap-2 p-2',
-          horizontal ? 'w-54 flex-col border-r border-line' : 'border-b border-line',
+          horizontal ? 'w-56 flex-col border-r border-line' : 'border-b border-line',
         )}
       >
         {choosing ? (
@@ -196,7 +196,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
         ) : (
           <Button
             icon={Plus}
-            className="min-w-0 flex-1"
+            className="min-w-0 flex-1 px-2"
             data-testid="slide-new"
             disabled={!acting}
             onClick={addNewSlide}
@@ -206,6 +206,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
         )}
         <Button
           variant="ghost"
+          className="px-2"
           icon={choosing ? undefined : SquareCheck}
           data-testid="slides-choose"
           title={choosing ? undefined : `Choose several ${word}s, to copy, move or delete them together`}
@@ -301,9 +302,12 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
         aria-label={`What to do with ${these}`}
         className={cx(
           'grid shrink-0 grid-cols-2 content-start gap-2 p-2',
-          horizontal ? 'w-54 border-l border-line' : 'border-t border-line',
+          horizontal ? 'w-56 border-l border-line' : 'border-t border-line',
         )}
       >
+        <p aria-hidden="true" className="col-span-2 text-xs leading-none text-muted">
+          {several ? plural(chosen.length, word) : `This ${word}`}
+        </p>
         {actions.map(({ label, short, testId, icon, danger, disabled, onSelect }) => (
           <Button
             key={testId}

@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { TYPO, volunteerDeck } from './editor-decks31';
+import { expectNoSeriousA11yIssues } from './a11y';
 import {
-  expectNoSeriousA11yIssues,
   importAndGetIds,
   launchApp,
   openLibrary,
@@ -10,7 +10,9 @@ import {
   sizeSlideEditor,
   slideEditorClosed,
   slideEditorWindow,
+  slidesOf,
 } from './helpers';
+import { engineState } from './placeholder-slides';
 
 /*
  * The slide editor as somebody opens it who has only ever typed a letter (alpha.31; the owner: "even a laymen should
@@ -118,14 +120,19 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
 
   await test.step('a picture put in, moved and made larger', async () => {
     await chooses(app, picture);
-    await ed.keyboard.press('Escape');
-    await press(editor.getByTestId('quick-picture'));
-    await press(ed.getByRole('menuitem', { name: 'From this computer…' }));
+    // The words are still chosen: what can be added is one press away all the same, first in the row.
+    await expect(editor.getByTestId('quick-tools').getByRole('button').first()).toHaveAccessibleName('Add');
+    await press(editor.getByTestId('quick-add'));
+    await press(ed.getByRole('menuitem', { name: 'Picture from this computer…' }));
     const added = slideOf(editor).locator('img[data-element]');
     await expect(added).toHaveCount(1);
     await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'image');
     took['picture'] = counted();
     for (const id of ['quick-bold', 'quick-size']) await expect(editor.getByTestId(id)).toHaveCount(0);
+    // Two things here are called Delete: each says what it takes away.
+    await expect(editor.getByTestId('quick-delete')).toHaveAttribute('title', 'Delete this picture');
+    await expect(editor.getByTestId('slide-delete')).toHaveAttribute('title', 'Delete this slide');
+    await expect(editor.getByRole('navigation', { name: 'Slides' }).getByText('This slide')).toBeVisible();
     const box = async () => {
       const at = await added.boundingBox();
       if (!at) throw new Error('No picture');
@@ -154,7 +161,8 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
   });
 
   await test.step('slides: one out, one moved, one copied, each said with its Undo', async () => {
-    const heading = (at: number) => thumbs(editor).nth(at).innerText();
+    // Its first line: its number is written under it, and changes as it moves.
+    const heading = async (at: number) => (await thumbs(editor).nth(at).innerText()).split('\n')[0];
     await press(thumbs(editor).nth(3));
     await press(editor.getByTestId('slide-delete'));
     await expect(thumbs(editor)).toHaveCount(9);
@@ -286,18 +294,88 @@ test('Gujarati written with an input method loses no letter, and no way out lose
   await app.close();
 });
 
+test('Save leaves the window as it stood: the caret, the slide and Undo; and it says first when it changes the screens', async () => {
+  test.setTimeout(120_000);
+  const { app, win, ed, editor } = await open(3);
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const state = editor.getByTestId('editor-saved');
+  const live = editor.getByTestId('editor-live');
+  const typing = editor.getByTestId('text-editing');
+  const onScreens = async () => (await engineState(win)).layers.slide?.slide;
+  await slidesOf(win, NAME).nth(2).click();
+  await expect.poll(async () => (await onScreens())?.id).toBeTruthy();
+  const before = await onScreens();
+  await expect(live).toHaveCount(0);
+  await expect(editor.getByTestId('save-stay')).toBeDisabled();
+
+  await test.step('in the middle of a word, by its key and by its button', async () => {
+    await editor.getByTestId('slide-new').click();
+    await editor.getByTestId('empty-slide-write').click();
+    await ed.keyboard.type('Placeholder wrds');
+    await ed.keyboard.press('ArrowLeft');
+    await ed.keyboard.press('ArrowLeft');
+    await ed.keyboard.press('ArrowLeft');
+    await ed.keyboard.press(`${mod}+S`);
+    await expect(state).toHaveText('Saved');
+    await ed.keyboard.type('o');
+    await expect(typing).toHaveText('Placeholder words');
+    await expect(state).toHaveText('Not saved yet');
+    await editor.getByTestId('save-stay').click();
+    await expect(state).toHaveText('Saved');
+    await expect(typing).toHaveText('Placeholder words');
+    await ed.keyboard.press('Escape');
+    // Kept as one new slide, however often it is saved.
+    await expect(slidesOf(win, NAME)).toHaveCount(4);
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(slideOf(editor)).not.toContainText('Placeholder words');
+    await expect(state).toHaveText('Not saved yet');
+    await editor.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect(state).toHaveText('Saved');
+  });
+
+  await test.step('the slide on the screens', async () => {
+    await thumbs(editor).nth(3).click();
+    await expect(live).toHaveText('This slide is on the screens: saving changes it there.');
+    await slideOf(editor).locator('[data-element]').filter({ hasText: 'heading 3' }).click();
+    await editor.getByTestId('quick-bigger').click();
+    await thumbs(editor).first().click();
+    await expect(live).toHaveText('Slide 4 is on the screens: saving changes it there.');
+    expect(await onScreens(), 'nothing changes there before it is saved').toEqual(before);
+    await ed.keyboard.press(`${mod}+S`);
+    await expect(live).toHaveCount(0);
+    await expect.poll(async () => JSON.stringify(await onScreens())).not.toBe(JSON.stringify(before));
+    expect((await onScreens())?.id).toBe(before?.id);
+  });
+  await ed.keyboard.press(`${mod}+Enter`);
+  await slideEditorClosed(app);
+  await app.close();
+});
+
 test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, whatever is chosen', async () => {
   test.setTimeout(150_000);
   const { app, ed, editor } = await open(3);
-  const cut = () =>
-    ed.evaluate(() => {
-      const row = document.querySelector('[data-testid="editor-quick"]');
+  const cut = (tools = 'editor-quick') =>
+    ed.evaluate((tools) => {
+      const row = document.querySelector(
+        tools === 'ribbon' ? '[role="tablist"]' : `[data-testid="${tools}"]`,
+      );
       const top = document.querySelector('[data-testid="slide-editor"] header');
       const line = document.querySelector('[data-testid="editor-line"]');
       if (!row || !top || !line) return ['a row is missing'];
+      // No name or line cut short, and none under another.
+      const words = [
+        ...document.querySelectorAll('[data-testid="slide-editor"] h1 *, [data-testid="editor-line"] p'),
+      ]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1)
+        .concat(
+          [...line.querySelectorAll('p')].filter(
+            (el) => el.scrollHeight > el.clientHeight + 2 && el.clientHeight > 1,
+          ),
+        )
+        .map((el) => `cut: ${el.textContent}`);
       return [row, top, line].flatMap((part) => {
         const own = part.getBoundingClientRect();
-        return [...part.querySelectorAll('button, select, input:not([aria-hidden])')]
+        return [...words, ...part.querySelectorAll('button, select, input:not([aria-hidden])')]
           .filter((el) => el.getClientRects().length > 0)
           .filter((el) => {
             const r = el.getBoundingClientRect();
@@ -311,7 +389,7 @@ test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, w
           })
           .map((el) => el.getAttribute('data-testid') ?? el.textContent ?? el.tagName);
       });
-    });
+    }, tools);
   for (const size of [
     { width: 1024, height: 645 },
     { width: 1280, height: 800 },
@@ -339,6 +417,9 @@ test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, w
     await ed.keyboard.press('Enter');
     await expect(editor.getByRole('tab')).toHaveCount(6);
     await expect(editor.getByTestId('inspector')).toBeVisible();
+    // The groups stand under the top, over their own tools: the slides' name is whole at 1024 too.
+    await sizeSlideEditor(app, ed, { width: 1024, height: 645 });
+    await expect.poll(() => cut('ribbon')).toEqual([]);
     await expect(more).toBeFocused();
     await expect(more).toHaveAttribute('aria-pressed', 'true');
     await ed.keyboard.press('Enter');

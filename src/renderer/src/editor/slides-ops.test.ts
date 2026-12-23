@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ShapeElement, TextElement } from '../../../shared/model';
-import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
+import type { EditDoc, EditSlide, SlideLook } from '../../../shared/slide-edit';
 import { slidesOf } from '../../../shared/slide-edit';
 import {
   addGroup,
@@ -9,6 +9,7 @@ import {
   copySlide,
   copySlides,
   cueSettings,
+  lookOn,
   moveSlidesBy,
   moveSlidesTo,
   newSlide,
@@ -337,5 +338,28 @@ describe('choosing several slides (alpha.31)', () => {
     undo();
     redo();
     expect(chosen()).toEqual(['c1']);
+  });
+});
+
+describe('a new slide', () => {
+  const look: SlideLook = {
+    frame: { x: 0, y: 0, width: 100, height: 100 },
+    style: text('look', '').style,
+    langs: { gu: { size: 70, color: '#f5e6a8' }, en: { size: 40 } },
+    background: '#101820',
+  };
+
+  it('stands on the ground of the slide it comes after, else on the presentation’s own', () => {
+    expect(newSlide(look, { ...slide('a'), background: '#ffffff' }).background).toBe('#ffffff');
+    expect(newSlide(look, slide('a')).background).toBe('#101820');
+    expect(newSlide(look).background).toBe('#101820');
+  });
+
+  it('has words that can be read on that ground, and the look’s own wherever they can', () => {
+    const light = lookOn(look, '#ffffff');
+    expect(light.style.color).toBe('#000000');
+    expect(light.langs).toEqual({ gu: { size: 70, color: '#000000', shadow: false }, en: { size: 40 } });
+    expect(lookOn(look, '#101820')).toEqual(look);
+    expect(lookOn(look, null)).toBe(look);
   });
 });

@@ -88,8 +88,7 @@ test('the slide editor, a picture of everything in it', async () => {
   const title = slide.locator('[data-element]').filter({ hasText: 'everybody to the' });
   const free = async () => {
     await editor.getByTestId('editor-canvas').focus();
-    if ((await editor.getByTestId('quick-tools').getAttribute('data-for')) !== 'slide')
-      await ed.keyboard.press('Escape');
+    if ((await editor.locator('[data-testid^="handle-"]').count()) > 0) await ed.keyboard.press('Escape');
   };
   /** Press it, and a picture of what comes. */
   const press = (id: string, name = id) =>
@@ -182,6 +181,8 @@ test('the slide editor, a picture of everything in it', async () => {
     });
     await shot(ed, 'settings-further');
   });
+  // The few tools again, for what follows.
+  await editor.getByTestId('editor-more').click();
   await step('closing with changes', async () => {
     await editor.getByTestId('editor-close').click();
     await shot(ed, 'close-asks');
@@ -194,7 +195,6 @@ test('the slide editor, a picture of everything in it', async () => {
   ] as const)
     await step(`${String(width)} wide`, async () => {
       await sizeSlideEditor(app, ed, { width, height });
-      await editor.getByTestId('editor-more').click();
       await title.click();
       await shot(ed, `words-${String(width)}`);
       await free();
@@ -203,6 +203,7 @@ test('the slide editor, a picture of everything in it', async () => {
       await title.click();
       await shot(ed, `all-${String(width)}`);
       await free();
+      await editor.getByTestId('editor-more').click();
     });
   await step('save', async () => {
     await editor.getByTestId('save-slides').click();

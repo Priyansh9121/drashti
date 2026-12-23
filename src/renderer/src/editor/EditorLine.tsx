@@ -1,25 +1,33 @@
+import { useEngine } from '../engine/engine-store';
 import { Button, IconButton } from '../ui/Button';
+import { cx } from '../ui/cx';
 import { Undo2, ZoomIn, ZoomOut } from '../ui/icons';
 import type { SlideElement } from '../../../shared/model';
 import { useEditor } from './editor-store';
-import { chosenName } from './object-actions';
+import { findSlide } from './ops';
+import { theseNames } from './object-actions';
+import { named, slideWord } from './slide-actions';
 import { undoAny } from './TextBoxEditor';
 import { type Zoom, zoomIn, zoomLabel, zoomOut } from './zoom';
 
 /** What can be done next with what is chosen, for someone who has never been here. */
 function hintFor(chosen: readonly SlideElement[], typing: boolean, empty: boolean): string {
   if (typing) return 'Type your words. Click beside them when you are done.';
-  if (chosen.length > 1) return 'Drag them to move them together.';
   const [one] = chosen;
-  if (one?.kind === 'text')
-    return 'Type to change these words. Drag them to move them, or a corner to make their box larger.';
-  if (one) return `Drag ${chosenName([one]).toLowerCase()} to move it, or a corner to change its size.`;
-  return empty ? 'This slide is empty.' : 'Click words or a picture on the slide to change it.';
+  if (!one) return empty ? 'This slide is empty.' : 'Click words or a picture on the slide to change it.';
+  const how =
+    chosen.length > 1
+      ? 'Drag them to move them together.'
+      : one.kind === 'text'
+        ? 'Type to change these words, or drag them.'
+        : `Drag ${theseNames(chosen)} to move it, or a corner to change its size.`;
+  return `${how} Click beside the slide when you are done.`;
 }
 
 /**
  * The one line under the slide (alpha.31): what was just done, with its Undo beside it, else what can be done next; and
- * the zoom, which stood over the slide's corner.
+ * the zoom, which stood over the slide's corner. While a slide on the screens is shown or changed here, that saving
+ * changes it there.
  */
 export function EditorLine({
   chosen,
@@ -33,15 +41,28 @@ export function EditorLine({
   const said = useEditor((s) => (s.said && s.said.doc === s.doc && !s.editing ? s.said.words : null));
   const typing = useEditor((s) => s.editing !== null);
   const zoom = useEditor((s) => s.zoom);
+  const onScreens = useEngine((e) => e.state?.layers.slide?.slide.id.split('/')[0]);
+  const live = useEditor((s) => {
+    const slide = s.doc && onScreens ? findSlide(s.doc, onScreens) : undefined;
+    if (!s.doc || !slide) return null;
+    if (s.slideId === slide.id) return `This ${slideWord(s.doc)}`;
+    return s.opened && findSlide(s.opened, slide.id) !== slide
+      ? named(s.doc, [slide.id]).replace(/^./u, (c) => c.toUpperCase())
+      : null;
+  });
   const set = (next: Zoom) => {
     useEditor.setState({ zoom: next });
   };
   return (
     <div
-      className="flex h-10 shrink-0 items-center gap-2 border-t border-line bg-panel px-3 text-sm"
+      className="@container/editor-line flex h-10 shrink-0 items-center gap-2 border-t border-line bg-panel px-3 text-sm leading-tight"
       data-testid="editor-line"
     >
-      <p role="status" className={said ? 'min-w-0 truncate text-fg' : 'sr-only'} data-testid="editor-said">
+      <p
+        role="status"
+        className={said ? 'line-clamp-2 min-w-0 text-fg' : 'sr-only'}
+        data-testid="editor-said"
+      >
         {said}
       </p>
       {said ? (
@@ -49,7 +70,14 @@ export function EditorLine({
           Undo
         </Button>
       ) : (
-        <p className="min-w-0 truncate text-muted">{hintFor(chosen, typing, empty)}</p>
+        <p className={cx('line-clamp-2 min-w-0 text-muted', live && 'hidden @[52rem]/editor-line:block')}>
+          {hintFor(chosen, typing, empty)}
+        </p>
+      )}
+      {live && (
+        <p className="ml-auto line-clamp-2 min-w-0 font-medium text-warning-fg" data-testid="editor-live">
+          {live} is on the screens: saving changes it there.
+        </p>
       )}
       <div role="group" aria-label="Zoom" className="ml-auto flex shrink-0 items-center gap-0.5">
         <IconButton

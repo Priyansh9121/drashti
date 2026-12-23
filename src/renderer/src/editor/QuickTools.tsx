@@ -11,20 +11,17 @@ import {
   BringToFront,
   CopyPlus,
   Crop,
-  ImagePlus,
   Italic,
   Maximize2,
-  Monitor,
   RotateCw,
-  Search,
   SendToBack,
   SquareDashed,
   Trash2,
   Type,
   Underline,
 } from '../ui/icons';
-import { Menu, menuBelow, type MenuPlace } from '../ui/Menu';
-import { addTextBox, type Pictures, ShapeTool, TimerTool } from './AddTools';
+import { cx } from '../ui/cx';
+import { AddTool, addTextBox, type Pictures } from './AddTools';
 import { ColourTool } from './ColourTool';
 import { BackgroundTool } from './DesignTools';
 import { commit, useEditor } from './editor-store';
@@ -35,6 +32,7 @@ import {
   duplicateSelectedObjects,
   fillSlideWithSelected,
   orderSelected,
+  theseNames,
   turnSelected,
 } from './object-actions';
 import { findSlide, mapElements, setShapeFill } from './ops';
@@ -45,7 +43,7 @@ import { useWords } from './use-words';
 /*
  * The one row of tools always in sight (alpha.31; the owner: "even a laymen should understand"). It follows what is
  * chosen: words, only what is done to words; a picture, only what is done to pictures; nothing, what can be put on the
- * slide. Each has its icon and its word. Everything else is behind All tools (SlideEditor.tsx).
+ * slide (behind one Add, first in the row, while something is chosen). Each has its icon and its word. Everything else is behind All tools (SlideEditor.tsx).
  */
 export function QuickTools({ pictures }: { pictures: Pictures }) {
   const slide = useEditor((s) => (s.doc ? findSlide(s.doc, s.slideId) : undefined));
@@ -53,13 +51,14 @@ export function QuickTools({ pictures }: { pictures: Pictures }) {
   const chosen = slide?.elements.filter((e) => selection.includes(e.id)) ?? [];
   const kinds = new Set(chosen.map((e) => (e.kind === 'video' ? 'image' : e.kind)));
   const kind = kinds.size === 1 ? [...kinds][0] : undefined;
+  const these = theseNames(chosen);
   return (
     <div
       role="group"
       aria-label={
         chosen.length === 0 ? 'Put on this slide' : kind === 'text' ? 'These words' : 'What is chosen'
       }
-      className={GROUP_ROW}
+      className={cx(GROUP_ROW, 'gap-x-1')}
       data-testid="quick-tools"
       data-for={chosen.length === 0 ? 'slide' : (kind ?? 'several')}
     >
@@ -67,6 +66,8 @@ export function QuickTools({ pictures }: { pictures: Pictures }) {
         <AddTools pictures={pictures} />
       ) : (
         <>
+          <AddTool what="all" big pictures={pictures} />
+          <Divider />
           {kind === 'text' && <WordTools />}
           {kind === 'image' && <PictureTools key={chosen[0]?.id} />}
           {kind === 'shape' && <ShapeColour />}
@@ -91,10 +92,22 @@ export function QuickTools({ pictures }: { pictures: Pictures }) {
             </>
           )}
           <Divider />
-          <Tool big icon={CopyPlus} testId="quick-copy" onClick={duplicateSelectedObjects}>
+          <Tool
+            big
+            icon={CopyPlus}
+            testId="quick-copy"
+            title={`Copy ${these}`}
+            onClick={duplicateSelectedObjects}
+          >
             Copy
           </Tool>
-          <Tool big icon={Trash2} testId="quick-delete" onClick={deleteSelectedObjects}>
+          <Tool
+            big
+            icon={Trash2}
+            testId="quick-delete"
+            title={`Delete ${these}`}
+            onClick={deleteSelectedObjects}
+          >
             Delete
           </Tool>
         </>
@@ -105,39 +118,14 @@ export function QuickTools({ pictures }: { pictures: Pictures }) {
 
 function AddTools({ pictures }: { pictures: Pictures }) {
   const master = useEditor((s) => s.doc?.master?.id === s.slideId);
-  const [menu, setMenu] = useState<MenuPlace | null>(null);
   return (
     <>
       <Tool big icon={Type} testId="quick-words" onClick={addTextBox}>
         Add words
       </Tool>
-      <Tool
-        big
-        icon={ImagePlus}
-        testId="quick-picture"
-        menu
-        disabled={pictures.busy}
-        onClick={(e) => {
-          setMenu(menuBelow(e.currentTarget));
-        }}
-      >
-        Add picture
-      </Tool>
-      {menu && (
-        <Menu
-          at={menu}
-          label="Add a picture"
-          onClose={() => {
-            setMenu(null);
-          }}
-          entries={[
-            { label: 'From this computer…', icon: Monitor, onSelect: pictures.fromComputer },
-            { label: 'From Drashti’s library…', icon: Search, onSelect: pictures.fromLibrary },
-          ]}
-        />
-      )}
-      <ShapeTool big />
-      <TimerTool big />
+      <AddTool what="picture" big pictures={pictures} />
+      <AddTool what="shape" big />
+      <AddTool what="timer" big />
       <Divider />
       <BackgroundTool />
       {!master && (
@@ -237,12 +225,12 @@ function WordTools() {
         </Tool>
       ))}
       {/* In All tools too, with this computer's own fonts: here only where the row has room. */}
-      <span className="hidden @[66rem]/editor-tools:inline-flex">
+      <span className="hidden @[62rem]/editor-tools:inline-flex">
         <NamedTool name="Letters">
           <Select
             aria-label="Letters (font)"
             data-testid="quick-font"
-            className="w-40"
+            className="w-30 @[66rem]/editor-tools:w-40"
             disabled={none}
             value={shown.font ?? ''}
             onChange={(e) => {

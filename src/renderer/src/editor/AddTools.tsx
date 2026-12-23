@@ -4,8 +4,21 @@ import { TIMER_KIND_NAMES } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { TimerForm } from '../operator/TimerForm';
 import { Dialog } from '../ui/Dialog';
-import { ArrowUp, Circle, Minus, Plus, RectangleHorizontal, Shapes, Square, Timer } from '../ui/icons';
-import type { MenuPlace } from '../ui/Menu';
+import {
+  ArrowUp,
+  Circle,
+  ImagePlus,
+  Minus,
+  Monitor,
+  Plus,
+  RectangleHorizontal,
+  Search,
+  Shapes,
+  Square,
+  Timer,
+  Type,
+} from '../ui/icons';
+import type { MenuEntry, MenuPlace } from '../ui/Menu';
 import { Menu, menuBelow } from '../ui/Menu';
 import { commit, currentLook, noteMade, sayDone, startEditing, useEditor } from './editor-store';
 import type { ShapeChoice } from './ops';
@@ -76,80 +89,109 @@ const SHAPES = [
   ['diamond', 'Diamond', Shapes],
 ] as const;
 
-export function ShapeTool({ big = false }: { big?: boolean }) {
-  const on = useEditor((s) => s.slideId !== null);
-  const [at, setAt] = useState<MenuPlace | null>(null);
-  return (
-    <>
-      <Tool
-        big={big}
-        icon={Shapes}
-        testId="add-shape"
-        disabled={!on}
-        menu
-        onClick={(e) => {
-          setAt(menuBelow(e.currentTarget));
-        }}
-      >
-        {big ? 'Add shape' : 'Shape'}
-      </Tool>
-      {at && (
-        <Menu
-          at={at}
-          label="Add a shape"
-          onClose={() => {
-            setAt(null);
-          }}
-          entries={SHAPES.map(([choice, label, icon]) => ({
-            label,
-            icon,
-            onSelect: () => {
-              addShape(choice);
-            },
-          }))}
-        />
-      )}
-    </>
-  );
-}
+const ADD = {
+  all: { icon: Plus, name: 'Add', big: 'Add', testId: 'quick-add', menu: 'Put on this slide' },
+  picture: {
+    icon: ImagePlus,
+    name: 'Picture',
+    big: 'Add picture',
+    testId: 'quick-picture',
+    menu: 'Add a picture',
+  },
+  shape: { icon: Shapes, name: 'Shape', big: 'Add shape', testId: 'add-shape', menu: 'Add a shape' },
+  timer: { icon: Timer, name: 'Timer', big: 'Add timer', testId: 'add-timer', menu: 'Add a timer' },
+} as const;
 
-export function TimerTool({ big = false }: { big?: boolean }) {
+/** One thing to put on the slide, from its menu; or `all` of them, behind one Add. */
+export function AddTool({
+  what,
+  big = false,
+  pictures,
+}: {
+  what: keyof typeof ADD;
+  big?: boolean;
+  pictures?: Pictures;
+}) {
   const on = useEditor((s) => s.slideId !== null);
   const timers = useEngine((e) => e.state?.timers);
-  const [at, setAt] = useState<MenuPlace | null>(null);
+  const [open, setOpen] = useState<{ what: keyof typeof ADD; at: MenuPlace } | null>(null);
   const [making, setMaking] = useState(false);
+  const { icon, name, big: words, testId } = ADD[what];
+  const then = (next: 'shape' | 'timer') => ({
+    label: `${ADD[next].name}…`,
+    icon: ADD[next].icon,
+    onSelect: () => {
+      setOpen(open && { what: next, at: open.at });
+    },
+  });
+  const from = (a: string): MenuEntry[] =>
+    pictures
+      ? [
+          {
+            label: `${a}rom this computer…`,
+            icon: Monitor,
+            disabled: pictures.busy,
+            onSelect: pictures.fromComputer,
+          },
+          {
+            label: `${a}rom Drashti’s library…`,
+            icon: Search,
+            disabled: pictures.busy,
+            onSelect: pictures.fromLibrary,
+          },
+        ]
+      : [];
+  const entries: Record<keyof typeof ADD, () => MenuEntry[]> = {
+    all: () => [
+      { label: 'Words', icon: Type, onSelect: addTextBox },
+      ...from('Picture f'),
+      then('shape'),
+      then('timer'),
+    ],
+    picture: () => from('F'),
+    shape: () =>
+      SHAPES.map(([choice, label, icon]) => ({
+        label,
+        icon,
+        onSelect: () => {
+          addShape(choice);
+        },
+      })),
+    timer: () => [
+      ...(timers ?? []).map((t) => ({
+        label: `${t.name} (${TIMER_KIND_NAMES[t.kind]})`,
+        icon: Timer,
+        onSelect: () => {
+          addTimer(t.id);
+        },
+      })),
+      { label: 'New timer…', icon: Plus, onSelect: () => setMaking(true) },
+    ],
+  };
   return (
     <>
       <Tool
         big={big}
-        icon={Timer}
-        testId="add-timer"
-        disabled={!on}
+        icon={icon}
+        testId={testId}
+        disabled={!on || (what === 'picture' && pictures?.busy)}
         menu
         onClick={(e) => {
-          finishTextEditing();
-          setAt(menuBelow(e.currentTarget));
+          if (what === 'timer') finishTextEditing();
+          setOpen({ what, at: menuBelow(e.currentTarget) });
         }}
       >
-        {big ? 'Add timer' : 'Timer'}
+        {big ? words : name}
       </Tool>
-      {at && (
+      {open && (
         <Menu
-          at={at}
-          label="Add a timer"
+          key={open.what}
+          at={open.at}
+          label={ADD[open.what].menu}
           onClose={() => {
-            setAt(null);
+            setOpen(null);
           }}
-          entries={[
-            ...(timers ?? []).map((t) => ({
-              label: `${t.name} (${TIMER_KIND_NAMES[t.kind]})`,
-              icon: Timer,
-              onSelect: () => {
-                addTimer(t.id);
-              },
-            })),
-            { label: 'New timer…', icon: Plus, onSelect: () => setMaking(true) },
-          ]}
+          entries={entries[open.what]()}
         />
       )}
       {making && (
