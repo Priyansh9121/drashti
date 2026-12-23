@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -380,6 +381,37 @@ describe('a pending update, after a restart (Session 30)', () => {
       expect(t.installed).toEqual([]);
       expect(existsSync(join(t.dir, 'pending.json'))).toBe(false);
     }
+  });
+
+  it('a start clears the downloads of this version and older ones, never the one that waits or a file of another name (alpha.31)', async () => {
+    const t = service('http://127.0.0.1:9', { current: '1.0.0-alpha.31', node: true });
+    const put = (name: string) => {
+      writeFileSync(join(t.dir, name), body);
+    };
+    const go = [
+      '1.0.0-alpha.9-Drashti-windows-setup.exe',
+      '1.0.0-alpha.30-Drashti-windows-setup.exe.part',
+      '1.0.0-alpha.31-Drashti-windows-setup.exe',
+    ];
+    const stay = [
+      '1.0.0-alpha.32-Drashti-windows-setup.exe.part',
+      '1.0.0-Drashti-windows-setup.exe',
+      'Placeholder notes.txt',
+      'Drashti-windows-setup.exe',
+    ];
+    for (const name of [...go, ...stay]) put(name);
+    // A node that goes back to its Main's version.
+    const waits = '1.0.0-alpha.29-Drashti-windows-setup.exe';
+    pend(t.dir, '1.0.0-alpha.29', body, { file: join(t.dir, waits), matchMain: true });
+    const u = t.make();
+    expect(readdirSync(t.dir).sort()).toEqual([...stay, waits, 'pending.json'].sort());
+    await until(() => u.view().installOnQuit);
+    // Installed: gone at the next start, with its note.
+    const next = service('http://127.0.0.1:9', { current: '1.0.1' });
+    pend(next.dir, '1.0.1', body, { file: join(next.dir, '1.0.1-Drashti-windows-setup.exe') });
+    next.make();
+    next.make();
+    expect(readdirSync(next.dir)).toEqual([]);
   });
 
   it('a newer one that is as it was installs at quit', async () => {

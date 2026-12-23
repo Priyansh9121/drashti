@@ -1,5 +1,5 @@
 import { checkedUpdateFetch, type UpdateFetch } from './checked-fetch';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import type { UpdateFile, UpdateManifest, UpdateResult, UpdateView } from '../../shared/updates';
@@ -134,6 +134,7 @@ export class UpdateService {
     mkdirSync(deps.dir, { recursive: true });
     const pending = this.readPending();
     if (pending) this.takePending(pending);
+    this.clearInstalled(pending?.file ?? null);
     this.scheduleDaily();
   }
 
@@ -200,6 +201,28 @@ export class UpdateService {
         drop('its file cannot be read');
       },
     );
+  }
+
+  /**
+   * The downloads of this version and of older ones go, whole or part way (alpha.31): each update left its own in the
+   * data folder for good, some hundred MB at a time. Never the one that waits to install, nor a file named otherwise.
+   */
+  private clearInstalled(waiting: string | null): void {
+    try {
+      for (const entry of readdirSync(this.deps.dir, { withFileTypes: true })) {
+        const version = /^(\d+\.\d+\.\d+(?:-[\da-z.]+)?)-Drashti-/iu.exec(entry.name)?.[1];
+        const file = join(this.deps.dir, entry.name);
+        if (
+          !entry.isFile() ||
+          version === undefined ||
+          (waiting !== null && resolve(waiting) === resolve(file))
+        )
+          continue;
+        if (compareVersions(version, this.deps.current) <= 0) rmSync(file, { force: true });
+      }
+    } catch {
+      this.deps.log('warn', 'Updates: the download of an installed update could not be removed');
+    }
   }
 
   private readPending(): z.infer<typeof pendingSchema> | null {
