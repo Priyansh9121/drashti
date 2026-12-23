@@ -280,17 +280,20 @@ describe('restoring the library at the next start', () => {
     copyFileSync(join(first, LIBRARY_FILE), copy);
     const db = new Database(copy);
     db.pragma('journal_mode = DELETE');
-    db.pragma('cache_size = 1');
-    db.exec('BEGIN; CREATE TABLE filler (x); UPDATE presentations SET notes = hex(zeroblob(9000))');
-    const insert = db.prepare('INSERT INTO filler VALUES (zeroblob(5000))');
-    for (let n = 0; n < 500; n++) insert.run();
+    // Every page it holds counts at once, as after the sync before the library itself is written.
+    db.pragma('synchronous = OFF');
+    db.exec("BEGIN; UPDATE presentations SET notes = 'placeholder'");
     copyFileSync(`${copy}-journal`, join(now.dir, `${LIBRARY_FILE}.restoring-journal`));
     db.close();
 
     requestRestore(now.dir, folder);
     expect(applyPendingRestore(now.dir, restoring())).toMatchObject({ restored: true });
     expect(readdirSync(now.dir).filter((name) => name.includes('restoring'))).toEqual([]);
-    expect(names(join(now.dir, LIBRARY_FILE))).toEqual(['Placeholder Then']);
+    const restored = new Database(join(now.dir, LIBRARY_FILE));
+    expect(restored.prepare('SELECT * FROM presentations').all()).toMatchObject([
+      { name: 'Placeholder Then' },
+    ]);
+    restored.close();
   });
 
   it.skipIf(process.platform === 'win32')(
