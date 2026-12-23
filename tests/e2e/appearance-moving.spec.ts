@@ -33,8 +33,9 @@ import { testFfmpeg } from './stream-helpers';
  * alpha.29 had no moving colour set, so its tests of what moves were retired (16 Dec); alpha.31's shiny colours bring
  * them back here, in the new lights' own terms. A saved alpha.28 choice other than Black or White is still read as
  * Follow the computer (migrateLegacyColourChoice), which opens in the first dark or the first light colour of the list:
- * a black and white Ultra Pro Max, which stands still, as anyone's on a new computer (the owner, 23 Dec 2026: what
- * moves "can cause issues while live sabha, distraction").
+ * a black and white Ultra Pro Max, as anyone's on a new computer. Those five stood still for part of 23 Dec 2026 (the
+ * owner: what moves "can cause issues while live sabha, distraction"); that evening he asked for "the button and shiny and
+ * other required animations in all appearances", so a light passes over their bar too, and rests while anything is live.
  */
 
 /** The Ultra Pro Max whose light moves: Palace Sunrise. */
@@ -135,7 +136,7 @@ const choose = async (win: Page, id: string) => {
 /** The tests' chip switch (stream-warm.spec.ts's WITH_A_CHIP): so a missing chip never holds a live look here. */
 const WITH_A_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
 
-test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error as the first dark or light colour by the computer, which stands still', async () => {
+test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error as the first dark or light colour by the computer, whose one light passes over its bar', async () => {
   // alpha.28's own file, as its writeAppearance wrote it (d516cc4d0 "Release 1.0.0-alpha.28": no arrangement, no
   // colourState), Diwali chosen (a live look: its glow in the header, its light on the surfaces) and Moving On. In Ek,
   // so the file is seen read: one set aside starts in Saral (CHANGES-29 Colour §4: "Saral, Ek and Rekha are
@@ -158,8 +159,8 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error a
       2,
     ),
   );
-  // Its own appearance (not the run's switch), with a graphics chip, Calm and no Reduce motion: nothing but the look
-  // itself may hold it still (shared/appearance/moving.ts movingNow).
+  // Its own appearance (not the run's switch), with a graphics chip, Calm and no Reduce motion: nothing holds its light
+  // (shared/appearance/moving.ts movingNow).
   const { app } = await launchApp({ ...OWN_APPEARANCE, ...WITH_A_CHIP }, userData);
   try {
     const win = await operatorPage(app);
@@ -184,8 +185,8 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error a
     expect(computer.source).toBe('system');
     const first = computer.dark ? DEFAULT_DARK : DEFAULT_LIGHT;
     await expect(html(win)).toHaveAttribute('data-appearance', first.id);
-    await expect(html(win)).toHaveAttribute('data-look-motion', '');
-    await expectHeld(win, 0, `${first.id}: nothing in it moves`);
+    await expect(html(win)).toHaveAttribute('data-look-motion', 'sweep');
+    await expectMoving(win, 0, `${first.id}: the light over its bar, and no other`);
     // No error notice: none in the operator window's notice place (Pro's, in the tool slot: ArrangementNotices.tsx;
     // a warning's or an error's card is an alert, Notice.tsx and StatusBar.tsx NoticeCard), none in the Appearance
     // window, which has Follow chosen, Moving On and says what the shown colour moves, and offers no Diwali.
@@ -200,11 +201,13 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error a
     await expect(follow).toContainText(`(now ${first.name})`);
     await expect(sheet.locator('[data-testid="appearance-choice"][aria-checked="true"]')).toHaveCount(1);
     await expect(sheet.getByRole('switch', { name: 'Moving' })).toHaveAttribute('aria-checked', 'true');
-    await expect(sheet.getByTestId('appearance-moving-words')).toContainText(`${first.name} is still.`);
+    await expect(sheet.getByTestId('appearance-moving-words')).toContainText(
+      `${first.name} moves: a soft light passes over the top bar.`,
+    );
     await expect(sheet.locator('[data-choice="diwali"]')).toHaveCount(0);
     await expect(sheet.getByTestId('appearance-problem')).toHaveCount(0);
     await expect(sheet.getByRole('alert')).toHaveCount(0);
-    // The computer turning dark, then light (Electron's own setting stands in for it): each still.
+    // The computer turning dark, then light (Electron's own setting stands in for it): each with that light.
     for (const [source, set] of [
       ['dark', DEFAULT_DARK],
       ['light', DEFAULT_LIGHT],
@@ -214,9 +217,12 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error a
       }, source);
       await expect(html(win)).toHaveAttribute('data-appearance', set.id);
       await expect(follow).toContainText(`(now ${set.name})`);
-      await expect(sheet.getByTestId('appearance-moving-words')).toContainText(`${set.name} is still.`);
+      await expect(sheet.getByTestId('appearance-moving-words')).toContainText(
+        `${set.name} moves: a soft light passes over the top bar.`,
+      );
       await expect(html(win)).toHaveAttribute('data-moving', 'on');
-      await expectHeld(win, 0, `${set.id}: nothing in it moves`);
+      await expect(html(win)).toHaveAttribute('data-look-motion', 'sweep');
+      await expectMoving(win, 0, `${set.id}: the light over its bar, and no other`);
     }
   } finally {
     await app.close();
@@ -273,27 +279,44 @@ test('Moving: Off, interface motion Off and Reduce motion hold every light where
 const running = (win: Page) =>
   win.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
 
-test('the black and white Ultra Pro Max stand completely still while a slide is live: not one pixel of the window changes', async () => {
+test('the black and white Ultra Pro Max stand completely still while a slide is live, the light over their bar too: not one pixel of the window changes', async () => {
+  test.setTimeout(120_000);
   const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_TEST_MOTION_AT_START: 'calm' });
   try {
     const win = await operatorPage(app);
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     await operatorReady(win);
     await opened(win);
+    // Five since the owner took Black Platinum out (23 Dec 2026).
+    const five = APPROVED_COLOURS_30.filter((c) => c.group === 'Ultra Pro Max' && c.id !== MOVER);
+    expect(five).toHaveLength(5);
+    // The light is on its way over the bar as the slide goes up, so it has to come to rest there.
+    await choose(win, five[0]?.id ?? '');
+    const pass = () =>
+      win.evaluate(() => {
+        const [a] = document.querySelector('[data-look-touch="sweep"]')?.getAnimations() ?? [];
+        return a ? { state: a.playState, at: Number(a.currentTime) } : null;
+      });
+    await expect
+      .poll(async () => (await pass())?.at ?? 0, {
+        message: 'the light passes over the bar',
+        timeout: 10_000,
+      })
+      .toBeGreaterThan(900);
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       const [p] = await d.library.listPresentations();
       await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
     });
-    // Five since the owner took Black Platinum out (23 Dec 2026).
-    const still = APPROVED_COLOURS_30.filter((c) => c.group === 'Ultra Pro Max' && c.id !== MOVER);
-    expect(still).toHaveLength(5);
-    for (const { id, name } of still) {
+    for (const { id, name } of five) {
       await choose(win, id);
       await expect(html(win)).toHaveAttribute('data-moving', 'on');
-      await expect(html(win)).toHaveAttribute('data-look-motion', '');
-      await expect(win.locator('.light31, .look-sweep')).toHaveCount(0);
-      await expect.poll(() => running(win), { message: `${name}: LIVE's beats have ended` }).toBe(0);
+      await expect(html(win)).toHaveAttribute('data-look-motion', 'sweep');
+      await expect(win.locator('.light31')).toHaveCount(0);
+      await expect
+        .poll(() => running(win), { message: `${name}: LIVE's beats have ended, and the light rests` })
+        .toBe(0);
+      expect((await pass())?.state, `${name}: the light stands where it was`).toBe('paused');
       const before = await win.screenshot();
       await holdStill(async () => (await running(win)) === 0, 1500, `${name}: nothing starts by itself`);
       expect(before.equals(await win.screenshot()), `${name}: the same picture 1.5 s later`).toBe(true);
@@ -417,8 +440,9 @@ test('without a graphics chip no light moves, and none of it is a layer of its o
  * 2.3.1): the flash specs hold Moving Off, as each Take there waits for every window to rest, so the light is judged
  * here alone, with nothing live: since the owner's words of 23 Dec 2026 ("such design can cause issues while live sabha,
  * distraction") no light moves while a slide is up (a31-live-calm.spec.ts), and this one has to see them move. The Ultra
- * Pro Max whose light moves, two Extreme masters' three pools, and a shiny colour with only the light over its bar. 14 s
- * each: one whole run along the metal is 13.
+ * Pro Max with five pools, two Extreme masters' three pools, a shiny colour with only the light over its bar, and of the
+ * black and white Ultra Pro Max, which have had that light since the evening of 23 Dec, the one where it is strongest
+ * (Black Ember, on orange). 14 s each: one whole run along the metal is 13.
  */
 test('flash safety: a moving colour’s light, the whole window, at most 3 swings a second, red too', async () => {
   test.setTimeout(150_000);
@@ -441,6 +465,7 @@ test('flash safety: a moving colour’s light, the whole window, at most 3 swing
       ['s62', 'light sweep', EXTREME],
       ['s51', 'light sweep', EXTREME],
       ['s11', 'sweep', 0],
+      ['s78', 'sweep', 0],
     ] as const) {
       // Turned on just before, so the light over the bar, which passes 3 to 9 s after that and then rests, is in it.
       await moving(false);
@@ -455,7 +480,7 @@ test('flash safety: a moving colour’s light, the whole window, at most 3 swing
     await app.close();
   }
   console.log(`LIGHT-FLASH ${JSON.stringify(results)}`);
-  expect(Object.keys(results), 'colours recorded').toHaveLength(4);
+  expect(Object.keys(results), 'colours recorded').toHaveLength(5);
   expect(failuresOf(results)).toEqual([]);
 });
 
