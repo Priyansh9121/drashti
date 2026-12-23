@@ -43,7 +43,7 @@ export const isLibraryProblem = (error: unknown): boolean =>
 /**
  * As little room as this is a full drive (bytes). A Mac still says about 5 MB are free when it takes nothing more, and
  * SQLite then says a read or a write went wrong (SQLITE_IOERR_SHMSIZE), or that it cannot open the file: never that the
- * drive is full. An hour before a sabha that sent the admin to put a backup back over a library that was whole.
+ * drive is full. Its words would have a backup put back over a library that is whole.
  */
 const NO_ROOM = 50_000_000;
 function noRoom(file: string): boolean {

@@ -312,8 +312,7 @@ export function toolPush31(was: ToolStand31, now: ToolStand31): number {
  * at its foot, or at its head, until the tool closes. Nothing in the first two frames: LIVE may give way as a tool opens.
  *
  * `toTop` puts the tool at its box's top as it opened, where it is drawn since. `stands`: since then only LIVE has taken or
- * given back room, and the tool stood. Brought into view again then, before the operator's first act, a message's Show
- * moved by 5 px as a sound started: its room was 10 px lower, and it was put in the middle of that (alpha.31).
+ * given back room, and the tool stood: brought into view again then, its keys would move under the pointer.
  */
 export function holdOpenTool31(
   box: HTMLElement,
