@@ -142,20 +142,26 @@ for (const id of ['s58', 's37'])
       await step(face, 96);
       expect(await menu.evaluate((n) => n.getAnimations().length), 'the menu itself never moves').toBe(0);
       expect(await importer.boundingBox(), 'native menu trigger stays stationary').toEqual(importBox);
-      const origin = await menu.evaluate((n) => {
-        const s = getComputedStyle(n);
-        const grows = n.querySelector('[data-console-choice-surface30]');
-        if (!grows) throw Error('Missing the menu face');
+      await photo('menu-from-trigger');
+      // alpha.31 (the owner's twenty small movements, no. 16): the face no longer swells from a point at the button's
+      // middle; it begins as the button's own rectangle and opens to the menu's.
+      await step(face, 0);
+      const begins = await face.evaluate((n) => {
+        const box = n.getBoundingClientRect();
+        const [cut = ''] = getComputedStyle(n).clipPath.split('round');
+        const [top = 0, right = top, bottom = top, left = right] = [...cut.matchAll(/-?[\d.]+(?=px)/gu)].map(
+          Number,
+        );
         return {
-          origin: getComputedStyle(grows).transformOrigin.split(' ').map(Number.parseFloat),
-          left: parseFloat(s.left),
-          top: parseFloat(s.top),
+          x: box.left + left,
+          y: box.top + top,
+          width: box.width - left - right,
+          height: box.height - top - bottom,
         };
       });
       if (!importBox) throw Error('Missing native Import target');
-      expect(origin.origin[0]).toBeCloseTo(importBox.x + importBox.width / 2 - origin.left, 1);
-      expect(origin.origin[1]).toBeCloseTo(importBox.y + importBox.height / 2 - origin.top, 1);
-      await photo('menu-from-trigger');
+      for (const side of ['x', 'y', 'width', 'height'] as const)
+        expect(begins[side], `it begins at the button: ${side}`).toBeCloseTo(importBox[side], 0);
       await menu.press('Escape');
       await expect(menu).toHaveCount(0);
       await expect(importer).toBeFocused();
