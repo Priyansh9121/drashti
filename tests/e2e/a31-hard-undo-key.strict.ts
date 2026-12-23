@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { Child } from './a31-hard-monkey';
+import { PLAYLIST } from './placeholder-show';
 import {
   chooseMenuItem,
   editorGroup,
@@ -149,7 +150,9 @@ for (const [way, press] of Object.entries(WAYS))
       await press(app, ed, 'undo');
       await expect.poll(slides, { message: 'the slide is back' }).toBe(all);
       await expect(find, 'no letter goes from a field nobody is in').toHaveValue('Placeholder');
-      await press(app, ed, 'redo');
+      // Its key the editor's page takes itself, on both computers.
+      if (way === 'the Edit menu') await press(app, ed, 'redo');
+      else await ed.keyboard.press('ControlOrMeta+Shift+z');
       await expect.poll(slides, { message: 'and Redo deletes it again' }).toBe(left);
 
       // In the field: its own typing, and no slide.
@@ -188,7 +191,7 @@ test('from a field Undo never puts the show back in the hall after Clear all', a
     await expect.poll(up).toBe(child.ids.long);
     await win.keyboard.press('F1');
     await expect(win.getByTestId('simple-put-back')).toBeVisible();
-    await rows.first().click({ button: 'right' });
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click({ button: 'right' });
     await win.getByRole('menuitem', { name: 'Rename…' }).click();
     // All of it within the ten seconds Put it back is offered.
     const field = win.getByTestId('rename-field');
@@ -217,3 +220,51 @@ test('from a field Undo never puts the show back in the hall after Clear all', a
     await child.close();
   }
 });
+
+for (const way of ['its key', 'the Edit menu'])
+  test(`and in the Lower Thirds studio, which has an Undo of its own: ${way}`, async () => {
+    test.setTimeout(180_000);
+    const child = await Child.start({ mode: 'pro', width: 1440, height: 900, colour: 's76' });
+    const { app, win } = child;
+    const names = () =>
+      win.evaluate(async () =>
+        (await (globalThis as PageGlobals).drashti.lowerThirds.list()).map((l) => l.id),
+      );
+    try {
+      const before = await names();
+      const id = child.ids.lowerThird;
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.lowerThirds.studio({ id }), id);
+      await expect.poll(() => child.page('lower-thirds.html') !== null).toBe(true);
+      const studio = child.page('lower-thirds.html');
+      if (!studio) throw new Error('the Lower Thirds window did not open');
+      await app.evaluate(({ BrowserWindow }) => {
+        const own = BrowserWindow.getAllWindows().find((w) =>
+          w.webContents.getURL().includes('lower-thirds.html'),
+        );
+        if (own) own.isFocused = () => true;
+      });
+      // The menu acts on the key once the page has left it; a key sent by a test never gets that far.
+      const press = async () => {
+        if (way === 'its key') await studio.keyboard.press('ControlOrMeta+z');
+        await chooseMenuItem(app, 'undo');
+      };
+      const line = studio.getByRole('tabpanel').getByRole('textbox').first();
+      await expect(line).not.toHaveValue('');
+      const said = await line.inputValue();
+      await studio.getByTestId('studio-delete').click();
+      await expect.poll(names).not.toContain(id);
+      await press();
+      await expect.poll(names, { message: 'the lower third is back' }).toEqual(before);
+      await expect(line, 'and open').toHaveValue(said);
+      // In a field: its own typing, and the list stays as it is.
+      await line.click();
+      await studio.keyboard.press('End');
+      await studio.keyboard.type(' x');
+      await expect(line).toHaveValue(`${said} x`);
+      await press();
+      await expect(line, 'the typing goes').not.toHaveValue(`${said} x`);
+      expect(await names()).toEqual(before);
+    } finally {
+      await child.close();
+    }
+  });

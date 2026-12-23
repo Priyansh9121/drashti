@@ -1390,7 +1390,10 @@ export const PAGE_METHODS = {
     'videoInputs.onChanged',
   ],
   'lower-thirds': [
+    'app.onRedo',
+    'app.onUndo',
     'app.renderError',
+    'app.undoTyping',
     'engine.onMessage',
     'engine.snapshot',
     'engine.subscribe',

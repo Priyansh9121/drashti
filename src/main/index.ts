@@ -4762,10 +4762,9 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
-  /** Edit › Undo and Redo: asked in the slide editor's window while it has the keyboard, else in the operator's. */
+  /** Edit › Undo and Redo: asked in the slide editor's or the studio's window while it has the keyboard, else here. */
   const askEditing = (channel: typeof IPC.app.undo | typeof IPC.app.redo) => () => {
-    if (slideEditor?.focused()) slideEditor.send(channel, { at: Date.now() });
-    else sendToOperator(channel, { at: Date.now() });
+    sendToPage(slideEditor?.focused() ?? studio.focused() ?? operatorWindow, channel, { at: Date.now() });
   };
   /** A window went down with changes not saved: the watchdog loads it again, or it closes. */
   const lostIn = (name: string, closes = false) => {

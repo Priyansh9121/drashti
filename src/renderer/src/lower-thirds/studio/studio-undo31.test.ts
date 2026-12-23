@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
-import { remove, undoDelete, useStudio } from './studio-store';
+import { change, remove, undoDelete, useStudio } from './studio-store';
 
 /*
  * The child at the keyboard (alpha.31): a double click on the studio's Delete asked twice before the first was
@@ -50,4 +50,21 @@ it('a double click on Delete deletes one, and Undo brings that one back', async 
   await undoDelete();
   expect(brought).toEqual([['one']]);
   expect(there).toEqual(['two', 'one']);
+});
+
+it('Undo brings the deleted one back beside words being written, and opens it only when nothing would be lost', async () => {
+  const lines: [string, string, string] = ['Placeholder One', '', ''];
+  const one = { ...NEW_LOWER_THIRD, id: 'one', lines };
+  useStudio.setState({ list: [one as never] });
+  await remove();
+  change({ lines: ['Placeholder being written', '', ''] });
+  await undoDelete();
+  expect(there, 'it is back').toEqual(['two', 'one']);
+  expect(useStudio.getState().draft.lines[0], 'and the new words stay').toBe('Placeholder being written');
+  expect(useStudio.getState().id).toBeNull();
+
+  useStudio.setState({ id: 'one', saved: one, draft: one, deleted: null });
+  await remove();
+  await undoDelete();
+  expect(useStudio.getState().id, 'with nothing written it opens, as before').toBe('one');
 });
