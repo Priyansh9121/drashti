@@ -256,8 +256,8 @@
         "h1": "#e4efff",
         "h2": "#bcd7ff",
         "h3": "#9ac1f9",
-        "tg": "#ffa23d",
-        "tgi": "linear-gradient(180deg,#ffd08f 0%,#ffa23d 22%,#f08318 50%,#ff9b33 78%,#d56a08 100%)",
+        "tg": "#fb9a34",
+        "tgi": "linear-gradient(180deg,#ffd08f 0%,#fb9a34 22%,#f08318 50%,#fb952e 78%,#d56a08 100%)",
         "tgt": "#1a0e02",
         "tgf": "#803c02",
         "ch": "#767f88"
@@ -274,7 +274,7 @@
         ["Next", "#2253c0"],
         ["Buttons", "#fbf8f1"],
         ["Pointed at", "#bcd7ff"],
-        ["Toggles", "#ffa23d"],
+        ["Toggles", "#fb9a34"],
         ["Chosen", "#767f88"],
         ["Levels", "#a5521c"],
         ["LIVE", "#d91e2a"]
@@ -286,7 +286,7 @@
         "#2253c0",
         "#fbf8f1",
         "#bcd7ff",
-        "#ffa23d",
+        "#fb9a34",
         "#767f88",
         "#a5521c",
         "#d91e2a"
