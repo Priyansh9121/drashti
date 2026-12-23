@@ -50,12 +50,25 @@ const goes = async (app: ElectronApplication, page: string) => {
   }, page);
   return () => app.evaluate(() => (globalThis as { a31Loaded?: boolean }).a31Loaded);
 };
-const pressX = (app: ElectronApplication, page: string) =>
-  app.evaluate(({ BrowserWindow }, page) => {
+/** Its X pressed: it closes. Counted alone: a page asked something as it closes never answers. */
+const closesByX = async (app: ElectronApplication, page: string) => {
+  await app.evaluate(({ BrowserWindow }, page) => {
     BrowserWindow.getAllWindows()
       .find((w) => w.webContents.getURL().includes(page))
       ?.close();
   }, page);
+  await expect
+    .poll(
+      () =>
+        app.evaluate(
+          ({ BrowserWindow }, page) =>
+            BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes(page)).length,
+          page,
+        ),
+      { message: 'its X closes it' },
+    )
+    .toBe(0);
+};
 
 test('the slide editor’s process gone, with a change not saved: it opens again as the slides were saved, says so, and its X closes it', async () => {
   test.setTimeout(120_000);
@@ -85,10 +98,7 @@ test('the slide editor’s process gone, with a change not saved: it opens again
   await expect(
     win.getByText('The slide editor stopped by itself and opens again. What was not saved in it is gone.'),
   ).toBeVisible();
-  await pressX(app, 'slide-editor.html');
-  await expect
-    .poll(async () => (await look(app, 'slide-editor.html', box)).windows, { message: 'its X closes it' })
-    .toBe(0);
+  await closesByX(app, 'slide-editor.html');
   await app.close();
 });
 
@@ -116,10 +126,7 @@ test('the Lower Thirds studio’s process gone, with a change not saved: it open
       'The Lower Thirds studio stopped by itself and opens again. What was not saved in it is gone.',
     ),
   ).toBeVisible();
-  await pressX(app, 'lower-thirds.html');
-  await expect
-    .poll(async () => (await look(app, 'lower-thirds.html', 'body')).windows, { message: 'its X closes it' })
-    .toBe(0);
+  await closesByX(app, 'lower-thirds.html');
   await app.close();
 });
 
