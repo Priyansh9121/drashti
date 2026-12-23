@@ -6,6 +6,7 @@ import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../shared/time
 import { AudienceTimerView } from './AudienceTimer';
 import { holdClock } from './clock';
 import { LowerThirdView } from './LowerThirdDrawing';
+import { showMoment } from './timer-shows/moment';
 
 /*
  * One long word, a web address, and many words (alpha.31): over a timer it ran off the screen and pushed the time out of
@@ -17,25 +18,24 @@ const CANVAS = { width: 1920, height: 1080 };
 const T0 = 1_800_000_000_000;
 const ADDRESS = `example.org/${'placeholder'.repeat(6)}`;
 
+const TIMER = {
+  id: 't1',
+  name: 'Placeholder timer',
+  kind: 'countdown',
+  durationMs: 60_000,
+  targetTime: null,
+  allowsOverrun: false,
+  startedAt: T0,
+  elapsedMs: 0,
+} as const;
+
 const timer = (look: Partial<AudienceTimerLook>, at: number, canvas = CANVAS): string => {
   holdClock(at);
   return renderToStaticMarkup(
     createElement(AudienceTimerView, {
       layer: { timerId: 't1', shownAt: T0 - 10_000 },
       off: null,
-      timers: [
-        {
-          id: 't1',
-          name: 'Placeholder timer',
-          kind: 'countdown',
-          durationMs: 60_000,
-          targetTime: null,
-          allowsOverrun: false,
-          startedAt: T0,
-          elapsedMs: 0,
-          look: { ...DEFAULT_TIMER_LOOK, ...look },
-        },
-      ],
+      timers: [{ ...TIMER, look: { ...DEFAULT_TIMER_LOOK, ...look } }],
       canvas,
     }),
   );
@@ -68,8 +68,9 @@ it('a message at zero over an animation is smaller only where its words are more
         'audience-timer-message',
       ),
     );
-  expect(at('P'.repeat(92))).toBe(73);
-  expect(at('P'.repeat(120))).toBe(66);
+  // Under a label it has what that leaves, and that has no more than two lines of its full size.
+  expect(at('P'.repeat(92))).toBe(95);
+  expect(at('P'.repeat(120))).toBe(79);
   // Alone, it has the whole picture; over the mandir, the sky.
   expect(at('P'.repeat(92), '')).toBe(140);
   expect(at('P'.repeat(120), '')).toBe(123);
@@ -96,6 +97,56 @@ it('a message at zero under a long label can be read on a screen that stands on 
         `${label} ${String(canvas.height)}`,
       ).toBeGreaterThan(canvas.height * 0.035);
     }
+});
+
+/** A hall, one with an older projector, and a screen that stands on end. */
+const SHAPES = [CANVAS, { width: 1440, height: 1080 }, { width: 1080, height: 1920 }];
+/** Words of so many letters: as they come, all capitals, and in Gujarati. */
+const SAID = (letters: number) =>
+  ['Placeholder words go on ', 'PLACEHOLDER WORDS GO ON ', 'નમૂનાના શબ્દો આગળ વધે '].map((words) =>
+    words.repeat(8).slice(0, letters).trim(),
+  );
+/** Lines of so many letters, at the least: one is no narrower than half its size, with its marks and spaces. */
+const linesOf = (words: string, px: number, wide: number) =>
+  Math.ceil((Array.from(words.replace(/\p{M}/gu, '')).length * 0.5 * px) / wide);
+
+it.each(SHAPES)('a label over an animation never reaches its numbers, $width x $height', (canvas) => {
+  const { numbers } = showMoment(
+    { look: { ...DEFAULT_TIMER_LOOK, digits: 'rocket', label: 'P' }, timer: TIMER, shownAt: T0, style: null },
+    T0 + 1000,
+    canvas.width,
+    canvas.height,
+  );
+  for (const letters of [1, 10, 25, 40, 55, 70, 80])
+    for (const label of SAID(letters)) {
+      const px = size(styleOf(timer({ digits: 'rocket', label }, T0 + 1000, canvas), 'audience-timer-label'));
+      const foot = canvas.height * 0.06 + linesOf(label, px, canvas.width * 0.92) * px * 1.2;
+      expect(foot, `${label}: ${String(px)}`).toBeLessThan(numbers.y - 0.01 * canvas.height);
+      // And is to be read from the last row, as few as its letters are.
+      expect(px, label).toBeGreaterThan(canvas.height * 0.03);
+    }
+  expect(
+    size(
+      styleOf(timer({ digits: 'rocket', label: 'Placeholder' }, T0 + 1000, canvas), 'audience-timer-label'),
+    ),
+  ).toBe(Math.round(canvas.height * 0.075));
+});
+
+it.each(SHAPES)('a message has its room under every label, $width x $height', (canvas) => {
+  for (const letters of [0, 10, 40, 60, 72, 80])
+    for (const label of SAID(letters))
+      for (const more of [10, 40, 60, 90, 120])
+        for (const zeroText of SAID(more)) {
+          const html = timer({ digits: 'mandir', label, atZero: 'message', zeroText }, T0 + 90_000, canvas);
+          const px = size(styleOf(html, 'audience-timer-message'));
+          const top = Number(/padding-top:([\d.]+)px/u.exec(html)?.[1]);
+          const what = `${zeroText} under ${label}: ${String(px)}`;
+          expect(px, what).toBeGreaterThan(canvas.height * 0.035);
+          expect(canvas.height * 0.62 - top, what).toBeGreaterThan(canvas.height * 0.2);
+          expect(top + linesOf(zeroText, px, canvas.width * 0.84) * px * 1.15, what).toBeLessThan(
+            canvas.height * 0.625,
+          );
+        }
 });
 
 it('a long line of a lower third goes on under itself, however it comes in', () => {
