@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   choicePlan30,
   cutTo31,
   foldFrames31,
+  growMenu31,
   insetOf31,
   menuSource31,
   outsetOf31,
@@ -12,6 +13,7 @@ import {
   searchFrames30,
   toggleFrames30,
 } from './console-choice-motion30';
+import { inset31 } from './cut31';
 it.each(['toggle', 'pill', 'menu', 'search'] as const)(
   '%s has no animation with reduced or Off eligibility',
   (kind) => {
@@ -79,10 +81,10 @@ it('a menu asked for with the right button grows from the pointer, not from the 
 it('a menu’s face starts as the button’s own rectangle and ends as the menu’s', () => {
   const whole = { left: 100, top: 50, width: 200, height: 250 };
   expect(cutTo31(whole, { left: 220, top: 50, width: 80, height: 30 }, 10)).toBe(
-    'inset(0px 0px 220px 120px round 10px)',
+    inset31(whole, [0, 0, 220, 120], '10px'),
   );
   expect(cutTo31(whole, { left: 100, top: 84, width: 200, height: 216 }, 10, 1)).toBe(
-    'inset(35px 1px 1px 1px round 9px)',
+    inset31(whole, [35, 1, 1, 1], '9px'),
   );
 });
 it('the glass edge is there while a menu opens: its face carries the lights that lie within, a plain menu’s none', () => {
@@ -99,6 +101,41 @@ it('the glass edge is there while a menu opens: its face carries the lights that
   expect(outsetOf31([light, line, shadow].join(', '))).toBe(shadow);
   expect(outsetOf31('none')).toBe('none');
 });
+it('the light along a menu’s edge comes with its shadow, when the face is there: before, it was a second edge across it', () => {
+  const light = 'rgba(255, 255, 255, 0.58) 0px 1px 0px 0px inset';
+  const shadow = 'rgba(0, 0, 0, 0.6) 0px 24px 48px -12px';
+  const made: Paint[] = [];
+  class Paint {
+    style: Record<string, string> = {};
+    children = [];
+    played: Keyframe[][] = [];
+    ownerDocument = { createElement: () => new Paint() };
+    append = () => undefined;
+    prepend = () => undefined;
+    replaceChildren = () => undefined;
+    querySelectorAll = () => [];
+    getBoundingClientRect = () => ({ left: 100, top: 84, width: 200, height: 216 });
+    constructor() {
+      made.push(this);
+    }
+    animate(frames: Keyframe[]) {
+      this.played.push(frames);
+    }
+  }
+  vi.stubGlobal('getComputedStyle', () => ({
+    borderTopLeftRadius: '10px',
+    borderTopWidth: '1px',
+    overflowY: 'visible',
+    boxShadow: `${light}, ${shadow}`,
+  }));
+  const [menu, face, rows] = [new Paint(), new Paint(), new Paint()].map((part) => part as unknown);
+  const button = { left: 100, top: 50, width: 80, height: 30 };
+  growMenu31(menu as HTMLElement, face as HTMLElement, rows as HTMLElement, button);
+  vi.unstubAllGlobals();
+  const seen = (boxShadow: string) => made.find((part) => part.style['boxShadow'] === boxShadow)?.played;
+  expect(seen(light)).toEqual([[{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }]]);
+  expect(seen(shadow)).toEqual(seen(light));
+});
 it('its first eight rows follow one after another, and no row waits longer', () => {
   expect([0, 1, 7, 8, 30].map(rowDelay31)).toEqual([54, 72, 180, 180, 180]);
 });
@@ -106,15 +143,15 @@ it('a menu folds back towards what it came out of, inside its own box, and from 
   const menu = { left: 100, top: 84, width: 200, height: 216 };
   const button = { left: 220, top: 50, width: 80, height: 30 };
   expect(foldFrames31(menu, button, 10)).toEqual([
-    { clipPath: 'inset(0px 0px 0px 0px round 10px)' },
-    { clipPath: 'inset(0px 0px 188px 120px round 10px)' },
+    { clipPath: inset31(menu, [0, 0, 0, 0], '10px') },
+    { clipPath: inset31(menu, [0, 0, 188, 120], '10px') },
   ]);
   // Inside its line of 1 px.
   expect(foldFrames31(menu, button, 10, 1, 1)[1]).toEqual({
-    clipPath: 'inset(1px 1px 189px 121px round 9px)',
+    clipPath: inset31(menu, [1, 1, 189, 121], '9px'),
   });
   expect(foldFrames31(menu, button, 10, 0)[0]).toEqual({
-    clipPath: 'inset(-34px 0px 220px 120px round 10px)',
+    clipPath: inset31(menu, [-34, 0, 220, 120], '10px'),
   });
 });
 it('search animates only paint transform and opacity, leaving input focus immediately usable', () => {

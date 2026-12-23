@@ -14,9 +14,9 @@ describe('a place that takes a drag', () => {
     });
     const place = dragsOver(over);
     for (const hears of ['onDragEnter', 'onDragOver'] as const) {
-      const event = { preventDefault: vi.fn() } as unknown as DragEvent;
-      place[hears](event);
-      expect(event.preventDefault, hears).toHaveBeenCalledOnce();
+      const preventDefault = vi.fn();
+      place[hears]({ preventDefault } as unknown as DragEvent);
+      expect(preventDefault, hears).toHaveBeenCalledOnce();
     }
     expect(over).toHaveBeenCalledTimes(2);
   });

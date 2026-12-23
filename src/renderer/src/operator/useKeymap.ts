@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { KeyBinding, KeyInput, OperatorAction } from '../../../shared/keymap';
 import { actionFor, latinKey, PAGE_KEYMAP, quickSlotFor } from '../../../shared/keymap';
 import { connectFocusOrigin, isKeyboardFocused } from './focus-origin';
+import { hearShowKeys31 } from './handed-keys31';
 import { useKeymapNow } from './single-keys-store';
 
 export function isTyping(target: unknown): boolean {
@@ -145,7 +146,10 @@ export function useKeymap(
       runRef.current(action, slot);
     });
     window.addEventListener('keydown', onKey);
+    // Pressed in Picture in Picture's window, too, with nothing there to take them.
+    const deaf = hearShowKeys31(onKey);
     return () => {
+      deaf();
       window.removeEventListener('keydown', onKey);
     };
   }, [platform, keys]);

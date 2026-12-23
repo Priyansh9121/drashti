@@ -639,8 +639,8 @@
         --console-work-face-ground30: var(--console-s2);
       }
       & > :is([data-console-icon30], svg) {
-        margin-inline: 9px;
-        /* As its neighbours' icons, 20 px wide in a small window (above): its words start where theirs do. */
+        /* 16 px in the room of its neighbours' icons, 32 px and 20 in a small window: its words start where theirs do. */
+        margin-inline: 8px;
         @media (max-width: 1199px) {
           margin-inline: 2px;
         }

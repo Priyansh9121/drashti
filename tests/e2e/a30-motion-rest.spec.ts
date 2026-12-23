@@ -129,12 +129,12 @@ for (const [mode, colour] of [
             oldNumbers: document.querySelectorAll('[data-roll-old30]').length,
           };
         });
-      const settled = await rest();
-      expect(settled.unsharp).toEqual([]);
-      expect(settled.hints).toEqual([]);
-      expect(settled.oldNumbers).toBe(0);
+      const still = await rest();
+      expect(still.unsharp).toEqual([]);
+      expect(still.hints).toEqual([]);
+      expect(still.oldNumbers).toBe(0);
       await letTimePass(win, 180, 'settled readable paint keeps the same coordinates across later frames');
-      expect((await rest()).boxes).toEqual(settled.boxes);
+      expect((await rest()).boxes).toEqual(still.boxes);
       await win.screenshot({ path: test.info().outputPath(`${mode}-${colour}-settled.png`) });
     } finally {
       await app.close();
