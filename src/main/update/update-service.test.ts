@@ -261,6 +261,15 @@ describe('updates', () => {
       await u.setInstallOnQuit(true);
       expect(u.view()).toMatchObject({ installOnQuit: true, message: null });
       expect(did).toEqual(['prepare, kept', 'prepare, kept']);
+      if (!mac) {
+        // Said again, and refused this time (a certificate that ended meanwhile): the switch goes off with it.
+        takes = false;
+        await u.setInstallOnQuit(true);
+        expect(u.view()).toMatchObject({ installOnQuit: false, message: 'Placeholder refusal' });
+        expect(kept()).toBe(false);
+        takes = true;
+        await u.setInstallOnQuit(true);
+      }
       // Not after all: Windows leaves it; a Mac that has it cannot, and says so.
       await u.setInstallOnQuit(false);
       expect(u.view().installOnQuit).toBe(mac);
@@ -421,6 +430,33 @@ describe('a pending update, after a restart (Session 30)', () => {
     await until(() => u.view().installOnQuit);
     u.quit();
     expect(t.installed).toEqual([file]);
+  });
+
+  it('a signed Mac that stopped as it took the update is given it again, or the switch is off (alpha.31)', async () => {
+    for (const takes of [true, false]) {
+      const given: string[] = [];
+      const t = service('http://127.0.0.1:9', {
+        current: '1.0.0',
+        mac: true,
+        installer: {
+          mode: 'at-quit',
+          prepare: (file) => {
+            given.push(file);
+            return Promise.resolve(takes ? { ok: true } : { ok: false, message: 'Placeholder refusal' });
+          },
+          atQuit: () => ({ ok: true }),
+        },
+      });
+      const file = pend(t.dir, '1.0.1', body);
+      const u = t.make();
+      await until(() => u.view().phase === 'ready');
+      expect(given, 'the Mac has nothing to install at the quit').toEqual([file]);
+      expect(u.view()).toMatchObject({
+        installOnQuit: takes,
+        message: takes ? null : 'Placeholder refusal',
+      });
+      expect(existsSync(join(t.dir, 'pending.json'))).toBe(takes);
+    }
   });
 
   it('a file changed after the say-so is refused: at a restart, and at quit', async () => {
