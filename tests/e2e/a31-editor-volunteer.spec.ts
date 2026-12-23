@@ -257,10 +257,12 @@ test('Gujarati written with an input method loses no letter, and no way out lose
   await expect.poll(shown).toContain('કસોટી નમૂનો શબ્દ');
 
   // Out by Escape, by the window's own close button, and by the button: each asks, and nothing is lost or saved yet.
-  await editor.getByTestId('editor-canvas').focus();
-  await ed.keyboard.press('Escape');
   const ways = {
-    Escape: () => ed.keyboard.press('Escape'),
+    Escape: async () => {
+      await editor.getByTestId('editor-canvas').focus();
+      await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'slide');
+      await ed.keyboard.press('Escape');
+    },
     'the window’s close button': () =>
       app.evaluate(({ BrowserWindow }) => {
         BrowserWindow.getAllWindows()
@@ -270,7 +272,7 @@ test('Gujarati written with an input method loses no letter, and no way out lose
     'Close without saving…': () => editor.getByTestId('editor-close').click(),
   };
   for (const [way, go] of Object.entries(ways)) {
-    if (!(await kept.isVisible())) await go();
+    await go();
     await expect(kept, way).toBeVisible();
     await ed.getByRole('button', { name: 'Keep editing' }).click();
     await expect(kept).toHaveCount(0);

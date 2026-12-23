@@ -100,8 +100,6 @@ for (const count of COUNTS)
       await cdp.send('Emulation.setCPUThrottlingRate', { rate });
       const took: Record<string, number[]> = { choose: [], letter: [], slide: [], undo: [], drag: [] };
       for (let round = 0; round < ROUNDS; round++) {
-        await editor.getByTestId('editor-canvas').focus();
-        await ed.keyboard.press('Escape');
         for (const at of [1, 2, 3, 0]) {
           const box = await thumbs.nth(at).boundingBox();
           if (!box) throw new Error('No slide in the list');
