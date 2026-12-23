@@ -241,6 +241,8 @@
     :is([data-depth-column-content], [data-testid='column-middle'] > :is(main, section)) {
     margin: var(--depth-gap);
     overflow: clip;
+    /* A key at its edge keeps the ring it is set in (styles/buttons31.css). */
+    overflow-clip-margin: 2px;
   }
   :root[data-window-look='depth'] :is([data-testid='column-middle'], [data-testid='column-right']) {
     overflow: clip;

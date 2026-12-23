@@ -63,6 +63,14 @@
     & [data-header] h1 {
       font-size: 17px;
     }
+    /* The line between the columns goes on beside the Wallpaper, down to the show bar: what drags it ends above. */
+    & [data-arrangement-slot='wallpaper'] {
+      position: relative;
+      z-index: 1;
+      box-shadow:
+        1px 0 0 var(--console-ln),
+        1px 0 0 var(--l31-glass, var(--console-s1));
+    }
     & [data-header] [data-top-group] {
       gap: 6px;
     }

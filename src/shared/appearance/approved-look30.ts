@@ -101,6 +101,17 @@ function knob(
     : [STEEL, '#121214', '#7d818b'];
 }
 
+/** The metal every key is set in (styles/buttons31.css): the light, the ring and the side of the colour's own trim. Red is
+    LIVE's alone, and the two simple colours have no metal: their keys keep the plain ring. */
+export function keyMetal30(
+  paints: ApprovedColour30['t'] | undefined,
+): readonly [top: string, ring: string, side: string] {
+  const [side, ring, top] = paints?.ems.match(/#[0-9a-f]{6}/gu) ?? [];
+  const [r = 0, g = 0, b = 0] = rgb(ring ?? '') ?? [];
+  if (!side || !ring || !top || r > 2.2 * Math.max(g, b)) return ['initial', 'initial', 'initial'];
+  return [top, ring, side];
+}
+
 /** The light top of a key, where its face starts (styles/buttons31.css, --k3-face-a): the lightest a ring on it lies on. */
 export const keyTop30 = (paints: ApprovedColour30['t']): string =>
   luminance(paints.bg) < luminance(paints.tx)
@@ -118,12 +129,16 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     ]),
   );
   const [knobFace, knobWords, knobFoot] = knob(paints);
+  const [setTop, setRing, setSide] = keyMetal30(paints);
   const chosen = paints && chosenOn(paints);
   return {
     ...quiet,
     '--console-knob': knobFace,
     '--console-knob-words': knobWords,
     '--console-knob-foot': knobFoot,
+    '--console-set-top': setTop,
+    '--console-set-ring': setRing,
+    '--console-set-side': setSide,
     '--console-live-words': stateWords(paints, 'live'),
     '--console-onair-words': stateWords(paints, 'ac'),
     '--console-divider-active': paints

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Appearance } from '../../../shared/appearance/appearances';
-import { APPROVED_COLOURS_30 } from '../../../shared/appearance/approved-look30';
+import { APPROVED_COLOURS_30, keyMetal30 } from '../../../shared/appearance/approved-look30';
 import { hasStrips, headerImage, stripImage } from '../../../shared/appearance/vars';
 import type { ZoneColours } from '../../../shared/appearance/zones';
 import { cx } from '../ui/cx';
@@ -134,6 +134,10 @@ export function AppearancePreview({
   const ring =
     appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 45%, transparent)` : '#d42a314b';
   const metal = metalOf(appearance.id);
+  // The ring and the side its keys are set in (styles/buttons31.css).
+  const [setTop, setRing, setSide] = keyMetal30(metal ?? undefined);
+  const setIn =
+    setSide === 'initial' ? undefined : `0 -1px 0 ${setTop}, 0 0 0 1px ${setRing}, 0 2px 0 1px ${setSide}`;
   const gradient = headerImage(appearance);
   // The chosen row's mark: an edge all round, or a combo's thicker frame or line under it.
   const chosenMark: CSSProperties =
@@ -261,13 +265,9 @@ export function AppearancePreview({
               style={{
                 background: raised(z.right),
                 borderColor: z.right.field,
-                // A colour whose keys have one of their own (the black and white Ultra Pro Max).
-                ...(metal &&
-                  'k2' in metal && {
-                    background: metal.k2,
-                    borderColor: 'transparent',
-                    boxShadow: `inset 0 1px 0 ${metal.kg}, 0 2px 0 ${metal.k4}`,
-                  }),
+                // A colour whose keys have an enamel of their own (the black and white Ultra Pro Max).
+                ...(metal && 'k2' in metal && { background: metal.k2 }),
+                ...(setIn && { borderColor: 'transparent', boxShadow: setIn }),
               }}
             />
             <span
@@ -278,7 +278,7 @@ export function AppearancePreview({
                 color: tokens?.['--zone-right-surface'] ?? c['on-primary'],
                 ...(metal && {
                   backgroundImage: metal.acbi,
-                  boxShadow: `inset 0 1px 0 ${metal.kg}, 0 2px 0 ${metal.kf}`,
+                  boxShadow: setIn ?? `inset 0 1px 0 ${metal.kg}, 0 2px 0 ${metal.kf}`,
                 }),
               }}
             >

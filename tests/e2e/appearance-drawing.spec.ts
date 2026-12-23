@@ -541,6 +541,8 @@ for (const { family, list } of FAMILY_IDS)
         expect.soft(await newWaysToDraw(gallery), 'the component gallery').toEqual([]);
         await gallery.getByRole('button', { name: 'Open a dialog' }).click();
         await expect(gallery.getByRole('dialog')).toBeVisible();
+        // The key that opened it is still coming up under the mouse: its shadow is read at rest, not halfway.
+        await settled(gallery);
         expect.soft(await newWaysToDraw(gallery), 'the gallery’s dialog').toEqual([]);
         await gallery.close();
 

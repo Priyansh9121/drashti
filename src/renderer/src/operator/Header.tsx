@@ -274,7 +274,7 @@ export function Header({
             <Button
               variant="ghost"
               onClick={onOpenScreens}
-              className={`${GROUP_BUTTON} pl-0.5! min-[1200px]:pl-2.5!`}
+              className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
             >
               Screens
             </Button>

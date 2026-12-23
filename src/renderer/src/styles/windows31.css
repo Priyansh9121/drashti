@@ -38,7 +38,6 @@
     & [data-key31],
     & [data-window-bar] [data-variant] {
       --k3-down: 2px;
-      --k3-set: 2px;
       --k3-cast: transparent;
     }
     & [data-key31] {
@@ -50,9 +49,13 @@
       --k3-face-a: #d91e2a;
       --k3-face-b: #d91e2a;
       --k3-foot: #b01822;
+      --k3-ring-top: #ff8a83;
+      --k3-ring: #b01822;
       --k3-wall: #7d1018;
+      /* Its words are white in a light colour too: no more light on it than in a dark one. */
+      --k3-gloss: rgb(255 255 255 / 9%);
+      --k3-glow: rgb(255 255 255 / 9%);
       --k3-top: rgb(255 255 255 / 45%);
-      --k3-rim: rgb(255 255 255 / 12%);
       --k3-roll: rgb(0 0 0 / 30%);
       --k3-gap: rgb(0 0 0 / 60%);
       color: #ffffff;

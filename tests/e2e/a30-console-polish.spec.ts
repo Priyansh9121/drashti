@@ -355,9 +355,8 @@ for (const id of ['s58', 's76', 's75', 's37']) {
               nextBox.y - (box.y + box.height),
               'real spacing between complete tool targets',
             ).toBeGreaterThanOrEqual(expectedGap);
-            const gapY = (box.y + box.height + nextBox.y) / 2;
-            // alpha.31's keys (the owner, 22 Dec 2026): in the room between two tiles stands the upper one's side wall
-            // and tray, darker than the rail's own ground, and it ends before the next tile begins.
+            // alpha.31's keys (the owner, 23 Dec 2026): in the room between two tiles stands the side of the metal the
+            // upper one is set in, clear of the rail's own ground, and it ends before the next tile begins.
             const depth = await tools.first().evaluate((el) => {
               return parseFloat(getComputedStyle(el).getPropertyValue('--k3-down'));
             });
@@ -366,11 +365,11 @@ for (const id of ['s58', 's76', 's75', 's37']) {
               depth + 2,
               'its wall, tray and lit lip stand in the room between the tiles',
             ).toBeLessThanOrEqual(nextBox.y - (box.y + box.height));
-            const between = hex(pixel(box.x + box.width / 2, gapY));
+            const side = hex(pixel(box.x + box.width / 2, box.y + box.height + depth - 0.5));
             expect(
-              contrastRatio(between, '#000000'),
-              'real pixels: the wall between tiles is darker than the rail’s ground',
-            ).toBeLessThan(contrastRatio(hex(ground), '#000000'));
+              contrastRatio(side, hex(ground)),
+              'real pixels: the metal side under a tile stands out from the rail’s ground',
+            ).toBeGreaterThanOrEqual(1.5);
           }
           await win.screenshot({ path: testInfo.outputPath(`${id}-${mode}-${width}-polish.png`) });
         }

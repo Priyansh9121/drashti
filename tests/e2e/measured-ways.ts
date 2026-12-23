@@ -23,19 +23,22 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
     ['a blur round a 11 px corner (C 0px 3px 8px 0px)'],
   ],
   [
-    'the keys (buttons31.css), pointed at first 19 / 19 and 27 / 19, pressed first 19 / 19 and 19 / 19',
+    // Enamel set in metal (the owner, 23 Dec 2026), all at once against the same build with no face, metal or shadow on any
+    // key, in s76, s79 and s81, a fresh start each: the colour first shown 33, 50, 33, 33, 33 / 33, 32, 33, 33, Simple 33,
+    // 33, 33, 18, 33 / 33, 33, 34, 33, Pro 50, 33, 33, 34, 50 / 34, 33, 33, 33.
+    'the keys (buttons31.css), six of them each first pointed at 18 to 33 / 18 to 33, first pressed 18 / 18',
     [
-      // A key's face, and the chosen half's.
-      'linear-gradient(C 0%, C 46%, C 100%)',
-      'linear-gradient(C, C 46%, C)',
-      'a blur round a 11 px corner (C 0px 12px 14px -7px)',
-      'a blur round a 10 px corner (C 0px 12px 14px -7px)',
-      'a blur round a 9 px corner (C 0px 6px 8px -4px)',
-      // One pointed at stands higher; by itself, Oops and Next in s75, s76 and s79: 19 ms each time.
-      'a blur round a 11 px corner (C 0px 18px 20px -9px)',
+      // A key's face: a curve of light, a glow at the foot, the enamel.
+      'radial-gradient(90% 116% at 50% -72%, C 0px, C 97%, C 100%), radial-gradient(60% 52% at 50% 108%, C, C 100%), linear-gradient(C 0%, C 46%, C 100%)',
+      'a blur round a 11 px corner (C 0px 14px 14px -7px)',
+      'a blur round a 10 px corner (C 0px 14px 14px -7px)',
+      // The chosen half's.
+      'a blur round a 9 px corner (C 0px 7px 8px -4px)',
+      // One pointed at stands higher.
+      'a blur round a 11 px corner (C 0px 20px 20px -8px)',
       // The top bar's buttons, and the brand's tile beside them.
-      'linear-gradient(C, C 55%)',
-      'a blur round a 10 px corner (C 0px 8px 9px -5px)',
+      'linear-gradient(C, C 48%, C)',
+      'a blur round a 10 px corner (C 0px 9px 9px -5px)',
       'a blur round a 8 px corner (C 0px 8px 10px -5px)',
       // A switch's ball of steel.
       'radial-gradient(62% 62% at 38% 26%, C, C 45%, C 100%)',

@@ -81,28 +81,50 @@ const readRing = (win: Page): Promise<RingRead | null> =>
         )
         .join('')}`;
     };
-    // alpha.31's key has a face of its own (buttons31.css): one gradient, straight down, of solid colours. Its colour
-    // at a height is what the ring lies on there; any other picture is still one this test cannot read.
-    const faceAt = (image: string, y: number): { hex: string; alpha: number } | null => {
-      const stops = /^linear-gradient\((?:180deg, )?((?:[a-z]+\([^()]*\) [\d.]+%(?:, )?)+)\)$/u.exec(
-        image,
-      )?.[1];
-      if (!stops) return null;
-      const parts = [...stops.matchAll(/([a-z]+\([^()]*\)) ([\d.]+)%/gu)].map(([, colour = '', share]) => ({
-        ...read(colour),
-        share: Number(share) / 100,
-      }));
-      if (parts.some((part) => part.alpha !== 1)) return null;
-      const top = el.getBoundingClientRect().top + el.clientTop;
-      const at = Math.min(1, Math.max(0, (y - top) / el.clientHeight));
-      const next = Math.max(
-        1,
-        parts.findIndex((part) => part.share >= at),
-      );
-      const [from, to] = [parts[next - 1], parts[next]];
-      if (!from || !to) return null;
-      const way = (at - from.share) / (to.share - from.share);
-      return { hex: mix({ hex: to.hex, alpha: way }, from.hex), alpha: 1 };
+    // alpha.31's key has a face of its own (buttons31.css, --k3-face): the enamel straight down, a glow at its foot and
+    // a curve of light over it. Its colour at a point is what the ring lies on there, every layer worked out as the page
+    // draws it; any other picture is still one this test cannot read.
+    const faceAt = (s: CSSStyleDeclaration, x: number, y: number): { hex: string; alpha: number } | null => {
+      const r = el.getBoundingClientRect();
+      const room =
+        s.backgroundOrigin === 'border-box'
+          ? { x: r.left, y: r.top, w: r.width, h: r.height }
+          : { x: r.left + el.clientLeft, y: r.top + el.clientTop, w: el.clientWidth, h: el.clientHeight };
+      const [atX, atY] = [(x - room.x) / room.w, (y - room.y) / room.h];
+      const layers = s.backgroundImage.split(/, (?=(?:linear|radial)-gradient\()/u).map((layer) => {
+        const [, kind, shape = '', list = ''] =
+          /^(linear|radial)-gradient\((?:(180deg|[\d.]+% [\d.]+% at [\d.]+% -?[\d.]+%), )?((?:[a-z]+\([^()]*\)(?: [\d.]+(?:%|px))?(?:, )?)+)\)$/u.exec(
+            layer,
+          ) ?? [];
+        if (!kind || (kind === 'radial') !== shape.includes(' at ')) return null;
+        const stops = [...list.matchAll(/([a-z]+\([^()]*\))(?: ([\d.]+)(%|px))?/gu)].map(
+          ([, colour = '', share, unit], i, all) => {
+            if (unit === 'px' && Number(share) !== 0) return null;
+            return { ...read(colour), share: share ? Number(share) / 100 : i / (all.length - 1) };
+          },
+        );
+        if (stops.length < 2 || !stops.every((stop) => stop !== null)) return null;
+        const [rx = 0, ry = 0, cx = 0, cy = 0] = [...shape.matchAll(/(-?[\d.]+)%/gu)].map(
+          (m) => Number(m[1]) / 100,
+        );
+        const way = kind === 'linear' ? atY : Math.hypot((atX - cx) / rx, (atY - cy) / ry);
+        const next = stops.findIndex((stop) => stop.share >= way);
+        const to = stops.at(next);
+        if (!to) return null;
+        const from = next > 0 ? stops[next - 1] : to;
+        if (!from || from === to || to.share === from.share) return to;
+        // Between two stops the page mixes the colours by how solid each is.
+        const share = (Math.max(way, from.share) - from.share) / (to.share - from.share);
+        const alpha = from.alpha + (to.alpha - from.alpha) * share;
+        const weight = alpha === 0 ? 0 : (to.alpha * share) / alpha;
+        return { hex: mix({ hex: to.hex, alpha: weight }, from.hex), alpha };
+      });
+      const enamel = layers.pop();
+      if (enamel?.alpha !== 1 || !layers.every((layer) => layer !== null)) return null;
+      return {
+        hex: layers.reverse().reduce((under, layer) => mix(layer, under), enamel.hex),
+        alpha: 1,
+      };
     };
     const unresolved: string[] = [];
     const named = (box: Element) =>
@@ -137,7 +159,7 @@ const readRing = (win: Page): Promise<RingRead | null> =>
         let opaque = false;
         for (const b of stack) {
           const s = getComputedStyle(b);
-          const face = b === el ? faceAt(s.backgroundImage, y) : null;
+          const face = b === el ? faceAt(s, x, y) : null;
           if (!face && s.backgroundImage !== 'none') unresolved.push(`${at}: ${named(b)} has an image`);
           const paint = face ?? read(s.backgroundColor);
           if (paint.alpha === 0) continue;

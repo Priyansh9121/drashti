@@ -68,8 +68,9 @@ export const seenOver = (win: Page, fills: readonly string[]) =>
 export const keyFace = (win: Page) =>
   win.evaluate(() => {
     const probe = document.createElement('div');
-    probe.style.backgroundImage =
-      'linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 46%, var(--k3-foot))';
+    // The key's own drawing is worked out on a key.
+    probe.dataset['variant'] = 'probe';
+    probe.style.backgroundImage = 'var(--k3-face)';
     document.body.append(probe);
     const face = getComputedStyle(probe).backgroundImage;
     probe.remove();

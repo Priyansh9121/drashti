@@ -32,8 +32,8 @@ test('Console uses one Library and Sabha flow switch, its chosen half a key in a
         face: selected.backgroundImage,
         key: (() => {
           const probe = document.createElement('i');
-          probe.style.backgroundImage =
-            'linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 46%, var(--k3-foot))';
+          probe.dataset['variant'] = 'probe';
+          probe.style.backgroundImage = 'var(--k3-face)';
           document.body.append(probe);
           const image = getComputedStyle(probe).backgroundImage;
           probe.remove();
@@ -54,7 +54,7 @@ test('Console uses one Library and Sabha flow switch, its chosen half a key in a
     // alpha.31 (the owner's 3D keys, 22 Dec 2026): that pill is a key standing in the tray, on its own side wall.
     expect(actual.key).toContain('linear-gradient');
     expect(actual.face).toBe(actual.key);
-    expect(actual.wall).toMatch(/ 0px 2px 0px 0px/u);
+    expect(actual.wall).toMatch(/ 0px 2px 0px 1px/u);
     expect(actual.buttonPaint).toBe('rgba(0, 0, 0, 0)');
     expect(actual.inert).toBe(true);
     expect(actual.aligned).toBe(true);

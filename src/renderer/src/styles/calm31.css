@@ -18,13 +18,11 @@
     --calm-line: light-dark(rgb(20 24 30 / 10%), rgb(255 255 255 / 9%));
     --calm-cast: light-dark(rgb(28 32 40 / 20%), rgb(0 0 0 / 70%));
 
-    /* 1. The keys: enamel on a wall of its own colour, or white on a wall of metal. */
+    /* 1. The keys: enamel, or white, set in the colour's own metal (buttons31.css). */
     --k3-face-a: var(--console-k1);
     --k3-face-b: var(--console-k2);
     --k3-foot: var(--console-k3);
-    --k3-wall: var(--console-k4);
     --k3-top: light-dark(#ffffff, rgb(255 255 255 / 40%));
-    --k3-rim: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 12%));
 
     /* 2. The switches, Pro / Simple among them. */
     --console-knob: var(--console-tgi);
@@ -43,7 +41,6 @@
       --k3-face-a: light-dark(#ffffff, color-mix(in oklab, var(--console-s3), #ffffff 12%));
       --k3-face-b: light-dark(var(--console-s1), var(--console-s2));
       --k3-foot: light-dark(var(--console-s2), var(--console-s1));
-      --k3-wall: light-dark(var(--console-k4), #000000);
     }
 
     /* 4. What is pointed at: a row takes a wash of the colour (an empty place's tile wears it too). */
@@ -78,7 +75,6 @@
         --k3-face-a: var(--console-h1);
         --k3-face-b: var(--console-h2);
         --k3-foot: var(--console-h3);
-        --k3-wall: var(--console-h4);
         --console-ic: var(--console-tx);
         --color-muted: var(--console-tx);
         --color-faint: var(--console-tx);
@@ -87,18 +83,16 @@
       &
         [data-header]
         [data-variant][data-variant='ghost']:not(:disabled, [data-console-choice-group] *):hover {
-        background-color: var(--console-h2);
+        background-image: linear-gradient(
+          180deg,
+          var(--console-h1) 0%,
+          var(--console-h2) 46%,
+          var(--console-h3) 100%
+        );
       }
     }
 
-    /* 5. The side panels stand over the slides, and cast a soft shadow on them. */
-    & [data-arrangement-slot='middle'] {
-      box-shadow:
-        inset 14px 0 14px -14px var(--calm-cast),
-        inset -14px 0 14px -14px var(--calm-cast);
-    }
-
-    /* 6. LIVE in its tray: the inner corner is the outer one less the rim between them. */
+    /* 5. LIVE in its tray: the inner corner is the outer one less the rim between them. */
     & [data-testid='live-corners']::after {
       content: '';
       position: absolute;
@@ -112,17 +106,17 @@
       pointer-events: none;
     }
 
-    /* 7. The live slide's plate: whiter on white, lighter on black. Its mark is LIVE's red bar alone. */
+    /* 6. The live slide's plate: whiter on white, lighter on black. Its mark is LIVE's red bar alone. */
     & [data-testid='slide-thumb'][aria-current='true'] {
       background-color: light-dark(var(--console-s1), var(--console-s2));
     }
 
-    /* 8. The slide that comes next: its edge in Next's own colour. */
+    /* 7. The slide that comes next: its edge in Next's own colour. */
     & [data-testid='slide-thumb'][data-next='true'] {
       background-image: linear-gradient(var(--console-nx), var(--console-nx));
     }
 
-    /* 9. The slides' pictures lie on the ground, each with one fine edge. */
+    /* 8. The slides' pictures lie on the ground, each with one fine edge. */
     & [data-testid='slide-thumb'] [data-slide-preview] {
       box-shadow:
         0 0 0 1px var(--calm-line),

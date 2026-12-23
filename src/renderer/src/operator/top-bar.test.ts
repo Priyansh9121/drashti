@@ -381,9 +381,10 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
       const worded = buttons.filter((b) => !b.includes('role="switch"'));
       expect(switches, `${words}: Audience and Stage`).toHaveLength(2);
       expect(worded, `${words}: the others`).toHaveLength(5);
-      // Screens with its words alone, 2 px before them (its icon's place the count's).
+      // Screens with its words alone (its icon's place the count's), in the middle of its key: a button with an edge since
+      // alpha.31's (the owner, 23 Dec 2026), as wide as with the 2 px and 8 px round them it had without one.
       expect(
-        worded.filter((b) => b.includes(`${GROUP_BUTTON} pl-0.5!`)),
+        worded.filter((b) => b.includes(`${GROUP_BUTTON} px-1.25!`)),
         `${words}: Screens`,
       ).toHaveLength(1);
       for (const b of worded) expect(b, words).toContain(GROUP_BUTTON);

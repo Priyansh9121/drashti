@@ -2,8 +2,9 @@ import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appe
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
-import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } from './helpers';
+import { launchApp, openLibrary, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } from './helpers';
 import { filledAs } from './panel-paints';
+import { decodePng } from './png-decode';
 
 /*
  * The bar of clears' own looks (alpha.24, the a25 list's items 28 and 33; operator/LayerBar.tsx). The Wallpaper and
@@ -267,27 +268,158 @@ test('in increased contrast, no button along the bar changes its look while poin
 const keyDrawn = (win: Page, pointed: boolean) =>
   win.evaluate((on) => {
     const probe = document.createElement('div');
-    probe.style.backgroundImage =
-      'linear-gradient(180deg, var(--k3-face-a) 0%, var(--k3-face-b) 46%, var(--k3-foot) 100%)';
+    // The enamel and the metal it is set in are worked out on a key; pointed at, the ring takes its brightest light, and in
+    // the black and white Ultra Pro Max the enamel the colour's own for it (styles/calm31.css).
+    probe.dataset['variant'] = 'probe';
+    if (on) {
+      probe.style.setProperty('--k3-ring', 'var(--k3-ring-top)');
+      for (const [part, paint] of [
+        ['face-a', 'h1'],
+        ['face-b', 'h2'],
+        ['foot', 'h3'],
+      ] as const)
+        if (getComputedStyle(document.body).getPropertyValue(`--console-${paint}`))
+          probe.style.setProperty(`--k3-${part}`, `var(--console-${paint})`);
+    }
+    probe.style.backgroundImage = 'var(--k3-face)';
     probe.style.boxShadow = [
       'inset 0 1px 0 var(--k3-top)',
       'inset 0 0 0 1px var(--k3-rim)',
       'inset 0 -7px 8px -6px var(--k3-roll)',
-      `inset 0 0 0 99px ${on ? 'light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 6%))' : 'transparent'}`,
-      '0 1px 0 color-mix(in oklab, var(--k3-wall), var(--k3-foot) 55%)',
-      '0 4px 0 var(--k3-wall)',
-      '0 4px 0 1px var(--k3-tray)',
-      '0 5px 0 1px var(--k3-lip)',
-      `${on ? '0 18px 20px -9px' : '0 12px 14px -7px'} var(--k3-cast)`,
+      `inset 0 0 0 99px ${on ? 'var(--k3-tint)' : 'transparent'}`,
+      'var(--k3-stand)',
+      `${on ? '0 20px 20px -8px' : '0 14px 14px -7px'} var(--k3-cast)`,
     ].join(', ');
     document.body.append(probe);
-    const { backgroundImage: face, boxShadow: shadow } = getComputedStyle(probe);
+    probe.style.backgroundColor = 'var(--k3-face-b)';
+    const { backgroundImage: face, backgroundColor: fill, boxShadow: shadow } = getComputedStyle(probe);
     probe.remove();
-    return { face, shadow };
+    return { face, fill, shadow };
   }, pointed);
 
+// alpha.31 (the owner, 23 Dec 2026): pointed at and pressed, the calendar's words lie on a tint of the top bar's own. In a dark colour
+// with a bright metal bar they lay on the panels' dark fill, dark on dark.
+test('the calendar’s words on the top bar read while pointed at and pressed, in every colour', async () => {
+  test.setTimeout(90_000 + 1_000 * SETS.length);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.emulateMedia({ contrast: 'no-preference' });
+    const calendar = win.getByTestId('today-calendar');
+    for (const a of SETS) {
+      await win.mouse.move(0, 400);
+      expect(
+        await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id),
+      ).toMatchObject({ ok: true });
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
+      await calendar.hover();
+      const bar = await filledAs(win, 'var(--console-hd)');
+      const read = async (how: string) => {
+        await expect
+          .poll(() => calendar.evaluate((el) => el.getAnimations().length), {
+            message: `${a.id}: the calendar's fill has arrived, ${how}`,
+          })
+          .toBe(0);
+        await expect
+          .poll(
+            async () => {
+              const [words, on] = await calendar.evaluate((el) => {
+                const s = getComputedStyle(el);
+                return [s.color, s.backgroundColor] as const;
+              });
+              const ground = `rgb(${over(on, bar).map(Math.round).join(', ')})`;
+              return ratio(over(words, ground), over(ground, ground));
+            },
+            { message: `${a.id}: the calendar's words, ${how}` },
+          )
+          .toBeGreaterThanOrEqual(4.5);
+      };
+      await read('pointed at');
+      await win.mouse.down();
+      expect(await calendar.evaluate((el) => el.matches(':active')), `${a.id}: held down`).toBe(true);
+      await read('pressed');
+      // Let go beside it, so nothing opens.
+      await win.mouse.move(0, 400);
+      await win.mouse.up();
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+// alpha.31 (the owner's 3D keys, 23 Dec 2026): what is lit or shaded on Next never comes near its words' own colour. Held
+// down, eight colours of metal were shaded under dark words: 3.7 to 4.3. Real pixels, with the words themselves left out.
+test('Next’s words read on the key as it is drawn, at rest, pointed at and held down, in every colour', async () => {
+  test.setTimeout(90_000 + 3_000 * SETS.length);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.emulateMedia({ contrast: 'no-preference' });
+    await openLibrary(win);
+    await win
+      .getByTestId('presentation-list')
+      .getByRole('button', { name: /^Language test slides/u })
+      .click();
+    await win.getByTestId('slide-thumb').first().click();
+    const next = win.getByTestId('show-next');
+    await expect(next).toBeEnabled();
+    for (const a of SETS) {
+      await win.mouse.move(0, 400);
+      expect(
+        await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id),
+      ).toMatchObject({ ok: true });
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
+      const read = async (how: string) => {
+        await expect
+          .poll(() => next.evaluate((el) => el.getAnimations({ subtree: true }).length), {
+            message: `${a.id}: Next is still, ${how}`,
+          })
+          .toBe(0);
+        const { ink, clip } = await next.evaluate((el: HTMLElement) => {
+          const words = [...el.querySelectorAll('*'), el]
+            .flatMap((part) => [...part.childNodes])
+            .find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() === 'Next');
+          if (!words?.parentElement) throw new Error('Next has no words of its own');
+          const range = document.createRange();
+          range.selectNodeContents(words);
+          const { x, y, width, height } = range.getBoundingClientRect();
+          el.style.setProperty('-webkit-text-fill-color', 'transparent');
+          return {
+            ink: getComputedStyle(words.parentElement).color,
+            // The letters' own height, not the line's.
+            clip: { x, y: y + height * 0.22, width, height: height * 0.56 },
+          };
+        });
+        const { rgba } = decodePng(await win.screenshot({ clip, scale: 'css' }));
+        await next.evaluate((el: HTMLElement) => el.style.removeProperty('-webkit-text-fill-color'));
+        const words = parse(ink).slice(0, 3);
+        const against = Array.from({ length: rgba.length / 4 }, (_, i) =>
+          ratio(words, [...rgba.slice(i * 4, i * 4 + 3)]),
+        ).sort((x, y) => x - y);
+        // Soft, so one run names every colour that falls short.
+        expect
+          .soft(against[Math.floor(against.length * 0.05)], `${a.id}: Next's words, ${how}`)
+          .toBeGreaterThanOrEqual(4.5);
+      };
+      await read('at rest');
+      await next.hover();
+      await read('pointed at');
+      await win.mouse.down();
+      await read('held down');
+      // Let go beside it, so the show stays where it is.
+      await win.mouse.move(0, 400);
+      await win.mouse.up();
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 // alpha.31 (the owner's 3D keys, 22 Dec 2026): off, a cover is a key like its neighbours. Pointed at, only the light on
-// it and its shadow change, never its paint, so it cannot be taken for one that is on.
+// it and its shadow change, and in the black and white Ultra Pro Max its enamel (23 Dec: a colour of its own for what is
+// pointed at): never red, so it cannot be taken for one that is on.
 test('normal Console OFF covers are keys in the colour’s own paint, the same paint pointed at, in both modes', async () => {
   test.setTimeout(150_000 + 2_000 * SETS.length);
   const { app } = await launchApp();
@@ -307,20 +439,24 @@ test('normal Console OFF covers are keys in the colour’s own paint, the same p
             await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id),
           ).toMatchObject({ ok: true });
         await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
-        const fill = await filledAs(win, 'var(--k3-face-b)');
         const [rest, pointed] = [await keyDrawn(win, false), await keyDrawn(win, true)];
         for (const id of mode === 'simple' ? SIMPLE_COVERS : COVERS) {
           const cover = win.getByTestId(id);
           await expect(cover).toHaveAttribute('data-dimmed', 'true');
           await win.mouse.move(0, 0);
-          await expect(cover).toHaveCSS('background-color', fill);
+          await expect(cover).toHaveCSS('background-color', rest.fill);
           await expect(cover).toHaveCSS('background-image', rest.face);
           await expect(cover).toHaveCSS('border-radius', '11px');
           await expect(cover).toHaveCSS('box-shadow', rest.shadow);
-          await cover.hover();
-          await expect(cover).toHaveCSS('box-shadow', pointed.shadow);
-          await expect(cover).toHaveCSS('background-color', fill);
-          await expect(cover).toHaveCSS('background-image', rest.face);
+          // Pointed at anew each time: a window out of sight can lose where the pointer is.
+          await expect(async () => {
+            await win.mouse.move(0, 0);
+            await cover.hover();
+            const drawn = { timeout: 3_000 };
+            await expect(cover).toHaveCSS('box-shadow', pointed.shadow, drawn);
+            await expect(cover).toHaveCSS('background-color', pointed.fill, drawn);
+            await expect(cover).toHaveCSS('background-image', pointed.face, drawn);
+          }).toPass({ timeout: 20_000 });
           await expect(cover).toHaveAttribute('data-dimmed', 'true');
         }
       }
