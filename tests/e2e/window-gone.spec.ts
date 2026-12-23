@@ -34,12 +34,20 @@ const look = (app: ElectronApplication, page: string, selector: string) =>
     },
     { page, selector },
   );
-const goes = (app: ElectronApplication, page: string) =>
-  app.evaluate(({ BrowserWindow }, page) => {
+/** Its process goes; what says whether its page has loaded again since. */
+const goes = async (app: ElectronApplication, page: string) => {
+  await app.evaluate(({ BrowserWindow }, page) => {
     const window = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(page));
     if (!window) throw new Error(`no window of ${page}`);
+    const g = globalThis as { a31Loaded?: boolean };
+    g.a31Loaded = false;
+    window.webContents.once('did-finish-load', () => {
+      g.a31Loaded = true;
+    });
     window.webContents.forcefullyCrashRenderer();
   }, page);
+  return () => app.evaluate(() => (globalThis as { a31Loaded?: boolean }).a31Loaded);
+};
 const pressX = (app: ElectronApplication, page: string) =>
   app.evaluate(({ BrowserWindow }, page) => {
     BrowserWindow.getAllWindows()
@@ -64,10 +72,11 @@ test('the slide editor’s process gone, with a change not saved: it opens again
   await ed.keyboard.press('Delete');
   await expect(editor.locator(box)).toHaveCount(0);
 
-  await goes(app, 'slide-editor.html');
+  const loaded = await goes(app, 'slide-editor.html');
+  await expect.poll(loaded, { message: 'the editor opens again by itself', timeout: 20_000 }).toBe(true);
   await expect
     .poll(() => look(app, 'slide-editor.html', box), {
-      message: 'the editor opens again by itself, with the slide as it was saved',
+      message: 'the slide is as it was saved',
       timeout: 20_000,
     })
     .toEqual({ windows: 1, said: '1' });
@@ -95,11 +104,12 @@ test('the process of the Messages window gone: it opens again; gone again at onc
   };
   await open();
   await ready('the Messages window opens');
-  await goes(app, 'tools.html');
+  const loaded = await goes(app, 'tools.html');
+  await expect.poll(loaded, { message: 'it opens again by itself', timeout: 20_000 }).toBe(true);
   await expect(
     win.getByText('The window “New message” stopped by itself and was started again.'),
   ).toBeVisible();
-  await ready('it opens again by itself');
+  await ready('it can be used again');
   await goes(app, 'tools.html');
   await expect.poll(async () => (await there()).windows, { message: 'it closes' }).toBe(0);
   await expect(win.getByText('so it was closed: open it again to go on.')).toBeVisible();
