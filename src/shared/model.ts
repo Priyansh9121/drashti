@@ -43,9 +43,6 @@ export type TranslitSource = 'gu' | 'hi' | 'sa';
 export type KirtanLang = Exclude<Lang, 'sa' | 'sa-gu'>;
 export const KIRTAN_LANGS: readonly KirtanLang[] = ['en', 'gu', 'hi', 'translit'];
 
-/** Sanskrit, in Devanagari or in Gujarati script. */
-export const isSanskrit = (lang: Lang | null | undefined): boolean => lang === 'sa' || lang === 'sa-gu';
-
 /** A rectangle in slide coordinates (pixels of the slide's design size). */
 export interface Rect {
   x: number;

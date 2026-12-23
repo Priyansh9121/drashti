@@ -1,5 +1,5 @@
 import { bigMomentRepeatSeconds30 } from '../../../shared/big-moments30';
-import { TransitionOptions30 } from '../ui/TransitionOptions30';
+import { TransitionSelect31 } from '../ui/TransitionOptions30';
 import { useState } from 'react';
 import type { TransitionKind } from '../../../shared/model';
 import type { RepeatSettings } from '../../../shared/repeat';
@@ -8,7 +8,7 @@ import { phase2DurationOnSelection } from '../../../shared/phase2-transition-reg
 import { PaceField } from '../editor/TransitionPace';
 import { useEngine } from '../engine/engine-store';
 import { Button } from '../ui/Button';
-import { Field, NumberInput, Select } from '../ui/Field';
+import { Field, NumberInput } from '../ui/Field';
 import { Play, Square } from '../ui/icons';
 import { saveRepeatSettings } from './playlist-store';
 import { startRepeat, stopRepeat } from './repeat-actions';
@@ -123,28 +123,27 @@ function RepeatSettingsBar({
         />
       </Field>
       <Field label="Transition" className="w-44">
-        <Select
+        <TransitionSelect31
           data-testid="repeat-transition"
           className="w-full"
           value={kind}
-          onChange={(e) => {
+          repeat
+          onChoose={(chosen) => {
             const durationMs = phase2DurationOnSelection(
-              e.target.value,
+              chosen,
               settings.transition,
               settings.transition.durationMs,
             );
             save({
               ...settings,
-              secondsEach: bigMomentRepeatSeconds30(e.target.value, settings.secondsEach, durationMs),
+              secondsEach: bigMomentRepeatSeconds30(chosen, settings.secondsEach, durationMs),
               transition: {
-                kind: e.target.value as TransitionKind,
+                kind: chosen as TransitionKind,
                 durationMs,
               },
             });
           }}
-        >
-          <TransitionOptions30 repeat />
-        </Select>
+        />
       </Field>
       {kind !== 'cut' && (
         <Field label="Taking" className="w-28">

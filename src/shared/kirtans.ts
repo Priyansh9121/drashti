@@ -28,20 +28,6 @@ export const DEFAULT_CATEGORIES: readonly string[] = [
   'Yuvak sabha',
 ];
 
-/** Festivals and days a kirtan is sung for, offered as suggestions (any other can be typed). */
-export const OCCASION_SUGGESTIONS: readonly string[] = [
-  'Diwali',
-  'Annakut',
-  'Janmashtami',
-  'Swaminarayan Jayanti',
-  'Pramukh Swami Maharaj Jayanti',
-  'Guru Purnima',
-  'Vasant Panchami',
-  'Ram Navami',
-  'Navratri',
-  'Weekly sabha',
-];
-
 export interface KirtanDetails {
   category: string | null;
   /** The poet. */
@@ -52,14 +38,6 @@ export interface KirtanDetails {
   /** A recording of it in the media library (a sound or a video), or null. */
   audioMediaId: string | null;
 }
-
-export const NO_DETAILS: KirtanDetails = {
-  category: null,
-  kavi: null,
-  raag: null,
-  occasions: [],
-  audioMediaId: null,
-};
 
 /** A kirtan as the library shows it: its details, and the languages its slides have words in. */
 export interface KirtanInfo extends KirtanDetails {

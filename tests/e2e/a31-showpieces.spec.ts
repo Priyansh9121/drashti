@@ -1,7 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { chooseMenuItem, closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
-import { launchMotionApp } from './ui29-operator-motion-native';
+import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
+import { drawPicture, plain } from './placeholder-slides';
+import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -22,23 +23,28 @@ const played = (win: Page) =>
     return was;
   });
 /** The window keeps still for 0.8 s after anything changes on the screens (QUIET_MS, ui/motion.ts). */
-const quiet = (win: Page) => letTimePass(win, 900, 'the window’s own quiet after the show changed');
+const quiet = (win: Page) =>
+  expect
+    .poll(async () => (await owner(win)).sinceShow ?? 0, 'the window’s own quiet after the show changed')
+    .toBeGreaterThan(800);
+/** Nothing has played, nor plays in the next half second of frames: the page keeps count of all of them. */
+async function nonePlays(win: Page): Promise<void> {
+  await win.evaluate(async () => {
+    for (let frame = 0; frame < 30; frame++) await new Promise((drawn) => requestAnimationFrame(drawn));
+  });
+  expect(await played(win)).toEqual([]);
+}
 async function watch(win: Page): Promise<void> {
   await win.evaluate(() => {
     (globalThis as Seen).played31 = [];
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes)
         for (const node of addedNodes)
-          if (node instanceof HTMLCanvasElement && node.dataset['showpiece31'])
+          if (node instanceof HTMLElement && node.dataset['showpiece31'])
             (globalThis as Seen).played31?.push(
               `${node.dataset['showpiece31']}${getComputedStyle(node).pointerEvents === 'none' ? '' : ' takes presses'}`,
             );
     }).observe(document.body, { childList: true });
-    const start = document.startViewTransition.bind(document);
-    document.startViewTransition = (...change) => {
-      (globalThis as Seen).played31?.push('window');
-      return start(...change);
-    };
   });
 }
 const rows = (win: Page) => win.getByTestId('playlist-node').locator('[data-testid="playlist-node-name"]');
@@ -106,14 +112,15 @@ test('a deleted playlist goes as gold dust, Undo gathers it, files come in with 
     await expect.poll(() => played(win)).toEqual(['sparks']);
     await sheet.locator('[role="radio"][data-choice="s79"]').first().click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's79');
-    expect(await played(win)).toEqual(['window']);
+    await expect.poll(() => played(win)).toEqual(['colour']);
     await win.keyboard.press('Escape');
 
     // Pro to Simple and back, two sides of one cube.
     for (const mode of ['simple', 'pro'] as const) {
       await win.locator('.console-mode-group').getByRole('button').first().dblclick();
       await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
-      expect(await played(win)).toEqual(['window']);
+      await expect.poll(() => played(win)).toEqual(['turn']);
+      await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
     }
   } finally {
     await app.close();
@@ -137,7 +144,7 @@ test('none of it while anything is live, from the keyboard, or with movement off
     await quiet(win);
 
     await deleteRow(win, 'Placeholder one', 'keyboard');
-    expect(await played(win)).toEqual([]);
+    await nonePlays(win);
 
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
     await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
@@ -150,13 +157,242 @@ test('none of it while anything is live, from the keyboard, or with movement off
     await sheet.locator('[role="radio"][data-choice="s79"]').first().click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's79');
     await win.keyboard.press('Escape');
-    expect(await played(win)).toEqual([]);
+    await nonePlays(win);
 
     await dispatch(win, { type: 'clearAll' });
     await win.emulateMedia({ reducedMotion: 'reduce' });
     await quiet(win);
     await deleteRow(win, 'Placeholder three', 'mouse');
-    expect(await played(win)).toEqual([]);
+    await nonePlays(win);
+
+    // And it would have been seen: the same press, with nothing in its way.
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    await deleteRow(win, 'Placeholder four', 'mouse');
+    await expect.poll(() => played(win)).toEqual(['dust']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('rows with a picture go as dust too, several together, and the rows left close up where they belong', async () => {
+  test.setTimeout(90_000);
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    const files = ['One', 'Two', 'Three', 'Four'].map((n) => test.info().outputPath(`Placeholder ${n}.png`));
+    for (const [n, file] of files.entries()) await drawPicture(win, file, plain(`${String(60 * n)},90,160`));
+    const ids = await importAndGetIds(win, files);
+    await win.evaluate(async (ids) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const list = await d.playlists.create('Placeholder pictures', null, false);
+      if (!list.ok) throw new Error(list.message);
+      const added = await d.playlists.addItems(
+        list.ids[0] ?? '',
+        null,
+        ids.map((mediaId) => ({ kind: 'media' as const, mediaId })),
+      );
+      if (!added.ok) throw new Error(added.message);
+      await d.engine.dispatch({ type: 'clearAll' });
+    }, ids);
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder pictures' }).click();
+    const items = win.getByTestId('open-playlist').getByTestId('playlist-item');
+    await expect(items).toHaveCount(4);
+    await expect(items.first().locator('img').first()).toBeVisible();
+    await watch(win);
+    await quiet(win);
+    const first = await items.first().boundingBox();
+
+    // The first and the last: one dust for both, in a picture that no large screen makes slow.
+    await items.first().click({ modifiers: ['ControlOrMeta'] });
+    await items.last().click({ modifiers: ['ControlOrMeta'] });
+    await items.last().click({ button: 'right' });
+    await win.getByRole('menuitem', { name: /^Remove from playlist/u }).click();
+    await expect(items).toHaveCount(2);
+    await expect.poll(() => played(win)).toEqual(['dust']);
+    await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+    await expect.poll(async () => (await items.first().boundingBox())?.y).toBe(first?.y);
+  } finally {
+    await app.close();
+  }
+});
+
+type Held = typeof globalThis & { held31?: boolean; presses31?: string[] };
+/**
+ * Hold the next change of the window at one moment of its movement, so that the slowest computer presses in the middle
+ * of it, and write down what each press landed on, and which movement lay over the window then.
+ */
+async function hold(win: Page, at: number): Promise<void> {
+  await win.evaluate((at) => {
+    const g = globalThis as Held;
+    g.presses31 = [];
+    if (!g.held31) {
+      g.held31 = true;
+      for (const kind of ['pointerdown', 'pointerup', 'click'])
+        document.addEventListener(
+          kind,
+          (event) => {
+            const over = document.querySelector<HTMLElement>('[data-showpiece31]')?.dataset['showpiece31'];
+            const on = (event.target as Element).closest<HTMLElement>(
+              'button, [role="radio"], [data-testid]',
+            );
+            g.presses31?.push(
+              `${kind} on ${on?.dataset['testid'] ?? on?.dataset['choice'] ?? 'nothing'} under ${over ?? 'nothing'}`,
+            );
+          },
+          true,
+        );
+    }
+    new MutationObserver((changes, watch) => {
+      const over = changes
+        .flatMap((change) => [...change.addedNodes])
+        .find((node) => node instanceof HTMLElement && node.dataset['showpiece31']);
+      if (!over) return;
+      watch.disconnect();
+      // Its animations are made in the same turn as it is laid there, before this is told.
+      for (const animation of document.getAnimations())
+        if (over.contains((animation.effect as KeyframeEffect | null)?.target ?? null)) {
+          animation.pause();
+          animation.currentTime = at;
+        }
+    }).observe(document.body, { childList: true });
+  }, at);
+}
+const presses = (win: Page) => win.evaluate(() => (globalThis as Held).presses31 ?? []);
+/** The middle of a control as it stands now, for a mouse that waits for nothing (`click()` on a locator waits). */
+async function middle(win: Page, testId: string): Promise<{ x: number; y: number }> {
+  const box = await win.getByTestId(testId).boundingBox();
+  if (!box) throw new Error(`${testId} has no place in the window`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test('every press made while the window changes lands where it belongs, once; the movement is gone as something goes live', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  const over = win.locator('[data-showpiece31]');
+  const engine = () => win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+  const turn = () => win.locator('.console-mode-group').getByRole('button').first().dblclick();
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      await d.appearance.choose('s76');
+      await d.engine.dispatch({ type: 'clearAll' });
+    });
+    await watch(win);
+    await quiet(win);
+
+    // Pro to Simple, 100 ms in: Black-out by a bare mouse, held a moment and let go. It is there, it shows the press,
+    // takes the focus and does its work once.
+    await hold(win, 100);
+    await turn();
+    await expect(win.getByTestId('simple-mode')).toHaveCount(1);
+    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
+    // The window under it is the real one, at rest: nothing of it is turned, moved or scrolled.
+    expect(
+      await win.evaluate(() => {
+        const root = document.getElementById('root');
+        const { left, top, width, height } = root?.getBoundingClientRect() ?? new DOMRect();
+        return {
+          root: [left, top, width, height],
+          moved: root ? getComputedStyle(root).transform : '',
+          scrolled: [scrollX, scrollY],
+        };
+      }),
+    ).toEqual({ root: [0, 0, 1440, 860], moved: 'none', scrolled: [0, 0] });
+    const blackout = await middle(win, 'simple-blackout');
+    await win.evaluate(() => ((globalThis as Held).presses31 = []));
+    await win.mouse.move(blackout.x, blackout.y);
+    await win.mouse.down();
+    expect(
+      await win
+        .getByTestId('simple-blackout')
+        .evaluate((el) => [el.matches(':active'), el.contains(document.activeElement)]),
+    ).toEqual([true, true]);
+    await win.mouse.up();
+    await expect.poll(async () => (await engine()).state.blackout).toBe(true);
+    expect(await presses(win)).toEqual([
+      'pointerdown on simple-blackout under turn',
+      'pointerup on simple-blackout under turn',
+      'click on simple-blackout under turn',
+    ]);
+    // A Black-out is the show's: nothing goes on moving over it.
+    await expect(over).toHaveCount(0);
+    await dispatch(win, { type: 'setBlackout', on: false });
+    await expect.poll(async () => (await engine()).state.blackout).toBe(false);
+    await quiet(win);
+
+    // Simple to Pro, half way: a turn of the wheel scrolls the list under it at once.
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (let n = 1; n <= 40; n++) await d.playlists.create(`Placeholder ${String(n)}`, null, false);
+    });
+    await hold(win, 180);
+    await turn();
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
+    const row = win.getByTestId('playlist-node').first();
+    await expect(row).toBeVisible();
+    const before = await row.boundingBox();
+    if (!before) throw new Error('no playlist in the window');
+    await win.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await win.mouse.wheel(0, 120);
+    await expect.poll(async () => (await row.boundingBox())?.y ?? -9999).toBeLessThan(before.y - 40);
+    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
+
+    // Next by a bare mouse in the same moment starts the show, once. Back waits, as nothing is live yet, and it is what
+    // lies under the mouse at its place.
+    const back = await middle(win, 'show-back');
+    const next = await middle(win, 'show-next');
+    expect(
+      await win.evaluate(
+        ({ x, y }) =>
+          document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-testid="show-back"]') !== null,
+        back,
+      ),
+    ).toBe(true);
+    await win.evaluate(() => ((globalThis as Held).presses31 = []));
+    await win.mouse.click(next.x, next.y);
+    await expect.poll(async () => (await engine()).state.layers.slide !== null).toBe(true);
+    expect((await engine()).state.live.slideIndex).toBe(0);
+    expect(await presses(win)).toEqual([
+      'pointerdown on show-next under turn',
+      'pointerup on show-next under turn',
+      'click on show-next under turn',
+    ]);
+    await expect(over).toHaveCount(0);
+    await dispatch(win, { type: 'clearAll' });
+    await quiet(win);
+
+    // Something goes live from a phone or a schedule meanwhile: gone, though its own time stands still here.
+    await hold(win, 180);
+    await turn();
+    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
+    await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
+    await expect(over).toHaveCount(0);
+    await dispatch(win, { type: 'clearAll' });
+    await quiet(win);
+    await turn();
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+    await expect(over).toHaveCount(0);
+
+    // A colour, just poured: the very next card pressed is the next colour.
+    await chooseMenuItem(app, 'appearance-window');
+    const card = (id: string) =>
+      win.getByTestId('appearance-dialog').locator(`[role="radio"][data-choice="${id}"]`).first();
+    await card('s76').scrollIntoViewIfNeeded();
+    const place = await card('s76').boundingBox();
+    await hold(win, 100);
+    await card('s79').click();
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's79');
+    await expect(over).toHaveAttribute('data-showpiece31', 'colour');
+    if (!place) throw new Error('no card in the window');
+    const now = (await card('s76').boundingBox()) ?? place;
+    await win.evaluate(() => ((globalThis as Held).presses31 = []));
+    await win.mouse.click(now.x + now.width / 2, now.y + now.height / 2);
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's76');
+    const [down] = await presses(win);
+    expect(down).toMatch(/under colour$/u);
+    await expect(over).toHaveCount(0);
   } finally {
     await app.close();
   }

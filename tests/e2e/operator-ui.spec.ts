@@ -317,6 +317,9 @@ async function expectLaidOut(win: Page, what: string) {
 }
 
 for (const [width, height] of [
+  // A 1920 × 1080 laptop at Windows' 150 %, not maximised (alpha.31), and Drashti's least window on Windows.
+  [1264, 633],
+  [1008, 601],
   [1280, 720],
   [1920, 1080],
 ] as const) {

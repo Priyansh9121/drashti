@@ -10,7 +10,7 @@ import { MissingBadge, UnplayableBadge } from '../ui/Badge';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { Image, Music } from '../ui/icons';
-import { EmptyState } from '../ui/States';
+import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { InputPicture, useSmallPicture } from '../video-inputs/InputPicture';
 import { NO_INPUTS, useVideoInputs } from '../video-inputs/video-inputs-store';
@@ -132,6 +132,7 @@ export function MediaPicker({
         disabled={busy}
         aria-label={sounds ? 'Find a sound by name' : 'Find a picture or video by name'}
         placeholder="Find by name"
+        data-search31=""
         value={query}
         autoFocus
         onChange={(e) => {
@@ -204,6 +205,16 @@ export function MediaPicker({
               </li>
             ))}
           </ul>
+        )}
+        {!loaded && (
+          <Loading
+            unseen
+            label={
+              sounds
+                ? 'Looking for sounds…'
+                : `Looking for ${picturesOnly ? 'pictures' : 'pictures and videos'}…`
+            }
+          />
         )}
         <OperatorSkeleton30 identity="media-picker" pending={!loaded} shape="tiles" />
       </div>

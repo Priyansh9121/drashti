@@ -32,6 +32,7 @@ import { useStream } from '../stream/stream-store';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, Slider, TextInput } from '../ui/Field';
 import { engineNow } from '../render/clock';
+import { pulsePressed31 } from '../motion/pulse31';
 import { refreshStill } from '../render/stills';
 import { addEditVideoToMenu, closeEditVideo, useEditVideo } from './edit-video';
 
@@ -313,6 +314,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
         setProblem(result.message);
         return false;
       }
+      pulsePressed31({ mine: true });
       setKept(result.edit);
       setDraft(structuredClone(result.edit.recipe));
       setJpeg(undefined);

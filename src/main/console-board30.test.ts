@@ -1,4 +1,4 @@
-import { APPROVED_COLOURS_30, approvedConsoleVars30 } from '../shared/appearance/approved-look30';
+import { APPROVED_COLOURS_30, approvedConsoleVars30, VEIL31 } from '../shared/appearance/approved-look30';
 import { contrastRatio, over } from '../shared/contrast';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,23 +15,28 @@ it('uses the authored Console region surfaces, soft controls and red live words'
   // Over a colour's moving light the red word would read 2 to 1: there LIVE is in the words' own colour, its dot red.
   const light = readFileSync(join(__dirname, '../renderer/src/styles/light31.css'), 'utf8');
   expect(light).toMatch(/#live-preview-title\[data-lit='true'\] \{\s*color:\s*var\(--console-tx\)/u);
+  // The veil under the middle's words, as strong as the colours' own numbers for it (`wbg`) were worked out with.
+  expect(light).toContain(
+    `--l31-veil: color-mix(in srgb, var(--console-bg) ${String(VEIL31)}%, transparent);`,
+  );
+  expect(light).toMatch(/& \[data-zone='middle'\] \{\s*background-color: var\(--l31-veil\);/u);
 });
 
 it('uses authored muted ink exactly on each readable ground, else the quietest that still reads, always quieter than the words', () => {
   for (const { id, t } of APPROVED_COLOURS_30) {
     const vars = approvedConsoleVars30(t);
-    // The ground and the panels as they are with the colour's own light at its strongest behind them: 4.5 there and 7
-    // without it, so a quiet word still looks quieter than a full one (the lead's numbers, 23 Dec 2026).
+    // The ground and the panels as they are, and with the colour's own light at its strongest behind them: 7 on both, as
+    // alpha.30 had it, and a quiet word still looks quieter than a full one.
     const lit = { bg: t.wbg, s1: t.w1, s2: t.s2, s3: t.s3 };
     for (const ground of ['bg', 's1', 's2', 's3'] as const) {
       const ink = vars[`--console-quiet-${ground}`];
       if (!ink) throw new Error('Missing contextual quiet paint');
       const what = `${id} on ${ground}`;
       const reads = (words: string) =>
-        contrastRatio(words, t[ground]) >= 7 && contrastRatio(words, lit[ground]) >= 4.5;
+        contrastRatio(words, t[ground]) >= 7 && contrastRatio(words, lit[ground]) >= 7;
       expect(contrastRatio(ink, t[ground]), what).toBeGreaterThanOrEqual(7);
       expect(contrastRatio(ink, lit[ground]), `${what}, its light at its strongest`).toBeGreaterThanOrEqual(
-        4.5,
+        7,
       );
       expect(contrastRatio(t.tx, ink), `${what}, quieter than the words`).toBeGreaterThanOrEqual(1.5);
       if (reads(t.mu)) {

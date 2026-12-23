@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import type { SlideElement } from '../../../shared/model';
 import type { PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import type { ContinueAt } from '../../../shared/today';
 import {
@@ -11,6 +12,7 @@ import {
   firstSteps,
   greeting,
   nextPictures31,
+  plainGround31,
   recentCards,
   RECENT_SHOWN,
   todayAtStart,
@@ -206,6 +208,19 @@ describe('Today’s card pictures (the playlist’s own: never one of their own)
     // A row with no picture of its own (a sound), or one no longer there: the playlist's first picture.
     expect(cardPicture(items, 'song')).toEqual({ kind: 'slide', presentationId: 'p1' });
     expect(cardPicture(items, 'gone-row')).toEqual({ kind: 'slide', presentationId: 'p1' });
+  });
+
+  it('draws a slide of words on one colour whole on that colour, and fills the place with any other', () => {
+    const words = { kind: 'text' } as SlideElement;
+    const photo = { kind: 'media' } as SlideElement;
+    const shape = { kind: 'shape' } as SlideElement;
+    expect(plainGround31({ background: '#101820', elements: [words, words] })).toBe('#101820');
+    // A screen's own black, where the slide has no colour.
+    expect(plainGround31({ background: null, elements: [words] })).toBe('#000000');
+    expect(plainGround31({ background: '#101820', elements: [photo, words] })).toBeNull();
+    expect(plainGround31({ background: '#101820', elements: [shape, words] })).toBeNull();
+    const backdrop = { kind: 'gradient', from: '#000000', to: '#ffffff', angle: 90 } as const;
+    expect(plainGround31({ background: '#101820', backdrop, elements: [words] })).toBeNull();
   });
 
   it('has no picture for headers, sounds, missing files or presentations no longer in the library', () => {

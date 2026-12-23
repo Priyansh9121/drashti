@@ -38,7 +38,6 @@ import {
   menuTarget,
   overlaps,
   resizeFrame,
-  rotatePoint,
   rotationToward,
   snapLines,
   snapMove,
@@ -1413,15 +1412,5 @@ function GuideLines({
         </div>
       ))}
     </>
-  );
-}
-
-/** Where a point on a turned element is on the slide (for tests and handles). */
-export function onSlide(el: SlideElement, share: Point): Point {
-  const f = el.frame;
-  return rotatePoint(
-    { x: f.x + share.x * f.width, y: f.y + share.y * f.height },
-    centerOf(f),
-    el.rotation ?? 0,
   );
 }

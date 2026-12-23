@@ -2,7 +2,8 @@ import type { Locator } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { bubble, openChatSection, operatorSays } from './chat-people';
 import { NETWORK_ENV, networkOn } from './devices';
-import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { standsStill } from './every-frame';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -39,7 +40,11 @@ test('Chat’s box to type in is whole and in sight with no messages, a few and 
         [1920, 1080],
       ] as const) {
         await sizeOperatorWindow(app, win, { width, height });
-        await letTimePass(win, 150, 'Chat in its new room');
+        await standsStill(
+          win,
+          ['[data-testid="chat-text-box"]', '.arrangement-tool-body'],
+          `Chat in its room at ${String(width)} × ${String(height)}`,
+        );
         expect(await outOfSight(box), `${what} at ${String(width)} × ${String(height)}`).toBe(0);
       }
     };

@@ -6,6 +6,9 @@
  */
 @import './look31.css';
 @import './buttons31.css';
+@import './fields31.css';
+@import './ticks31.css';
+@import './icons31.css';
 @import './shine31.css';
 @import './calm31.css';
 
@@ -34,32 +37,10 @@
       background-repeat: no-repeat;
       background-size: 100% 2px;
     }
-    /* 3. A choice's key stands close to the next, and the bar's to its line: a lower foot, up or down. */
-    & [data-key31],
+    /* 3. The bar's keys stand close to its line: a lower foot, up or down. */
     & [data-window-bar] [data-variant] {
       --k3-down: 2px;
       --k3-cast: transparent;
-    }
-    & [data-key31] {
-      border-radius: 11px;
-      translate: none;
-    }
-    /* 4. What goes live, or takes off what is: the same key in the red of a cover that is on (buttons31.css). */
-    & [data-variant='live']:not(:disabled) {
-      --k3-face-a: #d91e2a;
-      --k3-face-b: #d91e2a;
-      --k3-foot: #b01822;
-      --k3-ring-top: #ff8a83;
-      --k3-ring: #b01822;
-      --k3-wall: #7d1018;
-      /* Its words are white in a light colour too: no more light on it than in a dark one. */
-      --k3-gloss: rgb(255 255 255 / 9%);
-      --k3-glow: rgb(255 255 255 / 9%);
-      --k3-top: rgb(255 255 255 / 45%);
-      --k3-roll: rgb(0 0 0 / 30%);
-      --k3-gap: rgb(0 0 0 / 60%);
-      color: #ffffff;
-      border-radius: 11px;
     }
   }
 }

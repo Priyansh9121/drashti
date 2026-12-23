@@ -2,8 +2,9 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import { neverMoves } from './every-frame';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady, slidesOf } from './helpers';
+import { importAndGetIds, launchApp, operatorPage, operatorReady, slidesOf } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { makeTestImage } from './test-media';
 import { sizeOperatorWindow } from './window-size';
@@ -58,14 +59,17 @@ test('Simple Mode: a picture going up takes no room from what is under Up next',
       [1024, 645],
     ] as const) {
       await sizeOperatorWindow(app, win, { width, height });
-      await letTimePass(win, 300, 'the column at its new size');
-      const under = await box(win, 'live-rest');
-      await putUp(win, id);
-      await expect(win.getByTestId('live-zoom')).toBeVisible();
-      await letTimePass(win, 300, 'the picture up');
-      expect(await box(win, 'live-rest'), `${String(width)} × ${String(height)}`).toEqual(under);
-      await clearAll(win);
-      await expect(win.getByTestId('live-zoom')).toHaveCount(0);
+      await neverMoves(
+        win,
+        ['[data-testid="live-rest"]'],
+        `a picture up and gone at ${String(width)} × ${String(height)}`,
+        async () => {
+          await putUp(win, id);
+          await expect(win.getByTestId('live-zoom')).toBeVisible();
+          await clearAll(win);
+          await expect(win.getByTestId('live-zoom')).toHaveCount(0);
+        },
+      );
     }
   });
 });
@@ -81,45 +85,54 @@ test('Pro Mode: Back, Next and Oops stay where they are, something next or nothi
     ] as const) {
       const at = `${String(width)} × ${String(height)}`;
       await sizeOperatorWindow(app, win, { width, height });
-      const places = async (state: string) => {
-        await letTimePass(win, 300, state);
-        const all = [];
-        for (const part of ['live-preview', 'show-back', 'show-next', 'show-oops'])
-          all.push(await box(win, part));
-        return all;
-      };
+      const still = (state: string, act: () => Promise<void>) =>
+        neverMoves(
+          win,
+          ['live-preview', 'show-back', 'show-next', 'show-oops'].map((id) => `[data-testid="${id}"]`),
+          `${state} at ${at}`,
+          act,
+        );
       const words = win.getByTestId('up-next-words').locator('span').last();
       const whole = async (state: string) => {
         const cut = await words.evaluate((el) => el.scrollWidth - el.clientWidth);
         expect(cut, `${state} at ${at}: what comes next is not cut`).toBeLessThanOrEqual(0);
       };
-      const empty = await places('nothing up, nothing next');
-      await whole('nothing next');
-      await slidesOf(win, KIRTAN).nth(1).click();
-      await expect(win.getByTestId('next-up')).toHaveAttribute('data-kind', 'slide');
-      await expect(win.getByTestId('live-zoom')).toHaveCount(0);
-      expect(await places('a slide next'), `a slide next at ${at}`).toEqual(empty);
-      await clearAll(win);
-      await putUp(win, id);
-      await expect(win.getByTestId('live-zoom')).toBeVisible();
-      expect(await places('a picture up'), `the zoom buttons at ${at}`).toEqual(empty);
+      // Each begins where the one before it ended, so all of them stand where they did with nothing up and nothing next.
+      await still('a slide next', async () => {
+        await whole('nothing next');
+        await slidesOf(win, KIRTAN).nth(1).click();
+        await expect(win.getByTestId('next-up')).toHaveAttribute('data-kind', 'slide');
+        await expect(win.getByTestId('live-zoom')).toHaveCount(0);
+      });
+      await still('the zoom buttons', async () => {
+        await clearAll(win);
+        await putUp(win, id);
+        await expect(win.getByTestId('live-zoom')).toBeVisible();
+      });
       await whole('a picture up');
       // All that line can hold at once: Black-out in words, and Keep this zoom.
-      await win.getByTestId('live-zoom-in').click();
-      await expect(win.getByTestId('live-zoom-keep')).toBeVisible();
-      await win.evaluate(() =>
-        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'setBlackout', on: true }),
-      );
-      expect(await places('zoomed, black-out'), `zoomed and Black-out at ${at}`).toEqual(empty);
+      await still('zoomed and Black-out', async () => {
+        await win.getByTestId('live-zoom-in').click();
+        await expect(win.getByTestId('live-zoom-keep')).toBeVisible();
+        await win.evaluate(() =>
+          (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'setBlackout', on: true }),
+        );
+        await expect(
+          win.locator('[data-live-give="gap"]').filter({ has: win.locator('#live-preview-title') }),
+        ).toContainText('Black-out');
+      });
       const [live, zoom] = [await box(win, 'live-preview'), await box(win, 'live-zoom')];
       expect(zoom.y + zoom.height, `over LIVE’s picture at ${at}`).toBeLessThanOrEqual(live.y);
       expect(zoom.x + zoom.width, `inside LIVE’s width at ${at}`).toBeLessThanOrEqual(
         live.x + live.width + 0.5,
       );
-      await win.evaluate(() =>
-        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'setBlackout', on: false }),
-      );
-      await clearAll(win);
+      await still('nothing up again', async () => {
+        await win.evaluate(() =>
+          (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'setBlackout', on: false }),
+        );
+        await clearAll(win);
+        await expect(win.getByTestId('live-zoom')).toHaveCount(0);
+      });
     }
   });
 });

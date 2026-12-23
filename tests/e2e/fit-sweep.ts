@@ -2,7 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
 import { settled } from './a11y';
-import { columnsLaidOutFor } from './window-size';
+import { columnsLaidOutFor, E2E_DPR, sizeAtScale } from './window-size';
 
 /*
  * The whole-app fit pass (alpha.21, the owner's "dont like the design here. frontend issue." and "all good fit in 21",
@@ -72,6 +72,10 @@ export async function sizeWindow(
     ok: true,
     href,
   });
+  if (E2E_DPR !== '') {
+    await columnsLaidOutFor(page, (await sizeAtScale(app, page, size)).width);
+    return;
+  }
   await page.setViewportSize(size);
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([size.width, size.height]);
   await columnsLaidOutFor(page, size.width);

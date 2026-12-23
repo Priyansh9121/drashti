@@ -39,7 +39,7 @@ export const PANEL_HELP = {
     chapter: 'library',
     feature: 'The library',
     doc: 'operator',
-    text: 'Every presentation, picture, video and sound on this computer: type a few letters of a kirtan’s title or words in the search box to find it, then press Add to playlist. Import… brings more in, into the library only, as do files and folders dropped anywhere here (From a Link… takes a pasted YouTube or Dropbox link, into the open playlist too), and a file Drashti can’t play says Converting… until Drashti has converted it by itself, once nothing is up or playing. In Media, one click puts up a video input (named with Add a Video Input…, in its Video inputs tool under LIVE); right-click it, or drag it, to put it in a playlist instead.',
+    text: 'Every presentation, picture, video and sound on this computer: type a few letters of a kirtan’s title or words in the search box to find it, then press Add to playlist. Import… brings more in, into the library only, as do files and folders dropped anywhere here (From a Link… takes a pasted YouTube or Dropbox link, into the open playlist too), and a file Drashti can’t play says Converting… until Drashti has converted it by itself, once nothing is up or playing. In Media, one click puts up a video input (named with Add a Video Input…, in the Video inputs tool); right-click it, or drag it, to put it in a playlist instead.',
     guide: 'the **Library** and **Sabha flow** buttons',
   },
   slides: {
@@ -87,7 +87,7 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'The chat',
     doc: 'operator',
-    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, showing today’s messages only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is closed, a mark above the tool buttons shows how many new messages came in. For more people, show the Chat QR code in Phones; the bin beside a message’s time deletes it for everyone, Clear chat empties it, Remove… beside a person cuts their phone off, and Chat logs opens the folder where every message is kept.',
+    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, showing today’s messages only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is closed, its own button shows how many new messages came in. For more people, show the Chat QR code in Phones; the bin beside a message’s time deletes it for everyone, Clear chat empties it, Remove… beside a person cuts their phone off, and Chat logs opens the folder where every message is kept.',
     guide: '**Chat.** In **Chat**',
   },
   timers: {
@@ -95,7 +95,7 @@ export const PANEL_HELP = {
     chapter: 'messages',
     feature: 'Timers',
     doc: 'operator',
-    text: 'Countdowns and clocks. Press Start, then Show for the audience to put one up on the hall’s screens in its own look (How it looks for the audience…: full screen or a corner, over the wallpaper or over what is up, a label, a ring or a bar, a warning, and what it does at zero), and Hide to take it off; Countdown to the start… counts down to the sabha’s time over the wallpaper, on the stage too, and goes by itself. The stage screens show every running timer by themselves, or, with a layout of their own, the timers in it.',
+    text: 'Countdowns and clocks. Press Start, then Show for the audience to put one up on the hall’s screens in its own look (How it looks for the audience…: full screen or a corner, over the wallpaper or over what is up, letters or dots, a label, a ring or a bar, a warning, and what it does at zero), and Hide to take it off; Countdown to the start… counts down to the sabha’s time over the wallpaper, on the stage too, and goes by itself. The stage screens show every running timer by themselves, or, with a layout of their own, the timers in it.',
     guide: '**Timers.**',
   },
   wallpapers: {
@@ -127,7 +127,7 @@ export const PANEL_HELP = {
     chapter: 'live',
     feature: 'Clear all and the clear buttons',
     doc: 'operator',
-    text: 'Clear all, the layers’ clear buttons in the order of their keys, the Wallpaper and Black-out, each with its key; a clear with nothing of its own up shows its icon and its word, dimmed (left to right Slide, Background, Audio and Messages), its key when the mouse rests on it, so the lit ones show at a glance what is on the screens. Each changes the hall’s screens at once: the Wallpaper puts the chosen wallpaper up instead of the picture, and Put it back, straight after Clear all, brings back what it took off. One thing at a time: a slide, picture or video put up takes the Wallpaper and Black-out off, and either going on takes the other and a video off.',
+    text: 'Clear all, the layers’ clear buttons in the order of their keys, and Black-out, each with its key (the Wallpaper’s button is at the foot of the left column); a clear with nothing of its own up shows its icon and its word, dimmed (left to right Slide, Background, Audio and Messages), its key when the mouse rests on it, so the lit ones show at a glance what is on the screens. Each changes the hall’s screens at once: the Wallpaper puts the chosen wallpaper up instead of the picture, and Put it back, straight after Clear all, brings back what it took off. One thing at a time: a slide, picture or video put up takes the Wallpaper and Black-out off, and either going on takes the other and a video off.',
     guide: '**Covering and clearing:**',
   },
   nextback: {
@@ -135,7 +135,7 @@ export const PANEL_HELP = {
     chapter: 'live',
     feature: 'Next and Back',
     doc: 'operator',
-    text: 'Next puts up what comes next in the open playlist, as Space or the right arrow does; Up next, under it, shows what that is, or says to choose a row when nothing follows. Back goes to the slide before, as the left arrow does. Oops (F9), beside LIVE, puts back what was on the screens before the last change, one step a press.',
+    text: 'Next puts up what comes next in the open playlist, as Space or the right arrow does; Up next, above it, shows what that is, or says to choose a row when nothing follows. Back goes to the slide before, as the left arrow does. Oops (F9), beside Next, puts back what was on the screens before the last change, one step a press.',
     guide: '**Next** or **Back** under LIVE',
   },
   stream: {

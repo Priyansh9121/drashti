@@ -6,14 +6,14 @@ import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion
 import './roll-number31.css';
 
 /** A digit's way in, the wait between two digits, and how fast the old one is gone (alpha.31, the owner's twenty, 2). */
-export const NUMBER_POP31 = { inMs: 260, apart: 35, outMs: 130 } as const;
+export const NUMBER_POP31 = { inMs: 300, apart: 35, outMs: 130 } as const;
 
 export function numberRollFrames30(from: number, to: number, enabled: boolean): Keyframe[] | null {
   return !enabled || from === to
     ? null
     : [
         {
-          transform: `translateY(${to > from ? 60 : -60}%) scale(.7)`,
+          transform: `translateY(${to > from ? 100 : -100}%) scale(.5)`,
           opacity: 0,
           filter: 'blur(3px)',
         },
@@ -60,7 +60,11 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
         ((enabled && consolePointerMotion30()) || (phone && privatePhoneBadge30(host.ownerDocument))),
     );
     running.current?.();
-    if (frames) running.current = popFigures(host, before, value, frames, () => (running.current = null));
+    // Something is flying into this row (motion/fly31.ts): its count changes to the eye as that lands.
+    const lands = Number(host.closest<HTMLElement>('[data-lands31]')?.dataset['lands31'] ?? 0);
+    const wait = Math.max(0, Math.min(lands - performance.now(), 1500));
+    if (frames)
+      running.current = popFigures(host, before, value, frames, wait, () => (running.current = null));
   }, [value, enabled, phone]);
   useLayoutEffect(() => () => running.current?.(), []);
   return (
@@ -80,7 +84,14 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
 }
 
 /** Draws the change over `host`; what it returns ends it at once. */
-function popFigures(host: HTMLElement, from: number, to: number, frames: Keyframe[], done: () => void) {
+function popFigures(
+  host: HTMLElement,
+  from: number,
+  to: number,
+  frames: Keyframe[],
+  wait: number,
+  done: () => void,
+) {
   const over = host.ownerDocument.createElement('span');
   over.setAttribute('aria-hidden', 'true');
   over.dataset['rollFigures31'] = '';
@@ -99,7 +110,7 @@ function popFigures(host: HTMLElement, from: number, to: number, frames: Keyfram
     // What goes keeps no room of its own: the number has its new width from the first frame.
     if (now) place.append(figure(now, false));
     if (now === was) continue;
-    const delay = nth++ * NUMBER_POP31.apart;
+    const delay = wait + nth++ * NUMBER_POP31.apart;
     if (now)
       moves.push(
         (place.firstElementChild as HTMLElement).animate(frames, {
@@ -118,7 +129,7 @@ function popFigures(host: HTMLElement, from: number, to: number, frames: Keyfram
             { transform: 'none', opacity: 1, filter: 'blur(0px)' },
             { transform: `translateY(${to > from ? -45 : 45}%) scale(.8)`, opacity: 0, filter: 'blur(2px)' },
           ],
-          { duration: NUMBER_POP31.outMs, delay, easing: 'ease-out', fill: 'both' },
+          { duration: NUMBER_POP31.outMs, delay, easing: CONSOLE_OUT30, fill: 'both' },
         ),
       );
     }

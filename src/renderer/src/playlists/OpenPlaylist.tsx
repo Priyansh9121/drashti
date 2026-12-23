@@ -34,9 +34,11 @@ import { SlideView } from '../render/SlideView';
 import { Badge, LiveDot, LiveEdge, MissingBadge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { takeOff31 } from '../motion/fly31';
 import { settleRow, useLivelyArrival } from '../ui/motion';
 import { newMotionNow } from '../ui/fold';
 import { useListMotion } from '../ui/structure-motion';
+import { useCascade31 } from '../motion/cascade31';
 import {
   AlertTriangle,
   ArrowDown,
@@ -82,7 +84,7 @@ import { slideRowAt, type SlideRowAt } from './slide-order';
 import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
 import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
-import { EmptyState } from '../ui/States';
+import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { TurningChevron } from '../ui/TurningChevron';
 import { AT_ONCE, useRowsDrawn } from '../ui/rows-drawn';
@@ -213,7 +215,7 @@ const PICTURE_BOX =
  * The picture on an item's card: a presentation's first slide (with this playlist's own order of its slides, Part 4b,
  * the first of those, once they are read), a picture or a video's still, or an icon.
  */
-function ItemPicture({ item }: { item: PlaylistItemInfo }) {
+export function ItemPicture({ item }: { item: PlaylistItemInfo }) {
   const first = useCardSlides((s) =>
     item.kind === 'presentation' ? s.slides[item.presentationId] : undefined,
   );
@@ -1221,6 +1223,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     `${openId}:${shownFolder}`,
     'data-item-row',
   );
+  useCascade31(listRef, `${openId}:${shownFolder}`);
   const end: DropSpot = useMemo(() => {
     if (!byFolder) return { at: items.length };
     const at = folderEnd(items, view, shownFolder);
@@ -1854,6 +1857,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         )}
       </div>
       {!compactFilmstrip && playlistDetails}
+      {/* Its rows on their way, said: the shapes below, in the list, are hidden from a screen reader. */}
+      {opening && <Loading unseen label="Opening the playlist…" />}
       <ul
         ref={listRef}
         tabIndex={-1}
@@ -1891,7 +1896,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         <BoxOverlay box={box.box} as="li" />
         {/* Its rows on their way: under the compact view's own details, which stand already. */}
         <li
-          role="none"
+          aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-[anchor(--compact-details_bottom,0px)] bottom-0 [--skeleton-gap31:32px] [--skeleton-ground31:var(--color-ink)] [--skeleton-in31:44px] [--skeleton-picture31:80px] [--skeleton-row31:57px]"
         >
           <OperatorSkeleton30 identity="open-playlist" pending={opening} shape="slides" />
@@ -2037,8 +2042,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
 
 /** Add files…: import files chosen in the system's dialog, then add what they made at the end. */
 async function addFilesTo(playlistId: string): Promise<void> {
+  const from = takeOff31();
   const paths = await window.drashti.library.pickImportPaths('files');
-  await importIntoPlaylist(playlistId, null, paths);
+  await importIntoPlaylist(playlistId, null, paths, null, undefined, from);
 }
 
 /**

@@ -85,7 +85,7 @@ test('unread badges: first.6/160ms then rolling counts, Reduced and keyboard sta
     expect(arrivals.every((r) => r.count === 1)).toBe(true);
     expect(arrivals[0]?.duration).toBe(160);
     expect(arrivals[0]?.frames[0]?.['transform']).toBe('scale(.6)');
-    expect(records.some((r) => !r.arrival && r.duration === 180)).toBe(true);
+    expect(records.some((r) => !r.arrival && r.duration === 300)).toBe(true);
     await win.evaluate(() => ((globalThis as unknown as BadgeWindow30).badgeRecords30 = []));
     await win.emulateMedia({ reducedMotion: 'reduce' });
     await letTimePass(win, 2100, 'refill the unchanged per-person chat rate limit before the next message');

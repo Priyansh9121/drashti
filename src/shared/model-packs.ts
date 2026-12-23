@@ -12,9 +12,6 @@ export type CaptionPurpose = `captions-${PackLanguage}`;
 export type TranslationPurpose = `translation-${PackLanguage}-${PackLanguage}`;
 /** What a model is for: captions of one language, or translation from one language into another. */
 export type ModelPurpose = CaptionPurpose | TranslationPurpose;
-/** A file that is a licence's own text (kept, and shown in the dialog). */
-export const LICENCE_PURPOSE = 'licence';
-export type FilePurpose = ModelPurpose | typeof LICENCE_PURPOSE;
 
 export const MODEL_PURPOSES: readonly ModelPurpose[] = [
   ...PACK_LANGUAGES.map((l): ModelPurpose => `captions-${l}`),
@@ -33,21 +30,6 @@ export function purposeWords(purpose: ModelPurpose): string {
     ? `Captions in ${LANGUAGE_NAMES[a]}`
     : `Translation from ${LANGUAGE_NAMES[a]} into ${LANGUAGE_NAMES[b ?? a]}`;
 }
-
-/**
- * The licences a pack's files may carry (SPDX names): free and open ones only (the owner's rule: nothing paid, free
- * and open-licensed only). A file under any other licence, or none, refuses the pack.
- */
-export const OPEN_LICENCES = [
-  'MIT',
-  'Apache-2.0',
-  'BSD-2-Clause',
-  'BSD-3-Clause',
-  'ISC',
-  'CC0-1.0',
-  'CC-BY-4.0',
-] as const;
-export type OpenLicence = (typeof OPEN_LICENCES)[number];
 
 /**
  * A file's name in the pack: folders by "/", each part letters, digits, ".", "_" or "-" and starting with a letter, a

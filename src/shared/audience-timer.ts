@@ -2,6 +2,7 @@ import {
   AUDIENCE_TIMER_SIZE,
   type AudienceTimerLook,
   DEFAULT_TIMER_LOOK,
+  digitsOf,
   START_COUNTDOWN_LOOK,
   START_COUNTDOWN_NAME,
 } from './timer-look';
@@ -130,6 +131,26 @@ export function audienceTimerText(
 ): string {
   if (t.kind === 'clock' || look.format === 'auto') return formatTimer(t, now, style);
   return durationAs(timerValue(t, now), look.format, t.kind !== 'countup');
+}
+
+/** The last of a countdown drawn in dots: this long before zero its seconds stand alone (alpha.31). */
+export const LAUNCH_MS = 10_000;
+/** How long past zero a timer that goes by itself keeps its 1: longer than the engine's word and its fade take. */
+const LAUNCH_OUT_MS = 1000;
+
+/**
+ * The second standing alone and large at `now` (10, 9, 8 ... 1), or null: only a countdown drawn in dots, full screen,
+ * in its last ten seconds once it has begun (paused there, its second stays). One that goes by itself at zero keeps
+ * its 1 while it fades out; any other does at zero what its look says.
+ */
+export function launchSecond(look: AudienceTimerLook, t: TimerState, now: number): number | null {
+  if (digitsOf(look) !== 'dots' || look.place !== 'full' || !countsDown(t)) return null;
+  if (t.kind === 'countdown' && t.startedAt === null && t.elapsedMs === 0) return null;
+  if (t.kind === 'countdown_to_time' && t.targetTime === null) return null;
+  const left = timerValue({ ...t, allowsOverrun: true }, now);
+  if (left > LAUNCH_MS) return null;
+  if (left > 0) return Math.ceil(left / 1000);
+  return look.atZero === 'gone' && zeroAt(t, now) !== null && left > -LAUNCH_OUT_MS ? 1 : null;
 }
 
 /**

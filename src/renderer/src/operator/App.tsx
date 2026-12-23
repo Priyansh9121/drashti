@@ -24,6 +24,7 @@ import { connectAppearance, useArrangementSelection } from '../appearance/appear
 import { undoRemoval } from '../library/undo';
 import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
 import { dropFolders, loadTree, openImportDestination, watchPlaylists } from '../playlists/playlist-store';
+import { Flying31 } from '../playlists/Flying31';
 import { ScreensPanel } from '../screens/ScreensPanel';
 import { ScreensDashboard } from '../nodes/ScreensDashboard';
 import { closeDashboard, useNodes } from '../nodes/nodes-store';
@@ -102,6 +103,7 @@ import { connectOsc } from '../osc/osc-store';
 import { LowerThirdsPanel } from '../lower-thirds/LowerThirdsPanel';
 import { closeStudioAsPracticeBegins } from '../lower-thirds/lower-thirds-store';
 import { runBack } from './actions';
+import { confirmWork31 } from './confirm-work31';
 import { CalendarDialog } from '../calendar/CalendarDialog';
 import { openCalendar } from '../calendar/calendar-store';
 import { isTyping, useKeymap } from './useKeymap';
@@ -131,6 +133,7 @@ const firstData = holdOpening();
 
 /** Everything that keeps the window up to date, connected once as it opens. */
 function useConnections(setInfo: (info: AppInfo) => void): void {
+  useEffect(confirmWork31, []);
   useEffect(() => {
     // These two answers let the operator window draw. Ask before the other startup work.
     connectMode();
@@ -254,6 +257,7 @@ export function App() {
         {mode === 'simple' ? <SimpleApp info={info} /> : <ProApp info={info} />}
       </PersistentLive>
       <CaptionCleanHost />
+      <Flying31 />
       <OscControl />
       {/* Keep these screens? (Session 50): in either mode, after a change that put an output on a display. */}
       <KeepScreensQuestion platform={info?.platform ?? 'darwin'} />
@@ -423,12 +427,14 @@ function ProApp({ info }: { info: AppInfo | null }) {
   );
 
   return (
-    <div className="relative flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col" data-light-ground31="">
+    <div
+      className="relative flex h-full bg-ink min-h-[540px] [@media(min-height:480px)]:min-h-[480px] min-w-[960px] flex-col"
+      data-light-ground31=""
+    >
       <MovingLight31 bar={practising ? 'practice' : 'show'} />
       {practising ? <Header platform={platform} onOpenScreens={openScreens} /> : null}
-      {practising ? alerts : null}
       {practising ? (
-        <PracticeShow platform={platform} run={run} />
+        <PracticeShow platform={platform} run={run} alerts={alerts} />
       ) : (
         <ArrangementLiveTools
           arrangement={arrangement}

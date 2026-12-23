@@ -33,6 +33,7 @@ import {
   type Chip,
 } from './flash-lt-stall';
 import type { PageGlobals } from './helpers';
+import { PLAIN_COLOURS } from './pixels';
 import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 import {
   importAndGetIds,
@@ -629,12 +630,17 @@ async function recordBoth(
 async function screens(setup: ScreenSetup = {}) {
   // Not on CI's EPYC 7763 Windows runners (O75): there, software WebGL told the chip is on crashes the screens.
   skipOnCiEpyc7763('flash-29 screens');
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
-    ...(setup.keyFill ? { DRASHTI_EXTRA_DISPLAYS: '1' } : {}),
-    ...(setup.phone ? NETWORK_ENV : {}),
-  });
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      ...(setup.keyFill ? { DRASHTI_EXTRA_DISPLAYS: '1' } : {}),
+      ...(setup.phone ? NETWORK_ENV : {}),
+    },
+    undefined,
+    {},
+    PLAIN_COLOURS,
+  );
   const win = await operatorPage(app);
   await operatorReady(win);
   // A live colour's own light never rests, and each Take waits here for every window to rest: Moving Off (its setting).
@@ -1253,10 +1259,12 @@ export type StudioPick =
  * Calm 250 and 180), held up to 3.5 s, and the gap of 0.7 s: each recorded for 7 s, Calm for 3 s.
  */
 export async function flashStudio(picks: readonly StudioPick[], results: Results): Promise<void> {
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
-  });
+  const { app } = await launchApp(
+    { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_GPU_COMPOSITING: 'enabled' },
+    undefined,
+    {},
+    PLAIN_COLOURS,
+  );
   let rec: Recorder | null = null;
   try {
     const win = await operatorPage(app);

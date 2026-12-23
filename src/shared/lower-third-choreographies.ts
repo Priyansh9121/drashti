@@ -24,7 +24,6 @@ import type { LowerThirdLook } from './lower-thirds';
 
 /** The gallery's tiers (the owner, 10 Dec 2026). */
 export type LowerThirdTier = 'standard' | 'pro' | 'max';
-export const LOWER_THIRD_TIERS: readonly LowerThirdTier[] = ['standard', 'pro', 'max'];
 export const TIER_NAMES: Record<LowerThirdTier, string> = { standard: 'Standard', pro: 'Pro', max: 'Max' };
 
 /**

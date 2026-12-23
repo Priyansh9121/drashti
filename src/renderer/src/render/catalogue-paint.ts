@@ -11,6 +11,9 @@ import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 import { paintBoundTransitionRework } from './transition-rework-binding';
 import { paintReworkWordEntries, restoreReworkWordEntries } from './transition-rework-word-paint';
 import { paintBoundTransitionShader } from './transition-shader-binding';
+import { WHIRLWIND_WAITS31 } from './whirlwind31';
+import { curvedSheet31, sheetPlace31 } from './curved-reveal31';
+import type { SlidePlace } from './transition-frame';
 
 export interface CatalogueLayers {
   in: HTMLDivElement | null;
@@ -146,12 +149,15 @@ function paintRefrain(layers: CatalogueLayers, layout: RefrainLayout, progress: 
   }
 }
 
-/** One writer for words, ornaments and effects; picture boxes always receive identity transform and no clip. */
+/**
+ * One writer for words, ornaments and effects; picture boxes always receive identity transform and no clip, but where
+ * whole slides move (Curved reveal), then by where each slide stands on the layer (`placeIn`, `placeOut`; else all of it).
+ */
 export function paintCatalogueLayers(
   layers: CatalogueLayers,
   kind: TransitionKind,
   progress: number,
-  size: Size,
+  size: Size & { placeIn?: SlidePlace; placeOut?: SheetPlace },
   durationMs?: number,
 ): void {
   // Next commits the interrupted slide before using it as the new outgoing slide.
@@ -169,12 +175,19 @@ export function paintCatalogueLayers(
     size,
     durationMs,
   );
-  paint(layers.in, { opacity: frame.pictures.in, transform: '', clip: '' });
-  paint(layers.out, { opacity: frame.pictures.out, transform: '', clip: '' });
-  paint(layers.wordsIn, frame.words.in);
-  paint(layers.wordsOut, frame.words.out);
-  paint(layers.ornamentsIn, frame.ornaments.in);
-  paint(layers.ornamentsOut, frame.ornaments.out);
+  const sheet = frame.sheet
+    ? curvedSheet31(
+        frame.sheet.rise,
+        size,
+        sheetPlace31(size, [size.placeIn, layers.out ? size.placeOut : undefined]),
+      )
+    : null;
+  paint(layers.in, sheet?.in ?? { opacity: frame.pictures.in, transform: '', clip: '' });
+  paint(layers.out, sheet?.out ?? { opacity: frame.pictures.out, transform: '', clip: '' });
+  paint(layers.wordsIn, sheet?.in ?? frame.words.in);
+  paint(layers.wordsOut, sheet?.out ?? frame.words.out);
+  paint(layers.ornamentsIn, sheet?.in ?? frame.ornaments.in);
+  paint(layers.ornamentsOut, sheet?.out ?? frame.ornaments.out);
   if (!isPhase2Transition(kind)) {
     for (const element of [layers.wordsIn, layers.wordsOut, layers.ornamentsIn, layers.ornamentsOut])
       if (element) element.style.zIndex = '';
@@ -244,13 +257,16 @@ export function paintCatalogueLayers(
       paint(layers.out, { opacity: 0, transform: '', clip: '' });
     }
     if (result !== 'painted' && result !== 'settled') {
-      const fallback = catalogueFrame('dissolve', progress, size);
+      // Until Whirlwind's pictures are ready the old slide stands whole, or the next would ghost in and go back.
+      const waits = kind === 'whirlwind' && result === 'pending' ? 2 * WHIRLWIND_WAITS31 : 0;
+      const at = Math.max(0, (progress - waits) / (1 - waits));
+      const fallback = catalogueFrame('dissolve', at, size);
       if (isBigMoment30(kind)) {
         paint(layers.in, { opacity: fallback.pictures.in, transform: '', clip: '' });
         paint(layers.out, { opacity: fallback.pictures.out, transform: '', clip: '' });
       }
       const words = isBigMoment30(kind)
-        ? catalogueFrame('dissolve', frame.gpuProgress ?? progress, size).words
+        ? catalogueFrame('dissolve', waits ? at : (frame.gpuProgress ?? progress), size).words
         : fallback.words;
       paint(layers.wordsIn, words.in);
       paint(layers.wordsOut, words.out);
@@ -270,8 +286,11 @@ export function paintCatalogueLayers(
   }
   const light = effects.querySelector<HTMLElement>('[data-transition-light]');
   if (light) {
-    paint(light, frame.light ?? { opacity: 0, transform: '', clip: '' });
-    light.style.background = frame.light?.background ?? '';
+    const shown = sheet?.shade ?? frame.light;
+    paint(light, shown ?? { opacity: 0, transform: '', clip: '' });
+    light.style.background = shown?.background ?? '';
+    // A sheet's shade is on the whole slide before, its words too; a flare is behind all the words.
+    light.style.zIndex = sheet ? '1' : '0';
   }
   for (const line of effects.querySelectorAll<HTMLElement>('[data-transition-line]')) {
     const value = frame.lines.find((candidate) => candidate.id === line.dataset['transitionLine']);

@@ -2,8 +2,9 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { neverMoves } from './every-frame';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
+import { importAndGetIds, launchApp, operatorPage, operatorReady } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { makeTestTone } from './test-media';
 import { sizeOperatorWindow } from './window-size';
@@ -14,6 +15,8 @@ import { sizeOperatorWindow } from './window-size';
  * how much they could give and gave nothing, so its sums never came out. At each height here the column is measured for
  * 20 frames with nobody touching it: every part stays exactly where it is.
  */
+/** How long each answer is watched after it is there: 32 sizes, two answers in each. */
+const FRAMES = 10;
 const HEIGHTS = [690, 710, 730, 745, 755, 760, 765, 770, 775, 785, 800, 815, 830, 850, 900];
 
 test('Simple Mode’s right column stands still at every height of the window', async () => {
@@ -27,32 +30,38 @@ test('Simple Mode’s right column stands still at every height of the window', 
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     const column = win.getByTestId('column-right');
     await expect(column).toBeVisible();
-    for (const width of [1180, 1440])
-      for (const height of HEIGHTS) {
-        await sizeOperatorWindow(app, win, { width, height });
-        const moved = await column.evaluate(async (root) => {
-          const frame = () => new Promise((done) => requestAnimationFrame(done));
-          // The answer to the new size may take a few frames; after that nothing has a reason to move.
-          for (let i = 0; i < 12; i++) await frame();
-          // Not the warm-up drawn once behind LIVE, which nobody sees and which takes itself away.
-          const parts = [...root.querySelectorAll('[data-testid], button')].filter(
-            (el) => !el.closest('[data-chip-warm-up]'),
-          );
-          const place = (el: Element) => Math.round(el.getBoundingClientRect().top * 10) / 10;
-          const at = parts.map(place);
-          const out = new Set<string>();
-          for (let i = 0; i < 20; i++) {
-            await frame();
-            parts.forEach((el, n) => {
-              // One taken away meanwhile (a finished fade's old picture) has not moved.
-              if (el.isConnected && place(el) !== at[n])
-                out.add(el.getAttribute('data-testid') ?? el.textContent);
-            });
-          }
-          return [...out];
-        });
-        expect(moved, `moved by itself at ${String(width)} × ${String(height)}`).toEqual([]);
-      }
+    const sizes: (readonly [number, number])[] = [
+      ...[1180, 1440].flatMap((width) => HEIGHTS.map((height) => [width, height] as const)),
+      // Windows: a 1920 × 1080 laptop at 125 %, the commonest one, and at 150 %, and a 1366 × 768 one at 125 %.
+      [1520, 777],
+      [1264, 633],
+      [1077, 527],
+    ];
+    for (const [width, height] of sizes) {
+      await sizeOperatorWindow(app, win, { width, height });
+      const moved = await column.evaluate(async (root) => {
+        const frame = () => new Promise((done) => requestAnimationFrame(done));
+        // The answer to the new size may take a few frames; after that nothing has a reason to move.
+        for (let i = 0; i < 12; i++) await frame();
+        // Not the warm-up drawn once behind LIVE, which nobody sees and which takes itself away.
+        const parts = [...root.querySelectorAll('[data-testid], button')].filter(
+          (el) => !el.closest('[data-chip-warm-up]'),
+        );
+        const place = (el: Element) => Math.round(el.getBoundingClientRect().top * 10) / 10;
+        const at = parts.map(place);
+        const out = new Set<string>();
+        for (let i = 0; i < 20; i++) {
+          await frame();
+          parts.forEach((el, n) => {
+            // One taken away meanwhile (a finished fade's old picture) has not moved.
+            if (el.isConnected && place(el) !== at[n])
+              out.add(el.getAttribute('data-testid') ?? el.textContent);
+          });
+        }
+        return [...out];
+      });
+      expect(moved, `moved by itself at ${String(width)} × ${String(height)}`).toEqual([]);
+    }
   } finally {
     await app.close();
   }
@@ -78,43 +87,49 @@ test('Simple Mode: a sound starting and stopping never moves LIVE, Back or Next,
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     const column = win.getByTestId('column-right');
     await expect(column).toBeVisible();
-    const places = () =>
-      column.evaluate((root) =>
-        ['live-preview', 'show-back', 'show-next', 'next-line'].map((id) => {
-          const box = root.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-          return `${id} ${String(box?.top)} ${String(box?.bottom)}`;
-        }),
-      );
+    const still = ['live-preview', 'show-back', 'show-next', 'next-line'].map(
+      (id) => `[data-testid="column-right"] [data-testid="${id}"]`,
+    );
     const bars = win.getByTestId('time-bar-row');
     for (const width of [1180, 1440])
       for (const height of [700, 715, 730, 745, 757, 765, 773, 781, 790, 805, 819, 820, 831, 850, 875, 900]) {
         const at = `${String(width)} × ${String(height)}`;
         await sizeOperatorWindow(app, win, { width, height });
-        await letTimePass(win, 150, 'the column at its new size');
-        const before = await places();
-        await win.evaluate(
-          (id) =>
-            (globalThis as PageGlobals).drashti.engine.dispatch({
-              type: 'playAudio',
-              audio: {
-                id: 'placeholder-tone',
-                title: 'Placeholder tone',
-                mediaId: id,
-                volume: 0,
-                loop: true,
-              },
-            }),
-          mediaId,
+        await neverMoves(
+          win,
+          still,
+          `a sound up at ${at}`,
+          async () => {
+            await win.evaluate(
+              (id) =>
+                (globalThis as PageGlobals).drashti.engine.dispatch({
+                  type: 'playAudio',
+                  audio: {
+                    id: 'placeholder-tone',
+                    title: 'Placeholder tone',
+                    mediaId: id,
+                    volume: 0,
+                    loop: true,
+                  },
+                }),
+              mediaId,
+            );
+            await expect(bars).toHaveCount(1);
+          },
+          FRAMES,
         );
-        await expect(bars).toHaveCount(1);
-        await letTimePass(win, 100, 'its bar up');
-        expect(await places(), `a sound up at ${at}`).toEqual(before);
-        await win.evaluate(() =>
-          (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearLayer', layer: 'audio' }),
+        await neverMoves(
+          win,
+          still,
+          `the sound gone at ${at}`,
+          async () => {
+            await win.evaluate(() =>
+              (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearLayer', layer: 'audio' }),
+            );
+            await expect(bars).toHaveCount(0);
+          },
+          FRAMES,
         );
-        await expect(bars).toHaveCount(0);
-        await letTimePass(win, 100, 'its bar gone');
-        expect(await places(), `the sound gone at ${at}`).toEqual(before);
       }
   } finally {
     await app.close();

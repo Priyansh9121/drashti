@@ -10,7 +10,7 @@ layouts.interface-motions = ["calm","lively","off"]
 layouts.appearance-families = ["Plain","Colour combos","Flags","Dusk","Festivals","Nature","Jewels","Crafts and textiles","Mandir materials","Show tools"]
 layouts.motion-kinds = ["drift","shimmer","sparkle","glint","glow","petals","puffs","rain","kites","clouds","light","blaze","sweep"]
 layouts.header-motions = ["drift","glow","petals","puffs","rain","kites","clouds","sweep"]
-colours.approved-30 = ids=["s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=105368 sha=bddcfa427da45048
+colours.approved-30 = ids=["s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=105632 sha=93f313e95f7412b2
 colours.colour-tokens = ["ink","panel","panel-2","panel-3","line","line-strong","field","fg","muted","faint","accent","primary-hi","primary","primary-lo","on-primary","primary-edge","live","live-edge","next","next-fg","next-wash","warning","warning-bg","warning-fg","success","success-bg","success-fg","danger","danger-strong","danger-bg","danger-fg","onair","rec","guide","selection"]
 colours.decoration-tokens = ["header","on-header","on-header-muted","header-ring","header-field","second","heading","header-2","strip","strip-2","layer","layer-edge"]
 colours.editor-marks = {"guide":"#ff4fd8","selection":"#2563eb"}
@@ -70,10 +70,10 @@ lower-thirds.animation-default = "slide-left-steady"
 lower-thirds.picks-29 = ids=["?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?"] size=22700 sha=f7cc204fed415871
 lower-thirds.templates-29 = ids=["Open interval","Recessed corner","Broken canopy","Three-axis fields","Overlapping planes","Offset load","Perforated seam","Descending platforms","Twin compression","Suspended lintel","Interlaced margin","Open annulus","Branched route","Cut headline","Three pauses","Offset enclosure","Binding axis","Compression joint","Shallow span","Tension bridge","Double elbow","Column cut","Notched footing","Parallel ligature","Interrupted corners","Measured cap","Four unequal corners","Quarter field","Counter-step stanza","Threaded plane","Orthogonal weave","Eccentric bracket field","Unequal impressions","Interrupted edge","Irregular backplane","Tapered footer","Crossed strips","Rectilinear labyrinth","Asymmetric shutters","Broken grid","Nested offset cut","Cantilever cradle","Stepped capture","Spiral rectangular route","Nested open portals","Diverging courses","Interrupted point rail","Unequal sectors","Offset tiles","Angular strata","Cut backplane","Top-right fields","Interlocking beams","Unequal point field","Continuous seam","Offset curve notch","Split light well","Pinched hinge","Recessed channels","Open strip loop","Sliding aperture","Stepped reservoir","Pressed field","Suspended measure","Displaced horizons","Split wedge rail","Unequal tile gate","Double corner weave","Divergent rails","Contour offset","Spatial beam knot","Refractive corridor","Hollow folded volume","Captured offset arcs","Converging filament field","Tensioned surface bridge","Three-plane perforation","Twisted vane aperture","Stepped laminae","Asymmetric crystal footing","Fold-through chamber","Rectangular trench volume","Refracted channel","Double helical passage","Suspended point lattice","Stepped offset frames","Ribbed tangent surface","Suspended cut planes","Bent wire chamber","Open portal cube","Triangular void bridge","Clipped solid channel","Cantilever lamina stack","Offset crossing solids","Raised unequal collars","Tension filament route","Terraced cut volume","Captured spatial loop","Offset suspended volume","Pleated open planes","Continuous floor","Bottom caption well","Dogleg join","Wide kicker rail","Central pier","Returning baseline","Open centre","Two-height floor","Corner caption field","Centred subscript","Horizontal slot","Interior bridge","Counterweight column","Suspended tag","Triple intersection","Folded baseline","Offset full-width field","Tall inset field","Lower crossing","Top caption lane","Depthless fold","Long short long","Low central notch","Sidecar above","Cross-field rule","Recessed foot","Offset overpass","Separated capitals","Three-corner route","Split wide footer","Lateral window","Midline caption","Offset twin tower","Long horizontal spine","Cantilever caption","Vertical return","Seamed footer","Offset double aperture","Split-height buttress","Low overhang","Double recess","Headline and tail","Open rectangle trail","Divided platform","Sliding registration field","Isolated lower-left credit","Horizontal recess","Transverse reading joint","High low wide","Asymmetric sleeve","Tension saddle","Interrupted toroidal rail","Hyperbolic ribs","Folded triangular channel","Orthogonal cavity","Suspended laminar fan","Braided channel","Telescopic offset","Warped grid","Two-depth cantilever","Twisted box beam","Shear plate stack","Captured ribbon socket","Negative space shell","Depth-shifted cells","Swept angle frame","Offset cell cage","Compressed layer volume","Open helicoid","Faceted through tunnel","Floating plate suspension","Split elliptic shell","Routed glass volume","Interrupted louver","Two-chamber footing","Oblique strut network","Ruled light curtain","Nonconcentric open curves","Crossed surface gaps","Offset crease field","Captured prismatic rail","Broken volume stair","Elastic slit volume","Double catenary","Sheared hollow support","Offset bridge pins","Spatial tension chain","Angled light well","Rotated section beam","Unbalanced wire fold","Hollow terrace interlock","Multilevel membrane","Articulated offset rail","Depth scissor","Offset spline bundle","Hinged hollow volume","Partitioned cutaway","Twin wedge interstice","Bifurcated slot beam","Skew suspended truss"] size=20787 sha=8d56640b40ce910b
 lower-thirds.templates-30 = ids=["ST-01","ST-02","ST-03","ST-04","ST-05","ST-06","ST-07","ST-08","ST-09","ST-10","ST-11","ST-12","PR-01","PR-02","PR-03","PR-04","PR-05","PR-06","PR-07","PR-08","PR-09","PR-10","PR-11","PR-12","MX-01","MX-02","MX-03","MX-04","MX-05","MX-06","MX-07","MX-08","MX-09","MX-10","MX-11","MX-12","RP-01","RP-02","RP-03","RP-04","RP-05","RP-06","RP-07","RP-08","CD-01","CD-02","CD-03","CD-04","CD-05","CD-06","CD-07","CD-08","NW-01","NW-02","NW-03","NW-04","NW-05","NW-06","NW-07","NW-08","NW-09","NW-10","NW-11","NW-12","NW-13","NW-14","NW-15","NW-16","NW-17","NW-18","NW-19","NW-20","NW-21","NW-22","NW-23","NW-24","OB-01","OB-02","OB-03","OB-04","OB-05","OB-06","OB-07","OB-08","OB-09","OB-10","OB-11","OB-12","OB-13","OB-14","OB-15","OB-16","OB-17","OB-18"] size=22707 sha=0338b4b056ce6500
-transitions.kinds = ids=["cut","dissolve","fade-black","slide","zoom","wipe","push","zoom-dissolve","lines","words","focus-pull","line-cascade","word-rise","refrain-hold","iris","doors","light-sweep","push-in","pull-out","crane-up","parallax-truck","whip-pan","orbit","dolly-zoom","speed-line-wipe","crash-zoom","impact-cut","dip-white","dip-colour","light-first","soft-cut","overlap-fade","slide-up","slide-down","cover-below","uncover-left","slide-settle","stack","swing-in","clock-wipe","diagonal-wipe","barn-doors-v","circle-corner","blinds","dots-open","diamond","wipe-up","corner-wipe","glint-pass","soft-flare","lamp-bloom","zoom-through","step-back","fold","card-flip","lines-settle","words-drift","letters-rise","typewriter","verse-by-verse","gl-ripple","gl-noise","gl-curtain","gl-page","gl-particles","gl-swirl","gl-pixel","gold-dust","photo-tunnel","letter-portal","line-drawing","whirlwind"] size=880 sha=2f534f17d4d41267
-transitions.names = keys=["barn-doors-v","blinds","card-flip","circle-corner","clock-wipe","corner-wipe","cover-below","crane-up","crash-zoom","cut","diagonal-wipe","diamond","dip-colour","dip-white","dissolve","dolly-zoom","doors","dots-open","fade-black","focus-pull","fold","gl-curtain","gl-noise","gl-page","gl-particles","gl-pixel","gl-ripple","gl-swirl","glint-pass","gold-dust","impact-cut","iris","lamp-bloom","letter-portal","letters-rise","light-first","light-sweep","line-cascade","line-drawing","lines","lines-settle","orbit","overlap-fade","parallax-truck","photo-tunnel","pull-out","push","push-in","refrain-hold","slide","slide-down","slide-settle","slide-up","soft-cut","soft-flare","speed-line-wipe","stack","step-back","swing-in","typewriter","uncover-left","verse-by-verse","whip-pan","whirlwind","wipe","wipe-up","word-rise","words","words-drift","zoom","zoom-dissolve","zoom-through"] size=1888 sha=68360d415b89ace0
-transitions.catalogue = ids=["dissolve","focus-pull","line-cascade","word-rise","refrain-hold","iris","doors","light-sweep","push-in","pull-out","crane-up","parallax-truck","whip-pan","orbit","dolly-zoom","speed-line-wipe","crash-zoom","impact-cut","dip-white","dip-colour","light-first","soft-cut","overlap-fade","slide-up","slide-down","cover-below","uncover-left","slide-settle","stack","swing-in","clock-wipe","diagonal-wipe","barn-doors-v","circle-corner","blinds","dots-open","diamond","wipe-up","corner-wipe","glint-pass","soft-flare","lamp-bloom","zoom-through","step-back","fold","card-flip","lines-settle","words-drift","letters-rise","typewriter","verse-by-verse","gl-ripple","gl-noise","gl-curtain","gl-page","gl-particles","gl-swirl","gl-pixel","gold-dust","photo-tunnel","letter-portal","line-drawing","whirlwind"] size=4567 sha=af10729eb57903aa
-transitions.phase2 = ids=["dip-white","dip-colour","light-first","soft-cut","overlap-fade","slide-up","slide-down","cover-below","uncover-left","slide-settle","stack","swing-in","clock-wipe","diagonal-wipe","barn-doors-v","circle-corner","blinds","dots-open","diamond","wipe-up","corner-wipe","glint-pass","soft-flare","lamp-bloom","zoom-through","step-back","fold","card-flip","lines-settle","words-drift","letters-rise","typewriter","verse-by-verse","gl-ripple","gl-noise","gl-curtain","gl-page","gl-particles","gl-swirl","gl-pixel","gold-dust","photo-tunnel","letter-portal","line-drawing","whirlwind"] size=4685 sha=bda345f058015978
+transitions.kinds = ids=["cut","dissolve","fade-black","slide","zoom","wipe","push","zoom-dissolve","lines","words","focus-pull","line-cascade","word-rise","refrain-hold","iris","doors","light-sweep","push-in","pull-out","crane-up","parallax-truck","whip-pan","orbit","dolly-zoom","speed-line-wipe","crash-zoom","impact-cut","dip-white","dip-colour","light-first","soft-cut","overlap-fade","slide-up","slide-down","cover-below","uncover-left","slide-settle","stack","swing-in","clock-wipe","diagonal-wipe","barn-doors-v","circle-corner","blinds","dots-open","diamond","wipe-up","corner-wipe","glint-pass","soft-flare","lamp-bloom","zoom-through","step-back","fold","card-flip","lines-settle","words-drift","letters-rise","typewriter","verse-by-verse","gl-ripple","gl-noise","gl-curtain","gl-page","gl-particles","gl-swirl","gl-pixel","gold-dust","photo-tunnel","letter-portal","line-drawing","whirlwind","curved-reveal"] size=896 sha=e23f189542d2e386
+transitions.names = keys=["barn-doors-v","blinds","card-flip","circle-corner","clock-wipe","corner-wipe","cover-below","crane-up","crash-zoom","curved-reveal","cut","diagonal-wipe","diamond","dip-colour","dip-white","dissolve","dolly-zoom","doors","dots-open","fade-black","focus-pull","fold","gl-curtain","gl-noise","gl-page","gl-particles","gl-pixel","gl-ripple","gl-swirl","glint-pass","gold-dust","impact-cut","iris","lamp-bloom","letter-portal","letters-rise","light-first","light-sweep","line-cascade","line-drawing","lines","lines-settle","orbit","overlap-fade","parallax-truck","photo-tunnel","pull-out","push","push-in","refrain-hold","slide","slide-down","slide-settle","slide-up","soft-cut","soft-flare","speed-line-wipe","stack","step-back","swing-in","typewriter","uncover-left","verse-by-verse","whip-pan","whirlwind","wipe","wipe-up","word-rise","words","words-drift","zoom","zoom-dissolve","zoom-through"] size=1920 sha=528c28149f30b836
+transitions.catalogue = ids=["dissolve","focus-pull","line-cascade","word-rise","refrain-hold","iris","doors","light-sweep","push-in","pull-out","crane-up","parallax-truck","whip-pan","orbit","dolly-zoom","speed-line-wipe","crash-zoom","impact-cut","dip-white","dip-colour","light-first","soft-cut","overlap-fade","slide-up","slide-down","cover-below","uncover-left","slide-settle","stack","swing-in","clock-wipe","diagonal-wipe","barn-doors-v","circle-corner","blinds","dots-open","diamond","wipe-up","corner-wipe","glint-pass","soft-flare","lamp-bloom","zoom-through","step-back","fold","card-flip","lines-settle","words-drift","letters-rise","typewriter","verse-by-verse","gl-ripple","gl-noise","gl-curtain","gl-page","gl-particles","gl-swirl","gl-pixel","gold-dust","photo-tunnel","letter-portal","line-drawing","whirlwind","curved-reveal"] size=4644 sha=a02f46b662adb682
+transitions.phase2 = ids=["dip-white","dip-colour","light-first","soft-cut","overlap-fade","slide-up","slide-down","cover-below","uncover-left","slide-settle","stack","swing-in","clock-wipe","diagonal-wipe","barn-doors-v","circle-corner","blinds","dots-open","diamond","wipe-up","corner-wipe","glint-pass","soft-flare","lamp-bloom","zoom-through","step-back","fold","card-flip","lines-settle","words-drift","letters-rise","typewriter","verse-by-verse","gl-ripple","gl-noise","gl-curtain","gl-page","gl-particles","gl-swirl","gl-pixel","gold-dust","photo-tunnel","letter-portal","line-drawing","whirlwind","curved-reveal"] size=4781 sha=246e24a0cc3dc4b7
 transitions.phase2-paces = ["quick","steady","slow"]
 timers.default-look = {"atZero":"stay","color":"#ffffff","flash":false,"font":"Noto Sans","format":"auto","label":"","labelColor":"#d6dae3","over":"content","place":"full","size":0,"stage":false,"timeLeft":"none","timeLeftColor":"#f5a524","warn":{"color":"#f5a524","fromMs":60000},"zeroText":"Time is up"}
 timers.start-countdown-look = {"atZero":"gone","color":"#ffffff","flash":false,"font":"Noto Sans","format":"auto","label":"The sabha starts in","labelColor":"#d6dae3","over":"wallpaper","place":"full","size":0,"stage":true,"timeLeft":"ring","timeLeftColor":"#f5a524","warn":{"color":"#f5a524","fromMs":60000},"zeroText":"Time is up"}
@@ -537,61 +537,61 @@ menu.win32.locked.00-File = {"label":"File"} (1)
 menu.win32.locked.00-File > 00 quit = {"role":"quit"}
 menu.win32.locked.01-editMenu = {"role":"editMenu"}
 colours.console.count = 55
-colours.console.s76 = "Black Royale" "Ultra Pro Max" dark look=[] vars=420:4e78f998424abf2a
-colours.console.s78 = "Black Ember" "Ultra Pro Max" dark look=[] vars=420:ad00b2dc1e3c6096
-colours.console.s79 = "White Royale" "Ultra Pro Max" light look=[] vars=420:0f1dbfd5b972e16d
-colours.console.s80 = "White Platinum" "Ultra Pro Max" light look=[] vars=420:4e93a705add6d332
-colours.console.s81 = "White Onyx" "Ultra Pro Max" light look=[] vars=420:5bd5d84113837380
-colours.console.s75 = "Palace Sunrise" "Ultra Pro Max" light look=["light","blaze","sweep"] vars=420:ce45382fa8cc986e
-colours.console.s51 = "Obsidian and molten amber" "Extreme master" dark look=["light","sweep"] vars=420:680f299400e54eda
-colours.console.s52 = "Oxblood and smoked jade" "Extreme master" dark look=["light","sweep"] vars=420:d5fed117bcc0fea8
-colours.console.s53 = "Midnight indigo and copper" "Extreme master" dark look=["light","sweep"] vars=420:d55bc0f249369684
-colours.console.s54 = "Velvet moss and antique rose" "Extreme master" dark look=["light","sweep"] vars=420:39867e88efdc4774
-colours.console.s55 = "Royal blue and liquid gold" "Extreme master" dark look=["light","sweep"] vars=420:2c3053bf778f255b
-colours.console.s56 = "Sapphire and platinum" "Extreme master" dark look=["light","sweep"] vars=420:28b7548b0053181c
-colours.console.s57 = "Saffron fire" "Extreme master" dark look=["light","sweep"] vars=420:95eb6476819bcaf5
-colours.console.s58 = "Black, gold and red eclipse" "Extreme master" dark look=["light","sweep"] vars=420:b531dd9b3b705fb3
-colours.console.s59 = "Pearl and dawn gold" "Extreme master" light look=["light","sweep"] vars=420:b196cc2bfd44e6f3
-colours.console.s60 = "Ruby and champagne" "Extreme master" dark look=["light","sweep"] vars=420:601908dfa4b0102f
-colours.console.s61 = "Black diamond" "Extreme master" dark look=["light","sweep"] vars=420:78310c9a0431280f
-colours.console.s62 = "Royal sunrise" "Extreme master" dark look=["light","sweep"] vars=420:fd40877b2b4bdac0
-colours.console.s63 = "Titanium and molten orange" "Extreme master" dark look=["light","sweep"] vars=420:3f5791634cd7c58e
-colours.console.s31 = "Black, silver bar, gold" "Master" dark look=["sweep"] vars=420:1f8138f09b4c3d88
-colours.console.s32 = "Black, gold bar, silver" "Master" dark look=["sweep"] vars=420:c680ff276a6ec75e
-colours.console.s33 = "Black, blue bar, gold" "Master" dark look=["sweep"] vars=420:b4525ec5a1a8cefb
-colours.console.s34 = "Royal blue, gold bar, white" "Master" dark look=["sweep"] vars=420:3cf2b77255d2762b
-colours.console.s35 = "Royal blue, silver bar, orange" "Master" dark look=["sweep"] vars=420:abf51f10dc52b9ff
-colours.console.s36 = "White, blue bar, gold" "Master" light look=["sweep"] vars=420:3aa64ea62adb0aa7
-colours.console.s37 = "White, black bar, gold" "Master" light look=["sweep"] vars=420:4f1019857237cb11
-colours.console.s38 = "Silver, blue bar, orange" "Master" light look=["sweep"] vars=420:668a7129e6864b52
-colours.console.s39 = "Black, orange bar, white" "Master" dark look=["sweep"] vars=420:7bb24c81c34c15a7
-colours.console.s40 = "White, orange bar, blue" "Master" light look=["sweep"] vars=420:dd2b518c2b2fc249
-colours.console.s41 = "Black titanium, pure gold" "Master" dark look=["sweep"] vars=420:3d11a877fbeb386d
-colours.console.s42 = "Midnight navy, champagne bar" "Master" dark look=["sweep"] vars=420:4e8ce2e4439ecd06
-colours.console.s43 = "Royal blue, platinum bar, gold" "Master" dark look=["sweep"] vars=420:28567550009f79c3
-colours.console.s44 = "Black, ruby bar, gold" "Master" dark look=["sweep"] vars=420:5d62a51cd6c3e6eb
-colours.console.s45 = "White, ruby bar, champagne" "Master" light look=["sweep"] vars=420:74cf4cdb4df29c4d
-colours.console.s46 = "White, sapphire bar, saffron" "Master" light look=["sweep"] vars=420:768082eaca251fcd
-colours.console.s47 = "Ivory, champagne bar, sapphire" "Master" light look=["sweep"] vars=420:92e897996de5bf53
-colours.console.s11 = "Shiny gold on black" "Shiny" dark look=["sweep"] vars=420:caeb396f817fc920
-colours.console.s12 = "Shiny gold on ivory" "Shiny" light look=["sweep"] vars=420:eb7d123c15a11e71
-colours.console.s13 = "Shiny orange on black" "Shiny" dark look=["sweep"] vars=420:795c113c6b801d10
-colours.console.s14 = "Shiny orange on white" "Shiny" light look=["sweep"] vars=420:967be490e4dabafc
-colours.console.s15 = "Shiny silver on black" "Shiny" dark look=["sweep"] vars=420:8d6fa792665f0272
-colours.console.s16 = "Shiny silver on white" "Shiny" light look=["sweep"] vars=420:84a1b164d15700c0
-colours.console.s17 = "Shiny red on black" "Shiny" dark look=["sweep"] vars=420:9266c570de3814b8
-colours.console.s18 = "Shiny red on white" "Shiny" light look=["sweep"] vars=420:d068c53b03d32e52
-colours.console.s19 = "Shiny blue on black" "Shiny" dark look=["sweep"] vars=420:4f8b5f15c20a3f67
-colours.console.s20 = "Shiny blue on white" "Shiny" light look=["sweep"] vars=420:c2e71f728a7ee307
-colours.console.s21 = "Piano black" "Shiny" dark look=["sweep"] vars=420:fdcd4a97cda1899d
-colours.console.s22 = "Pearl white" "Shiny" light look=["sweep"] vars=420:29653a14349b3151
-colours.console.s23 = "Shiny champagne on black" "Shiny" dark look=["sweep"] vars=420:d137097d1f6e3a21
-colours.console.s24 = "Shiny champagne on ivory" "Shiny" light look=["sweep"] vars=420:7a7aa064b47b064a
-colours.console.s25 = "Shiny ruby on black" "Shiny" dark look=["sweep"] vars=420:5346e3a30dea3cbd
-colours.console.s26 = "Shiny saffron on white" "Shiny" light look=["sweep"] vars=420:a21985e67f515bfe
-colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] vars=420:286bfb7a974ea429
-colours.console.s01 = "Simple black" "Simple" dark look=[] vars=420:1770497b1349c029
-colours.console.s02 = "Simple white" "Simple" light look=[] vars=420:61f35ad5bb61e4ef
-colours.console.follow-dark = s76 dark look=[] vars=420:4e78f998424abf2a
-colours.console.follow-light = s79 light look=[] vars=420:0f1dbfd5b972e16d
+colours.console.s76 = "Black Royale" "Ultra Pro Max" dark look=[] vars=420:8e5bffe55c05f1bc
+colours.console.s78 = "Black Ember" "Ultra Pro Max" dark look=[] vars=420:250dd9ba36a9ea9d
+colours.console.s79 = "White Royale" "Ultra Pro Max" light look=[] vars=420:69edacafc4d03da9
+colours.console.s80 = "White Platinum" "Ultra Pro Max" light look=[] vars=420:89635656d50ec7d1
+colours.console.s81 = "White Onyx" "Ultra Pro Max" light look=[] vars=420:c85fff64563c1589
+colours.console.s75 = "Palace Sunrise" "Ultra Pro Max" light look=["light","blaze","sweep"] vars=420:98cadabef75110f5
+colours.console.s51 = "Obsidian and molten amber" "Extreme master" dark look=["light","sweep"] vars=420:e9411db4520207eb
+colours.console.s52 = "Oxblood and smoked jade" "Extreme master" dark look=["light","sweep"] vars=420:99c5359886100ad7
+colours.console.s53 = "Midnight indigo and copper" "Extreme master" dark look=["light","sweep"] vars=420:5b4e3b1e625b875a
+colours.console.s54 = "Velvet moss and antique rose" "Extreme master" dark look=["light","sweep"] vars=420:5afc3f91d9c94f2e
+colours.console.s55 = "Royal blue and liquid gold" "Extreme master" dark look=["light","sweep"] vars=420:8c6bafe159d7c245
+colours.console.s56 = "Sapphire and platinum" "Extreme master" dark look=["light","sweep"] vars=420:e4a27e5d6799f1d1
+colours.console.s57 = "Saffron fire" "Extreme master" dark look=["light","sweep"] vars=420:c2f015f9df6aea03
+colours.console.s58 = "Black, gold and red eclipse" "Extreme master" dark look=["light","sweep"] vars=420:f3594de17084210f
+colours.console.s59 = "Pearl and dawn gold" "Extreme master" light look=["light","sweep"] vars=420:b330b06f023625ed
+colours.console.s60 = "Ruby and champagne" "Extreme master" dark look=["light","sweep"] vars=420:4d9387a5d7c2640c
+colours.console.s61 = "Black diamond" "Extreme master" dark look=["light","sweep"] vars=420:1a1c71595ca5cfc7
+colours.console.s62 = "Royal sunrise" "Extreme master" dark look=["light","sweep"] vars=420:d17b0a5608a6c6e5
+colours.console.s63 = "Titanium and molten orange" "Extreme master" dark look=["light","sweep"] vars=420:54a0d584a86b0483
+colours.console.s31 = "Black, silver bar, gold" "Master" dark look=["sweep"] vars=420:1f2adf074482f270
+colours.console.s32 = "Black, gold bar, silver" "Master" dark look=["sweep"] vars=420:f1c981467370219f
+colours.console.s33 = "Black, blue bar, gold" "Master" dark look=["sweep"] vars=420:6a5132468302e257
+colours.console.s34 = "Royal blue, gold bar, white" "Master" dark look=["sweep"] vars=420:0dc68bbbbddab289
+colours.console.s35 = "Royal blue, silver bar, orange" "Master" dark look=["sweep"] vars=420:c28f4601c772ce5e
+colours.console.s36 = "White, blue bar, gold" "Master" light look=["sweep"] vars=420:3aaae49c3e139980
+colours.console.s37 = "White, black bar, gold" "Master" light look=["sweep"] vars=420:fc2234d2ed1ce6c0
+colours.console.s38 = "Silver, blue bar, orange" "Master" light look=["sweep"] vars=420:d5557307599f1caf
+colours.console.s39 = "Black, orange bar, white" "Master" dark look=["sweep"] vars=420:2d0626967e644c8b
+colours.console.s40 = "White, orange bar, blue" "Master" light look=["sweep"] vars=420:148c5bb968511ab3
+colours.console.s41 = "Black titanium, pure gold" "Master" dark look=["sweep"] vars=420:9364fca67c02f212
+colours.console.s42 = "Midnight navy, champagne bar" "Master" dark look=["sweep"] vars=420:beb3dedf7616ac65
+colours.console.s43 = "Royal blue, platinum bar, gold" "Master" dark look=["sweep"] vars=420:1977dd9976527b7e
+colours.console.s44 = "Black, ruby bar, gold" "Master" dark look=["sweep"] vars=420:33f10327aec23f64
+colours.console.s45 = "White, ruby bar, champagne" "Master" light look=["sweep"] vars=420:28e2484db48c9738
+colours.console.s46 = "White, sapphire bar, saffron" "Master" light look=["sweep"] vars=420:c52c49fa42107189
+colours.console.s47 = "Ivory, champagne bar, sapphire" "Master" light look=["sweep"] vars=420:83d9c3df2b6a31ce
+colours.console.s11 = "Shiny gold on black" "Shiny" dark look=["sweep"] vars=420:953737db052216aa
+colours.console.s12 = "Shiny gold on ivory" "Shiny" light look=["sweep"] vars=420:3e791d7d3548468c
+colours.console.s13 = "Shiny orange on black" "Shiny" dark look=["sweep"] vars=420:e07e4f8fc00bc53e
+colours.console.s14 = "Shiny orange on white" "Shiny" light look=["sweep"] vars=420:4a93097f25da2235
+colours.console.s15 = "Shiny silver on black" "Shiny" dark look=["sweep"] vars=420:6431a4332caac359
+colours.console.s16 = "Shiny silver on white" "Shiny" light look=["sweep"] vars=420:0faa6d6afc2b7fe5
+colours.console.s17 = "Shiny red on black" "Shiny" dark look=["sweep"] vars=420:399af692d8e2c0d1
+colours.console.s18 = "Shiny red on white" "Shiny" light look=["sweep"] vars=420:625e8bc246b2f9a4
+colours.console.s19 = "Shiny blue on black" "Shiny" dark look=["sweep"] vars=420:70abc60259d98612
+colours.console.s20 = "Shiny blue on white" "Shiny" light look=["sweep"] vars=420:386d0555bb718076
+colours.console.s21 = "Piano black" "Shiny" dark look=["sweep"] vars=420:fa73496a3f13616b
+colours.console.s22 = "Pearl white" "Shiny" light look=["sweep"] vars=420:705529639c382564
+colours.console.s23 = "Shiny champagne on black" "Shiny" dark look=["sweep"] vars=420:b8a1a098f23d458a
+colours.console.s24 = "Shiny champagne on ivory" "Shiny" light look=["sweep"] vars=420:b3361b8c617792a9
+colours.console.s25 = "Shiny ruby on black" "Shiny" dark look=["sweep"] vars=420:4f60fb3c64515218
+colours.console.s26 = "Shiny saffron on white" "Shiny" light look=["sweep"] vars=420:6b3fbdcc131e4ff5
+colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] vars=420:5dee3e634daf6c0a
+colours.console.s01 = "Simple black" "Simple" dark look=[] vars=420:93e09a12f6b76b68
+colours.console.s02 = "Simple white" "Simple" light look=[] vars=420:a52f320ca58579e4
+colours.console.follow-dark = s76 dark look=[] vars=420:8e5bffe55c05f1bc
+colours.console.follow-light = s79 light look=[] vars=420:69edacafc4d03da9
 colours.console.own-sample = dark look=[] vars=420:a77f1695a1c7b781

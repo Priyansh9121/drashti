@@ -1,5 +1,7 @@
 import { useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
+import { letGo31, past31, pull31 } from '../motion/rubber31';
+import { handMotion31 } from './use-console-motion30';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import './splitter-targets.css';
@@ -95,10 +97,15 @@ export function Splitter({
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
-    onChange(clamp(d.start + (at(e) - d.from) * grow));
+    const asked = d.start + (at(e) - d.from) * grow;
+    onChange(clamp(asked));
+    // Past its limit only the handle gives, and springs back as it is let go: the column's width stops at the limit.
+    if (handMotion31())
+      pull31(e.currentTarget, orientation === 'vertical' ? 'x' : 'y', past31(asked, min, max) * grow);
   };
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     drag.current = null;
+    letGo31(e.currentTarget);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   const reset = () => {

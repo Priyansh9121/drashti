@@ -304,9 +304,9 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
     };
   }, [run]);
   return (
-    // As Pro Mode's (Session 15): never narrower or shorter than the columns need.
+    // As Pro Mode's (Session 15): never narrower or shorter than the columns need (arrangement-grid.css).
     <div
-      className="relative flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink"
+      className="relative flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink [@media(min-height:480px)]:min-h-[480px]"
       data-testid="simple-mode"
       data-light-ground31=""
     >
@@ -358,23 +358,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       </header>
       <Band />
       <LookMotion where="band" />
-      {/* When access ends (Session 54): in the flow, never over the show's controls. No internet is said in the status
-          bar, in place of the version, as in Pro Mode (alpha.24). */}
-      <div className="arrangement-alerts" data-arrangement-alerts="simple">
-        <AccessEndsNotice />
-        <RecoveryBanner />
-        {/* A hall screen that stopped (Session 26h), or no sound on the stream (Session 31): in the flow, so
-            they never cover the show's controls. */}
-        <EngineUnread />
-        <StoppedScreens />
-        {/* A display plugged in, given its job by itself (Session 55), and Stage on with no Stage screen: said in the
-            status bar, as in Pro Mode (alpha.24), with no Change… (Simple Mode changes no screen). */}
-        <NoSoundNotice />
-        <StreamPageStopped />
-        {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
-        <SoundPlayerStopped />
-        <VideoInputNotice platform={platform} />
-      </div>
       <SimpleFirstRun platform={platform} />
       <KeysSheet platform={platform} simple />
       <Columns
@@ -405,6 +388,25 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
             covered={flowChosen && flowOpen}
             foot={<UndoBar platform={platform} />}
           />
+        }
+        alerts={
+          // When access ends (Session 54): in the flow, never over the show's controls. No internet is said in the top
+          // bar, as in Pro Mode (alpha.24).
+          <>
+            <AccessEndsNotice />
+            <RecoveryBanner />
+            {/* A hall screen that stopped (Session 26h), or no sound on the stream (Session 31): in the flow, so
+                they never cover the show's controls. */}
+            <EngineUnread />
+            <StoppedScreens />
+            {/* A display plugged in, given its job by itself (Session 55), and Stage on with no Stage screen: said in the
+                status bar, as in Pro Mode (alpha.24), with no Change… (Simple Mode changes no screen). */}
+            <NoSoundNotice />
+            <StreamPageStopped />
+            {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
+            <SoundPlayerStopped />
+            <VideoInputNotice platform={platform} />
+          </>
         }
         middle={
           <main aria-label="Playlist" className="flex min-h-0 flex-1 flex-col">

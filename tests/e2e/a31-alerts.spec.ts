@@ -1,12 +1,18 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { standsStill } from './every-frame';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { practicePlaylist } from './pip-window';
 import { sizeOperatorWindow } from './window-size';
 
 /*
  * alpha.31, alerts over the columns (a hall screen that stopped, one for each). Each pushes LIVE down by its height, and
  * two at once put Back, Next and Oops wholly under what stands below LIVE in Pro Mode, at 1024 × 645 and at 1280 × 720.
  * One alert is as it always was; more scroll in the room LIVE leaves them. Placeholder names only.
+ *
+ * Then (alpha.31, the alert's own room): an alert stands over the slides' column alone, in a row of its own at its top.
+ * It covers nothing: the slides under it have that much less height. LIVE, Back, Next, Oops, Black-out and Clear all
+ * stand where they did to the pixel, with one alert or five, at every size, with LIVE's column as wide as it goes.
  */
 
 const PLACE = '[data-arrangement-alerts]';
@@ -28,7 +34,11 @@ async function stopScreens(app: ElectronApplication, win: Page, count: number): 
     { ...now, status },
   );
   await expect(win.getByTestId('screen-stopped-notice')).toHaveCount(count);
-  await letTimePass(win, 300, 'LIVE where the alerts leave it');
+  await standsStill(
+    win,
+    ['[data-testid="live-preview"]', '[data-testid="show-next"]'],
+    'LIVE where the alerts leave it',
+  );
 }
 
 /** The show's keys, each with how many of five points of it (its middle, and 2 px in from its corners) a press meets. */
@@ -82,6 +92,10 @@ for (const mode of ['pro', 'simple'] as const)
         ...(mode === 'pro' ? { Oops: 5 } : {}),
       };
       for (const [width, height] of [
+        // Windows at 125 % on a 1366 × 768 laptop, at 150 % on a 1920 × 1080 one, and Drashti's least there.
+        [1077, 527],
+        [1264, 633],
+        [1008, 601],
         [1024, 645],
         [1024, 700],
         [1280, 700],
@@ -112,3 +126,140 @@ for (const mode of ['pro', 'simple'] as const)
       await app.close();
     }
   });
+
+/** What never moves, each with its place to the fraction of a pixel: LIVE's picture and the show's keys. */
+const stands = (win: Page) =>
+  win.evaluate(() => {
+    const button = (words: RegExp) =>
+      [...document.querySelectorAll('button')].find((b) => words.test((b.textContent || '').trim()));
+    const parts: Record<string, Element | null | undefined> = {
+      LIVE: document.querySelector('[data-testid="live-preview"]'),
+      Back: document.querySelector('[data-testid="show-back"]'),
+      Next: document.querySelector('[data-testid="show-next"]'),
+      Oops: document.querySelector('[data-testid="show-oops"]'),
+      'Black-out': button(/^Black-out/u),
+      'Clear all': button(/^Clear all/u),
+    };
+    return Object.fromEntries(
+      Object.entries(parts).flatMap(([name, el]) => {
+        const b = el?.getBoundingClientRect();
+        return b ? [[name, [b.x, b.y, b.width, b.height].map((n) => n.toFixed(2)).join(' ')]] : [];
+      }),
+    );
+  });
+
+/** What is wrong with where the alerts are: the first not whole, in sight and on top, or anything of the slides under them. */
+const badlyPlaced = (win: Page) =>
+  win.evaluate(() => {
+    const faults: string[] = [];
+    const place = document.querySelector<HTMLElement>('[data-arrangement-alerts]');
+    const first = place?.querySelector('[data-notice]');
+    const slides = document.querySelector(
+      '[data-testid="column-middle"] :is(main, [aria-labelledby="practice-slides"])',
+    );
+    const live = document.querySelector('[data-testid="column-right"]');
+    if (!place || !first || !slides || !live) return ['the alerts, the slides or LIVE missing'];
+    const [p, a, s, l] = [place, first, slides, live].map((el) => el.getBoundingClientRect()) as [
+      DOMRect,
+      DOMRect,
+      DOMRect,
+      DOMRect,
+    ];
+    if (a.top < p.top || a.bottom > p.bottom + 0.5 || a.bottom > window.innerHeight)
+      faults.push(`the first alert is cut: ${String(a.top)}-${String(a.bottom)}`);
+    if (place.querySelectorAll('[data-notice]').length <= 2 && place.scrollHeight > place.clientHeight + 1)
+      faults.push(
+        `two alerts are not whole at once: ${String(place.scrollHeight)} px in ${String(place.clientHeight)}`,
+      );
+    if (a.right > l.left) faults.push('the alert is over LIVE’s column');
+    if (p.bottom > s.top + 0.5) faults.push(`the alerts lie over the slides: ${String(p.bottom - s.top)} px`);
+    if (s.bottom - s.top < 180) faults.push(`the slides keep only ${String(s.bottom - s.top)} px`);
+    // Its corners, its middle and each of its buttons take the press that is seen on them.
+    const points = [first, ...first.querySelectorAll('button')].flatMap((el) => {
+      const b = el.getBoundingClientRect();
+      const x = [b.left + 6, b.left + b.width / 2, b.right - 6];
+      const y = [b.top + 6, b.top + b.height / 2, b.bottom - 6];
+      return x.flatMap((px) => y.map((py) => ({ el, px, py })));
+    });
+    for (const { el, px, py } of points)
+      if (!el.contains(document.elementFromPoint(px, py)))
+        faults.push(`something is over the alert's ${el.tagName} at ${String(px)}, ${String(py)}`);
+    return faults;
+  });
+
+for (const mode of ['pro', 'simple'] as const)
+  test(`an alert moves neither LIVE nor a show button by a pixel, and covers nothing, ${mode === 'pro' ? 'Pro' : 'Simple'} Mode`, async () => {
+    test.setTimeout(240_000);
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      if (mode === 'simple') {
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+      }
+      // The least height the window can be given: its own least, less its frame.
+      const least = await app.evaluate(({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+        if (!w) throw new Error('no operator window');
+        return (w.getMinimumSize()[1] ?? 0) - ((w.getSize()[1] ?? 0) - (w.getContentSize()[1] ?? 0));
+      });
+      expect(least).toBeGreaterThan(500);
+      const live = win.getByRole('separator', { name: 'Resize the live column' });
+      for (const width of [1024, 1280, 1440, 1920])
+        for (const height of [least, 720, 1000]) {
+          await sizeOperatorWindow(app, win, { width, height });
+          for (const [wide, key] of [
+            ['LIVE at its own width', 'Enter'],
+            ['LIVE as wide as it goes', 'End'],
+          ] as const) {
+            const where = `${String(width)} × ${String(height)}, ${wide}`;
+            await live.focus();
+            await win.keyboard.press(key);
+            await stopScreens(app, win, 0);
+            const still = await stands(win);
+            const pressed = await pressable(win);
+            expect(Object.keys(still), where).toHaveLength(mode === 'pro' ? 6 : 5);
+            for (const count of [1, 2, 5]) {
+              await stopScreens(app, win, count);
+              const alerts = `${where}, ${String(count)} alerts`;
+              expect.soft(await stands(win), alerts).toEqual(still);
+              expect.soft(await pressable(win), alerts).toEqual(pressed);
+              expect.soft(await badlyPlaced(win), alerts).toEqual([]);
+            }
+          }
+        }
+    } finally {
+      await app.close();
+    }
+  });
+
+test('nor in the practice show, whose LIVE, Back and Next stand as a show’s do', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const name = await practicePlaylist(win);
+    await win.getByTestId('playlist-node').filter({ hasText: name }).click();
+    await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
+    await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
+    await expect(win.getByTestId('practice-banner')).toBeVisible();
+    for (const [width, height] of [
+      [1024, 645],
+      [1280, 720],
+    ] as const) {
+      await sizeOperatorWindow(app, win, { width, height });
+      await stopScreens(app, win, 0);
+      const still = await stands(win);
+      expect(Object.keys(still)).toEqual(expect.arrayContaining(['LIVE', 'Back', 'Next', 'Oops']));
+      for (const count of [1, 2, 5]) {
+        await stopScreens(app, win, count);
+        const alerts = `${String(width)} × ${String(height)}, ${String(count)} alerts`;
+        expect.soft(await stands(win), alerts).toEqual(still);
+        expect.soft(await badlyPlaced(win), alerts).toEqual([]);
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});

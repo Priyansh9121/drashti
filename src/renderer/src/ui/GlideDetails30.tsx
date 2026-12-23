@@ -8,7 +8,7 @@ import {
   type ReactElement,
   type HTMLAttributes,
 } from 'react';
-import { consolePointerEnabled30 } from '../motion/console-pointer-bindings30';
+import { consolePointerStarts30 } from '../motion/console-pointer-bindings30';
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import { CONSOLE_OUT30 } from '../motion/console-motion30';
 /** Native disclosure semantics, with only its private body retaining flow while it closes. */
@@ -66,7 +66,7 @@ export function GlideDetails30({
             doc = event.currentTarget.ownerDocument;
           const animate =
             event.detail > 0 &&
-            consolePointerEnabled30(doc) &&
+            consolePointerStarts30(doc) &&
             !event.currentTarget.closest('details')?.querySelector('[data-show-control]');
           const from = node?.getBoundingClientRect().height ?? 0;
           moving.current?.cancel();

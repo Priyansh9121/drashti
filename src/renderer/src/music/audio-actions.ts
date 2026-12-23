@@ -1,9 +1,8 @@
-import { importSucceeded30, runWork30 } from '../operator/operator-work30';
 import type { DragEvent } from 'react';
 import type { NewItem } from '../../../shared/playlists';
 import { useConvert } from '../library/convert-store';
 import { copyFor } from '../library/converting';
-import { importPaths } from '../library/import-store';
+import { importFromButton31, importPaths } from '../library/import-store';
 import { useNotice } from '../operator/actions';
 import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag';
 import { musicAction, useMusic } from './music-store';
@@ -70,11 +69,7 @@ export async function importSoundsInto(playlistId: string | null, paths: readonl
 export async function importSounds(playlistId: string | null): Promise<void> {
   const paths = await window.drashti.library.pickImportPaths('sounds');
   if (paths.length === 0) return;
-  await runWork30(
-    'audio-import',
-    () => importPaths(paths, undefined, (made) => addSoundsMade(playlistId, made)),
-    importSucceeded30,
-  );
+  await importFromButton31('audio-import', paths, (made) => addSoundsMade(playlistId, made));
 }
 
 /** Whether a drag is something an audio playlist takes: files, or media from the library. */
