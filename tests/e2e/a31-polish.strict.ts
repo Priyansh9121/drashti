@@ -1,4 +1,4 @@
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -29,6 +29,37 @@ const sizes = [
   { width: 1024, height: 700 },
 ];
 const out = process.env['A31_OUT'] ?? join('test-results', 'a31-polish');
+
+/** A tick box pressed with the mouse, frame by frame: how far its fill has opened, and how far along its tick is. */
+async function filmTick(win: Page): Promise<void> {
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively'));
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+  const tick = win.getByTestId('sound-picture').locator('input[type=checkbox]');
+  const frames = tick.evaluate(
+    (el) =>
+      new Promise<{ ms: number; fill: string; line: string }[]>((done) => {
+        el.addEventListener(
+          'change',
+          () => {
+            const from = performance.now();
+            const seen: { ms: number; fill: string; line: string }[] = [];
+            const look = () => {
+              const ms = Math.round(performance.now() - from);
+              const fill = getComputedStyle(el, '::before').clipPath;
+              const line = getComputedStyle(el, '::after').maskPosition;
+              seen.push({ ms, fill, line });
+              if (ms < 450) requestAnimationFrame(look);
+              else done(seen);
+            };
+            requestAnimationFrame(look);
+          },
+          { once: true },
+        );
+      }),
+  );
+  await tick.click();
+  writeFileSync(join(out, 'tick.json'), JSON.stringify(await frames, null, 1));
+}
 
 test('the window, three tools, a dialog, a drawer and the slide editor', async () => {
   test.setTimeout(600_000);
@@ -101,6 +132,7 @@ test('the window, three tools, a dialog, a drawer and the slide editor', async (
       await win.getByRole('menuitem', { name: /^Sound and picture/u }).click();
       await win.getByTestId('sound-picture').waitFor();
       await shoot(win, '3-dialog', operator);
+      await filmTick(win);
       await win.keyboard.press('Escape');
       await win.getByTestId('sound-picture').waitFor({ state: 'detached' });
     }
