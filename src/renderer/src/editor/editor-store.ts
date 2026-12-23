@@ -1,8 +1,14 @@
 import { create } from 'zustand';
 import { useMemo } from 'react';
-import type { EditDoc, EditSlide, EditSourceUpdate, SlideLook } from '../../../shared/slide-edit';
+import type {
+  EditDoc,
+  EditSlide,
+  EditSlidesResult,
+  EditSourceUpdate,
+  SlideLook,
+} from '../../../shared/slide-edit';
 import { legacyFontOf, slidesOf } from '../../../shared/slide-edit';
-import { findSlide } from './ops';
+import { findSlide, lookOn } from './ops';
 import type { Measured } from '../render/measure';
 import type { Zoom } from './zoom';
 import type { PdfCanvasTool } from './pdf-marks';
@@ -61,6 +67,10 @@ export interface EditorView {
   sourceIssues: string[];
   preparingSource: ReadonlySet<string>;
   slideId: string | null;
+  /** Slides chosen in the slide list, in the presentation's order; none: the slide shown counts alone (chosen-slides.ts). */
+  chosenSlides: readonly string[];
+  /** "Choose slides": a press on a slide ticks it, for people who know neither Shift nor Cmd. */
+  choosingSlides: boolean;
   /** Selected elements on the slide shown. */
   selection: string[];
   /** The text box being typed in. */
@@ -76,12 +86,14 @@ export interface EditorView {
   saving: boolean;
   /** Asking whether to throw the changes away. */
   askDiscard: boolean;
-  /** The presentation changed somewhere else since it was opened: asking whether to save anyway. */
-  conflict: string | null;
+  /** The presentation changed somewhere else since it was opened: asking whether to save anyway, and then stay. */
+  conflict: { words: string; stay: boolean } | null;
   /** Elements made in this editor: words typed in them take the theme's look per language. */
   made: string[];
   /** Goes up as words are typed or the caret moves (the inspector shows the look at the caret). */
   textTick: number;
+  /** What was just done, said in a line for as long as the slides are as it left them (sayDone). */
+  said: { words: string; doc: EditDoc } | null;
   /** Something to tell the operator in the editor (the operator window's notices are underneath it). */
   note: string | null;
   /** Each text box on the slide shown, as measured where it is drawn (its words past it, its fit). */
@@ -119,6 +131,8 @@ const closed: EditorView = {
   sourceIssues: [],
   preparingSource: new Set(),
   slideId: null,
+  chosenSlides: [],
+  choosingSlides: false,
   selection: [],
   editing: null,
   editingAt: null,
@@ -131,6 +145,7 @@ const closed: EditorView = {
   conflict: null,
   made: [],
   textTick: 0,
+  said: null,
   note: null,
   measured: {},
   group: 'words',
@@ -199,11 +214,12 @@ export function revokeSourceContent(slideId: string): void {
   sourceGate.consume([slideId]);
 }
 
+/** How new things look on the slide shown: in the presentation's look, their words read on its ground. */
 export function currentLook(): SlideLook | null {
   const s = useEditor.getState();
-  return s.look && s.doc && s.opened
-    ? sizeLook(s.look, s.opened, slideCanvas(findSlide(s.doc, s.slideId), s.doc))
-    : s.look;
+  const slide = s.doc ? findSlide(s.doc, s.slideId) : undefined;
+  const look = s.look && lookOn(s.look, slide?.background ?? null);
+  return look && s.doc && s.opened ? sizeLook(look, s.opened, slideCanvas(slide, s.doc)) : look;
 }
 
 export function useEditorLook(): SlideLook | null {
@@ -341,13 +357,13 @@ function applySourceUpdate(update: EditSourceUpdate): void {
   });
 }
 
-/** Open the editor on a presentation, at a slide (or its first); `name` until its slides say theirs. */
-export async function openSlideEditor(presentationId: string, name: string, slideId: string | null = null) {
-  cancelSourceConversion();
+/** The slides read from the library, and then its pages still being prepared, each as it is ready. */
+export async function readSlides(
+  presentationId: string,
+  slideId: string | null,
+  take: (read: Extract<EditSlidesResult, { ok: true }>) => void,
+): Promise<void> {
   stopPdfUpdates();
-  // The group along the top stays as it was, as a presentation program keeps it.
-  const group = useEditor.getState().group;
-  useEditor.setState({ ...closed, group, open: { presentationId, name }, loading: true });
   const requestId = crypto.randomUUID();
   let ready = false;
   const buffered: EditSourceUpdate[] = [];
@@ -361,27 +377,38 @@ export async function openSlideEditor(presentationId: string, name: string, slid
   if (unsubscribePdfPages !== stop) return;
   if (!result.ok) {
     stopPdfUpdates();
-    useEditor.setState({ loading: false, problem: result.message });
+    useEditor.setState({ loading: false, saving: false, problem: result.message });
     return;
   }
-  const slides = slidesOf(result.doc);
-  const start = slides.find((s) => s.id === slideId) ?? slides[0];
-  useEditor.setState({
-    loading: false,
-    open: { presentationId, name: result.doc.name },
-    doc: result.doc,
-    opened: result.doc,
-    stamp: result.stamp,
-    look: result.look,
-    unreadable: result.unreadable,
-    sourceIssues: result.sourceIssues ?? [],
-    preparingSource: new Set(result.preparingSource),
-    slideId: start?.id ?? null,
-  });
+  take(result);
   if (result.preparingSource) {
     ready = true;
     for (const update of buffered) applySourceUpdate(update);
   } else stopPdfUpdates();
+}
+
+/** Open the editor on a presentation, at a slide (or its first); `name` until its slides say theirs. */
+export async function openSlideEditor(presentationId: string, name: string, slideId: string | null = null) {
+  cancelSourceConversion();
+  // The group along the top stays as it was, as a presentation program keeps it.
+  const group = useEditor.getState().group;
+  useEditor.setState({ ...closed, group, open: { presentationId, name }, loading: true });
+  await readSlides(presentationId, slideId, (result) => {
+    const slides = slidesOf(result.doc);
+    const start = slides.find((s) => s.id === slideId) ?? slides[0];
+    useEditor.setState({
+      loading: false,
+      open: { presentationId, name: result.doc.name },
+      doc: result.doc,
+      opened: result.doc,
+      stamp: result.stamp,
+      look: result.look,
+      unreadable: result.unreadable,
+      sourceIssues: result.sourceIssues ?? [],
+      preparingSource: new Set(result.preparingSource),
+      slideId: start?.id ?? null,
+    });
+  });
 }
 
 /** The window the editor is in closes (main closes it: Session 55, Part 17a). */
@@ -450,8 +477,14 @@ function validSelection(doc: EditDoc, slideId: string | null, ids: readonly stri
   return slide ? ids.filter((id) => slide.elements.some((e) => e.id === id)) : [];
 }
 
-/** A step for Undo: the new document, the old one remembered. `coalesce` joins steps with the same key. */
-export function commit(next: EditDoc, options: { coalesce?: string; select?: string[] } = {}): void {
+/**
+ * A step for Undo: the new document, the old one remembered. `coalesce` joins steps with the same key, `withLast` this
+ * one with the step before it.
+ */
+export function commit(
+  next: EditDoc,
+  options: { coalesce?: string; withLast?: boolean; select?: string[] } = {},
+): void {
   const s = useEditor.getState();
   if (!s.doc || s.outsideBusy || next === s.doc) return;
   const changedSources = sourceContentChanges(s.doc, next);
@@ -464,10 +497,11 @@ export function commit(next: EditDoc, options: { coalesce?: string; select?: str
   sourceGate.consume(changedSources);
   const now = Date.now();
   const joins =
-    options.coalesce !== undefined &&
-    s.coalesce?.key === options.coalesce &&
-    now - s.coalesce.at < COALESCE_MS &&
-    s.past.length > 0;
+    s.past.length > 0 &&
+    (options.withLast === true ||
+      (options.coalesce !== undefined &&
+        s.coalesce?.key === options.coalesce &&
+        now - s.coalesce.at < COALESCE_MS));
   useEditor.setState({
     doc: next,
     previewAt: null,
@@ -476,6 +510,15 @@ export function commit(next: EditDoc, options: { coalesce?: string; select?: str
     coalesce: options.coalesce !== undefined ? { key: options.coalesce, at: now } : null,
     selection: validSelection(next, s.slideId, options.select ?? s.selection),
   });
+}
+
+/** The step just made was putting this on the slide: the document before it, else null. */
+export function justPut(slideId: string, elementId: string): EditDoc | null {
+  const before = useEditor.getState().past.at(-1);
+  const slide = before && !isOutside(before) ? findSlide(before, slideId) : undefined;
+  return before && !isOutside(before) && slide && !slide.elements.some((el) => el.id === elementId)
+    ? before
+    : null;
 }
 
 /** Start a drag: changes until it ends are shown, and are one step for Undo. */
@@ -547,6 +590,14 @@ function runOutside(step: OutsideStep, direction: 'undo' | 'redo', s: EditorView
   }
 }
 
+/** The slide shown once `next` is the document: this one, or where it is gone the nearest before it that is there. */
+function shownIn(next: EditDoc, now: EditDoc, shown: string | null): string | null {
+  if (findSlide(next, shown)) return shown;
+  const all = slidesOf(now);
+  const before = all.slice(0, all.findIndex((s) => s.id === shown) + 1);
+  return (before.findLast((s) => findSlide(next, s.id)) ?? slidesOf(next)[0])?.id ?? null;
+}
+
 export function undo(): void {
   cancelSourceConversion();
   const s = useEditor.getState();
@@ -556,7 +607,7 @@ export function undo(): void {
     runOutside(prev, 'undo', s);
     return;
   }
-  const slideId = findSlide(prev, s.slideId) ? s.slideId : (slidesOf(prev)[0]?.id ?? null);
+  const slideId = shownIn(prev, s.doc, s.slideId);
   useEditor.setState({
     doc: prev,
     previewAt: null,
@@ -577,7 +628,7 @@ export function redo(): void {
     runOutside(next, 'redo', s);
     return;
   }
-  const slideId = findSlide(next, s.slideId) ? s.slideId : (slidesOf(next)[0]?.id ?? null);
+  const slideId = shownIn(next, s.doc, s.slideId);
   useEditor.setState({
     doc: next,
     past: [...s.past, s.doc],
@@ -617,6 +668,7 @@ export function showSlide(slideId: string): void {
   cancelSourceConversion();
   useEditor.setState({
     slideId,
+    chosenSlides: [],
     selection: [],
     editing: null,
     editingAt: null,
@@ -641,7 +693,9 @@ export function startEditing(elementId: string, at: Point | null = null): void {
     return;
   }
   if (element.hidden) {
-    tell('Show this text box in Objects before editing its words.');
+    tell(
+      'These words are hidden. Turn on All tools, and press the eye beside them at the right to show them.',
+    );
     return;
   }
   const legacy = legacyFontOf(element);
@@ -660,6 +714,12 @@ export function tell(note: string | null): void {
   useEditor.setState({ note });
 }
 
+/** What was just done, in a line: "Slide 4 deleted." It goes by itself with the next change, Undo too. */
+export function sayDone(words: string): void {
+  const { doc } = useEditor.getState();
+  useEditor.setState({ said: doc && { words, doc }, note: null });
+}
+
 export function stopEditing(): void {
   const s = useEditor.getState();
   if (s.slideId) revokeSourceContent(s.slideId);
@@ -674,28 +734,4 @@ export function stopEditing(): void {
 /** Remember that an element was made here (its typed words take the theme's look). */
 export function noteMade(id: string): void {
   useEditor.setState((s) => ({ made: [...s.made, id] }));
-}
-
-/** Save the changes as one change for the operator window's Undo, and close. */
-export async function saveSlides(force = false): Promise<void> {
-  const s = useEditor.getState();
-  if (s.sourceConversion) return;
-  if (!s.open || !s.doc || s.saving) return;
-  if (!isDirty(s)) {
-    closeSlideEditor();
-    return;
-  }
-  useEditor.setState({ saving: true, problem: null, conflict: null });
-  const { presentationId } = s.open;
-  const result = await window.drashti.library.saveSlides(presentationId, s.doc, s.stamp, force);
-  if (!result.ok) {
-    useEditor.setState(
-      result.changedElsewhere
-        ? { saving: false, conflict: result.message }
-        : { saving: false, problem: result.message },
-    );
-    return;
-  }
-  // One change for the operator window's Undo: main tells it (Session 55, Part 17a).
-  closeSlideEditor();
 }

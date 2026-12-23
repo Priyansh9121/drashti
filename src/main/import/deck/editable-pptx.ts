@@ -122,22 +122,11 @@ function xml(bytes: Buffer): XmlNode {
   return root;
 }
 
-/** Small batches also bound memory when an archive lies about inflated sizes. */
-async function readParts(file: string, entries: ZipEntry[], maxPart: number, maxTotal: number) {
-  const result = new Map<string, Buffer>();
-  let total = 0;
-  for (let start = 0; start < entries.length; start += 4) {
-    const wanted = new Set(entries.slice(start, start + 4).map((entry) => entry.name));
-    const read = await readZipEntries(file, (name) => wanted.has(name), maxPart);
-    for (const [name, bytes] of read) {
-      total += bytes.length;
-      if (total > maxTotal)
-        throw new Error('The inflated presentation parts exceed the editable memory limit.');
-      result.set(name, bytes);
-    }
-  }
-  return result;
-}
+/** These parts of the deck, read in one go: they come to `maxTotal` at most, whatever sizes the archive says. */
+const readParts = (file: string, entries: ZipEntry[], maxPart: number, maxTotal: number) => {
+  const wanted = new Set(entries.map((entry) => entry.name));
+  return readZipEntries(file, (name) => wanted.has(name), maxPart, maxTotal);
+};
 
 interface Relationship {
   type: string;

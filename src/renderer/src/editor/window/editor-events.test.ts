@@ -59,6 +59,7 @@ beforeEach(() => {
     opened: doc,
     slideId: 'first',
     editing: 'box',
+    typing: { undo: 1, redo: 0 },
     past: [],
     future: [],
     coalesce: null,
@@ -88,6 +89,11 @@ afterEach(() => {
 describe('pending words at the editor window’s boundaries', () => {
   it('keeps a window with active text editing open long enough for its page to decide about changes', () => {
     expect(editorHasChanges(useEditor.getState())).toBe(true);
+  });
+
+  it('a box open with nothing typed in it, or all of it undone, is no change', () => {
+    useEditor.setState({ typing: { undo: 0, redo: 1 } });
+    expect(editorHasChanges(useEditor.getState())).toBe(false);
   });
 
   it('commits pending words before closing asks, keeping one Undo and the window open', () => {

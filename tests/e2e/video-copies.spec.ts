@@ -11,6 +11,7 @@ import {
   operatorPage,
   operatorReady,
   type PageGlobals,
+  leaveSlideEditor,
 } from './helpers';
 import { testFfmpeg } from './stream-helpers';
 import { expectNoSeriousA11yIssues } from './a11y';
@@ -259,7 +260,7 @@ test('idle lighter copies and vertical clip exports keep the originals and stop 
     await test
       .info()
       .attach('Queued clip export', { body: await editor.screenshot(), contentType: 'image/png' });
-    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await leaveSlideEditor(editor);
     await win.getByRole('button', { name: 'Discard changes', exact: true }).click();
     await expect(editor).not.toBeVisible();
     expect(accepted.job.state).toBe('waiting');
