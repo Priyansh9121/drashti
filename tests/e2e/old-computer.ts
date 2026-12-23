@@ -73,16 +73,17 @@ if (isMainThread) {
 } else {
   const { pids, run, rest } = workerData;
   const cell = new Int32Array(new SharedArrayBuffer(4));
-  const all = (signal) => {
-    for (let i = 1; i <= Atomics.load(pids, 0); i++) try { process.kill(Atomics.load(pids, i), signal); } catch {}
+  const all = (signal, held) => {
+    for (const pid of held) try { process.kill(pid, signal); } catch {}
   };
   while (Atomics.load(pids, 64) !== -1) {
-    all('SIGSTOP');
+    // Those stopped are those let go: one may leave the app meanwhile (its crash handler does), and would stay stopped.
+    const held = Array.from({ length: Atomics.load(pids, 0) }, (_, i) => Atomics.load(pids, i + 1));
+    all('SIGSTOP', held);
     Atomics.wait(cell, 0, 0, rest);
-    all('SIGCONT');
+    all('SIGCONT', held);
     Atomics.wait(cell, 0, 0, run);
   }
-  all('SIGCONT');
 }
 `;
 
