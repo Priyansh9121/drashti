@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { shortcutText } from '../../../shared/keymap';
 import { useKeymapNow } from '../operator/single-keys-store';
 import { PlacedInParent } from '../render/Placed';
@@ -19,7 +20,16 @@ import { runPractice, stopPractice, usePractice } from './practice-store';
  * bottom as in a show. Nothing here reaches the main process (practice-store.ts).
  */
 
-export function PracticeShow({ platform, run }: { platform: string; run: (action: OperatorAction) => void }) {
+export function PracticeShow({
+  platform,
+  run,
+  alerts,
+}: {
+  platform: string;
+  run: (action: OperatorAction) => void;
+  /** The window's alerts, over the practice slides alone, as over a show's (alpha.31). */
+  alerts: ReactNode;
+}) {
   // A playlist practised (Session 55, Part 4), or the first start's placeholder slides.
   const playlist = usePractice((s) => s.source.playlist);
   return (
@@ -55,6 +65,7 @@ export function PracticeShow({ platform, run }: { platform: string; run: (action
       </div>
       <Columns
         left={<TryTheKeys platform={platform} />}
+        alerts={alerts}
         middle={<PracticeSlides />}
         right={
           <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3" aria-label="Live">
