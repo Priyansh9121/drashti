@@ -324,6 +324,7 @@ function state(over: Partial<EngineState>, layers: Partial<EngineState['layers']
   };
 }
 type Props = Partial<Parameters<typeof Scene>[0]>;
+type Look = NonNullable<Props['look']>;
 async function draw(s: EngineState, props: Props = {}, strict = false) {
   const scene = createElement(Scene, {
     state: s,
@@ -663,6 +664,158 @@ for (const strict of [false, true])
       await comes('new');
       await pass(20);
       expect(cover()).toBeNull();
+    });
+    it('what a cover hid never comes back in the change that takes the cover off: every way of coming on', async () => {
+      let n = 0;
+      for (const [over, movement] of [
+        [{ blackout: true }, 'calm'],
+        [{ wallpaper: true }, 'bold'],
+      ] as const) {
+        const layers = ['background', 'slide', 'messages'];
+        const props = { look: { layers, slides: 'designed', languages: null, movement } as unknown as Look };
+        // Drawn twice, one kind in six: the way it is worked out is the same for them all.
+        for (const kind of TRANSITION_KINDS.filter((_kind, i) => !strict || i % 6 === 0)) {
+          const [wrong, right] = [`wrong${String(++n)}`, `right${String(n)}`];
+          const name = `${kind}, ${movement}`;
+          const at = Date.now();
+          await draw(withSlide(wrong, at, wrong), props, strict);
+          await comes(wrong);
+          expect(drawnPictures(), name).toEqual([wrong]);
+          await draw(withSlide(wrong, at, wrong, over), props, strict);
+          await draw(state({}, { slide: going(slide(right, at + 1, right), kind) }), props, strict);
+          await comes(right);
+          for (let ms = 0; ms < 700; ms += 100) {
+            if (cover() === null) expect(drawnPictures(), `${name}, ${String(ms)} ms`).toEqual([right]);
+            await pass(100);
+          }
+          expect([cover(), ...drawnPictures()], name).toEqual([null, right]);
+        }
+        // With no cover the slide before goes out in the change, as it always has.
+        await draw(state({}, { slide: going(slide('b', Date.now(), 'next'), 'dissolve') }), props, strict);
+        await comes('next');
+        await pass(100);
+        expect(drawnPictures()).toEqual([`right${String(n)}`, 'next']);
+      }
+    }, 60_000);
+    it('nor its words in a lower-third group', async () => {
+      const said = (id: string, at: number) => {
+        const l = slide(id, at);
+        const words = {
+          id: `w-${id}`,
+          kind: 'text',
+          text: `Placeholder ${id}`,
+          style: { fontFamily: null, fontSize: 60, color: '#ffffff', align: 'center' },
+          frame: { x: 0, y: 0, width: 9, height: 9 },
+        };
+        return { ...l, slide: { ...l.slide, elements: [words] } } as unknown as SlideLayer;
+      };
+      const look = {
+        layers: ['background', 'slide', 'messages'],
+        slides: 'lowerThird',
+        languages: null,
+        movement: 'calm',
+      } as Look;
+      const words = () => host.querySelectorAll('[data-lt-words]').map((w) => w.textContent);
+      await draw(state({}, { slide: said('wrong', T) }), { look, place: 'stream' }, strict);
+      expect(words()).toEqual(['Placeholder wrong']);
+      await draw(state({ blackout: true }, { slide: said('wrong', T) }), { look, place: 'stream' }, strict);
+      await draw(state({}, { slide: said('right', Date.now()) }), { look, place: 'stream' }, strict);
+      expect([cover(), ...words()]).toEqual([null, 'Placeholder right']);
+      await pass(2000);
+      await draw(state({}, { slide: said('after', Date.now()) }), { look, place: 'stream' }, strict);
+      expect(words()).toEqual(['Placeholder right', 'Placeholder after']);
+    });
+    it('nor the slide in a box of the slides', async () => {
+      const pip = {
+        source: { kind: 'slides' },
+        place: DEFAULT_PIP_PLACE,
+        shownAt: 1,
+        swapped: false,
+      } as unknown as PipLayer;
+      const inBox = (over: Partial<EngineState>, l: SlideLayer) => state(over, { slide: l, pip });
+      await draw(inBox({}, slide('wrong', T, 'wrong')), {}, strict);
+      await comes('wrong');
+      await pass(2000);
+      await draw(inBox({ blackout: true }, slide('wrong', T, 'wrong')), {}, strict);
+      await draw(inBox({}, going(slide('right', Date.now(), 'right'), 'dissolve')), {}, strict);
+      expect(cover()).toBeNull();
+      expect(drawnPictures()).not.toContain('wrong');
+      await comes('right');
+      await pass(100);
+      expect(drawnPictures()).not.toContain('wrong');
+    });
+    it('nor its background: with a new one that fades in, one that cannot come, none, or nothing at all', async () => {
+      const fades = (id: string) =>
+        ({
+          ...media(id, Date.now()),
+          fade: { at: Date.now(), durationMs: 600 },
+        }) as unknown as BackgroundLayer;
+      const hidden = async (over: Partial<EngineState>) => {
+        await draw(state({}, { background: media('wrong') }), {}, strict);
+        await comes('wrong');
+        await pass(700);
+        expect(drawnPictures()).toContain('wrong');
+        await draw(state(over, { background: media('wrong') }), {}, strict);
+      };
+      const never = async (name: string, ms: number) => {
+        for (let at = 0; at < ms; at += 40) {
+          if (cover() === null) expect(drawnPictures(), `${name}, ${String(at)} ms`).not.toContain('wrong');
+          await pass(40);
+        }
+        expect(cover(), name).toBeNull();
+      };
+      for (const over of [{ blackout: true }, { wallpaper: true }]) {
+        await hidden(over);
+        await draw(state({}, { background: fades('right') }), {}, strict);
+        await comes('right');
+        await never('fades in', 900);
+        await hidden(over);
+        await draw(state({}, { background: fades('bad'), slide: slide('b', Date.now()) }), {}, strict);
+        await comes('bad', true);
+        await never('cannot come', 3600);
+        await hidden(over);
+        await draw(state({}, { slide: slide('c', Date.now(), 'cee') }), {}, strict);
+        await comes('cee');
+        await never('none', 200);
+        await hidden(over);
+        await draw(state({}), {}, strict);
+        await never('nothing at all', 200);
+      }
+      // Not hidden: the background before goes out as the new one fades in.
+      await draw(state({}, { background: media('seen', 5) }), {}, strict);
+      await comes('seen');
+      await pass(700);
+      await draw(state({}, { background: fades('last') }), {}, strict);
+      await comes('last');
+      await pass(100);
+      expect(drawnPictures()).toEqual(expect.arrayContaining(['seen', 'last']));
+    });
+    it('back to a slide with no background of its own: the background stays behind the words until that slide is drawn', async () => {
+      await draw(state({}, { background: media('own'), slide: slide('b', T) }), {}, strict);
+      await comes('own');
+      await draw(withSlide('a', T + 5, 'late'), {}, strict);
+      expect(drawnPictures()).toContain('own');
+      await pass(1000);
+      expect(drawnPictures()).toContain('own');
+      await comes('late');
+      await pass(50);
+      expect(drawnPictures()).toEqual(['late']);
+      // A picture that never comes keeps it no longer than the slide waits.
+      await draw(state({}, { background: media('own', 9), slide: slide('b', Date.now()) }), {}, strict);
+      await comes('own');
+      await draw(withSlide('a', Date.now(), 'never'), {}, strict);
+      await pass(2900);
+      expect(drawnPictures()).toContain('own');
+      await pass(200);
+      expect(drawnPictures()).toEqual(['never']);
+      // Clear background pressed while a slide waits: at once.
+      await draw(state({}, { background: media('own', 20), slide: slide('b', Date.now()) }), {}, strict);
+      await comes('own');
+      const waits = slide('a', Date.now() + 1, 'waits');
+      await draw(state({}, { background: media('own', 20), slide: waits }), {}, strict);
+      expect(drawnPictures()).toContain('own');
+      await draw(state({}, { slide: waits }), {}, strict);
+      expect(drawnPictures()).not.toContain('own');
     });
   });
 

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -205,10 +205,16 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
     await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
+  /** How far the computer's clock was set from the time that has gone by. */
+  let set = 0;
+
   function setup(overrides: Partial<ConstructorParameters<typeof SoundRecording>[0]> = {}) {
     const notice = vi.fn<(text: string) => void>();
+    set = 0;
+    sent = 0;
     const rec = new SoundRecording({
-      now: () => clock,
+      now: () => clock + set,
+      steady: () => clock,
       freeBytes: () => Promise.resolve(100 * 1024 ** 3),
       keepFree: KEEP_FREE,
       changed: () => undefined,
@@ -231,7 +237,7 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
 
   /** 100 ms of sound ending now, as the stream's page sends it. */
   const heard = (rec: SoundRecording, samples = TONE) => {
-    rec.chunk(samples, clock, clock - 100);
+    rec.chunk(samples, clock + set, clock + set - 100);
   };
 
   it('warns after 5 s with nothing from the sound input, and waits 30 s in all before it stops', async () => {
@@ -329,5 +335,57 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
     // 2.5 s of sound in the file: its header covers the first 2 s of it (whole seconds), not 0 until Stop.
     expect(wave.readUInt32LE(40)).toBe(2 * SPEECH_RATE * 2);
     expect(wave.readUInt32LE(4)).toBe(36 + 2 * SPEECH_RATE * 2);
+  });
+
+  /** Ten batches a second for `ms`, each second on the disk before the next. */
+  let sent = 0;
+  const speak = async (rec: SoundRecording, ms: number) => {
+    for (let t = 0; t < ms; t += 1000) {
+      await pass(1000, () => {
+        for (let i = 0; i < 10; i++) heard(rec);
+      });
+      sent += 10;
+      const written = async () => {
+        const [file] = await readdir(dir);
+        return file ? (await stat(join(dir, file))).size : 0;
+      };
+      for (let i = 0; i < 500 && (await written()) < 44 + sent * TONE.byteLength; i++)
+        await new Promise((next) => setImmediate(next));
+    }
+  };
+  const HOUR = 3_600_000;
+  for (const [how, by] of [
+    ['back an hour', -HOUR],
+    ['on an hour', HOUR],
+    ['back ten years', -87_660 * HOUR],
+  ] as const)
+    it(`keeps every word, and stops nothing, when the computer’s clock is set ${how} (alpha.31)`, async () => {
+      const finished = vi.fn<(file: string, elapsedMs: number) => void>();
+      const { rec, notice } = setup({ finished });
+      await speak(rec, 60_000);
+      const since = rec.view(dir).since ?? 0;
+      set = by;
+      // A second is looked at before the next sound is there, as happens one time in ten.
+      await pass(1000);
+      expect(rec.quietMs()).toBeLessThan(2000);
+      await speak(rec, 59_000);
+      expect(rec.view(dir)).toMatchObject({ state: 'recording', warning: null, since: since + by });
+      expect(rec.quietMs()).toBe(0);
+      const [file] = await readdir(dir);
+      await rec.stop();
+      expect(notice).not.toHaveBeenCalled();
+      expect(finished).toHaveBeenCalledWith(join(dir, file ?? ''), 120_000);
+      expect((await readFile(join(dir, file ?? ''))).readUInt32LE(40)).toBe(1190 * TONE.byteLength);
+    });
+
+  it('begins although the clock is set back while the microphone’s question is open (alpha.31)', async () => {
+    let waiting = true;
+    const { rec, notice } = setup({ waiting: () => waiting });
+    await pass(5000);
+    set = -HOUR;
+    waiting = false;
+    await speak(rec, 40_000);
+    expect(rec.view(dir)).toMatchObject({ state: 'recording', warning: null });
+    expect(notice).not.toHaveBeenCalled();
   });
 });
