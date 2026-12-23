@@ -2,8 +2,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { neverMoves } from './every-frame';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady, slidesOf } from './helpers';
+import { importAndGetIds, launchApp, operatorPage, operatorReady, slidesOf } from './helpers';
 import { KIRTAN, PLAYLIST, type PlaceholderShow, setUpPlaceholderShow } from './placeholder-show';
 import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
 import { sizeOperatorWindow } from './window-size';
@@ -34,17 +35,6 @@ async function inMovingLight(
     await app.close();
   }
 }
-const places = (win: Page, ids: readonly string[]) =>
-  win.evaluate(
-    (ids) =>
-      ids.map((id) => {
-        const r = document.querySelector(id)?.getBoundingClientRect();
-        return r
-          ? `${id} ${String(r.x)},${String(r.y)} ${String(r.width)}×${String(r.height)}`
-          : `${id} gone`;
-      }),
-    ids,
-  );
 
 test('a row’s number typed to jump floats over the window: LIVE, Next and the bar stay where they are', async () => {
   await inMovingLight(async (app, win) => {
@@ -55,16 +45,14 @@ test('a row’s number typed to jump floats over the window: LIVE, Next and the 
       const bar = mode === 'pro' ? '[data-testid="layer-bar"]' : '[data-testid="simple-buttons"]';
       const still = ['[data-testid="live-preview"]', '[data-testid="show-next"]', bar];
       await expect(win.locator(bar)).toBeVisible();
-      await letTimePass(win, 300, `${mode}: the window at rest`);
-      const before = await places(win, still);
-      await win.keyboard.press('9');
       const box = win.getByTestId('jump-box');
-      await expect(box).toBeInViewport({ ratio: 1 });
-      expect(await places(win, still), `${mode}: with the number typed`).toEqual(before);
-      await win.keyboard.press('Enter');
-      await expect(win.getByTestId('jump-missed')).toBeInViewport({ ratio: 1 });
-      expect(await places(win, still), `${mode}: no such row`).toEqual(before);
-      await expect(box).toHaveCount(0);
+      await neverMoves(win, still, `${mode}: a number typed, no such row, and its box gone`, async () => {
+        await win.keyboard.press('9');
+        await expect(box).toBeInViewport({ ratio: 1 });
+        await win.keyboard.press('Enter');
+        await expect(win.getByTestId('jump-missed')).toBeInViewport({ ratio: 1 });
+        await expect(box).toHaveCount(0);
+      });
     }
   });
 });
@@ -109,18 +97,21 @@ test('a sound starting never moves a cued video’s Go and Cancel', async () => 
       const at = `${String(width)} × ${String(height)}`;
       await sizeOperatorWindow(app, win, { width, height });
       expect((await dispatch(win, { type: 'cueVideo', mediaId: cued })).ok).toBe(true);
-      const go = '[data-testid="video-cue"] button';
-      await expect(win.locator(go).first()).toBeVisible();
-      await letTimePass(win, 500, `${at}: the cue waits`);
-      const still = [go, '[data-testid="video-cue"]', '[data-testid="show-next"]'];
-      const before = await places(win, still);
-      await dispatch(win, {
-        type: 'playAudio',
-        audio: { id: 'placeholder-tone', title: 'Placeholder tone', mediaId: sound, volume: 0, loop: true },
+      // Go takes a press once the video's first frame is there, and the cue's line is whole then.
+      await expect(win.getByRole('button', { name: 'Go cued video' })).toBeEnabled();
+      const still = [
+        '[data-testid="video-cue"]',
+        '[data-testid="video-cue"] [aria-label="Go cued video"]',
+        '[data-testid="video-cue"] [aria-label="Cancel video cue"]',
+        '[data-testid="show-next"]',
+      ];
+      await neverMoves(win, still, `${at}: a sound up`, async () => {
+        await dispatch(win, {
+          type: 'playAudio',
+          audio: { id: 'placeholder-tone', title: 'Placeholder tone', mediaId: sound, volume: 0, loop: true },
+        });
+        await expect(win.locator('.sound-desk [data-testid="time-bar-row"]')).toHaveCount(1);
       });
-      await expect(win.locator('.sound-desk [data-testid="time-bar-row"]')).toHaveCount(1);
-      await letTimePass(win, 200, `${at}: its bar up`);
-      expect(await places(win, still), `${at}: a sound up`).toEqual(before);
       // Clear sound takes the waiting video with it, as it always has.
       await dispatch(win, { type: 'clearLayer', layer: 'audio' });
       await expect(win.getByTestId('video-cue')).toHaveCount(0);
@@ -144,8 +135,9 @@ test('Simple Mode’s Up next shows a long name whole beside its picture', async
       await sizeOperatorWindow(app, win, { width: 1280, height });
       const words = win.getByTestId('next-caption');
       for (let i = 0; i < 12 && !(await words.textContent())?.includes('riverside'); i++) {
+        const was = (await words.textContent()) ?? '';
         await win.getByTestId('show-next').click();
-        await letTimePass(win, 200, 'the next one');
+        await expect(words, 'Up next names the one after').not.toHaveText(was);
       }
       await expect(words).toContainText('riverside');
       const cut = await words.evaluate((el) => {

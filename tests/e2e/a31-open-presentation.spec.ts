@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { launchApp, letTimePass, openLibrary, operatorPage, operatorReady } from './helpers';
+import { standsStill } from './every-frame';
+import { launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -24,7 +25,11 @@ test('an open presentation has no flat box over the light, and the library besid
       [1440, 900],
     ] as const) {
       await sizeOperatorWindow(app, win, { width, height });
-      await letTimePass(win, 150, 'the columns at their new size');
+      await standsStill(
+        win,
+        ['[data-testid="presentation-list"]', '[data-testid="slide-grid"]'],
+        `the columns at ${String(width)} × ${String(height)}`,
+      );
       expect(
         await list.evaluate((el) => {
           const panel = el.parentElement;
