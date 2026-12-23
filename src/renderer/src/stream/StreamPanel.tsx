@@ -240,6 +240,15 @@ export function StreamPanel() {
               <Loading label="Starting the stream’s picture…" immediate />
             </div>
           )}
+          {/* The words lie at its foot; over them, why the rest of it is black, and what to do. */}
+          {preview.hasFrame && status?.layout === 'camera' && profile?.camera === null && (
+            <p
+              className="absolute inset-x-4 top-1/3 text-center text-sm text-white/80"
+              data-testid="stream-no-camera"
+            >
+              No camera is chosen. Choose one below, under Camera and sound.
+            </p>
+          )}
         </div>
         <LevelMeter level={preview.level} />
       </section>

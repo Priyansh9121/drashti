@@ -43,7 +43,7 @@ On a Mac, **⌘H** (**Hide Drashti**) no longer takes the hall's picture away (s
 
 1. Choose **View**, then **Set Up Screens…**
 2. For each display, choose **Audience**, **Stage** or **Not used**. "The controls are on this display" marks the one to keep.
-3. Press **Done**, or **More setup…** for the sound and the stream, then **Finish**.
+3. Press **Done**, or **Sound and stream…** for the sound and the stream, then **Finish**.
 
 ![Set Up Screens…: each display and its job](../screenshots/setup-wizard.png)
 

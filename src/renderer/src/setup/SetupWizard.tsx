@@ -435,16 +435,16 @@ export function SetupWizard({ platform }: { platform: string }) {
                 </Button>
               )}
               {skippable && (
-                <Button data-testid="setup-skip" onClick={skipStep}>
+                <Button variant="ghost" data-testid="setup-skip" onClick={skipStep}>
                   Skip this step
                 </Button>
               )}
               {/* The displays first (Session 44): Done shows them as chosen; sound and the stream come after,
-                  with More setup. */}
+                  with Sound and stream. */}
               {name === 'Screens' && (
                 <>
                   <Button data-testid="setup-next" disabled={busy} onClick={() => goTo(step + 1)}>
-                    More setup…
+                    Sound and stream…
                   </Button>
                   <Button
                     variant="primary"

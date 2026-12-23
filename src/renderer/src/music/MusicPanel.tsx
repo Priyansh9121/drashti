@@ -859,22 +859,30 @@ function AddSoundsDialog({ playlistId }: { playlistId: string | null }) {
           <Button
             variant="primary"
             data-testid="music-add-ticked"
-            disabled={ticked.length === 0}
+            icon={sounds.length === 0 ? Import : undefined}
+            disabled={sounds.length > 0 && ticked.length === 0}
             onClick={() => {
+              if (sounds.length === 0) {
+                close();
+                void importSounds(playlistId);
+                return;
+              }
               void musicAction(() => window.drashti.music.addTracks(playlistId, ticked, null)).then((r) => {
                 if (r.ok) close();
               });
             }}
           >
-            {ticked.length > 0 ? `Add ${plural(ticked.length, 'sound')}` : 'Add sounds'}
+            {sounds.length === 0
+              ? 'Import sounds…'
+              : ticked.length > 0
+                ? `Add ${plural(ticked.length, 'sound')}`
+                : 'Add sounds'}
           </Button>
         </>
       }
     >
       {sounds.length === 0 ? (
-        <p className="text-sm text-muted">
-          Media has no sounds yet. Drag MP3, M4A or WAV files onto the library.
-        </p>
+        <p className="text-sm text-muted">Media has no sounds yet. Bring in MP3, M4A or WAV files.</p>
       ) : (
         <ul className="max-h-96 space-y-1 overflow-y-auto" aria-label="Sounds in the library">
           {sounds.map((m) => (

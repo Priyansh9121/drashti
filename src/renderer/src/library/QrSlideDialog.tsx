@@ -245,10 +245,9 @@ function QrSlideForm() {
             // With the words as they are typed (as before), so the code is there the moment they are.
             <QrPreview words={words} logo={useLogo ? logo.dataUrl : null} />
           ) : (
-            <div
-              aria-hidden="true"
-              className="h-[180px] w-[180px] rounded-md border border-dashed border-line"
-            />
+            <p className="flex h-[180px] w-[180px] items-center rounded-md border border-dashed border-white/60 p-3 text-center text-sm text-white">
+              The code shows here as you type the link.
+            </p>
           )}
           {/* The words whole, as the slide has them (shrunk to fit there; alpha.21's fit pass: a long link was cut
               after four lines here, and a link's unbroken words ran past the box). */}

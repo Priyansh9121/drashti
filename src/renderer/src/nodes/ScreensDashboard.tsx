@@ -12,6 +12,7 @@ import { pictureWhile, SWITCH_NAMES, switchFor, SWITCHED_OFF_PICTURE } from '../
 import { RESTARTING_WORDS } from '../../../shared/screens-summary';
 import { useTimeOfDay } from '../render/useNow';
 import { useEngine } from '../engine/engine-store';
+import { RemoveScreen } from '../screens/RemoveAsk';
 import { connectScreens, screensAction, useScreens } from '../screens/screens-store';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -62,7 +63,7 @@ function Rename({ name, label, onSave }: { name: string; label: string; onSave: 
     <TextInput
       aria-label={label}
       title={text}
-      className="min-w-32 flex-1 border-transparent bg-transparent font-medium text-ellipsis hover:border-field focus:border-accent"
+      className="-ml-[9px] min-w-32 flex-1 border-transparent bg-transparent font-medium text-ellipsis hover:border-field focus:border-accent"
       value={text}
       onChange={(e) => {
         setText(e.target.value);
@@ -106,7 +107,6 @@ export function DisplayCard({
   offWords = null,
   restarts,
 }: DisplayCardProps) {
-  const [removing, setRemoving] = useState(false);
   // Showing, but restarted again and again by the heartbeat (a23-heartbeat): said so in red, as Screens and the status
   // line say it, never Showing.
   const known = state
@@ -142,7 +142,7 @@ export function DisplayCard({
           />
         ) : (
           <div
-            className="flex h-full items-center justify-center text-xs text-faint"
+            className="flex h-full items-center justify-center text-sm text-white/80"
             data-testid="dashboard-no-picture"
           >
             {noPicture}
@@ -221,37 +221,9 @@ export function DisplayCard({
               Try again
             </Button>
           )}
-          {!simple && screen && (
-            <Button
-              size="sm"
-              variant="danger"
-              icon={Trash2}
-              onClick={() => {
-                setRemoving(true);
-              }}
-              aria-label={`Remove ${name}`}
-            >
-              Remove
-            </Button>
-          )}
+          {!simple && screen && <RemoveScreen id={screen.id} name={name} testId="dashboard-remove-screen" />}
         </div>
       </div>
-      {removing && screen && (
-        <ConfirmDialog
-          title={`Remove “${screen.name}”?`}
-          confirmLabel="Remove"
-          onCancel={() => {
-            setRemoving(false);
-          }}
-          onConfirm={() => {
-            setRemoving(false);
-            void screensAction(() => window.drashti.screens.removeScreen(screen.id));
-          }}
-          testId="dashboard-remove-screen"
-        >
-          <p>It goes dark, and the display is no longer used. You can give it a job again in Screens.</p>
-        </ConfirmDialog>
-      )}
     </li>
   );
 }

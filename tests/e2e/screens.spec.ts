@@ -131,3 +131,45 @@ test('an output turned off while its page is still loading never brings Drashti 
   await expect(win.locator('span[hidden][data-testid="app-info"]')).toContainText(/Electron \d/u);
   await app.close();
 });
+
+test('a screen, and a group with one, ask before the hall goes dark; an empty group goes at once', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    const groups = win.getByTestId('screen-group');
+    const add = async (name: string, count: number) => {
+      await win.getByLabel('New group name').fill(name);
+      await win.getByRole('button', { name: 'Add group' }).click();
+      await expect(groups).toHaveCount(count);
+    };
+    await add('Placeholder Hall', 1);
+    await useDisplay(win, win.getByTestId('display-row').first());
+    await expect(win.getByTestId('screen-row')).toHaveCount(1);
+
+    // The group: Cancel has the keyboard and keeps all of it.
+    await groups.first().getByRole('button', { name: 'Delete group' }).click();
+    const ask = win.getByTestId('group-delete-confirm');
+    await expect(ask).toContainText('Delete “Placeholder Hall”?');
+    await expect(ask).toContainText('Its screen goes dark');
+    await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await win.keyboard.press('Enter');
+    await expect(ask).toHaveCount(0);
+    await expect(win.getByTestId('screen-row')).toHaveCount(1);
+
+    // Its screen: the same question the screens dashboard asks.
+    await win
+      .getByTestId('screen-row')
+      .getByRole('button', { name: /^Remove/u })
+      .click();
+    await win.getByTestId('screen-remove-confirm').getByRole('button', { name: 'Remove' }).click();
+    await expect(win.getByTestId('screen-row')).toHaveCount(0);
+
+    // Nothing to lose: no question.
+    await groups.first().getByRole('button', { name: 'Delete group' }).click();
+    await expect(groups).toHaveCount(0);
+    await expect(ask).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});

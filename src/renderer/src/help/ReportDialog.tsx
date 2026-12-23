@@ -363,12 +363,14 @@ export function ReportDialog() {
     s.page === 'write' ? (
       <>
         <Button onClick={() => void showReports()}>Your reports</Button>
-        <span className="flex-1" />
+        {/* Why Review… cannot be pressed yet, beside it. */}
+        <p className="min-w-0 flex-1 text-right text-sm text-pretty text-muted">
+          {cannot === null && problem}
+        </p>
         <Button onClick={closeReport}>Cancel</Button>
         <Button
           variant="primary"
           disabled={Boolean(problem) || s.busy || cannot !== null || s.opened?.full === true}
-          title={problem ?? undefined}
           onClick={() => void review()}
         >
           Review…
