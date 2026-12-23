@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expectNoSeriousA11yIssues } from './a11y';
 import { closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -265,6 +266,9 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
       return at.includes(dim) ? 'dimmed' : 'in the light';
     };
     expect(await win.evaluate(overLive)).toBe('in the light');
+    // The dim lies under the dialog, for who reads it by its colours too.
+    await expect.poll(() => editor.evaluate((node) => node.getAnimations().length)).toBe(0);
+    await expectNoSeriousA11yIssues(win, 'a dialog over its dim');
 
     await forget(win);
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
