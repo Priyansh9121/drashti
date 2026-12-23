@@ -133,9 +133,10 @@ test('an output turned off while its page is still loading never brings Drashti 
 });
 
 test('a screen, and a group with one, ask before the hall goes dark; an empty group goes at once', async () => {
-  const { app } = await launchApp();
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
     const win = await operatorPage(app);
+    await win.keyboard.press('b');
     await win.getByRole('button', { name: 'Screens', exact: true }).click();
     const groups = win.getByTestId('screen-group');
     const add = async (name: string, count: number) => {
@@ -162,7 +163,16 @@ test('a screen, and a group with one, ask before the hall goes dark; an empty gr
       .getByTestId('screen-row')
       .getByRole('button', { name: /^Remove/u })
       .click();
-    await win.getByTestId('screen-remove-confirm').getByRole('button', { name: 'Remove' }).click();
+    const gone = win.getByTestId('screen-remove-confirm');
+    await expect(gone).toContainText(/“[^”]+” goes dark at once\./u);
+    // The show is on (Black-out): it stands beside LIVE's column, never over it.
+    await expect
+      .poll(async () => {
+        const [ask, live] = [await gone.boundingBox(), await win.getByTestId('live-column').boundingBox()];
+        return ask && live ? live.x - (ask.x + ask.width) : null;
+      })
+      .toBeGreaterThanOrEqual(0);
+    await gone.getByRole('button', { name: 'Remove' }).click();
     await expect(win.getByTestId('screen-row')).toHaveCount(0);
 
     // Nothing to lose: no question.

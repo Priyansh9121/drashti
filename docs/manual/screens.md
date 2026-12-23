@@ -17,6 +17,8 @@
 
 ![Screens: the projector, the stage screen and YouTube](../screenshots/screens-cards.png)
 
+**Remove** beside a screen or a node, and **Delete group**, ask first and name the screens that go dark (since alpha.31).
+
 On a Mac, **⌘H** (**Hide Drashti**) no longer takes the hall's picture away (since alpha.31).
 
 ## A display plugged in
