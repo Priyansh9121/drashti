@@ -1,14 +1,12 @@
 import { useEngine } from '../engine/engine-store';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { Undo2, ZoomIn, ZoomOut } from '../ui/icons';
+import { ZoomIn, ZoomOut } from '../ui/icons';
 import type { SlideElement } from '../../../shared/model';
 import { useEditor } from './editor-store';
 import { findSlide } from './ops';
-import { theseNames } from './object-actions';
 import { PdfToolLine } from './PdfTools';
 import { named, slideWord } from './slide-actions';
-import { undoAny } from './TextBoxEditor';
 import { type Zoom, zoomIn, zoomLabel, zoomOut } from './zoom';
 
 /** What can be done next with what is chosen, for someone who has never been here. */
@@ -26,12 +24,12 @@ function hintFor(
       ? 'Drag them to move them together.'
       : one.kind === 'text'
         ? 'Type to change these words, or drag them.'
-        : `Drag ${theseNames(chosen)} to move it, or a corner to change its size.`;
-  return `${how} Click beside the ${word} when you are done.`;
+        : 'Drag to move it, or a corner to change its size.';
+  return `${how} Click beside the ${word} when done.`;
 }
 
 /**
- * The one line under the slide (alpha.31): what was just done, with its Undo beside it, else what can be done next; and
+ * The one line under the slide (alpha.31): what was just done, else what can be done next; and
  * the zoom, which stood over the slide's corner. While a slide on the screens is shown or changed here, that saving
  * changes it there.
  */
@@ -73,13 +71,8 @@ export function EditorLine({
       >
         {said}
       </p>
-      {pdfTool ? (
-        <PdfToolLine tool={pdfTool} />
-      ) : said ? (
-        <Button size="sm" icon={Undo2} data-testid="editor-said-undo" onClick={undoAny}>
-          Undo
-        </Button>
-      ) : (
+      {pdfTool && <PdfToolLine tool={pdfTool} />}
+      {!pdfTool && !said && (
         <p className={cx('line-clamp-2 min-w-0 text-muted', live && 'hidden @[52rem]/editor-line:block')}>
           {hintFor(chosen, typing, empty, word)}
         </p>

@@ -1,4 +1,5 @@
 import { type LibraryKind, libraryInput } from '../media/ffmpeg-input';
+import { fileTimes, streamLines } from '../media/ffmpeg-words';
 import type { HevcKinds } from './plays-hevc';
 
 /*
@@ -86,13 +87,14 @@ export const hasAlpha = (info: MediaInfo): boolean => (info.video ? ALPHA.test(i
 export function parseFfmpegInfo(text: string): MediaInfo {
   // "Input #0, matroska,webm, from '/path/clip.mkv':" (the first ", from '" ends the name; the path may hold one).
   const container = /^Input #\d+, (.+?), from '/mu.exec(text)?.[1] ?? null;
-  const d = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/u.exec(text);
-  const durationMs = d ? Math.round(((Number(d[1]) * 60 + Number(d[2])) * 60 + Number(d[3])) * 1000) : null;
+  const durationMs = fileTimes(text).lengthMs;
   let video: MediaInfo['video'] = null;
   let audio: MediaInfo['audio'] = null;
-  for (const line of text.split(/\r?\n/u)) {
+  /** What `video` holds is a cover picture: the moving picture after it takes its place. */
+  let cover = false;
+  for (const line of streamLines(text)) {
     // A HEIC's tiles come as a stream group: it is one picture, the size of the grid.
-    const group = /Stream group #\S+ Tile Grid: (\w+)[^,]*, (\w+)(?:\([^)]*\))?, (\d+)x(\d+)/u.exec(line);
+    const group = /Stream group #\S+ Tile Grid: (\w+)\b[^,]*, (\w+)\b(?:\([^)]*\))?, (\d+)x(\d+)/u.exec(line);
     if (group && !video) {
       video = {
         codec: group[1] ?? '',
@@ -103,14 +105,16 @@ export function parseFfmpegInfo(text: string): MediaInfo {
       };
       continue;
     }
+    // Whole words only (\b): a hostile file's long ones were tried cut in every place, for as long as it liked.
     // Its pixels' brackets may hold one more pair: "yuv420p(tv, top coded first (swapped))".
-    const v = /Stream #\S+: Video: (\w+)[^,]*, (\w+)(?:\(((?:[^()]|\([^()]*\))*)\))?, (\d+)x(\d+)/u.exec(
+    const v = /Stream #\S+: Video: (\w+)\b[^,]*, (\w+)\b(?:\(((?:[^()]|\([^()]*\))*)\))?, (\d+)x(\d+)/u.exec(
       line,
     );
-    if (v && !video) {
+    const attached = line.includes('attached pic');
+    if (v && (!video || (cover && !attached))) {
+      cover = attached;
       // A picture is one frame: no frame rate, or a cover picture ("attached pic").
-      const still =
-        line.includes('attached pic') || !/fps|tbr/u.test(line) || line.includes('Main Still Picture');
+      const still = attached || !/fps|tbr/u.test(line) || line.includes('Main Still Picture');
       // Interlaced (alpha.20): its fields in turn, the top's or the bottom's first.
       const interlaced = /(^|, )(top|bottom)\b/u.test(v[3] ?? '');
       // Its frame rate (a28-seek): "25 fps", "29.97 fps", "1k fps".
@@ -524,7 +528,7 @@ export function convertArgs(
         return [
           ...head,
           '-map',
-          '0:v:0',
+          '0:V:0',
           ...(info.audio ? ['-map', '0:a:0', '-c:a', 'aac', '-b:a', '192k'] : []),
           '-c:v',
           'copy',
@@ -535,7 +539,7 @@ export function convertArgs(
       return [
         ...head,
         '-map',
-        '0:v:0',
+        '0:V:0',
         ...(info.audio ? ['-map', '0:a:0'] : []),
         '-vf',
         `${smooth}${even},format=yuv420p`,
@@ -556,7 +560,7 @@ export function convertArgs(
       return [
         ...head,
         '-map',
-        '0:v:0',
+        '0:V:0',
         ...(info.audio ? ['-map', '0:a:0'] : []),
         '-vf',
         `${smooth}${even},format=yuva420p`,

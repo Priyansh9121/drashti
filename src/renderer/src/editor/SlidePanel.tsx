@@ -11,7 +11,7 @@ import { cueInputName, slidesOf } from '../../../shared/slide-edit';
 import { fileNameIn } from '../../../shared/library';
 import { drawnGroupColor, GROUP_COLORS, GROUP_COLOURS } from '../../../shared/group-colors';
 import { readableOn } from '../../../shared/stage-message';
-import { useLibrary, useMedia } from '../library/library-store';
+import { selectPresentation, useLibrary, useMedia } from '../library/library-store';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
 import { Button } from '../ui/Button';
 import { SectionTitle } from '../ui/SectionTitle';
@@ -218,10 +218,13 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
   const group = doc.groups.find((g) => g.slides.some((s) => s.id === slide.id));
   const groupColor = drawnGroupColor(group?.color ?? null);
   const media = useMedia((s) => s.media);
-  // Media's list once read (the editor reads it as it opens), and the library's own copy of this presentation while
-  // the library shows it: the names of files the list leaves out (Session 54 review).
+  // Media's list once read (the editor reads it as it opens), and the library's own copy of this presentation: the
+  // names of files the list leaves out (a sound deleted from Media is still named: Session 54 review).
   const mediaRead = useMedia((s) => s.loaded);
   const libraryCopy = useLibrary((s) => (s.doc?.id === doc.presentationId ? s.doc : null));
+  useEffect(() => {
+    if (useLibrary.getState().selectedId !== doc.presentationId) void selectPresentation(doc.presentationId);
+  }, [doc.presentationId]);
   const [picking, setPicking] = useState<'background' | 'sound' | null>(null);
   const [askLook, setAskLook] = useState(false);
   const [appDefault, setAppDefault] = useDefaultTransition();

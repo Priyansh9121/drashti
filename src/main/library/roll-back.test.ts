@@ -205,7 +205,7 @@ describe('the way back from a restore (alpha.31)', () => {
       if (when === '') return false;
       expect(existsSync(join(dir, LIBRARY_FILE)), when).toBe(true);
       if (!back.ok) {
-        expect(back.message, when).toContain('the disk is full');
+        expect(back.message, when).toContain('this computer’s drive is full');
         expect(back.message, when).toContain('the restored one is still in use');
       }
       const next = start(dir, 3);
@@ -250,9 +250,10 @@ describe('the way back from a restore (alpha.31)', () => {
       try {
         const held = new Set<string>();
         disk.answer = (op, [file = '', to = '']) => {
-          // Moved; read as it is made sure of on the disk; and the old journals taken away.
+          // Moved; made its user's own; read as it is made sure of on the disk; and the old journals taken away.
           const step =
             op === 'rename' ||
+            op === 'chmod' ||
             (op === 'open' && to === 'r+') ||
             (op === 'rm' && file.startsWith(join(dir, `${LIBRARY_FILE}-`)));
           if (!step || held.has(`${op} ${file} > ${to}`)) return null;

@@ -3,7 +3,7 @@ import { KEEP_SCREENS_MS } from '../../shared/keep-screens';
 import type { ScreenStatus, ScreensResult, ScreensSnapshot } from '../../shared/screens';
 
 /*
- * Keep these screens? (Session 50; Priyansh: in Set Up Screens… he chose the display his controls are on as the
+ * Keep these screens? (Session 50; the owner: in Set Up Screens… he chose the display his controls are on as the
  * audience picture by mistake, and couldn't get back). After a change made by hand that puts an output on the
  * display the controls are on (Set Up Screens…'s Done or Finish, Screens' job, Use this display and On, a phone's),
  * Drashti asks for 15 s, with Keep and Go back. Nothing else asks (Session 55: on 29 Oct 2026 every Done on another

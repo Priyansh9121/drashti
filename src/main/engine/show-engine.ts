@@ -61,7 +61,7 @@ import type { Quote } from '../../shared/idle';
 import { backgroundCueOf, soundCueOf } from '../../shared/library';
 import type { LiveLook, Movement } from '../../shared/looks';
 import { CUT, type RenderSlide, type SlideElement, type Transition } from '../../shared/model';
-import { repeatPlaylistOf, repeatPresentationId } from '../../shared/repeat';
+import { isRepeatId, repeatPlaylistOf, repeatPresentationId } from '../../shared/repeat';
 import { isPassageId } from '../../shared/shastra';
 import { mediaInState } from '../../shared/node-media';
 import { type ChosenWallpaper, DEFAULT_WHEN_ENDS, type WhenEnds } from '../../shared/wallpapers';
@@ -86,16 +86,29 @@ import type { EngineAction } from './actions';
 import type { PipLayout } from '../../shared/pip-layouts';
 import { hidePip, leavingMedia, placePip, restoredPip, setPipLayout, showPip, swapPip } from './pip';
 import type { MediaMarkers, PlaybackMarker } from '../../shared/markers';
-import {
-  type PlaybackClip,
-  type PlaybackClock,
-  type PlaybackSeek,
-  playbackAtMs,
-  playbackLeftMs,
-} from '../../shared/media';
+import { type PlaybackClip, type PlaybackSeek, playbackAtMs, playbackLeftMs } from '../../shared/media';
 import { type Place, placeBeside, placeNow, withGone } from './live-place';
 import { NO_PLAYLISTS, type PlayItem, type PlaylistSource } from './playlist-source';
-import { keepMoves, keepRepeat, learnedFiles, pointsAside, resolvePlaying, videoFilesFor } from './playing';
+import {
+  keepMoves,
+  keepRepeat,
+  learnedFiles,
+  operatorSound,
+  playedToEnd,
+  pointsAside,
+  ranOn,
+  resolvePlaying,
+  videoFilesFor,
+} from './playing';
+import {
+  oopsLeft,
+  overAt,
+  PLAY_PRESSES,
+  type PlayStep,
+  pressedOn,
+  soundBefore,
+  waitingAgain,
+} from './oops-playing';
 import { type Playing, type PlayingRef, playingNow, playingOf } from '../../shared/engine/playing';
 import {
   type CannotPlayTook,
@@ -132,7 +145,9 @@ import { dueActions, nextDue } from './timed';
 import { type SkipJump, skipFrom } from './skip';
 import type { PlayedSlide, PlayOrder, SlideSource } from './slide-source';
 
-type Resolved = { ok: true; actions: EngineAction[] } | Extract<CommandResult, { ok: false }>;
+type Resolved =
+  /** `aside`: no change to the slides, so Back and Put it back still do what they would. */
+  { ok: true; actions: EngineAction[]; aside?: true } | Extract<CommandResult, { ok: false }>;
 type MediaItem = Extract<PlayItem, { kind: 'media' }>;
 type InputItem = Extract<PlayItem, { kind: 'input' }>;
 
@@ -160,14 +175,6 @@ function missingSound(played: PlayedSlide, up: AudioLayer | null): string | null
   if (cue?.missing !== true) return null;
   // Playing over the music (Session 55, Part 7) is playing too.
   return up?.mediaId === cue.mediaId || up?.over?.mediaId === cue.mediaId ? null : cue.name;
-}
-
-/**
- * The operator's own sound on the audio layer (Session 55, Part 7): an audio playlist's track, or a sound the operator
- * started (from Media, a playlist's row, Audio); null for none, or for a slide's or a deck's own sound.
- */
-function operatorSound(up: AudioLayer | null): AudioLayer | null {
-  return up !== null && up.mediaId !== null && up.cue === undefined && up.across === undefined ? up : null;
 }
 
 /** The operator's new sound keeps a slide's or a deck's own sound playing over the one before (Part 7). */
@@ -266,6 +273,8 @@ interface OopsStep {
   covers: { before: Covers; after: Covers };
   /** When the change took the video that was up off (tookOff). */
   at?: number;
+  /** This step changes only what plays: music, a Pause, a Play (alpha.31, oops-playing.ts). */
+  played?: PlayStep;
 }
 
 /** When a change took the video that was up off, for goesOn; nothing when it left it up. */
@@ -276,19 +285,10 @@ function tookOff(prev: Layers, next: Layers, at: number): { at?: number } {
 }
 
 /**
- * A video or sound played to its end point (Session 55): not going round, its length known, and not paused (a paused
- * one stays paused, wherever it is). A click on its playlist row starts it again from its start point.
- */
-function playedToEnd(layer: PlaybackClock & { durationMs?: number }, now: number): boolean {
-  const { durationMs } = layer;
-  if (layer.loop || layer.seek?.paused === true || durationMs === undefined || durationMs <= 0) return false;
-  return playbackLeftMs(layer, durationMs, now) <= 0;
-}
-
-/**
  * Audio playlists play independently of the slides (Session 14): starting,
  * pausing or moving through one is not a change Back or Put it back undo,
- * and neither is a track ending and the next starting.
+ * and neither is a track ending and the next starting. Some of these are
+ * steps for Oops, each of what plays alone (oops-playing.ts).
  */
 const MUSIC_COMMANDS: ReadonlySet<string> = new Set([
   // A jump to a marker moves what plays, not the slides; so do Back 15 s and Forward 15 s
@@ -428,6 +428,16 @@ export interface EngineOptions {
   videoShape?: (mediaId: string) => ShapeOverride | null;
 }
 
+/** Where the show was: at a slide of an order. */
+export interface SavedPlace {
+  presentationId: string;
+  slideIndex: number;
+  /** Its id, and, deleted while the show was at it, the place it left (alpha.31); left out by files saved before. */
+  slideId?: string;
+  goneAt?: number;
+  arrangementId: string | null;
+}
+
 /** What restart recovery puts back (see recovery/live-state.ts). */
 export interface RestoreRequest {
   /** How far the clock had been set in all when it was saved (alpha.31, recovery/live-state.ts): said on from there. */
@@ -437,24 +447,23 @@ export interface RestoreRequest {
    * The slide, and when it went up (Session 51; left out by files saved before): it keeps that time, so its videos
    * and their sound carry on, and it draws settled, with no entrance again.
    */
-  slide: {
-    presentationId: string;
-    slideIndex: number;
-    /** Its id, and, deleted while it was up, the place it left (alpha.31); left out by files saved before. */
-    slideId?: string;
-    goneAt?: number;
-    arrangementId?: string | null;
-    shownAt?: number;
-    /** Where the time bar had moved or paused its videos (Session 54): they carry on from there. */
-    seeks?: VideoSeeks;
-    /**
-     * A deck's slide's step, when it was shown and how far into its clip (Session 54, C2): it comes back on that step,
-     * where it would be by now. Left out by files saved before, and for any other slide.
-     */
-    step?: number;
-    stepAt?: number;
-    stepFromMs?: number;
-  } | null;
+  slide:
+    | (Omit<SavedPlace, 'arrangementId'> & {
+        arrangementId?: string | null;
+        shownAt?: number;
+        /** Where the time bar had moved or paused its videos (Session 54): they carry on from there. */
+        seeks?: VideoSeeks;
+        /**
+         * A deck's slide's step, when it was shown and how far into its clip (Session 54, C2): it comes back on that step,
+         * where it would be by now. Left out by files saved before, and for any other slide.
+         */
+        step?: number;
+        stepAt?: number;
+        stepFromMs?: number;
+      })
+    | null;
+  /** Where the show was with no slide on the screens (cleared): nothing goes up, and Next carries on from it. */
+  place?: SavedPlace | null;
   /** The playlist item that was playing, so Next carries on from it. */
   playlist?: PlaylistCursor | null;
   background: BackgroundLayer | null;
@@ -531,6 +540,8 @@ interface Step {
 /** What is live in the lists it plays from, each as last seen with it there. */
 interface Seen {
   slide: Place<Pick<PlayedSlide, 'id' | 'autoAdvanceMs'>> | null;
+  /** What it was in before each time every slide there was replaced: put back by Undo, it is at its own place again. */
+  before?: Place<Pick<PlayedSlide, 'id' | 'autoAdvanceMs'>>[];
   row: Place | null;
 }
 
@@ -657,7 +668,7 @@ export class ShowEngine {
   /** The time of the change being made, read once (null between changes). */
   private at: number | null = null;
   /** The change being made only adds what is known about it (a file's length): not a change to the show. */
-  private bookkeeping = false;
+  private bookkeeping: boolean | 'dragged' = false;
   private restoringVideoEdits = false;
   /**
    * The chosen video input put up by LIVE's one press (Session 55, toggleInput), as it went up, and the background it
@@ -732,9 +743,14 @@ export class ShowEngine {
     if (reached) this.atOnce(() => this.onAtZero());
   }
 
-  /** The time said to every page with nothing changed: the computer woke up, and its clock went on (index.ts). */
+  /**
+   * The time said to every page with nothing changed, and at no new revision (isClockWord): the computer woke up, and
+   * its clock went on; and by itself where a late word could mislead them (CLOCK_WORD_MS).
+   */
   sayClock(): void {
-    if (!this.disposed) this.send([]);
+    if (this.disposed) return;
+    this.lookAtClock();
+    this.send([], 0);
   }
 
   get current(): EngineState {
@@ -747,6 +763,12 @@ export class ShowEngine {
    */
   get drawn(): EngineState {
     return this.pageTime.of(this.state, this.clockSet);
+  }
+
+  /** The slide the show is at, also once it is cleared or deleted: kept with its place for a start after a crash. */
+  slideAt(): string | undefined {
+    const was = this.state.live.presentationId === null ? null : this.seen.get(this.state.live)?.slide;
+    return was?.in[was.at]?.id;
   }
 
   /** How far the computer's clock has been set in all, looked at now: the one count of it, said with every message. */
@@ -1347,7 +1369,7 @@ export class ShowEngine {
     return this.atOnce(() => {
       const resolved = this.resolve(command);
       if (!resolved.ok) return resolved;
-      if (!MUSIC_COMMANDS.has(command.type)) {
+      if (!MUSIC_COMMANDS.has(command.type) && !resolved.aside) {
         const done = this.apply(resolved.actions, command.type);
         if (command.type !== 'back' && command.type !== 'putBack' && command.type !== 'oops') return done;
         // The slide they bring back exactly names a file found since as missing no more (Session 52): afterwards, as
@@ -1356,7 +1378,7 @@ export class ShowEngine {
         return said.ok && said.changed ? said : done;
       }
       // An audio playlist: not a change to the slides, so Back and Put it back still do what they would.
-      this.bookkeeping = true;
+      this.bookkeeping = 'dragged' in command && command.dragged ? 'dragged' : true;
       try {
         return this.apply(resolved.actions, command.type);
       } finally {
@@ -1392,13 +1414,18 @@ export class ShowEngine {
     let slide = false;
     let was: Seen['slide'] = null;
     const playlist = request.playlist ? this.checkItem(request.playlist) : null;
-    if (request.slide) {
-      const { presentationId, arrangementId, shownAt, seeks, step, stepAt, stepFromMs } = request.slide;
-      const savedIndex = request.slide.slideIndex;
+    const at: RestoreRequest['slide'] = request.slide ?? request.place ?? null;
+    // Under a timer shown alone the slide was not on the screens: that timer deleted by now, it does not go up.
+    const wanted = request.timer?.timerId;
+    const alone = wanted === undefined ? undefined : this.state.timers.find((t) => t.id === wanted);
+    const up = wanted === undefined || alone !== undefined ? request.slide : null;
+    if (at) {
+      const { presentationId, arrangementId, shownAt, seeks, step, stepAt, stepFromMs } = at;
+      const savedIndex = at.slideIndex;
       const order = this.source.order(presentationId, arrangementId);
       // By its id (alpha.31), by its number only in a file saved before. No longer in the order (deleted, imported again
       // or left out while it was up), none goes up: the one at its number is one nobody chose.
-      const { slideId, goneAt } = request.slide;
+      const { slideId, goneAt } = at;
       const placeOf = (id: string) => nearestSlide(order?.slides ?? [], id, savedIndex);
       let slideIndex = slideId !== undefined ? placeOf(slideId) : goneAt === undefined ? savedIndex : -1;
       // A verse's piece ("#2.3"), and its verse in fewer pieces now (the stream off since, another Look): its first.
@@ -1410,16 +1437,19 @@ export class ShowEngine {
       // it left all the same, so Next and Back go on from there, as with no stop.
       const count = order?.slides.length ?? 0;
       const place = Math.min(goneAt ?? savedIndex, count);
+      const gone = !found || (goneAt !== undefined && order?.slides[goneAt]?.id !== slideId);
+      // Cleared before the stop: at its place too, and nothing goes up.
       const left =
-        order && (!found || (goneAt !== undefined && order.slides[goneAt]?.id !== slideId))
+        order && (gone || !up)
           ? {
-              slideIndex: Math.max(0, Math.min(place, count - 1)),
-              goneAt: place,
+              ...(gone
+                ? { slideIndex: Math.max(0, Math.min(place, count - 1)), goneAt: place }
+                : { slideIndex }),
               slideCount: count,
               arrangementId: order.arrangementId,
             }
           : null;
-      if (order && found) {
+      if (order && found && up) {
         // From when it went up (Session 51), as a message is (Session 27): its videos and their sound carry
         // on where they would be, and what draws from that time (a lower third's in) is long over. Since Session 3 it
         // went up again at the restart. Never from a time to come (a clock set back since).
@@ -1457,11 +1487,11 @@ export class ShowEngine {
         // A sound's row live over it: Next goes on from the sound (alpha.31; before, along the slides under it).
         if (playlist && !from) actions.push({ type: 'live/item', playlist: playlist.cursor });
         else if (left) actions.push({ type: 'live/move', ...left });
-      } else if (left && (from || !playlist) && repeatPlaylistOf(presentationId) === null) {
+      } else if (left && (from || !playlist) && !(up && repeatPlaylistOf(presentationId))) {
         const live = { presentationId, ...left, playlist: from ? playlist.cursor : null };
         actions.push({ type: 'show/put', live, layers: this.state.layers });
       } else if (playlist) actions.push({ type: 'live/item', playlist: playlist.cursor });
-      if (left && slideId !== undefined) was = { in: [found ?? { id: slideId }], at: 0 };
+      if (left) was = { in: [found ?? { id: slideId ?? '' }], at: 0 };
     } else if (
       playlist?.item.kind === 'media' ||
       playlist?.item.kind === 'input' ||
@@ -1472,8 +1502,6 @@ export class ShowEngine {
       actions.push({ type: 'live/item', playlist: playlist.cursor });
     }
     // A timer shown alone (Session 50) comes back over it as it was, still: no transition plays again.
-    const wanted = request.timer?.timerId;
-    const alone = wanted === undefined ? undefined : this.state.timers.find((t) => t.id === wanted);
     if (alone) actions.push({ type: 'slide/put', layer: this.timerLayer(alone, null) });
     // A video input (Session 50) comes back while it is still in this computer's list, as the list has it now;
     // one no longer there is only said. Whether its camera is plugged in only the screens can tell: the first
@@ -1567,7 +1595,10 @@ export class ShowEngine {
     }
     // Gone, and at the place it left: the next change of its slides is told from there.
     const { live } = this.state;
-    if (was && live.goneAt !== undefined) this.seen.set(live, this.seeing(live, { slide: was, row: null }));
+    if (was && live.goneAt !== undefined) {
+      const slides = this.orderOf(live)?.slides ?? null;
+      this.seen.set(live, this.seeing(live, { slide: was, row: null }, slides));
+    }
     // A video or a video input under black-out or the Wallpaper (a file saved before Session 56 could hold both) did not
     // come back: the cover did (one-at-a-time.ts), so the notice never names it.
     const kept = this.state.layers.background !== null;
@@ -1813,37 +1844,25 @@ export class ShowEngine {
       if (moved) return this.apply([moved]);
     }
     if (!after) return this.unchanged();
-    const moved = this.apply([{ type: 'live/move', ...this.placeIn(live, after) }]);
-    this.seeLive();
+    const place = this.follow(live, after);
+    const moved = this.apply([{ type: 'live/move', ...place, slideIndex: place.slideIndex ?? 0 }]);
+    this.seeLive(place);
     return moved;
   }
 
-  /** The live place in its order as it is now: its slide's, or, that taken out, where Next goes on from (goneAt). */
-  private placeIn(live: LiveCursor, order: PlayOrder) {
-    const was = this.seen.get(live)?.slide;
-    // All of it new (imported again in its place): the slide at its number, or one gone before that gone still.
-    const gone = live.goneAt === undefined ? null : { goneAt: Math.min(live.goneAt, order.slides.length) };
-    const now = (was && placeNow(was, order.slides, order.arrangementId !== live.arrangementId)) ?? gone;
-    const place = now ? ('at' in now ? now.at : now.goneAt) : (live.slideIndex ?? 0);
-    return {
-      slideIndex: Math.max(0, Math.min(place, order.slides.length - 1)),
-      ...(now && 'goneAt' in now ? { goneAt: now.goneAt } : {}),
-      slideCount: order.slides.length,
-      arrangementId: order.arrangementId,
-    };
-  }
-
   /** What `live` is in as it is now, with what is gone from it (`was`) still where it was. */
-  private seeing(live: LiveCursor, was: Seen | undefined): Seen {
-    const { presentationId, slideIndex, goneAt, playlist } = live;
-    const slides =
-      presentationId === null ? null : this.source.order(presentationId, live.arrangementId)?.slides;
+  private seeing(
+    live: LiveCursor,
+    was: Seen | undefined,
+    slides: PlayOrder['slides'] | null,
+    items = live.playlist && this.playlists.items(live.playlist.playlistId),
+  ): Seen {
+    const { slideIndex, goneAt, playlist } = live;
     let slide = was?.slide ?? null;
     if (slides && goneAt === undefined) slide = { in: slides, at: slideIndex ?? 0 };
     else if (slides && slide && goneAt !== undefined) slide = withGone(slide, slides, goneAt);
-    const items = playlist && this.playlists.items(playlist.playlistId);
     let row = was?.row ?? null;
-    if (items) {
+    if (items && playlist) {
       const at = items.findIndex((i) => i.id === playlist.itemId);
       const now = at < 0 && row ? placeNow(row, items) : null;
       if (at >= 0) row = { in: items, at };
@@ -1852,9 +1871,94 @@ export class ShowEngine {
     return { slide, row };
   }
 
-  private seeLive(): void {
-    const live = this.state.live;
-    this.seen.set(live, this.seeing(live, this.seen.get(live)));
+  private orderOf({ presentationId, arrangementId }: LiveCursor): PlayOrder | null {
+    return presentationId === null ? null : this.source.order(presentationId, arrangementId);
+  }
+
+  /**
+   * `live` with the library as it is now: at its slide's place in `order`, or, that taken out, where Next goes on from
+   * (goneAt), and with what is round it there. No order: only its playlist's rows may be others.
+   */
+  private follow(live: LiveCursor, order: PlayOrder | null, items?: readonly PlayItem[] | null): LiveCursor {
+    const was = this.seen.get(live);
+    let slide = was?.slide ?? null;
+    let before = was?.before ?? [];
+    let now = live;
+    if (order) {
+      const { slides, arrangementId } = order;
+      const find = (at: Seen['slide']) => at && placeNow(at, slides, arrangementId !== live.arrangementId);
+      let place = find(slide);
+      if (slide && !place) {
+        // All of it new (imported again in its place). What it was in is kept, for the Undo that puts that back.
+        const back = before.findLastIndex(find);
+        if (back < 0) before = [...before, slide].slice(-MAX_STEPS);
+        else {
+          slide = before[back] ?? null;
+          place = find(slide);
+          before = before.slice(0, back);
+        }
+      }
+      // Then the slide at its number, or one gone before that gone still.
+      place ??=
+        live.goneAt === undefined
+          ? { at: live.slideIndex ?? 0 }
+          : { goneAt: Math.min(live.goneAt, slides.length) };
+      now = {
+        presentationId: live.presentationId,
+        playlist: live.playlist,
+        slideIndex: Math.max(0, Math.min('at' in place ? place.at : place.goneAt, slides.length - 1)),
+        ...('goneAt' in place ? place : {}),
+        slideCount: slides.length,
+        arrangementId,
+      };
+      if (sameData(now, live)) now = live;
+    }
+    const seen = this.seeing(now, was && { ...was, slide }, order?.slides ?? null, items);
+    this.seen.set(now, before.length > 0 ? { ...seen, before } : seen);
+    return now;
+  }
+
+  /**
+   * What Oops and Back can bring back follows every change as it comes, as what is live does: looked for only once it
+   * comes back, after several, nobody could tell on which side of it one put in beside it was. Read again are only those
+   * whose slides may be others now: of the presentation `changed`, or made of other things (a playlist's own order,
+   * Repeat Slides, a passage); one whose arrangement was deleted waits for its Undo.
+   */
+  private followSteps(changed?: string): void {
+    const lists = new Map<string | undefined, readonly PlayItem[] | null>();
+    const now = new Map([[this.state.live, this.state.live]]);
+    const follow = (live: LiveCursor): LiveCursor => {
+      const done = now.get(live);
+      if (done) return done;
+      const { presentationId, arrangementId, playlist } = live;
+      const list = playlist?.playlistId;
+      if (!lists.has(list)) lists.set(list, list === undefined ? null : this.playlists.items(list));
+      const others =
+        presentationId !== null &&
+        (presentationId === changed ||
+          ownOrderItem(arrangementId) !== null ||
+          isRepeatId(presentationId) ||
+          isPassageId(presentationId));
+      const order = others ? this.orderOf(live) : null;
+      const followed = this.follow(
+        live,
+        order?.arrangementId === arrangementId ? order : null,
+        lists.get(list),
+      );
+      now.set(live, followed);
+      return followed;
+    };
+    for (const step of this.oopsSteps) step.live = follow(step.live);
+    for (const step of this.steps) {
+      step.live = follow(step.live);
+      step.toLive = follow(step.toLive);
+    }
+  }
+
+  /** What is live now is what was followed to `place`. */
+  private seeLive(place: LiveCursor): void {
+    const seen = this.seen.get(place);
+    if (seen) this.seen.set(this.state.live, seen);
   }
 
   /**
@@ -1862,18 +1966,7 @@ export class ShowEngine {
    * since, and its slide with the words mended since. A slide deleted since comes back as it was.
    */
   private asNow(live: LiveCursor, layers: Layers): { live: LiveCursor; layers: Layers } {
-    const order =
-      live.presentationId === null ? null : this.source.order(live.presentationId, live.arrangementId);
-    if (order) {
-      const now = {
-        presentationId: live.presentationId,
-        playlist: live.playlist,
-        ...this.placeIn(live, order),
-      };
-      const seen = this.seeing(now, this.seen.get(live));
-      if (!sameData(now, live)) live = now;
-      this.seen.set(live, seen);
-    }
+    live = this.follow(live, this.orderOf(live));
     const slide = layers.slide && this.slideNow(layers.slide, live);
     return { live, layers: slide === layers.slide ? layers : { ...layers, slide } };
   }
@@ -2148,17 +2241,18 @@ export class ShowEngine {
       // Up while something else is live (a sound's row played over it): its new words all the same (alpha.31).
       if (shown?.presentationId === presentationId && live.presentationId !== presentationId)
         this.apply([{ type: 'slide/put', layer: this.slideClips(this.slideNow(shown, live)) }]);
-      return this.refreshNext();
+      return this.refreshNext(presentationId);
     }
     // Its place first, the slide up with it: a video on it plays on, and a deck's stays at its click (alpha.31).
-    const place = this.placeIn(live, order);
-    this.apply([{ type: 'live/move', ...place }]);
-    const played = place.goneAt === undefined ? order.slides[place.slideIndex] : undefined;
+    const place = this.follow(live, order);
+    const slideIndex = place.slideIndex ?? 0;
+    this.apply([{ type: 'live/move', ...place, slideIndex }]);
+    const played = place.goneAt === undefined ? order.slides[slideIndex] : undefined;
     if (played && shown?.presentationId === presentationId && shown.slide.id === played.id)
       // What the slide up said of its cues (Session 52: an input not on this computer, a file missing; Session 53, its
       // sound's file missing) stays, even when the edit moves it (a slide added before it): its cues do not run again.
       this.apply([
-        this.showAction(presentationId, place.slideIndex, order, played, live.playlist, {
+        this.showAction(presentationId, slideIndex, order, played, live.playlist, {
           inputMissing: shown.inputMissing ?? null,
           fileMissing: shown.fileMissing ?? null,
           soundMissing: shown.soundMissing ?? null,
@@ -2167,14 +2261,18 @@ export class ShowEngine {
     // Its row gone from the order it plays in, but not from its presentation (a chorus's place taken out): its new words.
     else if (shown?.presentationId === presentationId)
       this.apply([{ type: 'slide/put', layer: this.slideClips(this.slideNow(shown, this.state.live)) }]);
-    this.seeLive();
-    return this.refreshNext();
+    this.seeLive(place);
+    return this.refreshNext(presentationId);
   }
 
-  /** A playlist or presentation changed: what comes next may be different now. */
-  refreshNext(): CommandResult {
+  /**
+   * A playlist or presentation changed: what comes next may be different now. A presentation whose slides are others
+   * now is named (`changed`; refreshLive does): nothing else has what Oops and Back can bring back read again.
+   */
+  refreshNext(changed?: string): CommandResult {
     const seen = this.seen.get(this.state.live);
-    if (seen) seen.row = this.seeing(this.state.live, seen).row;
+    if (seen) seen.row = this.seeing(this.state.live, seen, null).row;
+    this.followSteps(changed);
     return this.apply([
       { type: 'next/set', next: this.upNext(this.state.live) },
       { type: 'upcoming/set', upcoming: this.upcoming(this.state.live) },
@@ -3532,11 +3630,33 @@ export class ShowEngine {
    */
   private goesOn(layers: Layers, off: number | undefined): Layers {
     const bg = layers.background;
-    const now = this.now();
-    if (off === undefined || bg?.kind !== 'media' || !playedToEnd(bg, now) || playedToEnd(bg, off))
-      return layers;
-    const seek = { at: now, toMs: playbackAtMs(bg, bg.durationMs ?? 0, off) };
-    return { ...layers, background: { ...bg, seek } };
+    if (off === undefined || bg?.kind !== 'media') return layers;
+    const background = ranOn(bg, off, this.now());
+    return background === bg ? layers : { ...layers, background };
+  }
+
+  /**
+   * Oops of what plays (alpha.31, oops-playing.ts): the sound before the music; a Pause plays on from where it waits;
+   * a Play waits again, during a crossfade both of its videos where they are.
+   */
+  private playedBefore(step: PlayStep): Resolved {
+    if (step.press === 'music') {
+      const audio = soundBefore(this.state, step, this.now());
+      return {
+        ok: true,
+        actions: [audio ? { type: 'audio/set', audio } : { type: 'layer/clear', layer: 'audio' }],
+        aside: true,
+      };
+    }
+    const playing = pressedOn(this.state, step)?.was.ref;
+    const crossfading = playing?.layer === 'background' && this.state.videoCrossfade;
+    if (step.press === 'play' && !crossfading) {
+      const back = waitingAgain(this.state, step);
+      return { ok: true, actions: back ? [back] : [], aside: true };
+    }
+    if (!playing) return NO_CHANGE;
+    const done = this.resolve({ type: step.press === 'play' ? 'pausePlaying' : 'resumePlaying', playing });
+    return done.ok ? { ...done, aside: true } : done;
   }
 
   /**
@@ -3776,6 +3896,7 @@ export class ShowEngine {
       case 'oops': {
         // What was on the screens before the operator's last change (Session 55), a video carrying on where it would
         // be by now; the step before it is next.
+        this.oopsSteps = oopsLeft(this.state, this.oopsSteps, this.now());
         const step = this.oopsSteps.pop();
         if (!step)
           return {
@@ -3783,6 +3904,12 @@ export class ShowEngine {
             error: 'nothing-to-put-back',
             message: 'There is nothing for Oops to put back.',
           };
+        if (step.played) {
+          const back = this.playedBefore(step.played);
+          // Black-out or the Wallpaper a Play had taken off is on again; one put on since stays, unless a video plays on.
+          const covers = coversBack(step.covers.before, step.covers.after, coversOf(this.state), false);
+          return back.ok ? { ...back, actions: [...back.actions, ...covers] } : back;
+        }
         if (step.translationHidden !== undefined)
           return { ok: true, actions: [{ type: 'translationHidden/set', hidden: step.translationHidden }] };
         const { live, layers } = this.asNow(step.live, step.layers);
@@ -4114,7 +4241,15 @@ export class ShowEngine {
       if (this.cleared?.to === prev.layers) this.cleared = { ...this.cleared, to: next.layers };
       const last = this.steps.at(-1);
       if (last?.toLayers === prev.layers) last.toLayers = next.layers;
-      return next;
+      const press = cause === null || this.bookkeeping === 'dragged' ? undefined : PLAY_PRESSES.get(cause);
+      if (press && next.layers !== prev.layers) {
+        const played = { press, layers: prev.layers, toLayers: next.layers, at: this.now() };
+        this.keepOops(prev, next, { played });
+        // Taken back no more, its light goes out by itself.
+        const over = overAt(played);
+        if (over !== null) this.wait(over - played.at, () => this.atOnce(() => this.apply([])));
+      }
+      return this.offersOops(next);
     }
     if (cause === 'clearAll') {
       if (next.layers !== prev.layers)
@@ -4137,17 +4272,11 @@ export class ShowEngine {
     const translationChanged =
       cause === 'setTranslationHidden' &&
       (prev.translationHidden ?? false) !== (next.translationHidden ?? false);
-    if ((moved || translationChanged) && cause !== null && cause !== 'oops') {
-      this.oopsSteps.push({
-        live: prev.live,
-        layers: prev.layers,
-        repeat: prev.repeat,
-        covers: { before: coversOf(prev), after: coversOf(next) },
+    if ((moved || translationChanged) && cause !== null && cause !== 'oops')
+      this.keepOops(prev, next, {
         ...(translationChanged ? { translationHidden: prev.translationHidden ?? false } : {}),
         ...tookOff(prev.layers, next.layers, this.now()),
       });
-      if (this.oopsSteps.length > OOPS_STEPS) this.oopsSteps.shift();
-    }
     if ((cause === 'next' || cause === 'nextItem') && moved) {
       this.steps.push({
         live: prev.live,
@@ -4162,7 +4291,26 @@ export class ShowEngine {
     }
     const canPutBack = this.cleared !== null;
     if (next.canPutBack !== canPutBack) next = { ...next, canPutBack };
-    const canOops = this.oopsSteps.length > 0;
+    return this.offersOops(next);
+  }
+
+  /** A step for Oops, the latest last: what was up before the operator's change. */
+  private keepOops(
+    prev: EngineState,
+    next: EngineState,
+    more: Pick<OopsStep, 'translationHidden' | 'at' | 'played'>,
+  ): void {
+    const { live, layers, repeat } = prev;
+    const covers = { before: coversOf(prev), after: coversOf(next) };
+    this.oopsSteps.push({ live, layers, repeat, covers, ...more });
+    // What plays has OOPS_STEPS of its own (alpha.31): Pause and Play, however often, never push a slide's change out.
+    const [oldest, ...others] = this.oopsSteps.filter((s) => !s.played === !more.played);
+    if (oldest && others.length >= OOPS_STEPS) this.oopsSteps.splice(this.oopsSteps.indexOf(oldest), 1);
+  }
+
+  /** Whether Oops has anything to put back: what plays only while it still does. */
+  private offersOops(next: EngineState): EngineState {
+    const canOops = oopsLeft(next, this.oopsSteps, this.now()).length > 0;
     return (next.canOops ?? false) === canOops ? next : { ...next, canOops };
   }
 
@@ -4262,7 +4410,10 @@ export class ShowEngine {
     // What was cued goes once it is live (however it got there).
     if (next.live !== prev.live && next.live.presentationId === next.cue?.presentationId)
       next = reduce(next, { type: 'cue/set', cue: null });
-    if (!this.seen.has(next.live)) this.seen.set(next.live, this.seeing(next.live, this.seen.get(prev.live)));
+    if (!this.seen.has(next.live)) {
+      const slides = this.orderOf(next.live)?.slides ?? null;
+      this.seen.set(next.live, this.seeing(next.live, this.seen.get(prev.live), slides));
+    }
     // A new position (or a cue) has a new slide after it, and other items coming up. What Next says of a file missing
     // follows the background and the sound up too (Session 54 review): one carrying a deleted file on goes (cleared,
     // or music in the sound's place), and the next slide's missing file is said; and a deck's slide at another step
@@ -4352,9 +4503,9 @@ export class ShowEngine {
   }
 
   /** Every page's copy follows the state, at its next revision. */
-  private send(ops: ReturnType<typeof diffState>): void {
+  private send(ops: ReturnType<typeof diffState>, revisions = 1): void {
     const baseRev = this.revision;
-    this.revision += 1;
+    this.revision += revisions;
     this.transport.broadcast({
       kind: 'patch',
       version: ENGINE_STATE_VERSION,

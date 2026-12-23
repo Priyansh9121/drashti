@@ -300,8 +300,17 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
       .min(0)
       .max(24 * 3600 * 1000),
   }),
-  z.object({ type: z.literal('pausePlaying'), playing: playingSchema }),
-  z.object({ type: z.literal('resumePlaying'), playing: playingSchema }),
+  // `dragged`: the time bar's own, while a hand drags it (scrub.ts): a move, and so no step for Oops (alpha.31).
+  z.object({
+    type: z.literal('pausePlaying'),
+    playing: playingSchema,
+    dragged: z.literal(true).optional(),
+  }),
+  z.object({
+    type: z.literal('resumePlaying'),
+    playing: playingSchema,
+    dragged: z.literal(true).optional(),
+  }),
   /**
    * A-B repeat (alpha.20: the owner's Q60-34, his "Yes, all A" to Q60-39 P4 A; the time bar's ⋯ in Pro Mode): the
    * background video or the sound (an audio playlist's track too) goes round from A to B (ms into its file, kept between

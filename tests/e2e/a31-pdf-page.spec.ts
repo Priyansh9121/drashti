@@ -286,7 +286,7 @@ test('a page whose own words are changed says that its letters are Drashti’s n
     'This page is now written in Drashti’s own letters. Undo brings back the PDF’s.',
   );
   await expect(page.locator('[data-page-words]')).toHaveCount(0);
-  await editor.getByTestId('editor-said-undo').click();
+  await ed.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('[data-page-words]')).toHaveCount(1);
   await app.close();
 });

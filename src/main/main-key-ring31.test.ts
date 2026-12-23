@@ -7,16 +7,17 @@ import { contrastRatio } from '../shared/contrast';
 /*
  * In the live column and in a tool the keyboard's ring lies inside its control. On a main key (Next, Go live) the
  * window's own ring was the key's own fill, 1.0:1 in most colours: nobody saw where the keyboard was (alpha.31, the
- * hard tests). There it is the colour of the key's words. tests/e2e/a31-hard-everyone-places.strict.ts, "plain",
- * reads it from the window.
+ * hard tests); on one that is open or pressed it was faint in eight. There it is the colour of the key's words.
+ * tests/e2e/a31-hard-everyone-places.strict.ts reads it from the window.
  */
 const flat = (file: string) =>
   readFileSync(join(__dirname, '..', 'renderer', 'src', 'styles', file), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//gu, '')
-    .replace(/\s+/gu, ' ');
+    .replace(/\s+/gu, ' ')
+    .replace(/(?<=\() | (?=\))/gu, '');
 const INSIDE = ":is([data-testid='live-scroll'], .arrangement-tool-body)";
 const MAIN =
-  ":is([data-variant='primary'], [data-variant='live']):focus-visible { outline-color: currentColor; }";
+  ":is([data-variant='primary'], [data-variant='live'], [aria-expanded='true'], [aria-pressed='true']):focus-visible { outline-color: currentColor; }";
 
 it("draws the keyboard's ring inside a main key in its words' colour, in the Console's look too", () => {
   expect(flat('app.css')).toContain(`${INSIDE} ${MAIN}`);

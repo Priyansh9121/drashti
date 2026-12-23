@@ -514,9 +514,15 @@ body.web {
     outline-offset: -2px;
   }
 
-  /* Inside a primary/live fill, its word colour stays legible where the surface's accent ring may not. */
+  /* Inside a primary/live fill, or an open or pressed key's, its word colour stays legible where the surface's accent
+     ring may not. */
   :is([data-testid='live-scroll'], .arrangement-tool-body)
-    :is([data-variant='primary'], [data-variant='live']):focus-visible {
+    :is(
+      [data-variant='primary'],
+      [data-variant='live'],
+      [aria-expanded='true'],
+      [aria-pressed='true']
+    ):focus-visible {
     outline-color: currentColor;
   }
 

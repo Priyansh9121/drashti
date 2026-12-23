@@ -230,7 +230,9 @@ function TaskStatus() {
   return (
     <div role="status" data-testid="task-progress" className="flex min-w-0 items-center gap-2">
       <Truncate text={progress.label} />
-      <Progress value={progress.fraction} label={progress.label} className="w-24 shrink-0" />
+      {progress.fraction !== undefined && (
+        <Progress value={progress.fraction} label={progress.label} className="w-24 shrink-0" />
+      )}
     </div>
   );
 }

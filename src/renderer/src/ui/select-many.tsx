@@ -6,7 +6,7 @@ import { Button } from './Button';
 import { Trash2, X } from './icons';
 
 /*
- * Choosing many at once, in every list that deletes (Session 44; Priyansh: "i should be able to select via arrow
+ * Choosing many at once, in every list that deletes (Session 44; the owner: "i should be able to select via arrow
  * drag and scroll via select drag arrow and delete multiple stuff at once"): a box dragged with the mouse from
  * an empty place in the list (it scrolls the list by itself near its top or bottom edge), Shift-click for a
  * range and Cmd-click (Ctrl-click) for one more, as each list already had, and Cmd-A (Ctrl-A). Delete,
