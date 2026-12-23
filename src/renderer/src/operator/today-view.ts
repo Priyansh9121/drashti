@@ -1,4 +1,5 @@
 import { humanDate30 } from '../ui/human-date30';
+import type { RenderSlide } from '../../../shared/model';
 import type { PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import type { ContinueAt, RecentPlaylist } from '../../../shared/today';
 
@@ -122,6 +123,17 @@ export function cardPicture(items: readonly PlaylistItemInfo[], itemId: string |
     if (picture) return picture;
   }
   return null;
+}
+
+/**
+ * The one colour a slide of words alone stands on, as a kirtan's does (black where it has none: a screen's own). Drawn
+ * whole on that colour, none of its words is cut. Null for a slide with a picture, a blend or a shape: that one fills.
+ */
+export function plainGround31(
+  slide: Pick<RenderSlide, 'background' | 'backdrop' | 'elements'>,
+): string | null {
+  if (slide.backdrop || slide.elements.some((element) => element.kind !== 'text')) return null;
+  return slide.background ?? '#000000';
 }
 
 /**
