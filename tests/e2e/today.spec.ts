@@ -201,3 +201,105 @@ test('Today greets an operator with somewhere to continue, simply there; it puts
   }
   await app.close();
 });
+
+/** The four widths an operator's window is judged at (alpha.31), the first two with a small laptop's height. */
+const WIDTHS31 = [
+  { width: 1024, height: 700 },
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+] as const;
+/** Today with a Gujarati playlist to continue: a presentation of the placeholders', its second slide the last put up. */
+async function todayToContinue31(win: Page, name: string): Promise<void> {
+  await win.evaluate(async (called) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const deck = (await d.library.listPresentations())[0];
+    if (!deck) throw new Error('no placeholder presentation');
+    const made = await d.playlists.create(called, null, false);
+    if (!made.ok) throw new Error(made.message);
+    const playlistId = made.ids[0] ?? '';
+    await d.playlists.addItems(playlistId, null, [{ kind: 'presentation', presentationId: deck.id }]);
+    const row = (await d.playlists.items(playlistId))[0];
+    if (!row) throw new Error('no row');
+    await d.engine.dispatch({
+      type: 'goLive',
+      presentationId: deck.id,
+      slideIndex: 1,
+      playlist: { playlistId, itemId: row.id },
+    });
+    await d.engine.dispatch({ type: 'clearAll' });
+  }, name);
+  await win.getByTestId('drashti-home').click();
+  await expect(win.getByTestId('today-continue')).toContainText(name);
+}
+/** At each width, and at 125 % and 150 % text: what `problems` says is wrong there, in words. */
+async function atEveryWidth31(
+  app: Awaited<ReturnType<typeof launchApp>>['app'],
+  win: Page,
+  problems: () => Promise<string[]>,
+): Promise<void> {
+  for (const size of WIDTHS31) {
+    await sizeOperatorWindow(app, win, size);
+    for (const text of ['100%', '125%', '150%']) {
+      await win.evaluate((percent) => {
+        document.documentElement.style.fontSize = percent;
+      }, text);
+      await expect
+        .poll(problems, { message: `Today ${String(size.width)} px wide, text at ${text}` })
+        .toEqual([]);
+    }
+    await win.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
+  }
+}
+
+test('the Gujarati greeting is the largest thing on Today, one whole line at every width and at larger text', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await todayToContinue31(win, 'રવિવારની સભા');
+  await atEveryWidth31(app, win, () =>
+    win.getByTestId('today').evaluate((place) => {
+      const out: string[] = [];
+      const greeting = place.querySelector<HTMLElement>('[data-today-greeting]');
+      const today = place.querySelector('[data-today]');
+      if (!greeting || !today) return ['no greeting'];
+      const words = document.createRange();
+      words.selectNodeContents(greeting);
+      const lines = [...words.getClientRects()].filter((r) => r.width > 0);
+      const style = getComputedStyle(today);
+      const room = today.getBoundingClientRect();
+      const [left, right] = [
+        room.left + Number.parseFloat(style.paddingLeft),
+        room.right - Number.parseFloat(style.paddingRight),
+      ];
+      const size = Number.parseFloat(getComputedStyle(greeting).fontSize);
+      if (new Set(lines.map((r) => Math.round(r.top))).size !== 1) out.push('it is not one line');
+      for (const r of lines)
+        if (r.left < left - 0.5 || r.right > right + 0.5) out.push('it sticks out of the middle');
+      // Its paint is cut at its box: the box holds the tallest letter and the lowest mark.
+      const pen = document.createElement('canvas').getContext('2d');
+      if (!pen) return ['no pen'];
+      const face = getComputedStyle(greeting);
+      pen.font = `${face.fontWeight} ${face.fontSize} ${face.fontFamily}`;
+      const ink = pen.measureText(greeting.textContent);
+      const box = greeting.getBoundingClientRect();
+      const line = lines[0];
+      if (!line) return ['no words'];
+      const base = line.top + (line.height - ink.fontBoundingBoxDescent + ink.fontBoundingBoxAscent) / 2;
+      if (base - ink.actualBoundingBoxAscent < box.top || base + ink.actualBoundingBoxDescent > box.bottom)
+        out.push('a mark over or under the line is cut off');
+      for (const el of place.querySelectorAll('[data-today] *'))
+        if (
+          !greeting.contains(el) &&
+          !el.closest('[data-today-thumb], [data-card-fan31]') &&
+          Number.parseFloat(getComputedStyle(el).fontSize) * 1.5 > size
+        )
+          out.push(`“${el.textContent.trim().slice(0, 30)}” is nearly as large`);
+      return out;
+    }),
+  );
+  await app.close();
+});
