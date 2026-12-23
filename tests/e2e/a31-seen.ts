@@ -137,6 +137,52 @@ export async function faintWords(page: Page, root: string): Promise<{ faint: str
   return { faint: [...new Set(faint)], words: runs.length };
 }
 
+/** Words drawn upon other words, with nothing solid between them: a panel whose ground has gone. */
+export const wordsOnWords = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const runs: { el: Element; text: string; r: DOMRect }[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = (n.textContent ?? '').trim();
+      const el = n.parentElement;
+      if (text.length < 2 || !el?.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        continue;
+      if (
+        el.closest(
+          'script, style, option, .sr-only, [aria-hidden="true"], [data-a11y-picture], [data-testid="scene"], [data-show-picture], [data-sample], [data-testid="panel-warm-up"], [data-leaving]',
+        )
+      )
+        continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const r = [...range.getClientRects()].find((b) => b.width > 6 && b.height > 6);
+      if (r && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight)
+        runs.push({ el, text: text.slice(0, 28), r });
+    }
+    const solid = (el: Element) => {
+      const s = getComputedStyle(el);
+      const [, , , alpha = '1'] = s.backgroundColor.match(/[\d.]+/gu) ?? ['0', '0', '0', '0'];
+      return Number(alpha) > 0.9 || s.backgroundImage !== 'none' || el.matches('img, canvas, video');
+    };
+    const out = new Set<string>();
+    runs.forEach((a, i) => {
+      for (const b of runs.slice(i + 1)) {
+        const [left, right] = [Math.max(a.r.left, b.r.left), Math.min(a.r.right, b.r.right)];
+        const [top, bottom] = [Math.max(a.r.top, b.r.top), Math.min(a.r.bottom, b.r.bottom)];
+        if (right - left < 6 || bottom - top < 6 || a.el === b.el) continue;
+        const stack = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
+        const [ia, ib] = [stack.indexOf(a.el), stack.indexOf(b.el)];
+        if (ia < 0 || ib < 0) continue;
+        const lower = Math.max(ia, ib);
+        const under = stack[lower] as Element;
+        // The upper one's own ground, or one it stands on, hides the lower one, unless the lower one stands on it too.
+        const between = stack.slice(0, lower).some((el) => !el.contains(under) && solid(el));
+        if (!between) out.add(`“${a.text}” and “${b.text}” are drawn upon one another`);
+      }
+    });
+    return [...out];
+  });
+
 /** One of each kind of control in sight (those drawn alike count once), marked for the browser's own tools. */
 export const kindsOn = (
   page: Page,

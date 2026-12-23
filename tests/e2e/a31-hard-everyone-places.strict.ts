@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { everyThing, kitIn, ringSeen, told, wrongNames } from './a31-everyone';
 import { placesOf } from './a31-places';
-import { faintWords, kindsOn, outOfReach, statesOf, windowPicture } from './a31-seen';
+import { faintWords, kindsOn, outOfReach, statesOf, windowPicture, wordsOnWords } from './a31-seen';
 import { problemsNow } from './fit-sweep';
 import {
   letTimePass,
@@ -203,6 +203,7 @@ for (const way of ways)
         read += words;
         seen += 1;
         say(faint.map((f) => `too faint: ${f}`));
+        say(await wordsOnWords(page));
         writeFileSync(
           join(OUT, `${way.name}-${place.name}.png`.replace(/[ ,]+/gu, '-')),
           await windowPicture(page),
@@ -361,6 +362,7 @@ test('every place, in every colour', async () => {
           .toBe(rgb);
         await still(page);
         const { faint, words } = await faintWords(page, root);
+        for (const line of await wordsOnWords(page)) say(line);
         read += words;
         for (const f of faint) say(`too faint: ${f}`);
         for (const line of await rings(page, root, known.get(id))) say(line);
