@@ -144,3 +144,29 @@ export function glow(
   ctx.drawImage(light(hex), x - r, y - r, 2 * r, 2 * r);
   ctx.globalAlpha = was;
 }
+
+const pictures = new Map<string, HTMLCanvasElement>();
+/**
+ * A picture made once and kept by its `key` (what it is, its size, its colours), for what is dear to draw: the longest
+ * unused goes first, so two sizes of one show side by side do not make each other's again and again.
+ */
+export function picture(
+  key: string,
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+): HTMLCanvasElement {
+  let made = pictures.get(key);
+  if (made) pictures.delete(key);
+  else {
+    made = document.createElement('canvas');
+    made.width = Math.max(1, Math.ceil(w));
+    made.height = Math.max(1, Math.ceil(h));
+    const ctx = made.getContext('2d');
+    if (ctx) draw(ctx, made.width, made.height);
+    const oldest = pictures.keys().next();
+    if (pictures.size >= 48 && !oldest.done) pictures.delete(oldest.value);
+  }
+  pictures.set(key, made);
+  return made;
+}
