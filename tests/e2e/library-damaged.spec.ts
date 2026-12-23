@@ -125,7 +125,7 @@ test('a damaged backup that was tried, and stops the start: the library from bef
   copyFileSync(library, join(backup, 'drashti.sqlite'));
   const db = new Database(library);
   const schema = db.pragma('user_version', { simple: true }) as number;
-  db.exec("INSERT INTO app_meta (key, value) VALUES ('placeholder.before', 1)");
+  db.exec("INSERT INTO app_meta (key, value) VALUES ('placeholder.before', '1')");
   db.close();
   zeroTable(join(backup, 'drashti.sqlite'), 'timers');
   const note = { app: '1.0.0', schema, createdAt: new Date().toISOString(), media: false };
@@ -141,7 +141,7 @@ test('a damaged backup that was tried, and stops the start: the library from bef
   await operatorReady(await operatorPage(again.app));
   await again.app.close();
   const back = new Database(library, { readonly: true });
-  expect(back.prepare("SELECT value FROM app_meta WHERE key = 'placeholder.before'").pluck().get()).toBe(1);
+  expect(back.prepare("SELECT value FROM app_meta WHERE key = 'placeholder.before'").pluck().get()).toBe('1');
   back.close();
 });
 

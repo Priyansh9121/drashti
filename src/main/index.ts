@@ -2218,7 +2218,7 @@ function start(): void {
       startNotice = `${startNotice ?? ''}\n\nWho was paired before the restore could not be read, so every phone and the node must be paired again (Phones in the header; Screens, then Pair a node).`;
     }
   }
-  const libraryDb: Db = opened.db;
+  const libraryDb: Db = db;
   // Session Undo aliases never survive a restart or precede their owners/cleanup sweeps.
   beginMediaRepointSession(libraryDb);
   // The performance check's own throwaway library (never one DRASHTI_USER_DATA_DIR names) gets the placeholder
@@ -7387,9 +7387,11 @@ function start(): void {
     ...(testUpdateRate ? { bytesPerSecond: testUpdateRate } : {}),
   });
   // The very last step: the installer may close Drashti as it starts, so everything else is done first.
-  stops.addLast('updates (an install at quit)', () => {
-    // Its checks can take a slow computer a minute, and the library is closed by now.
+  // An install's checks can take a slow computer a minute, and the library is closed by now.
+  stops.addLast('longer for an install', () => {
     lastDeadline?.later(UPDATE_DEADLINE_MS);
+  });
+  stops.addLast('updates (an install at quit)', () => {
     updates.quit();
     lastDeadline?.later(testQuitDeadline ?? QUIT_DEADLINE_MS);
   });
