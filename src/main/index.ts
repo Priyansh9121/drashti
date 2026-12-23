@@ -1527,7 +1527,7 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
   // What it means and what to do; the error itself is in the log ("Could not open the library").
   dialog.showErrorBox(
     'Drashti cannot open its library',
-    `${before}${libraryProblem(error)}\n\nFile: ${libraryFile()}`,
+    `${before}${libraryProblem(error, libraryFile())}\n\nFile: ${libraryFile()}`,
   );
 }
 
