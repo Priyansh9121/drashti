@@ -37,6 +37,7 @@ import { cx } from '../ui/cx';
 import { takeOff31 } from '../motion/fly31';
 import { settleRow, useLivelyArrival } from '../ui/motion';
 import { newMotionNow } from '../ui/fold';
+import { useFarRows } from '../ui/far-rows';
 import { useListMotion } from '../ui/structure-motion';
 import { useCascade31 } from '../motion/cascade31';
 import {
@@ -1326,6 +1327,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const rowIds = useMemo(() => rows.map((r) => r.item.id), [rows]);
   useListMotion(listRef, rowIds, `${openId}:${shownFolder}`, 'data-item-row');
   useCascade31(listRef, `${openId}:${shownFolder}`);
+  useFarRows(
+    listRef,
+    `${layout.layout} ${String(layout.width)} ${String(layout.filmstrip)}`,
+    'data-item-row',
+  );
   const end: DropSpot = useMemo(() => {
     if (!byFolder) return { at: items.length };
     const at = folderEnd(items, view, shownFolder);
