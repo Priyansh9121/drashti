@@ -27,16 +27,18 @@ const DEADLINE = `
     if (mark) writeFile(mark.file, mark.text, () => undefined);
   };
   let timer = setTimeout(end, workerData.ms);
-  parentPort.on('message', (ms) => {
-    mark = null;
+  parentPort.on('message', ({ ms, mark: next }) => {
+    mark = next;
     clearTimeout(timer);
     timer = setTimeout(end, ms);
   });
 `;
 
 export interface QuitDeadline {
-  /** The library is closed and the quit marked: the rest has `ms` more, from now, and no mark is written any more. */
-  later(ms: number): void;
+  /** The next part of the quit has `ms`, from now; with no `mark`, none is written any more (the quit is marked). */
+  later(ms: number, mark?: { file: string; text: string } | null): void;
+  /** The quit was refused: Drashti runs on. */
+  stop(): void;
 }
 
 /** From here the process ends within `ms`, whatever its main thread does. Never throws: the quit's steps come first. */
@@ -49,8 +51,11 @@ export function quitDeadline(
     worker.on('error', () => undefined);
     worker.unref();
     return {
-      later: (more) => {
-        worker.postMessage(more);
+      later: (more, next = null) => {
+        worker.postMessage({ ms: more, mark: next });
+      },
+      stop: () => {
+        void worker.terminate();
       },
     };
   } catch {

@@ -65,6 +65,17 @@ describe('the last deadline of a quit', () => {
     ).toEqual({ byItself: false, marked: null });
   }, 60_000);
 
+  it('is one deadline for the windows’ closing and what comes after, each with its own time, and none once the quit is refused', async () => {
+    expect(
+      await quits(
+        `module.exports.quitDeadline(null, 60_000).later(300, mark); still(60_000); process.exit(0);`,
+      ),
+    ).toEqual({ byItself: false, marked: 'on purpose' });
+    expect(
+      await quits(`module.exports.quitDeadline(mark, 500).stop(); still(3000); process.exit(0);`),
+    ).toEqual({ byItself: true, marked: null });
+  }, 60_000);
+
   it('with no thread to be had, the quit goes on without it', () => {
     threads.none = true;
     try {
