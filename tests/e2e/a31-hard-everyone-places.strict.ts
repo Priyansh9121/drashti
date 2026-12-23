@@ -9,8 +9,10 @@ import {
   hardlyNamed,
   kindsOn,
   outOfReach,
+  ringsAtOnce,
   statesOf,
   windowPicture,
+  wordKinds,
   wordsOnWords,
 } from './a31-seen';
 import { problemsNow } from './fit-sweep';
@@ -24,6 +26,7 @@ import {
   slidesOf,
 } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { decodePng } from './png-decode';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -38,7 +41,7 @@ import { sizeOperatorWindow } from './window-size';
  *   A31_WAYS=small,zoom2,...   A31_COLOURS=all | s76,s79   A31_PLACES=Pro,library   A31_SEED=7 (which colours, not all)
  */
 const OUT = process.env['A31_OUT'] ?? join('test-results', 'a31-places');
-const only = process.env['A31_PLACES']?.split(',');
+const only = process.env['A31_PLACES']?.split(/,(?! )/u); // "Simple, covered" is one name.
 const SEED = Number(process.env['A31_SEED'] ?? '7');
 
 interface Way {
@@ -75,6 +78,24 @@ function colours(): string[] {
   let state = SEED;
   const next = () => (state = (state * 48271) % 2147483647) / 2147483647;
   return [...all].sort(() => next() - 0.5).slice(0, 5);
+}
+
+/** The app's own call for a colour, and the window drawn in it. */
+async function chooseColour(id: string, simple: boolean): Promise<void> {
+  const ground = APPROVED_COLOURS_30.find((c) => c.id === id)?.t.bg;
+  if (!ground) throw new Error(`No colour ${id}.`);
+  await win.evaluate(
+    async ([id, simple]) => {
+      const d = (globalThis as PageGlobals).drashti;
+      if (simple) await d.app.setMode('pro');
+      const chosen = await d.appearance.choose(id);
+      if (!chosen.ok) throw new Error('not chosen');
+      if (simple) await d.app.setMode('simple');
+    },
+    [id, simple] as const,
+  );
+  const rgb = `rgb(${[1, 3, 5].map((i) => String(parseInt(ground.slice(i, i + 2), 16))).join(', ')})`;
+  await expect.poll(() => win.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(rgb);
 }
 
 let app: ElectronApplication;
@@ -362,22 +383,7 @@ test('every place, in every colour', async () => {
       spend(0);
       for (const id of ids) {
         const say = (line: string) => faults.push(`${place.name}, ${id}: ${line}`);
-        const ground = APPROVED_COLOURS_30.find((c) => c.id === id)?.t.bg;
-        if (!ground) throw new Error(`No colour ${id}.`);
-        await win.evaluate(
-          async ([id, simple]) => {
-            const d = (globalThis as PageGlobals).drashti;
-            if (simple) await d.app.setMode('pro');
-            const chosen = await d.appearance.choose(id);
-            if (!chosen.ok) throw new Error('not chosen');
-            if (simple) await d.app.setMode('simple');
-          },
-          [id, simple] as const,
-        );
-        const rgb = `rgb(${[1, 3, 5].map((i) => String(parseInt(ground.slice(i, i + 2), 16))).join(', ')})`;
-        await expect
-          .poll(() => win.evaluate(() => getComputedStyle(document.body).backgroundColor))
-          .toBe(rgb);
+        await chooseColour(id, simple);
         await still(page);
         spend(1);
         const { faint, words } = await faintWords(page, root);
@@ -429,4 +435,87 @@ test('every place, in every colour', async () => {
   );
   expect(faults).toEqual([]);
   expect(looked, 'controls looked at').toBeGreaterThan(small);
+});
+
+/*
+ * As above without the buttons' states, and many colours to a turn: a place is looked at only for kinds of words and
+ * controls no earlier place had, for a kind is drawn from the colour alone. Each colour's picture at rest gives its
+ * words, and a few more its rings.
+ */
+test('the colours, many at once', async () => {
+  const ids = colours();
+  test.setTimeout(300_000 + ids.length * 120_000);
+  const faults: string[] = [];
+  const done: string[] = [];
+  const met = { words: new Set<string>(), controls: new Set<string>() };
+  let [read, rung] = [0, 0];
+  ringsTold = [];
+  // Pro, then Simple Mode, then the rest: a turn cut short has seen both windows a show is run from.
+  const first = (name: string) => (name === 'Pro' ? 0 : name.startsWith('Simple') ? 1 : 2);
+  for (const place of placesOf(app, win).sort((a, b) => first(a.name) - first(b.name))) {
+    if (only && !only.includes(place.name)) continue;
+    const from = Date.now();
+    let [words, controls] = [0, 0];
+    try {
+      const { page, root } = await place.go();
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('DOM.enable');
+      await cdp.send('CSS.enable');
+      await still(page);
+      const simple = place.name.startsWith('Simple');
+      const newWords = (await wordKinds(page, root)).filter((k) => !met.words.has(k));
+      const kinds = (await kindsOn(page, root)).filter((k) => !k.off && !met.controls.has(k.kind));
+      [words, controls] = [newWords.length, kinds.length];
+      if (words + controls > 0)
+        for (const id of ids) {
+          const say = (line: string) => faults.push(`${place.name}, ${id}: ${line}`);
+          await chooseColour(id, simple);
+          await still(page);
+          const rest = decodePng(await windowPicture(page));
+          const { faint, words: seen } = await faintWords(page, root, rest);
+          read += seen;
+          for (const f of faint) say(`too faint: ${f}`);
+          // Simple Mode was left and come back to for this colour: its controls are new ones, of the same kinds.
+          const now = simple
+            ? (await kindsOn(page, root)).filter((k) => !k.off && !met.controls.has(k.kind))
+            : kinds;
+          const rings = await ringsAtOnce(page, cdp, now, rest);
+          rung += rings.length;
+          for (const ring of rings) {
+            ringsTold.push(
+              `${place.name}, ${id}: ${ring.share.toFixed(2)} at ${ring.best.toFixed(1)}  ${ring.name}`,
+            );
+            if (ring.share >= 0.9) continue;
+            const picture = `ring-${id}-${String(ringsTold.length)}.png`;
+            writeFileSync(join(OUT, picture), ring.picture);
+            say(
+              `the keyboard on ${ring.name} is hardly seen: ${ring.share.toFixed(2)} of a line round it (best ${ring.best.toFixed(1)}; ${picture})`,
+            );
+          }
+          if (rings.length < now.length)
+            say(`${String(now.length - rings.length)} of ${String(now.length)} rings could not be read`);
+        }
+      for (const k of newWords) met.words.add(k);
+      for (const k of kinds) met.controls.add(k.kind);
+      await cdp.detach();
+    } catch (error) {
+      faults.push(
+        `${place.name}: could not be looked at: ${String(error).split('\n').slice(0, 2).join(' ')}`,
+      );
+    }
+    await place.back().catch((error: unknown) => {
+      faults.push(`${place.name}: does not close: ${String(error).split('\n')[0] ?? ''}`);
+    });
+    done.push(
+      `${place.name}: ${String(words)} new kinds of words, ${String(controls)} of controls, ${((Date.now() - from) / 1000).toFixed(1)} s`,
+    );
+    writeFileSync(join(OUT, 'colours.txt'), `${faults.join('\n')}\n`);
+    writeFileSync(join(OUT, 'colours-rings.txt'), `${ringsTold.join('\n')}\n`);
+    writeFileSync(join(OUT, 'colours-places.txt'), `${ids.join(' ')}\n${done.join('\n')}\n`);
+  }
+  console.log(
+    `${String(ids.length)} colours, ${String(done.length)} places, ${String(read)} lines of words, ${String(rung)} rings, ${String(faults.length)} faults`,
+  );
+  expect(faults).toEqual([]);
+  expect(Math.min(read, rung), 'words and rings read').toBeGreaterThan(ids.length * 20);
 });
