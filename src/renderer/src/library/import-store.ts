@@ -287,10 +287,10 @@ export async function confirmRemoval(): Promise<void> {
   const pending = useImports.getState().confirmRemove;
   if (!pending) return;
   useImports.setState({ confirmRemove: null });
+  dustAway31(pending.ids);
   const result = await window.drashti.library.removePresentations(pending.ids);
   if (result.ok && result.ids.length > 0) {
     const ids = result.ids;
-    dustAway31(ids);
     const { fromItem } = pending;
     pushRemoval({
       text: `Deleted ${describeSome(pending.names, ids.length, 'presentation')}`,
@@ -314,8 +314,8 @@ function cardOpen(card: PresentationCard): boolean {
  * playlist, as before; otherwise the presentation, as the library's trash leaves it.
  */
 async function restorePresentations(ids: string[], fromItem?: PresentationCard): Promise<void> {
-  const result = await window.drashti.library.restorePresentations(ids);
   gatherBack31(ids);
+  const result = await window.drashti.library.restorePresentations(ids);
   await loadLibrary();
   const first = result.ok ? result.ids[0] : undefined;
   if (!first) return;

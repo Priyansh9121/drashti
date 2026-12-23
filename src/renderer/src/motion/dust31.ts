@@ -259,7 +259,7 @@ const named = (id: string): string =>
 const ROW = ':is([data-select-id],[data-structure-row])';
 
 /** The rows of these ids that can be seen now, a card by its own line, never the slides under it. */
-function seen(ids: readonly string[]): { row: HTMLElement; line: HTMLElement; box: DOMRect }[] {
+function seen(ids: readonly string[]): { id: string; row: HTMLElement; line: HTMLElement; box: DOMRect }[] {
   const found = [];
   for (const id of ids) {
     const row = document.querySelector<HTMLElement>(named(id));
@@ -275,7 +275,7 @@ function seen(ids: readonly string[]): { row: HTMLElement; line: HTMLElement; bo
       box.top < Math.max(0, list.top - 1)
     )
       continue;
-    found.push({ row, line, box });
+    found.push({ id, row, line, box });
     if (found.length === MOST_ROWS) break;
   }
   return found;
@@ -316,7 +316,7 @@ export function dustAway31(ids: readonly string[]): void {
       .map((el) => [idOf(el), el.getBoundingClientRect().top]),
   );
   whenChanged(
-    () => rows.every(({ row }) => !row.isConnected),
+    () => rows.every(({ id }) => document.querySelector(named(id)) === null),
     () => {
       if (!showpiece31()) return;
       play(pictures, false);

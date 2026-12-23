@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { OperatorMode } from '../../../shared/mode';
+import { turnWindow31 } from '../motion/window-change31';
 
 /** Simple Mode or Pro Mode, as the main process keeps it (null until it has said). */
 export const useMode = create<{ mode: OperatorMode | null }>(() => ({
@@ -62,9 +63,11 @@ export function connectMode(): void {
   );
 }
 
-export async function enterSimpleMode(): Promise<void> {
-  const result = await window.drashti.app.setMode('simple');
-  if (result.ok) drawMode(result.mode);
+export function enterSimpleMode(): Promise<void> {
+  return turnWindow31('simple', async () => {
+    const result = await window.drashti.app.setMode('simple');
+    if (result.ok) drawMode(result.mode);
+  });
 }
 
 /**
@@ -72,8 +75,11 @@ export async function enterSimpleMode(): Promise<void> {
  * words (Simple access refuses it), or null when it worked.
  */
 export async function leaveSimpleMode(): Promise<string | null> {
-  const result = await window.drashti.app.setMode('pro');
-  if (!result.ok) return result.message;
-  drawMode(result.mode);
-  return null;
+  let problem: string | null = null;
+  await turnWindow31('pro', async () => {
+    const result = await window.drashti.app.setMode('pro');
+    if (result.ok) drawMode(result.mode);
+    else problem = result.message;
+  });
+  return problem;
 }

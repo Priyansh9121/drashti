@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EngineState } from '../../../shared/engine/state';
 import { somethingLive } from '../engine/something-live';
 import { BURSTS31, burst31, piecesOf31, thrown31 } from './burst31';
-import { circles31, revealColours31 } from './colour-reveal31';
+import { circles31, revealColours31 } from './window-change31';
 import { drawDust31, dustAway31, flight31, gatherBack31, letsGo31 } from './dust31';
 import { showpiece31 } from './showpiece31';
 

@@ -46,21 +46,21 @@ async function reloadAll(): Promise<void> {
 
 async function confirm(pending: Pending): Promise<void> {
   usePending.setState({ pending: null });
+  dustAway31(pending.ids);
   const result = await window.drashti.media.remove(pending.ids);
   if (!result.ok) {
     useNotice.setState({ text: result.message });
     return;
   }
   useMedia.setState((s) => ({ marked: s.marked.filter((id) => !result.ids.includes(id)) }));
-  const { ids } = result;
-  dustAway31(ids);
   await reloadAll();
+  const { ids } = result;
   pushRemoval({
     text: `Deleted ${describeSome(pending.names, ids.length, 'media file')}`,
     restore: async () => {
+      gatherBack31(ids);
       const back = await window.drashti.media.restore(ids);
       if (!back.ok) useNotice.setState({ text: back.message });
-      gatherBack31(ids);
       await reloadAll();
     },
   });

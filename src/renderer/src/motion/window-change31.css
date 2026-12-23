@@ -1,0 +1,12 @@
+/* The window's old and new pictures, neither of them fading of itself (window-change31.ts); every press goes through to
+   the page. Behind the cube it is dark. */
+::view-transition {
+  pointer-events: none;
+  background: #000;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  backface-visibility: hidden;
+}

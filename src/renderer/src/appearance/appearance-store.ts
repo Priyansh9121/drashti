@@ -11,7 +11,7 @@ import type {
   Layout,
   OwnAppearance,
 } from '../../../shared/appearance/appearances';
-import { revealColours31 } from '../motion/colour-reveal31';
+import { revealColours31 } from '../motion/window-change31';
 
 /*
  * The Appearance window (Sessions 39–40): open from View › Appearance…, what it shows (every appearance, the
