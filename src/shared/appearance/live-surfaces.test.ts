@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILT_IN, WHITE } from './appearances';
 import { contrastRatio, over } from '../contrast';
 import { appearanceProblems, inZone, measureContrast } from './rules';
-import { appearanceVars, headerImage, stripImage } from './vars';
+import { headerImage, stripImage } from './vars';
 import { ZONES } from './zones';
 
 describe('the owner’s exact white appearance', () => {
