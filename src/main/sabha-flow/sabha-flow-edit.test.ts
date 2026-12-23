@@ -369,6 +369,8 @@ describe('Sabha flow edits: the store', () => {
     expect(await store.edit('flow-0001', { kind: 'remove', at: 1, was: at(1) })).toEqual({
       ok: false,
       message: 'Drashti couldn’t keep that change to the Sabha flow: check there is room on the disk.',
+      // Only for now: its Undo stays, to be pressed again (library/undo.ts).
+      again: true,
     });
     expect(store.snapshot()).toEqual(before);
     expect(s.changes.length).toBe(told);

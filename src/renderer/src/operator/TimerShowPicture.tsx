@@ -5,6 +5,7 @@ import { getCurrentEngineState } from '../engine/engine-store';
 import { somethingLive } from '../engine/something-live';
 import { END_MS } from '../render/timer-shows/frame';
 import { showMoment } from '../render/timer-shows/moment';
+import { artHere } from '../render/timer-shows/art';
 import { drawShow, showReady } from '../render/timer-shows/paint';
 import { whenFree } from '../ui/when-free';
 
@@ -29,6 +30,8 @@ const COUNTDOWN: TimerState = {
 const STILL_MS = 7600;
 const LAST_MS = 10_000;
 const AFTER_MS = 700;
+/** Its rendered pictures did not come (a file another program holds): it is drawn again after this long, until they do. */
+const AGAIN_MS = 6000;
 
 /**
  * The gallery's pictures rest one after another: one's files are loaded, and it is drawn before the next one's are asked
@@ -89,6 +92,7 @@ export function TimerShowPicture({
     };
     let wanted = true;
     let frame = 0;
+    let again = 0;
     const ready = () => showReady(show, showMoment(shown, 0, 2, 2).font);
     const play = () => {
       if (!wanted) return;
@@ -112,17 +116,21 @@ export function TimerShowPicture({
         frame = requestAnimationFrame(step);
       });
     };
-    if (playing) void ready().then(play);
-    else
+    const rest = () => {
       inTurn(
         () => wanted,
         ready,
         () => {
           draw(STILL_MS);
+          if (!artHere(show)) again = window.setTimeout(rest, AGAIN_MS);
         },
       );
+    };
+    if (playing) void ready().then(play);
+    else rest();
     return () => {
       wanted = false;
+      window.clearTimeout(again);
       cancelAnimationFrame(frame);
     };
   }, [show, color, font, playing, onDrawn]);

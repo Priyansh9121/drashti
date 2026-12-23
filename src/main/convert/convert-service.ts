@@ -11,13 +11,14 @@ import type { ConversionJob, ConvertResult } from '../../shared/convert';
 import { isHevc } from '../../shared/convert';
 import { formatBytes } from '../../shared/format';
 import type { ImportIssue } from '../../shared/import';
-import { type Db, LIBRARY_BUSY_TIMEOUT_MS } from '../db/database';
+import type { Db } from '../db/database';
 import { CONVERTING_DIR, MediaStore, sha256File } from '../import/media-store';
 import { libraryInput } from '../media/ffmpeg-input';
+import { alphaTold } from '../media/ffmpeg-words';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { ProgressReader } from '../stream/worker/progress';
 import { letGo } from '../system/let-go';
-import { fileProblem } from '../plain-errors';
+import { fileProblem, noRoomTo } from '../plain-errors';
 import {
   chooseTarget,
   convertArgs,
@@ -366,7 +367,6 @@ export class ConvertService {
             log: (message) => {
               deps.log('info', message);
             },
-            busyTimeoutMs: LIBRARY_BUSY_TIMEOUT_MS,
           },
           typeof sweep === 'object' ? sweep.everyMs : undefined,
         )
@@ -1257,11 +1257,7 @@ export class ConvertService {
         this.deps.children?.ended(child.pid);
         running.child = null;
         const info = parseFfmpegInfo(reading.text);
-        if (
-          info.video &&
-          /^vp[89]$/u.test(info.video.codec) &&
-          /^\s*alpha_mode[ \t]*:[ \t]*1\s*$/imu.test(reading.text)
-        )
+        if (info.video && /^vp[89]$/u.test(info.video.codec) && alphaTold(reading.text))
           info.video.pixFmt = 'yuva420p';
         resolve({ info, priorityFailed, timedOut: reading.timedOut, words: reading.text });
       };
@@ -1342,9 +1338,7 @@ export class ConvertService {
     const space =
       job.copy?.estimatedBytes !== undefined
         ? this.deps.freeBytes(out) - job.copy.estimatedBytes < KEEP_FREE_BYTES
-          ? job.copy.mediaKind === 'audio'
-            ? 'There is not enough free space to prepare this audio while keeping 2 GB free. Free up some space, then try again.'
-            : 'There is not enough free space to prepare this video while keeping 2 GB free. Free up some space, then try again.'
+          ? `${noRoomTo(`prepare this ${job.copy.mediaKind === 'audio' ? 'audio' : 'video'}`, KEEP_FREE_BYTES)} Free some space, then try again.`
           : null
         : job.copy
           ? this.trimSpaceProblem(job.source, out, job.info.durationMs, job.copy.lengthMs)

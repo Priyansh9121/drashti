@@ -23,7 +23,7 @@ import {
 const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'gu');
 
 /*
- * Keep these screens? (Session 50; Priyansh: in Set Up Screens… he chose the display his controls are on as the
+ * Keep these screens? (Session 50; the owner: in Set Up Screens… he chose the display his controls are on as the
  * audience picture by mistake, and couldn't get back). After a change made by hand that puts an output on the
  * display the controls are on, Drashti asks for 15 s, with Keep and Go back; nothing pressed, it goes back by
  * itself to exactly the screens as they were. Nothing else asks (Session 55: on 29 Oct 2026 each Done in Set Up

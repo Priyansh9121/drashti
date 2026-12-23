@@ -8,7 +8,7 @@ import { launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { makeTestImage, makeTestTone } from './test-media';
 
 /*
- * A folder's sounds also in Audio (Session 44; Priyansh: "all audios if imported via smart playlist should also
+ * A folder's sounds also in Audio (Session 44; the owner: "all audios if imported via smart playlist should also
  * come up in audio part under a folder which is created with the same name as master folder-audios"): a smart
  * playlist's sounds are in an audio playlist named after it with " - Audios", the same sounds of the library
  * (nothing imported twice), and it keeps in step as the folder changes. Placeholder files only, made here.

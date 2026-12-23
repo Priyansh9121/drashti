@@ -4,6 +4,7 @@ import { formatDuration } from '../../../shared/format';
 import { cx } from './cx';
 import { barFraction, barSpan, frameKey, keyPress, leftText, timeAt, timeWords } from './time-bar';
 import './time-bar-forced-colors.css';
+import { stillHeld } from './still-held';
 
 /*
  * The time bar (Session 54): a file's time, as LIVE, Music and a phone show what plays, and as a phone shows a video
@@ -146,10 +147,7 @@ export function TimeBar({
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (pointer.current !== e.pointerId) return;
     // Only while the button is held: the mouse passing over the bar would go on moving what the hall sees.
-    if ((e.buttons & 1) === 0) {
-      handGone();
-      return;
-    }
+    if (!stillHeld(e, handGone)) return;
     const under = timeUnder(e.clientX);
     hold(under);
     // The picture follows (Session 56) once the pointer has moved a few pixels: a click stays one move.

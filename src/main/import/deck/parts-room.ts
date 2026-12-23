@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { formatBytes } from '../../../shared/format';
+import { noRoomTo } from '../../plain-errors';
 import { diskFreeBytes } from '../media-store';
 import { KEEP_FREE_BYTES } from './bake';
 
@@ -28,9 +29,7 @@ export function roomFor(
   freeBytes: FreeBytes = diskFreeBytes,
 ): void {
   if (bytes + KEEP_FREE_BYTES <= freeBytes(dir)) return;
-  throw new NoRoomForParts(
-    `Not enough free disk space to copy ${fileName} (${formatBytes(bytes)}). Drashti keeps ${formatBytes(KEEP_FREE_BYTES)} free for the show.`,
-  );
+  throw new NoRoomForParts(noRoomTo(`copy ${fileName} (${formatBytes(bytes)})`, KEEP_FREE_BYTES));
 }
 
 /**

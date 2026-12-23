@@ -35,6 +35,7 @@ import { cx } from '../ui/cx';
 import { ColorInput, Field, Select, Slider } from '../ui/Field';
 import { Minus, Play, Plus } from '../ui/icons';
 import { radioKeys, radioTabIndex } from '../ui/radio';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * A message's look, in the Messages panel's form (Session 55, Part 15): where it sits (nine places, or dragged in the
@@ -111,8 +112,9 @@ export function MessagePreview({
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
-          // Let go where this never heard it (a system box took the mouse): the message stays as it was left.
-          if (drag.current && (e.buttons & 1) === 0) letGo(e);
+          if (!drag.current) return;
+          // Let go where this never heard it: the message stays as it was left.
+          if (!stillHeld(e, letGo)) return;
           const place = placeFor(e);
           if (place) onDrag(place);
         }}
