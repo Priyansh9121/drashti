@@ -1812,13 +1812,8 @@ async function startMain(selfTest: boolean): Promise<void> {
       background: () => appearance.background(),
       fromOperator,
       operatorWindow: () => operatorWindow,
-      open: () => {
-        try {
-          start();
-        } catch (error) {
-          startFailed(error);
-        }
-      },
+      open: start,
+      openFailed: startFailed,
       // The performance check (Session 54, E review): only on a computer let in, by the access in its own data folder.
       ...(perfTest
         ? {
