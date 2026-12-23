@@ -155,6 +155,7 @@ export function scratch(name: string, w: number, h: number): CanvasRenderingCont
     c = document.createElement('canvas');
     drawnOn.set(name, c);
   }
+  ours(drawnOn, c);
   // Given its size again, a canvas is as new.
   c.width = Math.max(1, Math.ceil(w));
   c.height = Math.max(1, Math.ceil(h));

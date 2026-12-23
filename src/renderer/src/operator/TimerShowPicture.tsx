@@ -3,7 +3,6 @@ import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, type TimerShow } from '../.
 import type { TimerState } from '../../../shared/timers';
 import { getCurrentEngineState } from '../engine/engine-store';
 import { somethingLive } from '../engine/something-live';
-import { letGo } from '../render/timer-shows/art';
 import { END_MS } from '../render/timer-shows/frame';
 import { showMoment } from '../render/timer-shows/moment';
 import { drawShow, showReady } from '../render/timer-shows/paint';
@@ -36,22 +35,12 @@ const AFTER_MS = 700;
  * for, as only a few shows keep theirs (render/timer-shows/art.ts).
  */
 let before = Promise.resolve();
-/** How many of the gallery's pictures are on the page. */
-let here = 0;
-/** Once the gallery has closed, nothing here needs the rendered pictures but what is up in LIVE. */
-const leave = (): void => {
-  if (here === 0) letGo(0);
-};
 /** `wanted`: not when it is gone, or drawn otherwise, by the time it is its turn. */
 function inTurn(wanted: () => boolean, ready: () => Promise<void>, draw: () => void): void {
   before = before.then(async () => {
     if (!wanted()) return;
     await ready();
-    // Closed while its files were on their way.
-    if (!wanted()) {
-      leave();
-      return;
-    }
+    if (!wanted()) return;
     await new Promise<void>((done) => {
       whenFree(() => {
         try {
@@ -77,13 +66,6 @@ export function TimerShowPicture({
   onDrawn: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    here++;
-    return () => {
-      here--;
-      leave();
-    };
-  }, []);
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
