@@ -261,7 +261,7 @@ test('the first start: the welcome, the practice show and the three steps (Sessi
 });
 
 /*
- * Every appearance in Pro Mode in a show, side by side in one folder (Session 40), for Priyansh to compare and
+ * Every appearance in Pro Mode in a show, side by side in one folder (Session 40), for the owner to compare and
  * choose from: docs/screenshots/appearances/ (never committed: .gitignore), numbered in the menu's order; and the
  * Appearance window itself, for the guides.
  */

@@ -1002,6 +1002,18 @@ test('a picture and no camera: opened by the mouse, Picture or video is chosen a
   let pip = await openWindow(app, win);
   await expect(windowParts(pip).kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
   await expect(pip.locator(':focus'), 'nothing has the keyboard').toHaveCount(0);
+  // From there Esc closes the window, and Tab goes to the chosen kind.
+  const first = pip;
+  await pip.keyboard.press('Escape').catch((error: unknown) => {
+    // It closes at the key's press, before its release is answered.
+    if (!first.isClosed()) throw error;
+  });
+  await expect.poll(() => pipWindows(app).length, { message: 'Esc closes it' }).toBe(0);
+  pip = await openWindow(app, win);
+  await expect(windowParts(pip).kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
+  await expect(pip.locator(':focus'), 'nothing has the keyboard').toHaveCount(0);
+  await pip.keyboard.press('Tab');
+  await expect(windowParts(pip).kind('Picture or video'), 'Tab goes to the chosen kind').toBeFocused();
   await closeWindow(app);
   const topBar = win.getByTestId('open-pip');
   await topBar.focus();

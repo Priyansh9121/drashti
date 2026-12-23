@@ -80,7 +80,8 @@ export function frameAtOrBefore(ffmpeg: string, file: string, atMs: number): Pro
       const lines = (partial + chunk.toString()).split('\n');
       partial = lines.pop() ?? '';
       for (const line of lines) {
-        if (!line.includes('Parsed_showinfo_')) continue;
+        // The filter's own line, never a file's title that says the same (media/ffmpeg-words.ts).
+        if (!line.startsWith('[Parsed_showinfo_')) continue;
         const base = /config in time_base:\s*(\d+)\/(\d+)/u.exec(line);
         if (base) timeBaseMs = (1000 * Number(base[1])) / Number(base[2]);
         const frame = /\bn:\s*\d+\s+pts:\s*(-?\d+)/u.exec(line);
