@@ -1,6 +1,5 @@
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { EngineState } from '../../../shared/engine/state';
 import { backgroundShowing } from '../../../shared/picture-look';
 import { ZoomablePreview } from './LiveZoom';
 
@@ -20,7 +19,7 @@ vi.mock('react', async (original) => ({
     react.slots[react.at++] = deps;
   },
 }));
-const engine = vi.hoisted(() => ({ state: null as unknown }));
+const engine = vi.hoisted((): { state: unknown } => ({ state: null }));
 vi.mock('../engine/engine-store', () => ({
   useEngine: (select: (store: typeof engine) => unknown) => select(engine),
 }));
@@ -40,7 +39,7 @@ function up(startedAt: number | null): void {
     },
     pictures: {},
     liveZoom: null,
-  } as unknown as EngineState;
+  };
   react.at = 0;
   const node = ZoomablePreview({
     children: createElement('i'),

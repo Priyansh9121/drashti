@@ -139,7 +139,8 @@ export function reachDelta31(
  */
 export function revealToolUse31(panel: HTMLElement): void {
   const keys = panel.querySelector<HTMLElement>('[data-tool-use31]');
-  const box = keys && scrollingBox(keys);
+  if (!keys) return;
+  const box = scrollingBox(keys);
   if (!box?.hasAttribute(WHOLE_BOX)) return;
   const first = keys.parentElement?.querySelector(TYPED_IN) ?? keys;
   const top = box.getBoundingClientRect().top + box.clientTop;

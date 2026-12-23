@@ -2,6 +2,7 @@ import { handMotion31 } from '../ui/use-console-motion30';
 import { end31, play31 } from './answers31';
 import { CONSOLE_MOTION30, CONSOLE_SPRING30 } from './console-motion30';
 import { rubberBand30 } from './console-pointer-drag30';
+import { inset31 } from './cut31';
 
 /*
  * What is pulled past its end gives a little and springs back (alpha.31, the fourth of the owner's nine rules, 23 Dec):
@@ -25,13 +26,16 @@ const holding = new WeakMap<HTMLElement, Animation>();
 export const past31 = (at: number, least: number, most: number): number =>
   at < least ? rubberBand30(at - least) : at > most ? rubberBand30(at - most) : 0;
 
-/** How a list is drawn, pulled `by` px past its end: moved, and cut where it would leave its own place. */
-export function pulledFrame31(axis: Axis, by: number): { transform: string; clipPath: string } {
-  const cut = `${String(Math.abs(by))}px`;
-  const side = axis === 'y' ? (by < 0 ? 0 : 2) : by < 0 ? 3 : 1;
+/** How a list of this size is drawn, pulled `by` px past its end: moved, and cut where it would leave its own place. */
+export function pulledFrame31(
+  axis: Axis,
+  by: number,
+  box: { width: number; height: number },
+): { transform: string; clipPath: string } {
+  const [before, after] = [Math.max(0, -by), Math.max(0, by)];
   return {
     transform: `translate${axis === 'y' ? 'Y' : 'X'}(${String(by)}px)`,
-    clipPath: `inset(${[0, 1, 2, 3].map((at) => (at === side ? cut : '0px')).join(' ')})`,
+    clipPath: inset31(box, axis === 'y' ? [before, 0, after, 0] : [0, after, 0, before]),
   };
 }
 /** The end of a list a wheel asks to pass: -1 its start, 1 its end, 0 neither, as it can still go that way. */
@@ -56,7 +60,10 @@ export const notch31 = (turned: number | undefined): boolean =>
 export function pull31(node: HTMLElement, axis: Axis, by: number, cut = false): void {
   const before = holding.get(node);
   if (by === 0 && !before) return;
-  const { transform, clipPath } = pulledFrame31(axis, by);
+  const { transform, clipPath } = pulledFrame31(axis, by, {
+    width: node.offsetWidth,
+    height: node.offsetHeight,
+  });
   const frame: Keyframe = cut ? { transform, clipPath } : { transform };
   holding.set(node, play31(node, [frame, frame], { duration: CONSOLE_MOTION30.press, fill: 'forwards' }));
   if (before) end31(before);
@@ -74,7 +81,7 @@ export function letGo31(node: HTMLElement): void {
       ? [{ transform }, { transform: 'none' }]
       : [
           { transform, clipPath },
-          { transform: 'none', clipPath: 'inset(0px 0px 0px 0px)' },
+          { transform: 'none', clipPath: 'inset(0% 0% 0% 0%)' },
         ];
   play31(node, frames, { duration: CONSOLE_MOTION30.move, easing: CONSOLE_SPRING30 });
 }
