@@ -57,19 +57,66 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
   });
   it('draws the trim down the tools’ rail in its own paints, at the nine stops timed without a graphics chip', () => {
     for (const { id, group, t } of APPROVED_COLOURS_30) {
-      const down = approvedConsoleVars30(t)['--console-ems-down'] ?? '';
+      const vars = approvedConsoleVars30(t);
+      const [across = '', down = ''] = [vars['--console-ems-across'], vars['--console-ems-down']];
       if (group === 'Simple') {
+        expect(across, id).toBe(t.ems);
         expect(down, id).toBe(t.ems);
         continue;
       }
       // tests/e2e/measured-ways.ts has them as the page writes them.
       expect(down.match(/\d+%/gu), id).toEqual('0% 10% 22% 36% 52% 66% 80% 90% 100%'.split(' '));
-      const [trim, line] = [t.ems, down].map((list) => list.match(/#[0-9a-f]{6}/gu) ?? []);
+      const [trim, line] = [across, down].map((list) => list.match(/#[0-9a-f]{6}/gu) ?? []);
       expect(line?.slice(0, 3), `${id}: it begins as the trim does`).toEqual(trim?.slice(0, 3));
       expect(line?.slice(-3), `${id}: and ends as it does`).toEqual(trim?.slice(-3));
       expect(trim, id).toEqual(expect.arrayContaining(line ?? []));
     }
     expect(trimDown31('var(--console-ln),var(--console-ln)')).toBe('var(--console-ln),var(--console-ln)');
+  });
+  it('keeps a metal line in sight along its whole length: on white its glints were as white as the panel', () => {
+    const channels = (paint: string) => [1, 3, 5].map((i) => parseInt(paint.slice(i, i + 2), 16));
+    /** A gradient's paint at each half hundredth of its length, as the browser mixes it. */
+    const along = (list: string) => {
+      const stops = [...list.matchAll(/(#[0-9a-f]{6}) (\d+)%/gu)].map(([, paint = '', at]) => ({
+        paint: channels(paint),
+        at: Number(at),
+      }));
+      return Array.from({ length: 201 }, (_, i) => i / 2).map((x) => {
+        const after = Math.max(
+          1,
+          stops.findIndex((stop) => stop.at >= x),
+        );
+        const [a, b] = [stops[after - 1], stops[after]];
+        if (!a || !b) throw new Error(`No stop at ${String(x)} in ${list}`);
+        const share = (x - a.at) / (b.at - a.at);
+        const mixed = a.paint.map((v, c) => Math.round(v + share * ((b.paint[c] ?? 0) - v)));
+        return `#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+      });
+    };
+    const least = (list: string, t: (typeof APPROVED_COLOURS_30)[number]['t']) =>
+      Math.min(
+        ...along(list).flatMap((paint) =>
+          [t.bg, t.s1, t.wbg, t.w1].map((ground) => contrastRatio(paint, ground)),
+        ),
+      );
+    let light = 0;
+    for (const { id, group, dark, t } of APPROVED_COLOURS_30) {
+      if (group === 'Simple') continue;
+      const vars = approvedConsoleVars30(t);
+      const [across = '', down = ''] = [vars['--console-ems-across'], vars['--console-ems-down']];
+      if (dark) {
+        expect(across, `${id}: a dark colour's line is its metal as it is`).toBe(t.ems);
+        continue;
+      }
+      light++;
+      expect(
+        least(across, t),
+        `${id}: under a name, the top bar and over the show bar`,
+      ).toBeGreaterThanOrEqual(1.35);
+      expect(least(down, t), `${id}: down the tools`).toBeGreaterThanOrEqual(1.35);
+      expect(vars['--console-ems'], `${id}: the metal its keys take their light from`).toBe(t.ems);
+    }
+    expect(light).toBe(21);
   });
   it('gives each part of the five black and white Ultra Pro Max a colour of its own, and every key words that read', () => {
     // The owner, 23 Dec: "use multiple colours maybe 5-6 different colours, (different for buttons, toggle, hover, etc.)".
@@ -121,6 +168,36 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
         expect(contrastRatio(colours.muted, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(7);
       expect(contrastRatio(t.tx, colours.muted), `${id}: quieter`).toBeGreaterThanOrEqual(1.5);
     });
+  });
+  it('edges a chosen row of a light colour in its keys’ metal, 3:1 or more on every ground', () => {
+    const own: string[] = [];
+    const darker: string[] = [];
+    for (const { id, dark, t } of APPROVED_COLOURS_30) {
+      const vars = approvedConsoleVars30(t);
+      const [edge = '', side = '', chosen = ''] = [
+        '--console-chosen-edge',
+        '--console-set-side',
+        '--console-selected',
+      ].map((name) => vars[name]);
+      if (dark) {
+        expect(edge, id).toBe('initial');
+        continue;
+      }
+      if (edge === 'initial') {
+        // The colour's own, as before: it reads there too.
+        own.push(id);
+        for (const ground of [t.bg, t.s1, chosen])
+          expect(contrastRatio(t.ac, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(3);
+        continue;
+      }
+      if (edge !== side) darker.push(id);
+      for (const ground of [t.bg, t.wbg, t.s1, t.w1, chosen])
+        expect(contrastRatio(edge, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(own).toEqual(['s75', 's18', 's02']);
+    // The silver ones, by as little as reads; and one gold, by a shade, where its dawn light is strongest.
+    expect(darker).toEqual(['s59', 's16', 's22', 's24', 's27']);
+    expect(approvedConsoleVars30()['--console-chosen-edge']).toBe('initial');
   });
   it('keeps every header ring at least 3:1 using only its own accent or words', () => {
     let fallbacks = 0;

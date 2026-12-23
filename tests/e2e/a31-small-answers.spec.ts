@@ -2,14 +2,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  chooseMenuItem,
-  closeLibrary,
-  importAndGetIds,
-  openLibrary,
-  openSection,
-  type PageGlobals,
-} from './helpers';
+import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
 import { makeTestVideo } from './test-media';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -469,7 +462,7 @@ const contrastOn = (words: Locator, box: string) =>
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const ground = light(getComputedStyle(node.closest(box) ?? node).backgroundColor);
-    return [node.firstElementChild, node.querySelector('[data-work-light31] > i')].map((part) => {
+    return [node.firstElementChild, node.querySelector('[data-work-light31] > [data-words]')].map((part) => {
       const [hi = 0, lo = 0] = [light(getComputedStyle(part ?? node).color), ground].sort((a, b) => b - a);
       return (hi + 0.05) / (lo + 0.05);
     });
@@ -555,7 +548,9 @@ test('the light over “Loading the messages…” never makes the narrowest too
     await expect
       .poll(async () => splitter.getAttribute('aria-valuenow'))
       .toBe(await splitter.getAttribute('aria-valuemin'));
-    await openSection(win, 'messages');
+    // By its own button: the helper that opens a tool waits until the messages have come.
+    await win.getByTestId('tool-rail-messages').click();
+    await expect(win.getByTestId('tool-slot-messages')).toBeVisible();
     const words = win.getByTestId('tool-drawer-scroll').locator('[data-working31]');
     await expect(words).toHaveText('Loading the messages…');
     await expect(words).toBeVisible();

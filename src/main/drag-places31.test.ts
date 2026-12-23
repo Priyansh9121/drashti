@@ -2,18 +2,51 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
-/* Why both words: playlists/drag.ts, dragsOver. */
-it('every place a playlist or its rows are dropped on hears a drag come to anything inside it, too', () => {
-  const lists = join(__dirname, '../renderer/src/playlists');
-  const files = [
-    ...readdirSync(lists)
+/* Why both words: ui/drags-over.ts. */
+const src = join(__dirname, '../renderer/src');
+/** Those that hear the drag as it comes with a handler of their own. */
+const OWN = ['operator/LibrarySheet.tsx', 'sabha-flow/SabhaFlowPanel.tsx'];
+
+it('every place that takes a drag hears it come to anything inside it, too', () => {
+  const files = ['playlists', 'operator', 'music', 'wallpapers', 'editor', 'sabha-flow'].flatMap((folder) =>
+    readdirSync(join(src, folder))
       .filter((name) => name.endsWith('.tsx') && !name.includes('.test.'))
-      .map((name) => join(lists, name)),
-    join(__dirname, '../renderer/src/operator/Middle.tsx'),
-  ];
-  const places = files.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
-  expect(places.filter(({ text }) => /\bonDragOver(?:=\{|: )/u.test(text)).map(({ file }) => file)).toEqual(
-    [],
+      .map((name) => `${folder}/${name}`),
   );
-  expect(places.filter(({ text }) => text.includes('...dragsOver(')).length).toBeGreaterThanOrEqual(4);
+  const places = files.map((file) => ({ file, text: readFileSync(join(src, file), 'utf8') }));
+  const bare = places.filter(({ text }) => /\bonDragOver(?:=\{|: )/u.test(text));
+  expect(bare.map(({ file }) => file).sort()).toEqual(OWN);
+  for (const { file, text } of bare)
+    expect(text.match(/\bonDragEnter=\{/gu)?.length, file).toBe(text.match(/\bonDragOver=\{/gu)?.length);
+  expect(places.filter(({ text }) => text.includes('...dragsOver(')).map(({ file }) => file)).toEqual(
+    expect.arrayContaining([
+      'playlists/OpenPlaylist.tsx',
+      'playlists/PlaylistPanel.tsx',
+      'playlists/PlaylistQueue.tsx',
+      'operator/Middle.tsx',
+      'music/MusicPanel.tsx',
+      'wallpapers/WallpapersPanel.tsx',
+      'wallpapers/ArrangementWallpapers.tsx',
+      'editor/Canvas.tsx',
+      'editor/SlideEditor.tsx',
+      'editor/MakeSlideDialog.tsx',
+    ]),
+  );
+});
+
+it('the windows themselves hear files come as they hear them over, with one and the same function, and let go of both', () => {
+  for (const [file, places] of [
+    ['operator/App.tsx', 2],
+    ['simple/SimpleApp.tsx', 1],
+  ] as const) {
+    const text = readFileSync(join(src, file), 'utf8');
+    for (const does of ['add', 'remove']) {
+      const heard = (what: string) =>
+        [...text.matchAll(new RegExp(`window\\.${does}EventListener\\('${what}', (\\w+)\\)`, 'gu'))].map(
+          ([, name]) => name,
+        );
+      expect(heard('dragover'), `${file}, ${does}`).toHaveLength(places);
+      expect(heard('dragenter'), `${file}, ${does}`).toEqual(heard('dragover'));
+    }
+  }
 });

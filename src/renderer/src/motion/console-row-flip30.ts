@@ -1,6 +1,7 @@
 import { CONSOLE_MOTION30 } from './console-motion30';
 import { consolePointerEnabled30, consolePointerStarts30 } from './console-pointer-bindings30';
 import { flipOffset30 } from './console-pointer-drag30';
+import { slideFrames31, slides31 } from './slide-beside31';
 const moves = new WeakMap<HTMLElement, Animation>();
 const currentY = (row: HTMLElement): number => {
   if (!moves.has(row)) return 0;
@@ -27,17 +28,19 @@ export function consoleFlipRows30(
   if (!consolePointerStarts30(list.ownerDocument)) return false;
   const win = list.ownerDocument.defaultView;
   if (!win) return false;
-  for (const row of list.querySelectorAll<HTMLElement>(`[${attribute}]`)) {
+  const known = [...list.querySelectorAll<HTMLElement>(`[${attribute}]`)].flatMap((row) => {
     const previous = before.get(row.getAttribute(attribute) ?? '');
-    if (previous === undefined || row.hasAttribute('data-console-native-drag30')) continue;
+    if (previous === undefined || row.hasAttribute('data-console-native-drag30')) return [];
     const current = currentY(row),
       box = row.getBoundingClientRect();
-    const final = box.top - current + list.scrollTop;
-    const by = flipOffset30(previous, final, current);
+    const top = box.top - current + list.scrollTop;
+    return [{ row, box, top, start: top + flipOffset30(previous, top, current), height: box.height }];
+  });
+  for (const { row, box, by, foot } of slides31(known)) {
     if (Math.abs(by) < 1 || box.bottom < 0 || box.top > win.innerHeight) continue;
     const original = row.style.translate;
     moves.get(row)?.cancel();
-    const a = row.animate([{ translate: `0px ${by}px` }, { translate: original || 'none' }], {
+    const a = row.animate(slideFrames31(by, foot, original || 'none'), {
       duration: CONSOLE_MOTION30.move,
       easing: win.getComputedStyle(list.ownerDocument.documentElement).getPropertyValue('--a30-glide').trim(),
     });

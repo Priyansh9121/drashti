@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { musicLeftMs } from '../../../shared/playlist-playback';
 import { useNow } from '../render/useNow';
 import { PlaylistFind, useRowFind } from '../playlists/PlaylistFind';
+import { dragsOver } from '../playlists/drag';
 import { exportPlaylistFile, importPlaylistFile } from '../playlists/m3u-actions';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -387,13 +388,13 @@ function AudioDrop({
         over && 'bg-(--d-hover) shadow-[inset_0_0_0_2px_var(--color-field)] forced-colors:outline-2',
         className,
       )}
-      onDragOver={(e) => {
+      {...dragsOver((e) => {
         if (!takesSounds(e)) return;
         e.preventDefault();
         e.stopPropagation();
         e.dataTransfer.dropEffect = 'copy';
         setOver(true);
-      }}
+      })}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
       }}

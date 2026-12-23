@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isBigMoment30 } from '../../src/shared/big-moments30';
-import { type LightGrid, ninths, swings } from '../../src/shared/flash';
+import { type LightGrid, ninths, redWatch, swings } from '../../src/shared/flash';
 import { TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
 import { chosen } from './flash-29';
 import {
@@ -28,7 +28,7 @@ import { engineState, goLive, holdClock, makeSlides, setTransition } from './pla
  *
  *   - The frame and each quarter: at most 3 swings of light in any second, as flash-pixels.spec.ts has it.
  *   - Any ninth: at most 3 flashes in any second, WCAG's own limit. A flash is there and back: two swings.
- *   - Saturated red (red to red shows it most): the same.
+ *   - Saturated red (red to black shows it most): the same, by the design lab's rule or W3C's own, whichever counts more.
  *
  * The suite runs Whirlwind, the boldest, on the pairs and lengths that failed, and Through a letter, whose black letters
  * go past as tall as the hall (3.5 flashes a second on a portrait screen). UI29_FLASH_IDS=<kinds> (as
@@ -58,6 +58,8 @@ const PAIRS = [
   { name: 'white to a photo', from: 0, to: 3 },
   { name: 'photo to photo', from: 3, to: 4 },
   { name: 'red to red', from: 5, to: 6 },
+  { name: 'red to black', from: 5, to: 2 },
+  { name: 'white to red', from: 0, to: 6 },
 ] as const;
 /** Each length, and how many frames of it a second: a slow change moves less from frame to frame. */
 const LENGTHS = [
@@ -71,7 +73,8 @@ const inSuite = (kind: TransitionKind, shape: string, pair: string, ms: number):
   kind === 'letter-portal'
     ? ms === 600 && (pair === 'white to white' || (pair === 'black to white' && shape === 'portrait'))
     : (pair === 'white to white' && (ms === 1200 || (shape === '16:9' && ms === 2000))) ||
-      (shape === '16:9' && ms === 1200 && (pair === 'photo to photo' || pair === 'red to red'));
+      (shape === '16:9' && ms === 1200 && (pair === 'photo to photo' || pair === 'red to red')) ||
+      (shape !== '4:3' && ms === 1200 && pair === 'red to black');
 
 /** A picture with a photo's lights and darks: a pale sky, dark hills, a bed of small bright flowers. Drawn here. */
 async function drawPlace(page: Page, file: string, evening: boolean): Promise<string> {
@@ -185,10 +188,11 @@ async function framesOf(
   await ready();
   const clip = (await hall.getByTestId('scene').first().boundingBox()) ?? undefined;
   const frames: LightGrid[] = [];
+  const watch = redWatch();
   const count = Math.round((ms * fps) / 1000);
   for (let i = -2; i <= count + 4; i++) {
     await at(Math.round((i * 1000) / fps));
-    frames.push(await gridOf(hall, clip));
+    frames.push(await gridOf(hall, clip, watch));
   }
   if (pictures) {
     await holdClock(app, null);

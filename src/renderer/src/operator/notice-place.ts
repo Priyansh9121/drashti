@@ -91,13 +91,19 @@ export function inTool31({ slot, under, front, count, cards }: InTool31): {
 /** The messages that have stood in front in the tool slot, each brought into sight as it came there. */
 const fronted = new WeakSet<Element>();
 
+/**
+ * As tall as it is, up to the next whole pixel. offsetHeight rounds: a card between two lines of 1 px is a third of a
+ * pixel taller at 150 %, and a place that much short of its cards has a scroll bar (Windows') for a pixel.
+ */
+const tall = (card: Element): number => Math.ceil(Number.parseFloat(getComputedStyle(card).height) || 0);
+
 /** Gives Pro Mode's place its height and order by what stands in it now. Returns whether the messages may lie folded. */
 export function fitInTool31(place: HTMLElement): boolean {
   const area = place.firstElementChild;
   if (!area || !place.parentElement) return true;
   const style = getComputedStyle(area);
   const cards = [...place.querySelectorAll<HTMLElement>('[data-testid="status-cards"] [data-notice-card]')]
-    .map((card) => card.offsetHeight)
+    .map(tall)
     .filter((height) => height > 0)
     .reverse();
   const front = place.querySelector<HTMLElement>("[data-stand31='front']");
@@ -105,7 +111,7 @@ export function fitInTool31(place: HTMLElement): boolean {
   const { height, frontFirst, folds } = inTool31({
     slot: place.parentElement.clientHeight,
     under,
-    front: front?.offsetHeight ?? 0,
+    front: front ? tall(front) : 0,
     count: area.hasAttribute('data-stack31') ? Number.parseFloat(style.getPropertyValue('--over31')) : 0,
     cards,
   });

@@ -36,7 +36,7 @@
 /* Words drawn from an attribute: nothing reads them, finds them or copies them. */
 [data-answer-old31]::before,
 [data-answer-layer31='words'] i::before,
-[data-work-light31] > i::before {
+[data-work-light31] > [data-words]::before {
   content: attr(data-words) / '';
 }
 [data-answer-old31] {
@@ -85,7 +85,7 @@ body.operator [data-motion='notice'][data-pill31] > svg {
  * foot, so the line is no taller.
  */
 .truncate > [data-words31]:only-child,
-.truncate > [data-words31]:only-child > [data-work-light31] > i::before {
+.truncate > [data-words31]:only-child > [data-work-light31] > [data-words]::before {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -112,18 +112,18 @@ body.operator [data-motion='notice'][data-pill31] > svg {
   overflow: hidden;
   pointer-events: none;
 }
-[data-work-light31] > i,
-[data-work-light31] > i::before {
+[data-work-light31] > [data-words],
+[data-work-light31] > [data-words]::before {
   position: absolute;
   inset: 0;
 }
-[data-work-light31] > i {
+[data-work-light31] > [data-words] {
   color: var(--work-band31, inherit);
   font-style: inherit;
   mask-image: linear-gradient(100deg, transparent 28%, #000 46% 54%, transparent 72%);
   animation: work-light31 var(--a30-sheen) linear 3 both;
 }
-[data-work-light31] > i::before {
+[data-work-light31] > [data-words]::before {
   animation: work-words31 var(--a30-sheen) linear 3 both;
 }
 @keyframes work-light31 {
@@ -146,8 +146,8 @@ html:not([data-console-motion30='on']) [data-work-light31] {
   display: none;
 }
 /* Nothing moves for a press made on the keyboard. Its length alone goes, as in transient-motion.css. */
-body[data-by-key] [data-work-light31] > i,
-body[data-by-key] [data-work-light31] > i::before {
+body[data-by-key] [data-work-light31] > [data-words],
+body[data-by-key] [data-work-light31] > [data-words]::before {
   animation-duration: 0s;
 }
 /* A button that turns itself off for its work says so in words: as clear as any, not faded with what cannot be pressed. */

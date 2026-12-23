@@ -409,8 +409,9 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     const notice = win.getByTestId('operator-notice');
     await expect(notice).toContainText(text);
     expect(await animationOf('[data-testid="operator-notice"]'), said('the notice')).toBe('none 0s');
+    // alpha.31: where it opens from its pill its words come with that alone, no longer rising as well (ui/answers31.css).
     expect(await animationOf('[data-testid="operator-notice"] > p'), said('its words')).toBe(
-      mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
+      mode.console || mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
     );
     await letTimePass(win, 400, 'long enough for an arrival to have started');
     // alpha.31: where Console's motion plays a notice opens from its pill (motion/notice31.ts), and the layer passes it
