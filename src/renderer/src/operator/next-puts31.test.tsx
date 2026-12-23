@@ -11,7 +11,9 @@ import type * as Actions from './actions';
 import type * as ModeStore from './mode-store';
 import { useMode } from './mode-store';
 import { goLive, runAction, runSimpleAction, useGoing31 } from './actions';
+import { fromNextKey, isNextRow } from '../playlists/next-row';
 import { NEXT_STARTS, NextBack } from './NextBack';
+import { useNextRowKey31 } from './next-puts31';
 
 /*
  * Up next under LIVE is a promise: what it shows is what Next puts up. Until alpha.31 it always showed what follows
@@ -258,6 +260,57 @@ it('with nothing up and nothing next, its words are as they were; and what it sh
   });
   expect(drawn[0]?.every(Boolean)).toBe(true);
   expect(drawn[1]).toEqual(drawn[0]);
+});
+
+it('the row marked NEXT in the middle is the one Up next shows: never the live one’s next while Next starts another', () => {
+  let key: string | null = null;
+  const Reads = () => {
+    key = useNextRowKey31();
+    return null;
+  };
+  /** The rows marked, of the live row's (r1, presentation A), the opened row's (r2, B) and B's own in the library. */
+  const marked = () => {
+    renderToStaticMarkup(createElement(Reads));
+    const at = fromNextKey(key);
+    return (
+      [
+        ['r1', 'a'],
+        ['r2', 'b'],
+        [null, 'b'],
+      ] as const
+    ).flatMap(([itemId, presentationId]) =>
+      ['verse', 'verse-2', 'chorus'].flatMap((slide, position) =>
+        isNextRow(at, {
+          presentationId,
+          itemId,
+          arrangementId: null,
+          position,
+          slideId: `${presentationId}-${slide}`,
+        })
+          ? [`${String(itemId)} ${String(position + 1)}`]
+          : [],
+      ),
+    );
+  };
+  const row = {
+    id: 'r2',
+    kind: 'presentation',
+    presentationId: 'b',
+    presentationName: 'Placeholder B',
+    order: { mode: 'all' },
+  };
+  liveA('r1');
+  open('a', { ...row, id: 'r1', presentationId: 'a' });
+  expect(marked(), 'the live row open').toEqual(['r1 2']);
+  open('b', row);
+  expect(marked(), 'another row open').toEqual(['r2 1']);
+  open('b');
+  expect(marked(), 'another presentation open').toEqual(['null 1']);
+  open('b', { id: 'r3', kind: 'media', mediaId: 'm', media: 'image' });
+  expect(marked(), 'a picture’s row open').toEqual([]);
+  useMode.setState({ mode: 'simple' });
+  open('b', row);
+  expect(marked(), 'Simple Mode').toEqual(['r1 2']);
 });
 
 it('a click on another row’s slide opens that row before it is up: Up next holds, never flashing its first slide', async () => {

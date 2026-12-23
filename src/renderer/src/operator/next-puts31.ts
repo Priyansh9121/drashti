@@ -5,6 +5,7 @@ import { itemPlayOrder, playOrder } from '../../../shared/order';
 import { playbackTranslationSlide } from '../../../shared/prepared-translation-view';
 import { useEngine } from '../engine/engine-store';
 import { useLibrary } from '../library/library-store';
+import { nextAt, nextKey } from '../playlists/next-row';
 import { usePractice } from '../practice/practice-store';
 import { isUp31, nextOpens, useGoing31 } from './actions';
 import { useMode } from './mode-store';
@@ -98,4 +99,36 @@ export function useNextPuts31(state: EngineState | null): { next: UpNext | null;
     [opens, doc, item, background, audio],
   );
   return { next: opens ? opened : (state?.next ?? null), opens };
+}
+
+/** The row of the opened one's first slide, as nextKey's string (playlists/next-row.ts); null where it has no slides. */
+function openedRowKey({ doc, item }: Opened): string | null {
+  if (item && item.kind !== 'presentation') return null;
+  const presentationId = item?.presentationId ?? doc?.id;
+  if (presentationId === undefined) return null;
+  // From its item, or, with none, in the order the presentation's own rows are drawn in.
+  const order = doc && !item ? playOrder(doc, doc.selectedArrangementId) : null;
+  return nextKey({
+    presentationId,
+    slideId: order?.slides[0]?.slide.id ?? '',
+    itemId: item?.id ?? null,
+    slideIndex: 0,
+    live: { presentationId, itemId: null, arrangementId: order?.arrangementId ?? null },
+  });
+}
+
+/**
+ * The slide's row to mark NEXT in the middle, as nextKey's string: the one Up next shows (useNextPuts31), so with
+ * something open that Next starts, its first slide's, never the live one's next.
+ */
+export function useNextRowKey31(): string | null {
+  const simple = useMode((s) => s.mode === 'simple');
+  const practising = usePractice((s) => s.on);
+  const { selectedId, doc, item } = useOpen31();
+  const opened = useMemo(() => openedRowKey({ doc, item }), [doc, item]);
+  return useEngine((s) =>
+    !simple && !practising && startsOpen(s.state, { selectedId, doc, item })
+      ? opened
+      : nextKey(nextAt(s.state?.next, s.state?.live)),
+  );
 }
