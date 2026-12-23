@@ -70,7 +70,8 @@ import { testFfmpeg } from './stream-helpers';
  *   A31_WIN_OUT=/file.jsonl             a line for each opening
  *   A31_WIN_SHOTS=/dir                  a picture of each when it is whole
  *   A31_WIN_TRACE=/dir                  Chromium's own trace of each opening, and a CPU profile (slower)
- *   A31_WIN_MINUTES=8                   no window is begun later than that
+ *   A31_WIN_MINUTES=2                   no window is begun later than that after a build's own start
+ *   A31_WIN_TURN=9                      the whole turn's minutes: no build is started, no window begun, past its end
  *   A31_PC=cdp4,nochip,auto             on an old computer (old-computer.ts), slowed once the opening is over
  */
 
@@ -1263,10 +1264,16 @@ async function measure(
 
 test('every window, cold and warm', async () => {
   test.setTimeout(3_600_000);
+  const turnEnds = Date.now() + Number(process.env['A31_WIN_TURN'] ?? '9') * 60_000;
   mkdirSync(dirname(out), { recursive: true });
   await prepare();
   for (let round = 1; round <= rounds; round++)
     for (const { name, dir } of round % 2 === 1 ? builds : [...builds].reverse()) {
+      // A start takes half a minute before the first window can be opened.
+      if (Date.now() > turnEnds - 60_000) {
+        console.log(`round ${String(round)}, ${name}: NOT MEASURED, the turn is over`);
+        continue;
+      }
       process.env['DRASHTI_E2E_APP_DIR'] = dir;
       const userData = mkdtempSync(join(tmpdir(), 'drashti-a31-winrun-'));
       copyLibrary(join(kept, 'library'), userData);
@@ -1315,8 +1322,13 @@ test('every window, cold and warm', async () => {
         await letTimePass(win, 9000, 'the start’s own warming is over');
         console.log(`asks counted: ${String(await countAsks(app))}`);
         await pc.slow(app);
-        const stopAt = Date.now() + Number(process.env['A31_WIN_MINUTES'] ?? '600') * 60_000;
-        for (const place of places) {
+        const stopAt = Math.min(
+          turnEnds - 10_000,
+          Date.now() + Number(process.env['A31_WIN_MINUTES'] ?? '600') * 60_000,
+        );
+        // Each round begins further on, so that what a short turn leaves out is not the same every time.
+        const from = Math.floor(((round - 1) * places.length) / rounds);
+        for (const place of [...places.slice(from), ...places.slice(0, from)]) {
           if (Date.now() > stopAt) {
             console.log(`${name} ${place.name}: NOT MEASURED, the turn is over`);
             continue;
