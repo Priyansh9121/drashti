@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { consoleFlipRows30 } from './console-row-flip30';
+import { inset31 } from './cut31';
 import { slideFrames31, slides31, type SlidingRow31 } from './slide-beside31';
 
 /*
@@ -15,6 +16,7 @@ vi.mock('./console-pointer-bindings30', () => ({
 
 const ROW = 48;
 const LINE = 36;
+const WIDE = 300;
 /** Where a row is drawn at `at` (0 to 1) of its slide: its head, and its foot as far as it is shown. */
 function drawn(row: SlidingRow31, frames: readonly Keyframe[], at: number) {
   const [from = 0, to = 0] = frames.map((f) =>
@@ -22,7 +24,7 @@ function drawn(row: SlidingRow31, frames: readonly Keyframe[], at: number) {
   );
   // As it is painted: a share of the row. In px it would be painted at half on a 2x screen, so no px is taken for it.
   const [cut = 0, end = 0] = frames.map(
-    (f) => (row.height * Number(/ ([\d.]+)%\)$/u.exec(String(f['clipPath'] ?? ''))?.[1] ?? 0)) / 100,
+    (f) => (row.height * Number(/ ([\d.]+)% \S+%\)$/u.exec(String(f['clipPath'] ?? ''))?.[1] ?? 0)) / 100,
   );
   const head = row.top + from + (to - from) * at;
   return { head, foot: head + row.height - (cut + (end - cut) * at) };
@@ -38,7 +40,10 @@ function covered(rows: readonly { row: SlidingRow31; frames: readonly Keyframe[]
   return most;
 }
 const slid = (rows: readonly SlidingRow31[]) =>
-  slides31(rows).map((row) => ({ row, frames: slideFrames31(row.by, row.foot, row.height) }));
+  slides31(rows).map((row) => ({
+    row,
+    frames: slideFrames31({ ...row, box: { width: WIDE, height: row.height } }),
+  }));
 
 /** The first of six went, chosen and so taller; the library chooses its new first. Their old places, and their new. */
 const closing: SlidingRow31[] = [
@@ -54,9 +59,10 @@ it('a row that has grown opens its new line as the row under it leaves it room: 
   expect(slides31(closing).map((row) => row.foot)).toEqual([LINE, 0, 0, 0, 0]);
   // All of them only slide up, and at the end nothing of the grown row is hidden.
   for (const { by } of slides31(closing)) expect(by).toBeGreaterThanOrEqual(0);
-  expect(slideFrames31(ROW + LINE, LINE, ROW + LINE)[1]).toEqual({
+  const box = { width: WIDE, height: ROW + LINE };
+  expect(slideFrames31({ by: ROW + LINE, foot: LINE, box })[1]).toEqual({
     translate: 'none',
-    clipPath: 'inset(-12px -12px 0%)',
+    clipPath: inset31(box, [-12, -12, 0, -12]),
   });
 });
 

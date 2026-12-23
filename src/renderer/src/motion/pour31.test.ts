@@ -31,7 +31,11 @@ const pixels = (words: unknown): number[] =>
 function seen(frame: Keyframe | undefined, to: Place): Place & { size: number } {
   const [x = 0, y = 0] = pixels(frame?.['transform']);
   const size = Number(/scale\(([\d.]+)\)/u.exec(String(frame?.['transform']))?.[1] ?? 1);
-  const [top = 0, side = 0] = pixels(frame?.['clipPath']);
+  // Its cut is in shares of the panel: in px it would be painted at half (motion/cut31.test.ts).
+  const [down = 0, across = 0] = [...String(frame?.['clipPath']).matchAll(/(-?[\d.]+)%/gu)].map(
+    ([, n]) => Number(n) / 100,
+  );
+  const [top, side] = [down * to.height, across * to.width];
   const width = (to.width - 2 * side) * size;
   const height = (to.height - 2 * top) * size;
   const middle = { x: to.left + to.width / 2 + x, y: to.top + to.height / 2 + y };

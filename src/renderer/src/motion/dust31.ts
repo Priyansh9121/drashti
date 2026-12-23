@@ -419,12 +419,13 @@ function goAsDust(ids: readonly string[]): void {
     const now = [...tops].flatMap(([id, start]) => {
       const el = document.querySelector(named(id));
       const box = el?.getBoundingClientRect();
-      return el && box ? [{ id, el, start, top: box.top, height: box.height }] : [];
+      return el && box ? [{ id, el, box, start, top: box.top, height: box.height }] : [];
     });
-    for (const { id, el, by, foot, height } of slides31(now)) {
-      if (Math.abs(by) < 1) continue;
+    for (const slide of slides31(now)) {
+      const { id, el } = slide;
+      if (Math.abs(slide.by) < 1) continue;
       const glide = trackConsoleAnimation30(
-        el.animate(slideFrames31(by, foot, height), {
+        el.animate(slideFrames31(slide), {
           duration: GLIDE_MS31,
           delay,
           easing: CONSOLE_GLIDE30,

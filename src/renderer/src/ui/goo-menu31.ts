@@ -1,5 +1,6 @@
 import { groundAside31 } from '../motion/console-choice-motion30';
 import { CONSOLE_LINEAR30, CONSOLE_OUT30 } from '../motion/console-motion30';
+import { inset31 } from '../motion/cut31';
 import './goo-menu31.css';
 
 /*
@@ -169,7 +170,8 @@ export function budMenu31(
   }
   menu.prepend(layer);
   // Its outline runs a little outside the menu: cut to the menu as that comes, so that no edge is ever drawn twice.
-  const cut = (out: number) => `inset(${String(edge)}px ${String(out)}px ${String(out)}px ${String(out)}px)`;
+  const inside = { width: menu.clientWidth, height: menu.clientHeight };
+  const cut = (out: number) => inset31(inside, [edge, out, out, out]);
   moves.push(
     layer.animate(
       [

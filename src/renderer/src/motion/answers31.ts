@@ -1,4 +1,5 @@
 import { CONSOLE_GLIDE30, CONSOLE_LINEAR30, CONSOLE_OUT30 } from './console-motion30';
+import { inset31 } from './cut31';
 
 /*
  * The small answers (alpha.31, the owner's twenty small movements): what changed says so where it changed. Words that
@@ -208,7 +209,8 @@ function faceFollows31(control: HTMLElement, by: number): (() => void) | null {
   });
   control.append(face);
   // A key stands on a side of its own under its box (styles/buttons31.css): the cut goes round that too.
-  const cut = (right: number) => `inset(-2px ${String(right)}px -6px -2px round ${seen.borderRadius})`;
+  const box = { width: control.offsetWidth + Math.max(0, -by), height: control.offsetHeight };
+  const cut = (right: number) => inset31(box, [-2, right, -6, -2], seen.borderRadius);
   const [from, to] = by > 0 ? [by, -2] : [-2, -by];
   const goes = play31(face, [{ clipPath: cut(from) }, { clipPath: cut(to) }], {
     ...WORDS31,
