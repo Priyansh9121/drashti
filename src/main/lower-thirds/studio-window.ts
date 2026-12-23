@@ -270,6 +270,8 @@ export class LowerThirdsStudio {
     const win = this.win;
     if (!win || win.isDestroyed()) return false;
     this.asked?.settle('none');
+    // Closed for something else: a quit that waited for its question does not go on by it.
+    this.quitQuestion.over();
     win.destroy();
     return true;
   }
