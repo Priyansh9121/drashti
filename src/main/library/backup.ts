@@ -20,7 +20,7 @@ import {
   writeFileSync,
   writeSync,
 } from 'node:fs';
-import { copyFile, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -30,6 +30,7 @@ import { indexesAnewAtStart } from '../db/background-rebuild';
 import type { Db } from '../db/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../import/media-store';
 import { TRIM_RECORDS_FILE } from '../convert/trim-records';
+import { throughLockLater } from '../state-file';
 import { SHARPENED_DIR } from '../media/sharpened';
 import { BLURRED_DIR } from '../media/blurred';
 import { DISPLAY_DIR } from '../media/display-copies';
@@ -324,7 +325,9 @@ export async function backupLibrary(
   into: string,
   options: BackupOptions,
 ): Promise<{ folder: string; mediaFiles: number; originalsLeftOut?: LeftOutOriginal[] }> {
-  const folder = freshFolder(into, `Drashti backup ${fileStamp(options.now)}`);
+  const name = `Drashti backup ${fileStamp(options.now)}`;
+  // Its name says so until it is whole (alpha.31): one a power cut stopped looked like any other on the stick.
+  const folder = freshFolder(into, `${name} (not finished)`);
   await mkdir(folder, { recursive: true });
   try {
     await db.backup(join(folder, LIBRARY_FILE));
@@ -366,7 +369,13 @@ export async function backupLibrary(
         ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
       }),
     );
-    return { folder, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}) };
+    const whole = freshFolder(into, name);
+    // Held for long (a virus scanner on Windows), it keeps the name it has: its note says that it is whole.
+    const done = await throughLockLater(() => rename(folder, whole)).then(
+      () => whole,
+      () => folder,
+    );
+    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}) };
   } catch (error) {
     // Nothing half-done is left behind to be taken for a backup later.
     await rm(folder, { recursive: true, force: true });

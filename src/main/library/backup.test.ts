@@ -102,7 +102,16 @@ describe('backing up the library', () => {
       media: true,
     });
 
-    const only = await backupLibrary(db, into, options(now, null));
+    let meanwhile: string[] = [];
+    const only = await backupLibrary(db, into, {
+      ...options(now, null),
+      check: () => Promise.resolve((meanwhile = readdirSync(into))),
+    });
+    // Stopped there by a power cut (alpha.31), it must not look like a backup.
+    expect(meanwhile.sort()).toEqual([
+      'Drashti backup 2026-09-29 18-30',
+      'Drashti backup 2026-09-29 18-30 (not finished)',
+    ]);
     expect(only).toEqual({ folder: join(into, 'Drashti backup 2026-09-29 18-30 (2)'), mediaFiles: 0 });
     expect(existsSync(join(only.folder, 'Media'))).toBe(false);
     expect(checkBackup(only.folder, LATEST_VERSION)).toMatchObject({
