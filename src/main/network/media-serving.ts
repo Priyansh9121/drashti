@@ -167,7 +167,7 @@ export class MediaServing {
 
   /** A media item's file and kind, asked of the main process at most every SOURCE_MS while it is fetched. */
   async source(mediaId: string): Promise<PreviewSource | null> {
-    const now = Date.now();
+    const now = steadyNow();
     const known = this.sources.get(mediaId);
     if (known && now - known.at < SOURCE_MS) return known.source;
     const source = await this.lookup(mediaId);
