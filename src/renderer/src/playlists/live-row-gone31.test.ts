@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { EngineCommand } from '../../../shared/engine/commands';
+import { initialEngineState, type PlaylistCursor } from '../../../shared/engine/state';
+import type { PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
+import { useEngine } from '../engine/engine-store';
+import { showItem, useLibrary } from '../library/library-store';
+import { runAction } from '../operator/actions';
+import { usePlaylists, watchPlaylists } from './playlist-store';
+
+/*
+ * One helper takes a row out of the playlist while another plays it (alpha.31, the crowd test). The middle let the row
+ * go, live as it was, and with it the show: the next press of Next went on to the row after it, and the one after that
+ * started the presentation last chosen from its first slide, in the hall. The middle keeps the row until the show moves
+ * on, and then follows it. The main process is stood in for by a fake. Placeholder names only.
+ */
+
+const node = {
+  id: 'P',
+  name: 'Placeholder Sunday',
+  isFolder: false,
+  kind: 'normal',
+} as unknown as PlaylistNode;
+const row = (id: string, media = false) =>
+  (media
+    ? { id, kind: 'media', label: `Placeholder ${id}`, mediaId: `m-${id}`, media: 'image' }
+    : {
+        id,
+        kind: 'presentation',
+        label: `Placeholder ${id}`,
+        presentationId: `p-${id}`,
+        presentationName: `Placeholder ${id}`,
+        order: { mode: 'all' },
+      }) as unknown as PlaylistItemInfo;
+
+let rows: PlaylistItemInfo[] = [];
+let sent: EngineCommand[] = [];
+let changed = (): void => undefined;
+
+const settled = async (): Promise<void> => {
+  for (let i = 0; i < 40; i++) await Promise.resolve();
+};
+const live = (playlist: PlaylistCursor | null, presentationId: string | null) => {
+  const state = initialEngineState();
+  useEngine.setState({
+    state: { ...state, live: { ...state.live, playlist, presentationId, slideIndex: 0 } },
+  });
+  return settled();
+};
+const at = (itemId: string): PlaylistCursor => ({ playlistId: 'P', itemId });
+const taken = (id: string) => {
+  rows = rows.filter((r) => r.id !== id);
+  changed();
+  return settled();
+};
+const next = async (): Promise<EngineCommand | undefined> => {
+  sent = [];
+  await runAction('next', { openScreens: () => undefined, showKeys: () => undefined });
+  return sent[0];
+};
+const shown = () => useLibrary.getState().item?.id ?? null;
+
+beforeEach(async () => {
+  rows = [row('a'), row('b', true), row('c'), row('d')];
+  (globalThis as { window?: unknown }).window = {
+    drashti: {
+      engine: {
+        dispatch: (command: EngineCommand) => {
+          sent.push(command);
+          return Promise.resolve({ ok: true, rev: 0 });
+        },
+      },
+      playlists: {
+        onChanged: (heard: () => void) => {
+          changed = heard;
+        },
+        items: () => Promise.resolve(rows),
+        tree: () => Promise.resolve([node]),
+        templates: () => Promise.resolve([]),
+        opened: () => Promise.resolve(null),
+      },
+      library: {
+        getPresentation: (id: string) =>
+          Promise.resolve({
+            id,
+            name: id,
+            groups: [
+              { id: 'g', name: 'Verse', color: null, slides: [{ id: `${id}-1`, slide: {}, cues: [] }] },
+            ],
+            arrangements: [],
+            selectedArrangementId: null,
+          }),
+      },
+    },
+  };
+  usePlaylists.setState({ openId: 'P', tree: [node], templates: [], items: rows, folder: '', marked: [] });
+  useLibrary.setState({ item: null, selectedId: null, doc: null });
+  watchPlaylists();
+  await live(at('a'), 'p-a');
+  await showItem({ ...row('a'), playlistId: 'P' });
+});
+
+describe('the live row taken out of the open playlist by another helper', () => {
+  it('Next goes on, and on again: the middle follows the show to the row after it', async () => {
+    await taken('a');
+    expect(await next(), 'the row taken out is still up').toEqual({ type: 'next' });
+    await live(at('c'), 'p-c');
+    expect(shown(), 'the middle followed').toBe('c');
+    expect(await next(), 'never the one taken out, from its first slide').toEqual({ type: 'next' });
+  });
+
+  it('a picture’s row: Next goes on, never to the presentation chosen before it', async () => {
+    await live(at('b'), null);
+    expect(shown()).toBe('b');
+    await taken('b');
+    expect(await next()).toEqual({ type: 'next' });
+  });
+
+  it('let go once nothing of the playlist is live; and one that is not live is let go at once', async () => {
+    await taken('a');
+    await live(null, null);
+    expect(shown()).toBeNull();
+    useLibrary.setState({ item: { ...row('d'), playlistId: 'P' }, selectedId: 'p-d' });
+    await taken('d');
+    expect(shown()).toBeNull();
+  });
+});
+
+it('a row put in and played by a phone before the list is read again: the middle follows it', async () => {
+  rows = [...rows, row('new')];
+  await live(at('new'), 'p-new');
+  expect(shown()).toBe('new');
+  expect(await next()).toEqual({ type: 'next' });
+});
