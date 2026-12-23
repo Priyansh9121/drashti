@@ -128,6 +128,7 @@ function backupUi(w: World, notices: string[], free?: number): BackupUi {
     notice: (text) => notices.push(text),
     progress: () => undefined,
     read: (file, readonly) => Promise.resolve(readPages(file, { readonly })),
+    showing: () => false,
     restart: () => undefined,
     log: { info: () => undefined, warn: () => undefined },
     ...(free === undefined ? {} : { freeBytes: () => free }),
@@ -642,6 +643,38 @@ describe('a missing or damaged original never stops a backup or a restore', () =
       expect(notices[0]).toMatch(/^Library backed up to /u);
     } finally {
       dialogs.media = false;
+      w.clean();
+    }
+  });
+});
+
+describe('a backup chosen to be restored is read as the show goes on (alpha.31)', () => {
+  it.each([
+    ['a quick reading asks nothing more', 1000, true, 1, true],
+    ['a long one, and nothing on the screens: nothing more', 30_000, false, 1, true],
+    ['a long one, and something is on them now: asked again before they go black', 30_000, true, 2, false],
+  ])('%s', async (_, ms, showing, boxes, restarted) => {
+    const w = originalWorld();
+    const now = vi.spyOn(Date, 'now');
+    try {
+      const notices: string[] = [];
+      await backUp(backupUi(w, notices));
+      const [folder = ''] = readdirSync(w.drive);
+      const ui = backupUi(w, notices);
+      dialogs.folder = join(w.drive, folder);
+      dialogs.boxes = [];
+      dialogs.next = [0, 1];
+      const restart = vi.fn();
+      const read = (file: string, readonly: boolean) => {
+        now.mockReturnValue(Date.now() + ms);
+        return Promise.resolve(readPages(file, { readonly }));
+      };
+      await restore({ ...ui, read, restart, showing: () => showing });
+      expect(dialogs.boxes).toHaveLength(boxes);
+      expect(restart).toHaveBeenCalledTimes(restarted ? 1 : 0);
+      expect(existsSync(join(w.userData, 'restore-request.json')), 'asked of the next start').toBe(restarted);
+    } finally {
+      now.mockRestore();
       w.clean();
     }
   });

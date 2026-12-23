@@ -246,7 +246,7 @@ A click on a column's heading sorts by it, a second the other way (it opens with
 2. Open Drashti's data folder (section 3 says where: on a Mac `~/Library/Application Support/Drashti`, on Windows `%APPDATA%\Drashti`).
 3. Make a folder there named `Damaged library`, and move into it `drashti.sqlite` and every file whose name starts with `drashti.sqlite-`. Keep them: whoever looks after Drashti may want them.
 4. Start Drashti: it opens with an empty library.
-5. **File**, then **Restore Library…**, and choose the last backup.
+5. **File**, then **Restore Library…**, and choose the last backup. If the library was damaged after a restore, choose the one from before it instead: the newest `Before restore …` folder in `Backups`, in Drashti's data folder.
 6. Pair the phones and tablets and the node again: a restore keeps who was paired in the library it replaces, and the empty one knew nobody.
 
 **If the drive fills during a words save.** Leave the editor open while freeing space on the computer’s drive, then save again. A failed new presentation is not kept half made. This differs from a library that cannot be opened at start (above): these steps are not for it.

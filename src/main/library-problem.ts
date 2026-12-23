@@ -39,7 +39,7 @@ export function journalsWritable(file: string): void {
       return false;
     }
   };
-  for (const journal of [`${file}-wal`, `${file}-shm`]) {
+  for (const journal of [`${file}-wal`, `${file}-shm`, `${file}-journal`]) {
     const found = statSync(journal, { throwIfNoEntry: false });
     if (!found || may(journal) || !may(file)) continue;
     try {
