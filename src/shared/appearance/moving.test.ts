@@ -18,7 +18,7 @@ import { measureMoving } from './rules';
 
 /*
  * Live appearances (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45): a live look's
- * touch moves only in the header and the band, and only when nothing holds it: it is off without a graphics chip,
+ * touch moves only in the header, and only when nothing holds it: it is off without a graphics chip,
  * paused while streaming or recording on a slow computer (four logical cores or fewer), off with the computer's
  * Reduce motion or interface motion Off, off with Moving: Off, still while the window is opening and while it is
  * hidden. The 28 marked live on the sheet move; every header touch keeps the header's words and controls at their
@@ -121,7 +121,7 @@ describe('the live appearances (Q60-45: the 28 marked live move)', () => {
       expect(a.moving?.words.length, a.name).toBeGreaterThan(10);
       expect(a.moving?.kinds.length, a.name).toBeGreaterThan(0);
       for (const k of a.moving?.kinds ?? []) expect(MOTION_KINDS, `${a.name} ${k}`).toContain(k);
-      // A touch over the header has a colour to be measured in; one only over the band needs none.
+      // A touch over the header has a colour to be measured in; the band's old kinds need none.
       const overHeader = (a.moving?.kinds ?? []).some((k) => HEADER_MOTIONS.includes(k));
       expect(a.moving?.touch !== undefined, a.name).toBe(overHeader);
     }

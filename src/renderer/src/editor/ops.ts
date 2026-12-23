@@ -377,6 +377,12 @@ const WORD_ONLY = [
 const wordOnly = (k: keyof TextPatch): k is (typeof WORD_ONLY)[number] =>
   (WORD_ONLY as readonly string[]).includes(k);
 
+/** A colour that may see through (#rrggbbaa): the picker changes the colour, and keeps how much it sees through. */
+export function withSameAlpha(next: string, was: string | null | undefined): string {
+  const alpha = was?.length === 9 ? was.slice(7) : '';
+  return `${next}${alpha}`;
+}
+
 /** A run look with a change: set keys, and drop the ones changed to undefined (so they follow the box). */
 export function patchRun(run: TextRun, patch: TextPatch): TextRun {
   const changes = (Object.entries(patch) as [keyof TextPatch, unknown][]).map(

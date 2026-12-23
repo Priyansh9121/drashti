@@ -77,7 +77,7 @@ export async function trimEdges(mediaId: string, name: string): Promise<void> {
     text: `Trimmed “${name}” past its black and silence`,
     restore: async () => {
       const markers = await window.drashti.media.markers(mediaId);
-      await window.drashti.media.setMarkers(mediaId, {
+      return window.drashti.media.setMarkers(mediaId, {
         ...markers,
         startMs: before.startMs,
         endMs: before.endMs,

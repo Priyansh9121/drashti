@@ -22,7 +22,7 @@ import {
   showItem,
   useLibrary,
 } from './library-store';
-import { describeSome, pushRemoval } from './undo';
+import { describeSome, pushRemoval, type UndoAnswer } from './undo';
 import { dustAway31, gatherBack31 } from '../motion/dust31';
 import { burst31 } from '../motion/burst31';
 import { flownSince31, takeOff31 } from '../motion/fly31';
@@ -357,17 +357,19 @@ function cardOpen(card: PresentationCard): boolean {
  * the middle shows that card again while its playlist is open with it, so a slide clicked there plays in the
  * playlist, as before; otherwise the presentation, as the library's trash leaves it.
  */
-async function restorePresentations(ids: string[], fromItem?: PresentationCard): Promise<void> {
+async function restorePresentations(ids: string[], fromItem?: PresentationCard): Promise<UndoAnswer> {
   gatherBack31(ids);
   const result = await window.drashti.library.restorePresentations(ids);
+  if (!result.ok) return result;
   await loadLibrary();
-  const first = result.ok ? result.ids[0] : undefined;
-  if (!first) return;
+  const [first] = result.ids;
+  if (first === undefined) return result;
   if (fromItem && cardOpen(fromItem)) {
     await showItem(fromItem);
-    return;
+    return result;
   }
   leaveItem();
-  useLibrary.setState({ marked: result.ok ? result.ids : [], anchorId: first });
+  useLibrary.setState({ marked: result.ids, anchorId: first });
   await selectPresentation(first);
+  return result;
 }
