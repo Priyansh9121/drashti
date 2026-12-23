@@ -146,6 +146,24 @@ describe('combinePlan: what is copied and what is made', () => {
     for (const change of cases) expect(other(change), JSON.stringify(change).slice(0, 200)).toBe('make');
   });
 
+  it('copies one phone’s videos, all held the same way, with the turn they say; turned otherwise, they are made upright', () => {
+    const held = (turn: number): CombineInput => ({
+      ...whole('/media/phone.mp4'),
+      words: words(
+        '320x180 [SAR 1:1 DAR 16:9]',
+        '25',
+        `      Display Matrix: rotation of ${String(turn)}.00 degrees`,
+      ),
+    });
+    const same = combinePlan([held(-90), held(-90)]);
+    expect(same).toMatchObject({ width: 320, height: 180, turn: 270 });
+    expect(made(same).map(([kind]) => kind)).toEqual(['copy', 'copy']);
+    const other = combinePlan([held(-90), held(90)]);
+    expect(other).toMatchObject({ width: 180, height: 320, turn: 0 });
+    expect(made(other).map(([kind]) => kind)).toEqual(['make', 'make']);
+    expect(argsOf(other).flat()).not.toContain('-noautorotate');
+  });
+
   it('shares what it makes out in pieces, never ending one inside a transition', () => {
     const long = (file: string) => input(file, { durationMs: 50_000, width: 640 }, words('640x180', '25'));
     const plan = combinePlan([input('/media/a.mp4', { durationMs: 20_500 }), long('/media/b.mp4')], dissolve);

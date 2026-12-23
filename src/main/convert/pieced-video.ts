@@ -61,9 +61,9 @@ export class PiecedVideo {
     this.pieces = pieces;
   };
   /** FFmpeg's arguments to join them; it lists what it writes (stdout). */
-  join(dest: string, tags?: Parameters<typeof combineJoin>[2]): string[] {
+  join(dest: string, more?: { of: string; tags: readonly string[] }): string[] {
     this.written = new Written();
-    return combineJoin(this.folder, dest, tags);
+    return combineJoin(this.folder, dest, { turn: this.plan?.turn, ...more });
   }
   readonly stdout = (chunk: Buffer): void => {
     this.written.push(chunk);
@@ -99,7 +99,7 @@ const steady = (packets: readonly Packet[], fps: number): boolean => {
 
 /**
  * One part or more of ONE video as a video of its own (Trim's cut, Export clip), when all of it is known to be good to
- * copy: a steady H.264 picture in an MP4, upright, with stereo sound and no chapters. Then only the moments from each
+ * copy: a steady H.264 picture in an MP4, with stereo sound and no chapters. Then only the moments from each
  * part's start to the next fresh start, and from the last one before its end, are encoded; the rest is copied, bit for
  * bit. Everything else, a short part, and whatever does not come out whole or does not pass its proof, is made whole
  * by `whole`, FFmpeg's one command for it, as before.

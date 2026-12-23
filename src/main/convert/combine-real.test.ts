@@ -15,6 +15,7 @@ import {
   type CombinePiece,
   combineReadArgs,
   combineProof,
+  frameFacts,
 } from './combine-plan';
 import { parseFfmpegInfo } from './plan';
 import { copyFf, copyFfmpeg } from './video-copy-fixtures';
@@ -107,7 +108,7 @@ async function combine(name: string, files: string[], choice: CombineChoice) {
   writeFileSync(join(folder, COMBINE_SOUND), Buffer.concat(sound));
   writeFileSync(join(folder, COMBINE_LIST), combineList(pieces));
   const file = join(dir, `${name}.mp4`);
-  const joined = run(combineJoin(folder, file));
+  const joined = run(combineJoin(folder, file, { turn: plan.turn }));
   const written = new Written();
   written.push(joined.out);
   expect(joined).toMatchObject({
@@ -225,6 +226,33 @@ describe('videos that fit together', () => {
     for (const [n, cb] of over.entries())
       if (n > 0) expect(cb).toBeGreaterThanOrEqual((over[n - 1] ?? 0) - 1);
     near(clicks(file), [0, 1, 2, 3, 4, 5, 6], 0.04);
+  });
+
+  it('of a phone held upright are copied too, and the new one is turned as they are', async () => {
+    for (const turn of [90, 180, 270]) {
+      const held = ['a', 'b'].map((name) => {
+        const file = join(dir, `${name}-${String(turn)}.mp4`);
+        const flat = video(`${name}-flat.mp4`, { cb: name === 'a' ? 90 : 150 });
+        copyFf(['-display_rotation', String(turn), '-i', flat, '-c', 'copy', file]);
+        return file;
+      });
+      const { pieces, file } = await combine(`held-${String(turn)}`, held, {
+        ...{ transition: 'dissolve', transitionMs: 1000 },
+      });
+      expect(kinds(pieces, 'copy')).toHaveLength(2);
+      expect(kinds(pieces, 'make')).toHaveLength(1);
+      expect(frameFacts(run(['-i', file]).said).turn).toBe(turn);
+      // Decoded as a player turns it, each picture is its own video's, turned the same.
+      const all = md5s(file);
+      expect(all).toHaveLength(175);
+      expect(all.slice(0, 75)).toEqual(md5s(held[0] ?? '').slice(0, 75));
+      expect(all.slice(100)).toEqual(md5s(held[1] ?? '').slice(25));
+      // The dissolve is not turned a second time: its middle is as large as the others, and neither black nor alone.
+      const size = turn === 180 ? '160x90' : '90x160';
+      const half = pictures(file, size)[87];
+      expect(half?.cb).toBeGreaterThan(105);
+      expect(half?.cb).toBeLessThan(135);
+    }
   });
 
   it('name each video’s own H.264 header in the file, which QuickTime needs and a plain copy leaves out', async () => {

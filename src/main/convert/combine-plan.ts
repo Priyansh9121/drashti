@@ -56,6 +56,8 @@ export interface CombinePlan {
   /** The new video's picture: the first one's (upright, square pixels), no larger than Drashti draws everywhere. */
   width: number;
   height: number;
+  /** How far a player turns it (`keptTurn`): 0, or as each of a phone's videos already says. */
+  turn: number;
   /** Its frames per second where pictures are made, as FFmpeg's fps filter takes it ("25", "30000/1001"). */
   rate: string;
   /** How long the new video is: the lengths added up, less each transition's overlap, in whole frames. */
@@ -98,20 +100,40 @@ export function frameFacts(words: string): {
 
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
-/** The first one's picture, upright with square pixels, made no larger than the H.264 Drashti draws everywhere. */
-function pictureOf(input: CombineInput): { width: number; height: number; rate: string } {
+/** The first one's picture, upright (or `turn`ed as it is) with square pixels, made no larger than the H.264 Drashti draws everywhere. */
+function pictureOf(input: CombineInput, turn: number): { width: number; height: number; rate: string } {
   const video = input.info.video;
   if (!video) throw new Error('The first video has no picture.');
   const facts = frameFacts(input.words);
   let width = video.width * facts.sar;
   let height = video.height;
-  if (facts.turned) [width, height] = [height, width];
+  if (facts.turned && turn === 0) [width, height] = [height, width];
   const { pixels, side } = PLAYER.h264Largest;
   const shrink = Math.min(1, side / width, side / height, Math.sqrt(pixels / (width * height)));
   let rate = facts.rate ?? '30';
   const [top = 0, bottom = 1] = rate.split('/').map(Number);
   if (top / bottom > RATE_MOST) rate = String(RATE_MOST);
   return { width: even(width * shrink), height: even(height * shrink), rate };
+}
+
+/**
+ * How far a player turns the new video: 0 (its pictures are upright), unless every video is one phone's H.264, held the
+ * same way and as large. Then the new one says the same turn as they do, and they can be copied as they are.
+ */
+function keptTurn(inputs: readonly CombineInput[]): number {
+  const [first] = inputs;
+  const { turn } = frameFacts(first?.words ?? '');
+  const same = ({ info: { video }, words }: CombineInput) => {
+    const facts = frameFacts(words);
+    return (
+      video?.codec === 'h264' &&
+      video.width === first?.info.video?.width &&
+      video.height === first.info.video.height &&
+      facts.sar === 1 &&
+      facts.turn === turn
+    );
+  };
+  return [90, 180, 270].includes(turn) && inputs.every(same) ? turn : 0;
 }
 
 /** What goes between them, and for how long. */
@@ -285,6 +307,7 @@ interface Frame {
   inputs: readonly CombineInput[];
   width: number;
   height: number;
+  turn: number;
   rate: string;
   fps: number;
   colours: Colours;
@@ -301,7 +324,10 @@ interface Frame {
 /** How far two videos' frame rates may be apart and count as the same: a phone's 30 a second is 29.97 to 30.02. */
 const SAME_RATE = 0.02;
 /** Whether a video already is what the new one will be, in every fact FFmpeg gives of it: only then is it copied. */
-function fits(input: CombineInput, frame: Pick<Frame, 'width' | 'height' | 'fps' | 'colours'>): boolean {
+function fits(
+  input: CombineInput,
+  frame: Pick<Frame, 'width' | 'height' | 'turn' | 'fps' | 'colours'>,
+): boolean {
   const { info, words } = input;
   const video = info.video;
   const facts = frameFacts(words);
@@ -315,7 +341,7 @@ function fits(input: CombineInput, frame: Pick<Frame, 'width' | 'height' | 'fps'
     video.width === frame.width &&
     video.height === frame.height &&
     facts.sar === 1 &&
-    facts.turn === 0 &&
+    facts.turn === frame.turn &&
     Math.abs(rateNumber(facts.rate ?? '0') / frame.fps - 1) < SAME_RATE &&
     sameColours(coloursOf(words), frame.colours)
   );
@@ -406,7 +432,7 @@ const megapixels = (video: { width: number; height: number } | null | undefined)
 
 /** The pictures of frames [from, to) of the new video, made: one or more videos, crossing over at the transitions. */
 function made(frame: Frame, from: number, to: number, startS: number, endS: number): CombinePiece {
-  const { inputs, at, long, own, overlap, fps, look, width, height } = frame;
+  const { inputs, at, long, own, overlap, fps, look, width, height, turn } = frame;
   const parts = inputs.flatMap((input, n) => {
     const a = Math.max(0, from - (at[n] ?? 0));
     const b = Math.min(long[n] ?? 0, to - (at[n] ?? 0));
@@ -461,6 +487,7 @@ function made(frame: Frame, from: number, to: number, startS: number, endS: numb
         ...libraryInput('video'),
         // One graph from start to end, whatever changes in the video: set up anew, it would count its frames anew.
         ...['-reinit_filter', '0'],
+        ...(turn === 0 ? [] : ['-noautorotate']),
         ...openedAt((own[n] ?? 0) + a / fps, input.file),
       ]),
       '-filter_complex',
@@ -649,7 +676,8 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
   }
   const [first] = inputs;
   if (!first || (inputs.length < 2 && !first.part)) throw new Error('Choose two or more videos to combine.');
-  const { width, height, rate } = pictureOf(first);
+  const turn = keptTurn(inputs);
+  const { width, height, rate } = pictureOf(first, turn);
   const fps = rateNumber(rate);
   const lengths = inputs.map(({ info, part }) => (part ? part.endMs - part.startMs : (info.durationMs ?? 0)));
   const { joins, short } = combineJoins(lengths, choice);
@@ -664,7 +692,7 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
     total = (at[n] ?? 0) + frames;
   }
   const frame: Frame = {
-    ...{ inputs, width, height, rate, fps, at, long, into, overlap },
+    ...{ inputs, width, height, turn, rate, fps, at, long, into, overlap },
     own: inputs.map(({ part }) => (part?.startMs ?? 0) / 1000),
     colours: coloursOf(first.words),
     look: choice.transition === 'cut' ? null : LOOKS[choice.transition],
@@ -691,7 +719,7 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
   }
   if (doneFrame < total) pictures.push(...makeAll(frame, doneFrame, total, doneS, total / fps));
   return {
-    ...{ joins, short, width, height, rate },
+    ...{ joins, short, width, height, turn, rate },
     lengthMs: Math.round((total / fps) * 1000),
     pieces: [...sounds(frame, total), ...pictures],
   };
@@ -720,16 +748,17 @@ export function combineList(pieces: readonly CombinePiece[]): string {
  * different ones) each carry their own H.264 header: extract_extradata has the MP4 name each one, which QuickTime needs,
  * and each keyframe repeats its own, which Chromium's decoders read. The sound begins one AAC frame early, the frame an
  * encoder always puts first, so it is heard at its very moment. Parts of one video (`of`) keep what that file says of
- * itself (its title, its date), and are given `tags`.
+ * itself (its title, its date), and are given `tags`. It is `turn`ed as its pieces are (keptTurn).
  */
 export function combineJoin(
   folder: string,
   dest: string,
-  { of, tags = [] }: { of?: string; tags?: readonly string[] } = {},
+  { turn = 0, of, tags = [] }: { turn?: number; of?: string; tags?: readonly string[] } = {},
 ): string[] {
   const what = ['-map', '0:v:0', '-map', '1:a:0', '-c', 'copy'];
   return [
     ...quiet,
+    ...(turn === 0 ? [] : ['-display_rotation:v:0', String(turn)]),
     ...ownPieces(join(folder, COMBINE_LIST)),
     ...['-itsoffset', (-AAC / HZ).toFixed(6)],
     ...['-protocol_whitelist', 'file', '-format_whitelist', 'aac', '-i', join(folder, COMBINE_SOUND)],
