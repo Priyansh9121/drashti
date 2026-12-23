@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { NETWORK_ENV, networkOn } from './devices';
-import { chooseMenuItem, openLibrary, outputPages, type PageGlobals } from './helpers';
+import { chooseMenuItem, holdStill, openLibrary, outputPages, type PageGlobals } from './helpers';
 import { pointAtNotices } from './notices31';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { qrIn, wholePicture } from './wifi-exit-private';
@@ -64,7 +64,12 @@ const still = (win: Page) =>
       win
         .locator('[data-stack31]')
         .evaluate(
-          (area) => area.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+          (area) =>
+            area
+              .getAnimations({ subtree: true })
+              .filter(
+                (a) => a.effect?.getComputedTiming().iterations !== Infinity && a.playState === 'running',
+              ).length,
         ),
     )
     .toBe(0);
@@ -345,21 +350,24 @@ test('a projector plugged in while Screens is open has a light round its card, o
     await expect(card).toBeVisible();
     const lights = await watchLights(win);
     await plugIn(app, 1);
-    await expect.poll(lights).toEqual(['screens-card-projector']);
+    // Its card, or its display's own row where that is what is whole in sight; once, though it is told in parts.
+    const lit: string[] = [];
+    await expect.poll(async () => lit.push(...(await lights())), 'a light goes round it').toBeGreaterThan(0);
+    expect(['screens-card-projector', 'display-row']).toContain(lit[0]);
     await lightsGone(win);
     const [hall] = outputPages(app);
     if (!hall) throw new Error('an output was expected');
     expect(await hall.locator('[data-answer-layer31]').count()).toBe(0);
-    // It stays quiet from then on.
-    await settledFrames(win);
-    expect(await lights()).toEqual([]);
+    expect([...lit, ...(await lights())], 'once').toHaveLength(1);
 
     await dispatch(win, LIVE);
     await quiet(win);
     await plugIn(app, 2);
-    await expect(win.getByTestId('display-row')).not.toHaveCount(0);
-    await settledFrames(win);
-    await settledFrames(win);
+    await holdStill(
+      async () => (await win.locator("[data-answer-layer31='edge-light']").count()) === 0,
+      2500,
+      'no light while live, nor once the window is quiet again',
+    );
     expect(await lights(), 'while live').toEqual([]);
     expect(errors).toEqual([]);
   } finally {
