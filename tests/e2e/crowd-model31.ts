@@ -65,6 +65,8 @@ export class Model {
   /** Before each Next, while nothing but Back and Next has happened since; and whether others changed its slides since. */
   nexts: { up: Up; at: At; changed?: boolean }[] = [];
   cleared: { up: Up; cover: Cover } | null = null;
+  /** Each slide put up, by its id. */
+  private readonly known = new Map<string, Slide>();
 
   /** The next entry (1) or the one before (-1) that is still there. */
   beside<T extends Entry>(list: readonly T[], from: T, delta: 1 | -1): T | null {
@@ -86,6 +88,7 @@ export class Model {
   }
 
   private to(row: Row | null, pres: string, slide: Slide, step = 0): { up: Up; at: At } {
+    this.known.set(slide.id, slide.of ?? slide);
     return {
       up: {
         ...this.up,
@@ -304,6 +307,10 @@ export class Model {
       if (pres === null || [next.at.pres, this.at.pres].some((at) => at !== null && presOf(at) === pres))
         next.changed = true;
     if (this.at.pres !== null) this.at = { ...this.at, among: this.living(this.at.pres) };
+    // What Oops and Back bring back was there too: put in beside it while it was, a slide has its side of it for good.
+    for (const was of [...this.oops, ...this.nexts])
+      if (was.at.pres !== null && was.at.slide && !isGone(was.at.slide))
+        was.at = { ...was.at, among: this.living(was.at.pres) };
   }
 
   /** The slide whose row is LIVE, and which row: the one up, while it is still in the order it is played in. */
@@ -320,6 +327,21 @@ export class Model {
    * Nothing before the stop can be taken back.
    */
   restart(): void {
+    const row = this.at.row && !this.at.row.gone ? this.at.row : null;
+    const { step } = this.at;
+    if (this.at.pres === null && this.up.slide) {
+      const under = this.up.slide;
+      // A sound's row live over a slide: both are back, and the show is at the sound still.
+      if (row) {
+        const there = this.living(under.pres).some((s) => s.id === under.id);
+        this.up = there ? this.fresh(this.up) : { ...this.up, slide: null };
+        this.at = { row, pres: null, slide: null, step: there ? step : undefined };
+        this.forget();
+        return;
+      }
+      // That row taken out of the playlist too: at the slide.
+      this.at = { row, pres: under.pres, slide: this.known.get(under.id) ?? null, step };
+    }
     // Imported again while it was up, the one at its place now is another.
     let slide = this.up.slide?.id === this.at.slide?.id ? this.at.slide : null;
     const { pres } = this.at;
@@ -337,20 +359,9 @@ export class Model {
         return;
       }
     }
-    const row = this.at.row && !this.at.row.gone ? this.at.row : null;
-    const { step } = this.at;
-    // A sound's row live over a slide: both are back, and the show is at the sound still.
-    if (pres === null && this.up.slide) {
-      const there = this.living(this.up.slide.pres).find((s) => s.id === this.up.slide?.id);
-      // That row taken out of the playlist too: at the slide.
-      if (there && !row) {
-        const at = Math.min(step ?? 0, there.clicks ?? 0);
-        ({ up: this.up, at: this.at } = this.to(null, this.up.slide.pres, there, at));
-        this.forget();
-        return;
-      }
-      this.up = there ? this.fresh(this.up) : { ...this.up, slide: null };
-      this.at = { row, pres, slide: null, step: there ? step : undefined };
+    // Cleared before the stop: nothing goes up by itself, and Next goes on from where the show was, as with no stop.
+    if (pres !== null && !this.up.slide && was) {
+      this.at = { row, pres, slide: was, among: this.living(pres) };
       this.forget();
       return;
     }

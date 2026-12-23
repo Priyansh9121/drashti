@@ -4317,6 +4317,7 @@ function start(): void {
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
   const liveWriter = new LiveStateWriter(recoveryFiles, {
     clockSet: () => engine.clockSetNow(),
+    slideId: () => engine.slideAt(),
     log: (message) => {
       log.warn(message);
     },
@@ -4457,7 +4458,8 @@ function start(): void {
         saved.slide && put.slide
           ? { presentationName: name ?? '', slideNumber: saved.slide.slideIndex + 1 }
           : null,
-      slideGone: saved.slide !== null && !put.slide,
+      // Under a timer shown alone it was not on the screens: nothing of it is said.
+      slideGone: saved.slide !== null && !put.slide && !saved.timer,
       background: put.background,
       blackout: put.blackout,
       wallpaper: put.wallpaper,

@@ -1000,6 +1000,8 @@ export interface SavedLive {
   messages?: { id: string; text: string }[];
   stageMessage?: string | null;
   timers?: { id: string; startedAt: number | null; elapsedMs: number }[];
+  /** Where the show is with no slide up (alpha.31). */
+  place?: { slideIndex: number } | null;
   lookId?: string | null;
   [more: string]: unknown;
 }
