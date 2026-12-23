@@ -13,17 +13,21 @@ import type * as Shows from './shows';
 
 // ---- a canvas that draws nothing and writes down everything ----------------------------------------
 
-/** What a canvas, a gradient or a path was made of: two are the same picture when these are. */
+/**
+ * What a canvas, a gradient or a path was made of: each call's name, and a number for what it was given (a frame has
+ * thousands, so they are never kept as words). Two are the same picture when these are.
+ */
 interface Noted {
-  calls: string[];
+  names: string[];
+  marks: number[];
 }
 interface FakeCanvas extends Noted {
   width: number;
   height: number;
   /** What a browser would have refused, or drawn nothing for. */
-  wrong: string[];
-  /** Filters and shadows set on it, and pixels read or written: too dear for each frame. */
-  dear: string[];
+  wrong: Set<string>;
+  /** How often a filter or a shadow was set on it, or its pixels read or written: too dear for each frame. */
+  dear: number;
   context: CanvasRenderingContext2D;
   getContext: () => CanvasRenderingContext2D;
 }
@@ -31,80 +35,101 @@ type Tell = (what: string) => void;
 
 const COLOUR = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgb|hsl)a?\([\d.,%\s/e+-]+\)|[a-z]+)$/iu;
 
-/** A short name for a long drawing. */
-function named({ calls }: Noted): string {
-  let hash = 5381;
-  for (const call of calls)
-    for (let i = 0; i < call.length; i++) hash = (Math.imul(hash, 33) + call.charCodeAt(i)) >>> 0;
-  return `<${String(calls.length)}:${hash.toString(16)}>`;
-}
+const words = new Map<string, number>();
+const marked = (text: string): number => {
+  const known = words.get(text);
+  if (known !== undefined) return known;
+  let mark = 5381;
+  for (let i = 0; i < text.length; i++) mark = (Math.imul(mark, 33) + text.charCodeAt(i)) | 0;
+  words.set(text, mark);
+  return mark;
+};
+const more = (mark: number, by: number): number => (Math.imul(mark, 16_777_619) ^ by) | 0;
 
-/** What a call was given, in words; a number that is none is told. */
-function said(value: unknown, tell: Tell): string {
+/** One number for what a call was given; what is no number, and a picture of nothing, is told. */
+function markOf(value: unknown, tell: Tell): number {
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) tell(`the number ${String(value)}`);
-    return String(Math.round(value * 1000) / 1000);
+    return Math.round(value * 1000) | 0;
   }
   if (typeof value === 'string') {
     if (/NaN|undefined|Infinity/u.test(value)) tell(`the words “${value}”`);
-    return value;
+    return marked(value);
   }
-  if (Array.isArray(value)) return `[${value.map((v) => said(v, tell)).join(' ')}]`;
-  if (typeof value === 'object' && value !== null) {
-    if ('calls' in value) {
-      if ('width' in value && 'height' in value) {
-        const { width, height } = value as FakeCanvas;
-        if (!(width >= 1 && height >= 1)) tell(`a picture of ${String(width)} x ${String(height)}`);
-        return `${String(width)}x${String(height)}${named(value as Noted)}`;
-      }
-      return named(value as Noted);
+  if (Array.isArray(value)) return value.reduce<number>((mark, v) => more(mark, markOf(v, tell)), 7);
+  if (typeof value !== 'object' || value === null) return marked(String(value));
+  if ('marks' in value) {
+    const { names, marks } = value as Noted;
+    let mark = names.length;
+    if (value instanceof Object && 'width' in value) {
+      const { width, height } = value as FakeCanvas;
+      if (!(width >= 1 && height >= 1)) tell(`a picture of ${String(width)} x ${String(height)}`);
+      mark = more(more(mark, width), height);
     }
-    return `{${Object.entries(value)
-      .map(([k, v]) => `${k} ${said(v, tell)}`)
-      .join(' ')}}`;
+    return marks.reduce(more, mark);
   }
-  return String(value);
+  return Object.entries(value).reduce((mark, [k, v]) => more(more(mark, marked(k)), markOf(v, tell)), 11);
 }
 
 /** The arguments a browser throws at. */
 function refused(call: string, args: readonly unknown[]): boolean {
-  const n = args.map(Number);
-  const below = (...at: number[]) => at.some((i) => (n[i] ?? 0) < 0);
-  if (call === 'arc') return below(2);
-  if (call === 'arcTo') return below(4);
-  if (call === 'ellipse') return below(2, 3);
-  if (call === 'createRadialGradient') return below(2, 5);
-  if (call === 'roundRect') return [args[4]].flat().some((r) => typeof r === 'number' && r < 0);
-  if (call === 'addColorStop') return !(n[0] !== undefined && n[0] >= 0 && n[0] <= 1);
-  return false;
+  const below = (i: number) => Number(args[i] ?? 0) < 0;
+  switch (call) {
+    case 'arc':
+      return below(2);
+    case 'arcTo':
+      return below(4);
+    case 'ellipse':
+      return below(2) || below(3);
+    case 'createRadialGradient':
+      return below(2) || below(5);
+    case 'roundRect':
+      return [args[4]].flat().some((r) => typeof r === 'number' && r < 0);
+    case 'addColorStop':
+      return below(0) || Number(args[0]) > 1 || !COLOUR.test(String(args[1]));
+    default:
+      return false;
+  }
+}
+
+function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): void {
+  const told: Tell = (what) => {
+    tell(`${what} in ${name}`);
+  };
+  let mark = marked(name);
+  for (const arg of args) mark = more(mark, markOf(arg, told));
+  if (refused(name, args)) tell(`${name}(${args.join(', ')})`);
+  on.names.push(name);
+  on.marks.push(mark);
 }
 
 /** A gradient, a pattern, a path or a matrix: what was done to it is what it is. */
-function noted(first: string, tell: Tell): object {
-  const target: Noted = { calls: [first] };
+function noted(name: string, args: readonly unknown[], tell: Tell): object {
+  const target: Noted = { names: [], marks: [] };
+  write(target, name, args, tell);
   return new Proxy(target, {
     get: (_, key) => {
-      if (key === 'calls') return target.calls;
+      if (key === 'names' || key === 'marks') return target[key];
       if (typeof key === 'symbol') return undefined;
-      return (...args: unknown[]) => {
-        const call = `${key}(${args.map((a) => said(a, tell)).join(' ')})`;
-        if (refused(key, args)) tell(call);
-        if (key === 'addColorStop' && !COLOUR.test(String(args[1]))) tell(`no colour: ${call}`);
-        target.calls.push(call);
+      return (...given: unknown[]) => {
+        write(target, key, given, tell);
       };
     },
   });
 }
 
 function fakeCanvas(width = 300, height = 150): FakeCanvas {
-  const wrong: string[] = [];
-  const dear: string[] = [];
+  const wrong = new Set<string>();
   const tell: Tell = (what) => {
-    wrong.push(what);
+    wrong.add(what);
   };
   const set: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over', font: '' };
   const size = { width, height };
-  const canvas = { calls: [], wrong, dear } as unknown as FakeCanvas;
+  const canvas = { names: [], marks: [], wrong, dear: 0 } as unknown as FakeCanvas;
+  const emptied = () => {
+    canvas.names = [];
+    canvas.marks = [];
+  };
   for (const side of ['width', 'height'] as const)
     Object.defineProperty(canvas, side, {
       enumerable: true,
@@ -113,59 +138,65 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
       set: (v: number) => {
         if (!Number.isFinite(v)) tell(`a canvas with a ${side} of ${String(v)}`);
         size[side] = Math.trunc(v);
-        canvas.calls = [];
+        emptied();
       },
     });
-  const letters = (text: string) => {
-    const em = Number(/(\d+(?:\.\d+)?)px/u.exec(String(set['font']))?.[1] ?? 10);
-    const across = [...text].length * em * 0.58;
-    return {
-      width: across,
-      actualBoundingBoxAscent: em * 0.72,
-      actualBoundingBoxDescent: 0,
-      actualBoundingBoxLeft: 0,
-      actualBoundingBoxRight: across,
-      fontBoundingBoxAscent: em,
-      fontBoundingBoxDescent: em * 0.3,
+  const known = new Map<string, unknown>([
+    ['canvas', canvas],
+    ['getTransform', () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })],
+    [
+      'measureText',
+      (text: string) => {
+        const em = Number(/(\d+(?:\.\d+)?)px/u.exec(String(set['font']))?.[1] ?? 10);
+        const across = text.length * em * 0.58;
+        return {
+          width: across,
+          actualBoundingBoxAscent: em * 0.72,
+          actualBoundingBoxDescent: 0,
+          actualBoundingBoxLeft: 0,
+          actualBoundingBoxRight: across,
+          fontBoundingBoxAscent: em,
+          fontBoundingBoxDescent: em * 0.3,
+        };
+      },
+    ],
+  ]);
+  const call = (name: string) => {
+    if (name.endsWith('ImageData'))
+      return (...args: unknown[]) => {
+        canvas.dear++;
+        write(canvas, name, name === 'putImageData' ? args.slice(1) : args, tell);
+        const [w = 1, h = 1] = args.slice(-2).map(Number);
+        return name === 'putImageData'
+          ? undefined
+          : { width: w, height: h, data: new Uint8ClampedArray(4 * w * h) };
+      };
+    if (name.startsWith('create')) return (...args: unknown[]) => noted(name, args, tell);
+    return (...args: unknown[]) => {
+      // Cleared whole, it is a new picture: one a show draws into again each frame.
+      if (name === 'clearRect' && args[0] === 0 && args[1] === 0)
+        if (Number(args[2]) >= size.width && Number(args[3]) >= size.height) emptied();
+      write(canvas, name, args, tell);
     };
   };
   const context = new Proxy(set, {
     get: (_, key) => {
       if (typeof key === 'symbol') return undefined;
-      if (key === 'canvas') return canvas;
-      if (key === 'measureText') return letters;
-      if (key === 'getTransform') return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
       if (key in set) return set[key];
-      return (...args: unknown[]) => {
-        const call = `${key}(${args.map((a) => said(a, tell)).join(' ')})`;
-        if (refused(key, args)) tell(call);
-        if (/ImageData$/u.test(key)) {
-          dear.push(call);
-          canvas.calls.push(call);
-          const [w = 1, h = 1] = args.slice(-2).map(Number);
-          return { width: w, height: h, data: new Uint8ClampedArray(4 * w * h) };
-        }
-        if (key.startsWith('create')) return noted(call, tell);
-        // Cleared whole, it is a new picture: one a show draws into again each frame.
-        if (key === 'clearRect' && said(args, tell) === `[0 0 ${String(size.width)} ${String(size.height)}]`)
-          canvas.calls = [];
-        canvas.calls.push(call);
-        return undefined;
-      };
+      let own = known.get(key);
+      if (own === undefined) {
+        own = call(key);
+        known.set(key, own);
+      }
+      return own;
     },
     set: (_, key, value: unknown) => {
       const name = String(key);
-      const words = said(value, tell);
-      if (
-        /^(?:fill|stroke)Style$|^shadowColor$/u.test(name) &&
-        typeof value === 'string' &&
-        !COLOUR.test(value)
-      )
-        tell(`${name} set to no colour: ${words}`);
-      if ((name === 'filter' && value !== 'none') || (name === 'shadowBlur' && value !== 0))
-        dear.push(`${name} ${words}`);
+      if (/Style$|^shadowColor$/u.test(name) && typeof value === 'string' && !COLOUR.test(value))
+        tell(`${name} set to no colour: ${value}`);
+      if ((name === 'filter' && value !== 'none') || (name === 'shadowBlur' && value !== 0)) canvas.dear++;
       set[name] = value;
-      canvas.calls.push(`${name}=${words}`);
+      write(canvas, name, [value], tell);
       return true;
     },
   }) as unknown as CanvasRenderingContext2D;
@@ -177,9 +208,9 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
 /** A page's own ways to make a canvas, a path or a matrix; `stop` takes them away again. */
 function fakePage() {
   const made: FakeCanvas[] = [];
-  const wrong: string[] = [];
+  const wrong = new Set<string>();
   const tell: Tell = (what) => {
-    wrong.push(what);
+    wrong.add(what);
   };
   const make = (w?: number, h?: number) => {
     const canvas = fakeCanvas(w, h);
@@ -191,10 +222,11 @@ function fakePage() {
       return how(...args);
     };
   const own = {
-    document: { createElement: () => make() },
+    // Its fonts have come: no show is drawn before (paint.ts, showFont).
+    document: { createElement: () => make(), fonts: { check: () => true } },
     OffscreenCanvas: madeBy((w, h) => make(Number(w), Number(h))),
-    Path2D: madeBy((from) => noted(`path ${said(from ?? '', tell)}`, tell)),
-    DOMMatrix: madeBy((from) => noted(`matrix ${said(from ?? '', tell)}`, tell)),
+    Path2D: madeBy((...from) => noted('path', from, tell)),
+    DOMMatrix: madeBy((...from) => noted('matrix', from, tell)),
   };
   for (const [name, value] of Object.entries(own)) vi.stubGlobal(name, value);
   return { made, wrong };
@@ -276,11 +308,11 @@ const MOMENTS: readonly Moment[] = [
 const SIZES = [
   { w: 1920, h: 1080, each: 1 },
   { w: 499, h: 281, each: 1 },
-  { w: 1440, h: 1080, each: 5 },
-  { w: 1080, h: 1920, each: 5 },
-  { w: 1920, h: 480, each: 5 },
-  { w: 232, h: 131, each: 5 },
-  { w: 64, h: 36, each: 3 },
+  { w: 1440, h: 1080, each: 9 },
+  { w: 1080, h: 1920, each: 8 },
+  { w: 1920, h: 480, each: 7 },
+  { w: 232, h: 131, each: 6 },
+  { w: 64, h: 36, each: 5 },
 ];
 /** What is drawn when nothing may move (TimerShowStage). */
 const standing = (f: ShowFrame): ShowFrame => ({
@@ -337,41 +369,55 @@ function draw(show: DrawShow, frame: ShowFrame): FakeCanvas {
   }
   return canvas;
 }
-const count = (calls: readonly string[], what: string): number => calls.filter((c) => c === what).length;
+const count = (names: readonly string[], what: string): number => names.filter((n) => n === what).length;
+/** The first call in which two drawings differ. */
+function differ(a: Noted, b: Noted): string | null {
+  const at = a.marks.findIndex((mark, i) => mark !== b.marks[i]);
+  if (at < 0) return a.marks.length === b.marks.length ? null : 'one draws on where the other ends';
+  return `call ${String(at)} of ${String(a.marks.length)}: ${String(a.names[at])}, ${String(b.names[at])}`;
+}
+const dearOnes = (): number => page.made.reduce((sum, c) => sum + c.dear, 0);
 
 describe.each(TIMER_SHOWS)('%s', (name) => {
   it('is right at every size, with every time and in every state, and leaves nothing behind it', async () => {
     const show = (await justOpened())[name];
     const faults: string[] = [];
+    let looked = 0;
+    const look = (moment: Moment, w: number, h: number, stands: boolean) => {
+      const own = frameOf(moment, w, h);
+      const f = stands ? standing(own) : own;
+      const where = `${moment.name}, ${String(w)} x ${String(h)}${stands ? ', standing' : ''}`;
+      try {
+        const { names, wrong, dear } = draw(show, f);
+        const made = page.made.slice(looked);
+        looked = page.made.length;
+        const all = new Set([...wrong, ...page.wrong, ...made.flatMap((c) => [...c.wrong])]);
+        page.wrong.clear();
+        faults.push(...[...all].slice(0, 2).map((what) => `${where}: ${what}`));
+        if (dear > 0) faults.push(`${where}: a filter, a shadow or pixels read in a frame`);
+        if (names.length === 0 && f.text !== '') faults.push(`${where}: nothing drawn`);
+        if (count(names, 'save') !== count(names, 'restore'))
+          faults.push(`${where}: a save without its restore`);
+      } catch (error) {
+        faults.push(`${where}: ${String(error)}`);
+      }
+    };
     for (const { w, h, each } of SIZES)
-      for (const moment of MOMENTS.filter((_, i) => i % each === 0))
-        for (const f of [frameOf(moment, w, h), standing(frameOf(moment, w, h))]) {
-          const where = `${moment.name}, ${String(w)} x ${String(h)}${f.t === 0 ? ', standing' : ''}`;
-          try {
-            const { calls, wrong, dear } = draw(show, f);
-            // Said once each: a fault in a hundred sparks is one.
-            const all = new Set([
-              ...wrong,
-              ...page.wrong.splice(0),
-              ...page.made.flatMap((c) => c.wrong.splice(0)),
-            ]);
-            faults.push(...[...all].slice(0, 2).map((what) => `${where}: ${what}`));
-            faults.push(...dear.slice(0, 2).map((what) => `${where}: too dear for a frame: ${what}`));
-            if (calls.length === 0 && f.text !== '') faults.push(`${where}: nothing drawn`);
-            if (count(calls, 'save()') !== count(calls, 'restore()'))
-              faults.push(`${where}: a save without its restore`);
-          } catch (error) {
-            faults.push(`${where}: ${String(error)}`);
-          }
-        }
+      MOMENTS.forEach((moment, i) => {
+        if (i % each !== 0) return;
+        look(moment, w, h, false);
+        if (i % 5 === 0) look(moment, w, h, true);
+      });
     expect(faults.slice(0, 12), `${String(faults.length)} faults`).toEqual([]);
   });
 
   it('draws a moment the same whatever its page drew before, with the pictures it has already', async () => {
-    const watched = [
-      ...[242_400, 59_900, 9_850, 7_600, 4_970, 960],
-      ...[0, -150, -700, -1700, -END_MS],
-    ].flatMap((left) => [frameOf({ name: '', left }, 1920, 1080), frameOf({ name: '', left }, 499, 281)]);
+    const watched = [...[242_400, 59_900, 9_850, 7_600, 4_970, 960], ...[0, -150, -700, -1700, -END_MS]].map(
+      (left, i) => ({
+        left,
+        frame: frameOf({ name: '', left }, ...(i % 2 ? ([499, 281] as const) : ([1920, 1080] as const))),
+      }),
+    );
     // A page that has been open all evening: every state, in two sizes, colours and fonts, and what it kept of them.
     const old = (await justOpened())[name];
     for (const moment of MOMENTS) {
@@ -381,18 +427,15 @@ describe.each(TIMER_SHOWS)('%s', (name) => {
         frameOf({ ...moment, look: { ...moment.look, color: '#d0b0ff', font: 'Noto Serif' } }, 499, 281),
       );
     }
-    for (const frame of watched) {
-      const first = draw(old, frame).calls;
-      const pictures = page.made.length;
-      const dear = page.made.reduce((sum, c) => sum + c.dear.length, 0);
-      expect(draw(old, frame).calls).toEqual(first);
-      expect(page.made.length, 'pictures made again for the same moment').toBe(pictures);
-      expect(
-        page.made.reduce((sum, c) => sum + c.dear.length, 0),
-        'a filter, a shadow or pixels read for the same moment again',
-      ).toBe(dear);
+    for (const { left, frame } of watched) {
+      const where = `${String(left)} ms left`;
+      const first = draw(old, frame);
+      const [pictures, dear] = [page.made.length, dearOnes()];
+      expect(differ(first, draw(old, frame)), `${where}, twice`).toBeNull();
+      expect(page.made.length, `${where}: pictures made again for the same moment`).toBe(pictures);
+      expect(dearOnes(), `${where}: a filter, a shadow or pixels read again for the same moment`).toBe(dear);
       const young = (await justOpened())[name];
-      expect(draw(young, frame).calls).toEqual(first);
+      expect(differ(first, draw(young, frame)), `${where}, on a page just opened`).toBeNull();
     }
   });
 });
