@@ -34,4 +34,28 @@ describe('lyrics as plain text', () => {
     expect(parsed.groups[0]?.slides).toEqual([['a'], ['b']]);
     expect(parsed.droppedSlides).toBe(1);
   });
+
+  it('words too many for one slide go on in the next, as they are kept, and only where asked', () => {
+    const lengths = (text: string, most?: number) => {
+      const { groups, goOn, droppedSlides } = parseLyrics(text, most, true);
+      const slides = groups.flatMap((g) => g.slides.map((lines) => lines.join('\n').normalize('NFC').length));
+      return { slides, goOn, droppedSlides };
+    };
+    const [half, dda] = ['x'.repeat(10_000), '\u095c'];
+    expect(lengths(`${half}\n${half}`)).toEqual({ slides: [10_000, 10_000], goOn: [1], droppedSlides: 0 });
+    expect(lengths(`a\n\n${half}\n${half.slice(1)}`).slides).toEqual([1, 20_000]);
+    // One letter in the file, two as it is kept.
+    expect(lengths(dda.repeat(15_000)).slides).toEqual([20_000, 10_000]);
+    // To the end of a word, where there is one; never inside a letter, however many marks it has.
+    expect(lengths('word '.repeat(5000)).slides).toEqual([19_999, 4999]);
+    expect(lengths(`a${'\u0301'.repeat(30_000)}`).slides).toEqual([30_000]);
+    // More looks than one text box holds: a line of each language in turn.
+    expect(lengths('एक\none\n'.repeat(1500)).slides).toHaveLength(2);
+    expect(lengths('x'.repeat(90_000), 3)).toEqual({
+      slides: [20_000, 20_000, 20_000],
+      goOn: [1],
+      droppedSlides: 2,
+    });
+    expect(parseLyrics(`${half}\n${half}`).groups[0]?.slides).toHaveLength(1);
+  });
 });

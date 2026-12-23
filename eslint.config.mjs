@@ -196,6 +196,7 @@ export default defineConfig(
               'a font’s name without its style',
             ],
             ['src/main/import/rtf/rtf.ts', '.slice(0, dash)', 'a font’s name before its dash'],
+            ['src/shared/text.ts', 'text.slice(0, room + 2)', 'cutText’s own look, past where it cuts'],
             ['src/shared/translit.ts', 'line.slice(0, at)', 'a line up to the letter made a capital'],
             ['src/shared/access-protocol.ts', 'a.slice(0, at)', 'an email address up to its @'],
             [

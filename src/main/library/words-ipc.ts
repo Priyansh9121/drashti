@@ -10,7 +10,7 @@ import { handle } from '../ipc/handle';
 import { log } from '../log';
 import type { Revisions } from './revisions';
 import type { NewSlideLook } from './words';
-import { applyWords, legacyFonts, presentationFromWords, wordsOf } from './words';
+import { applyWords, legacyFonts, presentationFromWords, tooManyWords, wordsOf } from './words';
 import { nfc } from '../../shared/nfc';
 
 /*
@@ -88,6 +88,8 @@ export function registerWordsIpc({
       // In one form, NFC (Sessions 31–36, I18N-6): text enters the library here.
       const change = applyWords(before, nfc(words.data), lookFor(before.themeId, before));
       if (!change) return { ok: false, message: 'There are no words to make slides from.' };
+      const tooMany = tooManyWords(before, change.rows);
+      if (tooMany) return tooMany;
       presentations.setContent(change.rows);
       const revisionId = revisions.keep([before]);
       changed([id.data]);

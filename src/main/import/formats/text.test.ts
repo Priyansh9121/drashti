@@ -80,10 +80,11 @@ describe('parseLyricsText', () => {
     expect(p.issues.map((i) => i.code)).toEqual(['empty-group', 'no-slides']);
   });
 
-  it('cuts a slide that is too long for one text box, and says so', () => {
+  it('goes on in the next slide when one is too long for its text box, and says so', () => {
     const p = parse('x'.repeat(25_000));
-    expect((p.groups[0]?.slides[0]?.elements[0] as TextElement).text).toHaveLength(20_000);
-    expect(p.issues.map((i) => i.code)).toEqual(['text-cut']);
+    const texts = p.groups[0]?.slides.map((slide) => (slide.elements[0] as TextElement).text);
+    expect(texts).toEqual(['x'.repeat(20_000), 'x'.repeat(5000)]);
+    expect(p.issues.map((i) => i.code)).toEqual(['goes-on']);
   });
 
   it('names presentations after the file', () => {

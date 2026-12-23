@@ -22,6 +22,7 @@ import type { PresentationRepo } from '../db/presentations';
 import { handle } from '../ipc/handle';
 import type { Revisions } from './revisions';
 import { applyTrackEdits, detailsOf, trackSlidesOf, withDetails } from './tracks';
+import { tooManyWords } from './words';
 import { planTransliteration } from './make-translit';
 import { nfc, nfcDeep } from '../../shared/nfc';
 
@@ -94,6 +95,8 @@ export function registerKirtansIpc({
     const typed = list.data.map((edit) => ({ ...edit, lines: edit.lines.map(nfc) }));
     const { rows, changed: count } = applyTrackEdits(before, typed, lookFor(before.themeId, before));
     if (count === 0) return { ok: true, revisionId: null, changed: 0 };
+    const tooMany = tooManyWords(before, rows);
+    if (tooMany) return tooMany;
     presentations.setContent(rows);
     const revisionId = revisions.keep([before]);
     changed([id.data]);
@@ -168,6 +171,8 @@ export function registerKirtansIpc({
         [...plan.autoLines].sort((a, b) => (a.slide_id + a.lang).localeCompare(b.slide_id + b.lang)),
       );
     if (plan.edits.length === 0 && sameMarks) return { ok: true, revisionId: null, ...counts };
+    const tooMany = tooManyWords(before, after);
+    if (tooMany) return tooMany;
     presentations.setContent(after);
     const revisionId = revisions.keep([before]);
     changed([id.data]);
