@@ -377,6 +377,12 @@ function readJson(file: string): unknown {
 export interface RecoveryFiles {
   /** What is live, saved as it changes. */
   state: string;
+  /**
+   * The same, at most KEPT_EVERY_MS old and surely on the disk (alpha.31). The saves are not waited for on the disk, so
+   * none holds it up during the show; but the power going then can leave `state` empty or full of zeros, and the start
+   * after it put nothing back and said nothing. Read only then.
+   */
+  kept?: string;
   /** The id of the last run that quit on purpose. */
   cleanMark: string;
 }
@@ -401,6 +407,15 @@ export interface StartupRecovery {
 }
 
 type Saved = z.infer<typeof savedSchema>;
+
+/** The show as saved last, or as kept before it where that save was torn (a power cut); null when neither can be read. */
+function readSaved(files: RecoveryFiles): Saved | null {
+  for (const file of [files.state, files.kept]) {
+    const saved = savedSchema.safeParse(file === undefined ? null : readJson(file));
+    if (saved.success) return saved.data;
+  }
+  return null;
+}
 
 /**
  * Whether the run that saved the show quit on purpose. Since Session 20 the saved file always names the
@@ -491,13 +506,13 @@ function liveIn(s: Saved): SavedLive | null {
  * clean quit.
  */
 export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = {}): StartupRecovery {
-  const saved = savedSchema.safeParse(readJson(files.state));
-  if (!saved.success || quitCleanly(files, saved.data))
+  const saved = readSaved(files);
+  if (!saved || quitCleanly(files, saved))
     return { cleanQuit: true, recentStop: false, putBack: null, tooOld: null };
   // Saved every minute while it ran, so the last save is the stop, within a minute.
-  const age = (options.now ?? new Date()).getTime() - Date.parse(saved.data.savedAt);
+  const age = (options.now ?? new Date()).getTime() - Date.parse(saved.savedAt);
   const recentStop = age < RECOVERY_MAX_AGE_MS;
-  const show = liveIn(saved.data);
+  const show = liveIn(saved);
   if (!show) return { cleanQuit: false, recentStop, putBack: null, tooOld: null };
   return recentStop
     ? { cleanQuit: false, recentStop, putBack: show, tooOld: null }
@@ -513,10 +528,10 @@ export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = 
  * can be found again: its counter counts each run once. Read before this run saves anything.
  */
 export function quitOnPurpose(files: RecoveryFiles): string | null {
-  const saved = savedSchema.safeParse(readJson(files.state));
-  if (!saved.success) return null;
+  const saved = readSaved(files);
+  if (!saved) return null;
   const mark = markSchema.safeParse(readJson(files.cleanMark));
-  return mark.success && mark.data.session === saved.data.session ? saved.data.session : null;
+  return mark.success && mark.data.session === saved.session ? saved.session : null;
 }
 
 /** What to put back at startup (see startupRecovery), or null. */
@@ -552,6 +567,8 @@ export interface LiveStateWriterOptions {
  */
 const RETRY_FIRST_MS = 250;
 const RETRY_MAX_MS = 5000;
+/** How often at most a save is kept a second time, waited for on the disk (RecoveryFiles.kept), off Main's thread. */
+const KEPT_EVERY_MS = 10_000;
 
 /**
  * Writes what is live: after a change (at most every `throttleMs`), in the
@@ -573,6 +590,10 @@ export class LiveStateWriter {
   private retry: NodeJS.Timeout | null = null;
   /** Saves that failed in a row: the first is logged, and the one that works after them. */
   private failures = 0;
+  /** The show to keep a second time (RecoveryFiles.kept), when that comes, and when it last did. */
+  private toKeep: SavedLive | null = null;
+  private keeping: NodeJS.Timeout | null = null;
+  private keptAt = Number.NEGATIVE_INFINITY;
   /** stop() was called (a crash in tests, or the clean quit), until start(): a failed save is not tried again. */
   private stopped = false;
 
@@ -655,6 +676,8 @@ export class LiveStateWriter {
     this.heartbeat = null;
     if (this.alive) clearInterval(this.alive);
     this.alive = null;
+    if (this.keeping) clearTimeout(this.keeping);
+    this.keeping = null;
     this.pending = null;
   }
 
@@ -679,6 +702,28 @@ export class LiveStateWriter {
     }
     this.failures = 0;
     this.cancelRetry();
+    this.toKeep = saved;
+    const { kept } = this.files;
+    if (kept === undefined || this.stopped) return;
+    this.keeping ??= setTimeout(
+      () => {
+        this.keeping = null;
+        this.keptAt = performance.now();
+        void this.keep(kept);
+      },
+      Math.max(0, this.keptAt + KEPT_EVERY_MS - performance.now()),
+    );
+    this.keeping.unref();
+  }
+
+  /** The show saved last, kept a second time: on the disk before it takes the place of the one before; no save waits. */
+  private async keep(kept: string): Promise<void> {
+    try {
+      await writeFile(`${kept}.tmp`, JSON.stringify(this.toKeep), { flush: true });
+      await rename(`${kept}.tmp`, kept);
+    } catch {
+      // The one before it stays, and the next save is kept again.
+    }
   }
 
   /**
@@ -718,6 +763,8 @@ export class LiveStateWriter {
           flush: true,
         });
         renameSync(state, this.files.state);
+        // Surely on the disk itself: one kept by an earlier run is never read for it.
+        if (this.files.kept !== undefined) rmSync(this.files.kept, { force: true });
       } catch (error) {
         rmSync(state, { force: true });
         this.options.log?.(`Could not save the live state at quit: ${(error as Error).message}`);

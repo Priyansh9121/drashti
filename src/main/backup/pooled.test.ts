@@ -1,12 +1,15 @@
 import Database from 'better-sqlite3';
 import {
+  closeSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -212,5 +215,42 @@ describe('scheduled backups into a shared media folder', () => {
     open = true;
     await done;
     expect(throttled).toBe(3000);
+  });
+
+  it('a library a failing disk has damaged is never backed up over the good backups (alpha.31)', async () => {
+    const w = world();
+    for (let n = 0; n < 3000; n++) w.add(`placeholder presentation ${String(n)}`);
+    const run = (day: number) =>
+      pooledBackup(
+        {
+          dbFile: w.dbFile,
+          mediaDir: w.mediaDir,
+          root: w.drive,
+          keep: 2,
+          app: '1.0',
+          schema: 5,
+          now: at(day),
+          reserveBytes: 0,
+        },
+        hooks(),
+      );
+    const good = [(await run(1)).folder, (await run(2)).folder];
+    w.db.close();
+    // One page in its middle no longer holds what was written there: SQLite opens it and copies it as it is.
+    const file = openSync(w.dbFile, 'r+');
+    writeSync(file, Buffer.alloc(4096, 7), 0, 4096, Math.floor(statSync(w.dbFile).size / 4096 / 2) * 4096);
+    closeSync(file);
+    for (const day of [3, 4, 5]) await expect(run(day)).rejects.toMatchObject({ code: 'damaged' });
+    const scheduled = join(w.drive, SCHEDULED_FOLDER);
+    expect(
+      readdirSync(scheduled)
+        .filter((name) => name !== 'Media')
+        .sort(),
+    ).toEqual(good.sort());
+    for (const folder of good) {
+      const kept = new Database(join(scheduled, folder, 'drashti.sqlite'), { readonly: true });
+      expect(kept.prepare('SELECT count(*) AS n FROM things').get()).toEqual({ n: 3000 });
+      kept.close();
+    }
   });
 });

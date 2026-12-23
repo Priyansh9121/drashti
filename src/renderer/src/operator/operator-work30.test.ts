@@ -86,6 +86,10 @@ it('only reports an actual completed import with no failed files as success', ()
     },
   };
   expect(importSucceeded30(completed)).toBe(true);
+  // An empty folder dropped in: no paper falls over nothing.
+  expect(importSucceeded30({ ...completed, run: { ...completed.run, message: 'Nothing was found.' } })).toBe(
+    false,
+  );
   for (const status of ['running', 'cancelled', 'failed'] as const)
     expect(importSucceeded30({ ...completed, run: { ...completed.run, status } })).toBe(false);
   expect(

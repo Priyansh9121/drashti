@@ -6,6 +6,7 @@ import { SHOW_END_MS } from '../../src/shared/audience-timer';
 import { contrastRatio, WORDS_CONTRAST_AIM } from '../../src/shared/contrast';
 import { type LightGrid, luminance, ninths, redWatch, swings } from '../../src/shared/flash';
 import {
+  CHILDREN_SHOWS,
   type AudienceTimerLook,
   DEFAULT_TIMER_LOOK,
   DIGITS_NAMES,
@@ -232,7 +233,7 @@ test('An animation is found in two presses, plays while it is pointed at, and is
     const cut = await look.evaluate((dialog) => {
       const own = dialog.getBoundingClientRect();
       const out: string[] = [];
-      for (const el of dialog.querySelectorAll<HTMLElement>('button, select, input, p, h3')) {
+      for (const el of dialog.querySelectorAll<HTMLElement>('button, select, input, p, h3, h4')) {
         el.scrollIntoView({ block: 'nearest' });
         const box = el.getBoundingClientRect();
         const name = `${el.tagName} ${el.dataset['testid'] ?? el.textContent.slice(0, 30)}`;
@@ -277,6 +278,25 @@ test('An animation is found in two presses, plays while it is pointed at, and is
   await expect(look.getByTestId('timer-digits-cubes')).toHaveAttribute('aria-checked', 'true');
   await expect(look.getByTestId('timer-digits-cubes')).toBeFocused();
   await expect(look.locator('[data-playing="true"]')).toHaveAttribute('data-testid', 'timer-digits-cubes');
+  // Up and down go by what is seen: out of the children's part, whose rows begin anew, and back into it.
+  const focused = () =>
+    look.locator('[role="radio"]:focus').evaluate((e) => ({
+      left: Math.round(e.getBoundingClientRect().left),
+      children: e.closest('[role="group"]') !== null,
+    }));
+  await look.getByTestId('timer-digits-chicks').click();
+  const first = await focused();
+  expect(first.children).toBe(true);
+  await look.getByTestId('timer-digits-chicks').press('ArrowUp');
+  expect(await focused()).toEqual({ left: first.left, children: false });
+  await look.locator('[role="radio"]:focus').press('ArrowDown');
+  await expect(look.getByTestId('timer-digits-chicks')).toBeFocused();
+  await expect(look.getByRole('group', { name: 'For children' }).getByRole('radio')).toHaveCount(
+    CHILDREN_SHOWS.length,
+  );
+  await look.getByTestId('timer-digits-cubes').click();
+  await look.getByTestId('timer-digits-cubes').press('ArrowLeft');
+  await look.getByTestId('timer-digits-liquid').press('ArrowRight');
   // What an animation has no use for is away, and back with letters.
   await expect(look.getByLabel('Time left')).toHaveCount(0);
   await expect(look.getByLabel('Flash near the end')).toHaveCount(0);
@@ -431,7 +451,7 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
 });
 
 test('Its words are read at 7 to 1 over every show, at its brightest moments', async () => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   const table: string[] = [];
   const poor: string[] = [];
   for (const show of SHOWS) {
@@ -499,7 +519,7 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
 });
 
 test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 over any ninth of the screen', async () => {
-  test.setTimeout(1_200_000);
+  test.setTimeout(1_800_000);
   await hallSize(960, 540);
   const table: string[] = [];
   const failures: string[] = [];

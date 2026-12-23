@@ -1,9 +1,11 @@
 import { createWriteStream } from 'node:fs';
 import { mkdir, open, type FileHandle } from 'node:fs/promises';
-import { dirname, resolve, sep } from 'node:path';
+import { dirname, join, parse, resolve, sep } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createInflateRaw, inflateRawSync } from 'node:zlib';
+import { formatBytes } from '../../shared/format';
+import { safeName } from '../links/names';
 
 /*
  * Reading ZIP archives: presentation bundles and playlist exports are ZIP
@@ -27,7 +29,11 @@ export interface ZipEntry {
 }
 
 export class ZipError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** Its words are for the person reading them, with what to do (otherwise they are for the log). */
+    readonly said = false,
+  ) {
     super(message);
     this.name = 'ZipError';
   }
@@ -183,6 +189,31 @@ function limit(max: number): Transform {
   });
 }
 
+/** An archive that grows past this and past so many times its own size is no real one: it is never unpacked. */
+const BOMB_BYTES = 1024 ** 3;
+const BOMB_RATIO = 100;
+
+/**
+ * An entry's name as this computer can keep it. One it cannot (too long, a NUL in it; on Windows a device's name, or
+ * characters Windows refuses) is written under a safe one: one odd name never costs the rest of the archive.
+ */
+const keepable = (name: string): string =>
+  name
+    .split(/[\\/]/u)
+    .map((part) => {
+      if (part === '' || part === '.') return part;
+      const safe = safeName(part, '_');
+      const odd =
+        Buffer.byteLength(part) > 255 ||
+        part.includes('\0') ||
+        (process.platform === 'win32' && safe !== part.normalize('NFC'));
+      return odd ? safe : part;
+    })
+    .join('/');
+
+/** What the system answers where a file's name is a folder's in the same archive ("x" beside "x/song.txt"). */
+const NAME_CLASH = new Set(['EEXIST', 'EISDIR', 'ENOTDIR']);
+
 export interface ExtractResult {
   /** Extracted files, full paths. */
   files: string[];
@@ -193,26 +224,37 @@ export interface ExtractResult {
 
 /**
  * Extract every file of a ZIP archive into `dest` (which should be empty).
- * Refuses when the uncompressed total is over `maxBytes`. macOS resource
- * forks (__MACOSX/) and .DS_Store files are left out.
+ * Refuses when the uncompressed total is over `maxBytes`, and an archive made
+ * to fill the disk. macOS resource forks (__MACOSX/) and .DS_Store files are
+ * left out.
  */
 export async function extractZip(
   path: string,
   dest: string,
-  options: { maxBytes?: number } = {},
+  options: { maxBytes?: number; signal?: AbortSignal } = {},
 ): Promise<ExtractResult> {
   const fh = await open(path, 'r');
   try {
     const entries = await listOpen(fh);
     const total = entries.reduce((sum, e) => sum + (e.isDirectory ? 0 : e.size), 0);
-    if (options.maxBytes !== undefined && total > options.maxBytes) {
-      throw new ZipError(`The archive holds ${total} bytes, more than the ${options.maxBytes} that fit.`);
-    }
+    if (total > BOMB_BYTES && total > (await fh.stat()).size * BOMB_RATIO)
+      throw new ZipError(
+        `It would grow to ${formatBytes(total)} when opened, which no real one does, so it was left closed.`,
+        true,
+      );
+    if (options.maxBytes !== undefined && total > options.maxBytes)
+      throw new ZipError(
+        `It needs ${formatBytes(total)} while it is opened, and only ${formatBytes(options.maxBytes)} may be used: free some space on this computer’s drive, then import it again.`,
+        true,
+      );
     const result: ExtractResult = { files: [], skipped: [], bytes: 0 };
+    /** The names used so far, as a drive that takes upper and lower case for the same sees them. */
+    const taken = new Set<string>();
     for (const entry of entries) {
+      options.signal?.throwIfAborted();
       if (entry.isDirectory) continue;
       if (entry.name.startsWith('__MACOSX/') || entry.name.split('/').pop() === '.DS_Store') continue;
-      const target = entryPath(dest, entry.name);
+      let target = entryPath(dest, entry.name) && entryPath(dest, keepable(entry.name));
       if (!target) {
         result.skipped.push({ name: entry.name, reason: 'its path would leave the archive folder' });
         continue;
@@ -224,8 +266,19 @@ export async function extractZip(
         });
         continue;
       }
-      await mkdir(dirname(target), { recursive: true });
-      await writeEntry(fh, entry, target);
+      // "Song.txt" beside "song.txt": both are kept, never one written over the other.
+      const { dir, name, ext } = parse(target);
+      for (let n = 2; taken.has(target.toLowerCase()); n++)
+        target = join(dir, `${name} (${String(n)})${ext}`);
+      taken.add(target.toLowerCase());
+      try {
+        await mkdir(dirname(target), { recursive: true });
+        await writeEntry(fh, entry, target, options);
+      } catch (error) {
+        if (!NAME_CLASH.has((error as NodeJS.ErrnoException).code ?? '')) throw error;
+        result.skipped.push({ name: entry.name, reason: 'a folder beside it has the same name' });
+        continue;
+      }
       result.files.push(target);
       result.bytes += entry.size;
     }
@@ -243,7 +296,7 @@ export async function writeEntry(
   fh: FileHandle,
   entry: ZipEntry,
   target: string,
-  options: { exclusive?: boolean } = {},
+  options: { exclusive?: boolean; signal?: AbortSignal } = {},
 ): Promise<void> {
   if (entry.method !== 0 && entry.method !== 8)
     throw new ZipError(`Compression method ${String(entry.method)} is not supported.`);
@@ -252,8 +305,9 @@ export async function writeEntry(
   const dataStart = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
   const raw = Readable.from(chunks(fh, dataStart, entry.compressedSize));
   const out = createWriteStream(target, { flags: options.exclusive ? 'wx' : 'w', mode: 0o644 });
-  if (entry.method === 8) await pipeline(raw, createInflateRaw(), limit(entry.size), out);
-  else await pipeline(raw, limit(entry.size), out);
+  const { signal } = options;
+  if (entry.method === 8) await pipeline(raw, createInflateRaw(), limit(entry.size), out, { signal });
+  else await pipeline(raw, limit(entry.size), out, { signal });
 }
 
 /** Open a zip, list its entries, and hand both to `use` (the file is closed afterwards). */

@@ -77,6 +77,8 @@ export const importSucceeded30 = (result: ImportResult | null): boolean =>
   Boolean(
     result?.ok &&
     result.run.status === 'done' &&
+    // It says something: nothing was found to bring in, or it stopped at too many files.
+    result.run.message === null &&
     result.run.totals.failed === 0 &&
     result.run.totals.unsupported === 0 &&
     result.run.totals.conflicts === 0,

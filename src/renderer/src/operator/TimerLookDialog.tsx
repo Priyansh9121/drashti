@@ -7,6 +7,7 @@ import {
   AUDIENCE_TIMER_OVER,
   AUDIENCE_TIMER_PLACES,
   AUDIENCE_TIMER_SIZE,
+  CHILDREN_SHOWS,
   type AudienceTimerAtZero,
   type AudienceTimerLook,
   type AudienceTimerOver,
@@ -202,6 +203,26 @@ function ShowPicture({
   );
 }
 
+/** The gallery's two parts: the children's animations stand last, under a heading of their own. */
+const FOR_CHILDREN: readonly TimerDigits[] = CHILDREN_SHOWS;
+const FOR_ALL = TIMER_DIGITS.filter((d) => !FOR_CHILDREN.includes(d));
+const GRID = 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4';
+
+/** The picture right above or below `from`, or the nearest one in the next row that way. */
+function nextRow(all: readonly HTMLElement[], from: HTMLElement, way: 1 | -1): number {
+  const at = from.getBoundingClientRect();
+  let best = -1;
+  let least = Infinity;
+  all.forEach((el, i) => {
+    const { left, top } = el.getBoundingClientRect();
+    const down = (top - at.top) * way;
+    // A row counts for more than any way across it.
+    const far = down * 100 + Math.abs(left - at.left);
+    if (down > 1 && far < least) [best, least] = [i, far];
+  });
+  return best;
+}
+
 /**
  * How the time is drawn: letters, dots or one of the animations (alpha.31), each a small picture in the look's own
  * colour. The one pointed at, or with the keyboard on it, plays its end; the others stand still.
@@ -226,6 +247,53 @@ function DigitsChoice({
   useEffect(() => {
     chosenRef.current?.scrollIntoView({ block: 'nearest' });
   }, []);
+  const choice = (d: TimerDigits) => {
+    const show = showOf({ digits: d });
+    const playing = d === pointed && !still;
+    const picture = { color: look.color, font: look.font, playing };
+    return (
+      <button
+        key={d}
+        ref={d === chosen ? chosenRef : undefined}
+        type="button"
+        role="radio"
+        aria-checked={d === chosen}
+        aria-label={DIGITS_NAMES[d]}
+        tabIndex={radioTabIndex(d === chosen, 0, true)}
+        data-testid={`timer-digits-${d}`}
+        data-playing={playing ? 'true' : undefined}
+        onClick={() => {
+          onChoose(d);
+        }}
+        onFocus={() => {
+          // The keyboard's, not the focus a click gives (as the slide changes' gallery has it).
+          if (document.body.hasAttribute('data-by-key')) setPointed(d);
+        }}
+        onBlur={() => {
+          leave(d);
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerType !== 'touch') setPointed(d);
+        }}
+        onPointerLeave={() => {
+          leave(d);
+        }}
+        {...choiceCard(d === chosen, 'flex min-w-0 flex-col p-1.5 text-start')}
+      >
+        <span
+          data-a11y-picture
+          aria-hidden="true"
+          className="relative block aspect-video w-full overflow-hidden rounded-control bg-black"
+        >
+          {show ? <ShowPicture show={show} {...picture} /> : <PlainPicture digits={d} {...picture} />}
+        </span>
+        <span className="flex min-h-8 w-full flex-1 items-center gap-0.5 pt-1 pl-0.5 text-sm leading-tight font-medium text-fg">
+          <span className="min-w-0 flex-1">{DIGITS_NAMES[d]}</span>
+          <ChosenMark chosen={d === chosen} />
+        </span>
+      </button>
+    );
+  };
   return (
     <div className="space-y-1.5">
       <h3 id={id} className="text-sm font-semibold text-fg">
@@ -235,15 +303,15 @@ function DigitsChoice({
         role="radiogroup"
         aria-label="Digits"
         aria-describedby={id}
-        className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4"
+        className="space-y-2.5"
         onKeyDown={(e) => {
           // Up and down go to the picture above and below; where there is none, along, as in any group of radio buttons.
           const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
-          const across = all.filter((r) => r.offsetTop === all[0]?.offsetTop).length;
-          const step = e.key === 'ArrowDown' ? across : e.key === 'ArrowUp' ? -across : 0;
-          const next = TIMER_DIGITS.indexOf(chosen) + step;
+          const from = all[TIMER_DIGITS.indexOf(chosen)];
+          const way = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : null;
+          const next = way === null || !from ? -1 : nextRow(all, from, way);
           const there = TIMER_DIGITS[next];
-          if (step === 0 || there === undefined) {
+          if (there === undefined) {
             along(e);
             return;
           }
@@ -252,53 +320,13 @@ function DigitsChoice({
           all[next]?.focus();
         }}
       >
-        {TIMER_DIGITS.map((d, i) => {
-          const show = showOf({ digits: d });
-          const playing = d === pointed && !still;
-          const picture = { color: look.color, font: look.font, playing };
-          return (
-            <button
-              key={d}
-              ref={d === chosen ? chosenRef : undefined}
-              type="button"
-              role="radio"
-              aria-checked={d === chosen}
-              aria-label={DIGITS_NAMES[d]}
-              tabIndex={radioTabIndex(d === chosen, i, true)}
-              data-testid={`timer-digits-${d}`}
-              data-playing={playing ? 'true' : undefined}
-              onClick={() => {
-                onChoose(d);
-              }}
-              onFocus={() => {
-                // The keyboard's, not the focus a click gives (as the slide changes' gallery has it).
-                if (document.body.hasAttribute('data-by-key')) setPointed(d);
-              }}
-              onBlur={() => {
-                leave(d);
-              }}
-              onPointerMove={(e) => {
-                if (e.pointerType !== 'touch') setPointed(d);
-              }}
-              onPointerLeave={() => {
-                leave(d);
-              }}
-              {...choiceCard(d === chosen, 'flex min-w-0 flex-col p-1.5 text-start')}
-            >
-              <span
-                data-a11y-picture
-                aria-hidden="true"
-                className="relative block aspect-video w-full overflow-hidden rounded-control bg-black"
-              >
-                {show ? <ShowPicture show={show} {...picture} /> : <PlainPicture digits={d} {...picture} />}
-              </span>
-              <span className="flex min-h-8 w-full flex-1 items-center gap-0.5 pt-1 pl-0.5 text-sm leading-tight font-medium text-fg">
-                <span className="min-w-0 flex-1">{DIGITS_NAMES[d]}</span>
-                <ChosenMark chosen={d === chosen} />
-              </span>
-            </button>
-          );
-        })}
+        <div className={GRID}>{FOR_ALL.map(choice)}</div>
+        <div role="group" aria-labelledby={`${id}-children`} className="space-y-1.5">
+          <h4 id={`${id}-children`} className="text-sm text-muted">
+            For children
+          </h4>
+          <div className={GRID}>{FOR_CHILDREN.map(choice)}</div>
+        </div>
       </div>
       {chosen === 'dots' && look.place === 'full' && (
         <p className="text-xs text-faint">A countdown’s last 10 seconds stand alone, large.</p>

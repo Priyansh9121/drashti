@@ -85,7 +85,7 @@ const missingParts = new Set([
 ]);
 
 const deckWarningNotices = new Set(['deck-other-app', 'pictures-converter']);
-const warningNotices = new Set(['calendar-note', 'shastra-note', ...deckWarningNotices]);
+const warningNotices = new Set(['calendar-note', 'not-whole', 'shastra-note', ...deckWarningNotices]);
 
 const nameOf = (item: ImportItemReport): string =>
   item.name ?? item.sourcePath.split(/[\\/]/u).at(-1) ?? 'File';
