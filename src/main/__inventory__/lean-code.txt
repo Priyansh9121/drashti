@@ -15,9 +15,6 @@ test-only src/main/network/wifi-windows-acl.test-helper.ts
 test-only src/main/nodes/controller-testing.ts
 test-only src/main/stream/sound-window-fixture.ts
 test-only src/renderer/src/help/fresh-window.ts
-test-only src/renderer/src/motion/index.ts
-test-only src/renderer/src/motion/interrupt.ts
-test-only src/renderer/src/motion/value-timeline.ts
 test-only src/renderer/src/operator/StartHere.tsx
 test-only src/renderer/src/render/lower-third-drawing-now.ts
 test-only src/renderer/src/sound/sound-desk-actions.ts
