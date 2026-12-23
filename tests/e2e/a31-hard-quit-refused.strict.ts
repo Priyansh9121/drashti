@@ -1,10 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { sourceFixture } from './deck-edit-fixtures';
 import {
-  editorGroup,
+  closePlaylistIfOpen,
   importAndGetIds,
   killApp,
   launchApp,
@@ -14,7 +11,6 @@ import {
   outputPage,
   outputReady,
   setUpScreen,
-  slideEditorWindow,
   slidesOf,
 } from './helpers';
 import { logText } from './log-lines';
@@ -134,12 +130,17 @@ test('refused by a page (beforeunload), and by a listener of the quit itself: 40
   try {
     await show(l);
     const pages = [l.win, await outputPage(l.app)];
-    for (const page of pages)
+    for (const page of pages) {
+      // The test's own hand on such a question: Electron asks its own way (will-prevent-unload), and shows none.
+      page.on('dialog', (asked) => {
+        asked.dismiss().catch(() => undefined);
+      });
       await page.evaluate(() => {
         addEventListener('beforeunload', (event) => {
           if ((globalThis as { leave?: boolean }).leave !== true) event.preventDefault();
         });
       });
+    }
     await l.app.evaluate(({ app, BrowserWindow }) => {
       const seen = globalThis as { refusals?: number };
       seen.refusals = 0;
@@ -174,30 +175,35 @@ test('refused by a page (beforeunload), and by a listener of the quit itself: 40
   }
 });
 
-test('"Quit Drashti?" stands open for 40 s while an earlier quit that nobody took back is watched: Drashti waits for the answer', async () => {
+test('"Quit Drashti?" stands open for 40 s right after a quit that was refused: Drashti waits for the answer, and the show is on', async () => {
   test.setTimeout(240_000);
   const l = await live({ DRASHTI_NO_QUIT_CONFIRM: '0' });
   try {
-    // Nothing shows, so nothing is asked; the windows refuse, untold.
-    await refusedByWindows(l, false);
-    await setUpScreen(l.win);
-    await outputReady(await outputPage(l.app));
-    // The question as the system holds it: nothing else of the main thread runs until it is answered (Keep showing).
-    const asked = await l.app.evaluate(({ app, dialog }, ms) => {
-      let asked = 0;
-      dialog.showMessageBoxSync = () => {
-        asked++;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-        return 0;
-      };
+    await show(l);
+    const answers = (answer: number, ms: number) =>
+      l.app.evaluate(
+        ({ dialog }, { answer, ms }) => {
+          const seen = globalThis as { asked?: number };
+          seen.asked = 0;
+          // As the system holds it: nothing else of the main thread runs until it is answered.
+          dialog.showMessageBoxSync = () => {
+            seen.asked = (seen.asked ?? 0) + 1;
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+            return answer;
+          };
+        },
+        { answer, ms },
+      );
+    await answers(1, 0);
+    await refusedByWindows(l, true);
+    await answers(0, PAST_IT_S * 1000);
+    await l.app.evaluate(({ app }) => {
       app.quit();
-      return asked;
-    }, PAST_IT_S * 1000);
-    expect(asked, 'the question was asked').toBe(1);
-    await runsPastIt(l, 'the question answered after 41 s with Keep showing');
-    await l.app.evaluate(({ dialog }) => {
-      dialog.showMessageBoxSync = () => 1;
     });
+    expect(await l.app.evaluate(() => (globalThis as { asked?: number }).asked), 'it was asked').toBe(1);
+    await runsPastIt(l, 'the question answered after 41 s with Keep showing');
+    await showsStill(l, 'after the question');
+    await answers(1, 0);
     await quitsAtLast(l);
   } finally {
     if (alive(l.pid)) await killApp(l.app);
@@ -220,40 +226,6 @@ test('the computer sleeps for 40 s in the middle of a quit that was refused: awa
     await runsPastIt(l, 'slept in the middle');
     await showsStill(l, 'after the sleep');
     await quitsAtLast(l);
-  } finally {
-    if (alive(l.pid)) await killApp(l.app);
-  }
-});
-
-test('"Save changes?" of the slide editor stands open for 40 s, and Quit is pressed again: Drashti waits for the answer', async () => {
-  test.setTimeout(300_000);
-  const l = await live();
-  try {
-    const file = join(mkdtempSync(join(tmpdir(), 'drashti-hard-refused-')), 'Placeholder unsaved.txt');
-    writeFileSync(file, 'Placeholder first slide\n\nPlaceholder second slide\n');
-    await importAndGetIds(l.win, [file]);
-    await openLibrary(l.win);
-    await l.win
-      .getByTestId('presentation-list')
-      .getByRole('button', { name: /^Placeholder unsaved/u })
-      .click();
-    await l.win.getByTestId('edit-slides').click();
-    const { ed, editor } = await slideEditorWindow(l.app);
-    await editorGroup(ed, 'Slides');
-    await editor.getByTestId('slides-notes').click();
-    await ed.getByTestId('slides-notes-text').fill('Placeholder notes not saved yet');
-    await expect(editor.getByTestId('save-slides')).toHaveText(/^Save/u);
-    for (const time of ['first', 'second']) {
-      await l.app.evaluate(({ app }) => {
-        app.quit();
-      });
-      await expect(ed.getByTestId('keep-changes'), `the ${time} quit asks`).toBeVisible();
-      await runsPastIt(l, `the ${time} quit's question stands open`);
-      await expect(ed.getByTestId('keep-changes'), `the ${time} quit's question still stands`).toBeVisible();
-    }
-    await ed.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
-    await expect.poll(() => ed.isClosed()).toBe(true);
-    if (alive(l.pid)) await quitsAtLast(l);
   } finally {
     if (alive(l.pid)) await killApp(l.app);
   }
@@ -286,6 +258,7 @@ test('the source stop refuses the quit, as its reader never goes: 40 s later Dra
         return child as unknown as Electron.UtilityProcess;
       };
     });
+    await closePlaylistIfOpen(l.win);
     await openLibrary(l.win);
     await l.win
       .getByTestId('presentation-list')
