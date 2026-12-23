@@ -39,7 +39,8 @@ const THROWN: Partial<Record<string, string>> = { [GOLD]: '#ff9612', [WHITE]: '#
 const THICK = 0.1;
 /** How long the gas takes along a new numeral, and the old one to go dark (ms). */
 const RUN_MS = 190;
-const DIM_MS = 210;
+/** The old number is gone before the new one is strong: they are muddled for a twentieth of a second at most. */
+const DIM_MS = 110;
 
 type Point = readonly [number, number];
 /** One tube: its bends, 1 high, and how long it is. */
@@ -345,7 +346,7 @@ function sceneOf(f: ShowFrame): Scene {
     a: cap * 1.05 + 56 * u,
     b: cap * 0.45 + 58 * u,
     floor: y + Math.min(up * 0.76, cap * 0.45 + 172 * u),
-    reach: 0.96 * Math.min(up, 1.04 * across),
+    reach: 0.96 * Math.min(up, 0.97 * across),
     hue: f.warn ?? f.color ?? SAFFRON,
     beat: f.left === null ? f.t / 1000 : -Math.max(0, f.left) / 1000,
   };
@@ -636,21 +637,31 @@ function tunnel(ctx: CanvasRenderingContext2D, s: Scene, e: number, past: number
   const { f, u } = s;
   const [a, b] = mouth(s);
   const gone = past === null ? 0 : 13 * between(past, 120, 1150) ** 2;
+  // The far end comes towards us with the last frame: no edge of it is left standing on the wall.
+  const open = STEP ** gone;
   // It sways a little, the near frames most: that is what makes it deep.
   const [sx, sy] = [Math.sin(f.t / 1500) * 54 * u, Math.sin(f.t / 2100 + 1) * 24 * u];
   const stroke = stroker(ctx);
-  const deep = Math.min(1, e / 0.7) * (past === null ? 1 : 1 - between(past, 500, 1100));
+  const deep = Math.min(1, e / 0.7) * (past === null ? 1 : 1 - smooth(between(past, 150, 750)));
   if (deep > 0) {
     // Its dark sides: the wall is seen only at its far end, where the number hangs.
     const far = Math.hypot(f.w, f.h) / 2;
-    const g = ctx.createRadialGradient(s.x, s.y, Math.min(a, b) * 0.8, s.x, s.y, far);
+    const g = ctx.createRadialGradient(
+      s.x,
+      s.y,
+      Math.min(0.9 * far, Math.min(a, b) * 0.8 * open),
+      s.x,
+      s.y,
+      far,
+    );
     g.addColorStop(0, `rgba(7, 9, 20, ${String(0.86 * deep)})`);
     g.addColorStop(0.75, `rgba(4, 6, 14, ${String(0.62 * deep)})`);
     g.addColorStop(1, 'rgba(4, 6, 14, 0)');
-    ctx.setTransform(1, 0, 0, 1, s.x, s.y);
-    hoop(ctx, a, b, 60 * u);
-    ctx.rect(-s.x, -s.y, f.w, f.h);
+    const slip = (open - 1) / 1.6;
+    ctx.setTransform(1, 0, 0, 1, s.x + sx * slip, s.y + sy * slip);
+    hoop(ctx, a * open, b * open, 60 * u * open);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.rect(0, 0, f.w, f.h);
     ctx.fillStyle = g;
     ctx.fill('evenodd');
     // Its edges, from the far end to us, and the light that streams along them, faster as the end comes.
@@ -659,7 +670,7 @@ function tunnel(ctx: CanvasRenderingContext2D, s: Scene, e: number, past: number
     ctx.beginPath();
     for (let i = 0; i < many; i++) {
       const [x, y] = onHoop(a, b, 60 * u, ((i + 0.5) / many) * round);
-      ctx.moveTo(s.x + x, s.y + y);
+      ctx.moveTo(s.x + x * open + sx * slip, s.y + y * open + sy * slip);
       ctx.lineTo(s.x + x * out + (sx * (out - 1)) / 1.6, s.y + y * out + (sy * (out - 1)) / 1.6);
     }
     const run = e * 0.45 + e * e * 0.035 + gone * 0.25;
@@ -678,6 +689,8 @@ function tunnel(ctx: CanvasRenderingContext2D, s: Scene, e: number, past: number
     stroke(2.6 * u, rays);
     ctx.globalCompositeOperation = 'source-over';
   }
+  // Small in a corner the frames lie close together: the wave is softer there.
+  const force = f.w < 800 ? 0.45 : 1;
   for (let i = 0; i < Math.min(10, Math.ceil(e)); i++) {
     const age = e - i;
     const part = age % 1;
@@ -687,7 +700,7 @@ function tunnel(ctx: CanvasRenderingContext2D, s: Scene, e: number, past: number
     const [w, h] = [a * big, b * big];
     if (w > f.w && h > f.h) continue;
     const p = smooth(between(age, 0, 0.42));
-    const wave = past === null ? 0 : Math.exp(-(((past / 70 - (10 - i)) / 2.2) ** 2));
+    const wave = past === null ? 0 : force * Math.exp(-(((past / 70 - (10 - i)) / 2.2) ** 2));
     const fresh = Math.exp(-age * 2.6);
     // Every beat runs out through them all, from the number to us.
     const pulse = past === null ? Math.exp(-(((f.since / 55 - Math.floor(age)) / 1.7) ** 2)) : 0;
@@ -700,7 +713,7 @@ function tunnel(ctx: CanvasRenderingContext2D, s: Scene, e: number, past: number
     hoop(ctx, w, h, 60 * u * big);
     if (p < 1) glass(ctx, stroke, d, 1 - p);
     hoop(ctx, w, h, 60 * u * big, p);
-    gas(ctx, stroke, d, FRAMES[i] ?? GOLD, lit, 1 + 0.8 * wave + 0.6 * pulse);
+    gas(ctx, stroke, d, FRAMES[i] ?? GOLD, lit, 1 + 0.4 * wave + 0.6 * pulse);
     ctx.setLineDash([]);
     if (p < 1 || past !== null) continue;
     ctx.globalCompositeOperation = 'lighter';
@@ -741,7 +754,7 @@ function tubes(
     lay(was, side, old * old * 0.8);
   }
   const alive = 0.94 + 0.06 * Math.sin(f.t / 900);
-  lay(ch, 'air', p * alive * (side === 'ringed' ? 1 : f.past === null ? 0.85 : 0.4));
+  lay(ch, 'air', p * alive * (side === 'ringed' ? 1 : 0.85));
   const tube = bend(ch);
   if (p < 1 && tube) {
     // The gas on its way along the tube, a bright head before it.
@@ -772,17 +785,17 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
     const box = middle(h * (1 + 0.09 * (1 - settle(f.since / 260))));
     const was = second === 10 ? '' : String(second + 1);
     const list = cells({ ...f, text: String(second), was }, box, second > 9 ? 0.12 : 0);
-    if (second === 10 && f.since < 150)
+    if (second === 10 && f.since < DIM_MS)
       for (const c of cells({ ...f, text: f.was }, middle(timeCap(f.was))))
-        tubes(ctx, s, c, '', c.ch, 'lit', f.since * 1.7);
+        tubes(ctx, s, c, '', c.ch, 'lit', f.since);
     list.forEach((c, i) => {
       // The nine comes where the ten stood, not in the place of its nought.
       const old = second === 9 ? '' : i === 0 ? was : '';
       tubes(ctx, s, c, c.ch, old, 'ringed', f.since);
     });
-    if (second === 9 && f.since < 160)
+    if (second === 9 && f.since < DIM_MS)
       for (const c of cells({ ...f, text: '10' }, middle(alone(10)), 0.12)) {
-        const dim = (1 - f.since / 160) ** 2;
+        const dim = 0.8 * (1 - f.since / DIM_MS) ** 2;
         const size = Math.round(c.h * 0.9);
         ctx.globalAlpha = dim;
         const pic = numeral(f, c.ch, size, 'ringed', s.hue);
@@ -801,11 +814,11 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
         '',
         '1',
         'ringed',
-        f.past * 0.6,
+        f.past * 0.3,
       );
     const since = f.past < 5000 ? f.past - 950 : f.since;
     if (since > 0)
-      for (const c of cells(f, middle(Math.min(0.43 * s.reach, (0.385 * s.reach) / wide(f.text)))))
+      for (const c of cells(f, middle(Math.min(0.66 * s.reach, (0.59 * s.reach) / wide(f.text)))))
         tubes(
           ctx,
           s,
@@ -824,19 +837,24 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
 /** A firework bent from tubes, in shares of its own radius: the parts, when each begins (ms), its colour, its thickness. */
 const PARTS = ['scallops', 'rays', 'short', 'willow', 'stars', 'balls'] as const;
 type Part = (typeof PARTS)[number];
-const shapes = new Map<Part, Path2D>();
-function shape(part: Part): Path2D {
-  const made = shapes.get(part);
+const shapes = new Map<string, Path2D>();
+/** `open`: its middle is wide, for the time to stand in. */
+function shape(part: Part, open: boolean): Path2D {
+  const name = `${part} ${String(open)}`;
+  const made = shapes.get(name);
   if (made) return made;
   const p = new Path2D();
-  const at = (a: number, r: number): Point => [Math.cos(a) * r, Math.sin(a) * r];
+  const at = (a: number, far: number): Point => {
+    const r = open ? mix(0.66, 1.02, (far - 0.45) / 0.57) : far;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  };
   const n = 16;
   for (let i = 0; i < n; i++) {
     const a = TOP + (i / n) * TURN;
     const half = a + TURN / n / 2;
     if (part === 'scallops') {
       p.moveTo(...at(a, 0.45));
-      p.quadraticCurveTo(...at(half, 0.55), ...at(a + TURN / n, 0.45));
+      p.quadraticCurveTo(...at(half, open ? 0.6 : 0.55), ...at(a + TURN / n, 0.45));
     } else if (part === 'rays') {
       p.moveTo(...at(a, 0.53));
       p.lineTo(...at(a, i % 2 === 0 ? 0.92 : 0.8));
@@ -865,11 +883,11 @@ function shape(part: Part): Path2D {
       p.arc(x, y, 0.026, 0, TURN);
     }
   }
-  shapes.set(part, p);
+  shapes.set(name, p);
   return p;
 }
 const WHEN: Record<Part, readonly [from: number, long: number, thick: number]> = {
-  scallops: [260, 0.24, 0.027],
+  scallops: [260, 0.32, 0.027],
   rays: [420, 0.4, 0.03],
   short: [620, 0.13, 0.024],
   willow: [760, 0.22, 0.019],
@@ -907,7 +925,7 @@ function firework(
     const [from, long, thick] = WHEN[part];
     const p = settle(between(past, from, from + 620));
     if (p <= 0) continue;
-    const stroke = stroker(ctx, shape(part));
+    const stroke = stroker(ctx, shape(part, !turned));
     if (p < 1) ctx.setLineDash([p * long, 3]);
     // Bright as it comes, then it burns on.
     const lit = 0.78 + 0.22 * Math.exp(-Math.max(0, past - from - 500) / 700);
@@ -1008,7 +1026,7 @@ export const neon: DrawShow = (ctx, f) => {
   if (past !== null) {
     const r = s.reach;
     // The middle is dark and calm: the time, or a message, stands in it.
-    const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r * 0.62);
+    const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r * 0.84);
     g.addColorStop(0, `rgba(5, 7, 16, ${String(0.82 * burst)})`);
     g.addColorStop(0.6, `rgba(5, 7, 16, ${String(0.66 * burst)})`);
     g.addColorStop(1, 'rgba(5, 7, 16, 0)');

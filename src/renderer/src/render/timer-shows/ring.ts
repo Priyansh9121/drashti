@@ -51,9 +51,9 @@ interface Ring {
 }
 /** From the inside out, in the order in which they lock. */
 const RINGS: readonly Ring[] = [
-  { kind: 'ticks', free: 1.05, lock: 1, end: 0.68, wide: 40, axis: 0, lean: 1, turn: 0 },
-  { kind: 'arc', free: 1.135, lock: 1.125, end: 0.785, wide: 20, axis: 0, lean: 1, turn: 0 },
-  { kind: 'wire', free: 1.2, lock: 1.215, end: 0.87, wide: 7, axis: 0, lean: 1, turn: 0.22 },
+  { kind: 'ticks', free: 1.05, lock: 1, end: 0.85, wide: 40, axis: 0, lean: 1, turn: 0 },
+  { kind: 'arc', free: 1.135, lock: 1.125, end: 0.95, wide: 20, axis: 0, lean: 1, turn: 0 },
+  { kind: 'wire', free: 1.2, lock: 1.215, end: 1.03, wide: 7, axis: 0, lean: 1, turn: 0.22 },
   { kind: 'glass', free: 1.27, lock: 1.33, end: 1.33, wide: 44, axis: 0.21, lean: -1.12, turn: 0.1 },
   { kind: 'gems', free: 1.36, lock: 1.5, end: 1.5, wide: 30, axis: 0.21, lean: -1.12, turn: 0.1 },
   { kind: 'wire', free: 1.44, lock: 1.65, end: 1.65, wide: 6, axis: -0.24, lean: 1.13, turn: -0.3 },
@@ -591,7 +591,7 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { f } = s;
   if (f.text === '') return;
   if (f.past !== null) {
-    const h = Math.min(tall(s, f.text, true) * 0.64, f.numbers.h);
+    const h = Math.min(tall(s, f.text, true) * 0.8, f.numbers.h);
     const p = between(f.past, 250, 900);
     if (f.past < 420)
       numerals(ctx, s, '1', tall(s, '1', true), { alpha: 1 - f.past / 420, scale: 1 + f.past / 1400 });
@@ -744,16 +744,16 @@ const wave = (hot: string): HTMLCanvasElement =>
 function rosette(ctx: CanvasRenderingContext2D, s: Scene, past: number, foot: number): void {
   const many = 24;
   for (const [i, long] of [
-    [2, 0.84],
-    [1, 0.62],
-    [0, 0.4],
+    [2, 0.6],
+    [1, 0.45],
+    [0, 0.29],
   ] as const) {
     const p = between(past, 240 + i * 180, 1400 + i * 220);
     if (p <= 0) continue;
     const pic = petal(s.metal, i === 1);
     const out = settle(p);
     const tallness = long * s.lock * out;
-    const across = ((TURN * foot) / many) * (1.35 + i * 0.32) * mix(0.3, 1, out);
+    const across = ((TURN * foot) / many) * (1.2 + i * 0.26) * mix(0.3, 1, out);
     for (let k = 0; k < many; k++) {
       const a = ((k + (i === 1 ? 0.5 : 0)) / many) * TURN;
       // One light for them all, up and to the left: a petal that hangs is turned over.
