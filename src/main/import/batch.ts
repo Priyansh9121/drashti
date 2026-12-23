@@ -33,6 +33,11 @@ export interface BatchCallbacks<T> {
  */
 export const STARVED_RATIO = 3;
 export const STARVED_MS = 100;
+/**
+ * The longest a group stays open while a file is read (alpha.31): it takes no more items by then, and the operator's
+ * edits, in the main process that shows the slides, stood still for it (over 20 s with a slow stick).
+ */
+export const SLOW_MS = 300;
 
 /** This process's processor time so far (ms). */
 const processCpuMs = (): number => {
@@ -54,6 +59,12 @@ export class BatchWriter {
   private quietFrom: { at: number; cpu: number };
   /** The open group is committed at the next file's start: the worker was given little of the processor before it. */
   private thisFileOnly = false;
+  /** Commits the open group once SLOW_MS have gone, between two writes at the soonest (they never wait for anything). */
+  private slow: NodeJS.Timeout | undefined;
+  /** What that commit failed with: thrown at the next commit or write, where the run hears it. */
+  private late: { error: unknown } | null = null;
+  /** How many groups were committed. */
+  commits = 0;
 
   constructor(
     private readonly db: Db,
@@ -107,6 +118,7 @@ export class BatchWriter {
    * back and `failed` was called).
    */
   write<T>(write: () => T, callbacks: BatchCallbacks<T> = {}): T | undefined {
+    this.throwLate();
     if (this.openedAt === null) {
       // IMMEDIATE: the group holds the write lock from its start. The main process writes to the same
       // file; a group begun as a reader could not become a writer once the main process had written
@@ -121,6 +133,13 @@ export class BatchWriter {
         throw error;
       }
       this.openedAt = this.now();
+      this.slow = setTimeout(() => {
+        try {
+          this.commit();
+        } catch (error) {
+          this.late = { error };
+        }
+      }, SLOW_MS);
     }
     const name = `item${++this.savepoints}`;
     this.db.exec(`SAVEPOINT ${name}`);
@@ -152,9 +171,19 @@ export class BatchWriter {
       this.commit();
   }
 
+  private throwLate(): void {
+    if (!this.late) return;
+    const { error } = this.late;
+    this.late = null;
+    throw error;
+  }
+
   /** Commit the open group, if any (before copying media, at the end of a phase or run). */
   commit(): void {
+    this.throwLate();
     if (this.openedAt === null) return;
+    clearTimeout(this.slow);
+    this.commits++;
     const group = this.pending;
     this.pending = [];
     this.openedAt = null;

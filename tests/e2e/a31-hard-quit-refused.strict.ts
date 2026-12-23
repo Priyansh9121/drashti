@@ -82,7 +82,7 @@ async function refusedByWindows(l: Live, told: boolean, times = 1): Promise<void
     ({ app, BrowserWindow }, { told, times }) => {
       for (let n = 0; n < times; n++) {
         for (const window of BrowserWindow.getAllWindows())
-          window.prependOnceListener('close', (event) => {
+          window.prependOnceListener('close', (event: { preventDefault: () => void }) => {
             event.preventDefault();
             if (!told) Object.defineProperty(event, 'defaultPrevented', { get: () => false });
           });
@@ -93,6 +93,7 @@ async function refusedByWindows(l: Live, told: boolean, times = 1): Promise<void
   );
 }
 
+// eslint-disable-next-line no-empty-pattern -- Playwright reads the first argument's pattern: nothing of it is needed
 test.afterEach(({}, info) => {
   console.log(
     `${info.title}: ${info.status ?? 'no end'} after ${String(Math.round(info.duration / 1000))} s`,
@@ -255,7 +256,7 @@ test('the source stop refuses the quit, as its reader never goes: 40 s later Dra
           pid: undefined,
         });
         setImmediate(() => child.emit('spawn'));
-        return child as unknown as Electron.UtilityProcess;
+        return child;
       };
     });
     await closePlaylistIfOpen(l.win);

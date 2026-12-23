@@ -49,6 +49,55 @@ describe('BatchWriter', () => {
     expect(names()).toEqual(['a', 'b']);
   });
 
+  it('lets the library go by itself while the next file is read, and never twice (alpha.31)', () => {
+    vi.useFakeTimers();
+    try {
+      const { db, batch, insert, names } = setup();
+      const committed = vi.fn();
+      batch.write(insert('a'), { committed });
+      vi.advanceTimersByTime(200);
+      batch.write(insert('b'), { committed });
+      expect(db.inTransaction).toBe(true);
+      vi.advanceTimersByTime(100);
+      expect(db.inTransaction).toBe(false);
+      expect(names()).toEqual(['a', 'b']);
+      expect(committed).toHaveBeenCalledTimes(2);
+      // A group committed in time leaves no timer behind that would cut the next one short.
+      batch.write(insert('c'));
+      vi.advanceTimersByTime(200);
+      batch.commit();
+      batch.write(insert('d'));
+      vi.advanceTimersByTime(200);
+      expect(db.inTransaction).toBe(true);
+      vi.advanceTimersByTime(100);
+      expect(db.inTransaction).toBe(false);
+      expect(batch.commits).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says at the next write or commit what went wrong while it let go by itself', () => {
+    vi.useFakeTimers();
+    try {
+      const { batch, insert, names } = setup();
+      batch.write(insert('a'), {
+        committed: () => {
+          throw new Error('placeholder failure');
+        },
+      });
+      vi.advanceTimersByTime(300);
+      expect(() => {
+        batch.commit();
+      }).toThrow('placeholder failure');
+      batch.write(insert('b'));
+      batch.commit();
+      expect(names()).toEqual(['a', 'b']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rolls back an item that fails on its own, keeping the rest of the group', () => {
     const { batch, insert, names } = setup();
     const failed = vi.fn();

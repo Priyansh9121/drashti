@@ -1,4 +1,4 @@
-import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
+import type { ComponentProps, ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AUDIENCE_TIMER_FADE_MS,
@@ -78,7 +78,7 @@ const PlainStage: typeof StageModule.TimerShowStage = ({ frameAt, width, height 
 /** Code that comes at once, as in the hall's own windows, leaves no time for the plain letters. */
 const PLAIN_AFTER_MS = 300;
 /** Until the code has come (a stage or stream page opened on slow Wi-Fi with the timer up), the time in plain letters. */
-const PlainMeanwhile: typeof PlainStage = (props) => {
+const PlainMeanwhile = (props: ComponentProps<typeof PlainStage>) => {
   const [late, setLate] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line no-restricted-syntax -- how long this page waits for its code: no frame of a show has it

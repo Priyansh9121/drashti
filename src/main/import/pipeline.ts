@@ -308,6 +308,10 @@ const SUPPORT_EXTENSIONS: Record<string, string> = {
   doc: 'An old Word document (.doc) is not read: open it in Word and save it as a Word Document (.docx), then import that.',
 };
 
+/** A table's own entry: a file may be named x.constructor. */
+const ownOf = <T>(table: Record<string, T>, key: string): T | undefined =>
+  Object.hasOwn(table, key) ? table[key] : undefined;
+
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 /** How transliteration is made (the setting kirtans use too): plain letters until the operator chooses marks. */
@@ -505,25 +509,14 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     ...(ctx.holdingLock ? { holding: ctx.holdingLock } : {}),
     ...(ctx.batchClocks ?? {}),
   });
-  /** Run a commit, counting it when it committed a group. */
-  const groupOpen = () => batch.isOpen;
-  const countCommit = (run: () => void) => {
-    const open = groupOpen();
-    run();
-    if (open && !groupOpen() && timings) timings.commits = (timings.commits ?? 0) + 1;
-  };
   const commit = () => {
     const t = performance.now();
-    countCommit(() => {
-      batch.commit();
-    });
+    batch.commit();
     time('commit', t);
   };
   const maybeCommit = () => {
     const t = performance.now();
-    countCommit(() => {
-      batch.maybeCommit();
-    });
+    batch.maybeCommit();
     time('commit', t);
   };
   /**
@@ -685,10 +678,9 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         });
         continue;
       }
-      const stage =
-        source.folderRoot === undefined
-          ? await ctx.media.stage(found.path)
-          : await ctx.media.stage(found.path, undefined, undefined, source.folderRoot);
+      const stage = await ctx.media.stage(found.path, undefined, ctx.signal, source.folderRoot);
+      // Cancelled while it was read: the song is not kept without it, nor the file called unreadable.
+      if (!stage.ok) ctx.signal?.throwIfAborted();
       time('media', t);
       out.push(
         stage.ok ? { ref, staged: stage.staged, issue: null } : { ref, staged: null, issue: stage.issue },
@@ -1760,7 +1752,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       ]);
       return;
     }
-    const { sha256: hash } = await sha256File(await folderReadPath(file));
+    const { sha256: hash } = await sha256File(await folderReadPath(file), ctx.signal);
     time('read', t);
     await importPresentation(file, where, 'docx', hash, read.parsed);
   };
@@ -1779,7 +1771,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       return;
     }
     let t = performance.now();
-    const bytes = await readFile(await folderReadPath(file));
+    const bytes = await readFile(await folderReadPath(file), { signal: ctx.signal });
     const hash = sha256(bytes);
     t = time('read', t);
     // Words never hold a zero: a picture, or an old Word file, named as text; or a copy filled up with nothing.
@@ -1991,7 +1983,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       return;
     }
     let t = performance.now();
-    const bytes = await readFile(await folderReadPath(file));
+    const bytes = await readFile(await folderReadPath(file), { signal: ctx.signal });
     const hash = sha256(bytes);
     t = time('read', t);
     let parsed;
@@ -2052,7 +2044,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       return;
     }
     let t = performance.now();
-    const bytes = await readFile(await folderReadPath(file));
+    const bytes = await readFile(await folderReadPath(file), { signal: ctx.signal });
     const hash = sha256(bytes);
     t = time('read', t);
     // A .proplaylist keeps its playlist in a file called "data": name it after the bundle.
@@ -2087,10 +2079,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const stage = await ctx.media.stage(
       file.path,
       ctx.options.maxVideoHeight,
-      undefined,
+      ctx.signal,
       file.folderRoot,
       file.size,
     );
+    if (!stage.ok) ctx.signal?.throwIfAborted();
     time('media', t);
     if (!stage.ok) {
       failed(where, 'media', basename(file.path), stage.issue.message, [stage.issue]);
@@ -2166,6 +2159,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         failed(where, kind, basename(file.path), 'There is nothing in this bundle.');
       const docs = docsIndex(inner.files);
       for (const f of sortForImport(inner.files)) {
+        // Told on, not left quietly: with part of its songs a bundle is not done.
+        ctx.signal?.throwIfAborted();
         if (ctx.isCancelled?.()) break;
         const rel = relative(temp, f.path).split(sep).join('/');
         await importOne(f, {
@@ -2335,7 +2330,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       failed(where, 'unknown', fileName, `${fileName} is ${formatBytes(file.size)}, too big to load.`);
       return;
     }
-    const bytes = await readFile(await folderReadPath(file));
+    const bytes = await readFile(await folderReadPath(file), { signal: ctx.signal });
     const hash = sha256(bytes);
     let raw: unknown;
     try {
@@ -2412,9 +2407,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     }
     // A picture Drashti does not read (Session 55, Part 5: JPEG XL, SVG, a camera's raw picture) says why.
     const unreadPicture = unreadPictureWords(ext);
+    const byExtension = ownOf(SUPPORT_EXTENSIONS, ext);
     const support =
-      SUPPORT_FILES[name] ??
-      (SUPPORT_EXTENSIONS[ext] ? { format: 'unknown' as const, message: SUPPORT_EXTENSIONS[ext] } : null) ??
+      ownOf(SUPPORT_FILES, name) ??
+      (byExtension ? { format: 'unknown' as const, message: byExtension } : null) ??
       (unreadPicture ? { format: 'unknown' as const, message: unreadPicture } : null) ??
       (ext === '' && basename(dirname(file.path)) === 'Configuration' && basename(file.path) !== 'Props'
         ? { format: 'pp7' as const, message: 'Settings are set up again in Drashti (see the audit report).' }
@@ -2523,7 +2519,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     imports.startRun(ctx.runId, ctx.paths, ctx.options);
     progress('scanning', 0, 0, null, true);
     const scanStarted = performance.now();
-    const scan = await scanPaths(ctx.paths, { skip: ctx.skipDir });
+    const scan = await scanPaths(ctx.paths, { skip: ctx.skipDir, signal: ctx.signal });
     time('scan', scanStarted);
     folderRoots = scan.folderRoots;
     explicitFiles = scan.explicitFiles;
@@ -2563,7 +2559,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     }
     const total = files.length;
     let done = 0;
-    let status: ImportRunStatus = 'done';
+    let status: ImportRunStatus = ctx.signal?.aborted ? 'cancelled' : 'done';
     progress('importing', 0, total, null, true);
     ctx.way?.loop(true);
     for (const file of files) {
@@ -2623,6 +2619,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       for (const key of Object.keys(timings) as (keyof ImportTimings)[])
         timings[key] = Math.round(timings[key] ?? 0);
       timings.total = Math.round(performance.now() - runStarted);
+      timings.commits = batch.commits;
     }
     progress('finished', done, total, null, true);
   } finally {
