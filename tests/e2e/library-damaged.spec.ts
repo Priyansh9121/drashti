@@ -406,7 +406,7 @@ test('the drive with the library is not connected: Drashti says to connect it an
   test.skip(process.platform === 'linux', 'its drives have no place of their own');
   const drive =
     process.platform === 'win32'
-      ? [...'ZYXWVUTSRQPONMLKJIHGFED'].map((letter) => `${letter}:\\`).find((root) => !existsSync(root))
+      ? Array.from('ZYXWVUTSRQPONMLKJIHGFED', (letter) => `${letter}:\\`).find((root) => !existsSync(root))
       : '/Volumes/Placeholder gone';
   if (drive === undefined) throw new Error('Every drive letter is in use here.');
   const DRASHTI_USER_DATA_DIR = join(drive, 'Drashti');
