@@ -5,16 +5,21 @@ import {
   cells,
   chance,
   clear,
+  digitWidth,
   fontOf,
   glow,
+  kept,
+  lamp,
   land,
   light,
   type Metal,
   metalFill,
   metalFor,
   mix,
+  numberAlone,
   put,
   settle,
+  sheet,
   smooth,
   tone,
   unit,
@@ -67,13 +72,6 @@ interface Way {
 
 const ways = new Map<string, Way>();
 const digits = new Map<string, HTMLCanvasElement>();
-
-function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
-  const c = document.createElement('canvas');
-  c.width = Math.max(2, Math.ceil(w));
-  c.height = Math.max(2, Math.ceil(h));
-  return [c, c.getContext('2d')];
-}
 
 /** The rope's course, clockwise from a coil on the floor at the left to the fountain's tip, as points to pass. */
 function course(
@@ -266,100 +264,101 @@ function wayFor(f: ShowFrame): Way {
   const own = metalFor({ ...f, warn: null });
   const box = f.numbers;
   const key = [f.w, f.h, box.x, box.y, box.w, box.h, long, own[1]].map(String).join('|');
-  const made = ways.get(key);
-  if (made) return made;
-  const u = Math.min(f.h, f.w * 0.7) / 1080;
-  const cx = box.x + box.w / 2;
-  const cy = box.y + box.h / 2;
-  // Room for 10:00 as it is wide and for 5:00 as it is tall, so the rope lies still as one turns to the other.
-  const tall = Math.min(box.h, box.w / (long ? 3.7 : 2.16));
-  const half = Math.min(box.w, box.h * (long ? 3.7 : 2.78)) / 2;
-  const floor = Math.min(f.h - 34 * u, cy + 0.4 * tall + 290 * u);
-  const { at, last } = course(f, half, cy - 0.4 * tall - 76 * u, floor, u);
-  // A smooth line through the points, then strands an even way apart along it.
-  const r = 20 * u;
-  const gap = r * 1.3;
-  const [x, y]: [number[], number[]] = [[], []];
-  let lastFrom = 0;
-  let rest = 0;
-  at.slice(0, -1).forEach((b, i) => {
-    if (i === last) lastFrom = x.length;
-    const [a, c] = [at[i - 1] ?? b, at[i + 1] ?? b];
-    const d = at[i + 2] ?? c;
-    let [px, py] = [b[0] ?? 0, b[1] ?? 0];
-    for (let k = 1; k <= 60; k++) {
-      const p = k / 60;
-      const spline = (j: number): number => {
-        const [A, B, C, D] = [a[j] ?? 0, b[j] ?? 0, c[j] ?? 0, d[j] ?? 0];
-        return B + 0.5 * p * (C - A + p * (2 * A - 5 * B + 4 * C - D + p * (3 * (B - C) + D - A)));
-      };
-      const [nx, ny] = [spline(0), spline(1)];
-      rest += Math.hypot(nx - px, ny - py);
-      if (rest >= gap) {
-        rest -= gap;
-        x.push(nx);
-        y.push(ny);
+  return kept(ways, key, 5, () => {
+    const u = Math.min(f.h, f.w * 0.7) / 1080;
+    const cx = box.x + box.w / 2;
+    const cy = box.y + box.h / 2;
+    // Room for 10:00 as it is wide and for 5:00 as it is tall, so the rope lies still as one turns to the other.
+    const tall = Math.min(box.h, box.w / (long ? 3.7 : 2.16));
+    const half = Math.min(box.w, box.h * (long ? 3.7 : 2.78)) / 2;
+    const floor = Math.min(f.h - 34 * u, cy + 0.4 * tall + 290 * u);
+    const { at, last } = course(f, half, cy - 0.4 * tall - 76 * u, floor, u);
+    // A smooth line through the points, then strands an even way apart along it.
+    const r = 20 * u;
+    const gap = r * 1.3;
+    const [x, y]: [number[], number[]] = [[], []];
+    let lastFrom = 0;
+    let rest = 0;
+    at.slice(0, -1).forEach((b, i) => {
+      if (i === last) lastFrom = x.length;
+      const [a, c] = [at[i - 1] ?? b, at[i + 1] ?? b];
+      const d = at[i + 2] ?? c;
+      let [px, py] = [b[0] ?? 0, b[1] ?? 0];
+      for (let k = 1; k <= 60; k++) {
+        const p = k / 60;
+        const spline = (j: number): number => {
+          const [A, B, C, D] = [a[j] ?? 0, b[j] ?? 0, c[j] ?? 0, d[j] ?? 0];
+          return B + 0.5 * p * (C - A + p * (2 * A - 5 * B + 4 * C - D + p * (3 * (B - C) + D - A)));
+        };
+        const [nx, ny] = [spline(0), spline(1)];
+        rest += Math.hypot(nx - px, ny - py);
+        if (rest >= gap) {
+          rest -= gap;
+          x.push(nx);
+          y.push(ny);
+        }
+        [px, py] = [nx, ny];
       }
-      [px, py] = [nx, ny];
-    }
+    });
+    const n = x.length;
+    const way = (s: number): [number, number, number, number] => {
+      const i = Math.min(n - 2, Math.max(0, Math.floor(s)));
+      const [x0, y0, x1, y1] = [x[i] ?? 0, y[i] ?? 0, x[i + 1] ?? 0, y[i + 1] ?? 0];
+      const before = [x[i - 1] ?? x0, y[i - 1] ?? y0] as const;
+      const p = s - i;
+      const long = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const [tx, ty] = [
+        mix((x1 - before[0]) / 2, x1 - x0, unit(p)) / long,
+        mix((y1 - before[1]) / 2, y1 - y0, unit(p)) / long,
+      ];
+      return [x0 + (x1 - x0) * p, y0 + (y1 - y0) * p, tx, ty];
+    };
+    const size = Math.ceil(r * 4.6);
+    const row = Math.floor(2048 / size);
+    const [strands, ctx] = sheet(row * size, Math.ceil((3 * n) / row) * size);
+    const ramp = rampOf(own);
+    if (ctx)
+      for (let i = 0; i < 3 * n; i++) {
+        const s = i % n;
+        ctx.save();
+        ctx.translate(
+          ((i % row) + 0.5) * size - (x[s] ?? 0),
+          (Math.floor(i / row) + 0.5) * size - (y[s] ?? 0),
+        );
+        if (i < n) strand(ctx, way, s, r, gap, ramp, 1);
+        else if (i < 2 * n) strand(ctx, way, s, r, gap, ASH, mix(0.5, 0.72, chance(s, 3)));
+        else strand(ctx, way, s, r, gap, LIT, 1);
+        ctx.restore();
+      }
+    const over = x.map((_, i) => {
+      for (let j = 0; j < i - 7; j++)
+        if (Math.hypot((x[i] ?? 0) - (x[j] ?? 0), (y[i] ?? 0) - (y[j] ?? 0)) < 3.4 * r) return true;
+      return false;
+    });
+    return {
+      x,
+      y,
+      over,
+      last: lastFrom,
+      strands,
+      laid: sheet(f.w, f.h)[0],
+      laidAs: '',
+      size,
+      across: row,
+      foot: footOf(own, u),
+      rockets: BURSTS.slice(1).map((b) => rocketOf(b.hex, own, u)),
+      u,
+      cx,
+      floor,
+    };
   });
-  const n = x.length;
-  const way = (s: number): [number, number, number, number] => {
-    const i = Math.min(n - 2, Math.max(0, Math.floor(s)));
-    const [x0, y0, x1, y1] = [x[i] ?? 0, y[i] ?? 0, x[i + 1] ?? 0, y[i + 1] ?? 0];
-    const before = [x[i - 1] ?? x0, y[i - 1] ?? y0] as const;
-    const p = s - i;
-    const long = Math.hypot(x1 - x0, y1 - y0) || 1;
-    const [tx, ty] = [
-      mix((x1 - before[0]) / 2, x1 - x0, unit(p)) / long,
-      mix((y1 - before[1]) / 2, y1 - y0, unit(p)) / long,
-    ];
-    return [x0 + (x1 - x0) * p, y0 + (y1 - y0) * p, tx, ty];
-  };
-  const size = Math.ceil(r * 4.6);
-  const row = Math.floor(2048 / size);
-  const [strands, ctx] = sheet(row * size, Math.ceil((3 * n) / row) * size);
-  const ramp = rampOf(own);
-  if (ctx)
-    for (let i = 0; i < 3 * n; i++) {
-      const s = i % n;
-      ctx.save();
-      ctx.translate(((i % row) + 0.5) * size - (x[s] ?? 0), (Math.floor(i / row) + 0.5) * size - (y[s] ?? 0));
-      if (i < n) strand(ctx, way, s, r, gap, ramp, 1);
-      else if (i < 2 * n) strand(ctx, way, s, r, gap, ASH, mix(0.5, 0.72, chance(s, 3)));
-      else strand(ctx, way, s, r, gap, LIT, 1);
-      ctx.restore();
-    }
-  const over = x.map((_, i) => {
-    for (let j = 0; j < i - 7; j++)
-      if (Math.hypot((x[i] ?? 0) - (x[j] ?? 0), (y[i] ?? 0) - (y[j] ?? 0)) < 3.4 * r) return true;
-    return false;
-  });
-  const scene: Way = {
-    x,
-    y,
-    over,
-    last: lastFrom,
-    strands,
-    laid: sheet(f.w, f.h)[0],
-    laidAs: '',
-    size,
-    across: row,
-    foot: footOf(own, u),
-    rockets: BURSTS.slice(1).map((b) => rocketOf(b.hex, own, u)),
-    u,
-    cx,
-    floor,
-  };
-  if (ways.size > 5) ways.clear();
-  ways.set(key, scene);
-  return scene;
 }
 
 /** How far the fire has come along the rope, 0 to 1, with `left` ms to go of `whole`. */
 function burnt(way: Way, left: number, whole: number): number {
   const kept = way.last / way.x.length;
-  if (left <= 0) return 1;
+  // Past zero nothing says how long it was: all of it is burnt.
+  if (left <= 0 || whole <= 0) return 1;
   if (whole <= LAST_MS) return 1 - left / whole;
   if (left > LAST_MS) return kept * (1 - (left - LAST_MS) / (whole - LAST_MS));
   // The last coil: a rush at every second, a breath before the next; at the fountain half a second early.
@@ -371,37 +370,35 @@ function burnt(way: Way, left: number, whole: number): number {
 /** A digit in solid gold: a deep side, a bevel lit from above on the left, a polished face. Made once. */
 function digitOf(f: ShowFrame, ch: string, h: number, metal: Metal, width: number): HTMLCanvasElement {
   const key = `${ch}|${String(Math.round(h))}|${metal[1]}|${f.font}|${String(width)}`;
-  const made = digits.get(key);
-  if (made) return made;
-  const [c, ctx] = sheet(h * 1.1, h * 1.2);
-  const [part, edge] = sheet(c.width, c.height);
-  if (!ctx || !edge) return c;
-  const cell = { x: h * 0.24, y: h * 0.08, w: h * 0.62, h };
-  const deep = h * 0.045;
-  for (const on of [ctx, edge]) on.font = fontOf(f, h);
-  for (let i = 14; i > 0; i--) {
-    ctx.fillStyle = i > 13 ? tone(metal[4], -0.85) : tone(metal[4], mix(-0.35, -0.7, i / 14));
-    put(ctx, ch, { ...cell, x: cell.x + (deep * 0.55 * i) / 14, y: cell.y + (deep * i) / 14 });
-  }
-  ctx.fillStyle = metalFill(ctx, metal, cell.y + h * 0.1, h * 0.8);
-  put(ctx, ch, cell);
-  // The bevel: the digit less itself moved a little, light one way and dark the other.
-  for (const [by, ink] of [
-    [0.013, clear(tone(metal[0], 0.7), 0.95)],
-    [-0.013, clear(tone(metal[4], -0.3), 0.75)],
-  ] as const) {
-    edge.globalCompositeOperation = 'source-over';
-    edge.clearRect(0, 0, part.width, part.height);
-    edge.fillStyle = ink;
-    put(edge, ch, cell);
-    edge.globalCompositeOperation = 'destination-out';
-    edge.fillStyle = '#000000';
-    put(edge, ch, { ...cell, x: cell.x + by * h, y: cell.y + by * h });
-    ctx.drawImage(part, 0, 0);
-  }
-  if (digits.size > 24) digits.clear();
-  digits.set(key, c);
-  return c;
+  return kept(digits, key, 24, () => {
+    const [c, ctx] = sheet(h * 1.1, h * 1.2);
+    const [part, edge] = sheet(c.width, c.height);
+    if (!ctx || !edge) return c;
+    const cell = { x: h * 0.24, y: h * 0.08, w: h * 0.62, h };
+    const deep = h * 0.045;
+    for (const on of [ctx, edge]) on.font = fontOf(f, h);
+    for (let i = 14; i > 0; i--) {
+      ctx.fillStyle = i > 13 ? tone(metal[4], -0.85) : tone(metal[4], mix(-0.35, -0.7, i / 14));
+      put(ctx, ch, { ...cell, x: cell.x + (deep * 0.55 * i) / 14, y: cell.y + (deep * i) / 14 });
+    }
+    ctx.fillStyle = metalFill(ctx, metal, cell.y + h * 0.1, h * 0.8);
+    put(ctx, ch, cell);
+    // The bevel: the digit less itself moved a little, light one way and dark the other.
+    for (const [by, ink] of [
+      [0.013, clear(tone(metal[0], 0.7), 0.95)],
+      [-0.013, clear(tone(metal[4], -0.3), 0.75)],
+    ] as const) {
+      edge.globalCompositeOperation = 'source-over';
+      edge.clearRect(0, 0, part.width, part.height);
+      edge.fillStyle = ink;
+      put(edge, ch, cell);
+      edge.globalCompositeOperation = 'destination-out';
+      edge.fillStyle = '#000000';
+      put(edge, ch, { ...cell, x: cell.x + by * h, y: cell.y + by * h });
+      ctx.drawImage(part, 0, 0);
+    }
+    return c;
+  });
 }
 
 /** Short bright strokes, all of a brightness in one path. */
@@ -712,25 +709,21 @@ export const fuse: DrawShow = (ctx, f) => {
     const hex = [FIRE.saffron, '#ff9c3a', FIRE.saffron, '#3f6fd8'][i % 4] ?? FIRE.gold;
     const px = f.w * (0.5 + 0.45 * Math.sin(i * 2.4 + t / 41_000)) + 18 * u * Math.sin(t / 5200 + i);
     const py = f.h * (0.5 + 0.4 * Math.cos(i * 1.7 + 0.6)) + 14 * u * Math.cos(t / 6100 + i * 2);
-    // A lamp out of focus is a disc, a little brighter at its rim.
-    const r = mix(12, 46, chance(i, 50)) * u;
-    ctx.fillStyle = clear(hex, 0.1 + 0.05 * Math.sin(t / 2300 + i * 1.9));
-    for (const far of [r, r * 0.86]) {
-      ctx.beginPath();
-      ctx.arc(px, py, far, 0, TURN);
-      ctx.fill();
-    }
+    lamp(ctx, clear(hex, 0.1 + 0.05 * Math.sin(t / 2300 + i * 1.9)), px, py, mix(12, 46, chance(i, 50)) * u);
   }
   const beat = alone && Number.isFinite(f.since) ? 1 - settle(f.since / 900) : 0;
   const box = f.numbers;
   const mid = box.y + box.h / 2;
-  if (past === null) {
+  const lit = past === null ? 1 : 1 - unit(past / 700);
+  if (lit > 0) {
     const warm = ctx.createRadialGradient(cx, mid, 0, cx, mid, box.w * 0.56);
-    warm.addColorStop(0, clear('#b4520f', 0.34 + 0.04 * Math.sin(t / 1900) + 0.2 * beat));
-    warm.addColorStop(0.5, clear('#8a3a0a', 0.12 + 0.08 * beat));
+    warm.addColorStop(0, clear('#b4520f', lit * (0.34 + 0.04 * Math.sin(t / 1900) + 0.2 * beat)));
+    warm.addColorStop(0.5, clear('#8a3a0a', lit * (0.12 + 0.08 * beat)));
     warm.addColorStop(1, clear('#8a3a0a', 0));
     ctx.fillStyle = warm;
     ctx.fillRect(0, 0, f.w, f.h);
+  }
+  if (past === null) {
     for (let i = 0; i < 2; i++) {
       const run = (left === null ? t : 1e7 - left) / 4600 + i / 2;
       const k = Math.floor(run) * 2 + i;
@@ -832,10 +825,8 @@ function numbers(
   const box = f.numbers;
   const [cx, mid] = [box.x + box.w / 2, box.y + box.h / 2 - 12 * u];
   const big = Math.min(box.h * 1.18, f.h * 0.84, box.w * 0.54);
-  const large = (text: string): Cell[] =>
-    cells({ ...f, text, was: '' }, { x: box.x, y: mid - big / 2, w: box.w, h: big });
-  ctx.font = fontOf(f, 100);
-  const width = Math.round(ctx.measureText('0').width * 10);
+  const large = (n: number): Cell[] => numberAlone(f, n, big, 12 * u);
+  const width = digitWidth(ctx, f);
   if (beat > 0) {
     // The sparks each second is struck with.
     const out = new Streaks();
@@ -864,10 +855,12 @@ function numbers(
   // From the time to one large second, from second to second, and at zero back: the whole number changes.
   const all = alone || (f.past !== null && f.past < 1000 && since < 1000);
   const said = Math.ceil((f.left ?? 0) / 1000);
-  const shown = alone ? large(String(said)) : cells(f);
+  const shown = alone ? large(said) : cells(f);
+  // The next second's number is made in the quiet half of this one, so no beat waits for it.
+  if (f.left !== null && f.left <= LAST_MS + 1000 && said > 1 && since > 500 && Number.isFinite(since))
+    for (const cell of large(said - 1)) digitOf(f, cell.ch, cell.h, metal, width);
   if (since < 100) {
-    const before =
-      alone && said === 10 ? cells({ ...f, text: f.was }) : all ? large(String(said + 1)) : cells(f);
+    const before = alone && said === 10 ? cells({ ...f, text: f.was }) : all ? large(said + 1) : cells(f);
     ctx.globalAlpha = 1 - since / 100;
     for (const cell of before)
       if (all) solid(ctx, f, cell, metal, width, 1 + since / 900, 0, fire);
