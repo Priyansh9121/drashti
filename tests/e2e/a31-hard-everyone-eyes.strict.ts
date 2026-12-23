@@ -249,6 +249,15 @@ test('twenty running timers and their gallery with reduced motion: nothing moves
     await holdClock(app, (await startedAt(id)) + 30_500);
     await letTimePass(hall, 600, 'it has come on');
     await oneBy(hall, `the hall, ${TIMER_DIGITS[i + 2] ?? ''}`);
+    // It stands still because it is held, not because nothing is there: a later moment is another picture.
+    const now = decodePng(await hall.screenshot({ caret: 'hide' }));
+    await holdClock(app, (await startedAt(id)) + 41_500);
+    await letTimePass(hall, 600, 'it is drawn for the later moment');
+    if (apart(now, decodePng(await hall.screenshot({ caret: 'hide' }))).n < 150)
+      faults.push(
+        `the hall, ${TIMER_DIGITS[i + 2] ?? ''}: eleven seconds later it is the same picture: nothing was seen`,
+      );
+    await holdClock(app, (await startedAt(id)) + 30_500);
     if (i === 0) await oneBy(win, 'the window with twenty timers');
     for (const [page, name] of [
       [win, 'the window'],
