@@ -104,7 +104,7 @@ import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } fro
 import type { MessageResult } from '../shared/messages';
 import { keptTemplateSchema, messageTemplateSchema } from '../shared/messages';
 import type { TimerResult } from '../shared/timers';
-import { timerFieldsSchema } from '../shared/timers';
+import { keptTimerSchema, timerFieldsSchema } from '../shared/timers';
 import { startCountdownFields, startTimeGone } from '../shared/audience-timer';
 import { START_COUNTDOWN_NAME, startTimeSchema } from '../shared/timer-look';
 import type { RecoveryNotice } from '../shared/recovery';
@@ -9122,10 +9122,19 @@ function start(): void {
   );
   handle(IPC.timers.remove, (e, timerId) =>
     timerChange(e, () => {
-      const id = idSchema.safeParse(timerId);
-      return id.success && timers.remove(id.data)
-        ? { ok: true, id: id.data }
-        : { ok: false, message: 'That timer no longer exists.' };
+      const before = timers.list().find((t) => t.id === timerId);
+      if (!before || !timers.remove(before.id)) return { ok: false, message: 'That timer no longer exists.' };
+      // Deleted in its own small window, which closes: Undo is the operator window's (alpha.31), as a message's is.
+      if (!fromOperator(e)) sendToPage(operatorWindow, IPC.tools.timerRemoved, before);
+      return { ok: true, id: before.id };
+    }),
+  );
+  handle(IPC.timers.restore, (e, timer) =>
+    timerChange(e, () => {
+      const t = keptTimerSchema.safeParse(timer);
+      if (!t.success) return badTimer;
+      timers.put(t.data);
+      return { ok: true, id: t.data.id };
     }),
   );
   /**

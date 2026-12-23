@@ -28,7 +28,7 @@ async function undoList() {
         tries += 1;
         return tries <= (o.refusals ?? 0)
           ? Promise.reject(Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' }))
-          : Promise.resolve();
+          : Promise.resolve({ ok: true });
       },
     });
     return { tries: () => tries };
@@ -60,7 +60,7 @@ describe('Undo of a kept change that the library refuses (pairsafe27 PS7)', () =
       text: 'Edited the words of “Placeholder B”',
       again: true,
       restore: () =>
-        new Promise<void>((_resolve, reject) => {
+        new Promise<never>((_resolve, reject) => {
           refuse = reject;
         }),
     });

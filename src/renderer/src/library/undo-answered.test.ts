@@ -63,7 +63,7 @@ describe('Undo of a kept change that main answers with nothing put back (P8)', (
       again: true,
       restore: () => {
         tries += 1;
-        return Promise.resolve(false as const);
+        return Promise.resolve({ ok: false });
       },
     });
     const before = u.said();
@@ -121,7 +121,7 @@ describe('Undo of a kept change that main answers with nothing put back (P8)', (
 });
 
 describe('every Undo of a kept change reads main’s answer (P8)', () => {
-  it('words, slides and a timer slide each pass it to revisionBack', () => {
+  it('words, slides and a timer slide each give it on to Undo', () => {
     const files = import.meta.glob<string>(
       ['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'],
       {
@@ -138,9 +138,11 @@ describe('every Undo of a kept change reads main’s answer (P8)', () => {
         at = text.indexOf('restoreRevision(', at + 1)
       ) {
         expect(
-          text.slice(Math.max(0, at - 60), at),
+          text.slice(Math.max(0, at - 60), text.indexOf('},', at)),
           `${file}: main’s answer to an Undo of a kept change is not read`,
-        ).toMatch(/revisionBack\(await window\.drashti\.library\.$/u);
+        ).toMatch(
+          /const back = await window\.drashti\.library\.restoreRevision\([^;]+;[^;]+;\s+return back;\s+$/u,
+        );
         reading.push(file.split(/[/\\]/u).at(-1) ?? file);
       }
     expect(reading.sort()).toEqual(['NewTimerSlide.tsx', 'open-editor.ts', 'words-store.ts']);
