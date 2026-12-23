@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight, Undo2 } from '../ui/icons';
 import { nextStarts } from './actions';
 import { useMode } from './mode-store';
 import { NextPicture, useNextCaptionParts30 } from './NextPreview';
+import { useNextPuts31 } from './next-puts31';
 
 /*
  * Next and Back under LIVE (Session 26g): in a show, Next is the one primary on the screen, the
@@ -180,7 +181,7 @@ export function NextBack({
   const canNext = state
     ? live || state.next !== null || state.cue !== null || practising || shown || canStart
     : false;
-  const next = state?.next ?? null;
+  const { next, opens: startsOpen } = useNextPuts31(state);
   const captionParts = useNextCaptionParts30(next);
   const { caption, ordinal } = captionParts;
   // What is this? (Sessions 31–36): its ? beside them, its words under them (none in Simple Mode).
@@ -193,7 +194,7 @@ export function NextBack({
   const simple = useMode((s) => s.mode === 'simple');
   const opens = useLibrary((s) => nextStarts(s) !== null);
   const starts = simple ? canStart : opens || canStart;
-  const words = next === null ? (!live && starts ? NEXT_STARTS : NOTHING_NEXT) : caption;
+  const words = next === null ? (startsOpen || (!live && starts) ? NEXT_STARTS : NOTHING_NEXT) : caption;
   // Its picture by what it holds (L8, O3): edged in next's colour (bhagwa, 3:1 on every surface, as the NEXT row's edge)
   // while something is next; dashed and clear while nothing is, so it is not a second black hole beside idle LIVE.
   // The same 26 px either way.
