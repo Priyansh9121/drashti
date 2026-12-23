@@ -30,6 +30,8 @@ export const POUR31 = {
   open: 340,
   /** A card into its whole page: farther to go. */
   page: 420,
+  /** Its words by then: later they would stand across the page's own. */
+  words: 90,
   fold: CONSOLE_MOTION30.handoff,
   /** How long after a press what opens is still that press's. A window's first dialog of a kind is read from the disk. */
   within: 1500,
@@ -213,6 +215,12 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   node.style.pointerEvents = 'none';
   // No farther than the panel is seen: a tool longer than its room would lie over the levels and the bar under it.
   standOver31(cover, seenOf(node));
+  // Its rows came a moment later (Messages): it is there at once with them, or a press on them would fall between.
+  const tall = node.offsetHeight;
+  const grows = new ResizeObserver(() => {
+    if (node.offsetHeight !== tall) end();
+  });
+  grows.observe(node);
   let held = false;
   let meant: Element | null = null;
   const under = (event: MouseEvent) => {
@@ -262,6 +270,7 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     cover.addEventListener(gone, () => held && cover.remove());
   doc.body.append(cover);
   return () => {
+    grows.disconnect();
     node.style.pointerEvents = took;
     if (!held) cover.remove();
   };
@@ -466,6 +475,8 @@ export function asItWas31(copy: HTMLElement, card: Element): void {
   copy.style.overflow = 'visible';
 }
 
+/** A card's own words, on its buttons too (operator/Today.tsx); those on its picture are the picture's. */
+const WORDS31 = 'p, .today-thumb + span, [data-console-label30]';
 /**
  * A card on Today opens into its playlist: that stands there whole from the first frame, and the card, words and picture,
  * grows from its own place to the middle of it and goes. It is a picture, and every press is the playlist's own. Today
@@ -498,6 +509,12 @@ export function openCard31(open: () => Promise<void>): Promise<void> {
       [{ opacity: 1 }, { opacity: 0.9, offset: 0.1 }, { opacity: 0, offset: 0.55 }, { opacity: 0 }],
       { ...plan, easing: CONSOLE_LINEAR30 },
     );
+    for (const words of copy.querySelectorAll(WORDS31))
+      play31(words, [{ opacity: 1 }, { opacity: 0 }], {
+        ...plan,
+        duration: POUR31.words,
+        easing: CONSOLE_LINEAR30,
+      });
   });
   return open();
 }

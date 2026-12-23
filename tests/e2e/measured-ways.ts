@@ -81,6 +81,21 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
     ['linear-gradient(90deg, C 0%, C 10%, C 22%, C 36%, C 52%, C 66%, C 80%, C 90%, C 100%)'],
   ],
   [
+    // The same small pictures' other metals, all still. Not timed one by one: the line is the one above with more stops.
+    'the small pictures in the Appearance window, their 2 px line in two metals and the light on their top bar',
+    [
+      // The line under the bar: the colour's metal with platinum in its middle, on dark grounds and on light ones.
+      'linear-gradient(90deg, C 0%, C 9%, C 18%, C 29%, C 40%, C 50%, C 60%, C 71%, C 82%, C 91%, C 100%)',
+      'linear-gradient(90deg, C 0%, C 9%, C 18%, C 29%, C 40%, C 46%, C 50%, C 54%, C 60%, C 71%, C 82%, C 91%, C 100%)',
+      // The bar's own light over its picture of metal: s76 and s79, s78, s81, s58, and s46's sapphire.
+      'linear-gradient(100deg, C 20%, C 36%, C 44%, C 53%, C 72%), url(bar-gold)',
+      'linear-gradient(100deg, C 20%, C 36%, C 44%, C 53%, C 72%), url(bar-orange)',
+      'linear-gradient(100deg, C 24%, C 33%, C 41%, C 49%, C 60%), url(bar-black)',
+      'linear-gradient(100deg, C 44%, C 66%, C 74%, C 96%), url(bar-black)',
+      'linear-gradient(C, C), url(bar-sapphire)',
+    ],
+  ],
+  [
     // 18 changes each way; the first after a fresh start 73, 72, 64 / 133, 73, 56 and 76, 68, 57 / 73, 80, 50.
     'the Pro / Simple knob: a change to Simple 55 / 58, to Pro 63 / 66',
     [
@@ -122,6 +137,8 @@ const PLACED: readonly RegExp[] = [
 
 const ALLOWED = new Set(WAYS.flatMap(([, ways]) => ways));
 const COLOUR = /(?:rgba?|oklab|oklch|color)\([^()]*\)/gu;
+/** A top bar's picture of metal, where the build put it: its metal's name is what counts. */
+const BAR = /url\("[^"]*\/(bar-[a-z]+)-[\w-]+\.webp"\)/gu;
 /** Where a way begins in "where: the way". */
 const WAY = /: ((?:a blur round|a layer|words filled|[a-z-]*gradient\().*)$/su;
 
@@ -131,6 +148,7 @@ export const unmeasuredWays = (found: readonly string[]) =>
     // A round corner's radius is written as the browser's largest number.
     const plain = one
       .replace(COLOUR, 'C')
+      .replace(BAR, 'url($1)')
       .replace(/(?:16777200|22369600|26843500|3\.35544e\+0?7)(?= px corner)/u, 'round');
     return !ALLOWED.has(WAY.exec(plain)?.[1] ?? '') && !PLACED.some((placed) => placed.test(plain));
   });

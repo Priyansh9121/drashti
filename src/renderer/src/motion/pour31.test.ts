@@ -241,6 +241,39 @@ describe('a card on Today that opens into its playlist', () => {
       { opacity: 1 },
     ]);
   });
+
+  it('loses its words before they stand across the playlist’s, and nothing but them any sooner', async () => {
+    const { button } = today();
+    rememberPress31(button as unknown as Element, 0);
+    await openCard31(() => Promise.resolve());
+    const plays: [string, Keyframe[], KeyframeAnimationOptions][] = [];
+    const drawn = (is: string) => ({
+      animate: (frames: Keyframe[], how: KeyframeAnimationOptions) => {
+        plays.push([is, frames, how]);
+        return { addEventListener: () => undefined };
+      },
+    });
+    const words = [drawn('name'), drawn('label')];
+    const copy = {
+      ...drawn('card'),
+      style: {},
+      parentElement: null,
+      querySelectorAll: (of: string) => (of === '*' ? [] : words),
+    };
+    vi.mocked(leave).mock.calls[0]?.[4]?.(copy as unknown as HTMLElement, () => undefined);
+    const fades = plays.filter(([, [first]]) => first?.['opacity'] !== undefined);
+    expect(fades.map(([is, frames, { duration }]) => [is, frames.at(-1)?.['opacity'], duration])).toEqual([
+      ['card', 0, POUR31.page],
+      ['name', 0, POUR31.words],
+      ['label', 0, POUR31.words],
+    ]);
+    expect(POUR31.words).toBeLessThanOrEqual(90);
+    // Only that: a word moves with its card, and stays gone.
+    for (const [is, frames, how] of fades.slice(1)) {
+      expect(frames, is).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+      expect(how.fill, is).toBe('forwards');
+    }
+  });
 });
 
 describe('the copy of a card', () => {
@@ -320,9 +353,17 @@ describe('a press while a dialog opens', () => {
   };
   let stands: object = standing;
   let heard: Heard = new Map();
+  let resized: () => void = () => undefined;
   beforeEach(() => {
     heard = new Map();
     stands = standing;
+    vi.stubGlobal(
+      'ResizeObserver',
+      vi.fn(function (this: object, tell: () => void) {
+        resized = tell;
+        Object.assign(this, { observe: vi.fn(), disconnect: vi.fn() });
+      }),
+    );
     vi.stubGlobal('document', {
       createElement: () => part(heard),
       // The last one put there that takes a press, else what stands under them all.
@@ -355,6 +396,18 @@ describe('a press while a dialog opens', () => {
     expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
     expect(panel.style.pointerEvents).toBe('none');
     heard.get('pointerdown')?.({ button: 0 });
+    expect(panel.style.pointerEvents).not.toBe('none');
+  });
+  it('finds a panel in its place as soon as its rows have come: what grew is not under the cover', () => {
+    const panel: { style: { pointerEvents?: string }; offsetHeight: number } = {
+      ...part(),
+      offsetHeight: 80,
+    };
+    expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
+    resized();
+    expect(panel.style.pointerEvents).toBe('none');
+    panel.offsetHeight = 300;
+    resized();
     expect(panel.style.pointerEvents).not.toBe('none');
   });
   it('finds what stands there under what a tool closed while it opened, and opened again, left over it too', () => {

@@ -21,7 +21,7 @@ export const LIVELY = {
 } as const;
 
 /** A data folder that Today greets at its next start: three playlists, a slide put up from one of them, all off again. */
-export async function usedOnce(colour = 's76', mode: 'pro' | 'simple' = 'pro'): Promise<string> {
+export async function usedOnce(colour = 's76'): Promise<string> {
   const { app, userData } = await launchApp({ ...LIVELY, ...OWN_APPEARANCE });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -56,10 +56,6 @@ export async function usedOnce(colour = 's76', mode: 'pro' | 'simple' = 'pro'): 
     )
     .toBe(1);
   await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
-  if (mode === 'simple') {
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
-    await expect(win.getByTestId('simple-mode')).toBeVisible();
-  }
   await app.close();
   return userData;
 }
@@ -69,13 +65,14 @@ export async function openingHeld(
   userData: string,
   env: Record<string, string> = {},
   size = { width: 1440, height: 860 },
+  /** Its Gmail with Simple access starts in Simple Mode; any other start after a clean quit is in Pro Mode. */
+  access: Parameters<typeof relaunchApp>[2] = {},
 ): Promise<{ app: ElectronApplication; win: Page }> {
-  const { app } = await relaunchApp(userData, {
-    ...LIVELY,
-    ...OWN_APPEARANCE,
-    DRASHTI_TEST_OPENING: '1',
-    ...env,
-  });
+  const { app } = await relaunchApp(
+    userData,
+    { ...LIVELY, ...OWN_APPEARANCE, DRASHTI_TEST_OPENING: '1', ...env },
+    access,
+  );
   const win = await operatorPage(app);
   await expect
     .poll(
