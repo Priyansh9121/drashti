@@ -1410,6 +1410,10 @@ export class ShowEngine {
     let was: Seen['slide'] = null;
     const playlist = request.playlist ? this.checkItem(request.playlist) : null;
     const at: RestoreRequest['slide'] = request.slide ?? request.place ?? null;
+    // Under a timer shown alone the slide was not on the screens: that timer deleted by now, it does not go up.
+    const wanted = request.timer?.timerId;
+    const alone = wanted === undefined ? undefined : this.state.timers.find((t) => t.id === wanted);
+    const up = wanted === undefined || alone !== undefined ? request.slide : null;
     if (at) {
       const { presentationId, arrangementId, shownAt, seeks, step, stepAt, stepFromMs } = at;
       const savedIndex = at.slideIndex;
@@ -1431,7 +1435,7 @@ export class ShowEngine {
       const gone = !found || (goneAt !== undefined && order?.slides[goneAt]?.id !== slideId);
       // Cleared before the stop: at its place too, and nothing goes up.
       const left =
-        order && (gone || !request.slide)
+        order && (gone || !up)
           ? {
               ...(gone
                 ? { slideIndex: Math.max(0, Math.min(place, count - 1)), goneAt: place }
@@ -1440,7 +1444,7 @@ export class ShowEngine {
               arrangementId: order.arrangementId,
             }
           : null;
-      if (order && found && request.slide) {
+      if (order && found && up) {
         // From when it went up (Session 51), as a message is (Session 27): its videos and their sound carry
         // on where they would be, and what draws from that time (a lower third's in) is long over. Since Session 3 it
         // went up again at the restart. Never from a time to come (a clock set back since).
@@ -1478,7 +1482,7 @@ export class ShowEngine {
         // A sound's row live over it: Next goes on from the sound (alpha.31; before, along the slides under it).
         if (playlist && !from) actions.push({ type: 'live/item', playlist: playlist.cursor });
         else if (left) actions.push({ type: 'live/move', ...left });
-      } else if (left && (from || !playlist) && !(request.slide && repeatPlaylistOf(presentationId))) {
+      } else if (left && (from || !playlist) && !(up && repeatPlaylistOf(presentationId))) {
         const live = { presentationId, ...left, playlist: from ? playlist.cursor : null };
         actions.push({ type: 'show/put', live, layers: this.state.layers });
       } else if (playlist) actions.push({ type: 'live/item', playlist: playlist.cursor });
@@ -1493,8 +1497,6 @@ export class ShowEngine {
       actions.push({ type: 'live/item', playlist: playlist.cursor });
     }
     // A timer shown alone (Session 50) comes back over it as it was, still: no transition plays again.
-    const wanted = request.timer?.timerId;
-    const alone = wanted === undefined ? undefined : this.state.timers.find((t) => t.id === wanted);
     if (alone) actions.push({ type: 'slide/put', layer: this.timerLayer(alone, null) });
     // A video input (Session 50) comes back while it is still in this computer's list, as the list has it now;
     // one no longer there is only said. Whether its camera is plugged in only the screens can tell: the first

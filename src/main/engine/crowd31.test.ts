@@ -685,6 +685,19 @@ describe('a start after a crash', () => {
     }
   });
 
+  it('after Clear all and a timer shown alone, that timer deleted: nothing goes up by itself, and Next goes on', () => {
+    const s = show();
+    s.press(PRESS_ROW(1), 'clearAll');
+    const put = { ...stopped(s.engine), timer: { timerId: 'gone' } };
+    // As alpha.30 and 31 save a timer alone: the slide the show was at as the slide, up or not.
+    const engine = new ShowEngine(s.source, new RecordingTransport(), () => 90_000, s.playlists);
+    expect(engine.restore({ ...put, slide: put.place ?? null, place: null })).toMatchObject({ slide: false });
+    expect(engine.current.layers.slide).toBeNull();
+    expect(engine.current.next).toMatchObject({ slide: { id: 'C' } });
+    engine.dispatch({ type: 'next' });
+    expect(engine.current.layers.slide?.slide.id).toBe('C');
+  });
+
   it('after Clear all of slides that were repeating: Next goes on along them, and they repeat no more, as with no stop', () => {
     const s = show();
     const round = repeatPresentationId('x');
