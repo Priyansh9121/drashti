@@ -37,11 +37,15 @@ interface TimerRow {
   allows_overrun: number;
 }
 
+/** A length as a timer can have it: a backup from elsewhere may hold any (secread5), and none without end may count. */
+const lengthOf = (ms: unknown): number =>
+  typeof ms === 'number' && Number.isFinite(ms) ? Math.min(Math.max(ms, 0), 24 * 3_600_000) : 0;
+
 const toTimer = (r: TimerRow, look: AudienceTimerLook | undefined): TimerDefinition => ({
   id: r.id,
   name: r.name,
   kind: r.kind,
-  durationMs: r.duration_ms ?? 0,
+  durationMs: lengthOf(r.duration_ms),
   targetTime: r.target_time,
   allowsOverrun: r.allows_overrun === 1,
   ...(look ? { look } : {}),

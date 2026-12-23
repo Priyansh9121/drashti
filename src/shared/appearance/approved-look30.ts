@@ -238,7 +238,7 @@ export function chosenEdge31(paints: ApprovedColour30['t']): string {
   if (side === 'initial' || luminance(paints.bg) < luminance(paints.tx)) return 'initial';
   const grounds = [paints.bg, paints.wbg, paints.s1, paints.w1, chosenOn(paints)];
   let edge = side;
-  for (let step = 1; grounds.some((ground) => contrastRatio(edge, ground) < 3); step++)
+  for (let step = 1; step <= 100 && grounds.some((ground) => contrastRatio(edge, ground) < 3); step++)
     edge = over('#000000', step / 100, side);
   return edge;
 }

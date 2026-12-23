@@ -30,8 +30,9 @@ export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, frame: 
   try {
     SHOWS[show](ctx, frame);
   } catch {
-    // A drawing that fails is the time without its picture: thrown on, it would take the whole screen to black.
-    wipe(ctx);
+    // A drawing that fails is the time without its picture: thrown on, it would take the whole screen to black. What it
+    // left open (its saves, a clip) goes with the rest.
+    ctx.reset();
     plain(ctx, frame);
   }
   ctx.restore();
