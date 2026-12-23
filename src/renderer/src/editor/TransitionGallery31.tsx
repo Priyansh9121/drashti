@@ -609,7 +609,7 @@ function Words({ lines }: { lines: readonly string[] }) {
 /** Where a change is told best with nothing moving, where that is not two fifths of the way. */
 const STILL: Partial<Record<TransitionKind, number>> = {
   'photo-tunnel': 0.3,
-  'letter-portal': 0.42,
+  'letter-portal': 0.34,
   'line-drawing': 0.3,
   whirlwind: 0.35,
   dissolve: 0.5,
