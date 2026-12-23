@@ -10,7 +10,7 @@ layouts.interface-motions = ["calm","lively","off"]
 layouts.appearance-families = ["Plain","Colour combos","Flags","Dusk","Festivals","Nature","Jewels","Crafts and textiles","Mandir materials","Show tools"]
 layouts.motion-kinds = ["drift","shimmer","sparkle","glint","glow","petals","puffs","rain","kites","clouds","light","blaze","sweep"]
 layouts.header-motions = ["drift","glow","petals","puffs","rain","kites","clouds","sweep"]
-colours.approved-30 = ids=["s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=105865 sha=45fb8484f150f3ee
+colours.approved-30 = ids=["s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=105865 sha=eca3ead2db9f2518
 colours.colour-tokens = ["ink","panel","panel-2","panel-3","line","line-strong","field","fg","muted","faint","accent","primary-hi","primary","primary-lo","on-primary","primary-edge","live","live-edge","next","next-fg","next-wash","warning","warning-bg","warning-fg","success","success-bg","success-fg","danger","danger-strong","danger-bg","danger-fg","onair","rec","guide","selection"]
 colours.decoration-tokens = ["header","on-header","on-header-muted","header-ring","header-field","second","heading","header-2","strip","strip-2","layer","layer-edge"]
 colours.editor-marks = {"guide":"#ff4fd8","selection":"#2563eb"}
@@ -571,7 +571,7 @@ colours.console.s42 = "Midnight navy, champagne bar" "Master" dark look=["sweep"
 colours.console.s43 = "Royal blue, platinum bar, gold" "Master" dark look=["sweep"] vars=422:6e3cf8dc1cf7e536
 colours.console.s44 = "Black, ruby bar, gold" "Master" dark look=["sweep"] vars=422:0da3cd1d626f07bd
 colours.console.s45 = "White, ruby bar, champagne" "Master" light look=["sweep"] vars=422:fccd9810f6f07b3d
-colours.console.s46 = "White, sapphire bar, saffron" "Master" light look=["sweep"] vars=422:c385d3e9a297a824
+colours.console.s46 = "White, sapphire bar, saffron" "Master" light look=["sweep"] vars=422:a566706fabeffb96
 colours.console.s47 = "Ivory, champagne bar, sapphire" "Master" light look=["sweep"] vars=422:3593cccbb913151e
 colours.console.s11 = "Shiny gold on black" "Shiny" dark look=["sweep"] vars=422:fd8880daf91fd141
 colours.console.s12 = "Shiny gold on ivory" "Shiny" light look=["sweep"] vars=422:c40db52f8a60d377
