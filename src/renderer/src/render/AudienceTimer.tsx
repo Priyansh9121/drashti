@@ -4,6 +4,7 @@ import {
   AUDIENCE_TIMER_FADE_MS,
   audienceTimerShows,
   audienceTimerText,
+  launchSecond,
   lookOf,
   timeColor,
   timeLeftShare,
@@ -13,14 +14,18 @@ import {
 import type { AudienceTimerLayer, EngineState } from '../../../shared/engine/state';
 import type { Size } from '../../../shared/scaling';
 import { FLASH_DIM } from '../../../shared/stage-timer';
-import type { AudienceTimerLook } from '../../../shared/timer-look';
-import type { TimerState } from '../../../shared/timers';
+import { type AudienceTimerLook, digitsOf } from '../../../shared/timer-look';
+import { changedAt, type TimerState } from '../../../shared/timers';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { ClockStyleContext } from './clock-style';
+import { DotTime, Settling } from './DotTime';
 import { EASE, seg } from './easing';
 import { fontFamilyFor } from './fonts';
 import { NothingUp, nothingUpShows } from './NothingUp';
+import { usePageReducedMotion } from './page-reduced-motion';
+import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
 import { useNow } from './useNow';
+import { useTimerNow } from './use-timer-now';
 
 /*
  * A timer for the audience (Session 55, Part 15, shared/audience-timer.ts) as every screen draws it: full screen or in
@@ -29,6 +34,10 @@ import { useNow } from './useNow';
  * message, the wallpaper alone, or nothing (the engine takes it off). It fades in from when it went up and out from
  * when it was hidden, by the engine's clock, so every screen, a node and a phone's picture draw the same frame. The
  * Timers panel's small picture of a look draws it too.
+ *
+ * Its time is letters in its font, or, since alpha.31, a board of round lamps (render/DotTime.tsx) in its place: the
+ * label, the ring or bar, the warning and zero are the same. A board is on a dark plate of its own, so its unlit lamps
+ * and its colour are seen over any picture. Full screen, a countdown's last ten seconds stand alone in the middle.
  */
 
 /** The ring's circle (a viewBox of 100): its radius and its whole length. */
@@ -38,6 +47,17 @@ const RING_LENGTH = 2 * Math.PI * RING_R;
 /** A font size at which `chars` digits fit `width` (tabular digits are about 0.56 of the size wide). */
 const fitting = (size: number, chars: number, width: number): number =>
   Math.min(size, Math.floor(width / Math.max(1, chars * 0.56)));
+
+/** Behind a board of lamps: dark enough for its colour to be read over a white slide. */
+const PLATE = 'rgba(0, 0, 0, 0.72)';
+
+/** A board's lamps, whole pixels apart: as tall as the size asks, or as wide as there is room for. */
+const pitchFor = (size: number, across: number, width: number): number =>
+  Math.max(2, Math.floor(Math.min(size / LAMPS_DOWN, width / across)));
+
+/** The seconds standing alone: how much of the picture's height they take, and the widest of them (10), in lamps. */
+const LAUNCH_HEIGHT = 0.52;
+const LAUNCH_ACROSS = 11;
 
 /**
  * The wallpaper behind it: what a screen shows with nothing up (render/NothingUp.tsx, where Part 6 draws the chosen
@@ -90,23 +110,42 @@ function TimeBlock({
   now,
   shownAt,
   canvas,
+  leaving = false,
 }: {
   look: AudienceTimerLook;
   timer: TimerState;
   now: number;
   shownAt: number;
   canvas: Size;
+  /** Drawn only as it goes (its last ten seconds have come): never the timer itself. */
+  leaving?: boolean;
 }) {
   const style = useContext(ClockStyleContext);
+  const reduced = usePageReducedMotion();
   const size = timeSize(look, canvas.height);
   const text = audienceTimerText(look, timer, now, style);
   const color = timeColor(look, timer, now);
+  // In dots, when every character has its lamps (a clock in a style of its own may not): else letters.
+  const board = digitsOf(look) === 'dots' ? boardOf(text) : null;
+  // The time before, while its lamps change to this one's.
+  const turned = board && !reduced && !leaving ? changedAt(timer, now) : null;
+  const changing = turned !== null && now - turned < LAMP_FADE_MS ? turned : null;
+  const dots = (b: Board, width: number) => (
+    <DotTime
+      text={text}
+      was={changing === null ? null : audienceTimerText(look, timer, changing - 1, style)}
+      at={changing}
+      pitch={pitchFor(size, b.across, width)}
+      color={color}
+      testId={leaving ? undefined : 'audience-timer-time'}
+    />
+  );
   const share = look.timeLeft === 'none' ? null : timeLeftShare(timer, now, shownAt);
   const font = fontFamilyFor(look.font, null);
   const label =
     look.label.trim() === '' ? null : (
       <div
-        data-testid="audience-timer-label"
+        data-testid={leaving ? undefined : 'audience-timer-label'}
         style={{
           color: look.labelColor,
           fontSize: size * 0.3,
@@ -123,6 +162,9 @@ function TimeBlock({
     const d = look.place === 'full' ? Math.round(canvas.height * 0.62) : Math.round(size * 2.6);
     time = (
       <div style={{ position: 'relative', width: d, height: d, display: 'grid', placeItems: 'center' }}>
+        {board && look.place === 'full' && (
+          <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: PLATE }} />
+        )}
         <svg
           data-time-left="ring"
           viewBox="0 0 100 100"
@@ -147,36 +189,51 @@ function TimeBlock({
             strokeDasharray={`${String(Math.round(share * RING_LENGTH * 100) / 100)} ${String(Math.round(RING_LENGTH * 100) / 100)}`}
           />
         </svg>
-        <span
-          data-testid="audience-timer-time"
-          data-time={text}
-          style={{
-            color,
-            fontSize: fitting(size, text.length, d * 0.78),
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          {text}
-        </span>
+        {board ? (
+          <div style={{ position: 'relative' }}>{dots(board, d * 0.78)}</div>
+        ) : (
+          <span
+            data-testid="audience-timer-time"
+            data-time={text}
+            style={{
+              color,
+              fontSize: fitting(size, text.length, d * 0.78),
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {text}
+          </span>
+        )}
       </div>
     );
   } else {
     const width = look.place === 'full' ? canvas.width * 0.9 : canvas.width * 0.4;
+    // Full screen a board has its plate; in a corner over what is up the whole timer has one already.
+    const plate =
+      board && look.place === 'full'
+        ? { background: PLATE, padding: size * 0.22, borderRadius: size * 0.2 }
+        : {};
     time = (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: size * 0.1 }}>
-        <span
-          data-testid="audience-timer-time"
-          data-time={text}
-          style={{
-            color,
-            fontSize: fitting(size, text.length, width),
-            fontVariantNumeric: 'tabular-nums',
-            lineHeight: 1.05,
-            textAlign: 'center',
-          }}
-        >
-          {text}
-        </span>
+      <div
+        style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: size * 0.1, ...plate }}
+      >
+        {board ? (
+          dots(board, look.place === 'full' ? width - size * 0.44 : width)
+        ) : (
+          <span
+            data-testid="audience-timer-time"
+            data-time={text}
+            style={{
+              color,
+              fontSize: fitting(size, text.length, width),
+              fontVariantNumeric: 'tabular-nums',
+              lineHeight: 1.05,
+              textAlign: 'center',
+            }}
+          >
+            {text}
+          </span>
+        )}
         {share !== null && look.timeLeft === 'bar' && (
           <div
             data-time-left="bar"
@@ -214,6 +271,111 @@ function TimeBlock({
       {label}
       {time}
     </div>
+  );
+}
+
+/** The plate a second stands on, no wider than it needs: what is behind is covered as little as can be. */
+function LaunchPlate({ second, pitch }: { second: number; pitch: number }) {
+  return (
+    <div
+      data-launch-plate=""
+      style={{
+        width: ((boardOf(String(second))?.across ?? LAUNCH_ACROSS) + 2.6) * pitch,
+        height: (LAMPS_DOWN + 2.6) * pitch,
+        borderRadius: 1.2 * pitch,
+        background: PLATE,
+      }}
+    />
+  );
+}
+
+/** What stands in the middle of the screen: the whole timer, its message, or one of its last ten seconds alone. */
+type Standing = { second: number } | { body: ReactNode };
+
+/**
+ * A full-screen timer in dots (alpha.31): in its last ten seconds each second stands alone, large, and settles into its
+ * place as the one before goes; at zero what its look says comes the same way. Otherwise the timer as it always stands.
+ */
+function InTheMiddle({
+  shows,
+  came,
+  look,
+  timer,
+  now,
+  shownAt,
+  canvas,
+}: {
+  shows: Standing;
+  /** What it is changing from, part-way; null at rest. */
+  came: Came | null;
+  look: AudienceTimerLook;
+  timer: TimerState;
+  now: number;
+  shownAt: number;
+  canvas: Size;
+}) {
+  const pitch = pitchFor(canvas.height * LAUNCH_HEIGHT, LAUNCH_ACROSS, canvas.width * 0.8);
+  const alone = (second: number, at: number, leaving: boolean) => (
+    <DotTime
+      text={String(second)}
+      was={null}
+      at={null}
+      pitch={pitch}
+      color={timeColor(look, timer, at)}
+      testId={leaving ? undefined : 'audience-timer-time'}
+    />
+  );
+  const at = came?.at ?? null;
+  // The second that stood alone before, if one did.
+  const last = came?.second ?? null;
+  if ('body' in shows)
+    return (
+      <>
+        {last !== null && (
+          <Settling at={at} grows={false} leaving={<LaunchPlate second={last} pitch={pitch} />}>
+            {null}
+          </Settling>
+        )}
+        <Settling
+          at={at}
+          grows={false}
+          leaving={last === null || at === null ? null : alone(last, at - 1, true)}
+        >
+          {shows.body}
+        </Settling>
+      </>
+    );
+  return (
+    <>
+      <Settling
+        // Still from 9 to 1; it comes with the 10, and is narrower from the 9.
+        at={last === null || last === 10 ? at : null}
+        grows={false}
+        leaving={last === 10 ? <LaunchPlate second={last} pitch={pitch} /> : null}
+      >
+        <LaunchPlate second={shows.second} pitch={pitch} />
+      </Settling>
+      <Settling
+        at={at}
+        grows
+        leaving={
+          came === null ? null : last === null ? (
+            <TimeBlock
+              look={look}
+              timer={came.timer}
+              now={came.at - 1}
+              shownAt={shownAt}
+              canvas={canvas}
+              leaving
+            />
+          ) : (
+            alone(last, came.at - 1, true)
+          )
+        }
+      >
+        {alone(shows.second, now, false)}
+      </Settling>
+    </>
   );
 }
 
@@ -378,8 +540,13 @@ function TimerUp({
   const ref = useRef<HTMLDivElement>(null);
   const cornerRef = useRef<HTMLDivElement>(null);
   useFade(ref, off ?? layer.shownAt, off !== null);
-  const now = useNow(250);
+  const polled = useNow(250);
   const look = lookOf(timer);
+  // Lamps change as the second turns, not up to a quarter of a second after: asked for then too.
+  const dots = digitsOf(look) === 'dots';
+  const turned = useTimerNow(dots ? timer : null);
+  const now = dots ? Math.max(polled, turned) : polled;
+  const reduced = usePageReducedMotion();
   // One that goes by itself at zero shows its 0:00 until the engine takes it off then, and fades out from there as
   // any hidden one does; nothing once faded out.
   const said = audienceTimerShows(look, timer, now);
@@ -388,7 +555,9 @@ function TimerUp({
   useClearOfLowerThird(cornerRef, look.place, canvas, lift, drop, shows === 'time' || shows === 'message');
   if (off !== null && engineNow() - off >= AUDIENCE_TIMER_FADE_MS) return null;
   const warn = look.warn !== null && timeColor(look, timer, now) === look.warn.color && shows === 'time';
-  const dim = shows === 'time' && timerDimmed(look, timer, now);
+  // One of a countdown's last ten seconds, standing alone: it never flashes.
+  const second = shows === 'time' ? launchSecond(look, timer, now) : null;
+  const dim = shows === 'time' && second === null && timerDimmed(look, timer, now);
   const full = look.place === 'full';
   const wallpaper = look.over === 'wallpaper' || shows === 'wallpaper';
   const size = timeSize(look, canvas.height);
@@ -413,6 +582,18 @@ function TimerUp({
         {look.zeroText}
       </div>
     );
+  if (dots && full)
+    body = (
+      <InTheMiddle
+        shows={second === null ? { body } : { second }}
+        came={reduced ? null : launchCame(look, timer, now)}
+        look={look}
+        timer={timer}
+        now={now}
+        shownAt={layer.shownAt}
+        canvas={canvas}
+      />
+    );
   return (
     <div
       ref={ref}
@@ -422,6 +603,7 @@ function TimerUp({
       data-over={look.over}
       data-shows={shows}
       data-at-zero={look.atZero}
+      data-second={second ?? undefined}
       data-warn={warn ? 'true' : undefined}
       data-dim={dim ? 'true' : undefined}
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
@@ -436,7 +618,11 @@ function TimerUp({
               ? { inset: 0, display: 'grid', placeItems: 'center' }
               : timerCorner(look.place as keyof typeof CORNER, lift, drop)),
             ...(!full && look.over === 'content'
-              ? { background: 'rgba(0, 0, 0, 0.55)', padding: size * 0.25, borderRadius: size * 0.15 }
+              ? {
+                  background: dots ? PLATE : 'rgba(0, 0, 0, 0.55)',
+                  padding: size * 0.25,
+                  borderRadius: size * 0.15,
+                }
               : {}),
             opacity: dim ? FLASH_DIM : undefined,
           }}
