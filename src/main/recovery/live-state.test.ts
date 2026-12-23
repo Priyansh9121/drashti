@@ -957,6 +957,35 @@ describe('restart recovery', () => {
     expect(startupRecovery(kept)).toMatchObject({ cleanQuit: true, putBack: null });
   });
 
+  it('never loses the show for its slide’s id: a scripture passage’s is as long as its sections’ names, and one not understood is left out (alpha.31)', async () => {
+    const state = live();
+    const shown = state.layers.slide;
+    if (!shown) throw new Error('no slide up');
+    const id = `shastra:book/${'placeholder-section/'.repeat(24)}#12.3`;
+    const writer = new LiveStateWriter(files, { throttleMs: 10 });
+    await saved(writer, {
+      ...state,
+      layers: { ...state.layers, slide: { ...shown, slide: { ...shown.slide, id } } },
+    });
+    expect(id.length).toBeGreaterThan(450);
+    expect(startupRecovery(files)).toMatchObject({ cleanQuit: false, putBack: { slide: { slideId: id } } });
+    const raw = JSON.parse(readFileSync(files.state, 'utf8')) as { slide: Record<string, unknown> };
+    for (const bad of [{ slideId: 7 }, { slideId: '' }, { slideId: 'x'.repeat(9000) }, { gone: 'yes' }]) {
+      writeFileSync(files.state, JSON.stringify({ ...raw, slide: { ...raw.slide, ...bad } }));
+      expect(startupRecovery(files)).toMatchObject({
+        cleanQuit: false,
+        putBack: { slide: { slideIndex: 2 } },
+      });
+    }
+    // Nor is a clean quit taken for a crash because of what is beside its mark's own run.
+    writer.start(state);
+    writer.markClean();
+    await writer.settle();
+    const mark = JSON.parse(readFileSync(files.cleanMark, 'utf8')) as Record<string, unknown>;
+    writeFileSync(files.cleanMark, JSON.stringify({ ...mark, forced: 'yes' }));
+    expect(startupRecovery(files).cleanQuit).toBe(true);
+  });
+
   it('validates an optional background origin without a new engine version', async () => {
     const writer = new LiveStateWriter(files, { throttleMs: 10 });
     await saved(writer, live());

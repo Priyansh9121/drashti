@@ -208,9 +208,10 @@ const savedSchema = z.object({
     .object({
       presentationId: idSchema,
       slideIndex: z.number().int().min(0),
-      // Its id, and whether it had been deleted while it was up (alpha.31); files saved before have none.
-      slideId: z.string().min(1).max(200).optional(),
-      gone: z.boolean().optional(),
+      // Its id, and whether it had been deleted while it was up (alpha.31); files saved before have none. A passage's id
+      // has its sections' names in it, so it is long; one not understood never costs the rest of the show.
+      slideId: z.string().min(1).max(2000).optional().catch(undefined),
+      gone: z.boolean().optional().catch(undefined),
       // Files saved before arrangements played every slide in order.
       arrangementId: idSchema.nullable().default(null),
       // Files saved before Session 51 have none: the slide comes back from the restart.
@@ -291,7 +292,7 @@ const audioLayerSchema = z.intersection(
 const markSchema = z.object({
   session: z.string().min(1).max(64),
   /** The quit's last deadline wrote it (quit-deadline.ts): on purpose, but the library was perhaps never closed. */
-  forced: z.boolean().optional(),
+  forced: z.boolean().optional().catch(undefined),
 });
 
 /** The picture-in-picture box as it is, without what it was animating (Session 50). */

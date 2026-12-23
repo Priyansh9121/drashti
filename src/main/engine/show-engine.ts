@@ -1367,11 +1367,16 @@ export class ShowEngine {
       const { presentationId, arrangementId, shownAt, seeks, step, stepAt, stepFromMs } = request.slide;
       const savedIndex = request.slide.slideIndex;
       const order = this.source.order(presentationId, arrangementId);
-      // By its id (alpha.31); all of its presentation new since, by its number. Deleted while it was up, none goes up.
+      // By its id (alpha.31), by its number only in a file saved before. No longer in the order (deleted, imported again
+      // or left out while it was up), none goes up: the one at its number is one nobody chose.
       const { slideId, gone } = request.slide;
-      const at = order && slideId !== undefined ? nearestSlide(order.slides, slideId, savedIndex) : -1;
-      const slideIndex = at >= 0 ? at : savedIndex;
-      const found = gone === true && at < 0 ? undefined : order?.slides[slideIndex];
+      const slideIndex =
+        slideId !== undefined
+          ? nearestSlide(order?.slides ?? [], slideId, savedIndex)
+          : gone === true
+            ? -1
+            : savedIndex;
+      const found = order?.slides[slideIndex];
       if (order && found) {
         const from =
           playlist?.item.kind === 'presentation' && playlist.item.presentationId === presentationId;
