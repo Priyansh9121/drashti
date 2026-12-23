@@ -16,7 +16,7 @@ import { endsInHeight, StageEndsIn, useEndsIn } from './StageEndsIn';
 import type { ClockStyle } from '../../../shared/format';
 import { lookOf } from '../../../shared/audience-timer';
 import { stageBanner } from '../../../shared/stage-message';
-import { AudienceTimerView } from './AudienceTimer';
+import { AudienceTimerView, useShowsAhead } from './AudienceTimer';
 import { StageMessageBanner } from './StageMessageBanner';
 import { CaptionsView } from './CaptionsView';
 
@@ -37,6 +37,7 @@ function StageOver({
   /** Canvas pixels along the top taken by a video's last seconds (StageEndsIn): the banner goes below them. */
   below: number;
 }) {
+  useShowsAhead(state.timers);
   const up = state.layers.timer ?? state.timerOff?.layer ?? null;
   const timer = up ? state.timers.find((t) => t.id === up.timerId) : undefined;
   return (

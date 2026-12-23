@@ -20,9 +20,9 @@ vi.mock('react', async (original) => {
     useId: () => 'placeholder',
   };
 });
-const lists = vi.hoisted(() => ({
-  view: { simple: false, chosenInput: null, remembered: null } as Record<string, unknown>,
-  state: null as object | null,
+const lists = vi.hoisted((): { view: Record<string, unknown>; state: object | null } => ({
+  view: { simple: false, chosenInput: null, remembered: null },
+  state: null,
 }));
 vi.mock('./pip-window-store', async () => {
   const { CLASSIC_ONLY } = await import('./pip-layouts-seam');
