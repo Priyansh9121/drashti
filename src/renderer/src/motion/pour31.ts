@@ -359,6 +359,8 @@ export interface PourOptions31 {
 }
 /** It is coming out of what was pressed just now, or being uncovered: it needs no other movement. */
 export const pours31 = (node: HTMLElement): boolean => pouring.has(node);
+/** It is taken away, though it may be opening yet: nothing of that is left lying where it stood. */
+export const endPour31 = (node: HTMLElement): void => pouring.get(node)?.();
 /** What the last press opened grows out of it. False: it is not to move now, and stands there. */
 export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolean {
   if (pouring.has(node)) return true;

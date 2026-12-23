@@ -4,6 +4,7 @@ import { CONSOLE_MOTION30 } from './console-motion30';
 import {
   asItWas31,
   clearFrames31,
+  endPour31,
   faceOf31,
   nearest31,
   openCard31,
@@ -723,6 +724,17 @@ describe('a press while a dialog opens', () => {
     heard.get('click')?.({});
     expect(standing.dispatchEvent).toHaveBeenCalledOnce();
     expect(win.size).toBe(0);
+  });
+  it('finds nothing left where a dialog was closed while it opened', () => {
+    const panel: { style: { pointerEvents?: string } } = part();
+    expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
+    expect(over).toHaveLength(2);
+    endPour31(panel as unknown as HTMLElement);
+    expect(over).toHaveLength(1);
+    expect(panel.style.pointerEvents).not.toBe('none');
+    // Once it is there, or never moved at all, there is nothing to end.
+    endPour31(panel as unknown as HTMLElement);
+    expect(over).toHaveLength(1);
   });
   it('has the keys that were held with it: with Shift or Cmd it chooses more than one', () => {
     const keys = { shiftKey: true, metaKey: true, ctrlKey: false, altKey: true };
