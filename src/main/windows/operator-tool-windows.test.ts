@@ -199,6 +199,16 @@ describe('the Picture in Picture window', () => {
       expect(fakes.loadPage, kind).toHaveBeenLastCalledWith(win, 'pip', { last: kind });
       win?.destroy();
     }
+    // Asked for with the keyboard (alpha.31), its page is told: it puts the keyboard on the chosen kind.
+    tools.open('pip', null, true);
+    expect(fakes.loadPage).toHaveBeenLastCalledWith(fakes.windows.at(-1), 'pip', {
+      last: 'input',
+      by: 'keyboard',
+    });
+    fakes.windows.at(-1)?.destroy();
+    last = null;
+    tools.open('pip', null, true);
+    expect(fakes.loadPage).toHaveBeenLastCalledWith(fakes.windows.at(-1), 'pip', { by: 'keyboard' });
   });
 
   it('opens about 600 × 640 in the middle of the work area, named, sandboxed, with nothing but its page', () => {
