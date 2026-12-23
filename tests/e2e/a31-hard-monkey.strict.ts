@@ -243,7 +243,7 @@ if (AGAIN)
       test.setTimeout(600_000);
       const { start, steps } = JSON.parse(readFileSync(AGAIN, 'utf8')) as { start: Start; steps: Step[] };
       const child = await Child.start(start);
-      let brought: string[] = [];
+      let brought: string[];
       try {
         for (const s of steps.slice(-Number(process.env['A31_LAST'] ?? '60'))) {
           const now = await child.step(s);
@@ -427,16 +427,16 @@ function leftBehind(rests: Record<string, number>[]): Fault[] {
     const from = middle(early.map((r) => r[k] ?? 0));
     const to = middle(late.map((r) => r[k] ?? 0));
     // Room for what the walk itself made (a playlist, a picture): a few rows, never a page.
-    const room = /elements|nodes/u.test(k) ? 1.5 : /MB|frames/u.test(k) ? 2 : /listeners/u.test(k) ? 1.4 : 1;
-    const least = /elements/u.test(k)
+    const room = /elements|nodes/u.test(k) ? 1.5 : /MB|frames/u.test(k) ? 2 : k.includes('listeners') ? 1.4 : 1;
+    const least = k.includes('elements')
       ? 600
-      : /nodes/u.test(k)
+      : k.includes('nodes')
         ? 4_000
-        : /listeners/u.test(k)
+        : k.includes('listeners')
           ? 400
-          : /MB/u.test(k)
+          : k.includes('MB')
             ? 60
-            : /frames/u.test(k)
+            : k.includes('frames')
               ? 60
               : 3;
     return to > from * room && to - from > least
@@ -532,7 +532,7 @@ test('the rules see a fault made on purpose', async () => {
     await seen(
       /LIVE, hall and engine/u,
       { do: 'agree' },
-      () => hall?.locator(words).evaluate((el) => void el.append('Placeholder more')) ?? Promise.resolve(),
+      () => hall?.locator(words).evaluate((el) => el.append('Placeholder more')) ?? Promise.resolve(),
       () => hall?.reload() ?? Promise.resolve(),
     );
     await child.step({ do: 'put', what: 'long slide', then: 1500 });

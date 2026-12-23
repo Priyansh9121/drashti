@@ -1273,7 +1273,7 @@ export class Child {
     const clear = this.win.locator(CONTROL_AT['clear all']).first();
     if (!(await clear.isEnabled())) return 'missed';
     await clear.click({ timeout: 3_000 });
-    if ((await this.until(async () => (await up()) === '- - 0', 2_000)) === false) {
+    if (!(await this.until(async () => (await up()) === '- - 0', 2_000))) {
       this.fault('does not answer: clear all', `Clear all left up: ${await up()}`);
       return 'done';
     }
