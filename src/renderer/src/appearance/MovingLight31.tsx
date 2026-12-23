@@ -16,7 +16,7 @@ import '../styles/light31.css';
  * so it does while anything is live, on air or recorded and five minutes after, eased to its rest and on again
  * (light-pace31.ts).
  *
- * An Ultra Pro Max colour ('blaze'; the owner, the same night: "more live colours") has five pools, a third quicker,
+ * Palace Sunrise ('blaze'; the owner, the same night: "more live colours") has five pools, a third quicker,
  * each swelling and fading in its own time so the colours together are never twice the same, and a light that runs along
  * the metal under the top bar. All in the same twelve steps a second, so it costs what the others do.
  *

@@ -21,11 +21,13 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 
 **What it is.** **View › Appearance**: Drashti's own colours on this computer. Since alpha.31 there are 55, in five families:
 
-- **Ultra Pro Max**: six. **Black Royale**, **Black Ember**, **White Royale**, **White Platinum** and **White Onyx** are made for a live sabha: plain black or white behind every word, a metal top bar, and one rich colour for each job (Next, the other buttons, what the mouse is on, switches, what is chosen, the sliders). Red is only for LIVE, and no light moves in them. **Palace Sunrise** has five lights that drift.
+- **Ultra Pro Max**: six. **Black Royale**, **Black Ember**, **White Royale**, **White Platinum** and **White Onyx** are made for a live sabha: plain black or white behind every word, a metal top bar, and red only for LIVE. **Palace Sunrise** has five lights that drift.
 - **Extreme master**: thirteen, with a softer moving light.
 - **Master**: seventeen, with a metal top bar in a colour of its own.
 - **Shiny**: seventeen in one shiny colour each, on black or on white.
-- **Simple**: **Simple black** and **Simple white**, with no shine and no moving light.
+- **Simple**: **Simple black** and **Simple white**, with plain black or white buttons, no shine and no moving light.
+
+The buttons are three-dimensional in all 55. In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders.
 
 **Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
 
@@ -62,7 +64,7 @@ The buttons are three-dimensional in every colour. One goes down when it is pres
 
 ## Moving appearances
 
-**What it is.** Since alpha.31 most of the colours have a light that moves, slowly. In **Palace Sunrise**, five lights drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light drifts behind the panels. In these, in **Master** and in **Shiny**, a soft light also passes over the top bar now and then. The five black and white colours of **Ultra Pro Max** and the two **Simple** ones are still. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded, and for five minutes after. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
+**What it is.** Since alpha.31 a soft light passes over the top bar now and then, in all 55 colours but the two **Simple** ones, which are still. In **Palace Sunrise**, five lights also drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light also drifts behind the panels. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded, and for five minutes after. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
 
 **When you would use it.** Leave it on for the look. Turn it off if it draws your eye away from the show.
 
