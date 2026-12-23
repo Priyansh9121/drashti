@@ -249,6 +249,7 @@ describe('the node link', () => {
     let offset = null as number | null;
     let answers = 0;
     const states: string[] = [];
+    const heard: ToNode[] = [];
     const client = new LinkClient(
       paired.main,
       paired.token,
@@ -256,7 +257,7 @@ describe('the node link', () => {
       {
         state: (state) => states.push(state),
         welcome: () => undefined,
-        message: () => undefined,
+        message: (message) => heard.push(message),
         clock: (c) => {
           offset = c.offsetMs;
           answers++;
@@ -299,6 +300,16 @@ describe('the node link', () => {
       clockSet: 5 * HOUR,
     });
     await expect.poll(() => Math.abs((offset ?? NaN) + set + 5 * HOUR) < 500, { timeout: 2000 }).toBe(true);
+    // Its word of the time alone, at no new revision, is sent on too.
+    s.engine({
+      kind: 'patch',
+      version: ENGINE_STATE_VERSION,
+      baseRev: rev + 1,
+      rev: rev + 1,
+      ops: [],
+      sentAt: 1,
+    });
+    await expect.poll(() => heard.at(-1)).toMatchObject({ type: 'engine', message: { sentAt: 1 } });
     expect(states.at(-1), 'a clock set is no dead link').toBe('online');
     client.stop();
   });

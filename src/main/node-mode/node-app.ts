@@ -804,6 +804,9 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
             m.kind === 'snapshot',
           ))
             client?.send({ type: 'video-cue', report });
+        } else if (result === 'word') {
+          controllerTransport.broadcast(message.message);
+          transport.broadcast(message.message);
         } else if (result === 'resync') {
           controllerReady = false;
           viewChanged();

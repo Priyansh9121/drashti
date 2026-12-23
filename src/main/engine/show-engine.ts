@@ -743,9 +743,14 @@ export class ShowEngine {
     if (reached) this.atOnce(() => this.onAtZero());
   }
 
-  /** The time said to every page with nothing changed: the computer woke up, and its clock went on (index.ts). */
+  /**
+   * The time said to every page with nothing changed, and at no new revision (isClockWord): the computer woke up, and
+   * its clock went on; and by itself where a late word could mislead them (CLOCK_WORD_MS).
+   */
   sayClock(): void {
-    if (!this.disposed) this.send([]);
+    if (this.disposed) return;
+    this.lookAtClock();
+    this.send([], 0);
   }
 
   get current(): EngineState {
@@ -4448,9 +4453,9 @@ export class ShowEngine {
   }
 
   /** Every page's copy follows the state, at its next revision. */
-  private send(ops: ReturnType<typeof diffState>): void {
+  private send(ops: ReturnType<typeof diffState>, revisions = 1): void {
     const baseRev = this.revision;
-    this.revision += 1;
+    this.revision += revisions;
     this.transport.broadcast({
       kind: 'patch',
       version: ENGINE_STATE_VERSION,

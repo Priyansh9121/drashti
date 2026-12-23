@@ -54,6 +54,13 @@ describe('safe file names for both systems', () => {
     expect(Buffer.byteLength(safe)).toBeLessThanOrEqual(200);
   });
 
+  it('is found at once whatever the name holds: an archive’s may have 60,000 dots (alpha.31)', () => {
+    const from = performance.now();
+    expect(safeName(`a${'. '.repeat(10_000)}b.mp4`, 'Download')).toMatch(/^a[. ]+\.mp4$/u);
+    expect(nameFromDisposition(`attachment; filename*=${' '.repeat(20_000)}`)).toBeNull();
+    expect(performance.now() - from).toBeLessThan(1000);
+  });
+
   it('falls back when nothing is left', () => {
     expect(safeName('', 'Download')).toBe('Download');
     expect(safeName('...', 'Download')).toBe('Download');

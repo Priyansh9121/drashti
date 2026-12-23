@@ -14,6 +14,12 @@
 export const CLOCK_STEP_MS = 1000;
 /** How often the clock is looked at between changes (ms): the screens draw the wrong time for as long at most. */
 export const CLOCK_LOOK_MS = 200;
+/**
+ * How often the engine says the time by itself (ms), on Windows and to nodes: there each program sees a clock that was
+ * set at a moment of its own (network/clock-answers.ts), and a word that came late could mislead one for as long as
+ * nothing else is said, a whole quiet show.
+ */
+export const CLOCK_WORD_MS = 8000;
 
 export class ClockSteps {
   private apart: number;
