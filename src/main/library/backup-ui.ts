@@ -205,17 +205,17 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
   });
   const from = pick.canceled ? undefined : pick.filePaths[0];
   if (!from) return;
-  const check = checkBackup(from, ui.schema);
-  if (!check.ok) {
-    ui.log.warn(`A backup was refused for restoring (${check.code})`);
+  const refused = async (why: { code: string; message: string }) => {
+    ui.log.warn(`A backup was refused for restoring (${why.code})`);
     await messageBox(ui, {
       type: 'warning',
       message: 'That folder cannot be restored',
-      detail: check.message,
+      detail: why.message,
       buttons: ['OK'],
     });
-    return;
-  }
+  };
+  const check = checkBackup(from, ui.schema);
+  if (!check.ok) return refused(check);
   const made = new Date(check.note.createdAt);
   const when = Number.isNaN(made.getTime())
     ? ''
@@ -236,6 +236,9 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
     cancelId: 1,
   });
   if (answer.response !== 0) return;
+  // Read whole only now that the screens may go black: Drashti answers nothing meanwhile (alpha.31).
+  const whole = checkBackup(from, ui.schema, true);
+  if (!whole.ok) return refused(whole);
   requestRestore(ui.userData, from);
   ui.log.info(
     `Restore asked for (${check.media ? 'with' : 'without'} media, schema ${String(check.schema)}); restarting`,

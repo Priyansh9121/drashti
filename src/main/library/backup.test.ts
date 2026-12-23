@@ -194,6 +194,31 @@ describe('restoring the library at the next start', () => {
     expect(readdirSync(join(current.dir, 'Media')).sort()).toEqual(['Placeholder Current.txt', 'stills']);
   });
 
+  it('never puts a library damaged inside in the place of the good one (alpha.31)', async () => {
+    // A stick going bad: its first page, all the quick look reads, is whole.
+    const backup = dataFolder('Placeholder Then');
+    const into = mkdtempSync(join(tmpdir(), 'drashti-backups-'));
+    const { folder } = await backupLibrary(backup.db, into, options(new Date(), null));
+    backup.db.close();
+    expect(checkBackup(folder, LATEST_VERSION, true)).toMatchObject({ ok: true });
+    const bytes = readFileSync(join(folder, LIBRARY_FILE));
+    const page = 4096 * Math.floor(bytes.length / 8192);
+    writeFileSync(join(folder, LIBRARY_FILE), bytes.fill(0, page, page + 8192));
+    expect(checkBackup(folder, LATEST_VERSION)).toMatchObject({ ok: true });
+    expect(checkBackup(folder, LATEST_VERSION, true)).toMatchObject({ ok: false, code: 'unreadable' });
+
+    const { dir, db } = dataFolder('Placeholder Now');
+    db.close();
+    requestRestore(dir, folder);
+    expect(applyPendingRestore(dir, { schema: LATEST_VERSION, app: '1.0.0', now: new Date() })).toEqual({
+      restored: false,
+      code: 'unreadable',
+      message:
+        'The library was not restored. The library in that backup is damaged, or its copy stopped part-way: copy the backup again, or choose another one.',
+    });
+    expect(names(join(dir, LIBRARY_FILE))).toEqual(['Placeholder Now']);
+  });
+
   it('leaves the library alone when the backup cannot be restored', () => {
     const current = dataFolder('Placeholder Current');
     current.db.close();
