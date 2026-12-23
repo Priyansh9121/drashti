@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, realpath, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { formatBytes } from '../../shared/format';
 import type {
@@ -39,6 +38,7 @@ import {
   UPLOADS_DIR,
 } from './media-store';
 import { isInside } from '../media/contained';
+import { decodeText } from './decode';
 import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
 import {
   fileNameOf,
@@ -67,6 +67,7 @@ import { extOf, formatOf, type ScannedFile, scanPaths } from './scan';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 import type { DrawPdf, PicturesResult } from '../../shared/pictures';
 import { pictureSourceOf } from '../../shared/pictures';
+import { fileProblem, SaidError } from '../plain-errors';
 import {
   checkDeck,
   type Converter,
@@ -103,10 +104,10 @@ import {
   picturesMediaIssues,
 } from './deck/deck-import';
 import { type Baker, movieChoice } from './deck/plan';
-import type { OfficeCopies } from './deck/leftovers';
+import { makeWorkFolder, type OfficeCopies } from './deck/leftovers';
 import { StepTimes, stepsLine } from './step-times';
 import { importKirtanBundle } from './kirtan-bundle-import';
-import { extractZip } from './zip';
+import { extractZip, ZipError } from './zip';
 import { plural } from '../../shared/text';
 import { readabilityCounts, REFERENCE_LINES } from '../../shared/readable';
 import { standsUpright } from '../../shared/text-runs';
@@ -278,7 +279,15 @@ const SUPPORT_FILES: Record<string, { format: ImportFormat; message: string }> =
   'cclidata.txt': { format: 'text', message: 'CCLI reporting data, not lyrics: not imported.' },
   librarydata: { format: 'pp7', message: 'Library settings, not a presentation: not imported.' },
 };
+const PLAYLIST_FILE =
+  'This is a list of sounds or videos, not the files themselves: in Audio, choose + › Import, then this file.';
+const CAPTIONS_ALONE =
+  'Captions come in with their video: give both the same name in one folder, then import the video. For a video already here, choose Captions… in its menu.';
 const SUPPORT_EXTENSIONS: Record<string, string> = {
+  m3u: PLAYLIST_FILE,
+  m3u8: PLAYLIST_FILE,
+  srt: CAPTIONS_ALONE,
+  vtt: CAPTIONS_ALONE,
   pro6dvd: 'DVD clip lists are not imported.',
   // Session 26f: Word lyrics are read from .docx files only.
   doc: 'An old Word document (.doc) is not read: open it in Word and save it as a Word Document (.docx), then import that.',
@@ -292,6 +301,22 @@ function storedTranslitStyle(db: Db): TranslitStyle {
   return (TRANSLIT_STYLES as readonly unknown[]).includes(value) ? (value as TranslitStyle) : 'plain';
 }
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+/** What a file whose inside cannot be read is told as, whatever its reader made of it. */
+const NOT_READABLE =
+  'It may be damaged, or its copy may have stopped part-way: copy it again, then import it again.';
+const FROM_NEWER = ' If it was made by a newer Drashti, update this one first.';
+/** An error for the log: its kind, code and place, never the system's paths or a file's own words. */
+const forLog = (error: unknown): string =>
+  error instanceof Error
+    ? [
+        error.name,
+        (error as NodeJS.ErrnoException).code,
+        error instanceof ZipError ? error.message : null,
+        error.stack?.split('\n').find((line) => /^\s+at /u.test(line)),
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : typeof error;
 const normalizePath = (p: string) => p.replace(/\\/gu, '/').toLowerCase();
 
 /** Presentations first, then media, then bundles, and playlists last (they name presentations). */
@@ -551,6 +576,19 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       1,
       at,
     );
+  };
+
+  /**
+   * Why this file could not be read, with what to do. What the system or its reader said (codes, characters counted,
+   * Drashti's temporary folders) is for the log.
+   */
+  const unread = (file: ScannedFile, error: unknown): string => {
+    ctx.log?.(`Import: a .${extOf(file.path)} file was not read: ${forLog(error)}`);
+    if (error instanceof ZipError && error.said) return error.message;
+    const code = String((error as { code?: unknown } | null)?.code);
+    if (error instanceof SaidError || /^(?:E[A-Z]+|SQLITE_\w+)$/u.test(code))
+      return fileProblem(error, 'read');
+    return file.format === 'kirtan-bundle' ? NOT_READABLE + FROM_NEWER : NOT_READABLE;
   };
 
   /** Presentations written in this run, to find the ones playlists name. */
@@ -1215,7 +1253,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       told.how = 'skipped';
       return;
     }
-    const work = await mkdtemp(join(ctx.tempDir ?? tmpdir(), 'drashti-pictures-'));
+    const work = await makeWorkFolder('pictures', ctx.tempDir);
     try {
       let pdf = kept.file;
       /** The deck as PowerPoint, Keynote and Drashti read it: the file, or a phone's copy with dead links. */
@@ -1730,6 +1768,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const bytes = await readFile(await folderReadPath(file));
     const hash = sha256(bytes);
     t = time('read', t);
+    // Words never hold a zero: a picture, or an old Word file, named as text; or a copy filled up with nothing.
+    if (decodeText(bytes).text.includes('\0')) {
+      const message =
+        'What is inside is not words: it is damaged, or another kind of file named as text. Save its words as plain text again, then import that.';
+      failed(where, 'text', fileName, message, [{ severity: 'error', code: 'not-text', message, fix: null }]);
+      return;
+    }
     const parsed = parseLyricsText(bytes, file.path);
     time('parse', t);
     await importPresentation(file, where, 'text', hash, parsed);
@@ -1939,7 +1984,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       parsed = parsePp6(bytes, file.path);
     } catch (error) {
-      failed(where, 'pp6', basename(file.path), `Not a readable .pro6 file: ${errorText(error)}`);
+      failed(where, 'pp6', basename(file.path), `Not a .pro6 file Drashti can read. ${unread(file, error)}`);
       return;
     }
     time('parse', t);
@@ -2005,7 +2050,12 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       parsed = parsePp7(bytes, namePath, kind);
     } catch (error) {
-      failed(where, 'pp7', basename(file.path), `Not a readable ${PP7_LABEL[kind]}: ${errorText(error)}`);
+      failed(
+        where,
+        'pp7',
+        basename(file.path),
+        `Not a ${PP7_LABEL[kind]} Drashti can read. ${unread(file, error)}`,
+      );
       return;
     }
     time('parse', t);
@@ -2073,19 +2123,33 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   };
 
   const importBundle = async (file: ScannedFile, where: Where, kind: 'pp6' | 'pp7') => {
+    // No program makes a bundle of bundles: a small file of them within each other would fill the disk, or never end.
+    if (where.bundle) {
+      failed(
+        where,
+        kind,
+        basename(file.path),
+        'A bundle inside another bundle is not opened: save it as a file of its own, then import that.',
+      );
+      return;
+    }
     commit();
-    const temp = await mkdtemp(join(ctx.tempDir ?? tmpdir(), 'drashti-bundle-'));
+    const temp = await makeWorkFolder('bundle', ctx.tempDir);
     try {
       let extracted;
       try {
         extracted = await extractZip(await folderReadPath(file), temp, {
           maxBytes: Math.max(0, diskFreeBytes(temp) - 2 * 1024 ** 3),
+          ...(ctx.signal ? { signal: ctx.signal } : {}),
         });
       } catch (error) {
-        failed(where, kind, basename(file.path), `Could not open the bundle: ${errorText(error)}`);
+        if (ctx.signal?.aborted) throw error;
+        failed(where, kind, basename(file.path), `Could not open the bundle. ${unread(file, error)}`);
         return;
       }
       const inner = await scanPaths([temp]);
+      if (inner.files.length + extracted.skipped.length === 0)
+        failed(where, kind, basename(file.path), 'There is nothing in this bundle.');
       const docs = docsIndex(inner.files);
       for (const f of sortForImport(inner.files)) {
         if (ctx.isCancelled?.()) break;
@@ -2104,7 +2168,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           where,
           kind,
           basename(file.path),
-          'Some files in the bundle were not read.',
+          'Some files in the bundle were not read: import them on their own.',
           extracted.skipped.map((s) => ({
             severity: 'warning' as const,
             code: 'bundle-entry',
@@ -2263,7 +2327,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/u, ''));
     } catch (error) {
-      failed(where, 'unknown', fileName, `Not a JSON file Drashti can read: ${errorText(error)}`);
+      failed(where, 'unknown', fileName, `Not a JSON file Drashti can read. ${unread(file, error)}`);
       return;
     }
     const format = typeof raw === 'object' && raw !== null ? (raw as { format?: unknown }).format : undefined;
@@ -2475,6 +2539,14 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     }
 
     const files = sortForImport(scan.files);
+    // "Song.txt" beside "song.txt", as a stick from Linux has them: two files, though a playlist may name either.
+    const seen = new Set<string>();
+    const twins = new Set<string>();
+    for (const { path } of files) {
+      const key = normalizePath(path);
+      if (seen.has(key)) twins.add(key);
+      seen.add(key);
+    }
     const total = files.length;
     let done = 0;
     let status: ImportRunStatus = 'done';
@@ -2488,21 +2560,28 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       progress('importing', done, total, basename(file.path));
       const where: Where = { ...top, sourcePath: file.path, nearby: [dirname(file.path)] };
       // A playlist may have imported this presentation already, for its own sake.
-      if (written.byPath.has(normalizePath(file.path))) {
+      const key = normalizePath(file.path);
+      if (written.byPath.has(key) && !twins.has(key)) {
         done++;
         continue;
       }
       try {
         await importOne(file, where);
       } catch (error) {
-        if (file.format === 'kirtan-bundle' && (ctx.signal?.aborted || ctx.isCancelled?.())) {
+        // Stopped in the middle of a file (a bundle being unpacked): the file did not fail.
+        if (ctx.signal?.aborted || ctx.isCancelled?.()) {
           status = 'cancelled';
           break;
         }
         if (error instanceof OutsideImportFolder)
           skippedOutside(where.sourcePath, file.format, error.message);
         else
-          failed(where, file.format, basename(file.path), `Could not import this file: ${errorText(error)}`);
+          failed(
+            where,
+            file.format,
+            basename(file.path),
+            `Could not import this file. ${unread(file, error)}`,
+          );
       }
       done++;
       if (file.format === 'kirtan-bundle' && (ctx.signal?.aborted || ctx.isCancelled?.())) {
@@ -2522,7 +2601,9 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         ? `Cancelled after ${done} of ${total} files.`
         : scan.truncated
           ? `Stopped after ${total.toLocaleString('en')} files. Import the rest in smaller parts.`
-          : null;
+          : total + scan.missing.length + scan.skipped.length === 0
+            ? 'There was nothing to bring in: no files were found there.'
+            : null;
     imports.finishRun(ctx.runId, status, totals, message);
     if (timings) {
       for (const key of Object.keys(timings) as (keyof ImportTimings)[])

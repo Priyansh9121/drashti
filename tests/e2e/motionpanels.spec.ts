@@ -26,6 +26,8 @@ interface MotionRecord {
   name: string;
   target: string;
   unsafe: boolean;
+  /** What is drawn on a playlist's row comes in over its button, which stands still (comesInOnRow below). */
+  rowPaint?: true;
 }
 /** What moved, named for a failure's attachment: never compared, only read when a stillness check fails. */
 interface Named {
@@ -44,6 +46,8 @@ interface Probe {
     named: Named[];
     describe: (target: Element, keyframes: string[]) => Named;
     exits: { kind: string; inert: boolean; clipped: boolean }[];
+    /** Playlist rows whose own button did not stay where it was while what is drawn on it came in. */
+    shifted: string[];
     lastShow: number;
   };
 }
@@ -73,6 +77,7 @@ async function watch(win: Page) {
       named: [] as Named[],
       describe,
       exits: [] as { kind: string; inert: boolean; clipped: boolean }[],
+      shifted: [] as string[],
     };
     (globalThis as unknown as Probe).motionpanels = probe;
     (globalThis as PageGlobals).drashti.engine.onMessage(() => {
@@ -95,6 +100,43 @@ async function watch(win: Page) {
       });
       return true;
     };
+    /*
+     * alpha.31: a playlist opened by the mouse comes in row by row (761c24115, motion/cascade31.ts), and a dropped row
+     * says what it is as the card that brought it goes (8dcae11c2, motion/drag-lift31.ts). A playlist's row is a show
+     * control, and what is pressed never moves: only its child that is drawn on it does, from one first frame of opacity
+     * and translate (what the compositor does alone) to its place, within half a second, with nothing live. Anything
+     * else in, on or round a show control, and any other property, place or time, is as unsafe as before.
+     */
+    const comesInOnRow = (target: Element, frames: object[], options: unknown): boolean => {
+      const button = target.parentElement;
+      if (!target.matches('[data-item-body]') || !button?.matches('[data-testid="playlist-item"]'))
+        return false;
+      const live = document.querySelector('[data-testid="live-status"]');
+      if (!live || live.matches('[data-on-air]') || live.textContent.includes('Black-out')) return false;
+      const [from] = frames as [{ offset?: number; opacity?: number; translate?: string }?];
+      const time = options as KeyframeAnimationOptions;
+      const only =
+        Object.keys(from ?? {}).every((key) => ['offset', 'opacity', 'translate'].includes(key)) &&
+        Object.keys(time).every((key) => ['duration', 'delay', 'easing', 'fill'].includes(key));
+      return (
+        frames.length === 1 &&
+        only &&
+        from?.offset === 0 &&
+        from.opacity === 0 &&
+        [undefined, '0 14px'].includes(from.translate) &&
+        time.fill === 'backwards' &&
+        Number(time.delay ?? 0) + Number(time.duration) <= 480
+      );
+    };
+    /**
+     * Where the button is in its own row: the slides of the item above may be read meanwhile and lay the row lower, which
+     * no movement does, and a movement of the row itself or of its list is unsafe by what it holds.
+     */
+    const placeOf = (button: Element): number[] => {
+      const at = button.getBoundingClientRect();
+      const row = button.closest('li')?.getBoundingClientRect();
+      return [at.left - (row?.left ?? 0), at.top - (row?.top ?? 0), at.width, at.height];
+    };
     const animate = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (keyframes, options) {
       if (record(this, 'waapi')) {
@@ -103,6 +145,20 @@ async function watch(win: Page) {
           (key) => !['offset', 'easing', 'composite'].includes(key),
         );
         probe.named.push(describe(this, properties));
+        const button = this.parentElement;
+        const made = probe.records.at(-1);
+        if (button && made && comesInOnRow(this, frames, options)) {
+          made.rowPaint = true;
+          const from = placeOf(button);
+          const played = animate.call(this, keyframes, options);
+          const still = () => {
+            if (placeOf(button).some((now, i) => Math.abs(now - (from[i] ?? 0)) > 1))
+              probe.shifted.push(button.textContent);
+          };
+          still();
+          void played.finished.then(still, () => undefined);
+          return played;
+        }
       }
       return animate.call(this, keyframes, options);
     };
@@ -123,6 +179,16 @@ async function watch(win: Page) {
   await record.dispose();
 }
 const records = (win: Page) => win.evaluate(() => (globalThis as unknown as Probe).motionpanels.records);
+/** Everything unsafe but what is drawn on a playlist's row as it comes in, and that no such row's button moved. */
+async function onlyRowsPaint(win: Page, rows: number): Promise<void> {
+  const unsafe = (await records(win)).filter((r) => r.unsafe);
+  expect(unsafe.filter((r) => !r.rowPaint)).toEqual([]);
+  expect(unsafe.length, 'what is drawn on a row comes in once').toBeLessThanOrEqual(rows);
+  expect(
+    await win.evaluate(() => (globalThis as unknown as Probe).motionpanels.shifted),
+    'the place pressed stands still under it',
+  ).toEqual([]);
+}
 const clear = (win: Page) =>
   win.evaluate(() => {
     (globalThis as unknown as Probe).motionpanels.records = [];
@@ -442,7 +508,8 @@ test('playlist arrivals, additions, removal and reordering keep all show targets
       await d.playlists.removeItems([items[0] ?? '']);
     }, made);
     await expect(rows).toHaveCount(2);
-    expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
+    // The two rows the playlist opened with, and neither the row moved nor the one added later.
+    await onlyRowsPaint(win, 2);
   } finally {
     await app.close();
   }
@@ -549,8 +616,9 @@ test('a library drag lifts its decoration, marks the drop and settles without mo
       (await made(win)).filter((m) => m.kind.startsWith('alpha.28')),
       'no alpha.28 drag mark is made',
     ).toEqual([]);
-    expect(seen.filter((r) => r.unsafe)).toEqual([]);
     await letTimePass(win, 500, 'all drag decorations have settled');
+    // The one row dropped.
+    await onlyRowsPaint(win, 1);
     await expect(win.locator('[data-structure-feedback]')).toHaveCount(0);
     await expect(win.getByTestId('library-sheet')).not.toHaveAttribute('data-aside', 'true');
   } finally {

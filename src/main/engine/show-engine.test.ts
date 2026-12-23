@@ -77,6 +77,109 @@ describe('ShowEngine', () => {
       });
     });
 
+    it('no other press of a phone that comes late, over a Wi-Fi that broke, undoes what the show has done since (alpha.31)', () => {
+      const { engine } = setup();
+      engine.dispatch(goLive('p1', 1));
+      const seen = { rev: engine.rev, session: engine.session };
+      engine.dispatch(goLive('p1', 2));
+      const now = engine.current;
+      for (const late of ['back', 'previous'] as const)
+        expect(engine.dispatch({ type: late, ...seen })).toEqual({
+          ok: true,
+          changed: false,
+          rev: engine.rev,
+        });
+      for (const late of [
+        { ...goLive('p1', 0), ...seen },
+        { type: 'playItem', playlistId: 'l1', itemId: 'i1', ...seen },
+        { type: 'clearLayer', layer: 'slide', ...seen },
+      ] as const)
+        expect(engine.dispatch(late)).toMatchObject({ ok: false, error: 'moved-on' });
+      expect(engine.current).toBe(now);
+      // Seen as it is now, or sent without a revision (Companion, an older phone): done.
+      expect(engine.dispatch({ type: 'back', rev: engine.rev, session: engine.session })).toMatchObject({
+        changed: true,
+      });
+      expect(engine.dispatch({ type: 'clearLayer', layer: 'slide' })).toMatchObject({ changed: true });
+    });
+
+    describe('is weighed by what it acts on alone (alpha.31): what else went up or came off meanwhile never refuses it', () => {
+      const lowerThird: EngineCommand = { type: 'showLowerThird', lowerThird: PLACEHOLDER_LOWER_THIRD };
+      const message: EngineCommand = { type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } };
+      const meanwhile: readonly EngineCommand[] = [
+        lowerThird,
+        { type: 'clearLayer', layer: 'lowerThird' },
+        message,
+        { type: 'hideMessage', messageId: 'm' },
+        { type: 'startTimer', timerId: 't1' },
+        { type: 'showAudienceTimer', timerId: 't1' },
+        { type: 'setBlackout', on: true },
+        { type: 'setBlackout', on: false },
+      ];
+      const pressed: Record<string, EngineCommand> = {
+        previous: { type: 'previous' },
+        back: { type: 'back' },
+        'a tapped slide': goLive('p1', 0),
+        'an item': { type: 'playItem', playlistId: 'sunday', itemId: 'i-p1' },
+        'Clear slide': { type: 'clearLayer', layer: 'slide' },
+      };
+      it.each(Object.keys(pressed))('%s', (name) => {
+        const playlists = new MemoryPlaylistSource();
+        playlists.set('sunday', [
+          { id: 'i-p1', kind: 'presentation', presentationId: 'p1', arrangementId: undefined },
+        ]);
+        let clock = 1000;
+        const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => ++clock, playlists);
+        engine.setTimers([
+          {
+            id: 't1',
+            name: 'Placeholder timer',
+            kind: 'countdown',
+            durationMs: 60_000,
+            targetTime: null,
+            allowsOverrun: false,
+          },
+        ]);
+        engine.dispatch(goLive('p1', 1));
+        const seen = { rev: engine.rev, session: engine.session };
+        for (const other of meanwhile) expect(engine.dispatch(other)).toMatchObject({ changed: true });
+        const press = { ...pressed[name], ...seen } as EngineCommand;
+        expect(engine.dispatch(press)).toMatchObject({ ok: true, changed: true });
+      });
+
+      it('Clear of a layer, the operator having pressed Next: done, and not once that layer itself is another', () => {
+        const { engine } = setup();
+        engine.dispatch(goLive('p1', 0));
+        engine.dispatch(lowerThird);
+        engine.dispatch(message);
+        const seen = { rev: engine.rev, session: engine.session };
+        engine.dispatch({ type: 'next' });
+        for (const layer of ['lowerThird', 'messages'] as const)
+          expect(engine.dispatch({ type: 'clearLayer', layer, ...seen }), layer).toMatchObject({
+            ok: true,
+            changed: true,
+          });
+        engine.dispatch(lowerThird);
+        expect(engine.dispatch({ type: 'clearLayer', layer: 'lowerThird', ...seen })).toMatchObject({
+          ok: false,
+          error: 'moved-on',
+        });
+        expect(engine.current.layers.lowerThird).not.toBeNull();
+      });
+
+      it('Clear of a slide the operator took off in the same moment: nothing to do, and no word of the show moving on', () => {
+        const { engine } = setup();
+        engine.dispatch(goLive('p1', 0));
+        const seen = { rev: engine.rev, session: engine.session };
+        engine.dispatch({ type: 'clearLayer', layer: 'slide' });
+        expect(engine.dispatch({ type: 'clearLayer', layer: 'slide', ...seen })).toEqual({
+          ok: true,
+          changed: false,
+          rev: engine.rev,
+        });
+      });
+    });
+
     // Session 53: a page left open while Drashti restarted can press Next before its copy has the new run (its feed
     // connects again a few seconds after the server is back). The new run counts from 0 again, so the last run's
     // revision may by chance be this run's.

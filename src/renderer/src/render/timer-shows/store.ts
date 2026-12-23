@@ -1,0 +1,61 @@
+import type { TimerShow } from '../../../../shared/timer-look';
+
+/*
+ * What the animated timers' drawings leave on a page (alpha.31): the stores of pictures they make once and keep, and
+ * which shows have had each of them. What only shows that have gone had is let go (let-go.ts): together it is as much as
+ * twenty full HD screens, on an old computer the memory its slides need.
+ */
+
+/** The show that is being drawn: what is taken from a store meanwhile is its own. */
+let drawing: TimerShow | null = null;
+export function drawnBy(show: TimerShow, draw: () => void): void {
+  const before = drawing;
+  drawing = show;
+  try {
+    draw();
+  } finally {
+    drawing = before;
+  }
+}
+
+/** Every store there is, and what is to be done as something goes from it. */
+const stores = new Map<Map<string, unknown>, (made: unknown) => void>();
+const users = new WeakMap<object, Set<TimerShow>>();
+
+/** `made`, which `store` keeps, as one of the show's that is being drawn; `gone`: told of what is let go from it. */
+export function ours<T>(store: Map<string, T>, made: T, gone: (made: unknown) => void = () => undefined): T {
+  if (drawing === null || typeof made !== 'object' || made === null) return made;
+  if (!stores.has(store)) stores.set(store, gone);
+  const by = users.get(made);
+  if (by) by.add(drawing);
+  else users.set(made, new Set([drawing]));
+  return made;
+}
+
+/** The canvas pixels in what a store keeps: one picture, or several in lists and parts. */
+export const pixelsIn = (made: unknown, deep = 3): number => {
+  if (typeof made !== 'object' || made === null || ArrayBuffer.isView(made)) return 0;
+  // A canvas, or what draws on one.
+  const canvas: unknown = 'canvas' in made ? made.canvas : made;
+  if (typeof canvas === 'object' && canvas !== null && 'getContext' in canvas)
+    return Number(Reflect.get(canvas, 'width')) * Number(Reflect.get(canvas, 'height'));
+  if (deep === 0) return 0;
+  return Object.values(made).reduce<number>((sum, one) => sum + pixelsIn(one, deep - 1), 0);
+};
+
+/** Lets go of what no show that `stays` has had, up to `most` canvas pixels of it; whether there may be more. */
+export function letGoDrawings(stays: (show: TimerShow) => boolean, most: number): boolean {
+  let pixels = 0;
+  for (const [store, gone] of stores)
+    for (const [key, made] of store) {
+      const by = typeof made === 'object' && made !== null ? users.get(made) : undefined;
+      if (!by) continue;
+      for (const show of by) if (!stays(show)) by.delete(show);
+      if (by.size > 0) continue;
+      store.delete(key);
+      gone(made);
+      pixels += pixelsIn(made);
+      if (pixels >= most) return true;
+    }
+  return false;
+}

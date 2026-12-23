@@ -1,4 +1,4 @@
-import { accessSync, chmodSync, constants, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /*
@@ -65,9 +65,28 @@ const codeOf = (error: unknown): string | null => {
 export const isLibraryProblem = (error: unknown): boolean =>
   /^SQLITE_(?:CORRUPT|NOTADB|FULL|BUSY|LOCKED|READONLY|PERM|CANTOPEN|AUTH|IOERR)$/u.test(codeOf(error) ?? '');
 
-/** What a library that will not open means, and what to do next. */
-export function libraryProblem(error: unknown): string {
-  const code = codeOf(error);
+/**
+ * As little room as this is a full drive (bytes). A Mac still says about 5 MB are free when it takes nothing more, and
+ * SQLite then says a read or a write went wrong (SQLITE_IOERR_SHMSIZE), or that it cannot open the file: never that the
+ * drive is full. An hour before a sabha that sent the admin to put a backup back over a library that was whole.
+ */
+const NO_ROOM = 50_000_000;
+function noRoom(file: string): boolean {
+  try {
+    const drive = statfsSync(dirname(file));
+    return drive.bavail * drive.bsize < NO_ROOM;
+  } catch {
+    return false;
+  }
+}
+
+/** What a library that will not open means, and what to do next. `file`: the library, for the room on its drive. */
+export function libraryProblem(error: unknown, file?: string): string {
+  const said = codeOf(error);
+  const code =
+    (said === 'SQLITE_IOERR' || said === 'SQLITE_CANTOPEN') && file !== undefined && noRoom(file)
+      ? 'SQLITE_FULL'
+      : said;
   const text = error instanceof Error ? error.message : '';
   if (text.includes('written by a newer Drashti'))
     return 'This library was saved by a newer version of Drashti, which this one cannot read: install the newer version again (the admin’s guide, section 2).';

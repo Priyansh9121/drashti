@@ -78,6 +78,7 @@ export function ChatPopView({ pop, leaving, still, onOpen, onDismiss }: ChatPopV
               <span className="block truncate font-semibold">{words.from}</span>
               <span
                 data-testid="chat-pop-text"
+                dir="auto"
                 className="line-clamp-2 whitespace-pre-line [overflow-wrap:anywhere]"
               >
                 {words.text}

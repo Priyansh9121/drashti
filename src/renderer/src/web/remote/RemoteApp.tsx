@@ -52,14 +52,14 @@ import {
 } from '../../ui/icons';
 import { Notice } from '../../ui/Notice';
 import { Loading } from '../../ui/States';
-import { api, current } from '../device';
+import { current } from '../device';
 import { startFeed, useFeed } from '../feed';
 import { ConnectionChip } from '../Connection';
 import { MoveToSecure } from '../MoveToSecure';
 import { networkPreviews } from '../previews';
 import { PhoneEmpty } from '../PhoneStates';
 import { HOVER_TAB, PRESS_EDGE, PRESS_SHOW, PRESS_TAB } from '../press';
-import { tap, useTapNotice } from '../taps';
+import { press, tap, useTapNotice } from '../taps';
 import { DeviceViewer } from '../viewer/DeviceViewer';
 import { LookCloser, LookOverlay, LookThrough } from '../viewer/LookCloser';
 import { slideTitle } from '../viewer/pages';
@@ -104,8 +104,6 @@ import { chatShowOnScreen, startChat, useChat } from '../chat/chat-store';
  */
 
 const CANVAS = { width: 1920, height: 1080 };
-
-const post = (path: string, body?: unknown) => () => api<{ rev?: number }>(path, { method: 'POST', body });
 
 /** The first line of a slide's words, for its name read out. */
 const firstLine = (s: OrderedSlide): string =>
@@ -191,7 +189,7 @@ function useSwipes(enabled: boolean): {
         if (!way || !enabled) return;
         setSwiped(way);
         if (way === 'next') void next();
-        else void tap(post('/api/v1/trigger/back'));
+        else void tap(press('/api/v1/trigger/back'));
       },
       onPointerCancel: (e) => {
         swipes.current.cancel(e);
@@ -457,6 +455,7 @@ function Notes({ state }: { state: EngineState | null }) {
           <p
             className={cx('text-lg whitespace-pre-wrap', live ? 'text-fg' : 'text-muted')}
             data-testid="remote-notes-live"
+            dir="auto"
             lang={live ? textLang(live) : undefined}
           >
             {live || (state?.layers.slide ? 'No notes on this slide.' : 'No slide on the screens.')}
@@ -469,7 +468,13 @@ function Notes({ state }: { state: EngineState | null }) {
               data-testid="remote-notes-next"
             >
               <span className="font-bold">Next: </span>
-              {next ? <span lang={textLang(next)}>{next}</span> : 'no notes'}
+              {next ? (
+                <span dir="auto" lang={textLang(next)}>
+                  {next}
+                </span>
+              ) : (
+                'no notes'
+              )}
             </p>
           )}
         </div>
@@ -593,7 +598,7 @@ function Slides() {
   const live = useEngine((s) => s.state?.live ?? null);
   const shownIndex = useEngine((s) => {
     const shown = s.state?.layers.slide;
-    return shown && !shown.timer ? shown.slideIndex : null;
+    return shown && !shown.timer && s.state?.live.goneAt === undefined ? shown.slideIndex : null;
   });
   const timerAlone = useEngine((s) => Boolean(s.state?.layers.slide?.timer));
   // A slide a search found, once its presentation is open: into view.
@@ -677,7 +682,7 @@ export function SlidesView({ viewing, doc, items, focusSlideId, live, shownIndex
             icon={Play}
             data-testid="remote-start-item"
             onClick={() =>
-              void tap(post('/api/v1/trigger/item', { playlistId: item.playlistId, itemId: item.itemId }))
+              void tap(press('/api/v1/trigger/item', { playlistId: item.playlistId, itemId: item.itemId }))
             }
           >
             Start this item
@@ -709,9 +714,10 @@ export function SlidesView({ viewing, doc, items, focusSlideId, live, shownIndex
             dimmed={!tappable}
             onTap={() =>
               void tap(
-                post('/api/v1/trigger/slide', {
+                press('/api/v1/trigger/slide', {
                   presentationId: doc.id,
                   slideIndex: s.position,
+                  slideId: s.slide.id,
                   arrangementId: order.arrangementId,
                   playlist: item ? { playlistId: item.playlistId, itemId: item.itemId } : null,
                 }),
@@ -809,13 +815,7 @@ function SimpleNote({ className }: { className: string }) {
  * having just restarted, does nothing either. Until alpha.23, with nothing live it started the shown playlist.
  */
 function next(): Promise<void> {
-  return tap(() => {
-    const { rev, session } = useEngine.getState();
-    return api<{ rev?: number }>('/api/v1/trigger/next', {
-      method: 'POST',
-      body: { rev, ...(session !== undefined ? { session } : {}) },
-    });
-  });
+  return tap(press('/api/v1/trigger/next'));
 }
 
 /**
@@ -938,7 +938,7 @@ export function BackNext({ layout, controls }: { layout: RemoteLayout; controls:
             size="xl"
             instant
             icon={ChevronLeft}
-            onClick={() => void tap(post('/api/v1/trigger/back'))}
+            onClick={() => void tap(press('/api/v1/trigger/back'))}
             data-testid="remote-back"
           >
             Back

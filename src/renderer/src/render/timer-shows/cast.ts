@@ -121,7 +121,7 @@ const BODY = 0;
 const UNDER = 1;
 const HOT = 2;
 /** A character cast in metal, its three pictures side by side, made once for its size. */
-function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasElement {
+export function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasElement {
   const size = Math.round(cell.h);
   const room = Math.round(ROOM * size);
   const [w, h] = [Math.round(cell.w) + 2 * room, size + 2 * room];
@@ -199,7 +199,7 @@ function drawCast(
 }
 
 /** The box for `cells` whose digits, drawn, reach from `top` to `foot`: they are eight tenths of their place. */
-const inked = (n: Box, top: number, foot: number): Box => ({
+export const inked = (n: Box, top: number, foot: number): Box => ({
   x: n.x,
   w: n.w,
   y: top - (foot - top) * 0.125,

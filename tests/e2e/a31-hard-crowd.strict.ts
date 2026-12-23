@@ -1,0 +1,1009 @@
+import type { ElectronApplication, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { EngineState } from '../../src/shared/engine/state';
+import { TRANSITION_KINDS } from '../../src/shared/transition-registry';
+import { mulberry32, Model, type Row, type Slide } from './crowd-model31';
+import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
+import type { OutputGlobals, PageGlobals } from './helpers';
+import {
+  holdStill,
+  importAndGetIds,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  outputReady,
+  setUpScreen,
+} from './helpers';
+import { generatedPdf } from './pdf-tools-fixtures';
+import { setTransition } from './placeholder-slides';
+import { makeTestImage, makeTestVideo } from './test-media';
+
+/*
+ * Three helpers and one show (alpha.31's hard testing, the field "crowd"), in the real window: the keyboard, a clicker,
+ * the mouse, a phone's remote and a stage page press Next, Back, Oops, Black-out and Clear all in the same moment. No
+ * press is lost, none is done twice: what the engine went through is what these very presses do in one order of theirs,
+ * by a small show of the manual's words (crowd-model31.ts), and the hall's picture and Up next are that order's end.
+ *   CROWD_SEED=1   CROWD_BURSTS=400
+ */
+const SEED = Number(process.env['CROWD_SEED'] ?? '1');
+const BURSTS = Number(process.env['CROWD_BURSTS'] ?? '400');
+
+/** What everyone sees of the show, short: the hall's slide and picture, its cover, the row, and what Up next names. */
+interface Look {
+  slide: string | null;
+  picture: string | null;
+  cover: string | null;
+  row: string | null;
+  next: string | null;
+}
+interface Crowd {
+  rev: number;
+  session: string | null;
+  state: EngineState;
+  /** Every look since the burst began, one after another, with the revision that brought it. */
+  looks: { rev: number; look: Look }[];
+  /** When each key or click of the burst was made, by the computer's clock. */
+  presses: number[];
+  look: () => Look;
+}
+type CrowdGlobals = PageGlobals & { crowd: Crowd };
+
+/** The window's own copy of the show, from the messages every window hears; nothing here sends or changes a thing. */
+async function listen(win: Page): Promise<void> {
+  await win.evaluate(async () => {
+    const g = globalThis as CrowdGlobals;
+    const first = await g.drashti.engine.snapshot();
+    const crowd: Crowd = {
+      rev: first.rev,
+      session: (first as { session?: string }).session ?? null,
+      state: structuredClone(first.state),
+      looks: [],
+      presses: [],
+      look: () => {
+        const { layers, live, blackout, wallpaper, next } = crowd.state;
+        return {
+          slide: layers.slide?.slide.id ?? null,
+          picture: layers.background?.kind === 'media' ? layers.background.mediaId : null,
+          cover: blackout ? 'blackout' : wallpaper ? 'wallpaper' : null,
+          row: live.playlist?.itemId ?? null,
+          next: next?.kind === 'slide' ? next.slide.id : next?.kind === 'media' ? next.mediaId : null,
+        };
+      },
+    };
+    g.crowd = crowd;
+    g.drashti.engine.onMessage((message) => {
+      if (message.rev <= crowd.rev) return;
+      if (message.kind === 'snapshot') crowd.state = structuredClone(message.state);
+      else
+        for (const op of message.ops) {
+          let parent = crowd.state as unknown as Record<string, unknown>;
+          for (const key of op.path.slice(0, -1)) parent = parent[key] as Record<string, unknown>;
+          const key = op.path.at(-1);
+          if (key !== undefined) parent[key] = structuredClone(op.value);
+        }
+      crowd.rev = message.rev;
+      crowd.looks.push({ rev: message.rev, look: crowd.look() });
+    });
+    const pressed = (event: Event) => {
+      if (event instanceof KeyboardEvent && ['Shift', 'Meta', 'Control', 'Alt'].includes(event.key)) return;
+      crowd.presses.push(performance.timeOrigin + event.timeStamp);
+    };
+    addEventListener('keydown', pressed, true);
+    addEventListener('pointerdown', pressed, true);
+  });
+}
+
+/** What the audience sees now, by the hall's own page. */
+const hallShows = (hall: Page) =>
+  hall.evaluate(() => {
+    const root = document.querySelector('[data-testid="output-root"]');
+    const slide = root?.querySelector('[data-layer="slide"]:not([data-fading="true"]) [data-slide]');
+    return {
+      slide: slide?.getAttribute('data-slide') ?? null,
+      black: root?.querySelector('[data-testid="blackout"]') !== null,
+    };
+  });
+
+/** Every order of a few things. */
+function orders<T>(list: readonly T[]): T[][] {
+  if (list.length < 2) return [[...list]];
+  return list.flatMap((one, i) =>
+    orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [one, ...rest]),
+  );
+}
+const copy = (model: Model): Model => Object.assign(new Model(), structuredClone({ ...model }));
+const lookOf = (model: Model): Look => ({
+  slide: model.up.slide?.id ?? null,
+  picture: model.up.picture,
+  cover: model.cover,
+  row: model.at.row?.id ?? null,
+  next: model.promised(),
+});
+/** What came one after another, each thing once. */
+const chain = (looks: Look[]): string =>
+  looks
+    .map(({ slide, picture, cover, row }) => JSON.stringify([slide, picture, cover, row]))
+    .filter((look, i, all) => look !== all[i - 1])
+    .join(' > ');
+const quantile = (values: number[], of: number) =>
+  [...values].sort((a, b) => a - b)[Math.max(0, Math.ceil(values.length * of) - 1)] ?? NaN;
+
+interface Show {
+  app: ElectronApplication;
+  win: Page;
+  hall: Page;
+  port: number;
+  phone: string;
+  stage: string;
+  playlistId: string;
+  model: Model;
+}
+
+/** A playlist everyone may press in: a PDF of 12 pages (a phone goes along it), a picture, 12 slides of words, the PDF. */
+async function sabha(env: Record<string, string> = {}, display = 0): Promise<Show> {
+  const { app } = await launchApp({ ...NETWORK_ENV, DRASHTI_WINDOWED_OUTPUTS: '1', ...env });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-crowd-'));
+  const pdf = join(dir, 'Placeholder crowd deck.pdf');
+  writeFileSync(
+    pdf,
+    generatedPdf(
+      Array.from({ length: 12 }, (_, i) => ({
+        width: 480,
+        height: 270,
+        marker: `Placeholder page ${String(i + 1)}`,
+      })),
+    ),
+  );
+  const picture = await makeTestImage(win, join(dir, 'Placeholder crowd picture.png'), {
+    width: 320,
+    height: 180,
+    color: '#1d4e89',
+  });
+  const [deck = ''] = await importAndGetIds(win, [pdf, picture]);
+  const made = await win.evaluate(async (deck) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const words = Array.from({ length: 12 }, (_, n) => `Placeholder slide ${String(n + 1)}`).join('\n\n');
+    const text = await d.library.newFromWords('Placeholder crowd words', words);
+    if (!text.ok) throw new Error(text.message);
+    const mediaId =
+      (await d.library.listMedia()).find((m) => m.name.startsWith('Placeholder crowd picture'))?.id ?? '';
+    const list = await d.playlists.create('Placeholder crowd sabha', null, false);
+    if (!list.ok) throw new Error(list.message);
+    const playlistId = list.ids[0] ?? '';
+    const added = await d.playlists.addItems(playlistId, null, [
+      { kind: 'presentation', presentationId: deck },
+      { kind: 'media', mediaId },
+      { kind: 'presentation', presentationId: text.id },
+      { kind: 'presentation', presentationId: deck },
+    ]);
+    if (!added.ok) throw new Error(added.message);
+    const slides = async (id: string) =>
+      (await d.library.getPresentation(id))?.groups.flatMap((g) => g.slides.map((s) => s.slide.id)) ?? [];
+    return {
+      playlistId,
+      items: added.ids,
+      mediaId,
+      text: text.id,
+      pages: await slides(deck),
+      slides: await slides(text.id),
+    };
+  }, deck);
+  expect(made.pages, 'the PDF has its 12 pages').toHaveLength(12);
+  expect(made.slides, 'the words have their 12 slides').toHaveLength(12);
+  const model = new Model();
+  const slide = (id: string): Slide => ({ id, gone: false, words: '' });
+  model.pres.set(deck, made.pages.map(slide));
+  model.pres.set(made.text, made.slides.map(slide));
+  const [first = '', shown = '', words = '', last = ''] = made.items;
+  const deckRow = (id: string, presentationId: string): Row => ({
+    id,
+    gone: false,
+    item: { id, kind: 'presentation', presentationId } as unknown as Row['item'],
+  });
+  model.rows = [
+    deckRow(first, deck),
+    {
+      id: shown,
+      gone: false,
+      item: { id: shown, kind: 'media', mediaId: made.mediaId, media: 'image' } as never,
+    },
+    deckRow(words, made.text),
+    deckRow(last, deck),
+  ];
+  await setUpScreen(win, 'Main Hall', display);
+  const hall = await outputPage(app);
+  await outputReady(hall);
+  const { port } = await networkOn(win);
+  const phone = await pairToken(win, port, 'remote', 'Placeholder phone');
+  const stage = await pairToken(win, port, 'stage', 'Placeholder stage page');
+  await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder crowd sabha' }).first().click();
+  await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder crowd sabha');
+  await listen(win);
+  return { app, win, hall, port, phone, stage, playlistId: made.playlistId, model };
+}
+
+/** The first row put up by one click on its first slide, as a volunteer starts. */
+async function begin({ win, model }: Show): Promise<void> {
+  const row = model.rows[0];
+  if (row?.item?.kind !== 'presentation') throw new Error('no first row');
+  await win
+    .getByTestId('open-playlist')
+    .locator(`[data-item-row="${row.id}"]`)
+    .getByTestId('playlist-item')
+    .click();
+  model.pressRow(row);
+  await expect
+    .poll(() => win.evaluate(() => (globalThis as CrowdGlobals).crowd.look()), { timeout: 20_000 })
+    .toEqual(lookOf(model));
+}
+
+interface Press {
+  who: string;
+  what: 'next' | 'back' | 'oops' | 'black' | 'clear' | 'phone next' | 'phone back' | 'stage';
+  does: () => Promise<unknown>;
+}
+
+test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed ${String(SEED)}): no press lost, none done twice, the hall and Up next right`, async () => {
+  test.setTimeout(10 * 60_000 + BURSTS * 1500);
+  const show = await sabha();
+  const { app, win, hall, port, phone, stage, playlistId } = show;
+  let { model } = show;
+  try {
+    await begin(show);
+    const chance = mulberry32(SEED);
+    const upTo = (n: number) => Math.floor(chance() * n);
+    const places = await win.evaluate(() =>
+      Object.fromEntries(
+        ['show-next', 'show-back', 'show-oops', 'blackout-button', 'clear-all-button'].map((id) => {
+          const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+          return [id, r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null];
+        }),
+      ),
+    );
+    const click = (id: string) => () => {
+      const at = places[id];
+      if (!at) throw new Error(`no ${id} to press`);
+      return win.mouse.click(at.x, at.y);
+    };
+    const key = (name: string) => () => win.keyboard.press(name);
+    const api = (token: string, path: string, body?: unknown) => () =>
+      apiCall(port, `/api/v1/trigger/${path}`, { method: 'POST', token, body });
+    const late: number[] = [];
+    let presses = 0;
+    let refused = 0;
+    for (let burst = 1; burst <= BURSTS; burst++) {
+      // Now and then the second computer's operator puts up a slide elsewhere, so no night ends at the last page.
+      if (chance() < 0.2 || model.step(1) === null) {
+        const row = [model.rows[0], model.rows[2], model.rows[3]][upTo(3)];
+        if (row?.item?.kind !== 'presentation') throw new Error('no row');
+        const { presentationId } = row.item;
+        const slideIndex = upTo(12);
+        await win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), {
+          type: 'goLive',
+          presentationId,
+          slideIndex,
+          playlist: { playlistId, itemId: row.id },
+        });
+        model.press(presentationId, '', slideIndex, row);
+        await expect
+          .poll(() => win.evaluate(() => (globalThis as CrowdGlobals).crowd.look()))
+          .toEqual(lookOf(model));
+      }
+      const before = await win.evaluate(() => {
+        const { crowd } = globalThis as CrowdGlobals;
+        crowd.looks = [];
+        crowd.presses = [];
+        return { rev: crowd.rev, session: crowd.session, look: crowd.look() };
+      });
+      expect(before.look, `burst ${String(burst)} begins where the last ended`).toEqual(lookOf(model));
+      const mouse: Press[] = [
+        { who: 'mouse', what: 'next', does: click('show-next') },
+        { who: 'mouse', what: 'back', does: click('show-back') },
+        { who: 'mouse', what: 'oops', does: click('show-oops') },
+        { who: 'mouse', what: 'black', does: click('blackout-button') },
+        { who: 'mouse', what: 'clear', does: click('clear-all-button') },
+      ];
+      const keys: Press[] = [
+        {
+          who: 'keyboard',
+          what: 'next',
+          does: key(['Space', 'ArrowRight', 'ArrowDown'][upTo(3)] ?? 'Space'),
+        },
+        { who: 'keyboard', what: 'back', does: key('ArrowLeft') },
+        { who: 'keyboard', what: 'oops', does: key('F9') },
+        { who: 'keyboard', what: 'black', does: key('b') },
+        { who: 'keyboard', what: 'clear', does: key('F1') },
+      ];
+      const { rev, session } = before;
+      const all: Press[] = [
+        keys[[0, 0, 0, 0, 1, 1, 2, 3, 4][upTo(9)] ?? 0] as Press,
+        mouse[[0, 0, 0, 1, 1, 2, 2, 3, 4][upTo(9)] ?? 0] as Press,
+        { who: 'clicker', what: 'next', does: key('PageDown') },
+        ...(chance() < 0.4 ? [{ who: 'clicker', what: 'back', does: key('PageUp') } as Press] : []),
+        chance() < 0.7
+          ? {
+              who: 'phone',
+              what: 'phone next',
+              does: api(phone, 'next', { rev, ...(session === null ? {} : { session }) }),
+            }
+          : { who: 'phone', what: 'phone back', does: api(phone, 'back') },
+        ...(chance() < 0.2 ? [{ who: 'stage page', what: 'stage', does: api(stage, 'next') } as Press] : []),
+      ];
+      while (all.length > 2 + upTo(4)) all.splice(upTo(all.length), 1);
+      // The order they are asked in, by seed; which comes first is the computers' affair.
+      const burstOf = orders(all)[upTo(orders(all).length)] ?? all;
+      const said = `seed ${String(SEED)}, moment ${String(burst)}: ${burstOf.map((p) => `${p.who} ${p.what}`).join(' + ')}`;
+      const answers = await Promise.all(burstOf.map((p) => p.does()));
+      const own = burstOf.filter((p) => ['keyboard', 'mouse', 'clicker'].includes(p.who)).length;
+      presses += burstOf.length;
+
+      const answer = (i: number) => answers[i] as { status: number; json: Record<string, unknown> };
+      const stageAt = burstOf.findIndex((p) => p.what === 'stage');
+      if (stageAt >= 0) expect(answer(stageAt).status, `${said}: a stage page may not press`).toBe(403);
+      const phoneAt = burstOf.findIndex((p) => p.who === 'phone');
+      const moved =
+        phoneAt >= 0 && answer(phoneAt).status === 200 && answer(phoneAt).json['changed'] === true;
+      if (phoneAt >= 0 && !moved) refused++;
+
+      /** What these presses do in one order; null where that order cannot be the one that happened. */
+      const end = (order: number[]): { model: Model; looks: Look[] } | null => {
+        const m = copy(model);
+        const looks = [lookOf(m)];
+        let slides = 0;
+        for (const i of order) {
+          const p = burstOf[i];
+          if (!p) return null;
+          const at = chain([lookOf(m)]);
+          const hallNow = m.up.slide?.id ?? null;
+          if (p.what === 'next') m.next();
+          else if (p.what === 'back') {
+            const to = m.step(-1);
+            if (to) m.change(to, 'put');
+          } else if (p.what === 'oops') m.takeBack();
+          else if (p.what === 'black') m.coverPressed('blackout');
+          else if (p.what === 'clear') m.clearAll();
+          else if (p.who === 'phone') {
+            const onDeck = m.at.pres === [...m.pres.keys()][0] && m.up.slide !== null;
+            if (moved) {
+              // Its Next is for the slide it saw: never on top of another's (the phones' own rule).
+              if (p.what === 'phone next' && slides > 0) return null;
+              if (p.what === 'phone next') m.next(true);
+              else m.back(hallNow, true);
+              if (chain([lookOf(m)]) === at) return null;
+            } else {
+              const could = copy(m);
+              if (p.what === 'phone next') could.next(true);
+              else could.back(hallNow, true);
+              // Turned away only where it had nothing to do, or another had just changed what it was for.
+              if (onDeck && slides === 0 && chain([lookOf(could)]) !== at) return null;
+            }
+          }
+          if (chain([lookOf(m)]) !== at) slides++;
+          looks.push(lookOf(m));
+        }
+        return { model: m, looks };
+      };
+      const ends = orders(burstOf.map((_, i) => i)).flatMap((order) => end(order) ?? []);
+      const heard = () =>
+        win.evaluate(() => {
+          const { crowd } = globalThis as CrowdGlobals;
+          return {
+            looks: crowd.looks.map((l) => l.look),
+            look: crowd.look(),
+            presses: crowd.presses,
+            revs: crowd.looks.map((l) => l.rev),
+          };
+        });
+      let now = await heard();
+      const right = () =>
+        ends.find(
+          (e) =>
+            chain(e.looks) === chain([before.look, ...now.looks]) &&
+            JSON.stringify(lookOf(e.model)) === JSON.stringify(now.look),
+        );
+      // Keys take effect in turn (operator/actions.ts), each once the window has seen the one before.
+      await expect
+        .poll(
+          async () => {
+            now = await heard();
+            return right() ? 'one order of these presses' : chain([before.look, ...now.looks]);
+          },
+          { timeout: 8000, message: said, intervals: [20, 50, 100, 250] },
+        )
+        .toBe('one order of these presses');
+      expect(now.presses.length, `${said}: every key and click reached the window`).toBe(own);
+      model = right()?.model ?? model;
+
+      // The hall is LIVE's picture.
+      const want = lookOf(model);
+      await expect
+        .poll(() => hallShows(hall), { timeout: 5000, message: `${said}: the hall` })
+        .toEqual({ slide: want.slide, black: want.cover === 'blackout' });
+      const lastRev = now.revs.at(-1);
+      const firstPress = Math.min(...now.presses);
+      if (lastRev !== undefined && now.presses.length > 0) {
+        const painted = await hall.evaluate(
+          (rev) => (globalThis as OutputGlobals).drashtiPaintLog?.find((p) => p.rev >= rev)?.wallAt ?? null,
+          lastRev,
+        );
+        if (painted !== null) late.push(painted - firstPress);
+      }
+      expect(await win.getByRole('alert').count(), `${said}: no error said`).toBe(0);
+    }
+    console.log(
+      `CROWD seed ${String(SEED)}: ${String(BURSTS)} moments, ${String(presses)} presses, ${String(refused)} of a phone's turned away as they should be; first press to the last one's picture, ms: p50 ${quantile(late, 0.5).toFixed(0)}, p95 ${quantile(late, 0.95).toFixed(0)}, most ${Math.max(...late).toFixed(0)}`,
+    );
+    expect(
+      quantile(late, 0.95),
+      'ninety-five of a hundred moments are in the hall within a second',
+    ).toBeLessThan(1000);
+  } finally {
+    await app.close();
+  }
+});
+
+/** What another helper does to a presentation, as its editor or a phone's saves it. */
+type Edit = { out: string } | { mend: string; words: string } | { before: string; words: string };
+/** Another helper's change saved; the ids of the slides the presentation then has, in order. */
+const edit = (win: Page, presentationId: string, what: Edit): Promise<string[]> =>
+  win.evaluate(
+    async ({ presentationId, what }) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const opened = await d.library.slidesForEdit(presentationId);
+      if (!opened.ok) throw new Error(opened.message);
+      const { doc } = opened;
+      const id = 'out' in what ? what.out : 'mend' in what ? what.mend : what.before;
+      const group = doc.groups.find((g) => g.slides.some((s) => s.id === id));
+      const at = group?.slides.findIndex((s) => s.id === id) ?? -1;
+      const slide = group?.slides[at];
+      if (!group || !slide) throw new Error('no such slide');
+      const say = (one: typeof slide, words: string) => {
+        for (const e of one.elements)
+          if (e.kind === 'text') {
+            e.text = words;
+            e.runs = e.runs?.slice(0, 1).map((r) => ({ ...r, text: words }));
+          }
+      };
+      if ('out' in what) group.slides.splice(at, 1);
+      else if ('mend' in what) say(slide, what.words);
+      else {
+        const more = { ...structuredClone(slide), id: crypto.randomUUID() };
+        more.elements = more.elements.map((e) => ({ ...e, id: crypto.randomUUID() }));
+        say(more, what.words);
+        group.slides.splice(at, 0, more);
+      }
+      const saved = await d.library.saveSlides(presentationId, doc, opened.stamp);
+      if (!saved.ok) throw new Error(saved.message);
+      const now = await d.library.getPresentation(presentationId);
+      return now?.groups.flatMap((g) => g.slides.map((s) => s.slide.id)) ?? [];
+    },
+    { presentationId, what },
+  );
+const look = (win: Page): Promise<Look> => win.evaluate(() => (globalThis as CrowdGlobals).crowd.look());
+/** The slide rows of the open playlist said to be LIVE. */
+const liveRows = (win: Page): Promise<(string | null)[]> =>
+  win
+    .locator('[data-testid="slide-thumb"][aria-current="true"]')
+    .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-slide-id')));
+const slideIs = async (win: Page, hall: Page, id: string | null, why: string): Promise<void> => {
+  await expect.poll(async () => (await look(win)).slide, { message: `${why}: LIVE` }).toBe(id);
+  await expect.poll(async () => (await hallShows(hall)).slide, { message: `${why}: the hall` }).toBe(id);
+};
+/** The words' row up at its slide `index`, by the second computer. */
+async function wordsUp(show: Show, index: number): Promise<{ id: string; ids: string[]; item: string }> {
+  const row = show.model.rows[2];
+  if (row?.item?.kind !== 'presentation') throw new Error('no row of words');
+  const id = row.item.presentationId;
+  const ids = await show.win.evaluate(
+    async (id) =>
+      (await (globalThis as PageGlobals).drashti.library.getPresentation(id))?.groups.flatMap((g) =>
+        g.slides.map((s) => s.slide.id),
+      ) ?? [],
+    id,
+  );
+  await show.win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), {
+    type: 'goLive',
+    presentationId: id,
+    slideIndex: index,
+    playlist: { playlistId: show.playlistId, itemId: row.id },
+  });
+  await slideIs(show.win, show.hall, ids[index] ?? null, 'put up');
+  return { id, ids, item: row.id };
+}
+
+test('another helper deletes the slide up, or the next one, mends its words, puts one in, takes its row out and puts it back: Next and Back go on from where the hall is, and LIVE is never on another row', async () => {
+  test.setTimeout(5 * 60_000);
+  const show = await sabha();
+  const { app, win, hall, playlistId, model } = show;
+  const next = () => win.keyboard.press('Space');
+  try {
+    await begin(show);
+    let { id, ids, item } = await wordsUp(show, 3);
+
+    // The slide in the hall deleted: the hall keeps it, no row is LIVE, Up next names the one after it.
+    const live = ids[3] ?? '';
+    const after = ids[4] ?? '';
+    ids = await edit(win, id, { out: live });
+    await expect
+      .poll(async () => (await look(win)).next, { message: 'Up next, the live slide deleted' })
+      .toBe(after);
+    await slideIs(win, hall, live, 'the live slide deleted: the hall keeps it');
+    await expect.poll(() => liveRows(win), { message: 'no other slide’s row is LIVE' }).toEqual([]);
+    await next();
+    await slideIs(win, hall, after, 'Next after the live slide was deleted: the one after it, none missed');
+    await expect.poll(() => liveRows(win)).toEqual([after]);
+    // The same, and Back.
+    ids = await edit(win, id, { out: after });
+    await win.keyboard.press('ArrowLeft');
+    await slideIs(win, hall, ids[2] ?? '', 'Back after the live slide was deleted: the one before it');
+
+    // The next one deleted, then one put in just before what is next.
+    ids = await edit(win, id, { out: ids[3] ?? '' });
+    await expect.poll(async () => (await look(win)).next).toBe(ids[3]);
+    ids = await edit(win, id, { before: ids[3] ?? '', words: 'Placeholder put in' });
+    await expect.poll(async () => (await look(win)).next).toBe(ids[3]);
+    await next();
+    await slideIs(win, hall, ids[3] ?? '', 'Next: the one just put in');
+
+    // Its words mended: the hall has them, and Oops never brings the old ones back.
+    await edit(win, id, { mend: ids[3] ?? '', words: 'Placeholder mended' });
+    const hallWords = () => hall.locator('[data-layer="slide"]').innerText();
+    await expect.poll(hallWords, { message: 'the mended words in the hall' }).toContain('Placeholder mended');
+    await next();
+    await slideIs(win, hall, ids[4] ?? '', 'Next after the words were mended');
+    await win.keyboard.press('F9');
+    await slideIs(win, hall, ids[3] ?? '', 'Oops');
+    await expect.poll(hallWords).toContain('Placeholder mended');
+
+    // Oops goes on from where its slide is now, though one before it was deleted meanwhile.
+    await next();
+    ids = await edit(win, id, { out: ids[0] ?? '' });
+    await win.keyboard.press('F9');
+    await slideIs(win, hall, ids[2] ?? '', 'Oops, one before it deleted since');
+    await expect.poll(async () => (await look(win)).next).toBe(ids[3]);
+
+    // Its row taken out of the playlist: Next goes through its slides, on to the row after it, and on along that.
+    ({ id, ids, item } = await wordsUp(show, ids.length - 2));
+    await win.evaluate(async (item) => {
+      const done = await (globalThis as PageGlobals).drashti.playlists.removeItems([item]);
+      if (!done.ok) throw new Error(done.message);
+    }, item);
+    await next();
+    await slideIs(win, hall, ids.at(-1) ?? '', 'its row taken out: Next still goes along it');
+    const pages = [...model.pres.values()][0]?.map((s) => s.id) ?? [];
+    await expect
+      .poll(async () => (await look(win)).next, { message: 'Up next: the row after' })
+      .toBe(pages[0]);
+    await next();
+    await slideIs(win, hall, pages[0] ?? '', 'Next: the row after the one taken out');
+    await next();
+    await slideIs(win, hall, pages[1] ?? '', 'and Next again: along that row, never the one taken out');
+    // Undo by the other helper: the row is back before this one, and Back from its first slide goes to it.
+    await win.evaluate(async (item) => {
+      const done = await (globalThis as PageGlobals).drashti.playlists.restoreItems([item]);
+      if (!done.ok) throw new Error(done.message);
+    }, item);
+    await win.keyboard.press('ArrowLeft');
+    await slideIs(win, hall, pages[0] ?? '', 'Back');
+    await win.keyboard.press('ArrowLeft');
+    await slideIs(win, hall, ids.at(-1) ?? '', 'Back into the row put back');
+    expect((await look(win)).row).toBe(item);
+    expect(playlistId).not.toBe('');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Next in the middle of every slide change, again in the middle of that, and Back in the middle of that: each counts, and the hall ends on the right slide alone', async () => {
+  test.setTimeout(20 * 60_000);
+  const show = await sabha();
+  const { app, win, hall } = show;
+  try {
+    await begin(show);
+    const { id, ids } = await wordsUp(show, 0);
+    const only = (process.env['CROWD_KINDS'] ?? '').split(',').filter(Boolean);
+    const wrong: string[] = [];
+    for (const kind of TRANSITION_KINDS.filter((k) => only.length === 0 || only.includes(k))) {
+      await setTransition(win, id, { kind, durationMs: kind === 'cut' ? 0 : 700 });
+      await wordsUp(show, 0);
+      const changing = () =>
+        hall
+          .waitForFunction(
+            () => document.querySelector('[data-layer="slide"][data-fading="true"]') !== null,
+            undefined,
+            { timeout: kind === 'cut' ? 1 : 1500, polling: 'raf' },
+          )
+          .catch(() => null);
+      await win.keyboard.press('Space');
+      await changing();
+      await win.keyboard.press('Space');
+      await changing();
+      await win.keyboard.press('ArrowLeft');
+      await changing();
+      await win.keyboard.press('Space');
+      const drawn = () =>
+        hall.evaluate(() =>
+          [...document.querySelectorAll('[data-testid="output-root"] [data-layer="slide"]')].map((layer) => ({
+            slides: [...layer.querySelectorAll('[data-slide]')].map((s) => s.getAttribute('data-slide')),
+            fading: layer.getAttribute('data-fading') === 'true',
+            seen: [...layer.querySelectorAll<HTMLElement>('[data-slide]')].every((s) =>
+              s.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+            ),
+          })),
+        );
+      let was: unknown = null;
+      const want = JSON.stringify([{ slides: [ids[2]], fading: false, seen: true }]);
+      await expect
+        .poll(
+          async () => {
+            was = { look: (await look(win)).slide, hall: await drawn() };
+            return JSON.stringify((was as { hall: unknown }).hall) === want;
+          },
+          { timeout: 6000 },
+        )
+        .toBe(true)
+        .catch(() => {
+          wrong.push(`${kind}: ${JSON.stringify(was)}`);
+        });
+    }
+    expect(wrong, 'every slide change ends on the slide the presses ask for, alone and seen').toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Next during a video’s first frame, a long import, a mode switch, a dialog opening and the window being resized: each press counts once', async () => {
+  test.setTimeout(8 * 60_000);
+  const show = await sabha();
+  const { app, win, hall, playlistId, model } = show;
+  const next = () => win.keyboard.press('Space');
+  try {
+    await begin(show);
+    const pages = [...model.pres.values()][0]?.map((s) => s.id) ?? [];
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-crowd-more-'));
+
+    // A video's row between the words and the last PDF: Next to it, and Next again before its first frame.
+    const clip = await makeTestVideo(win, join(dir, 'Placeholder crowd clip.webm'), {
+      seconds: 4,
+      width: 640,
+      height: 360,
+      hue: 30,
+    });
+    const [video = ''] = await importAndGetIds(win, [clip]);
+    const videoRow = await win.evaluate(
+      async ({ playlistId, video }) => {
+        const added = await (globalThis as PageGlobals).drashti.playlists.addItems(playlistId, 3, [
+          { kind: 'media', mediaId: video },
+        ]);
+        if (!added.ok) throw new Error(added.message);
+        return added.ids[0] ?? '';
+      },
+      { playlistId, video },
+    );
+    for (let i = 0; i < 5; i++) {
+      const { ids } = await wordsUp(show, 11);
+      expect((await look(win)).slide).toBe(ids[11]);
+      await Promise.all([next(), win.keyboard.press('PageDown')]);
+      await slideIs(win, hall, pages[0] ?? '', `Next twice onto and past a video, time ${String(i + 1)}`);
+      await win.keyboard.press('ArrowLeft');
+      await expect.poll(async () => (await look(win)).row, { message: 'Back to the video' }).toBe(videoRow);
+    }
+
+    // The window resized all the while.
+    let { ids } = await wordsUp(show, 0);
+    const sizes = [
+      [1024, 645],
+      [1440, 831],
+      [1280, 720],
+    ] as const;
+    for (let i = 1; i <= 9; i++) {
+      const [width, height] = sizes[i % 3] ?? [1280, 720];
+      await Promise.all([
+        app.evaluate(
+          ({ BrowserWindow }, size) => {
+            const w = BrowserWindow.getAllWindows().find(
+              (b) => !b.webContents.getURL().includes('output.html') && b.isVisible(),
+            );
+            w?.setContentSize(size.width, size.height);
+          },
+          { width, height },
+        ),
+        next(),
+      ]);
+      await slideIs(win, hall, ids[i] ?? '', `Next as the window is resized, time ${String(i)}`);
+    }
+
+    // Simple Mode and back, Next in the same moment.
+    ({ ids } = await wordsUp(show, 0));
+    for (let i = 1; i <= 8; i++) {
+      await Promise.all([
+        win.evaluate(
+          (mode) => (globalThis as PageGlobals).drashti.app.setMode(mode),
+          i % 2 === 1 ? ('simple' as const) : ('pro' as const),
+        ),
+        next(),
+      ]);
+      await slideIs(win, hall, ids[i] ?? '', `Next as the mode is switched, time ${String(i)}`);
+    }
+
+    // The keys' own list opened in the same moment: Next counts or waits for it to shut, and never twice.
+    ({ ids } = await wordsUp(show, 0));
+    let at = 0;
+    for (let i = 1; i <= 5; i++) {
+      await Promise.all([win.keyboard.press('?'), next()]);
+      const sheet = win.getByTestId('keys-sheet');
+      await expect(sheet).toBeVisible();
+      const now = ids.indexOf((await look(win)).slide ?? '');
+      expect([at, at + 1], `Next as a dialog opens, time ${String(i)}: once at most`).toContain(now);
+      await win.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+      at = now + 1;
+      await next();
+      await slideIs(win, hall, ids[at] ?? '', 'the dialog shut, Next counts');
+    }
+
+    // A long import, one presentation of it put again in the place of the one that is next: Up next names its new
+    // slides as soon as they are what Next puts up, and every Next all the while counts.
+    const texts = Array.from({ length: 60 }, (_, i) => {
+      const file = join(dir, `Placeholder import ${String(i)}.txt`);
+      writeFileSync(file, Array.from({ length: 30 }, (_, n) => `Placeholder line ${String(n)}`).join('\n\n'));
+      return file;
+    });
+    ({ ids } = await wordsUp(show, 0));
+    const done = win.evaluate(
+      (files) => (globalThis as PageGlobals).drashti.library.importPaths(files, { onConflict: 'replace' }),
+      texts,
+    );
+    let over = false;
+    void done.then(() => {
+      over = true;
+    });
+    let during = 0;
+    for (let i = 1; i <= 11; i++) {
+      await next();
+      await slideIs(win, hall, ids[i] ?? '', `Next during an import, time ${String(i)}`);
+      if (!over) during = i;
+    }
+    await done;
+    expect(during, 'the import was still going on').toBeGreaterThan(2);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the next row’s presentation imported anew at the start of a long import: Up next names its new slides at once, not when the whole import is over', async () => {
+  test.setTimeout(5 * 60_000);
+  const show = await sabha();
+  const { app, win, hall, playlistId } = show;
+  const next = () => win.keyboard.press('Space');
+  try {
+    await begin(show);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-crowd-again-'));
+    const file = (name: string, words: string, slides: number) => {
+      const path = join(dir, `${name}.txt`);
+      writeFileSync(path, Array.from({ length: slides }, (_, n) => `${words} ${String(n + 1)}`).join('\n\n'));
+      return path;
+    };
+    const again = file('Placeholder again', 'Placeholder old words', 3);
+    const [id = ''] = await importAndGetIds(win, [again]);
+    await win.evaluate(
+      async ({ playlistId, id }) => {
+        const added = await (globalThis as PageGlobals).drashti.playlists.addItems(playlistId, 3, [
+          { kind: 'presentation', presentationId: id },
+        ]);
+        if (!added.ok) throw new Error(added.message);
+      },
+      { playlistId, id },
+    );
+    await wordsUp(show, 11);
+    const first = () =>
+      win.evaluate(
+        async (id) =>
+          (await (globalThis as PageGlobals).drashti.library.getPresentation(id))?.groups[0]?.slides[0]?.slide
+            .id ?? null,
+        id,
+      );
+    const old = await first();
+    await expect.poll(async () => (await look(win)).next).toBe(old);
+    file('Placeholder again', 'Placeholder new words', 3);
+    const many = Array.from({ length: 150 }, (_, i) =>
+      file(`Placeholder many ${String(i)}`, 'Placeholder', 40),
+    );
+    let over = false;
+    const done = win
+      .evaluate(
+        (files) => (globalThis as PageGlobals).drashti.library.importPaths(files, { onConflict: 'replace' }),
+        [again, ...many],
+      )
+      .then(() => {
+        over = true;
+      });
+    await expect.poll(first, { timeout: 60_000, intervals: [20] }).not.toBe(old);
+    const now = await first();
+    await expect
+      .poll(async () => (await look(win)).next, { timeout: 1000, message: 'Up next has the new slide' })
+      .toBe(now);
+    expect(over, 'the import still goes on').toBe(false);
+    await next();
+    await slideIs(win, hall, now, 'and Next puts it up');
+    await done;
+  } finally {
+    await app.close();
+  }
+});
+
+/** The first pretend display's id (main/outputs/electron-outputs.ts EXTRA_DISPLAY_ID). */
+const PRETEND = 900_000_000;
+/** A projector as the system lists it; never one of this computer's own. */
+interface Projector {
+  id: number;
+  label: string;
+  x: number;
+  width: number;
+  height: number;
+  scale: number;
+}
+/** The projectors there are now, which of them the system calls the main display, and the hall's window at its size. */
+const plugged = (app: ElectronApplication, list: Projector[], main: number | null = null) =>
+  app.evaluate(
+    ({ screen, BrowserWindow }, { list, main }) => {
+      const g = globalThis as {
+        crowdScreens?: { all: () => Electron.Display[]; first: () => Electron.Display };
+        drashtiTestDisplays?: (n: number) => void;
+      };
+      g.crowdScreens ??= {
+        all: screen.getAllDisplays.bind(screen),
+        first: screen.getPrimaryDisplay.bind(screen),
+      };
+      const { all, first } = g.crowdScreens;
+      const own = first();
+      const made = list.map((p): Electron.Display => ({
+        ...own,
+        id: p.id,
+        label: p.label,
+        internal: false,
+        scaleFactor: p.scale,
+        size: { width: p.width, height: p.height },
+        workAreaSize: { width: p.width, height: p.height },
+        bounds: { x: p.x, y: 60, width: p.width, height: p.height },
+        workArea: { x: p.x, y: 60, width: p.width, height: p.height },
+      }));
+      screen.getAllDisplays = () => [...all(), ...made];
+      screen.getPrimaryDisplay = () => made.find((d) => d.id === main) ?? first();
+      for (const w of BrowserWindow.getAllWindows())
+        if (list[0] && w.webContents.getURL().includes('output.html'))
+          w.setContentSize(Math.round(list[0].width / 2), Math.round(list[0].height / 2));
+      g.drashtiTestDisplays?.(0);
+    },
+    { list, main },
+  );
+/** The hall's windows: whether each is on show. */
+const hallWindows = (app: ElectronApplication): Promise<boolean[]> =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter((w) => !w.isDestroyed() && w.webContents.getURL().includes('output.html'))
+      .map((w) => w.isVisible()),
+  );
+const SCREEN_ENV = { DRASHTI_EXTRA_DISPLAYS: '1', DRASHTI_TEST_DISPLAY_CHANGES: '1' };
+const ACTS = Number(process.env['CROWD_SCREENS'] ?? '80');
+
+test(`${String(ACTS)} times the projector is unplugged, plugged in, swapped, changed in size or scale, or made the main display while Next and Back are pressed (seed ${String(SEED)}): the hall has the slide LIVE says as soon as it is back`, async () => {
+  test.setTimeout(4 * 60_000 + ACTS * 6000);
+  const show = await sabha(SCREEN_ENV, 1);
+  const { app, win } = show;
+  let { hall } = show;
+  try {
+    await begin(show);
+    const { ids } = await wordsUp(show, 0);
+    const chance = mulberry32(SEED);
+    const upTo = (n: number) => Math.floor(chance() * n);
+    const projector: Projector = {
+      id: PRETEND,
+      label: 'Extra display 1',
+      x: 60,
+      width: 1280,
+      height: 720,
+      scale: 1,
+    };
+    const second: Projector = { ...projector, id: PRETEND + 1, label: 'Placeholder second', x: 1500 };
+    let at = 0;
+    let there = true;
+    let two = false;
+    let main: number | null = null;
+    const back: number[] = [];
+    const done: string[] = [];
+    for (let i = 1; i <= ACTS; i++) {
+      const act = ['away', 'away', 'size', 'scale', 'second', 'swap', 'main'][upTo(7)] ?? 'size';
+      if (!there || act === 'away') there = !there;
+      else if (act === 'size')
+        [projector.width, projector.height] = (
+          [
+            [1920, 1080],
+            [1024, 768],
+            [1280, 720],
+            [1280, 800],
+          ] as const
+        )[upTo(4)] ?? [1280, 720];
+      else if (act === 'scale') projector.scale = [1, 1.25, 1.5, 2][upTo(4)] ?? 1;
+      else if (act === 'second') two = !two;
+      else if (act === 'swap') [projector.x, second.x] = [second.x, projector.x];
+      else main = main === null ? PRETEND : null;
+      const forward = at === 0 || (at < 11 && chance() < 0.6);
+      at += forward ? 1 : -1;
+      done.push(`${there ? act : 'unplugged'} + ${forward ? 'Next' : 'Back'}`);
+      const said = `seed ${String(SEED)}, ${String(i)}: ${done.slice(-4).join(', ')}`;
+      const list = [...(there ? [projector] : []), ...(two ? [second] : [])];
+      const began = Date.now();
+      await Promise.all([
+        plugged(app, list, there ? main : null),
+        win.keyboard.press(forward ? 'Space' : 'ArrowLeft'),
+      ]);
+      await expect.poll(async () => (await look(win)).slide, { message: `${said}: LIVE` }).toBe(ids[at]);
+      // Every tenth time it stays away longer than Drashti keeps its window (10 s): closed, and opened anew.
+      if (!there && i % 10 === 0) await expect.poll(() => hallWindows(app), { timeout: 20_000 }).toEqual([]);
+      await expect
+        .poll(
+          async () => {
+            const windows = await hallWindows(app);
+            if (!there) return windows.every((on) => !on);
+            if (windows.length !== 1 || !windows[0]) return windows;
+            if (hall.isClosed()) hall = await outputPage(app);
+            return (await hallShows(hall)).slide === ids[at];
+          },
+          {
+            timeout: 20_000,
+            message: `${said}: ${there ? 'one window, on the slide up' : 'no window left on show'}`,
+            intervals: [20],
+          },
+        )
+        .toBe(true);
+      if (there) back.push(Date.now() - began);
+    }
+    console.log(
+      `CROWD screens, seed ${String(SEED)}: ${String(ACTS)} changes; the slide in the hall again, ms: p50 ${quantile(back, 0.5).toFixed(0)}, most ${Math.max(...back).toFixed(0)}`,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('Drashti hidden by the Mac (Hide Drashti, or Hide Others in another app): the hall keeps its picture, and Next goes on', async () => {
+  test.skip(process.platform !== 'darwin', 'the Mac’s own Hide');
+  const show = await sabha(SCREEN_ENV, 1);
+  const { app, win, hall } = show;
+  try {
+    await begin(show);
+    const { ids } = await wordsUp(show, 0);
+    await expect.poll(() => hallWindows(app)).toEqual([true]);
+    for (let i = 1; i <= 4; i++) {
+      await app.evaluate(({ app }) => {
+        app.hide();
+      });
+      await expect
+        .poll(() => hallWindows(app), {
+          timeout: 2000,
+          message: 'the hall’s window is on show',
+          intervals: [20],
+        })
+        .toEqual([true]);
+      await holdStill(async () => (await hallWindows(app))[0] === true, 500, 'and stays so');
+      await win.keyboard.press('Space');
+      await slideIs(win, hall, ids[i] ?? '', 'Next');
+    }
+    // With its projector away it stays hidden, whatever the Mac hides.
+    await plugged(app, []);
+    await expect.poll(() => hallWindows(app)).toEqual([false]);
+    await app.evaluate(({ app }) => {
+      app.hide();
+    });
+    await holdStill(async () => (await hallWindows(app))[0] !== true, 1000, 'no window for a display away');
+  } finally {
+    await app.close();
+  }
+});

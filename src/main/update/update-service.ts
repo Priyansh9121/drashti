@@ -115,6 +115,8 @@ export class UpdateService {
   private message: string | null = null;
   private checkedAt: number | null = null;
   private installOnQuit = false;
+  /** A signed Mac has taken the update: it installs when Drashti quits, whatever is said after. */
+  private taken = false;
   private downloaded: string | null = null;
   private cancelled = false;
   private networkAbort = new AbortController();
@@ -418,6 +420,11 @@ export class UpdateService {
     if (on && (!m || !file || this.phase !== 'ready'))
       return { ok: false, message: 'Download the update first.' };
     if (!on) {
+      if (this.taken) {
+        this.message =
+          'This Mac has taken the update already: it installs when Drashti quits, and can no longer be stopped.';
+        return this.answer();
+      }
       this.installOnQuit = false;
       rmSync(join(this.deps.dir, PENDING), { force: true });
       this.deps.log('info', 'Updates: not installing at quit after all');
@@ -431,26 +438,52 @@ export class UpdateService {
       this.deps.log('warn', 'Updates: the update was not taken (its file changed after it was checked)');
       return this.answer();
     }
+    // Kept before the update is handed over: a signed Mac installs what it was given, kept or not.
+    const note = join(this.deps.dir, PENDING);
+    try {
+      writeFileSync(
+        note,
+        `${JSON.stringify({
+          version: m.version,
+          file,
+          sha512: want,
+          ...(this.node && this.askedFor === m.version ? { matchMain: true } : {}),
+        })}\n`,
+      );
+    } catch {
+      // A full disk: said, and nothing installs at quit while the switch shows it off, nor what was kept before.
+      this.installOnQuit = false;
+      this.forget();
+      this.message =
+        'This could not be saved on this computer’s disk. Free up some space, then choose it again.';
+      this.deps.log('warn', 'Updates: the update was not taken (its say-so could not be saved)');
+      return this.answer();
+    }
     const ready = await this.deps.installer.prepare(file, m.version);
     if (!ready.ok) {
+      this.forget();
       this.message = ready.message;
       if (ready.cause) this.deps.log('warn', `Updates: the update was not taken (${ready.cause})`);
       return this.answer();
     }
+    this.taken = this.deps.platform === 'darwin';
+    // Switched off again while it was got ready (Windows reads a signature for some seconds).
+    if (!this.taken && !existsSync(note)) return this.answer();
+    this.message = null;
     this.checked = checkedNow(file);
     this.checkedSha512 = want;
     this.installOnQuit = true;
-    writeFileSync(
-      join(this.deps.dir, PENDING),
-      `${JSON.stringify({
-        version: m.version,
-        file,
-        sha512: want,
-        ...(this.node && this.askedFor === m.version ? { matchMain: true } : {}),
-      })}\n`,
-    );
     this.deps.log('info', `Updates: ${m.version} installs when Drashti quits`);
     return this.answer();
+  }
+
+  /** The say-so goes, if it can be taken away (a disk that fails may refuse that too). */
+  private forget(): void {
+    try {
+      rmSync(join(this.deps.dir, PENDING), { force: true });
+    } catch {
+      this.deps.log('warn', 'Updates: the note of an update to install could not be removed');
+    }
   }
 
   /** The downloaded file, once it is checked (to show it, to install by hand). */
@@ -477,9 +510,10 @@ export class UpdateService {
       return;
     }
     this.deps.log('info', 'Updates: installing as Drashti quits');
-    rmSync(join(this.deps.dir, PENDING), { force: true });
-    // The installer checks the bytes once more, last, against the release's SHA-512 (D5).
+    // The installer checks the bytes once more, last, against the release's SHA-512 (D5). On a slow computer the quit's
+    // deadline can end Drashti meanwhile (quit-deadline.ts): the say-so goes only afterwards, so the next quit does it.
     const ran = this.deps.installer.atQuit(this.downloaded, this.checkedSha512);
+    this.forget();
     if (!ran.ok) this.deps.log('warn', `Updates: not installed: ${ran.message}`);
   }
 

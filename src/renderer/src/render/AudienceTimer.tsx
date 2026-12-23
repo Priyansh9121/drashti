@@ -25,6 +25,7 @@ import { ClockStyleContext } from './clock-style';
 import { DotTime, Settling } from './DotTime';
 import { EASE, seg } from './easing';
 import { fontFamilyFor } from './fonts';
+import { OWN_DIRECTION } from './lang';
 import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
@@ -256,6 +257,7 @@ function TimeBlock({
       <div
         data-testid={leaving ? undefined : 'audience-timer-label'}
         style={{
+          ...OWN_DIRECTION,
           color: look.labelColor,
           fontSize: size * 0.3,
           fontWeight: 500,
@@ -513,7 +515,7 @@ const fadingOut = (way: string, over: string): string => {
 const CALM_MASK = `${fadingOut('90deg', SIDE)}, ${fadingOut('180deg', EDGE)}`;
 function Calm({ color, children }: { color: string; children: string }) {
   return (
-    <span style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
+    <span style={{ ...OWN_DIRECTION, position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
       <span
         data-calm=""
         style={{
@@ -860,6 +862,7 @@ function TimerUp({
       <div
         data-testid="audience-timer-message"
         style={{
+          ...OWN_DIRECTION,
           color: look.color,
           fontFamily: fontFamilyFor(look.font, null),
           fontSize: Math.round(size * (full ? 0.45 : 0.5)),

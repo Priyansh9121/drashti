@@ -1,0 +1,78 @@
+/*
+ * What is on the screens (OnScreenList.tsx), where the open tool goes while none is open. Its rows share the room they
+ * really have (their box is a size container): one column while each row has 22 px, else two, else three, where the dot
+ * says the state. In every look, a contrast theme and more contrast too (alpha.31: with only the look's own rules there,
+ * the words ran together, "BackgroundOff"); a look gives the colours (styles/look31.css).
+ */
+.on-screen-list {
+  position: relative;
+  padding: 10px 12px 0;
+  & ul {
+    display: grid;
+    column-gap: 10px;
+    margin-top: 4px;
+  }
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: clamp(22px, calc((100cqh - 46px) / 6), 34px);
+    padding-inline: 4px;
+    font-size: 14px;
+    &[data-up] {
+      font-weight: 700;
+    }
+  }
+  /* A ring for what is off, a full disc for what is up: edges alone, which a contrast theme keeps. */
+  & .on-screen-dot {
+    width: 9px;
+    height: 9px;
+    flex-shrink: 0;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+  }
+  & .on-screen-dot-up {
+    border-width: 4px;
+  }
+  & .on-screen-state {
+    font-size: 13px;
+    font-weight: 400;
+  }
+  @container (height < 180px) {
+    padding-top: 6px;
+    & ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 2px;
+    }
+    & li {
+      gap: 8px;
+      min-height: clamp(20px, calc((100cqh - 32px) / 3), 28px);
+      font-size: 13px;
+    }
+    /* Still said to a screen reader. */
+    & .on-screen-state {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+  @container (height < 94px) {
+    & ul {
+      grid-template-columns: repeat(3, minmax(0, auto));
+    }
+  }
+  /* A timer's row comes after the six, which keep their places. Where they fill the room (all but 46 + 7 x 34 px and
+     more) it stands at the end of the title's line, as tall as that, so it is in sight at every size. */
+  & li:nth-child(7) {
+    @container (height < 284px) {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      height: 16px;
+      min-height: 0;
+    }
+    @container (height < 180px) {
+      top: 6px;
+    }
+  }
+}

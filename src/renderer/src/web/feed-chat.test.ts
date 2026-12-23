@@ -19,6 +19,10 @@ class FakeSocket {
   }
   send(text: string): void {
     this.sent.push(text);
+    // As Drashti answers each clock message at once, a chat phone's too (server.ts): silent, the page takes it for dead.
+    const said = JSON.parse(text) as { type?: string; t0?: number };
+    if (this.opened && !this.closed && said.type === 'clock' && said.t0 !== undefined)
+      this.hear({ type: 'clock', t0: said.t0, server: Date.now() });
     // The server's answer to a hello (a socket serve() opened): welcome, and the same device's older chat feed replaced.
     if (!this.opened || (JSON.parse(text) as { type?: string }).type !== 'hello') return;
     for (const older of FakeSocket.made)
@@ -30,6 +34,9 @@ class FakeSocket {
     this.hear({ type: 'bye', reason });
     this.closed = true;
     this.onclose?.();
+  }
+  close(): void {
+    this.closed = true;
   }
   hear(message: ToDevice): void {
     this.onmessage?.({ data: JSON.stringify(message) });
