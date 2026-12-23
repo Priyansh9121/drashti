@@ -320,6 +320,20 @@ export function presentationRows(doc: PresentationDoc, arrangementId: string | n
   return slideRows(doc, null, -1, { ...order, slides: order.slides.map(keptAt) }, doc.name, 1, false);
 }
 
+/** Two middle rows that show the same: made afresh for every presentation read, their parts are the ones kept. */
+export const sameMiddleRow = (a: MiddleRow, b: MiddleRow): boolean =>
+  a === b || (Object.keys(b) as (keyof MiddleRow)[]).every((k) => a[k] === b[k]);
+
+export type SlideMiddleRow = Extract<MiddleRow, { kind: 'slide' }>;
+
+/** The same slides in the same order, wherever their deck now stands: its place and their numbers aside. */
+export const sameSlidesAnywhere = (was: readonly SlideMiddleRow[], now: readonly SlideMiddleRow[]): boolean =>
+  was.length === now.length &&
+  now.every((r, i) => {
+    const had = was[i];
+    return had !== undefined && sameMiddleRow({ ...had, index: r.index, number: r.number }, r);
+  });
+
 /** Every numbered row, in order: what a typed number puts up. */
 export function rowNumbers(rows: readonly MiddleRow[]): { number: number; key: string }[] {
   return rows.flatMap((r) =>
