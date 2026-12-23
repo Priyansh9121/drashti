@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  closeLibrary,
   launchApp,
   letTimePass,
   openLibrary,
@@ -11,7 +12,7 @@ import {
 /*
  * A held key presses a button once (alpha.31, ui/held-press.ts). The browser presses the focused button again at every
  * repeat of Enter, and once as a held Space is let go: a held Enter on Next ran through the slides, and a held Space that
- * was Next took off the Black-out clicked just before. Real key repeats in the real window; placeholder words only.
+ * was Next pressed the Black-out clicked just before once more. Real key repeats in the real window; placeholder words only.
  */
 const REPEATS = 6;
 type Heard = typeof globalThis & { repeats31: number };
@@ -32,12 +33,16 @@ const show = (win: Page) =>
     const { state } = await (globalThis as PageGlobals).drashti.engine.snapshot();
     return { slide: state.live.slideIndex, black: state.blackout };
   });
-/** What `does` is one Next, or none, and nothing more comes of it a moment later. Every step is tried, one red or not. */
-async function goesOn(win: Page, by: 0 | 1, what: string, does: () => Promise<void>): Promise<void> {
-  const from = await show(win);
+/** After what `does` the show stands at `at`, and nothing more comes of it a moment later. Every step is tried. */
+async function goesTo(
+  win: Page,
+  at: Awaited<ReturnType<typeof show>>,
+  what: string,
+  does: () => Promise<void>,
+): Promise<void> {
   await does();
   await letTimePass(win, 700, 'a second press would have come through by now');
-  expect.soft(await show(win), what).toEqual({ slide: (from.slide ?? 0) + by, black: from.black });
+  expect.soft(await show(win), what).toEqual(at);
 }
 
 test('a held Enter on Next is one Next, a held Space after a click on Black-out is one Next and no second Black-out, and both type in a field as ever', async () => {
@@ -57,33 +62,36 @@ test('a held Enter on Next is one Next, a held Space after a click on Black-out 
       const words = Array.from({ length: 20 }, (_, n) => `Placeholder slide ${String(n + 1)}`).join('\n\n');
       const deck = await d.library.newFromWords('Placeholder held keys', words);
       if (!deck.ok) throw new Error(deck.message);
-      await d.engine.dispatch({
-        type: 'goLive',
-        presentationId: deck.id,
-        slideIndex: 0,
-        arrangementId: null,
-        playlist: null,
-      });
     });
-    await expect.poll(() => show(win)).toEqual({ slide: 0, black: false });
+    // Open in the window: Next starts what is open, and goes on in it.
+    await openLibrary(win);
+    await win
+      .getByTestId('presentation-list')
+      .getByTestId('presentation-row')
+      .filter({ hasText: 'Placeholder held keys' })
+      .click();
+    await closeLibrary(win);
 
     const next = win.getByTestId('show-next');
-    await goesOn(win, 1, 'a click on Next', () => next.click());
+    await goesTo(win, { slide: 0, black: false }, 'a click on Next', () => next.click());
     await expect(next).toBeFocused();
-    await goesOn(win, 1, 'Enter held on Next', () => hold(win, 'Enter'));
+    await goesTo(win, { slide: 1, black: false }, 'Enter held on Next', () => hold(win, 'Enter'));
 
     const black = win.getByTestId('blackout-button');
     await black.click();
     await expect.poll(async () => (await show(win)).black).toBe(true);
     await expect(black).toBeFocused();
-    await goesOn(win, 1, 'Space held after a click on Black-out', () => hold(win, 'Space'));
+    // Next takes the Black-out off by itself, as ever; the button pressed again would put it back.
+    await goesTo(win, { slide: 2, black: false }, 'Space held after a click on Black-out', () =>
+      hold(win, 'Space'),
+    );
 
     await openLibrary(win);
     await win.getByTestId('library-tools').getByRole('button', { name: 'New…' }).click();
     const words = win.getByTestId('words-editor').locator('textarea').first();
     await words.click();
     await win.keyboard.press('a');
-    await goesOn(win, 0, 'Space and Enter held in a field', async () => {
+    await goesTo(win, { slide: 2, black: false }, 'Space and Enter held in a field', async () => {
       await hold(win, 'Space');
       await hold(win, 'Enter');
     });
