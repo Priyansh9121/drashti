@@ -142,6 +142,10 @@ it.each([
   ['the middle', 'main', 1800, 1300],
   ['a tool', 'tool-rail', 64, 44],
   ['a tool', 'tool-rail', 110, 64],
+  ['a tool, two in a row', 'tool-rail', 166, 32],
+  ['a tool, one in a row', 'tool-rail', 268, 32],
+  ['Simple Mode’s Audio', 'tool-rail', 349, 32],
+  ['Simple Mode’s Audio in the widest column', 'tool-rail', 592, 44],
   ['a card', 'data-today', 310, 56],
   ['a card', 'data-today', 940, 143],
 ])('no corner of %s (%s, %i × %i) is drawn further than 28 px from its place', (_, words, width, height) => {

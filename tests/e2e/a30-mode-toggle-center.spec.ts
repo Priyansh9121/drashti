@@ -1,5 +1,6 @@
 import { expectLiveWords } from './live-words';
 import { expect, test, type Page } from '@playwright/test';
+import { settled } from './a11y';
 import { sizeWindow } from './fit-sweep';
 import { dispatch } from './hall-looks';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
@@ -112,9 +113,11 @@ async function choose(
   // Its fonts, every change of size or colour over (a layout's change eases), then a drawn frame.
   await win.evaluate(async () => {
     await document.fonts.ready;
-    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
-    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   });
+  await settled(win);
+  await win.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
 }
 
 const offCentre = (room: Room | string) =>

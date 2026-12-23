@@ -97,7 +97,7 @@ test('Pause and Back 15 s are whole, with no fade over them, while a video and a
   }
 });
 
-test('Messages opens with its field and Show in sight and clear, and nothing pressed moves as a sound starts', async () => {
+test('Messages opens with its field and Show in sight and clear, and keeps them there as a sound starts', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -148,14 +148,10 @@ test('Messages opens with its field and Show in sight and clear, and nothing pre
       expect(opened.over, `${at}: so is its field`).toBeGreaterThanOrEqual(0);
       const name = `messages-${String(width)}x${String(height)}`;
       await win.screenshot({ path: test.info().outputPath(`${name}.png`) });
+      // The tool itself is not in this list: LIVE's row for the sound comes over it, and takes its room from its top.
       await neverMoves(
         win,
-        [
-          ...parts,
-          '[data-testid="notice-place"]',
-          '[data-testid="message-row"] input',
-          '[data-testid="message-row"] [data-tool-use31] button',
-        ],
+        [...parts, '[data-testid="notice-place"]'],
         `a sound started at ${at}`,
         async () => {
           await win.evaluate(
@@ -169,6 +165,10 @@ test('Messages opens with its field and Show in sight and clear, and nothing pre
           await expect(win.locator('.sound-desk [data-testid="time-bar-row"]')).toHaveCount(1);
         },
       );
+      const sounding = await seen();
+      console.log('TOOL_ROOM', at, 'a sound plays', JSON.stringify(sounding));
+      expect(sounding.over, `${at}: its field is in sight as a sound plays`).toBeGreaterThanOrEqual(0);
+      expect(sounding.under, `${at}: so is Show`).toBeGreaterThanOrEqual(0);
       await win.evaluate(() =>
         (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearLayer', layer: 'audio' }),
       );

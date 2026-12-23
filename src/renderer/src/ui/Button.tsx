@@ -73,10 +73,12 @@ const squareSizes: Record<ButtonSize, string> = {
  * Disabled: faded to 40 %; in forced colours (a contrast theme) the theme's own colour for what can't be used, GrayText,
  * on its words and edge at full strength instead, so it reads as disabled and stays legible (alpha.27, ui3's N1). The
  * words and edge are important: the header's unlayered rules (styles/app.css) colour its buttons and would beat them
- * otherwise (splitter's L1, src/main/button-forced-colors-header.test.ts).
+ * otherwise (splitter's L1, src/main/button-forced-colors-header.test.ts). Pointed at it has no filter at all, not one
+ * that changes nothing: any filter makes a small button the ground its unseen press target stands on (hit-areas30.css),
+ * which then counts as contents of its own, 3 px past its right edge.
  */
 const base =
-  'inline-flex shrink-0 select-none items-center justify-center border disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100 forced-colors:disabled:opacity-100 forced-colors:disabled:text-[GrayText]! forced-colors:disabled:border-[GrayText]!';
+  'inline-flex shrink-0 select-none items-center justify-center border disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:filter-none forced-colors:disabled:opacity-100 forced-colors:disabled:text-[GrayText]! forced-colors:disabled:border-[GrayText]!';
 /** The primary and the strong secondary speak up: bold words. Every other button is medium. */
 const weight = (variant: ButtonVariant) =>
   variant === 'primary' || variant === 'strong' ? 'font-bold' : 'font-medium';

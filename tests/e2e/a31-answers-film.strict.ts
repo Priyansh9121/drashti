@@ -88,7 +88,12 @@ async function shoot(
     if (!film) return;
     film.hold = false;
     for (const animation of film.held) if (animation.playState !== 'idle') animation.play();
-    for (const animation of document.getAnimations()) if (animation.playState === 'paused') animation.play();
+    for (const animation of document.getAnimations())
+      if (
+        animation.playState === 'paused' &&
+        !(animation.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]')
+      )
+        animation.play();
   });
   const sheet = await page.evaluate(
     async ({ shots, labels }) => {
