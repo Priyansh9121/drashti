@@ -44,7 +44,7 @@ Since alpha.29 every lower third is **Standard**, **Pro** or **Max**. A **Standa
 
 **How:**
 
-1. Press **Studio** (or **New…**) under **Lower Thirds**.
+1. Press **Studio** (or **New…**) under **Lower Thirds**. With none made yet, **New lower third** starts your first one.
 2. Press **Templates**: it opens at **Recommended**. Choose **All templates**, **Standard**, **Pro** or **Max** to see more, and click one to start from it.
 3. In **Words**, type up to three lines (placeholder: "Placeholder Speaker", "Placeholder Title").
 4. Set the **Style**, **Animation**, **Background** and **Timing**.
