@@ -107,10 +107,13 @@
     & [data-arrangement-slot='rail'] {
       box-shadow: inset 1px 0 0 var(--console-ln);
     }
-    &
-      .placed-tools
-      :is(.placed-tool-trigger, .placed-tool-more):is([aria-expanded='true'], [aria-pressed='true']) {
-      font-weight: 700;
+    & .placed-tools :is(.placed-tool-trigger, .placed-tool-more) {
+      &[aria-expanded='true'],
+      &[aria-pressed='true'],
+      &[aria-selected='true'] {
+        background: var(--console-selected);
+        font-weight: 700;
+      }
     }
     & [data-tool-open-bar] {
       display: none;
