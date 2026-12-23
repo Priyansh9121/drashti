@@ -30,7 +30,7 @@ const said = (tag: Tag, name: string): string | undefined =>
 /** The elements round this one, the nearest first, in its own component. */
 function around(node: ts.Node): ts.JsxOpeningElement[] {
   const out: ts.JsxOpeningElement[] = [];
-  for (let at: ts.Node | undefined = node.parent; at; at = at.parent)
+  for (let at = node.parent; !ts.isSourceFile(at); at = at.parent)
     if (ts.isJsxElement(at) && at.openingElement !== node) out.push(at.openingElement);
   return out;
 }
@@ -85,7 +85,7 @@ describe('a long name in a line that shortens ends in "…"', () => {
 
 describe('what a screen reader is told', () => {
   it('a list on its way says so beside its grey shapes', () => {
-    const lists = elements('OperatorSkeleton30').filter(({ tag }) => said(tag, 'rows') || said(tag, 'shape'));
+    const lists = elements('OperatorSkeleton30').filter(({ tag }) => said(tag, 'rows') ?? said(tag, 'shape'));
     expect(lists.length).toBeGreaterThanOrEqual(7);
     // The shapes may stand in a row that is hidden from a screen reader, in a list which takes rows alone: the words are
     // looked for outside both.

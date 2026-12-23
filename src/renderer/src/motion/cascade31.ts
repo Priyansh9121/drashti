@@ -73,6 +73,27 @@ export function comeIn31(
   });
 }
 
+/** What is on its way in stands where it is drawn, or goes on from there; what was ended is left alone. */
+export function holdParts31(held: boolean): void {
+  const [now, does] = held ? (['running', 'pause'] as const) : (['paused', 'play'] as const);
+  for (const each of playing) if (each.playState === now) each[does]();
+}
+
+/**
+ * A part that slides to its place whole: at its full strength in half the time, so that the way it comes is seen and not
+ * only that it is there.
+ */
+export function slideIn31(
+  node: Element,
+  transform: string,
+  delay: number,
+  ms: number,
+  easing?: string,
+): void {
+  comeIn31(node, { opacity: 0 }, delay, ms / 2);
+  comeIn31(node, { transform }, delay, ms, easing);
+}
+
 /**
  * Rows in their order, each with whether it may be drawn lower than it is; `rise` below nothing falls into place, the
  * first of them `after` so long.
@@ -123,7 +144,8 @@ export function layToday31(after = 0): boolean {
   cards.forEach((card, i) => {
     const { cards: most, over, near, turn, ms } = BENTO31;
     const transform = `translateY(-${String(over)}px) scale(${String(near)}) rotate(${String(i % 2 === 0 ? -turn : turn)}deg)`;
-    comeIn31(card, { opacity: 0, ...(i < most && { transform }) }, after + bentoDelay31(i), ms);
+    if (i < most) slideIn31(card, transform, after + bentoDelay31(i), ms);
+    else comeIn31(card, { opacity: 0 }, after + bentoDelay31(i), ms);
   });
   return true;
 }

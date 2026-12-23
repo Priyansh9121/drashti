@@ -110,11 +110,12 @@ function UndoLine({
   const shown = text !== null && (timed || focused);
   // Gone, it is no longer under the pointer: a line that comes later is held only once the pointer comes onto it.
   if (!shown && pointed) setPointed(false);
-  // It opens out of a pill, as every notice (alpha.31), before it is drawn: its height, its time and its Undo are as they
-  // will be from the first frame. A change made while it stands only changes its words.
+  // It opens as every notice does (alpha.31), before it is drawn, out of its own Undo: that stands there to be pressed from
+  // the first frame, and its height and its time are as they were. A change made while it stands only changes its words.
   const stood = useRef(false);
   useLayoutEffect(() => {
-    if (shown && !stood.current && change !== told) arriveNotice31(line.current);
+    if (shown && !stood.current && change !== told)
+      arriveNotice31(line.current, line.current?.querySelector('button'));
     stood.current = shown;
     if (shown) told = change;
   }, [shown, change]);

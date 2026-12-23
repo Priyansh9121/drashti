@@ -2,16 +2,6 @@ import { useEffect, useState } from 'react';
 
 /** Drawn at once: more rows than the tallest window shows. */
 export const AT_ONCE = 30;
-/** A row with its slide is never lower than this in a list (SlideRow.tsx's min-h-12), however short its words. */
-const ROW_PX = 48;
-/**
- * Drawn at once in a window `height` px tall: in one column no more rows than the whole window could hold, so a list
- * opens, and Pro and Simple change, with the rows that are seen and few besides. Tiles stand side by side: all AT_ONCE.
- */
-export const rowsAtOnce = (
-  tiles: boolean,
-  height = typeof innerHeight === 'number' ? innerHeight : Infinity,
-) => (tiles ? AT_ONCE : Math.min(AT_ONCE, Math.ceil(height / ROW_PX)));
 /** Then so many a turn: one takes an older Mac well under the 100 ms a press is answered in. */
 export const A_TURN = 20;
 
@@ -52,16 +42,15 @@ const ONE = () => 1;
  * deck of 300 slides opens as soon as one of ten does, and a press made meanwhile is answered between two turns. Every
  * row comes in the end, as Find, a drag, the keyboard and a screen reader need them. `which` names the list: another
  * one starts again. `must` is a row that has to be there now (it is live, or found): all up to it are drawn at once.
- * `size`: how many rows each of them is, where they hold rows of their own. `atOnce`: how many first (rowsAtOnce).
+ * `size`: how many rows each of them is, where they hold rows of their own.
  */
 export function useRowsDrawn(
   which: string,
   count: number,
   must = -1,
   size: (at: number) => number = ONE,
-  atOnce = AT_ONCE,
 ): number {
-  const draw = (was: RowsDrawn) => rowsDrawn(was, which, count, must, placesFor(atOnce, 0, count, size));
+  const draw = (was: RowsDrawn) => rowsDrawn(was, which, count, must, placesFor(AT_ONCE, 0, count, size));
   const [at, setAt] = useState(() => draw({ which, drawn: 0 }));
   const now = draw(at);
   if (now !== at) setAt(now);

@@ -33,7 +33,7 @@ Changing the view keeps the running order and what is on the screens. A click st
 
 ## The open playlist
 
-**What it is.** The middle of the window. A presentation, a PDF or a deck is a row with its name, and a row under it for each slide. A picture, a video, a sound and a video input are a row each. **One click on any row puts it on the screens at once.** The row on the screens has a red edge and a small red dot; the top bar's **LIVE** says it in words.
+**What it is.** The middle of the window. A presentation, a PDF or a deck is a row with its name, and a row under it for each slide. Since alpha.31, a slide of words says its own first line first, with the presentation's name and the slide's number small under it. A picture, a video, a sound and a video input are a row each. **One click on any row puts it on the screens at once.** The row on the screens has a red edge and a small red dot; the top bar's **LIVE** says it in words.
 
 The new timing, Find and M3U controls are in Pro Mode.
 
@@ -106,7 +106,7 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 
 1. Press **+ New**, then **Repeat Slides**.
 2. Put pictures, decks and presentations in it.
-3. Set **Seconds each** and the **Transition** under its name (and its **Pace**, for one of alpha.29's new transitions).
+3. Set **Seconds each** and the **Transition** under its name (and its **Pace**, for one of alpha.29's new transitions). **Transition** opens **Slide changes**: point at one to see it move.
 4. Press **Start**. LIVE says **Repeating**.
 5. Press **Stop (Esc)** to end it: the slide on the screens stays up.
 

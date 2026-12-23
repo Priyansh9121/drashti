@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   PHASE2_PACES,
   PHASE2_TRANSITIONS,
@@ -9,9 +9,15 @@ import {
   CATALOGUE_TRANSITIONS,
   TRANSITION_KINDS,
 } from '../../../shared/transition-registry';
-import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
+import {
+  drawnSlideTransition,
+  failedKindsAt,
+  resolveTransitionDuration,
+  resolveTransitionKind,
+} from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
-import { curvedEdge31, curvedRise31, curvedSheet31, sheetPlace31 } from './curved-reveal31';
+import { curvedEdge31, curvedRise31, curvedSheet31, notCutHere31, sheetPlace31 } from './curved-reveal31';
+import layerSource from './SlideLayerView.tsx?raw';
 
 const hall = { width: 1920, height: 1080 };
 const steps = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -189,6 +195,72 @@ describe('Curved reveal', () => {
     expect(shadeAt(0.9999).opacity).toBeLessThan(0.01);
     expect(shadeAt(0)).toMatchObject({ opacity: 0, background: '' });
     expect(shadeAt(1)).toMatchObject({ opacity: 0, background: '' });
+  });
+
+  it('never lies on the slide coming on, on an upright screen too, where the arc’s circle closes above the foot', () => {
+    for (const [width, height] of [
+      [1080, 1920],
+      [1080, 2160],
+      [720, 1920],
+      [1920, 1080],
+      [1024, 768],
+      [1080, 1080],
+    ] as const) {
+      const size = { width, height };
+      const bad: string[] = [];
+      for (const i of steps(1, 999)) {
+        const { in: next, shade } = curvedSheet31(i / 1000, size);
+        const [cx = 0, cy = 0, clear = 0] = (
+          /^radial-gradient\(circle [\d.]+px at ([\d.]+)px (-?[\d.]+)px, transparent ([\d.]+)px/u
+            .exec(shade.background)
+            ?.slice(1) ?? []
+        ).map(Number);
+        const end = height - Number(/^inset\(0px 0px ([\d.]+)px 0px\)$/u.exec(shade.clip)?.[1] ?? 0);
+        const cut = cutOf(next, size);
+        // The shade reaches down past the edge everywhere, and never on to what is below it.
+        if (end < cut.from.y - 0.01) bad.push(`${String(i)}: cut above the edge`);
+        for (const t of steps(0, 40)) {
+          const edge = arcAt(cut, t / 40);
+          if (edge.x < 0 || edge.x > width) continue;
+          // From just under the edge's own soft pixels: a tall slide's steep arc is a circle to half a pixel or so.
+          for (let at = edge.y + 2; at < Math.min(height, end); at += 7)
+            if (Math.hypot(edge.x - cx, at - cy) > clear + 0.6) bad.push(`${String(i)}: ${String(at)}`);
+        }
+      }
+      expect(bad, `${String(width)} x ${String(height)}`).toEqual([]);
+    }
+    // Only an upright screen needs it: a wide one keeps the shade whole.
+    expect(curvedSheet31(0.5, { width: 1080, height: 1920 }).shade.clip).toMatch(/^inset\(0px 0px [1-9]/u);
+    for (const i of steps(1, 999)) expect(curvedSheet31(i / 1000, hall).shade.clip).toBe('');
+  });
+
+  it('is the plain Fade on a page whose browser cannot cut its edge: an older phone', () => {
+    const drawn = () =>
+      drawnSlideTransition({
+        fading: true,
+        requested: 'curved-reveal',
+        requestedMs: 900,
+        native: false,
+        kirtan: false,
+        policy: {
+          movement: 'calm',
+          prefersReducedMotion: false,
+          fullSlide: true,
+          failedKinds: failedKindsAt({ gpu: false, kinds: notCutHere31() }, 'a@1'),
+        },
+      });
+    try {
+      const supports = vi.fn(() => false);
+      vi.stubGlobal('CSS', { supports });
+      expect(drawn()).toEqual({ kind: 'dissolve', ms: 500 });
+      // Asked about the very cut it draws.
+      expect(supports).toHaveBeenCalledWith('clip-path', expect.stringMatching(/^shape\(from .* curve to /u));
+      supports.mockReturnValue(true);
+      expect(drawn()).toEqual({ kind: 'curved-reveal', ms: 900 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(layerSource).toContain('kinds: notCutHere31()');
   });
 
   it('keeps to the slides: a deck’s bars, beside it or above and below, stay as they are', () => {

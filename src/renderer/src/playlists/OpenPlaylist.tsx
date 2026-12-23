@@ -87,7 +87,7 @@ import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
 import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { TurningChevron } from '../ui/TurningChevron';
-import { AT_ONCE, rowsAtOnce, useRowsDrawn } from '../ui/rows-drawn';
+import { AT_ONCE, useRowsDrawn } from '../ui/rows-drawn';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
@@ -771,8 +771,6 @@ interface PlaylistRowProps {
   /** The filmstrip's own props for the slides' list, and whether it is the compact one. */
   strip: ReturnType<typeof filmstripProps>;
   compact: boolean;
-  /** Its slides stand side by side, as tiles. */
-  tiles: boolean;
   marked: boolean;
   /** The chosen one: Up, Down and its order under it. */
   chosen: boolean;
@@ -832,7 +830,6 @@ const PlaylistRow = memo(function PlaylistRow({
   isRepeat,
   strip,
   compact,
-  tiles,
   marked,
   chosen,
   first,
@@ -860,8 +857,6 @@ const PlaylistRow = memo(function PlaylistRow({
     item.id,
     slides.length,
     slides.findLastIndex((r) => r.key === foundKey || (isSlideLive?.(r) ?? false)),
-    undefined,
-    rowsAtOnce(tiles),
   );
   // A presentation's slide rows move (Part 4b), by a drag or from the keyboard: not a passage's, nor a Repeat
   // Slides playlist's steps.
@@ -1450,7 +1445,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     layout.layout === 'grid'
       ? undefined
       : (at) => 1 + Math.min(AT_ONCE, byItem.get(rows[at]?.item.id ?? '')?.slides.length ?? 0),
-    rowsAtOnce(layout.layout === 'grid'),
   );
   const rowsNow = useMemo(() => rows.slice(0, drawn), [rows, drawn]);
   // A download from a link, just in (Session 54): its card brought into view, never given the keyboard.
@@ -1953,7 +1947,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               isRepeat={isRepeat}
               strip={strip}
               compact={compactFilmstrip}
-              tiles={layout.layout === 'grid'}
               marked={isMarked}
               chosen={chosen}
               first={row === 0}

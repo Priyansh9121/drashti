@@ -1,7 +1,5 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { MouseEvent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useNotice } from './actions';
@@ -9,8 +7,8 @@ import { useDoubleClickSwitch, WORDS_MS, type DoubleClickSwitch } from './mode-s
 
 /*
  * What a change of Pro and Simple does besides (alpha.31, for an older computer): one click's words come only once no
- * second click has, so no notice is drawn under a double-click; and the mark on <html> that hides the buttons' keys
- * stays through the change, so no icon, key and button is styled again for it.
+ * second click has, so no notice is drawn under a double-click. (The mark that hides the buttons' keys stays through it:
+ * main/mode-change-once.test.ts.)
  */
 const click = (detail: number) => ({ detail }) as MouseEvent;
 let made: DoubleClickSwitch;
@@ -58,11 +56,4 @@ describe('a mode’s switch', () => {
     made.onClick(click(0));
     expect(go).toHaveBeenCalledOnce();
   });
-});
-
-it('keeps the keys’ mark on the window through a change of mode: the window follows Alt, not the bar of each mode', () => {
-  const app = readFileSync(join(__dirname, 'App.tsx'), 'utf8');
-  const whole = app.slice(app.indexOf('export function App()'), app.indexOf('function ProApp('));
-  expect(whole).toContain('useLayoutEffect(() => connectKeyHints(window), []);');
-  expect(readFileSync(join(__dirname, '../help/HelpSwitch.tsx'), 'utf8')).not.toContain('connectKeyHints');
 });

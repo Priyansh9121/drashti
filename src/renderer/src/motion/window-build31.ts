@@ -1,4 +1,4 @@
-import { cascadeRows31, comeIn31, layToday31, seenRows31 } from './cascade31';
+import { cascadeRows31, comeIn31, holdParts31, layToday31, seenRows31, slideIn31 } from './cascade31';
 import { CONSOLE_GLIDE30, CONSOLE_MOTION30 } from './console-motion30';
 import { stopConsoleAnimations30 } from './console-transition30';
 import { followShow31, showAsked31 } from './show-asked31';
@@ -79,6 +79,7 @@ function shine(after: number): void {
   });
 }
 
+const PRESS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
 let asked = false;
 let end: (() => void) | null = null;
 
@@ -102,24 +103,27 @@ export function buildWindow31(after: number): boolean {
   const today = middle?.querySelector('[data-today]') ?? null;
   // Every place is read before the first part moves.
   const size = (of: HTMLElement): Size => ({ width: of.offsetWidth, height: of.offsetHeight });
-  const listsStart = lists && { opacity: 0, transform: listsFrom(size(lists)) };
-  const middleStart = middle && { opacity: 0, ...(today && { transform: middleFrom(size(middle)) }) };
+  const listsStart = lists && listsFrom(size(lists));
+  const middleStart = middle && today && middleFrom(size(middle));
   const slides = middle && !today ? seenRows31(middle) : [];
   shine(after + BUILD31.shine);
   // The two panels gather way as the photo thins, and are at their quickest once it has all but gone.
-  if (listsStart) comeIn31(lists, listsStart, after + BUILD31.lists.at, BUILD31.lists.ms, CONSOLE_GLIDE30);
+  if (listsStart) slideIn31(lists, listsStart, after + BUILD31.lists.at, BUILD31.lists.ms, CONSOLE_GLIDE30);
   if (middleStart)
-    comeIn31(middle, middleStart, after + BUILD31.middle.at, BUILD31.middle.ms, CONSOLE_GLIDE30);
+    slideIn31(middle, middleStart, after + BUILD31.middle.at, BUILD31.middle.ms, CONSOLE_GLIDE30);
+  else if (middle) comeIn31(middle, { opacity: 0 }, after + BUILD31.middle.at);
   if (today) layToday31(after + BUILD31.cards);
   else cascadeRows31(slides, undefined, after + BUILD31.cards);
   document.querySelectorAll('[data-testid="tool-rail-scroll"] > *').forEach((tool, i) => {
-    comeIn31(tool, { opacity: 0, transform: toolFrom() }, after + toolDelay31(i), BUILD31.tools.ms);
+    slideIn31(tool, toolFrom(), after + toolDelay31(i), BUILD31.tools.ms);
   });
   const over = () => {
     end = null;
     clearTimeout(timer);
     leave();
     window.removeEventListener('keydown', endBuild31, true);
+    for (const kind of PRESS) window.removeEventListener(kind, press, true);
+    holdParts31(false);
     useBuilding31.setState({ words: null });
   };
   const timer = setTimeout(over, after + BUILD31.all + CONSOLE_MOTION30.move);
@@ -127,6 +131,11 @@ export function buildWindow31(after: number): boolean {
     if (showAsked31()) endBuild31();
   });
   window.addEventListener('keydown', endBuild31, true);
+  // What is pressed stands still under the finger until it is let go, or the click would find something else there.
+  const press = (event: Event) => {
+    holdParts31(event.type === 'pointerdown');
+  };
+  for (const kind of PRESS) window.addEventListener(kind, press, true);
   end = over;
   return true;
 }

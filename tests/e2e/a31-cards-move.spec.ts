@@ -18,6 +18,7 @@ const TRACES = [
   '[data-roll-figures31]',
   '[data-rolling31]',
   'span[data-goo31]',
+  '[data-stepped31]',
   '[data-lifted31]',
   '.card-fan31 > *',
   '[data-word-reveal31]',
@@ -219,6 +220,19 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     await expect
       .poll(() => chips.evaluateAll((all) => all.map((node) => getComputedStyle(node).translate)))
       .toEqual(['-12px', '0px -9px', '12px']);
+    // They are whole as they step aside: their dots, and no mark of a row in the hand (motion/drag-lift31.css).
+    expect(
+      await chips.evaluateAll((all) =>
+        all.map((node) => {
+          const dot = node.querySelector('.today-dot');
+          return [getComputedStyle(node).outlineStyle, dot && getComputedStyle(dot).opacity];
+        }),
+      ),
+    ).toEqual([
+      ['none', '1'],
+      ['none', '1'],
+      ['none', '1'],
+    ]);
     await away(win);
     await nothingLeft(win, 'the chips are back');
     expect(await chips.nth(1).boundingBox()).toEqual(resting);
@@ -381,7 +395,7 @@ test('with reduced motion none of them plays; while a slide is live the showpiec
     expect(answers).toContain('data-roll-figures31');
     expect(answers).toContain('data-goo31');
     // People and screens that stand together keep still too, in a sabha (the lead, 23 Dec).
-    expect(answers).not.toContain('data-lifted31');
+    expect(answers).not.toContain('data-stepped31');
     await nothingLeft(win, 'nothing left while live either');
     await clearAll(win);
   } finally {
