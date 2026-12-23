@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it } from 'vitest';
-import type { LowerThirdLayer } from '../../../shared/engine/state';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
 import { AudienceTimerView } from './AudienceTimer';
@@ -44,11 +43,14 @@ const timer = (look: Partial<AudienceTimerLook>, at: number): string => {
 afterEach(() => {
   holdClock(null);
 });
-const styleOf = (html: string, id: string): string =>
-  new RegExp(`data-testid="${id}"[^>]*style="([^"]*)"|style="([^"]*)"[^>]*data-testid="${id}"`, 'u')
-    .exec(html)
-    ?.slice(1)
-    .find((s) => s !== undefined) ?? '';
+const styleOf = (html: string, id: string): string => {
+  // One of the two has it; the other is not there.
+  const found: readonly (string | undefined)[] =
+    new RegExp(`data-testid="${id}"[^>]*style="([^"]*)"|style="([^"]*)"[^>]*data-testid="${id}"`, 'u').exec(
+      html,
+    ) ?? [];
+  return found.slice(1).find((s) => s !== undefined) ?? '';
+};
 const size = (style: string) => Number(/font-size:(\d+)px/u.exec(style)?.[1]);
 
 it('the words over a timer go on to the next line inside a long word, in letters and over an animation', () => {
@@ -89,7 +91,7 @@ it('a long line of a lower third goes on under itself, however it comes in', () 
           where: 'both',
           animation,
           shownAt: T0,
-        } as LowerThirdLayer,
+        },
         off: null,
         canvas: CANVAS,
         place: 'hall',

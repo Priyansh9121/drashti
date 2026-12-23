@@ -270,7 +270,9 @@ function rubbish(depth = 0): unknown {
     Array.from({ length: Math.floor(roll() * 6) }, () => [pick(names), rubbish(depth + 1)]),
   );
 }
-const json = (v: unknown) => JSON.stringify(v) ?? 'null';
+// JSON writes nothing for what is not there.
+const written = (v: unknown): string | undefined => JSON.stringify(v);
+const json = (v: unknown) => written(v) ?? 'null';
 /** One thing no phone and no node ever sends. */
 function broken(): Buffer[] {
   switch (Math.floor(roll() * 12)) {
@@ -442,8 +444,9 @@ test('connections without end from 40 addresses never shut a paired phone out', 
     const held = new Set<Socket>();
     let count = 0;
     let on = true;
+    const goesOn = () => on;
     const flood = (async () => {
-      while (on) {
+      while (goesOn()) {
         for (let i = 0; i < perSecond / 50; i++) {
           count += 1;
           const s = new Socket();
