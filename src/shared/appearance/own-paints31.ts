@@ -70,7 +70,8 @@ export function ownPaints31({ base, colours: c, decoration: d }: Appearance): Pa
     ? deep(inSecond(0.11), 0.4, 7, 4.5)
     : (['#ffffff', inSecond(0.008)(0.982), inSecond(0.022)(0.93)] as const);
   const [h1, h2, h3] = dark
-    ? deep(inHue(main.h, 0.12), 0.5, 4.6, 1)
+    ? // Room for the light that crosses it (styles/calm31.css): 4.5 under that too. Duller than a deep main button.
+      deep(inHue(main.h, main.l < 0.5 ? Math.min(0.07, main.c / 2) : 0.12), 0.5, 6.2, 1)
     : ([inHue(main.h, 0.025)(0.965), inHue(main.h, 0.065)(0.885), inHue(main.h, 0.09)(0.8)] as const);
 
   // 2. A switch that is on, and the Pro / Simple knob: light with dark words, or dark with white ones.
