@@ -3,6 +3,7 @@ import {
   afterCoverFrame,
   hallScreenHere,
   LIVE_WAITS,
+  liveWarmsUpAfter,
   openingGone,
   openingHolds,
   openingPrepares,
@@ -165,6 +166,16 @@ describe('the LIVE picture’s warm-up, with a hall screen here (alpha.31)', () 
     expect(hallScreenHere(screens('audience', 'disabled'))).toBe(false);
     expect(hallScreenHere(screens('audience', 'missing-display'))).toBe(false);
     expect(hallScreenHere(null)).toBe(false);
+  });
+
+  // The owner's very old Intel Mac opened some 5 s slowly (24 Dec): with no hall screen the opening still held over the
+  // finished controls until that warm-up was over, its 8 s cap at worst.
+  it('waits on a weak computer with no hall screen too; a capable one alone warms up under the opening, as before', () => {
+    const none = screens('audience', 'disabled');
+    expect(liveWarmsUpAfter(none, 'light')).toBe(true);
+    expect(liveWarmsUpAfter(null, 'light')).toBe(true);
+    expect(liveWarmsUpAfter(none, 'capable')).toBe(false);
+    expect(liveWarmsUpAfter(screens('audience', 'showing'), 'capable')).toBe(true);
   });
 
   it('then begins only once the opening has gone from the window; at once where none is over it', async () => {
