@@ -1,5 +1,6 @@
 import type { OutputWarmUpEnd, ScreenRole } from '../../shared/screens';
 import { WARMING_STALE_MS } from './heartbeat';
+import { drewEveryScene } from './warm-up-choice';
 
 /*
  * An output's own GPU warm-up once this GPU process has warmed one up (bh-outputs, the lead's ruling of 16 Dec 2026 for
@@ -145,19 +146,18 @@ export class OutputsWarmedHere {
    * once or every pass of it drawn (every scene drawn, as sc-warm's cap rule does), counts; ended otherwise (unseen, a
    * failed scene, cut short) not.
    * Said by page `pageId` (O47): it counts only if it began in this GPU process, and the pages waiting on it are let go.
+   * Returns whether it counted: the stream's page goes by the same word (stream/stream-warm.ts).
    */
-  ended(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce' | 'whole'>, pageId?: number): void {
-    const counts = pageId === undefined || this.began.get(pageId) === this.gpu;
-    if (
-      counts &&
-      (end.how === 'drawn' || (end.how === 'cap' && (end.atOnce === true || end.whole === true)))
-    ) {
+  ended(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce' | 'whole'>, pageId?: number): boolean {
+    const counts = (pageId === undefined || this.began.get(pageId) === this.gpu) && drewEveryScene(end);
+    if (counts) {
       this.drew = 'hall';
       // Drawn whole (one whose turn ran out included): every page waiting draws at once now.
       this.letGo();
     }
     if (pageId === undefined) this.over();
     else this.leaves(pageId);
+    return counts;
   }
 
   /**
