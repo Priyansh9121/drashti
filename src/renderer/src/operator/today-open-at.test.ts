@@ -42,6 +42,9 @@ function frame(): boolean {
   return due.length > 0;
 }
 
+/** The operator's own act; a press says which one of its click it is (`detail`). */
+const act = (own: string, detail: number) => page.dispatchEvent(Object.assign(new Event(own), { detail }));
+
 async function openAt(slideIndex: number | null): Promise<void> {
   const { continueIn } = await import('./today-store');
   await continueIn({ node: { id: 'p1' }, itemId: 'i1', slideIndex } as ContinueCard, true);
@@ -93,13 +96,13 @@ it('brings only the slide where it is drawn with its row, and only the row where
   expect(frame()).toBe(false);
 });
 
-it.each(['wheel', 'pointerdown', 'keydown'])(
+it.each(['wheel', 'mousedown', 'touchstart', 'keydown'])(
   'leaves the list to the operator from their own %s on',
   async (own) => {
     rowDrawn = true;
     await openAt(49);
     frame();
-    page.dispatchEvent(new Event(own));
+    act(own, own === 'mousedown' ? 1 : 0);
     slidesDrawn = 60;
     frame();
     expect(brought).toEqual(['row']);
@@ -107,11 +110,21 @@ it.each(['wheel', 'pointerdown', 'keydown'])(
   },
 );
 
+it('goes on after the second press of a double click on the card', async () => {
+  rowDrawn = true;
+  await openAt(49);
+  frame();
+  act('mousedown', 2);
+  slidesDrawn = 60;
+  frame();
+  expect(brought).toEqual(['row', 'slide 50']);
+});
+
 it('stops looking for a slide that never comes (a folded deck keeps to its row)', async () => {
   rowDrawn = true;
   await openAt(49);
   frame();
-  now = 10_001;
+  now = 2001;
   frame();
   expect(brought).toEqual(['row']);
   expect(frame()).toBe(false);
