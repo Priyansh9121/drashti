@@ -3,7 +3,7 @@ import { createReadStream, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 
 import type * as NodeFs from 'node:fs';
 import { EventEmitter } from 'node:events';
 import { PassThrough, type Duplex } from 'node:stream';
-import { type IncomingMessage, request, type Server } from 'node:http';
+import { Agent, type IncomingMessage, request, type Server } from 'node:http';
 import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -148,7 +148,7 @@ async function start(
 function call(
   port: number,
   path: string,
-  options: { method?: string; headers?: Record<string, string>; body?: string } = {},
+  options: { method?: string; headers?: Record<string, string>; body?: string; agent?: Agent } = {},
 ): Promise<{ status: number; body: string; headers: Record<string, string | string[] | undefined> }> {
   return new Promise((resolve, reject) => {
     const req = request(
@@ -158,6 +158,7 @@ function call(
         path,
         method: options.method ?? 'GET',
         headers: { Host: `127.0.0.1:${port}`, ...options.headers },
+        agent: options.agent,
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -503,6 +504,64 @@ describe('the network server', () => {
     }
     expect((await call(port, '/drashti.sqlite')).status).toBe(404);
     expect((await call(port, '/index.html')).status).toBe(404);
+  });
+
+  describe('the files of its pages, several tablets behind one address (alpha.31)', () => {
+    const web = Array.from({ length: 120 }, (_, i) => `/assets/placeholder-${String(i)}.js`);
+    /** A tablet's browser: six connections, kept. */
+    const browser = () => new Agent({ keepAlive: true, maxSockets: 6 });
+    const withFiles = async () => {
+      const made = await start();
+      for (const file of web) writeFileSync(join(dir, 'web', file), 'export {}');
+      await made.server.stop();
+      const again = await made.server.start({
+        port: 0,
+        bind: '127.0.0.1',
+        webDir: join(dir, 'web'),
+        ffmpeg: null,
+        previewDir: join(dir, 'previews'),
+        localName: null,
+      });
+      if (!again.ok) throw new Error(again.message);
+      return again.port;
+    };
+    /** How many of these are answered 429, asked for all at once by one browser. */
+    const tooMany = async (port: number, paths: readonly string[], agent: Agent) => {
+      const answers = await Promise.all(paths.map((path) => call(port, path, { agent })));
+      return answers.filter((r) => r.status === 429).length;
+    };
+
+    it('five open a page of 120 files in the same moment: every file comes', async () => {
+      const port = await withFiles();
+      const tablets = Array.from({ length: 5 }, browser);
+      try {
+        const refused = await Promise.all(tablets.map((agent) => tooMany(port, web, agent)));
+        expect(refused, 'files refused, for each tablet').toEqual([0, 0, 0, 0, 0]);
+      } finally {
+        for (const agent of tablets) agent.destroy();
+      }
+    });
+
+    it('somebody asking for what is not there is refused as before, and takes no page’s files with it', async () => {
+      const port = await withFiles();
+      const agent = browser();
+      try {
+        const nothing = Array.from({ length: 600 }, (_, i) => `/placeholder-${String(i)}`);
+        expect(await tooMany(port, nothing, agent)).toBeGreaterThan(0);
+        expect(await tooMany(port, web, agent)).toBe(0);
+      } finally {
+        agent.destroy();
+      }
+    });
+
+    it('have an end too: past it a file is refused, and only the files', async () => {
+      const port = await withFiles();
+      vi.spyOn(Reflect.get(server ?? {}, 'pageFiles') as RateLimiter, 'take').mockReturnValue(false);
+      expect((await call(port, '/remote')).status).toBe(429);
+      expect((await call(port, '/assets/placeholder-0.js')).status).toBe(429);
+      expect((await call(port, '/placeholder')).status).toBe(404);
+      expect((await call(port, '/api/v1/me', { headers: bearer(STAGE_TOKEN) })).status).toBe(200);
+    });
   });
 
   it('refuses a foreign Host, a foreign Origin, and addresses outside the local network', async () => {

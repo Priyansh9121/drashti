@@ -489,6 +489,11 @@ export class NetworkServer {
   private allowed: { names: Set<string>; at: number } | null = null;
   private readonly perDevice = new RateLimiter(20, 40);
   private readonly perAddress = new RateLimiter(50, 200);
+  /**
+   * The pages' own files, apart (alpha.31): a page asks for over a hundred as it opens, and one refused leaves it blank.
+   * Room for as many tablets at once as one address may have feeds; what is not there counts above.
+   */
+  private readonly pageFiles = new RateLimiter(50, MAX_CLIENTS_PER_ADDRESS * 150);
   private readonly feedMessages = new RateLimiter(10, 30);
   private readonly wrongCodes = new WrongCodeLimiter();
   private previews: PreviewMaker | null = null;
@@ -968,7 +973,7 @@ export class NetworkServer {
       this.json(res, 400, { ok: false, message: 'Drashti does not serve that path.' });
       return;
     }
-    if (!this.perAddress.take(address)) {
+    if (!(this.files.has(path) ? this.pageFiles : this.perAddress).take(address)) {
       this.json(res, 429, { ok: false, message: 'Too many requests: wait a moment.' });
       return;
     }
