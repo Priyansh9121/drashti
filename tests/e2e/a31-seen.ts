@@ -61,13 +61,13 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         const s = getComputedStyle(a);
         const b = a.getBoundingClientRect();
         if (s.overflowY !== 'visible' && (r.top < b.top - 1 || r.bottom > b.bottom + 1)) cut = true;
-        if (/gradient/u.test(s.maskImage)) cut = true;
+        if (s.maskImage.includes('gradient')) cut = true;
       }
       if (cut) continue;
       const s = getComputedStyle(el);
       const size = parseFloat(s.fontSize);
       runs.push({
-        where: `${el.closest('[data-testid]')?.getAttribute('data-testid') ?? el.tagName.toLowerCase()}`,
+        where: el.closest('[data-testid]')?.getAttribute('data-testid') ?? el.tagName.toLowerCase(),
         text: text.slice(0, 28),
         x: r.left,
         y: r.top,

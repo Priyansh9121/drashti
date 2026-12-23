@@ -148,7 +148,8 @@ class Crawl {
     // The arrows may choose, and what is chosen may draw other controls: each is known by its words, too.
     const called = (t: Thing) => `${t.role} ${t.testid} “${t.name}”`;
     if (s.menu) {
-      for (const id of (await arrows(page, root)).keys()) reached.set(id, start as Thing);
+      const met = await arrows(page, root);
+      if (start) for (const id of met.keys()) reached.set(id, start);
     } else {
       const there = await walk(page, root);
       for (const stop of there.stops) reached.set(stop.id, stop);

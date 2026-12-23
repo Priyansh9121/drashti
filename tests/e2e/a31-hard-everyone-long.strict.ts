@@ -108,9 +108,9 @@ const outside = (page: Page, root: string, words: string) =>
   page.evaluate(
     ({ root, words }) => {
       const bare = (s: string) => s.normalize('NFC').replace(/\s+/gu, '');
-      const holder = [...document.querySelectorAll<HTMLElement>(root)].filter((el) =>
+      const holder = [...document.querySelectorAll<HTMLElement>(root)].find((el) =>
         bare(el.textContent).includes(bare(words)),
-      )[0];
+      );
       if (!holder) return 'the words are not there whole';
       const range = document.createRange();
       const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
@@ -329,7 +329,7 @@ test('long, empty and turned names are kept exactly or refused in words, and the
         console.log(`${where}, ${what}: refused: ${a.message}`);
         continue;
       }
-      if (empty && !(a.kept ?? '').replace(/[\s\u200b\u200d\u2060\ufeff]/gu, ''))
+      if (empty && !(a.kept ?? '').replace(/\s|\u200b|\u200d|\u2060|\ufeff/gu, ''))
         faults.push(`${where}, ${what}: kept with a name nobody can see or press`);
       if (!empty && a.kept !== null) {
         // Kept whole, or cut on a whole letter: never half an emoji or half a conjunct.
