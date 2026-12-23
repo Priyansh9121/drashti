@@ -1,0 +1,357 @@
+import type { ElectronApplication, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { IPC } from '../../src/shared/ipc';
+import type { PageGlobals } from './helpers';
+import {
+  chooseMenuItem,
+  importAndGetIds,
+  launchApp,
+  openSection,
+  operatorPage,
+  operatorReady,
+  windowShowing,
+} from './helpers';
+import { pointAtNotices } from './notices31';
+import { makeTestImage } from './test-media';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * alpha.31's access check, in the window itself: a name too long for its line ends in "…" at the smallest window and with
+ * the text at 200% (words that change in place had been a box of their own, which the line cut mid-letter); a contrast
+ * theme shows a playlist on its way, which a screen reader is told of too; and the small buttons of the cards and the
+ * studio take a press all over their grown targets, none of which lies over another's. The rules themselves are read from
+ * the sources in src/main/access31.test.ts. Placeholder names only.
+ */
+
+/** Ninety letters, in capitals as a camera or a downloads folder writes them: wider than its line at 1024 px. */
+const LONG = 'PLACEHOLDER PHOTO OF THE EVENING SABHA IN THE LARGE HALL WITH THE NEW LIGHTS AND THE CHOIR';
+
+test('a name of 90 letters ends in "…" in the smallest window and with the text at 200%', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(mkdtempSync(join(tmpdir(), 'drashti-words-')), `${LONG}.png`);
+    const [photo = ''] = await importAndGetIds(win, [await makeTestImage(win, file)]);
+    const chosen = await win.evaluate(
+      (id) => (globalThis as PageGlobals).drashti.opening.setChoice({ photo: id }),
+      photo,
+    );
+    expect(chosen.ok).toBe(true);
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    await chooseMenuItem(app, 'opening');
+    const line = win.getByTestId('opening-dialog').getByTestId('opening-photo').locator('p');
+    const words = line.locator('[data-words31]');
+    await expect(words).toContainText(LONG.slice(0, 80));
+    // The whole name is its tip.
+    await expect(line).toHaveAttribute('title', new RegExp(`^${LONG.slice(0, 80)}`, 'u'));
+    /** The words' own box: what they need, what they have, and how far it stands out of the line that cuts them. */
+    const read = () =>
+      words.evaluate((el) => {
+        const row = el.parentElement?.getBoundingClientRect();
+        const own = el.getBoundingClientRect();
+        return {
+          short: el.scrollWidth - el.clientWidth > 40,
+          ends: getComputedStyle(el).textOverflow,
+          past: Math.round(own.right - (row?.right ?? 0)),
+        };
+      });
+    const shortened = { short: true, ends: 'ellipsis', past: 0 };
+    await expect.poll(read, 'at 1024 px').toEqual(shortened);
+    // And it is drawn: with the rule taken off the words, the line's own end is another picture.
+    const drawn = () => line.screenshot({ animations: 'disabled' });
+    await expect.poll(async () => (await drawn()).equals(await drawn())).toBe(true);
+    const dots = await drawn();
+    await words.evaluate((el) => {
+      el.style.textOverflow = 'clip';
+    });
+    expect((await drawn()).equals(dots), 'the "…" is drawn').toBe(false);
+    await words.evaluate((el) => {
+      el.style.textOverflow = '';
+    });
+    await app.evaluate(({ BrowserWindow }) => {
+      for (const w of BrowserWindow.getAllWindows())
+        if (w.webContents.getURL().includes('index.html')) w.webContents.setZoomFactor(2);
+    });
+    await expect.poll(() => win.evaluate(() => window.innerWidth)).toBeLessThanOrEqual(520);
+    await expect.poll(read, 'with the text at 200%').toEqual(shortened);
+  } finally {
+    await app.close();
+  }
+});
+
+interface HeldGlobals {
+  a31ItemsGo?: () => void;
+}
+/** The main process answers no reading of a playlist's rows until letItems. */
+const holdItems = (app: ElectronApplication, channel: string): Promise<void> =>
+  app.evaluate(({ ipcMain }, channel) => {
+    type Answer = (...args: unknown[]) => unknown;
+    const answers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Answer> })._invokeHandlers;
+    const answer = answers?.get(channel);
+    if (!answers || !answer) throw new Error(`Nothing answers ${channel}`);
+    const go = new Promise<void>((resolve) => {
+      (globalThis as HeldGlobals).a31ItemsGo = resolve;
+    });
+    answers.set(channel, async (...args) => {
+      await go;
+      return answer(...args);
+    });
+  }, channel);
+const letItems = (app: ElectronApplication): Promise<void> =>
+  app.evaluate(() => (globalThis as HeldGlobals).a31ItemsGo?.());
+
+test('in a contrast theme a large playlist on its way is seen and said, and Pro and Simple have no stray knob', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const made = await d.playlists.create('Placeholder long evening', null, false);
+      if (!made.ok) throw new Error(made.message);
+      const rows = Array.from({ length: 240 }, (_, i) => ({
+        kind: 'header' as const,
+        label: `Placeholder part ${String(i + 1)}`,
+      }));
+      const added = await d.playlists.addItems(made.ids[0] ?? '', null, rows);
+      if (!added.ok) throw new Error(added.message);
+    });
+    await win.emulateMedia({ forcedColors: 'active' });
+    const knob = win.locator('.console-mode-group [data-console-choice-pill]');
+    await expect(knob).toHaveCount(1);
+    await expect(knob).toBeHidden();
+    await holdItems(app, IPC.playlists.items);
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder long evening' }).click();
+    const opening = win.getByRole('status').filter({ hasText: 'Opening the playlist…' });
+    await expect(opening).toHaveCount(1);
+    // Every shape has an edge that differs from the ground it stands on (a contrast theme takes its own ground away).
+    const shapes = win.locator(
+      '[data-operator-skeleton30][data-shape31="slides"] [data-skeleton-shape30] > i',
+    );
+    await expect(shapes.first()).toBeVisible();
+    const unseen = await shapes.evaluateAll((all) =>
+      all.flatMap((el) => {
+        const s = getComputedStyle(el);
+        const face = el.closest('[data-skeleton-face31]');
+        const ground = face ? getComputedStyle(face).backgroundColor : '';
+        const seen = parseFloat(s.borderTopWidth) >= 1 && s.borderTopColor !== ground;
+        return seen || el.getBoundingClientRect().width === 0
+          ? []
+          : [`${s.borderTopWidth} ${s.borderTopColor}`];
+      }),
+    );
+    expect(unseen).toEqual([]);
+    await letItems(app);
+    await expect(win.getByTestId('playlist-item').first()).toContainText('Placeholder part 1');
+    await expect(opening).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * The grown target of each of these buttons: its size, those that lie over one another, and those that do not take a
+ * press all over. A target of a card or a group stands in it (`contain: layout`), so its place is counted from there.
+ */
+const targets = (page: Page, buttons: string) =>
+  page.evaluate((buttons) => {
+    const all = [...document.querySelectorAll<HTMLButtonElement>(buttons)].filter((b) => b.checkVisibility());
+    const boxOf = (b: HTMLButtonElement) => {
+      const s = getComputedStyle(b, '::before');
+      if (s.position !== 'fixed' || s.content === 'none') throw new Error(`No target: ${b.outerHTML}`);
+      const holder = b.closest<HTMLElement>('[data-notice-card], [data-targets31]');
+      const from = holder?.getBoundingClientRect();
+      const x = (from?.left ?? 0) + (holder?.clientLeft ?? 0) + parseFloat(s.left);
+      const y = (from?.top ?? 0) + (holder?.clientTop ?? 0) + parseFloat(s.top);
+      return { x, y, right: x + parseFloat(s.width), bottom: y + parseFloat(s.height) };
+    };
+    // All where they stand now, before any is scrolled to.
+    const read = all.map((b) => {
+      const box = boxOf(b);
+      return {
+        name: (b.getAttribute('aria-label') ?? b.textContent).trim(),
+        box,
+        size: [Math.round(box.right - box.x), Math.round(box.bottom - box.y)] as const,
+      };
+    });
+    const over = read.flatMap((a, i) =>
+      read
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            Math.min(a.box.right, b.box.right) - Math.max(a.box.x, b.box.x) > 0.1 &&
+            Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.y, b.box.y) > 0.1,
+        )
+        .map((b) => `${a.name} over ${b.name}`),
+    );
+    const missed = all.flatMap((b, i) => {
+      b.scrollIntoView({ block: 'nearest' });
+      const { x, y, right, bottom } = boxOf(b);
+      const at = [
+        [x + 0.5, (y + bottom) / 2],
+        [right - 0.5, (y + bottom) / 2],
+        [(x + right) / 2, y + 0.5],
+        [(x + right) / 2, bottom - 0.5],
+      ];
+      const lost = at.filter(
+        ([px = 0, py = 0]) => document.elementFromPoint(px, py)?.closest('button') !== b,
+      );
+      return lost.length === 0 ? [] : [`${read[i]?.name ?? ''} ${JSON.stringify(lost)}`];
+    });
+    const small = read
+      .filter(({ size }) => size[0] < 24 || size[1] < 30)
+      .map((b) => `${b.name} ${b.size.join(' × ')}`);
+    return { found: read.length, over, missed, small, read };
+  }, buttons);
+/** Whether they have all come to rest, each large enough, pressed all over, and none over another. */
+const sound = (page: Page, buttons: string) =>
+  expect
+    .poll(async () => {
+      const { over, missed, small } = await targets(page, buttons);
+      return { over, missed, small };
+    })
+    .toEqual({ over: [], missed: [], small: [] });
+
+/** Real presses at the foot and the head of each target, just inside it: the names of the buttons that heard them. */
+async function pressEdges(page: Page, buttons: string): Promise<{ meant: string[]; heard: string[] }> {
+  await page.evaluate(() => {
+    const heard: string[] = [];
+    (globalThis as { a31Heard?: string[] }).a31Heard = heard;
+    // Heard here and kept from what it would do, so every card stands to the end.
+    addEventListener(
+      'click',
+      (e) => {
+        const b = e.target instanceof Element ? e.target.closest('button') : null;
+        heard.push((b?.getAttribute('aria-label') ?? b?.textContent ?? 'none').trim());
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      },
+      { capture: true },
+    );
+  });
+  const { read } = await targets(page, buttons);
+  const meant: string[] = [];
+  for (const { name, box } of read)
+    for (const y of [box.bottom - 1, box.y + 1]) {
+      await page.mouse.move(box.x - 12, y);
+      await page.mouse.click((box.x + box.right) / 2, y);
+      meant.push(name);
+    }
+  return {
+    meant,
+    heard: await page.evaluate(() => (globalThis as { a31Heard?: string[] }).a31Heard ?? []),
+  };
+}
+
+/** The cards of the window's foot, drawn as Main's own word of each thing would draw them. */
+async function showCards(app: ElectronApplication, win: Page): Promise<void> {
+  const views = await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    return { links: await d.links.view(), backups: await d.backups.view(), updates: await d.updates.view() };
+  });
+  const said: [string, unknown][] = [
+    [
+      IPC.links.changed,
+      { ...views.links, phase: 'downloading', kind: 'youtube', progress: { done: 42, total: 100 } },
+    ],
+    [IPC.backups.changed, { ...views.backups, warning: 'The backup at 9:00 was skipped' }],
+    [
+      IPC.updates.changed,
+      {
+        ...views.updates,
+        phase: 'available',
+        offer: { version: '99.0.0', notes: '', size: 1, releasedAt: '2026-12-23' },
+      },
+    ],
+    [IPC.app.notice, { text: 'A placeholder notice' }],
+  ];
+  await app.evaluate(({ BrowserWindow }, said) => {
+    for (const w of BrowserWindow.getAllWindows())
+      if (w.webContents.getURL().includes('index.html'))
+        for (const [channel, view] of said) w.webContents.send(channel, view);
+  }, said);
+}
+
+/** Three files refused by a watched folder, then what the window itself says: notices that stand at once. */
+const showStack = (app: ElectronApplication): Promise<void> =>
+  app.evaluate(
+    ({ BrowserWindow }, { imports, notice }) => {
+      const refused = [1, 2, 3].map((i) => ({
+        name: `Placeholder file ${String(i)}.odt`,
+        reason: 'Drashti doesn’t read .odt files.',
+      }));
+      for (const w of BrowserWindow.getAllWindows()) {
+        if (!w.webContents.getURL().includes('index.html')) continue;
+        w.webContents.send(imports, { refused });
+        w.webContents.send(notice, { text: 'A placeholder notice' });
+      }
+    },
+    { imports: IPC.library.automaticImportNotice, notice: IPC.app.notice },
+  );
+/** Where the page would give a press to one of these buttons, though none of them is to be pressed: every 2 px of them all. */
+const unseenPresses = (page: Page, buttons: string) =>
+  page.evaluate((buttons) => {
+    const none = new Set(document.querySelectorAll(buttons));
+    const found = new Set<string>();
+    for (const b of none) {
+      const { left, top, right, bottom } = b.getBoundingClientRect();
+      for (let x = left - 8; x <= right + 8; x += 2)
+        for (let y = top - 8; y <= bottom + 8; y += 2) {
+          const hit = document.elementFromPoint(x, y)?.closest('button');
+          if (hit && none.has(hit)) found.add((hit.getAttribute('aria-label') ?? hit.textContent).trim());
+        }
+    }
+    return [...found];
+  }, buttons);
+
+test('the small buttons of the cards, the header and the studio take a press all over their targets, none over another', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // Room for every card at once: what scrolls away in a smaller window takes no press there (a31-hidden-hits.strict.ts).
+    await sizeOperatorWindow(app, win, { width: 1280, height: 900 });
+    await showCards(app, win);
+    for (const id of ['link-stop', 'update-status', 'backup-warning', 'operator-notice'])
+      await expect(win.getByTestId(id)).toBeVisible();
+    const small = '[data-notice-card] button, [data-testid="drashti-home"], .arrangement-header-calendar';
+    await sound(win, small);
+    expect((await targets(win, small)).found).toBeGreaterThanOrEqual(6);
+    // A button that lifts to the pointer, as Saral's do, keeps its target as it goes.
+    const lifted = await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.appearance.setLayout('saral'),
+    );
+    expect(lifted.ok).toBe(true);
+    await sound(win, small);
+    const { meant, heard } = await pressEdges(win, small);
+    expect(heard).toEqual(meant);
+
+    // Notices at once lie as a stack (motion/notice-stack31.css): no button of one behind takes a press by its target.
+    await win.reload();
+    await operatorReady(win);
+    await win.mouse.move(10, 400);
+    await showStack(app);
+    const behind = win.locator("[data-stand31='behind'] button");
+    await expect(behind.first()).toBeAttached();
+    await expect(win.locator('[data-stack31]')).toHaveCSS('--open31', '0');
+    expect(await unseenPresses(win, "[data-stand31='behind'] button")).toEqual([]);
+    // Open, each of them is as good as any other.
+    await pointAtNotices(win);
+    await sound(win, '[data-stand31] button');
+    expect((await targets(win, '[data-stand31] button')).found).toBeGreaterThanOrEqual(3);
+
+    await openSection(win, 'lower-thirds');
+    await win.getByTestId('lower-thirds-panel').getByTestId('lower-third-studio').click();
+    const studio = await windowShowing(app, (p) => p.url().includes('lower-thirds.html'), 'the studio');
+    await expect(studio.getByTestId('lt-studio')).toBeVisible();
+    await sound(studio, '[data-targets31] > button');
+    expect((await targets(studio, '[data-targets31] > button')).found).toBeGreaterThanOrEqual(5);
+  } finally {
+    await app.close();
+  }
+});
