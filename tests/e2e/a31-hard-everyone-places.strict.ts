@@ -4,7 +4,15 @@ import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { everyThing, kitIn, ringSeen, told, wrongNames } from './a31-everyone';
 import { placesOf } from './a31-places';
-import { faintWords, kindsOn, outOfReach, statesOf, windowPicture, wordsOnWords } from './a31-seen';
+import {
+  faintWords,
+  hardlyNamed,
+  kindsOn,
+  outOfReach,
+  statesOf,
+  windowPicture,
+  wordsOnWords,
+} from './a31-seen';
 import { problemsNow } from './fit-sweep';
 import {
   letTimePass,
@@ -177,8 +185,8 @@ const leastSize = (page: Page) =>
     const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === url);
     if (!w) throw new Error(`No window shows ${url}`);
     const [width = 0, height = 0] = w.getMinimumSize();
-    if (width < 1 || height < 1) throw new Error(`No least size is set for ${url}`);
-    w.setSize(width, height);
+    // The list of the interface's parts, which no volunteer opens, has none.
+    if (width > 0 && height > 0) w.setSize(width, height);
     return w.getSize();
   }, page.url());
 
@@ -250,6 +258,7 @@ for (const way of ways)
           say(faint.map((f) => `too faint: ${f}`));
         }
         say(await wordsOnWords(page));
+        say((await hardlyNamed(page, root)).map((n) => `hardly any of its name: ${n}`));
         writeFileSync(
           join(OUT, `${way.name}-${place.name}.png`.replace(/[ ,]+/gu, '-')),
           await windowPicture(page),
@@ -264,8 +273,9 @@ for (const way of ways)
                   (p) =>
                     page !== win ||
                     // The window's three columns keep their least width and scroll, each its own way, and what they
-                    // hold may be taller than they are (a11y-display.spec.ts). A row lies under its own keys.
-                    !/^the window scrolls sideways|(tool-slot-[\w-]+|today|sabha-flow|library-sheet) is not whole|presentation-row and button row-delete/u.test(
+                    // hold may be taller than they are (a11y-display.spec.ts). A row lies under its own keys. Today's greeting
+                    // has tall letters in a box as high as they, not as its line: the pictures were looked at.
+                    !/^the window scrolls sideways|(tool-slot-[\w-]+|today|sabha-flow|library-sheet) is not whole|presentation-row and button row-delete|h2 “જય સ્વામિનારાયણ”.* lie over each other/u.test(
                       p,
                     ),
                 )
