@@ -427,7 +427,13 @@ function leftBehind(rests: Record<string, number>[]): Fault[] {
     const from = middle(early.map((r) => r[k] ?? 0));
     const to = middle(late.map((r) => r[k] ?? 0));
     // Room for what the walk itself made (a playlist, a picture): a few rows, never a page.
-    const room = /elements|nodes/u.test(k) ? 1.5 : /MB|frames/u.test(k) ? 2 : k.includes('listeners') ? 1.4 : 1;
+    const room = /elements|nodes/u.test(k)
+      ? 1.5
+      : /MB|frames/u.test(k)
+        ? 2
+        : k.includes('listeners')
+          ? 1.4
+          : 1;
     const least = k.includes('elements')
       ? 600
       : k.includes('nodes')
