@@ -232,6 +232,7 @@ import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/dec
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
 import {
+  isComputersProblem,
   folderRefusal,
   isLibraryProblem,
   journalsWritable,
@@ -346,6 +347,8 @@ import {
   backupLibrary,
   LIBRARY_FILE,
   requestRestore,
+  restoreNotShown,
+  restoreSettled,
   rollBackRestore,
   sameDisk,
 } from './library/backup';
@@ -1572,7 +1575,15 @@ function pendingRestore(): ReturnType<typeof applyPendingRestore> {
         log.warn(
           `Restore: ${String(outcome.originalsNotKept)} original document(s) of the library from before were missing or damaged, so its kept copy lacks them`,
         );
-    } else if (outcome.code) log.warn(`A restore was asked for and not done (${outcome.code})`);
+    } else if (outcome.code === 'put-back') log.warn('A way back from a restore went on at this start');
+    else if (outcome.code) log.warn(`A restore was asked for and not done (${outcome.code})`);
+    else {
+      // The start that restored never showed its window: this one is still that start (alpha.31).
+      const before = restoreNotShown(app.getPath('userData'));
+      if (before)
+        log.info('The start after the last restore never showed its window: this one goes on as that one');
+      return before ?? outcome;
+    }
     return outcome;
   } catch (error) {
     // The code only: the error's message can hold a path.
@@ -1835,7 +1846,7 @@ function putBackFromBefore({ from, rollBack }: NonNullable<typeof justRestored>,
   log.info('The library from before the restore is back');
   dialog.showErrorBox(
     'The backup could not be used',
-    `Drashti could not start with the library from “${from}”, so it put back the library from before the restore. Start Drashti again; if you have another backup, restore that one.\n\nThe backup itself is unchanged. The copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.`,
+    `Drashti could not start with the library from “${from}”, so it put back the library from before the restore. Start Drashti again; if you have another backup, restore that one.\n\nThe backup itself is unchanged. The copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.${back.but ? `\n\n${back.but}` : ''}`,
   );
 }
 /**
@@ -1849,7 +1860,7 @@ function startFailed(error: unknown): void {
   if (operatorWindow) return;
   // No quit on purpose: the show from before a crash still comes back once Drashti opens again.
   startStopped = true;
-  if (justRestored) putBackFromBefore(justRestored, error);
+  if (justRestored && !isComputersProblem(error, libraryFile())) putBackFromBefore(justRestored, error);
   else if (isLibraryProblem(error)) cannotOpenLibrary(error);
   else
     dialog.showErrorBox(
@@ -2180,7 +2191,8 @@ function start(): void {
   // The library restored at this start is the one in use (not put back for the one before it, below).
   let restoredInUse = restored.restored;
   const rollBack = (keptIn: string) => rollBackRestore(app.getPath('userData'), keptIn, { now: new Date() });
-  if ('error' in opened && restored.restored) {
+  // What is the computer's doing (no room, another program) is only said: the restored library stays (alpha.31).
+  if ('error' in opened && restored.restored && !isComputersProblem(opened.error, libraryFile())) {
     keptAccess = null;
     restoredInUse = false;
     // The restored library will not open: put back the one from before the restore, and say so.
@@ -2193,10 +2205,10 @@ function start(): void {
     }
     log.info('The library from before the restore is back');
     opened = openLibrary(lastRun);
-    startNotice = `The backup “${restored.from}” could not be opened after the restore, so Drashti put back the library from before it. The backup itself is unchanged; the copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.`;
+    startNotice = `The backup “${restored.from}” could not be opened after the restore, so Drashti put back the library from before it. The backup itself is unchanged; the copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.${back.but ? ` ${back.but}` : ''}`;
   }
   if ('error' in opened) {
-    cannotOpenLibrary(opened.error);
+    cannotOpenLibrary(opened.error, !restored.restored && restored.message ? `${restored.message}\n\n` : '');
     app.quit();
     return;
   }
@@ -6661,6 +6673,12 @@ function start(): void {
     const text = [startNotice, interruptedTrim].filter(Boolean).join(' ') || null;
     startNotice = null;
     startNoticeTaken = true;
+    // The window is there, and the operator is told: from here on the restore is over.
+    try {
+      if (restoredInUse) restoreSettled(app.getPath('userData'));
+    } catch (error) {
+      log.warn('A restore could not be noted as over; the next start tells of it once more', error);
+    }
     operatorAsked = true;
     return text;
   });

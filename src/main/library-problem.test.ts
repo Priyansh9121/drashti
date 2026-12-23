@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from './db/database';
 import {
   folderRefusal,
+  isComputersProblem,
   isLibraryProblem,
   journalsWritable,
   libraryEmptied,
@@ -91,6 +92,26 @@ describe('a library that will not open', () => {
     expect(libraryProblem(coded('SQLITE_IOERR_READ'), join(tmpdir(), 'none', 'x.sqlite'))).toContain(
       'Start Drashti again',
     );
+  });
+
+  it('no room, another program or no permission is the computer’s doing: no reason to give a restored library up (alpha.31)', () => {
+    const file = join(tmpdir(), 'placeholder.sqlite');
+    disk.room = 40_000_000_000;
+    for (const code of [
+      'SQLITE_FULL',
+      'SQLITE_BUSY_RECOVERY',
+      'SQLITE_LOCKED',
+      'SQLITE_READONLY',
+      'ENOSPC',
+      'EBUSY',
+    ])
+      expect(isComputersProblem(coded(code), file), code).toBe(true);
+    for (const code of ['SQLITE_CORRUPT', 'SQLITE_NOTADB', 'SQLITE_IOERR_READ'])
+      expect(isComputersProblem(coded(code), file), code).toBe(false);
+    expect(isComputersProblem(new TypeError('placeholder'), file)).toBe(false);
+    // A full Mac's own word for no room.
+    disk.room = 5_000_000;
+    expect(isComputersProblem(coded('SQLITE_IOERR_SHMSIZE'), file)).toBe(true);
   });
 
   it('a library emptied where a show has run is no new one; a first start’s, or one an admin moved away, is (alpha.31)', () => {
