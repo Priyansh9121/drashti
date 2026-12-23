@@ -264,6 +264,13 @@
   html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-variant]:focus-visible {
     outline-color: var(--console-fr);
   }
+  /* Drawn inside a main key (styles/app.css), the ring is in its words' colour here too: the window's own is that key's
+     fill in 43 of the 55 colours, and Next with the keyboard on it looked as without. */
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
+    :is([data-testid='live-scroll'], .arrangement-tool-body)
+    :is([data-variant='primary'], [data-variant='live']):focus-visible {
+    outline-color: currentColor;
+  }
   /* Header and rail use their own ground; a low-contrast accent falls back to that palette's words. */
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-header]

@@ -150,6 +150,9 @@ async function start(message: StartMessage): Promise<void> {
     // Every video and sound read with the bundled FFmpeg, where it is there (Session 50).
     const ffmpeg = message.ffmpeg ?? null;
     const recoveredMediaIds = new Set<string>();
+    const stopper = new AbortController();
+    stoppers.set(message.runId, stopper);
+    if (cancelled.has(message.runId)) stopper.abort();
     const common = {
       db,
       media: new MediaStore(db, {
@@ -167,13 +170,11 @@ async function start(message: StartMessage): Promise<void> {
         post({ type: 'progress', progress });
       },
       isCancelled: () => cancelled.has(message.runId),
+      signal: stopper.signal,
       onRecovered: (ids: string[]) => {
         for (const id of ids) recoveredMediaIds.add(id);
       },
     };
-    const stopper = new AbortController();
-    stoppers.set(message.runId, stopper);
-    if (cancelled.has(message.runId)) stopper.abort();
     const timings = { scan: 0, read: 0, lookup: 0, parse: 0, write: 0, commit: 0, media: 0, total: 0 };
     const run =
       message.job === 'relink'
@@ -192,7 +193,6 @@ async function start(message: StartMessage): Promise<void> {
             options: message.options,
             timings,
             drawPdf,
-            signal: stopper.signal,
             way,
             log: (line) => {
               post({ type: 'log', level: 'info', message: line });

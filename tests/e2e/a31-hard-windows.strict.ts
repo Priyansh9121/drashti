@@ -190,7 +190,7 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
           lowerThird: { ...third, id: 'deaths-third', lines: ['Placeholder name', 'Placeholder title', ''] },
         },
         { type: 'startTimer', timerId: timer },
-        { type: 'showTimer', timerId: timer },
+        { type: 'showAudienceTimer', timerId: timer },
       ]) {
         const done = await d.engine.dispatch(command as never);
         if (!done.ok) throw new Error(`${command.type}: ${JSON.stringify(done)}`);

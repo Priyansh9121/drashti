@@ -12,8 +12,7 @@ export type OperatorItem =
   | 'M1-10'
   | 'M1-11'
   | 'M1-12'
-  | 'D-01'
-  | 'D-02';
+  | 'D-01';
 export type OperatorMode = 'lively' | 'calm' | 'off';
 export interface OperatorFacts {
   mode: OperatorMode;
@@ -166,7 +165,6 @@ export function createOperatorRuntime(port: OperatorPort) {
   const play = (request: OperatorRequest): boolean => {
     const mode = modeNow();
     const delay = request.delayMs ?? 0;
-    const maximum = request.item === 'D-02' ? 320 : 240;
     const bounded =
       Number.isFinite(request.durationMs) &&
       Number.isFinite(delay) &&
@@ -174,9 +172,7 @@ export function createOperatorRuntime(port: OperatorPort) {
       request.durationMs > 0 &&
       (request.ambient
         ? request.item === 'M1-11' && request.durationMs >= 2600 && delay === 0
-        : request.durationMs <= maximum &&
-          request.durationMs + delay <=
-            (request.item === 'M1-03' || (request.item === 'D-02' && delay > 0) ? 345 : 500));
+        : request.durationMs <= 240 && request.durationMs + delay <= (request.item === 'M1-03' ? 345 : 500));
     // Nothing below this gate (paint, animation factory, timer or frame) exists in Reduced.
     if (!mode || !bounded || !allowed(request, mode)) return false;
     const previous = active.get(request.key);

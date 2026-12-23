@@ -270,7 +270,10 @@ class Crawl {
     }
     for (const line of wrongNames(await told(page))) this.bad(key, line);
     // The main window's own floating drawers lie over its columns, rightly: fit-sweep.spec.ts opens each of those.
-    if (root !== '#root')
+    if (root === '#root') return;
+    // Closed by itself meanwhile (a notice, a menu whose time is over): said, and nothing more is looked for in it.
+    if ((await page.locator(root).count()) === 0) this.notes.push(`${key}: gone before its fit was read`);
+    else
       for (const line of await problemsNow(page.locator(root).last(), ['access-table']))
         this.bad(key, `does not fit: ${line}`);
   }
@@ -416,6 +419,9 @@ class Crawl {
         const fresh = now.filter((t) => !things.has(t.testid || t.name));
         if (!(await focusNow(page, root)) && !page.isClosed())
           this.bad(key, `after Enter on ${next.role} ${next.testid} “${next.name}” the keyboard is nowhere`);
+        // Its own Close: the place is gone, and what is seen now is what it lay over.
+        if (!page.isClosed() && !['#root', 'body'].includes(root) && (await page.locator(root).count()) === 0)
+          return;
         if (fresh.length >= 3) {
           await this.settled(page);
           const again: Surface = { ...s, key: `${key} after ${next.testid || next.name}`, trail };

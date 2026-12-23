@@ -7,6 +7,7 @@ import {
   closeLibrary,
   editorGroup,
   launchApp,
+  letTimePass,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -18,6 +19,7 @@ import {
 import { addPhoneDeck, DECK, putUpFromComputer } from './phone-deck';
 import { setUpPlaceholderShow } from './placeholder-show';
 import { openPanel } from './sabha-flow';
+import { livelyOnAChip, watchMovement } from './watch-movement';
 
 /*
  * Accessibility of what is seen (Session 15, WCAG 2.2 AA): the text made
@@ -120,20 +122,38 @@ test('with the text at 200%, every control can still be reached: Pro Mode, a dia
 });
 
 test('with the computer set to reduce motion, the interface does not move', async () => {
-  const { app } = await launchApp();
+  // As a new install starts: the tests' own start is calm, where most of it would not move anyway.
+  const { app } = await launchApp({
+    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    DRASHTI_TEST_MOTION_AT_START: 'lively',
+  });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
   await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-opened', '');
   await openLibrary(win);
   const tab = win.getByTestId('library-tab-presentations');
   const duration = () => tab.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
   // The library's tabs change colour over a moment as usual...
   expect(await duration()).toBeGreaterThan(0.05);
+  await livelyOnAChip(win);
+  const ran = await watchMovement(win);
+  const screens = async () => {
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    await expect(win.getByRole('dialog')).toBeVisible();
+  };
+  await screens();
+  await letTimePass(win, 400, 'what the press and the sheet start has begun');
+  expect(await ran(), 'the watch sees it move, movement allowed').not.toEqual([]);
+  await win.getByRole('button', { name: 'Close screens' }).click();
+  await expect(win.getByRole('dialog')).toHaveCount(0);
   // ...and at once when motion is reduced, as every transition and animation in the window.
   await win.emulateMedia({ reducedMotion: 'reduce' });
   expect(await duration()).toBeLessThan(0.001);
-  await win.getByRole('button', { name: 'Screens', exact: true }).click();
-  await expect(win.getByRole('dialog')).toBeVisible();
+  await letTimePass(win, 1000, 'what began before has ended');
+  await ran();
+  await screens();
   const moving = await win.evaluate(() =>
     document
       .getAnimations()
@@ -142,6 +162,8 @@ test('with the computer set to reduce motion, the interface does not move', asyn
       .filter((ms) => ms > 1),
   );
   expect(moving).toEqual([]);
+  await letTimePass(win, 400, 'what the press and the sheet would start has had its time');
+  expect(await ran(), 'what ran with reduced motion').toEqual([]);
   await app.close();
 });
 

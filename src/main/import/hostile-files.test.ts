@@ -419,6 +419,17 @@ describe('a file under another kind’s name', () => {
     ]);
   });
 
+  it('a deck damaged inside is told in our words, not the unpacker’s', async () => {
+    const w = world();
+    const deck = makeZip([{ name: 'ppt/presentation.xml', data: 'placeholder '.repeat(50), deflate: true }]);
+    // The first packed byte after its header: a kind of block there is not.
+    deck[30 + 'ppt/presentation.xml'.length] = 0xff;
+    const { items } = await w.bring([w.put('deck.pptx', deck)]);
+    expect(said(items)).toEqual([
+      'failed: This file looks damaged (a part of it is not whole). If it opens in PowerPoint, save it again there (or save it as PDF) and import that.',
+    ]);
+  });
+
   it('a deck locked with a password, or an old one with a new name, is not called damaged', async () => {
     const w = world();
     // Office saves every locked document the same way: only what is inside it differs.
@@ -448,6 +459,14 @@ describe('a file under another kind’s name', () => {
     expect(said(items)).toEqual([
       'failed: This Keynote file is protected with a password. Open it in Keynote, take the password off (File › Change Password), save it, and import it again.',
     ]);
+  });
+
+  it('a name that means something to the computer’s language is still said', async () => {
+    const w = world();
+    const names = ['constructor', 'x.constructor', 'x.__proto__', 'toString', 'x.valueOf'];
+    const { items } = await w.bring(names.map((name) => w.put(name, 'placeholder')));
+    expect(items.map((i) => [i.name, i.outcome])).toEqual(names.map((name) => [name, 'unsupported']));
+    expectPlain(items);
   });
 
   it('a list of sounds, and captions alone, say how they come in', async () => {

@@ -1,7 +1,7 @@
 import { familiesIn, familyKey, STUDIO_FAMILIES } from '../../../shared/font-families';
 import { fontChoice, LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
 import type { Lang, TextElement } from '../../../shared/model';
-import { askAgainForFonts, askAgainOnFailure } from './font-again';
+import { askAgainForFonts, askAgainOnFailure, wait } from './font-again';
 
 export const BUNDLED_FAMILIES = ['Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari'] as const;
 export const BUNDLED_WEIGHTS = [400, 500, 700] as const;
@@ -86,15 +86,35 @@ let loading: Promise<void> | null = null;
  * "Connecting to Drashti…" for good, connected.
  */
 export function preloadFonts(): Promise<void> {
-  loading ??= Promise.allSettled(
+  loading ??= askUntilThere();
+  return loading;
+}
+
+const askForAll = () =>
+  Promise.allSettled(
     BUNDLED_FAMILIES.flatMap((family) =>
       BUNDLED_WEIGHTS.map((weight) => document.fonts.load(`${weight} 48px "${family}"`, SAMPLES[family])),
     ),
-  ).then((fonts) => {
+  );
+
+/** No page waits longer than this many seconds for a request that neither came nor failed. */
+const LONGEST_S = 10;
+
+/**
+ * Asked again each second until all have come or failed: once a font's first file has failed, Safari's engine asks for
+ * the second only when the font is asked for again, by words drawn in it or by this, and says nothing meanwhile. A
+ * face that is still coming is not asked for twice.
+ */
+async function askUntilThere(): Promise<void> {
+  const all = askForAll().then((fonts) => {
     if (fonts.some((font) => font.status === 'rejected')) askAgainForFonts();
     askAgainOnFailure();
+    return true;
   });
-  return loading;
+  for (let s = 0; s < LONGEST_S; s++) {
+    if (await Promise.race([all, wait(1000).then(() => false)])) return;
+    void askForAll();
+  }
 }
 
 /**
