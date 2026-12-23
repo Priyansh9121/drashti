@@ -503,8 +503,8 @@ test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 ov
     );
     // A flash is there and back: two swings. At most three a second, over the frame or any ninth of it, red the same.
     if (whole > 3 || light.worst > 6 || red.worst > 6) failures.push(table.at(-1) ?? show);
+    writeFileSync(keptAt('flashes.txt'), `${table.join('\n')}\n`);
   }
-  writeFileSync(keptAt('flashes.txt'), `${table.join('\n')}\n`);
   expect(failures).toEqual([]);
 });
 
