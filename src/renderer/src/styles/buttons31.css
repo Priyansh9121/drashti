@@ -107,6 +107,10 @@
         color: inherit;
       }
     }
+    /* Whose words stood on the column's edge, before it had an edge of its own to stand there. */
+    & [data-variant='ghost']:is(.-ml-2, .-mr-2) {
+      margin-inline: 0;
+    }
     /* In an open tool's heading they lie just over what comes next: on a lower foot, and a pixel up, to be seen whole. */
     & .arrangement-tool-body [data-tool-strip] [data-variant='ghost'] {
       --k3-down: 1px;

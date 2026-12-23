@@ -258,7 +258,7 @@ test('pictures of every kind of button in every state', async () => {
       async () => {
         await openLibrary(win);
         await win.getByTestId('library-tab-presentations').click();
-        await win.getByTestId('presentation-list').getByRole('button', { name: KIRTAN }).first().click();
+        await win.getByTestId('presentation-row').filter({ hasText: KIRTAN }).first().click();
         await win.getByTestId('edit-slides').click();
         return (await slideEditorWindow(app)).ed;
       },

@@ -572,6 +572,7 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
         onClick={() => {
           useNotice.setState({ text: null });
         }}
+        data-key31="quiet"
         className="pointer-events-auto -my-1 -mr-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-panel-3"
       >
         <X size={12} aria-hidden="true" />

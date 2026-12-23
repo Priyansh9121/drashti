@@ -111,8 +111,7 @@ function ButtonsSection() {
         <Row key={size} label={`Size ${size}`}>
           {VARIANTS.map((variant) => (
             <Button key={variant} variant={variant} size={size}>
-              {variant[0]?.toUpperCase()}
-              {variant.slice(1)}
+              {`${variant.charAt(0).toUpperCase()}${variant.slice(1)}`}
             </Button>
           ))}
           <Button size={size} disabled>
