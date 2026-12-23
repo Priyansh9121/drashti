@@ -204,7 +204,8 @@ for (const [zone, days] of Object.entries(DAYS))
     await run({ type: 'showAudienceTimer', timerId: clock });
     await readAt(
       `${zone}, the clock`,
-      days.map(([at, says]) => ({ at: Date.parse(at), says, when: at })),
+      // An hour before ten has no nought before it, as English (Britain) writes it by CLDR 48: "1:30", "0:00".
+      days.map(([at, says]) => ({ at: Date.parse(at), says: says.replace(/^0/u, ''), when: at })),
     );
     for (const until of new Set(days.map((d) => d[2]))) {
       const timerId = await makeTimer({ kind: 'countdown_to_time', targetTime: until });
@@ -327,14 +328,67 @@ interface Marked {
 }
 interface Seen {
   at: number;
+  /** The computer's clock, as it is set then. */
+  now: number;
   time: string;
   timer: number;
   video: number;
   playing: boolean;
   slide: string;
+  /** Each time on the slide, by the digits that stand there now. */
+  times: string[];
   message: string;
   third: string;
 }
+
+/** Every frame of the wall for `ms`: what it shows, by the page's own clock, which nobody can set. */
+const watch = (ms: number) =>
+  hall.evaluate(
+    (ms) =>
+      new Promise<Seen[]>((done) => {
+        const seen: Seen[] = [];
+        const until = performance.now() + ms;
+        const shown = (e: Element | null) => {
+          let o = e ? 1 : 0;
+          for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
+          return o;
+        };
+        const look = () => {
+          const time = document.querySelector<HTMLElement>('[data-testid="audience-timer-time"]');
+          const v = document.querySelector('video');
+          const words = (where: string) => {
+            const e = document.querySelector<HTMLElement>(where);
+            return e && shown(e) > 0.9 ? e.innerText.replace(/\s+/gu, ' ').trim() : '';
+          };
+          seen.push({
+            at: performance.now(),
+            now: Date.now(),
+            // An animated one is drawn in dots of its own, and says beside them what it draws.
+            time: time?.textContent || (time?.dataset['time'] ?? ''),
+            timer: shown(time),
+            video: v?.currentTime ?? -1,
+            playing: v !== null && !v.paused && !v.ended,
+            slide: words('[data-layer="slide"]'),
+            times: [...document.querySelectorAll('[data-layer="slide"] [data-timer-element]')].map((e) =>
+              [...e.querySelectorAll('[data-digit-now]')].map((d) => d.textContent).join(''),
+            ),
+            message: words('[data-layer="messages"]'),
+            third: words('[data-testid="lower-third-layer"]'),
+          });
+          if (performance.now() < until) requestAnimationFrame(look);
+          else done(seen);
+        };
+        look();
+      }),
+    ms,
+  );
+/** A moment of this computer's own clock, by the one of the hall's page that nobody can set. */
+const onTheHall = (at: number) =>
+  hall.evaluate((at) => {
+    const real = (globalThis as { hardClock?: { real: () => number } }).hardClock?.real() ?? Date.now();
+    return performance.now() - (real - at);
+  }, at);
+const seconds = (text: string) => text.split(':').reduce((s, n) => s * 60 + Number(n), 0);
 
 test('the computer’s clock set back and on in the middle of a show: nothing on the wall minds', async () => {
   test.setTimeout(900_000);
@@ -353,43 +407,6 @@ test('the computer’s clock set back and on in the middle of a show: nothing on
     durationMs: 700,
   });
   const timerId = await makeTimer({ durationMs: 1_200_000, look: { ...LOOK, place: 'top-right' } });
-  /** Every frame of the wall for `ms`: what it shows, by the page's own clock, which nobody can set. */
-  const watch = (ms: number) =>
-    hall.evaluate(
-      (ms) =>
-        new Promise<Seen[]>((done) => {
-          const seen: Seen[] = [];
-          const until = performance.now() + ms;
-          const shown = (e: Element | null) => {
-            let o = e ? 1 : 0;
-            for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
-            return o;
-          };
-          const look = () => {
-            const time = document.querySelector<HTMLElement>('[data-testid="audience-timer-time"]');
-            const v = document.querySelector('video');
-            const words = (where: string) => {
-              const e = document.querySelector<HTMLElement>(where);
-              return e && shown(e) > 0.9 ? e.innerText.replace(/\s+/gu, ' ').trim() : '';
-            };
-            seen.push({
-              at: performance.now(),
-              time: time?.textContent ?? '',
-              timer: shown(time),
-              video: v?.currentTime ?? -1,
-              playing: v !== null && !v.paused && !v.ended,
-              slide: words('[data-layer="slide"]'),
-              message: words('[data-layer="messages"]'),
-              third: words('[data-testid="lower-third-layer"]'),
-            });
-            if (performance.now() < until) requestAnimationFrame(look);
-            else done(seen);
-          };
-          look();
-        }),
-      ms,
-    );
-  const seconds = (text: string) => text.split(':').reduce((s, n) => s * 60 + Number(n), 0);
   const wrong: string[] = [];
   let by = 0;
   for (const [name, step] of [
@@ -435,10 +452,9 @@ test('the computer’s clock set back and on in the middle of a show: nothing on
         jumps,
       });
     }, PARTS);
-    const after = watch(9000);
+    const after = watch(10_500);
     by += step;
-    await setClockBy(app, by);
-    const set = await hall.evaluate(() => performance.now());
+    const set = await onTheHall(await setClockBy(app, by));
     // The step was there to be minded, on the wall's page and in Main.
     for (const told of [await hall.evaluate(() => Date.now()), await app.evaluate(() => Date.now())])
       expect(Math.abs(told - Date.now() - by), `${name}: the clock was not set`).toBeLessThan(2000);
@@ -612,4 +628,217 @@ test('a countdown pressed in its last second, frame by frame: longer, shorter, p
   const slides = [...new Set((await seen).map((s) => s.slide))];
   expect(slides.at(-1), slides.join(' | ')).toBe('Placeholder second');
   expect(slides.join(' ')).not.toContain('third');
+});
+
+/** Set, the clock is set at random for so long (A31_MINUTES), by this seed (A31_SEED); the show stays up all the while. */
+const MINUTES = Number(process.env['A31_MINUTES'] ?? 0);
+const SEED = Number(process.env['A31_SEED'] ?? 1);
+const LENGTH = 120;
+
+test('one show, and a clock that is set at random again and again: every frame of the hall', async () => {
+  test.skip(MINUTES === 0, 'by hand: A31_MINUTES=60');
+  test.setTimeout(MINUTES * 60_000 + 600_000);
+  let state = SEED;
+  const chance = () => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state / 2_147_483_647;
+  };
+  const zone = 'Australia/Sydney';
+  await start({ TZ: zone, DRASHTI_TEST_CLOCK_STYLE: `en-GB ${zone}` }, movedClockArgs());
+  const dir = mkdtempSync(join(tmpdir(), 'a31-hard-clock-media-'));
+  const file = join(dir, 'Placeholder background.mp4');
+  const size = { seconds: LENGTH, width: 640, height: 360, fps: 30, h264: true };
+  const [mediaId = ''] = await importAndGetIds(win, [await makeTestVideo(hall, file, size)]);
+  const clock = await makeTimer({ kind: 'clock' });
+  const place = { x: 200, y: 600, width: 1500, height: 300 };
+  const ink = { fontFamily: null, fontSize: 80, fontWeight: 500, color: '#fde68a', shadow: true };
+  const deck = await makeSlides(
+    win,
+    'Placeholder deck',
+    [{ elements: [timerElement('time-of-day', clock, place, ink, 281, 'middle')] }],
+    { kind: 'cut', durationMs: 0 },
+  );
+  const timerId = await makeTimer({ durationMs: 86_400_000, look: { ...LOOK, place: 'top-right' } });
+  await run({
+    type: 'setBackground',
+    background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+  });
+  await goLive(win, deck, 0);
+  await run({
+    type: 'showLowerThird',
+    lowerThird: { ...NEW_LOWER_THIRD, id: 'third', lines: ['Placeholder name', '', ''] },
+  });
+  await run({ type: 'startTimer', timerId });
+  await run({ type: 'showAudienceTimer', timerId });
+  await expect
+    .poll(async () => (await watch(0))[0], { timeout: 30_000 })
+    .toMatchObject({ timer: 1, playing: true, third: 'Placeholder name' });
+  const [was] = (await watch(1000)).slice(-1);
+  if (!was) throw new Error('nothing seen');
+  const today = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' });
+  /** The time of day on a slide, right within so long after a minute or a step (ms). */
+  const LATE = 1500;
+  const wrong: string[] = [];
+  let [by, steps, frames, sets] = [0, 0, 0, -Infinity];
+  let [offTimer, offVideo, message] = [0, 0, { from: -Infinity, to: -Infinity, id: '' }];
+  const end = was.at + MINUTES * 60_000;
+  let at = was.at;
+  while (at < end && wrong.length < 20) {
+    // Up for some seconds of the show's own time, whatever the clock is set to meanwhile.
+    if (at > message.to + 2000 && chance() < 0.4) {
+      const seconds = 5 + Math.floor(chance() * 25);
+      const id = `m${String(steps)}`;
+      const from = await hall.evaluate(() => performance.now());
+      await run({ type: 'showMessage', message: { id, text: `Placeholder ${id}`, seconds } });
+      message = { from, to: from + seconds * 1000, id };
+    }
+    const looking = watch(4500 + chance() * 9000);
+    // From 1.5 s to ten years, on or back, and never further than that from the right time.
+    const step = Math.round(1500 * 210_000_000 ** chance()) * (chance() < 0.5 ? -1 : 1);
+    by = Math.abs(by + step) > 3650 * 24 * HOUR ? 0 : by + step;
+    const before = await onTheHall(await setClockBy(app, by));
+    steps++;
+    const seen = await looking;
+    for (const f of seen) {
+      frames++;
+      const gone = (f.at - was.at) / 1000;
+      const left = Math.abs(seconds(was.time) - gone - seconds(f.time));
+      const round = (((was.video + gone - f.video) % LENGTH) + LENGTH) % LENGTH;
+      const far = Math.min(round, LENGTH - round);
+      offTimer = Math.max(offTimer, left);
+      offVideo = Math.max(offVideo, far);
+      const up = f.at > message.from + 1500 && f.at < message.to - 1000;
+      const down = f.at > message.to + 1500;
+      const says = [f.now, f.now - LATE].map((ms) => today.format(ms).replace(/^0/u, ''));
+      const [time = ''] = f.times;
+      const settled = f.at < before || f.at > before + LATE;
+      const bad = [
+        f.timer < 0.99 && 'the countdown cannot be seen',
+        left > 1.5 && `the countdown is ${left.toFixed(2)} s out`,
+        !f.playing && 'the video stands',
+        far > 1 && `the video is ${far.toFixed(2)} s out`,
+        f.third !== was.third && 'the lower third is gone',
+        up && f.message !== `Placeholder ${message.id}` && 'the message is gone before its time',
+        down && f.message !== '' && 'the message stays after its time',
+        settled && !says.includes(time) && `the slide's time of day should be ${says.join(' or ')}`,
+      ].find(Boolean);
+      if (bad) {
+        const when = `${((f.at - was.at) / 60_000).toFixed(2)} min, ${String(Math.round(f.at - before))} ms after step ${String(steps)} of ${String(step)} ms`;
+        wrong.push(`${when}: ${bad}: ${JSON.stringify(f)}`);
+        break;
+      }
+    }
+    sets = before;
+    at = seen.at(-1)?.at ?? at;
+  }
+  expect(sets, 'the clock was never set').toBeGreaterThan(0);
+  const sum = `seed ${String(SEED)}: ${String(steps)} steps, ${String(frames)} frames in ${((at - was.at) / 60_000).toFixed(1)} min; the countdown at most ${offTimer.toFixed(2)} s out, the video ${offVideo.toFixed(2)} s`;
+  writeFileSync(join(OUT, `chance-${String(SEED)}.txt`), [sum, ...wrong, ''].join('\n'));
+  await hall.screenshot({ path: join(OUT, `chance-${String(SEED)}.png`) });
+  expect(wrong, sum).toEqual([]);
+});
+
+/** A zone with its midnight soon, so that a real one is crossed, no clock held or moved: A31_MIDNIGHT=Asia/Kolkata. */
+const MIDNIGHT = process.env['A31_MIDNIGHT'];
+
+test('a real midnight, no clock held or moved: every frame from a minute before to two minutes after', async () => {
+  test.skip(!MIDNIGHT, 'by hand: A31_MIDNIGHT=<a zone whose midnight is 4 to 30 minutes away>');
+  const zone = MIDNIGHT ?? '';
+  test.setTimeout(45 * 60_000);
+  const there = new Intl.DateTimeFormat('en-GB', { timeZone: zone, timeStyle: 'medium', hourCycle: 'h23' });
+  const now = Date.now();
+  const midnight = Math.floor(now / 1000) * 1000 + (86_400 - seconds(there.format(now))) * 1000;
+  const away = (midnight - now) / 60_000;
+  expect(away, `midnight in ${zone} is ${away.toFixed(1)} minutes away`).toBeGreaterThan(4);
+  expect(away, `midnight in ${zone} is ${away.toFixed(1)} minutes away`).toBeLessThan(30);
+  await start({ TZ: zone, DRASHTI_TEST_CLOCK_STYLE: `en-GB ${zone}` });
+  const dir = mkdtempSync(join(tmpdir(), 'a31-hard-clock-media-'));
+  const file = join(dir, 'Placeholder background.mp4');
+  const size = { seconds: LENGTH, width: 640, height: 360, fps: 30, h264: true };
+  const [mediaId = ''] = await importAndGetIds(win, [await makeTestVideo(hall, file, size)]);
+  const clock = await makeTimer({ kind: 'clock' });
+  // Counts to a minute into the next day.
+  const until = await makeTimer({ kind: 'countdown_to_time', targetTime: '00:01' });
+  const animated = await makeTimer({
+    kind: 'clock',
+    look: { ...LOOK, digits: 'flaps', place: 'top-right' },
+  });
+  const place = { x: 200, y: 350, width: 1500, height: 300 };
+  const ink = { fontFamily: null, fontSize: 80, fontWeight: 500, color: '#fde68a', shadow: true };
+  const deck = await makeSlides(
+    win,
+    'Placeholder deck',
+    [
+      {
+        elements: [
+          timerElement('time-of-day', clock, place, ink, 281, 'middle'),
+          timerElement('left', until, { ...place, y: 700 }, ink, 281, 'middle'),
+        ],
+      },
+    ],
+    { kind: 'cut', durationMs: 0 },
+  );
+  await run({
+    type: 'setBackground',
+    background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+  });
+  await goLive(win, deck, 0);
+  await run({
+    type: 'showLowerThird',
+    lowerThird: { ...NEW_LOWER_THIRD, id: 'third', lines: ['Placeholder name', '', ''] },
+  });
+  await run({ type: 'showAudienceTimer', timerId: animated });
+  await run({ type: 'showMessage', message: { id: 'm', text: 'Placeholder message', seconds: 3000 } });
+  await expect
+    .poll(async () => (await watch(0))[0], { timeout: 30_000 })
+    .toMatchObject({ timer: 1, playing: true, third: 'Placeholder name', message: 'Placeholder message' });
+  await expect
+    .poll(() => Date.now(), { timeout: 31 * 60_000, intervals: [1000] })
+    .toBeGreaterThan(midnight - 60_000);
+  const looking = watch(180_000);
+  for (const at of [-1000, 1500, 30_000, 62_000]) {
+    await expect
+      .poll(() => Date.now(), { timeout: 130_000, intervals: [100] })
+      .toBeGreaterThan(midnight + at);
+    writeFileSync(join(OUT, `midnight ${String(at / 1000)} s.png`), await hall.screenshot());
+  }
+  const seen = await looking;
+  const wrong: string[] = [];
+  const read = new Set<string>();
+  const [first] = seen;
+  if (!first) throw new Error('nothing seen');
+  let far = 0;
+  for (const f of seen) {
+    const past = (f.now - midnight) / 1000;
+    const left = Math.max(0, 60 - past);
+    const [day = '', counted = ''] = f.times;
+    const off = seconds(counted) - left;
+    far = Math.max(far, Math.abs(off - 0.5));
+    const time = (s: number) => {
+      const m = Math.floor((86_400 + s) / 60) % 1440;
+      return `${String(Math.floor(m / 60))}:${String(m % 60).padStart(2, '0')}`;
+    };
+    const says = [time(past), time(past - 1.5)];
+    const round = (((first.video + (f.at - first.at) / 1000 - f.video) % LENGTH) + LENGTH) % LENGTH;
+    read.add(`${day}, ${counted}, ${f.time}`);
+    const bad = [
+      f.timer < 0.99 && 'the animated clock cannot be seen',
+      f.slide === '' && 'the slide cannot be seen',
+      // Rounded up to a whole second, and at most a slow frame late.
+      (off < -0.05 || off > 1.5) && `the countdown should have ${left.toFixed(2)} s left`,
+      !says.includes(day) && `the slide should say ${says.join(' or ')}`,
+      !says.includes(f.time) && `the animated clock should say ${says.join(' or ')}`,
+      !f.playing && 'the video stands',
+      Math.min(round, LENGTH - round) > 1 && 'the video jumped',
+      f.third !== first.third && 'the lower third is gone',
+      f.message !== first.message && 'the message is gone',
+    ].filter(Boolean);
+    if (bad.length > 0 && wrong.length < 20)
+      wrong.push(`${past.toFixed(2)} s after midnight: ${bad.join(', ')}: ${JSON.stringify(f)}`);
+  }
+  const sum = `${zone}, ${new Date(midnight).toISOString()}: ${String(seen.length)} frames from ${((first.now - midnight) / 1000).toFixed(1)} s to ${(((seen.at(-1)?.now ?? 0) - midnight) / 1000).toFixed(1)} s, ${String(read.size)} different readings; the countdown at most ${far.toFixed(2)} s from the middle of its second`;
+  writeFileSync(join(OUT, 'midnight.txt'), [sum, ...wrong, [...read].join(', '), ''].join('\n'));
+  expect(wrong, sum).toEqual([]);
+  // A minute before midnight and the one after it, second by second, and what stood at zero.
+  expect(read.size, sum).toBeGreaterThan(100);
 });
