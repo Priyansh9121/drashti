@@ -45,6 +45,10 @@ it('Space let go while the mouse holds a button does not press it too, and does 
   target.dispatchEvent(new Event('pointerdown'));
   target.dispatchEvent(new Event('pointercancel'));
   expect(letGo()).toBe(true);
+  // Let go over another app, and never told: Space presses again once the window has been left.
+  target.dispatchEvent(new Event('pointerdown'));
+  target.dispatchEvent(new Event('blur'));
+  expect(letGo()).toBe(true);
   remove();
 });
 it('is there in every window with a button that changes the screens', () => {
