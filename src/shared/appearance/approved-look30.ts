@@ -197,6 +197,22 @@ export function metalWords31(paints: ApprovedColour30['t']): string {
   return `${body} 0%,${body} 4%,${lit} 16%,${spark} 22%,${lit} 28%,${body} 46%,${body} 60%,${lit} 74%,${spark} 80%,${lit} 86%,${body} 96%,${body} 100%`;
 }
 
+/**
+ * The edge of a chosen row on a light colour (styles/layouts.css, --d-rail): the shaded side of the metal the keys are
+ * set in, as the left list's chosen row has its metal; the main colour is ink in most of them, a black bracket beside
+ * gold. Silver is darkened by as little as gives 3:1 on every ground a chosen row has or stands on. A dark colour, a red
+ * metal and the two simple colours keep the colour's own.
+ */
+export function chosenEdge31(paints: ApprovedColour30['t']): string {
+  const [, , side] = keyMetal30(paints);
+  if (side === 'initial' || luminance(paints.bg) < luminance(paints.tx)) return 'initial';
+  const grounds = [paints.bg, paints.wbg, paints.s1, paints.w1, chosenOn(paints)];
+  let edge = side;
+  for (let step = 1; grounds.some((ground) => contrastRatio(edge, ground) < 3); step++)
+    edge = over('#000000', step / 100, side);
+  return edge;
+}
+
 /** The light top of a key, where its face starts (styles/buttons31.css, --k3-face-a): the lightest a ring on it lies on. */
 export const keyTop30 = (paints: ApprovedColour30['t']): string =>
   luminance(paints.bg) < luminance(paints.tx)
@@ -224,6 +240,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-set-top': setTop,
     '--console-set-ring': setRing,
     '--console-set-side': setSide,
+    '--console-chosen-edge': paints ? chosenEdge31(paints) : 'initial',
     '--console-ems-across': paints ? trimAcross31(paints) : 'initial',
     '--console-ems-down': paints ? trimDown31(trimAcross31(paints)) : 'initial',
     '--console-big': paints ? metalWords31(paints) : 'initial',
