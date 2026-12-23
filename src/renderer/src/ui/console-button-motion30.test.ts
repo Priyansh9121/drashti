@@ -51,6 +51,8 @@ it('shows a known count to everyone: with nothing moving it is a bar at the butt
     renderToStaticMarkup(createElement(Button, { children: 'Import…', ...work }));
   expect(drawn({ workState: 'busy', workProgress: 0.4 })).toContain('data-console-work-morph30="count"');
   expect(drawn({ workState: 'busy', workProgress: 0.4 })).toContain('transform:scaleX(0.4)');
+  // Its own colour stays: the face that becomes the bar paints a ground only where it moves.
+  expect(drawn({ workState: 'busy', workProgress: 0.4 })).not.toContain('--console-work-face-ground30');
   for (const work of [{ workState: 'busy' }, { workState: 'done' }, { workState: 'idle' }, {}])
     expect(drawn(work)).not.toContain('data-console-work-morph30');
 });

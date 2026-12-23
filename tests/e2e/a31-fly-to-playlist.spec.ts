@@ -16,6 +16,8 @@ interface Flown {
   to: { x: number; y: number };
   /** Whether it goes in an arc: somewhere on its way it is well off the straight line. */
   arc: boolean;
+  /** Its picture's own size, and what is behind the slide in it: never an empty frame. */
+  picture: { width: number; height: number; ground: string };
   takesPresses: boolean;
 }
 type Seen = typeof globalThis & {
@@ -23,6 +25,12 @@ type Seen = typeof globalThis & {
   bounced31: number;
   button31: { state: string | null; morph: string | null; share: number | null }[];
   changed31: number;
+};
+
+/** A row's own picture, 16 by 9: its slide on black, or its icon until that is read, and never seen through. */
+const isPicture = (seen: Flown | undefined) => {
+  expect(seen?.picture).toMatchObject({ width: 80, height: 45 });
+  expect(seen?.picture.ground).not.toMatch(/^(?:none|transparent|rgba\(0, 0, 0, 0\))$/u);
 };
 
 /** Everything here lasts under two seconds, so the page itself keeps count. */
@@ -45,7 +53,13 @@ async function watch(win: Page): Promise<void> {
             Object.assign(from, way[0]);
             Object.assign(to, way.at(-1));
             const long = Math.hypot(to.x - from.x, to.y - from.y);
+            const box = node.querySelector<HTMLElement>('[data-item-preview]');
             seen.flown31.push({
+              picture: {
+                width: box?.offsetWidth ?? 0,
+                height: box?.offsetHeight ?? 0,
+                ground: box ? getComputedStyle(box).backgroundColor : 'none',
+              },
               from,
               to,
               arc: way.some(
@@ -172,6 +186,7 @@ test('an add flies in an arc from its press to its place, several as a fan of fi
     await expect.poll(() => win.evaluate(() => (globalThis as unknown as Seen).flown31.length)).toBe(1);
     const [one] = await flown(win);
     expect(one).toMatchObject({ arc: true, takesPresses: false });
+    isPicture(one);
     near(one?.from, press);
     near(one?.to, await middle(win, '[data-item-row] [data-item-preview]'));
     await nothingLeft(win);
@@ -199,7 +214,10 @@ test('an add flies in an arc from its press to its place, several as a fan of fi
       win,
       '[data-testid="playlist-node"]:has-text("Placeholder sabha") [data-row-icon31]',
     );
-    for (const { to } of fan) near(to, icon);
+    for (const each of fan) {
+      near(each.to, icon);
+      isPicture(each);
+    }
     await expect.poll(() => win.evaluate(() => (globalThis as unknown as Seen).bounced31)).toBe(5);
     await nothingLeft(win);
     expect(await row.boundingBox()).toEqual(at);

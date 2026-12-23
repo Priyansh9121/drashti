@@ -327,14 +327,19 @@ export function ButtonPaint30({
           aria-hidden="true"
           data-console-work-face30=""
           data-console-motion-paint30=""
-          style={{
-            backgroundColor: shine
-              ? 'var(--console-work-face-ground30, var(--color-primary))'
-              : 'var(--console-work-face-ground30, var(--color-panel-3))',
-            backgroundImage: shine
-              ? 'var(--console-work-face-image30, var(--console-primary-image, none))'
-              : 'none',
-          }}
+          // With nothing moving the button keeps its own ground (it is not the face's owner): one here hid its colour.
+          style={
+            enabled
+              ? {
+                  backgroundColor: shine
+                    ? 'var(--console-work-face-ground30, var(--color-primary))'
+                    : 'var(--console-work-face-ground30, var(--color-panel-3))',
+                  backgroundImage: shine
+                    ? 'var(--console-work-face-image30, var(--console-primary-image, none))'
+                    : 'none',
+                }
+              : undefined
+          }
         >
           {(workState === 'busy' || workState === 'done') && (
             <span data-console-work30={progress === undefined ? 'unknown' : 'known'}>
