@@ -9,6 +9,7 @@ import {
   POINTER_CARD31,
   type Edges31,
 } from './console-pointer-drag30';
+import { discAt31, edgeSpan31 } from './edge-light31';
 import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
 import './console-pointer30.css';
@@ -251,10 +252,7 @@ export function installConsolePointer30(doc: Document): () => void {
       dim(false);
       if (host) {
         const style = win.getComputedStyle(host);
-        edge = doc.createElement('span');
-        edge.setAttribute('data-card-edge31', '');
-        edge.setAttribute('aria-hidden', 'true');
-        edge.inert = true;
+        edge = edgeSpan31(doc);
         // On the card's own line; inside it where the card cuts what is drawn past its inside.
         if (style.overflowX === 'visible')
           edge.style.inset = [
@@ -265,7 +263,6 @@ export function installConsolePointer30(doc: Document): () => void {
           ]
             .map((width) => `-${width}`)
             .join(' ');
-        edge.append(doc.createElement('i'));
         if (style.position === 'static') host.setAttribute('data-card-edged31', '');
         host.prepend(edge);
         edge.animate([{ opacity: 0 }, { opacity: 1 }], CONSOLE_MOTION30.hover);
@@ -274,9 +271,11 @@ export function installConsolePointer30(doc: Document): () => void {
     }
     if (!edge || !host) return;
     const box = boxOf(host);
-    const half = POINTER_CARD31.edge / 2;
-    (edge.firstElementChild as HTMLElement).style.transform =
-      `translate(${String(x - box.left - half)}px, ${String(y - box.top - half)}px)`;
+    (edge.firstElementChild as HTMLElement).style.transform = discAt31(
+      x - box.left,
+      y - box.top,
+      POINTER_CARD31.edge,
+    );
   };
   const release = (immediate = false) => {
     const released = held;
