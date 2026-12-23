@@ -80,28 +80,43 @@ const readRing = (win: Page): Promise<RingRead | null> =>
         )
         .join('')}`;
     };
-    // alpha.31's key has a face of its own (buttons31.css): one gradient, straight down, of solid colours. Its colour
-    // at a height is what the ring lies on there; any other picture is still one this test cannot read.
-    const faceAt = (image: string, y: number): { hex: string; alpha: number } | null => {
-      const stops = /^linear-gradient\((?:180deg, )?((?:[a-z]+\([^()]*\) [\d.]+%(?:, )?)+)\)$/u.exec(
-        image,
+    // alpha.31's key has a face of its own (buttons31.css): one gradient, straight down, under two lights (70095cddd) that
+    // are clear while it has the keyboard; an open tool's is one colour all over. Its colour at a height is what the ring
+    // lies on there. A light that can be seen, and any other picture, is still one this test cannot read.
+    const isClear = (image: string): boolean => {
+      const colours = image.match(/[a-z]+\([^()]*\)/gu) ?? [];
+      return (
+        colours.length > 0 &&
+        colours.every((colour) => read(colour).alpha === 0) &&
+        /^radial-gradient\([-\d.%px at,]*\)$/u.test(image.replace(/[a-z]+\([^()]*\)/gu, ''))
+      );
+    };
+    const faceAt = (images: string, origin: string, y: number): { hex: string; alpha: number } | null => {
+      const all = images.split(/, (?=[a-z-]+-gradient\()/u);
+      const stops = /^linear-gradient\((?:180deg, )?((?:[a-z]+\([^()]*\)(?: [\d.]+%)?(?:, )?)+)\)$/u.exec(
+        all.at(-1) ?? '',
       )?.[1];
-      if (!stops) return null;
-      const parts = [...stops.matchAll(/([a-z]+\([^()]*\)) ([\d.]+)%/gu)].map(([, colour = '', share]) => ({
-        ...read(colour),
-        share: Number(share) / 100,
-      }));
-      if (parts.some((part) => part.alpha !== 1)) return null;
-      const top = el.getBoundingClientRect().top + el.clientTop;
-      const at = Math.min(1, Math.max(0, (y - top) / el.clientHeight));
+      if (!stops || !all.slice(0, -1).every(isClear)) return null;
+      const parts = [...stops.matchAll(/([a-z]+\([^()]*\))(?: ([\d.]+)%)?/gu)].map(
+        ([, colour = '', share], i, { length }) => ({
+          ...read(colour),
+          // Without places of their own they are spread evenly.
+          share: share === undefined ? i / (length - 1) : Number(share) / 100,
+        }),
+      );
+      const box = el.getBoundingClientRect();
+      const [top, height] = origin.startsWith('border-box')
+        ? [box.top, box.height]
+        : [box.top + el.clientTop, el.clientHeight];
+      const at = Math.min(1, Math.max(0, (y - top) / height));
       const next = Math.max(
         1,
         parts.findIndex((part) => part.share >= at),
       );
       const [from, to] = [parts[next - 1], parts[next]];
-      if (!from || !to) return null;
+      if (!from || !to || from.alpha !== to.alpha) return null;
       const way = (at - from.share) / (to.share - from.share);
-      return { hex: mix({ hex: to.hex, alpha: way }, from.hex), alpha: 1 };
+      return { hex: mix({ hex: to.hex, alpha: way }, from.hex), alpha: from.alpha };
     };
     const unresolved: string[] = [];
     const named = (box: Element) =>
@@ -127,16 +142,18 @@ const readRing = (win: Page): Promise<RingRead | null> =>
       let opaque = false;
       for (const b of stack) {
         const s = getComputedStyle(b);
-        const face = b === el ? faceAt(s.backgroundImage, y) : null;
+        const face = b === el ? faceAt(s.backgroundImage, s.backgroundOrigin, y) : null;
         if (!face && s.backgroundImage !== 'none') unresolved.push(`${at}: ${named(b)} has an image`);
-        const paint = face ?? read(s.backgroundColor);
-        if (paint.alpha === 0) continue;
-        layers.push(paint);
-        by ||= named(b);
-        if (paint.alpha === 1) {
-          opaque = true;
-          break;
+        // The face, and the box's own colour under one that lets it through.
+        for (const paint of face && face.alpha < 1
+          ? [face, read(s.backgroundColor)]
+          : [face ?? read(s.backgroundColor)]) {
+          if (paint.alpha === 0) continue;
+          layers.push(paint);
+          by ||= named(b);
+          opaque = paint.alpha === 1;
         }
+        if (opaque) break;
       }
       if (!opaque) {
         unresolved.push(`${at}: nothing opaque painted at ${x.toFixed(1)}, ${y.toFixed(1)}`);

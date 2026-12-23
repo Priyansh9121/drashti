@@ -4,8 +4,9 @@ import { slideFrames31, slides31, type SlidingRow31 } from './slide-beside31';
 
 /*
  * The owner's walk of 23 Dec 2026: as a presentation went to dust, two rows under it were drawn through each other for a
- * third of a second. The next row is chosen then and has "Add to playlist" under it, 36 px more, and it began at its old
- * place, over the row below. Here rows slide as the browser would draw them, and each stays beside the next.
+ * third of a second. When the first row goes the library chooses the one after it, which then has "Add to playlist" under
+ * it, 36 px more, and began at its old place, over the row below. Here rows slide as the browser would draw them, and
+ * each stays beside the next.
  */
 vi.mock('./console-pointer-bindings30', () => ({
   consolePointerStarts30: () => true,
@@ -38,20 +39,20 @@ function covered(rows: readonly { row: SlidingRow31; frames: readonly Keyframe[]
 const slid = (rows: readonly SlidingRow31[]) =>
   slides31(rows).map((row) => ({ row, frames: slideFrames31(row.by, row.foot) }));
 
-/** The second of six went, chosen and so taller; the third is chosen now. Their old places, and their new. */
-const second: SlidingRow31[] = [
-  { start: 0, top: 0, height: ROW },
-  { start: 2 * ROW + LINE, top: ROW, height: ROW + LINE },
+/** The first of six went, chosen and so taller; the library chooses its new first. Their old places, and their new. */
+const closing: SlidingRow31[] = [
+  { start: ROW + LINE, top: 0, height: ROW + LINE },
+  { start: 2 * ROW + LINE, top: ROW + LINE, height: ROW },
   { start: 3 * ROW + LINE, top: 2 * ROW + LINE, height: ROW },
   { start: 4 * ROW + LINE, top: 3 * ROW + LINE, height: ROW },
   { start: 5 * ROW + LINE, top: 4 * ROW + LINE, height: ROW },
 ];
 
 it('a row that has grown opens its new line as the row under it leaves it room: none covers the next', () => {
-  expect(covered(slid(second))).toBeLessThan(0.01);
-  expect(slides31(second).map((row) => row.foot)).toEqual([0, LINE, 0, 0, 0]);
-  // All of them only slide up, the first not at all, and at the end nothing of the grown row is hidden.
-  for (const { by } of slides31(second)) expect(by).toBeGreaterThanOrEqual(0);
+  expect(covered(slid(closing))).toBeLessThan(0.01);
+  expect(slides31(closing).map((row) => row.foot)).toEqual([LINE, 0, 0, 0, 0]);
+  // All of them only slide up, and at the end nothing of the grown row is hidden.
+  for (const { by } of slides31(closing)) expect(by).toBeGreaterThanOrEqual(0);
   expect(slideFrames31(ROW + LINE, LINE)[1]).toEqual({
     translate: 'none',
     clipPath: 'inset(-12px -12px 0px)',
@@ -60,12 +61,12 @@ it('a row that has grown opens its new line as the row under it leaves it room: 
 
 it('nor when another goes while they still slide: each goes on from where it is drawn', () => {
   const at = 0.4;
-  const from = slid(second).map(({ row, frames }) => drawn(row, frames, at).head);
-  // The fourth of the five that were left goes too, and the last is chosen, and has the line.
-  const again = [0, 1, 2, 4].map((was, i) => ({
+  const from = slid(closing).map(({ row, frames }) => drawn(row, frames, at).head);
+  // The third of the five that were left goes too: the chosen one keeps its line, a part of it still to open.
+  const again = [0, 1, 3, 4].map((was, i) => ({
     start: from[was] ?? 0,
-    top: i * ROW,
-    height: i === 3 ? ROW + LINE : ROW,
+    top: i * ROW + (i > 0 ? LINE : 0),
+    height: i === 0 ? ROW + LINE : ROW,
   }));
   expect(covered(slid(again))).toBeLessThan(0.01);
 });
@@ -111,7 +112,7 @@ it('the library’s own rows are moved so', () => {
       },
     },
   };
-  const rows = second.map(({ top, height }, i) => ({
+  const rows = closing.map(({ top, height }, i) => ({
     ownerDocument,
     style: { translate: '' },
     getAttribute: () => String(i),
@@ -124,11 +125,11 @@ it('the library’s own rows are moved so', () => {
     },
   }));
   const list = { ownerDocument, scrollTop: 0, querySelectorAll: () => rows } as unknown as HTMLElement;
-  const before = new Map(second.map(({ start }, i) => [String(i), start]));
+  const before = new Map(closing.map(({ start }, i) => [String(i), start]));
   expect(consoleFlipRows30(list, 'data-structure-row', before)).toBe(true);
-  expect([...started.keys()]).toEqual(['1', '2', '3', '4']);
+  expect([...started.keys()]).toEqual(['0', '1', '2', '3', '4']);
   const still: Keyframe[] = [{ translate: 'none' }, { translate: 'none' }];
-  expect(covered(second.map((row, i) => ({ row, frames: started.get(String(i)) ?? still })))).toBeLessThan(
+  expect(covered(closing.map((row, i) => ({ row, frames: started.get(String(i)) ?? still })))).toBeLessThan(
     0.01,
   );
 });

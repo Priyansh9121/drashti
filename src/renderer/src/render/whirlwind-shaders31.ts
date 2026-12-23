@@ -11,11 +11,13 @@ uniform float uLight[7];
 const vec3 GOLD = vec3(1., .75, .32);
 const vec3 PALE = vec3(1., .93, .76);
 // In flight a pure red is an ember: saturated red coming and going is a flash of its own kind (W3C's 2.3.1: 80% red or
-// more, in linear light). Only what is over 76% is touched, so every other colour, and red at rest, is as it was.
+// more, in linear light), as light as the red it was: a brighter one would flash as it left. Only what is over 76% is
+// touched, so every other colour, and red at rest, is as it was.
 vec3 ember(vec3 c) {
-  vec3 light = pow(max(c, 0.), vec3(2.2));
+  const vec3 SEEN = vec3(.2126, .7152, .0722);
+  vec3 light = pow(max(c, 0.), vec3(2.2)), was = light;
   light.gb += vec2(.75, .25) * max(0., .32 * light.r - light.g - light.b);
-  return pow(light, vec3(1. / 2.2));
+  return pow(light * dot(was, SEEN) / max(dot(light, SEEN), 1e-5), vec3(1. / 2.2));
 }
 `;
 const PROJECT = `

@@ -32,7 +32,7 @@ import { engineState, goLive, holdClock, makeSlides, setTransition } from './pla
  *
  * The suite runs Whirlwind, the boldest, on the pairs and lengths that failed, and Through a letter, whose black letters
  * go past as tall as the hall (3.5 flashes a second on a portrait screen). UI29_FLASH_IDS=<kinds> (as
- * flash-pixels) judges those kinds, on every pair, shape and length: 7 to 20 minutes a kind.
+ * flash-pixels) judges those kinds, on every pair, shape and length: 14 to 40 minutes a kind.
  * FLASH_NINTHS_ONLY='white to white, 16:9, 1200 ms;red to red, 16:9' judges those alone. FLASH_NINTHS_OUT=<folder>
  * keeps nine pictures of each 1200 ms change, and the table.
  */
@@ -60,6 +60,9 @@ const PAIRS = [
   { name: 'red to red', from: 5, to: 6 },
   { name: 'red to black', from: 5, to: 2 },
   { name: 'white to red', from: 0, to: 6 },
+  { name: 'black to red', from: 2, to: 6 },
+  { name: 'red to white', from: 5, to: 1 },
+  { name: 'red to a photo', from: 5, to: 4 },
 ] as const;
 /** Each length, and how many frames of it a second: a slow change moves less from frame to frame. */
 const LENGTHS = [
@@ -229,7 +232,7 @@ function quartersOf(frames: readonly LightGrid[]): number[][] {
 
 for (const kind of KINDS)
   test(`${kind}: any ninth of the hall's screen flashes at most 3 times a second, on white, dark, photo and red slides`, async () => {
-    test.setTimeout(FULL ? 1_800_000 : 420_000);
+    test.setTimeout(FULL ? 3_600_000 : 420_000);
     const { app } = await launchApp(
       {
         DRASHTI_WINDOWED_OUTPUTS: '1',
@@ -296,6 +299,8 @@ for (const kind of KINDS)
           table.push(
             `${name} (drawn: ${drawn}, ${String(ms)} ms): swings a second: frame ${String(most.whole)}, quarters ${most.quarters.join(' ')}, worst ninth ${String(most.light.worst)} (at ${String(most.light.column)},${String(most.light.row)} of 48,36), red ${String(most.red.worst)}`,
           );
+          // Said as it is measured: a run that is stopped has still said what it saw.
+          console.log(`NINTHS ${table.at(-1) ?? ''}`);
           if (most.whole > 3 || most.quarters.some((q) => q > 3))
             failures.push(
               `${name}: more than 3 swings a second (frame ${String(most.whole)}, quarters ${most.quarters.join(' ')})`,
@@ -311,7 +316,6 @@ for (const kind of KINDS)
         }
       }
     }
-    console.log(`NINTHS TABLE\n${table.join('\n')}`);
     if (OUT) writeFileSync(join(OUT, `${kind}.txt`), `${table.join('\n')}\n`);
     expect(failures).toEqual([]);
     await holdClock(app, null);
