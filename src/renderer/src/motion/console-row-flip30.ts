@@ -1,7 +1,7 @@
 import { CONSOLE_MOTION30 } from './console-motion30';
 import { consolePointerEnabled30, consolePointerStarts30 } from './console-pointer-bindings30';
 import { flipOffset30 } from './console-pointer-drag30';
-import { slideFrames31, slides31 } from './slide-beside31';
+import { gapOf31, slideFrames31, slides31 } from './slide-beside31';
 const moves = new WeakMap<HTMLElement, Animation>();
 const currentY = (row: HTMLElement): number => {
   if (!moves.has(row)) return 0;
@@ -34,11 +34,12 @@ export function consoleFlipRows30(
     const current = currentY(row),
       box = row.getBoundingClientRect();
     const top = box.top - current + list.scrollTop;
-    return [{ row, box, top, start: top + flipOffset30(previous, top, current), height: box.height }];
+    const start = top + flipOffset30(previous, top, current);
+    return [{ row, box, top, start, height: box.height, gap: gapOf31(row) }];
   });
   for (const slide of slides31(known)) {
-    const { row, box, by } = slide;
-    if (Math.abs(by) < 1 || box.bottom < 0 || box.top > win.innerHeight) continue;
+    const { row, box, by, foot } = slide;
+    if ((Math.abs(by) < 1 && foot === 0) || box.bottom < 0 || box.top > win.innerHeight) continue;
     const original = row.style.translate;
     moves.get(row)?.cancel();
     const a = row.animate(slideFrames31(slide, original || 'none'), {

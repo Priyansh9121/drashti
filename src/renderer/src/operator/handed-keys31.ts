@@ -43,7 +43,8 @@ let free: Element | null = null;
 
 /** Go live went up: its button, if it has the keyboard still, holds no keys any more. */
 export function giveKeysBack31(button: Element | null | undefined): void {
-  if (button && button.ownerDocument.activeElement === button) free = button;
+  if (!button) return;
+  if (button.ownerDocument.activeElement === button) free = button;
 }
 
 /** Hands the show's keys on from this window; `up`: whether a box is on the screens. Returns how to stop. */
