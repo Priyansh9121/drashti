@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contrastRatio } from '../../../shared/contrast';
 import { installAnswers31, saidOfThis31 } from './answers-bindings31';
 import { answering31, moving31, swapWords31 } from './answers31';
+import { installConsolePointer30 } from './console-pointer-bindings30';
 import { cameWithItsPlace31, settlePlace31 } from './notice31';
 import { groundsUnder31, lightWords31 } from './work-light31';
 
@@ -45,11 +46,24 @@ class Part {
   get offsetParent() {
     return this.parentElement;
   }
-  setAttribute = nothing;
+  setAttribute(name: string) {
+    this.is.push(`[${name}]`);
+  }
+  removeAttribute(name: string) {
+    this.is.splice(this.is.indexOf(`[${name}]`), 1);
+  }
+  hasAttribute(name: string) {
+    return this.is.includes(`[${name}]`);
+  }
   append(...parts: Part[]) {
     for (const part of parts) part.parentElement = this;
     this.children.push(...parts);
   }
+  prepend(part: Part) {
+    part.parentElement = this;
+    this.children.unshift(part);
+  }
+  getBoundingClientRect = () => ({ left: 0, top: 0, width: this.offsetWidth, height: this.offsetHeight });
   remove() {
     const at = this.parentElement?.children ?? [];
     at.splice(at.indexOf(this), 1);
@@ -61,8 +75,9 @@ class Part {
   closest(selector: string): Part | null {
     return this.matches(selector) ? this : (this.parentElement?.closest(selector) ?? null);
   }
-  querySelector() {
-    return null;
+  querySelector(selector: string): Part | null {
+    const own = selector.startsWith(':scope > [data-answer-face31]') ? 'answerFace31' : null;
+    return this.children.find((part) => own !== null && own in part.dataset) ?? null;
   }
   animate() {
     const animation = new Playing();
@@ -222,6 +237,83 @@ describe('words that change twice', () => {
     second?.finish();
     expect(button.style['background']).toBe('gold');
     expect(button.children).toEqual([label]);
+  });
+});
+
+describe('a main button that is drawn aside by the pointer and has new words', () => {
+  /** The button, and the page's own pointer over it (console-pointer-bindings30.ts). */
+  const pointedAt = () => {
+    const heard = new Map<string, (event: unknown) => void>();
+    const listens = {
+      addEventListener: (name: string, does: (event: unknown) => void) => void heard.set(name, does),
+      removeEventListener: nothing,
+    };
+    let changed: (records: unknown[]) => void = nothing;
+    installConsolePointer30({
+      ...page,
+      ...listens,
+      body: { matches: (selector: string) => selector.includes('.operator') },
+      documentElement: {
+        dataset: { consoleMotion30: 'on', consolePointer30: 'yes', arrangement: 'console' },
+      },
+      defaultView: {
+        addEventListener: nothing,
+        cancelAnimationFrame: nothing,
+        getComputedStyle,
+        Element: Part,
+        HTMLElement: Part,
+        MutationObserver: class {
+          constructor(does: typeof changed) {
+            changed = does;
+          }
+          observe = nothing;
+        },
+      },
+    } as never);
+    const button = new Part(['[data-console-button30]', '[data-console-magnetic30]'], () => ({
+      borderTopWidth: '1px',
+    }));
+    const label = new Part();
+    button.append(label);
+    button.style['background'] = 'gold';
+    label.offsetWidth = button.clientWidth = 90;
+    return {
+      ground: () => button.style['background'],
+      move: () =>
+        heard.get('pointermove')?.({ target: button, pointerType: 'mouse', clientX: 9, clientY: 9 }),
+      key: () => heard.get('keydown')?.({}),
+      turnsOff: () => {
+        button.is.push(':disabled');
+        changed([]);
+      },
+      says: () => {
+        swapWords31(node(label), 'Save');
+        const old = button.children.find((part) => 'answerOld31' in part.dataset);
+        return () => old?.playing[0]?.finish();
+      },
+    };
+  };
+  it('has its own ground again after both, where the pointer had it first and it turns itself off', () => {
+    const { ground, move, says, turnsOff } = pointedAt();
+    move();
+    expect(ground()).toBe('transparent');
+    const over = says();
+    turnsOff();
+    expect(ground()).toBe('gold');
+    over();
+    expect(ground()).toBe('gold');
+  });
+  it('and where its words had it first and the pointer moves on it', () => {
+    const { ground, move, says, key } = pointedAt();
+    const over = says();
+    expect(ground()).toBe('transparent');
+    move();
+    over();
+    expect(ground()).toBe('gold');
+    move();
+    expect(ground()).toBe('transparent');
+    key();
+    expect(ground()).toBe('gold');
   });
 });
 

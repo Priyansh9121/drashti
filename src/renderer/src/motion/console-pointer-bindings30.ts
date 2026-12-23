@@ -337,7 +337,13 @@ export function installConsolePointer30(doc: Document): () => void {
       heldLively = flourish31();
       if (host) reach = reachOf(host);
     }
-    if (host && !host.matches(':disabled,[aria-disabled="true"]') && !host.closest(forbidden)) {
+    // Not while its face still follows its new words (motion/answers31.ts): each would keep the other's nothing.
+    if (
+      host &&
+      !host.matches(':disabled,[aria-disabled="true"]') &&
+      !host.closest(forbidden) &&
+      !host.querySelector(':scope > [data-answer-face31]')
+    ) {
       surface(host);
       const box = boxOf(host);
       const by = magneticOffset30(
