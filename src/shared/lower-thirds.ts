@@ -13,7 +13,7 @@ import { MEDIA_ID_PATTERN } from './media';
 import { idSchema } from './model-schema';
 
 /*
- * Lower Thirds (Session 44; Priyansh: lower thirds in Macros' place): up to three lines across the bottom of
+ * Lower Thirds (Session 44; the owner: lower thirds in Macros' place): up to three lines across the bottom of
  * the picture (a name, a title and a place, say), on the hall's screens, the stream or both, in a look of its
  * own, coming in and going out with an animation from the library (lower-third-animations.ts). One button
  * shows it and hides it; Clear all takes it off as it takes off the slide, Put it back brings it back, and

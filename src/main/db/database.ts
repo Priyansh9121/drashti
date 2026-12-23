@@ -18,6 +18,21 @@ export type Db = Database.Database;
 /** How long a write in this process waits for another's write lock (the import's) before failing. */
 export const LIBRARY_BUSY_TIMEOUT_MS = 5000;
 
+/**
+ * `run` (synchronous: never an await inside) with the connection's wait for the library's write lock set to 0: held by
+ * another, it fails at once (SQLITE_BUSY) and Main never stands still. The wait is put back in the same turn, on every
+ * way out; one read as 0 (left so by anything else) as the library's own (a22-review-combine2 MUST-C1).
+ */
+export function withoutWaiting<T>(db: Db, run: () => T): T {
+  const previous = db.pragma('busy_timeout', { simple: true }) as number;
+  db.pragma('busy_timeout = 0');
+  try {
+    return run();
+  } finally {
+    db.pragma(`busy_timeout = ${String(previous > 0 ? previous : LIBRARY_BUSY_TIMEOUT_MS)}`);
+  }
+}
+
 /** SQLite's own default (wal_autocheckpoint): a commit that finds the WAL this many pages long copies it in. */
 export const CHECKPOINT_PAGES = 1000;
 

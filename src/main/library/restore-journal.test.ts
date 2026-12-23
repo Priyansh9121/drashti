@@ -27,6 +27,7 @@ import {
   NOTE,
   readNote,
   requestRestore,
+  withdrawRestore,
 } from './backup';
 
 /*
@@ -590,6 +591,41 @@ describe('a restore stopped while putting the backup in place is finished at the
       expect(start(4)).toMatchObject({ restored: false, code: null });
       expect(names(join(x.dir, LIBRARY_FILE))).toEqual([first.restored ? INCOMING : PREVIOUS]);
       expect(readdirSync(x.dir).filter((n) => n.startsWith('restore-'))).toEqual([]);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('a request held so that it can be neither taken away nor written to: done once, and a new one is done (alpha.31)', async () => {
+    const x = await asked();
+    try {
+      fail.mode = 'once';
+      fail.at = (op, [file]) => ['rm', 'write'].includes(op) && ends(file, '/restore-request.json');
+      expect(start(2), 'asked for, so done').toMatchObject({ restored: true });
+      expect(start(3), 'still held, and done with').toMatchObject({ restored: false, code: null });
+      restart();
+      // The same backup asked for again, by a person this time.
+      requestRestore(x.dir, x.folder);
+      expect(start(4)).toMatchObject({ restored: true });
+      expect(readdirSync(x.dir).filter((n) => n.startsWith('restore-request'))).toEqual([]);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('a request withdrawn as its restart was refused, held at that moment: no later start does it (alpha.31)', async () => {
+    const x = await asked();
+    try {
+      fail.mode = 'once';
+      fail.at = (op, [file]) => ['rm', 'write'].includes(op) && ends(file, '/restore-request.json');
+      withdrawRestore(x.dir);
+      restart();
+      expect(start(2)).toMatchObject({ restored: false, code: null, message: null });
+      expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
+      expect(readdirSync(x.dir).filter((n) => n.startsWith('restore-request'))).toEqual([]);
+      withdrawRestore(x.dir);
+      requestRestore(x.dir, x.folder);
+      expect(start(3), 'asked for again').toMatchObject({ restored: true });
     } finally {
       x.close();
     }

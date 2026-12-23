@@ -664,10 +664,30 @@ const starOf = (r: number, metal: Metal) =>
     ctx.stroke();
   });
 
+/** Where the time stands at the end: lower than before, under the star. */
+function lowOf(f: ShowFrame, gate: Gate): Box {
+  const { y, h } = f.numbers;
+  const w = gate.paper.w * 0.81;
+  return { x: gate.x - w / 2, y: y + h * 0.2, w, h: h * 0.72 };
+}
+/** The star's middle and how far its points reach: over the time, and as large as there is room under a label. */
+function starIn(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate): { y: number; r: number } {
+  const r = Math.min(f.w, f.h) * 0.115;
+  if (!labelled(f)) return { y: f.h * (f.w > f.h ? 0.285 : 0.24), r };
+  const low = lowOf(f, gate);
+  // As tall as the digits of any time are there.
+  const digits = cells({ ...f, text: '0:00' }, low)[0]?.h ?? low.h;
+  const [from, to] = [f.h * LABEL_FOOT, low.y + low.h / 2 - rises(ctx, f) * digits];
+  // From its upper point to its lower two, and a little more as it lands.
+  const tall = 1.81 * 1.12;
+  const own = Math.min(r, (to - from) / tall);
+  return { y: (from + to + (1 - 0.81) * own) / 2, r: own };
+}
+
 /** The end: the beam opens to a whole sun of rays, the film falls, the star comes to its place. */
 function finale(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, past: number, metal: Metal): void {
-  // Between a label over it and the numbers, clear of both.
-  const top = { x: gate.x, y: f.h * (f.w > f.h ? 0.285 : 0.24) };
+  const { y, r } = starIn(ctx, f, gate);
+  const top = { x: gate.x, y };
   const open = smooth(between(past, 250, 1500));
   const size = Math.max(f.w, f.h) * 0.78;
   // First a narrow shaft, then it opens to both sides until it is a whole sun.
@@ -681,7 +701,6 @@ function finale(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, past: n
   ribbon(ctx, f, gate, between(past, 350, 2500), metal);
   const come = land(between(past, 800, 1700));
   if (come > 0) {
-    const r = Math.min(f.w, f.h) * 0.115;
     const made = starOf(r, metal);
     const spin = Math.cos((1 - settle(between(past, 800, 2300))) * TURN * 1.5);
     glow(ctx, metal[1], top.x, top.y, r * 2.2 * come, 0.7);
@@ -795,8 +814,7 @@ export const film: DrawShow = (ctx, f) => {
   } else if (f.text !== '') {
     ctx.globalAlpha = smooth(between(past, 1000, 1400));
     const gold = metalFor(f);
-    const low = { ...box, y: box.y + box.h * 0.2, h: box.h * 0.72 };
-    time(ctx, { ...f, since: Infinity }, low, gold, gold);
+    time(ctx, { ...f, since: Infinity }, lowOf(f, gate), gold, gold);
     ctx.globalAlpha = 1;
   }
 };

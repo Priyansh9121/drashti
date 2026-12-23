@@ -419,6 +419,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
         const deckFile = join(dir, `Placeholder last moment ${outcome}.pptx`);
         writeFileSync(deckFile, makeTestDeck(placeholderSlides(6), makeDeckMedia(ffmpeg, join(dir, 'made'))));
         let shown: string | null = null;
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own store below, with apply()
         const { stage } = MediaStore.prototype;
         const spy = vi.spyOn(MediaStore.prototype, 'stage').mockImplementation(function (
           this: MediaStore,

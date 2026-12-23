@@ -117,6 +117,7 @@ function setup(
     phoneLists?: NetworkDeps['phoneLists'];
     /** The secure address's certificate (alpha.28), as a test stands it in. */
     phoneTls?: NetworkDeps['phoneTls'];
+    giveWay?: NetworkDeps['giveWay'];
   } = {},
 ) {
   const db = openDatabase(':memory:');
@@ -254,6 +255,7 @@ function setup(
     simple: () => (options.locked === true ? ONE : null),
     ...(options.phoneLists ? { phoneLists: options.phoneLists } : {}),
     ...(options.phoneTls ? { phoneTls: options.phoneTls } : {}),
+    ...(options.giveWay ? { giveWay: options.giveWay } : {}),
     changed: (s) => statuses.push(s),
     notice: (text) => options.notices?.push(text),
     log: (_level, line) => {
@@ -1425,6 +1427,38 @@ describe('full quality and the zoom from a phone (Session 54, D1 and D2)', () =>
     expect(service.answer({ address: PHONE, deviceId: remote, op: 'media.original', args: {} }).status).toBe(
       400,
     );
+  });
+
+  it('a phone’s change waits its turn while another program holds the library, and its Next does not (alpha.31)', async () => {
+    let itsTurn: (done: () => void) => void = () => undefined;
+    const done = vi.fn();
+    const { service, sent, fromWorker, commands } = setup({
+      giveWay: (channel) =>
+        channel === IPC.playlists.rename ? new Promise((resolve) => (itsTurn = resolve)) : null,
+    });
+    ruleAside(service);
+    const deviceId = service.pairForCheck('remote', 'Placeholder phone').id;
+    service.setOn(true);
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    const ask = (id: number, op: DeviceOp, args: Record<string, unknown>) => {
+      fromWorker({
+        type: 'ask',
+        id,
+        question: { kind: 'request', request: { address: PHONE, deviceId, op, args } },
+      });
+    };
+    ask(61, 'playlist.rename', { playlistId: 'pl-1', name: 'Placeholder' });
+    ask(62, 'command', { type: 'next' });
+    const answered = () => sent.flatMap((m) => (m.type === 'answer' ? [m.id] : []));
+    await vi.waitFor(() => {
+      expect(answered()).toEqual([62]);
+    });
+    expect(commands).toEqual([{ type: 'next' }]);
+    itsTurn(done);
+    await vi.waitFor(() => {
+      expect(answered()).toEqual([62, 61]);
+    });
+    expect(done).toHaveBeenCalledTimes(1);
   });
 
   it('tells the worker a sound’s file only from the shared playlists, and a picture’s or video’s as before (D3)', async () => {
