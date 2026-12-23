@@ -1206,7 +1206,10 @@ export class ShowEngine {
       'rev' in command &&
       this.movedOn(command, command.type === 'clearLayer' ? [command.layer] : ['live', 'slide'])
     )
-      return command.type === 'previous' || command.type === 'back'
+      return command.type === 'previous' ||
+        command.type === 'back' ||
+        // Taken off already, by the operator in the same moment: as asked.
+        (command.type === 'clearLayer' && !this.state.layers[command.layer])
         ? this.unchanged()
         : {
             ok: false,
