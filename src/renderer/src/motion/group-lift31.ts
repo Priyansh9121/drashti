@@ -109,7 +109,7 @@ export function installGroupLift31(doc: Document): () => void {
         if (!moved.has(face) && left === 0 && up === 0) continue;
         if (!moved.has(face)) {
           face.style.translate = '0px';
-          void win.getComputedStyle(face).translate;
+          face.getBoundingClientRect();
           face.setAttribute('data-lifted31', '');
           moved.add(face);
         }

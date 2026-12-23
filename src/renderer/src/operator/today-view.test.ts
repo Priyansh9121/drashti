@@ -10,6 +10,7 @@ import {
   dayWords,
   firstSteps,
   greeting,
+  nextPictures31,
   recentCards,
   RECENT_SHOWN,
   todayAtStart,
@@ -176,6 +177,21 @@ describe('Today’s card pictures (the playlist’s own: never one of their own)
   });
   const header: PlaylistItemInfo = { id: 'h', kind: 'header', label: 'Placeholder header', color: null };
 
+  it('fans out what comes after a card’s own picture: the next rows, and its deck where there are none', () => {
+    const items = [
+      header,
+      deck('one', 'p1'),
+      file('song', 'audio'),
+      file('photo', 'image'),
+      deck('two', 'p2'),
+    ];
+    const photo = { kind: 'media', mediaId: 'm-photo', media: 'image' };
+    const two = { kind: 'slide', presentationId: 'p2' };
+    expect(nextPictures31(items, null, 2)).toEqual({ rows: [photo, two], deck: 'p1' });
+    expect(nextPictures31(items, 'photo', 2)).toEqual({ rows: [two], deck: null });
+    expect(nextPictures31(items, 'two', 2)).toEqual({ rows: [], deck: 'p2' });
+    expect(nextPictures31([], null, 2)).toEqual({ rows: [], deck: null });
+  });
   it('shows the row to continue at, else the first row with a picture', () => {
     const items = [
       header,

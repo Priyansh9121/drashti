@@ -40,8 +40,8 @@ async function readFan(playlistId: string, itemId: string | null): Promise<FanPi
   return [...own.map(({ slide }): FanPicture31 => ({ kind: 'slide', slide })), ...next];
 }
 
-/** Closed as it is first drawn, so that it opens from behind the picture; closing until its pictures are back there. */
-type Fan31 = { pictures: FanPicture31[]; phase: 'closed' | 'open' | 'closing' } | null;
+/** Open from behind the picture as it is first drawn (card-fan31.css); closing until its pictures are back there. */
+type Fan31 = { pictures: FanPicture31[]; phase: 'open' | 'closing' } | null;
 
 export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: string | null }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -56,8 +56,7 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
       on = true;
       read ??= readFan(playlistId, itemId).catch(() => []);
       void read.then((pictures) => {
-        if (on && pictures.length > 0 && showpiece31())
-          setFan((now) => (now ? { ...now, phase: 'open' } : { pictures, phase: 'closed' }));
+        if (on && pictures.length > 0 && showpiece31()) setFan({ pictures, phase: 'open' });
       });
     };
     const leave = () => {
@@ -81,17 +80,15 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
     const card = node?.parentElement;
     const picture = card?.querySelector<HTMLElement>('.today-thumb');
     if (!node || !card || !picture || phase === undefined) return;
-    if (phase === 'closed') {
+    if (phase === 'open') {
       Object.assign(node.style, {
         left: `${String(picture.offsetLeft)}px`,
         top: `${String(picture.offsetTop)}px`,
         width: `${String(picture.offsetWidth)}px`,
         height: `${String(picture.offsetHeight)}px`,
       });
-      void node.offsetWidth;
-      setFan((now) => now && { ...now, phase: 'open' });
+      return;
     }
-    if (phase !== 'closing') return;
     let stay = false;
     void Promise.allSettled(node.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {
       if (!stay) setFan(null);

@@ -23,6 +23,12 @@
 .card-fan31[data-card-fan31='open'] > * {
   transform: translate(var(--fan-x31), -6%) rotate(var(--fan-turn31));
 }
+/* They come out from behind the picture as they are first drawn. */
+@starting-style {
+  .card-fan31[data-card-fan31='open'] > * {
+    transform: none;
+  }
+}
 /* 26 px on the Continue card's 128 px picture, and as much for its size on a tile's; to the right a little less, where
    the card's words step aside for it. Its buttons, under the picture's foot, stay where they are. */
 .card-fan31 > [data-side='right'] {

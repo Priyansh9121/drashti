@@ -26,8 +26,10 @@ it('renders the same authored heart with unique clipped water and persistent che
   }
 });
 it('rolls only a real changed number, reverses its direction, and leaves SSR/Off with one accessible value', () => {
-  expect(numberRollFrames30(3, 4, true)?.[0]?.['transform']).toBe('translateY(70%)');
-  expect(numberRollFrames30(4, 3, true)?.[0]?.['transform']).toBe('translateY(-70%)');
+  // alpha.31, the owner's twenty (2): each figure pops, from 60 % off its place and .7 of its size. The whole number slid
+  // 70 % before, which this test pinned.
+  expect(numberRollFrames30(3, 4, true)?.[0]?.['transform']).toBe('translateY(60%) scale(.7)');
+  expect(numberRollFrames30(4, 3, true)?.[0]?.['transform']).toBe('translateY(-60%) scale(.7)');
   expect(numberRollFrames30(3, 3, true)).toBeNull();
   expect(numberRollFrames30(3, 4, false)).toBeNull();
   const html = renderToStaticMarkup(createElement(RollNumber30, { value: 42 }));
