@@ -17,8 +17,6 @@ test-only src/main/stream/sound-window-fixture.ts
 test-only src/renderer/src/help/fresh-window.ts
 test-only src/renderer/src/operator/StartHere.tsx
 test-only src/renderer/src/render/lower-third-drawing-now.ts
-test-only src/renderer/src/sound/sound-desk-actions.ts
-test-only src/renderer/src/sound/sound-desk.ts
 test-only src/shared/appearance/core-consumer-bindings.ts
 test-only src/shared/appearance/core-surface-basis.ts
 test-only src/shared/appearance/mop-core-consumer-bindings.ts
