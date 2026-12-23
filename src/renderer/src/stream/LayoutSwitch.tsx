@@ -69,7 +69,7 @@ export function LayoutSwitch({
               LAYOUTS.some((x) => x.id === layout),
             )}
             data-testid={`${testId}-${l.id}`}
-            data-key31=""
+            data-key31="quiet"
             onClick={() => {
               onChoose(l.id);
             }}

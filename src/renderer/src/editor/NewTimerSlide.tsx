@@ -55,7 +55,7 @@ function LayoutChoice({
       aria-checked={chosen}
       tabIndex={radioTabIndex(chosen, index, true)}
       data-testid="timer-layout"
-      data-key31=""
+      data-key31="quiet"
       data-layout={layout}
       onClick={() => {
         choose(layout);

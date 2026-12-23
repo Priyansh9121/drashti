@@ -78,7 +78,7 @@
       --k3-down: 2px;
       --k3-fall: 7px 9px -5px;
       --k3-fall-on: 7px 9px -5px;
-      &:where(:not(:hover, [aria-pressed='true'])) {
+      &:where(:not(:hover, [aria-pressed='true'], [aria-checked='true'])) {
         --k3-words: var(--console-quiet-s2);
         --k3-gloss: transparent;
         --k3-glow: transparent;
@@ -313,7 +313,7 @@
         [aria-pressed='true'],
         [aria-selected='true']
       ),
-    & [data-key31='']:is([aria-checked='true'], [aria-pressed='true']),
+    & [data-key31]:not([data-muted]):is([aria-checked='true'], [aria-pressed='true']),
     &
       [data-variant]:not(
         [data-variant='primary'],

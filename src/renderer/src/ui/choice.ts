@@ -29,14 +29,14 @@ export function choiceCard(
 ): {
   className: string;
   'data-choice-card': '';
-  'data-key31': '';
+  'data-key31': 'quiet';
   'data-chosen': 'true' | undefined;
 } {
   return {
     className: cx(CORNER[shape], CARD, className),
     'data-choice-card': '',
-    // In the approved colours it is a key like the buttons beside it (styles/buttons31.css).
-    'data-key31': '',
+    // In the approved colours it is a low key, and a full one once it is chosen (styles/buttons31.css).
+    'data-key31': 'quiet',
     'data-chosen': chosen ? 'true' : undefined,
   };
 }
