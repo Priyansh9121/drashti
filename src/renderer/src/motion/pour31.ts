@@ -12,7 +12,6 @@ import {
   type Look31,
 } from './press31';
 import { showpiece31 } from './showpiece31';
-import { holedCut31 } from './stage31';
 import { backgroundOf, clipInside, seenOf } from '../ui/fold';
 import { leave } from '../ui/motion';
 
@@ -79,14 +78,41 @@ export function nearest31(from: Box31, to: Box31): Box31 {
     height,
   };
 }
+/**
+ * All of a page but for one place, each edge of that so far inside the page's own (less than 0: past it). In shares of
+ * the page: what lies over a panel still covers all of it when the panel gets its rows a moment after it opened.
+ */
+function allBut31(inside: { left: number; top: number; right: number; bottom: number }): string {
+  const round = 10;
+  const corner = (across: 'left' | 'right', down: 'top' | 'bottom', angles: readonly number[]) =>
+    angles.map((angle) => {
+      const [x, y] = [Math.cos, Math.sin].map((of) => round * (1 - of((angle * Math.PI) / 180)));
+      const at = (side: keyof typeof inside, more = 0) => {
+        const far = `${(inside[side] + more).toFixed(2)}px`;
+        return side === 'left' || side === 'top' ? far : `calc(100% - ${far})`;
+      };
+      return `${at(across, x)} ${at(down, y)}`;
+    });
+  const out = [0, 30, 60, 90];
+  const back = [90, 60, 30, 0];
+  const hole = [
+    ...corner('left', 'top', out),
+    ...corner('right', 'top', back),
+    ...corner('right', 'bottom', out),
+    ...corner('left', 'bottom', back),
+  ];
+  return `polygon(evenodd, ${['0px 0px', '100% 0px', '100% 100%', '0px 100%', '0px 0px', ...hole, hole[0]].join(', ')})`;
+}
 /** What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. */
 export function clearFrames31(from: Box31, to: Box31): Keyframe[] {
   const start = nearest31(from, to);
-  const hole = (box: Box31) => ({ clipPath: holedCut31(to.width, to.height, [box]) });
+  const [left, top] = [start.left - to.left, start.top - to.top];
+  const right = to.width - left - start.width;
+  const bottom = to.height - top - start.height;
   return [
-    hole({ ...start, left: start.left - to.left, top: start.top - to.top }),
+    { clipPath: allBut31({ left, top, right, bottom }) },
     // A little farther than its edges, or its round corners would stay.
-    hole({ left: -20, top: -20, width: to.width + 40, height: to.height + 40 }),
+    { clipPath: allBut31({ left: -20, top: -20, right: -20, bottom: -20 }) },
   ];
 }
 /** Nothing it came out of is known (the menu bar's choice): a dialog rises to its size, a sheet comes in from its side. */
@@ -114,6 +140,7 @@ function faceOver31(
   Object.assign(face.style, {
     position: 'absolute',
     inset: '0',
+    margin: '0',
     zIndex: '3',
     borderRadius: 'inherit',
     background,
@@ -122,7 +149,8 @@ function faceOver31(
   const was = node.style.position;
   const placed = getComputedStyle(node).position === 'static';
   if (placed) node.style.position = 'relative';
-  node.append(face);
+  // First, not last: under all but its last part a panel keeps a gap, and it would be 8 px taller for as long.
+  node.prepend(face);
   return play31(face, frames, { fill: 'forwards', ...time }, () => {
     face.remove();
     if (placed) node.style.position = was;
@@ -173,13 +201,16 @@ export function faceOf31({ face, fit, place, ground }: Pick<Look31, 'face' | 'fi
 
 /**
  * A press while something opens is a press in its place, wherever it is drawn just now: it is there at once, and the
- * press counts. No press is ever lost.
+ * press counts. And it takes none where it is only drawn on its way: a tool that passed over Calendar took Calendar's
+ * press, and once its own Countdown button had it (23 Dec). No press is ever lost.
  */
 function catchPresses31(node: HTMLElement, end: () => void): () => void {
   const doc = node.ownerDocument;
   const cover = layer31('catch', node);
   cover.inert = false;
   cover.style.pointerEvents = 'auto';
+  const took = node.style.pointerEvents;
+  node.style.pointerEvents = 'none';
   // No farther than the panel is seen: a tool longer than its room would lie over the levels and the bar under it.
   standOver31(cover, seenOf(node));
   let held = false;
@@ -231,6 +262,7 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     cover.addEventListener(gone, () => held && cover.remove());
   doc.body.append(cover);
   return () => {
+    node.style.pointerEvents = took;
     if (!held) cover.remove();
   };
 }
