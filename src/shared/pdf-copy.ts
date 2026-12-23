@@ -11,6 +11,11 @@ export type PdfCopyPage = (
       turns?: number;
       /** What was put on the page, without the page. */
       over?: RenderSlide;
+      /**
+       * Some of its own words were changed or taken off: the page goes in as a large picture of itself under what was
+       * put on it, so nothing that lies under a patch can be found or copied in the new PDF.
+       */
+      pictured?: boolean;
     }
   | { kind: 'native'; slide: RenderSlide }
 ) & { crop?: CropRect };

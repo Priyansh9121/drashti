@@ -234,7 +234,7 @@ export class PdfEditor {
       const over = {
         ...still,
         background: null,
-        elements: rendered.elements.filter((each) => !each.ofPage),
+        elements: rendered.elements.filter((each) => each.ofPage !== 'picture'),
       };
       if (over.elements.some((element) => element.kind === 'video' || element.kind === 'timer'))
         throw new PdfEditorError(
@@ -266,6 +266,7 @@ export class PdfEditor {
           page: ref.page,
           ...(!untouched && turns ? { turns } : {}),
           ...(!untouched && over.elements.length ? { over } : {}),
+          ...(over.elements.some((each) => each.ofPage === 'patch') ? { pictured: true } : {}),
           ...(ref.crop ? { crop: ref.crop } : {}),
         });
       } else {

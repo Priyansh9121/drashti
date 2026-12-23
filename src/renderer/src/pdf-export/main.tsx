@@ -4,6 +4,7 @@ import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
 import * as pdfWorker from 'pdfjs-dist/build/pdf.worker.mjs';
 import type { PictureAssetKind } from '../../../shared/pictures';
 import type { PdfCopyJob, PdfPrintPage } from '../../../shared/pdf-copy';
+import type { Size } from '../../../shared/scaling';
 import { SlideView } from '../render/SlideView';
 import { ScreenPictures } from '../render/picture-looks';
 import { preloadFonts } from '../render/fonts';
@@ -66,6 +67,51 @@ async function dimensions(data: Uint8Array): Promise<{ width: number; height: nu
   }
 }
 
+/** A page of the original as a picture of its own, sharp on paper: 300 dots to the inch, a poster's fewer. */
+async function pictureOf(data: Uint8Array, index: number): Promise<HTMLImageElement> {
+  const loading = load(data);
+  try {
+    const page = await (await loading.promise).getPage(index + 1);
+    const { width, height } = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(300 / 72, Math.sqrt(16e6 / (width * height))) });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvas, viewport, intent: 'print' }).promise;
+    const blob = await new Promise<Blob | null>((made) => {
+      canvas.toBlob(made);
+    });
+    canvas.width = 0;
+    if (!blob) throw new Error('A page could not be drawn.');
+    const image = new Image();
+    image.src = URL.createObjectURL(blob);
+    await image.decode();
+    return image;
+  } finally {
+    await loading.destroy();
+  }
+}
+
+/** That picture as large as its page's paper, turned as the page was. */
+function PagePaper({ src, turns, paper }: { src: string; turns: number; paper: Size }) {
+  const [width, height] = turns % 2 ? [paper.height, paper.width] : [paper.width, paper.height];
+  return (
+    <img
+      src={src}
+      alt=""
+      style={{
+        position: 'absolute',
+        left: (paper.width - width) / 2,
+        top: (paper.height - height) / 2,
+        width,
+        height,
+        maxWidth: 'none',
+        rotate: `${String(turns * 90)}deg`,
+      }}
+    />
+  );
+}
+
 async function assemble(job: PdfCopyJob, printed: Map<number, Uint8Array>): Promise<Uint8Array> {
   const sources = new Map(job.sources.map((source) => [source.id, source.data]));
   const primary = job.sources[0]?.data ?? printed.values().next().value;
@@ -75,7 +121,8 @@ async function assemble(job: PdfCopyJob, printed: Map<number, Uint8Array>): Prom
     const doc: PDFDocumentProxy = await loading.promise;
     const copiedSources = new Map<Uint8Array, Uint8Array>();
     const pages = job.pages.map((page, index) => {
-      const data = page.kind === 'original' ? sources.get(page.sourceId) : printed.get(index);
+      const own = page.kind === 'original' && !page.pictured;
+      const data = own ? sources.get(page.sourceId) : printed.get(index);
       if (!data) throw new Error('A PDF source page is unavailable.');
       let external: Uint8Array | null = null;
       if (data !== primary) {
@@ -84,7 +131,7 @@ async function assemble(job: PdfCopyJob, printed: Map<number, Uint8Array>): Prom
       }
       return {
         document: external,
-        includePages: [page.kind === 'original' ? page.page : 0],
+        includePages: [own ? page.page : 0],
         pageIndices: [index],
       };
     });
@@ -114,13 +161,18 @@ async function draw(): Promise<void> {
       if (!slide) continue;
       const { width, height } = slide;
       const picture = job.picture;
+      const source =
+        page.kind === 'original' && page.pictured
+          ? job.sources.find(({ id }) => id === page.sourceId)?.data
+          : undefined;
+      const paper = page.kind === 'original' && source ? await pictureOf(source, page.page) : null;
       if (picture) {
         sheet.textContent = 'html,body,#root{margin:0;padding:0;overflow:hidden;background:#000}';
       }
       // Element geometry is in design pixels; one design unit is one PDF point.
       // Chromium uses 96 CSS pixels per inch and PDF uses 72 points per inch.
       if (!picture)
-        sheet.textContent = `@page{size:${width}pt ${height}pt;margin:0}html,body,#root{margin:0;padding:0;width:${width}pt;height:${height}pt;overflow:hidden;background:${page.kind === 'native' ? 'white' : 'transparent'}}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`;
+        sheet.textContent = `@page{size:${width}pt ${height}pt;margin:0}html,body,#root{margin:0;padding:0;width:${width}pt;height:${height}pt;overflow:hidden;background:${page.kind === 'native' || paper ? 'white' : 'transparent'}}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`;
       flushSync(() =>
         root.render(
           <div
@@ -132,6 +184,9 @@ async function draw(): Promise<void> {
               height,
             }}
           >
+            {paper && page.kind === 'original' && (
+              <PagePaper src={paper.src} turns={page.turns ?? 0} paper={slide} />
+            )}
             {picture ? (
               <ScreenPictures.Provider value={{ pictures: picture.looks, liveZoom: null }}>
                 <SlideView slide={slide} media="still" />
@@ -165,12 +220,15 @@ async function draw(): Promise<void> {
         printed.set(index, corrected);
       } finally {
         cleanupEffects();
+        if (paper) URL.revokeObjectURL(paper.src);
       }
     }
     const marked = await markPdfCopy(
       await assemble(job, printed),
       job.pages.map((page, index) =>
-        page.kind === 'original' ? { turns: page.turns, over: printed.get(index) } : undefined,
+        page.kind === 'original' && !page.pictured
+          ? { turns: page.turns, over: printed.get(index) }
+          : undefined,
       ),
     );
     const data = await cropPdfCopy(

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipc';
-import type { EditSlidesResult, SlidesSaved } from '../../shared/slide-edit';
+import type { EditDoc, EditSlide, EditSlidesResult, SlidesSaved } from '../../shared/slide-edit';
 import type { SlideElement } from '../../shared/model';
 import { writeChangedPages } from '../../shared/page-picture';
 import { editDocSchema } from '../../shared/slide-edit';
@@ -416,19 +416,31 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       ]);
       expect(pages[0]).not.toHaveProperty('over.deck');
 
-      const anew = writeChangedPages(t.doc, {
+      const changed = (change: (slide: EditSlide) => EditSlide) => ({
         ...t.doc,
         groups: t.doc.groups.map((group) => ({
           ...group,
-          slides: group.slides.map((slide) =>
-            slide.id === first.id
-              ? { ...slide, elements: slide.elements.filter((element) => element.kind !== 'text') }
-              : slide,
-          ),
+          slides: group.slides.map((slide) => (slide.id === first.id ? change(slide) : slide)),
         })),
-      }).doc;
-      expect((await t.editor.export(t.event, t.imported.id, anew, t.stamp)).ok).toBe(true);
-      expect(t.run.mock.calls[1]?.[0].pages.map((page) => page.kind)).toEqual(['native', 'original']);
+      });
+      const exported = async (doc: EditDoc) => {
+        const next = writeChangedPages(t.doc, doc, ({ frame }) => frame.width).doc;
+        expect((await t.editor.export(t.event, t.imported.id, next, t.stamp)).ok).toBe(true);
+        return t.run.mock.calls.at(-1)?.[0].pages[0];
+      };
+      // Words taken off are not left in the file under their patch: the page goes in as a picture of itself.
+      const patched = await exported(
+        changed((slide) => ({
+          ...slide,
+          elements: slide.elements.filter((element) => element.kind !== 'text'),
+        })),
+      );
+      expect(patched).toMatchObject({ kind: 'original', page: 0, pictured: true });
+      const over = patched?.kind === 'original' ? patched.over?.elements : [];
+      expect(over?.filter((element) => element.ofPage === 'patch').length).toBeGreaterThan(0);
+      expect(over?.at(-1)).toMatchObject({ id: mark.id });
+      const anew = await exported(changed((slide) => ({ ...slide, background: '#fff3d6' })));
+      expect(anew?.kind).toBe('native');
     } finally {
       await t.clean();
     }
