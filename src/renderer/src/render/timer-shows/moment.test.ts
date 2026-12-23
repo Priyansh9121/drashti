@@ -3,7 +3,7 @@ import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../../shared/t
 import type { TimerState } from '../../../../shared/timers';
 import { framesAhead, showStands } from './ahead';
 import { END_MS } from './frame';
-import { showMoment } from './moment';
+import { drawnFor, showMoment, standing } from './moment';
 
 const T0 = new Date(2026, 11, 23, 19, 30, 0, 0).getTime();
 const timer = (over: Partial<TimerState> = {}): TimerState => ({
@@ -96,6 +96,31 @@ describe('the moment an animated timer draws', () => {
         expect(n.y).toBeGreaterThanOrEqual(1080 * (label === '' ? 0.18 : 0.26));
         expect(n.y + n.h).toBeLessThanOrEqual(1080 * 0.95);
       }
+  });
+});
+
+describe('a timer whose animation comes to stand on a slow page', () => {
+  it('is drawn once more, standing, however far it was: under a message at zero and in the middle of a minute too', () => {
+    const message = at(ZERO + 900, {}, { atZero: 'message', zeroText: 'Placeholder' });
+    const clock = at(T0 + 60_050, { kind: 'clock' });
+    for (const moving of [message, clock, at(T0 + 57_050)]) {
+      expect(drawnFor(moving, true)).not.toBe(drawnFor(moving, false));
+      expect(standing(moving)).toMatchObject({
+        since: Infinity,
+        t: 0,
+        past: moving.past === null ? null : END_MS,
+      });
+    }
+  });
+
+  it('then only as its time, its warning or its end comes', () => {
+    const look = { warn: { fromMs: 30_000, color: '#ff5a3c' } };
+    const key = (now: number) => drawnFor(at(now, {}, look), true);
+    expect(key(T0 + 1100)).toBe(key(T0 + 1900));
+    expect(key(T0 + 1900)).not.toBe(key(T0 + 2100));
+    expect(key(ZERO + 10)).toBe(key(ZERO + 3000));
+    const none = at(T0, { startedAt: null }, look);
+    expect(drawnFor({ ...none, warn: '#ff5a3c' }, true)).not.toBe(drawnFor(none, true));
   });
 });
 

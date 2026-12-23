@@ -133,10 +133,20 @@ async function startAndShow(): Promise<number> {
 }
 
 const stage = () => hall.locator('[data-layer="timer"] canvas[data-timer-show]');
-/** The hall at this moment, drawn. */
-async function at(moment: number): Promise<void> {
+/** The hall's clock held at this moment, and the show drawn for it: looked at with every frame. */
+async function heldAt(moment: number): Promise<void> {
   await holdClock(app, moment);
-  await expect(stage()).toHaveAttribute('data-moment', String(moment));
+  await hall.waitForFunction(
+    (moment) =>
+      document.querySelector<HTMLElement>('[data-layer="timer"] canvas[data-timer-show]')?.dataset[
+        'moment'
+      ] === moment,
+    String(moment),
+  );
+}
+/** The same, and on the screen. */
+async function at(moment: number): Promise<void> {
+  await heldAt(moment);
   await hall.evaluate(
     () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
@@ -411,8 +421,7 @@ test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 ov
     const frames: LightGrid[] = [];
     const watch = redWatch();
     for (let i = -FPS; i <= ((SHOW_END_MS + 200) * FPS) / 1000; i++) {
-      await holdClock(app, zero + Math.round((i * 1000) / FPS));
-      await expect(stage()).toHaveAttribute('data-moment', String(zero + Math.round((i * 1000) / FPS)));
+      await heldAt(zero + Math.round((i * 1000) / FPS));
       frames.push(await gridOf(hall, undefined, watch));
     }
     const whole = swings(
