@@ -264,7 +264,10 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   });
   const over = (event: PointerEvent) => {
     if (held) {
-      if (slides(meant)) slideTo31(meant, event.clientX);
+      if (!slides(meant)) return;
+      // Let go where nothing heard it (another window came to the front): the level stays where the hand left it.
+      if (event.buttons === 0) cover.remove();
+      else slideTo31(meant, event.clientX);
     } else if (drags(event)) end();
   };
   // Both: a hand that rests where the panel opens never moves onto it.

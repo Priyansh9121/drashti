@@ -104,7 +104,8 @@ function TemplateRow({
             maxLength={120}
             onChange={(e) => setValues((v) => ({ ...v, [n]: e.target.value }))}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') show();
+              // Once a press: a held key would keep a message with a time of its own up for as long.
+              if (e.key === 'Enter' && !e.repeat) show();
             }}
           />
         );

@@ -9,6 +9,7 @@ import { tellShowUp31 } from '../engine/show-up31';
 import { followCapability } from '../render/capability';
 import { reportRenderError } from '../ui/render-errors';
 import { WindowBoundary } from '../ui/WindowBoundary';
+import { installHeldPress } from '../ui/held-press';
 import { installWindowEscape } from '../ui/window-escape';
 import { PipWindow } from './PipWindow';
 import { connectPipWindow } from './pip-window-store';
@@ -19,6 +20,7 @@ import { connectPipWindow } from './pip-window-store';
  */
 
 installWindowEscape(window);
+installHeldPress(window);
 tellShowUp31();
 // How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
 followCapability();
