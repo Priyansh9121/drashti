@@ -481,32 +481,61 @@ describe('damaged and hostile kirtan bundles', () => {
   it('a slide change only a later Drashti has leaves a kirtan with no change of its own there, and refuses nothing (alpha.31)', async () => {
     const t = await setup();
     const entries = await parts(t);
-    const doc = JSON.parse(String(must(entries[1]).data)) as BundleKirtan;
     const later = { kind: 'placeholder-later', durationMs: 900 };
-    doc.content.transition = JSON.stringify(later);
-    must(doc.content.slides[0]).transition = JSON.stringify({ ...later, softness: 3 });
     const kept = JSON.stringify({ kind: 'dissolve', durationMs: 700 });
-    must(doc.content.slides[1]).transition = kept;
-    const bytes = Buffer.from(JSON.stringify(doc));
-    const manifest = JSON.parse(String(must(entries[0]).data)) as BundleManifest;
-    must(manifest.kirtans[0]).sha256 = hash(bytes);
-    must(manifest.kirtans[0]).bytes = bytes.length;
-    const path = join(t.source.dir, 'Later.drashti-kirtans');
-    await writeFile(
-      path,
-      makeZip([
-        { name: 'manifest.json', data: JSON.stringify(manifest) },
-        { ...must(entries[1]), data: bytes },
-        ...entries.slice(2),
-      ]),
-    );
+    const deck = {
+      steps: [],
+      media: [],
+      transition: { name: 'Placeholder later', durationMs: 900 },
+    };
+    const bundle = async (name: string, change: (content: BundleKirtan['content']) => void) => {
+      const doc = JSON.parse(String(must(entries[1]).data)) as BundleKirtan;
+      change(doc.content);
+      const bytes = Buffer.from(JSON.stringify(doc));
+      const manifest = JSON.parse(String(must(entries[0]).data)) as BundleManifest;
+      must(manifest.kirtans[0]).sha256 = hash(bytes);
+      must(manifest.kirtans[0]).bytes = bytes.length;
+      const path = join(t.source.dir, name);
+      await writeFile(
+        path,
+        makeZip([
+          { name: 'manifest.json', data: JSON.stringify(manifest) },
+          { ...must(entries[1]), data: bytes },
+          ...entries.slice(2),
+        ]),
+      );
+      return path;
+    };
+    const path = await bundle('Later.drashti-kirtans', (content) => {
+      content.transition = JSON.stringify(later);
+      must(content.slides[0]).transition = JSON.stringify({ ...later, softness: 3 });
+      must(content.slides[0]).deck = JSON.stringify({
+        ...deck,
+        transition: { ...deck.transition, nativeTransition: { ...later, deckEffect: 'placeholder-later' } },
+        drashti: { transition: later, mode: 'over' },
+      });
+      must(content.slides[1]).transition = kept;
+    });
     expect((await t.run(path)).summary.totals.failed).toBe(0);
-    const changes = t.target.db.prepare('SELECT transition FROM slides ORDER BY position').pluck().all();
-    expect(changes).toContain(kept);
-    expect(changes.filter((c) => typeof c === 'string' && c.includes('later'))).toEqual([]);
+    const slides = t.target.db.prepare('SELECT transition, deck FROM slides ORDER BY position').all() as {
+      transition: string | null;
+      deck: string | null;
+    }[];
+    expect(slides.slice(0, 2).map((s) => s.transition)).toEqual([null, kept]);
+    expect(JSON.parse(must(slides[0]).deck ?? 'null')).toEqual(deck);
     // The same file again is no other kirtan, and changes nothing.
     expect((await t.run(path)).summary.totals.failed).toBe(0);
     expect(t.target.db.prepare('SELECT count(*) FROM presentations').pluck().get()).toBe(1);
+    // A change this one knows, with a length that cannot be, is damage: said, never left out without a word.
+    for (const damaged of [
+      { transition: JSON.stringify({ kind: 'dissolve', durationMs: -1 }) },
+      { deck: JSON.stringify({ ...deck, drashti: { transition: { kind: 'cut' }, mode: 'over' } }) },
+    ]) {
+      const wrong = await bundle('Damaged.drashti-kirtans', (content) => {
+        Object.assign(must(content.slides[0]), damaged);
+      });
+      await expect(withKirtanBundle(wrong, {}, () => undefined)).rejects.toThrow();
+    }
   });
 
   it('validates every kirtan before applying a multi-kirtan bundle, including repeated made-line keys', async () => {

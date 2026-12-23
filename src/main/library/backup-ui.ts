@@ -6,12 +6,13 @@ import { leftOutText } from '../../shared/backups';
 import { formatBytes } from '../../shared/format';
 import type { TaskProgress } from '../../shared/app-info';
 import { plural } from '../../shared/text';
-import { BackupStopped, LIBRARY_DAMAGED } from '../backup/pooled';
-import { searchAnewAtStart } from '../db/background-rebuild';
+import { BackupStopped, copyDamaged, LIBRARY_DAMAGED } from '../backup/pooled';
+import { indexesAnewAtStart } from '../db/background-rebuild';
 import type { Db } from '../db/database';
 import { diskFreeBytes } from '../import/media-store';
 import { ORIGINALS_DIR, retainedOriginals } from '../import/originals-store';
 import {
+  BACKUP_UNREAD,
   backupLibrary,
   checkBackup,
   copyDamagedLibrary,
@@ -20,6 +21,7 @@ import {
   requestRestore,
   sameDisk,
 } from './backup';
+import { isDamage, type Pages } from './pages';
 import type { FileUse } from '../plain-errors';
 import { fileProblem } from '../plain-errors';
 
@@ -38,8 +40,8 @@ export interface BackupUi {
   schema: number;
   notice: (text: string) => void;
   progress: (progress: TaskProgress | null) => void;
-  /** The copy of the library read back (backup/check-by-hand.ts): it throws BackupStopped where that is not whole. */
-  check: (copy: string, library: string) => Promise<'whole' | 'search'>;
+  /** A library file read whole, off Main (backup/read-in-worker.ts). */
+  read: (file: string, readonly: boolean) => Promise<Pages>;
   /** Quit on purpose, with nothing live and without the usual question, and start again. */
   restart: () => void;
   log: { info: (message: string) => void; warn: (message: string) => void };
@@ -122,9 +124,8 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
   }
 }
 
-/** Whether the library file itself is what is damaged: the check said so, or SQLite as it was read. */
-const libraryDamaged = (error: unknown) =>
-  errorCode(error) === 'damaged' || /^SQLITE_(?:CORRUPT|NOTADB)/u.test(errorCode(error));
+/** The library file itself is what is damaged, not the backup drive's copy of it. */
+const libraryDamaged = (error: unknown) => errorCode(error) === 'damaged';
 
 /** The library is damaged (alpha.31): no backup is made of it, only a copy for its repair, where the person wants one. */
 async function offerDamagedCopy(ui: BackupUi, into: string): Promise<void> {
@@ -132,21 +133,30 @@ async function offerDamagedCopy(ui: BackupUi, into: string): Promise<void> {
   const answer = await messageBox(ui, {
     type: 'warning',
     message: 'Nothing was backed up',
-    detail: `${LIBRARY_DAMAGED}\n\nWhoever repairs the library needs a copy of it as it is now. Such a copy is not a backup, and Drashti never restores it.`,
+    detail: `${LIBRARY_DAMAGED}\n\nWhoever repairs the library needs a copy of it as it is now. Such a copy is not a backup, and Drashti never restores it. It holds all that a backup holds: give it only to somebody you trust.`,
     buttons: ['Copy for Repair', 'Close'],
     defaultId: 1,
     cancelId: 1,
   });
   if (answer.response !== 0) return;
-  ui.notice(
-    `The damaged library was copied, for its repair only, to ${await copyDamagedLibrary(ui.db, into, new Date())}`,
-  );
+  busy = true;
+  try {
+    const folder = await copyDamagedLibrary(ui.db, into, new Date());
+    ui.notice(`The damaged library was copied, for its repair only, to ${folder}`);
+  } finally {
+    busy = false;
+  }
 }
 
 async function backUpInto(ui: BackupUi, into: string): Promise<void> {
   // The original documents (the PDF and PowerPoint files kept for editing) go with the library, even without
   // the media (alpha.15): counted with it, and not again with the media.
-  const originals = retainedOriginals(ui.db);
+  let originals: ReturnType<typeof retainedOriginals>;
+  try {
+    originals = retainedOriginals(ui.db);
+  } catch (error) {
+    throw isDamage(error) ? copyDamaged('damaged') : error;
+  }
   const originalBytes = originals.reduce((sum, original) => sum + original.bytes, 0);
   const media = (await filesIn(ui.mediaDir)).filter((f) => f.path.split(/[\\/]/u)[0] !== ORIGINALS_DIR);
   const mediaBytes = media.reduce((sum, f) => sum + f.bytes, 0);
@@ -190,7 +200,7 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
   busy = true;
   const started = Date.now();
   let shown = 0;
-  const found = { searchDamaged: false };
+  const found = { indexes: false };
   try {
     const {
       folder,
@@ -202,7 +212,9 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
       schema: ui.schema,
       now: new Date(),
       check: async (copy) => {
-        found.searchDamaged = (await ui.check(copy, join(ui.userData, LIBRARY_FILE))) === 'search';
+        const pages = await ui.read(copy, false);
+        if (pages === 'damaged') throw copyDamaged(await ui.read(join(ui.userData, LIBRARY_FILE), false));
+        found.indexes = pages === 'indexes';
       },
       // A quick backup shows no bar; a long one updates it a few times a second.
       onProgress: (done, total) => {
@@ -239,9 +251,9 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
     busy = false;
     ui.progress(null);
   }
-  if (found.searchDamaged) {
-    ui.log.warn('A search index of the library is damaged: both are built again at the next start');
-    searchAnewAtStart(ui.db);
+  if (found.indexes) {
+    ui.log.warn('An index of the library is damaged: all are built again at the next start');
+    indexesAnewAtStart(ui.db);
   }
 }
 
@@ -289,10 +301,32 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
     cancelId: 1,
   });
   if (answer.response !== 0) return;
-  // Read whole only now that the screens may go black: Drashti answers nothing meanwhile (alpha.31).
-  const whole = checkBackup(from, ui.schema, true);
-  if (!whole.ok) return refused(whole);
-  requestRestore(ui.userData, from);
+  // Read whole only now that the operator has said yes: a slow stick takes a while (alpha.31).
+  let pages: Pages;
+  busy = true;
+  ui.progress({ label: 'Reading the backup…', fraction: 0 });
+  try {
+    pages = await ui.read(join(from, LIBRARY_FILE), true);
+  } catch (error) {
+    return await refused({ code: errorCode(error), message: BACKUP_UNREAD });
+  } finally {
+    busy = false;
+    ui.progress(null);
+  }
+  if (pages === 'damaged') {
+    ui.log.warn('The backup chosen for restoring is damaged');
+    const tried = await messageBox(ui, {
+      type: 'warning',
+      message: 'Part of the library in that backup is damaged',
+      detail:
+        'Choose another backup if you have one. If this is the only one, Drashti can try it: some things may be missing, and the library you have now is kept.',
+      buttons: ['Try It', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (tried.response !== 0) return;
+  }
+  requestRestore(ui.userData, from, pages === 'damaged');
   ui.log.info(
     `Restore asked for (${check.media ? 'with' : 'without'} media, schema ${String(check.schema)}); restarting`,
   );
