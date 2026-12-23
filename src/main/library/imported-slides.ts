@@ -18,6 +18,7 @@ import {
   type PreparedSourcePage,
 } from '../../shared/editable-source';
 import { fitPage } from '../../shared/pictures';
+import { turnedPage } from '../../shared/page-turn';
 import { editDocSchema, type EditDoc, type EditSlide } from '../../shared/slide-edit';
 import type { ContentRows } from '../db/content';
 import type { Db } from '../db/database';
@@ -37,6 +38,7 @@ const contentOf = (slide: EditSlide, copied = false) => {
           return { ...element, ...(groupId ? { groupId: groups.get(groupId) } : {}) };
         })
       : slide.elements,
+    pagePicture: copied && slide.pagePicture ? { ...slide.pagePicture, id: '' } : slide.pagePicture,
     background: slide.background,
     darken: slide.darken,
     design: slide.design,
@@ -50,15 +52,11 @@ const contentOf = (slide: EditSlide, copied = false) => {
 const sameSource = (a: DocumentPageRef | undefined, b: DocumentPageRef | undefined) =>
   !!a && !!b && a.sha256 === b.sha256 && a.ext === b.ext && a.page === b.page;
 
-function bakedObject(
-  element: MediaElement,
-  source: PreparedSourcePage,
-  slide: EditSlide,
-  doc: EditDoc,
-): MediaElement | null {
+/** The picture an import kept of a whole page: it fills the slide. */
+function savedPagePicture(slide: EditSlide, doc: EditDoc): MediaElement | undefined {
   const canvas = documentCanvas(slide.documentPage, doc);
-  const picture = slide.elements.find(
-    (item) =>
+  return slide.elements.find(
+    (item): item is MediaElement =>
       item.kind === 'image' &&
       !item.hidden &&
       !item.crop &&
@@ -67,7 +65,16 @@ function bakedObject(
       Math.abs(item.frame.width - canvas.width) <= 1 &&
       Math.abs(item.frame.height - canvas.height) <= 1,
   );
-  if (picture?.kind !== 'image') return null;
+}
+
+function bakedObject(
+  element: MediaElement,
+  source: PreparedSourcePage,
+  slide: EditSlide,
+  doc: EditDoc,
+): MediaElement | null {
+  const picture = savedPagePicture(slide, doc);
+  if (!picture) return null;
   // Existing page pictures include the letterbox. Map the source rectangle through the same fit.
   const { frame } = element;
   const rad = ((element.rotation ?? 0) * Math.PI) / 180;
@@ -151,6 +158,58 @@ export interface PdfEditorProgress {
 const sourceIndices = (slides: EditSlide[]) => [
   ...new Set(slides.flatMap((slide) => (slide.documentPage ? [slide.documentPage.page] : []))),
 ];
+
+/**
+ * A PDF's page with its picture as the PDF prints it, its own objects beside it: as first imported, or with what was put
+ * on it before. Null for a page with no such picture.
+ */
+function withPagePicture(
+  slide: EditSlide,
+  objects: SlideElement[],
+  native: PreparedSourcePage,
+  doc: EditDoc,
+): EditSlide | null {
+  const ref = slide.documentPage;
+  const own = objects.map((element): SlideElement => ({ ...element, ofPage: 'object' }));
+  const size = { width: native.width, height: native.height };
+  if (slide.pagePicture) {
+    // Turned, or of another size, since: its objects go where its picture went.
+    const paper = slideCanvas(slide, doc);
+    const turns = Math.round((slide.pagePicture.rotation ?? 0) / 90) % 4;
+    const turned = turnedPage({ ...size, elements: own }, turns);
+    return { ...slide, elements: [...fitElements(turned.elements, turned, paper), ...slide.elements] };
+  }
+  const picture = savedPagePicture(slide, doc);
+  const fit = picture && fitPage(native.width, native.height, picture.frame.width, picture.frame.height);
+  if (!ref || !fit) return null;
+  return {
+    ...slide,
+    pagePicture: {
+      id: picture.id,
+      kind: 'image',
+      // The picture is of a whole screen, the page in its middle, on whole pixels: its place is theirs exactly.
+      frame: {
+        x: (fit.x - (picture.frame.width - native.width * fit.scale) / 2) / fit.scale,
+        y: (fit.y - (picture.frame.height - native.height * fit.scale) / 2) / fit.scale,
+        width: fit.w / fit.scale,
+        height: fit.h / fit.scale,
+      },
+      mediaId: picture.mediaId,
+      crop: {
+        x: fit.x / picture.frame.width,
+        y: fit.y / picture.frame.height,
+        width: fit.w / picture.frame.width,
+        height: fit.h / picture.frame.height,
+      },
+      fit: 'stretch',
+      ofPage: 'picture',
+    },
+    elements: own,
+    background: native.background,
+    documentPage: { ...ref, ...size },
+    pageSize: size,
+  };
+}
 
 /** Native working copies belong to an editor stamp; they never replace stored playback merely on open. */
 export class ImportedSlides {
@@ -249,7 +308,7 @@ export class ImportedSlides {
       for (const slide of slides)
         if (
           slide.documentPage &&
-          !slide.documentPage.edited &&
+          (!slide.documentPage.edited || slide.pagePicture) &&
           !(slide.deck?.motion && slide.deck.steps.length === 0)
         ) {
           const ref = slide.documentPage;
@@ -371,12 +430,17 @@ export class ImportedSlides {
                   );
                   return [];
                 });
+                const objects = nativePageElements(slide, elements, doc, native).map((element) => ({
+                  ...element,
+                  id: `${slide.id}-${element.id}`,
+                }));
+                if (ref.ext === 'pdf') {
+                  const page = withPagePicture(slide, objects, native, doc);
+                  if (page) return page;
+                }
                 return {
                   ...slide,
-                  elements: nativePageElements(slide, elements, doc, native).map((element) => ({
-                    ...element,
-                    id: `${slide.id}-${element.id}`,
-                  })),
+                  elements: objects,
                   background: native.background,
                   documentPage: { ...slide.documentPage, width: native.width, height: native.height },
                   ...(ref.ext === 'pdf' ? { pageSize: { width: native.width, height: native.height } } : {}),
@@ -582,13 +646,17 @@ export class ImportedSlides {
       };
     const pages = original.map((page): EditSlide => {
       const rendered = renderEditedSlide(prepared.doc, page);
+      // Its picture stays its own, and its objects stay beside it.
+      const drawn = rendered.elements.filter((element) => element.ofPage !== 'picture');
+      const objects = page.pagePicture ? page.elements.filter((element) => element.ofPage === 'object') : [];
       const masterUsed = !!prepared.doc.master && !page.design?.skipMaster;
       const id = randomUUID();
       const { deck: _deck, sourceOccurrenceId: _occurrence, ...content } = page;
       return {
         ...content,
         id,
-        elements: freshGroups(rendered.elements.map((element) => ({ ...element, id: randomUUID() }))),
+        elements: freshGroups([...objects, ...drawn].map((element) => ({ ...element, id: randomUUID() }))),
+        ...(page.pagePicture ? { pagePicture: { ...page.pagePicture, id: randomUUID() } } : {}),
         cues: page.cues.map((cue) => ({ ...cue, id: randomUUID() })),
         background: rendered.background,
         darken: rendered.darken ?? null,
@@ -916,6 +984,7 @@ export class ImportedSlides {
         if (!saved)
           return { ok: false, message: 'The original page is no longer available. Reopen the editor.' };
         // Only the prepared objects are restored; notes, position, hide, guides and transitions still save.
+        delete slide.pagePicture;
         if (copied) {
           const groups = new Map<string, string>();
           slide.elements = saved.elements.map((element) => {
@@ -923,6 +992,7 @@ export class ImportedSlides {
             const groupId = element.groupId ? groups.get(element.groupId) : undefined;
             return { ...element, id: randomUUID(), ...(groupId ? { groupId } : {}) };
           });
+          if (saved.pagePicture) slide.pagePicture = { ...saved.pagePicture, id: randomUUID() };
           slide.cues = saved.cues.map((cue) => ({ ...cue, id: randomUUID() }));
           if (saved.deck) {
             const drashti = slide.deck?.drashti;
@@ -934,7 +1004,10 @@ export class ImportedSlides {
               ...(stepTransitions ? { stepTransitions: structuredClone(stepTransitions) } : {}),
             };
           } else delete slide.deck;
-        } else slide.elements = saved.elements;
+        } else {
+          slide.elements = saved.elements;
+          if (saved.pagePicture) slide.pagePicture = saved.pagePicture;
+        }
         slide.background = saved.background;
         slide.darken = saved.darken;
         slide.design = saved.design;

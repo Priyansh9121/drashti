@@ -1,0 +1,210 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { turnPdfPageRight } from '../../renderer/src/editor/pdf-page-ops';
+import type { SlideElement } from '../../shared/model';
+import { editDocSchema, slidesOf, type EditDoc, type EditSlide } from '../../shared/slide-edit';
+import { writeChangedPages } from '../../shared/page-picture';
+import { PresentationRepo } from '../db/presentations';
+import { sourceWrite } from '../documents/source-write';
+import { makeTestPdf } from '../import/testing/make-pdf';
+import { nativeSourceReader } from '../import/testing/native-source-reader';
+import { originalWorld } from '../import/testing/original-fixture';
+import { ImportedSlides } from './imported-slides';
+import { applySlideEdit, editDocOf } from './slides';
+
+/*
+ * A page of a PDF is its own picture, whatever is put on it, on every screen and when it is opened again; only a change
+ * of its own words writes it anew.
+ */
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  'base64',
+);
+const paper = { width: 540, height: 960 };
+const guard = { signal: new AbortController().signal, allowed: () => true };
+const ring: SlideElement = {
+  id: 'ring',
+  kind: 'shape',
+  shape: 'ellipse',
+  frame: { x: 54, y: 96, width: 108, height: 96 },
+  fill: null,
+  cornerRadius: 0,
+  opacity: 1,
+  outline: { color: '#c62828', width: 4 },
+};
+
+let w: ReturnType<typeof originalWorld>;
+let repo: PresentationRepo;
+let slides: ImportedSlides;
+let id: string;
+let stamps = 0;
+beforeEach(async () => {
+  w = originalWorld();
+  const size = { ...paper, color: [40, 80, 120] as const };
+  writeFileSync(
+    w.source,
+    makeTestPdf(
+      ['Placeholder first page', 'Placeholder second page'].map((text) => ({
+        ...size,
+        color: [40, 80, 120],
+        text,
+      })),
+    ),
+  );
+  const made = await w.importPdf({
+    drawPdf: (_pdf, outDir) => {
+      mkdirSync(outDir, { recursive: true });
+      const pages = [0, 1].map((index) => {
+        const file = join(outDir, `${String(index)}.png`);
+        writeFileSync(file, PIXEL);
+        return { index, file, notes: '' };
+      });
+      return Promise.resolve({ ok: true as const, width: 1920, height: 1080, pages, total: 2, failed: [] });
+    },
+  });
+  id = made.id;
+  repo = new PresentationRepo(w.db);
+  slides = new ImportedSlides(w.db, w.mediaDir, {
+    sourceReader: nativeSourceReader,
+    sourceWrite: sourceWrite(w.db),
+  });
+});
+afterEach(() => {
+  w.clean();
+});
+
+const rows = () => {
+  const content = repo.content(id);
+  if (!content) throw new Error('no rows');
+  return content;
+};
+const open = async () => {
+  const stamp = `stamp-${String((stamps += 1))}`;
+  const { doc } = await slides.prepare(rows(), editDocOf(rows(), 'Placeholder').doc, stamp, guard);
+  expect(editDocSchema.safeParse(doc).success).toBe(true);
+  return { doc, stamp };
+};
+const page = (doc: EditDoc, at = 0): EditSlide => {
+  const slide = slidesOf(doc)[at];
+  if (!slide) throw new Error('no page');
+  return slide;
+};
+/** The page with a change to it, as the editor takes a change in. */
+const changed = (doc: EditDoc, change: (slide: EditSlide) => EditSlide): EditDoc => {
+  const first = page(doc).id;
+  const next = {
+    ...doc,
+    groups: doc.groups.map((group) => ({
+      ...group,
+      slides: group.slides.map((slide) => (slide.id === first ? change(slide) : slide)),
+    })),
+  };
+  return writeChangedPages(doc, next).doc;
+};
+const save = (doc: EditDoc, stamp: string) => {
+  const checked = slides.forSave(rows(), structuredClone(doc), stamp);
+  if (!checked.ok) throw new Error(checked.message);
+  repo.setContent(applySlideEdit(rows(), checked.doc));
+};
+const hall = (at = 0) => {
+  const slide = repo.get(id)?.groups.flatMap((group) => group.slides)[at]?.slide;
+  if (!slide) throw new Error('no slide');
+  return slide;
+};
+const marked = (slide: EditSlide): EditSlide => ({ ...slide, elements: [...slide.elements, ring] });
+
+it('opens a page as its own picture, with its own words beside it to be chosen', async () => {
+  const { doc } = await open();
+  const first = page(doc);
+  expect(first.pagePicture).toMatchObject({ kind: 'image', ofPage: 'picture', fit: 'stretch' });
+  expect(first.elements.length).toBeGreaterThan(0);
+  expect(first.elements.every((element) => element.ofPage === 'object')).toBe(true);
+  expect(first.elements.some((element) => element.kind === 'text')).toBe(true);
+});
+
+it('shows the same picture in the same place in the hall after a mark, with only the mark over it', async () => {
+  const before = hall();
+  const other = hall(1);
+  const { doc, stamp } = await open();
+  save(changed(doc, marked), stamp);
+  const after = hall();
+  expect({ width: after.width, height: after.height }).toEqual({
+    width: before.width,
+    height: before.height,
+  });
+  const [picture, mark, ...more] = after.elements;
+  expect(more).toEqual([]);
+  expect(picture).toMatchObject({
+    id: before.elements[0]?.id,
+    mediaId: (before.elements[0] as { mediaId: string }).mediaId,
+    frame: before.elements[0]?.frame,
+  });
+  expect(picture && 'crop' in picture).toBe(false);
+  // The page stands 607.5 wide in the middle of 1920 by 1080: the ring is a tenth in and a tenth down.
+  expect(mark?.frame.x).toBeCloseTo((1920 - 607.5) / 2 + 60.75, 3);
+  expect(mark?.frame.y).toBeCloseTo(108, 3);
+  expect(mark?.frame.width).toBeCloseTo(121.5, 3);
+  expect(hall(1)).toEqual(other);
+});
+
+it('stores the picture and the mark, so alpha.30 opens the page with both', async () => {
+  const { doc, stamp } = await open();
+  save(changed(doc, marked), stamp);
+  const stored = rows().elements.filter((row) => row.slide_id === page(doc).id);
+  expect(stored.map((row) => row.kind)).toEqual(['image', 'shape']);
+  // What alpha.30 does not know it leaves out: a whole page's picture in the page's own measure, and the mark over it.
+  const { ofPage, ...props } = JSON.parse(stored[0]?.props ?? '{}') as Record<string, unknown>;
+  expect(ofPage).toBe('picture');
+  expect(props).toMatchObject({ fit: 'stretch', crop: { y: 0, height: 1 } });
+  expect(stored[0]?.x).toBeCloseTo(0, 0);
+  expect(stored[0]?.width).toBeCloseTo(paper.width, 0);
+  expect(JSON.parse(rows().slides[0]?.document_page ?? '{}')).toMatchObject({ edited: true, page: 0 });
+});
+
+it('opens a marked page again with its words still there to be chosen, and stores it as it was when nothing changes', async () => {
+  const first = await open();
+  save(changed(first.doc, marked), first.stamp);
+  const kept = rows();
+  const again = await open();
+  const slide = page(again.doc);
+  expect(slide.pagePicture?.ofPage).toBe('picture');
+  expect(slide.elements.filter((element) => element.ofPage === 'object').length).toBeGreaterThan(0);
+  expect(slide.elements.at(-1)).toMatchObject({ kind: 'shape', frame: ring.frame });
+  save(again.doc, again.stamp);
+  expect(rows()).toEqual(kept);
+});
+
+it('writes the page anew when one of its own words is changed, and only that page', async () => {
+  const { doc, stamp } = await open();
+  const next = changed(doc, (slide) => ({
+    ...slide,
+    elements: slide.elements.map((element) =>
+      element.kind === 'text' ? { ...element, text: 'Placeholder changed' } : element,
+    ),
+  }));
+  expect(page(next).pagePicture).toBeUndefined();
+  expect(page(next).elements.some((element) => element.ofPage)).toBe(false);
+  expect(page(next, 1)).toBe(page(doc, 1));
+  save(next, stamp);
+  expect(hall().elements).toContainEqual(expect.objectContaining({ text: 'Placeholder changed' }));
+  expect(rows().elements.some((row) => row.props.includes('ofPage'))).toBe(false);
+});
+
+it('turns the picture with the page, and opens the turned page with its words where they are on it', async () => {
+  const { doc, stamp } = await open();
+  save(changed(turnPdfPageRight(doc, page(doc).id), marked), stamp);
+  const shown = hall();
+  expect(shown.elements[0]).toMatchObject({ kind: 'image', rotation: 90 });
+  const again = page((await open()).doc);
+  const turned = page(turnPdfPageRight(doc, page(doc).id));
+  const place = (slide: EditSlide) =>
+    slide.elements
+      .filter((element) => element.ofPage)
+      .map(({ frame, rotation }) => [
+        rotation,
+        ...Object.values(frame).map((n) => Math.round(n * 100) / 100),
+      ]);
+  expect(again.pageSize).toEqual({ width: paper.height, height: paper.width });
+  expect(place(again)).toEqual(place(turned));
+});

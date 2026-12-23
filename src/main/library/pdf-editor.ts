@@ -5,6 +5,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { idSchema } from '../../shared/model-schema';
 import { editDocSchema, slidesOf, type EditDoc } from '../../shared/slide-edit';
 import { renderEditedSlide } from '../../shared/slide-design';
+import { slideCanvas } from '../../shared/document-page';
+import { turnsOfPage } from '../../shared/page-picture';
 import { z } from 'zod';
 import { cutText } from '../../shared/text';
 import type { MadeSlidePlace, MakeSlideResult, PagePart } from '../../shared/page-part';
@@ -223,7 +225,20 @@ export class PdfEditor {
     for (const slide of slides) {
       if (!current()) throw new Error('Cancelled.');
       const ref = slide.documentPage;
-      if (ref?.ext === 'pdf' && !ref.edited && (!doc.master || slide.design?.skipMaster)) {
+      const rendered = renderEditedSlide(doc, slide, true);
+      const untouched = !ref?.edited && (!doc.master || slide.design?.skipMaster);
+      // Marks, a hand-out's words and turns leave the page itself as it is: the original's page, with them over it.
+      const turns = rendered.darken || rendered.backdrop ? null : turnsOfPage(slide, slideCanvas(slide, doc));
+      const over = {
+        ...rendered,
+        background: null,
+        elements: rendered.elements.filter((each) => !each.ofPage),
+      };
+      if (over.elements.some((element) => element.kind === 'video' || element.kind === 'timer'))
+        throw new PdfEditorError(
+          'A page has a video or a running clock on it. Take it off, then save as PDF.',
+        );
+      if (ref?.ext === 'pdf' && (untouched || turns !== null)) {
         if (!sources.has(ref.sha256)) {
           const descriptor = retained.find(
             (original) => original.sha256 === ref.sha256 && original.ext === 'pdf',
@@ -247,14 +262,11 @@ export class PdfEditor {
           kind: 'original',
           sourceId: ref.sha256,
           page: ref.page,
+          ...(!untouched && turns ? { turns } : {}),
+          ...(!untouched && over.elements.length ? { over } : {}),
           ...(ref.crop ? { crop: ref.crop } : {}),
         });
       } else {
-        const rendered = renderEditedSlide(doc, slide, true);
-        if (rendered.elements.some((element) => element.kind === 'video' || element.kind === 'timer'))
-          throw new PdfEditorError(
-            'A page has a video or a running clock on it. Take it off, then save as PDF.',
-          );
         const { deck: _deck, ...still } = rendered;
         pages.push({ kind: 'native', slide: still, ...(ref?.crop ? { crop: ref.crop } : {}) });
       }

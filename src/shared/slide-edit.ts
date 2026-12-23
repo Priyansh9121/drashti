@@ -1,5 +1,15 @@
 import { z } from 'zod';
-import type { Darken, Lang, Rect, SlideDesign, SlideElement, TextRun, TextStyle, Transition } from './model';
+import type {
+  Darken,
+  Lang,
+  MediaElement,
+  Rect,
+  SlideDesign,
+  SlideElement,
+  TextRun,
+  TextStyle,
+  Transition,
+} from './model';
 import {
   autoAdvanceSchema,
   darkenSchema,
@@ -84,6 +94,8 @@ export interface EditSlide {
   macroId: string | null;
   /** Bottom to top. */
   elements: SlideElement[];
+  /** A PDF's page as the PDF prints it, under what was put on it, until its own words are changed (page-picture.ts). */
+  pagePicture?: MediaElement;
   cues: EditCue[];
   /** Guides belong to this slide's editor view, never its rendered picture. */
   guides?: EditorGuides;
@@ -251,6 +263,9 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   // Documents saved before macro cues have none.
   macroId: idSchema.nullable().default(null),
   elements: z.array(slideElementSchema).max(500),
+  pagePicture: slideElementSchema
+    .refine((element): element is MediaElement => element.kind === 'image' && element.ofPage === 'picture')
+    .optional(),
   cues: z.array(cueSchema).max(100),
   // A deck's slide (Session 54, C2); documents saved before have none.
   deck: deckSlideSchema.optional(),
@@ -291,7 +306,12 @@ export const editDocSchema: z.ZodType<EditDoc> = z
     // Every id once: groups, slides, elements and cues.
     const ids = d.groups.flatMap((g) => [
       g.id,
-      ...g.slides.flatMap((s) => [s.id, ...s.elements.map((e) => e.id), ...s.cues.map((c) => c.id)]),
+      ...g.slides.flatMap((s) => [
+        s.id,
+        ...(s.pagePicture ? [s.pagePicture.id] : []),
+        ...s.elements.map((e) => e.id),
+        ...s.cues.map((c) => c.id),
+      ]),
     ]);
     if (d.master)
       ids.push(d.master.id, ...d.master.elements.map((e) => e.id), ...d.master.cues.map((c) => c.id));

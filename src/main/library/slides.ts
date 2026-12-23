@@ -11,6 +11,7 @@ import { masterFromJson } from '../../shared/slide-edit';
 import type { DeckSlide } from '../../shared/deck';
 import { deckFromJson } from '../../shared/deck-schema';
 import { documentPageFromJson, pageSizeFromJson } from '../../shared/document-page';
+import { drawnElements, takePagePicture } from '../../shared/page-picture';
 
 /*
  * The slide editor's document, made from a presentation's stored rows, and
@@ -72,11 +73,13 @@ export function editDocOf(rows: ContentRows, name: string): { doc: EditDoc; unre
       transition: transitionFromJson(s.transition),
       autoAdvanceMs: s.auto_advance_ms,
       macroId: s.macro_id,
-      elements: (elements.get(s.id) ?? []).flatMap((row): SlideElement[] => {
-        const el = elementFromRow(row);
-        if (!el) unreadable++;
-        return el ? [el] : [];
-      }),
+      ...takePagePicture(
+        (elements.get(s.id) ?? []).flatMap((row): SlideElement[] => {
+          const el = elementFromRow(row);
+          if (!el) unreadable++;
+          return el ? [el] : [];
+        }),
+      ),
       cues: (cues.get(s.id) ?? []).map(cueOf),
       // A deck's slide (Session 54, C2), as its import stored it.
       ...deckOf(s.deck),
@@ -143,7 +146,7 @@ function deckRow(deck: DeckSlide | undefined, old: SlideRow | undefined): { deck
 }
 
 /** The keys of an element's stored data that Drashti knows, per kind (the rest are kept as they are). */
-const PLACEMENT_KEYS = ['groupId', 'flipX', 'flipY', 'motion', 'name', 'hidden'] as const;
+const PLACEMENT_KEYS = ['groupId', 'flipX', 'flipY', 'motion', 'name', 'hidden', 'ofPage'] as const;
 // An optional setting the editor clears, such as a picture clip or video play bar, must stay cleared on save.
 const MEDIA_KEYS = new Set([
   ...PLACEMENT_KEYS,
@@ -349,7 +352,7 @@ export function applySlideEdit(
             ? { page_size: null }
             : {}),
       });
-      const list: ElementRow[] = s.elements.map((el) => {
+      const list: ElementRow[] = drawnElements(s).map((el) => {
         const was = oldElements.get(el.id);
         const parsed = was ? elementFromRow(was) : null;
         // Unchanged: the stored row exactly as it was (its own data byte for byte).
@@ -429,7 +432,7 @@ export function mediaIdsOf(doc: EditDoc): string[] {
   const ids = new Set<string>();
   for (const s of [...doc.groups.flatMap((g) => g.slides), ...(doc.master ? [doc.master] : [])]) {
     if (s.design?.backdrop?.kind === 'picture') ids.add(s.design.backdrop.mediaId);
-    for (const el of s.elements) if (el.kind === 'image' || el.kind === 'video') ids.add(el.mediaId);
+    for (const el of drawnElements(s)) if (el.kind === 'image' || el.kind === 'video') ids.add(el.mediaId);
     for (const c of s.cues) if (c.mediaId) ids.add(c.mediaId);
   }
   return [...ids];

@@ -10,9 +10,12 @@ interface Named {
 }
 
 const partsOf = (doc: EditDoc): Named[] =>
-  [...doc.groups.flatMap((g) => [g, ...g.slides]), ...(doc.master ? [doc.master] : [])].flatMap((part) =>
-    'elements' in part ? [part, ...part.elements, ...part.cues] : [part],
+  [...doc.groups.flatMap((g) => [g, ...g.slides]), ...(doc.master ? [doc.master] : [])].flatMap(
+    (part): Named[] => ('elements' in part ? [part, ...part.elements, ...part.cues] : [part]),
   );
+
+/** What was put on a slide: a PDF page's own words have ids of their own, and can come in later. */
+const put = (slide?: EditSlide) => (slide?.elements ?? []).filter((element) => element.ofPage !== 'object');
 
 /** The library's id for each part that was new in the slides saved, by its place in them as they are read again. */
 export function newNames(saved: EditDoc, read: EditDoc): ReadonlyMap<string, string> {
@@ -28,7 +31,7 @@ export function newNames(saved: EditDoc, read: EditDoc): ReadonlyMap<string, str
   const slides = (these: readonly EditSlide[], those: readonly EditSlide[] = []) => {
     pair(these, those);
     these.forEach((slide, i) => {
-      pair(slide.elements, those[i]?.elements);
+      pair(put(slide), put(those[i]));
       pair(slide.cues, those[i]?.cues);
     });
   };

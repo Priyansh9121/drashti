@@ -136,6 +136,7 @@ const elementPlacement = {
   flipX: z.boolean().optional(),
   flipY: z.boolean().optional(),
   motion: elementMotionSchema.optional(),
+  ofPage: z.enum(['picture', 'object']).optional(),
 };
 const gradientStops = z
   .array(z.object({ offset: num.min(0).max(1), color: hexColorSchema }))

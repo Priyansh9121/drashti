@@ -166,7 +166,7 @@ test('a volunteer finds, takes out, turns, cuts, marks and joins a PDF’s pages
     await expect(editor.getByTestId('pdf-tool-line')).toHaveCount(0);
     await expect(button('Highlight')).toBeVisible();
     took['circle two words'] = counted();
-    await button('Undo').click();
+    await button('Undo').first().click();
     await expect.poll(things).toBe(before + 1);
   });
 
@@ -264,8 +264,12 @@ test('a word circled while its page is in the hall is there once it is saved, an
   await ed.mouse.up();
   await expect(ed.getByTestId('editor-saved')).toHaveText('Not saved yet');
   expect(await inHall(), 'nothing goes to the hall by itself').toBe(before);
-  await press(ed.getByTestId('save-slides'));
+  await expect(ed.getByTestId('editor-live')).toHaveText(
+    'This page is on the screens: saving changes it there.',
+  );
+  await press(ed.getByTestId('save-stay'));
   await expect.poll(inHall).toBe(before + 1);
+  await expect(ed.getByTestId('editor-saved')).toHaveText('Saved');
   await app.close();
 });
 

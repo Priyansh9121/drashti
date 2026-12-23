@@ -1,20 +1,7 @@
-import type { SlideElement } from '../../../shared/model';
 import type { EditDoc } from '../../../shared/slide-edit';
 import { editingCanvas } from '../../../shared/document-page';
+import { turnedElement } from '../../../shared/page-turn';
 import { findSlide, mapSlide } from './ops';
-
-/** Turn a native element around the page, keeping its own local content intact. */
-function turnedElement(element: SlideElement, pageHeight: number): SlideElement {
-  const { frame, rotation: originalRotation, ...content } = element;
-  const cx = frame.x + frame.width / 2;
-  const cy = frame.y + frame.height / 2;
-  const rotation = ((((originalRotation ?? 0) + 90) % 360) + 360) % 360;
-  return {
-    ...content,
-    frame: { ...frame, x: pageHeight - cy - frame.width / 2, y: cx - frame.height / 2 },
-    ...(rotation ? { rotation } : {}),
-  };
-}
 
 /** One real content edit; conversion/history is applied by the caller's commit. */
 export function turnPdfPageRight(doc: EditDoc, slideId: string): EditDoc {
@@ -44,6 +31,7 @@ export function turnPdfPageRight(doc: EditDoc, slideId: string): EditDoc {
         : {}),
     },
     elements: page.elements.map((element) => turnedElement(element, size.height)),
+    ...(page.pagePicture ? { pagePicture: turnedElement(page.pagePicture, size.height) } : {}),
     ...(page.guides
       ? {
           guides: {

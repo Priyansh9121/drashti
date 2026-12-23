@@ -307,6 +307,9 @@ export function Canvas({
   const top = Math.max(pad, (size.height - height) / 2);
   const elements = slide.elements;
   const visible = elements.filter((el) => !el.hidden);
+  // A PDF's page is its own picture; its words, there to be chosen and read out, are seen only while one is typed in.
+  const pagePicture = elements.some((el) => el.id === editing && el.ofPage) ? undefined : slide.pagePicture;
+  const drawn = pagePicture ? visible.filter((el) => !el.ofPage) : visible;
   const rendered = renderEditedSlide(doc, slide, true);
   const fixedIds = new Set(rendered.masterElementIds);
   const fixed = rendered.elements.filter((el) => fixedIds.has(el.id) && !el.hidden);
@@ -1006,6 +1009,7 @@ export function Canvas({
             >
               {background?.mediaId && <CueStill mediaId={background.mediaId} props={background.props} />}
               <SlideBackdropView slide={rendered} />
+              {pagePicture && <ElementView el={pagePicture} media="still" />}
               {fixed.length > 0 && (
                 <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} data-master-content="">
                   {fixed.map((el) => [
@@ -1026,7 +1030,16 @@ export function Canvas({
                 slide's transliteration is of, for its words' lang (Sessions 31–36, I18N-4). */}
               <TranslitSourceContext.Provider value={translitSource(visible)}>
                 <MeasureContext.Provider value={keepMeasure}>
-                  {visible.map((el) => [
+                  {pagePicture && (
+                    <div data-page-words="" style={{ opacity: 0 }}>
+                      {visible.map(
+                        (el) =>
+                          el.ofPage &&
+                          el.kind === 'text' && <ElementView key={el.id} el={el} media="still" />,
+                      )}
+                    </div>
+                  )}
+                  {drawn.map((el) => [
                     // Darkening behind the words (Sessions 31–36, SLD-3), as the screens draw it.
                     el.id === wholeUnder ? wholeDarkening : null,
                     el.id === editing && el.kind === 'text' ? (

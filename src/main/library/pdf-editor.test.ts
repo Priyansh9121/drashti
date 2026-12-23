@@ -14,7 +14,10 @@ import { join, resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipc';
 import type { EditSlidesResult, SlidesSaved } from '../../shared/slide-edit';
+import type { SlideElement } from '../../shared/model';
+import { writeChangedPages } from '../../shared/page-picture';
 import { editDocSchema } from '../../shared/slide-edit';
+import { turnPdfPageRight } from '../../renderer/src/editor/pdf-page-ops';
 import { DEFAULT_THEME } from '../../shared/themes';
 import { PresentationRepo } from '../db/presentations';
 import { SettingsRepo } from '../db/settings';
@@ -377,6 +380,52 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       expect((await t.editor.export(t.event, t.imported.id, t.doc, t.stamp)).ok).toBe(true);
       expect(t.run.mock.calls[0]?.[0].pages).toEqual([{ kind: 'original', sourceId: t.hash, page: 0, crop }]);
       expect(readFileSync(t.world.source)).toEqual(t.world.bytes);
+    } finally {
+      await t.clean();
+    }
+  });
+
+  it('takes the original page itself under what was put on it, and prints it only once its own words are changed', async () => {
+    const t = await opened(true);
+    try {
+      const [first, second] = t.doc.groups[0]?.slides ?? [];
+      if (!first || !second) throw new Error('Generated pages missing');
+      const mark: SlideElement = {
+        id: 'placeholder-mark',
+        kind: 'shape',
+        frame: { x: 96, y: 54, width: 192, height: 108 },
+        fill: '#f4c542',
+        cornerRadius: 0,
+        opacity: 0.32,
+      };
+      first.elements.push(mark);
+      const turned = turnPdfPageRight(turnPdfPageRight(t.doc, second.id), second.id);
+      t.saveTo(join(t.world.root, 'Placeholder marked.pdf'));
+      expect((await t.editor.export(t.event, t.imported.id, turned, t.stamp)).ok).toBe(true);
+      const pages = t.run.mock.calls[0]?.[0].pages ?? [];
+      expect(pages).toEqual([
+        {
+          kind: 'original',
+          sourceId: t.hash,
+          page: 0,
+          over: expect.objectContaining({ width: 960, height: 540, background: null, elements: [mark] }),
+        },
+        { kind: 'original', sourceId: t.hash, page: 1, turns: 2 },
+      ]);
+
+      const anew = writeChangedPages(t.doc, {
+        ...t.doc,
+        groups: t.doc.groups.map((group) => ({
+          ...group,
+          slides: group.slides.map((slide) =>
+            slide.id === first.id
+              ? { ...slide, elements: slide.elements.filter((element) => element.kind !== 'text') }
+              : slide,
+          ),
+        })),
+      }).doc;
+      expect((await t.editor.export(t.event, t.imported.id, anew, t.stamp)).ok).toBe(true);
+      expect(t.run.mock.calls[1]?.[0].pages.map((page) => page.kind)).toEqual(['native', 'original']);
     } finally {
       await t.clean();
     }
