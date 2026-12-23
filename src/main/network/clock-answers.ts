@@ -63,6 +63,7 @@ export class ClockAnswers {
       const could = [0, this.ahead, this.ahead - (clockSet - this.said)];
       this.isAhead(could.reduce((a, b) => (Math.abs(apart - b) < Math.abs(apart - a) ? b : a)));
       // A word held up on its way can make that choice a wrong one: the next ones put it right.
+      this.surely.set ||= clockSet !== 0 || this.ahead !== 0;
       this.isAhead(this.ahead + this.surely.told(apart - this.ahead, sentAt - clockSet, this.ahead !== 0));
     }
     this.said = clockSet;

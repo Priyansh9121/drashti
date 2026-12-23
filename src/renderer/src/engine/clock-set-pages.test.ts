@@ -6,6 +6,7 @@ import { ENGINE_STATE_VERSION, type EngineState, initialEngineState } from '../.
 import { NEW_LOWER_THIRD } from '../../../shared/lower-thirds';
 import type { RenderSlide } from '../../../shared/model';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { wordsOnABusyComputer } from '../../../shared/testing/busy-computer';
 import type { TimerState } from '../../../shared/timers';
 import type { Playback } from '../render/playback';
 
@@ -502,7 +503,10 @@ describe('the clock put right while a slide comes in, as every page reads it', (
     }
   }, 120_000);
 
-  /** `steps`: what the clock was set by, and when Main and the page see it; the word sent at `late` comes 3 s late. */
+  /**
+   * `steps`: what the clock was set by, and when Main and the page see it; the word sent at `late` comes 3 s late, or
+   * all of them 1.2 s.
+   */
   it.each([
     ['set once, and the word of it late', [{ by: 5000, main: 20_000, page: 60_000 }], 20_000],
     ['set back once, the word before it late', [{ by: -5000, main: 60_000, page: 25_000 }], 24_000],
@@ -515,8 +519,9 @@ describe('the clock put right while a slide comes in, as every page reads it', (
       22_000,
     ],
     ['never set, and one word late', [], 40_000],
+    ['never set, and every word late, on a busy computer', [], 'all' as const],
   ])(
-    'Windows, %s, in a quiet show: a hall screen is never off for more than 20 s',
+    'Windows, %s, in a quiet show: a hall screen is never off for more than 20 s, and with none set never',
     async (_, steps, late) => {
       vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0' });
       vi.resetModules();
@@ -529,7 +534,7 @@ describe('the clock put right while a slide comes in, as every page reads it', (
       const say = (at: number) => {
         const word = [START + at + clockSet, clockSet] as const;
         // One held up holds up those behind it.
-        there = Math.max(there, at + (at === late ? 3000 : 3));
+        there = Math.max(there, at + (late === 'all' ? 1200 : at === late ? 3000 : 3));
         setTimeout(() => page.hearClock(...word), there - at);
       };
       say(0);
@@ -548,8 +553,27 @@ describe('the clock put right while a slide comes in, as every page reads it', (
         off = Math.abs(page.engineNow() - (START + performance.now() - from)) > 60 ? off + 50 : 0;
         longest = Math.max(longest, off);
       }
-      expect(longest).toBeLessThan(20_000);
+      expect(longest).toBeLessThan(steps.length > 0 ? 20_000 : 1);
       expect(off, 'at the end').toBe(0);
+    },
+  );
+
+  it.each([2, 8, 30])(
+    'Windows, no clock ever set, and %i of 100 words late: a hall screen is never off',
+    async (percent) => {
+      vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0' });
+      vi.resetModules();
+      vi.setSystemTime(START);
+      const from = performance.now();
+      const page = await import('../render/clock');
+      page.waitForClockWord();
+      let off = 0;
+      for (const { sent, comes } of wordsOnABusyComputer(percent, CLOCK_WORD_MS)) {
+        vi.advanceTimersByTime(comes - (performance.now() - from));
+        page.hearClock(START + sent, 0);
+        if (Math.abs(page.engineNow() - (START + comes)) > 5) off += 1;
+      }
+      expect(off, 'words after which it was off').toBe(0);
     },
   );
 

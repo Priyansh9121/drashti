@@ -142,6 +142,7 @@ export function setClockOffset(ms: number, at?: number): void {
   const is = Number.isFinite(ms) ? ms : 0;
   const set = apartNow() - apart;
   if (learned && is === offset - unshown && Math.abs(set) < CLOCK_SET_MS) return;
+  surely.set ||= learned && Math.max(Math.abs(is - offset), Math.abs(set)) >= CLOCK_SET_MS;
   changeClock(() => {
     // eslint-disable-next-line no-restricted-properties -- told from the time the node wrote, never drawn
     const off = at === undefined ? 0 : Date.now() - at;
@@ -181,6 +182,7 @@ export function hearClock(sentAt: number, clockSet: number): boolean {
     }
     if (!waits || !SHOWN_LATE) return;
     // A word held up on its way can make those choices wrong ones: the next ones put them right.
+    surely.set ||= clockSet !== 0 || unshown !== 0 || Math.abs(set) >= CLOCK_SET_MS;
     const shown = computerNow() + offset;
     const by = surely.told(shown - at, at, unshown !== 0);
     if (by === 0) return;

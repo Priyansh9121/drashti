@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { wordsOnABusyComputer } from '../../shared/testing/busy-computer';
 import { CLOCK_WORD_MS, ClockSteps } from '../engine/clock-step';
 import { ClockAnswers, ENGINE_WORD_MS } from './clock-answers';
 
@@ -155,10 +156,10 @@ describe('on Windows, where the engine and this worker see the clock was set at 
 
   /**
    * A quiet show, where only the engine's word of the time comes, every CLOCK_WORD_MS, and the one sent at `late` 3 s
-   * late: how long (ms) in one go a device stood off, and whether it did at the end. `steps`: what the clock was set by,
-   * and when the engine and the worker see it.
+   * late, or all of them 1.2 s: how long (ms) in one go a device stood off, and whether it did at the end. `steps`: what
+   * the clock was set by, and when the engine and the worker see it.
    */
-  function quiet(steps: { by: number; engine: number; worker: number }[], late: number) {
+  function quiet(steps: { by: number; engine: number; worker: number }[], late: number | 'all') {
     vi.setSystemTime(START);
     const from = performance.now();
     const time = () => performance.now() - from;
@@ -169,7 +170,7 @@ describe('on Windows, where the engine and this worker see the clock was set at 
     const say = (at: number) => {
       const word = { sentAt: START + at + clockSet, ...(clockSet ? { clockSet } : {}) };
       // One held up holds up those behind it.
-      there = Math.max(there, at + (at === late ? 3000 : 3));
+      there = Math.max(there, at + (late === 'all' ? 1200 : at === late ? 3000 : 3));
       setTimeout(() => {
         said = word.clockSet ?? 0;
         answers.engineSaid(word);
@@ -206,10 +207,27 @@ describe('on Windows, where the engine and this worker see the clock was set at 
       22_000,
     ],
     ['never set, and one word late', [], 40_000],
-  ])('%s, in a quiet show: a device is never off for more than 20 s', (_, steps, late) => {
-    const { longest, atTheEnd } = quiet(steps, late);
-    expect(longest).toBeLessThan(20_000);
-    expect(atTheEnd, 'at the end').toBe(false);
+    ['never set, and every word late, on a busy computer', [], 'all' as const],
+  ])(
+    '%s, in a quiet show: a device is never off for more than 20 s, and with none set never',
+    (_, steps, late) => {
+      const { longest, atTheEnd } = quiet(steps, late);
+      expect(longest).toBeLessThan(steps.length > 0 ? 20_000 : 1);
+      expect(atTheEnd, 'at the end').toBe(false);
+    },
+  );
+
+  it.each([2, 8, 30])('no clock ever set, and %i of 100 words late: a device is never off', (percent) => {
+    vi.setSystemTime(START);
+    const from = performance.now();
+    const answers = new ClockAnswers(new ClockSteps(Date.now, () => performance.now()), true);
+    let off = 0;
+    for (const { sent, comes } of wordsOnABusyComputer(percent, CLOCK_WORD_MS)) {
+      vi.advanceTimersByTime(comes - (performance.now() - from));
+      answers.engineSaid({ sentAt: START + sent });
+      if (Math.abs(answers.now() - (START + comes)) > 5) off += 1;
+    }
+    expect(off, 'words after which it was off').toBe(0);
   });
 
   it('two clocks that drift 1.2 s apart over twelve quiet hours were not set', () => {
