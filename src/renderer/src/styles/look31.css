@@ -417,6 +417,7 @@
     /* What is on the screens, where the open tool goes while none is open. Its rows share the room they really have (their
        box is a size container): one column while each row has 22 px, else two, else three, where the dot says the state. */
     & .on-screen-list {
+      position: relative;
       padding: 10px 12px 0;
       & ul {
         display: grid;
@@ -457,6 +458,20 @@
       @container (height < 94px) {
         & ul {
           grid-template-columns: repeat(3, minmax(0, auto));
+        }
+      }
+      /* A timer's row comes after the six, which keep their places. Where they fill the room (all but 46 + 7 x 34 px and
+         more) it stands at the end of the title's line, as tall as that, so it is in sight at every size. */
+      & li:nth-child(7) {
+        @container (height < 284px) {
+          position: absolute;
+          top: 10px;
+          right: 12px;
+          height: 16px;
+          min-height: 0;
+        }
+        @container (height < 180px) {
+          top: 6px;
         }
       }
     }
