@@ -178,10 +178,10 @@ describe('topBarRoom: the order the top bar gives way in (the lead’s ruling of
 describe('the words’ room, with Picture in Picture in the group or beside it (alpha.31, the owner’s walk)', () => {
   /** The bar's worded parts, each as wide as it is with its words or without. */
   const bar = (inGroup: boolean, words: boolean) => {
-    const group = { parentElement: null, getBoundingClientRect: () => ({ width: words ? 788 : 404 }) };
+    const group = { parentElement: null, getBoundingClientRect: () => ({ width: words ? 789 : 405 }) };
     const pip = {
       parentElement: { closest: (what: string) => (inGroup && what === '[data-top-group]' ? group : null) },
-      getBoundingClientRect: () => ({ width: words ? 150 : 32 }),
+      getBoundingClientRect: () => ({ width: words ? 152 : 32 }),
     };
     return {
       querySelectorAll: () => [group, pip],
@@ -191,18 +191,18 @@ describe('the words’ room, with Picture in Picture in the group or beside it (
 
   it('counts Picture in Picture once: with the group’s own width where it stands in it', () => {
     expect(room(true)).toBe(384);
-    expect(room(false)).toBe(384 + 118);
+    expect(room(false)).toBe(384 + 120);
   });
 
   it('has the words back beside “Cleared: …” at 1440 px, as Simple Mode is left', () => {
-    // The tools on their rail: none to fold here. 790 px for the states with icons, 325 for the whole line.
+    // As the built app has them, the tools on their rail: none to fold here.
     const left: TopBarMeasure = {
       count: 0,
       folded: 0,
       words: false,
       chip,
-      has: 790,
-      full: 325,
+      has: 808,
+      full: 354,
       floor: 145,
       badgeGives: 0,
       badgeIcon: false,
