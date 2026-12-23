@@ -345,12 +345,21 @@ test('every place, in every colour', async () => {
   const done: string[] = [];
   for (const place of placesOf(app, win)) {
     if (only && !only.includes(place.name)) continue;
+    // Where the time goes, in seconds: opening the place, the colours, the words, the rings, the buttons' states.
+    const spent = [0, 0, 0, 0, 0];
+    let since = Date.now();
+    const spend = (on: number) => {
+      const now = Date.now();
+      spent[on] = (spent[on] ?? 0) + (now - since) / 1000;
+      since = now;
+    };
     try {
       const { page, root } = await place.go();
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('DOM.enable');
       await cdp.send('CSS.enable');
       const simple = place.name.startsWith('Simple');
+      spend(0);
       for (const id of ids) {
         const say = (line: string) => faults.push(`${place.name}, ${id}: ${line}`);
         const ground = APPROVED_COLOURS_30.find((c) => c.id === id)?.t.bg;
@@ -370,14 +379,17 @@ test('every place, in every colour', async () => {
           .poll(() => win.evaluate(() => getComputedStyle(document.body).backgroundColor))
           .toBe(rgb);
         await still(page);
+        spend(1);
         const { faint, words } = await faintWords(page, root);
         for (const line of await wordsOnWords(page)) say(line);
         read += words;
         for (const f of faint) say(`too faint: ${f}`);
+        spend(2);
         const before = ringsTold.length;
         for (const line of await rings(page, root, known.get(id))) say(line);
         for (let i = before; i < ringsTold.length; i += 1)
           ringsTold[i] = `${place.name}, ${id}: ${ringsTold[i] ?? ''}`;
+        spend(3);
         for (const kind of await kindsOn(page, root)) {
           const had = pressed.get(id);
           if (kind.off || !had || had.has(kind.kind)) continue;
@@ -395,6 +407,7 @@ test('every place, in every colour', async () => {
               `${kind.name} looks the same when it cannot be pressed (${(s.off * 100).toFixed(1)} % of it changes, its words ${s.wordsOn.toFixed(1)} and ${s.wordsOff.toFixed(1)})`,
             );
         }
+        spend(4);
       }
       await cdp.detach();
     } catch (error) {
@@ -406,7 +419,7 @@ test('every place, in every colour', async () => {
       faults.push(`${place.name}: does not close: ${String(error).split('\n')[0] ?? ''}`);
     });
     // After every place: a turn cut short has still said what it saw, and how far it came.
-    done.push(place.name);
+    done.push(`${place.name}: ${spent.map((n) => n.toFixed(1)).join(' ')}`);
     writeFileSync(join(OUT, 'colours.txt'), `${faults.join('\n')}\n`);
     writeFileSync(join(OUT, 'colours-rings.txt'), `${ringsTold.join('\n')}\n`);
     writeFileSync(join(OUT, 'colours-places.txt'), `${ids.join(' ')}\n${done.join('\n')}\n`);
