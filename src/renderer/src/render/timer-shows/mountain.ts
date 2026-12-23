@@ -1,5 +1,5 @@
 import { between, chance, mix, picture, smooth, unit } from './kit';
-import { crest, grainOf, noise, rough, shadeInto, tint } from './matter';
+import { crest, grainOf, noise, rough, shadeInto, type Star, tint } from './matter';
 
 /*
  * The volcano's mountain and sky (alpha.31): worked out by the pixel once, at one size, for every size it is drawn at.
@@ -71,7 +71,9 @@ export const ground = (): HTMLCanvasElement =>
       ),
     ];
     const down = <T>(of: (v: number) => T): T[] => Array.from({ length: TALL + 1 }, (_, j) => of(j / TALL));
-    const [halves, shafts] = [halfAt, shaftAt].map((of) => [0, 1].map((side) => down((v) => of(v, side))));
+    const onEachSide = (of: typeof halfAt) => [down((v) => of(v, 0)), down((v) => of(v, 1))] as const;
+    const halves = onEachSide(halfAt);
+    const shafts = onEachSide(shaftAt);
     // First how high the ground stands at each pixel, and where on the cone that is; then its light.
     const high = new Float32Array(gw * gh).fill(NaN);
     const spot = new Float32Array(gw * gh);
@@ -89,7 +91,7 @@ export const ground = (): HTMLCanvasElement =>
         const before = front[i] ?? 0;
         const v = (y - before) / (TALL - before);
         if (v < 0) continue;
-        const u = x / (halves?.[x < 0 ? 0 : 1]?.[Math.round(v * TALL)] ?? 1);
+        const u = x / (halves[x < 0 ? 0 : 1][Math.round(v * TALL)] ?? 1);
         if (Math.abs(u) >= 1) continue;
         const turn = Math.asin(u);
         const bend = noise(v * 2.8 + 5, turn * 2 + 9) * 1.3;
@@ -145,8 +147,8 @@ export const ground = (): HTMLCanvasElement =>
       const ny = (stony ? -0.25 - crown : -0.4) - slope(at, gw) * 1.25;
       const nz = stony ? 0.8 : 0.3 + 0.5 * Math.sqrt(1 - u * u);
       const long = Math.sqrt(nx * nx + ny * ny + nz * nz);
-      const solid = foot * unit(stony ? near : (1 - Math.abs(u)) * (halves?.[side]?.[rowAt] ?? 0) * 0.45);
-      const open = stony ? -TALL : (shafts?.[side]?.[rowAt] ?? 0) - Math.abs(x);
+      const solid = foot * unit(stony ? near : (1 - Math.abs(u)) * (halves[side][rowAt] ?? 0) * 0.45);
+      const open = stony ? -TALL : (shafts[side][rowAt] ?? 0) - Math.abs(x);
       const grain = sand(i, j);
       if (lit) {
         // The fire stands over the crater, in its smoke, and falls down the slopes; the shaft's edges have their own.
@@ -227,7 +229,7 @@ export const sky = (): HTMLCanvasElement =>
   });
 
 /** Stars, as they stand in the sky: where (0 to 1 across and down to the lip), how large, how bright. */
-export const STARS = Array.from({ length: 70 }, (_, i) => ({
+export const STARS: Star[] = Array.from({ length: 70 }, (_, i) => ({
   x: chance(i, 71),
   y: 0.04 + 0.76 * chance(i, 72),
   r: 0.7 + 1.5 * chance(i, 74) ** 3,

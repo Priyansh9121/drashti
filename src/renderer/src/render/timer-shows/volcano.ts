@@ -13,7 +13,7 @@ import {
   tone,
   unit,
 } from './kit';
-import { molten, scratch } from './matter';
+import { fadeSides, molten, scratch, shine } from './matter';
 import { ABOVE, DEEP, ground, MOUTH, SIDE, stand, STARS, TALL, veins, VEINS, WAYS } from './mountain';
 import { embers, FIRE, laySky, shaft, smoke, stream, surge, thrown } from './volcano-fire';
 
@@ -53,13 +53,7 @@ export const volcano: DrawShow = (ctx, f) => {
     0.035 * (Math.sin(t / 310) + Math.sin(t / 470 + 2));
 
   laySky(ctx, m, w, 1, 0);
-  ctx.fillStyle = '#dfe8ff';
-  for (const [i, star] of STARS.entries()) {
-    ctx.globalAlpha = star.a * (0.75 + 0.25 * Math.sin(t / 700 + i * 2.4));
-    ctx.beginPath();
-    ctx.arc(star.x * w, star.y * m.lip, (star.r * h) / 1080, 0, 7);
-    ctx.fill();
-  }
+  shine(ctx, STARS, w, m.lip, t);
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = unit(0.1 + 0.62 * heat);
   laySky(ctx, m, w, 1, 1, m.tall * 0.05 * Math.sin(t / 5000));
@@ -115,20 +109,14 @@ export const volcano: DrawShow = (ctx, f) => {
     stream(ctx, way, past === null ? first : Math.max(first, flood), wide, t, unit(0.6 + 0.5 * heat));
   });
   ctx.restore();
-  // The scene goes to nothing at its sides: never a hard edge, in a corner or over what is up.
-  ctx.globalCompositeOperation = 'destination-out';
-  for (const from of [0, w]) {
-    const ink = ctx.createLinearGradient(from, 0, Math.abs(from - w * 0.14), 0);
-    for (let k = 0; k <= 4; k++) ink.addColorStop(k / 4, `rgba(0, 0, 0, ${String(1 - smooth(k / 4))})`);
-    ctx.fillStyle = ink;
-    ctx.fillRect(from === 0 ? 0 : w * 0.86, 0, w * 0.14 + 1, h);
-  }
-  ctx.globalCompositeOperation = 'source-over';
+  fadeSides(ctx, w, h, w * 0.14);
 
   smoke(ctx, f, m, heat, kick, past);
   // It simmers, more as the end comes near; each of the last ten seconds throws a gout; zero throws it all.
   const u = m.tall / 340;
-  if (minute > 0.02 || left === null || past !== null)
+  // It begins little by little: drops already in the air would be there all at once.
+  const simmers = left === null || past !== null ? 1 : smooth(between(minute, 0.004, 0.05));
+  if (simmers > 0)
     for (const half of [0, 1]) {
       const run = t / 1300 + half / 2;
       thrown(ctx, m, h, (run % 1) * 1300, {
@@ -139,15 +127,17 @@ export const volcano: DrawShow = (ctx, f) => {
         apart: 0,
         size: 5 * u,
         salt: Math.floor(run) * 2 + half + 40,
+        seen: simmers,
       });
     }
-  if (last !== null)
-    for (const [n, ms] of [
-      [last + 1, age + 1000],
-      [last, age],
-    ] as const) {
+  // Each gout until its last drop is down, those of the last seconds after zero too.
+  const thrownLast = last ?? (past === null ? null : 0);
+  if (thrownLast !== null)
+    for (const back of [2, 1, 0]) {
+      const n = thrownLast + back;
+      const ms = (last === null ? (past ?? 0) : age) + back * 1000;
+      if (n > 10 || n < 1 || ms > 3200) continue;
       const p = (11 - n) / 10;
-      if (n > 10) continue;
       const gout = { high: h * (0.24 + 0.48 * p), lean: 0.95 - 0.4 * p, apart: 0.08 };
       thrown(ctx, m, h, ms, {
         ...gout,
@@ -168,16 +158,6 @@ export const volcano: DrawShow = (ctx, f) => {
   if (past !== null && past < END_MS) {
     const apart = f.text === '' ? 0.3 : 0.08;
     const seen = 1 - smooth(between(past, 2500, END_MS));
-    thrown(ctx, m, h, past + 1000, {
-      many: 120,
-      over: 170,
-      high: h * 0.72,
-      lean: 0.55,
-      apart: 0.08,
-      size: 9.5 * u,
-      salt: 1,
-      seen,
-    });
     thrown(ctx, m, h, past, {
       many: 420,
       over: 1700,
@@ -209,12 +189,14 @@ export const volcano: DrawShow = (ctx, f) => {
     deep: 0.05,
     sides: [tone(metal[4], -0.3), '#f08024'],
     under: FIRE,
+    edge: FIRE,
     hot: '#fff4d6',
     poured: 0.42,
   };
   castTime(ctx, f, cast, 0.2 + 0.62 * heat, {
     usual: [n, n.y, n.y + n.h * 0.72],
-    large: [n, n.y - n.h * 0.22, n.y + n.h * 0.73],
+    // Clear of a label, in a corner too, where the numbers stand close under it.
+    large: [n, Math.max(n.y - n.h * 0.22, h * 0.185), n.y + n.h * 0.73],
     back: 1000,
   });
 };

@@ -1,4 +1,4 @@
-import type { Box, ShowFrame } from './frame';
+import { type Box, END_MS, type ShowFrame } from './frame';
 
 /*
  * What the animated timers share (alpha.31): where each character stands, the metals, a soft light, chance that is the
@@ -311,14 +311,34 @@ export function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRendering
   c.height = Math.max(2, Math.ceil(h));
   return [c, c.getContext('2d')];
 }
-/** Keeps what is dear to make; the oldest goes when there are `most` of them. */
+/** The canvas pixels in what a store keeps: one picture, or several in lists and parts. */
+const pixelsIn = (made: unknown, deep = 3): number => {
+  if (typeof made !== 'object' || made === null || ArrayBuffer.isView(made)) return 0;
+  if ('getContext' in made) return Number(Reflect.get(made, 'width')) * Number(Reflect.get(made, 'height'));
+  if (deep === 0) return 0;
+  return Object.values(made).reduce<number>((sum, one) => sum + pixelsIn(one, deep - 1), 0);
+};
+/** Up to this many canvas pixels a store keeps more than `most`: six full HD screens, or one timer at many small sizes. */
+const SMALL_ONES = 12e6;
+/**
+ * Keeps what is dear to make; past `most` the one longest unused goes. One page draws a timer at several sizes at once
+ * (LIVE, the small screens, its look's picture): counted by their number alone, the sizes took each other's away, and all
+ * was made anew in each frame.
+ */
 export function kept<T>(all: Map<string, T>, key: string, most: number, make: () => T): T {
-  const made = all.get(key);
-  if (made !== undefined) return made;
-  if (all.size >= most) all.delete(all.keys().next().value ?? '');
-  const now = make();
-  all.set(key, now);
-  return now;
+  const have = all.get(key);
+  const made = have ?? make();
+  // Newest last.
+  all.delete(key);
+  all.set(key, made);
+  if (have !== undefined || all.size <= most) return made;
+  let pixels = pixelsIn([...all.values()], 4);
+  for (const [old, one] of all) {
+    if (all.size <= most || (pixels <= SMALL_ONES && all.size <= 8 * most)) break;
+    pixels -= pixelsIn(one);
+    all.delete(old);
+  }
+  return made;
 }
 /** A lamp out of focus: a disc, a little brighter within its rim. */
 export function lamp(ctx: CanvasRenderingContext2D, ink: string, x: number, y: number, r: number): void {
@@ -340,9 +360,8 @@ export function digitWidth(ctx: CanvasRenderingContext2D, f: ShowFrame): number 
   return Math.round(ctx.measureText('0').width * 10);
 }
 
-/** Dark and soft round the middle, for a message to be read over an end that shines; as strong as `a`. */
-export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
-  const pic = picture('quiet', 128, 128, (c) => {
+const dusk = (): HTMLCanvasElement =>
+  picture('quiet', 128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, 'rgba(3, 6, 18, 0.88)');
     g.addColorStop(0.6, 'rgba(3, 6, 18, 0.72)');
@@ -350,9 +369,11 @@ export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): v
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
+/** Dark and soft round the middle, for a message to be read over an end that shines; as strong as `a`. */
+export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
   const middle = f.numbers.y + f.numbers.h / 2;
   ctx.globalAlpha = unit(a);
-  ctx.drawImage(pic, f.w * 0.04, middle - f.h * 0.27, f.w * 0.92, f.h * 0.54);
+  ctx.drawImage(dusk(), f.w * 0.04, middle - f.h * 0.27, f.w * 0.92, f.h * 0.54);
   ctx.globalAlpha = 1;
 }
 
@@ -416,19 +437,23 @@ export const rays = (metal: Metal): HTMLCanvasElement =>
     ctx.fillRect(0, 0, 512, 512);
   });
 
-/** Lotus, mandir: what is dear is made once for its key; past `most`, the one longest unused goes. */
+/** Lotus, mandir: a store of its own for what is dear, as `kept` keeps it. */
 export function remembered<T>(most: number): (key: string, make: () => T) => T {
-  const kept = new Map<string, T>();
-  return (key, make) => {
-    const have = kept.get(key);
-    const made = have ?? make();
-    // Newest last.
-    kept.delete(key);
-    kept.set(key, made);
-    for (const oldest of kept.keys()) {
-      if (kept.size <= most) break;
-      kept.delete(oldest);
-    }
-    return made;
-  };
+  const all = new Map<string, T>();
+  return (key, make) => kept(all, key, most, make);
+}
+
+/** Whether the timer's label stands at the top: the numbers then stand lower than the middle. */
+export const labelled = (f: ShowFrame): boolean => f.numbers.y + f.numbers.h / 2 > f.h * 0.525;
+/** As `quiet`, behind the label, where one stands. */
+export function quietLabel(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
+  if (a <= 0 || !labelled(f)) return;
+  ctx.globalAlpha = unit(a);
+  ctx.drawImage(dusk(), f.w * 0.23, -f.h * 0.02, f.w * 0.54, f.h * 0.25);
+  ctx.globalAlpha = 1;
+}
+/** The time an end moves by (ms from zero): it slows in its last 1.4 s, so that nothing stops short at `END_MS`. */
+export function resting(past: number): number {
+  const late = Math.max(0, Math.min(past, END_MS) - (END_MS - 1400));
+  return Math.min(past, END_MS) - late ** 2 / 2800;
 }

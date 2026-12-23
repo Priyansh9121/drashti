@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { clockHeld, engineNow, onClockJump } from '../clock';
 import { usePageReducedMotion } from '../page-reduced-motion';
 import type { TimerShow } from '../../../../shared/timer-look';
-import { END_MS, type ShowFrame } from './frame';
+import type { ShowFrame } from './frame';
+import { drawnFor, standing } from './moment';
 import { FULL_PACE, paceAfter } from './pace';
 import { canvasSize, drawShow, hidden, showFont } from './paint';
 
@@ -12,14 +13,6 @@ import { canvasSize, drawShow, hidden, showFont } from './paint';
  * nobody can see it: a window behind others or minimized, a preview folded away, a Black-out over it. A computer that asks
  * for less movement has each time drawn once, standing.
  */
-
-/** A moment that stands: a time long since changed, nothing on its way, the end over. */
-const standing = (f: ShowFrame): ShowFrame => ({
-  ...f,
-  since: Infinity,
-  t: 0,
-  past: f.past === null ? null : END_MS,
-});
 
 export function TimerShowStage({
   show,
@@ -67,13 +60,15 @@ export function TimerShowStage({
       }
       const frame = frameAt(now, canvas.width, canvas.height);
       if (!was.seen || was.font !== frame.font) return 0;
-      const key = `${frame.text}|${String(frame.warn)}|${String(frame.past === null)}`;
       const rests = still || pace.current.every === 0;
+      const key = drawnFor(frame, rests);
       if (rests && !whole && key === was.last) return 0;
       was.last = key;
       // eslint-disable-next-line no-restricted-properties -- how long the drawing took: a length of time, not the time
       const from = performance.now();
       drawShow(ctx, show, rests ? standing(frame) : frame);
+      // While the clock is held (tests alone): which moment this is.
+      if (clockHeld()) canvas.dataset['moment'] = String(now);
       // eslint-disable-next-line no-restricted-properties -- as above
       return performance.now() - from;
     },

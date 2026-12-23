@@ -1601,8 +1601,12 @@ test('the owner’s walk', async () => {
         async (f) => {
           await press(win, end);
           f.mark();
-          await soon('it can be stopped', async () => /Stop/u.test(await end.innerText()));
-          await soon('its end is over by itself', async () => /See how/u.test(await end.innerText()), 20_000);
+          await soon('it can be stopped', async () => (await end.innerText()).includes('Stop'));
+          await soon(
+            'its end is over by itself',
+            async () => (await end.innerText()).includes('See how'),
+            20_000,
+          );
         },
         { every: 10 },
       );
@@ -1738,7 +1742,7 @@ test('the owner’s walk', async () => {
       await shot(hall, 'w-hall-timer-cleared');
       await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Reset' }));
       await soon('Reset: one minute again', async () =>
-        /1:00/u.test(await timerRow.getByTestId('timer-value').innerText()),
+        (await timerRow.getByTestId('timer-value').innerText()).includes('1:00'),
       );
       await filmsOn(win, 300);
       await shot(win, 'w-timer-reset');

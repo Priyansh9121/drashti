@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
-import { framesAhead } from './ahead';
+import { framesAhead, showStands } from './ahead';
 import { END_MS } from './frame';
-import { showMoment } from './moment';
+import { drawnFor, showMoment, standing } from './moment';
 
 const T0 = new Date(2026, 11, 23, 19, 30, 0, 0).getTime();
 const timer = (over: Partial<TimerState> = {}): TimerState => ({
@@ -99,6 +99,31 @@ describe('the moment an animated timer draws', () => {
   });
 });
 
+describe('a timer whose animation comes to stand on a slow page', () => {
+  it('is drawn once more, standing, however far it was: under a message at zero and in the middle of a minute too', () => {
+    const message = at(ZERO + 900, {}, { atZero: 'message', zeroText: 'Placeholder' });
+    const clock = at(T0 + 60_050, { kind: 'clock' });
+    for (const moving of [message, clock, at(T0 + 57_050)]) {
+      expect(drawnFor(moving, true)).not.toBe(drawnFor(moving, false));
+      expect(standing(moving)).toMatchObject({
+        since: Infinity,
+        t: 0,
+        past: moving.past === null ? null : END_MS,
+      });
+    }
+  });
+
+  it('then only as its time, its warning or its end comes', () => {
+    const look = { warn: { fromMs: 30_000, color: '#ff5a3c' } };
+    const key = (now: number) => drawnFor(at(now, {}, look), true);
+    expect(key(T0 + 1100)).toBe(key(T0 + 1900));
+    expect(key(T0 + 1900)).not.toBe(key(T0 + 2100));
+    expect(key(ZERO + 10)).toBe(key(ZERO + 3000));
+    const none = at(T0, { startedAt: null }, look);
+    expect(drawnFor({ ...none, warn: '#ff5a3c' }, true)).not.toBe(drawnFor(none, true));
+  });
+});
+
 describe('the moments whose pictures are made before a timer goes up', () => {
   const ahead = (over: Partial<TimerState> = {}) =>
     framesAhead(
@@ -132,6 +157,27 @@ describe('the moments whose pictures are made before a timer goes up', () => {
       expect(new Set(alike.flatMap((f) => f.text.match(/\d/gu) ?? [])).size).toBe(10);
       expect(new Set(alike.map((f) => f.text.length)).size).toBe(1);
     }
+  });
+
+  it('are made only while the show stands still: not as something has just gone up, nor beside what moves', () => {
+    const page = (up: string[], videos: { paused: boolean; ended: boolean }[] = []) =>
+      ({
+        querySelector: (asked: string) => asked.split(',').find((one) => up.includes(one)) ?? null,
+        querySelectorAll: () => videos,
+      }) as unknown as Document;
+    expect(showStands(page([]), 60_000)).toBe(true);
+    expect(showStands(page([], [{ paused: true, ended: false }]), 60_000)).toBe(true);
+    // The next thing is up: a video still loads, a lower third comes in, a message slides.
+    for (const since of [0, 60, 800, 2900]) expect(showStands(page([]), since)).toBe(false);
+    for (const moving of [
+      '[data-transition]',
+      'canvas[data-timer-show]',
+      '[data-testid="lower-third"]',
+      '[data-testid="lower-third-layer"]',
+      '[data-layer="pip"]',
+    ])
+      expect(showStands(page([moving]), 60_000)).toBe(false);
+    expect(showStands(page([], [{ paused: false, ended: false }]), 60_000)).toBe(false);
   });
 
   it('end with where a timer stands that has been stopped on its way', () => {

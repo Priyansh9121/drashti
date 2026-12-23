@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, RefObject } from 'react';
+import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AUDIENCE_TIMER_FADE_MS,
@@ -77,7 +77,12 @@ const TimerShowStage = lazy(() =>
   ),
 );
 
-const AheadOfTime = lazy(() =>
+interface AheadProps {
+  timers: readonly TimerState[];
+  canvas: Size;
+  up: boolean;
+}
+const AheadOfTime = lazy<ComponentType<AheadProps>>(() =>
   import('./timer-shows/ShowsAhead').then(
     (m) => ({ default: m.ShowsAhead }),
     () => ({ default: () => null }),
@@ -87,7 +92,7 @@ const AheadOfTime = lazy(() =>
  * The animations of the library's timers, as soon as one has one: their code, and their pictures made while the page has
  * nothing to do, so that nothing waits for them as that timer goes up.
  */
-export function ShowsAhead(props: { timers: readonly TimerState[]; canvas: Size; up: boolean }) {
+export function ShowsAhead(props: AheadProps) {
   const wanted = props.timers.some((t) => showOf(lookOf(t)) !== null);
   useEffect(() => {
     if (wanted) loadShows().catch(() => undefined);

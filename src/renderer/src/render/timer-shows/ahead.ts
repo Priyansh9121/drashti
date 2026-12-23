@@ -7,6 +7,26 @@ import { type Shown, showMoment } from './moment';
  * some 70 to 200 ms, which would hold the hall's screen as the timer goes up. These are the moments that have them.
  */
 
+/** What has just gone up moves, loads or is about to play for this long at the most. */
+const QUIET_MS = 3000;
+/** What moves in the show or may at any moment, but for a video: one frame of these pictures would hold it. */
+const MOVING = [
+  '[data-transition]',
+  'canvas[data-timer-show]',
+  '[data-testid="lower-third"]',
+  '[data-testid="lower-third-layer"]',
+  '[data-layer="pip"]',
+].join();
+
+/** Whether the show on this page stands still, `since` its last change (ms). */
+export const showStands = (
+  page: Pick<Document, 'querySelector' | 'querySelectorAll'>,
+  since: number,
+): boolean =>
+  Math.abs(since) >= QUIET_MS &&
+  page.querySelector(MOVING) === null &&
+  !Array.from(page.querySelectorAll('video')).some((v) => !v.paused && !v.ended);
+
 /** Its time with other digits, until each of the ten has stood in one: a digit is a picture of its own. */
 function everyDigit(f: ShowFrame): ShowFrame[] {
   const there = f.text.match(/\d/gu)?.length ?? 0;

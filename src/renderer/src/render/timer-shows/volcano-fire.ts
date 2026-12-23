@@ -199,7 +199,9 @@ export function thrown(ctx: Ctx, m: Stand, h: number, age: number, how: Throw): 
     const long = Math.max(r * 6.5, speed * Math.min(a, 56 + 60 * chance(n, 6)));
     const [c, s] = [out / speed, down / speed];
     ctx.setTransform((c * long) / DROP.head, (s * long) / DROP.head, (-s * r) / 5, (c * r) / 5, x, y);
-    ctx.globalAlpha = seen * unit((1 - cooled) * 4);
+    // Fainter where a label stands, over the numbers and in the middle.
+    const aside = Math.max(between(y / h, 0.16, 0.25), between(Math.abs(x - m.x) / h, 0.42, 0.64));
+    ctx.globalAlpha = seen * mix(0.22, 1, smooth(aside)) * unit((1 - cooled) * 4);
     ctx.drawImage(looks, 0, look * DROP.h, DROP.w, DROP.h, -DROP.head, -10, DROP.w, DROP.h);
     if (!how.rocks) continue;
     const turn = (chance(n, 9) - 0.5) * a * 0.02;

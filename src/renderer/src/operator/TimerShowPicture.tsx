@@ -58,7 +58,7 @@ export function TimerShowPicture({
       drawShow(ctx, show, showMoment(shown, WHOLE_MS - left, w, h));
     };
     let here = true;
-    let cancel = () => {};
+    let cancel: () => void = () => undefined;
     let frame = 0;
     const rest = () => {
       if (here) cancel = whenFree(() => draw(STILL_MS));

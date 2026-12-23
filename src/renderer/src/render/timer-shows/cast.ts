@@ -28,8 +28,9 @@ export interface Casting {
   /** How thick it stands, a share of its height, and its sides' colours, front and back. */
   deep: number;
   sides: readonly [string, string];
-  /** The light from below, and its own colour as it comes, white hot. */
+  /** The light from below, what its sides give back of it, and its own colour as it comes, white hot. */
   under: string;
+  edge: string;
   hot: string;
   /** How much the surface runs, like metal just poured: 0 is flat. */
   poured: number;
@@ -124,7 +125,7 @@ function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasEle
   const size = Math.round(cell.h);
   const room = Math.round(ROOM * size);
   const [w, h] = [Math.round(cell.w) + 2 * room, size + 2 * room];
-  const name = ['cast', f.font, ch, size, c.metal.join(), c.sides.join(), c.round].join('|');
+  const name = ['cast', f.font, ch, size, c.metal.join(), c.sides.join(), c.edge, c.round].join('|');
   return picture(name, 3 * w, h, (ctx) => {
     const middle = { x: room, y: room, w: w - 2 * room, h: size };
     const written = (ink: string, on: CanvasRenderingContext2D, down = 0): void => {
@@ -157,7 +158,7 @@ function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasEle
     ctx.drawImage(cut(BODY), 0, 0);
     ctx.translate(w * UNDER, 0);
     for (let d = thick; d > 0; d--)
-      written(`color-mix(in srgb, ${c.under} ${String(30 + (d / thick) * 70)}%, black)`, ctx, d);
+      written(`color-mix(in srgb, ${c.edge} ${String(30 + (d / thick) * 70)}%, black)`, ctx, d);
     ctx.globalCompositeOperation = 'destination-out';
     written('#fff', ctx);
     ctx.globalCompositeOperation = 'source-over';
@@ -169,7 +170,7 @@ function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasEle
 }
 
 /** A character cast in metal, in its place: seen `a`, lit from below by `under`, `white` hot, `size` times as large. */
-export function drawCast(
+function drawCast(
   ctx: CanvasRenderingContext2D,
   f: ShowFrame,
   cell: Cell,
@@ -207,7 +208,8 @@ const inked = (n: Box, top: number, foot: number): Box => ({
 
 /**
  * The time, cast: each new character comes up from below white hot and cools; each of the last ten seconds lands alone
- * and large; at zero what is under it has the picture to itself, then the time stands there again.
+ * and large; at zero what is under it has the picture to itself, then the time stands there again. The new one is there
+ * in 80 ms and the old one gone in 90: they lie over each other for two or three frames, with no dark moment between.
  */
 export function castTime(
   ctx: CanvasRenderingContext2D,
@@ -217,32 +219,33 @@ export function castTime(
   at: { usual: readonly [Box, number, number]; large: readonly [Box, number, number]; back: number },
 ): void {
   const [usual, large] = [inked(...at.usual), inked(...at.large)];
-  const come = smooth(unit(f.since / 130));
+  const come = smooth(between(f.since, 5, 80));
+  const gone = 1 - smooth(between(f.since, 12, 90));
   const white = (1 - unit(f.since / 440)) ** 1.5;
   const last = lastSecond(f);
   const alone = (text: string, how: Parameters<typeof drawCast>[4]): void => {
     for (const cell of cells({ ...f, text }, large)) drawCast(ctx, f, cell, c, how);
   };
   if (last !== null) {
-    if (f.since < 200 && last < 10)
-      alone(String(last + 1), { a: 1 - smooth(unit(f.since / 170)), under, size: 1 + f.since / 700 });
-    alone(String(last), { a: come, under, white: white * 0.9, size: 1 + 0.3 * (1 - settle(f.since / 260)) });
+    if (last < 10) alone(String(last + 1), { a: gone, under, size: 1 + f.since / 700 });
+    else
+      for (const cell of cells({ ...f, text: f.was }, usual)) drawCast(ctx, f, cell, c, { a: gone, under });
+    alone(String(last), { a: come, under, white: white * 0.75, size: 1 + 0.3 * (1 - settle(f.since / 260)) });
     return;
   }
-  if (f.past !== null && f.past < 260) {
-    const gone = smooth(f.past / 260);
-    alone('1', { a: 1 - gone, under, white: 0.8 * gone, size: 1 + f.past / 420 });
+  // Quicker away where a message comes in its place.
+  const goes = f.text === '' ? 150 : 260;
+  if (f.past !== null && f.past < goes) {
+    const p = smooth(f.past / goes);
+    alone('1', { a: 1 - p, under, white: 0.8 * p, size: 1 + f.past / 420 });
   }
-  const back = f.past === null ? 1 : smooth(between(f.past, at.back, at.back + 600));
+  const back = f.past === null ? 1 : smooth(between(f.past, at.back, at.back + 380));
   for (const cell of cells(f, usual)) {
     if (!cell.changed || back < 1) {
       drawCast(ctx, f, cell, c, { a: back, under });
       continue;
     }
-    if (f.since < 200) {
-      const up = cell.h * 0.12 * settle(f.since / 200);
-      drawCast(ctx, f, cell, c, { ch: cell.was, a: 1 - smooth(unit(f.since / 170)), under, up });
-    }
+    drawCast(ctx, f, cell, c, { ch: cell.was, a: gone, under, up: cell.h * 0.12 * settle(f.since / 200) });
     const up = -cell.h * 0.14 * (1 - settle(f.since / 280));
     drawCast(ctx, f, cell, c, { a: come, under, white: white * 0.85, up: Math.abs(up) < 0.4 ? 0 : up });
   }

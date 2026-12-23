@@ -1,4 +1,4 @@
-import { type DrawShow, END_MS, type ShowFrame } from './frame';
+import type { DrawShow, ShowFrame } from './frame';
 import {
   between,
   type Cell,
@@ -15,6 +15,9 @@ import {
   mix,
   numberAlone,
   put,
+  quiet,
+  quietLabel,
+  resting,
   settle,
   sheet,
   smooth,
@@ -298,15 +301,16 @@ export const sparks: DrawShow = (ctx, f) => {
     ctx.restore();
   });
   // Dust of the galaxy near enough to be seen as grains: it winds in towards the numbers, more of it near the end.
-  const winding = Math.round(mix(90, 260, near) * (alone ? 1.3 : 1));
-  for (let i = 0; i < winding && past === null; i++) {
+  const winding = Math.round(mix(90, 330, near));
+  const winds = past === null ? 1 : 1 - unit(past / 300);
+  for (let i = 0; i < winding && winds > 0; i++) {
     const run = t / mix(5200, 9000, chance(i, 30)) + chance(i, 31);
     const p = run % 1;
     const k = Math.floor(run) * 401 + i;
     const r = mix(1.12, 0.3, p ** 1.4) * wide * mix(0.85, 1.1, chance(k, 32));
     const a = chance(k, 33) * TURN + spin * 1.35 + 2.4 * p * p;
     const [x, y] = [Math.cos(a) * r, Math.sin(a) * r * lens];
-    ctx.globalAlpha = Math.sin(Math.PI * p) * mix(0.5, 1, chance(k, 34));
+    ctx.globalAlpha = winds * Math.sin(Math.PI * p) * mix(0.5, 1, chance(k, 34));
     dot(
       k % 9 === 0 ? 4 : k % 3,
       cx + x * 0.98 + y * 0.2,
@@ -317,7 +321,10 @@ export const sparks: DrawShow = (ctx, f) => {
   ctx.globalAlpha = 1;
   if (past !== null) flower(ctx, f, u, cx, own, dot, past);
   ctx.globalCompositeOperation = 'source-over';
+  if (past !== null && f.text === '') quiet(ctx, f, 0.6 * smooth(unit(past / 450)));
   if (f.text !== '' || (past !== null && past < 1000)) numbers(ctx, f, u, alone, beat);
+  // What is thrown up behind the label stays quiet.
+  quietLabel(ctx, f, past === null ? 0.5 * near ** 2 : mix(0.5, 0.8, smooth(between(past, 400, 1000))));
 
   // In front of it all, out of focus, a few grains go by above and below the numbers.
   ctx.globalCompositeOperation = 'lighter';
@@ -388,11 +395,15 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
     });
     ctx.globalAlpha = 1;
   };
+  // One stands before the other has faded: two numbers over each other are none.
+  const comes = (p: number): number => smooth(unit(p / 55));
+  const goes = (p: number): number => 1 - unit(p / 55);
+  const sway = (cell: Cell): number => 1 + 0.006 * Math.sin(t / 1300 + cell.x);
   if (!all) {
     for (const cell of shown) {
       const p = cell.changed ? since : Infinity;
-      still(cell, smooth(unit(p / 90)), 1 + 0.006 * Math.sin(t / 1300 + cell.x));
-      if (p < 110 && cell.was !== '') still({ ...cell, ch: cell.was }, 1 - p / 110, 1);
+      still(cell, comes(p), sway(cell));
+      if (cell.was !== '') still({ ...cell, ch: cell.was }, goes(p), sway(cell));
       ctx.globalCompositeOperation = 'lighter';
       const g = glyphOf(f, cell.ch, cell.h, metal, width);
       const [mx, my] = [cell.x + cell.w / 2, cell.y + cell.h / 2];
@@ -406,7 +417,7 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
           const e = smooth(q);
           const out = Math.sin(Math.PI * q) * mix(0.05, 0.3, chance(i, 51));
           const turn = chance(i, 52) * TURN + 3.4 * q;
-          ctx.globalAlpha = 1 - q ** 6;
+          ctx.globalAlpha = unit(p / 40) * (1 - q ** 6);
           dot(
             i % 3,
             mx + (mix(ax, bx, e) + Math.cos(turn) * out) * cell.h,
@@ -425,7 +436,8 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
   // Blown apart and gathered again. Every number stands solid within 150 ms; its grains are still coming home.
   const before = alone && said === LAST_MS / 1000 ? cells({ ...f, text: f.was }) : large(f, said + 1);
   const p = moving ? since : 1e9;
-  const breath = alone ? 1 + 0.03 * unit(p / 1000) - 0.03 * smooth(between(p, 860, 1000)) : 1;
+  const breath = (cell: Cell): number =>
+    alone ? 1 + 0.03 * unit(p / 1000) - 0.03 * smooth(between(p, 860, 1000)) : sway(cell);
   ctx.globalCompositeOperation = 'lighter';
   if (beat > 0) {
     warmth(ctx, f, cx, cy, big * 1.2, 0.4 * beat);
@@ -441,8 +453,8 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
     ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = 'source-over';
-  for (const cell of shown) still(cell, smooth(unit(p / 80)), mix(1.16, breath, settle(p / 240)));
-  if (p < 90) for (const cell of before) still(cell, 1 - p / 90, 1 + 0.12 * settle(p / 200));
+  for (const cell of shown) still(cell, comes(p), mix(1.16, breath(cell), settle(p / 240)));
+  for (const cell of before) still(cell, goes(p), 1 + 0.12 * settle(p / 200));
   ctx.globalCompositeOperation = 'lighter';
   for (const cell of shown) {
     const g = glyphOf(f, cell.ch, cell.h, metal, width);
@@ -464,7 +476,7 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
       );
     }
     ctx.globalAlpha = between(p, 60, 200);
-    alive(dot, g, cell, t, u, 1.5);
+    alive(dot, g, cell, t, u, alone ? 1.5 : 1);
   }
   for (const cell of before) {
     const g = glyphOf(f, cell.ch, cell.h, metal, width);
@@ -529,7 +541,7 @@ function flower(
 ): void {
   const size = flowerSize(f);
   const my = f.h / 2;
-  const turn = past / 5200;
+  const turn = resting(past) / 5200;
   const calm = f.text === '' ? 0.62 : 0.8;
   const strength = mix(1, calm, smooth(between(past, 1300, 2900)));
   warmth(
@@ -576,9 +588,9 @@ function flower(
     );
   }
   // Dust, sinking from it.
-  const fallen = Math.min(past, END_MS);
+  const fallen = resting(past);
   for (let i = 0; i < 560; i++) {
-    const age = fallen - mix(800, 2500, chance(i, 86));
+    const age = fallen - mix(700, 2300, chance(i, 86));
     if (age <= 0) continue;
     const a = chance(i, 87) * TURN;
     const r = size * mix(0.4, 1.5, chance(i, 88));

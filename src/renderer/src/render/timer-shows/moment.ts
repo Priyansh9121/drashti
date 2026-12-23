@@ -15,6 +15,21 @@ import { END_MS, type ShowFrame } from './frame';
  * every screen has the same one, and the dialog's small pictures are the hall's own.
  */
 
+/** A moment that stands: a time long since changed, nothing on its way, the end over. */
+export const standing = (f: ShowFrame): ShowFrame => ({
+  ...f,
+  since: Infinity,
+  t: 0,
+  past: f.past === null ? null : END_MS,
+});
+
+/**
+ * What a drawing that stands is drawn again for: the time, its warning and its end, and (`rests`) that the last one still
+ * moved. One that comes to stand half-way through a movement would else stay so: a burst frozen under a message at zero.
+ */
+export const drawnFor = (f: ShowFrame, rests: boolean): string =>
+  `${String(rests)}|${f.text}|${String(f.warn)}|${String(f.past === null)}`;
+
 /** What is seen of a timer, and since when. */
 export interface Shown {
   look: AudienceTimerLook;

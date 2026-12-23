@@ -27,7 +27,7 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 - **Shiny**: seventeen in one shiny colour each, on black or on white.
 - **Simple**: **Simple black** and **Simple white**, with plain black or white buttons, no shine and no moving light.
 
-The buttons are three-dimensional in all 55. In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders.
+The buttons are three-dimensional in all 55, and in your own colours. In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders.
 
 **Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
 
