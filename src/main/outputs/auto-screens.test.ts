@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DisplayInfo, DisplayKey, DisplayUse, ScreensSaid } from '../../shared/screens';
 import type { JobFor } from './auto-screens';
 import {
@@ -182,6 +182,7 @@ describe('giving them their jobs', () => {
     mirrored?: string[];
   }) {
     const said: ScreensSaid[] = [];
+    const ended = vi.fn();
     const given: JobFor[][] = [];
     const notUsed = memoryNotUsed();
     let uses = options.uses ?? options.displays.map(unused);
@@ -201,6 +202,7 @@ describe('giving them their jobs', () => {
         return { ok: true, snapshot: { displays: [], groups: [], status: [], nodes: [], uses: [] } };
       },
       said: (s) => said.push(s),
+      mirroringEnded: ended,
       mirroredOnto: () => mirrored,
       platform: 'darwin',
       log: () => undefined,
@@ -208,6 +210,7 @@ describe('giving them their jobs', () => {
     return {
       a,
       said,
+      ended,
       given,
       notUsed,
       mirror: (m: string[]) => {
@@ -256,11 +259,16 @@ describe('giving them their jobs', () => {
     t.a.check();
     expect(t.said.map((s) => s.kind)).toEqual(['mirroring']);
     expect(t.said[0]?.text).toContain('extend instead');
+    expect(t.ended).not.toHaveBeenCalled();
     t.mirror([]);
     t.a.check();
+    t.a.check();
+    // Its line goes with it, once: it stays in sight before any message while it is so (notice-place.ts).
+    expect(t.ended).toHaveBeenCalledTimes(1);
     t.mirror(['PLACEHOLDER PJ']);
     t.a.check();
     expect(t.said.map((s) => s.kind)).toEqual(['mirroring', 'mirroring']);
+    expect(t.ended).toHaveBeenCalledTimes(1);
   });
 
   /*

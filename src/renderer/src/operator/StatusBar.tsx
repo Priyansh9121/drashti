@@ -359,7 +359,7 @@ function StatusCards({
             : null
         }
       />
-      <StatusCard>
+      <StatusCard hall>
         <NodeWarnings />
       </StatusCard>
       <StatusCard>
@@ -397,10 +397,12 @@ function StatusCards({
  * their own, at the cards' right edge, rather than running past the LIVE column: alpha.29's arrangements make LIVE
  * 250-340 px wide (BUILD-SPEC), so Console's cards had 274 px at 1024 and 314 px from 1280. One item never wraps.
  */
-function StatusCard({ children }: { children: ReactNode }) {
+function StatusCard({ children, hall }: { children: ReactNode; hall?: boolean }) {
   return (
     <div
       data-notice-card=""
+      // About the hall itself, and said nowhere else in the window: no message ever covers it (notice-place.ts).
+      data-hall31={hall ? '' : undefined}
       className="pointer-events-auto mt-1 flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5 rounded-md border border-line/60 bg-panel-3/90 p-0.5 text-xs text-fg empty:hidden"
     >
       {children}

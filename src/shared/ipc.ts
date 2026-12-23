@@ -2550,7 +2550,7 @@ export interface EventContract {
   [IPC.screenSwitches.covered]: { covered: boolean };
   [IPC.screenSwitches.answered]: { yes: boolean };
   [IPC.screens.pendingChanged]: PendingScreens | null;
-  [IPC.screens.said]: ScreensSaid;
+  [IPC.screens.said]: ScreensSaid | null;
   [IPC.output.keepQuestion]: PendingScreens | null;
   [IPC.output.switchQuestion]: { which: ScreenSwitch | null };
   [IPC.zoom.programChanged]: ZoomProgram | null;

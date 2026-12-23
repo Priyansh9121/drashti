@@ -123,6 +123,7 @@ const auto = () =>
     notUsed,
     give: (jobs) => service.giveJobs(jobs),
     said: () => undefined,
+    mirroringEnded: () => undefined,
     mirroredOnto: () => [],
     platform: 'darwin',
     log: () => undefined,

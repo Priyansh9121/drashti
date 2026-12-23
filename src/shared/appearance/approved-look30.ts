@@ -111,10 +111,15 @@ function knob(
 
 /** The metal every key is set in (styles/buttons31.css): the ring and the side of the colour's own trim, and the lightest
     paint in it for the light: platinum in every master (the owner, 23 Dec: "blend with other master appearances"). Red is
-    LIVE's alone, and the two simple colours have no metal: their keys keep the plain ring. */
+    LIVE's alone: a colour whose own metal is red names another for its keys (`rm`). The two simple colours have no metal:
+    their keys keep the plain ring. */
 export function keyMetal30(
   paints: ApprovedColour30['t'] | undefined,
 ): readonly [top: string, ring: string, side: string] {
+  if (paints && 'rm' in paints) {
+    const [top = '', ring = '', side = ''] = paints.rm.split(',');
+    return [top, ring, side];
+  }
   const metal = paints?.ems.match(/#[0-9a-f]{6}/gu) ?? [];
   const [side, ring] = metal;
   const top = metal.toSorted((a, b) => luminance(b) - luminance(a))[0];
