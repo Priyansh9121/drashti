@@ -194,6 +194,7 @@ function gradient(value: string, size: string): (x: number, y: number) => Paint 
 function least(
   key: { words: string; ground: string; image: string; fit?: string; washes?: string[] },
   [top, foot]: readonly [number, number],
+  across = ACROSS,
 ): number {
   const fits = parts(key.fit ?? '100% 100%');
   const layers = parts(key.image)
@@ -203,7 +204,7 @@ function least(
   const washes = (key.washes ?? []).map(paint);
   let worst = Infinity;
   for (let y = top; y <= foot + 1e-9; y += 0.05)
-    for (const x of ACROSS) {
+    for (const x of across) {
       let under = paint(key.ground).hex;
       for (const layer of layers) {
         const p = layer?.(x, y);
@@ -233,9 +234,10 @@ const CALM_TOOLS = said(CALM, '--k3-face-a:', /\.placed-tools$/u);
 const CALM_POINTED = said(CALM, '--k3-face-a: var(--console-h1)');
 const COPPER = said(CALM, '--k3-band:');
 const SILVER = said(CALM, '--k3-on:');
-/** The room of a colour of the black and white Ultra Pro Max, which is not the others'. */
+/** Whether a colour has its own keys and its own paint for one pointed at (calm31.css): every approved one. */
+const ROOMS = CALM.filter((r) => r.body.includes('--calm-lit:')).flatMap((r) => r.selectors);
 const calm = (id: string) =>
-  CALM.some((r) => r.selectors.some((s) => s.includes(`[data-appearance='${id}']`)));
+  ROOMS.some((s) => !s.includes("[data-appearance='") || s.includes(`[data-appearance='${id}']`));
 
 /** Words in the middle of a key, and under a tool's or a choice's picture. */
 const MIDDLE = [0.28, 0.72] as const;
@@ -372,6 +374,38 @@ describe('the words on every key', () => {
 
   it('are one colour on a choice card: its second line takes the first one’s, worked out above', () => {
     expect(said(KEYS, '--color-muted:')['--color-muted']).toBe('var(--k3-words)');
+  });
+});
+
+describe('the ring of what is chosen, and the keyboard’s on a tool', () => {
+  it('is 3:1 or more on every ground it crosses, to the edges of the key, in all 55', () => {
+    const short = APPROVED_COLOURS_30.flatMap((colour) => {
+      const { id, t, dark } = colour;
+      const base = roomOf(colour);
+      const now = (own: Vars) => (value: string) => plain(value, { ...base, ...own }, dark);
+      const words = now({})('var(--console-rail-ring)');
+      expect(words, id).toBe(t.ch);
+      const [tool, chosenTool, chosenKey] = [CALM_TOOLS, { ...CALM_TOOLS, ...CHOSEN }, CHOSEN].map((own) => ({
+        words,
+        ground: now(own)('var(--k3-face-b)'),
+        image: now(own)(own === CALM_TOOLS ? 'var(--k3-face)' : (CHOSEN['background-image'] ?? '')),
+      }));
+      const on: Record<string, number> = {};
+      for (const [what, key] of Object.entries({
+        'a tool': tool,
+        'a chosen tool': chosenTool,
+        'a chosen key': chosenKey,
+      }))
+        if (key) on[what] = least(key, [0, 1], [0, 0.25, 0.5, 0.75, 1]);
+      // Outside it: the page, and the rail's glass with the whole of the colour's own light behind it.
+      on['the page'] = Math.min(
+        ...[t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg].map((ground) => contrastRatio(words, ground)),
+      );
+      return Object.entries(on).flatMap(([what, ratio]) =>
+        ratio < 3 ? [`${id} on ${what}: ${ratio.toFixed(2)}`] : [],
+      );
+    });
+    expect(short).toEqual([]);
   });
 });
 

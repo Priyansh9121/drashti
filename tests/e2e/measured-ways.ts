@@ -46,7 +46,7 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       'a blur round a 11 px corner (C 0px 20px 20px -8px)',
       // The top bar's buttons, and the brand's tile beside them.
       'linear-gradient(C 0%, C 48%, C 100%)',
-      // One pointed at there, in the black and white Ultra Pro Max (calm31.css; timed with the keys before these).
+      // One pointed at there (calm31.css; timed with the keys before these).
       'linear-gradient(C, C 46%, C)',
       'a blur round a 10 px corner (C 0px 9px 9px -5px)',
       'a blur round a 8 px corner (C 0px 8px 10px -5px)',
@@ -81,8 +81,10 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
     ['linear-gradient(90deg, C 0%, C 10%, C 22%, C 36%, C 52%, C 66%, C 80%, C 90%, C 100%)'],
   ],
   [
-    // The same small pictures' other metals, all still. Not timed one by one: the line is the one above with more stops.
-    'the small pictures in the Appearance window, their 2 px line in two metals and the light on their top bar',
+    // The same small pictures' other metals, all still. Timed with nothing else running, in s79, six fresh starts each, all
+    // of them at once against the same build without: 51, 59, 35, 60, 70, 36 / 34, 71, 50, 35, 41, 50; scrolled through 24
+    // to 46 / 22 to 39; opened again 35 to 61 / 34 to 53. (Beside three other runs two starts of four reached 214 and 268.)
+    'the small pictures in the Appearance window, their 2 px line in two metals and the light on their top bar: first 70 / 71',
     [
       // The line under the bar: the colour's metal with platinum in its middle, on dark grounds and on light ones.
       'linear-gradient(90deg, C 0%, C 9%, C 18%, C 29%, C 40%, C 50%, C 60%, C 71%, C 82%, C 91%, C 100%)',

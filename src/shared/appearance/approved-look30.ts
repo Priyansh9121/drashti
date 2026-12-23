@@ -116,8 +116,9 @@ function knob(
 export function keyMetal30(
   paints: ApprovedColour30['t'] | undefined,
 ): readonly [top: string, ring: string, side: string] {
-  if (paints && 'rm' in paints) {
-    const [top = '', ring = '', side = ''] = paints.rm.split(',');
+  const named = paints && 'rm' in paints ? paints.rm?.split(',') : undefined;
+  if (named) {
+    const [top = '', ring = '', side = ''] = named;
     return [top, ring, side];
   }
   const metal = paints?.ems.match(/#[0-9a-f]{6}/gu) ?? [];

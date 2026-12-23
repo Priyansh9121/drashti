@@ -142,7 +142,7 @@ export function AppearancePreview({
   const quietKey = (colours: ZoneColours): CSSProperties => ({
     background: raised(colours),
     borderColor: colours.field,
-    // A colour whose keys have an enamel of their own (the black and white Ultra Pro Max).
+    // A colour whose keys have an enamel of their own (each of the 55).
     ...(metal && 'k2' in metal && { background: metal.k2 }),
     ...(setIn && { borderColor: 'transparent', boxShadow: setIn }),
   });
