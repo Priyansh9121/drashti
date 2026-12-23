@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BESIDE_GAP31, besideShow31, type Edges31, keepBeside31 } from './beside-show31';
+import { tellShow31 } from '../motion/show-asked31';
+import { BESIDE_GAP31, besideShow31, type Edges31, keepBeside31, standBeside31 } from './beside-show31';
 import dialog from './Dialog.tsx?raw';
 import dim from './Dim31.tsx?raw';
-import showOn from '../engine/show-on31.ts?raw';
 import manual from '../help/ManualDialog.tsx?raw';
 
 const box = (left: number, top: number, right: number, bottom: number): Edges31 => ({
@@ -77,6 +77,7 @@ describe('a long read beside the show', () => {
     };
     const node = {
       style: { padding: '' },
+      toggleAttribute: vi.fn(),
       ownerDocument: {
         defaultView: win,
         querySelector: (what: string) => (what.includes('live-column') ? live : null),
@@ -100,13 +101,69 @@ describe('a long read beside the show', () => {
     expect(node.style.padding).toBe('16px 416px 16px 16px');
   });
 
-  it('is the Manual’s while the show is on, whose hall controls can then be pressed through what the dim leaves lit', () => {
-    expect(manual).toContain('besideShow={beside}');
-    expect(manual).toContain('useBesideShow31()');
-    expect(showOn).toContain('useSyncExternalStore(onShow31, showOn31)');
+  it('is every dialog’s in the middle: one with room stands beside LIVE at its own width, one without stays as it was', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
+    let on = false;
+    let changed: () => void = () => undefined;
+    tellShow31(
+      () => on,
+      (told) => {
+        changed = told;
+      },
+    );
+    const stand = (width: number, wide: number, always = false) => {
+      const live = { getBoundingClientRect: () => box(984, 48, 1440, 848) };
+      const bar = { getBoundingClientRect: () => box(0, 848, 1440, 900) };
+      const room = {
+        style: { padding: '' },
+        toggleAttribute: vi.fn(),
+        ownerDocument: {
+          defaultView: {
+            innerWidth: width,
+            innerHeight: 900,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+          },
+          querySelector: (what: string) =>
+            what.includes('live-column') ? live : what.includes('layer-bar') ? bar : null,
+          querySelectorAll: () => [],
+        },
+      };
+      const end = standBeside31(room as never, { offsetWidth: wide } as never, always);
+      return { room, end };
+    };
+    // Nothing on the screens: every dialog in the middle, also when the show starts under its reader's hand; the Manual
+    // goes beside the show then.
+    const early = stand(1440, 896);
+    const read = stand(1440, 1024, true);
+    expect(early.room.style.padding).toBe('');
+    expect(read.room.style.padding).toBe('');
+    on = true;
+    changed();
+    expect(early.room.style.padding).toBe('');
+    expect(read.room.style.padding).toBe('16px 472px 68px 16px');
+    // Report a Problem (896 px) fits left of LIVE, as high as ever; Set Up Screens (1024 px) does not, and is no narrower.
+    const [report, wizard] = [stand(1440, 896), stand(1440, 1024)];
+    expect(report.room.style.padding).toBe('16px 472px 16px 16px');
+    expect(report.room.toggleAttribute).toHaveBeenLastCalledWith('data-beside-show31', true);
+    expect(wizard.room.style.padding).toBe('');
+    expect(wizard.room.toggleAttribute).toHaveBeenLastCalledWith('data-beside-show31', false);
+    for (const one of [early, read, report, wizard]) one.end();
+  });
+
+  it('is the Manual’s whatever its width, and the hall’s controls can be pressed through what the dim leaves lit', () => {
+    expect(manual).toContain('besideShow\n');
     // The place over the window takes no press; the dim, cut open over the hall's controls, and the paper do.
-    expect(dialog).toContain("besideShow && 'pointer-events-none *:pointer-events-auto'");
-    expect(dialog).toContain('besideShow && backdrop.current ? keepBeside31(backdrop.current) : undefined');
+    expect(dialog).toContain(
+      'data-[beside-show31]:pointer-events-none data-[beside-show31]:*:pointer-events-auto',
+    );
+    expect(dialog).toContain('standBeside31(backdrop.current, panel.current, besideShow)');
     expect(dim).toContain('keepClear31(ref.current, [], opened(ref.current))');
   });
 });

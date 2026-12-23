@@ -12,7 +12,7 @@ import { Trash2, X } from './icons';
 import { Words31 } from './Answers31';
 import { endPour31, foldsBack31, pourIn31 } from '../motion/pour31';
 import { Dim31 } from './Dim31';
-import { keepBeside31 } from './beside-show31';
+import { standBeside31 } from './beside-show31';
 import { useArrival, useLeaving } from './motion';
 import { usePlace31 } from './notice-arrival31';
 import { focusQuietly } from './quiet-focus';
@@ -301,8 +301,9 @@ export function Dialog({
    */
   onTop?: boolean;
   /**
-   * While the show is on, a long read (the Manual) stays under the top bar, over the show controls and beside LIVE's
-   * column (ui/beside-show31.ts), and what the dim leaves lit can be pressed: Next, Back, Black-out, the clears. The
+   * A long read (the Manual): while the show is on it stays under the top bar, over the show controls and beside LIVE's
+   * column, narrower where it must be. Every other dialog in the middle stands beside LIVE's column where it fits
+   * (ui/beside-show31.ts). Beside it, what the dim leaves lit can be pressed: Next, Back, Black-out, the clears. The
    * keyboard is the dialog's as ever.
    */
   besideShow?: boolean;
@@ -321,8 +322,11 @@ export function Dialog({
     return paper ? foldsBack31(node, paper) : null;
   });
   useLayoutEffect(
-    () => (besideShow && backdrop.current ? keepBeside31(backdrop.current) : undefined),
-    [backdrop, besideShow],
+    () =>
+      !right && backdrop.current && panel.current
+        ? standBeside31(backdrop.current, panel.current, besideShow)
+        : undefined,
+    [backdrop, besideShow, right],
   );
   useLayoutEffect(() => {
     // Once what is in it has found its own places, and still before it is drawn.
@@ -345,12 +349,10 @@ export function Dialog({
       ref={backdrop}
       data-motion={scrim}
       className={cx(
-        'fixed inset-0 flex',
+        'fixed inset-0 flex data-[beside-show31]:pointer-events-none data-[beside-show31]:*:pointer-events-auto',
         onTop ? 'z-50' : 'z-40',
         right ? 'justify-end' : 'items-center justify-center p-4',
-        besideShow && 'pointer-events-none *:pointer-events-auto',
       )}
-      data-beside-show31={besideShow ? '' : undefined}
     >
       <Dim31 />
       <div
@@ -446,7 +448,6 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = 'danger',
   cancelLabel = 'Cancel',
-  besideShow,
   onConfirm,
   onCancel,
   testId,
@@ -456,8 +457,6 @@ export function ConfirmDialog({
   confirmLabel: string;
   confirmVariant?: ButtonVariant;
   cancelLabel?: string;
-  /** While the show is on: beside LIVE, never over it (as the Manual). */
-  besideShow?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   testId?: string;
@@ -472,7 +471,6 @@ export function ConfirmDialog({
       closeButton={false}
       describedBy={textId}
       testId={testId}
-      besideShow={besideShow}
       footer={
         <>
           <Button data-autofocus onClick={onCancel}>

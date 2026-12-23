@@ -1,9 +1,12 @@
+import { followShow31, showAsked31 } from '../motion/show-asked31';
+
 /*
  * A long read beside the show (alpha.31, the critic's first point): the Manual lay over the tops of the bar's clears and
  * over Next while something was live, so a volunteer who looked something up had to close it to go on. While the show is
  * on, such a dialog keeps to what is left of the window: under the top bar, over the show controls, and beside LIVE's
  * column, which has Next and Back in it. What it leaves free is lit already (motion/stage31.ts) and can be pressed
- * (Dialog.tsx, `besideShow`).
+ * (Dialog.tsx, `besideShow`). Every other dialog in the middle of the window stands beside LIVE's column too, where all of
+ * its width fits there; else it has its own place, never narrower.
  */
 
 export interface Edges31 {
@@ -44,18 +47,24 @@ export function besideShow31(
 
 /**
  * Keeps what a dialog stands in (`room`, over the whole window) to that place, as its padding, for as long as the dialog is
- * there. Its last place stays on it after that: the dialog goes from where it stood.
+ * there. Its last place stays on it after that: the dialog goes from where it stood. `paper`: the dialog, when it keeps its
+ * size: it goes beside LIVE's column alone, and only while it fits there.
  */
-export function keepBeside31(room: HTMLElement): () => void {
+export function keepBeside31(room: HTMLElement, paper?: HTMLElement): () => void {
   const doc = room.ownerDocument;
   const win = doc.defaultView ?? window;
   const place = () => {
     const box = (what: string) => doc.querySelector(what)?.getBoundingClientRect() ?? null;
-    const edges = besideShow31(win.innerWidth, win.innerHeight, {
-      header: box(HEADER),
-      bar: box(BAR),
-      live: box(LIVE),
-    });
+    const live = box(LIVE);
+    const edges = besideShow31(
+      win.innerWidth,
+      win.innerHeight,
+      paper ? { live } : { header: box(HEADER), bar: box(BAR), live },
+    );
+    room.style.padding = '';
+    const fits = !paper || (live !== null && win.innerWidth - edges.left - edges.right >= paper.offsetWidth);
+    room.toggleAttribute('data-beside-show31', fits);
+    if (!fits) return;
     room.style.padding = [edges.top, edges.right, edges.bottom, edges.left]
       .map((px) => `${String(px)}px`)
       .join(' ');
@@ -68,5 +77,22 @@ export function keepBeside31(room: HTMLElement): () => void {
   return () => {
     sizes.disconnect();
     win.removeEventListener('resize', place);
+  };
+}
+
+/**
+ * A dialog's place as it opens: while the show is on, beside it. One opened before the show stays where it is, under its
+ * reader's hand; but a long read (`always`) goes there whatever its width, also when the show starts later, and never back.
+ */
+export function standBeside31(room: HTMLElement, paper: HTMLElement, always: boolean): () => void {
+  let end: (() => void) | null = null;
+  const stand = () => {
+    if (!end && showAsked31()) end = keepBeside31(room, always ? undefined : paper);
+  };
+  stand();
+  const forget = always ? followShow31(stand) : null;
+  return () => {
+    forget?.();
+    end?.();
   };
 }

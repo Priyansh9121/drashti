@@ -275,3 +275,54 @@ test('Phones: Use this port centred on its field; a tick box on its words’ fir
     await app.close();
   }
 });
+
+// The dialog's place while the show is on (alpha.31, ui/beside-show31.ts): Report a Problem covered half of LIVE and half of
+// Next at 1440 × 900, though there was room for it to their left.
+test('while the show is on, a dialog that fits left of LIVE stands there at its own width, and the show can be worked beside it', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(OWN_APPEARANCE);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+    const report = win.getByRole('dialog', { name: 'Report a Problem' });
+    const wizard = win.getByRole('dialog', { name: 'Set Up Screens' });
+    const place = async (which: string, dialog: Locator) => {
+      await chooseMenuItem(app, which);
+      await expect(dialog).toBeVisible();
+      await settle(win);
+      const box = await dialog.boundingBox();
+      if (!box) throw new Error(`${which} is not drawn`);
+      return box;
+    };
+    const close = async (dialog: Locator) => {
+      await win.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    };
+    const before = await place('report-problem', report);
+    await close(report);
+    const wizardBefore = await place('set-up-screens', wizard);
+    await close(wizard);
+
+    await win.keyboard.press('b');
+    const blackout = win.getByTestId('blackout-button');
+    await expect(blackout).toHaveAccessibleName(/^Black-out is on/u);
+    const live = await win.getByTestId('live-column').boundingBox();
+    const beside = await place('report-problem', report);
+    expect(beside.width).toBe(before.width);
+    expect(beside.y).toBe(before.y);
+    expect(before.x + before.width, 'in the middle it lay over LIVE').toBeGreaterThan(live?.x ?? 0);
+    expect(beside.x + beside.width).toBeLessThanOrEqual(live?.x ?? 0);
+    // What the dim leaves lit answers, and the dialog stays.
+    await blackout.click();
+    await expect(blackout).not.toHaveAccessibleName(/^Black-out is on/u);
+    await expect(report).toBeVisible();
+    await blackout.click();
+    await close(report);
+
+    // No room for all of it: in the middle, as wide as ever.
+    expect(await place('set-up-screens', wizard)).toEqual(wizardBefore);
+  } finally {
+    await app.close();
+  }
+});

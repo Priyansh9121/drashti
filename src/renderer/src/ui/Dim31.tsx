@@ -10,7 +10,7 @@ const opened = (dim: Element) =>
 /**
  * What a dialog dims of the window behind it: all but LIVE, its buttons and the warnings (motion/stage31.ts). Paint of
  * its own under the dialog, first in what covers the window; that takes every press outside the dialog as ever (but for
- * one beside the show, whose dim alone takes them: Dialog.tsx, besideShow). The dialog's paper after it is `relative`, so
+ * one beside the show, whose dim alone takes them: ui/beside-show31.ts). The dialog's paper after it is `relative`, so
  * it lies over the dim by its order alone: with a z-index of its own under the paper, axe took the dim to lie over the
  * dialog's words.
  */
