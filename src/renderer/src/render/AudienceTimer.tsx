@@ -80,6 +80,7 @@ const TimerShowStage = lazy(() =>
 );
 
 interface AheadProps {
+  show: EngineState;
   timers: readonly TimerState[];
   canvas: Size;
   up: boolean;
@@ -975,7 +976,7 @@ export function AudienceTimerView({
   return (
     <>
       {/* A small picture of one look (no show behind it) has none to wait for. */}
-      {state && <ShowsAhead timers={timers} canvas={canvas} up={up} />}
+      {state && <ShowsAhead show={state} timers={timers} canvas={canvas} up={up} />}
       {shown && timer && (
         <TimerUp
           key={`${shown.timerId}@${String(shown.shownAt)}`}

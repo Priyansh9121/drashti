@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
+import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
@@ -19,11 +20,14 @@ const MB = 1024 ** 2;
 
 // ---- in a page ---------------------------------------------------------------------------------------
 
-interface LongFrame {
+export interface LongFrame {
   ms: number;
   /** When it began (the computer's clock), and which script took longest in it. */
   at: number;
   who: string;
+  /** Of it: before the drawing began, and its styles, layout and paint. */
+  before: number;
+  styles: number;
 }
 interface Meter {
   canvases: Set<WeakRef<HTMLCanvasElement | OffscreenCanvas>>;
@@ -93,6 +97,8 @@ export function installMeter(): void {
     };
   }
   interface Frame extends PerformanceEntry {
+    renderStart: number;
+    styleAndLayoutStart: number;
     scripts?: { duration: number; sourceURL: string; sourceFunctionName: string; invoker: string }[];
   }
   try {
@@ -105,6 +111,9 @@ export function installMeter(): void {
           who: s
             ? `${s.sourceFunctionName || s.invoker} ${s.sourceURL.split('/').at(-1) ?? ''} ${String(Math.round(s.duration))} ms`
             : 'no script',
+          // Before it drew (scripts, collections), and its styles, layout and paint: 0 where it drew nothing.
+          before: Math.round((e.renderStart || e.startTime + e.duration) - e.startTime),
+          styles: e.styleAndLayoutStart ? Math.round(e.startTime + e.duration - e.styleAndLayoutStart) : 0,
         });
         if (meter.long.length > 400) {
           meter.long.sort((a, b) => b.ms - a.ms);
@@ -131,6 +140,9 @@ export interface PageReading {
   made: { canvases: number; bitmaps: number };
   /** Main-thread seconds in all, for what the page works. */
   taskS: number;
+  scriptS: number;
+  styleS: number;
+  layoutS: number;
   /** Its longest frames since the last reading, the longest first, and how many took over 100 ms. */
   long: LongFrame[];
   over100: number;
@@ -182,6 +194,9 @@ export async function readPage(page: Page, cdp: CDPSession): Promise<PageReading
     documents: m('Documents'),
     audioNodes: m('AudioHandlers'),
     taskS: m('TaskDuration'),
+    scriptS: m('ScriptDuration'),
+    styleS: m('RecalcStyleDuration'),
+    layoutS: m('LayoutDuration'),
     canvases: own?.canvases ?? 0,
     canvasMp: own?.canvasMp ?? 0,
     bitmaps: own?.bitmaps ?? 0,
@@ -190,6 +205,15 @@ export async function readPage(page: Page, cdp: CDPSession): Promise<PageReading
     long: own?.long ?? [],
     over100: own?.over100 ?? 0,
     late: own?.late ?? null,
+  };
+}
+
+/** How hard the Mac itself is pressed: what waits for a processor, and what of the memory lies on the disk. */
+export async function readMac(): Promise<{ load: number; swapGb: number }> {
+  const { stdout } = await run('/usr/sbin/sysctl', ['-n', 'vm.swapusage']);
+  return {
+    load: Math.round(loadavg()[0] ?? 0),
+    swapGb: Math.round(Number(/used = ([\d.]+)M/u.exec(stdout)?.[1] ?? 0) / 102.4) / 10,
   };
 }
 
@@ -289,34 +313,38 @@ const PAGES = [
 
 /** Every process of the app by what it is: the window's page, its number where there are several. */
 export async function readProcesses(app: ElectronApplication): Promise<ProcessReading[]> {
-  const own = await app.evaluate(({ app: a, webContents }, pages) => {
-    const names = new Map<number, string>();
-    const count = new Map<string, number>();
-    const all = webContents.getAllWebContents().sort((x, y) => x.id - y.id);
-    for (const wc of all) {
-      const url = wc.getURL();
-      const page = pages.find((p) => url.includes(`${p}.html`)) ?? 'other';
-      const n = (count.get(page) ?? 0) + 1;
-      count.set(page, n);
-      const pid = wc.getOSProcessId();
-      const name = n > 1 || page === 'output' ? `${page} ${String(n)}` : page;
-      names.set(pid, names.has(pid) ? `${names.get(pid) ?? ''}+${name}` : name);
-    }
-    return a.getAppMetrics().map((m) => ({
-      pid: m.pid,
-      name:
-        m.type === 'Browser'
-          ? 'main'
-          : m.type === 'GPU'
-            ? 'gpu'
-            : m.type === 'Utility'
-              ? `utility ${m.name ?? m.serviceName ?? ''}`
-              : (names.get(m.pid) ?? 'spare window'),
-      residentMb: m.memory.workingSetSize / 1024,
-      privateMb: (m.memory.privateBytes ?? 0) / 1024,
-      cpu: m.cpu.percentCPUUsage,
-    }));
-  }, PAGES);
+  const own = await app.evaluate(
+    ({ app: a, webContents }, { pages, cores }) => {
+      const names = new Map<number, string>();
+      const count = new Map<string, number>();
+      const all = webContents.getAllWebContents().sort((x, y) => x.id - y.id);
+      for (const wc of all) {
+        const url = wc.getURL();
+        const page = pages.find((p) => url.includes(`${p}.html`)) ?? 'other';
+        const n = (count.get(page) ?? 0) + 1;
+        count.set(page, n);
+        const pid = wc.getOSProcessId();
+        const name = n > 1 || page === 'output' ? `${page} ${String(n)}` : page;
+        names.set(pid, names.has(pid) ? `${names.get(pid) ?? ''}+${name}` : name);
+      }
+      return a.getAppMetrics().map((m) => ({
+        pid: m.pid,
+        name:
+          m.type === 'Browser'
+            ? 'main'
+            : m.type === 'GPU'
+              ? 'gpu'
+              : m.type === 'Utility'
+                ? `utility ${m.name ?? m.serviceName ?? ''}`
+                : (names.get(m.pid) ?? 'spare window'),
+        residentMb: m.memory.workingSetSize / 1024,
+        privateMb: (m.memory.privateBytes ?? 0) / 1024,
+        // Electron's is of the whole computer: of one core here.
+        cpu: m.cpu.percentCPUUsage * cores,
+      }));
+    },
+    { pages: PAGES, cores: cpus().length },
+  );
   const [mem, files] = await Promise.all([
     footprints(own.map((p) => p.pid)),
     openFiles(own.map((p) => p.pid)),
