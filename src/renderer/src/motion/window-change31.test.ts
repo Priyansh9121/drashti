@@ -1,13 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  cube31,
-  grownFrom31,
-  LATE_MS31,
-  openInto31,
-  poured31,
-  revealColours31,
-  turnWindow31,
-} from './window-change31';
+import { cube31, LATE_MS31, poured31, revealColours31, turnWindow31 } from './window-change31';
 
 /*
  * The changes of the whole window: what is asked for is done first, once, and whatever happens to its movement. The
@@ -143,15 +135,5 @@ describe('where they begin and end', () => {
 
   it('the cube turns about its own middle, half a window behind the glass', () => {
     expect(cube31(-90)).toBe('translateZ(-50vw) rotateY(-90deg)');
-  });
-
-  it('the plate begins as the card, whatever the room’s shape', () => {
-    const card = { left: 40, top: 60, width: 200, height: 100 };
-    const room = { left: 20, top: 40, width: 800, height: 500 };
-    expect(grownFrom31(card, room)).toBe('translate(20px, 20px) scale(0.25, 0.2)');
-    openInto31(card, new Part() as unknown as Element);
-    expect(laid).toEqual([{ kind: 'open', gone: false }]);
-    openInto31(card, null);
-    expect(laid).toHaveLength(1);
   });
 });

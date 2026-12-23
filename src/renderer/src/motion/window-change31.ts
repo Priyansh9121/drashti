@@ -1,11 +1,10 @@
-import { CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
 import { showpiece31 } from './showpiece31';
 import './window-change31.css';
 
 /*
  * The changes of the whole window (alpha.31, the owner's 23 Dec "crazy animations and transitions from the photos"): a
- * colour is poured from the card pressed, a ring of its own polished metal that runs out over the window; Pro and
- * Simple turn over like two sides of a cube; and a card opens into its room.
+ * colour is poured from the card pressed, a ring of its own polished metal that runs out over the window; and
+ * Pro and Simple turn over like two sides of a cube.
  *
  * What is asked for is done first, and it stands there whole and at rest: nothing of the real window is moved, so every
  * press, key and turn of the wheel lands where it belongs from the first frame, and the parts that measure themselves as
@@ -14,22 +13,14 @@ import './window-change31.css';
  */
 
 /** The cube is round within this, and the new mode is plain to read well before. */
-export const TURN_MS31 = 520;
-export const POUR_MS31 = 620;
-export const OPEN_MS31 = 380;
+const TURN_MS31 = 520;
+const POUR_MS31 = 620;
 /** What came later than this simply stands there: its movement would answer no press any more. */
 export const LATE_MS31 = 250;
 
 /** Out of the hand at once, and to rest without a bounce. */
 const TURN = 'cubic-bezier(0.32, 0.12, 0.18, 1)';
 const POUR = 'cubic-bezier(0.36, 0.14, 0.6, 0.86)';
-
-interface Place {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
 
 let end: (() => void) | null = null;
 
@@ -132,33 +123,3 @@ export const turnWindow31 = (to: 'pro' | 'simple', change: () => Promise<boolean
       ];
     });
   });
-
-const placeOf = (of: Element | Place): Place => (of instanceof Element ? of.getBoundingClientRect() : of);
-
-/** The place `from` as a movement of something that stands in the place `to`. */
-export const grownFrom31 = (from: Place, to: Place): string =>
-  `translate(${String(from.left - to.left)}px, ${String(from.top - to.top)}px) scale(${String(from.width / to.width)}, ${String(from.height / to.height)})`;
-
-/**
- * A card opens into its room: call it once the room stands there, with the card (or the place it had, taken before it
- * went). A plate edged in the colour's metal grows from the card to the room's own size and clears; the room under it is
- * there from the first frame. Nothing plays where a showpiece may not.
- */
-export function openInto31(card: Element | Place, room: Element | null): void {
-  if (!room || !showpiece31()) return;
-  const from = placeOf(card);
-  const to = placeOf(room);
-  if (from.width < 1 || from.height < 1 || to.width < 1 || to.height < 1) return;
-  lay31('open', ['plate'], ([plate]) => {
-    if (!plate) return [];
-    for (const side of ['left', 'top', 'width', 'height'] as const)
-      plate.style[side] = `${String(to[side])}px`;
-    return [
-      plate.animate(
-        { transform: [grownFrom31(from, to), 'none'] },
-        { duration: CONSOLE_MOTION30.move + 40, easing: CONSOLE_OUT30, fill: 'both' },
-      ),
-      plate.animate({ opacity: [1, 0.9, 0], offset: [0, 0.4, 1] }, { duration: OPEN_MS31, fill: 'both' }),
-    ];
-  });
-}

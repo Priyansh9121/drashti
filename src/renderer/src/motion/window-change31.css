@@ -1,6 +1,6 @@
 /* What lies over the window as it changes (window-change31.ts): light only. It takes no press and moves by transform and
    opacity alone, so an old computer's graphics carry it without drawing anything again. */
-:is([data-showpiece31='turn'], [data-showpiece31='colour'], [data-showpiece31='open']) {
+:is([data-showpiece31='turn'], [data-showpiece31='colour']) {
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -94,15 +94,4 @@
     ),
     conic-gradient(var(--wc31-edge)), var(--wc31-ground);
   mask: radial-gradient(closest-side, transparent 42%, #000 66% 98%, transparent);
-}
-
-/* 3. The plate a card grows into. */
-[data-showpiece31='open'] > [data-part='plate'] {
-  box-sizing: border-box;
-  transform-origin: 0 0;
-  border: 2px solid var(--wc31-ground);
-  border-image: linear-gradient(135deg, var(--wc31-edge)) 1;
-  background:
-    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 22%) 48%, transparent 62%),
-    var(--color-panel-2, #1b1b1e);
 }
