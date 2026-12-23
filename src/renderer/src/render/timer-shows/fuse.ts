@@ -357,7 +357,8 @@ function wayFor(f: ShowFrame): Way {
 /** How far the fire has come along the rope, 0 to 1, with `left` ms to go of `whole`. */
 function burnt(way: Way, left: number, whole: number): number {
   const kept = way.last / way.x.length;
-  if (left <= 0) return 1;
+  // Past zero nothing says how long it was: all of it is burnt.
+  if (left <= 0 || whole <= 0) return 1;
   if (whole <= LAST_MS) return 1 - left / whole;
   if (left > LAST_MS) return kept * (1 - (left - LAST_MS) / (whole - LAST_MS));
   // The last coil: a rush at every second, a breath before the next; at the fountain half a second early.
@@ -713,13 +714,16 @@ export const fuse: DrawShow = (ctx, f) => {
   const beat = alone && Number.isFinite(f.since) ? 1 - settle(f.since / 900) : 0;
   const box = f.numbers;
   const mid = box.y + box.h / 2;
-  if (past === null) {
+  const lit = past === null ? 1 : 1 - unit(past / 700);
+  if (lit > 0) {
     const warm = ctx.createRadialGradient(cx, mid, 0, cx, mid, box.w * 0.56);
-    warm.addColorStop(0, clear('#b4520f', 0.34 + 0.04 * Math.sin(t / 1900) + 0.2 * beat));
-    warm.addColorStop(0.5, clear('#8a3a0a', 0.12 + 0.08 * beat));
+    warm.addColorStop(0, clear('#b4520f', lit * (0.34 + 0.04 * Math.sin(t / 1900) + 0.2 * beat)));
+    warm.addColorStop(0.5, clear('#8a3a0a', lit * (0.12 + 0.08 * beat)));
     warm.addColorStop(1, clear('#8a3a0a', 0));
     ctx.fillStyle = warm;
     ctx.fillRect(0, 0, f.w, f.h);
+  }
+  if (past === null) {
     for (let i = 0; i < 2; i++) {
       const run = (left === null ? t : 1e7 - left) / 4600 + i / 2;
       const k = Math.floor(run) * 2 + i;
