@@ -55,21 +55,24 @@ let win: Page;
 let hall: Page;
 let timerId = '';
 
+/** The hall's screen's pixels to each of the page's. */
+let sharpness = 1;
 /** The hall's page in this size, whatever this computer's display is. */
 async function hallSize(width: number, height: number): Promise<void> {
   const cdp = await hall.context().newCDPSession(hall);
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width,
     height,
-    deviceScaleFactor: 1,
+    // The screen's own: another is gone with the first screenshot, and a show is drawn as sharp as its screen.
+    deviceScaleFactor: sharpness,
     mobile: false,
   });
 }
 
 /**
  * A hall no larger than a show on a slow page is drawn (render/timer-shows/paint.ts): on a loaded computer one showing
- * would shrink and another not, and their pictures be no more alike. Half of 1280, as a Mac's screen has two pixels here
- * for each of the page's.
+ * would shrink and another not, and their pictures be no more alike. Half of 1280, for a screen with two pixels to each
+ * of the page's.
  */
 const ALIKE = [640, 360] as const;
 
@@ -87,6 +90,7 @@ test.beforeEach(async () => {
   hall = await outputPage(app);
   await outputReady(hall);
   await hall.emulateMedia({ reducedMotion: 'no-preference' });
+  sharpness = await hall.evaluate(() => window.devicePixelRatio);
   await hallSize(1920, 1080);
   timerId = await win.evaluate(async () => {
     const made = await (globalThis as PageGlobals).drashti.timers.create({
