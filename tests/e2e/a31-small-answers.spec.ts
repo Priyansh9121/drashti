@@ -469,7 +469,7 @@ const contrastOn = (words: Locator, box: string) =>
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const ground = light(getComputedStyle(node.closest(box) ?? node).backgroundColor);
-    return [node.firstElementChild, node.querySelector('[data-work-light31] > i')].map((part) => {
+    return [node.firstElementChild, node.querySelector('[data-work-light31] > [data-words]')].map((part) => {
       const [hi = 0, lo = 0] = [light(getComputedStyle(part ?? node).color), ground].sort((a, b) => b - a);
       return (hi + 0.05) / (lo + 0.05);
     });
