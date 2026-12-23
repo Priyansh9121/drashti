@@ -287,30 +287,32 @@ test('a message’s field and Show are drawn in one place as a sound starts and 
         await messages.click();
         await expect(win.getByTestId('on-screen-list')).toBeVisible();
       }
-      // A notice stands under the tool as a sound starts, and goes by itself while it plays: here, and as it opened.
-      if (width === 1440 || width === 1280)
-        for (const typed of [false, true]) {
-          const notice = win.getByTestId('operator-notice');
-          await win
-            .getByTestId('app-header')
-            .getByRole('button', { name: 'Simple Mode', exact: true })
-            .click();
-          await expect(notice).toBeVisible();
-          await messages.click();
-          await expect(row).toBeVisible();
-          if (typed) await row.locator('input').first().press('End');
-          await settled();
-          await starts();
-          await settled();
-          const places = await drawnAt(win, () => expect(notice).toHaveCount(0, { timeout: 15_000 }));
-          console.log('DRAWN', at, typed ? 'typed in' : 'untouched', 'a notice goes', JSON.stringify(places));
-          expect
-            .soft(places, `${at}, ${typed ? 'typed in' : 'untouched'}: a notice goes as a sound plays`)
-            .toHaveLength(1);
-          await ends();
-          await messages.click();
-          await expect(win.getByTestId('on-screen-list')).toBeVisible();
-        }
+      // A card stands under the tool as a sound starts, and goes by itself while it plays: here, and as it opened. What
+      // cannot be heard says so there, and goes as the sound is back, from a phone too: no hand on this window.
+      const card = win.getByTestId('sound-muted-status');
+      const mute = (muted: boolean) =>
+        win.evaluate((m) => (globalThis as PageGlobals).drashti.sound.setMuted('video', m), muted);
+      for (const typed of [false, true]) {
+        await mute(true);
+        await expect(card).not.toHaveText('');
+        await messages.click();
+        await expect(row).toBeVisible();
+        if (typed) await row.locator('input').first().press('End');
+        await settled();
+        await starts();
+        await settled();
+        const places = await drawnAt(win, async () => {
+          await mute(false);
+          await expect(card).toHaveText('');
+        });
+        console.log('DRAWN', at, typed ? 'typed in' : 'untouched', 'a card goes', JSON.stringify(places));
+        expect
+          .soft(places, `${at}, ${typed ? 'typed in' : 'untouched'}: a card goes as a sound plays`)
+          .toHaveLength(1);
+        await ends();
+        await messages.click();
+        await expect(win.getByTestId('on-screen-list')).toBeVisible();
+      }
       // Opened while a sound plays: it stays as the sound ends, and the next opening is at its top again.
       await starts();
       await messages.click();

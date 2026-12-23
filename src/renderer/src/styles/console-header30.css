@@ -9,8 +9,7 @@
 }
 
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .console-brand-tile {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] .console-brand-tile {
     display: grid;
     place-items: center;
     flex: none;
@@ -27,8 +26,7 @@
     font-weight: 700;
     line-height: 1;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .console-mode-group {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] .console-mode-group {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -38,8 +36,7 @@
     background: rgb(128 128 128 / 16%);
     color: var(--console-hdt);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .console-mode-current {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] .console-mode-current {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -52,7 +49,7 @@
     font-weight: 700;
     line-height: 1;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-console-mode]
     [data-console-mode-action] {
     width: auto !important;
@@ -69,18 +66,18 @@
     font-weight: 700;
     line-height: 1;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-console-mode]
     [data-console-mode-action]:hover {
     background: rgb(128 128 128 / 16%);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-console-mode]
     :is(svg, [data-console-icon30], [data-header-words], .console-mode-label-full) {
     /* The icon paint wrapper has inline display; its empty slot must disappear too. */
     display: none !important;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-console-mode]
     .console-mode-label-short {
     display: inline;
@@ -88,7 +85,7 @@
 }
 
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-header] h1 {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-header] h1 {
     font-family: var(--font-sans);
     font-weight: 700;
     letter-spacing: -0.02em;
@@ -97,13 +94,13 @@
 
 /* One shared segment ground, retaining both native space buttons and their 28px targets. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .arrangement-list-head[data-list-column-head] {
     position: relative;
     isolation: isolate;
     gap: 0;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .arrangement-list-head[data-list-column-head]::before {
     content: '';
     position: absolute;
@@ -113,7 +110,7 @@
     background-color: var(--console-s2);
     pointer-events: none;
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .arrangement-list-head[data-list-column-head]
     > [data-variant]:not(:disabled) {
     height: 28px;
@@ -123,10 +120,10 @@
     box-shadow: none;
     color: var(--console-tx);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .arrangement-list-head[data-list-column-head]
     > [data-variant]:not(:disabled):hover,
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     .arrangement-list-head[data-list-column-head]
     > [data-testid='library-button']:not(:disabled) {
     background-color: var(--console-s3);
@@ -136,7 +133,7 @@
 /* Important native responsive utilities live in this layer; the approved mode action must win there too. */
 @layer utilities {
   @media not (forced-colors: active) {
-    html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    html[data-arrangement='console'][data-window-look='depth'][data-appearance]
       [data-console-mode]
       [data-console-mode-action] {
       padding-inline: 10px !important;

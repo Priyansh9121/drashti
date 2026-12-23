@@ -37,6 +37,7 @@ import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
 import { parseArrangementChoiceCommand } from '../../shared/appearance/combination-selection';
 import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
+import { ownPaints31 } from '../../shared/appearance/own-paints31';
 import { EARLIER_COLOURS, type EarlierColours } from './earlier-colours';
 import type { ArrangementId } from '../../shared/appearance/arrangements';
 import { sendToPage } from '../windows/send';
@@ -498,10 +499,13 @@ export class AppearanceService {
   /** What a page draws in now. */
   now(): AppearanceNow {
     const shown = this.shown();
-    const approvedPaints = APPROVED_COLOURS_30.find((entry) => entry.id === shown.id)?.t;
     const approved = APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id);
-    // Curated paints are supplied verbatim. Existing custom/legacy Depth retains its measured derivation.
-    const depth = approved
+    // One's own has every paint an approved colour has, worked out from its main colour (alpha.31).
+    const paints =
+      APPROVED_COLOURS_30.find((entry) => entry.id === shown.id)?.t ??
+      (this.earlier ? ownPaints31(shown) : undefined);
+    // The Console's paints are supplied verbatim. Legacy Depth retains its measured derivation.
+    const depth = paints
       ? { depth: true, vars: LEGACY_DEPTH_VARS }
       : depthFor(shown, (message) => {
           if (this.saidFlat.has(message)) return;
@@ -515,16 +519,15 @@ export class AppearanceService {
         ...this.earlier?.resetVars,
         ...appearanceVars(shown),
         ...depth.vars,
-        ...approvedConsoleVars30(approvedPaints),
-        '--console-primary-image': approvedPaints?.acbi ?? 'none',
-        ...(approvedPaints
-          ? { '--wordmark': approvedPaints.hdt, '--wordmark-rule': approvedPaints.hdd }
-          : {}),
+        ...approvedConsoleVars30(paints),
+        '--console-primary-image': paints?.acbi ?? 'none',
+        ...(paints ? { '--wordmark': paints.hdt, '--wordmark-rule': paints.hdd } : {}),
         ...(this.earlier && !approved ? ownCombinationVars(shown, this.settings.arrangement) : {}),
       },
       motion: this.settings.motion,
       moving: this.settings.moving,
-      look: shown.moving?.kinds ?? [],
+      // Its bar has a metal's sheen, so a soft light passes over it as over the shiny ones'.
+      look: shown.moving?.kinds ?? (this.earlier && !approved ? ['sweep'] : []),
       layout: this.settings.layout,
       arrangement: this.settings.arrangement,
       slow: isSlow(this.deps.cores ?? availableParallelism()),

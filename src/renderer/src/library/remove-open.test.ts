@@ -12,7 +12,7 @@ import {
   useImports,
 } from './import-store';
 import type { ShownItem } from './library-store';
-import { useLibrary } from './library-store';
+import { clickPresentation, useLibrary } from './library-store';
 import { undoRemoval, useUndo } from './undo';
 
 /*
@@ -189,6 +189,29 @@ describe('Delete… in the middle’s menu (Session 50)', () => {
     await requestRemoval('B');
     await confirmRemoval();
     expect(open()).toMatchObject({ selectedId: 'A', nothingChosen: false });
+  });
+
+  it('the row given is the one deleted, not the first, which the middle went to (alpha.31: Delete pressed twice)', async () => {
+    inPlaylists = {};
+    useLibrary.setState({ marked: ['B'], anchorId: 'B' });
+    await requestRemoval('B');
+    expect(open()).toMatchObject({ selectedId: 'A', marked: ['A'] });
+    // The keyboard is on Charlie, the next row (row-place.ts).
+    await requestRemoval('C');
+    expect(stored.filter((p) => p.removed).map((p) => p.id)).toEqual(['B', 'C']);
+  });
+
+  it('a row Cmd-clicked in and out again is no longer the last one clicked once the others are deleted (alpha.31)', async () => {
+    inPlaylists = {};
+    useLibrary.setState({ marked: ['B'], anchorId: 'B' });
+    clickPresentation('C', { toggle: true, range: false });
+    clickPresentation('C', { toggle: true, range: false });
+    expect(open()).toMatchObject({ marked: ['B'], anchorId: 'C' });
+    // Delete on Charlie, which has the keyboard: the others. The middle goes to Alpha, marked by itself.
+    await requestRemoval();
+    expect(stored.filter((p) => p.removed).map((p) => p.id)).toEqual(['B']);
+    // So the next Delete there is Charlie's own (row-place.ts, deleteKey), never Alpha's.
+    expect(open()).toMatchObject({ marked: ['A'], anchorId: 'A' });
   });
 });
 

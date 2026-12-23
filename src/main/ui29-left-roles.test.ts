@@ -36,9 +36,8 @@ describe('the approved Wallpaper consumes only published colour roles', () => {
     (file) => {
       const css = readFileSync(new URL(`../renderer/src/wallpapers/${file}`, import.meta.url), 'utf8');
       expect(css).not.toContain('var(--clear-background-edge)');
-      // The only local edge mapping is the approved Console palette, cleared for custom appearances.
-      const consoleEdge =
-        ":root[data-arrangement='console']:not([data-appearance^='own-']) .wallpaper-picker {";
+      // The only local edge mapping is the Console palette, which one's own colour has too.
+      const consoleEdge = ":root[data-arrangement='console'][data-appearance] .wallpaper-picker {";
       const base = css.split(consoleEdge)[0] ?? '';
       expect(base).not.toMatch(/--wallpaper-edge\s*:/u);
       const declared = [...css.matchAll(/--wallpaper-edge\s*:\s*([^;]+);/gu)];

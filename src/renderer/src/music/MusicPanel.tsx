@@ -164,11 +164,11 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
             action={
               // One row where all three fit. In LIVE's column two: Create playlist, then the two quieter ways together,
               // never the last one alone; 8 px between, so that a key's foot is not on the key under it (alpha.31).
-              <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-2">
+              <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-3">
                 <Button size="sm" variant="strong" icon={ListPlus} onClick={() => void createAudioPlaylist()}>
                   Create playlist
                 </Button>
-                <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-2">
+                <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-3">
                   <Button
                     {...importWork}
                     size="sm"

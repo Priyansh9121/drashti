@@ -662,6 +662,25 @@ async function rowsUp(win: Page, timerId: string): Promise<void> {
   await expect(win.getByTestId('live-pip')).toBeVisible();
 }
 
+/** The keys of LIVE's rows whose foot (drawn under their box: styles/buttons31.css) goes past the row they are in. */
+const rowKeysOver = (win: Page): Promise<string[]> =>
+  win.evaluate(() =>
+    ['live-audience-timer', 'live-pip'].flatMap((id) => {
+      const row = document.querySelector(`[data-testid="${id}"]`);
+      const foot = row?.getBoundingClientRect().bottom ?? 0;
+      return [...(row?.querySelectorAll('button') ?? [])]
+        .map((key) => {
+          const down = parseFloat(getComputedStyle(key).getPropertyValue('--k3-down')) || 0;
+          return {
+            name: key.textContent,
+            over: key.getBoundingClientRect().bottom + (down && down + 3) - foot,
+          };
+        })
+        .filter((key) => key.over > 0)
+        .map((key) => `${id}: ${key.name} by ${key.over.toFixed(1)} px`);
+    }),
+  );
+
 async function rowsDown(win: Page): Promise<void> {
   expect((await dispatch(win, { type: 'hidePip' })).ok).toBe(true);
   await expect(win.getByTestId('live-pip')).toHaveCount(0);
@@ -700,6 +719,9 @@ for (const mode of ['pro', 'simple'] as const)
         await rowsUp(win, timerId);
         await sampleFrames(win, 'LIVE’s rows up');
         rows.push(await geometry(win, `${where}: LIVE's rows up`));
+        expect(await rowKeysOver(win), `${where}: a key of LIVE's rows hangs over its row's edge`).toEqual(
+          [],
+        );
         await rowsDown(win);
         await sampleFrames(win, 'frames after LIVE’s rows went');
         const watched = await stopWatching(win);

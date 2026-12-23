@@ -3,7 +3,7 @@
  * outlines, one gold button in a place, room round what matters. Paint only, except Up next's own height.
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] {
     --l31-soft: inset 0 0 0 1px var(--console-ln);
 
     /* 1. LIVE: one red frame, no second corners over it, and no line under Next. */
@@ -409,7 +409,7 @@
     &
       [data-testid='tool-drawer-scroll']:not(.arrangement-tool-body)
       [data-tool-strip]:has([data-testid='audio-add']) {
-      padding-block-end: 8px;
+      padding-block: 4px 8px;
     }
 
     /* The show bar: a dot large enough to see on each small button with something up. */

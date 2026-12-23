@@ -96,6 +96,14 @@ const PLATE = 'rgba(0, 0, 0, 0.72)';
 /** The room round a board on its plate, as a share of the time's size. */
 const PLATE_ROOM = 0.22;
 
+/**
+ * Behind letters that stand over what is up with no plate: said on the letters themselves, so that it is as large as they
+ * are (on the box round them it was as large as 16 px words, and white digits were lost on a white page). Close behind
+ * them it is an edge, and further out soft; black, so on a dark picture it is not seen.
+ */
+const LETTERS_SHADOW =
+  '0 0.03em 0.15em rgba(0, 0, 0, 0.8), 0 0 0.08em rgba(0, 0, 0, 0.8), 0 0 0.03em rgba(0, 0, 0, 0.9)';
+
 /** A board's lamps, whole pixels apart: as tall as the size asks, or as wide as there is room for. */
 const pitchFor = (size: number, across: number, width: number): number =>
   Math.max(2, Math.floor(Math.min(size / LAMPS_DOWN, width / across)));
@@ -218,6 +226,9 @@ function TimeBlock({
   // what is up the whole timer has one already.)
   const plated = board !== null && look.place === 'full';
   const ring = share !== null && look.timeLeft === 'ring';
+  // Full screen over what is up, in letters: nothing is behind them. (In a corner the whole timer has its plate.)
+  const bare = look.over === 'content' && look.place === 'full' && !plated;
+  const behind = bare ? { textShadow: LETTERS_SHADOW } : {};
   const label =
     look.label.trim() === '' ? null : (
       <div
@@ -228,6 +239,7 @@ function TimeBlock({
           fontWeight: 500,
           lineHeight: 1.2,
           textAlign: 'center',
+          ...behind,
           ...(plated && ring
             ? {
                 background: PLATE,
@@ -280,6 +292,7 @@ function TimeBlock({
               color,
               fontSize: fitting(size, text.length, d * 0.78),
               fontVariantNumeric: 'tabular-nums',
+              ...behind,
             }}
           >
             {text}
@@ -303,6 +316,7 @@ function TimeBlock({
               fontVariantNumeric: 'tabular-nums',
               lineHeight: 1.05,
               textAlign: 'center',
+              ...behind,
             }}
           >
             {text}
@@ -339,7 +353,7 @@ function TimeBlock({
         gap: size * 0.12,
         fontFamily: font,
         fontWeight: 700,
-        textShadow: look.over === 'content' ? '0 0.03em 0.15em rgba(0, 0, 0, 0.8)' : undefined,
+        textShadow: look.over === 'content' && !bare ? '0 0.03em 0.15em rgba(0, 0, 0, 0.8)' : undefined,
         ...(plated && !ring
           ? { background: PLATE, padding: size * PLATE_ROOM, borderRadius: size * 0.2 }
           : {}),
