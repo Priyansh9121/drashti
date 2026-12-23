@@ -31,10 +31,12 @@ import { makeTestImage, makeTestVideo } from './test-media';
  * the mouse, a phone's remote and a stage page press Next, Back, Oops, Black-out and Clear all in the same moment. No
  * press is lost, none is done twice: what the engine went through is what these very presses do in one order of theirs,
  * by a small show of the manual's words (crowd-model31.ts), and the hall's picture and Up next are that order's end.
- *   CROWD_SEED=1   CROWD_BURSTS=400
+ *   CROWD_SEED=1   CROWD_BURSTS=400   CROWD_MINUTES=8 (stops there, and says how many it did)
  */
 const SEED = Number(process.env['CROWD_SEED'] ?? '1');
 const BURSTS = Number(process.env['CROWD_BURSTS'] ?? '400');
+/** A long run in short turns: no new moment is begun after this long. What was done is what the seed says, up to there. */
+const UNTIL = Date.now() + Number(process.env['CROWD_MINUTES'] ?? 'Infinity') * 60_000;
 
 /** What everyone sees of the show, short: the hall's slide and picture, its cover, the row, and what Up next names. */
 interface Look {
@@ -349,7 +351,9 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
     let refused = 0;
     let idle = 0;
     let told = false;
-    for (let burst = 1; burst <= BURSTS; burst++) {
+    let moments = 0;
+    for (let burst = 1; burst <= BURSTS && Date.now() < UNTIL; burst++) {
+      moments = burst;
       // Now and then the second computer's operator puts up a slide elsewhere, so no night ends at the last page.
       if (chance() < 0.2 || model.step(1) === null) {
         const row = [model.rows[0], model.rows[2], model.rows[3]][upTo(3)];
@@ -583,7 +587,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       if (!told) expect(alerts, `${said}: no error said`).toEqual([]);
     }
     console.log(
-      `CROWD seed ${String(SEED)}: ${String(BURSTS)} moments, ${String(presses)} presses, ${String(refused)} of a phone's turned away as they should be, ${String(idle)} of the mouse's on a greyed button; first press to the last one's picture, ms: p50 ${quantile(late, 0.5).toFixed(0)}, p95 ${quantile(late, 0.95).toFixed(0)}, most ${Math.max(...late).toFixed(0)}`,
+      `CROWD seed ${String(SEED)}: ${String(moments)} moments, ${String(presses)} presses, ${String(refused)} of a phone's turned away as they should be, ${String(idle)} of the mouse's on a greyed button; first press to the last one's picture, ms: p50 ${quantile(late, 0.5).toFixed(0)}, p95 ${quantile(late, 0.95).toFixed(0)}, most ${Math.max(...late).toFixed(0)}`,
     );
     expect(
       quantile(late, 0.95),
@@ -1091,7 +1095,9 @@ test(`${String(ACTS)} times the projector is unplugged, plugged in, swapped, cha
     let main: number | null = null;
     const back: number[] = [];
     const done: string[] = [];
-    for (let i = 1; i <= ACTS; i++) {
+    let changes = 0;
+    for (let i = 1; i <= ACTS && Date.now() < UNTIL; i++) {
+      changes = i;
       const act = ['away', 'away', 'size', 'scale', 'second', 'swap', 'main'][upTo(7)] ?? 'size';
       if (!there || act === 'away') there = !there;
       else if (act === 'size')
@@ -1139,7 +1145,7 @@ test(`${String(ACTS)} times the projector is unplugged, plugged in, swapped, cha
       if (there) back.push(Date.now() - began);
     }
     console.log(
-      `CROWD screens, seed ${String(SEED)}: ${String(ACTS)} changes; the slide in the hall again, ms: p50 ${quantile(back, 0.5).toFixed(0)}, most ${Math.max(...back).toFixed(0)}`,
+      `CROWD screens, seed ${String(SEED)}: ${String(changes)} changes; the slide in the hall again, ms: p50 ${quantile(back, 0.5).toFixed(0)}, most ${Math.max(...back).toFixed(0)}`,
     );
   } finally {
     await app.close();
