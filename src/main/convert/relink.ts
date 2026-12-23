@@ -31,19 +31,6 @@ export interface Moved {
   stageLayouts?: string[];
 }
 
-export const NOTHING_MOVED: Moved = {
-  cues: [],
-  items: [],
-  kirtans: [],
-  elements: [],
-  props: [],
-  themes: [],
-  tracks: [],
-  decks: [],
-  wallpapers: [],
-  stageLayouts: [],
-};
-
 /**
  * What stands for a media item (Session 51): its converted copy while the conversion stands (not undone) and the
  * copy is in the library, else itself. What is added after a conversion (a playlist's item, a slide's picture,
