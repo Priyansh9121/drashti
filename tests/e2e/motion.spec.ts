@@ -1266,8 +1266,9 @@ test('Lively never moves a show control or the live picture, starts nothing as t
 
 /*
  * alpha.31: the tests above choose a colour whose light stands still, as a passing light is movement too. So here, in the
- * colour with the most of it (Palace Sunrise, five pools of light and a glint along its metal), only the boxes of the
- * keys that change the show are read, in every frame, as each is pressed by the pointer and by its key.
+ * colour with the most of it (Palace Sunrise, five pools of light and a glint along its metal, which slow to rest as
+ * something goes live and go on after Clear all), only the boxes of the keys that change the show are read, in every
+ * frame, as each is pressed by the pointer and by its key.
  */
 test('in a colour with moving light, Next, Back, Oops, Black-out and Clear all stay where they are as each is pressed', async () => {
   test.setTimeout(120_000);
