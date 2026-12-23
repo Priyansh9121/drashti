@@ -12,12 +12,13 @@ import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream';
  * that is real is written at the next tick. Once in a row: a tick that is late every time still writes silence.
  *
  * Nor for time that never passed here (alpha.31): the computer's clock set on by an hour wrote an hour of silence into
- * the encoder at once, as its sleep did, and set back by one it wrote none for the hour, so the stream stood still.
+ * the encoder at once, as its sleep did, and set back by one it wrote none for the hour, so the stream stood still. The
+ * ticks are counted by a clock nobody can set (pipeline.ts, monotonic); the computer's sleep may still be in it.
  */
 
 /** pipeline.ts's silence timer asks every 50 ms: a tick more than this after the one before came after a stall. */
 export const STALLED_MS = 100;
-/** A tick this long after the one before, or before it: the clock was set, or the computer slept. */
+/** A tick this long after the one before, or before it: the computer slept. */
 const NOT_HERE_MS = 10_000;
 
 /**

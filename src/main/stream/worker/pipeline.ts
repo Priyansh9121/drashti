@@ -22,7 +22,7 @@ import {
 import { ffmpegEnv } from './ffmpeg-env';
 import { SoundMeter } from './sound-meter';
 import { StallWatch } from './stall-watch';
-import { EncoderWatch } from './encoder-watch';
+import { EncoderWatch, monotonic } from './encoder-watch';
 
 /*
  * The stream's pipeline, in the worker process:
@@ -353,6 +353,7 @@ export class StreamPipeline {
   private lastFrame: Buffer | null = null;
   private samples = 0;
   private frames = 0;
+  /** By a clock nobody can set (monotonic): set on by a few seconds, that much silence was written at once (alpha.31). */
   private lastAudioAt = 0;
   private silenceTimer: NodeJS.Timeout | null = null;
   private statusTimer: NodeJS.Timeout | null = null;
@@ -554,7 +555,7 @@ export class StreamPipeline {
       return;
     }
     this.programSinceStart = true;
-    this.lastAudioAt = Date.now();
+    this.lastAudioAt = monotonic();
     // Sound the capture's queue dropped (its frames' own times say so) keeps its place as silence (P1).
     const lost = this.timeline.before(message.timestamp, message.frames);
     if (lost > 0) this.writeSilence(lost);
@@ -713,7 +714,7 @@ export class StreamPipeline {
     });
     child.stdin.write(this.writer.header());
     // Sound keeps the clock; without any for a moment, silence takes its place.
-    this.lastAudioAt = Date.now();
+    this.lastAudioAt = monotonic();
     this.silenceTimer ??= setInterval(() => {
       this.fillSilence();
     }, 50);
@@ -885,7 +886,7 @@ export class StreamPipeline {
   /** No sound for a moment (the page stalled, or has none): silence keeps time. */
   private fillSilence(): void {
     if (!this.encodeProcess) return;
-    const now = Date.now();
+    const now = monotonic();
     const quiet = this.silence.due(now, this.lastAudioAt);
     if (quiet === 0) return;
     this.lastAudioAt = now;

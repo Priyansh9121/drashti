@@ -207,7 +207,9 @@ const furthest = (xs: number[]) => {
 
 describe("a stall of the stream worker's own process (the PCM control's 26-44 ms, 56.3 ms the longest kept from CI's Mac)", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    vi.useFakeTimers({
+      toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
     vi.setSystemTime(new Date('2026-12-02T11:00:00Z'));
   });
   afterEach(() => {
