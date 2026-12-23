@@ -12,6 +12,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
+import { livelyOnAChip } from './watch-movement';
 
 /*
  * The first start (Session 26g): once per library, the lamp lights, then a welcome with three
@@ -125,7 +126,11 @@ test('the lamp lights once, then Set Up Screens… opens the wizard at its Scree
 
 test('with reduced motion the lamp is simply lit', async () => {
   // As a new install starts: the tests' own start is calm.
-  const { app } = await launchApp({ ...FIRST, DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  const { app } = await launchApp({
+    ...FIRST,
+    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    DRASHTI_TEST_MOTION_AT_START: 'lively',
+  });
   const { win, welcome } = await welcomeOf(app);
   await win.emulateMedia({ reducedMotion: 'no-preference' });
   // Keep only the welcome picture's decode pending across reload. The actual first drawing then stays mounted while
@@ -156,6 +161,7 @@ test('with reduced motion the lamp is simply lit', async () => {
     );
   };
   // With movement allowed the same look sees each part light.
+  await livelyOnAChip(win);
   for (const p of await drawnAgain()) expect(p.animation, `${p.sel}, movement allowed`).toMatch(/^lamp-/u);
   expect(await win.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
   await win.emulateMedia({ reducedMotion: 'reduce' });

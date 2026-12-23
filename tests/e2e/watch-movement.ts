@@ -1,10 +1,20 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /*
  * What moves in a page (alpha.31): for the tests which say that with reduced motion nothing does. Such a test starts the
  * app lively, as a new install starts (the tests' own start is calm, helpers.ts), and sees it move with this first: a
  * watch that never saw anything says nothing by its silence.
  */
+
+/**
+ * The page is one that may move all it can: lively, and on a graphics chip, which every Lively rule asks for too
+ * (app.css). The tests' app has neither unless it is started with DRASHTI_TEST_MOTION_AT_START: 'lively' and
+ * DRASHTI_TEST_GPU_COMPOSITING: 'enabled'.
+ */
+export async function livelyOnAChip(page: Page): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
+  await expect(page.locator('html')).toHaveAttribute('data-chip', 'yes');
+}
 
 type Watched = typeof globalThis & { a31Movement?: Set<string> };
 

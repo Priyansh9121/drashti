@@ -343,6 +343,10 @@ for (const { perf, leaves } of COMPUTERS)
             (globalThis as PageGlobals).drashti.appearance.setMotion(reduceMotion ? 'lively' : 'off'),
           reduced,
         );
+        await expect(win.locator('html')).toHaveAttribute(
+          'data-interface-motion',
+          reduced ? 'lively' : 'off',
+        );
         await win.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
         const panel = await openPhones(win);
         await expect(panel.getByTestId('wifi-join-card').getByTestId('qr-code')).toBeVisible();

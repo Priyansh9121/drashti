@@ -39,19 +39,19 @@ test('under Reduce motion an alpha.29 template of each tier stays held on hover,
     await win.setViewportSize({ width: 1440, height: 900 });
     await setUpScreen(win, 'Main Hall', 0);
     const studio = await openStudio(app, win);
-    await studio.emulateMedia({ reducedMotion: 'no-preference' });
     const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
-    await studio.getByTestId('studio-templates').click();
-    await picker
-      .getByRole('group', { name: 'Template collections' })
-      .getByRole('button', { name: 'All templates' })
-      .click();
+    const openTemplates = async (reducedMotion: 'no-preference' | 'reduce') => {
+      await studio.emulateMedia({ reducedMotion });
+      await studio.getByTestId('studio-templates').click();
+      await picker
+        .getByRole('group', { name: 'Template collections' })
+        .getByRole('button', { name: 'All templates' })
+        .click();
+    };
     // Marked if it starts coming in before Play preview is pressed.
     const watchTile = (tile: Locator) =>
       tile.evaluate((el) => {
         const button = el as HTMLElement;
-        delete button.dataset['played'];
-        delete button.dataset['playedOnHover'];
         const observer = new MutationObserver(() => {
           if (button.dataset['played'] === undefined && button.querySelector('[data-lt-phase="in"]'))
             button.dataset['playedOnHover'] = '';
@@ -71,24 +71,27 @@ test('under Reduce motion an alpha.29 template of each tier stays held on hover,
           attributeFilter: ['data-lt-phase'],
         });
       });
-    for (const template of TEMPLATES) {
-      await picker.getByTestId('studio-template-search').fill(template.name);
-      const tile = picker.getByRole('button', { name: template.name, exact: true });
-      await expect(tile, template.name).toHaveCount(1);
-      // With movement allowed it does come in as it is pointed at, and the mark says so.
-      await studio.emulateMedia({ reducedMotion: 'no-preference' });
+    const found = async (name: string) => {
+      await picker.getByTestId('studio-template-search').fill(name);
+      const tile = picker.getByRole('button', { name, exact: true });
+      await expect(tile, name).toHaveCount(1);
       await watchTile(tile);
+      return tile;
+    };
+    // With movement allowed each does come in as it is pointed at, and the mark says so.
+    await expect(studio.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
+    await openTemplates('no-preference');
+    for (const { name } of TEMPLATES) {
+      const tile = await found(name);
       await tile.hover();
-      await expect(tile, `${template.name}: movement allowed`).toHaveAttribute('data-played-on-hover', '');
+      await expect(tile, `${name}: movement allowed`).toHaveAttribute('data-played-on-hover', '');
       await studio.mouse.move(0, 0);
-      await studio.emulateMedia({ reducedMotion: 'reduce' });
-      await expect(tile.locator('[data-lt-phase="in"]')).toHaveCount(0);
-      // The tile anew, as it is found: the first watch goes with the one before.
-      await picker.getByTestId('studio-template-search').fill('no template has this name');
-      await expect(tile).toHaveCount(0);
-      await picker.getByTestId('studio-template-search').fill(template.name);
-      await expect(tile, template.name).toHaveCount(1);
-      await watchTile(tile);
+    }
+    await picker.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(picker).toHaveCount(0);
+    await openTemplates('reduce');
+    for (const template of TEMPLATES) {
+      const tile = await found(template.name);
       await tile.hover();
       const layer = tile.locator('[data-lt-template]');
       await expect(layer, `${template.name}: drawn by its own scene`).toHaveCount(1);

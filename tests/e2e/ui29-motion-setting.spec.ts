@@ -11,7 +11,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
-import { watchMovement } from './watch-movement';
+import { livelyOnAChip, watchMovement } from './watch-movement';
 import { cutOff, sizeOperatorWindow } from './window-size';
 
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
@@ -22,7 +22,11 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
   }, info) => {
     const userData = info.outputPath('motion-user-data');
     mkdirSync(userData, { recursive: true });
-    const env = { DRASHTI_TEST_APPEARANCE: appearance, DRASHTI_TEST_MOTION_AT_START: '' };
+    const env = {
+      DRASHTI_TEST_APPEARANCE: appearance,
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      DRASHTI_TEST_MOTION_AT_START: '',
+    };
     let active: ElectronApplication | null = (await launchApp(env, userData)).app;
     try {
       let win = await operatorPage(active);
@@ -73,6 +77,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
           await letTimePass(win, 400, 'its sample has begun, where it may');
           return ran();
         };
+        await livelyOnAChip(win);
         expect(await pointed(), 'movement allowed').not.toEqual([]);
         await win.emulateMedia({ reducedMotion: 'reduce' });
         await expect(section).toContainText('This computer is set to reduce motion');

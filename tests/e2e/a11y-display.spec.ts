@@ -19,7 +19,7 @@ import {
 import { addPhoneDeck, DECK, putUpFromComputer } from './phone-deck';
 import { setUpPlaceholderShow } from './placeholder-show';
 import { openPanel } from './sabha-flow';
-import { watchMovement } from './watch-movement';
+import { livelyOnAChip, watchMovement } from './watch-movement';
 
 /*
  * Accessibility of what is seen (Session 15, WCAG 2.2 AA): the text made
@@ -137,6 +137,7 @@ test('with the computer set to reduce motion, the interface does not move', asyn
   const duration = () => tab.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
   // The library's tabs change colour over a moment as usual...
   expect(await duration()).toBeGreaterThan(0.05);
+  await livelyOnAChip(win);
   const ran = await watchMovement(win);
   const screens = async () => {
     await win.getByRole('button', { name: 'Screens', exact: true }).click();

@@ -21,7 +21,7 @@ import {
 } from './helpers';
 import { helpOn } from './help';
 import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
-import { watchMovement } from './watch-movement';
+import { livelyOnAChip, watchMovement } from './watch-movement';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -580,6 +580,7 @@ const DESK_SLOT = '[data-arrangement-slot="desk"]';
 
 /** What nothingMoves watches with, movement allowed: it sees the window move, or its silence there would say nothing. */
 async function seenToMove(win: Page): Promise<void> {
+  await livelyOnAChip(win);
   await expect(win.locator('html')).toHaveAttribute('data-opened', '');
   await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
   const ran = await watchMovement(win, { but: ['[data-a11y-picture]'] });
@@ -666,8 +667,7 @@ async function reducedFromTheStart(win: Page): Promise<void> {
   await win.emulateMedia({ reducedMotion: 'reduce' });
   await win.reload();
   await operatorReady(win);
-  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
-  await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
+  await livelyOnAChip(win);
   await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
 }
 

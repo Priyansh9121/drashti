@@ -12,7 +12,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { openEditor, openToolPanel } from './tool-window';
-import { watchMovement } from './watch-movement';
+import { livelyOnAChip, watchMovement } from './watch-movement';
 import { sizeOperatorWindow } from './window-size';
 
 async function escapeCloses(page: Page): Promise<void> {
@@ -49,6 +49,7 @@ for (const size of [
         await expect(win.locator('html')).toHaveAttribute('data-opened', '');
         await sizeOperatorWindow(app, win, size);
         // With movement allowed About comes in, and the watch sees it.
+        await livelyOnAChip(win);
         const ran = await watchMovement(win, { inside: '[data-testid="about"]' });
         await chooseMenuItem(app, 'about');
         await expect(win.getByTestId('about')).toBeVisible();
