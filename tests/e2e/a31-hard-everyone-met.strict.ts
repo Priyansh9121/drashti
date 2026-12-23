@@ -38,7 +38,7 @@ const SHOWN =
 
 interface Dialog {
   file: string;
-  /** What it may be called in a walk's list: its test id, or its title with "…" for a name in quotes. */
+  /** What it may be called in a walk's list: its test id, else its title with "…" for a name in quotes. */
   called: RegExp[];
 }
 
@@ -91,12 +91,11 @@ function dialogsOfTheApp(): Dialog[] {
             )?.initializer,
           );
         const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+        const ids = of('testId').map((id) => new RegExp(`dialog ${id.replace('\u0000', '.*')} “`, 'u'));
         out.push({
           file: `${relative(join(SOURCE, 'src'), file)}:${String(line)}`,
-          called: [
-            ...of('testId').map((id) => new RegExp(`dialog ${id.replace('\u0000', '.*')} “`, 'u')),
-            ...of('title').map(said),
-          ],
+          // By its title only where it has no test id: many questions are called "Remove …?".
+          called: ids.length > 0 ? ids : of('title').map(said),
         });
       }
       ts.forEachChild(node, look);
