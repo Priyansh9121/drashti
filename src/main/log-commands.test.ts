@@ -214,12 +214,16 @@ describe('the log of every operator request (alpha.21, logs (a))', () => {
       'failed',
       new Error('Placeholder failure at /Users/someone/Placeholder.mov'),
     );
+    for (const code of ['SQLITE_FULL', '/Users/someone'])
+      log.request(`library:${code.length}`, 'failed', Object.assign(new Error('Placeholder'), { code }));
     pass(0);
     expect(lines).toEqual([
       'Request: playlists:rename: done',
       'Request: stream:go-live: not done',
       'Request: backups:run-now: refused (Simple Mode)',
       'Request: media:convert: failed (Error)',
+      'Request: library:11: failed (Error SQLITE_FULL)',
+      'Request: library:14: failed (Error)',
     ]);
   });
 });
