@@ -141,7 +141,7 @@ export class ImportService {
     /** Writes waiting for the import, or let in and not done yet: while any are, it runs at normal priority. */
     boosted: number;
     /** Its worker has gone (its exit code), or is given up. */
-    ended(code?: number): void;
+    ended: (code?: number) => void;
   } | null = null;
 
   /** How giving way has gone (for the performance check): answers, how long they took, and limits reached. */
@@ -481,12 +481,11 @@ export class ImportService {
           break;
         }
         case 'ask-on-air':
-          if (!settled)
-            worker.postMessage({
-              type: 'on-air',
-              requestId: m.requestId,
-              onAir: this.deps.onAir?.() ?? false,
-            });
+          worker.postMessage({
+            type: 'on-air',
+            requestId: m.requestId,
+            onAir: this.deps.onAir?.() ?? false,
+          });
           break;
         case 'finished':
           if (m.run.id !== job.runId) break;

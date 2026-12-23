@@ -18,6 +18,7 @@ import { runRelink } from './relink';
 import { bundleLibrary } from './testing/kirtan-bundle-fixture';
 import { makeTestDocx } from './testing/make-docx';
 import { pp6Presentation } from './testing/pp6-fixtures';
+import { makeZip } from './testing/zip-writer';
 
 /*
  * A stick that is well, but slow (alpha.31): every file with "slow" in its name is read 64 KB at a time with a wait
@@ -27,7 +28,7 @@ import { pp6Presentation } from './testing/pp6-fixtures';
 
 /** Between two pieces of 64 KB. */
 const PIECE_MS = 40;
-const slow = (path: unknown): boolean => /slow/u.test(String(path));
+const slow = (path: unknown): boolean => String(path).includes('slow');
 /** Told as a slow file's first piece has been read. */
 let begun: () => void = () => undefined;
 
@@ -224,6 +225,28 @@ describe('Cancel while a slow stick is read', () => {
     });
     expect(run.status).toBe('cancelled');
     expect(looked).toBeLessThan(10);
+  });
+
+  it('a bundle, between two of its songs, is not said to be done', async () => {
+    const w = world();
+    const bundle = w.put(
+      'songs.probundle',
+      makeZip(['a', 'b', 'c'].map((name) => ({ name: `${name}.txt`, data: SONG, deflate: true }))),
+    );
+    const stopper = new AbortController();
+    // Cancelled as its first song is written.
+    w.db.function('press_cancel', () => {
+      stopper.abort();
+      return null;
+    });
+    w.db.exec('CREATE TEMP TRIGGER cancelled AFTER INSERT ON presentations BEGIN SELECT press_cancel(); END');
+    const run = await w.bring([bundle], {
+      signal: stopper.signal,
+      isCancelled: () => stopper.signal.aborted,
+    });
+    expect(run).toMatchObject({ status: 'cancelled', message: 'Cancelled after 0 of 1 files.' });
+    expect(w.items(run), 'the song that was read stays').toEqual(['imported: a']);
+    expect(readdirSync(w.temp), 'left in the temporary folder').toEqual([]);
   });
 });
 

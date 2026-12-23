@@ -2159,6 +2159,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         failed(where, kind, basename(file.path), 'There is nothing in this bundle.');
       const docs = docsIndex(inner.files);
       for (const f of sortForImport(inner.files)) {
+        // Told on, not left quietly: with part of its songs a bundle is not done.
+        ctx.signal?.throwIfAborted();
         if (ctx.isCancelled?.()) break;
         const rel = relative(temp, f.path).split(sep).join('/');
         await importOne(f, {
