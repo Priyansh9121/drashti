@@ -255,3 +255,99 @@ describe('when a video ends', () => {
     expect(background(engine)?.mediaId).toBe('clip');
   });
 });
+
+/*
+ * The child at the keyboard (alpha.31): a video taken off by mistake while it played, and brought back once it would be
+ * over by now, went again in the same moment, so the press did nothing; with Next item, the row after it came up.
+ */
+describe('a video brought back after it would have ended', () => {
+  const clear: EngineCommand = { type: 'clearLayer', layer: 'background' };
+  const ways = [
+    ['Oops after a clear', clear, 'oops'],
+    ['Put it back after Clear all', { type: 'clearAll' }, 'putBack'],
+    ['Back after Next', { type: 'next' }, 'back'],
+    ['Oops after Next', { type: 'next' }, 'oops'],
+  ] as const;
+
+  for (const whenEnds of [undefined, 'next'] as const)
+    for (const [name, off, type] of ways)
+      it(`${name}, its row on ${whenEnds ?? 'Wallpaper'}: it goes on from where it was taken off, to its end`, () => {
+        const { engine, elapse, now } = setup(whenEnds);
+        engine.setChosenWallpaper(WALL);
+        engine.dispatch(playItem('i-clip'));
+        const startedAt = now();
+        elapse(4_000);
+        engine.dispatch(off);
+        elapse(20_000);
+        expect(engine.dispatch({ type })).toMatchObject({ ok: true, changed: true });
+        const back = { mediaId: 'clip', startedAt, seek: { at: now(), toMs: 4_000 } };
+        elapse(5_900);
+        expect(background(engine)).toMatchObject(back);
+        expect(engine.current.live.playlist?.itemId).toBe('i-clip');
+        elapse(200);
+        expect(background(engine)?.mediaId).toBe(whenEnds === 'next' ? 'pic' : undefined);
+      });
+
+  it('one that would still be playing carries on where it would be by now, as before', () => {
+    const { engine, elapse } = setup();
+    engine.setChosenWallpaper(WALL);
+    engine.dispatch(playItem('i-clip'));
+    elapse(4_000);
+    engine.dispatch(clear);
+    elapse(3_000);
+    engine.dispatch({ type: 'oops' });
+    expect(background(engine)?.mediaId).toBe('clip');
+    expect(background(engine)?.seek).toBeUndefined();
+    elapse(3_100);
+    expect(background(engine)).toBeNull();
+  });
+
+  it('a change that did not take it off never starts it again: Oops of a message shown over it, once it has ended', () => {
+    const { engine, elapse } = setup();
+    engine.setChosenWallpaper(WALL);
+    engine.dispatch(playItem('i-clip'));
+    elapse(4_000);
+    expect(
+      engine.dispatch({
+        type: 'showMessage',
+        message: { id: 'm', text: 'Placeholder words' },
+      } as EngineCommand),
+    ).toMatchObject({ ok: true, changed: true });
+    elapse(20_000);
+    expect(engine.current.layers.messages).toHaveLength(1);
+    expect(background(engine)).toBeNull();
+    engine.dispatch({ type: 'oops' });
+    elapse(50);
+    expect(engine.current.layers.messages).toEqual([]);
+    expect(background(engine)).toBeNull();
+  });
+
+  it('one that had played to its end when it was taken off comes back at its end, never playing again', () => {
+    const { engine, elapse } = setup('freeze');
+    engine.setChosenWallpaper(WALL);
+    engine.dispatch(playItem('i-clip'));
+    elapse(12_000);
+    engine.dispatch(clear);
+    elapse(5_000);
+    engine.dispatch({ type: 'oops' });
+    elapse(50);
+    expect(background(engine)?.mediaId).toBe('clip');
+    expect(background(engine)?.seek).toBeUndefined();
+  });
+
+  it('Back after Back still undoes each Next, the video that went on between them', () => {
+    const { engine, elapse } = setup();
+    engine.setChosenWallpaper(WALL);
+    engine.dispatch(playItem('i-clip'));
+    elapse(4_000);
+    engine.dispatch({ type: 'next' });
+    engine.dispatch({ type: 'next' });
+    expect(engine.current.live.playlist?.itemId).toBe('i-words');
+    elapse(20_000);
+    engine.dispatch({ type: 'back' });
+    expect(background(engine)?.mediaId).toBe('pic');
+    engine.dispatch({ type: 'back' });
+    elapse(50);
+    expect(background(engine)).toMatchObject({ mediaId: 'clip', seek: { toMs: 4_000 } });
+  });
+});

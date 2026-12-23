@@ -264,6 +264,15 @@ interface OopsStep {
   repeat: RepeatRun | null;
   /** Black-out and the Wallpaper just before and just after the change (alpha.24 bug hunt S2-2, coversBack). */
   covers: { before: Covers; after: Covers };
+  /** When the change took the video that was up off (tookOff). */
+  at?: number;
+}
+
+/** When a change took the video that was up off, for goesOn; nothing when it left it up. */
+function tookOff(prev: Layers, next: Layers, at: number): { at?: number } {
+  const [was, is] = [prev.background, next.background];
+  if (was?.kind !== 'media' || was.media !== 'video') return {};
+  return is?.kind === 'media' && is.mediaId === was.mediaId && is.startedAt === was.startedAt ? {} : { at };
 }
 
 /**
@@ -515,6 +524,8 @@ interface Step {
   /** The position and layers the Next left: still these, or Back cannot undo it. */
   toLive: LiveCursor;
   toLayers: Layers;
+  /** When the Next took the video that was up off (tookOff). */
+  at?: number;
 }
 
 /** What is live in the lists it plays from, each as last seen with it there. */
@@ -592,7 +603,13 @@ export class ShowEngine {
    * that was going round then (Put it back sets it going again), and the covers then (alpha.24 bug hunt
    * S2-2: one on then and still on stays on).
    */
-  private cleared: { from: Layers; to: Layers; repeat: RepeatRun | null; covers: Covers } | null = null;
+  private cleared: {
+    from: Layers;
+    to: Layers;
+    repeat: RepeatRun | null;
+    covers: Covers;
+    at?: number;
+  } | null = null;
   /** The Nexts Back can undo, latest last. */
   private steps: Step[] = [];
   /** What Oops puts back (Session 55), latest last: before each of the operator's last OOPS_STEPS changes. */
@@ -3504,6 +3521,21 @@ export class ShowEngine {
   }
 
   /**
+   * What Oops, Put it back and Back put up, a video they took back that played when it was taken off (`off`) and would
+   * be over by now going on from where it was then (alpha.31): it ended in the same moment, so the press did nothing,
+   * or put the next row up. Any other carries on where it would be by now, as it did.
+   */
+  private goesOn(live: LiveCursor, layers: Layers, off: number | undefined): Layers {
+    const bg = layers.background;
+    if (off === undefined || bg?.kind !== 'media' || bg.durationMs === undefined) return layers;
+    const now = this.now();
+    const end = this.videoEndFor({ ...this.state, live, layers });
+    if (!end || end.at > now) return layers;
+    const seek = { at: now, toMs: playbackAtMs(bg, bg.durationMs, off) };
+    return { ...layers, background: { ...bg, seek } };
+  }
+
+  /**
    * The layers Back puts back with a sound playing across slides now playing on as it is (Session 54,
    * across-slides.ts): Back never stops it, so Next never starts it again. Back after Back still undoes each Next.
    */
@@ -3714,7 +3746,11 @@ export class ShowEngine {
           const below = this.steps.at(-1);
           if (below?.toLive === last.live) below.toLive = live;
           if (below?.toLayers === last.layers) below.toLayers = layers;
-          return { ok: true, actions: [{ type: 'show/put', live, layers: this.backLayers(layers) }] };
+          const back = this.backLayers(layers);
+          const put = this.goesOn(live, back, last.at);
+          if (put !== back && below && (below.toLayers === layers || below.toLayers === back))
+            below.toLayers = put;
+          return { ok: true, actions: [{ type: 'show/put', live, layers: put }] };
         }
         this.steps = [];
         return this.step(-1);
@@ -3749,7 +3785,7 @@ export class ShowEngine {
         return {
           ok: true,
           actions: [
-            { type: 'show/put', live, layers: this.withLengths(layers) },
+            { type: 'show/put', live, layers: this.goesOn(live, this.withLengths(layers), step.at) },
             { type: 'repeat/set', repeat: step.repeat },
             // Black-out or the Wallpaper as it was (alpha.24 bug hunt S2-2): a wrong row's click under one took it off.
             ...coversBack(step.covers.before, step.covers.after, coversOf(this.state), seenIn(step.layers)),
@@ -3771,7 +3807,7 @@ export class ShowEngine {
         return {
           ok: true,
           actions: [
-            { type: 'show/put', live, layers: this.withLengths(layers) },
+            { type: 'show/put', live, layers: this.goesOn(live, this.withLengths(layers), cleared.at) },
             // Repeat Slides that was going round goes round again.
             ...(cleared.repeat ? [{ type: 'repeat/set' as const, repeat: cleared.repeat }] : []),
             // A cover on at Clear all and still on stays on, the layers back under it (alpha.24 bug hunt S2-2, as Oops).
@@ -4078,7 +4114,13 @@ export class ShowEngine {
     }
     if (cause === 'clearAll') {
       if (next.layers !== prev.layers)
-        this.cleared = { from: prev.layers, to: next.layers, repeat: prev.repeat, covers: coversOf(prev) };
+        this.cleared = {
+          from: prev.layers,
+          to: next.layers,
+          repeat: prev.repeat,
+          covers: coversOf(prev),
+          ...tookOff(prev.layers, next.layers, this.now()),
+        };
     } else if (cause === 'dropPutBack') {
       // Put it back's offer over (alpha.27, item 7): Clear all is back; Oops keeps what it had.
       this.cleared = null;
@@ -4098,11 +4140,18 @@ export class ShowEngine {
         repeat: prev.repeat,
         covers: { before: coversOf(prev), after: coversOf(next) },
         ...(translationChanged ? { translationHidden: prev.translationHidden ?? false } : {}),
+        ...tookOff(prev.layers, next.layers, this.now()),
       });
       if (this.oopsSteps.length > OOPS_STEPS) this.oopsSteps.shift();
     }
     if ((cause === 'next' || cause === 'nextItem') && moved) {
-      this.steps.push({ live: prev.live, layers: prev.layers, toLive: next.live, toLayers: next.layers });
+      this.steps.push({
+        live: prev.live,
+        layers: prev.layers,
+        toLive: next.live,
+        toLayers: next.layers,
+        ...tookOff(prev.layers, next.layers, this.now()),
+      });
       if (this.steps.length > MAX_STEPS) this.steps.shift();
     } else if (cause !== 'back' && moved) {
       this.steps = [];
