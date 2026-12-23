@@ -98,3 +98,68 @@ it('what lights a button’s edge or wears its face keeps to the button’s own 
       for (const selector of rule.selectors)
         expect(selector.slice(selector.lastIndexOf('>')), rule.body).toContain(`[${piece}]`);
 });
+
+it('the keys of LIVE’s own rows stand inside their row, and the last row stands off the open tool', () => {
+  const rows = ['live-repeating', 'live-timer', 'live-audience-timer', 'live-pip'];
+  const [row] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='live-audience-timer'\][^)]*\)$/u,
+    /^padding-block: /u,
+  );
+  const [key] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='live-audience-timer'\][^)]*\) \[data-variant\]$/u,
+    /--k3-down: /u,
+  );
+  for (const rule of [row, key])
+    for (const name of rows) expect(rule?.selectors.join(', '), name).toContain(`[data-testid='${name}']`);
+  const under = Number(/^padding-block: \d+px (\d+)px;/u.exec(row?.body ?? '')?.[1]);
+  const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
+  // The side it stands on is drawn that far under its box, and three pixels more: the tray, its line and what it touches.
+  expect(under).toBeGreaterThan(down + 3);
+  // What it stands off: the same room as from the picture's own words to Back and Next, only while there is a row.
+  const [last] = saying(
+    'operator/arrangement-live.css',
+    /\[data-testid='live-lower-rows'\]:has\(> :not\(:empty\)\)$/u,
+    /padding-bottom: \d+px;/u,
+  );
+  expect(Number(/padding-bottom: (\d+)px;/u.exec(last?.body ?? '')?.[1])).toBeGreaterThanOrEqual(8);
+});
+
+it('a slide’s small picture has a thin line round it, not a black frame: its black stops at its edge', () => {
+  // A light colour's line lets what is under it through: over the picture's own black it was black, on every slide alike.
+  const pictures = ['editor/SlideEditor.tsx', 'editor/MediaPicker.tsx', 'practice/PracticeShow.tsx'].flatMap(
+    (file) =>
+      (
+        readFileSync(join(import.meta.dirname, '../renderer/src', file), 'utf8').match(
+          /(?<=['"])[^'"\n]*\bborder-2 [^'"\n]*\bbg-black\b[^'"\n]*/gu,
+        ) ?? []
+      ).map((classes) => ({ file, classes })),
+  );
+  expect(pictures).toHaveLength(4);
+  for (const { file, classes } of pictures) expect(classes, file).toMatch(/\bbg-clip-padding\b/u);
+  // The slide open in the editor wears its keys' metal, as every chosen row does, not black beside gold.
+  const rail = RULES.filter((r) => r.selectors.includes('[data-editor-slide][data-current]::before'));
+  expect(rail.some((r) => r.body.includes('background-color: var(--console-chosen-edge,'))).toBe(true);
+});
+
+it('a small plate under LIVE holds its key whole, and an open tool’s quiet keys stand clear of the first box', () => {
+  const [key] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='status-cards'\] \[data-variant\]$/u,
+    /--k3-down: /u,
+  );
+  const [plate] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='status-cards'\] > :has\(\[data-variant\]\)$/u,
+    /^padding-block-end: /u,
+  );
+  const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
+  // As above: three pixels more than it says are drawn under its box.
+  expect(Number(/(\d+)px/u.exec(plate?.body ?? '')?.[1])).toBeGreaterThan(down + 3);
+  // Their heading is as tall as the key: the room is given only where the window is tall enough.
+  const sheet = readFileSync(join(import.meta.dirname, '../renderer/src/styles/look31.css'), 'utf8');
+  expect(sheet).toMatch(
+    /@media \(min-height: 760px\) \{\s*& \[data-testid='tool-drawer-scroll'\] \[data-tool-strip\]:has\(\[data-variant='ghost'\]\) \{\s*padding-block-end: 4px;/u,
+  );
+});

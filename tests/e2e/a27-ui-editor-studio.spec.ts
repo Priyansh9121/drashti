@@ -551,10 +551,12 @@ test('A: the Inspector’s Loop note and the studio’s preview note never end o
   const { app: app2, studio } = await openStudio();
   try {
     // "…and changes it on the screens at once if it is / up.": "up." alone at 1410 × 900. Two short sentences since
-    // alpha.31.
+    // alpha.31, the first by what the hall sees of the design: a new one only fades there.
     const note = studio
       .getByTestId('lt-studio')
-      .locator('p', { hasText: 'This is how it plays on the screens' });
+      .locator('p', {
+        hasText: 'On the screens this one just fades in and out. If it is up, Save changes it',
+      });
     for (const size of [
       CI_WINDOW,
       { width: 1280, height: 720 },

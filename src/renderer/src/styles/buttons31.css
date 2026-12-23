@@ -9,7 +9,7 @@
  * Nothing moves for the keyboard, with reduced motion or in forced colours.
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     /* The key's own light, for a window in dark or in light. */
     --k3-face-a: light-dark(
@@ -144,11 +144,34 @@
     & [data-testid='tool-grid'] [data-tool-strip] [data-variant='ghost'] {
       --k3-down: 1px;
     }
+    /* On the small plate that says a thing is off (Stage off) the key stands inside it: its foot lay on the plate's edge. */
+    & [data-testid='status-cards'] [data-variant] {
+      --k3-down: 1px;
+      --k3-cast: transparent;
+    }
+    & [data-testid='status-cards'] > :has([data-variant]) {
+      padding-block-end: 5px;
+    }
     /* Simple Mode's Record stands 6 px over the line of the sounds, all that LIVE's block has for it: on the usual foot it
        stood on the line. */
     & [data-simple-record30] [data-variant] {
       --k3-down: 2px;
       --k3-cast: transparent;
+    }
+    /* The keys of LIVE's own rows (a repeat, a timer, Picture in Picture) stand inside their row: a lower foot, with the
+       row's edge under it. It hung over the edge, on what came next. */
+    &
+      :is(
+        [data-testid='live-repeating'],
+        [data-testid='live-timer'],
+        [data-testid='live-audience-timer'],
+        [data-testid='live-pip']
+      ) {
+      padding-block: 5px 9px;
+      & [data-variant] {
+        --k3-down: 2px;
+        --k3-cast: transparent;
+      }
     }
     /* Keys that lay joined in a tray stand on their own, a foot apart. */
     & [data-keys31] {
@@ -272,8 +295,8 @@
     }
     /* What takes something away: set in the words' own colour. Red is for what is on the screens. */
     & [data-variant='danger'] {
-      --k3-ring-top: var(--color-danger);
-      --k3-ring: var(--color-danger);
+      --k3-ring-top: var(--console-tx);
+      --k3-ring: var(--console-tx);
     }
     /* What asks for care, and the ten seconds to put it back: amber, never like its neighbours. */
     & [data-variant='warning']:not(:disabled) {
@@ -458,10 +481,21 @@
     & [role='tablist'][data-console-choice-group] > [data-console-choice-pill] {
       border-radius: 11px;
     }
-    /* The wallpaper's two halves share a foot: the first ends where the second's ring begins, or both lay a shadow on the
-       same two pixels, a dark tick under the seam. (Not while the keyboard's ring is round it.) */
+    /* The wallpaper's two halves share a foot: over and under them the first ends where the second's ring begins, or both
+       lay a shadow on the same two pixels, a dark tick under the seam. Between them it is whole: cut there too, its last
+       pixel took no press. (Not while the keyboard's ring is round it.) */
     & .arrangement-wallpaper-row > .arrangement-wallpaper-main:enabled:not(:focus-visible) {
-      clip-path: inset(-24px 1px -24px -24px);
+      --seam: calc(100% - 1px);
+      clip-path: polygon(
+        -24px -24px,
+        var(--seam) -24px,
+        var(--seam) 0,
+        100% 0,
+        100% 100%,
+        var(--seam) 100%,
+        var(--seam) calc(100% + 24px),
+        -24px calc(100% + 24px)
+      );
     }
 
     /* 8. On the metal bar: keys of smoked glass, so the metal shows through and the words read better than on it. */
@@ -483,10 +517,20 @@
     &
       [data-header]
       :is([data-variant='ghost'], [data-variant='warning']):not(:disabled, [data-console-choice-group] *) {
-      --k3-bar: oklch(from var(--console-hdt) calc((1 - l) * 1.25) 0 0);
-      --k3-bar-ring: oklch(from var(--console-hd) calc(l * 0.48 + max(0, 0.45 - l) * 2.2) c h);
-      --k3-bar-side: oklch(from var(--console-hd) calc(l * 0.68 + max(0, 0.45 - l) * 1.2) c h);
-      background-color: oklch(from var(--console-hdt) calc(1 - l) 0 0 / 20%);
+      /* On a dark bar of a colour, a face and a foot of the bar's own looked sunk: there the face is a little lighter than
+         the bar, and it stands in metal (approved-look30.ts, barKey31). */
+      --k3-bar: var(--console-bar-lit, oklch(from var(--console-hdt) calc((1 - l) * 1.25) 0 0));
+      --k3-bar-ring: var(
+        --console-bar-ring,
+        oklch(from var(--console-hd) calc(l * 0.48 + max(0, 0.45 - l) * 2.2) c h)
+      );
+      --k3-bar-side: var(
+        --console-bar-side,
+        oklch(from var(--console-hd) calc(l * 0.68 + max(0, 0.45 - l) * 1.2) c h)
+      );
+      background-color: rgb(
+        from var(--console-bar-lit, oklch(from var(--console-hdt) calc(1 - l) 0 0)) r g b / 20%
+      );
       background-image: linear-gradient(
         180deg,
         rgb(from var(--k3-bar) r g b / 46%) 0%,
@@ -503,7 +547,9 @@
       box-shadow: var(--k3-bar-key);
       @media (hover: hover) and (pointer: fine) {
         &:hover {
-          background-color: oklch(from var(--console-hdt) calc(1 - l) 0 0 / 44%);
+          background-color: rgb(
+            from var(--console-bar-lit, oklch(from var(--console-hdt) calc(1 - l) 0 0)) r g b / 44%
+          );
         }
       }
       &:active {
