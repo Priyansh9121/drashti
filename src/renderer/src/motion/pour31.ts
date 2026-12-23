@@ -94,7 +94,6 @@ export const risingFrames31 = (side: boolean): Keyframe[] =>
 const NOTHING = /^(?:transparent|rgba\([^)]*, 0\))$/u;
 /** What is on its way in, and how to end it now. */
 const pouring = new WeakMap<Element, () => void>();
-export const isPouring31 = (node: Element): boolean => pouring.has(node);
 
 /** The button's face over what grows out of it, going as that opens; over a page, the page's own ground, cleared away. */
 function faceOver31(
