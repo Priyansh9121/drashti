@@ -78,12 +78,16 @@ export function rememberPlace(el: HTMLElement): void {
   });
 }
 
-/** In sight and reachable: on the page, drawn, not inert or hidden from screen readers, not behind an open dialog. */
-function usable(el: HTMLElement): boolean {
+/** The dialog over all others, if one is open. Asked for once a search: a long playlist has a thousand keys alike. */
+function topDialog(): Element | undefined {
+  const dialogs = document.querySelectorAll('[aria-modal="true"]');
+  return dialogs[dialogs.length - 1];
+}
+
+/** In sight and reachable: on the page, drawn, not inert or hidden from screen readers, not behind the open dialog. */
+function usable(el: HTMLElement, top: Element | undefined): boolean {
   if (!el.isConnected || el.getClientRects().length === 0) return false;
   if (el.closest('[inert], [aria-hidden="true"]') !== null) return false;
-  const dialogs = document.querySelectorAll('[aria-modal="true"]');
-  const top = dialogs[dialogs.length - 1];
   return top === undefined || top.contains(el);
 }
 
@@ -107,14 +111,14 @@ function nowhere(el: HTMLElement | null): boolean {
 }
 
 /** One like `place` in the window now: the same kind of part with the same name, or the same landmark. */
-function likeIt(place: Place): HTMLElement | null {
+function likeIt(place: Place, top: Element | undefined): HTMLElement | null {
   const all =
     place.label !== null
       ? document.querySelectorAll<HTMLElement>(`${place.tag}[aria-label="${CSS.escape(place.label)}"]`)
       : ['HEADER', 'FOOTER', 'MAIN', 'ASIDE', 'NAV'].includes(place.tag)
         ? document.querySelectorAll<HTMLElement>(place.tag)
         : [];
-  for (const el of all) if (el.getAttribute('role') === place.role && usable(el)) return el;
+  for (const el of all) if (el.getAttribute('role') === place.role && usable(el, top)) return el;
   return null;
 }
 
@@ -122,18 +126,19 @@ function likeIt(place: Place): HTMLElement | null {
 function placeFor(lost: HTMLElement): { el: HTMLElement; place: boolean } | null {
   const trail = trails.get(lost);
   if (!trail) return null;
+  const top = topDialog();
   // The same control, made again (its test id, alone in the window).
   if (trail.testid !== null) {
     const same = [
       ...document.querySelectorAll<HTMLElement>(`[data-testid="${CSS.escape(trail.testid)}"]`),
-    ].filter((el) => el !== lost && el.matches(FOCUSABLE) && !el.matches(':disabled') && usable(el));
+    ].filter((el) => el !== lost && el.matches(FOCUSABLE) && !el.matches(':disabled') && usable(el, top));
     const [only] = same;
     if (only && same.length === 1) return { el: only, place: false };
   }
   // Its nearest place still in the window, then one like it come in its place.
-  for (const p of trail.places) if (usable(p.el)) return { el: p.el, place: true };
+  for (const p of trail.places) if (usable(p.el, top)) return { el: p.el, place: true };
   for (const p of trail.places) {
-    const like = likeIt(p);
+    const like = likeIt(p, top);
     if (like) return { el: like, place: true };
   }
   return null;
