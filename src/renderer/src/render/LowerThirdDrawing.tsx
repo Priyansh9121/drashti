@@ -1851,9 +1851,10 @@ function LowerThirdPicture({
                   data-lt-unit={p.unit}
                   style={{
                     display: animation.unit === 'line' ? 'block' : 'inline-block',
-                    // A long line goes on under itself in a line, a word or letters that come by themselves, too:
-                    // 'pre' ran it out of the band. 'break-spaces' keeps the room of a space at a piece's end, as 'pre'.
-                    whiteSpace: designed ? 'pre-wrap' : 'break-spaces',
+                    // A long line goes on under itself when it comes in by line, too: 'pre' ran it out of the band. A
+                    // word or a letter keeps the room of a space at its end ('break-spaces'); at the end of a line
+                    // that room is none ('pre-wrap'), as in words that come in whole.
+                    whiteSpace: designed || animation.unit === 'line' ? 'pre-wrap' : 'break-spaces',
                     overflowWrap: 'anywhere',
                   }}
                 >

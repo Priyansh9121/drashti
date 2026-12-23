@@ -101,7 +101,7 @@ function page(file: string, n: number, byte: (i: number) => number): void {
 interface Damage {
   name: string;
   /** Done to the data folder while Drashti is down; what it returns is undone once the start was judged. */
-  do: (dir: string, byte: () => number) => void | (() => void) | Promise<void | (() => void)>;
+  do: (dir: string, byte: () => number) => unknown;
   /** Only this end is right: the library cannot be read at all, so it must say so. */
   mustSay?: boolean;
   /** The last changes went with the journal: they may be missing, and nothing can tell. */
@@ -122,20 +122,51 @@ const alone = (dir: string) => {
 const LIBRARY_DAMAGES: Damage[] = [
   { name: 'library cut in half', do: (d) => cut(db(d), 0.5) },
   { name: 'library cut to a tenth', do: (d) => cut(db(d), 0.1) },
-  { name: 'library cut in half, no journal', do: (d) => (alone(d), cut(db(d), 0.5)) },
-  { name: 'library empty (0 bytes), no journal', do: (d) => (alone(d), cut(db(d), 0)), mustSay: true },
+  {
+    name: 'library cut in half, no journal',
+    do: (d) => {
+      alone(d);
+      cut(db(d), 0.5);
+    },
+  },
+  {
+    name: 'library empty (0 bytes), no journal',
+    do: (d) => {
+      alone(d);
+      cut(db(d), 0);
+    },
+    mustSay: true,
+  },
   {
     name: 'library all zeros, no journal',
-    do: (d) => (alone(d), overwrite(db(d), 0, 1, zero)),
+    do: (d) => {
+      alone(d);
+      overwrite(db(d), 0, 1, zero);
+    },
     mustSay: true,
   },
   {
     name: 'library noise, no journal',
-    do: (d, noise) => (alone(d), overwrite(db(d), 0, 1, noise)),
+    do: (d, noise) => {
+      alone(d);
+      overwrite(db(d), 0, 1, noise);
+    },
     mustSay: true,
   },
-  { name: 'library first page zeros', do: (d) => (alone(d), page(db(d), 0, zero)) },
-  { name: 'library last half zeros', do: (d) => (alone(d), overwrite(db(d), 0.5, 1, zero)) },
+  {
+    name: 'library first page zeros',
+    do: (d) => {
+      alone(d);
+      page(db(d), 0, zero);
+    },
+  },
+  {
+    name: 'library last half zeros',
+    do: (d) => {
+      alone(d);
+      overwrite(db(d), 0.5, 1, zero);
+    },
+  },
   ...Array.from({ length: 6 }, (_, i) => ({
     name: `library one page noise ${String(i + 1)}`,
     do: (d: string, noise: () => number) => {
@@ -244,12 +275,12 @@ async function startOn(dir: string, hook: string): Promise<Started> {
   const app = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }, dir, {}, ['-r', hook]).then(
     (started) => started.app,
     (error: unknown) => {
-      if (!/has been closed/u.test(String(error))) throw error;
+      if (!String(error).includes('has been closed')) throw error;
       return null;
     },
   );
   const child = app?.process();
-  const gone = () => !child || child.exitCode !== null || child.signalCode !== null;
+  const gone = () => child?.exitCode !== null || child.signalCode !== null;
   let how: Found['how'] = 'nothing';
   await expect
     .poll(
@@ -300,7 +331,7 @@ const contents = (win: Page) =>
       alerts: [
         ...document.querySelectorAll('[role="alert"],[role="status"],[role="alertdialog"],[role="dialog"]'),
       ]
-        .map((e) => (e.textContent ?? '').trim().slice(0, 300))
+        .map((e) => e.textContent.trim().slice(0, 300))
         .filter(Boolean),
     };
   });
@@ -390,11 +421,11 @@ for (const [i, damage] of LIBRARY_DAMAGES.entries())
     test.skip(!wanted(damage.name), 'not asked for');
     test.setTimeout(120_000);
     putBack();
-    const undo = await damage.do(dir, bytes(SEED * 1000 + i));
+    const undo = (await damage.do(dir, bytes(SEED * 1000 + i))) as (() => void) | undefined;
     try {
       await judge(damage);
     } finally {
-      if (typeof undo === 'function') undo();
+      undo?.();
     }
   });
 

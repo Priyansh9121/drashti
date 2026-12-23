@@ -61,13 +61,13 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         const s = getComputedStyle(a);
         const b = a.getBoundingClientRect();
         if (s.overflowY !== 'visible' && (r.top < b.top - 1 || r.bottom > b.bottom + 1)) cut = true;
-        if (/gradient/u.test(s.maskImage)) cut = true;
+        if (s.maskImage.includes('gradient')) cut = true;
       }
       if (cut) continue;
       const s = getComputedStyle(el);
       const size = parseFloat(s.fontSize);
       runs.push({
-        where: `${el.closest('[data-testid]')?.getAttribute('data-testid') ?? el.tagName.toLowerCase()}`,
+        where: el.closest('[data-testid]')?.getAttribute('data-testid') ?? el.tagName.toLowerCase(),
         text: text.slice(0, 28),
         x: r.left,
         y: r.top,
@@ -174,7 +174,8 @@ export const wordsOnWords = (page: Page): Promise<string[]> =>
         const [ia, ib] = [stack.indexOf(a.el), stack.indexOf(b.el)];
         if (ia < 0 || ib < 0) continue;
         const lower = Math.max(ia, ib);
-        const under = stack[lower] as Element;
+        const under = stack[lower];
+        if (!under) continue;
         // The upper one's own ground, or one it stands on, hides the lower one, unless the lower one stands on it too.
         const between = stack.slice(0, lower).some((el) => !el.contains(under) && solid(el));
         if (!between) out.add(`“${a.text}” and “${b.text}” are drawn upon one another`);
@@ -274,7 +275,7 @@ export async function statesOf(
   const set = (off: boolean) =>
     page.evaluate(
       ([n, off]) => {
-        const el = document.querySelector(`[data-a31-kind="${String(n)}"]`);
+        const el = document.querySelector(`[data-a31-kind="${n}"]`);
         if (off) el?.setAttribute('disabled', '');
         else el?.removeAttribute('disabled');
       },

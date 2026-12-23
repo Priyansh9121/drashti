@@ -32,7 +32,7 @@ const forty = Array.from({ length: 40 }, (_, i) => `Placeholder line ${String(i 
 const LONG: Record<string, string> = {
   'one word of 300 letters': 'Placeholder'.repeat(28).slice(0, 300),
   'one Gujarati word of 300 letters': 'નમૂનાક્ષરશ્રી'.repeat(25).slice(0, 300),
-  '60 families with no space': '👨‍👩‍👧‍👦'.repeat(60),
+  '60 families with no space': '👨\u200D👩\u200D👧\u200D👦'.repeat(60),
   'forty lines': forty,
   'a letter with 60 marks': `Pl${'a' + '\u0301\u0323'.repeat(30)}ceholder`,
 };
@@ -108,9 +108,9 @@ const outside = (page: Page, root: string, words: string) =>
   page.evaluate(
     ({ root, words }) => {
       const bare = (s: string) => s.normalize('NFC').replace(/\s+/gu, '');
-      const holder = [...document.querySelectorAll<HTMLElement>(root)].filter((el) =>
+      const holder = [...document.querySelectorAll<HTMLElement>(root)].find((el) =>
         bare(el.textContent).includes(bare(words)),
-      )[0];
+      );
       if (!holder) return 'the words are not there whole';
       const range = document.createRange();
       const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
@@ -285,7 +285,7 @@ test('long, empty and turned names are kept exactly or refused in words, and the
     // As long as a name may be: 200.
     'one word of 200 letters': 'Placeholder'.repeat(28).slice(0, 200),
     'one Gujarati word of 200 letters': 'નમૂનાક્ષરશ્રી'.repeat(25).slice(0, 195),
-    '18 families with no space': '👨‍👩‍👧‍👦'.repeat(18),
+    '18 families with no space': '👨\u200D👩\u200D👧\u200D👦'.repeat(18),
     'a sentence of 200 letters': 'Placeholder words for a long name '.repeat(9).slice(0, 199).trim(),
     ...EMPTY,
     'a name that turns round': TURNED,
@@ -332,7 +332,7 @@ test('long, empty and turned names are kept exactly or refused in words, and the
         console.log(`${where}, ${what}: refused: ${a.message}`);
         continue;
       }
-      if (empty && !(a.kept ?? '').replace(/[\s\u200b\u200d\u2060\ufeff]/gu, ''))
+      if (empty && !(a.kept ?? '').replace(/\s|\u200b|\u200d|\u2060|\ufeff/gu, ''))
         faults.push(`${where}, ${what}: kept with a name nobody can see or press`);
       if (!empty && a.kept !== null) {
         // Kept whole, or cut on a whole letter: never half an emoji or half a conjunct.

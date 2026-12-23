@@ -531,13 +531,31 @@ function Calm({ color, children }: { color: string; children: string }) {
           maskComposite: 'intersect',
         }}
       />
-      <span style={{ position: 'relative' }}>{children}</span>
+      {/* Over every such calm of its timer: a long message's reaches up to the label. */}
+      <span style={{ position: 'relative', zIndex: 1 }}>{children}</span>
     </span>
   );
 }
 
-/** How much smaller many words over an animation are: a message of 120 letters ran over the picture's top and bottom. */
-const smaller = (words: string, most: number): number => Math.min(1, Math.sqrt(most / words.length));
+/** 1, and less for more words than stand on six lines: a message of 120 letters ran over the picture's top and bottom. */
+const messageScale = (words: string, aspect: number): number =>
+  Math.min(1, Math.sqrt((52 * aspect) / words.length));
+
+/**
+ * Where a message over an animation stands, in shares of its height: in the middle, and one of more lines grows up from
+ * there to the label, for what a show has to show at zero stands below it (the mandir's shikhars: mandir.ts).
+ */
+const [MESSAGE_HIGH, MESSAGE_FOOT, MESSAGE_LINE] = [0.24, 0.62, 1.15];
+/** How wide words are in their size, about, a capital more than another letter: for how many lines they will have. */
+const wideness = (words: string): number =>
+  words.length * 0.58 + (words.match(/\p{Lu}/gu)?.length ?? 0) * 0.14;
+/** The size at which a message's words fit into a room, in as many lines as let them be largest. */
+const largest = (words: string, wide: number, high: number): number =>
+  Math.max(
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((lines) =>
+      Math.min((lines * wide) / wideness(words), high / (lines * MESSAGE_LINE)),
+    ),
+  );
 
 /** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
 function ShowBlock({
@@ -570,6 +588,12 @@ function ShowBlock({
   const size = timeSize(look, canvas.height);
   const { width, height } = showSize(look, canvas);
   const label = look.label.trim();
+  const labelSize = Math.round(height * 0.075);
+  const labelLines = Math.ceil((wideness(label) * labelSize) / (width * 0.92));
+  /** Where the sky for a message begins: under the label. */
+  const messageTop = height * (label === '' ? 0.045 : 0.07) + labelLines * labelSize * 1.2;
+  /** Neither a label nor the mandir is there for its words to lie on: a message keeps its size. */
+  const alone = label === '' && show !== 'mandir';
   const frameAt = useCallback(
     (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
     [timer, look, shownAt, style],
@@ -579,6 +603,8 @@ function ShowBlock({
       ref={ref}
       style={{
         position: 'relative',
+        // Its words are over its own calms alone, never over what covers the timer.
+        isolation: 'isolate',
         width,
         height,
         overflow: 'hidden',
@@ -599,7 +625,7 @@ function ShowBlock({
             top: '6%',
             color: look.labelColor,
             overflowWrap: 'anywhere',
-            fontSize: Math.round(height * 0.075 * smaller(label, 40)),
+            fontSize: labelSize,
             fontWeight: 600,
             lineHeight: 1.2,
             textAlign: 'center',
@@ -612,16 +638,34 @@ function ShowBlock({
       {message !== null && (
         <div
           ref={messageRef}
-          style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            boxSizing: 'border-box',
+            paddingTop: messageTop,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+          }}
         >
           <div
             data-testid="audience-timer-message"
             style={{
+              flex: 'none',
+              display: 'grid',
+              placeContent: 'center',
+              minHeight: height * MESSAGE_HIGH,
               maxWidth: '84%',
               color: look.color,
-              fontSize: Math.round(height * 0.13 * smaller(message.text, 60)),
+              fontSize: Math.round(
+                Math.min(
+                  height * 0.13 * messageScale(message.text, width / height),
+                  alone ? Infinity : largest(message.text, width * 0.84, height * MESSAGE_FOOT - messageTop),
+                ),
+              ),
               fontWeight: 800,
-              lineHeight: 1.15,
+              lineHeight: MESSAGE_LINE,
               textAlign: 'center',
               // Two lines or three of one length: no last word alone.
               textWrap: 'balance',
@@ -631,6 +675,7 @@ function ShowBlock({
           >
             <Calm color={look.color}>{message.text}</Calm>
           </div>
+          <div style={{ flex: `0 1 ${String(height * (1 - MESSAGE_FOOT))}px` }} />
         </div>
       )}
     </div>

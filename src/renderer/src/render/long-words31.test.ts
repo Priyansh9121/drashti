@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it } from 'vitest';
-import type { LowerThirdLayer } from '../../../shared/engine/state';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
 import { AudienceTimerView } from './AudienceTimer';
@@ -44,11 +43,14 @@ const timer = (look: Partial<AudienceTimerLook>, at: number): string => {
 afterEach(() => {
   holdClock(null);
 });
-const styleOf = (html: string, id: string): string =>
-  new RegExp(`data-testid="${id}"[^>]*style="([^"]*)"|style="([^"]*)"[^>]*data-testid="${id}"`, 'u')
-    .exec(html)
-    ?.slice(1)
-    .find((s) => s !== undefined) ?? '';
+const styleOf = (html: string, id: string): string => {
+  // One of the two has it; the other is not there.
+  const found: readonly (string | undefined)[] =
+    new RegExp(`data-testid="${id}"[^>]*style="([^"]*)"|style="([^"]*)"[^>]*data-testid="${id}"`, 'u').exec(
+      html,
+    ) ?? [];
+  return found.slice(1).find((s) => s !== undefined) ?? '';
+};
 const size = (style: string) => Number(/font-size:(\d+)px/u.exec(style)?.[1]);
 
 it('the words over a timer go on to the next line inside a long word, in letters and over an animation', () => {
@@ -58,16 +60,24 @@ it('the words over a timer go on to the next line inside a long word, in letters
     );
 });
 
-it('many words over an animation are smaller, few are as they were', () => {
-  const at = (words: string) => {
-    const look = { digits: 'rocket', label: words, atZero: 'message', zeroText: words } as const;
-    return [
-      size(styleOf(timer(look, T0 + 1000), 'audience-timer-label')),
-      size(styleOf(timer(look, T0 + 90_000), 'audience-timer-message')),
-    ];
-  };
-  expect(at('Placeholder words')).toEqual([81, 140]);
-  expect(at('P'.repeat(80))).toEqual([57, 122]);
+it('a message at zero over an animation is smaller only where its words are more than fit', () => {
+  const at = (words: string, label = words.slice(0, 80), digits: 'rocket' | 'mandir' = 'rocket') =>
+    size(
+      styleOf(
+        timer({ digits, label, atZero: 'message', zeroText: words }, T0 + 90_000),
+        'audience-timer-message',
+      ),
+    );
+  expect(at('P'.repeat(92))).toBe(73);
+  expect(at('P'.repeat(120))).toBe(66);
+  // Alone, it has the whole picture; over the mandir, the sky.
+  expect(at('P'.repeat(92), '')).toBe(140);
+  expect(at('P'.repeat(120), '')).toBe(123);
+  expect(at('P'.repeat(92), '', 'mandir')).toBe(108);
+  // A short one keeps its size, under a label and over the mandir too.
+  for (const digits of ['rocket', 'mandir'] as const)
+    for (const label of ['', 'Placeholder begins in'])
+      expect(at('Placeholder message', label, digits)).toBe(140);
 });
 
 it('a long line of a lower third goes on under itself, however it comes in', () => {
@@ -81,7 +91,7 @@ it('a long line of a lower third goes on under itself, however it comes in', () 
           where: 'both',
           animation,
           shownAt: T0,
-        } as LowerThirdLayer,
+        },
         off: null,
         canvas: CANVAS,
         place: 'hall',
@@ -92,5 +102,7 @@ it('a long line of a lower third goes on under itself, however it comes in', () 
     );
     expect(html, animation).toMatch(/data-lt-line=""[^>]*overflow-wrap:anywhere/u);
     expect(html, animation).not.toContain('white-space:pre;');
+    // By line, a space at the end of a line takes no room: else a word that fits goes on to the next line.
+    if (animation.startsWith('line')) expect(html, animation).toContain('white-space:pre-wrap');
   }
 });

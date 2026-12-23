@@ -67,7 +67,7 @@ async function saysAndGoes(
   const child = await relaunchApp(userData, {}, {}, boxesInto(said)).then(
     ({ app }) => app.process(),
     (error: unknown) => {
-      if (!/has been closed/u.test(String(error))) throw error;
+      if (!String(error).includes('has been closed')) throw error;
       return null;
     },
   );

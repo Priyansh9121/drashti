@@ -207,7 +207,7 @@ export function firstShowing(layer: SlideLayer | null, now: number, picturesFirs
 }
 
 /** The longest the fade waits for a slide's media before it starts anyway. */
-const MEDIA_WAIT_MS = 3000;
+export const MEDIA_WAIT_MS = 3000;
 
 /** How far a fade is (0 to 1) at `now`. */
 export const fadeAt = (fade: { ms: number; start: number }, now: number): number =>

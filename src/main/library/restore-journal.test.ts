@@ -475,7 +475,7 @@ describe('a restore stopped while putting the backup in place is finished at the
         expect([[PREVIOUS], [INCOMING]], stoppedAt).toContainEqual(live);
         if (next.restored) expect(live, stoppedAt).toEqual([INCOMING]);
         if (!ended && !next.restored && next.message === null) quiet.push(at);
-        const left = readdirSync(d).filter((name) => /restor/u.test(name));
+        const left = readdirSync(d).filter((name) => name.includes('restor'));
         expect(left, stoppedAt).toEqual([]);
         for (const folder of kept(d))
           expect(checkBackup(folder, LATEST_VERSION), stoppedAt).toMatchObject({ ok: true });

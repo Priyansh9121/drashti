@@ -37,8 +37,8 @@ import {
   pairFinishSchema,
   pairStartSchema,
 } from '../../shared/nodes-schema';
-import { ClockSteps } from '../engine/clock-step';
 import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
+import { ClockAnswers } from '../network/clock-answers';
 import { RateLimiter, WrongCodeLimiter } from '../network/limits';
 import {
   connectionSeats,
@@ -262,8 +262,7 @@ export class LinkServer {
   private nodes = new Map<string, LinkNode>();
   private readonly clients = new Set<Client>();
   private readonly mirror = new EngineMirror();
-  /** The computer's clock set since the engine's last word (alpha.31): a round trip answered before its next is right too. */
-  private readonly steps = new ClockSteps();
+  private readonly clockAnswers = new ClockAnswers();
   private offer: { code: string; expiresAt: number; wrong: number } | null = null;
   private readonly pairings = new Map<string, Pairing>();
   private readonly screens = new Map<string, NodeScreen[]>();
@@ -428,9 +427,9 @@ export class LinkServer {
       return;
     }
     if (result !== 'applied') return;
-    this.steps.take();
     const text = JSON.stringify({ type: 'engine', message } satisfies ToNode);
     for (const c of this.clients) if (c.node) this.sendText(c, text);
+    this.clockAnswers.engineSaid();
   }
 
   setScreens(nodeId: string, screens: NodeScreen[]): void {
@@ -843,12 +842,10 @@ export class LinkServer {
     switch (message.type) {
       case 'clock':
         if (typeof message.t0 === 'number' && Number.isFinite(message.t0)) {
-          const clockSet = this.mirror.clockSet + this.steps.waiting();
-          this.send(client, {
-            type: 'clock',
-            t0: message.t0,
-            server: Date.now(),
-            ...(clockSet && { clockSet }),
+          const { t0 } = message;
+          this.clockAnswers.ask(() => {
+            const { clockSet } = this.mirror;
+            this.send(client, { type: 'clock', t0, server: Date.now(), ...(clockSet && { clockSet }) });
           });
         }
         return;

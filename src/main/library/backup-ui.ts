@@ -309,7 +309,8 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
   try {
     pages = await ui.read(join(from, LIBRARY_FILE), true);
   } catch (error) {
-    return await refused({ code: errorCode(error) ?? 'error', message: BACKUP_UNREAD });
+    await refused({ code: errorCode(error) ?? 'error', message: BACKUP_UNREAD });
+    return;
   } finally {
     busy = false;
     ui.progress(null);

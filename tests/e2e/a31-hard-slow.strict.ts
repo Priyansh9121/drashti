@@ -95,7 +95,7 @@ const LIMIT = {
   answer: () => (pc.times > 4 ? 200 : 120),
 };
 
-test.beforeEach(async () => {
+test.beforeEach(() => {
   test.setTimeout(3_600_000);
   pc = oldComputer();
   dir = mkdtempSync(join(tmpdir(), 'drashti-a31-slow-'));
@@ -740,7 +740,7 @@ test('ahead: Next comes before the pictures of timers that wait', async () => {
       async (looks) => {
         for (const look of looks) {
           const made = await (globalThis as PageGlobals).drashti.timers.create({
-            name: `Placeholder ${look.digits ?? ''}`,
+            name: `Placeholder ${look.digits}`,
             kind: 'countdown',
             durationMs: 300_000,
             targetTime: null,

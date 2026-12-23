@@ -141,7 +141,7 @@ async function link() {
 async function opened(url: string): Promise<{ ws: WebSocket; heard: string[]; closed: Promise<void> }> {
   const ws = new WebSocket(url, { rejectUnauthorized: false });
   const heard: string[] = [];
-  ws.on('message', (data) => heard.push(String(data as Buffer)));
+  ws.on('message', (data) => heard.push((data as Buffer).toString()));
   ws.on('error', () => undefined);
   const closed = new Promise<void>((resolve) => ws.once('close', () => resolve()));
   await new Promise((resolve) => ws.once('open', resolve));

@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import type { IntervalHistogram } from 'node:perf_hooks';
+import type { monitorEventLoopDelay } from 'node:perf_hooks';
 import { extname, join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import type { ImportReport } from '../../src/shared/import';
@@ -253,27 +253,75 @@ async function withShow(name: string, use: (show: Show) => Promise<void>): Promi
 }
 
 type Told = typeof globalThis & { a31Import?: ImportReport | { failed: string } | null; a31Longest?: number };
-type MainTold = typeof globalThis & { a31Delay?: IntervalHistogram };
+type MainTold = typeof globalThis & { a31Delay?: ReturnType<typeof monitorEventLoopDelay> };
 
-/** Bring these in, the window answering all the while; the report. Longer than `limitMs` fails. */
-async function bringIn(show: Show, paths: string[], limitMs: number, meanwhile?: () => Promise<void>) {
-  const { app, win, rec } = show;
-  rec.mark(`import ${String(paths.length)}`);
-  // What holds the window or Main, told by themselves: this test's own waits, on a busy computer, are not theirs.
-  await win.evaluate(() => {
-    const told = globalThis as Told;
-    if (told.a31Longest === undefined)
+/** The longest time, in ms, the window and Main each stood still since `watchHolds`. */
+async function holds({ app, win }: Show): Promise<{ window: number; main: number }> {
+  return {
+    window: Math.round(await win.evaluate(() => (globalThis as Told).a31Longest ?? 0)),
+    main: Math.round((await app.evaluate(() => (globalThis as MainTold).a31Delay?.max ?? 0)) / 1e6),
+  };
+}
+
+/**
+ * Watches what holds the window or Main, told by themselves: this test's own waits, on a busy computer, are not
+ * theirs. The first time, each is held for 300 ms on purpose: a watch that does not see that sees nothing.
+ */
+async function watchHolds(show: Show): Promise<void> {
+  const { app, win } = show;
+  const fromNow = async () => {
+    await win.evaluate(() => {
+      (globalThis as Told).a31Longest = 0;
+    });
+    await app.evaluate(() => {
+      (globalThis as MainTold).a31Delay?.reset();
+    });
+    // It counts from its first tick after this: a hold before that would go unseen.
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as MainTold).a31Delay?.count ?? 0), { intervals: [30] })
+      .toBeGreaterThan(0);
+  };
+  if (await win.evaluate(() => (globalThis as Told).a31Longest === undefined)) {
+    await win.evaluate(() => {
+      const told = globalThis as Told;
+      told.a31Longest = 0;
       new PerformanceObserver((list) => {
         for (const e of list.getEntries()) told.a31Longest = Math.max(told.a31Longest ?? 0, e.duration);
       }).observe({ type: 'longtask' });
-    told.a31Longest = 0;
-  });
-  await app.evaluate(() => {
-    const g = globalThis as MainTold;
-    g.a31Delay ??= process.getBuiltinModule('node:perf_hooks').monitorEventLoopDelay({ resolution: 20 });
-    g.a31Delay.enable();
-    g.a31Delay.reset();
-  });
+    });
+    await app.evaluate(() => {
+      const delay = process.getBuiltinModule('node:perf_hooks').monitorEventLoopDelay({ resolution: 20 });
+      delay.enable();
+      (globalThis as MainTold).a31Delay = delay;
+    });
+    await fromNow();
+    // In a task of the page's own, as the app's work is: what the test's own call does is no task to the watch.
+    await win.evaluate(() => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => {
+        const until = performance.now() + 300;
+        while (performance.now() < until);
+        port1.close();
+      };
+      port2.postMessage(null);
+    });
+    await app.evaluate(() => {
+      const until = Date.now() + 300;
+      while (Date.now() < until);
+    });
+    for (const what of ['window', 'main'] as const)
+      await expect
+        .poll(async () => (await holds(show))[what], { message: `the watch does not see the ${what} held` })
+        .toBeGreaterThan(200);
+  }
+  await fromNow();
+}
+
+/** Bring these in, the window answering all the while; the report. Longer than `limitMs` fails. */
+async function bringIn(show: Show, paths: string[], limitMs: number, meanwhile?: () => Promise<void>) {
+  const { win, rec } = show;
+  rec.mark(`import ${String(paths.length)}`);
+  await watchHolds(show);
   const began = Date.now();
   await win.evaluate((files) => {
     const told = globalThis as Told;
@@ -298,10 +346,7 @@ async function bringIn(show: Show, paths: string[], limitMs: number, meanwhile?:
     })
     .toBe(true);
   const report = await win.evaluate(() => (globalThis as Told).a31Import ?? { failed: 'none' });
-  const held = {
-    window: Math.round(await win.evaluate(() => (globalThis as Told).a31Longest ?? 0)),
-    main: Math.round((await app.evaluate(() => (globalThis as MainTold).a31Delay?.max ?? 0)) / 1e6),
-  };
+  const held = await holds(show);
   console.log(`imported in ${String(Date.now() - began)} ms; longest hold, ms: ${JSON.stringify(held)}`);
   expect.soft(held.window, 'the window stood still').toBeLessThan(1000);
   expect.soft(held.main, 'Main stood still, and Next with it').toBeLessThan(1000);
@@ -468,10 +513,7 @@ test('giants: a picture of 30,000 x 30,000, one of 1 x 1, 20,000 slides of words
 
 /** A JPEG said to be turned (EXIF, 1 to 8), its pixels as they are. */
 const turnedBy = (jpg: Buffer, way: number): Buffer => {
-  const exif = Buffer.from(
-    `ffe100224578696600004949${'2a00080000000100120103000100000000000000'}00000000`,
-    'hex',
-  );
+  const exif = Buffer.from('ffe1002245786966000049492a0008000000010012010300010000000000000000000000', 'hex');
   exif[28] = way;
   return Buffer.concat([jpg.subarray(0, 2), exif, jpg.subarray(2)]);
 };

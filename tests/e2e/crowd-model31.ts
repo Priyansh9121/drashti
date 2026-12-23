@@ -59,8 +59,10 @@ export class Model {
 
   /** The next entry (1) or the one before (-1) that is still there. */
   beside<T extends Entry>(list: readonly T[], from: T, delta: 1 | -1): T | null {
-    for (let i = list.indexOf(from) + delta; i >= 0 && i < list.length; i += delta)
-      if (list[i] && !isGone(list[i] as T)) return list[i] ?? null;
+    for (let i = list.indexOf(from) + delta; i >= 0 && i < list.length; i += delta) {
+      const entry = list[i];
+      if (entry && !isGone(entry)) return entry;
+    }
     return null;
   }
 
@@ -160,10 +162,16 @@ export class Model {
 
   /**
    * Back undoes the last Next; else it goes to the slide before. Either is right once others changed the slides: the one
-   * the hall has now (its slide, at its click and its place, and its picture).
+   * the hall has now (its slide, at its click, its place and its row, and its picture).
    */
   back(
-    hall: { slide: string | null; picture: string | null; click: number; place: number | null } | null,
+    hall: {
+      slide: string | null;
+      picture: string | null;
+      click: number;
+      place: number | null;
+      row: string | null;
+    } | null,
     within = false,
   ): void {
     const was = within ? undefined : this.nexts.at(-1);
@@ -173,12 +181,13 @@ export class Model {
     const undone = was && !clicked ? { at: was.at, up: this.fresh(was.up) } : null;
     const came = (to: { up: Up; at: At }) => {
       // Of a chorus's places, which one.
-      const place = to.at.pres === null ? -1 : this.living(to.at.pres).indexOf(to.at.slide as Slide);
+      const place = to.at.pres === null ? -1 : this.living(to.at.pres).findIndex((s) => s === to.at.slide);
       return (
         (to.up.slide?.id ?? null) === hall?.slide &&
         to.up.picture === hall.picture &&
         (to.up.slide ? (to.at.step ?? 0) : 0) === hall.click &&
-        (place < 0 || place === hall.place)
+        (place < 0 || place === hall.place) &&
+        (!to.at.row || to.at.row.id === hall.row)
       );
     };
     if (undone && (!was?.changed || came(undone))) this.change(undone, 'back');
@@ -269,11 +278,26 @@ export class Model {
 
   /**
    * Stopped unexpectedly and started again: what was on the screens is back as it is now, and Next goes on from it; a
-   * slide deleted since is not. Nothing before the stop can be taken back.
+   * slide deleted or replaced since is not. A chorus whose own place was taken out is, at the nearest of its places.
+   * Nothing before the stop can be taken back.
    */
   restart(): void {
-    const slide = this.up.slide && this.slideNow(this.at);
+    // Imported again while it was up, the one at its place now is another.
+    let slide = this.up.slide?.id === this.at.slide?.id ? this.at.slide : null;
     const { pres } = this.at;
+    if (slide?.of && slide.gone && pres !== null) {
+      const all = this.pres.get(pres) ?? [];
+      const at = Math.min(
+        all.slice(0, all.indexOf(slide)).filter((s) => !isGone(s)).length,
+        this.living(pres).length - 1,
+      );
+      const { of } = slide;
+      const off = (s: Slide) => Math.abs(this.living(pres).indexOf(s) - at);
+      slide =
+        this.living(pres)
+          .filter((s) => s.of === of)
+          .sort((a, b) => off(a) - off(b))[0] ?? slide;
+    }
     const row = this.at.row && !this.at.row.gone ? this.at.row : null;
     const { step } = this.at;
     this.at = { row: null, pres: null, slide: null };

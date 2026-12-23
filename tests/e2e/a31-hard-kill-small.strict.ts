@@ -156,7 +156,7 @@ test(`${String(ROUNDS)} kills of the library, media, backups and live state (see
         if (now === undefined) say(`${name} is gone`);
         else if (now !== name) {
           // One change can be saved and not yet said.
-          if (!/^changed /u.test(now)) say(`${name} is ${now} again`);
+          if (!now.startsWith('changed ')) say(`${name} is ${now} again`);
           else inFlight++;
           songs.set(id, now);
         }
@@ -216,7 +216,7 @@ test(`${String(ROUNDS)} kills of the library, media, backups and live state (see
   } finally {
     child?.kill('SIGKILL');
   }
-  const left = readdirSync(dir).filter((name) => /\.tmp$/u.test(name));
+  const left = readdirSync(dir).filter((name) => name.endsWith('.tmp'));
   const importing = readdirSync(join(dir, 'Media')).filter((name) => name.startsWith('.importing-'));
   const halfByHand = folders(join(backups, 'by hand')).filter((f) => !existsSync(join(f, 'backup.json')));
   console.log(

@@ -62,6 +62,7 @@ import { backgroundCueOf, soundCueOf } from '../../shared/library';
 import type { LiveLook, Movement } from '../../shared/looks';
 import { CUT, type RenderSlide, type SlideElement, type Transition } from '../../shared/model';
 import { repeatPlaylistOf, repeatPresentationId } from '../../shared/repeat';
+import { isPassageId } from '../../shared/shastra';
 import { mediaInState } from '../../shared/node-media';
 import { type ChosenWallpaper, DEFAULT_WHEN_ENDS, type WhenEnds } from '../../shared/wallpapers';
 import type { CaptionsShown } from '../../shared/captions';
@@ -420,6 +421,8 @@ export interface EngineOptions {
 
 /** What restart recovery puts back (see recovery/live-state.ts). */
 export interface RestoreRequest {
+  /** How far the clock had been set in all when it was saved (alpha.31, recovery/live-state.ts): said on from there. */
+  clockSet?: number;
   videoCue?: SavedVideoCue | null;
   /**
    * The slide, and when it went up (Session 51; left out by files saved before): it keeps that time, so its videos
@@ -727,6 +730,12 @@ export class ShowEngine {
    */
   get drawn(): EngineState {
     return this.pageTime.of(this.state, this.clockSet);
+  }
+
+  /** How far the computer's clock has been set in all, looked at now: the one count of it, said with every message. */
+  clockSetNow(): number {
+    if (this.at === null) this.lookAtClock();
+    return this.clockSet;
   }
 
   /** The engine's time as `drawn` has it: the show's, whatever the clock was set by. */
@@ -1356,6 +1365,8 @@ export class ShowEngine {
    */
   restore(request: RestoreRequest): Restored {
     for (const layer of Object.values(this.heldPoints)) layer.clear();
+    this.lookAtClock();
+    this.clockSet += request.clockSet ?? 0;
     return this.atOnce(() => this.restoreAt(request));
   }
 
@@ -1367,11 +1378,15 @@ export class ShowEngine {
       const { presentationId, arrangementId, shownAt, seeks, step, stepAt, stepFromMs } = request.slide;
       const savedIndex = request.slide.slideIndex;
       const order = this.source.order(presentationId, arrangementId);
-      // By its id (alpha.31); all of its presentation new since, by its number. Deleted while it was up, none goes up.
+      // By its id (alpha.31), by its number only in a file saved before. No longer in the order (deleted, imported again
+      // or left out while it was up), none goes up: the one at its number is one nobody chose.
       const { slideId, gone } = request.slide;
-      const at = order && slideId !== undefined ? nearestSlide(order.slides, slideId, savedIndex) : -1;
-      const slideIndex = at >= 0 ? at : savedIndex;
-      const found = gone === true && at < 0 ? undefined : order?.slides[slideIndex];
+      const placeOf = (id: string) => nearestSlide(order?.slides ?? [], id, savedIndex);
+      let slideIndex = slideId !== undefined ? placeOf(slideId) : gone === true ? -1 : savedIndex;
+      // A verse's piece ("#2.3"), and its verse in fewer pieces now (the stream off since, another Look): its first.
+      if (slideIndex < 0 && slideId !== undefined && isPassageId(presentationId))
+        slideIndex = placeOf(slideId.replace(/\.\d+$/u, '.1'));
+      const found = order?.slides[slideIndex];
       if (order && found) {
         const from =
           playlist?.item.kind === 'presentation' && playlist.item.presentationId === presentationId;
