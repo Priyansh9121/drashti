@@ -371,6 +371,8 @@
       --k3-wash: var(--k3-on, var(--console-acs));
       --k3-cast: transparent;
       background-image: var(--k3-face);
+      /* As every key's: on part of a pixel (Windows at 125 and 150 %) the face could begin again at its foot. */
+      background-repeat: no-repeat;
     }
 
     /* A sound that is off: its key stays down, the other way round, in the words' colour. */
@@ -511,6 +513,7 @@
       [data-console-choice-pill] {
       --k3-down: 2px;
       background: var(--k3-face);
+      background-repeat: no-repeat;
       box-shadow:
         inset 0 1px 0 var(--k3-top),
         inset 0 0 0 1px var(--k3-rim),
