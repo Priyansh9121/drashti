@@ -252,7 +252,8 @@ test('An animation is found in two presses, plays while it is pointed at, and is
   const started = await startAndShow();
   await expect(stage()).toHaveAttribute('data-timer-show', 'cubes');
   await at(started + 60_500);
-  expect(await drawn(hall)).toMatch(/^1920x1080 /u);
+  // The smaller size where the computer has no graphics chip, or was slow (render/timer-shows/pace.ts).
+  expect(await drawn(hall)).toMatch(/^(?:1920x1080|1280x720) /u);
 });
 
 test('Its end plays whole whatever the timer does at zero; Black-out covers it, Clear all takes it, a new slide comes through', async () => {

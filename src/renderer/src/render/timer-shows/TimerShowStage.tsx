@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { drawsWithoutChip } from '../chipless';
 import { clockHeld, engineNow, onClockJump } from '../clock';
 import { usePageReducedMotion } from '../page-reduced-motion';
 import type { TimerShow } from '../../../../shared/timer-look';
@@ -9,10 +10,18 @@ import { canvasSize, drawShow, hidden, showFont } from './paint';
 
 /*
  * One animated timer on a screen (alpha.31): a canvas as sharp as it is seen and no sharper, drawn from the engine's
- * clock, so every screen has the same frame. It gives way before anything else does (pace.ts), and nothing is drawn while
- * nobody can see it: a window behind others or minimized, a preview folded away, a Black-out over it. A computer that asks
- * for less movement has each time drawn once, standing.
+ * clock, so every screen has the same frame. It gives way before anything else does (pace.ts): drawn smaller first, over
+ * the very same place, and so from the start on a page without a graphics chip. Nothing is drawn while nobody can see it:
+ * a window behind others or minimized, a preview folded away, a Black-out over it. A computer that asks for less movement
+ * has each time drawn once, standing.
  */
+
+/**
+ * Whether its digits stand, `since` they changed, and will for a while: the first smaller frame makes its pictures anew,
+ * which must hold none of them half-way.
+ */
+const digitsStand = (since: number): boolean =>
+  !Number.isFinite(since) || (since % 1000 >= 450 && since % 1000 < 800);
 
 export function TimerShowStage({
   show,
@@ -33,8 +42,9 @@ export function TimerShowStage({
   const ref = useRef<HTMLCanvasElement>(null);
   const still = usePageReducedMotion();
   const pace = useRef(FULL_PACE);
-  // The font whose digits are here, what was drawn last, and when its size was looked at and whether it had any.
-  const drawn = useRef({ font: '', last: '', sized: 0, seen: true });
+  // The font whose digits are here, what was drawn last, and when its size was looked at, whether it had any, and whether
+  // it is larger than a slow page's.
+  const drawn = useRef({ font: '', last: '', sized: 0, seen: true, large: false });
   /** Draws what is due (`asked`: whatever was drawn before), and says how long that took (ms). */
   const paint = useCallback(
     (asked: boolean): number => {
@@ -46,12 +56,18 @@ export function TimerShowStage({
       let whole = asked;
       // Looked at again each second: a screen going full, or LIVE dragged wider, changes no size of its own.
       const second = Math.floor(now / 1000);
-      if (whole || second !== was.sized) {
+      if (drawsWithoutChip() && !pace.current.small) pace.current = { ...pace.current, small: true };
+      const shrinks = was.large && pace.current.small && digitsStand(frameAt(now, 2, 2).since);
+      if (whole || shrinks || second !== was.sized) {
         was.sized = second;
         // As many pixels as it is seen at: the small pictures of the screens are drawn small, one folded away not at all.
         const seen = canvas.getBoundingClientRect().width * window.devicePixelRatio;
         was.seen = seen > 0;
-        const { w, h } = canvasSize(seen, width, height);
+        const full = canvasSize(seen, width, height, false);
+        const less = canvasSize(seen, width, height, true);
+        const small = pace.current.small && (whole || shrinks || !was.large);
+        was.large = !small && less.w < full.w;
+        const { w, h } = small ? less : full;
         if (seen > 0 && (canvas.width !== w || canvas.height !== h)) {
           canvas.width = w;
           canvas.height = h;
@@ -78,19 +94,21 @@ export function TimerShowStage({
     let frame = 0;
     let n = 0;
     let before: number | null = null;
-    const tick = (at: number | null) => {
+    const tick = (at: number | null, asked = false) => {
       cancelAnimationFrame(frame);
       n++;
-      const took = pace.current.every === 2 && n % 2 === 1 ? 0 : paint(false);
+      const took = !asked && pace.current.every === 2 && n % 2 === 1 ? 0 : paint(asked);
       // Not judged while it stands or is covered: nothing of it is in those frames.
       if (at !== null && before !== null && !still && !covered)
-        pace.current = paceAfter(pace.current, at - before, took);
+        pace.current = paceAfter(pace.current, at - before, took, drawn.current.large);
       before = at;
-      if (!clockHeld()) frame = requestAnimationFrame(tick);
+      if (!clockHeld())
+        frame = requestAnimationFrame((next) => {
+          tick(next);
+        });
     };
     const whole = () => {
-      paint(true);
-      tick(null);
+      tick(null, true);
     };
     whole();
     let here = true;

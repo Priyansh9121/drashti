@@ -1,13 +1,18 @@
 /*
- * How often an animated timer is drawn on this page (alpha.31): it gives way before anything else does, a playing video
- * first of all. What the graphics chip does is in no clock of the script's, so the page's own frames are watched: while
- * they come slowly it is drawn half as often, and when that is not enough it stands, drawn as its time changes. Each is
- * decided once, over about a second. A pure function of the frames so far.
+ * How often an animated timer is drawn on this page, and how large (alpha.31): it gives way before anything else does, a
+ * playing video first of all. What the graphics chip does is in no clock of the script's, so the page's own frames are
+ * watched: while they come slowly it is drawn smaller, seen as large as before; when that is not enough, half as often;
+ * and at last it stands, drawn as its time changes. Each is decided once, over about a second, and it never grows again.
+ * A pure function of the frames so far.
  */
 
 export interface Pace {
   /** Drawn every frame of the page, every second one, or only as the time changes (0). */
   readonly every: 0 | 1 | 2;
+  /** Drawn no larger than a slow page can (paint.ts, canvasSize), for good. */
+  readonly small: boolean;
+  /** Half as often for a moment, at its full size: whether it is the timer that is slow, or the screen. */
+  readonly asks: boolean;
   /** Seen not to be ours to mend: a screen of 30 pictures a second. It is drawn every frame, and asked no more. */
   readonly slowScreen: boolean;
   /** How long this pace has been going (ms), and since it settled: how many frames, how long they took, how many came quickly. */
@@ -22,11 +27,16 @@ export interface Pace {
 }
 
 const AFRESH = { waited: 0, frames: 0, time: 0, quick: 0, drawing: 0, held: null };
-export const FULL_PACE: Pace = { every: 1, slowScreen: false, ...AFRESH };
+export const FULL_PACE: Pace = { every: 1, small: false, asks: false, slowScreen: false, ...AFRESH };
+/** One that stands is drawn small too: each second's drawing holds the page for as long as it takes. */
+const STANDS = { every: 0, small: true, asks: false, ...AFRESH } as const;
 
 /** The start, and each change of pace, settles this long before it is judged; then it is, over this long. */
 const SETTLE_MS = 500;
 const LOOK_MS = 1000;
+/** The same while it asks: a few frames with it and a few without tell. */
+const ASK_SETTLE_MS = 100;
+const ASK_MS = 300;
 /**
  * Longer than this between two frames is a page that was hidden or held up, not a slow one: once. Those straight after it
  * are a computer that cannot draw it at all, and half as often helps nobody there. None counts for more than half of what
@@ -40,15 +50,18 @@ const TOO_SLOW_MS = 45;
 /** What one drawing may take of the script's time, on average. */
 const DEAR_MS = 10;
 
-/** The pace after one more frame of the page: `gap` since the frame before, `drawing` what ours took in it (0: none). */
-export function paceAfter(pace: Pace, gap: number, drawing: number): Pace {
+/**
+ * The pace after one more frame of the page: `gap` since the frame before, `drawing` what ours took in it (0: none), and
+ * whether it is `large`, so that it would be any smaller drawn small. One that is not gives way in its pace alone.
+ */
+export function paceAfter(pace: Pace, gap: number, drawing: number, large: boolean): Pace {
   if (pace.every === 0) return pace;
   if (gap > AWAY_MS) {
     const before = pace.waited < SETTLE_MS ? pace.held : null;
     const held = before === null ? 0 : before + Math.min(gap, MOST_OF_ONE_MS);
-    return held < LOOK_MS ? { ...pace, ...AFRESH, held } : { ...pace, ...AFRESH, every: 0 };
+    return held < LOOK_MS ? { ...pace, ...AFRESH, held } : { ...pace, ...STANDS };
   }
-  if (pace.waited < SETTLE_MS) return { ...pace, waited: pace.waited + gap };
+  if (pace.waited < (pace.asks ? ASK_SETTLE_MS : SETTLE_MS)) return { ...pace, waited: pace.waited + gap };
   const looked = {
     ...pace,
     frames: pace.frames + 1,
@@ -56,15 +69,25 @@ export function paceAfter(pace: Pace, gap: number, drawing: number): Pace {
     quick: pace.quick + (gap < SLOW_MS ? 1 : 0),
     drawing: pace.drawing + drawing,
   };
-  if (looked.time < LOOK_MS) return looked;
+  if (looked.time < (pace.asks ? ASK_MS : LOOK_MS)) return looked;
   const apart = looked.time / looked.frames;
   const dear = (looked.drawing / looked.frames) * pace.every;
-  if (pace.every === 1) {
-    const slow = apart > (pace.slowScreen ? TOO_SLOW_MS : SLOW_MS) || dear > DEAR_MS;
-    return { ...pace, ...AFRESH, every: slow ? 2 : 1 };
-  }
-  if (apart > TOO_SLOW_MS || dear > 2 * DEAR_MS) return { ...pace, ...AFRESH, every: 0 };
   // Not one quick frame among those nothing of ours was drawn in: it is the screen that is slow, not the page.
-  if (!pace.slowScreen && looked.quick === 0) return { ...pace, ...AFRESH, every: 1, slowScreen: true };
-  return { ...pace, ...AFRESH };
+  const screen = !pace.slowScreen && looked.quick === 0;
+  const afresh: Pace = { ...pace, ...AFRESH, asks: false };
+  const smaller: Pace = { ...afresh, small: true };
+  if (pace.asks)
+    return screen && apart <= TOO_SLOW_MS
+      ? { ...afresh, every: 1, slowScreen: true }
+      : { ...smaller, every: 1 };
+  const shrinks = large && !pace.small;
+  if (pace.every === 1) {
+    if (apart <= (pace.slowScreen ? TOO_SLOW_MS : SLOW_MS) && dear <= DEAR_MS) return afresh;
+    if (!shrinks) return { ...afresh, every: 2 };
+    // As slow as a screen of 30 pictures a second, and it may be one: asked first, as nothing is won there.
+    const asks = dear <= DEAR_MS && !pace.slowScreen && apart <= TOO_SLOW_MS;
+    return asks ? { ...afresh, every: 2, asks } : smaller;
+  }
+  if (apart > TOO_SLOW_MS || dear > 2 * DEAR_MS) return shrinks ? smaller : { ...pace, ...STANDS };
+  return screen ? { ...afresh, every: 1, slowScreen: true } : afresh;
 }
