@@ -317,7 +317,7 @@ test('every press made while the window changes lands where it belongs, once; th
     ]);
     // A Black-out is the show's: nothing goes on moving over it.
     await expect(over).toHaveCount(0);
-    await dispatch(win, { type: 'clearAll' });
+    await dispatch(win, { type: 'setBlackout', on: false });
     await expect.poll(async () => (await engine()).state.blackout).toBe(false);
     await quiet(win);
 
@@ -339,11 +339,41 @@ test('every press made while the window changes lands where it belongs, once; th
     await expect.poll(async () => (await row.boundingBox())?.y ?? -9999).toBeLessThan(before.y - 40);
     await expect(over).toHaveAttribute('data-showpiece31', 'turn');
 
+    // Next by a bare mouse in the same moment starts the show, once. Back waits, as nothing is live yet, and it is what
+    // lies under the mouse at its place.
+    const back = await middle(win, 'show-back');
+    const next = await middle(win, 'show-next');
+    expect(
+      await win.evaluate(
+        ({ x, y }) =>
+          document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-testid="show-back"]') !== null,
+        back,
+      ),
+    ).toBe(true);
+    await win.evaluate(() => ((globalThis as Held).presses31 = []));
+    await win.mouse.click(next.x, next.y);
+    await expect.poll(async () => (await engine()).state.layers.slide !== null).toBe(true);
+    expect((await engine()).state.live.slideIndex).toBe(0);
+    expect(await presses(win)).toEqual([
+      'pointerdown on show-next under turn',
+      'pointerup on show-next under turn',
+      'click on show-next under turn',
+    ]);
+    await expect(over).toHaveCount(0);
+    await dispatch(win, { type: 'clearAll' });
+    await quiet(win);
+
     // Something goes live from a phone or a schedule meanwhile: gone, though its own time stands still here.
+    await hold(win, 180);
+    await turn();
+    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
     await expect(over).toHaveCount(0);
     await dispatch(win, { type: 'clearAll' });
     await quiet(win);
+    await turn();
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+    await expect(over).toHaveCount(0);
 
     // A colour, just poured: the very next card pressed is the next colour.
     await chooseMenuItem(app, 'appearance-window');
