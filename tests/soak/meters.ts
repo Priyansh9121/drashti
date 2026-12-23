@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
 import type { OutputGlobals } from '../e2e/helpers';
-import { type AllocatorSummary, summarizeTrace } from './heap';
+import { type AllocatorSummary, type SnapshotSummary, summarize, summarizeTrace } from './heap';
 
 /*
  * What the longest sabha measures every half minute (alpha.31, hard testing): of each process its memory as macOS counts
@@ -408,14 +408,62 @@ export async function allocators(
         excluded_categories: ['*'],
         memory_dump_config: { triggers: [{ mode: 'detailed', periodic_interval_ms: 1500 }] },
       });
-      await new Promise((resolve) => setTimeout(resolve, 4000));
+      await new Promise((resolve) => setTimeout(resolve, 9000));
       await contentTracing.stopRecording(path);
     }, file);
-    const json = readFileSync(file, 'utf8');
+    type Dumps = { process_totals?: object; allocators?: object };
+    const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as {
+      traceEvents: { ph?: string; pid?: number; args?: { dumps?: Dumps } }[];
+    };
     return Object.fromEntries(
-      Object.entries(pids).map(([name, pid]) => [name, summarizeTrace(json, pid, label, hour * 60)]),
+      Object.entries(pids).map(([name, pid]) => {
+        // On a busy computer the last dump comes in pieces, or not to its end: each half from the last that has it.
+        const own = traceEvents.flatMap((e) => (e.ph === 'v' && e.pid === pid && e.args?.dumps) || []);
+        const dumps = {
+          process_totals: own.findLast((d) => d.process_totals)?.process_totals,
+          allocators: own.findLast((d) => d.allocators)?.allocators,
+        };
+        const one = JSON.stringify([{ ph: 'v', pid, args: { dumps } }]);
+        return [name, summarizeTrace(one, pid, label, hour * 60)];
+      }),
     );
   } finally {
     rmSync(file, { force: true });
   }
+}
+
+/**
+ * A page's heap summed up by kind. Its own process writes it: sent through the test's line instead, one of 100 MB took
+ * half a minute. With A31_SOAK_KEEP=1 the whole snapshot stays in `dir`, to see what holds a thing.
+ */
+export async function pageHeap(
+  app: ElectronApplication,
+  page: Page,
+  dir: string,
+  label: string,
+  hour: number,
+): Promise<SnapshotSummary> {
+  const file = join(dir, `${label}.heapsnapshot`);
+  const window = await app.browserWindow(page);
+  try {
+    await window.evaluate((w, path) => w.webContents.takeHeapSnapshot(path), file);
+    return summarize(file, label, hour * 60);
+  } finally {
+    await window.dispose();
+    if (process.env['A31_SOAK_KEEP'] !== '1') rmSync(file, { force: true });
+  }
+}
+
+/**
+ * Playwright's own line to a page writes down every load, its first 10 MB too (up to 100 MB a page: each song and each
+ * video). That memory is the test's, not Drashti's: it is told to stop, and drops what it had. False where this
+ * Playwright has another shape: the verdict says then that the pages carry it.
+ */
+export async function forgetLoads(page: Page): Promise<boolean> {
+  type Line = { send: (method: string) => Promise<unknown> };
+  type Inside = { delegate?: { _mainFrameSession?: { _client?: Line } } };
+  const { _connection } = page as unknown as { _connection?: { toImpl?: (page: Page) => Inside } };
+  const line = _connection?.toImpl?.(page).delegate?._mainFrameSession?._client;
+  await line?.send('Network.disable');
+  return line !== undefined;
 }

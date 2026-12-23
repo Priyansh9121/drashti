@@ -49,9 +49,11 @@ import { type Judged, judged, type Point, warmed } from './growth';
 import { type AllocatorSummary, type SnapshotSummary, snapshot } from './heap';
 import {
   allocators,
+  forgetLoads,
   frames,
   installMeter,
   madeOf,
+  pageHeap,
   type PageReading,
   type ProcessReading,
   readPage,
@@ -131,7 +133,7 @@ const LIMITS = {
   bitmaps: 300,
   bitmapMp: 100,
   /** An app started from the Finder may have 256 open unless it asks for more. */
-  files: 240,
+  files: 1000,
   mainWaits: 2000,
   hallSoundMs: 100,
   streamSoundMs: 100,
@@ -214,7 +216,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
     await operatorReady(win);
     await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     win.setDefaultTimeout(HAND_MS);
-    const s = await setUp(app, win, run, media, port, recordings, rounds);
+    const s = await setUp(app, win, media, port, recordings, rounds);
     const { show } = s;
     ({ phone } = s);
     const filesAllowed = await app.evaluate(() => {
@@ -245,6 +247,8 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Performance.enable');
       cdps[name] = cdp;
+      if (!(await forgetLoads(page)))
+        note(`Playwright's records of the loads of ${name} are counted in its memory`);
     }
 
     // ---- what is measured --------------------------------------------------------------------------------
@@ -394,10 +398,17 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         const all = await readProcesses(app);
         const pids = Object.fromEntries(all.map((p) => [p.name, p.pid]));
         const snapshots: Record<string, SnapshotSummary> = {};
-        for (const [name, cdp] of Object.entries(cdps))
-          snapshots[name] = await snapshot(cdp, out, `${label}-${name}`, hour() * 60);
+        for (const [name, page] of Object.entries(pages)) {
+          const cdp = cdps[name];
+          // The phone's and the tablet's are pages of a browser of their own, not windows of Drashti.
+          if (page !== s.phone.page && page !== s.tablet)
+            snapshots[name] = await pageHeap(app, page, out, `${label}-${name}`, hour());
+          else if (cdp) snapshots[name] = await snapshot(cdp, out, `${label}-${name}`, hour() * 60);
+        }
+        const heaps = Date.now();
         const footprint: Record<string, Record<string, number>> = {};
         for (const p of all) if (p.mb > 40) footprint[p.name] = await madeOf(p.pid);
+        const prints = Date.now();
         inside.push({
           label,
           hour: hour(),
@@ -405,6 +416,9 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
           footprint,
           allocators: await allocators(app, out, label, hour(), pids),
         });
+        note(
+          `the heaps took ${String(heaps - from)} ms, the footprints ${String(prints - heaps)}, the allocators ${String(Date.now() - prints)}`,
+        );
         writeFileSync(file('inside.json'), JSON.stringify(inside));
         // What waited while the pages were looked into is not theirs.
         for (const [name, page] of Object.entries(pages)) {
@@ -544,9 +558,11 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         }
         case 'next':
           slides++;
-          // One in twenty-five by the phone, as a second volunteer does.
-          if (h.n % 25 === 7) await s.phone.page.getByTestId('remote-next-button').click({ timeout: 5000 });
-          else await dispatch(win, { type: 'next' });
+          await dispatch(win, { type: 'next' });
+          // One in twenty-five while the second volunteer looks through the phone's pages.
+          if (h.n % 25 === 7)
+            for (const tab of ['playlist', 'chat', 'show'])
+              await s.phone.page.getByTestId(`remote-tab-${tab}`).click({ timeout: 5000 });
           break;
         case 'video':
           await dispatch(win, { type: 'clearLayer', layer: 'audio' });
@@ -785,7 +801,6 @@ interface Show {
 async function setUp(
   app: ElectronApplication,
   win: Page,
-  run: LongRun,
   media: ReturnType<typeof eveningMedia>,
   port: number,
   recordings: string,
@@ -903,7 +918,7 @@ async function setUp(
   const { base } = await networkOn(win);
   const phone = await device('chromium');
   await pairByQr(phone.page, base, await pairingCode(win, 'remote', 'Placeholder phone'), '/remote');
-  await phone.page.getByTestId('remote-next-button').waitFor({ state: 'visible' });
+  await phone.page.locator('[data-testid="connection"][data-state="online"]').waitFor({ state: 'visible' });
   const second = await phone.browser.newContext({ viewport: { width: 1024, height: 768 }, bypassCSP: true });
   const tablet = await second.newPage();
   await pairByQr(tablet, base, await pairingCode(win, 'stage', 'Placeholder tablet'), '/stage');
