@@ -284,3 +284,43 @@ export function lay(ctx: CanvasRenderingContext2D, made: HTMLCanvasElement, cell
   const h = cell.h * (1 + 2 * ROOM) * size;
   ctx.drawImage(made, cell.x + (cell.w - w) / 2, cell.y + (cell.h - h) / 2, w, h);
 }
+
+/*
+ * Fuse and golden sparks: pictures made once and kept, a lamp out of focus, one number alone.
+ */
+
+/** A canvas to make a picture on, in whole pixels. */
+export function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.ceil(w));
+  c.height = Math.max(2, Math.ceil(h));
+  return [c, c.getContext('2d')];
+}
+/** Keeps what is dear to make; the oldest goes when there are `most` of them. */
+export function kept<T>(all: Map<string, T>, key: string, most: number, make: () => T): T {
+  const made = all.get(key);
+  if (made !== undefined) return made;
+  if (all.size >= most) all.delete(all.keys().next().value ?? '');
+  const now = make();
+  all.set(key, now);
+  return now;
+}
+/** A lamp out of focus: a disc, a little brighter within its rim. */
+export function lamp(ctx: CanvasRenderingContext2D, ink: string, x: number, y: number, r: number): void {
+  ctx.fillStyle = ink;
+  for (const far of [r, r * 0.85]) {
+    ctx.beginPath();
+    ctx.arc(x, y, far, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+}
+/** One number alone in the middle of the numbers' place, `h` tall, `up` above it. */
+export function numberAlone(f: ShowFrame, n: number, h: number, up = 0): Cell[] {
+  const box = f.numbers;
+  return cells({ ...f, text: String(n), was: '' }, { ...box, y: box.y + (box.h - h) / 2 - up, h });
+}
+/** How wide the font's digits are now: a digit drawn before its font came is not kept for after. */
+export function digitWidth(ctx: CanvasRenderingContext2D, f: ShowFrame): number {
+  ctx.font = fontOf(f, 100);
+  return Math.round(ctx.measureText('0').width * 10);
+}
