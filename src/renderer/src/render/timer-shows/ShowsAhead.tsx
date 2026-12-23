@@ -1,13 +1,14 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { lookOf, showSize } from '../../../../shared/audience-timer';
 import type { Size } from '../../../../shared/scaling';
-import { showOf } from '../../../../shared/timer-look';
+import { type AudienceTimerLook, showOf } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
 import { engineNow } from '../clock';
 import { ClockStyleContext } from '../clock-style';
 import { drawsWithoutChip } from '../chipless';
-import { framesAhead, showStands } from './ahead';
+import { framesAhead, showChanged, showStands, sinceChange } from './ahead';
 import type { ShowFrame } from './frame';
+import { keepAhead } from './let-go';
 import { canvasSize, drawShow, hidden, showReady } from './paint';
 
 /*
@@ -22,9 +23,7 @@ const MOST_TIMERS = 3;
 const BUSY_MS = 1000;
 const PAUSE_MS = 60;
 
-/** When the show last changed on this page, by the engine's clock. */
-let changedAt = -Infinity;
-const busy = (): boolean => hidden() || !showStands(document, engineNow() - changedAt);
+const busy = (): boolean => hidden() || !showStands(document, sinceChange(engineNow()));
 
 /** Each draws its next frame, and says whether it has more. */
 const jobs = new Set<() => boolean>();
@@ -65,7 +64,7 @@ export function ShowsAhead({
   // With every change of the show, whatever it was.
   useEffect(() => {
     now.current = { timers, style };
-    changedAt = engineNow();
+    showChanged(engineNow());
   });
   const [resized, setResized] = useState(0);
   useEffect(() => {
@@ -85,6 +84,10 @@ export function ShowsAhead({
       .reverse()
       .map((t) => [t.id, t.kind, t.durationMs, t.targetTime, lookOf(t)]),
   );
+  useEffect(() => {
+    const looks = (JSON.parse(wanted) as unknown[][]).map((t) => t.at(-1) as AudienceTimerLook);
+    return keepAhead(looks.flatMap((look) => showOf(look) ?? []));
+  }, [wanted]);
   useEffect(() => {
     // A browser without idle moments (Safari's, on a phone) makes them as the timer goes up.
     if (up || typeof requestIdleCallback !== 'function') return;

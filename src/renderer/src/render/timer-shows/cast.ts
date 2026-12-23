@@ -199,7 +199,7 @@ function drawCast(
 }
 
 /** The box for `cells` whose digits, drawn, reach from `top` to `foot`: they are eight tenths of their place. */
-const inked = (n: Box, top: number, foot: number): Box => ({
+export const inked = (n: Box, top: number, foot: number): Box => ({
   x: n.x,
   w: n.w,
   y: top - (foot - top) * 0.125,

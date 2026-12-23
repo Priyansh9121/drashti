@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useEngine } from '../engine/engine-store';
-import type { ApiAnswer } from './device';
+import { api, type ApiAnswer } from './device';
 
 /*
  * Taps on a remote take effect in turn, as keys and buttons do in the
@@ -44,6 +44,16 @@ function within(promise: Promise<unknown>, ms: number): Promise<void> {
     promise.then(done, done);
   });
 }
+
+/**
+ * A press that changes the show, with the revision and run this page saw (Next's since Sessions 31–36 and 53; every one
+ * since alpha.31): Drashti does nothing with one that comes once the show has moved on, as over a Wi-Fi that broke. So
+ * two Nexts at once move one slide, and a tap before this page has the state of a Drashti just restarted does nothing.
+ */
+export const press = (path: string, body?: object) => (): Promise<ApiAnswer<{ rev?: number }>> => {
+  const { rev, session } = useEngine.getState();
+  return api(path, { method: 'POST', body: { ...body, rev, ...(session !== undefined ? { session } : {}) } });
+};
 
 let turn: Promise<void> = Promise.resolve();
 

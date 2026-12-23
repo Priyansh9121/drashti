@@ -125,12 +125,17 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
       const sameCursor =
         live.presentationId === presentationId &&
         live.slideIndex === slideIndex &&
+        live.goneAt === undefined &&
         live.slideCount === slideCount &&
         live.arrangementId === arrangementId &&
         sameData(live.playlist, playlist);
       const current = state.layers.slide;
+      // Never the one up when that is gone from the order (alpha.31): the slide in its place now is another.
       const samePlace =
-        current !== null && current.presentationId === presentationId && current.slideIndex === slideIndex;
+        current !== null &&
+        current.presentationId === presentationId &&
+        current.slideIndex === slideIndex &&
+        live.goneAt === undefined;
       // The video input its cue named that is not on this computer (Session 51): as the action says (its cues as they
       // found it, restart recovery's, an edit's), or, left out, as the slide up said.
       const missing =
@@ -196,11 +201,12 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
         ? state
         : { ...state, slideOff: null, layers: { ...state.layers, slide: action.layer } };
     case 'live/move': {
-      const { slideIndex, slideCount, arrangementId } = action;
+      const { slideIndex, slideCount, arrangementId, goneAt } = action;
       const live = state.live;
       const playlist = action.playlist ?? live.playlist;
       if (
         live.slideIndex === slideIndex &&
+        live.goneAt === goneAt &&
         live.slideCount === slideCount &&
         live.arrangementId === arrangementId &&
         sameData(live.playlist, playlist)
@@ -209,7 +215,14 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
       const slide = state.layers.slide;
       return {
         ...state,
-        live: { ...live, slideIndex, slideCount, arrangementId, playlist },
+        live: {
+          presentationId: live.presentationId,
+          slideIndex,
+          ...(goneAt === undefined ? {} : { goneAt }),
+          slideCount,
+          arrangementId,
+          playlist,
+        },
         layers:
           slide?.presentationId === live.presentationId && slide.slideIndex !== slideIndex
             ? { ...state.layers, slide: { ...slide, slideIndex } }

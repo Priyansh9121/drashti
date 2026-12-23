@@ -15,6 +15,7 @@ import { durationAs, FLASH_FOR_MS, FLASH_STEP_MS } from './stage-timer';
 import {
   countsDown,
   formatTimer,
+  timeAt,
   type TimerDefinition,
   type TimerFields,
   type TimerState,
@@ -46,16 +47,10 @@ export function startCountdownFields(time: string): TimerFields {
 }
 
 /**
- * Whether the sabha's time ("19:30") has already come today at `now` (the computer's local time): a countdown to it
- * would go at once, so Countdown to the start says so instead.
+ * Whether the sabha's time ("19:30") has already come at `now` (the computer's local time): a countdown to it would go
+ * at once, so Countdown to the start says so instead.
  */
-export function startTimeGone(time: string, now: number): boolean {
-  const m = /^(\d{1,2}):(\d{2})$/u.exec(time);
-  if (!m) return true;
-  const d = new Date(now);
-  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
-  return d.getTime() <= now;
-}
+export const startTimeGone = (time: string, now: number): boolean => (timeAt(time, now) ?? now) <= now;
 
 /** A timer's look: its own, or the default. */
 export const lookOf = (t: Pick<TimerDefinition, 'look'> | undefined): AudienceTimerLook =>

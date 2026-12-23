@@ -154,6 +154,11 @@ export interface LiveCursor {
   presentationId: string | null;
   /** Position in the playing order (an arrangement can show a slide more than once). */
   slideIndex: number | null;
+  /**
+   * The slide that is live has been taken out of the order (deleted, or its row taken out) and is still on the screens:
+   * no row is LIVE, Next puts up the slide at this place now, the one that came after it, and Back the one before.
+   */
+  goneAt?: number;
   slideCount: number;
   /** The arrangement being played, or null for every slide in order. */
   arrangementId: string | null;

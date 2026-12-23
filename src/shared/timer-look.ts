@@ -56,6 +56,8 @@ export const AT_ZERO_NAMES: Record<AudienceTimerAtZero, string> = {
   gone: 'It goes by itself',
 };
 
+/** The timer animations drawn for children, the last of them all; under a heading of their own in the gallery. */
+export const CHILDREN_SHOWS = ['chicks', 'lion', 'popcorn', 'elephant', 'race', 'penguins'] as const;
 /**
  * The timer animations (alpha.31, the owner, 23 Dec 2026: "crazy timers animations … when shown in audience screen"), each
  * drawn whole, numbers and all, by render/timer-shows/, with an end of its own at zero.
@@ -75,12 +77,7 @@ export const TIMER_SHOWS = [
   'film',
   'lotus',
   'mandir',
-  'chicks',
-  'lion',
-  'popcorn',
-  'elephant',
-  'race',
-  'penguins',
+  ...CHILDREN_SHOWS,
 ] as const;
 export type TimerShow = (typeof TIMER_SHOWS)[number];
 
