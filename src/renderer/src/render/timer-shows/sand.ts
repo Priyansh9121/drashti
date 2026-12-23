@@ -615,7 +615,7 @@ export const sand: DrawShow = (ctx, f) => {
   ctx.save();
   ctx.translate(pose.x, pose.y);
   ctx.scale(u, u);
-  if (f.text === '') ctx.globalAlpha = mix(1, 0.42, smooth(between(past ?? 0, 250, 1300)));
+  if (f.message) ctx.globalAlpha = mix(1, 0.42, smooth(between(past ?? 0, 250, 1300)));
   const turn = Math.PI * over;
   const whole = (part: 'back' | 'front') => {
     const made = glassPictures(rest.u * 1.3, metal)[part];

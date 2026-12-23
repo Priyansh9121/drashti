@@ -297,6 +297,11 @@ const MOMENTS: readonly Moment[] = [
     left: -past,
     look: { atZero: 'message' as const },
   })),
+  ...[0, 60, 900, 2700, END_MS].map((past) => ({
+    name: `gone, ${String(past)} ms past zero`,
+    left: -past,
+    look: { atZero: 'gone' as const },
+  })),
   { name: 'below zero', left: -72_300, timer: { allowsOverrun: true } },
   { name: 'far below zero', left: -4_000_300, timer: { allowsOverrun: true } },
   { name: 'ten minutes', at: 40, timer: { durationMs: 600_000 } },
@@ -417,7 +422,7 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
         page.wrong.clear();
         faults.push(...[...all].slice(0, 2).map((what) => `${where}: ${what}`));
         if (dear > 0) faults.push(`${where}: a filter, a shadow or pixels read in a frame`);
-        if (names.length === 0 && f.text !== '') faults.push(`${where}: nothing drawn`);
+        if (names.length === 0 && !f.message) faults.push(`${where}: nothing drawn`);
         if (count(names, 'save') !== count(names, 'restore'))
           faults.push(`${where}: a save without its restore`);
       } catch (error) {

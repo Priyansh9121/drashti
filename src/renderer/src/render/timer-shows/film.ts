@@ -711,8 +711,7 @@ export const film: DrawShow = (ctx, f) => {
   const ran = (left === null ? f.t : -left) * 0.0009 + 3e-8 * quick * quick + 2 * pulls + 9000;
 
   // The paper's light goes, sooner where a message comes white upon it.
-  const paper =
-    past === null ? 1 : 1 - smooth(f.text === '' ? between(past, 60, 420) : between(past, 150, 600));
+  const paper = past === null ? 1 : 1 - smooth(f.message ? between(past, 60, 420) : between(past, 150, 600));
   if (past !== null) {
     const ember = smooth(unit(past / 300)) * (1 - smooth(between(past, 500, 2300)));
     ctx.globalAlpha = ember;

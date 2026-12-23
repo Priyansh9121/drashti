@@ -697,7 +697,7 @@ export const cubes: DrawShow = (ctx, f) => {
     f.past === null ? 0 : smooth(between(past, 0, 320)) * (1 - 0.75 * smooth(between(past, 500, 2600)));
   const reach = Math.min(w * 0.52, h * 0.9);
   // The light goes with the jewel as it closes up.
-  const jewel = f.text === '' ? h * 0.76 : n.y + n.h / 2;
+  const jewel = f.message ? h * 0.76 : n.y + n.h / 2;
   const core = f.past === null ? eye.y : mix(eye.y, jewel, smooth(between(past, 900, 2300)));
   const air = ctx.createRadialGradient(w / 2, core, 0, w / 2, core, reach);
   air.addColorStop(0, `rgba(38, 92, 220, ${String((0.36 + 0.12 * late + 0.06 * beat) * (1 - 0.7 * burst))})`);
@@ -824,7 +824,7 @@ export const cubes: DrawShow = (ctx, f) => {
 
   if (f.past !== null) {
     // It breaks, and closes up as a jewel: behind the time, or below a message.
-    const message = f.text === '';
+    const { message } = f;
     const r = Math.min(h * (message ? 0.16 : 0.35), w * 0.4);
     const rock = Math.sin(past * 0.0011 + 0.6);
     const gem: Gem = {
@@ -856,7 +856,7 @@ export const cubes: DrawShow = (ctx, f) => {
         shines.push([x, y]);
       }
     const shows = between(past, 2350, 2750);
-    if (!message && shows > 0) {
+    if (f.text !== '' && shows > 0) {
       const picture = goldOn(f, metal, f.text, 460, 200);
       const size = ((r * 1.2) / 460) * mix(1.25, 1, settle(shows));
       const [x, y] = see(eye, add(gem.at, turned([0, 0, 0.32 * r], gem.yaw, gem.tip)));

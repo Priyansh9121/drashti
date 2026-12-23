@@ -156,7 +156,7 @@ export const volcano: DrawShow = (ctx, f) => {
       });
     }
   if (past !== null && past < END_MS) {
-    const apart = f.text === '' ? 0.3 : 0.08;
+    const apart = f.message ? 0.3 : 0.08;
     const seen = 1 - smooth(between(past, 2500, END_MS));
     thrown(ctx, m, h, past, {
       many: 420,

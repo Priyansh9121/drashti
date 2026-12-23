@@ -666,7 +666,7 @@ export const drums: DrawShow = (ctx, f) => {
       first - k >= 0 ? numeral(f, String(first - k), bandOf(greatSpan, G), great) : null;
   if (past !== null) {
     jackpot(ctx, f, past, metal, angle, great, greatSpan, greatAt(1));
-    if (f.text !== '') rain(ctx, f, past, metal, true);
+    if (!f.message) rain(ctx, f, past, metal, true);
     return;
   }
 
@@ -764,9 +764,15 @@ function jackpot(
   greatSpan: Span,
   greatAt: FaceAt,
 ): void {
-  const message = f.text === '';
+  const { message } = f;
+  // Where no time is to stand, the flowers do.
+  const flowers = f.text === '' && !message;
   const minus = f.text.startsWith('-');
-  const time = barrelsOf({ ...f, text: f.text.replace('-', ''), was: f.was.replace('-', '') });
+  const time = barrelsOf({
+    ...f,
+    text: (flowers ? '0:00' : f.text).replace('-', ''),
+    was: f.was.replace('-', ''),
+  });
   const bare = (ch: string, wide: number): Barrel => ({
     ch,
     was: ch,
@@ -809,7 +815,7 @@ function jackpot(
       // Counted from the right, so all keep their beat when a minus comes. The seconds roll on last, at two seconds.
       right--;
       const stop = message ? 1150 : 1600 - 200 * right;
-      const on = c.ch === '' ? 0 : past - 2000 + 70 * (right - (ends ? 1 : 0));
+      const on = c.ch === '' || flowers ? 0 : past - 2000 + 70 * (right - (ends ? 1 : 0));
       lights.push({ x: s.x, stop });
       if (s.w < 0.3 * r.R) continue;
       const { away, speed } = spun(past, stop);

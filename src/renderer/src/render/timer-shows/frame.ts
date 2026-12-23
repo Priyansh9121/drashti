@@ -19,7 +19,7 @@ export interface ShowFrame {
   h: number;
   /** Where the numbers stand: read from the back of the hall, nothing brighter over them. */
   numbers: Box;
-  /** The time as it is written, and as it was before it last changed. Empty: a message stands there at zero. */
+  /** The time as it is written, and as it was before it last changed. Empty at zero, where no time stands. */
   text: string;
   was: string;
   /** Milliseconds since it last changed; Infinity when it is not changing. */
@@ -32,6 +32,8 @@ export interface ShowFrame {
   t: number;
   /** Milliseconds since zero, for the show's end (END_MS long, then it stands still); null before zero. */
   past: number | null;
+  /** A message stands in its middle at zero: what is behind the words stays calm. */
+  message: boolean;
   /** The time's colour when the operator chose one; null for the show's own. */
   color: string | null;
   /** The warning's colour, while the timer is in its warning; else null. */

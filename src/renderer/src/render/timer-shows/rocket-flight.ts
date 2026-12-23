@@ -247,7 +247,7 @@ export function trail(ctx: Ctx, f: ShowFrame, s: Site): void {
     ctx.globalAlpha = stay * (0.8 + 0.2 * Math.sin(t / 1300 + k));
     ctx.drawImage(light('#e8952e'), s.x - aside(high) * L - r, s.base - high * L - r, 2 * r, 2 * r);
   }
-  const still = f.text === '' ? 0.6 : 1;
+  const still = f.message ? 0.6 : 1;
   for (let i = 0; i < 230; i++) {
     const high = 0.06 + 2.3 * ((i + chance(i, 101)) / 230);
     const age = past - when(high);

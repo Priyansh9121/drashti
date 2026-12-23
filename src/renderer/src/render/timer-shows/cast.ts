@@ -234,7 +234,7 @@ export function castTime(
     return;
   }
   // Quicker away where a message comes in its place.
-  const goes = f.text === '' ? 150 : 260;
+  const goes = f.message ? 150 : 260;
   if (f.past !== null && f.past < goes) {
     const p = smooth(f.past / goes);
     alone('1', { a: 1 - p, under, white: 0.8 * p, size: 1 + f.past / 420 });

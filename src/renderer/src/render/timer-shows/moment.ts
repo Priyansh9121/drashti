@@ -71,6 +71,7 @@ export function showMoment(
   const left = ends ? timerValue({ ...timer, allowsOverrun: true }, now) : null;
   // Its end, by its zero; paused past it, or with nothing to count, that is over.
   const past = left === null || left > 0 ? null : zero === null ? END_MS : Math.min(END_MS, now - zero);
+  const shows = audienceTimerShows(look, timer, now);
   const full = look.place === 'full';
   const labelled = look.label.trim() !== '';
   const tall = full ? 0.46 * 1.12 ** look.size : 0.52;
@@ -84,14 +85,16 @@ export function showMoment(
       w: w * 0.84,
       h: h * Math.min(tall, 0.66),
     },
-    // By this very time, not the page's last drawing: 0:00 never shows for a moment under a message.
-    text: audienceTimerShows(look, timer, now) === 'message' ? '' : text,
+    // By this very time, not the page's last drawing: 0:00 stands only for one that stays at zero. Under a message, and
+    // where the timer goes or leaves the wallpaper, its finished scene stands without it.
+    text: shows === 'time' ? text : '',
     was,
     since: changed === null ? Infinity : now - changed,
     left,
     share: timeLeftShare(timer, now, shownAt) ?? 1,
     t: Math.max(0, now - shownAt),
     past,
+    message: shows === 'message',
     color: chosen(look.color, DEFAULT_TIMER_LOOK.color),
     warn: warned ? chosen(look.warn?.color, DEFAULT_TIMER_LOOK.warn?.color) : null,
     font: fontFamilyFor(look.font, null),

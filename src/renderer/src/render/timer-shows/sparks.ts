@@ -321,7 +321,7 @@ export const sparks: DrawShow = (ctx, f) => {
   ctx.globalAlpha = 1;
   if (past !== null) flower(ctx, f, u, cx, own, dot, past);
   ctx.globalCompositeOperation = 'source-over';
-  if (past !== null && f.text === '') quiet(ctx, f, 0.6 * smooth(unit(past / 450)));
+  if (past !== null && f.message) quiet(ctx, f, 0.6 * smooth(unit(past / 450)));
   if (f.text !== '' || (past !== null && past < 1000)) numbers(ctx, f, u, alone, beat);
   // What is thrown up behind the label stays quiet.
   quietLabel(ctx, f, past === null ? 0.5 * near ** 2 : mix(0.5, 0.8, smooth(between(past, 400, 1000))));
@@ -542,7 +542,7 @@ function flower(
   const size = flowerSize(f);
   const my = f.h / 2;
   const turn = resting(past) / 5200;
-  const calm = f.text === '' ? 0.62 : 0.8;
+  const calm = f.message ? 0.62 : 0.8;
   const strength = mix(1, calm, smooth(between(past, 1300, 2900)));
   warmth(
     ctx,

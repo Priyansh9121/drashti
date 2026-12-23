@@ -612,7 +612,7 @@ export const flaps: DrawShow = (ctx, f) => {
   const jolt = landed > 0 && landed < 400 ? Math.exp(-landed / 70) * Math.sin(landed / 16) : 0;
   const near = left === null ? 0 : between(left, 60_000, 0);
   const strong = 0.3 + 0.25 * near + (alone === null ? 0 : 0.2 * beat);
-  if (f.text === '') {
+  if (f.message) {
     // The message's place: calm and dark, the sun shining round it.
     ctx.globalAlpha = 0.5 + 0.5 * gone;
     ctx.drawImage(shade, 0, cy - f.h * 0.36, f.w, f.h * 0.72);
