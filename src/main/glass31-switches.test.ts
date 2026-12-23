@@ -10,6 +10,10 @@ const ON = said31(SHEET, 'inset 0 -1px 0 var(--g31-metal), inset 0 0 0 1px var(-
 const KNOB = said31(SHEET, 'var(--console-knob) !important');
 const GROOVE = said31(SHEET, 'linear-gradient(180deg, #050506, #1b1b1f)');
 const OTHER = said31(SHEET, 'color: #b9b9c2 !important');
+/** The track of a switch that is on (shine31.css): a colour's own paint for it, else its main button's. */
+const TRACK = said31('styles/shine31.css', 'background-color: var(--console-tg, var(--color-primary))')[
+  'background-color'
+] as string;
 const groove = GROOVE['background']?.match(/#[0-9a-f]{6}/gu) ?? [];
 
 it('a switch’s bead is found on its track, on and off, in all 55 colours: its ring or the line about it is 3:1', () => {
@@ -17,7 +21,7 @@ it('a switch’s bead is found on its track, on and off, in all 55 colours: its 
   expect(ON['box-shadow']).toContain('inset 0 0 0 1px var(--g31-bright), 0 0 0 1px var(--g31-line)');
   for (const entry of APPROVED_COLOURS_30) {
     const glass = glass31(entry);
-    const track = glass.paint(glass.calm ? 'var(--console-tg)' : 'var(--color-primary)').hex;
+    const track = glass.paint(TRACK).hex;
     for (const [state, ring, ground] of [
       ['on', 'var(--g31-bright)', track],
       ['off', 'var(--g31-metal)', glass.paint('var(--color-panel-3)').hex],
@@ -32,11 +36,20 @@ it('a switch’s bead is found on its track, on and off, in all 55 colours: its 
   }
 });
 
+it('a switch that is on is told from one that is off by its track, 1.6:1 or more in all 55 colours', () => {
+  for (const entry of APPROVED_COLOURS_30) {
+    const { paint } = glass31(entry);
+    expect(
+      contrastRatio(paint(TRACK).hex, paint('var(--color-panel-3)').hex),
+      `${entry.id}, ${entry.name}`,
+    ).toBeGreaterThanOrEqual(1.6);
+  }
+});
+
 it('on and off are told by the bead too, which was the same white ball in both', () => {
-  // In s22 a switch is as good as white on and off (#efede8 and #e4e3e0): there its place and its lit ring tell it.
-  for (const entry of APPROVED_COLOURS_30.filter((c) => c.id !== 's22')) {
+  for (const entry of APPROVED_COLOURS_30) {
     const glass = glass31(entry);
-    const track = glass.paint(glass.calm ? 'var(--console-tg)' : 'var(--color-primary)').hex;
+    const track = glass.paint(TRACK).hex;
     // The middle of the bead: half way between the two ends of its light.
     const middle = (said: Record<string, string>, ground: string) =>
       over(glass.on(said['--g31-in'] ?? '', ground), 0.5, glass.on(said['--g31-out'] ?? '', ground));
