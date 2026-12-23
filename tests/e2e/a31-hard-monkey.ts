@@ -827,6 +827,15 @@ export class Child {
         presentations: all(await d.library.listPresentations()),
         media: all(await d.library.listMedia(), (m) => ({ ...m, playCount: 0, lastPlayedAt: '' })),
         messages: all(await d.messages.list()),
+        // As they were made: how far each has counted is the show's.
+        timers: all((await d.engine.snapshot()).state.timers, (t) => [
+          t.name,
+          t.kind,
+          t.durationMs,
+          t.targetTime,
+          t.allowsOverrun,
+          t.look,
+        ]),
         'lower thirds': all(await d.lowerThirds.list()),
         wallpapers: all((await d.wallpapers.view()).wallpapers, (w) => ({
           ...w,
