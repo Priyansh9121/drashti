@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -89,6 +90,15 @@ describe('restart recovery', () => {
     expect(readdirSync(dir).sort()).toEqual(['live-state.json', 'other.json.3.tmp']);
     writer.stop();
     await writer.settle();
+  });
+
+  it('a half save that is held keeps no other (alpha.31)', () => {
+    mkdirSync(join(dir, 'live-state.json.1.tmp'));
+    writeFileSync(join(dir, 'live-state.json.2.tmp'), '{');
+    const writer = new LiveStateWriter(files, { throttleMs: 60_000 });
+    writer.start(live());
+    writer.stop();
+    expect(readdirSync(dir)).toEqual(['live-state.json.1.tmp']);
   });
 
   it('keeps the slide on screen (not just the cursor), the background and black-out', () => {

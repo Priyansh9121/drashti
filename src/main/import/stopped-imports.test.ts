@@ -1,10 +1,19 @@
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/database';
 import { filesIn } from '../library/backup';
-import { LARGE_MEDIA_BYTES, MediaStore } from './media-store';
+import { IMPORTING, LARGE_MEDIA_BYTES, MediaStore } from './media-store';
 import { ORIGINALS_STAGING_DIR } from './originals-store';
 import { removeStoppedImports } from './stopped-imports';
 
@@ -61,6 +70,27 @@ describe('an import that a power cut stopped (alpha.31)', () => {
     expect(said).toEqual(['Removed 2 part-copies of an import that never ended']);
     removeStoppedImports(mediaDir, (line) => said.push(line));
     expect(said).toHaveLength(1);
+  });
+
+  // Held as another program holds a file on Windows: by its folder, where a Mac has no such hold.
+  it.skipIf(process.platform === 'win32')('one that is held keeps no other, and no path is logged', () => {
+    const mediaDir = mkdtempSync(join(tmpdir(), 'drashti-held-import-'));
+    made.push(mediaDir);
+    const names = ['1', '2', '3'].map((n) => `${IMPORTING}${n}`);
+    for (const name of names) {
+      mkdirSync(join(mediaDir, name));
+      writeFileSync(join(mediaDir, name, 'half'), 'Placeholder');
+    }
+    const [held = ''] = names;
+    chmodSync(join(mediaDir, held), 0o555);
+    const said: string[] = [];
+    removeStoppedImports(mediaDir, (line) => said.push(line));
+    chmodSync(join(mediaDir, held), 0o755);
+    expect(readdirSync(mediaDir)).toEqual([held]);
+    expect(said).toEqual([
+      expect.stringMatching(/^An import’s part-copy could not be removed: E[A-Z]+[:,] [\p{L} ,]+$/u),
+      'Removed 2 part-copies of an import that never ended',
+    ]);
   });
 
   it('a media folder that cannot be read never stops the start', () => {

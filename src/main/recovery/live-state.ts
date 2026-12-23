@@ -35,6 +35,7 @@ import {
 } from '../../shared/stage-message';
 import { momentsMovedBy } from '../../shared/engine/moments';
 import { CLOCK_STEP_MS } from '../engine/clock-step';
+import { withoutPath } from '../plain-errors';
 
 /*
  * Restart recovery (PLAN.md Phase 1). What is live is saved to a small file
@@ -660,13 +661,19 @@ export class LiveStateWriter {
   private removeHalfSaves(): void {
     const dir = dirname(this.files.state);
     const saves = [this.files.state, this.files.cleanMark].map((file) => `${basename(file)}.`);
+    let names: string[] = [];
     try {
-      for (const name of readdirSync(dir))
-        if (name.endsWith('.tmp') && saves.some((save) => name.startsWith(save)))
-          rmSync(join(dir, name), { force: true });
+      names = readdirSync(dir);
     } catch {
       // Tidying only.
     }
+    for (const name of names)
+      if (name.endsWith('.tmp') && saves.some((save) => name.startsWith(save)))
+        try {
+          rmSync(join(dir, name), { force: true });
+        } catch {
+          // Held for a moment: the next start removes it.
+        }
   }
 
   /**
@@ -739,8 +746,7 @@ export class LiveStateWriter {
     } catch (error) {
       // Said once for failures in a row, and tried again by itself: the next change may never come (Session 57).
       this.failures += 1;
-      if (this.failures === 1)
-        this.options.log?.(`Could not save the live state: ${(error as Error).message}`);
+      if (this.failures === 1) this.options.log?.(`Could not save the live state: ${withoutPath(error)}`);
       this.tryAgainLater();
       await rm(partial, { force: true }).catch(() => undefined);
       return;
@@ -821,7 +827,7 @@ export class LiveStateWriter {
         if (this.files.kept !== undefined) rmSync(this.files.kept, { force: true });
       } catch (error) {
         rmSync(state, { force: true });
-        this.options.log?.(`Could not save the live state at quit: ${(error as Error).message}`);
+        this.options.log?.(`Could not save the live state at quit: ${withoutPath(error)}`);
       }
     }
     const partial = `${this.files.cleanMark}.${randomUUID()}.tmp`;
