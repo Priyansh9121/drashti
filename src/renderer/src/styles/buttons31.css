@@ -144,6 +144,14 @@
     & [data-testid='tool-grid'] [data-tool-strip] [data-variant='ghost'] {
       --k3-down: 1px;
     }
+    /* On the small plate that says a thing is off (Stage off) the key stands inside it: its foot lay on the plate's edge. */
+    & [data-testid='status-cards'] [data-variant] {
+      --k3-down: 1px;
+      --k3-cast: transparent;
+    }
+    & [data-testid='status-cards'] > :has([data-variant]) {
+      padding-block-end: 5px;
+    }
     /* Simple Mode's Record stands 6 px over the line of the sounds, all that LIVE's block has for it: on the usual foot it
        stood on the line. */
     & [data-simple-record30] [data-variant] {
