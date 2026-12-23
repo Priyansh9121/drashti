@@ -22,6 +22,7 @@ import { isExpectedStudioDiscardClose } from './expected-studio-close';
 import { expectFits } from './fit';
 import type { PageGlobals } from './helpers';
 import {
+  holdStill,
   launchApp,
   openSection,
   operatorPage,
@@ -513,6 +514,57 @@ test('under Reduce motion a hovered template stays on its settled frame, and its
   await expect(preview).toHaveAttribute('data-preview-playing', 'true');
   await expect(tile.locator('[data-lt-phase="in"]')).toHaveCount(1);
   await expect(tile).not.toHaveAttribute('data-played-on-hover');
+  await app.close();
+});
+
+test('Play preview plays at every press, by the mouse and by Enter, the pointer and the keyboard never away (alpha.31)', async () => {
+  const { app, win } = await start();
+  const studio = await openStudio(app, win);
+  await sizeStudio(app, studio, CI_WINDOW);
+  await studio.emulateMedia({ reducedMotion: 'reduce' });
+  await studio.getByTestId('studio-templates').click();
+  const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
+  const tile = picker.getByRole('button', { name: 'Black slab, red edge', exact: true });
+  const preview = tile.locator('[data-template-preview]');
+  const play = picker.getByRole('button', { name: 'Play preview of Black slab, red edge' });
+  const playsOnce = async (press: () => Promise<void>, what: string) => {
+    await expect(preview, `before ${what}`).not.toHaveAttribute('data-preview-playing', 'true');
+    await press();
+    await expect(preview, what).toHaveAttribute('data-preview-playing', 'true');
+  };
+  for (const time of ['first', 'second', 'third'])
+    await playsOnce(() => play.click(), `the ${time} press of the mouse`);
+  await studio.mouse.move(0, 0);
+  await play.focus();
+  for (const time of ['first', 'second', 'third'])
+    await playsOnce(() => studio.keyboard.press('Enter'), `the ${time} Enter`);
+  await app.close();
+});
+
+test('reduced motion turned on while the templates stand open: the next one pointed at stays on its settled frame (alpha.31)', async () => {
+  const { app, win } = await start();
+  const studio = await openStudio(app, win);
+  await sizeStudio(app, studio, CI_WINDOW);
+  await studio.emulateMedia({ reducedMotion: 'no-preference' });
+  await studio.getByTestId('studio-templates').click();
+  const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
+  const tile = picker.getByRole('button', { name: 'Black slab, red edge', exact: true });
+  const preview = tile.locator('[data-template-preview]');
+  const play = picker.getByRole('button', { name: 'Play preview of Black slab, red edge' });
+  // With movement allowed it plays as it is pointed at, and needs no button for it.
+  await tile.hover();
+  await expect(preview).toHaveAttribute('data-preview-playing', 'true');
+  await expect(play).toHaveCount(0);
+  await studio.mouse.move(0, 0);
+  await expect(preview).not.toHaveAttribute('data-preview-playing', 'true');
+  await studio.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(play).toBeVisible();
+  await tile.hover();
+  await holdStill(
+    async () => (await preview.getAttribute('data-preview-playing')) !== 'true',
+    1000,
+    'pointed at, it stays on its settled frame',
+  );
   await app.close();
 });
 
