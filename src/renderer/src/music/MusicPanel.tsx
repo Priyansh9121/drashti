@@ -162,31 +162,34 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
             compact
             data-testid="music-empty"
             action={
-              // Two rows in LIVE's column: 8 px between, so that a key's foot is not on the key under it (alpha.31).
+              // One row where all three fit. In LIVE's column two: Create playlist, then the two quieter ways together,
+              // never the last one alone; 8 px between, so that a key's foot is not on the key under it (alpha.31).
               <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-2">
                 <Button size="sm" variant="strong" icon={ListPlus} onClick={() => void createAudioPlaylist()}>
                   Create playlist
                 </Button>
-                <Button
-                  {...importWork}
-                  size="sm"
-                  variant="ghost"
-                  icon={Import}
-                  onClick={() => void importSounds(null)}
-                >
-                  Import sounds…
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={Link2}
-                  title="A sound from YouTube (as MP3) or Dropbox"
-                  onClick={() => {
-                    openLinkForAudio(null);
-                  }}
-                >
-                  From a Link…
-                </Button>
+                <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-2">
+                  <Button
+                    {...importWork}
+                    size="sm"
+                    variant="ghost"
+                    icon={Import}
+                    onClick={() => void importSounds(null)}
+                  >
+                    Import sounds…
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={Link2}
+                    title="A sound from YouTube (as MP3) or Dropbox"
+                    onClick={() => {
+                      openLinkForAudio(null);
+                    }}
+                  >
+                    From a Link…
+                  </Button>
+                </div>
               </div>
             }
           >

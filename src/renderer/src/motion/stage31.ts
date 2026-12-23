@@ -7,8 +7,8 @@ import { seenOf } from '../ui/fold';
 /*
  * Stage the focus (alpha.31, the sixth of the owner's nine rules, 23 Dec): while a dialog, a menu or a dragged card has
  * the hand, what is round it steps back. LIVE, Next, Back, Oops, Black-out, Clear all and what warns the operator never
- * do: the dim has a hole there. It is paint alone: a dialog still takes every press outside it, and a menu's or a
- * drag's dim takes none.
+ * do: the dim has a hole there. It is paint alone: a dialog still takes every press outside it (but for a long read
+ * beside the show, which leaves these to be pressed: ui/Dialog.tsx, besideShow), and a menu's or a drag's dim takes none.
  */
 const CLEAR = [
   "[data-arrangement-slot='live']",

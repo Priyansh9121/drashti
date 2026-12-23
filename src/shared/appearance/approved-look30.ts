@@ -224,6 +224,21 @@ export const keyTop30 = (paints: ApprovedColour30['t']): string =>
     ? oklabMix('#ffffff', 0.15, paints.s3)
     : oklabMix('#ffffff', 0.7, paints.s1);
 
+/**
+ * The words an empty field shows until something is typed in it (alpha.31): in the quiet words' ink, 7 to 1, they looked
+ * typed ("Placeholder name" in a new lower third). The quietest step of that ink that still reads, 4.6 on every ground a
+ * field stands on.
+ */
+export function emptyFieldWords31(paints: ApprovedColour30['t']): string {
+  const quiet = quietAnywhere(paints);
+  const grounds = [paints.bg, paints.s1, paints.s2, paints.s3, paints.wbg, paints.w1];
+  for (let step = 0; step < 100; step++) {
+    const ink = over(quiet, step / 100, paints.s2);
+    if (grounds.every((ground) => contrastRatio(ink, ground) >= 4.6)) return ink;
+  }
+  return quiet;
+}
+
 /** Every authored paint is available to the Console; custom palettes clear the previous namespace. */
 export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<Record<string, string>> {
   // The ground and the panels, and each with the whole of the colour's own light behind it.
@@ -257,6 +272,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
         ) ?? paints.tx)
       : 'initial',
     '--console-selected': chosen ?? 'initial',
+    '--console-empty-field': paints ? emptyFieldWords31(paints) : 'initial',
     '--console-quiet-selected': paints && chosen ? quietChosen(paints, chosen) : 'initial',
     // "Up next", in the main button's metal as far as that reads: on its own plate, and on Simple Mode's panel.
     '--console-next-s2': paints ? inkOn(paints, paints.nxt, [paints.s2, plate(paints.s2)]) : 'initial',
