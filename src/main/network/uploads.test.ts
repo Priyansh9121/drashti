@@ -331,6 +331,29 @@ describe('what a phone may add', () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  it('one still coming is kept when the computer’s clock is set on by a day meanwhile (alpha.31)', async () => {
+    await uploads.stop();
+    uploads = new Uploads({
+      dir,
+      mediaDir,
+      freeBytes: () => free,
+      arrived: () => undefined,
+      log: () => undefined,
+    });
+    await uploads.start();
+    uploads.setPolicy(ON);
+    const id = upload(await begin('Placeholder photo.jpg', 4000)).id;
+    await uploads.piece(PHONE, id, '0', body(picture(4000).subarray(0, 1000)));
+    const on = Date.now() + 86_400_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => on);
+    try {
+      uploads.sweep();
+    } finally {
+      clock.mockRestore();
+    }
+    expect(upload(uploads.status(PHONE, id)).state).toBe('receiving');
+  });
+
   it('while the stream is on air or recording, pieces are taken at 2 MB a second at most, and the phone hears so', async () => {
     const waits: number[] = [];
     await uploads.stop();
