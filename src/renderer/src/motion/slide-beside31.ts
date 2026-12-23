@@ -6,8 +6,8 @@ export interface SlidingRow31 {
 }
 /**
  * How each row slides so that they are only ever beside each other (alpha.31): `by` what, and how much of its `foot` waits.
- * As a row goes the next one is chosen, and has a line more under it (Add to playlist; Up and Down): drawn where it was
- * it lay over the row under it all the way. Its new foot opens as that row leaves it room, the two at one pace. Rows that
+ * When the library's first row goes, the one after it is chosen, and has a line more under it (Add to playlist): drawn
+ * where it was, it lay over the row under it all the way. Its new foot opens as that row leaves it room, the two at one pace. Rows that
  * change places do pass each other, and are left as they are.
  */
 export function slides31<T extends SlidingRow31>(rows: readonly T[]): (T & { by: number; foot: number })[] {
