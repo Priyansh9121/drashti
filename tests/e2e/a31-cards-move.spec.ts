@@ -166,13 +166,15 @@ test('cards lean toward the pointer and fan out what comes next, one at a time, 
     await today(win);
     const tile = win.locator('li[data-tilt31]').first();
     await tile.scrollIntoViewIfNeeded();
-    await letTimePass(win, 300, 'Today has scrolled, which lays a card flat');
+    await letTimePass(win, 300, 'Today may have scrolled, which lays a card flat');
     const held = await tile.boundingBox();
     if (!held) throw new Error('no Import tile');
     await win.mouse.move(held.x + held.width / 2, held.y + held.height / 2);
-    await win.mouse.move(held.x + held.width - 1.5, held.y + held.height / 2);
     await expect(tile).toHaveAttribute('data-tilting31', '');
+    // Its left edge: the Mac's own scrollbar lies along Today's right one while it shows, and takes the mouse there.
+    await win.mouse.move(held.x + 1.5, held.y + held.height / 2);
     await letTimePass(win, 300, 'it leans');
+    await expect(tile).toHaveAttribute('data-tilting31', '');
     await win.mouse.down();
     await win.mouse.up();
     await expect(win.getByRole('menu')).toBeVisible();

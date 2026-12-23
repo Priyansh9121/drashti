@@ -779,14 +779,22 @@ const HELD_D02: ItemCase[] = [600, 900].map((ms) => ({
  * own, which moves the part itself, is allowed only where the case names that part: short, once each, and played out.
  */
 function paintAlone(evidence: NativeEvidence): void {
+  // alpha.31 (the owner's twenty, 2): a count's new figure pops in over 300 ms out of a little blur, the old one goes in
+  // 130 (ui/RollNumber30.tsx). They rolled in 180 before, without blur. Held to exactly that; every other call as ever.
+  const figure = (call: NativeEvidence['calls'][number]) => call.beside && call.properties.includes('filter');
   for (const call of evidence.calls) {
     if (!call.beside) expect(call.paintKind, 'an operator animation on its own paint').not.toBeNull();
     expect(call.protected).toBe(false);
-    expect(call.properties.every((p) => p === 'transform' || p === 'opacity')).toBe(true);
+    if (figure(call)) {
+      expect([...call.properties].sort()).toEqual(['filter', 'opacity', 'transform']);
+      expect([call.durationMs, call.finals['filter']], 'a figure comes, clear at its end, or goes').toEqual(
+        call.finals['opacity'] === '1' ? [300, 'blur(0px)'] : [130, 'blur(2px)'],
+      );
+    } else expect(call.properties.every((p) => p === 'transform' || p === 'opacity')).toBe(true);
   }
   for (const call of evidence.calls.filter((made) => made.beside)) {
     expect(call.durationMs, 'Console’s own motion is short').toBeGreaterThan(0);
-    expect(call.durationMs).toBeLessThanOrEqual(240);
+    if (!figure(call)) expect(call.durationMs).toBeLessThanOrEqual(240);
     expect(call.status, 'and reaches its end').toBe('finished');
   }
 }
