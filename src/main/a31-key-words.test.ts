@@ -233,9 +233,10 @@ const CALM_TOOLS = said(CALM, '--k3-face-a:', /\.placed-tools$/u);
 const CALM_POINTED = said(CALM, '--k3-face-a: var(--console-h1)');
 const COPPER = said(CALM, '--k3-band:');
 const SILVER = said(CALM, '--k3-on:');
-/** The room of a colour of the black and white Ultra Pro Max, which is not the others'. */
+/** Whether a colour has its own keys and its own paint for one pointed at (calm31.css): every approved one. */
+const ROOMS = CALM.filter((r) => r.body.includes('--calm-lit:')).flatMap((r) => r.selectors);
 const calm = (id: string) =>
-  CALM.some((r) => r.selectors.some((s) => s.includes(`[data-appearance='${id}']`)));
+  ROOMS.some((s) => !s.includes("[data-appearance='") || s.includes(`[data-appearance='${id}']`));
 
 /** Words in the middle of a key, and under a tool's or a choice's picture. */
 const MIDDLE = [0.28, 0.72] as const;
