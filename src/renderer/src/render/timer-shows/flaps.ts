@@ -1,6 +1,7 @@
 import type { Box, DrawShow, ShowFrame } from './frame';
 import {
   between,
+  type Cell,
   cells,
   chance,
   clear,
@@ -535,20 +536,61 @@ function dust(ctx: Ctx, b: Box, ms: number, n: number, salt: number, ink: string
 
 // ---- the show --------------------------------------------------------------------------------------
 
+/** The case takes this long to its new width when the time has a card fewer or more. */
+const GLIDE = 380;
+/** Room between the cards, a share of their height. */
+const GAP = 0.1;
+
+/** The box round these cards. */
+function around(cards: Cell[]): Box | null {
+  const [a, z] = [cards[0], cards[cards.length - 1]];
+  return a && z ? { x: a.x, y: a.y, w: z.x + z.w - a.x, h: a.h } : null;
+}
+
+/**
+ * The cards of the time and the box the case goes round. As 10:00 turns to 9:59 the cards glide to their new places,
+ * and the one no longer needed turns to an empty card and goes under the edge of the case: "0:00" never stands there.
+ * A card more comes the same way.
+ */
+function cardsOf(f: ShowFrame): { cards: Cell[]; about: Box; full: number } {
+  const now = cells(f, f.numbers, GAP);
+  const old = f.since < GLIDE ? cells({ ...f, text: f.was }, f.numbers, GAP) : [];
+  const [is, was] = [around(now), around(old)];
+  const full = is?.h ?? f.numbers.h;
+  if (!is || !was || old.length === now.length) return { cards: now, about: is ?? f.numbers, full };
+  const fewer = old.length > now.length;
+  const [long, short] = fewer ? [old, now] : [now, old];
+  const [more, r] = [long.length - short.length, fewer ? is.h / was.h : was.h / is.h];
+  const [edge, from] = [fewer ? is : was, long[more]?.x ?? 0];
+  const p = settle(f.since / GLIDE);
+  const cards = long.map((c, i): Cell => {
+    // Where it stands among the fewer cards; the one they do not have, beside their first.
+    const at = short[i - more] ?? { x: edge.x - (from - c.x) * r, y: edge.y, w: c.w * r, h: c.h * r };
+    const [ch, before] = [now[i - long.length + now.length]?.ch, old[i - long.length + old.length]?.ch];
+    const box = boxMix(c, at, fewer ? p : 1 - p);
+    return { ...box, ch: ch ?? ' ', was: before ?? ' ', changed: ch !== before };
+  });
+  return { cards, about: boxMix(was, is, p), full };
+}
+
 export const flaps: DrawShow = (ctx, f) => {
   const { left, past } = f;
   const metal = metalFor(f);
   const [cx, cy] = [f.w / 2, f.numbers.y + f.numbers.h / 2];
   const runs = Number.isFinite(f.since);
   drawWall(ctx, f, metal, cx, cy);
+  const shade = shadeOf();
+  if (past !== null && cy / f.h > 0.525) {
+    // A label stands above: the sun is quiet behind its words.
+    ctx.globalAlpha = 0.72 * smooth(between(past, 700, 1300));
+    ctx.drawImage(shade, 0.12 * f.w, -0.05 * f.h, 0.76 * f.w, 0.31 * f.h);
+    ctx.globalAlpha = 1;
+  }
 
   // The clock: a card for each character, and the case round them. The last ten seconds stand on one great card; so
   // does 0:00, smaller, in the middle of the sun.
-  const cs = cells(f, f.numbers, 0.1);
-  const [first, last, pair] = [cs[0], cs[cs.length - 1], cs[cs.length - 2]];
-  const h = first?.h ?? f.numbers.h;
-  const span = (a = first): Box =>
-    a && last ? { x: a.x, y: a.y, w: last.x + last.w - a.x, h } : { ...f.numbers };
+  const { cards: cs, about, full } = cardsOf(f);
+  const h = cs[0]?.h ?? f.numbers.h;
   const zero = past !== null && !/[1-9]/u.test(f.text);
   const alone = zero ? 0 : left !== null && left > 0 && left <= 10_000 ? Math.ceil(left / 1000) : null;
   const tall = Math.min(f.numbers.h * 1.3, f.numbers.w / 1.36, 1.5 * Math.min(cy, f.h - cy));
@@ -557,10 +599,10 @@ export const flaps: DrawShow = (ctx, f) => {
   let opened = 0;
   if (alone !== null) opened = zero || !runs || left === null ? 1 : settle((10_000 - left) / 460);
   else if (past !== null) opened = 1 - settle((past - 1000) / 450);
-  const b = boxMix(grown(span(), 0.08 * h), grown(plate, 0.035 * great), opened);
+  const b = boxMix(grown(about, 0.08 * h), grown(plate, 0.035 * great), opened);
   const p = 0.1 * mix(h, great, opened);
-  // At a message the case leaves the middle: it opens towards the hall and is gone.
-  const gone = f.text === '' ? between(past ?? Infinity, 60, 420) : 0;
+  // At a message the case leaves the middle: its last flap falls, and it goes back into the wall, clear of the label.
+  const gone = f.text === '' ? between(past ?? Infinity, 120, 440) : 0;
 
   // Each landing is felt: the case gives, and the warm light behind it breathes.
   const turned = zero && runs ? past : f.since;
@@ -569,7 +611,6 @@ export const flaps: DrawShow = (ctx, f) => {
   const jolt = landed > 0 && landed < 400 ? Math.exp(-landed / 70) * Math.sin(landed / 16) : 0;
   const near = left === null ? 0 : between(left, 60_000, 0);
   const strong = 0.3 + 0.25 * near + (alone === null ? 0 : 0.2 * beat);
-  const shade = shadeOf();
   if (f.text === '') {
     // The message's place: calm and dark, the sun shining round it.
     ctx.globalAlpha = 0.5 + 0.5 * gone;
@@ -579,7 +620,7 @@ export const flaps: DrawShow = (ctx, f) => {
   ctx.globalAlpha = 1 - gone;
   glow(ctx, metal[3], cx, cy, b.h * (1.15 + 0.3 * near), strong);
   ctx.drawImage(shade, b.x - 0.32 * b.w, b.y - 0.28 * b.h, b.w * 1.64, b.h * 1.72);
-  const size = (1 + (alone === null ? 0.004 : 0.018) * beat) * (1 + 0.5 * gone ** 2);
+  const size = (1 + (alone === null ? 0.004 : 0.018) * beat) * (1 - 0.24 * gone ** 1.5);
   ctx.translate(cx, cy + jolt * (alone === null ? 0.004 : 0.012) * b.h);
   ctx.scale(size, size);
   ctx.translate(-cx, -cy);
@@ -600,7 +641,8 @@ export const flaps: DrawShow = (ctx, f) => {
     tallness = box.h,
   ) => {
     const at = (text: string) => cardOf(f, text, w, tallness);
-    if (was !== is && ms < LANDED)
+    // (Going, it would let what lies under a landed flap through.)
+    if (was !== is && ms < (gone > 0 ? FALL : LANDED))
       drawCard(ctx, at(was), at(is), box, fallen(ms, lean, weight), metal[1], pin);
     else if (next !== null && toNext < 150)
       drawCard(ctx, at(is), at(next), box, fallen(-toNext, lean), metal[1], pin);
@@ -613,22 +655,30 @@ export const flaps: DrawShow = (ctx, f) => {
     if (alone !== null) ctx.globalAlpha *= 1 - unit(opened * 1.6);
     cs.forEach((cell, i) => {
       const end = cs.length - 1 - i;
-      if (cell.ch === ':')
+      if (cell.ch === ':' || cell.was === ':')
         for (const side of [-0.17, 0.17]) {
           const r = 0.052 * h;
           ctx.drawImage(pin, cell.x + cell.w / 2 - r, cy + side * h - r, 2 * r, 2 * r);
         }
-      else if (cell.ch.trim() !== '' && (alone === null || end > 1)) {
+      else if ((cell.ch.trim() !== '' || cell.changed) && (alone === null || end > 1)) {
         const box = { x: cell.x - 0.04 * h, y: cell.y, w: cell.w + 0.08 * h, h };
         const next = end === 0 && toNext < 150 ? String((Number(cell.ch) + 9) % 10) : null;
         // The tens and the minutes a moment after the seconds.
-        show(box, cell.changed ? cell.was : cell.ch, cell.ch, next, f.since - end * 26);
+        show(
+          box,
+          cell.changed ? cell.was : cell.ch,
+          cell.ch,
+          next,
+          f.since - end * 14,
+          (box.w * full) / h,
+          full,
+        );
       }
     });
     ctx.restore();
   }
   if (alone !== null) {
-    const box = boxMix(span(pair), plate, opened);
+    const box = boxMix(around(cs.slice(-2)) ?? f.numbers, plate, opened);
     const text = f.text === '' ? '' : String(alone);
     show(box, String(alone + 1), text, zero ? null : String(alone - 1), turned, 1.2 * tall, tall);
     dust(ctx, box, landed, zero ? 90 : 64 - 3 * alone, alone * 7, metal[1]);
