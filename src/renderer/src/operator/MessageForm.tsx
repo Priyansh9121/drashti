@@ -108,9 +108,7 @@ export function MessageForm({
         </Field>
         <Field
           label="Words"
-          hint={
-            <>Put a field in braces, for example {'{plate}'}: it is filled in when the message is shown.</>
-          }
+          hint={<>What stands in braces, such as {'{plate}'}, is typed in when you show it.</>}
         >
           <TextInput
             aria-label="Message words"
@@ -162,25 +160,18 @@ export function MessageForm({
         <Button size="sm" onClick={onClose}>
           Cancel
         </Button>
-        <span className="flex-1" />
-        <Button
-          type="submit"
-          variant={showable ? 'secondary' : 'primary'}
-          size="sm"
-          disabled={template.trim() === ''}
-        >
-          Save
-        </Button>
+        <span className="min-w-0 flex-1 text-right text-xs text-muted">
+          {template.trim() === '' && 'Type the words to save it.'}
+        </span>
+        {/* As in the Lower Thirds studio: Save is the main one and stands last, never the one that shows (alpha.31). */}
         {showable && (
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={template.trim() === ''}
-            onClick={() => void save(true)}
-          >
+          <Button size="sm" disabled={template.trim() === ''} onClick={() => void save(true)}>
             Save and show
           </Button>
         )}
+        <Button type="submit" variant="primary" size="sm" disabled={template.trim() === ''}>
+          Save
+        </Button>
       </div>
     </form>
   );

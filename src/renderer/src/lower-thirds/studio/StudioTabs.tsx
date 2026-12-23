@@ -57,7 +57,7 @@ export function WordsTab() {
             value={draft.lines[i] ?? ''}
             maxLength={LOWER_THIRD_LINE_MAX}
             data-testid="lower-third-line"
-            placeholder={i === 0 ? 'Placeholder name' : ''}
+            placeholder={i === 0 ? 'For example the speaker’s name' : ''}
             onChange={(e) => {
               const lines = [...draft.lines];
               lines[i] = e.target.value;
