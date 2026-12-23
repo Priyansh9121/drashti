@@ -1,0 +1,612 @@
+import { act, createElement, StrictMode } from 'react';
+import type { Root } from 'react-dom/client';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BackgroundLayer, EngineState, PipLayer, SlideLayer } from '../../../shared/engine/state';
+import { initialEngineState } from '../../../shared/engine/state';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { TRANSITION_KINDS } from '../../../shared/transition-registry';
+
+/*
+ * What stays on a hall screen while a new slide waits for its pictures (alpha.31): the wallpaper, a Black-out's or the
+ * Wallpaper button's cover and a background taken off stay until the slide layer says the slide is drawn, never over a
+ * slide that is up and never past the slide's own 3 s. The real Scene and slide layer, on a small page of the test's own
+ * (the unit tests have none), a picture coming when the test says so.
+ */
+
+type Listener = (event: { type: string }) => void;
+class FakeNode {
+  parentNode: FakeNode | null = null;
+  childNodes: FakeNode[] = [];
+  listeners = new Map<string, Set<Listener>>();
+  namespaceURI = 'http://www.w3.org/1999/xhtml';
+  attributes: Record<string, string> = {};
+  dataset: Record<string, string> = {};
+  style: Record<string, unknown>;
+  nodeValue: string | null = null;
+  complete = false;
+  naturalWidth = 0;
+  readyState = 0;
+  duration = NaN;
+  currentTime = 0;
+  paused = true;
+  src = '';
+  coming: { resolve: () => void; reject: (e: Error) => void }[] = [];
+  constructor(
+    readonly nodeType: number,
+    readonly nodeName: string,
+    readonly ownerDocument: unknown,
+  ) {
+    const style: Record<string, unknown> = {};
+    style['setProperty'] = (k: string, v: string) => (style[k] = v);
+    style['removeProperty'] = (k: string) => delete style[k];
+    this.style = style;
+  }
+  get tagName() {
+    return this.nodeName;
+  }
+  get localName() {
+    return this.nodeName.toLowerCase();
+  }
+  get children() {
+    return this.childNodes.filter((c) => c.nodeType === 1);
+  }
+  get firstChild() {
+    return this.childNodes[0] ?? null;
+  }
+  get lastChild() {
+    return this.childNodes.at(-1) ?? null;
+  }
+  get firstElementChild() {
+    return this.children[0] ?? null;
+  }
+  get parentElement() {
+    return this.parentNode;
+  }
+  get nextSibling() {
+    const all = this.parentNode?.childNodes ?? [];
+    return all[all.indexOf(this) + 1] ?? null;
+  }
+  get isConnected(): boolean {
+    return this.nodeName === 'HTML' || (this.parentNode?.isConnected ?? false);
+  }
+  set textContent(text: string) {
+    this.childNodes =
+      text === '' ? [] : [Object.assign(new FakeNode(3, '#text', this.ownerDocument), { nodeValue: text })];
+  }
+  get textContent(): string {
+    return this.nodeValue ?? this.childNodes.map((c) => c.textContent).join('');
+  }
+  appendChild(child: FakeNode) {
+    return this.insertBefore(child, null);
+  }
+  insertBefore(child: FakeNode, before: FakeNode | null) {
+    child.parentNode?.removeChild(child);
+    const at = before ? this.childNodes.indexOf(before) : this.childNodes.length;
+    this.childNodes.splice(at, 0, child);
+    child.parentNode = this;
+    return child;
+  }
+  removeChild(child: FakeNode) {
+    this.childNodes = this.childNodes.filter((c) => c !== child);
+    child.parentNode = null;
+    return child;
+  }
+  remove() {
+    this.parentNode?.removeChild(this);
+  }
+  contains(other: FakeNode | null): boolean {
+    return other !== null && (other === this || this.contains(other.parentNode));
+  }
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = String(value);
+    if (name === 'src') this.src = String(value);
+    if (name.startsWith('data-'))
+      this.dataset[name.slice(5).replace(/-(\w)/gu, (_m, c: string) => c.toUpperCase())] = String(value);
+  }
+  getAttribute(name: string) {
+    return this.attributes[name] ?? null;
+  }
+  hasAttribute(name: string) {
+    return name in this.attributes;
+  }
+  removeAttribute(name: string) {
+    delete this.attributes[name];
+    if (name.startsWith('data-'))
+      delete this.dataset[name.slice(5).replace(/-(\w)/gu, (_m, c: string) => c.toUpperCase())];
+  }
+  addEventListener(type: string, fn: Listener) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type)?.add(fn);
+  }
+  removeEventListener(type: string, fn: Listener) {
+    this.listeners.get(type)?.delete(fn);
+  }
+  all(): FakeNode[] {
+    return this.childNodes.flatMap((c) => [c, ...c.all()]);
+  }
+  querySelectorAll(selector: string): FakeNode[] {
+    return this.all().filter(
+      (n) =>
+        n.nodeType === 1 &&
+        selector.split(',').some((part) => {
+          const m = /^\s*([a-z]*)((?:\[[^\]]+\])*)\s*$/iu.exec(part);
+          if (!m || part.trim() === '') return false;
+          if (m[1] && m[1].toUpperCase() !== n.nodeName) return false;
+          return [...(m[2] ?? '').matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/gu)].every(([, k, v]) =>
+            v === undefined ? n.hasAttribute(k ?? '') : n.getAttribute(k ?? '') === v,
+          );
+        }),
+    );
+  }
+  querySelector(selector: string) {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+  getBoundingClientRect() {
+    return { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  }
+  getContext() {
+    return null;
+  }
+  load() {}
+  pause() {
+    this.paused = true;
+  }
+  play() {
+    this.paused = false;
+    return Promise.resolve();
+  }
+  decode() {
+    if (this.complete) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => this.coming.push({ resolve, reject }));
+  }
+}
+
+let createRoot: (typeof import('react-dom/client'))['createRoot'];
+let lessMotion = false;
+let doc: FakeNode & Record<string, unknown>;
+let root: Root;
+let host: FakeNode;
+let Scene: (typeof import('./Scene'))['Scene'];
+
+beforeAll(async () => {
+  const document = new FakeNode(9, '#document', null) as FakeNode & Record<string, unknown>;
+  const make = (tag: string) => new FakeNode(1, tag.toUpperCase(), document);
+  const html = make('html');
+  const body = make('body');
+  document.appendChild(html);
+  html.appendChild(body);
+  Object.assign(body, { classList: { contains: (name: string) => name === 'output' } });
+  Object.assign(document, {
+    documentElement: html,
+    body,
+    head: make('head'),
+    activeElement: body,
+    visibilityState: 'visible',
+    hidden: false,
+    defaultView: globalThis,
+    fonts: {
+      ready: Promise.resolve(),
+      addEventListener() {},
+      removeEventListener() {},
+      check: () => true,
+      load: () => Promise.resolve([]),
+    },
+    createElement: make,
+    createElementNS: (_ns: string, tag: string) => make(tag),
+    createTextNode: (text: string) => Object.assign(new FakeNode(3, '#text', document), { nodeValue: text }),
+    createComment: () => new FakeNode(8, '#comment', document),
+  });
+  doc = document;
+  vi.stubGlobal('document', document);
+  vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('location', {
+    search: '',
+    hash: '',
+    href: 'http://localhost/',
+    origin: 'http://localhost',
+    pathname: '/',
+    protocol: 'http:',
+  });
+  vi.stubGlobal('HTMLIFrameElement', class {});
+  vi.stubGlobal('HTMLElement', FakeNode);
+  vi.stubGlobal(
+    'HTMLMediaElement',
+    Object.assign(class {}, {
+      HAVE_METADATA: 1,
+      HAVE_CURRENT_DATA: 2,
+      HAVE_FUTURE_DATA: 3,
+      HAVE_ENOUGH_DATA: 4,
+    }),
+  );
+  vi.stubGlobal('Element', FakeNode);
+  vi.stubGlobal('Node', FakeNode);
+  vi.stubGlobal('addEventListener', () => undefined);
+  vi.stubGlobal('removeEventListener', () => undefined);
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: lessMotion && query.includes('reduce'),
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  vi.stubGlobal('requestAnimationFrame', (fn: (now: number) => void) =>
+    setTimeout(() => fn(performance.now()), 16),
+  );
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  ({ createRoot } = await import('react-dom/client'));
+  ({ Scene } = await import('./Scene'));
+}, 60_000);
+beforeEach(() => {
+  vi.useFakeTimers({ now: 1_000_000, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+  host = (doc['createElement'] as (tag: string) => FakeNode)('div');
+  (doc['body'] as FakeNode).appendChild(host);
+  root = createRoot(host as unknown as Element);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
+const slide = (id: string, shownAt: number, picture?: string): SlideLayer =>
+  ({
+    presentationId: 'p',
+    slideIndex: 0,
+    shownAt,
+    notes: '',
+    slide: {
+      id,
+      width: 1920,
+      height: 1080,
+      background: null,
+      elements: picture
+        ? [
+            {
+              id: `e-${picture}`,
+              kind: 'image',
+              mediaId: picture,
+              frame: { x: 0, y: 0, width: 1920, height: 1080 },
+              fit: 'fill',
+            },
+          ]
+        : [],
+    },
+  }) as unknown as SlideLayer;
+
+function state(over: Partial<EngineState>, layers: Partial<EngineState['layers']> = {}): EngineState {
+  const s = initialEngineState();
+  return {
+    ...s,
+    chosenWallpaper: { id: 'w', name: 'W', pictures: ['paper'], secondsEach: 10, fadeMs: 1000, since: 1 },
+    ...over,
+    layers: { ...s.layers, ...layers },
+  };
+}
+type Props = Partial<Parameters<typeof Scene>[0]>;
+async function draw(s: EngineState, props: Props = {}, strict = false) {
+  const scene = createElement(Scene, {
+    state: s,
+    canvas: { width: 1920, height: 1080 },
+    scaling: 'fit',
+    picturesFirst: true,
+    ...props,
+  });
+  await act(async () => root.render(strict ? createElement(StrictMode, null, scene) : scene));
+}
+const pass = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+/** What this screen shows: its cover, whether the wallpaper is drawn for nothing up, the slides in its layer. */
+function seen() {
+  const has = (s: string) => host.querySelector(s) !== null;
+  return {
+    cover: has('[data-testid="blackout"]')
+      ? 'blackout'
+      : has('[data-testid="wallpaper"]')
+        ? 'wallpaper'
+        : null,
+    nothingUp: host.querySelector('[data-testid="scene"]')?.getAttribute('data-nothing-up') ?? null,
+    waiting: host.querySelector('[data-layer="slide"]')?.getAttribute('data-fade-start') ?? null,
+    slides:
+      host.querySelectorAll('[data-slide-in]').length + host.querySelectorAll('[data-slide-out]').length,
+    pictures: host.querySelectorAll('img').map((i) => i.src),
+  };
+}
+
+/** A picture's file comes (or fails). */
+async function comes(name: string, fails = false) {
+  await act(async () => {
+    for (const img of host.querySelectorAll('img').filter((i) => i.src.includes(name))) {
+      img.complete = true;
+      img.naturalWidth = fails ? 0 : 1920;
+      for (const w of img.coming.splice(0))
+        if (fails) w.reject(new Error('no'));
+        else w.resolve();
+      const type = fails ? 'error' : 'load';
+      for (const fn of [...(img.listeners.get(type) ?? [])])
+        fn({ type, target: img, currentTarget: img, bubbles: false, timeStamp: 0 } as never);
+    }
+    await Promise.resolve();
+  });
+}
+const T = 1_000_000;
+const media = (id: string, startedAt = 1) =>
+  ({ kind: 'media', mediaId: id, media: 'image', fit: 'cover', startedAt }) as unknown as BackgroundLayer;
+
+/** The slides in the main picture's layer, and whether the newest waits for its pictures still. */
+const cover = () => seen().cover;
+const nothingUp = () => seen().nothingUp;
+const drawnPictures = () => seen().pictures.map((p) => p.split('/').at(-1));
+const withSlide = (
+  id: string,
+  at: number,
+  picture?: string,
+  over: Partial<EngineState> = {},
+  layers: Partial<EngineState['layers']> = {},
+) => state(over, { ...layers, slide: slide(id, at, picture) });
+const going = (l: SlideLayer, kind: string) =>
+  ({ ...l, transition: { kind, durationMs: 600 } }) as unknown as SlideLayer;
+
+for (const strict of [false, true])
+  describe(`what stays until a new slide is drawn${strict ? ', drawn twice (StrictMode)' : ''}`, () => {
+    it('a slide with no pictures takes the wallpaper or a cover away at once', async () => {
+      for (const over of [{}, { blackout: true }, { wallpaper: true }]) {
+        await draw(state(over), {}, strict);
+        await draw(withSlide('a', T), {}, strict);
+        expect([cover(), nothingUp()]).toEqual([null, null]);
+      }
+    });
+    it('a picture that never comes: 3 s, then the slide', async () => {
+      await draw(state({ blackout: true }), {}, strict);
+      await draw(withSlide('a', T, 'never'), {}, strict);
+      await pass(2900);
+      expect(cover()).toBe('blackout');
+      await pass(200);
+      expect([cover(), nothingUp()]).toEqual([null, null]);
+    });
+    it('a picture that fails: the slide at once', async () => {
+      await draw(state({}), {}, strict);
+      await draw(withSlide('a', T, 'bad'), {}, strict);
+      expect(nothingUp()).toBe('wallpaper');
+      await comes('bad', true);
+      await pass(20);
+      expect(nothingUp()).toBeNull();
+    });
+    it('every way of coming on, Calm, Bold and with less motion, on the hall and in the previews', async () => {
+      for (const movement of ['calm', 'bold', 'less'] as const) {
+        lessMotion = movement === 'less';
+        for (const picturesFirst of [true, false])
+          for (const kind of TRANSITION_KINDS) {
+            const name = `${kind}-${movement}-${String(picturesFirst)}`;
+            const look = {
+              layers: ['background', 'slide', 'messages'],
+              slides: 'designed',
+              languages: null,
+              movement: movement === 'bold' ? 'bold' : 'calm',
+            } as unknown as NonNullable<Props['look']>;
+            await draw(state({ wallpaper: true }), { look, picturesFirst }, strict);
+            const at = Date.now();
+            await draw(
+              state({}, { slide: going(slide(name, at, `never-${name}`), kind) }),
+              { look, picturesFirst },
+              strict,
+            );
+            if (picturesFirst) expect(cover(), name).toBe('wallpaper');
+            await pass(3100);
+            expect([cover(), nothingUp()], name).toEqual([null, null]);
+          }
+      }
+      lessMotion = false;
+    }, 60_000);
+    it('Next pressed again while it waits: the cover stays until the last one is drawn', async () => {
+      await draw(withSlide('a', T, undefined, { blackout: true }), {}, strict);
+      for (let i = 0; i < 10; i++) {
+        await draw(withSlide(`n${String(i)}`, T + i * 50, `n${String(i)}`), {}, strict);
+        expect(cover(), String(i)).toBe('blackout');
+        await pass(50);
+      }
+      await comes('n9');
+      await pass(20);
+      expect(cover()).toBeNull();
+    });
+    it('Next pressed again to a slide with no pictures: shown at once', async () => {
+      await draw(withSlide('a', T, undefined, { wallpaper: true }), {}, strict);
+      await draw(withSlide('b', T, 'never'), {}, strict);
+      await draw(withSlide('c', T + 5), {}, strict);
+      expect(cover()).toBeNull();
+      await pass(4000);
+      expect([cover(), nothingUp()]).toEqual([null, null]);
+    });
+    it('Black-out pressed again while the slide waits, and taken off by itself: what it hid never shows', async () => {
+      await draw(withSlide('a', T, undefined, { blackout: true }), {}, strict);
+      await draw(withSlide('b', T, 'b'), {}, strict);
+      await draw(withSlide('b', T, 'b', { blackout: true }), {}, strict);
+      await pass(300);
+      await draw(withSlide('b', T, 'b'), {}, strict);
+      expect(cover()).toBe('blackout');
+      await comes('b');
+      await pass(20);
+      expect(cover()).toBeNull();
+      await draw(withSlide('b', T, 'b', { blackout: true }), {}, strict);
+      await draw(withSlide('b', T, 'b'), {}, strict);
+      expect(cover()).toBeNull();
+    });
+    it('the Wallpaper pressed while a slide waits under Black-out: the Wallpaper at once, never black over it', async () => {
+      await draw(withSlide('a', T, undefined, { blackout: true }), {}, strict);
+      await draw(withSlide('b', T, 'b'), {}, strict);
+      expect(cover()).toBe('blackout');
+      await draw(withSlide('b', T, 'b', { wallpaper: true }), {}, strict);
+      expect(cover()).toBe('wallpaper');
+      await draw(withSlide('b', T, 'b'), {}, strict);
+      expect(cover()).toBe('wallpaper');
+      await pass(3100);
+      expect(cover()).toBeNull();
+    });
+    it('a slide with a video that never loads: 3 s; one that can be drawn: at once', async () => {
+      const film = (id: string, at: number) => {
+        const l = slide(id, at, id);
+        return {
+          ...l,
+          slide: { ...l.slide, elements: l.slide.elements.map((e) => ({ ...e, kind: 'video' })) },
+        } as SlideLayer;
+      };
+      for (const loads of [false, true]) {
+        await draw(state({ blackout: true }), {}, strict);
+        await draw(state({}, { slide: film(loads ? 'loads' : 'never', Date.now()) }), {}, strict);
+        expect(host.querySelectorAll('video').length).toBeGreaterThan(0);
+        expect(cover()).toBe('blackout');
+        if (loads)
+          await act(async () => {
+            for (const v of host.querySelectorAll('video')) {
+              v.readyState = 4;
+              for (const fn of [...(v.listeners.get('loadeddata') ?? [])])
+                fn({
+                  type: 'loadeddata',
+                  target: v,
+                  currentTarget: v,
+                  bubbles: false,
+                  timeStamp: 0,
+                } as never);
+            }
+          });
+        await pass(loads ? 20 : 3100);
+        expect([cover(), nothingUp()]).toEqual([null, null]);
+      }
+    });
+    it('the same slide put up again, at another time and under a cover', async () => {
+      await draw(withSlide('a', T), {}, strict);
+      await draw(withSlide('a', T, undefined, { blackout: true }), {}, strict);
+      await draw(withSlide('a', T), {}, strict);
+      expect(cover()).toBeNull();
+      await draw(withSlide('a', T, undefined, { blackout: true }), {}, strict);
+      await draw(withSlide('a', T + 9), {}, strict);
+      expect([cover(), nothingUp()]).toEqual([null, null]);
+    });
+    it('a page opened while a slide is up shows no wallpaper over it, and Next there still comes', async () => {
+      await draw(withSlide('a', T, 'never'), {}, strict);
+      expect([cover(), nothingUp()]).toEqual([null, null]);
+      await draw(withSlide('b', T + 1, 'never2'), {}, strict);
+      await pass(3100);
+      expect([cover(), nothingUp()]).toEqual([null, null]);
+    });
+    it('the slide taken off while it waits takes the cover with it; put up in the next change it waits again', async () => {
+      await draw(state({ blackout: true }), {}, strict);
+      await draw(withSlide('a', T, 'a'), {}, strict);
+      await draw(state({}), {}, strict);
+      expect([cover(), nothingUp()]).toEqual([null, 'wallpaper']);
+      await draw(withSlide('b', T + 10, 'never'), {}, strict);
+      expect([cover(), nothingUp()]).toEqual([null, 'wallpaper']);
+      await pass(3100);
+      expect(nothingUp()).toBeNull();
+    });
+    it('a box put up while it waits and taken off again: no cover comes back', async () => {
+      const pip = {
+        source: { kind: 'media', mediaId: 'boxed', media: 'image' },
+        place: DEFAULT_PIP_PLACE,
+        swapped: false,
+        shownAt: T,
+      } as unknown as PipLayer;
+      await draw(withSlide('a', T, undefined, { blackout: true }), {}, strict);
+      await draw(withSlide('b', T, 'never'), {}, strict);
+      expect(cover()).toBe('blackout');
+      await draw(withSlide('b', T, 'never', {}, { pip }), {}, strict);
+      expect(cover()).toBeNull();
+      await draw(withSlide('b', T, 'never'), {}, strict);
+      expect(cover()).toBeNull();
+      await pass(3100);
+      expect([cover(), nothingUp()]).toEqual([null, null]);
+    });
+    it('the slide in the box changed, then the box taken off: the slide is up at once', async () => {
+      const pip = {
+        source: { kind: 'slides' },
+        place: DEFAULT_PIP_PLACE,
+        swapped: false,
+        shownAt: T,
+      } as unknown as PipLayer;
+      await draw(withSlide('a', T), {}, strict);
+      await draw(withSlide('a', T, undefined, {}, { pip }), {}, strict);
+      await draw(withSlide('b', T + 1, 'never', {}, { pip }), {}, strict);
+      await draw(withSlide('b', T + 1, 'never'), {}, strict);
+      expect([cover(), nothingUp()]).toEqual([null, null]);
+    });
+    it('a background taken off with a slide never comes back when that slide is taken off', async () => {
+      await draw(state({}, { background: media('bg') }), {}, strict);
+      await comes('bg');
+      await draw(withSlide('b', T, 'pic'), {}, strict);
+      expect(drawnPictures()).toContain('bg');
+      await draw(withSlide('c', T + 5, 'cee'), {}, strict);
+      expect(drawnPictures()).toContain('bg');
+      await comes('cee');
+      await pass(50);
+      expect(drawnPictures()).toEqual(['cee']);
+      await pass(5000);
+      await draw(state({}), {}, strict);
+      expect(drawnPictures()).toEqual(['paper']);
+    });
+    it('groups with no slides, and keyed pairs, keep no cover', async () => {
+      const look = {
+        layers: ['background', 'messages'],
+        slides: 'designed',
+        languages: null,
+        movement: 'calm',
+      } as unknown as NonNullable<Props['look']>;
+      await draw(state({ blackout: true }), { look }, strict);
+      await draw(withSlide('a', T, 'never'), { look }, strict);
+      expect([cover(), nothingUp()]).toEqual([null, 'wallpaper']);
+      for (const matte of ['fill', 'key'] as const) {
+        await draw(state({ blackout: true }), { matte, picturesFirst: false }, strict);
+        await draw(withSlide(`k${matte}`, Date.now(), 'never'), { matte, picturesFirst: false }, strict);
+        expect([cover(), nothingUp()], matte).toEqual([null, null]);
+      }
+    });
+    it('a lower-third group: the cover goes as its words are up', async () => {
+      const look = {
+        layers: ['background', 'slide', 'messages'],
+        slides: 'lowerThird',
+        languages: null,
+        movement: 'calm',
+      } as unknown as NonNullable<Props['look']>;
+      await draw(state({ blackout: true }), { look, place: 'stream' }, strict);
+      await draw(withSlide('a', T, 'never'), { look, place: 'stream' }, strict);
+      await pass(3100);
+      expect([cover(), nothingUp()]).toEqual([null, null]);
+    });
+    it('a background that cannot be drawn never keeps a cover over a slide that is up', async () => {
+      await draw(state({ blackout: true }), {}, strict);
+      await draw(state({}, { background: media('bad', T) }), {}, strict);
+      await comes('bad', true);
+      await pass(3100);
+      await draw(withSlide('a', T + 3100, undefined, {}, { background: media('bad', T) }), {}, strict);
+      expect(cover()).toBe('blackout');
+      await pass(3100);
+      expect(cover()).toBeNull();
+      // Black-out over a slide that is up, taken off by that background: the slide is back, never hidden for good.
+      await draw(withSlide('a', T + 3100, undefined, { blackout: true }), {}, strict);
+      await draw(withSlide('a', T + 3100, undefined, {}, { background: media('bad', T + 7000) }), {}, strict);
+      expect(cover()).toBe('blackout');
+      await pass(3100);
+      expect(cover()).toBeNull();
+    });
+    it('a background and a slide pressed one after the other: the cover stays until the background is drawn', async () => {
+      await draw(state({ blackout: true }, { background: media('old') }), {}, strict);
+      await comes('old');
+      await draw(state({}, { background: media('new', T) }), {}, strict);
+      await draw(withSlide('a', T + 5, undefined, {}, { background: media('new', T) }), {}, strict);
+      expect(cover()).toBe('blackout');
+      await comes('new');
+      await pass(20);
+      expect(cover()).toBeNull();
+    });
+  });
