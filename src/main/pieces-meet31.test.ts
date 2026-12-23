@@ -98,3 +98,30 @@ it('what lights a button’s edge or wears its face keeps to the button’s own 
       for (const selector of rule.selectors)
         expect(selector.slice(selector.lastIndexOf('>')), rule.body).toContain(`[${piece}]`);
 });
+
+it('the keys of LIVE’s own rows stand inside their row, and the last row stands off the open tool', () => {
+  const rows = ['live-repeating', 'live-timer', 'live-audience-timer', 'live-pip'];
+  const [row] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='live-audience-timer'\][^)]*\)$/u,
+    /^padding-block: /u,
+  );
+  const [key] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='live-audience-timer'\][^)]*\) \[data-variant\]$/u,
+    /--k3-down: /u,
+  );
+  for (const rule of [row, key])
+    for (const name of rows) expect(rule?.selectors.join(', '), name).toContain(`[data-testid='${name}']`);
+  const under = Number(/^padding-block: \d+px (\d+)px;/u.exec(row?.body ?? '')?.[1]);
+  const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
+  // The side it stands on is drawn that far under its box, and three pixels more: the tray, its line and what it touches.
+  expect(under).toBeGreaterThan(down + 3);
+  // What it stands off: the same room as from the picture's own words to Back and Next, only while there is a row.
+  const [last] = saying(
+    'operator/arrangement-live.css',
+    /\[data-testid='live-lower-rows'\]:has\(> :not\(:empty\)\)$/u,
+    /padding-bottom: \d+px;/u,
+  );
+  expect(Number(/padding-bottom: (\d+)px;/u.exec(last?.body ?? '')?.[1])).toBeGreaterThanOrEqual(8);
+});
