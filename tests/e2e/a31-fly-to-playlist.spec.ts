@@ -56,6 +56,7 @@ async function watch(win: Page): Promise<void> {
             });
           }
     }).observe(document.body, { childList: true });
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its own element below
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (...given) {
       if (this.matches('[data-row-icon31]')) seen.bounced31++;
