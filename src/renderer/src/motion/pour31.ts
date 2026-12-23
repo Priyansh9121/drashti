@@ -121,6 +121,30 @@ function faceOver31(
     if (placed) node.style.position = was;
   });
 }
+/** The page's own ground over the page, cleared away by a moving edge; gone at once when something goes live. */
+function clearOver31(page: HTMLElement, frames: Keyframe[], duration: number): void {
+  const clears = faceOver31(page, backgroundOf(page), frames, { duration, easing: MORPH31 });
+  const end = () => end31(clears);
+  const unhear = onShowChanged(end);
+  const over = () => {
+    unhear();
+    if (pouring.get(page) === end) pouring.delete(page);
+  };
+  pouring.set(page, end);
+  clears.addEventListener('finish', over, { once: true });
+  clears.addEventListener('cancel', over, { once: true });
+}
+/**
+ * A tab's page is uncovered by an edge that goes the way of the tabs (the fifth of the nine rules: reveal with masks),
+ * in place of a fade. False where it is not to move now. `from`: more than 0 where the page is one farther on.
+ */
+export function wipeIn31(page: HTMLElement, from: number): boolean {
+  if (!showpiece31()) return false;
+  pouring.get(page)?.();
+  const gone = from > 0 ? 'inset(0px 100% 0px 0px)' : 'inset(0px 0px 0px 100%)';
+  clearOver31(page, [{ clipPath: 'inset(0px 0px 0px 0px)' }, { clipPath: gone }], POUR31.open);
+  return true;
+}
 const faceOf = ({ face, ground }: Look31): string | null =>
   face === 'none' ? (NOTHING.test(ground) ? null : ground) : `${face} ${ground}`;
 
@@ -203,20 +227,8 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
   const to = node.getBoundingClientRect();
   if (to.width === 0 || to.height === 0) return false;
   if (heldIn31(node)) {
-    if (!press) return false;
-    const clears = faceOver31(node, backgroundOf(node), clearFrames31(press.box, to), {
-      duration: POUR31.open,
-      easing: MORPH31,
-    });
-    const unhear = onShowChanged(() => end31(clears));
-    pouring.set(node, () => end31(clears));
-    void clears.finished
-      .catch(() => undefined)
-      .then(() => {
-        unhear();
-        pouring.delete(node);
-      });
-    return true;
+    if (press) clearOver31(node, clearFrames31(press.box, to), POUR31.open);
+    return press !== null;
   }
   const ms = POUR31.open;
   const corner = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0;

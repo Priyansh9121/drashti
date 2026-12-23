@@ -3,7 +3,7 @@ import { consoleLayout30 } from '../motion/console-pointer-bindings30';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { retargetConsole30 } from '../motion/console-transition30';
 import { leaveOperatorPaint } from '../motion/operator-owner';
-import { foldsBack31, pourIn31 } from '../motion/pour31';
+import { foldsBack31, pourIn31, wipeIn31 } from '../motion/pour31';
 import { leave } from './motion';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 const pages = new WeakMap<Document, Map<string, number>>();
@@ -92,12 +92,14 @@ export function useConsoleTabPage30(ref: RefObject<HTMLElement | null>, group: s
     const before = last.current;
     last.current = { id, order };
     if (!before || before.id === id) return;
+    const from = consolePageDirection30(before.order, order);
+    if (enabled && wipeIn31(node, from)) return;
     retargetConsole30(
       node,
       { transform: 'none', opacity: '1' },
       { duration: CONSOLE_MOTION30.page, easing: CONSOLE_OUT30 },
       enabled && consolePointerMotion30(),
-      { transform: `translateX(${consolePageDirection30(before.order, order)}px)`, opacity: '0' },
+      { transform: `translateX(${from}px)`, opacity: '0' },
     );
   }, [ref, group, id, enabled]);
 }
