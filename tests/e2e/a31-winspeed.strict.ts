@@ -64,6 +64,7 @@ import { testFfmpeg } from './stream-helpers';
  * Judged only with A31_WIN_JUDGE=1. Opt-in, through the heavy lane, with tests/a31.playwright.config.ts:
  *   A31_WIN_BUILDS="a30=/dir,now=/dir"  the builds, one after the other for each part
  *   A31_WIN_ONLY=library|calendar       the windows, by name (all)
+ *   A31_WIN_TURNS=cold  A31_WIN_AGAIN=…  the first opening alone; these a second time too
  *   A31_WIN_PART=1/3                    a third of them
  *   A31_WIN_DATA=/dir                   the library, made there once from A31_WIN_FROM (a31-worklag's of 3,000)
  *   A31_WIN_OUT=/file.jsonl             a line for each opening
@@ -80,6 +81,8 @@ const builds = (process.env['A31_WIN_BUILDS'] ?? 'this=.').split(',').map((pair)
 const only = new RegExp(process.env['A31_WIN_ONLY'] ?? '.', 'u');
 const [part = 1, partsOf = 1] = (process.env['A31_WIN_PART'] ?? '1/1').split('/').map(Number);
 const turns = (process.env['A31_WIN_TURNS'] ?? 'cold,warm,again').split(',');
+/** With A31_WIN_TURNS=cold: those opened a second time too. */
+const again = new RegExp(process.env['A31_WIN_AGAIN'] ?? '^$', 'u');
 const rounds = Number(process.env['A31_WIN_ROUNDS'] ?? '1');
 const out = process.env['A31_WIN_OUT'] ?? join(process.cwd(), 'test-results', 'a31-winspeed.jsonl');
 const kept = process.env['A31_WIN_DATA'] ?? join(tmpdir(), 'drashti-a31-winspeed');
@@ -1109,7 +1112,7 @@ async function measure(
       kb: Math.round(m('JSHeapUsedSize') / 1024),
     };
   };
-  for (const turn of turns) {
+  for (const turn of again.test(place.name) ? (['cold', 'warm'] as const) : turns) {
     await place.before?.();
     const at = (await place.where?.()) ?? win;
     if (at !== win && !(await at.evaluate(() => 'a31Win' in globalThis))) await at.evaluate(meter, {});
