@@ -116,3 +116,20 @@ export async function neverMoves(
     expect(seen.moved, `${why}: moved from ${JSON.stringify(seen.at)}`).toEqual({});
   });
 }
+
+/**
+ * The next movement of this part, or of anything in it, stands still from its first frame, held by the page itself: it is
+ * over in 240 ms or so, and on a busy computer the press alone takes longer than that to come back to the test. Asked for
+ * before the press; whoever looks at the movement then sets its moment.
+ */
+export const holdNext = (page: Page, part: string): Promise<void> =>
+  page.evaluate((part) => {
+    const look = () => {
+      const moving = [...document.querySelectorAll(part)].flatMap((node) =>
+        node.getAnimations({ subtree: true }),
+      );
+      if (moving.length === 0) requestAnimationFrame(look);
+      else for (const animation of moving) animation.pause();
+    };
+    requestAnimationFrame(look);
+  }, part);

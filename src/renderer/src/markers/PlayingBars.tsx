@@ -151,9 +151,7 @@ async function snapshot(ref: PlayingRef): Promise<void> {
   }
   pushRemoval({
     text: `Snapshot “${made.name}” in Media`,
-    restore: async () => {
-      await window.drashti.media.remove([made.mediaId]);
-    },
+    restore: () => window.drashti.media.remove([made.mediaId]),
   });
 }
 

@@ -57,9 +57,7 @@ function accept(jobs: ConversionJob[]): void {
     const conversionId = job.conversionId;
     pushRemoval({
       text: `Converted “${job.name}”`,
-      restore: async () => {
-        await window.drashti.media.undoConversion(conversionId);
-      },
+      restore: () => window.drashti.media.undoConversion(conversionId),
     });
   }
 }

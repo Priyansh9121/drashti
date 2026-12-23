@@ -41,9 +41,7 @@ export async function setWhenEnds(itemId: string, name: string, to: WhenEnds): P
   }
   pushRemoval({
     text: `“${name}” when it ends: ${WHEN_ENDS_NAMES[to]}`,
-    restore: async () => {
-      await window.drashti.playlists.setWhenEnds(itemId, was);
-    },
+    restore: () => window.drashti.playlists.setWhenEnds(itemId, was),
   });
 }
 

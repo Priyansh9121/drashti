@@ -356,9 +356,6 @@ export interface PlaceStatus {
 export const PREVIEW_WIDTH = 480;
 export const PREVIEW_FPS = 5;
 
-/** The stream's page, for windows that check where a message came from. */
-export const STREAM_PAGE = 'stream';
-
 /** The profiles, and the one in use. */
 export interface StreamProfiles {
   profiles: StreamProfile[];

@@ -1,5 +1,5 @@
 import { LiquidHeart30 } from '../ui/LiquidHeart30';
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useId, useState } from 'react';
 import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../../../shared/appearance/appearances';
 import {
   APPEARANCE_FAMILIES,
@@ -35,8 +35,7 @@ import {
   useAppearance,
   useArrangementSelection,
 } from './appearance-store';
-import { systemPrefersReducedMotion } from '../motion/policy';
-import { subscribeReducedMotion } from '../motion/preference';
+import { usePageReducedMotion } from '../render/page-reduced-motion';
 import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
 import { CORE_DISPLAY_GROUP } from '../../../shared/appearance/combination-manifest';
 import { burst31 } from '../motion/burst31';
@@ -130,7 +129,7 @@ const MOTIONS: readonly { id: InterfaceMotion; name: string; words: string }[] =
 export function MotionChoice({ motion }: { motion: InterfaceMotion }) {
   const titleId = useId();
   const ids = MOTIONS.map((m) => m.id);
-  const reduced = useSyncExternalStore(subscribeReducedMotion, systemPrefersReducedMotion, () => false);
+  const reduced = usePageReducedMotion();
   const choose = (id: InterfaceMotion) => {
     if (id !== motion) void chooseMotion(id);
   };

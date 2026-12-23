@@ -77,6 +77,11 @@ export function EditorWindow() {
   useEffect(() => {
     void window.drashti.slideEditor.dirty(dirty);
   }, [dirty]);
+  // Its question gone and the window still here (kept open, or the save failed): said again, as a quit may wait for it.
+  const stays = useEditor((s) => editorHasChanges(s) && !s.askDiscard && !s.saving);
+  useEffect(() => {
+    if (stays) void window.drashti.slideEditor.dirty(true);
+  }, [stays]);
 
   // The library's own copy of the presentation: the names of files its slides play that the library's list leaves out
   // (a sound deleted from Media is still named: Session 54 review).

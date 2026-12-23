@@ -49,16 +49,24 @@ export function closeToolWindowsAsPracticeBegins(): () => void {
 }
 
 /**
- * A message changed in its own small window (alpha.28, P11), which closes as it saves: one change for Undo here, as
- * the slide editor's saves are (editor/open-editor.ts). Followed once by the operator window (App).
+ * A message changed in its own small window (alpha.28, P11), or a timer deleted in its own (alpha.31), which closes as
+ * it is done: one change for Undo here, as the slide editor's saves are (editor/open-editor.ts). Followed once by the
+ * operator window (App).
  */
 export function connectToolWindowChanges(): () => void {
-  return window.drashti.tools.onMessageChanged((before) => {
-    pushRemoval({
-      text: `Changed the message “${before.name}”`,
-      restore: async () => {
-        await window.drashti.messages.restore(before);
-      },
-    });
-  });
+  const { messages, timers, tools } = window.drashti;
+  const stops = [
+    tools.onMessageChanged((before) => {
+      pushRemoval({
+        text: `Changed the message “${before.name}”`,
+        restore: () => messages.restore(before),
+      });
+    }),
+    tools.onTimerRemoved((before) => {
+      pushRemoval({ text: `Deleted the timer “${before.name}”`, restore: () => timers.restore(before) });
+    }),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
 }

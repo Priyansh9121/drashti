@@ -155,5 +155,3 @@ export const translateOf = (x: number, y: number) => `translate(${x}px, ${y}px)`
 
 /** The on-air highlight dash for a progress value already run through the painter. */
 export const highlightDash = `${HIGHLIGHT_DASH_29} ${1 - HIGHLIGHT_DASH_29}`;
-
-export const lineCount = (box: LtBox29) => box.lines.length;

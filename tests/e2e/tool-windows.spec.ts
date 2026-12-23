@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { editorClosed, openEditor, openToolPanel } from './tool-window';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { launchApp, operatorPage, operatorReady, startWindowsStand, type PageGlobals } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
@@ -20,6 +20,7 @@ test('Messages are on the side; New message and Edit open a small window that cl
     const win = await operatorPage(app);
     await operatorReady(win);
     await sizeOperatorWindow(app, win, CI_WINDOW);
+    await startWindowsStand(app);
     const windows = app.windows().length;
     const panel = await openToolPanel(win, 'messages');
     await expect(win.getByTestId('tool-rail-messages')).toHaveAttribute('aria-expanded', 'true');
@@ -132,6 +133,7 @@ test('Timers are on the side; New timer and Edit open a small window, and its pa
     const win = await operatorPage(app);
     await operatorReady(win);
     await sizeOperatorWindow(app, win, CI_WINDOW);
+    await startWindowsStand(app);
     const windows = app.windows().length;
     const panel = await openToolPanel(win, 'timers');
     expect(app.windows().length, 'the tool itself opens no window').toBe(windows);
