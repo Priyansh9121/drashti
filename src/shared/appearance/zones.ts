@@ -2,7 +2,7 @@ import { luminance } from '../contrast';
 import { oklchToHex } from './oklch';
 
 /*
- * The window's zones (Session 44; Priyansh found each colourful appearance "mostly one or two colours"): the left
+ * The window's zones (Session 44; the owner found each colourful appearance "mostly one or two colours"): the left
  * column, the middle, the right column and the layer bar, each with surfaces of its own in a colour of its kind.
  * A zone's surfaces are the appearance's own in another hue, at the same luminance (WCAG's relative luminance; a
  * hair darker on a dark appearance and lighter on a light one, as hex rounds, and the controls' edges the other

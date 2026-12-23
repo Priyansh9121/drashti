@@ -137,7 +137,7 @@ describe('what the Import… menu’s Files… offers (Session 26a)', () => {
   });
 });
 
-/** The kinds Session 50 adds: the common videos FFmpeg reads, and every sound Priyansh named. */
+/** The kinds Session 50 adds: the common videos FFmpeg reads, and every sound the owner named. */
 const NEW_VIDEOS = [
   '3gp',
   '3g2',

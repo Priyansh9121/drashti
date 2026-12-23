@@ -28,7 +28,6 @@ describe('later writes', () => {
     const jobs: (() => void)[] = [];
     const warnings: string[] = [];
     const later = new LaterWrites(main, {
-      busyTimeoutMs: 5000,
       schedule: (run) => jobs.push(run),
       warn: (m) => warnings.push(m),
     });

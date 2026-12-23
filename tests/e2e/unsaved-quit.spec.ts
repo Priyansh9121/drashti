@@ -18,6 +18,7 @@ import {
   setUpScreen,
   slideEditorWindow,
   windowShowing,
+  type PageGlobals,
 } from './helpers';
 import { alive } from './processes';
 
@@ -66,7 +67,7 @@ async function typed({ app, win }: Open): Promise<Page> {
 }
 /** The Lower Thirds studio open, with a name typed and not saved. */
 async function typedName({ app, win }: Open): Promise<Page> {
-  await win.evaluate(() => window.drashti.lowerThirds.studio({ make: true }));
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.lowerThirds.studio({ make: true }));
   const studio = await windowShowing(app, (page) => page.url().includes('lower-thirds.html'), 'the studio');
   await studio.getByTestId('lower-third-line').first().fill('Placeholder name');
   return studio;
