@@ -5,13 +5,18 @@ import {
   cells,
   chance,
   clear,
+  digitWidth,
   fontOf,
+  kept,
+  lamp,
   type Metal,
   metalFill,
   metalFor,
   mix,
+  numberAlone,
   put,
   settle,
+  sheet,
   smooth,
   tone,
   unit,
@@ -28,22 +33,6 @@ const TURN = 2 * Math.PI;
 const LAST_MS = 10_000;
 /** The grains that travel when a digit changes. */
 const GRAINS = 620;
-
-function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
-  const c = document.createElement('canvas');
-  c.width = Math.max(2, Math.ceil(w));
-  c.height = Math.max(2, Math.ceil(h));
-  return [c, c.getContext('2d')];
-}
-/** Keeps what is dear to make; the oldest goes when there are `most` of them. */
-function kept<T>(all: Map<string, T>, key: string, most: number, make: () => T): T {
-  const made = all.get(key);
-  if (made !== undefined) return made;
-  if (all.size >= most) all.delete(all.keys().next().value ?? '');
-  const now = make();
-  all.set(key, now);
-  return now;
-}
 
 /** A grain of light in each tone, and last a star of four points, side by side. */
 const DOT = 32;
@@ -234,55 +223,48 @@ function petal(ring: Ring, k: number, s: number, small = 1): [number, number] {
   const r = mix(ring.from, mix(ring.from, ring.to, mix(0.45, 1, small)), up);
   return [Math.cos(a) * r, Math.sin(a) * r];
 }
-const flowers = new Map<string, HTMLCanvasElement[]>();
-const flowerOf = (metal: Metal, size: number): HTMLCanvasElement[] =>
-  kept(flowers, `${metal[1]}|${String(size)}`, 3, () => {
-    const dots = dotsOf(metal);
-    return RINGS.map((ring, j) => {
-      const [c, ctx] = sheet(2 * size, 2 * size);
-      if (!ctx) return c;
-      const dot = dotter(ctx, dots);
-      ctx.translate(size, size);
-      ctx.globalCompositeOperation = 'lighter';
-      const body = ctx.createRadialGradient(0, 0, ring.from * size, 0, 0, ring.to * size);
-      body.addColorStop(0, clear(metal[4], 0.05));
-      body.addColorStop(0.7, clear(metal[3], 0.3));
-      body.addColorStop(1, clear(metal[2], 0.5));
-      for (let k = 0; k < ring.n; k++) {
-        for (const small of [1, 0.55]) {
-          const edge = new Path2D();
-          for (let i = 0; i <= 40; i++) {
-            const [x, y] = petal(ring, k, i / 40, small);
-            edge.lineTo(x * size, y * size);
-          }
-          ctx.fillStyle = body;
-          if (small === 1) ctx.fill(edge);
-          ctx.strokeStyle = clear('#ff9a2e', 0.22);
-          ctx.lineWidth = size * 0.014;
-          ctx.stroke(edge);
-          ctx.strokeStyle = clear(metal[2], 0.85);
-          ctx.lineWidth = size * 0.0032;
-          ctx.stroke(edge);
-          const grains = Math.round((ring.to - ring.from) * 260);
-          for (let i = 0; i < grains; i++) {
-            const m = k * 977 + i + j * 7919;
-            const [x, y] = petal(ring, k, chance(m, 20), small);
-            const jig = (chance(m, 21) - 0.5) * 0.016;
-            dot(i % 3, (x + jig) * size, (y - jig) * size, mix(0.0025, 0.009, chance(m, 22) ** 2) * size);
-          }
+const flowers = new Map<string, HTMLCanvasElement>();
+const flowerSize = (f: ShowFrame): number => Math.round(Math.min(f.w, f.h) * 0.49);
+const ringOf = (metal: Metal, size: number, ring: Ring, j: number): HTMLCanvasElement =>
+  kept(flowers, `${metal[1]}|${String(size)}|${String(j)}`, 12, () => {
+    const [c, ctx] = sheet(2 * size, 2 * size);
+    if (!ctx) return c;
+    const dot = dotter(ctx, dotsOf(metal));
+    ctx.translate(size, size);
+    ctx.globalCompositeOperation = 'lighter';
+    const body = ctx.createRadialGradient(0, 0, ring.from * size, 0, 0, ring.to * size);
+    body.addColorStop(0, clear(metal[4], 0.05));
+    body.addColorStop(0.7, clear(metal[3], 0.3));
+    body.addColorStop(1, clear(metal[2], 0.5));
+    for (let k = 0; k < ring.n; k++) {
+      for (const small of [1, 0.55]) {
+        const edge = new Path2D();
+        for (let i = 0; i <= 40; i++) {
+          const [x, y] = petal(ring, k, i / 40, small);
+          edge.lineTo(x * size, y * size);
         }
-        const [x, y] = petal(ring, k, 0.5);
-        dot(0, x * size, y * size, 0.026 * size);
-        const bead = ((k + 0.5) / ring.n) * TURN;
-        dot(
-          1,
-          Math.cos(bead) * ring.to * 0.985 * size,
-          Math.sin(bead) * ring.to * 0.985 * size,
-          0.016 * size,
-        );
+        ctx.fillStyle = body;
+        if (small === 1) ctx.fill(edge);
+        ctx.strokeStyle = clear('#ff9a2e', 0.22);
+        ctx.lineWidth = size * 0.014;
+        ctx.stroke(edge);
+        ctx.strokeStyle = clear(metal[2], 0.85);
+        ctx.lineWidth = size * 0.0032;
+        ctx.stroke(edge);
+        const grains = Math.round((ring.to - ring.from) * 260);
+        for (let i = 0; i < grains; i++) {
+          const m = k * 977 + i + j * 7919;
+          const [x, y] = petal(ring, k, chance(m, 20), small);
+          const jig = (chance(m, 21) - 0.5) * 0.016;
+          dot(i % 3, (x + jig) * size, (y - jig) * size, mix(0.0025, 0.009, chance(m, 22) ** 2) * size);
+        }
       }
-      return c;
-    });
+      const [x, y] = petal(ring, k, 0.5);
+      dot(0, x * size, y * size, 0.026 * size);
+      const bead = ((k + 0.5) / ring.n) * TURN;
+      dot(1, Math.cos(bead) * ring.to * 0.985 * size, Math.sin(bead) * ring.to * 0.985 * size, 0.016 * size);
+    }
+    return c;
   });
 
 export const sparks: DrawShow = (ctx, f) => {
@@ -344,12 +326,8 @@ export const sparks: DrawShow = (ctx, f) => {
     const low = i % 2 === 0;
     const y = low ? mix(0.8, 0.98, chance(i, 42)) : mix(0.03, 0.17, chance(i, 42));
     const r = mix(7, 26, chance(i, 43)) * u;
-    ctx.fillStyle = clear(i % 5 === 0 ? '#5f8fe8' : '#ffa63a', 0.13 * Math.sin(Math.PI * p));
-    for (const far of [r, r * 0.84]) {
-      ctx.beginPath();
-      ctx.arc(f.w * mix(-0.02, 1.02, low ? p : 1 - p), f.h * y + 20 * u * Math.sin(p * 9 + i), far, 0, TURN);
-      ctx.fill();
-    }
+    const ink = clear(i % 5 === 0 ? '#5f8fe8' : '#ffa63a', 0.13 * Math.sin(Math.PI * p));
+    lamp(ctx, ink, f.w * mix(-0.02, 1.02, low ? p : 1 - p), f.h * y + 20 * u * Math.sin(p * 9 + i), r);
   }
   ctx.globalCompositeOperation = 'source-over';
 };
@@ -373,29 +351,27 @@ function warmth(
 
 /** One number alone, as large as the picture bears. */
 const bigOf = (f: ShowFrame): number => Math.min(f.numbers.h * 1.42, f.h * 0.88, f.numbers.w * 0.72);
-function large(f: ShowFrame, n: number): Cell[] {
-  const { x, y, w, h } = f.numbers;
-  const big = bigOf(f);
-  return cells({ ...f, text: String(n), was: '' }, { x, y: y + (h - big) / 2, w, h: big });
-}
-/** How wide the font's digits are: a digit drawn before its font came is not kept for after. */
-function widthOf(ctx: CanvasRenderingContext2D, f: ShowFrame): number {
-  ctx.font = fontOf(f, 100);
-  return Math.round(ctx.measureText('0').width * 10);
-}
+const large = (f: ShowFrame, n: number): Cell[] => numberAlone(f, n, bigOf(f));
 
 /** The numbers, each lying still and shimmering, or on its way from one to the next. */
 function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: boolean, beat: number): void {
   const metal = metalFor(f);
   const { since, t, numbers: box } = f;
+  const moving = Number.isFinite(since);
   const dot = dotter(ctx, dotsOf(metal));
   const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2];
   const big = bigOf(f);
-  const width = widthOf(ctx, f);
+  const width = digitWidth(ctx, f);
   const said = Math.ceil((f.left ?? 0) / 1000);
   // From the time to one large number, from second to second, and at zero back: the whole number changes.
   const all = alone || (f.past !== null && f.past < 1000 && since < 1000);
   const shown = alone ? large(f, said) : cells(f);
+  if (moving && since > 500 && f.left !== null && f.left > 0 && f.left <= LAST_MS + 1000) {
+    // The next number, and the flower a ring at a time, are made in the quiet half of a second: no beat waits for them.
+    for (const cell of said > 1 ? large(f, said - 1) : cells(f)) glyphOf(f, cell.ch, cell.h, metal, width);
+    const ring = RINGS[said % RINGS.length];
+    if (ring) ringOf(metalFor({ ...f, warn: null }), flowerSize(f), ring, said % RINGS.length);
+  }
 
   const still = (cell: Cell, a: number, size: number) => {
     if (a <= 0) return;
@@ -448,7 +424,7 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
   }
   // Blown apart and gathered again. Every number stands solid within 150 ms; its grains are still coming home.
   const before = alone && said === LAST_MS / 1000 ? cells({ ...f, text: f.was }) : large(f, said + 1);
-  const p = Number.isFinite(since) ? since : 1e9;
+  const p = moving ? since : 1e9;
   const breath = alone ? 1 + 0.03 * unit(p / 1000) - 0.03 * smooth(between(p, 860, 1000)) : 1;
   ctx.globalCompositeOperation = 'lighter';
   if (beat > 0) {
@@ -551,7 +527,7 @@ function flower(
   dot: Dot,
   past: number,
 ): void {
-  const size = Math.round(Math.min(f.w, f.h) * 0.49);
+  const size = flowerSize(f);
   const my = f.h / 2;
   const turn = past / 5200;
   const calm = f.text === '' ? 0.62 : 0.8;
@@ -564,7 +540,7 @@ function flower(
     size * 1.7,
     0.5 * settle(past / 260) * mix(1, 0.45, smooth(between(past, 400, 2600))),
   );
-  flowerOf(metal, size).forEach((pic, i) => {
+  RINGS.forEach((ring, i) => {
     const p = between(past, 60 + i * 110, 760 + i * 130);
     if (p <= 0) return;
     ctx.save();
@@ -574,12 +550,12 @@ function flower(
     ctx.scale(open, open);
     // Light goes out through the rings, wave after wave.
     ctx.globalAlpha = smooth(p) * strength * (0.86 + 0.14 * Math.sin(f.t / 420 - i * 1.3));
-    ctx.drawImage(pic, -size, -size);
+    ctx.drawImage(ringOf(metal, size, ring, i), -size, -size);
     ctx.restore();
   });
   // The grains of the last number, on their way into the petals.
   const one = past < 1100 ? large(f, 1)[0] : undefined;
-  const last = one && glyphOf(f, '1', one.h, metal, widthOf(ctx, f));
+  const last = one && glyphOf(f, '1', one.h, metal, digitWidth(ctx, f));
   for (let i = 0; i < 1700 && one && last; i++) {
     const j = i % RINGS.length;
     const ring = RINGS[j];
