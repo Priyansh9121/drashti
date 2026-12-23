@@ -77,7 +77,9 @@ export function showMoment(
   const ends = countsDown(timer) && (timer.kind === 'countdown' || timer.targetTime !== null);
   const left = ends ? timerValue({ ...timer, allowsOverrun: true }, now) : null;
   // Its end, by its zero; paused past it, or with nothing to count, that is over.
-  const past = left === null || left > 0 ? null : zero === null ? END_MS : Math.min(END_MS, now - zero);
+  // One of no length has its zero before it was started, on a page whose clock is a little behind: its end begins then.
+  const past =
+    left === null || left > 0 ? null : zero === null ? END_MS : Math.min(END_MS, Math.max(0, now - zero));
   const shows = audienceTimerShows(look, timer, now);
   const full = look.place === 'full';
   const labelled = look.label.trim() !== '';
