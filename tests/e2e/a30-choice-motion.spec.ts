@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { chooseMenuItem, openLibrary, closeLibrary, type PageGlobals } from './helpers';
+import { chooseMenuItem, openLibrary, closeLibrary, letTimePass, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 /** Existing panel entrances are retained; compare targets only after their native arrival has finished. */
@@ -71,6 +71,7 @@ for (const id of ['s58', 's37'])
         (await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot())).state.layers;
       const layers = await state();
       expect(layers.slide).toMatchObject({ presentationId: fixture.deck, slideIndex: 0 });
+      await letTimePass(win, 900, 'the window keeps still right after the show changed');
       await chooseMenuItem(app, 'keyboard-shortcuts');
       const keys = win.getByTestId('keys-sheet');
       await expect(keys).toBeVisible();
