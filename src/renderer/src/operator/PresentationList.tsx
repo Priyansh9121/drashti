@@ -311,7 +311,7 @@ export function PresentationList({ platform }: { platform: string }) {
   const rootRef = useRef<HTMLElement>(null);
   // Each side of it as it is opened: not for a letter typed in its search, nor as that is cleared again.
   useCascade31(rootRef, searching ? null : tab);
-  useRowPlace(rootRef, listRef, rowIds);
+  const ringed = useRowPlace(rootRef, listRef, rowIds);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   // Many chosen at once (Session 44): a box dragged from an empty place in the list (rows drawn or not, by
   // their places), Cmd-A, and Shift and Cmd clicks as before.
@@ -387,7 +387,8 @@ export function PresentationList({ platform }: { platform: string }) {
     if (actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) === 'removeSelected') {
       e.preventDefault();
       // The row with the keyboard, not what the middle shows (the first presentation, once the chosen one is deleted).
-      deleteKey(e.target, marked, useLibrary.getState().anchorId, (row) => void requestRemoval(row));
+      const { anchorId } = useLibrary.getState();
+      deleteKey(e.target, { marked, anchorId, ringed: ringed.current }, (row) => void requestRemoval(row));
     }
   };
 

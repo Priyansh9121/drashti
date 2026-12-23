@@ -361,7 +361,7 @@ function MediaFiles({ platform }: { platform: string }) {
   const rowIds = useMemo(() => media.map((m) => m.id), [media]);
   useListMotion(listRef, rowIds, mediaView(dropOnly, dropped), 'data-structure-row', layout);
   const rootRef = useRef<HTMLDivElement>(null);
-  useRowPlace(rootRef, listRef, rowIds);
+  const ringed = useRowPlace(rootRef, listRef, rowIds);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   const markedSet = new Set(marked);
   // Many chosen at once (Session 44): a box dragged from an empty place (rows by their places), Cmd-A.
@@ -486,7 +486,11 @@ function MediaFiles({ platform }: { platform: string }) {
             // Delete (Backspace on a Mac), as in the presentation list: asks first, then Undo (Session 26a).
             if (e.repeat || actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP) !== 'removeSelected') return;
             e.preventDefault();
-            deleteKey(e.target, marked, anchorId, (row) => void requestMediaRemoval(row));
+            deleteKey(
+              e.target,
+              { marked, anchorId, ringed: ringed.current },
+              (row) => void requestMediaRemoval(row),
+            );
           }}
           onScroll={(e) => {
             showScrolledRows(e.currentTarget, layout, MARGIN, { start, end }, setView);

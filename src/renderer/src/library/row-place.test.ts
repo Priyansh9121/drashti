@@ -145,24 +145,38 @@ describe('after a delete in the Library', () => {
 
 describe('the Delete key', () => {
   /** What it takes on `el`: a row's id, "the chosen ones" or "nothing". */
-  const takes = (el: El | null, marked: readonly string[], anchorId: string | null): string => {
+  const takes = (
+    el: El | null,
+    marked: readonly string[],
+    anchorId: string | null,
+    ringed: boolean,
+  ): string => {
     const remove = vi.fn<(row?: string) => void>();
-    deleteKey(el as unknown as EventTarget, marked, anchorId, remove);
+    deleteKey(el as unknown as EventTarget, { marked, anchorId, ringed }, remove);
     const [call] = remove.mock.calls;
     return call ? (call[0] ?? 'the chosen ones') : 'nothing';
   };
-  it('takes the row with the keyboard, never the one the middle went to', () => {
+  it('takes the row with the keyboard and its ring, never the one the middle went to', () => {
     // B deleted: the middle shows A, the first, and the keyboard is on C.
-    expect(takes(main('C'), ['A'], 'A')).toBe('C');
-    expect(takes(main('C'), [], null)).toBe('C');
-    expect(takes(main('C'), [], 'C')).toBe('C');
-    expect(takes(main('B'), ['A', 'B'], 'B')).toBe('B');
+    expect(takes(main('C'), ['A'], 'A', true)).toBe('C');
+    expect(takes(main('C'), [], null, true)).toBe('C');
   });
-  it('takes the others on one a Cmd click just took out of the chosen ones', () => {
-    expect(takes(main('C'), ['A', 'B'], 'C')).toBe('the chosen ones');
+  it('takes a chosen row, with the others, whether or not its ring is drawn', () => {
+    expect(takes(main('B'), ['A', 'B'], 'B', false)).toBe('B');
+    expect(takes(main('B'), ['A', 'B'], 'A', true)).toBe('B');
+  });
+  it('never takes a row that nothing shows: a right click left the keyboard there', () => {
+    expect(takes(main('C'), ['A'], 'A', false)).toBe('the chosen ones');
+    expect(takes(main('C'), [], null, false)).toBe('nothing');
+  });
+  it('never takes one a Cmd click just took out of the chosen ones: the others, or nothing', () => {
+    expect(takes(main('C'), ['A', 'B'], 'C', false)).toBe('the chosen ones');
+    expect(takes(main('C'), ['A', 'B'], 'C', true)).toBe('the chosen ones');
+    expect(takes(main('C'), [], 'C', false)).toBe('nothing');
+    expect(takes(main('C'), [], 'C', true)).toBe('nothing');
   });
   it('takes the chosen ones on the list itself, and nothing when none is chosen', () => {
-    expect(takes(list, ['A', 'B'], 'A')).toBe('the chosen ones');
-    expect(takes(list, [], null)).toBe('nothing');
+    expect(takes(list, ['A', 'B'], 'A', true)).toBe('the chosen ones');
+    expect(takes(list, [], null, true)).toBe('nothing');
   });
 });

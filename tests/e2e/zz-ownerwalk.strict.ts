@@ -1680,6 +1680,16 @@ test('the owner’s walk', async () => {
       await has('in and out', n(6));
       await shot(win, 'n-next-in-and-out');
       await key('in and out again', n(6));
+      // A right click on a row, its menu let go by a click beside it: Delete is still the chosen one's.
+      await press(win, row(1));
+      await filmsOn(win, 300);
+      await press(win, row(7), { button: 'right' });
+      await soon('its menu', () => there(win.getByRole('menuitem', { name: 'Delete…' })));
+      const tools = await win.getByTestId('library-tools').boundingBox();
+      if (!tools) throw new Error('nowhere beside it to click');
+      await win.mouse.click(tools.x + tools.width - 4, tools.y + tools.height - 3);
+      await filmsOn(win, 400);
+      await key('a right click let go', n(1));
       // A box over two rows, from beside them.
       const list = await win.getByTestId('presentation-list').boundingBox();
       const top = await row(7).boundingBox();
@@ -1704,7 +1714,7 @@ test('the owner’s walk', async () => {
       await has('the last one', before);
       await shot(win, 'n-next-last');
       const undo = win.getByTestId('undo-removal').getByRole('button', { name: /^Undo/u });
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 7; i++) {
         const n = await rows.count();
         await press(win, undo);
         await soon('Undo brings back what went', async () => (await rows.count()) > n);
@@ -1712,6 +1722,25 @@ test('the owner’s walk', async () => {
       }
       ok('all are back, in order', JSON.stringify(await names()) === JSON.stringify(at0));
       await shot(win, 'n-next-back');
+      // Media: the only chosen file Cmd-clicked out, then Delete.
+      await press(win, win.getByTestId('library-tab-media'));
+      const media = win.getByTestId('media-item');
+      await soon('its files', () => there(media));
+      await filmsOn(win, 500);
+      const files0 = await media.count();
+      await press(win, media.first());
+      await win.keyboard.down(more);
+      await press(win, media.first());
+      await win.keyboard.up(more);
+      await filmsOn(win, 300);
+      await win.keyboard.press('Delete');
+      await filmsOn(win, 900);
+      ok(
+        'Media: nothing is chosen, and Delete takes nothing',
+        (await media.count()) === files0 && !(await there(win.getByRole('alertdialog'))),
+        `${String(files0)} to ${String(await media.count())}`,
+      );
+      await press(win, win.getByTestId('library-tab-presentations'));
       await closeLib();
     });
     await at('r2-simple', 'Simple Mode at 1280 x 720 in White Royale', async () => {

@@ -23,19 +23,19 @@ export function rowAfter(before: readonly string[], now: readonly string[], from
 }
 
 /**
- * The Delete key in one of the lists: `remove` is given the row it takes, or nothing for the chosen ones. On a row it
- * takes that row (with all the chosen ones, when it is one of them), as in a playlist; but on one a Cmd or Ctrl click
- * just took out of the chosen ones (`anchorId`, the last one clicked), the others, never that one. On the list itself it
- * takes the chosen ones, and with none chosen nothing: never what the middle shows, whose row may be out of sight.
+ * The Delete key in one of the lists: `remove` is given the row it takes, or nothing for the chosen ones. Never what is
+ * not shown as chosen. The row with the keyboard, with all the chosen ones when it is one of them; one that is not only
+ * while its ring is drawn (`ringed`), so never one a right click left the keyboard on, nor one a Cmd or Ctrl click just
+ * took out of the chosen ones (`anchorId`, the last one clicked). Otherwise the chosen ones, and with none chosen
+ * nothing: not what the middle shows either, whose row may be out of sight.
  */
 export function deleteKey(
   target: EventTarget,
-  marked: readonly string[],
-  anchorId: string | null,
+  { marked, anchorId, ringed }: { marked: readonly string[]; anchorId: string | null; ringed: boolean },
   remove: (row?: string) => void,
 ): void {
   const row = rowOf(target);
-  if (row !== null && (marked.length === 0 || marked.includes(row) || row !== anchorId)) remove(row);
+  if (row !== null && (marked.includes(row) || (ringed && row !== anchorId))) remove(row);
   else if (marked.length > 0) remove();
 }
 
@@ -83,22 +83,30 @@ export function keepRowPlace(
 
 /**
  * Keeps the keyboard's place in one list of the Library: `within` the part of the window it is in, `rowIds` its rows in
- * order (one array while they stay the same).
+ * order (one array while they stay the same). The ref says whether what has the keyboard shows its ring, as it was before
+ * a key now going down: that key itself draws it on what a mouse left the keyboard on.
  */
 export function useRowPlace(
   within: RefObject<HTMLElement | null>,
   list: RefObject<HTMLElement | null>,
   rowIds: readonly string[],
-): void {
+): RefObject<boolean> {
   const held = useRef<Held>(null);
+  const ringed = useRef(false);
   const drawn = useRef(rowIds);
   useEffect(() => {
+    const look = () => {
+      ringed.current = document.activeElement?.matches(':focus-visible') ?? false;
+    };
     const came = (e: FocusEvent) => {
       held.current = heldAt(e.target, within.current, held.current);
+      look();
     };
     document.addEventListener('focusin', came, true);
+    document.addEventListener('keyup', look, true);
     return () => {
       document.removeEventListener('focusin', came, true);
+      document.removeEventListener('keyup', look, true);
     };
   }, [within]);
   useLayoutEffect(() => {
@@ -106,4 +114,5 @@ export function useRowPlace(
     drawn.current = rowIds;
     if (before !== rowIds) keepRowPlace(list.current, held.current, before, rowIds);
   }, [list, rowIds]);
+  return ringed;
 }
