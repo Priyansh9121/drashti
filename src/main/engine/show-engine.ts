@@ -3525,13 +3525,12 @@ export class ShowEngine {
    * be over by now going on from where it was then (alpha.31): it ended in the same moment, so the press did nothing,
    * or put the next row up. Any other carries on where it would be by now, as it did.
    */
-  private goesOn(live: LiveCursor, layers: Layers, off: number | undefined): Layers {
+  private goesOn(layers: Layers, off: number | undefined): Layers {
     const bg = layers.background;
-    if (off === undefined || bg?.kind !== 'media' || bg.durationMs === undefined) return layers;
     const now = this.now();
-    const end = this.videoEndFor({ ...this.state, live, layers });
-    if (!end || end.at > now) return layers;
-    const seek = { at: now, toMs: playbackAtMs(bg, bg.durationMs, off) };
+    if (off === undefined || bg?.kind !== 'media' || !playedToEnd(bg, now) || playedToEnd(bg, off))
+      return layers;
+    const seek = { at: now, toMs: playbackAtMs(bg, bg.durationMs ?? 0, off) };
     return { ...layers, background: { ...bg, seek } };
   }
 
@@ -3747,7 +3746,7 @@ export class ShowEngine {
           if (below?.toLive === last.live) below.toLive = live;
           if (below?.toLayers === last.layers) below.toLayers = layers;
           const back = this.backLayers(layers);
-          const put = this.goesOn(live, back, last.at);
+          const put = this.goesOn(back, last.at);
           if (put !== back && below && (below.toLayers === layers || below.toLayers === back))
             below.toLayers = put;
           return { ok: true, actions: [{ type: 'show/put', live, layers: put }] };
@@ -3785,7 +3784,7 @@ export class ShowEngine {
         return {
           ok: true,
           actions: [
-            { type: 'show/put', live, layers: this.goesOn(live, this.withLengths(layers), step.at) },
+            { type: 'show/put', live, layers: this.goesOn(this.withLengths(layers), step.at) },
             { type: 'repeat/set', repeat: step.repeat },
             // Black-out or the Wallpaper as it was (alpha.24 bug hunt S2-2): a wrong row's click under one took it off.
             ...coversBack(step.covers.before, step.covers.after, coversOf(this.state), seenIn(step.layers)),
@@ -3807,7 +3806,7 @@ export class ShowEngine {
         return {
           ok: true,
           actions: [
-            { type: 'show/put', live, layers: this.goesOn(live, this.withLengths(layers), cleared.at) },
+            { type: 'show/put', live, layers: this.goesOn(this.withLengths(layers), cleared.at) },
             // Repeat Slides that was going round goes round again.
             ...(cleared.repeat ? [{ type: 'repeat/set' as const, repeat: cleared.repeat }] : []),
             // A cover on at Clear all and still on stays on, the layers back under it (alpha.24 bug hunt S2-2, as Oops).

@@ -288,6 +288,24 @@ describe('a video brought back after it would have ended', () => {
         expect(background(engine)?.mediaId).toBe(whenEnds === 'next' ? 'pic' : undefined);
       });
 
+  it('so does one whose last picture stays at its end: on Freeze, with no wallpaper chosen, and under a slide', () => {
+    for (const how of ['freeze', 'no wallpaper', 'slide'] as const) {
+      const { engine, elapse, now } = setup(how === 'freeze' ? 'freeze' : undefined);
+      if (how !== 'no wallpaper') engine.setChosenWallpaper(WALL);
+      engine.dispatch({
+        type: 'setBackground',
+        background: { kind: 'media', mediaId: 'clip', media: 'video', fit: 'fit', loop: false },
+      });
+      if (how === 'freeze') engine.dispatch(playItem('i-clip'));
+      if (how === 'slide') engine.dispatch({ type: 'goLive', presentationId: 'words', slideIndex: 0 });
+      elapse(4_000);
+      engine.dispatch(clear);
+      elapse(20_000);
+      engine.dispatch({ type: 'oops' });
+      expect(background(engine), how).toMatchObject({ mediaId: 'clip', seek: { at: now(), toMs: 4_000 } });
+    }
+  });
+
   it('one that would still be playing carries on where it would be by now, as before', () => {
     const { engine, elapse } = setup();
     engine.setChosenWallpaper(WALL);
