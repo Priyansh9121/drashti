@@ -4,7 +4,7 @@ import { isAbsolute, join } from 'node:path';
 import type { PictureSource } from '../../shared/pictures';
 import type { Db } from '../db/database';
 import { realPlaceAsync } from '../media/contained';
-import { fileProblem } from '../plain-errors';
+import { fileProblem, noRoomTo } from '../plain-errors';
 import { diskFreeBytes, sha256File } from './media-store';
 import { copyAndHash } from './copy-and-hash';
 
@@ -177,8 +177,9 @@ export class OriginalsStore {
         };
       await mkdir(this.mediaDir, { recursive: true });
       const free = (this.options.freeBytes ?? diskFreeBytes)(this.mediaDir);
-      if (before.size + (this.options.reserveBytes ?? 2 * 1024 ** 3) > free)
-        return { ok: false, message: 'There is not enough free space to keep a copy of this document.' };
+      const reserve = this.options.reserveBytes ?? 2 * 1024 ** 3;
+      if (before.size + reserve > free)
+        return { ok: false, message: noRoomTo('keep a copy of this document', reserve) };
       const staging = join(this.mediaDir, ORIGINALS_STAGING_DIR);
       await mkdir(staging, { recursive: true });
       if (!(await realPlaceAsync(this.mediaDir, staging))?.inside)

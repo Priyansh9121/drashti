@@ -1,7 +1,7 @@
 import { accessSync, chmodSync, constants, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { diskFreeBytes } from './disk-free';
-import { errorCode } from './plain-errors';
+import { driveFull, errorCode, isFull } from './plain-errors';
 
 /*
  * Why Drashti could not open its library at start, and what to do, in words (Sessions 31–36, AI-3): never
@@ -103,7 +103,7 @@ export function libraryProblem(error: unknown, file?: string): string {
       return `The library file is damaged: ask the admin to put back the last backup (${GUIDE}).`;
     case 'SQLITE_FULL':
     case 'ENOSPC':
-      return 'This computer’s drive is full: free some space on it, then start Drashti again.';
+      return driveFull('then start Drashti again');
     case 'SQLITE_BUSY':
     case 'SQLITE_LOCKED':
     case 'EBUSY':
@@ -129,7 +129,7 @@ export function unsavedWords(error: unknown, file: string): string | null {
   if (!isLibraryProblem(error)) return null;
   const code = codeOf(error);
   if (code === 'SQLITE_FULL' || ((code === 'SQLITE_IOERR' || code === 'SQLITE_CANTOPEN') && noRoom(file)))
-    return 'Not saved: this computer’s drive is full. Free some space on it, then try again.';
+    return driveFull(undefined, 'Not saved: this computer’s drive');
   if (code === 'SQLITE_BUSY' || code === 'SQLITE_LOCKED')
     return 'Not saved: another program is using the library file. Close that program, then try again.';
   if (isComputersProblem(error, file))
@@ -149,8 +149,8 @@ export function folderRefusal(dir: string): string | null {
     writeFileSync(probe, '');
   } catch (error) {
     const code = codeOf(error);
-    if (code === 'ENOSPC')
-      return 'This computer’s drive is full. If Drashti is already open, go on with that one.';
+    if (isFull(error))
+      return `${driveFull('then start Drashti again')} If Drashti is already open, go on with that one.`;
     return code === 'EACCES' || code === 'EPERM' || code === 'EROFS'
       ? 'This computer does not let Drashti write to its own folder: ask the admin.'
       : null;

@@ -25,7 +25,7 @@ import { videoEditTimes } from '../shared/video-edit-time';
 import { soundForEditedVideo } from '../shared/video-edit-sound';
 import { type PlaybackSettings, playbackSettingsSchema, toneOf } from '../shared/playback-settings';
 import { shapeOverride } from '../shared/video-shape';
-import { fileProblem } from './plain-errors';
+import { fileProblem, isFull } from './plain-errors';
 import { importM3u, M3uError, writeM3u, type M3uExportRow } from './playlists/m3u';
 import { playlistPlayOptionsSchema } from '../shared/playlist-playback';
 import type { M3uResult, M3uNotTaken } from '../shared/m3u';
@@ -1536,7 +1536,7 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
           'The library’s indexes could not be built again; the next backup looks at them once more',
           error,
         );
-        if (error instanceof Error && 'code' in error && error.code === 'SQLITE_FULL')
+        if (isFull(error))
           libraryNote =
             'The library needs mending, and there was no room for it: free some space on this computer’s drive, then start Drashti again.';
       }
