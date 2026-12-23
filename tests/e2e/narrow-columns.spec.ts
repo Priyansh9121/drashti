@@ -111,6 +111,15 @@ test('both side columns at their least, at the owner’s 1410 × 900: the Wallpa
   await win.getByTestId('remove-confirm').getByRole('button', { name: 'Delete' }).click();
   const undo = win.getByTestId('undo-removal');
   await expect(undo).toContainText('Deleted playlist “Placeholder Evening Kirtan”');
+  // alpha.31 opens the note out of its Undo (bdfaae1dd; motion/notice31.ts): a face of the note's own, laid under all of
+  // it, grows until it is whole and is then taken out. So the note is measured as it stands once that is over, told by
+  // the end of its movements and the face gone with them, never by a time.
+  await undo.evaluate((note) =>
+    Promise.allSettled(note.getAnimations({ subtree: true }).map((motion) => motion.finished)).then(
+      () => undefined,
+    ),
+  );
+  await expect(undo.locator('[data-answer-face31]')).toHaveCount(0);
   // Its own parts, each whole and none over another. alpha.29's approved notice motion paints the note's arrival with a
   // span of its own appended to it (799092628 "Include native Undo host in approved notice motion"; operator-paint.ts:
   // `data-operator-motion-paint`, aria-hidden, inert, absolute at inset -2 px behind the note), a picture of the
