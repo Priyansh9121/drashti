@@ -16,7 +16,8 @@ import { plainZones } from './zones';
  * Session 42: its decoration too, from the same accent. A header in a deep shade of it with light words, a band of
  * the primary, a light tint and a neighbouring hue, and a second colour (for what marks) and headings in the hue
  * nearest the accent's that is kept apart from every state; each is moved in lightness as far as its rules need,
- * so the decoration always passes and only the primary can be refused.
+ * so the decoration always passes and only the primary can be refused. alpha.31: that hue is never green, teal, purple,
+ * pink or maroon (neverWanted31) unless the accent is (ownFamily31). Worked out at each start, so one saved before follows it too.
  */
 
 export type { OwnAppearance } from './appearances';
@@ -156,6 +157,24 @@ const headingApart = (x: string, c: Colours) =>
   apart(x, c.warning) >= 10.05 &&
   apart(x, c.danger) >= 7.05;
 
+/** From green to teal, and from purple by way of pink to maroon, as OKLCH hues. */
+const NEVER: readonly (readonly [number, number])[] = [
+  [100, 230],
+  [290, 380],
+];
+/** `near`: also this close to one, for a hue that is worked out and may turn a little as its lightness is moved. */
+export const neverWantedHue31 = (hue: number, near = 0): boolean => {
+  const h = ((hue % 360) + 360) % 360;
+  return NEVER.some(([from, to]) => (h >= from - near && h <= to + near) || h + 360 <= to + near);
+};
+/** Whether a colour is one the owner never wants, strong enough to be seen as it (24 Dec 2026). */
+export function neverWanted31(hex: string, near = 0): boolean {
+  const { c, h } = hexToOklch(hex);
+  return c >= 0.03 && neverWantedHue31(h, near);
+}
+/** Whether the person's main colour is well inside such a range, so that its family may stay. Yellow (110) is not green. */
+export const ownFamily31 = (hex: string): boolean => neverWanted31(hex, -15);
+
 /**
  * The decoration of an appearance made from a base and an accent (Session 42), with a second colour of one's own
  * if one was chosen: kept in its hue, moved in lightness only as far as its rules need (checkAccent says if it is
@@ -195,21 +214,35 @@ export function deriveDecoration(
     h: (a.h + dh + 360) % 360,
   });
   const surfaces = [c.ink, c.panel, c['panel-2'], c['panel-3']];
-  let second = c.muted;
-  let heading = c.muted;
-  if (chosenSecond !== undefined) {
-    second = marks(hexToOklch(chosenSecond), c, dark);
-    heading = reach(hexToOklch(second), surfaces, 4.6, dark ? 1 : -1, 0.005);
-  } else
-    for (const dh of [40, -40, 80, -80, 120, -120, 180, 0]) {
-      const mark = marks(hueOf(dh), c, dark);
-      const words = reach(hexToOklch(mark), surfaces, 4.6, dark ? 1 : -1, 0.005);
-      if (markApart(mark, c) && headingApart(words, c)) {
-        second = mark;
-        heading = words;
-        break;
-      }
+  const wordsOf = (mark: string) => reach(hexToOklch(mark), surfaces, 4.6, dark ? 1 : -1, 0.005);
+  const firstApart = (colours: readonly Oklch[]) => {
+    for (const colour of colours) {
+      const mark = marks(colour, c, dark);
+      const heading = wordsOf(mark);
+      if (markApart(mark, c) && headingApart(heading, c)) return { second: mark, heading };
     }
+    return null;
+  };
+  let marked: { second: string; heading: string };
+  if (chosenSecond !== undefined) {
+    // The person's own: never moved to another hue.
+    const second = marks(hexToOklch(chosenSecond), c, dark);
+    marked = { second, heading: wordsOf(second) };
+  } else {
+    marked = firstApart([40, -40, 80, -80, 120, -120, 180, 0].map(hueOf)) ?? {
+      second: c.muted,
+      heading: c.muted,
+    };
+    // Never one the owner does not want, unless the main colour is one: a quiet blue instead, or an amber beside a blue
+    // where that stands apart from every state (on dark; on light only blue does).
+    if (neverWanted31(marked.second, 6) && !ownFamily31(accentHex)) {
+      const blue = { l: dark ? 0.7 : 0.42, c: 0.09, h: 245 };
+      const amber = { l: 0.72, c: 0.14, h: 75 };
+      const beside = a.c >= 0.02 && Math.abs(a.h - blue.h) < 45;
+      marked = firstApart(beside ? [amber, blue] : [blue, amber]) ?? marked;
+    }
+  }
+  const { second, heading } = marked;
   const tint = oklchToHex({ l: dark ? 0.9 : 0.92, c: Math.min(chroma, 0.06), h: a.h });
   return {
     header,

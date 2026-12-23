@@ -138,6 +138,11 @@ export interface AccessServiceOptions {
   monotonic: () => number;
   /** This computer's clock (ms): only when the token was used, kept with the access. */
   now: () => number;
+  /**
+   * How far this computer's clock was set in all since Drashti started, while it was awake (ms, on above 0, back below):
+   * days it is set on are not days without an answer. Left out: a clock set on counts as time gone by.
+   */
+  clockSet?: () => number;
   /** Run `run` in `ms`; what it returns cancels it. */
   setTimer: (ms: number, run: () => void) => () => void;
   log: (level: 'info' | 'warn', message: string) => void;
@@ -290,9 +295,11 @@ export class AccessService {
    * The last answer that let this computer in, for the time since it (sinceAnswer): when it came on the monotonic clock
    * (`mono`); from when on this computer's clock (`from`: its own time then, or the list's once this computer's clock
    * is seen to have gone back since); the answer's own time on the list's clock (`serverTime`); and the most counted
-   * since (`counted`: a clock set back gains nothing). A sleep counts, on whichever clock goes on through it.
+   * since (`counted`: a clock set back gains nothing). A sleep counts, on whichever clock goes on through it. `set`: how
+   * far this computer's clock had been set by then (clockSet).
    */
-  private answered: { mono: number; from: number; serverTime: number; counted: number } | null = null;
+  private answered: { mono: number; from: number; serverTime: number; counted: number; set: number } | null =
+    null;
   /** At start, the answer kept let it in, but its 15 days are up: with no answer, the lock says to ask again. */
   private overdue = false;
   private busy: AccessBusy | null = null;
@@ -335,7 +342,13 @@ export class AccessService {
 
   /** The list answered let in now, its answer made at `serverTime` by its own clock. */
   private heardNow(serverTime: number): void {
-    this.answered = { mono: this.o.monotonic(), from: this.o.now(), serverTime, counted: 0 };
+    this.answered = {
+      mono: this.o.monotonic(),
+      from: this.o.now(),
+      serverTime,
+      counted: 0,
+      set: this.o.clockSet?.() ?? 0,
+    };
   }
 
   /**
@@ -344,7 +357,9 @@ export class AccessService {
    * clock: a Mac's monotonic clock stands still asleep, its own clock does not. Once this computer's clock is seen behind
    * where it was at the answer and the time run since (set back since, or set forward for that answer and put right:
    * Session 55 review), its time is counted from the list's own time at the answer, never later; a clock that stays
-   * ahead of the list's, set wrong and never put right, is counted from its own time, as it runs.
+   * ahead of the list's, set wrong and never put right, is counted from its own time, as it runs. Set on while it is
+   * awake (`clockSet`), by hand or by the network's time after a flat battery, it is no time gone by; what it was set
+   * back is, as before.
    */
   private sinceAnswer(): number {
     const a = this.answered;
@@ -352,7 +367,8 @@ export class AccessService {
     const now = this.o.now();
     const ran = this.o.monotonic() - a.mono;
     if (now < a.from + ran - CLOCK_BACK_MS) a.from = Math.min(a.from, a.serverTime);
-    a.counted = Math.max(a.counted, ran, now - a.from);
+    const setOn = Math.max(0, (this.o.clockSet?.() ?? 0) - a.set);
+    a.counted = Math.max(a.counted, ran, now - a.from - setOn);
     return a.counted;
   }
 
@@ -648,7 +664,13 @@ export class AccessService {
     const known = this.keptLetIn();
     if (!kept || !known) return false;
     const { since, from, answer: a } = known;
-    this.answered = { mono: this.o.monotonic() - since, from, serverTime: a.serverTime, counted: since };
+    this.answered = {
+      mono: this.o.monotonic() - since,
+      from,
+      serverTime: a.serverTime,
+      counted: since,
+      set: this.o.clockSet?.() ?? 0,
+    };
     this.ends = a.endsAt === null ? null : { endsAt: a.endsAt, left: a.endsAt - a.serverTime };
     this.message = null;
     this.request = null;

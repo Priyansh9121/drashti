@@ -493,9 +493,11 @@ test('start: from the icon to a window that answers', async () => {
     await letTimePass(win, 5000, 'what the first start does once');
     await app.close();
   }
+  let left = rounds * builds.length * 2;
   for (let round = 0; round < rounds; round++)
     for (const [name = '', at = ''] of round % 2 === 0 ? builds : [...builds].reverse())
       for (const kind of ['cold', 'warm'] as const) {
+        left -= 1;
         const folder = folders.get(name) ?? '';
         if (kind === 'cold')
           for (const c of CACHES) rmSync(join(folder, c), { recursive: true, force: true });
@@ -557,7 +559,8 @@ test('start: from the icon to a window that answers', async () => {
         console.log(JSON.stringify(row));
         await letTimePass(win, 3000, 'a volunteer looks before he quits');
         await pc.end();
-        if (!(round === rounds - 1 && kind === 'warm')) await app.close();
+        // The last one is closed after the test; one left open would slow the next build's start.
+        if (left > 0) await app.close();
       }
 });
 

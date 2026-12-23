@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -437,12 +437,14 @@ export async function allocators(
     }, file);
     interface Dumps {
       process_totals?: object;
-      allocators?: object;
+      allocators?: Record<string, { attrs?: { size?: { value?: string } } }>;
     }
+    /** Each process's whole table, of what takes a quarter of a megabyte: to name what holds a thing (A31_SOAK_KEEP=1). */
+    const whole: Record<string, Record<string, number>> = {};
     const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as {
       traceEvents: { ph?: string; pid?: number; args?: { dumps?: Dumps } }[];
     };
-    return Object.fromEntries(
+    const out = Object.fromEntries(
       Object.entries(pids).map(([name, pid]) => {
         // On a busy computer the last dump comes in pieces, or not to its end: each half from the last that has it.
         const own = traceEvents.flatMap((e) => (e.ph === 'v' && e.pid === pid ? (e.args?.dumps ?? []) : []));
@@ -450,10 +452,18 @@ export async function allocators(
           process_totals: own.findLast((d) => d.process_totals)?.process_totals,
           allocators: own.findLast((d) => d.allocators)?.allocators,
         };
+        whole[name] = Object.fromEntries(
+          Object.entries(dumps.allocators ?? {})
+            .map(([what, d]) => [what, Number.parseInt(d.attrs?.size?.value ?? '0', 16) / MB] as const)
+            .filter(([, mb]) => mb >= 0.25),
+        );
         const one = JSON.stringify([{ ph: 'v', pid, args: { dumps } }]);
         return [name, summarizeTrace(one, pid, label, hour * 60)];
       }),
     );
+    if (process.env['A31_SOAK_KEEP'] === '1')
+      writeFileSync(join(dir, `allocators-${label}.json`), JSON.stringify(whole));
+    return out;
   } finally {
     rmSync(file, { force: true });
   }
@@ -461,7 +471,8 @@ export async function allocators(
 
 /**
  * A page's heap as a file. Its own process writes it: sent through the test's line instead, one of 100 MB took half a
- * minute.
+ * minute. V8 then keeps a table of everything it numbered, up to 290 MB in the operator window after two of them: that
+ * is the test's memory, and turning the profiler on and off again drops it.
  */
 export async function pageHeap(app: ElectronApplication, page: Page, file: string): Promise<void> {
   const window = await app.browserWindow(page);
@@ -469,6 +480,10 @@ export async function pageHeap(app: ElectronApplication, page: Page, file: strin
     await window.evaluate((w: BrowserWindow, path) => w.webContents.takeHeapSnapshot(path), file);
   } finally {
     await window.dispose();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('HeapProfiler.enable');
+    await cdp.send('HeapProfiler.disable');
+    await cdp.detach();
   }
 }
 

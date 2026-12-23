@@ -110,8 +110,9 @@ while size >= 4096:
 function fill(dir: string): () => void {
   const file = join(dir, '..', 'filler');
   const kept = `${file}-kept`;
-  run('/usr/bin/python3', ['-I', '-c', KEEP_ROOM, kept]);
+  // Open before the room goes: a full disk makes no new file.
   const fd = openSync(file, 'w');
+  run('/usr/bin/python3', ['-I', '-c', KEEP_ROOM, kept]);
   for (const size of [8 << 20, 1 << 20, 64 << 10, 4096, 512, 1])
     for (;;)
       try {
@@ -170,10 +171,12 @@ interface Did {
   /** What the library must have after the next start, when it was done. */
   has?: string;
 }
+/** The song that gets a new name. */
+const TO_RENAME = 'Sample kirtan (placeholder)';
 /** One of each thing an operator saves, each under a name of its own. */
 const saveEverything = (win: Page, tag: string, files: string[], third: unknown): Promise<Did[]> =>
   win.evaluate(
-    async ({ tag, files, third }) => {
+    async ({ tag, files, third, toRename }) => {
       const d = (globalThis as PageGlobals).drashti;
       const did: Did[] = [];
       const notices: string[] = [];
@@ -184,15 +187,25 @@ const saveEverything = (win: Page, tag: string, files: string[], third: unknown)
         const from = performance.now();
         const ms = () => Math.round(performance.now() - from);
         try {
-          const got = (await act()) as { ok?: boolean; message?: string } | null;
+          const got = (await act()) as { ok?: boolean; message?: string; has?: string } | null;
           if (got?.ok === false) did.push({ what, how: 'refused', words: got.message ?? '', ms: ms() });
-          else did.push({ what, how: 'done', words: got?.message ?? '', ms: ms(), ...(has ? { has } : {}) });
+          else
+            did.push({
+              what,
+              how: 'done',
+              words: got?.message ?? '',
+              ms: ms(),
+              ...((has ??= got?.has) ? { has } : {}),
+            });
         } catch (error) {
           const told = notices.findLast((text) => text.startsWith('Not saved: '));
           did.push({ what, how: told ? 'told' : 'threw', words: told ?? String(error), ms: ms() });
         }
       };
-      const song = (await d.library.listPresentations())[0]?.id ?? '';
+      const song =
+        (await d.library.listPresentations()).find(
+          (p) => p.name === toRename || p.name.startsWith('Renamed '),
+        )?.id ?? '';
       const list = (await d.playlists.tree())[0]?.id ?? '';
       await go('a new song', () => d.library.newFromWords(`Song ${tag}`, 'Placeholder line'), `Song ${tag}`);
       await go('a new name', () => d.library.renamePresentation(song, `Renamed ${tag}`), `Renamed ${tag}`);
@@ -229,16 +242,15 @@ const saveEverything = (win: Page, tag: string, files: string[], third: unknown)
         await go(`an import (${file.slice(-3)})`, async () => {
           const got = await d.library.importPaths([file]);
           if (!got.ok) return got;
-          const report = JSON.stringify(got);
-          const outcomes = [...report.matchAll(/"outcome":"[^"]*"|"(?:reason|message|text)":"[^"]*"/gu)].join(
-            ' ',
-          );
-          return { ok: !report.includes('"outcome":"failed"'), message: outcomes };
+          const item = (await d.library.getImportReport(got.run.id))?.items[0];
+          if (!item) return { ok: false, message: 'The import has no report' };
+          const said = [item.outcome, item.message, ...item.issues.map((issue) => issue.message)].join('; ');
+          return { ok: item.outcome !== 'failed', message: said, has: item.name ?? undefined };
         });
       stop();
       return did;
     },
-    { tag, files, third },
+    { tag, files, third, toRename: TO_RENAME },
   );
 
 /** Long songs saved one after another until the library takes no more: each one, and the last as it was refused. */
@@ -271,6 +283,7 @@ const names = (win: Page) =>
     const d = (globalThis as PageGlobals).drashti;
     return [
       ...(await d.library.listPresentations()).map((p) => p.name),
+      ...(await d.library.listMedia()).map((m) => m.name),
       ...(await d.playlists.tree()).map((p) => p.name),
       ...(await d.messages.list()).map((m) => m.name),
       ...(await d.engine.snapshot()).state.timers.map((t) => t.name),
@@ -393,13 +406,11 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       win = await operatorPage(app);
       await operatorReady(win);
       const now = await names(win);
-      // The first song has its new name, when that was saved.
-      for (const name of did.some((one) => one.has?.startsWith('Renamed') && one.how === 'done')
-        ? before.slice(1)
-        : before)
-        if (!now.includes(name)) wrong.push(`${name}: in the library before, and gone after the next start`);
       // A song given two new names has the second.
       const renamed = did.findLast((one) => one.has?.startsWith('Renamed') && one.how === 'done');
+      for (const name of before)
+        if (!now.includes(name) && !(renamed && name === TO_RENAME))
+          wrong.push(`${name}: in the library before, and gone after the next start`);
       for (const one of did)
         if (
           one.how === 'done' &&

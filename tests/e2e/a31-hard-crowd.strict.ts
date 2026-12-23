@@ -1346,10 +1346,15 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
         slideIndex: index,
         playlist: { playlistId: show.playlistId, itemId: words.item },
       });
-    /** The list wound to one of the last deck's pages, far from LIVE, and the mouse brought onto it. */
-    const aim = async (index: number) => {
+    /** The first words up again, and in view: nothing is left to wind the list by itself. */
+    const home = async () => {
       await words1(0);
       await comes(words.ids[0], 'the first words again');
+      await expect(thumb(words.item, 0), 'LIVE in view again').toBeInViewport();
+    };
+    /** The list wound to one of the last deck's pages, far from LIVE, and the mouse brought onto it. */
+    const aim = async (index: number) => {
+      await home();
       const one = thumb(last.id, index);
       await one.evaluate((el) => {
         el.scrollIntoView({ block: 'center' });
@@ -1369,9 +1374,18 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       );
     };
 
+    /** Whether a row's middle is seen where it stands. */
+    const seen = (row: Element) => {
+      const { x, y, width, height } = row.getBoundingClientRect();
+      return row.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    };
     await win.evaluate(() => {
       const { crowd } = globalThis as CrowdGlobals;
       crowd.looks = [];
+      const page = globalThis as typeof globalThis & { rested?: number };
+      let moved = 0;
+      window.addEventListener('pointermove', () => (moved = performance.now()), true);
+      window.addEventListener('pointerdown', () => (page.rested = performance.now() - moved), true);
     });
     for (const index of [3, 6, 9]) {
       await aim(index);
@@ -1380,11 +1394,19 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       await win.mouse.up();
       await comes(lastIds[index], 'a slide pressed as another’s Next came between down and up');
 
-      await aim(index);
-      await theirNext();
-      await win.mouse.down();
-      await win.mouse.up();
-      await comes(lastIds[index], 'a slide aimed at, another’s Next just before the press');
+      // Judged only when the hand was quick, as a hand is: at rest for 0.7 s first, LIVE comes into view rightly.
+      let rested = Infinity;
+      for (let go = 0; go < 8 && rested > 600; go += 1) {
+        await aim(index);
+        await theirNext();
+        await win.mouse.down();
+        await win.mouse.up();
+        rested = await win.evaluate(
+          () => (globalThis as typeof globalThis & { rested?: number }).rested ?? Infinity,
+        );
+      }
+      if (rested > 600) wrong.push('a slide aimed at: never pressed quickly enough here');
+      else await comes(lastIds[index], 'a slide aimed at, another’s Next just before the press');
     }
     // A hand that rests on the list: LIVE comes into view, as it always did.
     await aim(9);
@@ -1394,6 +1416,51 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       await expect(thumb(words.item, 1)).toBeInViewport({ timeout: 1500 });
     } catch {
       wrong.push('a hand resting on the list: LIVE never came into view');
+    }
+
+    // A slide in sight pressed, or the last strip of one at the edge of the list, the list then rolled on to look at the
+    // next songs, the hand at rest there: it stays there.
+    for (const [index, strip] of [
+      [2, false],
+      [5, true],
+    ] as const) {
+      await home();
+      const pressed = thumb(words.item, index);
+      const by = strip ? 'by its last strip at the edge of the list' : 'in sight';
+      const at = await pressed.evaluate((el, strip) => {
+        el.scrollIntoView({ block: strip ? 'start' : 'center' });
+        let list = el.parentElement;
+        while (
+          list &&
+          !(list.scrollHeight > list.clientHeight && getComputedStyle(list).overflowY !== 'visible')
+        )
+          list = list.parentElement;
+        const above = el.getBoundingClientRect().top - (list?.getBoundingClientRect().top ?? 0);
+        if (strip) list?.scrollBy({ top: above + el.clientHeight * 0.7, behavior: 'instant' });
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height * (strip ? 0.88 : 0.5) };
+      }, strip);
+      expect(await pressed.evaluate(seen), `the slide to press ${by}: its middle in sight`).toBe(!strip);
+      await win.mouse.move(at.x, at.y);
+      await win.mouse.down();
+      await win.mouse.up();
+      await comes(words.ids[index], `a slide pressed ${by}`);
+      await win.mouse.wheel(0, 1400);
+      await expect(pressed, 'the list rolled on, LIVE out of sight').not.toBeInViewport();
+      let ahead = NaN;
+      await expect
+        .poll(async () => {
+          const was = ahead;
+          ahead = await thumb(last.id, 0).evaluate((el) => el.getBoundingClientRect().top);
+          return ahead === was;
+        })
+        .toBe(true);
+      await letTimePass(win, 2000, 'the hand rests on the next songs');
+      const after = await thumb(last.id, 0).evaluate((el) => el.getBoundingClientRect().top);
+      if (Math.abs(after - ahead) > 1 || (await pressed.evaluate(seen)))
+        wrong.push(
+          `a slide pressed ${by}, then the list rolled on and the hand at rest: the list went back by itself`,
+        );
     }
 
     // The mouse rests on the list, far from LIVE, and Next is pressed on the keyboard, four times quickly: LIVE is in view
@@ -1474,8 +1541,7 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
     await inViewSoon('a finger lifted from the list');
 
     // A slide picked up, another's Next meanwhile: the list stays, and the slide lands where it was let go.
-    await words1(0);
-    await comes(words.ids[0], 'the first words again');
+    await home();
     const [taken, target] = [thumb(words.item, 10), thumb(words.item, 8)];
     await taken.evaluate((el) => {
       el.scrollIntoView({ block: 'center' });

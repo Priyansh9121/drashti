@@ -11,7 +11,8 @@ import { sizeOperatorWindow } from './window-size';
  * sight, so the window answers as soon as in a short one, and a Next pressed just after is not kept waiting. Undo while the
  * dust still flies gathers the row at once: the dust that was leaving is gone, and nothing goes on closing a gap that is no
  * more. Counted, not timed: a count is the same on a slow computer. A31_LONG_OUT=<file> times it instead, at 20, 500 and
- * 2,000 rows, as fast as this computer is and four times slower. Placeholder names only.
+ * 2,000 rows (or A31_LONG_ROWS=500), as fast as this computer is and four times slower, and writes to <file>.look how each
+ * row of a short playlist moves, to be held beside the same of another build. Placeholder names only.
  */
 
 interface Moved {
@@ -56,7 +57,8 @@ async function openList(win: Page, name: string, count: number, mediaId: string)
     { name, count, mediaId },
   );
   await win.getByTestId('playlist-node').filter({ hasText: name }).click();
-  await expect(items(win)).toHaveCount(count, { timeout: 60_000 });
+  // A long list is drawn a few rows at a time: only the longest, timed by hand, wait longer.
+  await expect(items(win)).toHaveCount(count, { timeout: Math.max(60_000, count * 100) });
 }
 
 /** From here on the page writes down each row that is moved, and how often its style or a row is asked for. */
@@ -210,7 +212,7 @@ test('how long a delete takes to answer, by how long the playlist is', async () 
     const slower = (rate: number) => cdp.send('Emulation.setCPUThrottlingRate', { rate });
     const middle = (of: number[]) => [...of].sort((a, b) => a - b)[Math.floor(of.length / 2)] ?? NaN;
     const round = (of: number[]) => of.map(Math.round);
-    for (const rows of [20, 500, 2000]) {
+    for (const rows of (process.env['A31_LONG_ROWS'] ?? '20,500,2000').split(',').map(Number)) {
       await openList(win, `Placeholder ${String(rows)}`, rows, mediaId);
       for (const rate of [1, 4]) {
         const answered: number[] = [];
@@ -335,7 +337,21 @@ test('how long a delete takes to answer, by how long the playlist is', async () 
         await (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' });
       });
     }
-    // Last, for the counts slow it: every row a short playlist moves, to be held beside the same of another build.
+  } finally {
+    if (OUT) writeFileSync(OUT, `${JSON.stringify(table, null, 1)}\n`);
+    await app.close();
+  }
+});
+
+test('how each row of a short playlist moves as one is deleted', async () => {
+  test.skip(!OUT, 'compared by hand: A31_LONG_OUT=<file>');
+  test.setTimeout(120_000);
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    const file = test.info().outputPath('Placeholder picture.png');
+    await drawPicture(win, file, plain('60,90,160'));
+    const [mediaId = ''] = await importAndGetIds(win, [file]);
     await openList(win, 'Placeholder look', 20, mediaId);
     await quiet(win);
     const at = await removal(win, items(win).nth(2));
@@ -348,9 +364,9 @@ test('how long a delete takes to answer, by how long the playlist is', async () 
     await press(app, win, [{ ...at, after: 0 }]);
     await expect(win.locator('[data-showpiece31="dust"]')).toHaveCount(1);
     const moved = await win.evaluate(() => (globalThis as Page31).moved31 ?? []);
-    said({ look: moved.map(({ id, ...row }) => ({ row: ids.indexOf(id), ...row })) });
+    const rows = moved.map(({ id, ...row }) => ({ row: ids.indexOf(id), ...row }));
+    writeFileSync(`${OUT ?? ''}.look`, `${JSON.stringify(rows, null, 1)}\n`);
   } finally {
-    if (OUT) writeFileSync(OUT, `${JSON.stringify(table, null, 1)}\n`);
     await app.close();
   }
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio, deltaE00, over } from '../contrast';
 import type { Appearance, AppearanceBase } from './appearances';
 import { approvedConsoleVars30, keyMetal30, keyTop30 } from './approved-look30';
-import { madeAppearance } from './derive';
+import { madeAppearance, neverWanted31, ownFamily31 } from './derive';
 import { hexToOklch, oklchToHex } from './oklch';
 import { ownPaints31 } from './own-paints31';
 import { appearanceProblems } from './rules';
@@ -14,6 +14,11 @@ const ACCENTS = [
   ...Array.from({ length: 24 }, (_, i) => i * 15).flatMap((h) =>
     [0.4, 0.55, 0.7, 0.85].flatMap((l) => [0.05, 0.12, 0.2].map((c) => oklchToHex({ l, c, h }))),
   ),
+  // The ones a person most likely takes, closer together: copper to gold, the blues, and the greys.
+  ...[25, 35, 40, 50, 65, 80, 85, 95, 102, 110, 235, 245, 250, 260, 265, 280].flatMap((h) =>
+    [0.3, 0.5, 0.65, 0.8, 0.92].flatMap((l) => [0.03, 0.08, 0.16].map((c) => oklchToHex({ l, c, h }))),
+  ),
+  ...['#000000', '#404040', '#c0c0c0', '#ffffff', '#fff196', '#ffd60a'],
 ];
 const made = (base: AppearanceBase): Appearance[] =>
   [
@@ -109,6 +114,23 @@ describe.each(['dark', 'light'] as const)('a colour of one’s own, %s', (base) 
         ...(edge === 'initial' ? [] : [[edge, t.s1] as const]),
       ];
     });
+  });
+  it('paints no key, switch, level or metal in what the owner never wants, unless the person chose it', () => {
+    const seen: string[] = [];
+    const theirs = all.filter(({ name }) => /^#[0-9a-f]{6}$/u.test(name) && !ownFamily31(name));
+    expect(theirs.length).toBeGreaterThan(100);
+    for (const a of theirs) {
+      const { t } = on(a);
+      for (const job of ['k1', 'k2', 'k3', 'tg', 'tgf', 'sl'] as const)
+        if (neverWanted31(t[job])) seen.push(`${a.name}: ${job} ${t[job]}`);
+      // What is pointed at and the metal are the main colour's own: only a hue that is not its own is a fault.
+      for (const job of ['h2', 'ch'] as const) {
+        const turned = Math.abs(((hexToOklch(t[job]).h - hexToOklch(a.name).h + 540) % 360) - 180);
+        if (neverWanted31(t[job]) && (turned > 12 || !neverWanted31(a.name)))
+          seen.push(`${a.name}: ${job} ${t[job]}`);
+      }
+    }
+    expect(seen).toEqual([]);
   });
   it('gives each job a paint of its own, never red, and sets its keys in a metal', () => {
     for (const a of all) {
