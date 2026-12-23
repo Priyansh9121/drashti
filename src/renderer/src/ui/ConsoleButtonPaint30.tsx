@@ -312,7 +312,13 @@ export function ButtonPaint30({
         </span>
       )}
       {enabled && ring > 0 && (
-        <span key={ring} aria-hidden="true" data-console-ring30="" data-console-motion-paint30="" />
+        <span
+          key={ring}
+          aria-hidden="true"
+          data-console-ring30=""
+          data-answer-ring31=""
+          data-console-motion-paint30=""
+        />
       )}
       {workState !== undefined && (enabled || workState === 'busy' || workState === 'done') && (
         <span

@@ -415,7 +415,8 @@ export function tickBox31(field: HTMLInputElement): void {
     layer.remove();
   };
   boxes.set(field, end);
-  const open = 'circle(75% at 50% 50%)';
+  // To the corners of a box; a dot and its ring end at its edge.
+  const open = `circle(${radio ? '52' : '75'}% at 50% 50%)`;
   const shut = 'circle(0% at 50% 50%)';
   const share = ANSWERS31.box;
   if (radio) {
@@ -424,7 +425,7 @@ export function tickBox31(field: HTMLInputElement): void {
     play31(
       dot,
       [{ clipPath: on ? shut : open }, { clipPath: on ? open : shut }],
-      { duration: share * 0.8, easing: MORPH31, fill: 'both' },
+      { duration: on ? share : share * 0.6, easing: SWAY31, fill: 'both' },
       end,
     );
     return;
@@ -454,7 +455,7 @@ export function tickBox31(field: HTMLInputElement): void {
     fill,
     [{ clipPath: on ? shut : open }, { clipPath: on ? open : shut }],
     on
-      ? { duration: share * 0.6, easing: MORPH31, fill: 'both' }
+      ? { duration: share * 0.6, easing: SWAY31, fill: 'both' }
       : { duration: share * 0.6, delay: share * 0.25, easing: CONSOLE_GLIDE30, fill: 'both' },
     on ? undefined : end,
   );

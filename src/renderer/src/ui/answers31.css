@@ -118,6 +118,28 @@ html:not([data-console-motion30='on']) [data-work-light31] {
   }
 }
 
+/* The ring of work just done goes out from the button's new edge, once its face has got there. */
+html[data-console-motion30='on']
+  body:is(.operator, .editor, [data-console-private30])
+  [data-console-ring30][data-answer-ring31] {
+  animation-name: answer-ring31;
+}
+@keyframes answer-ring31 {
+  from,
+  30% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--a30-ring-x), var(--a30-ring-y));
+  }
+}
+
 /* The tick of work just done, beside its word and in the room the button has kept for the words it had. */
 [data-answer-done31] {
   position: relative;
