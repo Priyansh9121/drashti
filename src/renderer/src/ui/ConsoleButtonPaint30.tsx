@@ -120,6 +120,12 @@ const iconKey30 = (icon: Icon): string => {
   iconKeys30.set(icon, key);
   return key;
 };
+/** An icon that is not there yet, or no longer: small and soft. */
+const ICON_AWAY30 = {
+  opacity: '0',
+  transform: `scale(${String(CONSOLE_MOTION30.iconScale)})`,
+  filter: 'blur(4px)',
+};
 /** The same little icon's identity changes; no control or readable text is blurred. */
 export function ConsoleIcon30({
   icon: Shape,
@@ -161,15 +167,13 @@ export function ConsoleIcon30({
       { opacity: '1', transform: 'scale(1)', filter: 'blur(0px)' },
       options,
       eligible,
-      { opacity: '0', transform: 'scale(.6)', filter: 'blur(4px)' },
+      ICON_AWAY30,
     );
-    retargetConsole30(
-      outgoingNode,
-      { opacity: '0', transform: 'scale(.6)', filter: 'blur(4px)' },
-      options,
-      eligible,
-      { opacity: '1', transform: 'scale(1)', filter: 'blur(0px)' },
-    );
+    retargetConsole30(outgoingNode, ICON_AWAY30, options, eligible, {
+      opacity: '1',
+      transform: 'scale(1)',
+      filter: 'blur(0px)',
+    });
     const clear = () => {
       if (generation.current === mine)
         setGlyph((current) => (current.now === Shape ? { ...current, old: null } : current));

@@ -19,14 +19,14 @@ export const ANSWERS31 = {
   tick: 260,
   box: 280,
   shake: 320,
-  dissolve: 280,
+  dissolve: 300,
   /** A menu out of its button and back into it, and its rows. */
   grow: 220,
   fold: 130,
   row: 18,
   rows: 8,
   /** A notice out of its pill and back. */
-  pill: 280,
+  pill: 300,
   tuck: 170,
   /** How long a tick box put back until it is saved is waited for. */
   wait: 700,
@@ -297,10 +297,13 @@ export function shake31(node: HTMLElement): boolean {
   return true;
 }
 
-/** A search box's words in pieces that keep their letters joined: a letter in Latin, a cluster in Gujarati. */
+/** Letters that stand by themselves. In Gujarati they lean on each other: a word of it is never taken apart. */
+const APART31 = /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]*$/u;
+/** A search box's words in pieces: a letter each in Latin, and every other word whole. */
 export function dissolvePieces31(words: string, most = 28): string[] {
-  const letters = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(words)].map(
-    (part) => part.segment,
+  const clusters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  const letters = (words.match(/\s*\S+|\s+$/gu) ?? []).flatMap((word) =>
+    APART31.test(word) ? [...clusters.segment(word)].map((part) => part.segment) : [word],
   );
   const each = Math.max(1, Math.ceil(letters.length / most));
   const pieces: string[] = [];
@@ -311,7 +314,7 @@ export function dissolvePieces31(words: string, most = 28): string[] {
 export function dissolvePlan31(at: number, of: number): { delay: number; duration: number; by: number } {
   const share = of > 1 ? at / (of - 1) : 0;
   const { dissolve } = ANSWERS31;
-  return { delay: share * dissolve * 0.35, duration: dissolve * 0.65, by: 10 + share * 22 };
+  return { delay: share * dissolve * 0.35, duration: dissolve * 0.65, by: 15 + share * 33 };
 }
 /** The words just cleared from a box drift apart and fade over it. The box is empty already, and takes typing. */
 export function dissolveWords31(field: HTMLInputElement, words: string, scrolled = 0): void {

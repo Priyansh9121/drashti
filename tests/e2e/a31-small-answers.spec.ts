@@ -258,7 +258,7 @@ test('a search box’s words dissolve as it is cleared, over a box that takes ty
     await expect.poll(async () => (await on(win, '[data-answer-layer31="words"] *')).length).toBe(18);
     for (const piece of await on(win, '[data-answer-layer31="words"] *')) {
       expect(piece.what).toEqual(['filter', 'opacity', 'transform']);
-      expect(piece.ms).toBeLessThanOrEqual(280);
+      expect(piece.ms).toBeLessThanOrEqual(300);
     }
     const layer = win.locator('[data-answer-layer31="words"]');
     expect(
@@ -493,7 +493,7 @@ test('a notice opens out of the pill round its icon and folds back into it; its 
     const card = win.getByTestId('operator-notice');
     await expect(card).toBeVisible();
     const face = (await on(win, '[data-answer-face31]')).find((p) => p.what.includes('clipPath'));
-    expect(face?.ms).toBe(280);
+    expect(face?.ms).toBe(300);
     // Work that ended well: the tick in its ring draws itself.
     const drawn = (await on(win, 'circle, path, polyline')).filter((p) =>
       p.what.includes('strokeDashoffset'),
@@ -520,6 +520,78 @@ test('a notice opens out of the pill round its icon and folds back into it; its 
       [['opacity'], 170],
     ]);
     await nothingLeft(win);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the Undo line opens out of a pill as any notice, once for each change; its place and its Undo hold still, and for a key it is simply there', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    const add = (name: string) =>
+      win.evaluate(
+        (name) =>
+          (globalThis as PageGlobals).drashti.playlists.create(name, null, false).then(() => undefined),
+        name,
+      );
+    for (const name of ['Placeholder one', 'Placeholder two', 'Placeholder three']) await add(name);
+    const row = (name: string) => win.getByTestId('playlist-node').filter({ hasText: name });
+    const ask = async (name: string) => {
+      await row(name).click({ button: 'right' });
+      await win.getByRole('menuitem', { name: 'Delete…' }).click();
+      const yes = win.getByRole('dialog').getByRole('button', { name: /^Delete/u });
+      await expect(yes).toBeVisible();
+      await nothingLeft(win);
+      return yes;
+    };
+    const line = win.getByTestId('undo-removal');
+    const faces = async () =>
+      (await on(win, '[data-answer-face31]')).filter((play) => play.what.includes('clipPath'));
+
+    let yes = await ask('Placeholder one');
+    await watch(win, true);
+    await yes.click();
+    await expect(line).toContainText('Placeholder one');
+    // Its face opens: the line over it, and its ground.
+    expect((await faces()).map((play) => play.ms)).toEqual([300, 300]);
+    const undo = line.getByRole('button', { name: /Undo/u });
+    const [frame, at] = [await boxOf(line), await boxOf(undo)];
+    expect(
+      await undo.evaluate((node, at) => node.contains(document.elementFromPoint(at.x, at.y)), {
+        x: at.x + at.width - 3,
+        y: at.y + at.height / 2,
+      }),
+      'its Undo takes a press from the first frame',
+    ).toBe(true);
+    await letGo(win);
+    await nothingLeft(win);
+    expect([await boxOf(line), await boxOf(undo)]).toEqual([frame, at]);
+    expect(await line.evaluate((node) => (node as HTMLElement).style.cssText), 'its own ground is back').toBe(
+      '',
+    );
+
+    // Another change while it stands: its words alone.
+    yes = await ask('Placeholder two');
+    await watch(win);
+    await yes.click();
+    await expect(line).toContainText('Placeholder two');
+    await nothingLeft(win);
+    expect(await faces()).toEqual([]);
+
+    // Taken back by a press, and the next change made on the keyboard: there at once.
+    await undo.click();
+    await expect(row('Placeholder two')).toHaveCount(1);
+    await undo.click();
+    await expect(line).toHaveCount(0);
+    yes = await ask('Placeholder three');
+    await yes.focus();
+    await watch(win);
+    await win.keyboard.press('Enter');
+    await expect(line).toContainText('Placeholder three');
+    await nothingLeft(win);
+    expect(await faces()).toEqual([]);
     expect(errors).toEqual([]);
   } finally {
     await app.close();

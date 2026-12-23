@@ -119,14 +119,15 @@ describe('the small movements', () => {
     expect(tick.delay + tick.duration).toBe(ANSWERS31.tick);
     expect(ring.delay + ring.duration).toBeLessThan(ANSWERS31.tick);
   });
-  it('a search box’s words come apart with every letter whole, in no more than 28 pieces', () => {
+  it('a search box’s words come apart with every letter and every Gujarati word whole, in no more than 28 pieces', () => {
     expect(dissolvePieces31('જય સ્વામિ').join('')).toBe('જય સ્વામિ');
-    expect(dissolvePieces31('સ્વા')).toEqual([...new Intl.Segmenter().segment('સ્વા')].map((s) => s.segment));
+    expect(dissolvePieces31('સ્વા')).toEqual(['સ્વા']);
+    expect(dissolvePieces31('જય સ્વામિનારાયણ ab ')).toEqual(['જય', ' સ્વામિનારાયણ', ' ', 'a', 'b', ' ']);
     const long = 'placeholder '.repeat(12);
     expect(dissolvePieces31(long).length).toBeLessThanOrEqual(28);
     expect(dissolvePieces31(long).join('')).toBe(long);
   });
-  it('the pieces drift further the further right they stand, and all are gone in 280 ms', () => {
+  it('the pieces drift further the further right they stand, and all are gone in 300 ms', () => {
     const plans = Array.from({ length: 20 }, (_, i) => dissolvePlan31(i, 20));
     expect(plans.map((p) => p.by)).toEqual(plans.map((p) => p.by).sort((a, b) => a - b));
     for (const plan of plans)
