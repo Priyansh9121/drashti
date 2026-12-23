@@ -22,7 +22,7 @@ import { lay31 } from './window-change31';
 export const BUILD31 = {
   /** So far into the photo's clearing: a good half of it is gone, and the first part is seen from its first frame. */
   into: 210,
-  /** Every part is in its place by here, counted from then. */
+  /** Every part is in its place by here, counted from then; the greeting's last small word comes a little later. */
   all: 700,
   // No corner of a part is drawn further than 28 px from its place, its lean counted in (window-build31.test.ts).
   lists: { at: 0, ms: 460, from: 18, turn: 6 },
