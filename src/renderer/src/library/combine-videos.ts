@@ -13,7 +13,7 @@ import { addFileMenuItems, type FileTarget } from '../files/file-menu';
 import { Layers } from '../ui/icons';
 import type { MenuEntry } from '../ui/Menu';
 import { usePlaylists } from '../playlists/playlist-store';
-import { setLibraryTab, useMedia } from './library-store';
+import { useMedia } from './library-store';
 
 /*
  * Combine videos… (alpha.22; the owner, 24 Nov 2026: "new feature, combine 2 videos", "Yes, one after other"): in
@@ -201,13 +201,6 @@ export async function stopCombine(id: string): Promise<void> {
   await window.drashti.media.stopCombine(id).catch(() => false);
   await followCombines();
 }
-/** Show in Media: the window closed, Media open, and the new video the one chosen there. */
-export function showInMedia(mediaId: string): void {
-  closeCombineVideos();
-  setLibraryTab('media');
-  useMedia.setState({ marked: [mediaId], anchorId: mediaId });
-}
-
 /** The new video's length as its row of videos stands, in words; null while the library does not know them all. */
 export function lengthWords(
   videos: readonly CombineVideo[],

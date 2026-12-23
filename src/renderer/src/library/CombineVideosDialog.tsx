@@ -26,13 +26,13 @@ import {
   leftWords,
   lengthWords,
   moved,
-  showInMedia,
   stopCombine,
   useCombines,
   useCombineVideos,
   type CombineVideo,
 } from './combine-videos';
 import { usePlaylists } from '../playlists/playlist-store';
+import { showInMedia } from './library-store';
 
 /** The transition's lengths offered: 0.5 to 3 s (COMBINE_TRANSITION_MS), by half seconds. */
 const LENGTHS = [500, 1000, 1500, 2000, 2500, 3000] as const;
@@ -160,7 +160,13 @@ export function Combine({
                     )}
                     {job.state === 'done' && job.mediaId && (
                       <>
-                        <Button size="sm" onClick={() => showInMedia(job.mediaId ?? '')}>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            closeCombineVideos();
+                            void showInMedia(job.mediaId ?? '');
+                          }}
+                        >
                           Show in Media
                         </Button>
                         <Button size="sm" onClick={() => void exportJob(job.id, job.mediaId ?? '')}>

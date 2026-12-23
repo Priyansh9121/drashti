@@ -43,7 +43,6 @@ import { showSave, stopSave, useSaves } from '../markers/save-store';
 import {
   combineJobWords,
   isGoing,
-  showInMedia,
   stopCombine,
   useCombines,
   useCombineVideos,
@@ -230,7 +229,12 @@ function CombineStatus() {
     />
   ) : (
     <WorkEnded name="combine" last={job} text={text}>
-      <Button variant="secondary" size="sm" className="h-6!" onClick={() => showInMedia(job.mediaId ?? '')}>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="h-6!"
+        onClick={() => void showInMedia(job.mediaId ?? '')}
+      >
         Show in Media
       </Button>
     </WorkEnded>
