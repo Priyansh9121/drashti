@@ -26,7 +26,7 @@ const STANDS_IN_SIMPLE = {
   Back: '[data-testid="show-back"]',
   'Black-out': '[data-testid="simple-blackout"]',
   'Clear all': '[data-testid="simple-clear-all"]',
-  'the Wallpapers': 'section:has([aria-label="Wallpapers"], [aria-label="No wallpapers yet"])',
+  'the Wallpapers': '[data-left-column] [data-testid="wallpapers"]',
   'the top bar': '[data-header]',
 } as const;
 const MOVES = {
