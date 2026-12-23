@@ -104,6 +104,43 @@ describe('render errors as Main hears them', () => {
     expect(reloads).toEqual([`${HALL}: Error: A test asked this output to fail as it drew`]);
   });
 
+  // alpha.31: the hall shows the time without its animation, so nothing is reloaded, and no video is taken off for it.
+  it('a timer’s animation that failed: a line of its own for each and each window, once a run, and nothing reloaded', () => {
+    const failed = vi.fn(() => true);
+    const { lines, reloads, send } = setUp(failed);
+    const animation = (show: string) => ({
+      where: 'output',
+      kind: 'animation',
+      message: `${show}: ReferenceError: ours is not defined`,
+      stack: null,
+      componentStack: null,
+    });
+    send(OUTPUT, animation('volcano'));
+    send(OUTPUT, animation('rocket'));
+    send(OPERATOR, animation('volcano'));
+    vi.setSystemTime(Date.now() + 60_000);
+    send(OUTPUT, animation('volcano'));
+    expect(lines).toEqual([
+      `Render error in ${HALL} (animation): volcano: ReferenceError: ours is not defined`,
+      `Render error in ${HALL} (animation): rocket: ReferenceError: ours is not defined`,
+      'Render error in operator (animation): volcano: ReferenceError: ours is not defined',
+    ]);
+    expect(reloads).toEqual([]);
+    expect(failed).not.toHaveBeenCalled();
+    // And it never holds back the line, or the reload, of an error in the show just after it.
+    failed.mockReturnValue(false);
+    send(OUTPUT, CAUGHT);
+    expect(lines).toHaveLength(4);
+    expect(reloads).toHaveLength(1);
+  });
+
+  it('a page that would fill the log with them cannot', () => {
+    const { lines, send } = setUp();
+    for (let i = 0; i < 1000; i++)
+      send(OUTPUT, { where: 'output', kind: 'animation', message: `Placeholder ${String(i)}` });
+    expect(lines).toHaveLength(200);
+  });
+
   // x53 (x52's D6a): the line's 10 s hid a page failing again after its reload, so it was never given up on.
   it('every error in an output’s show reaches the watchdog, not only those its line says; one line in 10 s still', () => {
     const { lines, reloads, send } = setUp();

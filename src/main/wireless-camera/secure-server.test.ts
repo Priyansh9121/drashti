@@ -1,11 +1,11 @@
 import { once } from 'node:events';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { get } from 'node:https';
-import { connect, Socket } from 'node:net';
+import { connect, type Server, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { BadWifi } from '../../../tests/e2e/bad-wifi';
 import { CAMERA_SESSION_PROTOCOL, readCameraServerMessage } from '../../shared/wireless-camera';
@@ -393,6 +393,28 @@ describe('camera-only trusted TLS and WebSocket transport', () => {
       setTimeout(resolve, 200);
     });
     expect(cameras.slice(1).map((camera) => camera.readyState)).toEqual([1, 1, 1]);
+  });
+
+  it('a refused caller that never closes keeps no connection (alpha.31)', async () => {
+    const f = await fixture();
+    for (let i = 0; i < 5; i++) {
+      // Nobody reads the answer, so nothing closes at this end.
+      const caller = tlsConnect({
+        host: '127.0.0.1',
+        port: Number(new URL(f.origin).port),
+        rejectUnauthorized: false,
+      });
+      caller.on('error', () => undefined);
+      onTestFinished(() => void caller.destroy());
+      await once(caller, 'secureConnect');
+      caller.write('GET /x HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+    }
+    const kept = () =>
+      new Promise<number>((resolve) => {
+        const { server } = f.server as unknown as { server: Server };
+        server.getConnections((_error, count) => resolve(count));
+      });
+    await expect.poll(kept, { message: 'connections kept', timeout: 3000 }).toBe(0);
   });
 
   it('the oldest of one phone’s own waiting connections makes way for its newest (alpha.31)', async () => {

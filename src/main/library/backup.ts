@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import {
+  chmodSync,
   closeSync,
   constants,
   copyFileSync,
@@ -25,6 +26,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { fileStamp } from '../../shared/format';
+import { indexesAnewAtStart } from '../db/background-rebuild';
 import type { Db } from '../db/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../import/media-store';
 import { TRIM_RECORDS_FILE } from '../convert/trim-records';
@@ -38,6 +40,7 @@ import {
   retainedOriginals,
   type OriginalDescriptor,
 } from '../import/originals-store';
+import { isDamage, readPages } from './pages';
 import {
   copyOriginalSet,
   freshOriginalSet,
@@ -383,23 +386,13 @@ export type BackupCheck =
     }
   | { ok: false; code: 'no-library' | 'unfinished' | 'unreadable' | 'newer'; message: string };
 
-const LIBRARY_DAMAGED =
+export const BACKUP_UNREAD =
+  'The library in that backup cannot be read. Is its drive still connected, and not locked?';
+export const BACKUP_DAMAGED =
   'The library in that backup is damaged, or its copy stopped part-way: copy the backup again, or choose another one.';
 
-/**
- * Whether every page of a library reads as it should. What else SQLite has to say (a search index out of step, an old
- * row against a newer rule) is mended as the library opens, or harmless: never a reason to refuse somebody's backup.
- */
-const pagesWhole = (db: Database.Database): boolean =>
-  !(db.pragma('quick_check(20)') as { quick_check: string }[]).some((row) =>
-    /^\*\*\* in database|^database disk image is malformed/u.test(row.quick_check),
-  );
-
-/**
- * Whether a folder holds a finished backup this Drashti can restore. `whole` reads all of its library too, for one
- * damaged on a failing stick: that takes a while, so never while the operator may still say no.
- */
-export function checkBackup(folder: string, latestSchema: number, whole = false): BackupCheck {
+/** Whether a folder holds a finished backup this Drashti can restore. Its library's pages are not read (pages.ts). */
+export function checkBackup(folder: string, latestSchema: number): BackupCheck {
   const file = join(folder, LIBRARY_FILE);
   if (!existsSync(file))
     return {
@@ -425,12 +418,12 @@ export function checkBackup(folder: string, latestSchema: number, whole = false)
       schema = db.pragma('user_version', { simple: true }) as number;
       const files = schema <= latestSchema ? retainedOriginals(db) : [];
       if (files.length) required = { version: 1, files };
-      if (whole && schema <= latestSchema && !pagesWhole(db)) throw new Error('Damaged pages');
     } finally {
       db.close();
     }
-  } catch {
-    return { ok: false, code: 'unreadable', message: LIBRARY_DAMAGED };
+  } catch (error) {
+    // A stick that is locked or was pulled out is no damaged library.
+    return { ok: false, code: 'unreadable', message: isDamage(error) ? BACKUP_DAMAGED : BACKUP_UNREAD };
   }
   if (schema > latestSchema)
     return {
@@ -537,8 +530,8 @@ export function checkBackup(folder: string, latestSchema: number, whole = false)
 }
 
 /** Ask for a restore from `from` at the next start. */
-export function requestRestore(userData: string, from: string): void {
-  writeFileSync(join(userData, REQUEST), JSON.stringify({ from }));
+export function requestRestore(userData: string, from: string, anyway = false): void {
+  writeFileSync(join(userData, REQUEST), JSON.stringify({ from, ...(anyway ? { anyway } : {}) }));
 }
 
 type CheckFailure = Extract<BackupCheck, { ok: false }>['code'];
@@ -723,7 +716,14 @@ type Placement = ReturnType<typeof placement>;
  * records one left is never taken for the backup's: only one this restore copied is put in place).
  */
 function cleanUp(p: Placement): void {
-  for (const leftover of [p.incomingMedia, p.incomingDb, p.incomingTrimRecords, `${p.journal}.tmp`])
+  for (const leftover of [
+    p.incomingMedia,
+    p.incomingDb,
+    `${p.incomingDb}-wal`,
+    `${p.incomingDb}-shm`,
+    p.incomingTrimRecords,
+    `${p.journal}.tmp`,
+  ])
     try {
       rmSync(leftover, { recursive: true, force: true });
     } catch {
@@ -987,6 +987,43 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
   };
 }
 
+class BackupDamaged extends Error {}
+
+/**
+ * The backup's library copied in beside the one in use, and read whole as it stands here: what was read is what is put in
+ * place (alpha.31). A kept one (Before restore …) can have a journal beside it, which holds its newest work: it goes into
+ * the copy first. A damaged one is refused, unless the person said to try it anyway.
+ */
+function copyLibraryIn(from: string, incoming: string, anyway: boolean): void {
+  for (const journal of ['-wal', '-shm']) rmSync(`${incoming}${journal}`, { force: true });
+  for (const journal of ['', '-wal']) {
+    const file = join(from, `${LIBRARY_FILE}${journal}`);
+    // A journal that is a plain file only, never a link's target.
+    if (journal && !itself(file)?.isFile()) continue;
+    copyFileSync(file, `${incoming}${journal}`);
+    // From a locked stick or a disc a copy comes read-only, and Drashti could not open such a library.
+    chmodSync(`${incoming}${journal}`, statSync(`${incoming}${journal}`).mode | 0o200);
+  }
+  const db = new Database(incoming, { fileMustExist: true });
+  try {
+    db.pragma('journal_mode = DELETE');
+  } catch (error) {
+    throw isDamage(error) ? new BackupDamaged() : error;
+  } finally {
+    db.close();
+  }
+  if (anyway) return;
+  const pages = readPages(incoming);
+  if (pages === 'damaged') throw new BackupDamaged();
+  if (pages === 'whole') return;
+  const mended = new Database(incoming, { fileMustExist: true });
+  try {
+    indexesAnewAtStart(mended);
+  } finally {
+    mended.close();
+  }
+}
+
 /**
  * At start, before the library opens: carry out a restore that was asked
  * for. The current library (and its media, when the backup brings its own)
@@ -1006,8 +1043,11 @@ export function applyPendingRestore(
   const requestFile = join(userData, REQUEST);
   if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
   let from = '';
+  let anyway = false;
   try {
-    from = z.object({ from: z.string().min(1) }).parse(JSON.parse(readFileSync(requestFile, 'utf8'))).from;
+    ({ from, anyway = false } = z
+      .object({ from: z.string().min(1), anyway: z.boolean().optional() })
+      .parse(JSON.parse(readFileSync(requestFile, 'utf8'))));
   } catch {
     // Handled below.
   } finally {
@@ -1020,7 +1060,7 @@ export function applyPendingRestore(
       code: 'bad-request',
       message: 'The library was not restored: the request to restore could not be read.',
     };
-  const check = checkBackup(from, options.schema, true);
+  const check = checkBackup(from, options.schema);
   if (!check.ok)
     return { restored: false, code: check.code, message: `The library was not restored. ${check.message}` };
 
@@ -1043,6 +1083,7 @@ export function applyPendingRestore(
     for (const suffix of ['', '-wal', '-shm'])
       if (existsSync(`${current}${suffix}`))
         copyFileSync(`${current}${suffix}`, join(keptIn, `${LIBRARY_FILE}${suffix}`));
+    copyLibraryIn(from, incomingDb, anyway);
     rmSync(incomingMedia, { recursive: true, force: true });
     if (check.pool && check.media) {
       // A scheduled backup: the files it lists, from the pool shared by the backups beside it.
@@ -1087,7 +1128,6 @@ export function applyPendingRestore(
       );
       if (absent.length) notKept = namedOriginals(current, absent);
     }
-    copyFileSync(join(from, LIBRARY_FILE), incomingDb);
     // A kept copy of a library from before (Before restore …) holds its Trim records: they come back with it, copied
     // as Roll back does, so the copy stays a backup (gatekeeper27 L9). A plain file only, never a link's target. Put
     // in place last, below.
@@ -1146,6 +1186,12 @@ export function applyPendingRestore(
       // offered as a backup, and the answer keeps its own reason.
     }
     removeCopying(userData);
+    if (error instanceof BackupDamaged)
+      return {
+        restored: false,
+        code: 'unreadable',
+        message: `The library was not restored. ${BACKUP_DAMAGED}`,
+      };
     return {
       restored: false,
       code: 'copy-failed',

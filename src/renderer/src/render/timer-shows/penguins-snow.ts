@@ -7,6 +7,7 @@ import {
   clear,
   digitWidth,
   glow,
+  labelled,
   light,
   mix,
   picture,
@@ -31,25 +32,29 @@ export interface Place {
   /** Where the time stands, usual and alone in the last ten seconds, in the hill's own pixels but as the canvas has them. */
   time: Box;
   great: Box;
+  /** Where a label's lines end, 0 without one: no number reaches above it. */
+  lid: number;
   tall: boolean;
 }
 
 export function placeOf(f: ShowFrame): Place {
   const { w, h, numbers: n } = f;
-  if (w > h * 1.05) {
+  const lid = labelled(f) ? 0.26 * h : 0;
+  // The digits' height where they stand on `foot`: under a label, with their snow and their fall, clear of it.
+  const under = (foot: number, tall: number): number => Math.min(tall, (foot - lid) / 1.2);
+  if (w > h * 0.8) {
     const [kx, ky] = [w / 1920, h / 1080];
     const foot = 0.752 * h;
     // The 0:00 that stays is higher: the row in the pool wants its room, and a beam below may want its own.
     const rest = f.past === null ? foot : 0.655 * h;
-    const middle = n.y + n.h / 2;
-    const lower = middle > 0.525 * h;
     return {
       x: (v) => v * kx,
       y: (v) => v * ky,
       k: Math.min(ky, kx * 1.12),
       // Digits are eight tenths of their place.
-      time: box(0.372 * w, 0.958 * w, rest - Math.min(n.h, 0.47 * h) * 0.8, rest),
-      great: box(0.4 * w, 0.71 * w, (lower ? 0.262 : 0.2) * h, foot),
+      time: box(0.372 * w, 0.958 * w, rest - under(rest, Math.min(n.h, 0.47 * h) * 0.8), rest),
+      great: box(0.4 * w, 0.71 * w, foot - under(foot, 0.552 * h), foot),
+      lid,
       tall: false,
     };
   }
@@ -57,12 +62,14 @@ export function placeOf(f: ShowFrame): Place {
   const kx = w / 1920;
   const ky = Math.min(kx * 1.35, h / 1500);
   const top = 0.94 * h - 1080 * ky;
+  const [foot, low] = [top + 220 * ky, top + 290 * ky];
   return {
     x: (v) => v * kx,
     y: (v) => top + v * ky,
     k: Math.min(ky, kx * 1.3),
-    time: box(n.x, n.x + n.w, top + 270 * ky - Math.min(n.h, 0.42 * w) * 0.95, top + 220 * ky),
-    great: box(n.x, n.x + n.w, top + 290 * ky - 0.44 * w, top + 290 * ky),
+    time: box(n.x, n.x + n.w, foot - under(foot, Math.min(n.h, 0.42 * w) * 0.95 - 50 * ky), foot),
+    great: box(n.x, n.x + n.w, low - under(low, 0.44 * w), low),
+    lid,
     tall: true,
   };
 }
@@ -197,7 +204,7 @@ const hill = (w: number, h: number): HTMLCanvasElement =>
 /** The hill's picture begins this far down (of 1080), and ends here. */
 const HILL = { top: 400, foot: 1060 } as const;
 /** The near rim of the slide, from one place of its line to another: the upper run, the lower, the lower with its lip. */
-const RIMS = { upper: [16, 30], lower: [34, 52], lip: [34, 58] } as const;
+const RIMS = { upper: [16, 30], lower: [34, 58] } as const;
 const brink = (w: number, h: number, run: keyof typeof RIMS): HTMLCanvasElement =>
   picture(`penguins brink ${String(w)} ${String(h)} ${run} ${String(ART.hill.width)}`, w, h, (ctx) => {
     ctx.beginPath();

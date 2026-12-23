@@ -35,13 +35,26 @@ describe('a value only a later Drashti knows takes nothing else with it', () => 
     };
     const later = { transition: { kind: 'placeholder-storm', durationMs: 900 }, mode: 'over' };
     expect(deckFromJson(JSON.stringify({ ...deck, drashti: later }))).toEqual(deck);
-    expect(deckFromJson(JSON.stringify({ ...deck, stepTransitions: { '0': later } }))).toEqual(deck);
+    // Beside it, a click's change this one knows stays.
+    const known = { transition: { kind: 'dissolve', durationMs: 900 }, mode: 'over' };
+    expect(deckFromJson(JSON.stringify({ ...deck, stepTransitions: { '0': later, '1': known } }))).toEqual({
+      ...deck,
+      stepTransitions: { '1': known },
+    });
+    for (const native of [
+      { kind: 'placeholder-storm', durationMs: 700, deckEffect: 'push' },
+      { kind: 'slide', durationMs: 700, deckEffect: 'placeholder-storm' },
+    ]) {
+      const transition = { ...deck.transition, nativeTransition: native };
+      expect(deckFromJson(JSON.stringify({ ...deck, transition }))).toEqual(deck);
+    }
     for (const damaged of [
       'null',
       '3',
       '[]',
       '{}',
       JSON.stringify({ ...deck, steps: 'none', drashti: later }),
+      JSON.stringify({ ...deck, drashti: { ...known, transition: { kind: 'dissolve', durationMs: -1 } } }),
     ])
       expect(deckFromJson(damaged)).toBeNull();
   });
