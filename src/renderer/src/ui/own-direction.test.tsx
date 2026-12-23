@@ -34,4 +34,15 @@ describe('words go the way they are written', () => {
     ] as const)
       expect(near(path, mark), `${path}: ${mark}`).toContain('dir="auto"');
   });
+
+  it('over a timer and at its end, on a slide’s timer, and in the phone’s notes', () => {
+    const timer = source('render/AudienceTimer.tsx');
+    // The words over it, the message at its end, and the span an animation lays both on.
+    expect(timer.match(/\.\.\.OWN_DIRECTION,/gu)).toHaveLength(3);
+    expect(timer).toMatch(
+      /<span style=\{\{ \.\.\.OWN_DIRECTION, position: 'relative', display: 'inline-block'/u,
+    );
+    expect(source('render/TimerElementView.tsx')).toContain('data-timer-message="" dir="auto"');
+    expect(source('web/remote/RemoteApp.tsx').match(/dir="auto"/gu)).toHaveLength(2);
+  });
 });
