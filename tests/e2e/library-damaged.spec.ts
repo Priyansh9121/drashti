@@ -158,7 +158,7 @@ test('a restored library that another program holds: it stays, and the next star
   const old = new Database(join(backup, 'drashti.sqlite'));
   old.exec(
     `INSERT INTO network_devices (id, name, kind, token_hash, poster, paired_at)
-     VALUES ('placeholder-phone', 'Placeholder phone', 'remote', 'placeholder', 0, 0)`,
+     VALUES ('placeholder-phone', 'Placeholder phone', 'remote', '${'0'.repeat(64)}', 0, 0)`,
   );
   const schema = old.pragma('user_version', { simple: true }) as number;
   old.close();

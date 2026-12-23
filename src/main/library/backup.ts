@@ -688,7 +688,13 @@ function readFromBefore(userData: string): FromBefore | null {
 
 /** The restore is over: the window is there, or the library from before is. */
 export function restoreSettled(userData: string): void {
-  rmSync(join(userData, FROM_BEFORE), { force: true, maxRetries: 5, retryDelay: 100 });
+  const note = join(userData, FROM_BEFORE);
+  try {
+    rmSync(note, { force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // Not to be taken away: empty, it says nothing.
+    writeFileSync(note, '');
+  }
 }
 
 /** The restore a start before this one did, when that start never showed its window. */
@@ -1346,8 +1352,15 @@ function restBack(userData: string, kept: string, failedIn: string, out: readonl
   for (const name of upgradeCopies(kept)) renameSync(join(kept, name), join(userData, name));
   const keptNote = readNote(kept);
   if (existsSync(join(kept, MEDIA)) && (!keptNote?.originals || keptNote.media)) {
-    if (existsSync(mediaDir)) renameSync(mediaDir, join(failedIn, MEDIA));
-    renameSync(join(kept, MEDIA), mediaDir);
+    const failedMedia = join(failedIn, MEDIA);
+    if (existsSync(mediaDir)) renameThroughLock(mediaDir, failedMedia);
+    try {
+      renameThroughLock(join(kept, MEDIA), mediaDir);
+    } catch (error) {
+      // Better the restored one's than none.
+      if (existsSync(failedMedia)) renameThroughLock(failedMedia, mediaDir);
+      throw error;
+    }
   }
   if (keptNote?.originals && !keptNote.media)
     mergeOriginalSetSync(join(kept, MEDIA), mediaDir, keptNote.originals);
@@ -1427,11 +1440,15 @@ export function rollBackRestore(userData: string, keptIn: string, options: { now
   const current = join(userData, LIBRARY_FILE);
   if (!existsSync(join(kept, LIBRARY_FILE)))
     return { ok: false, message: `The library from before the restore is not in Backups/${keptIn}.` };
+  // Noted already, and the copy whole beside: on from there. Dropped first, a start would take the way back for done.
+  const noted = readFromBefore(userData);
+  if (noted?.back && noted.keptIn === keptIn && existsSync(`${current}${BESIDE}`))
+    return goBack(userData, keptIn, noted.back);
   const back = {
     failedIn: basename(freshFolder(join(userData, 'Backups'), `Failed restore ${fileStamp(options.now)}`)),
     out: upgradeCopies(userData),
   };
-  const before = readFromBefore(userData) ?? { from: keptIn, keptIn, media: false };
+  const before = noted ?? { from: keptIn, keptIn, media: false };
   try {
     dropBeside(userData);
     for (const suffix of [...JOURNALS, '']) {
@@ -1469,7 +1486,9 @@ function stoppedRollBack(userData: string, now: Date): RestoreOutcome | null {
     before.back && (beside || there)
       ? goBack(userData, before.keptIn, before.back)
       : rollBackRestore(userData, before.keptIn, { now });
-  if (!done.ok) return { restored: false, code: 'put-back', message: done.message };
+  // Not back, and the restored library in place: this start is the restoring one still.
+  if (!done.ok)
+    return restoreNotShown(userData) ?? { restored: false, code: 'put-back', message: done.message };
   return {
     restored: false,
     code: 'put-back',
