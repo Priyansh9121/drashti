@@ -338,7 +338,7 @@ it('a click on another row’s slide opens that row before it is up: Up next hol
   expect(upNext(), 'sent, not up yet').toBe('Placeholder A, slide 2');
   // Up, before the answer is here: at once the next of what is live.
   const { state } = useEngine.getState();
-  if (!state?.next || state.next.kind !== 'slide') throw new Error('no state');
+  if (state?.next?.kind !== 'slide') throw new Error('no state');
   const live = {
     ...state.live,
     presentationId: 'b',
