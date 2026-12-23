@@ -88,9 +88,9 @@ Since alpha.31, **Bold** has some big movements:
 
 - What you delete goes as gold dust, and **Undo** gathers it back.
 - What you add to a playlist flies to its row.
-- A new colour spreads from its card, and Pro and Simple turn over like a cube.
+- A ring of light runs out from the card of a new colour, and Pro and Simple turn over like a cube.
 - What you open grows out of the button you pressed.
-- An import in which nothing failed ends in confetti.
+- An import in which nothing failed ends in confetti, unless its files fly to a playlist.
 - Cards lean toward the mouse, and a light goes once round a search box as you click into it.
 
 They play **only while nothing is live**: no slide, background, picture in picture, lower third, message, sound or timer, no **Black-out**, and nothing on air or recorded. (A wallpaper on its own does not count.) They play only for the mouse, never for the keyboard or a finger, and never on a computer without a graphics chip. A slow computer leaves out the biggest ones. If something goes live, they stop at once. They never hold up what you pressed, and nothing of them shows on the hall's screens. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** never have one.
