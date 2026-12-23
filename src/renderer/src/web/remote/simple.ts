@@ -11,8 +11,3 @@ import { useRemote } from './remote-store';
 export function useSimple(): RemoteSimple | null {
   return useRemote((s) => s.hall?.simple ?? null);
 }
-
-/** Whether Simple Mode is on now, outside React. */
-export function simpleNow(): RemoteSimple | null {
-  return useRemote.getState().hall?.simple ?? null;
-}

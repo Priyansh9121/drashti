@@ -25,8 +25,7 @@ export const SWAP_CROSS_CONNECTOR_PX = 2;
 export const SWAP_CROSS_SEGMENT_LENGTH = 0.08;
 /** Not in the JSON: the loop's segments are drawn in the text ink so they read as reflections on the accent rail. */
 export const SWAP_CROSS_SEGMENT_INK = 'text';
-/** Not in the JSON: the planes hinge about their own centre; out flattens them onto their bottom edge. */
-export const SWAP_CROSS_FLATTEN_EDGE = 'bottom';
+/* Not in the JSON: the planes hinge about their own centre; out flattens them onto their bottom edge. */
 
 interface State {
   railScale: number;
