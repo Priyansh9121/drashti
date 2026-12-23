@@ -7,6 +7,7 @@ import {
   START_COUNTDOWN_LOOK,
   START_COUNTDOWN_NAME,
 } from './timer-look';
+import { contrastRatio, over, WORDS_CONTRAST_AIM } from './contrast';
 import type { AudienceTimerLayer, EngineState } from './engine/state';
 import type { ClockStyle } from './format';
 import type { Size } from './scaling';
@@ -67,8 +68,18 @@ export function timeSize(look: Pick<AudienceTimerLook, 'place' | 'size'>, height
   return Math.round(height * base * 1.2 ** step);
 }
 
-/** Behind a label or a message over an animation (render/AudienceTimer.tsx, Calm). */
-export const SHOW_CALM = { color: '#030612', alpha: 0.8 } as const;
+/** What stands behind a label or a message over an animation (render/AudienceTimer.tsx, Calm). */
+export const SHOW_CALM = '#030612';
+/**
+ * How strong that is for words in `color`: no darker than they need to be read at 7 to 1 over plain white, brighter than
+ * any show. A colour too dark for that in any case has the strength a label in its usual colour has.
+ */
+export function calmStrength(color: string): number {
+  for (let strength = 60; strength <= 92; strength += 2)
+    if (contrastRatio(color, over(SHOW_CALM, strength / 100, '#ffffff')) >= WORDS_CONTRAST_AIM + 0.4)
+      return strength / 100;
+  return 0.78;
+}
 
 /** An animation in a corner: this much of the picture's width at its standard size, as wide as 16 by 9. */
 const SHOW_CORNER = 0.26;

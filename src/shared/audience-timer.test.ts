@@ -3,6 +3,7 @@ import {
   atOrPastZero,
   audienceTimerShows,
   audienceTimerText,
+  calmStrength,
   goesAt,
   launchSecond,
   lookOf,
@@ -244,9 +245,18 @@ describe('a timer drawn in dots (alpha.31)', () => {
 
 describe('the calm behind the words over an animation', () => {
   it('keeps a label and a message in their usual colours at 7 to 1 over plain white, brighter than any show', () => {
-    const { color, alpha } = SHOW_CALM;
-    const behind = over(color, alpha, '#ffffff');
-    expect(contrastRatio(DEFAULT_TIMER_LOOK.labelColor, behind)).toBeGreaterThanOrEqual(WORDS_CONTRAST_AIM);
-    expect(contrastRatio(DEFAULT_TIMER_LOOK.color, behind)).toBeGreaterThanOrEqual(WORDS_CONTRAST_AIM);
+    // The operator's own bright colours too: amber, a light blue, a soft green.
+    const { labelColor, color } = DEFAULT_TIMER_LOOK;
+    for (const words of [labelColor, color, '#f5a524', '#8ec5ff', '#7ddc9a'])
+      expect(
+        contrastRatio(words, over(SHOW_CALM, calmStrength(words), '#ffffff')),
+        words,
+      ).toBeGreaterThanOrEqual(WORDS_CONTRAST_AIM);
+  });
+
+  it('is no darker than the words need, so the show stays in sight behind them', () => {
+    expect(calmStrength(DEFAULT_TIMER_LOOK.color)).toBeLessThan(0.72);
+    expect(calmStrength(DEFAULT_TIMER_LOOK.labelColor)).toBeLessThan(0.8);
+    expect(calmStrength('#101820')).toBe(0.78);
   });
 });

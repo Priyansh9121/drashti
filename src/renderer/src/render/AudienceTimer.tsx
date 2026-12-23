@@ -4,6 +4,7 @@ import {
   AUDIENCE_TIMER_FADE_MS,
   audienceTimerShows,
   audienceTimerText,
+  calmStrength,
   launchSecond,
   lookOf,
   SHOW_CALM,
@@ -496,14 +497,21 @@ const SHOW_SCRIM = 'rgba(4, 6, 12, 0.78)';
 
 /**
  * Words over an animation, on a calm of their own: nothing moving or patterned is behind them (the owner's rule). Dark
- * behind every letter and a little further, then fading out on every side; SHOW_CALM is dark enough for the usual colour
- * of a label at 7 to 1 over plain white, brighter than any show.
+ * behind every letter and a little further, then fading out softly on every side, no box of its own; as strong as words
+ * in their colour need (calmStrength).
  */
-const [SIDE, EDGE] = ['1.4em', '0.5em'];
-const fadingOut = (way: string, over: string): string =>
-  `linear-gradient(${way}, transparent, #000 ${over}, #000 calc(100% - ${over}), transparent)`;
+const [SIDE, EDGE] = ['1.6em', '0.9em'];
+/** How much of it is there on the way in, slow at both ends. */
+const EASED = [0, 0.16, 0.5, 0.84, 1];
+const fadingOut = (way: string, over: string): string => {
+  const stops = EASED.map((there, i) => `rgb(0 0 0 / ${String(there)}) calc(${over} * ${String(i / 4)})`);
+  const back = EASED.map(
+    (there, i) => `rgb(0 0 0 / ${String(there)}) calc(100% - ${over} * ${String(i / 4)})`,
+  );
+  return `linear-gradient(${way}, ${[...stops, ...back.reverse()].join(', ')})`;
+};
 const CALM_MASK = `${fadingOut('90deg', SIDE)}, ${fadingOut('180deg', EDGE)}`;
-function Calm({ children }: { children: string }) {
+function Calm({ color, children }: { color: string; children: string }) {
   return (
     <span style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
       <span
@@ -511,9 +519,9 @@ function Calm({ children }: { children: string }) {
         style={{
           position: 'absolute',
           // Past the words by more than it fades over: a font's own box is taller than its line.
-          inset: `calc(-1.4 * ${EDGE}) calc(-1.2 * ${SIDE})`,
-          background: SHOW_CALM.color,
-          opacity: SHOW_CALM.alpha,
+          inset: `calc(-1.2 * ${EDGE}) calc(-1.1 * ${SIDE})`,
+          background: SHOW_CALM,
+          opacity: calmStrength(color),
           maskImage: CALM_MASK,
           maskComposite: 'intersect',
         }}
@@ -589,7 +597,7 @@ function ShowBlock({
             textShadow: '0 0.05em 0.25em rgba(0, 0, 0, 0.9)',
           }}
         >
-          <Calm>{label}</Calm>
+          <Calm color={look.labelColor}>{label}</Calm>
         </div>
       )}
       {message !== null && (
@@ -610,7 +618,7 @@ function ShowBlock({
               textShadow: '0 0.04em 0.2em rgba(0, 0, 0, 0.95)',
             }}
           >
-            <Calm>{message.text}</Calm>
+            <Calm color={look.color}>{message.text}</Calm>
           </div>
         </div>
       )}
