@@ -247,9 +247,9 @@ export function drawTick31(svg: Element | null | undefined): void {
 export const isTick31 = (svg: Element | null | undefined): boolean =>
   svg?.matches('.lucide-check, .lucide-circle-check') ?? false;
 
-/** Once, side to side, and still again: six pixels at its widest. */
+/** Once, side to side, and still again: nine pixels at its widest. */
 export const shakeFrames31 = (): Keyframe[] =>
-  [0, -6, 5, -3.5, 2, 0].map((x) => ({ translate: `${String(x)}px 0`, easing: SWAY31 }));
+  [0, -9, 7.5, -5, 3, 0].map((x) => ({ translate: `${String(x)}px 0`, easing: SWAY31 }));
 
 /** Paint over the page that takes no pointer, is read by nobody and goes with its answer. */
 export function layer31(kind: string, over: Element): HTMLSpanElement {
