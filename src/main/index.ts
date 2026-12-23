@@ -129,6 +129,7 @@ import { carryInputName } from './db/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
 import { MediaRepo } from './db/media';
 import { PlaylistRepo } from './db/playlists';
+import { searchAnewAtStart } from './db/background-rebuild';
 import { SearchIndex } from './db/search';
 import { TimerRepo } from './db/timers';
 import { ThemeRepo } from './db/themes';
@@ -7220,6 +7221,10 @@ function start(): void {
     log: (level, message) => {
       if (level === 'warn') log.warn(message);
       else log.info(message);
+    },
+    searchDamaged: () => {
+      log.warn('A search index of the library is damaged: both are built again at the next start');
+      searchAnewAtStart(db);
     },
     ...(testBackupRate ? { bytesPerSecond: testBackupRate } : {}),
   });

@@ -49,6 +49,8 @@ export interface ScheduledBackupDeps {
   sameDisk(a: string, b: string): boolean;
   changed(view: ScheduledBackupsView): void;
   log(level: 'info' | 'warn', message: string): void;
+  /** The backup found one of the library's search indexes damaged, and all the rest whole. */
+  searchDamaged?: () => void;
   /** The copy speed (16 MB/s unless a test says). */
   bytesPerSecond?: number;
   schedule?: (ms: number, run: () => void) => () => void;
@@ -258,6 +260,7 @@ export class ScheduledBackups {
           },
           leftOut.length,
         );
+        if (message.searchDamaged) this.deps.searchDamaged?.();
         // Done, and older ones not all removed (gatekeeper27 L10): the log only, by its code; the next one removes them.
         if (message.pruneError)
           this.deps.log(
