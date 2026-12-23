@@ -443,7 +443,10 @@ function gather(ids: readonly string[]): void {
     const pictures = picturesOf(rows);
     if (pictures.length === 0) return true;
     // Pressable from the first frame; only its paint waits for the grains.
-    const waits = rows.map(({ line }) => line.animate({ opacity: [0, 0] }, { duration: GATHER_MS31 + 400 }));
+    const formed = new Set(pictures.map(({ box }) => box));
+    const waits = rows
+      .filter(({ box }) => formed.has(box))
+      .map(({ line }) => line.animate({ opacity: [0, 0] }, { duration: GATHER_MS31 + 400 }));
     endGathering = play(pictures, true, () => {
       endGathering = null;
       for (const wait of waits) wait.cancel();
