@@ -91,3 +91,20 @@ it('a switch’s knob widens under the finger in its own time: no rule that hold
   expect(still.length).toBeGreaterThan(1);
   for (const selector of still) expect(stronger(own, weight(selector)), selector).toBeLessThan(0);
 });
+
+it('what lights a button’s edge or wears its face keeps to the button’s own box under a press, as the words go down', () => {
+  const words = saying('styles/buttons31.css', /\.today-tile\).*> :not\([^>]*$/u, /^trans(?:form|ition): /u);
+  // Under the finger, and on the way back.
+  expect(words).toHaveLength(2);
+  for (const piece of [
+    'data-console-magnetic-face30',
+    'data-console-pointer-light-paint30',
+    'data-console-band31',
+    'data-card-edge31',
+    'data-answer-face31',
+    'data-console-work-face30',
+  ])
+    for (const rule of words)
+      for (const selector of rule.selectors)
+        expect(selector.slice(selector.lastIndexOf('>')), rule.body).toContain(`[${piece}]`);
+});
