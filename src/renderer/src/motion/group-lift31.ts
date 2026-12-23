@@ -1,4 +1,6 @@
+import { useEngine } from '../engine/engine-store';
 import { consolePointerEnabled30 } from './console-pointer-bindings30';
+import { showpiece31 } from './showpiece31';
 import './group-lift31.css';
 
 /*
@@ -7,7 +9,7 @@ import './group-lift31.css';
  * where a row has buttons, what is marked `data-lift-face31` in it moves and the buttons keep their place.
  *
  * Which one is pointed at is read from where they stand at rest, so one that has risen from under the pointer does not
- * fall and rise again.
+ * fall and rise again. While something is live they all stand still, as every showpiece does (motion/showpiece31.ts).
  */
 export const GROUP_LIFT31 = { rise: 6, aside: [0, 7, 3, 1], ms: 200 } as const;
 
@@ -37,6 +39,20 @@ export function groupPlaces31(all: readonly Stood31[], on: number): { x: number;
   });
 }
 
+/** A step as far as the row has room for it: words that move in their own row never cross its edge (1 px of line). */
+export function keptInRow31(
+  step: { x: number; y: number },
+  face: Stood31,
+  row: Stood31,
+): { x: number; y: number } {
+  const kept = (by: number, before: number, after: number) =>
+    Math.max(-Math.max(0, before - 1), Math.min(Math.max(0, after - 1), by)) + 0;
+  return {
+    x: kept(step.x, face.left - row.left, row.left + row.width - face.left - face.width),
+    y: kept(step.y, face.top - row.top, row.top + row.height - face.top - face.height),
+  };
+}
+
 const GROUP = '[data-group-lift31]';
 const FACE = '[data-lift-face31]';
 
@@ -44,7 +60,8 @@ export function installGroupLift31(doc: Document): () => void {
   const win = doc.defaultView;
   if (!win) return () => undefined;
   let group: HTMLElement | null = null;
-  let members: { faces: HTMLElement[]; at: DOMRect }[] = [];
+  /** `whole`: it moves itself, and not what is in it. */
+  let members: { faces: { node: HTMLElement; at: DOMRect }[]; at: DOMRect; whole: boolean }[] = [];
   let on = -1;
   const moved = new Set<HTMLElement>();
 
@@ -68,6 +85,12 @@ export function installGroupLift31(doc: Document): () => void {
       });
     }
   };
+  /** Where it stands: one still on its way back from before, not where it is drawn. */
+  const stands = (node: HTMLElement) => {
+    const at = node.getBoundingClientRect();
+    const [x = 0, y = 0] = win.getComputedStyle(node).translate.split(' ').map(Number.parseFloat);
+    return new win.DOMRect(at.x - (x || 0), at.y - (y || 0), at.width, at.height);
+  };
   const take = (next: HTMLElement) => {
     letGo();
     group = next;
@@ -75,12 +98,10 @@ export function installGroupLift31(doc: Document): () => void {
       .filter((child): child is HTMLElement => child instanceof win.HTMLElement && child.offsetHeight > 0)
       .map((child) => {
         const inner = [...child.querySelectorAll<HTMLElement>(FACE)];
-        const at = child.getBoundingClientRect();
-        // One still on its way back from before is measured where it stands, not where it is drawn.
-        const [x = 0, y = 0] = win.getComputedStyle(child).translate.split(' ').map(Number.parseFloat);
         return {
-          faces: inner.length > 0 ? inner : [child],
-          at: new win.DOMRect(at.x - (x || 0), at.y - (y || 0), at.width, at.height),
+          faces: (inner.length > 0 ? inner : [child]).map((node) => ({ node, at: stands(node) })),
+          at: stands(child),
+          whole: inner.length === 0,
         };
       });
   };
@@ -88,7 +109,8 @@ export function installGroupLift31(doc: Document): () => void {
     const target = event.target instanceof win.Element ? event.target : null;
     const next = target?.closest<HTMLElement>(GROUP) ?? null;
     if (next === null && group === null) return;
-    if (!next || event.pointerType !== 'mouse' || event.buttons !== 0 || !consolePointerEnabled30(doc)) {
+    const may = consolePointerEnabled30(doc) && showpiece31();
+    if (!next || event.pointerType !== 'mouse' || event.buttons !== 0 || !may) {
       letGo();
       return;
     }
@@ -103,17 +125,18 @@ export function installGroupLift31(doc: Document): () => void {
       members.map((m) => m.at),
       on,
     );
-    members.forEach(({ faces }, i) => {
-      const { x: left = 0, y: up = 0 } = places[i] ?? {};
-      for (const face of faces) {
-        if (!moved.has(face) && left === 0 && up === 0) continue;
-        if (!moved.has(face)) {
-          face.style.translate = '0px';
-          face.getBoundingClientRect();
-          face.setAttribute('data-lifted31', '');
-          moved.add(face);
+    members.forEach(({ faces, at: row, whole }, i) => {
+      for (const { node, at } of faces) {
+        const step = places[i] ?? { x: 0, y: 0 };
+        const { x: left, y: up } = whole ? step : keptInRow31(step, at, row);
+        if (!moved.has(node)) {
+          if (left === 0 && up === 0) continue;
+          node.style.translate = '0px';
+          node.getBoundingClientRect();
+          node.setAttribute('data-lifted31', '');
+          moved.add(node);
         }
-        face.style.translate = `${String(left)}px ${String(up)}px`;
+        node.style.translate = `${String(left)}px ${String(up)}px`;
       }
     });
   };
@@ -131,6 +154,9 @@ export function installGroupLift31(doc: Document): () => void {
     attributes: true,
     attributeFilter: ['data-console-motion30', 'data-console-pointer30', 'data-arrangement'],
   });
+  const stopShow = useEngine.subscribe(() => {
+    if (group && !showpiece31()) letGo();
+  });
   const passive = { capture: true, passive: true } as const;
   doc.addEventListener('pointermove', pointed, passive);
   doc.addEventListener('pointerout', out, passive);
@@ -140,6 +166,7 @@ export function installGroupLift31(doc: Document): () => void {
   return () => {
     stop();
     watching.disconnect();
+    stopShow();
     doc.removeEventListener('pointermove', pointed, true);
     doc.removeEventListener('pointerout', out, true);
     doc.removeEventListener('scroll', stop, true);
