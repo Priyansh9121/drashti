@@ -100,6 +100,12 @@ const n3 = (n: number) => String(n).padStart(3, '0');
 
 const EXAMPLES = join(__dirname, '..', '..', 'docs', 'examples');
 
+/** A copy of the library, let in anew by its own run's stand-in list. */
+function copyLibrary(from: string, to: string): void {
+  cpSync(from, to, { recursive: true, mode: constants.COPYFILE_FICLONE });
+  rmSync(join(to, 'access.json'), { force: true });
+}
+
 /** a31-worklag's library of 3,000 presentations and 440 pictures, filled up to a mandir's: made once, kept. */
 async function prepare(): Promise<void> {
   if (existsSync(join(kept, 'ready'))) return;
@@ -109,7 +115,7 @@ async function prepare(): Promise<void> {
   rmSync(kept, { recursive: true, force: true });
   mkdirSync(kept, { recursive: true });
   const library = join(kept, 'library');
-  cpSync(join(from, 'library'), library, { recursive: true, mode: constants.COPYFILE_FICLONE });
+  copyLibrary(join(from, 'library'), library);
   // By the oldest build measured, as a library goes up with a build and never down again.
   process.env['DRASHTI_E2E_APP_DIR'] = process.env['A31_WIN_MAKER'] ?? builds[0]?.dir ?? '.';
   const { app } = await launchApp(SCREENS, library, { as: 'owner' });
@@ -634,6 +640,42 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
       open: item('Sound and picture…'),
       root: id('sound-picture'),
       after: toSongs,
+    },
+    {
+      name: 'picture editor',
+      before: async () => {
+        await (await media(/darshan 001/u)).click();
+      },
+      open: () =>
+        win
+          .getByTestId('media-row')
+          .filter({ hasText: /darshan 001/u })
+          .getByTestId('media-picture')
+          .click(),
+      root: id('picture-editor'),
+      after: toSongs,
+    },
+    {
+      name: 'start, end and markers',
+      before: async () => {
+        await (await media(/katha video 001/u)).click();
+      },
+      open: () =>
+        win
+          .getByTestId('media-row')
+          .filter({ hasText: /video 001/u })
+          .getByTestId('media-markers')
+          .click(),
+      root: id('markers-dialog'),
+      after: toSongs,
+    },
+    {
+      name: 'add a video',
+      open: () => win.getByRole('button', { name: 'Add a video…' }).last().click(),
+      root: id('add-video-dialog'),
+      ready: '[data-media-id]',
+      list: id('add-video-list'),
+      act: () => type(win.getByTestId('add-video-search'), 'video 12')(),
     },
     {
       name: 'sabha flow',
@@ -1217,7 +1259,7 @@ test('every window, cold and warm', async () => {
     for (const { name, dir } of round % 2 === 1 ? builds : [...builds].reverse()) {
       process.env['DRASHTI_E2E_APP_DIR'] = dir;
       const userData = mkdtempSync(join(tmpdir(), 'drashti-a31-winrun-'));
-      cpSync(join(kept, 'library'), userData, { recursive: true, mode: constants.COPYFILE_FICLONE });
+      copyLibrary(join(kept, 'library'), userData);
       const { app, access } = await launchApp({ ...SCREENS, ...pc.env }, userData, { as: 'owner' }, pc.args);
       try {
         const win = await operatorPage(app);
