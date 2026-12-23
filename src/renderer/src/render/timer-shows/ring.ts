@@ -579,7 +579,7 @@ function numerals(
 
 /** The largest a text can stand inside the free rings (a leaning oval), or the locked ones (round). */
 function tall(s: Scene, text: string, alone: boolean): number {
-  const wide = [...text].reduce((sum, ch) => sum + (/\d/u.test(ch) ? 0.62 : 0.3), 0) / 2 - 0.03;
+  const wide = Array.from(text).reduce((sum, ch) => sum + (/\d/u.test(ch) ? 0.62 : 0.3), 0) / 2 - 0.03;
   if (alone) return (0.94 * s.lock) / Math.hypot(wide, 0.42);
   const flat = Math.cos(s.lean);
   const [c, n] = [Math.cos(0.06), Math.sin(0.06)];
@@ -608,7 +608,7 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
   const was = second === null ? f.was : second === 10 ? f.was : String(second + 1);
   const h = tall(s, text, second !== null);
   const p = f.since / (second === null ? 300 : 380);
-  const [now, then] = [[...text], [...was]];
+  const [now, then] = [Array.from(text), Array.from(was)];
   const whole = second !== null || now.length !== then.length;
   const same = (i: number) => !whole && now[i] === then[i];
   // Hand over hand: the two lie over each other for two frames, never longer.

@@ -453,6 +453,7 @@ test('Its pictures are made before it goes up, never while a video plays, and no
   await hall.evaluate(() => {
     const g = globalThis as { a31Made?: number };
     g.a31Made = 0;
+    /* eslint-disable @typescript-eslint/no-deprecated -- it counts the page's own calls: any other way to make an element would miss them */
     const make = document.createElement.bind(document) as (
       name: string,
       how?: ElementCreationOptions,
@@ -461,6 +462,7 @@ test('Its pictures are made before it goes up, never while a video plays, and no
       if (name.toLowerCase() === 'canvas') g.a31Made = (g.a31Made ?? 0) + 1;
       return make(name, how);
     }) as typeof document.createElement;
+    /* eslint-enable @typescript-eslint/no-deprecated */
   });
   const made = () => hall.evaluate(() => (globalThis as { a31Made?: number }).a31Made ?? 0);
   await run({

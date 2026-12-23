@@ -394,7 +394,9 @@ describe('a tool whose rows come while it opens (Messages)', () => {
               for (const end of ends) end();
             },
           });
-          const heard = (name: string, does: () => void) => void (name === 'finish' && ends.push(does));
+          const heard = (name: string, does: () => void) => {
+            if (name === 'finish') ends.push(does);
+          };
           return { ...animation(), addEventListener: heard };
         },
         remove: () => {
