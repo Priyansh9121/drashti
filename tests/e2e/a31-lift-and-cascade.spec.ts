@@ -8,7 +8,7 @@ import { sizeOperatorWindow } from './window-size';
 /*
  * Three movements made to be seen (alpha.31; the owner, 23 Dec 2026: "this seems that not much has been used", "could be
  * more better in all sense, with buttons"): a list that opens comes in row by row, a dragged row is lifted and lands,
- * and a button or a card answers the mouse. Paint alone: whatever takes a press is where it was from the first frame.
+ * and a button or a card answers the mouse. Paint alone: whatever takes a press is where it was in its list from the first frame.
  * None of it while anything is live, for the keyboard, or with movement off. Placeholder names only.
  */
 interface Play {
@@ -18,7 +18,7 @@ interface Play {
   from: string;
   delay: number;
 }
-type Watched = typeof globalThis & { rose31?: Play[]; moved31?: string[] };
+type Watched = typeof globalThis & { rose31?: Play[]; moved31?: string[]; took31?: number };
 /** Every part of a row that comes in from off its place, as it starts, and whether its row's own box ever moved. */
 const watch = (win: Page) =>
   win.evaluate(() => {
@@ -39,11 +39,29 @@ const watch = (win: Page) =>
           delay: options.delay ?? 0,
         });
         const pressed = row.matches('button') ? row : (row.querySelector('button') ?? row);
-        const place = () => JSON.stringify(pressed.getBoundingClientRect());
+        // In its own list, at its own size: the Library grows out of its button as it opens, list and all
+        // (motion/pour31.ts), and that is not what is asked here.
+        const list = row.parentElement;
+        const place = () => {
+          const [at, all] = [pressed.getBoundingClientRect(), (list ?? row).getBoundingClientRect()];
+          const [across, down] = [
+            all.width / (list?.offsetWidth || 1),
+            all.height / (list?.offsetHeight || 1),
+          ];
+          return [
+            (at.left - all.left) / across,
+            (at.top - all.top) / down,
+            at.width / across,
+            at.height / down,
+          ];
+        };
         const played = animate.apply(this, args);
         const during = place();
         void played.finished.then(
-          () => place() === during || page.moved31?.push(row.textContent),
+          () => {
+            if (place().some((now, i) => Math.abs(now - (during[i] ?? 0)) > 1))
+              page.moved31?.push(row.textContent);
+          },
           () => undefined,
         );
         return played;
@@ -51,19 +69,29 @@ const watch = (win: Page) =>
       return animate.apply(this, args);
     };
   });
+interface Rose {
+  delays: number[];
+  from: string[];
+  rows: number;
+}
 /** The rows that came in since the last look, each with when it started, and none of them by the place it is pressed. */
-async function rose(win: Page): Promise<{ delays: number[]; from: string[]; rows: number }> {
-  const plays = await win.evaluate(() => {
+async function rose(win: Page, forget = true): Promise<Rose> {
+  const plays = await win.evaluate((forget) => {
     const was = (globalThis as Watched).rose31 ?? [];
-    (globalThis as Watched).rose31 = [];
+    if (forget) (globalThis as Watched).rose31 = [];
     return was;
-  });
+  }, forget);
   expect(plays.filter((p) => p.presses)).toEqual([]);
   return {
     delays: [...new Set(plays.map((p) => p.delay))].sort((a, b) => a - b),
     from: [...new Set(plays.map((p) => p.from))],
     rows: new Set(plays.map((p) => p.words)).size,
   };
+}
+/** Just these come in. Looked at again and again without being forgotten, so that a red one says what did come. */
+async function rises(win: Page, want: Rose): Promise<void> {
+  await expect.poll(() => rose(win, false)).toEqual(want);
+  await rose(win);
 }
 const SIX = { delays: [0, 40, 80, 120, 160, 200], rows: 6 };
 const NONE = { delays: [], from: [], rows: 0 };
@@ -130,7 +158,7 @@ const boxOf = async (at: Locator) => {
 const places = (at: Locator) =>
   at.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top * 10) / 10));
 /** Takes a row up by its left end and holds it over another's upper half, until the line says it would land there. */
-async function hold(win: Page, from: Locator, over: Locator): Promise<void> {
+async function hold(win: Page, from: Locator, over: Locator, down = 6): Promise<void> {
   // At rest first: the Library may still be growing out of its button, and its rows with it.
   await from.scrollIntoViewIfNeeded();
   const [a, b] = [await boxOf(from), await boxOf(over)];
@@ -140,10 +168,10 @@ async function hold(win: Page, from: Locator, over: Locator): Promise<void> {
   await win.mouse.move(a.x + 66, a.y + a.height / 2 - 6, { steps: 3 });
   await expect(win.locator('[data-console-drag-ghost30]')).toBeVisible();
   await libraryAside(win, fromSheet);
-  await win.mouse.move(b.x + 80, b.y + 6, { steps: 8 });
+  await win.mouse.move(b.x + 80, b.y + down, { steps: 8 });
   // Chromium tells a row first that a drag has entered it, and that it is over it only at the next movement: a hand is
   // never quite still, and the system says it again and again besides.
-  for (const by of [81, 82]) await win.mouse.move(b.x + by, b.y + 6);
+  for (const by of [81, 82]) await win.mouse.move(b.x + by, b.y + down);
   await expect(over.locator('xpath=ancestor::li[1]')).toHaveAttribute('data-drop', 'before');
 }
 
@@ -152,7 +180,7 @@ test('a list opened by the mouse comes in row by row, once, and is pressed where
   const { app, win } = await start();
   try {
     await win.getByTestId('library-button').click();
-    await expect.poll(() => rose(win)).toEqual({ ...SIX, from: ['0 14px'] });
+    await rises(win, { ...SIX, from: ['0 14px'] });
     await nothingLeft(win);
 
     // Not for a letter typed in the search, nor as it is emptied again. Filled and emptied without a key, so that the
@@ -167,7 +195,7 @@ test('a list opened by the mouse comes in row by row, once, and is pressed where
 
     // A playlist's rows are show controls: what is drawn on them comes in, and the button never moves.
     await node(win, LIST).click();
-    await expect.poll(() => rose(win)).toEqual({ ...SIX, from: ['0 14px'] });
+    await rises(win, { ...SIX, from: ['0 14px'] });
     await expect(items(win)).toHaveCount(ITEMS.length);
     await nothingLeft(win);
 
@@ -175,11 +203,34 @@ test('a list opened by the mouse comes in row by row, once, and is pressed where
     const folder = win
       .getByTestId('playlists')
       .getByRole('button', { name: 'Placeholder folder', exact: true });
-    if ((await node(win, 'Placeholder Two').count()) > 0) await folder.click();
-    await expect(node(win, 'Placeholder Two')).toHaveCount(0);
-    await rose(win);
-    await folder.click();
-    await expect.poll(() => rose(win)).toEqual({ delays: [0, 40, 80], from: ['0 -14px'], rows: 3 });
+    // Where the computer is too busy to show them within half a second they are simply there, and that is right
+    // (library/filter-motion30.ts): only a folder opened in time says anything here.
+    let took = Infinity;
+    for (let tries = 0; took > 500 && tries < 5; tries++) {
+      if ((await node(win, 'Placeholder Two').count()) > 0) await folder.click();
+      await expect(node(win, 'Placeholder Two')).toHaveCount(0);
+      await rose(win);
+      await win.evaluate(() => {
+        const page = globalThis as Watched;
+        delete page.took31;
+        const press = () => {
+          const at = performance.now();
+          const shown = new MutationObserver(() => {
+            if (!document.querySelector('[data-testid="playlists"]')?.textContent.includes('Placeholder Two'))
+              return;
+            page.took31 = performance.now() - at;
+            shown.disconnect();
+          });
+          shown.observe(document.body, { childList: true, subtree: true });
+        };
+        addEventListener('click', press, { capture: true, once: true });
+      });
+      await folder.click();
+      await expect(node(win, 'Placeholder Two')).toHaveCount(1);
+      took = await win.evaluate(() => (globalThis as Watched).took31 ?? Infinity);
+    }
+    expect(took, 'a folder took more than half a second to open, five times').toBeLessThanOrEqual(500);
+    await rises(win, { delays: [0, 40, 80], from: ['0 -14px'], rows: 3 });
     await nothingLeft(win);
     expect(await win.evaluate(() => (globalThis as Watched).moved31)).toEqual([]);
   } finally {
@@ -218,12 +269,27 @@ test('a row in the hand is a card over a hollow, the others make way, and it lan
     await expect.poll(() => labels(win)).toEqual(landed);
     await nothingLeft(win);
 
+    // Held still on a row's words until they have made way, it is over the row's edge as it is let go: taken there too.
+    const taken = [...landed.slice(0, 2), 'Thal', ...landed.slice(2, 6), 'Closing'];
+    await hold(win, items(win).nth(6), items(win).nth(2), 15);
+    await expect.poll(() => drawn().then((all) => all[2])).toBe('0px 10px');
+    const under = await boxOf(items(win).nth(2));
+    expect(
+      await win.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [
+        under.x + 82,
+        under.y + 15,
+      ] as const),
+    ).toBe('BUTTON');
+    await win.mouse.up();
+    await expect.poll(() => labels(win)).toEqual(taken);
+    await nothingLeft(win);
+
     // Let go where nothing takes it, it flies back, and nothing has changed.
     await hold(win, items(win).nth(4), items(win).nth(1));
     await win.mouse.move(700, 8, { steps: 4 });
     await win.mouse.up();
     await nothingLeft(win);
-    expect(await labels(win)).toEqual(landed);
+    expect(await labels(win)).toEqual(taken);
     expect(
       await items(win)
         .nth(4)

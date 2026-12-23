@@ -81,7 +81,7 @@
           [data-variant='warning'],
           [data-lit='true'],
           [data-muted='true'],
-          [data-console-choice-group] *
+          [data-console-choice-group] :not([data-key31])
         ):hover {
         --k3-face-a: var(--console-h1);
         --k3-face-b: var(--console-h2);

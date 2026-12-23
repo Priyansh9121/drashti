@@ -14,6 +14,7 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 import { deleteOpenLabel, requestRemovalOfOpen } from '../library/import-store';
 import { leaveItem, selectPresentation, useLibrary } from '../library/library-store';
 import { libraryRowsDropped, libraryRowsOver } from '../playlists/DropNewDialog';
+import { dragsOver } from '../playlists/drag';
 import { OpenPlaylist } from '../playlists/OpenPlaylist';
 import { usePlaylists } from '../playlists/playlist-store';
 import { fromNextKey, isNextRow, nextAt, nextKey } from '../playlists/next-row';
@@ -51,7 +52,7 @@ export function Middle({ platform }: { platform: string }) {
       aria-label="Playlist and slides"
       className="flex min-h-0 flex-1 flex-col"
       // The library's rows dropped here with no playlist open: a new playlist or folder for them (Session 60, x36).
-      onDragOver={libraryRowsOver}
+      {...dragsOver(libraryRowsOver)}
       onDrop={libraryRowsDropped}
     >
       {todayUp && <Today />}

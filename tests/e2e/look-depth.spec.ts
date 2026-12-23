@@ -363,6 +363,15 @@ const SHORT_EDGES = { ...CONSOLE_EDGES, back: -32, oops: [-32, 0], upNextCard: -
 const SHORT_PICTURE = 216;
 
 /**
+ * A border this wide as Chromium says it: in whole pixels of the screen, so 3 px is 4 of them at 150 % (2.66667 px) and
+ * 3 at 125 % (2.4 px), and 3 px itself at one or two pixels to a pixel (DRASHTI_E2E_DPR).
+ */
+async function lineOf(win: Page, px: number): Promise<string> {
+  const scale = await win.evaluate(() => devicePixelRatio);
+  return `${String(Number((Math.floor(px * scale) / scale).toFixed(5)))}px`;
+}
+
+/**
  * Back's left edge and Next's right edge, each against the live picture's own (0: in line with it), the next picture's
  * left edge against the picture's (on the line under Back and Next since alpha.28 UI P5, in Pro and Simple Mode), Oops
  * on the LIVE word's line, that line's end at the picture's right edge (Oops, or the ? after it), and the picture's box. a24-lookgap put Depth's picture back at the width and place it has in a flat look (356 x
@@ -398,7 +407,8 @@ function liveEdges(win: Page) {
     const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
     const picture = box('live-preview');
     const step = (a: number | undefined, b: number | undefined) =>
-      a === undefined || b === undefined ? null : Math.round((a - b) * 10) / 10;
+      // `+ 0`: at 125 and 150 % a difference of -0.00001 px rounds to -0, which is not 0 to toMatchObject.
+      a === undefined || b === undefined ? null : Math.round((a - b) * 10) / 10 + 0;
     const middle = (r: DOMRect) => r.top + r.height / 2;
     // Pro Mode: the Sound desk's levels, in the right column's desk slot.
     const desk = pro ? rect('[data-testid="column-right"] [data-arrangement-slot="desk"]') : null;
@@ -768,10 +778,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     });
     const paint = activePaint(a.id);
     const red = rgb(paint.live);
-    // 3 px, in whole pixels of the screen: 4 of them at 150 % (2.66667 px), 3 at 125 % (2.4 px); DRASHTI_E2E_DPR.
-    const dpr = await win.evaluate(() => devicePixelRatio);
-    const three = `${String(Number((Math.floor(3 * dpr) / dpr).toFixed(5)))}px`;
-    expect(live.frame, `${a.name}: one red frame`).toEqual([red, three, 'solid']);
+    expect(live.frame, `${a.name}: one red frame`).toEqual([red, await lineOf(win, 3), 'solid']);
     // Under the frame, wholly behind it, the picture's own line in the same red; nothing else, and no blur.
     expect(live.picture, `${a.name}: the picture's own line`).toBe(`${red} 0px 0px 0px 2px`);
     expect(live.row, `${a.name}: the live row`).toEqual([
@@ -837,7 +844,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   });
   expect(await barTrim(win, BLACK.id), 'Simple Mode: its bar under a line of the colour’s metal').toEqual([
     true,
-    '2px',
+    await lineOf(win, 2),
   ]);
   // The mode's own arrival over (a chosen row's shadow grows into its place).
   await settled(win);

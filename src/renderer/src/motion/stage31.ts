@@ -2,6 +2,7 @@ import { layer31, play31 } from './answers31';
 import { CONSOLE_LINEAR30 } from './console-motion30';
 import type { Box31 } from './console-choice-motion30';
 import { showpiece31 } from './showpiece31';
+import { seenOf } from '../ui/fold';
 
 /*
  * Stage the focus (alpha.31, the sixth of the owner's nine rules, 23 Dec): while a dialog, a menu or a dragged card has
@@ -19,7 +20,7 @@ const CLEAR = [
   '[data-arrangement-alerts]',
   // Notices in a stack are one place (notice-stack31.ts): they lie over each other, and two holes that cross fill up.
   "[data-testid='notice-area'][data-stack31]",
-  "[data-testid='notice-area']:not([data-stack31]) :is([data-notice-card], [data-testid='status-cards'])",
+  "[data-testid='notice-area']:not([data-stack31]) [data-notice-card]",
 ].join(', ');
 
 /** The window but for these places, as one cut. A place inside another is left to that one: two holes would fill up. */
@@ -63,7 +64,9 @@ export function keepClear31(dim: HTMLElement, also: readonly Element[] = []): ()
   const cut = () => {
     const holes = [...doc.querySelectorAll(CLEAR), ...also]
       .filter((node) => !node.closest("[aria-modal='true']"))
-      .map((node) => node.getBoundingClientRect());
+      // As far as each is in sight: notices that scroll in a low place are taller than it, and what of them lies past it
+      // would cross LIVE's hole and lose their own.
+      .map(seenOf);
     dim.style.clipPath = holedCut31(win.innerWidth, win.innerHeight, holes);
   };
   cut();

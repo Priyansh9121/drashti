@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { sinceShowChanged } from '../engine/show-changed';
-import { QUIET_MS } from '../engine/show-quiet';
+import { QUIET_MS, showQuiet } from '../engine/show-quiet';
 import type { FoldMotionLease } from './fold-motion-owner';
 import { leaveNotice31 } from '../motion/notice31';
 import type { Folding31 } from '../motion/pour31';
@@ -80,10 +80,13 @@ export function holdOpening(): () => void {
 
 /**
  * How a thing arrives (its `data-motion`), decided once as it first appears: nothing while the window
- * is still opening, so it never starts moving later on.
+ * is still opening, so it never starts moving later on. A notice that comes right after the show changed is simply
+ * there, wherever it is said (engine/show-quiet.ts).
  */
 export function useArrival<T extends string>(kind: T | null): T | undefined {
-  const [arrival] = useState(() => (kind !== null && opened ? kind : undefined));
+  const [arrival] = useState(() =>
+    kind !== null && opened && (kind !== 'notice' || showQuiet()) ? kind : undefined,
+  );
   return arrival;
 }
 
@@ -554,6 +557,7 @@ export const FRAME_DROPS: readonly string[] = [
   'data-skeleton-wipe31',
   'data-skeleton-face31',
   'data-work-light31',
+  'data-still31',
   'data-opens-window',
   'data-fold-chevron',
   'data-variant',

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteShowChange } from '../engine/show-changed';
 import { CannotPlayBadge } from '../library/MediaList';
 import { Words31 } from './Answers31';
 import { Button } from './Button';
@@ -46,6 +47,18 @@ describe('the light over words of work', () => {
     expect(waits).toContain('Converting…');
     expect(waits).not.toContain('data-work-light31');
   });
+});
+
+it('words that say work right after the show changed have no light', () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+  noteShowChange();
+  const words = <Words31>Saving…</Words31>;
+  clock.mockReturnValue(10_800);
+  expect(renderToStaticMarkup(words)).toContain('data-working31');
+  expect(renderToStaticMarkup(words)).not.toContain('data-work-light31');
+  clock.mockReturnValue(10_801);
+  expect(renderToStaticMarkup(words)).toContain('data-work-light31');
+  clock.mockRestore();
 });
 
 it('a button whose work is done says so to a screen reader, under the name it has', () => {

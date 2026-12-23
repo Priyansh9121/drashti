@@ -21,7 +21,7 @@ export const LIVELY = {
 } as const;
 
 /** A data folder that Today greets at its next start: three playlists, a slide put up from one of them, all off again. */
-export async function usedOnce(colour = 's76', mode: 'pro' | 'simple' = 'pro'): Promise<string> {
+export async function usedOnce(colour = 's76'): Promise<string> {
   const { app, userData } = await launchApp({ ...LIVELY, ...OWN_APPEARANCE });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -56,10 +56,19 @@ export async function usedOnce(colour = 's76', mode: 'pro' | 'simple' = 'pro'): 
     )
     .toBe(1);
   await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
-  if (mode === 'simple') {
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
-    await expect(win.getByTestId('simple-mode')).toBeVisible();
-  }
+  await app.close();
+  return userData;
+}
+
+/**
+ * A data folder whose Gmail has Simple access, so that every start of it is in Simple Mode: the mode is given with the
+ * access at the first start, and any other start after a clean quit is in Pro Mode.
+ */
+export async function simpleUsedOnce(colour = 's76'): Promise<string> {
+  const { app, userData } = await launchApp({ ...LIVELY, ...OWN_APPEARANCE }, undefined, { mode: 'simple' });
+  const win = await operatorPage(app);
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await win.evaluate((look) => (globalThis as PageGlobals).drashti.appearance.choose(look), colour);
   await app.close();
   return userData;
 }

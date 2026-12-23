@@ -10,6 +10,7 @@ import { DARKEN_STRENGTHS } from '../../../shared/model';
 import { cueInputName, slidesOf } from '../../../shared/slide-edit';
 import { fileNameIn } from '../../../shared/library';
 import { GROUP_COLOURS } from '../../../shared/group-colors';
+import { readableOn } from '../../../shared/stage-message';
 import { useLibrary, useMedia } from '../library/library-store';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
 import { Button } from '../ui/Button';
@@ -430,17 +431,23 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
                   c ? `Set the group colour to ${COLOUR_NAMES[c].toLowerCase()}` : 'Remove the group colour'
                 }
                 data-testid="group-color-choice"
+                data-key31=""
                 onClick={() => {
                   change((d) => changeGroup(d, group.id, { color: c }));
                 }}
                 className={cx(
-                  'flex h-7 w-7 items-center justify-center rounded-md border-2',
+                  'flex h-7 w-7 items-center justify-center rounded-md border',
                   group.color === c ? 'border-fg' : 'border-line-strong',
                 )}
-                style={{ background: c ?? 'transparent' }}
+                style={c === null ? undefined : { background: c }}
               >
                 {group.color === c && (
-                  <Check size={14} aria-hidden="true" className={c ? 'text-white' : 'text-fg'} />
+                  <Check
+                    size={14}
+                    aria-hidden="true"
+                    className={c === null ? 'text-fg' : undefined}
+                    style={c === null ? undefined : { color: readableOn('#ffffff', c) }}
+                  />
                 )}
                 {c === null && group.color !== c && <X size={14} aria-hidden="true" className="text-muted" />}
               </button>

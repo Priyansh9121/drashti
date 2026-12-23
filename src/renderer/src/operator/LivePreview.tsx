@@ -309,6 +309,8 @@ export function LivePreview({
             // Its full-width frame stays aligned with Back and Next, and Up next's line under them, in every window.
             'relative overflow-hidden rounded-lg border-2 bg-black',
             lit ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
+            // The warm-up is unseen as black on this black: a contrast theme would put its own ground under it.
+            warming && 'forced-colors:border-[CanvasText] forced-colors:forced-color-adjust-none',
           )}
           data-testid="live-preview"
           data-show-control

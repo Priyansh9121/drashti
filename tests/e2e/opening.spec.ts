@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ProbeRead } from '../../src/renderer/src/render/motion-probe';
-import { swings } from '../../src/shared/flash';
+import { redSwings, redWatch, swings } from '../../src/shared/flash';
 import {
   OPENING_DEFAULT_MOTION_URL,
   OPENING_DEFAULT_PHOTO_URL,
@@ -1107,7 +1107,8 @@ for (const { look, label, photo: colour } of SWING_WORST) {
     const FPS = 60;
     const whole: number[] = [];
     const quads: number[][] = [[], [], [], []];
-    const red: number[] = [];
+    const red: { red: number; redW3c: number }[] = [];
+    const watch = redWatch();
     for (let i = 0; (i * 1000) / FPS <= TWO_SECONDS; i++) {
       const t = (i * 1000) / FPS;
       await player.evaluate(
@@ -1125,15 +1126,15 @@ for (const { look, label, photo: colour } of SWING_WORST) {
           }),
         t,
       );
-      const light = await lightOf(win);
+      const light = await lightOf(win, watch);
       whole.push(light.mean);
       for (const k of [0, 1, 2, 3]) quads[k]?.push(light.quad[k] ?? 0);
-      red.push(light.red);
+      red.push(light);
     }
     const worst = {
       whole: swings(whole, FPS).worst,
       quads: quads.map((q) => swings(q, FPS).worst),
-      red: swings(red, FPS, 0.1, 2).worst,
+      red: redSwings(red, FPS),
     };
     test.info().annotations.push({ type: 'swings', description: JSON.stringify(worst) });
     expect(worst.whole).toBeLessThanOrEqual(3);

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
 import { makeTestVideo } from './test-media';
-import { launchMotionApp } from './ui29-operator-motion-native';
+import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -152,8 +152,20 @@ async function start(more: Record<string, string> = {}) {
     for (const name of ['Placeholder aarti', 'Placeholder kirtan'])
       await d.library.newFromWords(name, 'Placeholder words one\n\nPlaceholder words two');
   });
+  await quietOver(win);
   return { app, win, errors };
 }
+/**
+ * For 0.8 s after the show changes nothing starts to move (engine/show-quiet.ts), and the window's first copy of the show
+ * counts as a change: a fast computer had the first press within it. By the window's own clock, which has none until then.
+ */
+const quietOver = (win: Page) =>
+  expect
+    .poll(async () => {
+      const since = (await owner(win)).sinceShow ?? 0;
+      return Number.isFinite(since) ? since : 0;
+    }, 'the show has not changed for 0.8 s')
+    .toBeGreaterThan(800);
 const motion = (win: Page) => expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
 
 test('a menu grows out of its own button, its first row pressed at once, and folds back; a right-click’s grows from the pointer', async () => {
@@ -450,7 +462,7 @@ const contrastOn = (words: Locator, box: string) =>
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const ground = light(getComputedStyle(node.closest(box) ?? node).backgroundColor);
-    return [node.firstElementChild, node.querySelector('[data-work-light31] > i')].map((part) => {
+    return [node.firstElementChild, node.querySelector('[data-work-light31] > [data-words]')].map((part) => {
       const [hi = 0, lo = 0] = [light(getComputedStyle(part ?? node).color), ground].sort((a, b) => b - a);
       return (hi + 0.05) / (lo + 0.05);
     });
@@ -516,6 +528,50 @@ test('words that say work is running have a light until the work ends, 7:1 at ev
       .toBe(0);
     expect(Math.min(...(await contrastOn(says, 'button')))).toBeGreaterThanOrEqual(7);
     expect(await again.evaluate((node) => getComputedStyle(node).opacity)).toBe('1');
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the light over “Loading the messages…” never makes the narrowest tool column scroll sideways', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    // The messages never come, so their words stay; the column is as narrow as it goes.
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('messages:list');
+      ipcMain.handle('messages:list', () => new Promise(() => undefined));
+    });
+    const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
+    await splitter.press('Home');
+    await expect
+      .poll(async () => splitter.getAttribute('aria-valuenow'))
+      .toBe(await splitter.getAttribute('aria-valuemin'));
+    // By its own button: the helper that opens a tool waits until the messages have come.
+    await win.getByTestId('tool-rail-messages').click();
+    await expect(win.getByTestId('tool-slot-messages')).toBeVisible();
+    const words = win.getByTestId('tool-drawer-scroll').locator('[data-working31]');
+    await expect(words).toHaveText('Loading the messages…');
+    await expect(words).toBeVisible();
+    // At each moment of its three passes, and at rest after them.
+    const seen = await words.evaluate((node) => {
+      const light = node.querySelector('[data-work-light31]');
+      const plays = light?.getAnimations({ subtree: true }) ?? [];
+      const column = node.closest('[data-testid="tool-drawer-scroll"]');
+      const wider = new Set<number>();
+      for (const play of plays) play.pause();
+      for (let part = 0; part <= 60; part++) {
+        for (const play of plays)
+          play.currentTime = (Number(play.effect?.getComputedTiming().endTime) * part) / 60;
+        wider.add(column ? column.scrollWidth - column.clientWidth : NaN);
+      }
+      return { plays: plays.length, width: column?.clientWidth ?? 0, wider: [...wider] };
+    });
+    console.log(
+      `the tool column, ${String(seen.width)} px wide: ${JSON.stringify(seen.wider)} px to scroll sideways`,
+    );
+    expect(seen).toMatchObject({ plays: 2, wider: [0] });
     expect(errors).toEqual([]);
   } finally {
     await app.close();

@@ -259,6 +259,15 @@ describe('the thread a dialog or sheet arrives with (O8, Sutra)', () => {
     expect(held.map((r) => r.body)).toEqual(['animation-duration: var(--dur-instant);']);
   });
 
+  it('one that comes right after the show changed ends it at once too (engine/show-quiet.ts)', () => {
+    const still = rules(bare()).filter((r) => r.selectors.some((sel) => sel.includes('data-still31')));
+    expect(still.flatMap((r) => r.selectors)).toEqual([`${ARRIVING}[data-still31] > div > header::after`]);
+    expect(still.map((r) => r.body)).toEqual(['animation-duration: var(--dur-instant);']);
+    const dialog = read('ui/Dialog.tsx');
+    expect(dialog).toContain('const [moves] = useState(showQuiet);');
+    expect(dialog).toContain("data-still31={moves ? undefined : ''}");
+  });
+
   it('Saral and Ek: across the top edge, clear of the corners; Rekha: along the rule under the title', () => {
     const dialog = read('ui/Dialog.tsx');
     for (const cls of [

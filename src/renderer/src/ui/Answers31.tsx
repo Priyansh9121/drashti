@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import './answers31.css';
+import { showQuiet } from '../engine/show-quiet';
 import { drawTick31, ownAnswer31, sameButForNumbers31, swapWords31 } from '../motion/answers31';
 import { lightWords31, workingWords31 } from '../motion/work-light31';
 import { CircleCheck } from './icons';
@@ -33,8 +34,13 @@ export function useWorkLight31(
   }, [box, working]);
   return working;
 }
-/** The light itself, over the words (ui/answers31.css). */
+/**
+ * The light itself, over the words (ui/answers31.css). None for work that is said right after the show changed: nothing
+ * starts to move then (engine/show-quiet.ts). The words stand as they do once it has passed.
+ */
 export function WorkLight31({ words }: { words: string }) {
+  const [moves] = useState(showQuiet);
+  if (!moves) return null;
   return (
     <span aria-hidden="true" data-work-light31="">
       <i data-words={words} />

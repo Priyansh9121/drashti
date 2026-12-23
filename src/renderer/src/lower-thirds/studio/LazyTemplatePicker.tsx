@@ -67,7 +67,7 @@ export function TemplatePicker({
   return (
     <>
       <Button
-        variant="ghost"
+        variant="secondary"
         size="sm"
         icon={LayoutTemplate}
         aria-expanded={open}

@@ -605,7 +605,7 @@
     }
     /* Recent: two share the row rather than leave its half empty with their names cut; one alone is as wide as a start. */
     & .today-recent {
-      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
       & > li:only-child {
         max-width: calc(50% - 0.3125rem);
       }
