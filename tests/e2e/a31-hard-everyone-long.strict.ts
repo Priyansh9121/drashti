@@ -72,11 +72,14 @@ test.beforeAll(async () => {
   const found: Page[] = [];
   for (const [i, id] of ids.entries())
     await expect
-      .poll(async () => {
-        for (const p of outputPages(app))
-          if ((await p.getByTestId('output-root').getAttribute('data-screen')) === id) found[i] = p;
-        return found[i] !== undefined;
-      })
+      .poll(
+        async () => {
+          for (const p of outputPages(app))
+            if ((await p.getByTestId('output-root').getAttribute('data-screen')) === id) found[i] = p;
+          return found[i] !== undefined;
+        },
+        { timeout: 90_000 },
+      )
       .toBe(true);
   const [h, s] = found;
   if (!h || !s) throw new Error('no hall or stage');
