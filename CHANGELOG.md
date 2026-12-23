@@ -19,7 +19,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Quicker to open and to work in: the window is drawn first and the rest follows, and long playlists and presentations draw a screenful at once.
 - Simple Mode: the right column no longer shakes, and Picture in Picture is in the top bar, on from the start.
 - Pro Mode: with no tool open, what is on the screens is listed under LIVE, and Up next says which slide comes.
-- Mended: a first press while the window opens is no longer lost; a message at the top stands over the slides alone, so LIVE, Next, Back and Oops no longer move; the window is never larger than the screen it opens on; Through a letter no longer flashes; Chat's box to type in comes into sight as it opens; Drashti no longer waits for a display copy when it quits.
+- Mended: a first press while the window opens is no longer lost; a message at the top, or Simple Mode’s first steps, stands over the slides alone, so LIVE, Next, Back and Oops no longer move; the window is never larger than the screen it opens on; Through a letter no longer flashes; Chat's box to type in comes into sight as it opens; Drashti no longer waits for a display copy when it quits.
 - Files from phones and Share with Phones and Tablets are gone from the window: phones have not sent or opened files since alpha.23.
 - Still open: rare quit crashes seen on test computers, an occasional slow Next, and sound and picture timing. Some older graphics lower thirds can pause briefly the first time they are shown: open all hall screens and take each lower third once before a show.
 
