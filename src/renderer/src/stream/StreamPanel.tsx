@@ -178,7 +178,7 @@ export function StreamPanel() {
   return (
     <Dialog
       title="Stream"
-      subtitle="What goes to YouTube: the camera or the slides, with the sound from the mixer."
+      subtitle="What goes to YouTube: the camera or the slides."
       placement="right"
       size="lg"
       onClose={closeStreamPanel}
@@ -242,12 +242,12 @@ export function StreamPanel() {
           )}
           {/* The words lie at its foot; over them, why the rest of it is black, and what to do. */}
           {preview.hasFrame && status?.layout === 'camera' && profile?.camera === null && (
-            <p
+            <div
               className="absolute inset-x-4 top-1/3 text-center text-sm text-white/80"
               data-testid="stream-no-camera"
             >
               No camera is chosen. Choose one below, under Camera and sound.
-            </p>
+            </div>
           )}
         </div>
         <LevelMeter level={preview.level} />

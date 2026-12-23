@@ -95,7 +95,7 @@ export function MessageForm({
         void save(false);
       }}
     >
-      <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
         <Field label="Name" hint="Only you see the name, in the Messages list.">
           <TextInput
             aria-label="Message name"

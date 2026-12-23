@@ -489,7 +489,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
   return (
     <Dialog
       title="Screens"
-      subtitle="Where the show goes: the projector, the stage screen and YouTube; each display, and the sound."
+      subtitle="Where the show goes: each display, YouTube, and the sound."
       placement="right"
       size="lg"
       onClose={onClose}

@@ -376,7 +376,7 @@ export function Dialog({
         )}
       >
         {/* A line of help is 75 letters at most. */}
-        <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[66ch]">
+        <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[70ch]">
           <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative rekha:border-line-strong">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
@@ -389,7 +389,7 @@ export function Dialog({
                 {title}
               </h2>
               {subtitle && (
-                <div className="mt-0.5 max-w-[66ch] text-sm text-muted">
+                <div className="mt-0.5 max-w-[70ch] text-sm text-muted">
                   {typeof subtitle === 'string' ? <Words31>{subtitle}</Words31> : subtitle}
                 </div>
               )}

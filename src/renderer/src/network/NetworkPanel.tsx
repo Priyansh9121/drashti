@@ -526,14 +526,16 @@ export function NetworkPanel() {
           {/* The chat's QR (alpha.23): more people into the chat, each phone paired by itself, for today. */}
           <ChatInviteSection status={status} />
           <Devices status={status} />
-          <MoreAbout label="If a phone cannot connect">
-            <p>It must be on the same Wi-Fi as this computer, one that lets phones reach it.</p>
-            <p>
-              This computer may ask whether Drashti may accept connections. Say yes: Allow on a Mac, Private
-              networks on Windows.
-            </p>
-          </MoreAbout>
-          <Port status={status} />
+          <div>
+            <MoreAbout label="If a phone cannot connect">
+              <p>It must be on the same Wi-Fi as this computer, one that lets phones reach it.</p>
+              <p>
+                This computer may ask whether Drashti may accept connections. Say yes: Allow on a Mac, Private
+                networks on Windows.
+              </p>
+            </MoreAbout>
+            <Port status={status} />
+          </div>
         </>
       )}
     </Dialog>

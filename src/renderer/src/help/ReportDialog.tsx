@@ -209,13 +209,12 @@ function WritePage() {
       {opened?.via != null && (
         <p className="text-xs text-muted">
           It goes to the admin through Main (“{opened.via}”), with Main’s Gmail and this node’s name (
-          {opened.computer}), so the admin can answer.
+          {opened.computer}).
         </p>
       )}
       {opened?.via === null && (
         <p className="text-xs text-muted">
-          Your Gmail ({opened.gmail}) and this computer’s name ({opened.computer}) go with it, so the admin
-          can answer you.
+          Your Gmail ({opened.gmail}) and this computer’s name ({opened.computer}) go with it.
         </p>
       )}
     </div>

@@ -74,9 +74,7 @@ function ScreensStep() {
   const wentBack = useSetup((s) => s.wentBack);
   return (
     <div className="space-y-3">
-      <p className="text-sm">
-        Audience is what the hall sees; Stage is the performers’ view. Change any display here.
-      </p>
+      <p className="text-sm">Audience is what the hall sees; Stage is what the performers see.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           icon={ScanEye}
