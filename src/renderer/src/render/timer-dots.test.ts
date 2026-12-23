@@ -231,7 +231,7 @@ describe('a timer in dots on the hall’s screens', () => {
     expect(html).toContain('aria-label="5:00"');
     expect(html.match(/<svg/gu)).toHaveLength(1);
     expect(html).not.toContain('<circle');
-    expect((html.match(/<path/gu) ?? []).length).toBeLessThanOrEqual(6);
+    expect((html.match(/<path/gu) ?? []).length).toBe(2);
   });
 
   it('as its second turns, the lamps that change are drawn apart, and joined again after', () => {
@@ -297,6 +297,13 @@ describe('the last ten seconds, full screen in dots', () => {
     }
     expect(drawn(timer(look), T0 + 289_500)).toContain('data-time="0:11"');
     expect(drawn(timer(look), T0 + 300_500)).toContain('data-time="0:00"');
+  });
+
+  it('zero comes in the last second’s place with its own lamps, never turning from a 1 that was not there', () => {
+    const zero = drawn(timer(look), T0 + 300_040);
+    expect(zero).toContain('data-time="0:00"');
+    expect(zero).toContain('data-leaving');
+    expect(zero).not.toMatch(/data-lamps="(?:on|off)"/u);
   });
 
   it('what stood there before goes as the next settles: the whole timer, then each second, then zero', () => {

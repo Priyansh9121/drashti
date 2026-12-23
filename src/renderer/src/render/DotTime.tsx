@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
-import { memo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import {
   type Board,
@@ -15,21 +15,14 @@ import {
 } from './timer-dots';
 
 /*
- * A time as a board of round lamps (alpha.31, render/timer-dots.ts), in one picture of a few paths: every lamp faintly
- * there, the lit ones in the timer's own colour with a soft light round them, and, for 120 ms as a second turns, the
- * lamps coming on and those going out, each with its board's light. Only those two change frame by frame, from the engine's clock, and only their
- * opacity: nothing is measured, and between two seconds nothing is drawn.
+ * A time as a board of round lamps (alpha.31, render/timer-dots.ts), in one picture of two paths: every lamp small and
+ * faint, and the lit ones in the timer's own colour. For 120 ms as a second turns two more: the lamps coming on and
+ * those going out. Only those two change frame by frame, from the engine's clock, and only their opacity: nothing is
+ * measured, nothing is blurred, and between two seconds nothing is drawn.
  */
 
 /** An unlit lamp: small and faint, so the lit ones are read from far. */
 const UNLIT = { size: 0.4, strength: 0.24 };
-/** The soft light round lit lamps, from its edge in: each a little stronger (no blur: a blur costs an old computer). */
-const GLOW = [
-  { size: 1.8, strength: 0.04 },
-  { size: 1.5, strength: 0.05 },
-  { size: 1.25, strength: 0.07 },
-  { size: 1.04, strength: 0.1 },
-] as const;
 
 /** Frame by frame from `at` (the engine's clock) for `length` ms, and after every drawing; null: at rest. */
 function useFrames(at: number | null, length: number, draw: (t: number) => void): void {
@@ -56,11 +49,6 @@ function useFrames(at: number | null, length: number, draw: (t: number) => void)
   });
 }
 
-/** The light round a board's lit lamps, all of them at once: where two meet it is no brighter. */
-const Glow = memo(function Glow({ d }: { d: string }) {
-  return GLOW.map((g) => <path key={g.size} d={d} strokeWidth={g.size} opacity={g.strength} />);
-});
-
 /** The board `text` makes, `pitch` px from lamp to lamp; its lamps change from `was` to it, from `at` on. */
 export function DotTime({
   text,
@@ -77,8 +65,8 @@ export function DotTime({
   color: string;
   testId: string | undefined;
 }) {
-  const on = useRef<SVGGElement>(null);
-  const off = useRef<SVGGElement>(null);
+  const on = useRef<SVGPathElement>(null);
+  const off = useRef<SVGPathElement>(null);
   const draw = useCallback((t: number) => {
     const f = lampFrame(t);
     if (on.current) on.current.style.opacity = f.on < 1 ? String(f.on) : '';
@@ -90,8 +78,7 @@ export function DotTime({
   useFrames(at, LAMP_FADE_MS, draw);
   const board = boardOf(text);
   if (!board) return null;
-  const before = was === null ? null : boardOf(was);
-  const change = boardChange(board, before);
+  const change = boardChange(board, was === null ? null : boardOf(was));
   return (
     <svg
       data-testid={testId}
@@ -103,19 +90,13 @@ export function DotTime({
       stroke={color}
     >
       <path data-lamps="unlit" d={lampPath(board.lamps)} strokeWidth={UNLIT.size} opacity={UNLIT.strength} />
-      <g ref={off}>
-        {before && change.off.length > 0 && (
-          <>
-            <Glow d={lampPath(before.lit)} />
-            <path data-lamps="off" d={lampPath(change.off)} strokeWidth={LAMP_SIZE} />
-          </>
-        )}
-      </g>
-      <g ref={on}>
-        <Glow d={lampPath(board.lit)} />
-        {change.on.length > 0 && <path data-lamps="on" d={lampPath(change.on)} strokeWidth={LAMP_SIZE} />}
-      </g>
       <path data-lamps="lit" d={lampPath(change.steady)} strokeWidth={LAMP_SIZE} />
+      {change.off.length > 0 && (
+        <path ref={off} data-lamps="off" d={lampPath(change.off)} strokeWidth={LAMP_SIZE} />
+      )}
+      {change.on.length > 0 && (
+        <path ref={on} data-lamps="on" d={lampPath(change.on)} strokeWidth={LAMP_SIZE} />
+      )}
     </svg>
   );
 }
