@@ -48,7 +48,7 @@ export function sameData(a: unknown, b: unknown): boolean {
   const other = b as Record<string, unknown>;
   return (
     Object.keys(one).every((key) => sameData(one[key], other[key])) &&
-    Object.keys(other).every((key) => key in one || other[key] === undefined)
+    Object.keys(other).every((key) => Object.hasOwn(one, key) || other[key] === undefined)
   );
 }
 

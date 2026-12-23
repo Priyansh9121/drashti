@@ -101,11 +101,12 @@ import {
   videoFilesFor,
 } from './playing';
 import {
+  oopsLeft,
+  overAt,
   PLAY_PRESSES,
   type PlayStep,
   pressedOn,
   soundBefore,
-  stillStands,
   waitingAgain,
 } from './oops-playing';
 import { type Playing, type PlayingRef, playingNow, playingOf } from '../../shared/engine/playing';
@@ -665,7 +666,7 @@ export class ShowEngine {
   /** The time of the change being made, read once (null between changes). */
   private at: number | null = null;
   /** The change being made only adds what is known about it (a file's length): not a change to the show. */
-  private bookkeeping = false;
+  private bookkeeping: boolean | 'dragged' = false;
   private restoringVideoEdits = false;
   /**
    * The chosen video input put up by LIVE's one press (Session 55, toggleInput), as it went up, and the background it
@@ -1370,7 +1371,7 @@ export class ShowEngine {
         return said.ok && said.changed ? said : done;
       }
       // An audio playlist: not a change to the slides, so Back and Put it back still do what they would.
-      this.bookkeeping = true;
+      this.bookkeeping = 'dragged' in command && command.dragged ? 'dragged' : true;
       try {
         return this.apply(resolved.actions, command.type);
       } finally {
@@ -3841,9 +3842,8 @@ export class ShowEngine {
       case 'oops': {
         // What was on the screens before the operator's last change (Session 55), a video carrying on where it would
         // be by now; the step before it is next.
-        let step = this.oopsSteps.pop();
-        // What plays has ended or gone since (alpha.31): that step is passed over.
-        while (step?.played && !stillStands(this.state, step.played)) step = this.oopsSteps.pop();
+        this.oopsSteps = oopsLeft(this.state, this.oopsSteps, this.now());
+        const step = this.oopsSteps.pop();
         if (!step)
           return {
             ok: false,
@@ -3852,7 +3852,7 @@ export class ShowEngine {
           };
         if (step.played) {
           const back = this.playedBefore(step.played);
-          // Black-out or the Wallpaper a Play had taken off is on again; one put on since stays: nothing seen comes back.
+          // Black-out or the Wallpaper a Play had taken off is on again; one put on since stays, unless a video plays on.
           const covers = coversBack(step.covers.before, step.covers.after, coversOf(this.state), false);
           return back.ok ? { ...back, actions: [...back.actions, ...covers] } : back;
         }
@@ -4187,11 +4187,14 @@ export class ShowEngine {
       if (this.cleared?.to === prev.layers) this.cleared = { ...this.cleared, to: next.layers };
       const last = this.steps.at(-1);
       if (last?.toLayers === prev.layers) last.toLayers = next.layers;
-      const press = cause === null ? undefined : PLAY_PRESSES.get(cause);
-      if (press && next.layers !== prev.layers)
-        this.keepOops(prev, next, {
-          played: { press, layers: prev.layers, toLayers: next.layers, at: this.now() },
-        });
+      const press = cause === null || this.bookkeeping === 'dragged' ? undefined : PLAY_PRESSES.get(cause);
+      if (press && next.layers !== prev.layers) {
+        const played = { press, layers: prev.layers, toLayers: next.layers, at: this.now() };
+        this.keepOops(prev, next, { played });
+        // Taken back no more, its light goes out by itself.
+        const over = overAt(played);
+        if (over !== null) this.wait(over - played.at, () => this.atOnce(() => this.apply([])));
+      }
       return this.offersOops(next);
     }
     if (cause === 'clearAll') {
@@ -4253,7 +4256,7 @@ export class ShowEngine {
 
   /** Whether Oops has anything to put back: what plays only while it still does. */
   private offersOops(next: EngineState): EngineState {
-    const canOops = this.oopsSteps.some((s) => !s.played || stillStands(next, s.played));
+    const canOops = oopsLeft(next, this.oopsSteps, this.now()).length > 0;
     return (next.canOops ?? false) === canOops ? next : { ...next, canOops };
   }
 

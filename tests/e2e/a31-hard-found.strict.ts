@@ -214,6 +214,25 @@ test('Oops takes back the music started by mistake, or the Pause, and never the 
     const on = Number(await hallVideo('at'));
     expect(on, 'from where it waited, not where it would be by now').toBeLessThan(at + 1.2);
     await expect.poll(() => hallVideo('at'), { message: 'and it plays on' }).toBeGreaterThan(on);
+
+    // A hand on the time bar, and then Oops: the slide put up before it goes, and the video never stops.
+    await step({ do: 'put', what: 'slide' });
+    const bar = await win.getByTestId('time-bar-row').getByRole('slider').first().boundingBox();
+    if (!bar) throw new Error('no time bar');
+    const y = bar.y + bar.height / 2;
+    await win.mouse.move(bar.x + bar.width * 0.2, y);
+    await win.mouse.down();
+    for (const part of [0.25, 0.3, 0.2, 0.12]) {
+      await win.mouse.move(bar.x + bar.width * part, y);
+      await letTimePass(win, 170, 'the picture follows the hand');
+    }
+    await expect.poll(async () => (await up()).video, { message: 'it waits under the hand' }).toBe('waits');
+    await win.mouse.up();
+    await expect.poll(async () => (await up()).video).toBe('plays');
+    await win.keyboard.press('F9');
+    await expect.poll(async () => (await up()).slide, { message: 'Oops after the drag' }).toBeNull();
+    expect((await up()).video, 'the drag is no step').toBe('plays');
+    await expect.poll(() => hallVideo('paused')).toBe(false);
   } finally {
     await child.close();
   }

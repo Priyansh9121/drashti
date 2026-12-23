@@ -3,7 +3,7 @@ import { type Playing, playingNow, playingOf } from '../../shared/engine/playing
 import type { AudioLayer, EngineState, Layers } from '../../shared/engine/state';
 import { playbackLeftMs } from '../../shared/media';
 import type { EngineAction } from './actions';
-import { operatorSound, ranOn, withSeek } from './playing';
+import { operatorSound, playedToEnd, ranOn, withSeek } from './playing';
 import { sameData } from './reducer';
 
 /*
@@ -47,22 +47,56 @@ export function pressedOn(state: EngineState, step: PlayStep): { was: Playing; l
 /** The audio playlist playing, and its track. */
 const trackOf = (a: AudioLayer | null) => a?.music && [a.music.playlistId, a.music.index];
 
+/** How long a Next that ended the music is taken back, though its track would be over by now (ms): it is heard at once. */
+const HEARD_MS = 60_000;
+
+/**
+ * When Oops no longer takes back a Next on the last track: its track would have ended by itself by then, and starts in
+ * no hall long silent. Null for any other step, and for a track that waited.
+ */
+export function overAt({ press, layers: { audio }, toLayers, at }: PlayStep): number | null {
+  if (press !== 'music' || toLayers.audio?.music || !audio?.music) return null;
+  if (!playedToEnd(audio, Number.MAX_SAFE_INTEGER)) return null;
+  return at + Math.max(HEARD_MS, playbackLeftMs(audio, audio.durationMs ?? 0, at));
+}
+
 /**
  * Whether what the press changed still plays as it left it. Ended by itself since, gone, or played on by a jump, the
  * step is passed over: Oops never starts again what has ended, and takes back the change before.
  */
-export function stillStands(state: EngineState, step: PlayStep): boolean {
+function stillStands(state: EngineState, step: PlayStep, now: number): boolean {
   const [is, left] = [state.layers.audio, step.toLayers.audio];
-  if (step.press === 'music') return is?.music?.playlistId === left?.music?.playlistId;
+  if (step.press === 'music')
+    return is?.music?.playlistId === left?.music?.playlistId && now < (overAt(step) ?? Infinity);
   const on = pressedOn(state, step);
-  const now = on && playingOf(state, on.was.ref);
-  if (!now || now.mediaId !== on.left.mediaId || now.track !== on.left.track) return false;
-  if (now.track ? !sameData(trackOf(is), trackOf(left)) : now.clock.startedAt !== on.left.clock.startedAt)
+  const up = on && playingOf(state, on.was.ref);
+  if (!up || up.mediaId !== on.left.mediaId || up.track !== on.left.track) return false;
+  if (up.track ? !sameData(trackOf(is), trackOf(left)) : up.clock.startedAt !== on.left.clock.startedAt)
     return false;
-  if (step.press === 'play') return !now.paused;
+  if (step.press === 'play') return !up.paused;
   // Paused at its end, there is nothing to run on to.
-  const length = now.durationMs;
-  return now.paused && (length === undefined || playbackLeftMs(now.clock, length, step.at) > 0);
+  const length = up.durationMs;
+  return up.paused && (length === undefined || playbackLeftMs(up.clock, length, step.at) > 0);
+}
+
+/**
+ * The steps Oops still has, the one it takes next last: those of what has ended or gone since are passed over. Music
+ * over by itself, an older step that left no music goes with it: it would start in a hall long silent.
+ */
+export function oopsLeft<T extends { played?: PlayStep }>(
+  state: EngineState,
+  steps: readonly T[],
+  now: number,
+): T[] {
+  const left: T[] = [];
+  let over = false;
+  for (const step of steps.toReversed()) {
+    const music = step.played?.press === 'music';
+    if (over && music && !step.played?.toLayers.audio?.music) continue;
+    if (left.length > 0 || !step.played || stillStands(state, step.played, now)) left.unshift(step);
+    else over ||= music;
+  }
+  return left;
 }
 
 /**
@@ -75,6 +109,9 @@ export function soundBefore(state: EngineState, step: PlayStep, now: number): Au
   const was = step.layers.audio && ranOn(step.layers.audio, step.at, now);
   if (!operatorSound(was)) return over ?? was;
   const { over: _then, ...alone } = was as AudioLayer;
+  // The loop switch is no step: the same list keeps it as it is now.
+  if (alone.music && is?.music?.playlistId === alone.music.playlistId)
+    alone.music = { ...alone.music, loop: is.music.loop };
   return over ? { ...alone, over } : alone;
 }
 

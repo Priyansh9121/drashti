@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Scrub } from '../../renderer/src/markers/scrub';
 import type { EngineCommand } from '../../shared/engine/commands';
 import { type PlayingRef, playingOf } from '../../shared/engine/playing';
 import { playbackAtMs } from '../../shared/media';
@@ -259,6 +260,36 @@ describe('Oops of the music’s Next and Previous', () => {
     expect(at(SOUND)).toBe('c 15000');
   });
 
+  it('Next on the last track: taken back while its mistake is heard, never hours later in a silent hall', () => {
+    for (const [ms, back] of [
+      [50_000, 'c 5000'],
+      [2 * 3_600_000, null],
+    ] as const) {
+      const { press, elapse, at, lit, words, oops } = setup();
+      press(play(2));
+      elapse(5_000);
+      press({ type: 'musicNext' });
+      expect(lit()).toBe(true);
+      elapse(ms);
+      expect(lit(), 'the light goes out by itself').toBe(back !== null);
+      press(slide(0));
+      oops();
+      expect(words()).toBeNull();
+      expect(at(SOUND)).toBeNull();
+      expect(lit()).toBe(back !== null);
+      if (back) oops();
+      expect(at(SOUND)).toBe(back);
+    }
+  });
+
+  it('Next on a paused last track: it waits again where it waited, however late', () => {
+    const { press, elapse, at, oops } = setup();
+    press(play(2), pause(SOUND), { type: 'musicNext' });
+    elapse(2 * 3_600_000);
+    oops();
+    expect(at(SOUND)).toBe('c 0 paused');
+  });
+
   it('brings back the track that was left, never the one that has ended by itself since', () => {
     const { elapse, press, oops, at } = setup();
     press(slide(0), slide(1), play());
@@ -400,6 +431,28 @@ describe('what is no step for Oops', () => {
     expect(at(SOUND)).toBeNull();
   });
 
+  it('music over for a long time: a step that left no music never starts it in a silent hall', () => {
+    const { engine, press, elapse, at, lit } = setup();
+    press(play(2), { type: 'musicNext' });
+    expect(at(SOUND)).toBeNull();
+    press(play(0, list('other', 'b')));
+    elapse(2 * 3_600_000);
+    expect(at(SOUND), 'it ended by itself').toBeNull();
+    expect(lit()).toBe(false);
+    // F9 pressed for Black-out put on by mistake, as the reader did.
+    press({ type: 'setBlackout', on: true });
+    expect(engine.dispatch({ type: 'oops' })).toMatchObject({ ok: false, error: 'nothing-to-put-back' });
+    expect(at(SOUND)).toBeNull();
+  });
+
+  it('the loop switched on since stays on as a track comes back', () => {
+    const { engine, press, oops, at } = setup();
+    press(play(), { type: 'musicNext' }, { type: 'setMusicLoop', loop: true });
+    oops();
+    expect(at(SOUND)).toBe('a 0');
+    expect(engine.current.layers.audio?.music?.loop).toBe(true);
+  });
+
   it('a jump, the time bar, A-B repeat, a frame and the loop switch', () => {
     const { elapse, press, oops, words, at } = setup();
     press(slide(0), playItem('i-long'), play(), slide(1));
@@ -416,6 +469,65 @@ describe('what is no step for Oops', () => {
     expect(words(), 'the slide put up last').toBeNull();
     expect(at(VIDEO)).toBe('long 90000');
     expect(at(SOUND)).toBe('a 30000');
+  });
+});
+
+/** A hand on the time bar, with the window's own Scrub: what plays waits while it is dragged. */
+async function drag({ engine, elapse }: ReturnType<typeof setup>, ref: PlayingRef, end: number | 'esc') {
+  let clock = 0;
+  const scrub = new Scrub({
+    send: (command) => Promise.resolve(engine.dispatch(command)),
+    now: () => clock,
+    later: () => () => undefined,
+  });
+  const answered = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  };
+  for (const toMs of [20_000, 50_000, 80_000]) {
+    scrub.hold(() => ({ ref, paused: false, endMs: null, at: () => 10_600 }), toMs);
+    clock += 200;
+    elapse(200);
+    await answered();
+  }
+  if (end === 'esc') scrub.cancel();
+  else scrub.letGo(ref, end);
+  await answered();
+}
+
+describe('a drag along the time bar, by the window’s own hand on it', () => {
+  it('is no step, let go or given up by Esc: Oops takes back the change before it, and the video never stops', async () => {
+    for (const end of [100_000, 'esc'] as const) {
+      const x = setup();
+      x.press(playItem('i-long'));
+      x.elapse(10_000);
+      x.press(slide(0), slide(1));
+      await drag(x, VIDEO, end);
+      expect(x.at(VIDEO)).toBe(end === 'esc' ? 'long 10600' : 'long 100000');
+      x.elapse(3_000);
+      x.oops();
+      expect(x.words()).toBe('Placeholder one');
+      expect(x.at(VIDEO)).toBe(end === 'esc' ? 'long 13600' : 'long 103000');
+    }
+  });
+
+  it('never pushes one of the steps out, however often: the music started before it still goes', async () => {
+    const x = setup();
+    x.press(playItem('i-long'), play());
+    for (let i = 0; i <= OOPS_STEPS; i++) await drag(x, VIDEO, 100_000);
+    x.oops();
+    expect(x.at(SOUND)).toBeNull();
+    expect(x.at(VIDEO)).toBe('long 100000');
+  });
+
+  it('a Pause and a Play by hand with a move between stay two steps', () => {
+    const { press, oops, at } = setup();
+    press(playItem('i-long'), pause(VIDEO), { type: 'moveTo', playing: VIDEO, toMs: 90_000 }, resume(VIDEO));
+    oops();
+    expect(at(VIDEO)).toBe('long 90000 paused');
+    oops();
+    expect(at(VIDEO)).toBe('long 90000');
+    oops();
+    expect(at(VIDEO)).toBeNull();
   });
 });
 
