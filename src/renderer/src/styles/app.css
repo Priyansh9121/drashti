@@ -1581,6 +1581,8 @@ body
 }
 
 body.output {
+  /* The slide as it was made, on the hall's screens, the Stage and the stream, whatever contrast theme this computer has. */
+  forced-color-adjust: none;
   background: #000;
   overflow: hidden;
   cursor: none;

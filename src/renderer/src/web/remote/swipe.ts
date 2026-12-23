@@ -25,9 +25,12 @@ export interface SwipePoint {
   clientX: number;
   clientY: number;
   timeStamp: number;
+  /** The first of its kind to touch, with none of that kind down: the browser's own word. */
+  isPrimary?: boolean;
 }
 
 interface Finger {
+  kind: string;
   x: number;
   y: number;
   at: number;
@@ -41,12 +44,18 @@ export class Swipes {
 
   /** A finger (or a pen) touches: the first starts a gesture; a second spoils it (zooming). */
   down(p: SwipePoint): void {
+    // The browser has no other finger down: one still noted here lifted where the page never heard it, and would have
+    // spoiled every swipe until the page was loaded again.
+    if (p.isPrimary === true) {
+      for (const [id, finger] of this.down_) if (finger.kind === p.pointerType) this.down_.delete(id);
+      if (this.down_.size === 0) this.spoiled = false;
+    }
     // A new pointer gesture is a fresh tap, not the previous swipe's compatibility click.
     // Keep suppressing the swipe's own click, even when its timestamp names the gesture's start.
     if (this.down_.size === 0) this.swipedAt = -Infinity;
     if (p.pointerType !== 'touch' && p.pointerType !== 'pen') return;
     if (this.down_.size > 0) this.spoiled = true;
-    this.down_.set(p.pointerId, { x: p.clientX, y: p.clientY, at: p.timeStamp });
+    this.down_.set(p.pointerId, { kind: p.pointerType, x: p.clientX, y: p.clientY, at: p.timeStamp });
   }
 
   /** A finger moves (nothing to do until it lifts: only where it began and ended count). */
