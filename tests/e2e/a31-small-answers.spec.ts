@@ -2,14 +2,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  chooseMenuItem,
-  closeLibrary,
-  importAndGetIds,
-  openLibrary,
-  openSection,
-  type PageGlobals,
-} from './helpers';
+import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
 import { makeTestVideo } from './test-media';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -555,7 +548,9 @@ test('the light over “Loading the messages…” never makes the narrowest too
     await expect
       .poll(async () => splitter.getAttribute('aria-valuenow'))
       .toBe(await splitter.getAttribute('aria-valuemin'));
-    await openSection(win, 'messages');
+    // By its own button: the helper that opens a tool waits until the messages have come.
+    await win.getByTestId('tool-rail-messages').click();
+    await expect(win.getByTestId('tool-slot-messages')).toBeVisible();
     const words = win.getByTestId('tool-drawer-scroll').locator('[data-working31]');
     await expect(words).toHaveText('Loading the messages…');
     await expect(words).toBeVisible();
