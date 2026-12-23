@@ -28,6 +28,7 @@ import {
 } from '../ui/icons';
 import { HelpSwitch } from '../help/HelpSwitch';
 import { Kbd } from '../ui/Kbd';
+import { useTimerEnds } from '../render/use-timer-ends';
 import { Tooltip } from '../ui/Tooltip';
 import { clearIdentityProps } from '../ui/identity-colours';
 import '../ui/identity-colours.css';
@@ -547,13 +548,15 @@ export function LayerBar({
   const wallpaper = state?.wallpaper ?? false;
   const canPutBack = state?.canPutBack ?? false;
   const offer = usePutBackOffer(canPutBack);
+  const ends = useTimerEnds(state);
   // A lower third up counts too (Session 44), and the picture-in-picture box (Session 50), and a timer for the
-  // audience (Session 55): Clear all takes them off with the rest.
+  // audience (Session 55), its animation's end too: Clear all takes them off with the rest.
   const anything = layers
     ? LAYER_CLEARS.some((c) => !isLayerEmpty(layers, c.layer)) ||
       layers.lowerThird !== null ||
       layers.pip !== null ||
-      (layers.timer ?? null) !== null
+      (layers.timer ?? null) !== null ||
+      ends
     : false;
   // What is this? Its ? stays in the bar; the card is portalled over the window without moving the controls.
   const help = useWhatIsThis('controls', { keepRoom: true });

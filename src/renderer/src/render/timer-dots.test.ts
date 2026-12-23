@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
+import { initialEngineState } from '../../../shared/engine/state';
 import type { TimerState } from '../../../shared/timers';
 import { AudienceTimerView } from './AudienceTimer';
 import { holdClock } from './clock';
@@ -52,6 +53,27 @@ const drawn = (t: TimerState, at: number): string => {
 };
 afterEach(() => {
   holdClock(null);
+});
+
+it('an animation’s end at zero plays on over what was up, and is gone once a slide has gone up in it', () => {
+  const zero = T0 + 300_000;
+  const ended = timer({ digits: 'volcano', atZero: 'gone' });
+  const at = (ms: number, slideAt: number | null) => {
+    holdClock(zero + ms);
+    const state = initialEngineState();
+    const slide = slideAt === null ? null : ({ shownAt: zero + slideAt } as typeof state.layers.slide);
+    return renderToStaticMarkup(
+      createElement(AudienceTimerView, {
+        state: { ...state, timers: [ended], layers: { ...state.layers, slide } },
+        layer: null,
+        off: { layer: { timerId: 't1', shownAt: T0 }, at: zero },
+        timers: [ended],
+        canvas: CANVAS,
+      }),
+    ).includes('data-layer="timer"');
+  };
+  expect([at(3100, null), at(3200, null)]).toEqual([true, false]);
+  expect([at(1300, -5000), at(1300, 1000), at(1400, 1000)]).toEqual([true, true, false]);
 });
 
 /** A board as its rows of lit ("#") and unlit (".") lamps, and no lamp (" "). */

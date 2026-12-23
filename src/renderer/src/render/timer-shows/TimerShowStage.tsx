@@ -3,6 +3,7 @@ import { clockHeld, engineNow, onClockJump } from '../clock';
 import { usePageReducedMotion } from '../page-reduced-motion';
 import type { TimerShow } from '../../../../shared/timer-look';
 import { END_MS, type ShowFrame } from './frame';
+import { cells, fontOf, metalFill, metalFor, put } from './kit';
 import { SHOWS } from './shows';
 
 /*
@@ -25,6 +26,26 @@ const standing = (f: ShowFrame): ShowFrame => ({
   past: f.past === null ? null : END_MS,
 });
 
+/** The canvas as new: cleared, and nothing left set by what drew on it before. */
+function wipe(ctx: CanvasRenderingContext2D): void {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+}
+
+/** The time alone, in plain metal. */
+function plain(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
+  for (const cell of cells(f)) {
+    ctx.font = fontOf(f, cell.h);
+    ctx.fillStyle = metalFill(ctx, metalFor(f), cell.y, cell.h);
+    put(ctx, cell.ch, cell);
+  }
+}
+
 export function TimerShowStage({
   show,
   frameAt,
@@ -41,24 +62,31 @@ export function TimerShowStage({
   const ref = useRef<HTMLCanvasElement>(null);
   const still = usePageReducedMotion();
   // How dear a frame has been lately (ms), and how many pages' frames pass between two drawings.
-  const cost = useRef({ mean: 0, every: 1, last: '' });
+  const cost = useRef({ mean: 0, every: 1, last: '', sized: 0, seen: true });
   const paint = useCallback(
-    (whole: boolean): void => {
+    (asked: boolean): void => {
       const canvas = ref.current;
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx) return;
-      if (whole) {
-        // As many pixels as it is seen at: the small pictures of the screens are drawn small.
+      const now = engineNow();
+      let whole = asked;
+      // Looked at again each second: a screen going full, or LIVE dragged wider, changes no size of its own.
+      const second = Math.floor(now / 1000);
+      if (whole || second !== cost.current.sized) {
+        cost.current.sized = second;
+        // As many pixels as it is seen at: the small pictures of the screens are drawn small, one folded away not at all.
         const seen = canvas.getBoundingClientRect().width * window.devicePixelRatio;
-        const scale = Math.min(seen > 0 ? seen / width : 1, Math.sqrt(MOST / (width * height)));
+        cost.current.seen = seen > 0;
+        const scale = Math.min(seen / width, Math.sqrt(MOST / (width * height)));
         const w = Math.max(2, Math.round(width * scale));
         const h = Math.max(2, Math.round(height * scale));
-        if (canvas.width !== w || canvas.height !== h) {
+        if (seen > 0 && (canvas.width !== w || canvas.height !== h)) {
           canvas.width = w;
           canvas.height = h;
+          whole = true;
         }
       }
-      const now = engineNow();
+      if (!cost.current.seen) return;
       const moment = frameAt(now, canvas.width, canvas.height);
       const frame = still ? standing(moment) : moment;
       const key = `${frame.text}|${String(frame.warn)}|${String(frame.past === null)}`;
@@ -66,12 +94,15 @@ export function TimerShowStage({
       if (rests && !whole && key === cost.current.last) return;
       cost.current.last = key;
       const from = performance.now();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      wipe(ctx);
       ctx.save();
-      SHOWS[show](ctx, rests ? standing(frame) : frame);
+      try {
+        SHOWS[show](ctx, rests ? standing(frame) : frame);
+      } catch {
+        // A drawing that fails is the time without its picture: thrown on, it would take the whole screen to black.
+        wipe(ctx);
+        plain(ctx, frame);
+      }
       ctx.restore();
       const c = cost.current;
       c.mean += (performance.now() - from - c.mean) * 0.05;
