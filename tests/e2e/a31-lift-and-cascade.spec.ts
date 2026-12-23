@@ -131,6 +131,8 @@ const places = (at: Locator) =>
   at.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top * 10) / 10));
 /** Takes a row up by its left end and holds it over another's upper half, until the line says it would land there. */
 async function hold(win: Page, from: Locator, over: Locator): Promise<void> {
+  // At rest first: the Library may still be growing out of its button, and its rows with it.
+  await from.scrollIntoViewIfNeeded();
   const [a, b] = [await boxOf(from), await boxOf(over)];
   const fromSheet = await inLibrarySheet(from);
   await win.mouse.move(a.x + 60, a.y + a.height / 2);
@@ -170,7 +172,9 @@ test('a list opened by the mouse comes in row by row, once, and is pressed where
     await nothingLeft(win);
 
     // A folder's playlists drop out of it.
-    const folder = node(win, 'Placeholder folder');
+    const folder = win
+      .getByTestId('playlists')
+      .getByRole('button', { name: 'Placeholder folder', exact: true });
     if ((await node(win, 'Placeholder Two').count()) > 0) await folder.click();
     await expect(node(win, 'Placeholder Two')).toHaveCount(0);
     await rose(win);

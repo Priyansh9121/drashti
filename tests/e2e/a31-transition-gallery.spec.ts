@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import {
+  editorGroup,
   importAndGetIds,
   letTimePass,
   openSection,
@@ -65,7 +66,10 @@ const fits = (page: Page) =>
     if (!box) return ['no gallery'];
     const faults = [...box.querySelectorAll('*')].filter(
       (part) =>
-        !part.closest('[data-sample]') && part.scrollWidth > part.clientWidth + 1 && part.clientWidth > 0,
+        // Words for a screen reader alone are drawn in one pixel.
+        !part.closest('[data-sample], .sr-only') &&
+        part.scrollWidth > part.clientWidth + 1 &&
+        part.clientWidth > 0,
     );
     const names = [...box.querySelectorAll('.tg31-name > :first-child')].filter((name) => {
       const own = name.getBoundingClientRect();
@@ -147,6 +151,10 @@ test('the slide changes open as a gallery: Big moments first, and only the one p
       await list.press('Enter');
       await expect(gallery(ed)).toBeVisible();
       await expect.poll(() => focused(ed)).toBe('whirlwind');
+      // Opened by the keyboard, the chosen one is the one it is on. Opened by the mouse (above) nothing moved.
+      await drawn(ed);
+      await letTimePass(ed, 420, 'the change is on its way');
+      expect(await moving(ed)).toEqual(['whirlwind']);
       for (const [key, kind] of [
         ['ArrowLeft', 'line-drawing'],
         ['ArrowDown', 'light-first'],
@@ -158,6 +166,11 @@ test('the slide changes open as a gallery: Big moments first, and only the one p
       ] as const) {
         await ed.keyboard.press(key);
         expect(await focused(ed), key).toBe(kind);
+        if (key !== 'End') continue;
+        // Tiles went past under the resting mouse: the keyboard's own still has its turn.
+        await drawn(ed);
+        await letTimePass(ed, 420, 'the change is on its way');
+        expect(await moving(ed)).toEqual([kind]);
       }
       await drawn(ed);
       await letTimePass(ed, 300, 'the slide before stands a moment');
@@ -176,6 +189,7 @@ test('the slide changes open as a gallery: Big moments first, and only the one p
     });
 
     await test.step('every sample is drawn, and names of any script fit', async () => {
+      await editorGroup(ed, 'Motion');
       await editor.getByTestId('motion-transition').click();
       for (const kind of ['slide', 'wipe', 'dip-white', 'orbit', 'lines', 'gl-pixel']) {
         await tile(ed, kind).scrollIntoViewIfNeeded();

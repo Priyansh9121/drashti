@@ -33,10 +33,12 @@
 }
 /* The alerts stand over the slides alone (alpha.31), so LIVE and the show's keys never move for them. Several at once
    scroll in under half the window, so there are always slides under them: two are whole in the narrowest column (288 px),
-   and one alone always is. */
+   and one alone always is. The room of a scroll bar that takes room (Windows') is kept from the second on, so no alert's
+   words wrap anew as the bar comes. */
 [data-arrangement-alerts]:has(> * ~ *, [data-notice] ~ [data-notice]) {
   max-height: max(45vh, 290px);
   overflow: hidden auto;
+  scrollbar-gutter: stable;
 }
 /* One of LIVE's rows at a squeeze is a single key tall: a fade only at its very edge, never over the key. */
 [data-live-lower][data-scroll-edges30~='top'] {

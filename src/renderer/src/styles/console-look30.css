@@ -501,7 +501,8 @@
     [data-testid='screen-switches']
     [data-on='false']
     > span[aria-hidden='true'].rounded-full {
-    background-color: var(--console-live);
+    /* Off is quiet: red is LIVE's alone. */
+    background-color: currentColor;
     opacity: 0.65;
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])

@@ -95,12 +95,11 @@
     transition-duration: var(--a30-press);
   }
   /* A toggle's knob widens under the finger, as in the approved sample (24 to 28 of its 30 px), then travels from that
-     width (use-console-toggle30.ts). It asks for the whole window's movement too, as the rule that holds every knob still
-     for its script does (console-choice-motion30.css): that one would win, and the knob would be wide in one step. */
+     width (use-console-toggle30.ts). It names data-hand31 twice to be stronger than the rule that holds every knob still
+     for its script (console-choice-motion30.css), which would leave it wide in one step; not by <body data-by-key>: that
+     changes at the first key after the mouse, and every <span> of the window would be styled again for it. */
   @container style(--a30-hand: yes) {
-    html[data-console-motion30='on']
-      body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
-      [data-console-choice-toggle]:is([data-hand31='yes'], [data-hand31='down']):not(
+    [data-console-choice-toggle][data-hand31]:is([data-hand31='yes'], [data-hand31='down']):not(
         [data-show-control],
         :disabled
       ):active

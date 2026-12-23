@@ -176,6 +176,9 @@ test('no press is lost while something opens: a row under Today’s card, a tool
     const modal = win.locator('[aria-modal="true"]');
     if ((await tool.getAttribute('aria-expanded')) !== 'true') await tool.click();
     await expect(calendar).toBeVisible();
+    // Where it stands once the panel is there, not where the panel is drawn on its way.
+    const body = win.getByTestId('tool-drawer').locator('[data-tool-body]');
+    await expect.poll(() => body.evaluate((node) => node.getAnimations().length)).toBe(0);
     const inTool = await middle(calendar);
     await whileItOpens(async () => {
       if ((await tool.getAttribute('aria-expanded')) === 'true') await tool.click();
@@ -376,7 +379,8 @@ test('a ring once the work is done and never before; a list, a slider and a colu
     expect(end).toBeGreaterThan(0);
     await win.mouse.move(over.x, over.y);
     await forget(win);
-    for (let turn = 0; turn < 4; turn++) await win.mouse.wheel(0, 120);
+    // A trackpad's turns: a whole notch of a wheel (120) gives nothing (motion/rubber31.ts, notch31).
+    for (let turn = 0; turn < 4; turn++) await win.mouse.wheel(0, 50);
     await expect.poll(async () => (await given(win)).length).toBeGreaterThan(0);
     expect(Math.max(...(await given(win)))).toBeLessThanOrEqual(24);
     expect(await list.evaluate((node) => node.scrollTop)).toBe(end);

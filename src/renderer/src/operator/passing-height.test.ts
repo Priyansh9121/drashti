@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { passingHeight, wantedWhole } from './LiveColumn';
+import { passingHeight } from './LiveColumn';
+import { wantedWhole } from './notice-place';
 
 /**
  * The notices' place as the LIVE block is judged with it (alpha.28.1): the passing notices' room, never the status
