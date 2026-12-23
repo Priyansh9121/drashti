@@ -704,8 +704,9 @@ export async function confirmRemoveNode(): Promise<void> {
   const { confirmRemove: pending, openId } = usePlaylists.getState();
   if (!pending) return;
   usePlaylists.setState({ confirmRemove: null });
+  const asked = api().remove(pending.ids);
   dustAway31(pending.ids);
-  const result = await api().remove(pending.ids);
+  const result = await asked;
   if (!settled(result) || result.ids.length === 0) return;
   const removed = result.ids;
   // The open one deleted (itself, or with its folder): the middle closes it as the list is read again (loadTree), and
@@ -1466,8 +1467,10 @@ export async function removeMarkedItems(): Promise<void> {
   const { openId } = usePlaylists.getState();
   const items = markedItems();
   if (!openId || items.length === 0) return;
-  dustAway31(items.map((i) => i.id));
-  const result = await api().removeItems(items.map((i) => i.id));
+  const ids = items.map((i) => i.id);
+  const asked = api().removeItems(ids);
+  dustAway31(ids);
+  const result = await asked;
   if (!settled(result) || result.ids.length === 0) return;
   const removed = result.ids;
   const playlist = nodeOf(openId)?.name ?? 'the playlist';

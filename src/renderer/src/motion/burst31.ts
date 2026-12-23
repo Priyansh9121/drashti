@@ -1,4 +1,4 @@
-import { showpiece31 } from './showpiece31';
+import { flourish31, showpiece31 } from './showpiece31';
 
 /*
  * A burst of small bright pieces from a place on the window (alpha.31, the owner's 23 Dec picture of 20: "Confetti
@@ -73,7 +73,15 @@ export function thrown31(piece: Piece, fall: number, s: number): { x: number; y:
 
 /** Throw it from the middle of `from` (a part of the window, or how to find it); nothing while something is live, or where movement is not wanted. */
 export function burst31(kind: keyof typeof BURSTS31, from: Element | string | null): void {
-  if (typeof document === 'undefined' || !showpiece31()) return;
+  try {
+    // The heart's few sparks are a small answer, drawn on a slow computer too.
+    const may = kind === 'sparks' ? flourish31 : showpiece31;
+    if (typeof document !== 'undefined' && may()) throwIt(kind, from, may);
+  } catch {
+    // What it is thrown for is done all the same.
+  }
+}
+function throwIt(kind: keyof typeof BURSTS31, from: Element | string | null, may: () => boolean): void {
   const box = (typeof from === 'string' ? document.querySelector(from) : from)?.getBoundingClientRect();
   if (!box || box.width === 0) return;
   const pen = document.createElement('canvas').getContext('2d');
@@ -106,7 +114,7 @@ export function burst31(kind: keyof typeof BURSTS31, from: Element | string | nu
   const frame = (now: number): void => {
     start ||= now;
     const at = (now - start) / burst.ms;
-    if (at >= 1 || !showpiece31()) {
+    if (at >= 1 || !may()) {
       canvas.remove();
       return;
     }
