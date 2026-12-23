@@ -933,6 +933,9 @@ export function Canvas({
               height: pageSize.height,
               transform: `scale(${scale})`,
               transformOrigin: '0 0',
+              // The slide as it was made in a contrast theme too, and what is drawn over it (its selection, handles and
+              // guides) in the colours that are seen on a slide.
+              forcedColorAdjust: 'none',
             }}
           >
             <div
@@ -1038,7 +1041,8 @@ export function Canvas({
                 aria-hidden="true"
                 width={pageSize.width}
                 height={pageSize.height}
-                className="pointer-events-none absolute inset-0 overflow-visible"
+                // Beside the slide, on the window's own ground.
+                className="pointer-events-none absolute inset-0 overflow-visible forced-color-adjust-auto"
               >
                 {Array.from({ length: Math.floor(pageSize.width / 100) + 1 }, (_, i) => (
                   <text

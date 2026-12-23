@@ -309,9 +309,6 @@ export function LivePreview({
             // Its full-width frame stays aligned with Back and Next, and Up next's line under them, in every window.
             'relative overflow-hidden rounded-lg border-2 bg-black',
             lit ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
-            // In a contrast theme the picture and the black under it (the warm-up is unseen on it) keep the show's own
-            // colours, as the hall's do (styles/app.css, body.output); the frame alone is the theme's.
-            'forced-colors:border-[CanvasText] forced-colors:shadow-none forced-colors:forced-color-adjust-none',
           )}
           data-testid="live-preview"
           data-show-control
