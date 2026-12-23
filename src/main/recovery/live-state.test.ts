@@ -12,6 +12,8 @@ import { rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EngineMirror } from '../../shared/engine/mirror';
+import { PageTime } from '../../shared/engine/moments';
 import type { EngineState, LowerThirdLayer, PipLayer, VideoClips } from '../../shared/engine/state';
 import { ENGINE_STATE_VERSION, initialEngineState, videoClip } from '../../shared/engine/state';
 import { ShowEngine } from '../engine/show-engine';
@@ -632,6 +634,65 @@ describe('restart recovery', () => {
     if (bg?.kind !== 'media' || !heard) throw new Error('not put back');
     expect(playbackPosition(bg, 60, clock.now + 10_000)).toBe(15);
     expect(playbackPosition(heard, 90, clock.now + 10_000)).toBe(80);
+  });
+
+  it('a node or a phone that stayed on knows what is put back by the same moments, the clock set before the stop, or set back since (alpha.31)', async () => {
+    const HOUR = 3_600_000;
+    for (const [set, setBackSince] of [
+      [HOUR, 0],
+      [-HOUR, 0],
+      [0, 2 * HOUR],
+      [HOUR, 2 * HOUR],
+    ] as const) {
+      let [wall, step] = [Date.UTC(2026, 11, 24, 10, 0), 0];
+      const source = makeSource();
+      source.set('placeholder', [textSlide('p1', 'Placeholder one'), textSlide('p2', 'Placeholder two')]);
+      const engine = () =>
+        new ShowEngine(source, new RecordingTransport(), () => wall, undefined, {
+          clockStep: () => {
+            const by = step;
+            step = 0;
+            return by;
+          },
+        });
+      const before = engine();
+      before.dispatch({ type: 'goLive', presentationId: 'placeholder', slideIndex: 1 });
+      before.dispatch({
+        type: 'showPip',
+        source: { kind: 'media', mediaId: 'clouds', media: 'video' },
+        place: DEFAULT_PIP_PLACE,
+      });
+      before.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } });
+      wall += 60_000 + set;
+      step = set;
+      before.lookAtClock();
+      // What the device draws, by its own time, which goes on over the restart.
+      const mirror = new EngineMirror();
+      const time = new PageTime();
+      const drawn = (from: ShowEngine) => {
+        mirror.apply(structuredClone(from.snapshot()));
+        if (!mirror.state) throw new Error('No show there');
+        const { slide, pip, messages } = time.of(mirror.state, mirror.clockSet).layers;
+        return { slide: [slide?.slide.id, slide?.shownAt], pip: pip?.shownAt, message: messages[0]?.shownAt };
+      };
+      const was = drawn(before);
+      expect(was.slide[0]).toBe('p2');
+      await saved(
+        new LiveStateWriter(files, {
+          throttleMs: 10,
+          now: () => new Date(wall),
+          clockSet: () => before.clockSetNow(),
+        }),
+        before.current,
+      );
+      // Drashti stops dead, and starts again 2 s later, or with its clock set back since.
+      wall += 2000 - setBackSince;
+      const after = engine();
+      const back = toRestore(files, new Date(wall));
+      if (!back) throw new Error('nothing to put back');
+      after.restore(back);
+      expect(drawn(after), `set by ${String(set)}, and back by ${String(setBackSince)} since`).toEqual(was);
+    }
   });
 
   it('after an unexpected stop, a slide’s videos come back between their start and end points, where they would be by now (Session 52)', async () => {
