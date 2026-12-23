@@ -1,10 +1,12 @@
 import { once } from 'node:events';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { get } from 'node:https';
+import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import { BadWifi } from '../../../tests/e2e/bad-wifi';
 import { CAMERA_SESSION_PROTOCOL, readCameraServerMessage } from '../../shared/wireless-camera';
 import { makeIdentity } from '../nodes/certificate';
 import { CameraSignalingHub } from './signaling-hub';
@@ -85,7 +87,19 @@ async function fixture(escapedAssets = false, defaultBind = false) {
     await once(client, 'open');
     return client;
   };
-  return { server, hub, origin, webDir, fetch, socket, open };
+  /** The same, over this Wi-Fi: a phone still names Drashti's own address. */
+  const over = async (wifi: BadWifi) => {
+    const client = new WebSocket(
+      `wss://localhost:${String(await wifi.listen())}/camera-signal`,
+      CAMERA_SESSION_PROTOCOL,
+      { family: 4, ca: identity.certPem, origin, headers: { Host: new URL(origin).host } },
+    );
+    client.on('error', () => undefined);
+    clients.push(client);
+    await once(client, 'open');
+    return client;
+  };
+  return { server, hub, origin, webDir, fetch, socket, open, over };
 }
 async function exchange(client: WebSocket, message: unknown): Promise<unknown> {
   const reply = once(client, 'message');
@@ -221,6 +235,97 @@ describe('camera-only trusted TLS and WebSocket transport', () => {
     expect(closed).toHaveBeenCalledOnce();
     expect(f.hub.view()[0]?.state).toBe('disconnected');
     expect(received).not.toHaveBeenCalled();
+  });
+
+  // The phone's page stops its camera and forgets its pairing on a policy close (phone-client.ts): never for the Wi-Fi.
+  it('a camera whose Wi-Fi broke may come back by itself: it is let go, never told it is refused (alpha.31)', async () => {
+    const f = await fixture();
+    const wifi = new BadWifi(Number(new URL(f.origin).port), 31);
+    try {
+      const invitation = f.hub.invite('Placeholder phone');
+      if (!invitation) throw new Error('Expected an invitation');
+      const client = await f.over(wifi);
+      const paired = await exchange(client, { type: 'join', invitation: invitation.secret });
+      const admitted = readCameraServerMessage(JSON.stringify(paired));
+      if (admitted?.type !== 'paired') throw new Error('Expected a paired camera');
+      const closed = once(client, 'close');
+      wifi.goAway();
+      const beats = f.server as unknown as { beat(): void };
+      beats.beat();
+      // The next beat is 20 s later: this one's ping has long left the computer by then.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+      beats.beat();
+      await vi.waitFor(() => expect(f.hub.view()[0]?.state).toBe('disconnected'));
+      wifi.comeBack();
+      const [code] = (await closed) as [number, Buffer];
+      expect(code, 'why the phone’s page heard its camera ended').not.toBe(1008);
+      const again = await f.open();
+      const { credential } = admitted;
+      expect(
+        await exchange(again, { type: 'resume', cameraId: admitted.cameraId, credential }),
+      ).toMatchObject({ type: 'paired', cameraId: admitted.cameraId });
+    } finally {
+      await wifi.close();
+    }
+  });
+
+  it('a camera’s hello that takes six seconds over a slow Wi-Fi is let in (alpha.31)', async () => {
+    const f = await fixture();
+    const invitation = f.hub.invite('Placeholder phone');
+    if (!invitation) throw new Error('Expected an invitation');
+    const client = await f.open();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 6000);
+    });
+    expect(client.readyState, 'the connection was ended before its hello could come').toBe(WebSocket.OPEN);
+    expect(await exchange(client, { type: 'join', invitation: invitation.secret })).toMatchObject({
+      type: 'paired',
+    });
+  });
+
+  it('connections that say nothing never shut a camera out, and one let in keeps its place (alpha.31)', async () => {
+    const f = await fixture();
+    const invitation = f.hub.invite('Placeholder phone');
+    if (!invitation) throw new Error('Expected an invitation');
+    const camera = await f.open();
+    await exchange(camera, { type: 'join', invitation: invitation.secret });
+    const silent: Socket[] = [];
+    try {
+      for (let i = 0; i < 300; i++) {
+        const socket = connect(Number(new URL(f.origin).port), '127.0.0.1');
+        socket.on('error', () => undefined);
+        silent.push(socket);
+        await once(socket, 'connect');
+      }
+      expect((await f.fetch('/camera')).status, 'the camera page with 300 silent connections').toBe(200);
+    } finally {
+      for (const socket of silent) socket.destroy();
+    }
+    for (let i = 0; i < 16; i++) await f.open();
+    const second = f.hub.invite('Placeholder second phone');
+    if (!second) throw new Error('Expected an invitation');
+    const late = await f.open();
+    expect(await exchange(late, { type: 'join', invitation: second.secret })).toMatchObject({
+      type: 'paired',
+    });
+    expect(camera.readyState, 'the camera let in before').toBe(WebSocket.OPEN);
+  });
+
+  it('pings without end end their connection, not Drashti’s memory (alpha.31)', async () => {
+    const f = await fixture();
+    const invitation = f.hub.invite('Placeholder phone');
+    if (!invitation) throw new Error('Expected an invitation');
+    const client = await f.open();
+    await exchange(client, { type: 'join', invitation: invitation.secret });
+    for (let sent = 0; sent < 20_000 && client.readyState === WebSocket.OPEN; sent += 1000) {
+      for (let i = 0; i < 1000; i++) client.ping(Buffer.alloc(125));
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+    }
+    await vi.waitFor(() => expect(client.readyState).not.toBe(WebSocket.OPEN), 3000);
   });
 
   it('does not leave a pending unauthenticated socket alive after shutdown', async () => {
