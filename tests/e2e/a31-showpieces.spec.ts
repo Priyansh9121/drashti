@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
 import { drawPicture, plain } from './placeholder-slides';
-import { launchMotionApp, owner } from './ui29-operator-motion-native';
+import { applyRun, launchMotionApp, MOTION_RUNS, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -14,7 +14,7 @@ import { sizeOperatorWindow } from './window-size';
 type Action = Parameters<PageGlobals['drashti']['engine']['dispatch']>[0];
 const dispatch = (win: Page, action: Action) =>
   win.evaluate((a) => (globalThis as PageGlobals).drashti.engine.dispatch(a), action);
-type Seen = typeof globalThis & { played31?: string[] };
+type Seen = typeof globalThis & { played31?: string[]; figures31?: string[] };
 /** Every showpiece since the last look, in its order: they last under two seconds, so the page itself keeps count. */
 const played = (win: Page) =>
   win.evaluate(() => {
@@ -40,10 +40,17 @@ async function watch(win: Page): Promise<void> {
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes)
         for (const node of addedNodes)
-          if (node instanceof HTMLElement && node.dataset['showpiece31'])
+          if (node instanceof HTMLElement && node.dataset['showpiece31']) {
             (globalThis as Seen).played31?.push(
               `${node.dataset['showpiece31']}${getComputedStyle(node).pointerEvents === 'none' ? '' : ' takes presses'}`,
             );
+            // Its movements are made in the same turn as it is laid there, before this is told.
+            (globalThis as Seen).figures31 = node.getAnimations({ subtree: true }).map(({ effect }) => {
+              const { duration, easing, iterations } = effect?.getTiming() ?? {};
+              const end = (effect as KeyframeEffect).getKeyframes().at(-1);
+              return `${String(duration)} ms ${String(easing)}, times ${String(iterations)}: opacity ${String(end?.['opacity'])}, transform ${String(end?.['transform'])}`;
+            });
+          }
     }).observe(document.body, { childList: true });
   });
 }
@@ -121,6 +128,40 @@ test('a deleted playlist goes as gold dust, Undo gathers it, files come in with 
       await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
       await expect.poll(() => played(win)).toEqual(['turn']);
       await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('a colour chosen by the mouse is poured once in Bold, with its own time and easing, and nothing is in Calm, in Reduced or with the computer’s reduced motion', async () => {
+  const { app, win } = await launchMotionApp();
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s76'));
+    await dispatch(win, { type: 'clearAll' });
+    await chooseMenuItem(app, 'appearance-window');
+    const sheet = win.getByTestId('appearance-dialog');
+    await watch(win);
+    // Bold first and last: in the runs between it would have been seen.
+    const runs = [...MOTION_RUNS, ...MOTION_RUNS.filter((run) => run.label === 'Bold')];
+    for (const [n, run] of runs.entries()) {
+      await applyRun(win, run);
+      await quiet(win);
+      const colour = n % 2 === 0 ? 's79' : 's76';
+      await sheet.locator(`[role="radio"][data-choice="${colour}"]`).first().click();
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', colour);
+      if (run.label !== 'Bold') {
+        await nonePlays(win);
+        continue;
+      }
+      await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+      expect(await played(win)).toEqual(['colour']);
+      const figures = await win.evaluate(() => (globalThis as Seen).figures31 ?? []);
+      expect(figures).toHaveLength(1);
+      expect(figures[0]).toMatch(
+        /^620 ms cubic-bezier\(0\.36, 0\.14, 0\.6, 0\.86\), times 1: opacity 0, transform scale\([\d.]+\) rotate\(38deg\)$/u,
+      );
     }
   } finally {
     await app.close();
