@@ -66,12 +66,36 @@ export function lay31(
   }
 }
 
-/** Do it, and only then show it: not if it was refused, came late, or something is live by now. */
-async function changed31(change: () => Promise<boolean>, show: () => void): Promise<void> {
+/**
+ * What is asked for, and its word for the moment it has come into the window, where it has one: said as it is drawn,
+ * before main's answer is back.
+ */
+type Change31 = (drawn: () => void) => Promise<boolean>;
+
+/**
+ * Do it, and show it in the frame that draws it first, so nobody sees the new window bare and only then its movement:
+ * not if it was refused, came late, or something is live by now. What fails after all takes its movement away.
+ */
+async function changed31(change: Change31, show: () => void): Promise<void> {
   const may = showpiece31();
   const asked = performance.now();
-  if (!(await change()) || !may || performance.now() - asked > LATE_MS31 || !showpiece31()) return;
-  show();
+  let told = false;
+  const laid: { end: (() => void) | null } = { end: null };
+  const drawn = (): void => {
+    if (told) return;
+    told = true;
+    if (!may || performance.now() - asked > LATE_MS31 || !showpiece31()) return;
+    show();
+    laid.end = end;
+  };
+  let done = false;
+  try {
+    done = await change(drawn);
+  } finally {
+    if (done) drawn();
+    // Another movement may lie there by now: only its own goes.
+    else if (laid.end !== null && laid.end === end) laid.end();
+  }
 }
 
 /** The ring's hole and its bright rim, as parts of its own radius (window-change31.css draws them so). */
@@ -82,7 +106,7 @@ export const poured31 = (x: number, y: number, width: number, height: number): n
   (2 * Math.hypot(Math.max(x, width - x), Math.max(y, height - y))) / HOLE;
 
 /** A colour chosen by the mouse is poured over the window from its card, where there is one. `change` says if it was done. */
-export const revealColours31 = (choice: string, change: () => Promise<boolean>): Promise<void> =>
+export const revealColours31 = (choice: string, change: Change31): Promise<void> =>
   changed31(change, () => {
     const box = document
       .querySelector(`[role="radio"][data-choice="${CSS.escape(choice)}"]`)
@@ -117,7 +141,7 @@ export const cube31 = (turned: number): string => `translateZ(-50vw) rotateY(${S
  * Pro and Simple are two sides of one cube: Simple is on its right, and Pro comes back from the left. The side that
  * goes is the colour's polished metal; the one that comes is only light and shade over the new mode, which stands there.
  */
-export const turnWindow31 = (to: 'pro' | 'simple', change: () => Promise<boolean>): Promise<void> =>
+export const turnWindow31 = (to: 'pro' | 'simple', change: Change31): Promise<void> =>
   changed31(change, () => {
     const way = to === 'simple' ? 1 : -1;
     lay31('turn', ['cube', 'side-goes', 'side-comes'], ([cube, goes, comes]) => {

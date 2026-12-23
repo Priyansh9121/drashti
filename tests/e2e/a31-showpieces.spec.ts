@@ -216,7 +216,7 @@ test('rows with a picture go as dust too, several together, and the rows left cl
   }
 });
 
-type Held = typeof globalThis & { held31?: boolean; presses31?: string[] };
+type Held = typeof globalThis & { held31?: boolean; presses31?: string[]; first31?: string[] };
 /**
  * Hold the next change of the window at one moment of its movement, so that the slowest computer presses in the middle
  * of it, and write down what each press landed on, and which movement lay over the window then.
@@ -257,6 +257,24 @@ async function hold(win: Page, at: number): Promise<void> {
     }).observe(document.body, { childList: true });
   }, at);
 }
+/** What lies over the window in the very frame that draws Simple or Pro first: asked as that frame is about to be drawn. */
+async function watchFirstFrames(win: Page): Promise<void> {
+  await win.evaluate(() => {
+    const g = globalThis as Held;
+    const isSimple = () => document.querySelector('[data-testid="simple-mode"]') !== null;
+    let was = isSimple();
+    g.first31 = [];
+    new MutationObserver(() => {
+      const simple = isSimple();
+      if (simple === was) return;
+      was = simple;
+      requestAnimationFrame(() => {
+        const over = document.querySelector<HTMLElement>('[data-showpiece31]')?.dataset['showpiece31'];
+        g.first31?.push(`${simple ? 'simple' : 'pro'} under ${over ?? 'nothing'}`);
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+}
 const presses = (win: Page) => win.evaluate(() => (globalThis as Held).presses31 ?? []);
 /** The middle of a control as it stands now, for a mouse that waits for nothing (`click()` on a locator waits). */
 async function middle(win: Page, testId: string): Promise<{ x: number; y: number }> {
@@ -281,6 +299,7 @@ test('every press made while the window changes lands where it belongs, once; th
     await watch(win);
     await quiet(win);
 
+    await watchFirstFrames(win);
     // Pro to Simple, 100 ms in: Black-out by a bare mouse, held a moment and let go. It is there, it shows the press,
     // takes the focus and does its work once.
     await hold(win, 100);
@@ -338,6 +357,12 @@ test('every press made while the window changes lands where it belongs, once; th
     await win.mouse.wheel(0, 120);
     await expect.poll(async () => (await row.boundingBox())?.y ?? -9999).toBeLessThan(before.y - 40);
     await expect(over).toHaveAttribute('data-showpiece31', 'turn');
+
+    // Neither mode was ever seen bare, before its cube lay over it.
+    expect(await win.evaluate(() => (globalThis as Held).first31)).toEqual([
+      'simple under turn',
+      'pro under turn',
+    ]);
 
     // Next by a bare mouse in the same moment starts the show, once. Back waits, as nothing is live yet, and it is what
     // lies under the mouse at its place.
