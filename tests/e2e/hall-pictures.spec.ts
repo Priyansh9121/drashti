@@ -331,6 +331,16 @@ test('what the hall shows stays until a slide put up can draw its picture, never
   await stays('a slide first', () => goLive(win, cut, 5));
   await send({ type: 'toggleWallpaper' });
   await expect.poll(async () => (await now())?.seen).toContain('wallpaper');
+  /** Every frame since `from`, the change itself too, until it is over: none shows the slide a cover hid. */
+  const neverBack = async (what: string, from: number, hid: string, comes: string) => {
+    await expect(hall.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
+    const open = (await frames(from)).filter((f) => f.cover === '');
+    expect(open.filter((f) => f.words.includes(comes)).length, `${what}: frames of it`).toBeGreaterThan(5);
+    expect
+      .soft(open.filter((f) => f.words.includes(hid)).length, `${what}: frames showing what was hidden`)
+      .toBe(0);
+  };
+  const pressed = await hallNow(hall);
   const covered = await stays(
     'a dissolve under the Wallpaper button',
     () => goLive(win, dissolve, 5),
@@ -340,6 +350,22 @@ test('what the hall shows stays until a slide put up can draw its picture, never
     covered.filter((f) => !f.seen.includes('wallpaper')).length,
     'frames of the wait showing the slide the Wallpaper hid',
   ).toBe(0);
+  await neverBack('under the Wallpaper button', pressed, 'Placeholder cut 5', 'Placeholder dissolve 5');
+  // The same under Black-out, to a slide whose picture is loaded and to one whose picture comes late.
+  for (const [hid, comes] of [
+    [5, 2],
+    [2, 7],
+  ] as const) {
+    await send({ type: 'setBlackout', on: true });
+    await expect.poll(async () => (await now())?.cover).toBe('blackout');
+    const from = await hallNow(hall);
+    await goLive(win, dissolve, comes);
+    const words = `Placeholder dissolve ${String(comes)}`;
+    await expect
+      .poll(now, { timeout: 20_000 })
+      .toMatchObject({ waiting: false, cover: '', words: expect.stringContaining(words) });
+    await neverBack(`under Black-out, to slide ${String(comes)}`, from, `dissolve ${String(hid)}`, words);
+  }
   await clear();
 
   // Another slide sent before that one could be drawn: the cover stays for it too.
@@ -572,7 +598,9 @@ test('the hall and the stream never show black, nor what a cover hid, while a sl
   }))
     expect
       .soft(
-        all.filter((f) => f.cover === '' && !f.words.includes(word(9))).map((f) => f.words),
+        all
+          .filter((f) => f.cover === '' && (!f.words.includes(word(9)) || f.words.includes(word(4))))
+          .map((f) => f.words),
         `${name}: frames showing what Black-out hid`,
       )
       .toEqual([]);
