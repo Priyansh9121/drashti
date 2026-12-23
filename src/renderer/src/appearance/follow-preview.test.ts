@@ -254,7 +254,11 @@ describe('prepared Depth previews: existing depth field can activate every palet
       expect(contrastRatio(ringPaint, panel)).toBeGreaterThanOrEqual(1.5);
       expect(contrastRatio(a.colours['live-edge'], panel)).toBeGreaterThanOrEqual(3);
       const allStyles = picture.map((t) => t.attrs['style'] ?? '').join(';');
-      for (const colour of a.decoration.band) expect(allStyles).toContain(`background:${colour}`);
+      // One's own has its metal's line there, as the bar itself has (alpha.31), not the three pieces it had.
+      const own = a.id.startsWith('own-');
+      const band = picture.some((tag) => tag.attrs['data-testid'] === 'appearance-preview-band');
+      expect(band).toBe(!own && a.decoration.band.length > 0);
+      for (const colour of own ? [] : a.decoration.band) expect(allStyles).toContain(`background:${colour}`);
       expect(allStyles).toContain(`background:${a.colours.primary}`);
       expect(contrastRatio(a.colours.primary, a.colours['on-primary'])).toBeGreaterThanOrEqual(4.5);
       expect(picture.flatMap((t) => (t.attrs['tabindex'] === undefined ? [] : [t]))).toEqual([]);

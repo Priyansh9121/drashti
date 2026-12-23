@@ -521,7 +521,10 @@ export class AppearanceService {
         ...depth.vars,
         ...approvedConsoleVars30(paints),
         '--console-primary-image': paints?.acbi ?? 'none',
-        ...(paints ? { '--wordmark': paints.hdt, '--wordmark-rule': paints.hdd } : {}),
+        // The bar's line is its metal's: one's own had three flat pieces of its colours laid over it.
+        ...(paints
+          ? { '--wordmark': paints.hdt, '--wordmark-rule': paints.hdd, '--band-height': '0px' }
+          : {}),
         ...(this.earlier && !approved ? ownCombinationVars(shown, this.settings.arrangement) : {}),
       },
       motion: this.settings.motion,
