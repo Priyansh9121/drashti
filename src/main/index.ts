@@ -4,6 +4,7 @@ import { LiveHealth } from './system/live-health';
 import { parseLiveHealthReport } from '../shared/live-health-report';
 import { pageOf } from '../shared/bridge-page';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
+import { ownWindowWords } from './windows/own-window-words';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
 import { isToolWindowKind } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
@@ -3705,7 +3706,11 @@ function start(): void {
       });
     // That window's own screen (S1-1): a window replaced or closed meanwhile is no screen's.
     const screenId = screenOfOutput(page);
-    if (screenId === undefined) return;
+    if (screenId === undefined) {
+      const text = ownWindowWords(e);
+      if (text) sendToOperator(IPC.app.notice, { text });
+      return;
+    }
     // A page loaded again gets its grace before it is judged; tried again (Try again, or by itself after giving up), its
     // heartbeat restarts are forgotten too (a23-heartbeat).
     if (e.kind === 'reloaded' || e.kind === 'retried') heartbeat.opened(screenId);
@@ -11334,6 +11339,7 @@ function start(): void {
   };
   // ---- View › Access List… (Session 54, E4): the owner's computer only --------------------------------
   const accessList = startAccessList({
+    watchdog,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())

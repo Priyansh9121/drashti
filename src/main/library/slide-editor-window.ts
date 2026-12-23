@@ -18,7 +18,7 @@ import { handle } from '../ipc/handle';
 import { extOf, mediaKindOf } from '../import/scan';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
-import { pageAlive, sendToPage } from '../windows/send';
+import { pageAlive, sendToPage, stillOpen } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 
 /*
@@ -83,7 +83,7 @@ export class SlideEditorWindow {
   /** Open it on a presentation's slides, or bring it forward and tell it which. */
   open(what: EditSlidesOpen): void {
     const open = this.win;
-    if (open && !open.isDestroyed()) {
+    if (stillOpen(open)) {
       if (open.isMinimized()) open.restore();
       open.focus();
       sendToPage(open, IPC.slideEditor.edit, what);
@@ -146,7 +146,7 @@ export class SlideEditorWindow {
     this.deps.watchdog?.watch(win.webContents, 'slide editor', { hangMs: null });
     win.webContents.on('render-process-gone', (_event, { reason }) => {
       if (this.win !== win || win.isDestroyed() || reason === 'clean-exit') return;
-      if (this.dirty) this.deps.lost?.();
+      if (this.dirty && !this.mayClose) this.deps.lost?.();
       this.dirty = false;
       this.mayClose = false;
       this.deps.closed?.();

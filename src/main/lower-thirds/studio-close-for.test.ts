@@ -12,6 +12,7 @@ vi.mock('../windows/web-preferences', () => ({ secureWebPreferences: () => ({}) 
 const sent: [string, unknown][] = [];
 vi.mock('../windows/send', () => ({
   pageAlive: (win: { isDestroyed(): boolean } | null) => win !== null && !win.isDestroyed(),
+  stillOpen: (win: { isDestroyed(): boolean } | null) => win !== null && !win.isDestroyed(),
   sendToPage: (win: { isDestroyed(): boolean } | null, channel: string, payload: unknown) => {
     if (win === null || win.isDestroyed()) return false;
     sent.push([channel, payload]);

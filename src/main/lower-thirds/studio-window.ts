@@ -19,7 +19,7 @@ import { handle } from '../ipc/handle';
 import type { RendererWatchdog } from '../watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
-import { pageAlive, sendToPage } from '../windows/send';
+import { pageAlive, sendToPage, stillOpen } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 
 /*
@@ -84,7 +84,7 @@ export class LowerThirdsStudio {
   /** Open it on a lower third (or a new one, or as it was), or bring it forward and tell it which. */
   open(what: StudioOpen): void {
     const open = this.win;
-    if (open && !open.isDestroyed()) {
+    if (stillOpen(open)) {
       if (open.isMinimized()) open.restore();
       open.focus();
       if (what) sendToPage(open, IPC.lowerThirds.edit, what);
@@ -138,7 +138,7 @@ export class LowerThirdsStudio {
     this.deps.watchdog?.watch(win.webContents, 'Lower Thirds studio', { hangMs: null });
     win.webContents.on('render-process-gone', (_event, { reason }) => {
       if (this.win !== win || win.isDestroyed() || (reason === 'clean-exit' && !this.asked)) return;
-      if (this.dirty) this.deps.lost?.(this.asked !== null);
+      if (this.dirty && !this.mayClose) this.deps.lost?.(this.asked !== null);
       this.dirty = false;
       this.mayClose = false;
       this.deps.closed?.();
