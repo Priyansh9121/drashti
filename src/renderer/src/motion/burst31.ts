@@ -73,7 +73,13 @@ export function thrown31(piece: Piece, fall: number, s: number): { x: number; y:
 
 /** Throw it from the middle of `from` (a part of the window, or how to find it); nothing while something is live, or where movement is not wanted. */
 export function burst31(kind: keyof typeof BURSTS31, from: Element | string | null): void {
-  if (typeof document === 'undefined' || !showpiece31()) return;
+  try {
+    if (typeof document !== 'undefined' && showpiece31()) throwIt(kind, from);
+  } catch {
+    // What it is thrown for is done all the same.
+  }
+}
+function throwIt(kind: keyof typeof BURSTS31, from: Element | string | null): void {
   const box = (typeof from === 'string' ? document.querySelector(from) : from)?.getBoundingClientRect();
   if (!box || box.width === 0) return;
   const pen = document.createElement('canvas').getContext('2d');

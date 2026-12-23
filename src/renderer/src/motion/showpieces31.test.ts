@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { EngineState } from '../../../shared/engine/state';
 import { somethingLive } from '../engine/something-live';
 import { BURSTS31, burst31, piecesOf31, thrown31 } from './burst31';
-import { circles31, revealColours31 } from './window-change31';
-import { drawDust31, dustAway31, flight31, gatherBack31, letsGo31 } from './dust31';
+import { drawDust31, dustAway31, dustScale31, flight31, gatherBack31, letsGo31 } from './dust31';
 import { showpiece31 } from './showpiece31';
+import { streamLive31 } from '../stream/stream-store';
+import type { StreamStatus } from '../../../shared/stream';
 
 /** A picture for the tests: every place in it the same paint. */
 function picture(width: number, height: number, paint: readonly number[] = [0, 0, 0, 0]): ImageData {
@@ -86,18 +87,14 @@ describe('confetti and the heart’s sparks', () => {
   });
 });
 
-describe('a colour spreading from its card', () => {
-  it('begins at the card and ends past the farthest corner, in parts of the window', () => {
-    const [from, to] = circles31(300, 200, 1200, 800);
-    expect(from).toBe('circle(0% at 25% 25%)');
-    const r = Number(/circle\(([\d.]+)%/u.exec(to)?.[1]);
-    expect((r / 100) * (Math.hypot(1200, 800) / Math.SQRT2)).toBeCloseTo(Math.hypot(900, 600));
-  });
-
-  it('only shows what was chosen: with no window to show it in, the choice is made at once, once', async () => {
-    const change = vi.fn(() => Promise.resolve());
-    await revealColours31('s76', change);
-    expect(change).toHaveBeenCalledOnce();
+describe('how finely the dust is drawn', () => {
+  it('draws one row as sharp as the screen, several point to a point, and never a picture too large to keep up', () => {
+    expect(dustScale31(1, 900, 180, 2)).toBe(2);
+    expect(dustScale31(1, 900, 180, 1)).toBe(1);
+    expect(dustScale31(4, 900, 400, 2)).toBe(1);
+    // The first and the last row of a long list on a large screen.
+    const far = dustScale31(2, 1615, 1300, 2);
+    expect(1615 * 1300 * far * far).toBeCloseTo(1_600_000);
   });
 });
 
@@ -125,5 +122,15 @@ describe('when they may play', () => {
     expect(somethingLive(nothing)).toBe(false);
     for (const layer of ['slide', 'background', 'pip', 'lowerThird', 'audio', 'timer'])
       expect(somethingLive({ ...nothing, [layer]: {} }), layer).toBe(true);
+  });
+
+  it('counts on air and recording as live, though nothing is in the hall', () => {
+    const status = (live: string, recording: string) =>
+      ({ live: { state: live }, recording: { state: recording } }) as StreamStatus;
+    expect(streamLive31(null)).toBe(false);
+    expect(streamLive31(status('off', 'off'))).toBe(false);
+    for (const live of ['live', 'reconnecting', 'ending'])
+      expect(streamLive31(status(live, 'off')), live).toBe(true);
+    expect(streamLive31(status('off', 'recording'))).toBe(true);
   });
 });

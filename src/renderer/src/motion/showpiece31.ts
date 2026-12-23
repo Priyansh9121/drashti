@@ -1,5 +1,6 @@
 import { getCurrentEngineState } from '../engine/engine-store';
 import { somethingLive } from '../engine/something-live';
+import { streamLive31 } from '../stream/stream-store';
 import { livelyNow } from '../ui/motion';
 import { consolePointerMotion30 } from '../ui/use-console-motion30';
 
@@ -12,5 +13,12 @@ import { consolePointerMotion30 } from '../ui/use-console-motion30';
  */
 export function showpiece31(): boolean {
   const state = getCurrentEngineState();
-  return state !== null && !somethingLive(state.layers) && consolePointerMotion30() && livelyNow();
+  // On air or recording is live too, with nothing in the hall (the lead, 23 Dec).
+  return (
+    state !== null &&
+    !somethingLive(state.layers) &&
+    !streamLive31() &&
+    consolePointerMotion30() &&
+    livelyNow()
+  );
 }

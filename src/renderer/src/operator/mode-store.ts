@@ -63,11 +63,16 @@ export function connectMode(): void {
   );
 }
 
+/** Ask main at once and draw what it says: whether the mode is now the one asked for ("Keep it open" leaves it as it was). */
+async function askMode(mode: OperatorMode, refused?: (message: string) => void): Promise<boolean> {
+  const result = await window.drashti.app.setMode(mode);
+  if (result.ok) drawMode(result.mode);
+  else refused?.(result.message);
+  return result.ok && result.mode === mode;
+}
+
 export function enterSimpleMode(): Promise<void> {
-  return turnWindow31('simple', async () => {
-    const result = await window.drashti.app.setMode('simple');
-    if (result.ok) drawMode(result.mode);
-  });
+  return turnWindow31('simple', () => askMode('simple'));
 }
 
 /**
@@ -76,10 +81,10 @@ export function enterSimpleMode(): Promise<void> {
  */
 export async function leaveSimpleMode(): Promise<string | null> {
   let problem: string | null = null;
-  await turnWindow31('pro', async () => {
-    const result = await window.drashti.app.setMode('pro');
-    if (result.ok) drawMode(result.mode);
-    else problem = result.message;
-  });
+  await turnWindow31('pro', () =>
+    askMode('pro', (message) => {
+      problem = message;
+    }),
+  );
   return problem;
 }
