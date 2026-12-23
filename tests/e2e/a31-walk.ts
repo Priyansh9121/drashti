@@ -1,7 +1,13 @@
 import { expect, type ElectronApplication, type Page, test } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { flowTablePage, makeFlowPdf } from '../../src/main/documents/testing/sabha-flow-pdfs';
+import { placeholderComputer } from '../access-core';
 import { everyThing, focusNow, focusOn, kitIn, type Thing } from './a31-everyone';
+import { fillLibrary } from './a31-hard-upgrade-data';
+import { PLACEHOLDER_PERSON } from './access';
+import { sayAs, scriptPerson } from './chat-people';
+import { NETWORK_ENV, networkOn, pairToken } from './devices';
 import { dispatch } from './hall-looks';
 import {
   chooseMenuItem,
@@ -18,9 +24,10 @@ import {
   setUpScreen,
   slideEditorWindow,
   slidesOf,
+  windowShowing,
 } from './helpers';
 import { generatedPdf, PDF_PAGES } from './pdf-tools-fixtures';
-import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { KIRTAN, PLAYLIST } from './placeholder-show';
 import { makeTestTone } from './test-media';
 import { sizeOperatorWindow } from './window-size';
 
@@ -41,18 +48,64 @@ export const outFolder = (name: string): string => {
   return out;
 };
 
-/** Drashti with the placeholder show up. Nothing of the computer's own opens: every file box is cancelled. */
+/** What a mandir has gathered beside its library: a calendar, a book, a Sabha flow, a template's slot, phones and a chat. */
+async function gather(win: Page): Promise<void> {
+  const kept = (name: string) => test.info().outputPath(name);
+  const day = { date: new Date().toISOString().slice(0, 10), samvat: 1001, festivals: [] };
+  const words = { gu: 'નમૂનો', en: 'Placeholder' };
+  writeFileSync(
+    kept('placeholder-calendar.json'),
+    JSON.stringify({
+      format: 'drashti-calendar',
+      version: 1,
+      name: 'Placeholder calendar',
+      days: [{ ...day, month: words, paksha: words, tithi: words }],
+    }),
+  );
+  const book = 'placeholder-granth.json';
+  copyFileSync(join(__dirname, '../../docs/examples', book), kept(book));
+  await importAndGetIds(win, [kept('placeholder-calendar.json'), kept(book)]);
+  const rows = ['Opening', 'Talk', 'Closing'].map((what, i) => [String(i + 1), what, '10 min']);
+  const page = flowTablePage({
+    title: 'Placeholder evening',
+    headers: ['No.', 'Program', 'Duration'],
+    widths: [44, 260, 100],
+    rows,
+    total: 'Total 30 min',
+    borders: 'lines',
+  });
+  writeFileSync(kept('placeholder-flow.pdf'), await makeFlowPdf([page]));
+  await win.evaluate(async (flow) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const chosen = await d.flow.choose(flow);
+    if (!chosen?.ok) throw new Error(chosen?.message ?? 'no Sabha flow');
+    const template = (await d.playlists.templates()).find((t) => t.name === 'Placeholder Sunday');
+    const slot = { label: 'Placeholder slot', category: 'Kirtan' };
+    const added = await d.playlists.addSlot(template?.id ?? '', null, slot);
+    if (!added.ok) throw new Error(added.message);
+  }, kept('placeholder-flow.pdf'));
+  const { port } = await networkOn(win);
+  await pairToken(win, port, 'stage', 'Placeholder tablet');
+  const person = await scriptPerson(win, port, 'Placeholder Person');
+  await sayAs(port, person, 'Placeholder words from a phone');
+}
+
+/** Drashti with the placeholder show up and a piece of everything it can keep. Nothing of the computer's own opens: every file box is cancelled. */
 export async function showUp(
   size: { width: number; height: number },
   env: Record<string, string> = {},
 ): Promise<{ app: ElectronApplication; win: Page }> {
   test.setTimeout((MINUTES + 5) * 60_000);
   const own = {
+    ...NETWORK_ENV,
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_FAKE_DEVICES: '1',
-    DRASHTI_TEST_NETWORK_LOCAL: '1',
   };
-  const { app } = await launchApp({ ...own, ...env }, undefined, {}, ['--force-color-profile=srgb']);
+  // As the owner: the Access List is one of the windows.
+  const { app, access } = await launchApp({ ...own, ...env }, undefined, { as: 'owner' }, [
+    '--force-color-profile=srgb',
+  ]);
+  access.grant(PLACEHOLDER_PERSON, placeholderComputer('a31-walk'));
   await app.evaluate(({ dialog, shell }) => {
     Object.assign(dialog, {
       showOpenDialog: () => Promise.resolve({ canceled: true, filePaths: [] }),
@@ -70,7 +123,18 @@ export async function showUp(
   const win = await operatorPage(app);
   await operatorReady(win);
   await setUpScreen(win, 'Main Hall', 0);
-  await setUpPlaceholderShow(win, { video: true });
+  const look = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.view());
+  const { left } = await fillLibrary(win);
+  expect(left, 'what could not be made for the walk').toEqual([]);
+  // fillLibrary changes each setting once: the window looks and answers as a new Drashti's again.
+  await win.evaluate(async ({ choice, motion, moving }) => {
+    const { app, appearance } = (globalThis as PageGlobals).drashti;
+    await app.setSingleKeys(true);
+    await appearance.setMotion(motion);
+    await appearance.setMoving(moving);
+    await appearance.choose(choice);
+  }, look);
+  await gather(win);
   await sizeOperatorWindow(app, win, size);
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   await slidesOf(win, KIRTAN).nth(1).click();
@@ -97,9 +161,11 @@ const NEVER =
 /** Not pressed either where the words do not say, with "…", that it asks first. */
 const NOT_UNASKED =
   /broadcast|start (stream|record)|^record|^start$|start again|transfer|back ?up now|^restore|website|e-?mail|delete|remove|throw away|clear all|empty the|simple mode$|pro mode$|^simple|^pro$|get wi-?fi|open logs|show in f|reveal|turn (on|off) phones|turn on\b|copy|dismiss|^minimi|^maximi/iu;
-/** What opens something and has nothing on it that says so. */
+/** What opens something, or asks before it does anything, and has nothing on it that says so. */
 const OPENS =
-  /^(open-|today-calendar$|screens-summary$|bar-lower-thirds$|lower-third-studio$|switch-audience$)/u;
+  /^(open-|today-calendar$|screens-summary$|bar-lower-thirds$|lower-third-studio$|switch-audience$|add-table$|crop-picture$|apply-look$|appearance-delete$|chat-(clear|delete|remove-all|remove-person|people-toggle)$|flow-remove$|music-track-delete$|remove-device$|access-(add-open|approve|regrant|revoke|note|length|mode)$)/u;
+/** In a dialog or a window of its own, "Remove Placeholder calendar" asks too; the question's own "Remove" names nothing. */
+const ASKS = /^(remove|delete) \S/iu;
 /** The windows the hall and the stream see, and those no one sees: nobody works in them. */
 const NOBODYS = /(output|stream|stage-display|stream-sound|audio|pdf|pdf-export|display-copy|sharpen)\.html/u;
 
@@ -260,10 +326,11 @@ export class Walk {
     this.kinds.set(place.key, new Set([...(had ?? []), ...now]));
     return !had || more >= (place.menu ? 1 : 3);
   }
-  private presses(t: Thing): boolean {
+  private presses(t: Thing, own: boolean): boolean {
     if (NEVER.test(t.name) || NEVER.test(t.testid.replace(/-/gu, ' '))) return false;
     if (/…$/u.test(t.name) || t.popup !== '' || /^(tab|summary)$/u.test(t.role) || OPENS.test(t.testid))
       return true;
+    if (own && ASKS.test(t.name)) return true;
     return (
       this.how.everything === true &&
       /^(button|a|menuitem|switch|input:checkbox)/u.test(t.role) &&
@@ -293,7 +360,7 @@ export class Walk {
         root = back.root;
       }
       const next = (await everyThing(page, root)).find(
-        (t) => this.presses(t) && !this.pressed.has(`${its}|${kindOf(t)}`),
+        (t) => this.presses(t, place.modal || page !== this.win) && !this.pressed.has(`${its}|${kindOf(t)}`),
       );
       if (!next) return;
       this.pressed.add(`${its}|${kindOf(next)}`);
@@ -474,24 +541,25 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
     },
     back,
   });
-  /** The slide editor on a file brought in for it; closed with its window, nothing kept. */
-  const editor = (kind: string, file: (name: string) => string | Promise<string>): Room => {
-    let ed: Page | undefined;
+  const window = (name: string, open: () => Promise<Page>): Room => {
+    let page: Page | undefined;
     return {
-      name: `slide editor, ${kind}`,
-      async go() {
-        const [id = ''] = await importAndGetIds(win, [await file(`Placeholder ${kind}`)]);
-        const opened = await win.evaluate(
-          (id) => (globalThis as PageGlobals).drashti.slideEditor.open(id, null),
-          id,
-        );
-        if (!opened.ok) throw new Error(opened.message);
-        ({ ed } = await slideEditorWindow(app));
-        return { page: ed, root: 'body' };
-      },
-      back: async () => ed?.close(),
+      name,
+      go: async () => ({ page: (page = await open()), root: 'body' }),
+      back: async () => page?.close(),
     };
   };
+  /** The slide editor on a file brought in for it; closed with its window, nothing kept. */
+  const editor = (kind: string, file: (name: string) => string | Promise<string>): Room =>
+    window(`slide editor, ${kind}`, async () => {
+      const [id = ''] = await importAndGetIds(win, [await file(`Placeholder ${kind}`)]);
+      const opened = await win.evaluate(
+        (id) => (globalThis as PageGlobals).drashti.slideEditor.open(id, null),
+        id,
+      );
+      if (!opened.ok) throw new Error(opened.message);
+      return (await slideEditorWindow(app)).ed;
+    });
   const rail = await win
     .locator('[data-testid^="tool-rail-"][aria-expanded]')
     .evaluateAll((all) => all.map((el) => (el.dataset['testid'] ?? '').replace('tool-rail-', '')));
@@ -532,7 +600,26 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
     ...[...new Set<string>([...LIVE_SECTIONS, ...rail])].map((tool) =>
       room(`tool ${tool}`, `[data-testid="tool-slot-${tool}"]`, () => openSection(win, tool as LiveSection)),
     ),
+    room(
+      'template',
+      '#root',
+      async () => {
+        await press('playlist-view-tab-templates');
+        await win.getByTestId('template-node').filter({ hasText: 'Placeholder Sunday' }).click();
+      },
+      async () => {
+        await press('playlist-view-tab-playlists');
+        await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+      },
+    ),
     { ...room('menu', '#root', nothing), menus: true },
+    // Its buttons come with the person chosen in it.
+    window('Access List', async () => {
+      await chooseMenuItem(app, 'access-list');
+      const list = await windowShowing(app, (p) => p.url().includes('access-list.html'), 'the Access List');
+      await list.getByRole('button', { name: PLACEHOLDER_PERSON }).click();
+      return list;
+    }),
     editor('words', (name) => {
       writeFileSync(kept(`${name}.txt`), '[Verse]\nPlaceholder words\n\nPlaceholder second words\n');
       return kept(`${name}.txt`);

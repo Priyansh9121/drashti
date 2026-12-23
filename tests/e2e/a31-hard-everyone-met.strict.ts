@@ -11,8 +11,26 @@ import ts from 'typescript';
  */
 const SOURCE = join(__dirname, '../../src/renderer');
 
-/** Not met by any walk, and why. */
-const NOT_WALKED: Record<string, string> = {};
+/** Not met by any walk, and why: a walk presses what stands there, and these need something to happen first. */
+const NOT_WALKED: Record<string, string> = {
+  'drop-new-dialog': 'files let go over the playlists: drop-new-playlist.spec.ts',
+  'flow-replace-confirm': 'a PDF let go over a running order: sabha-flow-drop.spec.ts',
+  'Playlist file: entries not taken': 'a playlist file that names what is not there: audio-panel.spec.ts',
+  'keep-screens': 'real screens, a change of them: keep-screens.spec.ts',
+  'cover-confirm': 'a real screen over the controls: operator-safety.spec.ts, setup.spec.ts',
+  'wide-picture': 'two screens or more: screen-geometry.spec.ts',
+  'node-remove-confirm': 'a second computer: nodes-pairing.spec.ts',
+  'nodes-new-identity-confirm': 'a damaged file of the nodes: state-files.spec.ts',
+  'remove-not-used-confirm': 'a phone not used for weeks: network-not-used.spec.ts',
+  'source-conversion': 'a deck with its own movements: deck-native-motion.spec.ts',
+  'dashboard-remove-node': 'a second computer: in no test',
+  'node-unpair-confirm': 'this computer as a node: in no test',
+  'node-use-as-main-confirm': 'this computer as a node: in no test',
+  'relay-forget-confirm': 'a relay on the internet: in no test',
+  'pdf-history-pending': 'an Undo slower than the window: in no test',
+  'conflict-confirm': 'the same presentation changed elsewhere: in no test',
+  'Keep these video edits': 'a change not kept: in no test',
+};
 
 /** The pages a person works in: what the hall, the stage, the stream and the phones are shown is tested on its own. */
 const SHOWN =
@@ -114,7 +132,7 @@ test('no window and no dialog of the app was left out of the walks', () => {
     ...windows
       .filter((page) => !met.some((line) => line.includes(`window ${page}`)))
       .map((page) => `the window ${page}`),
-  ].filter((line) => !Object.keys(NOT_WALKED).some((known) => line.startsWith(known)));
+  ].filter((line) => !Object.keys(NOT_WALKED).some((known) => line.includes(known)));
   console.log(
     `${String(dialogs.length)} dialogs and ${String(windows.length)} windows in the source, ${String(left.length)} met by no walk`,
   );
