@@ -55,6 +55,7 @@ import {
   pageHeap,
   type PageReading,
   type ProcessReading,
+  readMac,
   readPage,
   readProcesses,
   soundBehind,
@@ -97,6 +98,7 @@ interface Sample {
   phone: boolean;
   logMb: number;
   freeGb: number;
+  mac: { load: number; swapGb: number };
 }
 interface Rest {
   hour: number;
@@ -370,13 +372,14 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         phone: status.phones >= 2,
         logMb: logSize(userData),
         freeGb: (disk.bavail * disk.bsize) / 1024 ** 3,
+        mac: await readMac(),
       };
       samples.push(sample);
       appendFileSync(file('samples.jsonl'), `${JSON.stringify(sample)}\n`);
       const mb = (name: string) => Math.round(processes.find((p) => p.name === name)?.mb ?? 0);
       const total = Math.round(processes.reduce((n, p) => n + p.mb, 0));
       console.log(
-        `x3 ${(at * 60).toFixed(1).padStart(6)} min  all ${String(total)} MB (main ${String(mb('main'))}, gpu ${String(mb('gpu'))}, operator ${String(mb('index'))}, hall ${String(mb('output 1'))}), nodes ${String(read['operator']?.nodes ?? 0)}/${String(read['hall']?.nodes ?? 0)}, hall canvases ${String(read['hall']?.canvases ?? 0)} of ${(read['hall']?.canvasMp ?? 0).toFixed(0)} MP, sound ${String(hallSound)}/${String(streamSound)} ms, hall frame ${String(hall.longest)} ms, stream ${status.live.state}, free ${sample.freeGb.toFixed(1)} GB`,
+        `x3 ${(at * 60).toFixed(1).padStart(6)} min  all ${String(total)} MB (main ${String(mb('main'))}, gpu ${String(mb('gpu'))}, operator ${String(mb('index'))}, hall ${String(mb('output 1'))}), nodes ${String(read['operator']?.nodes ?? 0)}/${String(read['hall']?.nodes ?? 0)}, hall canvases ${String(read['hall']?.canvases ?? 0)} of ${(read['hall']?.canvasMp ?? 0).toFixed(0)} MP, sound ${String(hallSound)}/${String(streamSound)} ms, hall frame ${String(hall.longest)} ms, stream ${status.live.state}, free ${sample.freeGb.toFixed(1)} GB; operator’s longest ${JSON.stringify(read['operator']?.long.map((l) => [l.ms, l.before, l.styles]) ?? [])}; the Mac: load ${String(sample.mac.load)}, swap ${String(sample.mac.swapGb)} GB`,
       );
       if (sample.freeGb < 8) throw new Error('less than 8 GB free on the disk: the run stops itself');
     };
@@ -1034,10 +1037,19 @@ async function dust(win: Page): Promise<void> {
 
 /** Pro to Simple and back, two sides of a cube. */
 async function cube(win: Page): Promise<void> {
-  for (const mode of ['simple', 'pro'] as const) {
-    await win.locator('.console-mode-group').getByRole('button').first().dblclick();
-    await win.getByTestId('simple-mode').waitFor({ state: mode === 'simple' ? 'visible' : 'detached' });
+  const turn = async (simple: boolean, timeout?: number): Promise<void> => {
+    await win.locator('.console-mode-group').getByRole('button').first().dblclick({ timeout });
+    await win.getByTestId('simple-mode').waitFor({ state: simple ? 'visible' : 'detached', timeout });
     await sleep(1500);
+  };
+  try {
+    await turn(true);
+    await turn(false);
+  } catch (error) {
+    // It is told; but in Simple Mode nothing after it could be done.
+    await sleep(5000);
+    if (await win.getByTestId('simple-mode').isVisible()) await turn(false, 90_000);
+    throw error;
   }
 }
 
