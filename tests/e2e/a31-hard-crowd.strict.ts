@@ -1346,10 +1346,15 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
         slideIndex: index,
         playlist: { playlistId: show.playlistId, itemId: words.item },
       });
-    /** The list wound to one of the last deck's pages, far from LIVE, and the mouse brought onto it. */
-    const aim = async (index: number) => {
+    /** The first words up again, and in view: nothing is left to wind the list by itself. */
+    const home = async () => {
       await words1(0);
       await comes(words.ids[0], 'the first words again');
+      await expect(thumb(words.item, 0), 'LIVE in view again').toBeInViewport();
+    };
+    /** The list wound to one of the last deck's pages, far from LIVE, and the mouse brought onto it. */
+    const aim = async (index: number) => {
+      await home();
       const one = thumb(last.id, index);
       await one.evaluate((el) => {
         el.scrollIntoView({ block: 'center' });
@@ -1377,6 +1382,10 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
     await win.evaluate(() => {
       const { crowd } = globalThis as CrowdGlobals;
       crowd.looks = [];
+      const page = globalThis as typeof globalThis & { rested?: number };
+      let moved = 0;
+      window.addEventListener('pointermove', () => (moved = performance.now()), true);
+      window.addEventListener('pointerdown', () => (page.rested = performance.now() - moved), true);
     });
     for (const index of [3, 6, 9]) {
       await aim(index);
@@ -1385,11 +1394,19 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       await win.mouse.up();
       await comes(lastIds[index], 'a slide pressed as another’s Next came between down and up');
 
-      await aim(index);
-      await theirNext();
-      await win.mouse.down();
-      await win.mouse.up();
-      await comes(lastIds[index], 'a slide aimed at, another’s Next just before the press');
+      // Judged only when the hand was quick, as a hand is: at rest for 0.7 s first, LIVE comes into view rightly.
+      let rested = Infinity;
+      for (let go = 0; go < 8 && rested > 600; go += 1) {
+        await aim(index);
+        await theirNext();
+        await win.mouse.down();
+        await win.mouse.up();
+        rested = await win.evaluate(
+          () => (globalThis as typeof globalThis & { rested?: number }).rested ?? Infinity,
+        );
+      }
+      if (rested > 600) wrong.push('a slide aimed at: never pressed quickly enough here');
+      else await comes(lastIds[index], 'a slide aimed at, another’s Next just before the press');
     }
     // A hand that rests on the list: LIVE comes into view, as it always did.
     await aim(9);
@@ -1407,8 +1424,7 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       [2, false],
       [5, true],
     ] as const) {
-      await words1(0);
-      await comes(words.ids[0], 'the first words again');
+      await home();
       const pressed = thumb(words.item, index);
       const by = strip ? 'by its last strip at the edge of the list' : 'in sight';
       const at = await pressed.evaluate((el, strip) => {
@@ -1525,8 +1541,7 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
     await inViewSoon('a finger lifted from the list');
 
     // A slide picked up, another's Next meanwhile: the list stays, and the slide lands where it was let go.
-    await words1(0);
-    await comes(words.ids[0], 'the first words again');
+    await home();
     const [taken, target] = [thumb(words.item, 10), thumb(words.item, 8)];
     await taken.evaluate((el) => {
       el.scrollIntoView({ block: 'center' });
