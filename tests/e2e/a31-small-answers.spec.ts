@@ -130,10 +130,11 @@ const sendNotice = (app: ElectronApplication, text: string) =>
       if (w.webContents.getURL().includes('index.html')) w.webContents.send('app:notice', { text: said });
   }, text);
 
-async function start() {
+async function start(more: Record<string, string> = {}) {
   const { app, win } = await launchMotionApp({
     DRASHTI_TEST_MOTION_AT_START: 'lively',
     DRASHTI_TEST_SEED_PLACEHOLDERS: '',
+    ...more,
   });
   const errors: string[] = [];
   win.on('pageerror', (e) => errors.push(e.message));
@@ -527,7 +528,8 @@ test('a notice opens out of the pill round its icon and folds back into it; its 
 });
 
 test('the Undo line opens out of a pill as any notice, once for each change; its place and its Undo hold still, and for a key it is simply there', async () => {
-  const { app, win, errors } = await start();
+  // Its ten seconds stand still: however slow the computer, it is there for the second change.
+  const { app, win, errors } = await start({ DRASHTI_TEST_UNDO_LINE: '1' });
   try {
     await motion(win);
     const add = (name: string) =>
@@ -541,7 +543,7 @@ test('the Undo line opens out of a pill as any notice, once for each change; its
     const ask = async (name: string) => {
       await row(name).click({ button: 'right' });
       await win.getByRole('menuitem', { name: 'Delete…' }).click();
-      const yes = win.getByRole('dialog').getByRole('button', { name: /^Delete/u });
+      const yes = win.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true });
       await expect(yes).toBeVisible();
       await nothingLeft(win);
       return yes;
@@ -554,8 +556,10 @@ test('the Undo line opens out of a pill as any notice, once for each change; its
     await watch(win, true);
     await yes.click();
     await expect(line).toContainText('Placeholder one');
-    // Its face opens: the line over it, and its ground.
-    expect((await faces()).map((play) => play.ms)).toEqual([300, 300]);
+    expect(
+      (await faces()).map((play) => play.ms),
+      'its face opens, once',
+    ).toEqual([300]);
     const undo = line.getByRole('button', { name: /Undo/u });
     const [frame, at] = [await boxOf(line), await boxOf(undo)];
     expect(
@@ -583,7 +587,9 @@ test('the Undo line opens out of a pill as any notice, once for each change; its
     // Taken back by a press, and the next change made on the keyboard: there at once.
     await undo.click();
     await expect(row('Placeholder two')).toHaveCount(1);
+    await expect(line).toContainText('Placeholder one');
     await undo.click();
+    await expect(row('Placeholder one')).toHaveCount(1);
     await expect(line).toHaveCount(0);
     yes = await ask('Placeholder three');
     await yes.focus();
