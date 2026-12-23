@@ -13,7 +13,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
-import { goLive, makeSlides } from './placeholder-slides';
+import { goLive, makeSlides, setMovement } from './placeholder-slides';
 
 /*
  * alpha.31: words of every script (tests/e2e/a31-scripts.ts) everywhere Drashti shows words: the library, the slides,
@@ -255,6 +255,7 @@ test('lower thirds: the designs, and the older ones by line, word and letter', a
 test('moving words: a slide’s words word by word and letter by letter stand where they will rest', async () => {
   test.setTimeout(420_000);
   const faults: string[] = [];
+  await setMovement(app, 'bold');
   for (const kind of MOVING)
     for (const [script, { words }] of some) {
       const id = await makeSlides(win, `Moving ${kind} ${script}`, [{ words: 'Placeholder' }, { words }], {
