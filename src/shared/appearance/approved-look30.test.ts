@@ -53,6 +53,27 @@ describe('the owner’s colours: 54 shiny ones and two simple (alpha.31)', () =>
       ['Simple white', false],
     ]);
   });
+  it('gives each part of the six black and white Ultra Pro Max a colour of its own, and every key words that read', () => {
+    // The owner, 23 Dec: "use multiple colours maybe 5-6 different colours, (different for buttons, toggle, hover, etc.)".
+    for (const { id, t: paints } of APPROVED_COLOURS_30.filter((c) => STILL.includes(c.id))) {
+      const t = paints as Record<keyof typeof paints, string>;
+      const jobs = [t.acb, t.k2, t.h2, t.tg, t.ch, t.sl, t.live];
+      expect(new Set(jobs).size, `${id}: Next, keys, pointed at, switches, chosen, levels, LIVE`).toBe(7);
+      for (const face of [t.k1, t.k2, t.k3]) {
+        expect(contrastRatio(t.tx, face), `${id}: words on a key`).toBeGreaterThanOrEqual(7);
+        expect(contrastRatio(t.mu, face), `${id}: quiet words on a key`).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const face of [t.h1, t.h2, t.h3])
+        expect(contrastRatio(t.tx, face), `${id}: words on a key pointed at`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t.tgt, t.tg), `${id}: the word on the Pro / Simple knob`).toBeGreaterThanOrEqual(
+        4.5,
+      );
+      for (const ground of [t.s1, t.s2]) {
+        expect(contrastRatio(t.ch, ground), `${id}: the edge of what is chosen`).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(t.sl, ground), `${id}: a level`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
   it('opens a new computer in the first dark one or the first light one', () => {
     expect(APPROVED_COLOURS_30.find((colour) => colour.dark)?.id).toBe('s76');
     expect(APPROVED_COLOURS_30.find((colour) => !colour.dark)?.id).toBe('s79');
@@ -98,7 +119,7 @@ describe('the owner’s colours: 54 shiny ones and two simple (alpha.31)', () =>
       expect(appearance.colours['primary-edge']).toBe(t.fr);
     });
     // A gold ring on a gold bar would be lost: these wear the bar's own words' colour.
-    expect(fallbacks).toBe(19);
+    expect(fallbacks).toBe(22);
   });
   it('keeps the rail ring at 3:1 at rest, active and hover without changing authored paints', () => {
     const inWords: string[] = [];

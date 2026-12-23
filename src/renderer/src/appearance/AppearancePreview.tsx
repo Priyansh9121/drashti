@@ -257,7 +257,18 @@ export function AppearancePreview({
           <div className="mt-auto flex gap-[6%]">
             <span
               className={cx('block h-[14px] w-[34%] border', button)}
-              style={{ background: raised(z.right), borderColor: z.right.field }}
+              data-part="back"
+              style={{
+                background: raised(z.right),
+                borderColor: z.right.field,
+                // A colour whose keys have one of their own (the black and white Ultra Pro Max).
+                ...(metal &&
+                  'k2' in metal && {
+                    background: metal.k2,
+                    borderColor: 'transparent',
+                    boxShadow: `inset 0 1px 0 ${metal.kg}, 0 2px 0 ${metal.k4}`,
+                  }),
+              }}
             />
             <span
               className={cx('flex h-[14px] flex-1 items-center justify-center text-[7px] font-bold', button)}

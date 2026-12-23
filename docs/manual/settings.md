@@ -43,7 +43,7 @@ The tool buttons are in the top bar in A, D, E, G, H, K, L, Q and S; in a rail d
 
 **What it is.** **View › Appearance**: Drashti's own colours on this computer. Since alpha.31 there are 56, in five families:
 
-- **Ultra Pro Max**: seven. **Black and Platinum**, **Black and White**, **Black and Gold**, **White and Black**, **White and Platinum** and **White and Gold** are made for a live sabha: plain panels, one metal, red only for LIVE, and nothing that moves by itself; **Palace Sunrise** has five lights that drift.
+- **Ultra Pro Max**: seven. **Black Royale**, **Black Platinum**, **Black Ember**, **White Royale**, **White Platinum** and **White Onyx** are made for a live sabha: plain black or white behind every word, a metal top bar, and one rich colour for each job (Next, the other buttons, what the mouse is on, switches, what is chosen, the sliders). Red is only for LIVE, and nothing moves by itself; **Palace Sunrise** has five lights that drift.
 - **Extreme master**: thirteen with a softer moving light.
 - **Master**: seventeen with a metal top bar in a colour of its own.
 - **Shiny**: seventeen in one shiny colour each, on black or on white.
