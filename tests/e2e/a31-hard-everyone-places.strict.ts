@@ -393,21 +393,23 @@ test('a button pressed, lit and switched off, in every colour', async () => {
   await still(page);
   const faults: string[] = [];
   const read: string[] = [];
-  for (const id of ids) {
-    await chooseColour(id, false);
-    await still(page);
-    for (const kind of (await kindsOn(page, '#root')).filter((k) => k.button)) {
-      const { missed, ...seen } = await statesOf(page, kind);
-      if (missed) faults.push(`${id}: ${kind.name} was not pressed: ${missed}`);
-      for (const [state, share] of Object.entries(seen) as [string, number][]) {
-        read.push(`${id} ${state} ${(share * 100).toFixed(1)}  ${kind.name}`);
-        if (share < 0.03)
-          faults.push(`${id}: ${kind.name} looks the same ${state} or not (${(share * 100).toFixed(1)} %)`);
+  await tools(page, async (cdp) => {
+    for (const id of ids) {
+      await chooseColour(id, false);
+      await still(page);
+      for (const kind of (await kindsOn(page, '#root')).filter((k) => k.button)) {
+        const seen = await statesOf(page, cdp, kind);
+        if (!seen) faults.push(`${id}: ${kind.name} is no longer there, or in no sight`);
+        for (const [state, share] of Object.entries(seen ?? {}) as [string, number][]) {
+          read.push(`${id} ${state} ${(share * 100).toFixed(1)}  ${kind.name}`);
+          if (share < 0.03)
+            faults.push(`${id}: ${kind.name} looks the same ${state} or not (${(share * 100).toFixed(1)} %)`);
+        }
       }
+      writeFileSync(join(OUT, 'states.txt'), `${read.join('\n')}\n\n${faults.join('\n')}\n`);
+      console.log(`${id}: ${String(read.length)} looks, ${String(faults.length)} faults`);
     }
-    writeFileSync(join(OUT, 'states.txt'), `${read.join('\n')}\n\n${faults.join('\n')}\n`);
-    console.log(`${id}: ${String(read.length)} looks, ${String(faults.length)} faults`);
-  }
+  });
   expect(faults).toEqual([]);
   expect(read.length, 'looks read').toBeGreaterThan(ids.length * 10);
 });
