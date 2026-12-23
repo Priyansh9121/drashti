@@ -35,15 +35,13 @@ class Media extends EventTarget {
   videoHeight = 1080;
   paused = true;
   jumps = 0;
+  readonly ended = false;
   private base = 0;
   private since = 0;
   private rate = 1;
   private source: string | null = null;
   constructor(private readonly length: number) {
     super();
-  }
-  get ended(): boolean {
-    return false;
   }
   get currentTime(): number {
     const on = this.paused || this.seeking ? 0 : ((performance.now() - this.since) / 1000) * this.rate;
@@ -283,7 +281,7 @@ async function film(
       if (!state) throw new Error('No show here');
       // Its slide's picture can be drawn: its transition begins, as SlideLayerView's effect begins it.
       const { on, fade } = showing;
-      if (on && fade && fade.start === null && time() >= 2000 + ready) {
+      if (on && fade?.start === null && time() >= 2000 + ready) {
         const start = ready === 0 && fade.picturesBy === undefined ? on.shownAt : engineNow();
         showing = { ...showing, fade: { ...fade, start } };
       }
@@ -333,7 +331,7 @@ async function film(
         fit: 'fill',
         loop: true,
         startedAt: mainNow(),
-      } as EngineState['layers']['background'],
+      },
       audio: {
         mediaId: 'music',
         startedAt: mainNow(),
