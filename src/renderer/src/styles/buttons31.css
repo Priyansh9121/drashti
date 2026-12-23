@@ -149,7 +149,10 @@
       --k3-down: 1px;
       --k3-cast: transparent;
     }
-    & [data-testid='status-cards'] > :has([data-variant]) {
+    /* On the plate itself, never on what is round it: the notices' place is made as high as its plates are
+       (operator/notice-place.ts), and cut the first of them by the rest. */
+    & [data-testid='status-cards'] [data-notice-card]:has([data-variant]) {
+      height: auto;
       padding-block-end: 5px;
     }
     /* Simple Mode's Record stands 6 px over the line of the sounds, all that LIVE's block has for it: on the usual foot it
