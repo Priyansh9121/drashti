@@ -559,3 +559,24 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
     expect(wrong).toEqual([]);
   });
 });
+
+it('the volcano’s sky goes down to the picture’s foot, however high its crater stands: no black strip over the far ridges', async () => {
+  await justOpened();
+  const { laySky } = await import('./volcano-fire');
+  const { stand } = await import('./mountain');
+  for (const [w, h, lip] of [
+    [1920, 1080, 0.55],
+    [1920, 1080, 0.661],
+    [1920, 1080, 0.8],
+    [499, 281, 0.68],
+  ] as const) {
+    const parts: [number, number][] = [];
+    const drawImage = (...[, , , , , , y, , tall]: number[]) => parts.push([y ?? 0, (y ?? 0) + (tall ?? 0)]);
+    laySky({ drawImage } as unknown as CanvasRenderingContext2D, stand(w, h, h * lip), w, 1, 0);
+    const down = parts.reduce((to, [from, end]) => (from <= to ? Math.max(to, end) : to), 0);
+    expect(
+      down,
+      `${String(w)} x ${String(h)}, its crater ${String(lip)} of the way down`,
+    ).toBeGreaterThanOrEqual(h - 0.001);
+  }
+});
