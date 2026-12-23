@@ -301,7 +301,7 @@ export async function longFilm(run: {
       try {
         pieces.push(pieceOf(run.ffmpeg, file, at));
       } catch (error) {
-        red.push(`the recording, ${String((error as Error).message)}`);
+        red.push(`the recording, ${(error as Error).message}`);
       }
     }
     for (const p of pieces)
