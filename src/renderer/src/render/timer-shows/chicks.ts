@@ -12,9 +12,11 @@ import {
   huddle,
   isOff,
   kind,
+  LEG,
   type Row,
   type Scene,
   sceneOf,
+  type Sneak,
   sneakOf,
   type Spot,
   spring,
@@ -45,6 +47,8 @@ import {
  * Ten little chicks (alpha.31), for children: ten eggs in a nest and a hen who cannot stay awake (henhouse.ts). In the
  * last ten seconds one hatches each second, each with its own joke, so the number and the chicks always make ten; at
  * zero the biggest egg opens for the smallest of them all.
+ * Nobody shall take them for food: from the first moment a small cousin is out already and helps to count, and most eggs
+ * have eyes, feet and a tuft of down.
  */
 
 /** On its way from one spot to another in a leap `high` over the line between them. */
@@ -68,11 +72,11 @@ interface Chick extends Spot {
 }
 const worn = (i: number): Chick['wears'] => (i === 0 ? 'hat' : i === 1 ? 'egg' : i === 2 ? 'cup' : null);
 
-/** How far the number is pressed down by the one that sits on it, a share of its height. */
-const PRESSED = 0.27;
+/** How far the number is pressed down by the one that sits on it, a share of its height: more where a label is over it. */
+const pressed = (f: ShowFrame): number => (labelled(f) ? 0.36 : 0.27);
 /** How long a chick leaps, there and back (ms), and when it leaves for home. */
 const UP = 420;
-const outFor = (i: number): number => (i === 7 ? Infinity : i === 8 ? 1010 : 1560);
+const outFor = (i: number): number => (i === 7 ? Infinity : i === 8 ? 760 : 1560);
 
 /** What each does out there, from when it lands (ms). */
 const JOKES: readonly Row<Pose>[] = [
@@ -84,7 +88,7 @@ const JOKES: readonly Row<Pose>[] = [
   { 0: 'up', 330: 'yawn', 520: 'sneeze', 900: 'wow' },
   { 0: 'dizzy' },
   {},
-  { 0: 'plain', 60: 'smug', 540: 'wow' },
+  { 0: 'plain', 60: 'smug', 270: 'wow' },
 ];
 
 /** Chick `i` (0 to 8), `a` ms after its egg opened. */
@@ -95,13 +99,14 @@ function chickNow(f: ShowFrame, s: Scene, i: number, a: number): Chick {
   const { num, left } = s;
   const tall = num.foot - num.top;
   // The one that sits on the number has only the room over it, and stays clear of a label.
-  const over = (num.foot - tall * (1 - PRESSED) - f.h * (labelled(f) ? 0.17 : 0.02)) / 2.4;
+  const seat = num.foot - tall * (1 - pressed(f));
+  const over = (seat - (labelled(f) ? num.top : f.h * 0.02)) / 2.4;
   const u = i === 4 ? Math.min(s.u, over) : i === 7 ? egg.u * 1.05 : s.u;
   const spot: Spot =
     i === 3
       ? { x: num.x + num.half * 0.6, y: num.top + tall * 0.45 + u * 0.9 }
       : i === 4
-        ? { x: num.x - num.half * 0.42, y: num.foot - tall * (1 - PRESSED) }
+        ? { x: num.x - num.half * 0.42, y: seat }
         : i === 7
           ? henTop(f, s)
           : i === 8
@@ -112,7 +117,7 @@ function chickNow(f: ShowFrame, s: Scene, i: number, a: number): Chick {
   const q = a - UP;
   const leaves = outFor(i);
   const wears = worn(i);
-  if (a >= leaves + UP || (i === 7 && q >= 0)) return homeNow(f, s, i, a);
+  if (a >= leaves + (i === 8 ? 300 : UP) || (i === 7 && q >= 0)) return homeNow(f, s, i, a);
   if (q < 0) {
     const p = mix(a / UP, smooth(a / UP), 0.5);
     if (i === 6) {
@@ -176,13 +181,14 @@ function chickNow(f: ShowFrame, s: Scene, i: number, a: number): Chick {
   } else if (i === 6) chick.turn = Math.sin(q / 150) * 0.16;
   else if (i === 8 && q > 60) {
     // It leans on the number, very much at its ease; the number does not like that.
-    const slips = between(q, 540, 660);
+    const slips = between(q, 270, 370);
     chick.flip = true;
     chick.turn = -mix(0.13, 1.2, smooth(slips));
     chick.y += slips * u * 0.2;
   }
   if (a < leaves) return chick;
-  const p = between(a, leaves, leaves + UP);
+  // At zero the last one is out of the way of the time already.
+  const p = between(a, leaves, leaves + (i === 8 ? 300 : UP));
   const turn = (chick.turn ?? 0) * (1 - p);
   const squash = -0.1 * Math.sin(p * Math.PI);
   return {
@@ -220,12 +226,51 @@ function homeNow(f: ShowFrame, s: Scene, i: number, a: number): Chick {
     wears: i === 2 ? 'shut' : worn(i),
   };
 }
+/** What the cousin does while eggs tiptoe off: it sees everything, and when the hen looks it has seen nothing. */
+const SEES: Row<Pose> = {
+  9300: 'side',
+  13100: 'up',
+  16300: 'side',
+  18400: 'wow',
+  20700: 'blink',
+  22600: 'plain',
+};
+/** A small cousin, out since this morning with its shell still on its head: it looks about, and helps to count. */
+function cousinNow(f: ShowFrame, s: Scene, sneak: Sneak | null): Chick {
+  const { left, t, past } = f;
+  const counts = left !== null && left <= 10_000 && past === null;
+  const glance = Math.floor(t / 1900);
+  const looks = LOOKS[Math.floor(chance(glance, 91) * 6)] ?? 'plain';
+  const q = t % 1900;
+  // Now and then it hops; in the last ten seconds with each of them.
+  const hops = counts ? f.since : chance(glance, 92) < 0.3 ? q - 300 : -1;
+  const hop = Number.isFinite(hops) ? Math.sin(between(hops, 0, 300) * Math.PI) : 0;
+  return {
+    ...s.cousin,
+    y: s.cousin.y - hop * (counts ? 0.6 : 0.4) * s.cousin.u,
+    pose: counts
+      ? f.since < 480
+        ? 'cheer2'
+        : 'side'
+      : past !== null
+        ? 'wow'
+        : sneak && sneak.q > 9300
+          ? at<Pose>(sneak.q, SEES, 'side').is
+          : looks,
+    // Its eyes on the eggs, or on the number.
+    flip: s.tall !== (counts || (sneak !== null && sneak.q > 9300) || glance % 3 !== 1),
+    turn: Math.sin(t / 700) * 0.04,
+    squash: spring(hops - 300, 0.16) + Math.sin(t / 420) * 0.012,
+    place: 'front',
+    wears: 'hat',
+  };
+}
 /** How they look when they have her; the others laugh with their eyes shut. */
-const CUDDLES: Partial<Record<number, Pose>> = { 2: 'doze', 3: 'side', 5: 'up', 7: 'side' };
+const CUDDLES: Partial<Record<number, Pose>> = { [-1]: 'doze', 2: 'doze', 3: 'side', 5: 'up', 7: 'side' };
 /** Zero: all of them dance, wings up and down in turn; then all of them run and lean on their mother. */
 function dancing(s: Scene, i: number, c: Chick, past: number): Chick {
   const from = past - 760 - 30 * i;
-  if (from < 0 || c.place !== 'nest') return c;
+  if (from < 0 || (c.place !== 'nest' && i >= 0)) return c;
   // The nearest first, and the one on the hen's head as she tips over.
   const goes = i === 7 ? 1000 : 1400 + 35 * (8 - i);
   const p = between(past, goes, goes + 520);
@@ -233,7 +278,9 @@ function dancing(s: Scene, i: number, c: Chick, past: number): Chick {
   const leans = to.lean * settle((past - goes - 460) / 160);
   if (p > 0) {
     const steps = Math.sin(p * Math.PI * (i === 7 ? 1 : 4));
-    const on = leap(c, to, i === 7 ? p : smooth(p), i === 7 ? s.k * 150 : 0);
+    const on = leap(c, to, smooth(p), i === 7 ? s.k * 60 : 0);
+    // Down beside the last number, not over it.
+    if (i === 7) on.x = mix(c.x, to.x, p ** 3);
     return {
       ...c,
       x: on.x,
@@ -243,19 +290,20 @@ function dancing(s: Scene, i: number, c: Chick, past: number): Chick {
       squash: spring(past - goes - 520, 0.16),
       pose: p < 1 ? 'cheer2' : (CUDDLES[i] ?? 'blink'),
       flip: !s.tall || i < 5,
-      place: 'huddle',
+      // The cousin comes in over the edge.
+      place: i < 0 && (s.tall || p < 0.3) ? 'front' : 'huddle',
       wears: c.wears === 'shut' ? 'cup' : (c.wears ?? null),
     };
   }
   const beat = from / 330;
   const up = Math.abs(Math.sin(beat * Math.PI));
-  const pose: Pose = Math.floor(beat) % 2 === i % 2 ? 'cheer' : 'cheer2';
+  const pose: Pose = (Math.floor(beat) + i) % 2 === 0 ? 'cheer' : 'cheer2';
   // The voice of the smallest blows them all aside first.
   const blown = Math.sign(c.x - s.num.x) * 0.55 * Math.exp(-from / 130) * unit(from / 40);
   const turn = blown + Math.sin(beat * Math.PI) * 0.2 * (i % 2 === 0 ? 1 : -1);
   return {
     ...c,
-    y: c.y - up * c.u * 1.1,
+    y: c.y - up * c.u * 0.35,
     turn,
     squash: -0.06 * up,
     pose,
@@ -267,7 +315,7 @@ function drawChick(ctx: CanvasRenderingContext2D, f: ShowFrame, i: number, c: Ch
   const { x, y, u, turn = 0, squash = 0, flip = false, hat = 0 } = c;
   if (c.wears === 'shut') {
     const nod = { turn: Math.sin(f.t / 500) * 0.05, squash: Math.sin(f.t / 450) * 0.02 };
-    drawEgg(ctx, i, { x, y: y + 0.28 * u, u: u * 1.1, ...nod, crack: 1 });
+    drawEgg(ctx, i, { x, y: y + 0.28 * u, u: u * 1.1, ...nod, peeps: 'shut', feet: 0 });
     return;
   }
   if (c.wears === 'runs') {
@@ -281,7 +329,7 @@ function drawChick(ctx: CanvasRenderingContext2D, f: ShowFrame, i: number, c: Ch
     // This one came out the wrong way up: its legs are out of the top.
     for (const side of [-1, 1]) {
       const kicks = Math.PI + side * 0.28 + Math.sin(f.t / 85 + side) * 0.36;
-      lay(ctx, 'leg', { x: side * 0.3 * u, y: -1.75 * u, u: u * 1.05, turn: kicks, foot: [0.5, 0.295] });
+      lay(ctx, 'leg', { x: side * 0.3 * u, y: -1.75 * u, u: u * 1.05, turn: kicks, foot: LEG });
     }
     drawEgg(ctx, i, { x: 0, y: -0.05 * u, u: u * 1.08, squash, crack: 1 });
   } else {
@@ -289,7 +337,13 @@ function drawChick(ctx: CanvasRenderingContext2D, f: ShowFrame, i: number, c: Ch
     if (c.wears === 'cup') lay(ctx, 'cupCream', { x: 0, y: 0.2 * u, u: u * 1.28, squash, foot: EGG_FOOT });
     if (c.wears === 'hat') {
       const on = -1.86 * (1 - squash) - hat * 2.6;
-      lay(ctx, 'lidCream', { x: 0.1 * u, y: on * u, u: u * 1.02, turn: 0.16 + hat * 5.7, foot: [0.5, 0.42] });
+      lay(ctx, i < 0 ? 'lidHoney' : 'lidCream', {
+        x: 0.1 * u,
+        y: on * u,
+        u: u * 1.02,
+        turn: 0.16 + hat * 5.7,
+        foot: [0.5, 0.42],
+      });
     }
   }
   ctx.restore();
@@ -299,10 +353,11 @@ function drawChick(ctx: CanvasRenderingContext2D, f: ShowFrame, i: number, c: Ch
 function drawBurst(ctx: CanvasRenderingContext2D, i: number, egg: Spot & { u: number }, a: number): void {
   if (a < 0 || a > 900) return;
   const s = a / 1000;
-  const great = i === 9 ? 1.25 : 1;
+  // The biggest opens under the time: wide, and not so high.
+  const [wide, high] = i === 9 ? [1.9, 0.72] : [1, 1];
   const flies = (n: number, vx: number, vy: number, part: PartName, size: number): void => {
-    const x = egg.x + vx * s * egg.u;
-    const y = egg.y + (13 * s * s - vy * s * great - 1.2) * egg.u;
+    const x = egg.x + vx * wide * s * egg.u;
+    const y = egg.y + (13 * s * s - vy * s * high - 1.2) * egg.u;
     const seen = 1 - smooth(between(a, 600, 900));
     lay(ctx, part, { x, y, u: egg.u * size, turn: n + (vx + 1) * s * 2.4, a: seen, foot: [0.5, 0.5] });
   };
@@ -311,7 +366,7 @@ function drawBurst(ctx: CanvasRenderingContext2D, i: number, egg: Spot & { u: nu
   for (let n = 0; n < 7; n++) {
     const by = (salt: number): number => chance(n + i * 9, salt);
     const part = (['bit0', 'bit1', 'bit2'] as const)[n % 3] ?? 'bit0';
-    flies(n, (by(21) - 0.5) * 11 * great, mix(5, 11, by(22)), part, mix(0.16, 0.3, by(23)));
+    flies(n, (by(21) - 0.5) * 11, mix(5, 11, by(22)), part, mix(0.16, 0.3, by(23)));
   }
 }
 
@@ -385,6 +440,12 @@ const shine = (): HTMLCanvasElement =>
     pool(ctx, [128, 128, 128, 128], '#f09a2c', 0.62);
   });
 
+/** A deeper orange round the smallest, or it would be lost before its brothers and sisters: dark, they would turn green. */
+const shade = (): HTMLCanvasElement =>
+  picture('chicks shade', 128, 128, (ctx) => {
+    pool(ctx, [64, 64, 64, 64], '#b4500c', 0.85);
+  });
+
 /** How the number is jolted by what the chicks do with it: `age` says how long ago one hatched. */
 function jolt(
   f: ShowFrame,
@@ -398,19 +459,19 @@ function jolt(
     // The one that sits down on it is heavier than it looks.
     const sits = age(4) - 380;
     const turn = Math.sin(sits / 110) * 0.02 * unit(sits / 200);
-    return { ...still, turn, squash: PRESSED * smooth(unit(sits / 70)) - spring(sits - 70, 0.09) };
+    return { ...still, turn, squash: pressed(f) * smooth(unit(sits / 70)) - spring(sits - 70, 0.09) };
   }
   const sneezed = age(5) - 940;
   if (n === 4) {
     // Up it springs, as the one that sat there is left in the air; and then somebody sneezes.
-    const springs = f.since < 90 ? PRESSED : -spring(f.since - 90, 0.08);
+    const springs = f.since < 90 ? pressed(f) : -spring(f.since - 90, 0.08);
     return { ...still, turn: sneezed > 0 ? 0.09 * Math.sin(sneezed / 60) : 0, squash: springs };
   }
   // Somebody in an egg ran into it.
   if (n === 3)
     return { dx: -spring(age(6) - UP, 0.12) * s.num.half, turn: -spring(age(6) - UP, 0.09), squash: 0 };
   if (n !== 1) return still;
-  const leans = smooth(between(age(8), UP, UP + 200)) * (1 - settle((age(8) - UP - 540) / 90));
+  const leans = smooth(between(age(8), UP, UP + 150)) * (1 - settle((age(8) - UP - 270) / 90));
   return { ...still, turn: -0.075 * leans };
 }
 
@@ -449,53 +510,60 @@ function drawBehind(
   ctx.drawImage(on.canvas, x, y);
 }
 
+/** Its voice, as wide as the hall: round the time, behind it. */
+function drawVoice(ctx: CanvasRenderingContext2D, { stage, k }: Scene, past: number): void {
+  for (let n = 0; n < 4; n++) {
+    const p = between(past, 760 + n * 110, 1380 + n * 110);
+    if (p <= 0 || p >= 1) continue;
+    ctx.strokeStyle = clear('#ffd27a', 0.75 * (1 - p));
+    ctx.lineWidth = k * mix(16, 4, p);
+    ctx.beginPath();
+    ctx.arc(stage.x, stage.y - k * 110, k * mix(90, 860, settle(p)), Math.PI + 0.1, -0.1);
+    ctx.stroke();
+  }
+}
+
 const HERE_I_AM: Row<Pose> = { 330: 'plain', 480: 'blink', 560: 'yawn', 760: 'cheer', 1350: 'cheer2' };
 /** The smallest chick, from the biggest egg: up it comes, looks at everybody, takes a deep breath, and is heard. */
 function drawSmallest(ctx: CanvasRenderingContext2D, f: ShowFrame, s: Scene, past: number): void {
   const { stage, k } = s;
   const u = k * 38;
-  // Where a message stands, it stays under the words.
-  const top = { x: stage.x, y: f.message ? stage.y - k * 60 : s.num.foot - k * 60 };
+  // It stays under the time, or under the words.
+  const top = { x: stage.x, y: stage.y - k * 72 };
   const cry = past - 760;
-  if (past < 1900) {
-    const seen = 1 - between(past, 1600, 1900);
+  const big = u * (1 + 0.4 * settle(cry / 120));
+  const runs = between(past, 1500, 1800);
+  const cup = (): void => {
     lay(ctx, 'cupCream', {
       ...stage,
       u: (s.eggs[9]?.u ?? 0) * 1.25,
-      squash: spring(past, 0.2),
+      squash: spring(past, 0.2) + spring(past - 1500, 0.12),
       foot: EGG_FOOT,
-      a: seen,
+      a: 1 - between(past, 1600, 1900),
     });
-  }
-  for (let n = 0; n < 4; n++) {
-    // Its voice, as wide as the hall.
-    const p = between(cry, n * 110, 620 + n * 110);
-    if (p <= 0 || p >= 1 || f.message) continue;
-    ctx.strokeStyle = clear('#ffd27a', 0.75 * (1 - p));
-    ctx.lineWidth = k * mix(16, 4, p);
-    for (const side of [0, Math.PI]) {
-      ctx.beginPath();
-      ctx.arc(top.x, top.y - u * 1.2, k * mix(70, 640, settle(p)), side - 0.62, side + 0.62);
-      ctx.stroke();
-    }
-  }
-  const big = u * (1 + 0.4 * settle(cry / 120));
-  const goes = between(past, 1560, 2000);
-  if (goes > 0) {
-    // It ends on its mother's head: so much noise makes one very tired.
-    const breath = goes < 1 ? -0.1 : Math.sin(f.t / 900) * 0.03;
-    lay(ctx, goes < 1 ? 'flap' : past < 2230 ? 'yawn' : 'doze', {
-      ...leap(top, henTop(f, s), goes, k * 170),
+  };
+  if (runs > 0) {
+    cup();
+    // It ends on its mother's head, along the nest and up: so much noise makes one very tired.
+    const on = henTop(f, s);
+    const goes = between(past, 1800, 2080);
+    const before = { x: mix(top.x, on.x, runs), y: top.y - Math.abs(Math.sin(runs * Math.PI * 3)) * k * 24 };
+    const breath = goes < 1 ? -0.1 * Math.sin(goes * Math.PI) : Math.sin(f.t / 900) * 0.03;
+    lay(ctx, goes < 1 ? 'flap' : past < 2280 ? 'yawn' : 'doze', {
+      ...(goes > 0 ? leap(before, on, goes, k * 60) : before),
       u: big,
-      squash: breath + spring(past - 2000, 0.22),
+      squash: breath + spring(past - 2080, 0.22),
     });
     return;
   }
   const spot = leap({ x: stage.x, y: stage.y - k * 70 }, top, settle(between(past, 60, 330)), k * 60);
+  const dark = 170 * k * between(past, 200, 500) * (1 - between(past, 1350, 1500));
+  if (dark > 0) ctx.drawImage(shade(), stage.x - dark, stage.y - 150 * k - dark, 2 * dark, 2 * dark);
   if (cry > 0) spot.y -= Math.abs(Math.sin(cry / 95)) * k * 26 * (1 - between(past, 1250, 1500));
   const breath = 0.26 * between(past, 560, 740) * (1 - between(past, 760, 800));
   const { is } = at<Pose>(past, HERE_I_AM, 'up');
   lay(ctx, is, { ...spot, u: big, squash: spring(past - 330, 0.2) - breath });
+  cup();
 }
 
 export const chicks: DrawShow = (ctx, f) => {
@@ -511,8 +579,10 @@ export const chicks: DrawShow = (ctx, f) => {
     const c = chickNow(f, s, i, age(i));
     return [{ i, egg, c: past === null ? c : dancing(s, i, c, past) }];
   });
+  const cousin = cousinNow(f, s, sneak);
+  const all = [{ i: -1, c: past === null ? cousin : dancing(s, -1, cousin, past) }, ...out];
   const lot = (place: Chick['place']): void => {
-    for (const { i, c } of out) if (c.place === place) drawChick(ctx, f, i, c);
+    for (const { i, c } of all) if (c.place === place) drawChick(ctx, f, i, c);
   };
   const straw = (part: 'back' | 'front'): void => {
     lay(ctx, part, { x: nest.x, y: nest.y, u: nest.w / 15, stands: true });
@@ -529,19 +599,20 @@ export const chicks: DrawShow = (ctx, f) => {
   // Behind a message it is quiet, over the hen too while she stands.
   const words = past === null || !f.message ? 0 : between(past, 0, 300);
   if (words > 0) quiet(ctx, f, 0.75 * words);
+  if (past !== null) {
+    // What flies up at zero flies behind the time.
+    if (!f.message) drawVoice(ctx, s, past);
+    const count = f.message ? 12 : 34;
+    drawPlumes(ctx, { x: num.x, y: nest.y }, past - 60, k, { count, wide: 900, long: 2440 });
+  }
   drawHen(ctx, f, s, sneak);
   if (words > 0) quiet(ctx, f, 0.6 * words);
-
   const moved = jolt(f, s, age);
   ctx.save();
   if (lastSecond(f) !== null) {
     onNumber(ctx, s, moved);
   }
-  castTime(ctx, f, toy(f), 0.25, {
-    usual: s.time,
-    large: [n, num.top, num.foot],
-    back: 1700,
-  });
+  castTime(ctx, f, toy(f), 0.25, { usual: s.time, large: [n, num.top, num.foot], back: 0 });
   ctx.restore();
   for (const one of out) if (one.c.place === 'behind') drawBehind(ctx, f, s, one, moved);
 
@@ -562,7 +633,7 @@ export const chicks: DrawShow = (ctx, f) => {
     lay(ctx, kind(i, 'cupCream', 'cupHoney'), { ...egg, squash: spring(age(i), 0.2), foot: EGG_FOOT });
   }
   // The nearest to her is the furthest back, so that every face is seen.
-  for (const { i, c } of [...out].reverse()) if (c.place === 'huddle') drawChick(ctx, f, i, c);
+  for (const { i, c } of [...all].reverse()) if (c.place === 'huddle') drawChick(ctx, f, i, c);
   straw('front');
   eggs.forEach((egg, i) => {
     if (egg && abroad && isOff(sneak, i)) drawEgg(ctx, i, egg);
@@ -587,8 +658,6 @@ export const chicks: DrawShow = (ctx, f) => {
   });
   if (past === null) return;
   drawBurst(ctx, 9, { ...stage, u: (big?.u ?? 0) * 1.25 }, past);
-  const count = f.message ? 12 : 34;
-  drawPlumes(ctx, { x: num.x, y: nest.y }, past - 60, k, { count, wide: 900, long: 2440 });
   drawPlumes(ctx, { x: s.hen.x, y: s.hen.y - s.hen.u }, past - FLUFFS, k, {
     count: 14,
     wide: 260,
