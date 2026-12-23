@@ -16,6 +16,7 @@ import { idSchema } from '../../shared/model-schema';
 import type { StudioLiveMessage } from '../../shared/studio-live';
 import { ownWindowKey } from '../access/access-list-window';
 import { handle } from '../ipc/handle';
+import type { RendererWatchdog } from '../watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { QuitQuestion } from '../windows/quit-question';
 import { loadPage } from '../windows/renderer';
@@ -63,6 +64,10 @@ export interface StudioDeps {
   minimized?(on: boolean): void;
   /** A quit waited for its question about changes not saved, and it closed: that quit goes on. */
   quitAgain?(): void;
+  /** Loads its page again when that went down, as every window of Drashti's. */
+  watchdog?: Pick<RendererWatchdog, 'watch'>;
+  /** Its page went down with changes not saved; `closes`: as it asked about them, so its window closes. */
+  lost?(closes: boolean): void;
   log(line: string): void;
 }
 
@@ -138,8 +143,14 @@ export class LowerThirdsStudio {
     });
     // Its page gone (a crash): Live's stills stop until a new page asks again. Gone while it asked for the practice
     // show or Simple Mode, nothing is left to save: it closes.
-    win.webContents.on('render-process-gone', () => {
-      if (this.win !== win) return;
+    // Loaded again by the watchdog (alpha.31), else: it stood there blank, and with changes not saved not even its X
+    // closed it, as that waits for the page's answer. One that only hangs is left (operator-tool-windows.ts).
+    this.deps.watchdog?.watch(win.webContents, 'Lower Thirds studio', { hangMs: null });
+    win.webContents.on('render-process-gone', (_event, { reason }) => {
+      if (this.win !== win || win.isDestroyed() || (reason === 'clean-exit' && !this.asked)) return;
+      if (this.dirty) this.deps.lost?.(this.asked !== null);
+      this.dirty = false;
+      this.mayClose = false;
       this.deps.closed?.();
       if (this.asked) win.destroy();
     });

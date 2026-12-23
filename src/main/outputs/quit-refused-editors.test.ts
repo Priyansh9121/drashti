@@ -215,3 +215,23 @@ describe('after a refused quit, an editor with changes not saved asks again befo
     });
   }
 });
+
+describe('an editor whose page went as it closed, its window still there (alpha.31)', () => {
+  for (const { name, make } of editors) {
+    it(`${name}: its next changes not saved are asked about before it closes`, () => {
+      const editor = make();
+      const win = newest();
+      win.once('close', (event) => {
+        event.preventDefault();
+      });
+      editor.setDirty(true);
+      editor.closeAsked();
+      win.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+      editor.setDirty(true);
+      win.close();
+      expect(win.isDestroyed()).toBe(false);
+      editor.closeAsked();
+      expect(win.isDestroyed()).toBe(true);
+    });
+  }
+});
