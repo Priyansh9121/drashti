@@ -309,9 +309,8 @@ export function MotionTools() {
           >
             {preview === null ? 'Preview' : 'Stop preview'}
           </Button>
-          {/* Shown from xl; below it, the pointer over Preview shows it, and it describes Preview (alpha.27 A,
-              ui-editor12: at 1024 × 645 its four lines put this tool alone on a second row, the ribbon twice as tall). */}
-          <span id={hintId} className="hidden text-2xs leading-tight text-muted xl:block">
+          {/* The pointer over Preview shows it, and it describes Preview. */}
+          <span id={hintId} hidden>
             {PREVIEW_HINT}
           </span>
         </div>
