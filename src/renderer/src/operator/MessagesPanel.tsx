@@ -116,7 +116,8 @@ function TemplateRow({
         </p>
       )}
       <div data-tool-use31="" className="flex flex-wrap gap-1">
-        {/* Show controls (alpha.24): what the hall sees changes at once, and they never move. */}
+        {/* Show controls (alpha.24): what the hall sees changes at once. They stay where they are as LIVE over the tool
+            takes or gives back room (tool-accordion.ts holdOpenTool31); only a problem's words over them move them. */}
         <Button variant="secondary" size="sm" instant onClick={show}>
           {shown ? 'Update' : 'Show'}
         </Button>

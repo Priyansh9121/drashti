@@ -291,7 +291,7 @@ export function toolPush31(was: ToolStand31, now: ToolStand31): number {
 /**
  * The open tool stays where it is drawn as LIVE over it takes or gives back room (alpha.31): a sound starting gives LIVE
  * its Back 15 s and Forward 15 s, 42 px, and a message's Show went down by as much under the hand about to press it. The
- * tool's own box scrolls by what it was pushed, before the frame is drawn, whoever's scroll it is: LIVE, the notices and
+ * tool's own box scrolls by what it was pushed, before any frame, whoever's scroll it is: LIVE, the notices and
  * the Sound desk stand. Where there is not that much to scroll to, `drawer` (what the box scrolls) keeps the room for it
  * at its foot, or at its head, until the tool closes. Nothing in the first two frames: LIVE may give way as a tool opens.
  *
@@ -331,7 +331,7 @@ export function holdOpenTool31(
     if (box.getBoundingClientRect().top === last.top) at = box.scrollTop;
   };
   box.addEventListener('scroll', scrolled, { passive: true });
-  const seen = new ResizeObserver(() => {
+  const hear = () => {
     const now = stand();
     const push = settled ? toolPush31(last, now) : 0;
     if (last.sized !== now.sized) pushed = 0;
@@ -340,9 +340,14 @@ export function holdOpenTool31(
     pushed += push;
     const cut = box.scrollTop < at && box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
     place((cut ? at : box.scrollTop) - head + push);
-  });
+  };
+  const seen = new ResizeObserver(hear);
   seen.observe(box);
   seen.observe(panel);
+  // And at once as a row comes to LIVE or leaves it, before anything in the page can find the tool where that put it.
+  const rows = typeof MutationObserver === 'function' ? new MutationObserver(hear) : null;
+  for (const lower of box.ownerDocument.querySelectorAll('[data-live-lower]'))
+    rows?.observe(lower, { childList: true });
   let frame = requestAnimationFrame(() => {
     frame = requestAnimationFrame(() => {
       settled = true;
@@ -353,6 +358,7 @@ export function holdOpenTool31(
     stop: () => {
       cancelAnimationFrame(frame);
       seen.disconnect();
+      rows?.disconnect();
       box.removeEventListener('scroll', scrolled);
       drawer.style.paddingBlock = '';
     },

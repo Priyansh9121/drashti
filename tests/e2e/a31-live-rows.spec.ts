@@ -97,7 +97,7 @@ test('Pause and Back 15 s are whole, with no fade over them, while a video and a
   }
 });
 
-test('Messages opens with its field and Show in sight and clear, and keeps them there as a sound starts', async () => {
+test('Messages opens with its field and Show in sight and clear, and nothing pressed moves as a sound starts', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -148,10 +148,14 @@ test('Messages opens with its field and Show in sight and clear, and keeps them 
       expect(opened.over, `${at}: so is its field`).toBeGreaterThanOrEqual(0);
       const name = `messages-${String(width)}x${String(height)}`;
       await win.screenshot({ path: test.info().outputPath(`${name}.png`) });
-      // The tool itself is in the next test, by what is drawn.
       await neverMoves(
         win,
-        [...parts, '[data-testid="notice-place"]'],
+        [
+          ...parts,
+          '[data-testid="notice-place"]',
+          '[data-testid="message-row"] input',
+          '[data-testid="message-row"] [data-tool-use31] button',
+        ],
         `a sound started at ${at}`,
         async () => {
           await win.evaluate(

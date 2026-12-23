@@ -8,6 +8,7 @@ import { holdOpenTool31, toolPush31 } from './tool-accordion';
 
 const heard: (() => void)[] = [];
 const frames: FrameRequestCallback[] = [];
+const rows: { tell: () => void; at: object; how: object }[] = [];
 const twoFrames = () => {
   for (let i = 0; i < 2; i++) for (const frame of frames.splice(0)) frame(0);
 };
@@ -23,6 +24,14 @@ beforeEach(() => {
       disconnect = () => undefined;
     },
   );
+  vi.stubGlobal(
+    'MutationObserver',
+    class {
+      constructor(readonly tell: () => void) {}
+      observe = (at: object, how: object) => rows.push({ tell: this.tell, at, how });
+      disconnect = () => rows.splice(0);
+    },
+  );
   vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
   vi.stubGlobal('innerWidth', 1280);
@@ -32,6 +41,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   heard.length = 0;
   frames.length = 0;
+  rows.length = 0;
 });
 
 /** A tool's box from `top` to a foot that never moves (550), and what it holds: `tall`, its pads round it. */
@@ -41,7 +51,9 @@ function tool(top: number, tall: number, fitted = false) {
   const holds = () => (fitted ? box.clientHeight : tall);
   let at = 0;
   const scrolls = new Set<() => void>();
+  const lower = { id: 'live-lower-rows' };
   const box = {
+    ownerDocument: { querySelectorAll: (which: string) => (which === '[data-live-lower]' ? [lower] : []) },
     addEventListener: (_: string, tell: () => void) => scrolls.add(tell),
     removeEventListener: (_: string, tell: () => void) => scrolls.delete(tell),
     clientWidth: 372,
@@ -108,6 +120,20 @@ it('what the tool holds stays where it is drawn as a sound starts and as it ends
     expect(it.style.paddingBlock, 'no room is kept after it').toBe('');
     it.hold.stop();
   }
+});
+
+it('it is put right as the row comes, before any frame, and once: its size heard after that moves nothing more', () => {
+  const it = tool(412, 300);
+  twoFrames();
+  const drawn = it.drawn();
+  expect(rows.map(({ at, how }) => [at, how])).toEqual([[{ id: 'live-lower-rows' }, { childList: true }]]);
+  it.box.top += 42;
+  rows[0]?.tell();
+  expect(it.drawn()).toBe(drawn);
+  for (const tell of heard) tell();
+  expect(it.drawn()).toBe(drawn);
+  it.hold.stop();
+  expect(rows).toEqual([]);
 });
 
 it('a tool opened while a sound plays stays as the sound ends, and is brought back no higher than it opened', () => {
