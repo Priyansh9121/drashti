@@ -1,0 +1,96 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, expect, it } from 'vitest';
+import type { LowerThirdLayer } from '../../../shared/engine/state';
+import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
+import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
+import { AudienceTimerView } from './AudienceTimer';
+import { holdClock } from './clock';
+import { LowerThirdView } from './LowerThirdDrawing';
+
+/*
+ * One long word, a web address, and many words (alpha.31): over a timer it ran off the screen and pushed the time out of
+ * the middle, a message of 120 letters at zero ran over an animation's top, and a long line of a lower third that comes
+ * in by line, word or letter ran out of its band. (Measured in the window: tests/e2e/a31-hard-everyone-long.strict.ts.)
+ */
+
+const CANVAS = { width: 1920, height: 1080 };
+const T0 = 1_800_000_000_000;
+const ADDRESS = `example.org/${'placeholder'.repeat(6)}`;
+
+const timer = (look: Partial<AudienceTimerLook>, at: number): string => {
+  holdClock(at);
+  return renderToStaticMarkup(
+    createElement(AudienceTimerView, {
+      layer: { timerId: 't1', shownAt: T0 - 10_000 },
+      off: null,
+      timers: [
+        {
+          id: 't1',
+          name: 'Placeholder timer',
+          kind: 'countdown',
+          durationMs: 60_000,
+          targetTime: null,
+          allowsOverrun: false,
+          startedAt: T0,
+          elapsedMs: 0,
+          look: { ...DEFAULT_TIMER_LOOK, ...look },
+        },
+      ],
+      canvas: CANVAS,
+    }),
+  );
+};
+afterEach(() => {
+  holdClock(null);
+});
+const styleOf = (html: string, id: string): string =>
+  new RegExp(`data-testid="${id}"[^>]*style="([^"]*)"|style="([^"]*)"[^>]*data-testid="${id}"`, 'u')
+    .exec(html)
+    ?.slice(1)
+    .find((s) => s !== undefined) ?? '';
+const size = (style: string) => Number(/font-size:(\d+)px/u.exec(style)?.[1]);
+
+it('the words over a timer go on to the next line inside a long word, in letters and over an animation', () => {
+  for (const digits of ['letters', 'rocket'] as const)
+    expect(styleOf(timer({ digits, label: ADDRESS }, T0 + 1000), 'audience-timer-label'), digits).toContain(
+      'overflow-wrap:anywhere',
+    );
+});
+
+it('many words over an animation are smaller, few are as they were', () => {
+  const at = (words: string) => {
+    const look = { digits: 'rocket', label: words, atZero: 'message', zeroText: words } as const;
+    return [
+      size(styleOf(timer(look, T0 + 1000), 'audience-timer-label')),
+      size(styleOf(timer(look, T0 + 90_000), 'audience-timer-message')),
+    ];
+  };
+  expect(at('Placeholder words')).toEqual([81, 140]);
+  expect(at('P'.repeat(80))).toEqual([57, 122]);
+});
+
+it('a long line of a lower third goes on under itself, however it comes in', () => {
+  for (const animation of ['fade-steady', 'line-rise-band-fade-quick', 'word-fade-band-fade-quick']) {
+    const html = renderToStaticMarkup(
+      createElement(LowerThirdView, {
+        layer: {
+          id: 'a',
+          lines: [ADDRESS, 'Placeholder', ''],
+          look: DEFAULT_LOWER_THIRD_LOOK,
+          where: 'both',
+          animation,
+          shownAt: T0,
+        } as LowerThirdLayer,
+        off: null,
+        canvas: CANVAS,
+        place: 'hall',
+        frozenAt: T0 + 5000,
+        movement: 'bold',
+        reduced: false,
+      }),
+    );
+    expect(html, animation).toMatch(/data-lt-line=""[^>]*overflow-wrap:anywhere/u);
+    expect(html, animation).not.toContain('white-space:pre;');
+  }
+});

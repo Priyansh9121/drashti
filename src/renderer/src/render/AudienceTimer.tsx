@@ -258,6 +258,8 @@ function TimeBlock({
         data-testid={leaving ? undefined : 'audience-timer-label'}
         style={{
           ...OWN_DIRECTION,
+          // One long word (a web address) ran off the screen, and pushed the time out of the middle.
+          overflowWrap: 'anywhere',
           color: look.labelColor,
           fontSize: size * 0.3,
           fontWeight: 500,
@@ -533,6 +535,9 @@ function Calm({ color, children }: { color: string; children: string }) {
   );
 }
 
+/** How much smaller many words over an animation are: a message of 120 letters ran over the picture's top and bottom. */
+const smaller = (words: string, most: number): number => Math.min(1, Math.sqrt(most / words.length));
+
 /** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
 function ShowBlock({
   show,
@@ -592,7 +597,8 @@ function ShowBlock({
             insetInline: '4%',
             top: '6%',
             color: look.labelColor,
-            fontSize: Math.round(height * 0.075),
+            overflowWrap: 'anywhere',
+            fontSize: Math.round(height * 0.075 * smaller(label, 40)),
             fontWeight: 600,
             lineHeight: 1.2,
             textAlign: 'center',
@@ -612,7 +618,7 @@ function ShowBlock({
             style={{
               maxWidth: '84%',
               color: look.color,
-              fontSize: Math.round(height * 0.13),
+              fontSize: Math.round(height * 0.13 * smaller(message.text, 60)),
               fontWeight: 800,
               lineHeight: 1.15,
               textAlign: 'center',
