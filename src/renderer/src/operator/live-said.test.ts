@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 const hooks = vi.hoisted(() => ({
   slots: [] as unknown[],
   at: 0,
+  on: undefined as undefined | unknown[],
   undo: undefined as undefined | (() => void),
 }));
 vi.mock('react', async (importOriginal) => ({
