@@ -1,5 +1,5 @@
 import { type DecodeAnswer, type DecodeProfile, decodeProfileOf } from './decode-hardware';
-import { convertArgs, hasAlpha, type MediaInfo } from './plan';
+import { convertArgs, hasAlpha, type MediaInfo, streamLines } from './plan';
 export interface ProxyComputer {
   logicalCores: number;
   softwareVideo: boolean;
@@ -52,7 +52,7 @@ export const codecGateOn = (computer: ProxyComputer): boolean =>
  * none (a picture, or only a tbr).
  */
 export function frameRateOf(words: string): number | null {
-  for (const line of words.split(/\r?\n/u)) {
+  for (const line of streamLines(words)) {
     if (!/Stream #\S+: Video: /u.test(line)) continue;
     const rate = /, (\d+(?:\.\d+)?)(k?) fps\b/u.exec(line);
     const fps = rate ? Number(rate[1]) * (rate[2] ? 1000 : 1) : NaN;
