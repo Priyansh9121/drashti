@@ -78,7 +78,7 @@
         0 -1px 0 var(--k3-ring-top), 0 0 0 1px var(--k3-ring),
         0 calc(var(--k3-down) - 2px) 0 1px color-mix(in oklab, var(--k3-wall), var(--k3-ring) 45%),
         0 var(--k3-down) 0 1px var(--k3-wall), 0 calc(var(--k3-down) + 1px) 0 1px var(--k3-tray),
-        0 calc(var(--k3-down) + 2px) 2px 0 var(--k3-contact);
+        0 calc(var(--k3-down) + 2px) 0 1px var(--k3-contact);
       --k3-in: 1px;
       --k3-edge: var(--k3-top);
       --k3-bow: -7px 8px -6px;
@@ -88,8 +88,8 @@
     }
     /* LIVE's column ends 14 px under these: a shorter shadow, or it is cut off in a straight line. */
     & :where(.arrangement-live-actions > button) {
-      --k3-fall: 6px 8px -4px;
-      --k3-fall-on: 9px 10px -6px;
+      --k3-fall: 7px 9px -5px;
+      --k3-fall-on: 7px 9px -5px;
     }
     /* The quiet ones: low keys of the panel's own stuff, without metal until they are pointed at or chosen. */
     & :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more), [data-key31='quiet']) {
@@ -308,7 +308,7 @@
       --k3-edge: var(--k3-gap);
       --k3-bow: 10px 9px -6px;
       --k3-wash: var(--k3-shade);
-      --k3-fall: 8px 6px -5px;
+      --k3-fall: 7px 9px -5px;
     }
     /* What is on the screens stays down and red however it is pointed at or pressed: never like a key at rest. */
     & [data-variant='live']:not(:disabled)[aria-pressed='true'],
@@ -324,7 +324,7 @@
       --k3-edge: var(--k3-gap);
       --k3-bow: 10px 9px -6px;
       --k3-wash: transparent;
-      --k3-fall: 8px 6px -5px;
+      --k3-fall: 7px 9px -5px;
     }
 
     /* 5. The open tool's tile, and what is chosen or on: a key that stays down, in a ring of the colour's own. */
@@ -352,7 +352,7 @@
         inset 0 12px 10px -8px var(--k3-roll),
         inset 0 0 0 99px var(--k3-wash),
         var(--k3-stand),
-        0 8px 6px -5px var(--k3-cast);
+        0 7px 9px -5px var(--k3-cast);
     }
 
     /* A sound that is off: its key stays down, the other way round, in the words' colour. */
@@ -455,7 +455,7 @@
         inset 0 0 0 1px var(--k3-bar-ring), inset 0 2px 0 rgb(255 255 255 / 85%),
         inset 0 0 0 2px rgb(255 255 255 / 26%),
         inset 0 -6px 7px -5px rgb(from var(--k3-bar-ring) r g b / 50%), 0 2px 0 var(--k3-bar-side),
-        0 3px 0 var(--k3-bar-ring), 0 4px 0 rgb(255 255 255 / 34%), 0 9px 9px -5px rgb(0 0 0 / 50%);
+        0 3px 0 var(--k3-bar-ring), 0 4px 0 rgb(255 255 255 / 34%), 0 7px 9px -5px rgb(0 0 0 / 50%);
       border-color: transparent;
       background-origin: border-box;
       box-shadow: var(--k3-bar-key);
