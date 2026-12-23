@@ -56,3 +56,15 @@ it('hears a press on its drawn edge, a few pixels outside the flat card, and nev
   expect(pressBegan31(list, card, at(306, 150))).toBe(false);
   expect(pressBegan31(neighbour, card, at(302, 150))).toBe(false);
 });
+
+it('leans a card with a QR code on it by 4 degrees at the most, so that a phone still reads it', () => {
+  expect(CARD_TILT31.code).toBe(4);
+  for (const [width, height] of [
+    [240, 216],
+    [520, 220],
+  ] as const) {
+    const corner = cardTilt31(0, height, width, height, CARD_TILT31.code);
+    expect(corner.x).toBe(4);
+    expect(corner.y).toBe(4);
+  }
+});

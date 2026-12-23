@@ -123,6 +123,39 @@ export function keyMetal30(
   return [top, ring, side];
 }
 
+/**
+ * Big words drawn in the colour's own metal (alpha.31: Today's greeting, operator/layout-today.css): a still gradient
+ * that ends as it begins. On a dark ground the metal itself under two soft lights; on a light one its shaded side, as
+ * letters cut in it. Every paint in it reads 7 or more on the ground, and where the colour's own light is strongest
+ * behind it. Red metal is LIVE's alone, a rose one would make them pink, and the two simple colours have none: there the
+ * full words' own colour.
+ */
+export function metalWords31(paints: ApprovedColour30['t']): string {
+  const [top, ring, side] = keyMetal30(paints);
+  const [r = 0, g = 0, b = 0] = rgb(ring) ?? [];
+  if (ring === 'initial' || (r > b && b >= g)) return `${paints.tx},${paints.tx}`;
+  const grounds = [paints.bg, paints.wbg];
+  const least = (paint: string) => Math.min(...grounds.map((ground) => contrastRatio(paint, ground)));
+  /** From one paint towards another by as little as reads; the full words' colour where none of it does. */
+  const reads = (from: string, to: string) => {
+    for (let step = 0; step <= 100; step++) {
+      const paint = over(to, step / 100, from);
+      if (least(paint) >= 7) return paint;
+    }
+    return inkOn(paints, to, grounds);
+  };
+  if (luminance(paints.bg) > luminance(paints.tx)) {
+    const lit = reads(side, '#000000');
+    const deep = over('#000000', 0.42, lit);
+    return `${deep} 0%,${deep} 4%,${lit} 22%,${deep} 41%,${deep} 58%,${lit} 80%,${deep} 96%,${deep} 100%`;
+  }
+  const gloss = paints.ems.match(/#[0-9a-f]{6}/gu)?.[2] ?? top;
+  const body = reads(ring, gloss);
+  const lit = least(gloss) >= 1.4 * least(body) ? gloss : over(paints.tx, 0.6, body);
+  const spark = least(top) >= least(lit) ? top : lit;
+  return `${body} 0%,${body} 4%,${lit} 16%,${spark} 22%,${lit} 28%,${body} 46%,${body} 60%,${lit} 74%,${spark} 80%,${lit} 86%,${body} 96%,${body} 100%`;
+}
+
 /** The light top of a key, where its face starts (styles/buttons31.css, --k3-face-a): the lightest a ring on it lies on. */
 export const keyTop30 = (paints: ApprovedColour30['t']): string =>
   luminance(paints.bg) < luminance(paints.tx)
@@ -150,6 +183,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-set-top': setTop,
     '--console-set-ring': setRing,
     '--console-set-side': setSide,
+    '--console-big': paints ? metalWords31(paints) : 'initial',
     '--console-live-words': stateWords(paints, 'live'),
     '--console-onair-words': stateWords(paints, 'ac'),
     '--console-divider-active': paints

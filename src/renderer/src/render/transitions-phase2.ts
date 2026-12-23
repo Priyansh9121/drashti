@@ -9,6 +9,7 @@ import { cubicBezier, EASE, lerp } from './easing';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 import { isTransitionRework } from '../../../shared/transition-reworks-29';
 import { transitionReworkFrame } from './transition-reworks';
+import { curvedRise31, curvedSheet31 } from './curved-reveal31';
 
 export interface Phase2PartFrame extends PartFrame {
   mask?: string;
@@ -200,6 +201,7 @@ export function transitionPhase2Frame(
       incoming = {};
       break;
     case 'verse-by-verse':
+    case 'curved-reveal':
       outgoing = {};
       incoming = {};
       break;
@@ -232,6 +234,14 @@ export function transitionPhase2Frame(
     result.words = { in: part(), out: part(0) };
     result.ornaments = { in: part(), out: part(0) };
     if (result.light) result.light = { ...part(0), background: result.light.background };
+  }
+  if (kind === 'curved-reveal') {
+    // The words do nothing of their own: they ride on their slide, which has its own clock (nearly up by 600 ms).
+    const rise = curvedRise31(p, durationMs ?? metadata?.durationMs ?? 0);
+    const { shade } = curvedSheet31(rise, size);
+    result.sheet = { rise };
+    result.pictures = { in: rise > 0 ? 1 : 0, out: rise < 1 ? 1 : 0 };
+    result.light = shade;
   }
   return result;
 }

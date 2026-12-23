@@ -5,6 +5,13 @@
   flex: 1;
   min-width: 960px;
   min-height: 645px;
+  /* A shorter window is filled, not scrolled (alpha.31): a 1920 × 1080 laptop at 150 % has 633 px inside, Drashti's least
+     is 601 on Windows, and a 1366 × 768 laptop at 125 % has about 527. The page was 645 there: it scrolled, Next and Back
+     with it, and the bar of covers and clears was cut. The lists, the open tool and the Sound desk give the room (below).
+     Under 480 px, as with the words at 200 %, the page scrolls as before. */
+  @media (height >= 480px) {
+    min-height: 480px;
+  }
 }
 
 .arrangement-divider {
@@ -204,6 +211,15 @@
 }
 .arrangement-side:has(> .arrangement-slot[data-arrangement-slot='desk']) {
   min-height: 116px;
+  /* A window too short for LIVE to Next's foot, the open tool's least (live-tool-split.ts TOOL_LEAST_PX) and the desk:
+     LIVE stays whole, and these two scroll in what it leaves them. Where they fit, nothing scrolls. */
+  @media (480px <= height < 645px) {
+    min-height: 0;
+    overflow: hidden auto;
+    & > .arrangement-slot[data-arrangement-slot='tool'] {
+      min-height: 76px;
+    }
+  }
 }
 
 .arrangement-slot[data-arrangement-slot='rail'][hidden] {

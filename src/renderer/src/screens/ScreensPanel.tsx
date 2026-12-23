@@ -30,6 +30,7 @@ import { SectionTitle } from '../ui/Panel';
 import { EmptyState, Loading } from '../ui/States';
 import { Checkbox } from '../ui/Toggle';
 import { nodesAction } from '../nodes/nodes-store';
+import { useScreenLight31 } from './screen-light31';
 import { cancelCover, connectScreens, screensAction, useScreens } from './screens-store';
 import { GroupLanguages } from './GroupLanguages';
 import { connectStageLayouts } from '../stage/stage-layouts-store';
@@ -479,6 +480,7 @@ function useFocusDisplay(listed: boolean): void {
 export function ScreensPanel({ onClose, platform }: { onClose: () => void; platform: string }) {
   const { snapshot, error, busy } = useScreens();
   useFocusDisplay(snapshot !== null);
+  useScreenLight31();
   const [newGroup, setNewGroup] = useState('');
   // The display the controls are on, marked in the list (Session 50).
   const controlsDisplayId = useControlsDisplay();

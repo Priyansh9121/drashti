@@ -25,7 +25,7 @@ import { Toggle } from '../ui/Toggle';
 import { useNow } from '../render/useNow';
 import { closeNetwork, networkAction, useNetwork } from './network-store';
 import { ChatInviteSection } from '../chat/ChatInvite';
-import { QrCode } from './QrCode';
+import { QR_CARD31, QrCode } from './QrCode';
 import { WifiJoinCard } from './WifiJoinCard';
 import { notUsed, notUsedDevices } from './not-used';
 import { useMode } from '../operator/mode-store';
@@ -241,7 +241,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
     return (
       <section ref={offerRef} className="space-y-3" data-testid="pairing-offer">
         <SectionTitle>2. Pair “{offer.name}”</SectionTitle>
-        <div className="flex flex-wrap items-center gap-4">
+        <div {...QR_CARD31}>
           <QrCode text={offer.url} label={`QR code that pairs a ${DEVICE_KIND_LABEL[offer.kind]} device`} />
           <div className="min-w-0 space-y-2">
             <p className="text-sm text-muted">
@@ -258,7 +258,10 @@ function Pairing({ status }: { status: NetworkStatus }) {
               Works once, for {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}. It becomes a{' '}
               {DEVICE_KIND_LABEL[offer.kind]} device: {firstLower(DEVICE_KIND_HELP[offer.kind])}
             </p>
-            <Button onClick={() => void networkAction(() => window.drashti.network.cancelPairing())}>
+            <Button
+              data-tilt-still31=""
+              onClick={() => void networkAction(() => window.drashti.network.cancelPairing())}
+            >
               Cancel
             </Button>
           </div>

@@ -1,0 +1,57 @@
+/*
+ * The light that goes once round a thing's edge (motion/edge-light31.ts). The frame and its disc are the ones of a card
+ * pointed at (console-pointer30.css); here they are in the metal the colour's own keys are set in, a glow goes with
+ * them past the edge, and the edge they leave behind is drawn under them.
+ */
+[data-answer-layer31='edge-light'] {
+  --metal-light31: var(--console-set-ring, var(--color-accent));
+  --core-light31: var(--console-set-top, #ffffff);
+  /* On white, gold's own light is nearly white: there it is the metal in its shade. */
+  :root[data-base='light'] & {
+    --metal-light31: color-mix(
+      in oklab,
+      var(--console-set-ring, var(--color-accent)) 62%,
+      var(--console-set-side, var(--color-accent))
+    );
+    --core-light31: var(--console-set-side, var(--color-accent));
+  }
+
+  & > span {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  & > [data-edge-drawn31] {
+    border: 2px solid var(--edge31, var(--metal-light31));
+  }
+  & > [data-card-edge31] > i {
+    width: var(--disc31);
+    height: var(--disc31);
+    background: radial-gradient(circle, var(--core-light31) 0%, var(--metal-light31) 34%, transparent 70%);
+  }
+  & > [data-edge-glow31] {
+    inset: -9px;
+    padding: 11px;
+    border-radius: 15px;
+    opacity: 0;
+    & > i {
+      background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--metal-light31) 70%, transparent) 0%,
+        color-mix(in oklab, var(--metal-light31) 34%, transparent) 34%,
+        transparent 68%
+      );
+    }
+  }
+  & > [data-edge-wash31] {
+    background: var(--metal-light31);
+    opacity: 0;
+  }
+}
+@media (forced-colors: active) {
+  [data-answer-layer31='edge-light'] {
+    display: none;
+  }
+}

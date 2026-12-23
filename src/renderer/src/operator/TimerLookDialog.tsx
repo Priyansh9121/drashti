@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { LOWER_THIRD_FONTS, type LowerThirdFont } from '../../../shared/lower-thirds';
 import { STAGE_TIMER_FORMATS, type StageTimerFormat } from '../../../shared/stage-layouts';
 import {
@@ -11,29 +11,38 @@ import {
   type AudienceTimerLook,
   type AudienceTimerOver,
   type AudienceTimerPlace,
+  DIGITS_NAMES,
+  digitsOf,
   LABEL_MAX,
   OVER_NAMES,
   PLACE_NAMES,
   SHAPE_NAMES,
   TIME_LEFT_SHAPES,
   type TimeLeftShape,
+  TIMER_DIGITS,
+  type TimerDigits,
+  withDigits,
   ZERO_TEXT_MAX,
 } from '../../../shared/timer-look';
 import { lookOf } from '../../../shared/audience-timer';
 import type { TimerState } from '../../../shared/timers';
 import { AudienceTimerView } from '../render/AudienceTimer';
 import { engineNow } from '../render/clock';
+import { DotTime } from '../render/DotTime';
+import { fontFamilyFor } from '../render/fonts';
 import { PlacedInParent } from '../render/Placed';
 import { Button, IconButton } from '../ui/Button';
+import { choiceCard } from '../ui/choice';
 import { Dialog } from '../ui/Dialog';
 import { ColorInput, Field, NumberInput, Select, TextInput } from '../ui/Field';
 import { Minus, Plus } from '../ui/icons';
+import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Checkbox } from '../ui/Toggle';
 
 /*
  * A timer's look for the audience (Session 55, Part 15, shared/timer-look.ts), beside a small picture of it as the
  * hall's screens draw it: where it goes (full screen or a corner), over the wallpaper or over what is up, its size,
- * font and colours, a label above it, how it writes the time, a ring or a bar of the time left, a warning colour and a
+ * font and colours, a label above it, how it writes the time, letters or a board of dots, a ring or a bar of the time left, a warning colour and a
  * flash near the end, what it does at zero, and whether the stage screens show it too. Kept with the timer.
  */
 
@@ -49,6 +58,74 @@ const sizeWords = (n: number): string =>
   n === 0
     ? 'Standard'
     : `${String(Math.abs(n))} ${Math.abs(n) === 1 ? 'step' : 'steps'} ${n > 0 ? 'bigger' : 'smaller'}`;
+
+/** Letters or dots, each as a small still picture of a time in the look's own colour. */
+function DigitsChoice({
+  look,
+  onChoose,
+}: {
+  look: AudienceTimerLook;
+  onChoose: (digits: TimerDigits) => void;
+}) {
+  const id = useId();
+  const chosen = digitsOf(look);
+  return (
+    <div className="space-y-1">
+      <span id={id} className="text-xs font-medium text-muted">
+        Digits
+      </span>
+      <div
+        role="radiogroup"
+        aria-labelledby={id}
+        className="grid grid-cols-2 gap-2"
+        onKeyDown={radioKeys(TIMER_DIGITS, chosen, onChoose)}
+      >
+        {TIMER_DIGITS.map((d, i) => (
+          <button
+            key={d}
+            type="button"
+            role="radio"
+            aria-checked={d === chosen}
+            aria-label={DIGITS_NAMES[d]}
+            tabIndex={radioTabIndex(d === chosen, i, true)}
+            data-testid={`timer-digits-${d}`}
+            onClick={() => {
+              onChoose(d);
+            }}
+            {...choiceCard(d === chosen, 'flex items-center gap-2 p-1.5 text-start')}
+          >
+            <span
+              data-a11y-picture
+              aria-hidden="true"
+              className="grid h-9 w-20 shrink-0 place-items-center rounded bg-black"
+            >
+              {d === 'dots' ? (
+                <DotTime text="4:59" was={null} at={null} pitch={3.5} color={look.color} testId={undefined} />
+              ) : (
+                <span
+                  className="tabular-nums"
+                  style={{
+                    color: look.color,
+                    fontFamily: fontFamilyFor(look.font, null),
+                    fontSize: 26,
+                    fontWeight: 700,
+                    lineHeight: 1,
+                  }}
+                >
+                  4:59
+                </span>
+              )}
+            </span>
+            <span className="text-sm font-medium text-fg">{DIGITS_NAMES[d]}</span>
+          </button>
+        ))}
+      </div>
+      {chosen === 'dots' && look.place === 'full' && (
+        <p className="text-xs text-faint">A countdown’s last 10 seconds stand alone, large.</p>
+      )}
+    </div>
+  );
+}
 
 export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose: () => void }) {
   const [look, setLook] = useState<AudienceTimerLook>(lookOf(timer));
@@ -186,6 +263,12 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
             </Select>
           </Field>
         </div>
+        <DigitsChoice
+          look={look}
+          onChoose={(digits) => {
+            setLook((l) => withDigits(l, digits));
+          }}
+        />
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted">Size</span>
           <IconButton

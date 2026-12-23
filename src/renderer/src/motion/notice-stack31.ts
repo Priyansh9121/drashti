@@ -1,0 +1,80 @@
+import { keepsOrder31 } from './notice-order31';
+import { followShow31 } from './show-asked31';
+import { flourish31 } from './showpiece31';
+import './notice-stack31.css';
+
+/*
+ * Notices that stand at once lie as a stack of cards (alpha.31, the owner's twenty, the seventeenth): the newest whole
+ * in front, an edge of one or two behind it above, and "2 more" on them. Pointed at, or with the keyboard in them, they
+ * fan out so that each can be read and pressed; one who has them read out reaches every one, folded or not.
+ *
+ * Here is only which is in front, how many wait, and whether the cards may travel. Where they lie, folded and open, is
+ * the sheet's (notice-stack31.css). The stacking is information, so it is there live and with Moving off, in one step.
+ */
+
+/** What passes by. The status cards under them say what is so now, and stand whole. */
+const PASSING =
+  "[data-testid='import-notice'], [data-testid='operator-notice'], [data-testid='stream-completion30']";
+
+/**
+ * Notices that came together, oldest first: they are drawn newest first, and one that waits for the operator (Try again,
+ * Find…) goes in front of one that only tells.
+ */
+export function comeInOrder31<T>(news: readonly T[], waits: (one: T) => boolean): T[] {
+  const oldest = [...news].reverse();
+  return [...oldest.filter((one) => !waits(one)), ...oldest.filter(waits)];
+}
+export const moreWords31 = (waiting: number): string => `${waiting.toLocaleString('en')} more`;
+
+/** Keeps the area's notices in order. `tell` hears how many stand behind the front one. Returns the end of it. */
+export function stackNotices31(area: HTMLElement, tell: (waiting: number) => void): () => void {
+  const came = new WeakMap<Element, number>();
+  let first = 0;
+  let last = 0;
+  // Asked as something happens to them, never remembered (showpiece31.ts).
+  const mayMove = () => area.toggleAttribute('data-moves31', flourish31());
+  /** An import that comes into sight as one over it is dismissed was there all along: it goes to the back. */
+  const wasThere = (card: HTMLElement) => {
+    const over = card.previousElementSibling;
+    return over !== null && came.has(over) && over.getAttribute('data-testid') === card.dataset['testid'];
+  };
+  /** How far each lies from the front one while they are open: folded, there is no way between them to measure. */
+  const measure = () => {
+    const front = area.querySelector<HTMLElement>("[data-stand31='front']");
+    for (const card of area.querySelectorAll<HTMLElement>("[data-stand31='behind']")) {
+      const way = front ? front.offsetTop - card.offsetTop : 0;
+      if (way > 0) card.style.setProperty('--way31', `${String(way)}px`);
+    }
+  };
+  const settle = () => {
+    const cards = [...area.querySelectorAll<HTMLElement>(PASSING)];
+    for (const card of cards) if (!came.has(card) && wasThere(card)) came.set(card, --first);
+    const news = cards.filter((card) => !came.has(card));
+    for (const card of comeInOrder31(news, (one) => 'waits31' in one.dataset)) came.set(card, ++last);
+    mayMove();
+    area.toggleAttribute('data-stack31', cards.length > 1);
+    cards.sort((a, b) => (came.get(b) ?? 0) - (came.get(a) ?? 0));
+    cards.forEach((card, behind) => {
+      card.dataset['stand31'] = behind === 0 ? 'front' : 'behind';
+      card.style.setProperty('--nth31', String(behind));
+    });
+    measure();
+    const undrawn = area.querySelector<HTMLElement>('[data-more31]')?.dataset['more31'];
+    tell(Math.max(0, cards.length - 1) + Number(undrawn ?? 0));
+  };
+  const comings = new MutationObserver(settle);
+  comings.observe(area, { childList: true, subtree: true });
+  const leave = keepsOrder31(area, settle);
+  const unfollow = followShow31(mayMove);
+  const holder = area.parentElement;
+  holder?.addEventListener('pointerenter', mayMove);
+  area.addEventListener('animationstart', measure);
+  settle();
+  return () => {
+    comings.disconnect();
+    leave();
+    unfollow();
+    holder?.removeEventListener('pointerenter', mayMove);
+    area.removeEventListener('animationstart', measure);
+  };
+}
