@@ -7,7 +7,7 @@ import { useLibrary } from '../library/library-store';
 import { PlaylistIdentityDot } from '../ui/Identity';
 import { playlistIdentity } from '../ui/identity-colours';
 import { plural } from '../ui/text';
-import { afterDrag, dragKind, droppedIds, droppedPaths, hasFiles, startDrag } from './drag';
+import { afterDrag, dragKind, dragsOver, droppedIds, droppedPaths, hasFiles, startDrag } from './drag';
 import { clickCard } from './one-click';
 import { droppedItems, isRemoveKey } from './playlist-shared';
 import {
@@ -59,11 +59,11 @@ export function PlaylistQueue({ platform }: { platform: string }) {
       aria-label={`Playlist: ${node?.name ?? ''}`}
       className="arrangement-playlist-queue"
       data-testid="playlist-queue"
-      onDragOver={(event) => {
+      {...dragsOver((event) => {
         if (!takes(event)) return;
         event.preventDefault();
         event.stopPropagation();
-      }}
+      })}
       onDrop={(event) => {
         dropAt(event, null);
       }}

@@ -105,16 +105,19 @@ function allBut31(inside: { left: number; top: number; right: number; bottom: nu
   ];
   return `polygon(evenodd, ${['0px 0px', '100% 0px', '100% 100%', '0px 100%', '0px 0px', ...hole, hole[0]].join(', ')})`;
 }
-/** What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. */
+/**
+ * What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. It fades as it
+ * goes, or its edge would cut hard through the words it crosses.
+ */
 export function clearFrames31(from: Box31, to: Box31): Keyframe[] {
   const start = nearest31(from, to);
   const [left, top] = [start.left - to.left, start.top - to.top];
   const right = to.width - left - start.width;
   const bottom = to.height - top - start.height;
   return [
-    { clipPath: allBut31({ left, top, right, bottom }) },
+    { clipPath: allBut31({ left, top, right, bottom }), opacity: 1 },
     // A little farther than its edges, or its round corners would stay.
-    { clipPath: allBut31({ left: -20, top: -20, right: -20, bottom: -20 }) },
+    { clipPath: allBut31({ left: -20, top: -20, right: -20, bottom: -20 }), opacity: 0 },
   ];
 }
 /** Nothing it came out of is known (the menu bar's choice): a dialog rises to its size, a sheet comes in from its side. */

@@ -148,7 +148,7 @@ const boxOf = async (at: Locator) => {
 const places = (at: Locator) =>
   at.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top * 10) / 10));
 /** Takes a row up by its left end and holds it over another's upper half, until the line says it would land there. */
-async function hold(win: Page, from: Locator, over: Locator): Promise<void> {
+async function hold(win: Page, from: Locator, over: Locator, down = 6): Promise<void> {
   // At rest first: the Library may still be growing out of its button, and its rows with it.
   await from.scrollIntoViewIfNeeded();
   const [a, b] = [await boxOf(from), await boxOf(over)];
@@ -158,10 +158,10 @@ async function hold(win: Page, from: Locator, over: Locator): Promise<void> {
   await win.mouse.move(a.x + 66, a.y + a.height / 2 - 6, { steps: 3 });
   await expect(win.locator('[data-console-drag-ghost30]')).toBeVisible();
   await libraryAside(win, fromSheet);
-  await win.mouse.move(b.x + 80, b.y + 6, { steps: 8 });
+  await win.mouse.move(b.x + 80, b.y + down, { steps: 8 });
   // Chromium tells a row first that a drag has entered it, and that it is over it only at the next movement: a hand is
   // never quite still, and the system says it again and again besides.
-  for (const by of [81, 82]) await win.mouse.move(b.x + by, b.y + 6);
+  for (const by of [81, 82]) await win.mouse.move(b.x + by, b.y + down);
   await expect(over.locator('xpath=ancestor::li[1]')).toHaveAttribute('data-drop', 'before');
 }
 
@@ -259,12 +259,27 @@ test('a row in the hand is a card over a hollow, the others make way, and it lan
     await expect.poll(() => labels(win)).toEqual(landed);
     await nothingLeft(win);
 
+    // Held still on a row's words until they have made way, it is over the row's edge as it is let go: taken there too.
+    const taken = [...landed.slice(0, 2), 'Thal', ...landed.slice(2, 6), 'Closing'];
+    await hold(win, items(win).nth(6), items(win).nth(2), 15);
+    await expect.poll(() => drawn().then((all) => all[2])).toBe('0px 10px');
+    const under = await boxOf(items(win).nth(2));
+    expect(
+      await win.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [
+        under.x + 82,
+        under.y + 15,
+      ] as const),
+    ).toBe('BUTTON');
+    await win.mouse.up();
+    await expect.poll(() => labels(win)).toEqual(taken);
+    await nothingLeft(win);
+
     // Let go where nothing takes it, it flies back, and nothing has changed.
     await hold(win, items(win).nth(4), items(win).nth(1));
     await win.mouse.move(700, 8, { steps: 4 });
     await win.mouse.up();
     await nothingLeft(win);
-    expect(await labels(win)).toEqual(landed);
+    expect(await labels(win)).toEqual(taken);
     expect(
       await items(win)
         .nth(4)

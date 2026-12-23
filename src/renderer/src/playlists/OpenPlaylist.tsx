@@ -93,6 +93,7 @@ import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSele
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import {
   afterDrag,
+  dragsOver,
   draggedSlide,
   dragKind,
   droppedIds,
@@ -1640,7 +1641,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       data-playlist-filmstrip={layout.filmstrip ?? undefined}
       style={layout.style}
       className="flex min-h-0 flex-1 flex-col"
-      onDragOver={onDragOver}
+      {...dragsOver(onDragOver)}
       onDragLeave={(e) => {
         if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
         setSpot(null);

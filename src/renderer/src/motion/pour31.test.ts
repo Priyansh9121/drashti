@@ -75,7 +75,10 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
     expect(shape(first)).toBe(shape(last));
     expect(first).toContain('evenodd');
     expect(first).not.toContain('NaN');
-    for (const frame of clearFrames31(button, panel)) expect(Object.keys(frame)).toEqual(['clipPath']);
+    // It fades as it goes: no edge cuts hard through a word.
+    const frames = clearFrames31(button, panel);
+    for (const frame of frames) expect(Object.keys(frame)).toEqual(['clipPath', 'opacity']);
+    expect(frames.map((frame) => frame['opacity'])).toEqual([1, 0]);
   });
 
   it('covers all of a panel that gets its rows a moment after it opened, but for the place at its button', () => {
