@@ -15,7 +15,7 @@ export class Places {
   /** Removes the row, its place kept. Whether it was there. */
   remove(id: string): boolean {
     const place = this.db.prepare(`DELETE FROM ${this.table} WHERE id = ? RETURNING rowid`).pluck().get(id);
-    if (Number.isSafeInteger(place)) this.was.set(id, place);
+    if (typeof place === 'number') this.was.set(id, place);
     return place !== undefined;
   }
 
