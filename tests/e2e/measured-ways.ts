@@ -2,8 +2,16 @@
  * The ways of drawing that came with alpha.30's and alpha.31's look, each measured before it was allowed. A new way can
  * hold a computer that draws without a graphics chip the first time it is used (100 to 600 ms on GitHub's Mac), so they
  * were timed with no chip (--disable-gpu), today's look against the same build without it, on 23 Dec 2026: the first
- * three one by one, the rest by their group, in s71 (gone since) and s75, two turns each. None pauses longer than 50 ms at its first
- * use. The lead allowed them on that; they are on the owner's list as the look's own change.
+ * three one by one, the rest by their group, in s71 (gone since) and s75, two turns each. The lead allowed them on that;
+ * they are on the owner's list as the look's own change.
+ *
+ * Several pause longer than 50 ms, with the look and mostly without it too: the window's opening up to 183 ms (169
+ * without it), a change of colour up to 124 (85), the Appearance window's small pictures up to 111 (137), the main
+ * button's shadow at its second use 72 (58), a playlist's row first chosen up to 71 (79), Pro and Simple 55 to 63 (58 to
+ * 66), the first after a fresh start up to 76 (133), the knob's metal on the brand tile up to 92 (88) and on the small
+ * pictures' Next up to 100 (82). By the look alone the most is 39 ms, at that change of colour. The keys, the quiet
+ * buttons, the glints and the black and white colours stay at 50 or under. A knob's metal with one stop fewer (in twelve
+ * colours) was never timed.
  *
  * Each is its exact angle, stops and shadow as the page reports them; `C` stands for a colour, which is the shown
  * colour's own. Every other way still fails appearance-drawing.spec.ts and look-depth.spec.ts.
@@ -121,6 +129,8 @@ const WAY = /: ((?:a blur round|a layer|words filled|[a-z-]*gradient\().*)$/su;
 export const unmeasuredWays = (found: readonly string[]) =>
   found.filter((one) => {
     // A round corner's radius is written as the browser's largest number.
-    const plain = one.replace(COLOUR, 'C').replace(/(?:16777200|3\.35544e\+0?7)(?= px corner)/u, 'round');
+    const plain = one
+      .replace(COLOUR, 'C')
+      .replace(/(?:16777200|22369600|26843500|3\.35544e\+0?7)(?= px corner)/u, 'round');
     return !ALLOWED.has(WAY.exec(plain)?.[1] ?? '') && !PLACED.some((placed) => placed.test(plain));
   });

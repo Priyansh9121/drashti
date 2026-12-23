@@ -5,6 +5,8 @@ import '../render/fonts.css';
 import '../styles/app.css';
 import '../styles/windows31.css';
 import { connectEngine, useEngine } from '../engine/engine-store';
+import { tellShowUp31 } from '../engine/show-up31';
+import { followCapability } from '../render/capability';
 import { reportRenderError } from '../ui/render-errors';
 import { WindowBoundary } from '../ui/WindowBoundary';
 import { installWindowEscape } from '../ui/window-escape';
@@ -17,6 +19,9 @@ import { connectPipWindow } from './pip-window-store';
  */
 
 installWindowEscape(window);
+tellShowUp31();
+// How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
+followCapability();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing Picture in Picture window root');

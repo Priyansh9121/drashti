@@ -352,9 +352,26 @@
     --color-fg: var(--console-tx);
     --color-muted: var(--console-quiet-s1);
     --color-heading: var(--console-tx);
-    --color-field: var(--console-mu);
+    --color-field: var(--zone-left-field);
     --color-line: var(--console-ln);
+    /* The roles alpha.29's sets gave this column, which no approved colour does: a role nobody sets makes its line void
+       (rows marked for a move had no ground, a length was as loud as its name, Sabha flow's box had a line as bright as
+       its words). Its grounds stay clear, so a panel of glass is glass under them. */
+    --zone-left-surface: transparent;
+    --zone-left-band: transparent;
+    --zone-left-text: var(--console-tx);
+    --zone-left-on-band: var(--console-tx);
+    --zone-left-muted: var(--console-quiet-s1);
+    --zone-left-edge: var(--console-ln);
+    --zone-left-selected: var(--console-selected);
+    --zone-left-selected-edge: var(--console-ac);
     background: var(--console-s1);
     color: var(--console-tx);
+    & :is([data-strip], .arrangement-list-band) {
+      --color-muted: var(--console-quiet-s1);
+    }
+    & [data-testid='flow-now-next'] {
+      border-color: var(--console-ln);
+    }
   }
 }

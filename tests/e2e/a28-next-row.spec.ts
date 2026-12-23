@@ -7,8 +7,8 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow, WELCOME } from './placeholder-s
  * The NEXT row (alpha.28, P12 Signature 3; the owner's approved mockup): in the running order, the row of the slide
  * Next will put up has an edge and a NEXT tag in the signal's words, just after the LIVE row, and it moves with the show
  * at once. Only one row is NEXT, never the LIVE one, and none when a picture is next. Since alpha.31 (the owner's shiny
- * colours, 22 Dec 2026) the edge is a strip of the colour's metal, 4 px wide down the row's start, no longer a ring of
- * the signal round the row. Placeholder content only.
+ * colours, 22 Dec 2026) the edge is a strip of Next's own colour, 4 px wide down the row's start, no longer a ring of the
+ * signal round the row. Placeholder content only.
  */
 
 /** A colour as this window draws it, from one of its tokens. */
@@ -33,7 +33,7 @@ const strip = (row: Locator) =>
     };
   });
 
-test('the NEXT row: a metal edge and a NEXT tag on the slide Next puts up, moving with the show (alpha.28 P12)', async () => {
+test('the NEXT row: an edge of Next’s colour and a NEXT tag on the slide Next puts up, moving with the show (alpha.28 P12)', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
@@ -52,22 +52,17 @@ test('the NEXT row: a metal edge and a NEXT tag on the slide Next puts up, movin
   await expect(kirtan.nth(2)).toHaveAttribute('data-next', 'true');
   await expect(kirtan.nth(2)).toHaveAttribute('aria-label', /, next/u);
   await expect(kirtan.nth(1)).not.toHaveAttribute('data-next', 'true');
-  // In the signal's own colours: the tag in `next-fg`; the edge the colour's metal (its `eds`), which has `next` in it.
+  // In the signal's own colours: the tag in `next-fg`; the edge in `next`, as Next itself (styles/calm31.css, 7: one
+  // colour for each job).
   const tag = kirtan.nth(2).locator('[data-next-tag]');
   expect(await tag.evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(tag, 'next-fg'));
-  const metal = await tag.evaluate((el) => {
-    const probe = document.createElement('span');
-    probe.style.backgroundImage = 'linear-gradient(180deg, var(--console-eds))';
-    el.ownerDocument.body.append(probe);
-    const drawn = getComputedStyle(probe).backgroundImage;
-    probe.remove();
-    return drawn;
-  });
-  expect(metal, 'the signal’s own colour in the metal').toContain(await tokenColour(tag, 'next'));
-  expect(await strip(kirtan.nth(2))).toEqual({
-    paint: metal,
+  const edge = await strip(kirtan.nth(2));
+  const next = await tokenColour(tag, 'next');
+  expect(edge).toEqual({
+    paint: `linear-gradient(${next}, ${next})`,
     at: ['4px 100%', '0% 0%', 'no-repeat', 'border-box'],
   });
+  const metal = edge?.paint;
   // No other row has it: LIVE's is its own red, and a row that is neither has none.
   expect((await strip(kirtan.nth(1)))?.paint).not.toBe(metal);
   expect(await strip(kirtan.nth(3))).toBeNull();

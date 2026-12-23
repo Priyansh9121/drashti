@@ -8,42 +8,6 @@
  * LIVE's picture, its frame and PiP's part keep today's boxes in all three.
  */
 
-/* ---------- every Layout ---------- */
-
-/*
- * The level sliders (the LIVE column audit's L6, O8; sound/SoundLevels.tsx): the native bar gone (appearance-none). The
- * track, centred in the input's 24 px target, is a 4 px rail in panel-3 with the level filled (--live-level, 0 to 1, in
- * --live-level-fill: the accent, or muted while muted) up to the thumb's centre, which lies 7 px in at either end; the
- * thumb is the time bar's head (ui/TimeBar.tsx), 14 px in the words' colour edged in ink. Forced colours keep the
- * system's own slider, rail and thumb and all: none of this is drawn there (the Codex lead's Windows review, W3).
- */
-@media not (forced-colors: active) {
-  .live-level::-webkit-slider-runnable-track {
-    height: 4px;
-    border: 0;
-    border-radius: 9999px;
-    background:
-      linear-gradient(var(--live-level-fill), var(--live-level-fill)) 0 0 /
-        calc(7px + (100% - 14px) * var(--live-level, 0)) 100% no-repeat,
-      var(--color-panel-3);
-  }
-  .live-level::-webkit-slider-thumb {
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    margin-top: -5px;
-    border: 1px solid var(--color-ink);
-    border-radius: 9999px;
-    background: var(--color-fg);
-  }
-}
-@media (forced-colors: active) {
-  .live-level,
-  .live-level::-webkit-slider-thumb {
-    appearance: auto;
-  }
-}
-
 /* ---------- the captions ---------- */
 
 /*
@@ -118,7 +82,7 @@
 /* In Simple's short Audio room, its existing actions lead the scrollable empty panel.
    DOM reading order, native targets and all of the explanatory content remain unchanged. Its picture waits for more
    room, as Pro Mode's does (look31.css): at 1440 × 831 it left the actions cut at the column's foot (alpha.31). */
-@media (height < 900px) {
+@media (height < 960px) {
   :root[data-arrangement='console'] [data-testid='simple-mode'] [data-testid='music-empty'] {
     padding-block: 4px;
   }

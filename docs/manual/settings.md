@@ -1,57 +1,37 @@
 # Settings and appearance
 
-How Drashti looks on this computer, how it opens, and what it does by itself: backups, a drop folder, events for other programs, live captions and decks. Most are under **File** and **View** in the menu bar, in Pro Mode. On Windows, **File › Run Ahead of Other Programs** keeps Drashti ahead of other programs on a busy computer.
+How Drashti looks on this computer, how it opens, and what it does by itself: backups, a drop folder, events for other programs and decks. Most are under **File** and **View** in the menu bar, in Pro Mode. On Windows, **File › Run Ahead of Other Programs** keeps Drashti ahead of other programs on a busy computer.
 
 ## Arrangement
 
-**What it is.** Where the parts of the operator window sit, since alpha.29: twenty arrangements, each with a letter and a name. The parts are the same in every one; only their places change.
+**What it is.** Where the parts of the Pro Mode window sit. Since alpha.30 there is one arrangement, **A Console**: the library on the left, the slides in the middle, LIVE on the right, the ten tools down the far right, and the bar with **Clear all**, **Help** and **Black-out** along the bottom. The other arrangements of alpha.29 are gone, and a computer that used one opens in this one.
 
-- **A Console and paper** (the first choice): tools above the playlists, slides and LIVE.
-- **B Night studio**: tools down the side, beside LIVE.
-- **C Daylight bands**: tools above LIVE in a compact grid.
-- **D Mirror**: LIVE on the left and playlists on the right.
-- **E Slides first**: more room for slides, with a compact LIVE preview.
-- **F Studio**: preview and LIVE side by side, with tools beside them.
-- **G Big LIVE**: a large LIVE preview above a strip of slides.
-- **H Cue list**: slides in a list, with their groups and words.
-- **I Companion desk**: slides above a compact LIVE preview, with tools beside them. (Its name is only a name: Companion and a Stream Deck reach Drashti over **OSC control** in any arrangement.)
-- **J Reading desk**: a broad reading column beside slides and a compact LIVE preview.
-- **K Media workbench**: tools and Sound between the slides and the far-right LIVE preview.
-- **L Laptop deck**: wide slides above a compact LIVE and tool deck.
-- **M Lyrics desk**: two columns of word-first slides beside the LIVE preview.
-- **N Video watch**: a slide strip above a large LIVE preview, with tools beside it.
-- **O Stage cues**: LIVE on the left, the reading column in the centre and slide cues on the right.
-- **P Room to read**: wide lists and one column of large slide cards beside LIVE.
-- **Q Cross desk**: a central reading column between the slide and tool bay and the LIVE and Sound bay.
-- **R Inner spine**: a tool rail inside the window, between the lists and the slides, LIVE and tools.
-- **S Broadcast bridge**: a compact LIVE above a workbench of slides and tools, with Sound along the foot.
-- **T Paired bays**: slides and reading beside a tool rail, and LIVE and the tools in paired bays.
+The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Picture**, the number of screens, **Screens**, **Audience**, **Stage** and the **Pro** and **Simple** switch. In a narrow window their words give way to icons: rest the mouse on one to read its name. A long line of what is live ends in “…”: rest the mouse on it to read it whole. Simple Mode keeps its own plain window, in the chosen colours.
 
-The tool buttons are in the top bar in A, D, E, G, H, K, L, Q and S; in a rail down the side in B, F, I, M, N, O, P, R and T; and in a grid above LIVE in C and J. In the top bar, as the window narrows, three things give way, in this order: the words of **Stream**, **Phones**, **Picture in Picture**, **Audience**, **Stage** and **Simple Mode** (their icons stay; rest the mouse on one to read its name); then a long line of what is live, which ends in "…" (rest the mouse on it to read it whole); and only then the last tools, which fold under **More**, from **OSC control** back, as many as need to. With nothing live that is **Video inputs**, **QR code**, **MIDI controller** and **OSC control** in a window 1024 px wide, and **MIDI controller** and **OSC control** at 1280 px. What is live (**Nothing live**, **LIVE** or **Off**, **ON AIR**) always shows whole, and going live never folds a tool. The open tool's button has a gold bar. Each arrangement remembers the colours you last chose in it. Arrangements are for Pro Mode: Simple Mode keeps its own plain window, in the chosen colours.
-
-**When you would use it.** To suit the desk: a large LIVE for a video night, room to read for a katha, the tools at hand for a busy show.
+**When you would use it.** There is nothing to choose. You can make the columns wider or narrower to suit the desk.
 
 **How:**
 
-1. Choose **View**, **Appearance**, then **Appearance…**
-2. Under **Arrangement**, choose one; the arrow keys move between them. The window changes at once.
-3. It stays chosen when Drashti starts again, with the colours you last chose in it.
+1. Point at the gap between two columns.
+2. Drag it to the side, and let go. Drashti keeps the width.
 
-![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
+![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
 
 ## Appearance
 
-**What it is.** **View › Appearance**: Drashti's own colours on this computer. Since alpha.31 there are 56, in five families:
+**What it is.** **View › Appearance**: Drashti's own colours on this computer. Since alpha.31 there are 55, in five families:
 
-- **Ultra Pro Max**: seven. **Black Royale**, **Black Platinum**, **Black Ember**, **White Royale**, **White Platinum** and **White Onyx** are made for a live sabha: plain black or white behind every word, a metal top bar, and one rich colour for each job (Next, the other buttons, what the mouse is on, switches, what is chosen, the sliders). Red is only for LIVE, and nothing moves by itself; **Palace Sunrise** has five lights that drift.
-- **Extreme master**: thirteen with a softer moving light.
-- **Master**: seventeen with a metal top bar in a colour of its own.
+- **Ultra Pro Max**: six. **Black Royale**, **Black Ember**, **White Royale**, **White Platinum** and **White Onyx** are made for a live sabha: plain black or white behind every word, a metal top bar, and one rich colour for each job (Next, the other buttons, what the mouse is on, switches, what is chosen, the sliders). Red is only for LIVE, and no light moves in them. **Palace Sunrise** has five lights that drift.
+- **Extreme master**: thirteen, with a softer moving light.
+- **Master**: seventeen, with a metal top bar in a colour of its own.
 - **Shiny**: seventeen in one shiny colour each, on black or on white.
-- **Simple**: **Simple black** and **Simple white**, with no shine and nothing that moves.
+- **Simple**: **Simple black** and **Simple white**, with no shine and no moving light.
 
-**Follow the computer**, the first choice, is **Black and Platinum** when the computer is set to dark and **White and Black** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
+**Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
 
-The 51 colours of alpha.30 are gone. A computer that had one of them opens in the new colour nearest to it, dark if it was dark and light if it was light. Colours of your own are kept.
+The colours of alpha.30 and before are gone. A computer that had one of them opens in the new colour nearest to it, dark if it was dark and light if it was light. Colours of your own are kept.
+
+The buttons are three-dimensional in every colour. One goes down when it is pressed, and comes back up when you let go. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** stay in their place.
 
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion.
 
@@ -63,7 +43,7 @@ The 51 colours of alpha.30 are gone. A computer that had one of them opens in th
 4. It stays chosen when Drashti starts again.
 5. Choose it in Pro Mode. Simple Mode shows the same colour, with no way to change it.
 
-![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
+![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
 
 ## Your own appearance
 
@@ -78,11 +58,11 @@ The 51 colours of alpha.30 are gone. A computer that had one of them opens in th
 3. Give it a name, choose **Dark** or **Light** and the colour.
 4. Press **Save and use it**. It shows under **Your own**.
 
-![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
+![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
 
 ## Moving appearances
 
-**What it is.** Since alpha.31 the shiny colours move, slowly. In **Ultra Pro Max**, five lights drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light drifts behind the panels. In every colour but the two **Simple** ones, a soft light passes over the top bar now and then. The light is always behind the words and the buttons. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
+**What it is.** Since alpha.31 most of the colours have a light that moves, slowly. In **Palace Sunrise**, five lights drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light drifts behind the panels. In these, in **Master** and in **Shiny**, a soft light also passes over the top bar now and then. The five black and white colours of **Ultra Pro Max** and the two **Simple** ones are still. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
 
 **When you would use it.** Leave it on for the look. Turn it off if it draws your eye away from the show.
 
@@ -94,27 +74,32 @@ The 51 colours of alpha.30 are gone. A computer that had one of them opens in th
 4. **Motion** set to **Reduced** holds it still too.
 5. Drashti holds it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion. It moves again by itself afterwards.
 
-![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
-
-## Layout
-
-**What it is.** How Drashti's own windows are drawn, since alpha.28: **Saral** (the first choice: calm and warm, a warm touch on what you point at and on the side columns), **Ek** (open and friendly: rounder panels floating on a warm ground) or **Rekha** (ruled and precise: square corners, crisp lines). Every layout works with every arrangement and every colour set, and nothing works differently in any of them. The screens in the hall, the stream and the phones never change with it. It belongs to this computer, as the appearance does. The names are Gujarati and Hindi words: Saral (સરળ, सरल) is simple, Ek (એક, एक) is one, and Rekha (રેખા, रेखा) is a line.
-
-**When you would use it.** Choose the one that is easiest to work in. **Saral** suits most people.
-
-**How:**
-
-1. Choose **View**, **Appearance**, then **Appearance…**
-2. Under **Layout**, choose **Saral**, **Ek** or **Rekha**. The window changes at once, with no movement, and stays chosen when Drashti starts again.
-3. Simple Mode shows the layout chosen here, with no way to change it.
-
-![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
+![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
 
 ## Motion
 
-**What it is.** How Drashti's own window moves, since alpha.29: **Bold**, **Calm** or **Reduced**. In **Bold**, panels, tabs, selections and moved rows glide into place. In **Calm**, dialogs, sheets, menus and notices arrive and leave gently. In **Reduced**, the window stays still. A new install starts in **Bold**; a computer that had Drashti before keeps what it had (**Lively** became **Bold**, **Off** became **Reduced**), or **Calm** if nobody chose. The show's controls, the thumbnails and the live picture stay in place whichever you choose.
+**What it is.** How Drashti's own window moves: **Bold**, **Calm** or **Reduced**. It is a different switch from **Moving**, which is only for the light in the colours.
 
-**When you would use it.** Choose **Reduced** if moving panels distract, or for someone who finds motion hard.
+- **Bold**: panels, tabs, selections and moved rows glide into place, and the big movements below play.
+- **Calm**: dialogs, sheets, menus and notices arrive and leave gently. No big movements.
+- **Reduced**: the window stays still.
+
+Since alpha.31, **Bold** has some big movements:
+
+- What you delete goes as gold dust, and **Undo** gathers it back.
+- What you add to a playlist flies to its row.
+- A new colour spreads from its card, and Pro and Simple turn over like a cube.
+- What you open grows out of the button you pressed.
+- An import in which nothing failed ends in confetti.
+- Cards lean toward the mouse, and a light goes once round a search box as you click into it.
+
+They play **only while nothing is live**: no slide, background, picture in picture, lower third, message, sound or timer, no **Black-out**, and nothing on air or recorded. (A wallpaper on its own does not count.) They play only for the mouse, never for the keyboard or a finger, and never on a computer without a graphics chip. A slow computer leaves out the biggest ones. If something goes live, they stop at once. They never hold up what you pressed, and nothing of them shows on the hall's screens. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** never have one.
+
+Small answers are there in **Calm** too, and while something is live: a tick draws itself, a menu grows out of its button, and a box that needs filling in shakes once. **Reduced** has none of them.
+
+A new install starts in **Bold**. A computer that had Drashti before keeps what it had, or **Calm** if nobody chose.
+
+**When you would use it.** Choose **Calm** to have no big movements at all. Choose **Reduced** if any movement distracts, or for someone who finds motion hard.
 
 **How:**
 
@@ -122,11 +107,11 @@ The 51 colours of alpha.30 are gone. A computer that had one of them opens in th
 2. Under **Motion**, choose **Bold**, **Calm** or **Reduced**.
 3. The computer's own setting to reduce motion means **Reduced**, whatever is chosen. The window says so under **Motion**.
 
-![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
+![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
 
 ## The opening
 
-**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
+**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. Since alpha.31, with **Motion** set to **Bold**, the window puts itself together as the photo clears; you can use it at once. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
 
 **When you would use it.** To open with the mandir's own photo.
 
@@ -185,22 +170,6 @@ The 51 colours of alpha.30 are gone. A computer that had one of them opens in th
 If the secret was not kept, **New secret** makes another. Copy it into the receiver too; the old one still signs for a day while you change over. The admin's guide, **Events out**, has the receiver's setup; `docs/api.md` has its request format.
 
 ![File › Events Out…: an address and what it gets](../screenshots/manual-events-out.png)
-
-## Live captions
-
-**What it is.** A trial: the speaker's words written as captions, on the stage screens and the stream, and on the audience screens only if chosen. They start off and can slow the screens while on. With a language's own model, that language's captions show one phrase at a time. Words on Drashti's list never show: captions leave them out.
-
-**When you would use it.** Only when whoever looks after Drashti has set them up and rehearsed them.
-
-**How:**
-
-1. Choose **File**, then **Live Captions…**
-2. Turn them on or off there.
-3. When the next speaker uses another language, choose **File**, then **Speaker’s Language**, then that language.
-4. To show the captions in another language (Pro Mode, a trial), choose it under **Captions in** there, or choose **File**, then **Caption Language**. It needs the translation pack, and a reader should check a rehearsal first.
-5. Tell whoever looks after Drashti if they are wrong or lag behind. Misspelt names and terms can be added under **Caption Words…** there, and words to leave out under **Words Left Out…**
-
-![Live captions off, and the Gujarati trial's warning](../screenshots/captions-off.png)
 
 ## Decks with their animations
 

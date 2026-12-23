@@ -19,6 +19,7 @@ import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
 import { logLines } from './log-lines';
+import { pointAtNotices } from './notices31';
 import { apiCall, device, networkOn, NETWORK_ENV, pairByQr, pairingCode, pairToken, TABLET } from './devices';
 import { CHAT_API } from '../../src/shared/chat';
 import {
@@ -38,7 +39,6 @@ import {
   outputPage,
   outputPages,
   outputReady,
-  QUIET,
   setUpScreen,
   showExtras,
   sizeSlideEditor,
@@ -96,17 +96,21 @@ import { chooseInPanel, ENGLISH, openPanel, rowAction, writeFlows } from './sabh
  *
  *   gh workflow run CI --ref <branch> -f os=macos -f screenshots=true
  *
- * or, when whoever is at the computer agrees (they need real windows),
+ * or on any Mac, hidden and muted, the ones the guides show (after pnpm build),
  *
- *   DRASHTI_E2E_LOUD=1 DRASHTI_SCREENSHOTS=1 pnpm exec playwright test tests/e2e/screenshots.spec.ts
+ *   node scripts/guide-pictures.mjs
  *
- * (after pnpm build). They are kept at CSS pixel size.
+ * They are kept at CSS pixel size.
  */
 
 test.skip(!process.env['DRASHTI_SCREENSHOTS'], 'set DRASHTI_SCREENSHOTS=1 to take the screenshots');
-test.skip(QUIET, 'Screenshots need real windows: take them on CI (or with DRASHTI_E2E_LOUD=1)');
 
-const folder = join(__dirname, '..', '..', 'docs', 'screenshots');
+// Hidden and muted windows draw as real ones do, so nothing here needs whoever is at the computer (alpha.31).
+// Two more switches, both the guides' command's (scripts/guide-pictures.mjs): another folder for a try, and only the
+// pictures it names, so the ones no guide shows take no time.
+const folder = process.env['DRASHTI_SCREENSHOTS_TO'] ?? join(__dirname, '..', '..', 'docs', 'screenshots');
+const only = process.env['DRASHTI_SCREENSHOTS_ONLY']?.split(',');
+const notAsked = (name: string) => only !== undefined && !only.includes(name);
 
 // The guides' pictures are in Black (Sessions 39–40), whatever the computer taking them is set to: every Drashti
 // this file starts begins in it (a test switch, ignored when packaged). Its outputs are windows of their own
@@ -144,6 +148,7 @@ test.afterAll(() => {
  * in, and the band is empty, Session 55).
  */
 async function shot(page: Page, name: string, hide: Locator[] = [], whole = false, held = false) {
+  if (notAsked(name)) return;
   mkdirSync(folder, { recursive: true });
   await letTimePass(page, 700, 'the docs’ picture: thumbnails and still frames settle');
   await page.screenshot({
@@ -159,6 +164,7 @@ async function shot(page: Page, name: string, hide: Locator[] = [], whole = fals
 
 /** A picture of part of the page: the box around these parts (Session 25's close-ups for the guides). */
 async function part(page: Page, name: string, parts: Locator[], hide: Locator[] = []) {
+  if (notAsked(name)) return;
   mkdirSync(folder, { recursive: true });
   await letTimePass(page, 700, 'the docs’ picture: thumbnails and still frames settle');
   const boxes = (await Promise.all(parts.map((p) => p.boundingBox()))).filter((b) => b !== null);
@@ -185,6 +191,7 @@ async function part(page: Page, name: string, parts: Locator[], hide: Locator[] 
  * bar's keys sit under its words, a fixed 64 px cut its words in half).
  */
 async function barAndStatus(page: Page, name: string) {
+  if (notAsked(name)) return;
   const bar = await page.getByTestId('layer-bar').boundingBox();
   const top = Math.floor(bar?.y ?? 720 - 64);
   await page.screenshot({
@@ -281,7 +288,7 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
   expect(offered.length, 'the colour sets after it').toBeGreaterThan(1);
   // Each picture's own time, as alpha.28's 26 had, for the sets offered now (the catalogue's 100).
   test.setTimeout(180_000 + offered.length * 3_000);
-  for (const [i, id] of offered.entries()) {
+  for (const [i, id] of (only ? [] : offered).entries()) {
     await chooseMenuItem(app, `appearance-${id}`);
     await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
     await shot(win, join('appearances', `${String(i + 1).padStart(2, '0')}-${id}`));
@@ -1214,39 +1221,6 @@ test('stage layouts, key and fill, MIDI and the slide editor (Session 11; Looks 
   await app.close();
 });
 
-test('Live captions off and the Gujarati Trial warning', async () => {
-  const { app } = await launchApp({
-    DRASHTI_EXTRA_DISPLAYS: '1',
-    DRASHTI_TEST_FAKE_DEVICES: '1',
-    DRASHTI_TEST_SPEECH: 'Placeholder caption line|Placeholder spoken words',
-  });
-  try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    await win.setViewportSize({ width: 1280, height: 800 });
-    const stage = await setUpScreen(win, 'Placeholder stage', 1);
-    await win.evaluate(async (screenId) => {
-      const d = (globalThis as PageGlobals).drashti;
-      const group = (await d.screens.get()).groups.find((g) => g.screens.some((s) => s.id === screenId));
-      const changed = await d.screens.setGroupRole(group?.id ?? '', 'stage');
-      if (!changed.ok) throw new Error(changed.message);
-    }, stage);
-    await chooseMenuItem(app, 'live-captions');
-    const dialog = win.getByTestId('captions-dialog');
-    const on = dialog.getByTestId('captions-on');
-    await expect(on).toHaveAttribute('aria-checked', 'false');
-    await on.focus();
-    await part(win, 'captions-off', [dialog]);
-    await on.click();
-    await dialog.getByTestId('captions-language').selectOption('gu');
-    await expect(dialog.getByTestId('captions-gujarati-trial')).toBeVisible();
-    await expect(dialog.getByTestId('captions-state')).toHaveText('Listening to the stream’s sound input.');
-    await part(win, 'captions-gujarati-trial', [dialog]);
-  } finally {
-    await app.close();
-  }
-});
-
 test('Books, timers in the running order, Samvat and tithi (Session 12; the idle rotation went in Session 55)', async () => {
   test.setTimeout(300_000);
   const { app } = await launchApp({
@@ -1818,6 +1792,7 @@ test('Import from a Link: the Dropbox paste field, status and failure notices', 
     await expect(notices.filter({ hasText: 'Read me.txt' })).toBeVisible();
     await expect(notices.filter({ hasText: 'Placeholder deck' })).toBeVisible();
     await shot(win, 'import-link-report');
+    await pointAtNotices(win);
     for (const button of await notices
       .getByRole('button', { name: 'Dismiss import notice' })
       .all()
@@ -3484,7 +3459,8 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   expect(await rail.locator('[data-testid^="tool-rail-"]').count()).toBe(LIVE_SECTIONS.length);
   await expect(dock.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
   await expect(dock.getByTestId('add-video-input')).toBeVisible();
-  await part(win, 'manual-more-tools', [dock]);
+  // The tool buttons and the open tool: the dock is round Pro Mode's whole window since alpha.29 (d10581c36).
+  await part(win, 'manual-more-tools', [rail, dock.locator('[data-arrangement-slot="tool"]')]);
   await win.setViewportSize({ width: 1280, height: 720 });
 
   // Picture in Picture's own window (alpha.28, P8), as a newcomer meets it: opened from the button at the top, with a

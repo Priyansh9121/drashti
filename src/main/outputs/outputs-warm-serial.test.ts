@@ -70,6 +70,21 @@ describe('one warm-up at a time across this app’s output pages (O47)', () => {
     expect(warm.skips(2, NAME, 'audience')).toBe(true);
   });
 
+  it('says whether an end counted, for the stream’s page too: never one begun before the GPU process stopped (alpha.31)', () => {
+    const { warm } = made();
+    warm.decide(1, NAME, 'audience');
+    expect(warm.ended({ how: 'cap' }, 1), 'at its cap, scenes left').toBe(false);
+    warm.decide(2, NAME, 'audience');
+    expect(warm.ended({ how: 'cap', whole: true }, 2), 'at its cap, every scene drawn').toBe(true);
+    warm.gpuGone();
+    warm.decide(3, NAME, 'audience');
+    warm.gpuGone();
+    // What it drew went with the GPU process it began in, though its page says it drew everything.
+    expect(warm.ended({ how: 'drawn' }, 3), 'begun before the GPU process stopped').toBe(false);
+    warm.decide(4, NAME, 'audience');
+    expect(warm.ended({ how: 'drawn' }, 4), 'begun in this one').toBe(true);
+  });
+
   it('at its cap with the rest drawn at once counts as drawn whole: the waiters draw at once', () => {
     const { warm } = made();
     warm.decide(1, NAME, 'audience');

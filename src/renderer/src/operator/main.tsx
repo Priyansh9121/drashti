@@ -2,8 +2,11 @@ import '../ui/arrow-hover30.css';
 import { installCollapseGlide30 } from '../ui/collapse-glide30';
 import '../ui/collapse-glide30.css';
 import '../ui/hit-areas30';
+import { installFocus31 } from '../motion/focus31';
+import { installRubber31 } from '../motion/rubber31';
 import { installScrollEdges30 } from '../ui/scroll-edges30';
 import '../ui/scroll-edges30.css';
+import { tellShowOn31 } from '../engine/show-on31';
 import { startLiveHealth } from '../engine/start-live-health';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -16,6 +19,9 @@ import '../styles/looks-combos.css';
 import '../styles/metal31.css';
 import '../styles/look31.css';
 import '../styles/buttons31.css';
+import '../styles/fields31.css';
+import '../styles/ticks31.css';
+import '../styles/icons31.css';
 import '../styles/shine31.css';
 import '../styles/calm31.css';
 import { App } from './App';
@@ -34,12 +40,12 @@ import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe
 import { connectSlowVideoNotice } from './slow-video-notice';
 import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
-import { followCapability } from '../render/capability';
+import { followCapability, KEPT_WEBGL } from '../render/capability';
 import { connectAccess, useAccess } from '../access/access-store';
 import { installCardTilt31 } from '../motion/card-tilt31';
 import { installGroupLift31 } from '../motion/group-lift31';
 import { subscribe as followConsoleMotion30 } from '../ui/use-console-motion30';
-import { readPersisted } from '../ui/persist';
+import { readPersisted, writePersisted } from '../ui/persist';
 import { preloadFirstFonts } from './first-fonts';
 import { connectMode } from './mode-store';
 import { connectSingleKeys } from './single-keys-store';
@@ -56,6 +62,7 @@ const stopAsking = useAccess.subscribe(({ view }) => {
 });
 connectAccess();
 preloadFirstFonts();
+tellShowOn31();
 // Before what draws a key aside to the pointer (ui/use-console-motion30.ts): a tile that leans is not drawn aside too.
 installCardTilt31(document);
 installGroupLift31(document);
@@ -69,6 +76,13 @@ if (import.meta.hot) import.meta.hot.dispose(stopCollapseGlide30);
 const stopScrollEdges30 = installScrollEdges30(document);
 window.addEventListener('pagehide', stopScrollEdges30, { once: true });
 if (import.meta.hot) import.meta.hot.dispose(stopScrollEdges30);
+
+const stopRubber31 = installRubber31(document);
+const stopFocus31 = installFocus31(document);
+for (const stop of [stopRubber31, stopFocus31]) {
+  window.addEventListener('pagehide', stop, { once: true });
+  if (import.meta.hot) import.meta.hot.dispose(stop);
+}
 
 // Verified file repairs also reach the page's still cache while its thumbnails are unmounted.
 watchMediaReady();
@@ -108,6 +122,8 @@ installPutBackTestIfAsked();
 // Tests only (a test switch's, never an installed Drashti's): slide rows drawn as today's or alpha.25's, to time both.
 installRowPathTestIfAsked();
 // How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/capability.ts).
+// It asks anew each time, and the windows opened after it take its answer: an earlier run's may be another chip's.
+writePersisted(KEPT_WEBGL, null);
 followCapability();
 createRoot(root, {
   onUncaughtError: reportRenderError('operator window', 'uncaught', sendError),

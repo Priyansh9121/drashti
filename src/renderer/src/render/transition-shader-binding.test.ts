@@ -608,8 +608,8 @@ describe('a slide whose Timer ticks while a change runs', () => {
 describe('Whirlwind, its pictures not ready at once', () => {
   it('leaves the old slide whole meanwhile, then fades: the next never ghosts in and goes back', () => {
     const x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
-    const [next, wordsIn] = x.incoming as HTMLDivElement[],
-      [old, wordsOut] = x.outgoing as HTMLDivElement[];
+    const [next, wordsIn] = x.incoming,
+      [old, wordsOut] = x.outgoing;
     const binding = bindTransitionShader(x.options, () => new Promise<never>(() => undefined), x.factory);
     const at = (progress: number) => {
       paintCatalogueLayers(

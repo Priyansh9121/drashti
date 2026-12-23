@@ -23,6 +23,7 @@ export function Badge({
   icon: IconShape,
   title,
   children,
+  working,
   className,
   ...data
 }: {
@@ -30,6 +31,8 @@ export function Badge({
   icon?: Icon;
   title?: string;
   children: ReactNode;
+  /** Whether its words say work that runs, where they cannot tell it from work that waits (Words31). */
+  working?: boolean;
   className?: string;
 } & DataAttributes) {
   return (
@@ -45,7 +48,11 @@ export function Badge({
     >
       {IconShape && <IconShape size={11} aria-hidden="true" strokeWidth={2.5} />}
       {/* LIVE and what else is on the screens never moves. */}
-      {typeof children === 'string' && tone !== 'live' ? <Words31>{children}</Words31> : children}
+      {typeof children === 'string' && tone !== 'live' ? (
+        <Words31 working={working}>{children}</Words31>
+      ) : (
+        children
+      )}
     </span>
   );
 }

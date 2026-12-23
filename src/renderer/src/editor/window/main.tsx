@@ -9,6 +9,8 @@ import '../../styles/app.css';
 import '../../styles/windows31.css';
 // The editor's own states in every look (alpha.28 UI pass, P3): hover, press, chosen and its handles.
 import '../editor-looks.css';
+import { tellShowUp31 } from '../../engine/show-up31';
+import { followCapability } from '../../render/capability';
 import { preloadFonts } from '../../render/fonts';
 import { preloadStudioFonts } from '../../render/studio-fonts';
 import { reportRenderError } from '../../ui/render-errors';
@@ -23,6 +25,9 @@ import { installEditorToggleMotion } from '../../motion/editor-toggle-bindings';
  * slides edited while the show goes on in the operator window. It asks the main process for everything: the library
  * is the main process's, and a save comes back to the operator window as one change for its Undo.
  */
+tellShowUp31();
+// How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
+followCapability();
 const stopCollapseGlide30 = installCollapseGlide30(document);
 window.addEventListener('pagehide', stopCollapseGlide30, { once: true });
 if (import.meta.hot) import.meta.hot.dispose(stopCollapseGlide30);

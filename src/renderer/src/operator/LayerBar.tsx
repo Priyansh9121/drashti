@@ -676,9 +676,17 @@ export function LayerBar({
               }}
             />
           )}
-          <span className="flex items-center gap-1" data-bar-help="">
+          {/* 8 px before Black-out, which empties every screen (4 until alpha.31). Help alone gives them: it moves over
+              where the bar has room to spare, and in Simple Mode, beside the Wallpaper, it is 4 px narrower. */}
+          <span
+            className={cx(
+              'flex items-center gap-1',
+              simple ? 'min-[1281px]:mr-1' : inArrangement && 'min-[1100px]:mr-1',
+            )}
+            data-bar-help=""
+          >
             {help.button}
-            <HelpSwitch platform={platform} className="h-8" />
+            <HelpSwitch platform={platform} className={simple ? 'h-8 min-[1281px]:px-1' : 'h-8'} />
           </span>
           <CoverButton
             on={blackout}

@@ -1,6 +1,7 @@
 import './motion.css';
 import { sinceShowChanged } from '../engine/show-changed';
 import type { FoldMotionLease, FoldMotionOwner } from './fold-motion-owner';
+import type { Box31 } from '../motion/console-choice-motion30';
 import { operatorMotionOwned } from '../motion/operator-owner';
 import {
   animateMotion,
@@ -226,6 +227,20 @@ function clipperOf(el: Element | null): HTMLElement | null {
   return null;
 }
 
+/** The part of `el` that is in sight: whatever scrolls or clips it ends it there. */
+export function seenOf(el: Element): Box31 {
+  let { left, top, width, height } = el.getBoundingClientRect();
+  for (let by = clipperOf(el); by; by = clipperOf(by)) {
+    const box = by.getBoundingClientRect();
+    const [right, bottom] = [Math.min(left + width, box.right), Math.min(top + height, box.bottom)];
+    left = Math.max(left, box.left);
+    top = Math.max(top, box.top);
+    width = Math.max(0, right - left);
+    height = Math.max(0, bottom - top);
+  }
+  return { left, top, width, height };
+}
+
 /** A colour's opacity, from its computed value (rgb(), rgba(), or a / alpha). */
 function alphaOf(colour: string): number {
   const slash = /\/\s*([0-9.]+)(%?)\s*\)$/u.exec(colour);
@@ -236,7 +251,7 @@ function alphaOf(colour: string): number {
 }
 
 /** What is drawn behind `el`: the first background on it or around it that hides what is under it. */
-function backgroundOf(el: Element): string {
+export function backgroundOf(el: Element): string {
   for (let at: Element | null = el; at; at = at.parentElement) {
     const colour = getComputedStyle(at).backgroundColor;
     if (alphaOf(colour) >= 0.99) return colour;

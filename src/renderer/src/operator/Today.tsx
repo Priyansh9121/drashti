@@ -48,6 +48,7 @@ import {
   firstSteps,
   type FirstStep,
   greeting,
+  plainGround31,
   recentCards,
   type TodayPicture,
 } from './today-view';
@@ -60,8 +61,10 @@ import './layout-today.css';
  * when a calendar is loaded), the hall's screens and phones, Continue where you left off, Recent playlists, then
  * either the three first steps (a new library: done steps ticked, only the first undone one leads) or quick starts.
  *
- * It is simply there: nothing arrives, staggers or moves as it shows (the window opens settled, and the GPU warm-up's
- * check is unchanged); hover and press are the Layout's own (layout-today.css), colour only. It holds no show control and
+ * Its words unfold and its cards are laid on it one after another (alpha.31: motion/WordReveal31.tsx, cascade31.ts's
+ * layToday31) as "Drashti" is pressed by the mouse, and once as the window builds itself after the opening
+ * (motion/window-build31.ts); at every other time, and whenever anything is live, it is simply there. Hover and press are
+ * the Layout's own (layout-today.css), colour only. It holds no show control and
  * takes no keys: nothing in it has the keyboard until the operator Tabs there, so Space and the arrows stay the show's.
  * Its look per Layout (Saral, Ek, Rekha) is in layout-today.css, by [data-layout] on <html>.
  */
@@ -144,7 +147,7 @@ function Greeting({ now }: { now: Date }) {
   const known = useScreenSwitches((s) => s.known);
   const phones = useNetwork((s) => s.status?.connected ?? null);
   return (
-    <header className="today-head">
+    <header data-headline-light31="" className="today-head">
       <p data-today-date="" className="today-date" title={dateLine(now)}>
         <HumanDate30 value={now} now={now} />
         {calendar && <span className="today-samvat">{samvatLine(calendar, 'en')}</span>}
@@ -308,22 +311,34 @@ function useCardPictures(cards: string): Map<string, Shown> {
   return shown;
 }
 
-/** A card's picture box: the slide or still in the black of a screen, or the playlist's icon on a quiet field. */
+/**
+ * A card's picture box: the slide or still in the black of a screen, or the playlist's icon on a quiet field. Continue's
+ * (`card`) is filled from edge to edge, by the same files: a slide of words on one colour stands whole in it, on that
+ * colour; one with no picture has the colour's metal (layout-today.css).
+ */
 function Thumb({ picture, size }: { picture: Shown | undefined; size: 'card' | 'tile' }) {
+  const card = size === 'card';
+  const ground = card && picture?.kind === 'slide' ? plainGround31(picture.slide) : null;
   return (
     <span
       aria-hidden="true"
       data-today-thumb={size}
       data-picture={picture ? '' : undefined}
+      data-metal31={card && picture === null ? '' : undefined}
       data-a11y-picture={picture ? '' : undefined}
       className={cx('today-thumb', picture && 'bg-black')}
+      style={ground === null ? undefined : { backgroundColor: ground }}
     >
       {picture?.kind === 'slide' ? (
-        <PlacedInParent content={picture.slide} mode="fit" className="absolute inset-0">
+        <PlacedInParent
+          content={picture.slide}
+          mode={card && ground === null ? 'fill' : 'fit'}
+          className={ground === null ? 'absolute inset-0' : 'today-whole31'}
+        >
           <SlideView slide={picture.slide} media="still" />
         </PlacedInParent>
       ) : picture?.kind === 'media' ? (
-        <MediaStill mediaId={picture.mediaId} media={picture.media} />
+        <MediaStill mediaId={picture.mediaId} media={picture.media} fit={card ? 'fill' : 'fit'} />
       ) : (
         picture === null && <ListMusic size={size === 'card' ? 22 : 16} />
       )}

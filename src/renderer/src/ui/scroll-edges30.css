@@ -31,20 +31,14 @@
 [data-scroll-edges30~='bottom'] {
   --edge-bottom30: 16px;
 }
-/* Several alerts at once never push Back, Next and Oops under what follows them: they scroll in what LIVE leaves, and one
-   alert alone is as it always was. The window's height less all from its top to Next's foot and from there down, with no
-   alert up: in Pro Mode the header, LIVE to Next, the Sound desk and the bar, where LIVE's picture grows from 1024 to
-   1280 px of window and is small in a short one; in Simple Mode the same to the bar alone. */
+/* The alerts stand over the slides alone (alpha.31), so LIVE and the show's keys never move for them. Several at once
+   scroll in under half the window, so there are always slides under them: two are whole in the narrowest column (288 px),
+   and one alone always is. The room of a scroll bar that takes room (Windows') is kept from the second on, so no alert's
+   words wrap anew as the bar comes. */
 [data-arrangement-alerts]:has(> * ~ *, [data-notice] ~ [data-notice]) {
-  --under-alerts: clamp(540px, 380px + 15.625vw, 580px);
-  max-height: calc(max(100vh, 645px) - var(--under-alerts));
+  max-height: max(45vh, 290px);
   overflow: hidden auto;
-  @media (height < 700px) {
-    --under-alerts: 489px;
-  }
-  &[data-arrangement-alerts='simple'] {
-    --under-alerts: 397px;
-  }
+  scrollbar-gutter: stable;
 }
 /* One of LIVE's rows at a squeeze is a single key tall: a fade only at its very edge, never over the key. */
 [data-live-lower][data-scroll-edges30~='top'] {

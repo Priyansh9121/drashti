@@ -3,7 +3,7 @@ import { CaptionCleanHost } from '../video-captions/CaptionCleanHost';
 import { PersistentLive } from './PersistentLive';
 import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import type { AppInfo } from '../../../shared/app-info';
 import { connectEngine } from '../engine/engine-store';
 import { importPaths, watchImports } from '../library/import-store';
@@ -24,6 +24,7 @@ import { connectAppearance, useArrangementSelection } from '../appearance/appear
 import { undoRemoval } from '../library/undo';
 import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
 import { dropFolders, loadTree, openImportDestination, watchPlaylists } from '../playlists/playlist-store';
+import { Flying31 } from '../playlists/Flying31';
 import { ScreensPanel } from '../screens/ScreensPanel';
 import { ScreensDashboard } from '../nodes/ScreensDashboard';
 import { closeDashboard, useNodes } from '../nodes/nodes-store';
@@ -63,6 +64,7 @@ import { showGuides } from '../help/guides-store';
 import { ManualDialog } from '../help/ManualDialog';
 import { AboutDialog } from '../help/AboutDialog';
 import { showAbout } from '../help/about-store';
+import { connectKeyHints } from '../help/help-store';
 import { ReportDialog } from '../help/LazyReportDialog';
 import { NetworkPanel } from '../network/LazyNetworkPanel';
 import {
@@ -102,6 +104,7 @@ import { connectOsc } from '../osc/osc-store';
 import { LowerThirdsPanel } from '../lower-thirds/LowerThirdsPanel';
 import { closeStudioAsPracticeBegins } from '../lower-thirds/lower-thirds-store';
 import { runBack } from './actions';
+import { confirmWork31 } from './confirm-work31';
 import { CalendarDialog } from '../calendar/CalendarDialog';
 import { openCalendar } from '../calendar/calendar-store';
 import { isTyping, useKeymap } from './useKeymap';
@@ -131,6 +134,7 @@ const firstData = holdOpening();
 
 /** Everything that keeps the window up to date, connected once as it opens. */
 function useConnections(setInfo: (info: AppInfo) => void): void {
+  useEffect(confirmWork31, []);
   useEffect(() => {
     // These two answers let the operator window draw. Ask before the other startup work.
     connectMode();
@@ -236,6 +240,10 @@ export function App() {
   // Both always come: a request that fails takes the safe default (Session 38), never a blank window.
   const keysKnown = useSingleKeys((s) => s.on !== null);
   useConnections(setInfo);
+  // Before the window's first drawing: a key never shows and then goes as it opens. Here, for as long as the window is
+  // there: from the bar, which each mode draws for itself, its mark on <html> went and came back at every change of Pro
+  // and Simple, and each time every icon, key and button was styled again.
+  useLayoutEffect(() => connectKeyHints(window), []);
   // The mode may be known already (main.tsx asks): drawn only once the rest is asked for too, so its answers come
   // while the window draws, not after.
   const [asked, setAsked] = useState(false);
@@ -254,6 +262,7 @@ export function App() {
         {mode === 'simple' ? <SimpleApp info={info} /> : <ProApp info={info} />}
       </PersistentLive>
       <CaptionCleanHost />
+      <Flying31 />
       <OscControl />
       {/* Keep these screens? (Session 50): in either mode, after a change that put an output on a display. */}
       <KeepScreensQuestion platform={info?.platform ?? 'darwin'} />
@@ -423,12 +432,14 @@ function ProApp({ info }: { info: AppInfo | null }) {
   );
 
   return (
-    <div className="relative flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col" data-light-ground31="">
+    <div
+      className="relative flex h-full bg-ink min-h-[540px] [@media(min-height:480px)]:min-h-[480px] min-w-[960px] flex-col"
+      data-light-ground31=""
+    >
       <MovingLight31 bar={practising ? 'practice' : 'show'} />
       {practising ? <Header platform={platform} onOpenScreens={openScreens} /> : null}
-      {practising ? alerts : null}
       {practising ? (
-        <PracticeShow platform={platform} run={run} />
+        <PracticeShow platform={platform} run={run} alerts={alerts} />
       ) : (
         <ArrangementLiveTools
           arrangement={arrangement}

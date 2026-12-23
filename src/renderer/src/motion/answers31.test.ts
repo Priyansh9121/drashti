@@ -106,9 +106,9 @@ describe('a notice of work that ended well has a tick', () => {
 });
 
 describe('the small movements', () => {
-  it('a shake is 6 px at its widest, sideways, slower each way, and ends where it began', () => {
+  it('a shake is 9 px at its widest, sideways, slower each way, and ends where it began', () => {
     const ways = shakeFrames31().map((frame) => parseFloat(String(frame['translate'])));
-    expect(Math.max(...ways.map(Math.abs))).toBe(6);
+    expect(Math.max(...ways.map(Math.abs))).toBe(9);
     expect([ways[0], ways.at(-1)]).toEqual([0, 0]);
     for (let i = 2; i < ways.length; i++)
       expect(Math.abs(ways[i] ?? 0)).toBeLessThan(Math.abs(ways[i - 1] ?? 0));
@@ -119,14 +119,15 @@ describe('the small movements', () => {
     expect(tick.delay + tick.duration).toBe(ANSWERS31.tick);
     expect(ring.delay + ring.duration).toBeLessThan(ANSWERS31.tick);
   });
-  it('a search box’s words come apart with every letter whole, in no more than 28 pieces', () => {
+  it('a search box’s words come apart with every letter and every Gujarati word whole, in no more than 28 pieces', () => {
     expect(dissolvePieces31('જય સ્વામિ').join('')).toBe('જય સ્વામિ');
-    expect(dissolvePieces31('સ્વા')).toEqual([...new Intl.Segmenter().segment('સ્વા')].map((s) => s.segment));
+    expect(dissolvePieces31('સ્વા')).toEqual(['સ્વા']);
+    expect(dissolvePieces31('જય સ્વામિનારાયણ ab ')).toEqual(['જય', ' સ્વામિનારાયણ', ' ', 'a', 'b', ' ']);
     const long = 'placeholder '.repeat(12);
     expect(dissolvePieces31(long).length).toBeLessThanOrEqual(28);
     expect(dissolvePieces31(long).join('')).toBe(long);
   });
-  it('the pieces drift further the further right they stand, and all are gone in 280 ms', () => {
+  it('the pieces drift further the further right they stand, and all are gone in 300 ms', () => {
     const plans = Array.from({ length: 20 }, (_, i) => dissolvePlan31(i, 20));
     expect(plans.map((p) => p.by)).toEqual(plans.map((p) => p.by).sort((a, b) => a - b));
     for (const plan of plans)

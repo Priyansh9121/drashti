@@ -14,6 +14,8 @@ import { watchGpuRestarts } from '../render/media-attempts';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
+import { onceDrawnAndIdle } from '../render/once-drawn-idle';
+import { loadThreeBackends } from '../render/three-effects';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { WarmUp } from '../render/LazyWarmUp';
@@ -37,7 +39,7 @@ import { type EarlyReady, streamCueWord } from '../render/warming-cue';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { setDrawsWithoutChip } from '../render/chipless';
-import { capabilityChipChanged, followCapability } from '../render/capability';
+import { capabilityChipChanged, effectsChip, followCapability } from '../render/capability';
 import { ClockStyleContext } from '../render/clock-style';
 import { useStopFade } from '../render/StopFade';
 import { framesOnTime } from '../render/frames-on-time';
@@ -173,6 +175,16 @@ function Program() {
     if (!ready) return;
     return preloadTemplateDesignsOnceDrawn29();
   }, [ready]);
+  // And what draws an effect on the graphics chip, as a hall screen's page does (output/main.tsx): with no warm-up of
+  // its own (alpha.31), the first Max lower third or transition on the stream never waits for it. Never for sound alone,
+  // nor on a slow computer, which plays none of them.
+  const drawsPicture = context?.picture === true;
+  useEffect(() => {
+    if (!ready || !drawsPicture || chipless) return;
+    return onceDrawnAndIdle(() => {
+      if (effectsChip()) void loadThreeBackends().catch(() => undefined);
+    });
+  }, [ready, drawsPicture, chipless]);
   // Tests only: the clock held at one moment, as the outputs' are, so the stream's picture can be compared
   // with the hall's part-way through a transition (Session 27).
   useEffect(() => window.drashti.output.onTestClock(holdClock), []);

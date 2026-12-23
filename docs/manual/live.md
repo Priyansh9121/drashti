@@ -1,10 +1,10 @@
 # LIVE, Back and Next
 
-The right column starts with **LIVE**: what the hall sees this moment. Under it are **Back** and **Next**, and along the bottom of the window the show controls that cover and clear the screens.
+The right column starts with **LIVE**: what the hall sees this moment. Under it are **Up next**, then **Back**, **Next** and **Oops**, and along the bottom of the window the show controls that cover and clear the screens.
 
 ## LIVE
 
-**What it is.** A small copy of the hall's picture, headed **LIVE**, framed in red while something is up. The word **LIVE** in red is in the top bar whenever anything is on the hall's screens, the stream or the hall's sound, beside what is live (with no slide up, it names what is: **Live: Picture · …**, **Live: Video input · …**, **Live: Lower third · …**, **Live: Message · …**, **Live: Audio**, **Live: Captions**); with everything cleared it says **Off** and what was cleared (**Cleared: … · slide 3 of 5**); in the playlist, the row on the screens has a red edge and a small red dot. Under it, a time bar for whatever plays, and a line for a picture in picture or a video input.
+**What it is.** A small copy of the hall's picture, headed **LIVE**, framed in red while something is up. The word **LIVE** in red is in the top bar whenever anything is on the hall's screens, the stream or the hall's sound, beside what is live (with no slide up, it names what is: **Live: Picture · …**, **Live: Video input · …**, **Live: Lower third · …**, **Live: Message · …**, **Live: Audio**); with everything cleared it says **Off** and what was cleared (**Cleared: … · slide 3 of 5**); in the playlist, the row on the screens has a red edge and a small red dot. Under it, a time bar for whatever plays, and a line for a picture in picture or a video input.
 
 **When you would use it.** All the time: glance at it after every change.
 
@@ -18,11 +18,13 @@ A cued video’s card is one row at every width of LIVE: its name shortens first
 
 When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
 
-![The operator window: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
+Since alpha.31, with no tool open, **On screen** under the buttons lists **Slide**, **Background**, **Picture in Picture**, **Lower thirds**, **Messages** and **Audio**, each **Showing**, with a red dot, or **Off**. While a timer for the audience is up, **Timer** is listed too. It only tells: the buttons along the bottom clear them.
+
+![The operator window as it looked before alpha.29: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
 
 ## Next and Back
 
-**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. The small picture under **Back** and **Next** shows what Next will put up. **Oops**, beside the **LIVE** heading, puts back what was up before the last change. With **Help** on, or while **Alt** is held (**Option ⌥** on a Mac), each shows its key where its icon was: **←** on **Back**, **Space** on **Next** and **F9** on **Oops**. Nothing in the row moves as the keys come and go.
+**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. **Up next**, between LIVE and the buttons, shows a small picture of what Next will put up, its name, and which slide it is (**Up next · slide 3**). **Oops**, after **Next**, puts back what was up before the last change. With **Help** on, or while **Alt** is held (**Option ⌥** on a Mac), each shows its key where its icon was: **←** on **Back**, **Space** on **Next** and **F9** on **Oops**. Nothing in the row moves as the keys come and go.
 
 **When you would use it.** For every slide of the sabha.
 
@@ -70,7 +72,7 @@ When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+E
 
 A lit clear shows its word and its key, with no icon, at any width. From 1280 px wide, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
 
-**Lower Thirds** beside the clears opens its studio. **Picture in Picture ↗** is only in the top bar and opens its own window; its **Go off** takes only the box off. See **Tools › Picture in Picture**. There is no Picture in Picture button along the bottom.
+**Lower Thirds** beside the clears opens its studio. **Picture in Picture ↗** is in the top bar and opens its own window; its **Go off** takes only the box off. See **Tools › Picture in Picture**. There is no Picture in Picture button along the bottom.
 
 **When you would use it.** At the end of an item, or the end of the sabha.
 
@@ -90,11 +92,11 @@ A lit clear shows its word and its key, with no icon, at any width. From 1280 px
 
 **How:**
 
-1. Press **Oops** beside **LIVE**, or **F9**.
+1. Press **Oops** beside **Next**, or **F9**.
 2. Press it again to go back one more step.
 3. It is dimmed when there is nothing to put back.
 
-![Earlier LIVE controls; Oops now sits beside the LIVE heading](../screenshots/time-bar.png)
+![Earlier LIVE controls; Oops is now beside Next](../screenshots/time-bar.png)
 
 ## The time bar
 

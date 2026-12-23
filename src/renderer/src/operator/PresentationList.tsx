@@ -37,9 +37,10 @@ import { useExtras } from '../library/extras-store';
 import { MenuButton } from '../ui/Menu';
 import { rowClass } from '../ui/ListRow';
 import { RowDelete } from '../ui/RowDelete';
-import { EmptyState } from '../ui/States';
+import { EmptyState, Loading } from '../ui/States';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { useListMotion } from '../ui/structure-motion';
+import { useCascade31 } from '../motion/cascade31';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, scrollToShow, showScrolledRows, visibleRows } from '../ui/virtual';
 import {
@@ -121,11 +122,14 @@ const PresentationRow = memo(function PresentationRow({
       >
         <span className="min-w-0 flex-1">
           <Truncate text={p.name} className="text-sm font-medium" />
-          <span className="flex items-center gap-1 text-xs text-muted">
+          {/* One line, in a narrow window too: "3 slides" stood on two lines there, beside three languages (alpha.31). */}
+          <span className="flex items-center gap-1 text-xs whitespace-nowrap text-muted max-[1199px]:gap-0.5">
             {p.slideCount} {p.slideCount === 1 ? 'slide' : 'slides'}
             {p.kirtanTracks &&
               LANGS.filter((l) => p.kirtanTracks?.includes(l)).map((l) => (
-                <Badge key={l}>{LANG_SHORT[l]}</Badge>
+                <Badge key={l} className="max-[1199px]:px-1">
+                  {LANG_SHORT[l]}
+                </Badge>
               ))}
           </span>
         </span>
@@ -302,6 +306,9 @@ export function PresentationList({ platform }: { platform: string }) {
   // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
   useListMotion(listRef, rowIds, presentationsView(tab, searching, filters), 'data-structure-row', layout);
   useLayoutEffect(() => playRows30(listRef.current), [filters]);
+  const rootRef = useRef<HTMLElement>(null);
+  // Each side of it as it is opened: not for a letter typed in its search, nor as that is cleared again.
+  useCascade31(rootRef, searching ? null : tab);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   // Many chosen at once (Session 44): a box dragged from an empty place in the list (rows drawn or not, by
   // their places), Cmd-A, and Shift and Cmd clicks as before.
@@ -374,7 +381,12 @@ export function PresentationList({ platform }: { platform: string }) {
   };
 
   return (
-    <nav aria-label="Library" className="relative flex min-h-0 flex-1 flex-col" data-testid="library-drop">
+    <nav
+      ref={rootRef}
+      aria-label="Library"
+      className="relative flex min-h-0 flex-1 flex-col"
+      data-testid="library-drop"
+    >
       {/* The sheet's parts on its rows' edges, 32 px from each (alpha.28 UI P2, left audit A2): px-2, as the rows. */}
       <div className="flex h-11 shrink-0 items-center gap-2 px-2">
         <Tabs
@@ -426,6 +438,9 @@ export function PresentationList({ platform }: { platform: string }) {
           <EmptyState icon={ListFilter} title="No kirtan has these details" compact className="flex-1">
             Choose Any for one of the filters above, or Clear filters.
           </EmptyState>
+        ) : presentations.length === 0 && !initialReadSettled ? (
+          // Not read yet is not empty: only its shapes stand there, and a screen reader hears that they are coming.
+          <Loading unseen label="Reading the library…" />
         ) : presentations.length === 0 ? (
           // Three beats (welcome audit E3): what lives here, and Import… Files…'s own handler as its button. Named
           // apart from Import… above it, so the sheet never has two buttons of one name.

@@ -56,6 +56,14 @@ export const AT_ZERO_NAMES: Record<AudienceTimerAtZero, string> = {
   gone: 'It goes by itself',
 };
 
+/**
+ * How the time is drawn (alpha.31): letters in its font, or a board of round lamps (render/timer-dots.ts), whose last
+ * ten seconds stand alone and large when it is full screen. A look kept before has none: letters.
+ */
+export type TimerDigits = 'letters' | 'dots';
+export const TIMER_DIGITS = ['letters', 'dots'] as const satisfies readonly TimerDigits[];
+export const DIGITS_NAMES: Record<TimerDigits, string> = { letters: 'Letters', dots: 'Dots' };
+
 export interface AudienceTimerLook {
   place: AudienceTimerPlace;
   over: AudienceTimerOver;
@@ -80,6 +88,17 @@ export interface AudienceTimerLook {
   zeroText: string;
   /** On the stage screens too, as on the audience's. */
   stage: boolean;
+  /** How the time is drawn; left out, letters, as in every look kept before alpha.31. */
+  digits?: TimerDigits | undefined;
+}
+
+/** How a look's time is drawn: letters unless it says dots. */
+export const digitsOf = (look: Pick<AudienceTimerLook, 'digits'>): TimerDigits => look.digits ?? 'letters';
+
+/** A look with its time drawn so: letters are left unsaid, so such a look is kept as it always was. */
+export function withDigits(look: AudienceTimerLook, digits: TimerDigits): AudienceTimerLook {
+  const { digits: _was, ...rest } = look;
+  return digits === 'letters' ? rest : { ...rest, digits };
 }
 
 export const AUDIENCE_TIMER_SIZE = { min: -3, max: 4 } as const;
@@ -147,6 +166,8 @@ export const audienceTimerLookSchema: z.ZodType<AudienceTimerLook> = z
     atZero: z.enum(AUDIENCE_TIMER_AT_ZERO),
     zeroText: z.string().max(ZERO_TEXT_MAX),
     stage: z.boolean(),
+    // alpha.31: left out, letters, so a look kept before reads as it was.
+    digits: z.enum(TIMER_DIGITS).optional(),
   })
   .strict();
 

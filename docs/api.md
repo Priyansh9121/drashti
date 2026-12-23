@@ -421,9 +421,9 @@ ws.onmessage = (e) => {
 | `{"type":"clock","t0":<this device's ms>}` | Clock sync: of a few round trips, the shortest says how far this device's clock is from the engine's (`server - (t0 + t1) / 2`). |
 | `{"type":"resync"}`                        | A revision went missing (`baseRev` is not the one held): send the whole state again.                                             |
 
-A `version` the client does not know (`ENGINE_STATE_VERSION` in `src/shared/engine/state.ts`, 32 since Session 60 (video cue and playlist crossfade), following 31 since Session 60 (alpha.20’s stream link: a `background` of kind `link`), following 30 since Session 60 (alpha.20: a video's own shape, `videoShapes`), following 29 since Session 59 (stored video caption tracks), following 28 since Session 57 (a PowerPoint deck's own click animations and transitions, played by Drashti), following 27 since Session 55's alpha.15 (Part 17b, live captions and offline helpers; captions are private bookkeeping, which this API and every phone and node are never sent: their `captions` is always left out or null), only adding to alpha.14’s 23, after its parts went 15, 16, 17, 18, 20, 22 and 23 as they were built; 14 since Session 54: only additions to 13, below; 13 since Session 52: only additions to 12, and Session 53's below, which stayed 13 because no published release had read 13 yet; 12 since Session 48: a background of kind `window`, and Session 50's three additions and Session 51's below, which stayed 12 because no published release had read 12 yet; 11 since Session 44: the lower third's layer; 10 since Sessions 31–36: a slide's `darken`) means the state's shape changed: such a client should stop and say so. Output nodes (Session 13) follow the same engine messages over their own link.
+A `version` the client does not know (`ENGINE_STATE_VERSION` in `src/shared/engine/state.ts`, 33 since Session 66 (alpha.31: a slide's `transition` may be Curved reveal or Whirlwind, which an older page cannot draw), following 32 since Session 60 (video cue and playlist crossfade), following 31 since Session 60 (alpha.20’s stream link: a `background` of kind `link`), following 30 since Session 60 (alpha.20: a video's own shape, `videoShapes`), following 29 since Session 59 (stored video caption tracks), following 28 since Session 57 (a PowerPoint deck's own click animations and transitions, played by Drashti), following 27 since Session 55's alpha.15 (Part 17b, live captions and offline helpers; captions are private bookkeeping, which this API and every phone and node are never sent: their `captions` is always left out or null), only adding to alpha.14’s 23, after its parts went 15, 16, 17, 18, 20, 22 and 23 as they were built; 14 since Session 54: only additions to 13, below; 13 since Session 52: only additions to 12, and Session 53's below, which stayed 13 because no published release had read 13 yet; 12 since Session 48: a background of kind `window`, and Session 50's three additions and Session 51's below, which stayed 12 because no published release had read 12 yet; 11 since Session 44: the lower third's layer; 10 since Sessions 31–36: a slide's `darken`) means the state's shape changed: such a client should stop and say so. Output nodes (Session 13) follow the same engine messages over their own link.
 
-A background of kind `window` (version 12, Session 48 to alpha.25) was another app's window live on Main's own screens (`layers.background`: `sourceId`, `name`, `startedAt`), there to be named ("A window: Zoom Meeting"), never drawn. Removed after alpha.25 with Show a Window…, and the picture-in-picture box's `{"kind":"window","sourceId","name"}` with it: Main no longer sends either. The version number stays (32), as the shape only narrowed, so a client that still knows `window` needs no change.
+A background of kind `window` (version 12, Session 48 to alpha.25) was another app's window live on Main's own screens (`layers.background`: `sourceId`, `name`, `startedAt`), there to be named ("A window: Zoom Meeting"), never drawn. Removed after alpha.25 with Show a Window…, and the picture-in-picture box's `{"kind":"window","sourceId","name"}` with it: Main no longer sends either. The version number stayed (32), as the shape only narrowed, so a client that still knows `window` needs no change.
 
 **Session 50** added three parts to the state, within version 12:
 
@@ -696,59 +696,6 @@ The separate `access-list/error-reports/` Apps Script project authenticates `{v:
 
 `captureWith` receives a lazy diagnostic factory: consent/access/rate/queue checks run before any metadata read. Suppressed errors only increment a bounded in-memory counter; idle wakes, normal state writes and `dispose` flush it once. An abrupt kill before that flush can lose suppressed-count increments, not accepted queued reports or the persisted daily reservation. No per-error disk write or diagnostic collection occurs after the cap.
 
-## Native Gujarati/Hindi recogniser (main process only)
-
-`createIndicEngine` implements `SpeechEngine`, selected only by the caption integration’s explicit model choice.
-`acquire(language, signal)` obtains and holds cap-pack’s checked model through native process exit; `routeCFiles`
-accepts only `indicconformer-ctc-onnx-v1`, exactly one purpose (`captions-gu` or `captions-hi`), with `model.onnx`, `tokens.txt` and
-`frontend.bin`. The graph takes `[1,80,T]` float features and `[1]` int64 length; its first output is `[1,T/4,257]`
-float language-masked CTC scores (blank 256). Tokens are 256 UTF-8 pieces and `<blank>` last; the front end is
-80 × 257 little-endian float32 Slaney mel weights, matching the export. No Python or model-supplied code runs.
-
-`ic-ctc --pcm-serve` reads private stdin frames: uint32 little-endian PCM byte count (positive, even, at most
-384,000) then that many mono 16 kHz signed-16 little-endian bytes. It reports readiness with protocolVersion 1, sampleRate 16000, channels 1 and sampleFormat s16le, then one bounded
-UTF-8 JSON line per clip: language, text, words (`w`, start/end seconds), coarse 40 ms timing, null confidence and
-aggregate durations. Each word also has `c`, the mean over its CTC frames of the top token's posterior (0-1; the
-reply-level `confidence` stays null). Main alone maps sample offsets to capture times. A reply whose every word is
-one syllable (one letter or digit with its vowel signs) AND below `NOISE_CONFIDENCE` (0.5) is noise or hum
-(`noiseOnly`): a growing phrase is sent empty, a whole one is dropped; a reply without `c` is never called noise. There is one decode in flight, at most two
-queued finals; a stopped session kills the helper and discards its replies. Readiness is bounded by 90 seconds,
-no answer by 8 seconds terminates the helper; normal lag/rest guards remain. No PCM files, sockets or text logs.
-
-Build each target on its own system with `scripts/fetch-indic.mjs` (pinned Microsoft release, exact size and SHA-256),
-or build locally against an already verified extraction with `scripts/build-indic.mjs` and `DRASHTI_ORT_ROOT` /
-`DRASHTI_INDIC_OUT`. Local linked `vendor` destinations are refused. The package is kept at `.scratch/onnxruntime-1.23.2/`.
-Since alpha.23 CI keeps it in its cache under the key `--cache-key` prints (the exact version, the runner’s platform and
-the pinned SHA-256), saved by pushes to main and phase1. A kept package is checked by size and SHA-256 before use,
-exactly as a download is; a miss starts clean and downloads it as before; the release build still downloads it fresh.
-`findIndic` locates the bundled helper; models stay in cap-pack’s per-computer store. Runtime notices ship with the helper and under `licenses/onnxruntime/`.
-
-`indicProblem(platform, systemVersion)` checks this runtime’s actual macOS 13.4 minimum; pass it as the recogniser’s
-`problem()` preflight so older Macs get a plain reason before loading a model. Production startup uses `--admit`: the
-helper waits for the private four bytes `GO01` before model loading, sent only after background priority is set.
-
-`workGate { allowed(), listen(changed) }` is Main’s read-only authoritative background-work lease for protected mode. Without it,
-or while it is closed/unknown, the recogniser loads no model and performs no inference. Revocation cancels native
-compute immediately without awaiting exit and invalidates pending results; a later opening starts fresh. For protected mode the main
-integration must adapt L8’s public signal, never infer permission from an elapsed timer. Tests provide an explicit
-stand-in gate. The ordinary Whisper path is outside this new engine and remains unchanged.
-
-`createIndicRoute({ store, ...engineOptions })` directly matches cap-integration’s `CaptionRoute.make(model, language)`.
-It matches the selected reference to full checked metadata through `store.model`, pins the model-file SHA-256s, then obtains a fresh hold through
-`store.acquire` at start. Changed identity or purpose releases the hold without starting native work. The resolver
-accepts the shared language type and returns null for every language other than Gujarati or Hindi.
-
-Main may explicitly select `admission: 'below-show'` for continuous ASR under the integration’s scheduling policy.
-This does not bypass native priority admission or any lag, queue, model, generation or cancellation guard. If a
-`workGate` is supplied it remains authoritative, including when closed or broken. With neither explicit admission
-nor a gate the recogniser stays closed. Main/lead owns the ASR policy choice; translation’s lease is separate.
-
-Phrases carry the speech hub’s ids, `s1, s2…` in each listening, as Whisper’s engine gives them; the hub turns any
-other id away. `ic-ctc --runtime`, alone, starts ONNX Runtime beside the helper without any model and prints
-`{"runtime":"1.23.2","api":23}`. The packaged self-test (`DRASHTI_SELFTEST=ffmpeg`, `scripts/check-ffmpeg.mjs
---packaged`, `scripts/check-installers.mjs`) requires that answer, with the runtime’s libraries beside the helper (on
-Windows its two DLLs and the app-local Microsoft runtime).
-
 ## Prepared translations (desktop, alpha.21)
 
 The existing `library.slidesForEdit` / `library.saveSlides` document carries optional text-element `translations` (at most three distinct targets, `gu`, `hi`, `en`) and `translationDisplay`. Each saved pair has NFC-normalized `sourceFingerprint`, source/target tags, text (at most 20,000 characters), `state` (`unchecked`, `checked`, `needs-recheck`), a local reader name and `reviewFingerprint`. The latter binds approval to the exact source/result/language pair; modifying words cannot retain a valid check. Source changes across all normal content-write paths retain the old words with review held. Undo may restore an exact previously checked pair.
@@ -757,15 +704,7 @@ The existing `library.slidesForEdit` / `library.saveSlides` document carries opt
 
 Main refuses translation authoring, approval and route changes through `saveSlides` unless the current mode is Pro, even if a caller bypasses the editor. Simple Mode source editing remains bounded as before and invalidates review. There is no new HTTP generation or editing endpoint. Engine playback and phone presentation responses include checked current pairs only, with reader names removed. Original publication and Next require no inference or asynchronous translation work. The deterministic `Translator` stand-in is a test double only; production reports `No engine installed` and never writes its placeholders into a library.
 
-**Prepare translations' engine (alpha.22).** The editor's bridge (`slideEditor`) has `translationStatus(from, to)` (`{ installed, available, message }`), `translationDraft({ source, from, to })` (`{ ok: true, text }` or `{ ok: false, message, thisBoxOnly? }`) and `translationCancel()`. Main answers them in Pro Mode only (Simple Mode's lock refuses them), from the operator or the editor window, and only off air (not streaming or recording); a source is at most 20,000 characters, each line translated on its own. The engine (`src/main/translation/`) runs `drashti-translate`, a separate program (`tools/translate/drashti-translate.cc`, built by `scripts/fetch-translate.mjs`) that reads one JSON object a line on standard input (`load`, `translate`, `pieces`, `cancel`, `unload`, `quit`) and answers one a line, protocol 1; it opens no port. Its text pipeline is a port of IndicTransToolkit 1.1.1 with indic-nlp-library 0.92 and sacremoses 0.2.0, checked against their output (`tests/fixtures/translation/`). It uses an imported pack's model of format `indictrans2-ct2-int8` (`model.bin`, `config.json`, `source_vocabulary.json`, `target_vocabulary.json`, `source.spm`) for the purpose `translation-<from>-<to>`. A draft is returned to the dialog only and saved like hand-written words: unchecked.
-
-## Caption and translation model packs (desktop)
-
-Since alpha.22 an admin imports an offline model pack with **Help › Caption and Translation Models…** (Pro Mode; the admin's guide, section 32). There is no HTTP route, and nothing is ever fetched. The operator window's bridge `modelPacks` offers `view()`, `import('folder' | 'zip')` (main's own open dialog chooses the path; the page never gives one), `cancel()`, `remove(packId)`, `licence(packId, file)` and `onChanged(listener)`; only the operator window may ask, and Simple Mode refuses all of them.
-
-**The pack's list.** `drashti-model-pack.json`, at the top of the pack's folder or zip (or of the one folder a zip holds), is `{ "format": "drashti-model-pack", "version": 1, "id", "name", "release", "files": [...] }`. `id` is 1-64 lower-case letters, digits and `-`; `release` is the pack's own version. Each file is `{ "name", "bytes", "sha256", "licence", "purpose": [...] }`. `name` is a path inside the pack by `/`, each part starting with a letter, a digit or `_`. `licence` is one of `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `CC0-1.0` or `CC-BY-4.0`. `purpose` is `["licence"]` for a licence's own text, or one or more of `captions-gu`, `captions-hi`, `captions-en` and `translation-<from>-<to>` (two different languages of `gu`, `hi` and `en`). A model's file also has `"model"` (its id, the same rules as the pack's), `"format"` (the engine's, such as `whisper-ggml` or `ctranslate2`), `"licenceFile"` (the name of a licence text in the pack) and `"attribution"` (up to 300 characters: who made it and where it is from, as its licence asks; the dialog shows it). `scripts/make-model-pack.mjs <folder> <plan.json>` writes the list from a plan and the files themselves. All of a model's files share its purposes and format, and each model's files sit in a folder of their own: its folder is where an engine is pointed. Up to 1,000 files, each name once in any letter case. Anything wrong refuses the whole pack before anything is copied; a file whose bytes or SHA-256 do not match refuses it as it is copied, and nothing is kept.
-
-**For a caption or translation engine** (main process; `src/main/model-packs/store.ts`). `ModelPackStore.model(id)` gives the installed, whole model (`{ id, packId, packName, packRelease, purposes, format, folder, files: [{ name, path, bytes, sha256, licence }], licences, attributions }`) or `null`; `forPurpose(purpose)` gives every such model for a purpose, the newest import first. Both check only that each file is there at its checked size. Before loading, call `acquire(id, signal?)`: it checks every file's SHA-256 again (once a run, and again if a file changed since), and holds the copy until `release()`. While held, a pack is never removed, and a newer copy replaces it only for later `acquire` calls; the held folder stays whole until it is let go. `null` means not installed or not whole: the dialog then says a file changed and asks for the pack to be imported again. A pack never runs anything: its files are data, readable by this computer's user only.
+**Gone since alpha.30:** Prepare translations' offline engine, the Gujarati and Hindi recogniser, live captions, and the caption and translation model packs. There was never an HTTP route for any of them.
 
 ## Stream sound page
 

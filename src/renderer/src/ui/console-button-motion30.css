@@ -22,7 +22,7 @@ body:is(.operator, .editor, [data-console-private30])
 [data-console-ring30] {
   position: absolute;
   inset: 0;
-  border: 1px solid var(--color-primary);
+  border: 1px solid var(--console-divider-active, var(--color-primary));
   border-radius: inherit;
   pointer-events: none;
 }
@@ -177,6 +177,22 @@ body:is(.operator, .editor, [data-console-private30])
 [data-console-work-percent30] {
   font-variant-numeric: tabular-nums;
 }
+/*
+ * How much is done is there for everyone (alpha.31): for the keyboard, with movement off, with no graphics chip and in a
+ * contrast theme the button stays as it is, and the same true count fills a bar at its foot, in its words' own colour.
+ */
+[data-console-button30][data-console-work-morph30='count'] [data-console-work30] {
+  inset: auto 10px 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+  forced-color-adjust: none;
+}
+[data-console-button30][data-console-work-morph30='count'] [data-console-work30] > span {
+  background: currentColor;
+  opacity: 1;
+  forced-color-adjust: none;
+}
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-arrangement='console'][data-console-motion30='on']
     body:is(.operator, .editor, [data-console-private30])
@@ -264,6 +280,6 @@ html[data-console-motion30='on']
   :is([data-console-button30], .today-tile, [role='separator'][aria-valuenow], [data-console-choice-toggle]) {
   --a30-hand: yes;
 }
-body[data-by-key] :is([data-console-work30], [data-console-choice-toggle]) {
+body[data-by-key] [data-console-work30] {
   --a30-hand: no;
 }

@@ -1,5 +1,5 @@
-import { consoleKeyboardEpoch30, consolePointerMotion30 } from '../ui/use-console-motion30';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { consoleAnswerMotion30, consoleKeyboardEpoch30 } from '../ui/use-console-motion30';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { NextCaptionName30 } from './NextCaptionName30';
 import { ArrangementTransport } from './ArrangementTransport';
 import type { OperatorAction } from '../../../shared/keymap';
@@ -182,7 +182,7 @@ export function NextBack({
     : false;
   const next = state?.next ?? null;
   const captionParts = useNextCaptionParts30(next);
-  const caption = captionParts.caption;
+  const { caption, ordinal } = captionParts;
   // What is this? (Sessions 31–36): its ? beside them, its words under them (none in Simple Mode).
   const help = useWhatIsThis('nextback');
   // Next up (Session 55): a small picture of what Next puts up; black when nothing follows. On the line under Back and
@@ -245,7 +245,7 @@ export function NextBack({
       data-testid="show-next"
       ref={nextNode}
       onClick={(event) => {
-        waitingForUp.current = event.detail > 0 && consolePointerMotion30() ? upKey : null;
+        waitingForUp.current = event.detail > 0 && consoleAnswerMotion30() ? upKey : null;
         nextPointerEpoch.current = consoleKeyboardEpoch30();
         run('next');
       }}
@@ -270,11 +270,26 @@ export function NextBack({
         className="min-w-0 flex-1 truncate text-xs text-muted"
         aria-hidden="true"
         data-testid="up-next-words"
+        {...(ordinal !== '' && {
+          'data-up-next-slide31': '',
+          style: { '--up-next-slide31': `' · ${ordinal.replace(/^, /u, '')}'` } as CSSProperties,
+        })}
       >
         {/* Its bhagwa dot (alpha.28, P12 Signature 3): what goes next, in next's colour, as its row's edge is. */}
         <span className={UP_NEXT_DOT} data-testid="up-next-dot" />
         <span className="font-semibold tracking-wide text-faint uppercase">Up next</span>{' '}
-        <span className={next === null ? undefined : 'font-medium text-fg'}>{words}</span>
+        <span className={next === null ? undefined : 'font-medium text-fg'}>
+          {ordinal === '' ? (
+            words
+          ) : (
+            <>
+              {captionParts.label}
+              {/* In the Console its slide's number is up beside "Up next", where a long name cannot cut it off. */}
+              <bdi data-up-next-number31="">{ordinal}</bdi>
+              {captionParts.extra}
+            </>
+          )}
+        </span>
       </p>
       {help.button}
     </div>

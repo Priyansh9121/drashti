@@ -4,7 +4,7 @@
 
 ## The Help menu
 
-**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the **Help** switch at the end of the bar along the bottom, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day), **Caption and Translation Models…** (the admin's offline models for captions and translation, Pro Mode) and **Check for Updates…**
+**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the **Help** switch at the end of the bar along the bottom, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day) and **Check for Updates…**
 
 **When you would use it.** Whenever you need help, or after a problem.
 
@@ -83,7 +83,7 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 **What it is.** A newer Drashti offered, with what changed in it. It downloads in the background and installs only when Drashti quits, after the sabha.
 
-**When you would use it.** After a sabha, never during one. Update Main and the node the same evening.
+**When you would use it.** After a sabha, never during one. Update all the computers of one hall together, Main and the node, the same evening: they work together only when both have the same version.
 
 **How:**
 
@@ -91,6 +91,7 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 2. Read what changed, then press **Download**.
 3. Turn on **Install it when Drashti quits**.
 4. On a Mac, press **Show the file**, quit Drashti, and drag the new Drashti into **Applications**.
+5. Phones and tablets with Drashti's page left open load it again by themselves. A page in a private window cannot: open it again, and pair it again if it asks.
 
 ![An update offered](../screenshots/updates-offer.png)
 
@@ -126,7 +127,7 @@ On a Mac with one display, if a screen's picture covers the controls as Drashti 
 
 ## A screen is black or frozen
 
-**What it is.** Drashti restarts a screen that stops drawing by itself, within about 10 seconds. A red notice at the top says if a screen kept failing.
+**What it is.** Drashti restarts a screen that stops drawing by itself, within about 10 seconds. A red notice over the slides says if a screen kept failing.
 
 **When you would use it.** When a hall screen shows nothing, or stops moving.
 
@@ -141,7 +142,7 @@ A picture that repeatedly fails to draw stops that screen the same way; it comes
 
 Two screens with one name (two TVs of one model take their display's name) are told apart: the notices, LIVE and **Screens** call the second "… (2)". Each one is restarted or stopped on its own.
 
-![A stopped screen's notice at the top of the window](../screenshots/screen-stopped-notice.png)
+![A stopped screen's notice, as it looked before alpha.31: it now stands over the slides alone](../screenshots/screen-stopped-notice.png)
 
 ## No sound in the hall
 

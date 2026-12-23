@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import { settled } from './a11y';
+import { neverMoves } from './every-frame';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -20,6 +21,7 @@ import {
 } from './helpers';
 import { helpOn } from './help';
 import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * Motion in the interface (Session 26g, "Rising"): show controls, thumbnails and the live picture
@@ -244,7 +246,8 @@ test('show controls, thumbnails and the live picture never move, in Pro Mode and
  *
  * alpha.31: Console's own approved motion took two of the layer's paints over (operator-bindings.ts play and surfaceFor
  * pass them by): a press moves the pressed button's words and icon, and a menu grows from where it was asked for, its
- * face over 240 ms and its words' fade over 120 ms (ui/Menu.tsx). So the layer paints nothing here any more, in any mode,
+ * face over 220 ms and its rows after it, 55 ms each (ui/Menu.tsx; the owner's twenty small movements, nos. 16 and 17:
+ * a notice opens from the pill round its icon in 300 ms, where it came up 6 px). So the layer paints nothing here any more, in any mode,
  * and what does move is read as it starts: for the pointer alone, with a chip alone, never with reduced motion.
  */
 test('dialogs, sheets, menus and notices: still where a key opens them, painted by the operator layer where the pointer does, and they leave unseen by the show’s keys (847a5be00)', async () => {
@@ -346,7 +349,12 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     expect(
       (await moves()).filter((line) => line.startsWith('menu: ')),
       said('the menu grows once'),
-    ).toEqual(mode.console ? ['menu: transform 240', 'menu: opacity 120'] : []);
+    ).toEqual(
+      // Its face, that face's own first fade and its shadow; then its rows and what is in them.
+      mode.console
+        ? ['menu: clipPath 220', 'menu: opacity 220', 'menu: opacity 55', 'menu: translate 55']
+        : [],
+    );
     // Grown, nothing is left on it: its choices are drawn as they stand.
     expect(
       await win
@@ -385,6 +393,7 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     // A notice the main process sends (as after saving diagnostics): its frame there at once, its words rising by CSS.
     await quiet(win);
     await watchPaints(win);
+    await watchMoves(win);
     const text = `Placeholder notice, ${mode.name}`;
     await app.evaluate(({ BrowserWindow }, notice) => {
       for (const w of BrowserWindow.getAllWindows())
@@ -397,15 +406,16 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
       mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
     );
     await letTimePass(win, 400, 'long enough for an arrival to have started');
-    // M1-09, the approved arrival of a notice (operator-items.ts), once: in Lively its face rises 6 px, where Calm plays
-    // it comes from three quarters; nothing else, and nothing at all with reduced motion.
+    // alpha.31: where Console's motion plays a notice opens from its pill (motion/notice31.ts), and the layer passes it
+    // by: its 6 px were not seen. Without a chip it is M1-09's, as approved (operator-items.ts): it comes from three
+    // quarters; and nothing at all with reduced motion.
     expect(await paints(), said('the notice paints its arrival alone')).toEqual(
-      {
-        bold: ['face on operator-notice: transform translateY(6px) → translateY(0px), 200 ms'],
-        calm: ['face on operator-notice: opacity 0.75 → 1, 90 ms'],
-        none: [],
-      }[mode.plays],
+      mode.console || mode.plays === 'none' ? [] : ['face on operator-notice: opacity 0.75 → 1, 90 ms'],
     );
+    expect(
+      (await moves()).filter((line) => line === 'operator-notice: clipPath 300'),
+      said('it opens from its pill, once'),
+    ).toHaveLength(mode.console ? 1 : 0);
     await closeLibrary(win);
   });
 });
@@ -1260,6 +1270,85 @@ test('Lively never moves a show control or the live picture, starts nothing as t
   await expect(next.locator('html')).toHaveAttribute('data-opened', '');
   expect(await running(next)).toEqual([]);
   await again.app.close();
+});
+
+/*
+ * alpha.31: the tests above choose a colour whose light stands still, as a passing light is movement too. So here, in the
+ * colour with the most of it (Palace Sunrise, five pools of light and a glint along its metal, which slow to rest as
+ * something goes live and go on after Clear all), only the boxes of the keys that change the show are read, in every
+ * frame, as each is pressed by the pointer and by its key.
+ */
+test('in a colour with moving light, Next, Back, Oops, Black-out and Clear all stay where they are as each is pressed', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(WITH_CHIP);
+  const win = await operatorPage(app);
+  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+  await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  await interfaceMotion(win, 'lively');
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s75'));
+  await expect(win.locator('html')).toHaveAttribute('data-look-motion', /light/u);
+  const file = join(mkdtempSync(join(tmpdir(), 'drashti-show-keys-')), 'Placeholder Show Keys.txt');
+  writeFileSync(file, ['One', 'Two', 'Three', 'Four'].map((n) => `[Verse]\nPlaceholder ${n}\n`).join('\n'));
+  const [presentation = ''] = await importAndGetIds(win, [file]);
+  await dispatch(win, { type: 'goLive', presentationId: presentation, slideIndex: 0 });
+  await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
+  const KEYS = {
+    Next: '[data-testid="show-next"]',
+    Back: '[data-testid="show-back"]',
+    Oops: '[data-testid="show-oops"]',
+    'Black-out': '[data-testid="blackout-button"]',
+    'Clear all': '[data-bar-room="clear-all"] button',
+  };
+  const changed = async (act: () => Promise<void>) => {
+    const revision = () =>
+      win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).rev);
+    const before = await revision();
+    await act();
+    await expect.poll(revision, 'the show changed').toBeGreaterThan(before);
+  };
+  const press = (name: keyof typeof KEYS) =>
+    neverMoves(win, Object.values(KEYS), `${name} pressed`, () =>
+      changed(() => win.locator(KEYS[name]).click()),
+    );
+  // Nor does a script play anything on them (motion/answers-bindings31.ts hears every press in the window).
+  await win.evaluate(() => {
+    const w = globalThis as typeof globalThis & { playedOnShow31?: string[] };
+    const played: string[] = (w.playedOnShow31 = []);
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
+    Element.prototype.animate = function (this: Element, ...how) {
+      if (this.closest('[data-show-control]')) played.push(this.outerHTML.slice(0, 160));
+      return own.apply(this, how);
+    };
+  });
+  await press('Next');
+  await press('Next');
+  await press('Back');
+  await press('Oops');
+  await press('Black-out');
+  await press('Black-out');
+  await neverMoves(win, Object.values(KEYS), 'Next and Back by their keys', async () => {
+    await changed(() => win.keyboard.press('ArrowRight'));
+    await changed(() => win.keyboard.press('ArrowLeft'));
+  });
+  await press('Clear all');
+  expect(
+    await win.evaluate(
+      () => (globalThis as typeof globalThis & { playedOnShow31?: string[] }).playedOnShow31,
+    ),
+    'nothing is played on a show control',
+  ).toEqual([]);
+  // And a key is Next's at once: all that hears it in the window is done in under 2 ms, 50 times over.
+  const heldMs = await win.getByTestId('show-next').evaluate((next) => {
+    const took = Array.from({ length: 50 }, () => {
+      const from = performance.now();
+      next.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13', bubbles: true, cancelable: true }));
+      return performance.now() - from;
+    });
+    return took.sort((a, b) => a - b)[25] ?? Infinity;
+  });
+  expect(heldMs, 'how long the window’s listeners hold a key').toBeLessThan(2);
+  await app.close();
 });
 
 /*

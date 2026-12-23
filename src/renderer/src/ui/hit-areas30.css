@@ -1,7 +1,25 @@
 /* Owner item6/A1: only named compact controls. Native anchors keep an invisible target out of the button's
  * scrolling box. No added nodes, page measurements, observers or synthetic clicks. Adjacent controls share gaps. */
-body:is(.operator, .editor)
+/*
+ * alpha.31: every button of a notice or a status card, and of a group that says `data-targets31`. Each of these holds its
+ * own targets (`contain: layout`): they are placed in it and go with it, so a list that scrolls cuts them where it cuts
+ * the group, and none is left behind to take a press meant for what is drawn there.
+ * A button that lifts or sinks under the pointer (ui/motion.css, ui/choice.css) becomes the ground its target stands on,
+ * and is no anchor then: the last words of anchor() and anchor-size() give the same place on it, its 1 px edge counted.
+ * Without them the target went as the pointer came, and a press on it did nothing.
+ * A target takes presses as its button does, by inheriting it: a notice behind another in their stack takes none, and one
+ * of its own for the target would let a press on that card's edge reach a button nobody sees.
+ */
+body:is(.operator, .editor, [data-console-private30]) :is([data-notice-card], [data-targets31]) {
+  contain: layout;
+}
+body:is(.operator, .editor, [data-console-private30])
   button:is(
+    [data-notice-card] button,
+    [data-targets31] > button,
+    [data-testid='drashti-home'],
+    .arrangement-header-calendar,
+    [data-testid='screens-summary'],
     [data-testid='help-toggle'],
     [data-testid='zoom-out'],
     [data-testid='zoom-fit'],
@@ -20,43 +38,54 @@ body:is(.operator, .editor)
   ):not([inert] *) {
   anchor-name: --compact-target30;
   anchor-scope: --compact-target30;
+  &::before {
+    content: '';
+    position: fixed;
+    position-anchor: --compact-target30;
+    --compact-wide30: anchor-size(width, calc(100% + 2px));
+    --compact-high30: anchor-size(height, calc(100% + 2px));
+    --compact-x30: max(0px, (32px - var(--compact-wide30)) / 2);
+    --compact-y30: max(0px, (32px - var(--compact-high30)) / 2);
+    --compact-left30: min(var(--compact-x30), var(--compact-left-cap30, 100vw));
+    --compact-right30: min(var(--compact-x30), var(--compact-right-cap30, 100vw));
+    --compact-top30: min(var(--compact-y30), var(--compact-y-cap30, 100vh));
+    left: calc(anchor(left, -1px) - var(--compact-left30));
+    top: calc(anchor(top, -1px) - var(--compact-top30));
+    width: calc(var(--compact-wide30) + var(--compact-left30) + var(--compact-right30));
+    height: calc(var(--compact-high30) + 2 * var(--compact-top30));
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    cursor: inherit;
+  }
 }
-body:is(.operator, .editor)
-  button:is(
-    [data-testid='help-toggle'],
-    [data-testid='zoom-out'],
-    [data-testid='zoom-fit'],
-    [data-testid='zoom-in'],
-    [data-testid='live-zoom-out'],
-    [data-testid='live-zoom-in'],
-    [data-testid='live-zoom-reset'],
-    [data-testid='live-zoom-keep'],
-    [data-testid='flow-zoom-out'],
-    [data-testid='flow-zoom-in'],
-    [data-testid='flow-zoom-fit'],
-    [data-testid='sound-status'],
-    [data-testid='sound-warning'],
-    [data-testid='sound-mute-audio'],
-    [data-testid='sound-mute-video']
-  ):not([inert] *)::before {
-  content: '';
-  position: fixed;
-  position-anchor: --compact-target30;
-  --compact-x30: max(0px, (32px - anchor-size(width)) / 2);
-  --compact-y30: max(0px, (32px - anchor-size(height)) / 2);
-  --compact-left30: min(var(--compact-x30), var(--compact-left-cap30, 100vw));
-  --compact-right30: min(var(--compact-x30), var(--compact-right-cap30, 100vw));
-  --compact-top30: min(var(--compact-y30), var(--compact-y-cap30, 100vh));
-  left: calc(anchor(left) - var(--compact-left30));
-  top: calc(anchor(top) - var(--compact-top30));
-  width: calc(anchor-size(width) + var(--compact-left30) + var(--compact-right30));
-  height: calc(anchor-size(height) + 2 * var(--compact-top30));
-  border: 0;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  pointer-events: auto;
-  cursor: inherit;
+/* A group's gap is4px, or2px where it says `close`: half of it belongs to either neighbour, across and down. */
+[data-targets31] > button {
+  --compact-left-cap30: 2px;
+  --compact-right-cap30: 2px;
+  --compact-y-cap30: 2px;
+}
+[data-targets31='close'] > button {
+  --compact-left-cap30: 1px;
+  --compact-right-cap30: 1px;
+  --compact-y-cap30: 1px;
+}
+/* Cards stand4px apart, their buttons3px inside them: a low button's target ends2px outside its card. */
+[data-notice-card] [data-testid='update-status'] {
+  --compact-y-cap30: 5px;
+}
+[data-notice-card] [data-testid='backup-warning'] > button {
+  --compact-left-cap30: 6px;
+  --compact-y-cap30: 7px;
+}
+/* The Screens key stands 2px beside it but for the Console look's 6px: a press on that key's own edge is that key's. */
+body.operator [data-testid='screens-summary'] {
+  --compact-right-cap30: 2px;
+}
+/* Audience off and Stage off may stand over each other in one card,6px apart. */
+[data-notice-card] [data-testid^='switch-off-'] > button {
+  --compact-y-cap30: 3px;
 }
 /* The editor zoom row has2px between buttons:1px belongs to either neighbour. */
 body.editor [data-testid='zoom-out'] {

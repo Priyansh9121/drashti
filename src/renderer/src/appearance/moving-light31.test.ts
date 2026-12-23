@@ -1,24 +1,30 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { APPROVED_COLOURS_30, approvedConsoleVars30 } from '../../../shared/appearance/approved-look30';
+import {
+  APPROVED_COLOURS_30,
+  approvedConsoleVars30,
+  VEIL31,
+} from '../../../shared/appearance/approved-look30';
 import type * as LookMotionModule from './LookMotion';
-import { BLAZE, MovingLight31, POOLS } from './MovingLight31';
+import { rootFacts } from './LookMotion';
+import { BLAZE, MovingLight31, poolAt31, POOLS } from './MovingLight31';
 
 /*
  * The owner's "rich movable colours" (23 Dec 2026): pools of a colour's own light drift behind the panels. Here they are
- * followed for three hours in four sizes of window, with the window's own numbers, to where they meet: at the strongest
- * meeting of all, the words on the glass over them still read 7 to 1, and quiet ones 4.5 (7 without the light), so that
- * they stay the quieter. The colours' generator does the same sums; `w1` (a panel) and `wbg` (the bare ground) in
- * approved-colours30.json are what it found, and the window chooses its quiet words by them.
+ * followed for three hours in four sizes of window, with the window's own movement (poolAt31), to where they meet: at the
+ * strongest meeting of all, the words on the glass over them still read 7 to 1, and so do the quiet ones, which stay the
+ * quieter (console-board30.test.ts). `w1` (a panel) and `wbg` (the ground of the middle, through its veil) in
+ * approved-colours30.json are the same sums, and the window chooses its quiet words by them.
  */
 
-const shown = vi.hoisted(() => ({ look: [] as string[], now: 'moving' }));
+const shown = vi.hoisted(() => ({ look: [] as string[], now: 'moving', weak: false }));
 vi.mock('./LookMotion', async (original) => ({
   ...(await original<typeof LookMotionModule>()),
   useLookMoving: () => shown,
 }));
 afterEach(() => {
+  vi.unstubAllGlobals();
   shown.look = [];
 });
 
@@ -59,12 +65,10 @@ function meetings(pools: Pools, everySeconds: number): number[][] {
   ] as const;
   for (const [wide, high] of windows)
     for (let s = 0; s < 3 * 3600; s += everySeconds) {
-      // As MovingLight31.tsx's place() has them.
-      const at = pools.map((p, n) => ({
-        x: ((p.x + p.dx * Math.sin((s / p.a) * 2 * Math.PI + n * 2)) * wide) / 100,
-        y: ((p.y + p.dy * Math.cos((s / p.b) * 2 * Math.PI + n)) * high) / 100,
-        r: (p.r * Math.max(wide, high)) / 100,
-      }));
+      const at = pools.map((p, n) => {
+        const { x, y } = poolAt31(p, s, n);
+        return { x: (x * wide) / 100, y: (y * high) / 100, r: (p.r * Math.max(wide, high)) / 100 };
+      });
       for (const one of at)
         for (const other of at)
           for (const part of [0, 0.25, 0.5]) {
@@ -81,7 +85,6 @@ function meetings(pools: Pools, everySeconds: number): number[][] {
 const lit = APPROVED_COLOURS_30.filter((c) => c.t.p1 !== 'transparent');
 const five = lit.filter((c) => c.t.p4 !== 'transparent');
 const WORDS = 7;
-const QUIET = 4.5;
 
 describe('the moving light at its strongest', () => {
   const together = { three: meetings(POOLS, 4), five: meetings(BLAZE, 9) };
@@ -116,15 +119,15 @@ describe('the moving light at its strongest', () => {
       const behind = mixed(panel, glass, light);
       least.panel = Math.min(least.panel, contrast(words, behind));
       least.quietPanel = Math.min(least.quietPanel, contrast(quiet.panel, behind));
-      // In a blaze the middle is glass too (light31.css): no word is ever on the bare ground.
-      const under = blaze ? behind : light;
+      // The middle: the ground's own veil over the light, or in a blaze glass too. No word is ever on the bare light.
+      const under = blaze ? behind : mixed(ground, VEIL31 / 100, light);
       least.ground = Math.min(least.ground, contrast(words, under));
       least.quietGround = Math.min(least.quietGround, contrast(quiet.ground, under));
     }
     expect(least.panel, 'words on the glass').toBeGreaterThanOrEqual(WORDS);
-    expect(least.ground, 'words over the light itself').toBeGreaterThanOrEqual(WORDS);
-    expect(least.quietPanel, 'quiet words on the glass').toBeGreaterThanOrEqual(QUIET);
-    expect(least.quietGround, 'quiet words over the light itself').toBeGreaterThanOrEqual(QUIET);
+    expect(least.ground, 'words in the middle').toBeGreaterThanOrEqual(WORDS);
+    expect(least.quietPanel, 'quiet words on the glass').toBeGreaterThanOrEqual(WORDS);
+    expect(least.quietGround, 'quiet words in the middle').toBeGreaterThanOrEqual(WORDS);
     expect(contrast(quiet.panel, panel), 'quiet words without the light').toBeGreaterThanOrEqual(WORDS);
     expect(contrast(quiet.ground, ground)).toBeGreaterThanOrEqual(WORDS);
     // The colour's own worst case is this one: never a kinder one, or the quiet words chosen by it would be too quiet.
@@ -157,5 +160,13 @@ describe('the moving light’s own layers', () => {
       expect(tag).toContain('aria-hidden="true"');
       expect(tag).toMatch(/\binert\b/u);
     }
+  });
+
+  it('knows a computer that draws slowly', () => {
+    const weak = (perf?: string) => {
+      vi.stubGlobal('document', { documentElement: { dataset: perf === undefined ? {} : { perf } } });
+      return rootFacts().weak;
+    };
+    expect([weak('light'), weak('minimal'), weak('capable'), weak()]).toEqual([true, true, false, false]);
   });
 });

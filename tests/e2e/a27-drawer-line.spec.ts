@@ -15,7 +15,9 @@ import { sizeOperatorWindow } from './window-size';
  * alpha.31 (the owner's approved picture, 22 Dec 2026): the "On screen" list, six rows, one for each layer of the
  * screens, in place of the line "Choose a tool.". Its box starts at LIVE's foot, as an open tool's does; every row is
  * whole in the window at every size from CI's to full HD, with nothing to scroll to; and a layer coming up or going off
- * changes a row's words, never its place. The tools, in the rail beside it, never show steps.
+ * changes a row's words, never its place. A timer for the audience has a row after the six, only while it is up, whole
+ * in sight at every size too; its own keys come in over the list then, which starts lower, and LIVE, Back, Next and Oops
+ * stay where they are. The tools, in the rail beside it, never show steps.
  * For the record: alpha.29's line was 4 px under LIVE's foot, alpha.28's 8 px under the grid of tools, alpha.27's level
  * with the rail's first row (the owner's "i still see a lot of UI mis-center in the app", 9 Dec).
  */
@@ -39,6 +41,11 @@ const read = (win: Page) =>
     return {
       steps: document.querySelector('[data-testid="tool-steps-up"]') !== null,
       slot: list.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null,
+      // LIVE's picture and the keys of a show under it: nothing on this list ever moves them.
+      stands: ['live-preview', 'show-back', 'show-next', 'show-oops'].map((id) => {
+        const at = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+        return at ? `${id} ${[at.x, at.y, at.width, at.height].map(tenth).join(' ')}` : `${id} is not there`;
+      }),
       under: tenth(list.getBoundingClientRect().top - live.getBoundingClientRect().bottom),
       hidden: place.scrollHeight - place.clientHeight,
       rows: [...list.querySelectorAll('li')].map((row) => {
@@ -56,7 +63,7 @@ const read = (win: Page) =>
     };
   });
 
-test('Pro Mode: with no tool open, what is on the screens stands right under LIVE, every row whole, and no row moves as a layer comes or goes; the tools never show steps', async () => {
+test('Pro Mode: with no tool open, what is on the screens stands right under LIVE, every row whole, and no row moves as a layer comes or goes (but for a timer’s own keys over them); the tools never show steps', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -71,6 +78,17 @@ test('Pro Mode: with no tool open, what is on the screens stands right under LIV
     await closeLibrary(win);
     const soft = expect.configure({ soft: true });
     const records = [];
+    const timerId = await win.evaluate(async () => {
+      const made = await (globalThis as PageGlobals).drashti.timers.create({
+        name: 'Placeholder timer',
+        kind: 'countdown',
+        durationMs: 300_000,
+        targetTime: null,
+        allowsOverrun: false,
+      });
+      if (!made.ok) throw new Error(made.message);
+      return made.id;
+    });
     for (const size of SIZES) {
       await sizeOperatorWindow(app, win, size);
       const at = `${String(size.width)} × ${String(size.height)}`;
@@ -102,6 +120,35 @@ test('Pro Mode: with no tool open, what is on the screens stands right under LIV
         (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearLayer', layer: 'slide' }),
       );
       await expect(slide).toContainText('Off');
+      const rows = win.getByTestId('on-screen-list').locator('li');
+      await win.evaluate(
+        (id) =>
+          (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'showAudienceTimer', timerId: id }),
+        timerId,
+      );
+      await expect(rows).toHaveCount(7);
+      const timed = await read(win);
+      // The timer's own keys come in under Next (LivePreview.tsx, AudienceTimerUp), so the list has less room and starts
+      // lower; its six rows stay the first six, whole.
+      const told = (rows: typeof off.rows | undefined) =>
+        rows?.map(({ name, state, whole, cut }) => ({ name, state, whole, cut }));
+      soft(
+        told(timed?.rows.slice(0, 6)),
+        `${at}: a timer is up, and the six rows are there as before`,
+      ).toEqual(told(off.rows));
+      soft(off.stands.join(), `${at}: LIVE, Back, Next and Oops`).not.toContain('not there');
+      soft(timed?.stands, `${at}: and LIVE, Back, Next and Oops stay where they were`).toEqual(off.stands);
+      soft(timed?.rows[6], `${at}: its own row is the last, whole in sight`).toMatchObject({
+        name: 'Timer',
+        state: 'Showing',
+        whole: true,
+        cut: false,
+      });
+      soft(timed?.hidden, `${at}: nothing of it to scroll to`).toBeLessThanOrEqual(0);
+      await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'hideAudienceTimer' }),
+      );
+      await expect(rows).toHaveCount(6);
     }
     await test.info().attach('on-screen-list.json', {
       body: JSON.stringify(records, null, 2),

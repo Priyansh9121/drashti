@@ -1,0 +1,20 @@
+/*
+ * alpha.31's fields and dropdowns: a key stands out of the panel, a field is let into it. Its floor is the window's own
+ * ground, with a short shadow under its top edge and light on the lip below; its edge is just over 3:1 (fieldEdge31).
+ * Paint alone, and with no weight of its own (`:where`): what answers a field - its focus, a refusal - wins over it.
+ * A name that is only a field while it is written in (`bg-transparent`) stays words. One's own colours stay flat.
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  :where(html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']))
+    :where(body:is(.operator, .editor, [data-console-private30]))
+    :where(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+      select,
+      textarea
+    ):where(:not(.bg-transparent)) {
+    background-color: var(--console-bg);
+    box-shadow:
+      inset 0 2px 3px -1px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 80%)),
+      0 1px 0 light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 8%));
+  }
+}

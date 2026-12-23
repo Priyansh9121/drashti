@@ -9,9 +9,10 @@ import { cx } from '../ui/cx';
 /**
  * A group's row of clusters: onto a second row where the window is narrower than they are, never scrolling sideways
  * (alpha.21's fit pass: at the window's least, 900 wide with its frame, Words, Arrange and Motion ran 100 px and more
- * past the window, out of reach but by scrolling the row).
+ * past the window, out of reach but by scrolling the row). Its clusters are as tall as the tallest of their row, each
+ * with its name at its foot, so the names stand on one line in every group (alpha.31: in Motion they stood on three).
  */
-export const GROUP_ROW = 'flex min-w-0 flex-wrap items-start gap-y-1';
+export const GROUP_ROW = 'flex min-w-0 flex-wrap items-stretch gap-y-1';
 
 /** A cluster of a group's tools. */
 export function Cluster({
@@ -29,8 +30,9 @@ export function Cluster({
       aria-label={name}
       className={cx('flex shrink-0 flex-col items-center gap-0.5', className)}
     >
-      <div className="flex items-center gap-1">{children}</div>
-      <span aria-hidden="true" className="text-2xs leading-none whitespace-nowrap text-faint">
+      {/* 32 px at least, as the tallest single tools are. */}
+      <div className="flex min-h-8 items-center gap-1">{children}</div>
+      <span aria-hidden="true" className="mt-auto text-2xs leading-none whitespace-nowrap text-faint">
         {name}
       </span>
     </div>
@@ -65,5 +67,5 @@ export function Divider() {
       watch.disconnect();
     };
   }, []);
-  return <span ref={ref} aria-hidden="true" className="mx-1 h-9 w-px shrink-0 bg-line" />;
+  return <span ref={ref} aria-hidden="true" className="mx-1 min-h-9 w-px shrink-0 bg-line" />;
 }

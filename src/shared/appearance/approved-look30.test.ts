@@ -6,6 +6,7 @@ import {
   approvedConsoleVars30,
   keyTop30,
   nearestApprovedColour30,
+  trimDown31,
 } from './approved-look30';
 import { oklabMix } from './set-words';
 
@@ -54,6 +55,22 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
       ['Simple white', false],
     ]);
   });
+  it('draws the trim down the tools’ rail in its own paints, at the nine stops timed without a graphics chip', () => {
+    for (const { id, group, t } of APPROVED_COLOURS_30) {
+      const down = approvedConsoleVars30(t)['--console-ems-down'] ?? '';
+      if (group === 'Simple') {
+        expect(down, id).toBe(t.ems);
+        continue;
+      }
+      // tests/e2e/measured-ways.ts has them as the page writes them.
+      expect(down.match(/\d+%/gu), id).toEqual('0% 10% 22% 36% 52% 66% 80% 90% 100%'.split(' '));
+      const [trim, line] = [t.ems, down].map((list) => list.match(/#[0-9a-f]{6}/gu) ?? []);
+      expect(line?.slice(0, 3), `${id}: it begins as the trim does`).toEqual(trim?.slice(0, 3));
+      expect(line?.slice(-3), `${id}: and ends as it does`).toEqual(trim?.slice(-3));
+      expect(trim, id).toEqual(expect.arrayContaining(line ?? []));
+    }
+    expect(trimDown31('var(--console-ln),var(--console-ln)')).toBe('var(--console-ln),var(--console-ln)');
+  });
   it('gives each part of the five black and white Ultra Pro Max a colour of its own, and every key words that read', () => {
     // The owner, 23 Dec: "use multiple colours maybe 5-6 different colours, (different for buttons, toggle, hover, etc.)".
     for (const { id, t: paints } of APPROVED_COLOURS_30.filter((c) => STILL.includes(c.id))) {
@@ -99,10 +116,9 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
       if (!t) throw new Error('Missing source palette.');
       const chosen = approvedConsoleVars30(t)['--console-selected'] ?? '';
       expect(colours.faint, id).toBe(colours.muted);
-      for (const ground of [t.bg, t.s1, t.s2, t.s3, chosen])
+      // The colour's own light at its strongest behind the ground and the panels (wbg, w1) too.
+      for (const ground of [t.bg, t.s1, t.s2, t.s3, t.wbg, t.w1, chosen])
         expect(contrastRatio(colours.muted, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(7);
-      for (const lit of [t.wbg, t.w1])
-        expect(contrastRatio(colours.muted, lit), `${id} over its light`).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.tx, colours.muted), `${id}: quieter`).toBeGreaterThanOrEqual(1.5);
     });
   });
@@ -196,10 +212,14 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
       expect(chosen, `${id}: the colour's own tint on its panel`).toBe(over(tint, strength, t.s1));
       for (const ground of source.dark ? [chosen, lit] : [chosen]) {
         reads(t.tx, ground, 'words of the chosen row');
-        // Quiet words: 4.5 at the lit edge, as over the moving light, or they would be the full words.
+        // Quiet words: 4.5 in the still light along its top edge, or in 21 dark colours they would be the full words.
         const least = ground === chosen ? 7 : 4.5;
         reads(vars['--console-quiet-selected'], ground, 'quiet words of the chosen row', least);
       }
+      expect(
+        contrastRatio(t.tx, vars['--console-quiet-selected'] ?? ''),
+        `${id}: the chosen row's quieter`,
+      ).toBeGreaterThanOrEqual(1.5);
       reads(vars['--console-next-s2'], t.s2, '"Up next" on its plate');
       if (source.dark)
         reads(vars['--console-next-s2'], over('#ffffff', 0.06, t.s2), '"Up next" at its lit edge');

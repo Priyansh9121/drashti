@@ -9,6 +9,10 @@ import {
   type PageGlobals,
 } from './helpers';
 import { sizeOperatorWindow } from './window-size';
+
+/** Two movements of 0.2 to 0.6 s. The page watches for them itself, from before the press: asked from outside, a busy computer asks too late. */
+type SwapPlan = { duration: unknown; frames: ComputedKeyframe[] }[];
+type Seen = typeof globalThis & { shine31?: Promise<boolean>; swap31?: Promise<SwapPlan | null> };
 for (const colour of ['s58', 's37']) {
   test(`${colour}: native button paint leaves its target still and Next rings only once the slide is up`, async () => {
     const info = test.info();
@@ -38,14 +42,19 @@ for (const colour of ['s58', 's37']) {
         make = editor.getByRole('button', { name: /^Make slides/ });
       await expect(make).toBeEnabled();
       await expect(make).not.toHaveAttribute('data-show-control', '');
+      await make.locator('[data-console-shine30] > span').evaluate((node) => {
+        (globalThis as Seen).shine31 = new Promise((done) => {
+          const end = performance.now() + 20_000;
+          const look = () => {
+            const runs = node.getAnimations().some((a) => a.playState === 'running');
+            if (runs || performance.now() > end) done(runs);
+            else requestAnimationFrame(look);
+          };
+          look();
+        });
+      });
       await make.hover();
-      await expect
-        .poll(() =>
-          make
-            .locator('[data-console-shine30] > span')
-            .evaluate((n) => n.getAnimations().some((a) => a.playState === 'running')),
-        )
-        .toBe(true);
+      expect(await win.evaluate(() => (globalThis as Seen).shine31)).toBe(true);
       const makeBefore = await make.boundingBox();
       await win.mouse.down();
       await expect
@@ -128,21 +137,33 @@ for (const colour of ['s58', 's37']) {
         .filter({ hasText: 'Motion icon proof' })
         .getByTestId('message-pin');
       await expect(pin).not.toHaveAttribute('data-show-control', '');
-      await pin.click();
       const glyph = pin.locator('[data-console-icon30]');
-      await expect.poll(() => glyph.locator('svg').count()).toBe(2);
-      const iconPlan = await glyph
-        .locator(':scope > span')
-        .last()
-        .evaluate((n) =>
-          n.getAnimations().map((a) => ({
-            duration: a.effect?.getTiming().duration,
-            frames: (a.effect as KeyframeEffect).getKeyframes(),
-          })),
-        );
+      await glyph.evaluate((node) => {
+        (globalThis as Seen).swap31 = new Promise((done) => {
+          const watch = new MutationObserver(() => {
+            if (node.querySelectorAll('svg').length !== 2) return;
+            finish(
+              (node.lastElementChild?.getAnimations() ?? []).map((a) => ({
+                duration: a.effect?.getTiming().duration,
+                frames: (a.effect as KeyframeEffect).getKeyframes(),
+              })),
+            );
+          });
+          const finish = (plan: SwapPlan | null) => {
+            watch.disconnect();
+            clearTimeout(late);
+            done(plan);
+          };
+          const late = setTimeout(() => finish(null), 20_000);
+          watch.observe(node, { childList: true, subtree: true });
+        });
+      });
+      await pin.click();
+      // Null: two icons never stood there together.
+      const iconPlan = (await win.evaluate(() => (globalThis as Seen).swap31)) ?? [];
       expect(iconPlan).toHaveLength(1);
-      expect(iconPlan[0]?.duration).toBe(180);
-      expect(iconPlan[0]?.frames[0]?.['filter']).toBe('blur(4px)');
+      expect(iconPlan[0]?.duration).toBe(240);
+      expect(iconPlan[0]?.frames[0]).toMatchObject({ filter: 'blur(4px)', transform: 'scale(0.25)' });
       await expect(glyph.locator('svg')).toHaveCount(1);
       // A preference change cannot replay an already consumed completion.
       await win.emulateMedia({ reducedMotion: 'reduce' });

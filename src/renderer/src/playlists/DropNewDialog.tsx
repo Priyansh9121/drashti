@@ -3,6 +3,7 @@ import type { DragEvent } from 'react';
 import { create } from 'zustand';
 import type { NewItem } from '../../../shared/playlists';
 import { useLibrary, useMedia } from '../library/library-store';
+import { takeOff31 } from '../motion/fly31';
 import { useNotice } from '../operator/actions';
 import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
@@ -127,6 +128,7 @@ const CHOICES: readonly { home: Home; label: string; line: string }[] = [
 
 /** Make it, open the new playlist and bring what was dropped in there; a problem said in the window's notice. */
 async function makeHome(home: Home, name: string, asking: Asking): Promise<boolean> {
+  const from = takeOff31();
   const api = window.drashti.playlists;
   let parentId: string | null = null;
   if (home === 'folder') {
@@ -148,8 +150,8 @@ async function makeHome(home: Home, name: string, asking: Asking): Promise<boole
   usePlaylists.setState((s) => ({ closed: s.closed.filter((c) => c !== parentId) }));
   await openPlaylist(id);
   const { dropped } = asking;
-  if (dropped.kind === 'files') void importIntoPlaylist(id, null, dropped.paths);
-  else await addFromLibrary(id, null, dropped.items);
+  if (dropped.kind === 'files') void importIntoPlaylist(id, null, dropped.paths, null, undefined, from);
+  else await addFromLibrary(id, null, dropped.items, from);
   return true;
 }
 

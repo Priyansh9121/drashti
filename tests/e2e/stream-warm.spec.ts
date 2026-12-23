@@ -30,8 +30,12 @@ function warmUpLog(userData: string): string[] {
 /** How each hall screen's warm-up ended, as the log says it once a screen (Session 58, WU-2), in order. */
 const hallEnds = (userData: string) =>
   warmUpLog(userData).filter((line) => line.startsWith('Warm-up of output '));
-/** A hall screen's warm-up that drew everything: the only end the rule counts. */
-const DREW_WHOLE = ': drew everything in ';
+/**
+ * A hall screen's warm-up that drew every scene, the only end the rule counts: said by itself, or by the next screen,
+ * which needs none after one that came to its longest with every scene drawn (alpha.31).
+ */
+const DREW_WHOLE =
+  /: (?:drew everything in |none of its own, a hall screen here drew its warm-up whole at this start$)/u;
 
 /** The log's lines for the stream's page. */
 const streamLines = (userData: string) =>
@@ -63,12 +67,12 @@ test('with a graphics chip, the stream’s page opened after a hall screen drew 
     await expect.poll(() => hallEnds(userData).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(1);
     // A second hall screen once the first one's warm-up has ended. At a new CI Mac's first start the first one makes
     // every drawing pipeline as it warms up and can end at its longest (17.2 s: x21-1119-144119-60099); the second
-    // draws with what the first made, and draws everything there (the measuring's second screen: 2.0-3.6 s).
+    // draws with what the first made: everything, or at once where the first came to its longest with every scene drawn.
     await setUpScreen(win, 'Side Hall', 1);
     await expect.poll(() => hallEnds(userData).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
     // CI's Mac has a graphics chip of its own: a hall screen there draws everything, so the rule's main way is tested
     // there. A computer pretending to have one (CI's Windows draws in software) may end its warm-ups otherwise.
-    const drewWhole = hallEnds(userData).some((line) => line.includes(DREW_WHOLE));
+    const drewWhole = hallEnds(userData).some((line) => DREW_WHOLE.test(line));
     if (process.platform === 'darwin') expect(drewWhole, hallEnds(userData).join('\n')).toBe(true);
     await win.getByTestId('open-stream').click();
     const program = await streamPage(app);

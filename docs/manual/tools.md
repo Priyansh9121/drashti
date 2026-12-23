@@ -1,10 +1,10 @@
 # Tools
 
-The tools a sabha needs now and then each have a tool button, with the others (the arrangement puts them in the top bar, in a rail or in a grid above LIVE): **Lower Thirds**, **Video inputs**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's. **Picture in Picture ↗** is only in the top bar and opens its own window.
+The tools a sabha needs now and then each have a tool button, with the others at the far right of the window: **Lower Thirds** (its button says **Lower 3rds**), **Video inputs** (**Video in**), **QR code** (**QR**), **MIDI controller** (**MIDI**) and **OSC control** (**OSC**). They are Pro Mode's. **Picture in Picture ↗** is in the top bar and opens its own window.
 
 ## The tool buttons and the Tools menu
 
-**What it is.** A named button for each tool. Press it and its panel opens; press it again to close it. Only one panel is open at a time, and none when Drashti starts. An open tool scrolls in its own room while LIVE’s picture and show controls stay in place. **Tools** in the menu bar opens the other tools too; Picture in Picture is only in the top bar. **MIDI Controller…**, **OSC Control…** and **Ready? Check Before the Sabha…** are in the Tools menu.
+**What it is.** A named button for each tool. Press it and its panel opens; press it again to close it. Only one panel is open at a time, and none when Drashti starts. An open tool scrolls in its own room while LIVE’s picture and show controls stay in place. **Tools** in the menu bar opens them too, and the Picture in Picture window. **MIDI Controller…**, **OSC Control…** and **Ready? Check Before the Sabha…** are in the Tools menu.
 
 **When you would use it.** Whenever you need one of these tools.
 
@@ -15,7 +15,7 @@ The tools a sabha needs now and then each have a tool button, with the others (t
 3. Press its button or its heading again to close it.
 4. Or choose the tool from **Tools** in the menu bar.
 
-![The eleven tool buttons, with the Video inputs tool open beside them](../screenshots/manual-more-tools.png)
+![The tool buttons as they looked before alpha.29, with the Video inputs tool open beside them](../screenshots/manual-more-tools.png)
 
 ## Lower Thirds
 
@@ -38,14 +38,14 @@ Since alpha.29 every lower third is **Standard**, **Pro** or **Max**. A **Standa
 
 ## The Lower Thirds studio
 
-**What it is.** A window of its own for making lower thirds, with a live preview and five tabs: **Words**, **Style**, **Animation**, **Background** and **Timing**. **Templates** opens **Lower third templates**: since alpha.29, 308 ready-made ones to start from (alpha.28's 108 and 200 new ones), under **Best 20** (where it opens), **All templates**, **Standard**, **Pro**, **Max**, **Favourites** and **Recently used**. **Find a template** finds one by a word of its name, its tier or its feel. A template's own animation and style come first in **Animation** (under **This template’s own**) and **Style** while it is chosen. Lower thirds saved before alpha.29 open with their look and words; the still ones are **Standard** now, and the moving ones **Pro** or **Max**.
+**What it is.** A window of its own for making lower thirds, with a live preview and five tabs: **Words**, **Style**, **Animation**, **Background** and **Timing**. **Templates** opens **Lower third templates**: 402 ready-made ones to start from. The 94 three-dimensional ones, new in alpha.30, are under **Standard**, **Pro**, **Max**, **Like your two**, **New** and **Scenes**; the 308 from before are under **Older designs**. It opens at **Recommended**. **All templates**, **Favourites** and **Recently used** are there too. **Find a template** finds one by a word of its name, its tier or its feel. A template's own animation and style come first in **Animation** (under **This template’s own**) and **Style** while it is chosen. Lower thirds saved before alpha.29 open with their look and words; the still ones are **Standard** now, and the moving ones **Pro** or **Max**.
 
 **When you would use it.** Before the sabha, to make the night's lower thirds.
 
 **How:**
 
-1. Press **Studio** (or **New…**) under **Lower Thirds**.
-2. Press **Templates**: it opens at **Best 20**. Choose **All templates**, **Standard**, **Pro** or **Max** to see more, and click one to start from it.
+1. Press **Studio** (or **New…**) under **Lower Thirds**. With none made yet, **New lower third** starts your first one.
+2. Press **Templates**: it opens at **Recommended**. Choose **All templates**, **Standard**, **Pro** or **Max** to see more, and click one to start from it.
 3. In **Words**, type up to three lines (placeholder: "Placeholder Speaker", "Placeholder Title").
 4. Set the **Style**, **Animation**, **Background** and **Timing**.
 5. To see how it looks on the screens, choose **Behind the preview**: **Wallpaper** shows the hall's wallpaper, **Live** shows what the screens show now (**Dark** and **Light** are plain).
@@ -157,7 +157,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 ## Picture in Picture
 
-**What it is.** Something small in a corner of the hall's screens while the main picture carries on: a camera, a picture or video, or the slides. It opens in its own window, only from **Picture in Picture ↗** in the top bar. Simple Mode has it too, unless it is turned off in **Edit**, then **Simple Mode Features…**; **Edit layouts…** is in Pro Mode alone.
+**What it is.** Something small in a corner of the hall's screens while the main picture carries on: a camera, a picture or video, or the slides. It opens in its own window, from **Picture in Picture ↗** in the top bar. Simple Mode has it too, unless it is turned off in **Edit**, then **Simple Mode Features…**; **Edit layouts…** is in Pro Mode alone.
 
 **When you would use it.** To show the camera small beside the words, or to keep the slides in view while a video plays.
 

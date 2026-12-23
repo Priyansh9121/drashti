@@ -23,6 +23,17 @@
     --k3-foot: var(--console-k3);
     --k3-top: light-dark(#ffffff, rgb(255 255 255 / 40%));
 
+    /* Its copper, pointed at, is as light as white words allow: no more light crosses it. */
+    &:is([data-appearance='s76'] *) {
+      --k3-band: transparent;
+    }
+    /* Its silver is as light as its panels: a key's ring takes more of the metal's own shade, a chosen one the blue. */
+    &:is([data-appearance='s80'] *) {
+      --k3-ring-top: color-mix(in oklab, var(--console-set-side) 22%, var(--console-set-ring));
+      --k3-ring: color-mix(in oklab, var(--console-set-side) 34%, var(--console-set-ring));
+      --k3-on: var(--console-acs);
+    }
+
     /* 2. The switches, Pro / Simple among them. */
     --console-knob: var(--console-tgi);
     --console-knob-words: var(--console-tgt);
@@ -69,13 +80,13 @@
           [data-variant='live'],
           [data-variant='warning'],
           [data-lit='true'],
+          [data-muted='true'],
           [data-console-choice-group] *
         ):hover {
         --k3-face-a: var(--console-h1);
         --k3-face-b: var(--console-h2);
         --k3-foot: var(--console-h3);
         --console-ic: var(--console-tx);
-        --color-muted: var(--console-tx);
         --color-faint: var(--console-tx);
         color: var(--console-tx);
       }

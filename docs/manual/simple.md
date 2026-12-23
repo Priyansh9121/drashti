@@ -13,13 +13,13 @@ Simple Mode is this window with only what a small sabha with one projector needs
 1. Open the night's playlist on the left.
 2. Click its first row to put it up.
 3. Press **Next** or **Back** (or their keys) for each slide.
-4. Read what **Next** will put up, in words under it.
+4. Read what **Next** will put up under it: a small picture and its words.
 
 ![Simple Mode: the playlists on the left, the open playlist in the middle, and LIVE with Next and Back](../screenshots/simple-mode-1280x720.png)
 
 ## Switching to Simple Mode
 
-**What it is.** One double-click at the top right, with nothing to type. Simple Mode opens the playlist that was open.
+**What it is.** One double-click on the **Pro / Simple** switch at the top right, with nothing to type. Since alpha.31 it is one switch: its knob slides to the mode you are in. Simple Mode opens the playlist that was open.
 
 **When you would use it.** When handing the computer to a volunteer.
 
@@ -78,7 +78,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 ## Back to Pro Mode
 
-**What it is.** One double-click on **Pro Mode** at the top right, with nothing to type. Where **Simple Mode only on this computer** shows instead, this computer's access is for Simple Mode only.
+**What it is.** One double-click on the **Pro / Simple** switch at the top right, with nothing to type. Where **Simple Mode only on this computer** shows instead, this computer's access is for Simple Mode only.
 
 **When you would use it.** When the admin or the lead operator takes over.
 
@@ -86,7 +86,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 1. Double-click the **Pro / Simple** switch at the top right, on either side.
 2. Or choose **View**, then **Switch to Pro Mode**.
-3. With the keyboard on **Pro Mode**, press **Enter** twice.
+3. With the keyboard on the switch, press **Enter** twice.
 
 ![Simple Mode: the window, with Pro Mode at the top right](../screenshots/simple-mode-1280x720.png)
 

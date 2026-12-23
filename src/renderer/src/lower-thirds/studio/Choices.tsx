@@ -1,3 +1,4 @@
+import '../../ui/hit-areas30';
 import { useState } from 'react';
 import { hasQuickWord, type QuickWord, toggleQuickWord } from '../../../../shared/lower-third-search';
 import { choiceCard } from '../../ui/choice';
@@ -41,7 +42,6 @@ export function Choices<T extends string>({
             key={c}
             type="button"
             role="radio"
-            data-key31=""
             aria-checked={c === value}
             tabIndex={radioTabIndex(c === value, i, value !== null)}
             data-choice={c}
@@ -85,6 +85,7 @@ export function QuickWords({
       role="toolbar"
       aria-label="Quick words"
       data-testid={testId}
+      data-targets31=""
       className="flex flex-wrap gap-1"
       onKeyDown={(e) => {
         const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
@@ -112,7 +113,6 @@ export function QuickWords({
             key={w.word}
             type="button"
             aria-pressed={on}
-            data-key31=""
             tabIndex={i === Math.min(stop, words.length - 1) ? 0 : -1}
             data-word={w.word}
             {...choiceCard(

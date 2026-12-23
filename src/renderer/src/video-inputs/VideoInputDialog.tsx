@@ -3,6 +3,7 @@ import { Words31 } from '../ui/Answers31';
 import type { LiveFit } from '../../../shared/engine/state';
 import type { VideoInput } from '../../../shared/video-inputs';
 import { wirelessCameraId } from '../../../shared/wireless-camera';
+import { pulsePressed31 } from '../motion/pulse31';
 import { inputDeviceNames } from '../render/video-input-state';
 import { Button } from '../ui/Button';
 import { choiceCard } from '../ui/choice';
@@ -176,8 +177,10 @@ function InputDialog({
     setSaving(true);
     const message = await saveInput(editing, { name: name.trim(), device: chosen, fit });
     setSaving(false);
-    if (message === null) closeInputDialog();
-    else setProblem(message);
+    if (message === null) {
+      pulsePressed31({ mine: true });
+      closeInputDialog();
+    } else setProblem(message);
   };
   const refused = refusedWords(access ?? 'denied', platform);
   return (
@@ -216,7 +219,7 @@ function InputDialog({
           </Notice>
         )}
         {view === 'checking' ? (
-          <p className="text-sm text-muted">
+          <p role="status" className="text-sm text-muted">
             <Words31>Asking whether Drashti may use the camera…</Words31>
           </p>
         ) : view === 'ask' ? (
@@ -263,7 +266,7 @@ function InputDialog({
             {refused.text}
           </Notice>
         ) : found === null ? (
-          <p className="text-sm text-muted">
+          <p role="status" className="text-sm text-muted">
             <Words31>Looking for this computer’s cameras and capture inputs…</Words31>
           </p>
         ) : found.unnamed && names.length === 0 ? (

@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { type AudienceTimerLook, readTimerLook } from '../../shared/timer-look';
+import {
+  type AudienceTimerLook,
+  digitsOf,
+  readTimerLook,
+  START_COUNTDOWN_LOOK,
+  withDigits,
+} from '../../shared/timer-look';
 import type { TimerDefinition, TimerFields, TimerKind } from '../../shared/timers';
 import type { Db } from './database';
 import { SettingsRepo } from './settings';
@@ -12,6 +18,12 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
  * reading this library sees its timers as they were.
  */
 const LOOKS = 'timer-looks';
+
+/**
+ * The timers drawn in dots (alpha.31), by id, in a setting of their own beside the looks: a Drashti before alpha.31
+ * refuses a look with anything new in it and lets the whole of it go, so the look is kept as it reads it.
+ */
+const DOTTED = 'timer-dots';
 
 interface TimerRow {
   id: string;
@@ -40,31 +52,49 @@ export class TimerRepo {
     this.settings = new SettingsRepo(db);
   }
 
-  /** The looks kept, each read whole or left out (the default). */
-  private looks(): Record<string, AudienceTimerLook> {
+  /** The looks as they are kept, each read whole or left out (the default): letters, whatever they are drawn in. */
+  private kept(): Record<string, AudienceTimerLook> {
     const kept = this.settings.get(LOOKS);
     if (typeof kept !== 'object' || kept === null || Array.isArray(kept)) return {};
     const out: Record<string, AudienceTimerLook> = {};
     for (const [id, value] of Object.entries(kept)) {
       const look = readTimerLook(value);
-      if (look) out[id] = look;
+      if (look) out[id] = withDigits(look, 'letters');
     }
     return out;
   }
 
+  /** The ids of the timers drawn in dots. */
+  private dotted(): string[] {
+    const kept = this.settings.get(DOTTED);
+    return Array.isArray(kept) ? kept.filter((id): id is string => typeof id === 'string') : [];
+  }
+
   /** One timer's look kept (or let go, with null). */
   private keepLook(id: string, look: AudienceTimerLook | null): void {
-    const looks = Object.entries(this.looks()).filter(([kept]) => kept !== id);
-    this.settings.set(LOOKS, Object.fromEntries(look ? [...looks, [id, look]] : looks));
+    const looks = Object.entries(this.kept()).filter(([kept]) => kept !== id);
+    this.settings.set(
+      LOOKS,
+      Object.fromEntries(look ? [...looks, [id, withDigits(look, 'letters')]] : looks),
+    );
+    const was = this.dotted();
+    const dots = look !== null && digitsOf(look) === 'dots';
+    if (dots !== was.includes(id))
+      this.settings.set(DOTTED, dots ? [...was, id] : was.filter((kept) => kept !== id));
   }
 
   list(): TimerDefinition[] {
-    const looks = this.looks();
+    const looks = this.kept();
+    const dotted = new Set(this.dotted());
+    const lookOf = (id: string): AudienceTimerLook | undefined => {
+      const look = Object.hasOwn(looks, id) ? looks[id] : undefined;
+      return look && dotted.has(id) ? withDigits(look, 'dots') : look;
+    };
     return (
       this.db
         .prepare('SELECT id, name, kind, duration_ms, target_time, allows_overrun FROM timers ORDER BY rowid')
         .all() as TimerRow[]
-    ).map((r) => toTimer(r, Object.hasOwn(looks, r.id) ? looks[r.id] : undefined));
+    ).map((r) => toTimer(r, lookOf(r.id)));
   }
 
   /** Made with its look in one transaction (pairsafe27 SHOULD-2): a look refused makes no timer. */
@@ -108,7 +138,10 @@ export class TimerRepo {
             fields.allowsOverrun ? 1 : 0,
             id,
           ).changes === 1;
-      if (changed && fields.look) this.keepLook(id, fields.look);
+      // Countdown to the start's own look comes with each new time: letters or dots stays as chosen (alpha.31). Only
+      // that very object: a look a volunteer saves, letters too, is always a copy that came over IPC.
+      const dots = fields.look === START_COUNTDOWN_LOOK && this.dotted().includes(id);
+      if (changed && fields.look) this.keepLook(id, dots ? withDigits(fields.look, 'dots') : fields.look);
       return changed;
     })();
   }
@@ -117,7 +150,7 @@ export class TimerRepo {
   remove(id: string): boolean {
     return this.db.transaction(() => {
       const removed = this.db.prepare('DELETE FROM timers WHERE id = ?').run(id).changes === 1;
-      if (removed && Object.hasOwn(this.looks(), id)) this.keepLook(id, null);
+      if (removed && (Object.hasOwn(this.kept(), id) || this.dotted().includes(id))) this.keepLook(id, null);
       return removed;
     })();
   }

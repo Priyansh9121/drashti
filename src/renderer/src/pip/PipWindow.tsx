@@ -5,11 +5,13 @@ import { PIP_MOTIONS } from '../../../shared/engine/state';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip-layouts';
 import { useEngine } from '../engine/engine-store';
+import { showQuiet } from '../engine/show-quiet';
 import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip-panel';
 import { pipRect } from '../render/pip';
 import { pipShowTransform } from '../render/pip-layout';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { Select } from '../ui/Field';
 import { usePersistentState } from '../ui/persist';
 import type { Icon } from '../ui/icons';
 import { ArrowLeftRight, Check, Image, Presentation, SlidersHorizontal, Video, X } from '../ui/icons';
@@ -337,38 +339,38 @@ export function PipWindow() {
           />
           <div className="flex min-h-8 items-center text-xs text-muted">
             {kind === 'input' && inputs !== null && inputs.length > 0 && choice?.kind === 'input' && (
-              <select
+              <Select
                 aria-label="Camera"
                 data-testid="pip-window-input"
                 value={choice.inputId}
                 onChange={(e) => {
                   setInputId(e.target.value);
                 }}
-                className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
+                className="w-full"
               >
                 {inputs.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             {kind === 'media' && media !== null && media.length > 0 && choice?.kind === 'media' && (
-              <select
+              <Select
                 aria-label="Picture or video"
                 data-testid="pip-window-media"
                 value={choice.mediaId}
                 onChange={(e) => {
                   setMediaId(e.target.value);
                 }}
-                className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
+                className="w-full"
               >
                 {media.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             {kind === 'slides' && <span>{PANEL_KINDS.find((k) => k.id === 'slides')?.line}</span>}
           </div>
@@ -514,7 +516,7 @@ export function PipWindow() {
             role="group"
             aria-label="Border and motion"
             data-testid="pip-window-look"
-            data-reveal31=""
+            data-reveal31={showQuiet() ? '' : undefined}
             className="space-y-2 rounded-md border border-line bg-panel-2 px-3 py-2"
           >
             <div className="flex flex-wrap gap-x-6 gap-y-1">

@@ -1,5 +1,7 @@
+import { showQuiet } from '../engine/show-quiet';
 import { trackConsoleAnimation30 } from './console-transition30';
 import { ANSWERS31, MORPH31 } from './answers31';
+import { CASCADE31, cascadeDelay31 } from './cascade31';
 import { CONSOLE_MOTION30, CONSOLE_OUT30, CONSOLE_GLIDE30, CONSOLE_LINEAR30 } from './console-motion30';
 export interface ChoiceRect30 {
   left: number;
@@ -52,7 +54,7 @@ export function knobFrames31(from: ChoiceRect30, to: ChoiceRect30): Keyframe[] {
     { ...end, offset: 1 },
   ];
 }
-type Box31 = Required<ChoiceRect30>;
+export type Box31 = Required<ChoiceRect30>;
 /** The pointer's own place, where a menu asked for with the right button begins. */
 const POINTED = 16;
 /**
@@ -99,6 +101,16 @@ export const cutTo31 = (box: Box31, to: Box31, round: number, by = 0): string =>
     .join(' ')} round ${String(Math.max(0, Math.min(round, to.height / 2, to.width / 2) - by))}px)`;
 /** When each row of a menu follows its face, in ms: the first eight one after another, the rest with the eighth. */
 export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows - 1) + 3) * ANSWERS31.row;
+/** A menu this long is a list: while nothing is live its rows come as a list's do (motion/cascade31.ts). */
+export const longMenu31 = (rows: number, lively: boolean): boolean => lively && rows >= CASCADE31.rows;
+
+/** The lights within a box, of all its shadows. */
+export const insetOf31 = (shadows: string): string =>
+  shadows
+    .split(/,(?![^(]*\))/u)
+    .filter((shadow) => /\binset\b/u.test(shadow))
+    .join(',')
+    .trim() || 'none';
 
 /** A menu's own ground stands aside while its face opens in its stead; the answer puts it back. */
 export function groundAside31(node: HTMLElement): () => void {
@@ -122,6 +134,7 @@ export function growMenu31(
   face: HTMLElement,
   rows: HTMLElement,
   from: Box31,
+  lively = false,
 ): { animations: Animation[]; restore: () => void } {
   const box = node.getBoundingClientRect();
   const style = getComputedStyle(node);
@@ -151,6 +164,19 @@ export function growMenu31(
     borderRadius: style.borderRadius,
     boxShadow: style.boxShadow,
   });
+  // The light along the menu's edge (styles/buttons31.css) lies on its ground: here on the fill, at the menu's own place,
+  // so that it comes in sight as the face gets there and does not appear all at once when the ground is back.
+  const edge = doc.createElement('span');
+  Object.assign(edge.style, {
+    position: 'absolute',
+    left: `${String(box.left - whole.left + line)}px`,
+    top: `${String(box.top - whole.top + line)}px`,
+    width: `${String(box.width - 2 * line)}px`,
+    height: `${String(box.height - 2 * line)}px`,
+    borderRadius: `${String(Math.max(0, round - line))}px`,
+    boxShadow: insetOf31(style.boxShadow),
+  });
+  fill.append(edge);
   face.replaceChildren(fill);
   node.prepend(shadow);
   const groundBack = groundAside31(node);
@@ -174,11 +200,12 @@ export function growMenu31(
     }),
   ];
   const FACE = animations.length;
+  const long = longMenu31(rows.querySelectorAll(':scope > button').length, lively);
   let row = 0;
   for (const part of rows.children) {
     const follow = {
-      duration: ANSWERS31.grow / 4,
-      delay: rowDelay31(row),
+      duration: long ? CASCADE31.ms / 2 : ANSWERS31.grow / 4,
+      delay: long ? rowDelay31(0) + cascadeDelay31(row) : rowDelay31(row),
       easing: CONSOLE_LINEAR30,
       fill: 'backwards' as const,
     };
@@ -188,7 +215,10 @@ export function growMenu31(
     if (row++ < ANSWERS31.rows)
       for (const word of part.querySelectorAll('.motionui-visual'))
         animations.push(
-          word.animate([{ translate: '0 -8px' }, { translate: '0 0' }], { ...follow, easing: CONSOLE_OUT30 }),
+          word.animate([{ translate: `0 -${String(long ? CASCADE31.rise : 8)}px` }, { translate: '0 0' }], {
+            ...follow,
+            easing: CONSOLE_OUT30,
+          }),
         );
   }
   let over = false;
@@ -247,10 +277,57 @@ export function foldFrames31(menu: Box31, from: Box31, round: number, grown = 1,
   return [{ clipPath: cutTo31(menu, seen, round, by) }, { clipPath: cutTo31(menu, to, round, by) }];
 }
 const FOLDED = 28;
+/** How long a menu's words are seen in it as it goes back, in ms. */
+const WORDS_GO = 90;
+const ROW_LOOK = [
+  'font',
+  'letterSpacing',
+  'color',
+  'display',
+  'alignItems',
+  'justifyContent',
+  'padding',
+  'border',
+  'borderRadius',
+] as const;
+/**
+ * What a menu's rows say, where they say it: its icons and its words as they are drawn, for paint alone. In a closed root
+ * of its own, so nothing reads them, finds them or presses them.
+ */
+function drawnRows31(menu: HTMLElement, box: DOMRect, into: HTMLElement): HTMLElement {
+  const drawn = menu.ownerDocument.createElement('span');
+  Object.assign(drawn.style, { position: 'absolute', inset: '0', zIndex: '1' });
+  for (const part of menu.querySelectorAll<HTMLElement | SVGElement>(
+    'button :is(svg, .motionui-visual, span)',
+  )) {
+    const icon = part.localName === 'svg';
+    if (!icon && ![...part.childNodes].some((one) => one.nodeType === 3 && one.textContent?.trim())) continue;
+    const at = part.getBoundingClientRect();
+    const seen = getComputedStyle(part);
+    const copy = icon ? (part.cloneNode(true) as SVGElement) : menu.ownerDocument.createElement('span');
+    if (!icon) copy.textContent = part.textContent;
+    const look: readonly (typeof ROW_LOOK)[number][] = icon ? ['color'] : ROW_LOOK;
+    const row = part.closest('button');
+    Object.assign(copy.style, Object.fromEntries(look.map((name) => [name, seen[name]])), {
+      position: 'absolute',
+      boxSizing: 'border-box',
+      left: `${String(at.left - box.left)}px`,
+      top: `${String(at.top - box.top)}px`,
+      // A little over, or a line that just fits its own box may break here.
+      width: `${String(at.width + (icon ? 0 : 1))}px`,
+      height: `${String(at.height)}px`,
+      // A choice that cannot be made now is dim.
+      opacity: row ? getComputedStyle(row).opacity : '1',
+    });
+    drawn.append(copy);
+  }
+  into.attachShadow({ mode: 'closed' }).append(drawn);
+  return drawn;
+}
 const exiting = new WeakMap<Document, Animation>();
 /**
- * An inert background-only exit, never another menu or a second set of focusable controls: the menu's own box, folded
- * back towards what it came out of.
+ * An inert exit, never another menu or a second set of focusable controls: the menu's own box, folded back towards what it
+ * came out of, with what its rows say fading in it.
  */
 export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
   const doc = node.ownerDocument,
@@ -258,7 +335,8 @@ export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
   if (
     !win ||
     doc.documentElement.dataset['consoleMotion30'] !== 'on' ||
-    doc.documentElement.dataset['consolePointer30'] !== 'yes'
+    doc.documentElement.dataset['consolePointer30'] !== 'yes' ||
+    !showQuiet()
   )
     return;
   exiting.get(doc)?.cancel();
@@ -282,12 +360,19 @@ export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
     zIndex: '50',
   });
   // Its line goes round whatever it is cut to, as growMenu31's: a ground in the line's colour and, on it, its own cut
-  // inside the line. Both are drawn by the one part (ui/answers31.css): it has no other in it.
+  // inside the line. Both are drawn by the one part (ui/answers31.css); its words are over them, and cut with it.
   const line = parseFloat(style.borderTopWidth);
   paint.style.setProperty('--fold-line31', style.borderTopColor);
   paint.style.setProperty('--fold-ground31', style.backgroundColor);
   paint.style.setProperty('--fold-edge31', `-${String(line)}px`);
+  // From inside its line: that is a border of the part they are placed in.
+  const words = drawnRows31(node, new DOMRect(box.left + line, box.top + line, box.width, box.height), paint);
   doc.body.append(paint);
+  words.animate([{ opacity: grown }, { opacity: 0 }], {
+    duration: WORDS_GO,
+    easing: CONSOLE_LINEAR30,
+    fill: 'forwards',
+  });
   const plan = { duration: ANSWERS31.fold, easing: MORPH31, fill: 'forwards' as const };
   const folds = (by: number) => foldFrames31(box, from, parseFloat(style.borderTopLeftRadius), grown, by);
   const animation = paint.animate(folds(0), plan);

@@ -6,9 +6,9 @@ import { CONSOLE_GLIDE30, CONSOLE_LINEAR30, CONSOLE_OUT30 } from './console-moti
  * it is cleared, a tick box fills from its middle. Each is one shared part, so every control of its kind has it: here
  * the plans and the drawing; what listens for them in a window is answers-bindings31.ts.
  *
- * An answer about state, so a press made on the keyboard has them too (menus and presses stay still for a key). Only
- * with <html data-console-motion30='on'>: Drashti's own windows, a graphics chip, no reduced motion, no Moving Off.
- * Paint alone: what is pressed, read or typed into is in its final place from the first frame, and nothing is left.
+ * Nothing moves for a press made on the keyboard (DESIGN.md): for a key each is as it will be at once. Only with
+ * <html data-console-motion30='on'>: Drashti's own windows, a graphics chip, no reduced motion, no Moving Off. Paint
+ * alone: what is pressed, read or typed into is in its final place from the first frame, and nothing is left.
  */
 export const ANSWERS31 = {
   /** Words: how long a swap takes, how far they lift, and how soft they are half-way. */
@@ -19,14 +19,14 @@ export const ANSWERS31 = {
   tick: 260,
   box: 280,
   shake: 320,
-  dissolve: 280,
+  dissolve: 300,
   /** A menu out of its button and back into it, and its rows. */
   grow: 220,
   fold: 130,
   row: 18,
   rows: 8,
   /** A notice out of its pill and back. */
-  pill: 280,
+  pill: 300,
   tuck: 170,
   /** How long a tick box put back until it is saved is waited for. */
   wait: 700,
@@ -39,9 +39,13 @@ const SWAY31 = 'cubic-bezier(0.37, 0, 0.63, 1)';
 
 /** What is playing, and what is left to do once each is over. */
 const playing = new Map<Animation, () => void>();
-/** The answers may play in this page now. */
-export const answering31 = (doc: Document = document): boolean =>
+/** This page moves at all. */
+export const moving31 = (doc: Document): boolean =>
   doc.documentElement.dataset['consoleMotion30'] === 'on' && !doc.hidden;
+/** What was pressed last was a key (ui/use-console-motion30.ts). */
+export const byKey31 = (doc: Document): boolean => doc.body.hasAttribute('data-by-key');
+/** The answers may play in this page now. */
+export const answering31 = (doc: Document = document): boolean => moving31(doc) && !byKey31(doc);
 
 /** Plays paint on a part; `done` runs once, however it ends. */
 export function play31(
@@ -117,7 +121,7 @@ function standsAt31(part: HTMLElement, holder: HTMLElement) {
   return { left, top, width: part.offsetWidth, height: part.offsetHeight };
 }
 
-const swaps = new WeakMap<Element, () => void>();
+const swaps = new WeakMap<Element, Animation>();
 /**
  * A label's new words rise in as the old ones lift out from where they stood. The old ones are paint: drawn from an
  * attribute, so nothing reads them, and nothing on the page is wider for them. A button that fits its words has its new
@@ -129,7 +133,8 @@ export function swapWords31(label: HTMLElement, was: string): void {
   const holder = control ?? label.parentElement;
   const now = holder && standsAt31(label, holder);
   if (!holder || !now || now.width === 0) return;
-  swaps.get(holder)?.();
+  const before = swaps.get(holder);
+  if (before) end31(before);
   play31(label, wordsIn31(), WORDS31);
   const style = getComputedStyle(holder);
   // Words on more lines than one have no one place to lift out of.
@@ -151,13 +156,12 @@ export function swapWords31(label: HTMLElement, was: string): void {
   old.style.left = `${String(now.left + (fits ? 0 : (now.width - wide) / 2))}px`;
   old.style.top = `${String(now.top + (now.height - old.offsetHeight) / 2)}px`;
   const face = control && fits ? faceFollows31(control, now.width - wide) : null;
-  const clear = () => {
-    if (swaps.get(holder) === clear) swaps.delete(holder);
+  const goes = play31(old, wordsOut31(), { ...WORDS31, fill: 'forwards' }, () => {
+    if (swaps.get(holder) === goes) swaps.delete(holder);
     old.remove();
     face?.();
-  };
-  swaps.set(holder, clear);
-  play31(old, wordsOut31(), { ...WORDS31, fill: 'forwards' }, clear);
+  });
+  swaps.set(holder, goes);
 }
 
 /**
@@ -165,8 +169,14 @@ export function swapWords31(label: HTMLElement, was: string): void {
  * of its own behind the words: the button is its new size already, and takes a press all over from the first frame.
  */
 function faceFollows31(control: HTMLElement, by: number): (() => void) | null {
-  // A button at work has a face of its own already (ui/console-button-motion30.css).
-  if (Math.abs(by) < 2 || control.querySelector(':scope > [data-console-work-face30]')) return null;
+  // A button at work has a face of its own already (ui/console-button-motion30.css), and so has one drawn aside by the
+  // pointer: its nothing would be kept here as the button's own, for good (motion/console-pointer-bindings30.ts).
+  if (
+    Math.abs(by) < 2 ||
+    control.matches('[data-console-magnetic-active30]') ||
+    control.querySelector(':scope > [data-console-work-face30]')
+  )
+    return null;
   const { style } = control;
   const kept = {
     background: style.background,
@@ -243,9 +253,9 @@ export function drawTick31(svg: Element | null | undefined): void {
 export const isTick31 = (svg: Element | null | undefined): boolean =>
   svg?.matches('.lucide-check, .lucide-circle-check') ?? false;
 
-/** Once, side to side, and still again: six pixels at its widest. */
+/** Once, side to side, and still again: nine pixels at its widest. */
 export const shakeFrames31 = (): Keyframe[] =>
-  [0, -6, 5, -3.5, 2, 0].map((x) => ({ translate: `${String(x)}px 0`, easing: SWAY31 }));
+  [0, -9, 7.5, -5, 3, 0].map((x) => ({ translate: `${String(x)}px 0`, easing: SWAY31 }));
 
 /** Paint over the page that takes no pointer, is read by nobody and goes with its answer. */
 export function layer31(kind: string, over: Element): HTMLSpanElement {
@@ -258,7 +268,11 @@ export function layer31(kind: string, over: Element): HTMLSpanElement {
   if (hidden !== undefined && hidden !== null) node.setAttribute('data-report-private', hidden);
   return node;
 }
-export function standOver31(node: HTMLElement, box: DOMRect, out = 0): void {
+export function standOver31(
+  node: HTMLElement,
+  box: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>,
+  out = 0,
+): void {
   Object.assign(node.style, {
     left: `${String(box.left - out)}px`,
     top: `${String(box.top - out)}px`,
@@ -293,10 +307,13 @@ export function shake31(node: HTMLElement): boolean {
   return true;
 }
 
-/** A search box's words in pieces that keep their letters joined: a letter in Latin, a cluster in Gujarati. */
+/** Letters that stand by themselves. In Gujarati they lean on each other: a word of it is never taken apart. */
+const APART31 = /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]*$/u;
+/** A search box's words in pieces: a letter each in Latin, and every other word whole. */
 export function dissolvePieces31(words: string, most = 28): string[] {
-  const letters = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(words)].map(
-    (part) => part.segment,
+  const clusters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  const letters = (words.match(/\s*\S+|\s+$/gu) ?? []).flatMap((word) =>
+    APART31.test(word) ? [...clusters.segment(word)].map((part) => part.segment) : [word],
   );
   const each = Math.max(1, Math.ceil(letters.length / most));
   const pieces: string[] = [];
@@ -307,7 +324,7 @@ export function dissolvePieces31(words: string, most = 28): string[] {
 export function dissolvePlan31(at: number, of: number): { delay: number; duration: number; by: number } {
   const share = of > 1 ? at / (of - 1) : 0;
   const { dissolve } = ANSWERS31;
-  return { delay: share * dissolve * 0.35, duration: dissolve * 0.65, by: 10 + share * 22 };
+  return { delay: share * dissolve * 0.35, duration: dissolve * 0.65, by: 15 + share * 33 };
 }
 /** The words just cleared from a box drift apart and fade over it. The box is empty already, and takes typing. */
 export function dissolveWords31(field: HTMLInputElement, words: string, scrolled = 0): void {
@@ -366,6 +383,38 @@ export function dissolveWords31(field: HTMLInputElement, words: string, scrolled
 
 const TICK31 = 'M2 5 L4 7 L8 2';
 const boxes = new WeakMap<HTMLInputElement, () => void>();
+const FILL31 = [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)' }];
+/** A drawn box's own two parts (styles/ticks31.css), shut and open: its fill, and its tick or its ball. */
+export const drawnParts31 = (radio: boolean): Record<'::before' | '::after', Keyframe[]> => ({
+  '::before': FILL31,
+  '::after': radio ? [{ scale: '0' }, { scale: '1' }] : [{ maskPosition: '100% 0' }, { maskPosition: '0 0' }],
+});
+/** When each part of a drawn box moves: the fill, then the tick along its line; back, the tick first. */
+export const drawnPlan31 = (on: boolean): Record<'::before' | '::after', KeyframeAnimationOptions> => {
+  const share = ANSWERS31.box;
+  const fill = { duration: share * 0.6, delay: on ? 0 : share * 0.25 };
+  const mark = on ? { duration: share * 0.55, delay: share * 0.45 } : { duration: share * 0.4, delay: 0 };
+  return {
+    '::before': { ...fill, easing: on ? SWAY31 : CONSOLE_GLIDE30, fill: 'backwards' },
+    // At an even pace, or a tick this small is there before its line is seen.
+    '::after': { ...mark, easing: on ? CONSOLE_LINEAR30 : CONSOLE_GLIDE30, fill: 'backwards' },
+  };
+};
+/** The same answer of a box that a sheet of ours draws: its own parts move, with nothing laid over it. */
+function drawnBox31(field: HTMLInputElement, on: boolean, radio: boolean): void {
+  const parts = drawnParts31(radio);
+  const plan = drawnPlan31(on);
+  const played: Animation[] = [];
+  const end = () => {
+    boxes.delete(field);
+    for (const one of played) end31(one);
+  };
+  for (const part of ['::before', '::after'] as const) {
+    const frames = on ? parts[part] : [...parts[part]].reverse();
+    played.push(play31(field, frames, { ...plan[part], pseudoElement: part }));
+  }
+  boxes.set(field, end);
+}
 /**
  * A tick box fills from its middle in its own colour, then its tick draws itself; unticked, the tick is wiped back and
  * the colour goes in to the middle. A radio's dot grows and shrinks. The box itself is changed already: this is drawn
@@ -377,9 +426,13 @@ export function tickBox31(field: HTMLInputElement): void {
   if (!answering31(doc) || field.closest('[data-show-control]')) return;
   const style = getComputedStyle(field);
   const box = field.getBoundingClientRect();
-  if (box.width < 8 || style.appearance === 'none' || !field.checkVisibility({ checkOpacity: true })) return;
+  if (box.width < 8 || !field.checkVisibility({ checkOpacity: true })) return;
   const on = field.checked;
   const radio = field.type === 'radio';
+  if (style.appearance === 'none') {
+    drawnBox31(field, on, radio);
+    return;
+  }
   const layer = layer31(radio ? 'dot' : 'tick', field);
   // Its parts are in a closed root of their own, as a leaving copy's (ui/motion.ts): no page looking for its tick boxes
   // finds one more.

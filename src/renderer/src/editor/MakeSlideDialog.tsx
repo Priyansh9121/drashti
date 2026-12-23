@@ -327,6 +327,7 @@ export function MakeSlideDialog({
               aria-checked={into === choice}
               tabIndex={radioTabIndex(into === choice, i, true)}
               data-testid={`make-slide-${choice}`}
+              data-key31=""
               className={`rounded-md border px-2.5 py-1 text-sm ${into === choice ? 'border-primary bg-primary text-on-primary' : 'border-line text-fg hover:bg-panel-3'}`}
               onClick={() => {
                 setInto(choice);

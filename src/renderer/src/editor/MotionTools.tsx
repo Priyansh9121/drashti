@@ -237,7 +237,8 @@ export function MotionTools() {
         const kind = step?.kind ?? 'none';
         const mixed = selected.some((el) => (el.motion?.[phase]?.kind ?? 'none') !== kind);
         return (
-          <Cluster key={phase} name={NAMES[phase]}>
+          // Room after each, so that its last "s" is not on the next one's field; a narrow window keeps its one row.
+          <Cluster key={phase} name={NAMES[phase]} className={phase === 'out' ? '' : 'min-[1200px]:mr-2'}>
             <div className="flex flex-col gap-1">
               <Select
                 className="h-7 w-32"
@@ -308,9 +309,8 @@ export function MotionTools() {
           >
             {preview === null ? 'Preview' : 'Stop preview'}
           </Button>
-          {/* Shown from xl; below it, the pointer over Preview shows it, and it describes Preview (alpha.27 A,
-              ui-editor12: at 1024 × 645 its four lines put this tool alone on a second row, the ribbon twice as tall). */}
-          <span id={hintId} className="hidden text-2xs leading-tight text-muted xl:block">
+          {/* The pointer over Preview shows it, and it describes Preview. */}
+          <span id={hintId} hidden>
             {PREVIEW_HINT}
           </span>
         </div>

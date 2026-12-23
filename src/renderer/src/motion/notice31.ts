@@ -1,12 +1,13 @@
 import {
   ANSWERS31,
-  answering31,
+  byKey31,
   channels31,
   drawTick31,
   end31,
   isTick31,
   layer31,
   MORPH31,
+  moving31,
   play31,
   standOver31,
 } from './answers31';
@@ -24,16 +25,16 @@ export const isPillNotice31 = (node: Element): boolean => mine.has(node);
 
 /** What opens with whatever it says in it already: a dialog, a tab's page, a tool. */
 const PLACES = "[role='dialog'], [role='alertdialog'], [role='tabpanel'], [data-tool-body]";
-const open = new WeakSet<Element>();
-/** These are in sight now: a notice that comes into one of them from here on is news. */
-export function settlePlaces31(places: Iterable<Element>): void {
-  for (const place of places) open.add(place);
+/** Each with its id then: one tab's page takes the place of another in the same element, under its own. */
+const open = new WeakMap<Element, string>();
+/** It is in sight now (usePlace31): a notice that comes into it from here on is news. */
+export function settlePlace31(place: Element): void {
+  open.set(place, place.id);
 }
-export const placesIn31 = (doc: Document): Iterable<Element> => doc.querySelectorAll(PLACES);
 /** Said as its place opens: it is there with it, and only the place arrives. */
-function cameWithItsPlace(node: Element): boolean {
+export function cameWithItsPlace31(node: Element): boolean {
   for (let at = node.closest(PLACES); at; at = at.parentElement?.closest(PLACES) ?? null)
-    if (!open.has(at)) return true;
+    if (open.get(at) !== at.id) return true;
   return false;
 }
 
@@ -54,16 +55,34 @@ export function pillAt31(
     round,
   };
 }
+/** The same about a button it opens out of: the button, with a little room round it. */
+export function pillRound31(
+  box: { width: number; height: number },
+  key: { left: number; top: number; width: number; height: number },
+): { top: number; right: number; bottom: number; left: number; round: number } {
+  const room = 4;
+  const top = Math.max(0, key.top - room);
+  const bottom = Math.max(0, box.height - key.top - key.height - room);
+  return {
+    top,
+    right: Math.max(0, box.width - key.left - key.width - room),
+    bottom,
+    left: Math.max(0, key.left - room),
+    round: Math.min(12, (box.height - top - bottom) / 2),
+  };
+}
 const LINES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 /** The pill, and the whole notice, as cuts of its face; and as cuts of its ground, inside its line. */
 function cuts(
   node: HTMLElement,
   box: DOMRect,
   seen: CSSStyleDeclaration,
+  key: Element | null = null,
 ): Record<'face' | 'ground', [pill: string, whole: string]> {
-  const icon = node.querySelector('svg');
+  // One without an icon of its own opens from its beginning, never from the ✕ at its end.
+  const icon = key ?? node.querySelector(':scope > svg');
   const at = icon?.getBoundingClientRect() ?? new DOMRect(box.left + 8, box.top + box.height / 2 - 8, 16, 16);
-  const pill = pillAt31(box, {
+  const pill = (key ? pillRound31 : pillAt31)(box, {
     left: at.left - box.left,
     top: at.top - box.top,
     width: at.width,
@@ -117,21 +136,29 @@ function shadeOf(doc: Document, seen: CSSStyleDeclaration): HTMLElement | null {
 /** Held: it has a show control in it, or is in one, or the page's moves are not on. */
 const still = (node: HTMLElement): boolean =>
   !node.isConnected ||
-  !answering31(node.ownerDocument) ||
+  !moving31(node.ownerDocument) ||
   node.closest('[data-show-control]') !== null ||
   node.querySelector('[data-show-control]') !== null;
+
+/** Folded into the stack behind a newer one (notice-stack31.css): only its edge shows, and nothing opens or folds there. */
+const inTheBack31 = (node: HTMLElement): boolean =>
+  node.dataset['stand31'] === 'behind' && getComputedStyle(node).contain.includes('size');
 
 /** Into sight, to however solid it is: what cannot be pressed now is dim. */
 const COMES: Keyframe[] = [{ opacity: 0, offset: 0 }];
 
-/** Called as a notice comes, before it is drawn. False where it does not play, and what was there before does. */
-export function arriveNotice31(node: HTMLElement | null): boolean {
-  if (!node || still(node) || cameWithItsPlace(node)) return false;
+/**
+ * Called as a notice comes, before it is drawn. False where it does not play, and what was there before does. `key`: the
+ * button in it that it is there for (the Undo line's Undo): it opens out of that, which stands there from the first frame.
+ */
+export function arriveNotice31(node: HTMLElement | null, key: Element | null = null): boolean {
+  if (!node || still(node) || byKey31(node.ownerDocument) || cameWithItsPlace31(node)) return false;
+  if (inTheBack31(node)) return false;
   const box = node.getBoundingClientRect();
   if (box.width === 0 || box.height === 0) return false;
   mine.add(node);
   const seen = getComputedStyle(node);
-  const cut = cuts(node, box, seen);
+  const cut = cuts(node, box, seen, key);
   const { face, ground } = faceOf(node.ownerDocument, seen);
   const shade = shadeOf(node.ownerDocument, seen);
   for (const part of [face, shade])
@@ -164,7 +191,7 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
   // The pill first, round the icon; then it opens.
   const frames = ([pill, whole]: [string, string]) => [
     { clipPath: pill, easing: CONSOLE_LINEAR30 },
-    { clipPath: pill, offset: 0.2, easing: MORPH31 },
+    { clipPath: pill, offset: 0.3, easing: MORPH31 },
     { clipPath: whole },
   ];
   const plan = { duration: ANSWERS31.pill, easing: CONSOLE_LINEAR30, fill: 'forwards' as const };
@@ -183,6 +210,7 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
       easing: CONSOLE_LINEAR30,
     });
   parts.forEach((part) => {
+    if (key && part.contains(key)) return;
     if (part instanceof SVGElement) {
       if (isTick31(part)) drawTick31(part);
       else
@@ -201,10 +229,19 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
       easing: CONSOLE_OUT30,
       fill: 'backwards' as const,
     };
-    play31(part, COMES, follow);
     const words = [part, ...part.querySelectorAll('*')].filter(
       (one) => one instanceof HTMLElement && getComputedStyle(one).pointerEvents === 'none',
     );
+    // Out of its button: read from the first frame, they come only from the gap between them, never from under it.
+    if (key) {
+      if (words.includes(part))
+        play31(part, [{ translate: '8px 0' }, { translate: '0 0' }], {
+          duration: ANSWERS31.pill,
+          easing: MORPH31,
+        });
+      return;
+    }
+    play31(part, COMES, follow);
     if (words.includes(part)) play31(part, [{ translate: '-12px 0' }, { translate: '0 0' }], follow);
   });
   return true;
@@ -212,10 +249,11 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
 
 /** Called as a notice goes, while it is still there. */
 export function leaveNotice31(node: HTMLElement): boolean {
-  if (still(node)) return false;
+  // A phone's message keeps the close it was approved with, which its own evidence measures (M1-09).
+  if (still(node) || node.dataset['testid'] === 'chat-pop') return false;
   const doc = node.ownerDocument;
   // Closed by a key, it is simply gone, as everything a key closes.
-  if (doc.documentElement.dataset['consolePointer30'] !== 'yes') return true;
+  if (byKey31(doc) || inTheBack31(node)) return true;
   const box = node.getBoundingClientRect();
   if (box.width === 0) return true;
   const opens = coming.get(node);

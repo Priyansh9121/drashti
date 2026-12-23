@@ -4,6 +4,7 @@ import { HEADER_MOTIONS, MOTION_KINDS } from '../../../shared/appearance/appeara
 import { movingNow, type MovingNow } from '../../../shared/appearance/moving';
 import { useStream } from '../stream/stream-store';
 import { duration, easing } from '../ui/motion';
+import { followPace31 } from './light-pace31';
 
 /*
  * A live appearance's moving touch (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45),
@@ -18,7 +19,8 @@ import { duration, easing } from '../ui/motion';
  * It moves only when nothing holds it (shared/appearance/moving.ts): Moving: On, interface motion not Off and the
  * computer not set to reduce motion, a graphics chip known to be there, not streaming or recording on a slow
  * computer, the window opened settled and not hidden. Anything that holds it takes the layer away at once and the
- * header and band are as they always were; it comes back by itself, fading in.
+ * header and band are as they always were; it comes back by itself, fading in. While anything is live, on air or
+ * recorded, the light over a shiny bar rests where it is, its layer with it (light-pace31.ts).
  */
 
 /** The touches each kind draws: how many, and where. */
@@ -50,9 +52,11 @@ interface RootFacts {
   chip: boolean;
   opened: boolean;
   visible: boolean;
+  /** A computer that draws slowly, known once the window is idle (render/capability.ts): the lights behind it rest. */
+  weak: boolean;
 }
 
-function rootFacts(): RootFacts {
+export function rootFacts(): RootFacts {
   const d = document.documentElement.dataset;
   return {
     look: (d['lookMotion'] ?? '')
@@ -64,6 +68,7 @@ function rootFacts(): RootFacts {
     chip: d['chip'] === 'yes',
     opened: d['opened'] !== undefined,
     visible: d['windowVisible'] !== 'no',
+    weak: d['perf'] === 'light' || d['perf'] === 'minimal',
   };
 }
 
@@ -84,6 +89,7 @@ function useRootFacts(): RootFacts {
         'data-interface-motion',
         'data-chip',
         'data-slow',
+        'data-perf',
         'data-opened',
         'data-window-visible',
       ],
@@ -126,7 +132,7 @@ function useHidden(): boolean {
 }
 
 /** Moving now, or what holds the touch still (shared/appearance/moving.ts), with the shown look's motions. */
-export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[] } {
+export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[]; weak: boolean } {
   const root = useRootFacts();
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
   const forced = useMedia('(forced-colors: active)');
@@ -145,7 +151,7 @@ export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[] }
     opened: root.opened,
     hidden: hidden || !root.visible,
   });
-  return { now, look: root.look };
+  return { now, look: root.look, weak: root.weak };
 }
 
 /** The light over a shiny bar: how long it takes to cross, and from one crossing to the next. */
@@ -162,6 +168,51 @@ export function animateTouch(el: HTMLElement, { transform, opacity, ...options }
     { ...(transform ? { transform } : {}), ...(opacity ? { opacity } : {}) },
     { fill: 'both', ...options },
   );
+}
+
+/**
+ * The light over a shiny bar, once and again. While the show is on it stands where it is, and so does the wait for the
+ * next: both go on from there.
+ */
+export function passOver(el: HTMLElement, ease: string): Running {
+  let passing: Animation | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let left = SWEEP_REST_MS / 10;
+  let since = 0;
+  const wait = () => {
+    since = performance.now();
+    timer = setTimeout(() => {
+      left = SWEEP_REST_MS;
+      wait();
+      passing = animateTouch(el, {
+        transform: ['translateX(-100%)', 'translateX(300%)'],
+        opacity: [0, 1, 1, 0],
+        duration: SWEEP_MS,
+        easing: ease,
+      });
+    }, left);
+  };
+  const leave = followPace31((pace) => {
+    if (pace === 1) wait();
+    else if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+      left = Math.max(0, left - (performance.now() - since));
+    }
+    if (!passing || passing.playState === 'finished') return;
+    if (pace === 0) passing.pause();
+    else {
+      passing.updatePlaybackRate(pace);
+      if (passing.playState === 'paused') passing.play();
+    }
+  });
+  return {
+    cancel: () => {
+      leave();
+      clearTimeout(timer);
+      passing?.cancel();
+    },
+  };
 }
 
 /*
@@ -183,26 +234,7 @@ function animateKind(kind: MotionKind, touches: HTMLElement[]): Running[] {
       break;
     case 'sweep':
       // Once over the shiny bar, then nothing runs at all until the next: a resting light costs no frame.
-      each((el) => {
-        let passing: Animation | undefined;
-        const pass = () => {
-          passing = animateTouch(el, {
-            transform: ['translateX(-100%)', 'translateX(300%)'],
-            opacity: [0, 1, 1, 0],
-            duration: SWEEP_MS,
-            easing: calm,
-          });
-        };
-        const first = window.setTimeout(pass, SWEEP_REST_MS / 10);
-        const again = window.setInterval(pass, SWEEP_REST_MS);
-        return {
-          cancel: () => {
-            window.clearTimeout(first);
-            window.clearInterval(again);
-            passing?.cancel();
-          },
-        };
-      });
+      each((el) => passOver(el, calm));
       break;
     case 'drift':
       // The header's colours drift by one period (the header's width), round and round, after fading in.

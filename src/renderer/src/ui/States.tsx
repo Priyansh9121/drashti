@@ -109,15 +109,20 @@ export const LOADING_AFTER_MS = 500;
  * box is there from the start, its words hidden until then (keeping their room), so a screen reader hears
  * them as they come. The box says when it came and when its words showed (`data-since`, `data-shown-at`:
  * performance.now() as each reached the page, Session 37), so the half second can be checked on any machine.
+ *
+ * `unseen` (alpha.31): for a place whose shapes already stand there while it waits (OperatorSkeleton30). Those are drawn
+ * and say nothing, so a screen reader is told here, in the same words after the same half second; no sign is drawn.
  */
 export function Loading({
   label = 'Loading…',
   className,
   immediate = false,
+  unseen = false,
 }: {
   label?: string;
   className?: string;
   immediate?: boolean;
+  unseen?: boolean;
 }) {
   const [shown, setShown] = useState(immediate);
   const box = useRef<HTMLDivElement>(null);
@@ -141,14 +146,22 @@ export function Loading({
     <div
       ref={box}
       role="status"
-      className={cx('flex items-center justify-center gap-2 p-4 text-sm text-muted', className)}
+      className={
+        unseen ? 'sr-only' : cx('flex items-center justify-center gap-2 p-4 text-sm text-muted', className)
+      }
     >
       <span
         className={cx('flex items-center gap-2', !shown && 'invisible')}
         data-shown={shown ? 'true' : undefined}
       >
-        <Loader size={16} aria-hidden="true" className="animate-spin" />
-        <Words31>{label}</Words31>
+        {unseen ? (
+          label
+        ) : (
+          <>
+            <Loader size={16} aria-hidden="true" className="animate-spin" />
+            <Words31>{label}</Words31>
+          </>
+        )}
       </span>
     </div>
   );

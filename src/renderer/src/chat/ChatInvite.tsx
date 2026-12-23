@@ -5,7 +5,7 @@ import { Button } from '../ui/Button';
 import { MessagesSquare } from '../ui/icons';
 import { SectionTitle } from '../ui/Panel';
 import { useNow } from '../render/useNow';
-import { QrCode } from '../network/QrCode';
+import { QR_CARD31, QrCode } from '../network/QrCode';
 import { connectChat, useChat } from './chat-store';
 
 /*
@@ -41,7 +41,7 @@ export function ChatInviteView({
       {!listening ? (
         <p className="text-sm text-muted">Turn the network on to show the Chat QR code.</p>
       ) : shown ? (
-        <div className="flex flex-wrap items-center gap-4">
+        <div {...QR_CARD31}>
           <QrCode text={invite.url} label="QR code that joins the chat" />
           <div className="min-w-0 space-y-2">
             <p className="text-sm text-muted">
@@ -51,7 +51,7 @@ export function ChatInviteView({
             <p className="text-xs text-muted" aria-live="off" data-testid="chat-invite-left">
               Works for {minutes(left)} more, for every phone that scans it. Each is paired for today only.
             </p>
-            <Button onClick={onEnd} data-testid="chat-invite-end">
+            <Button data-tilt-still31="" onClick={onEnd} data-testid="chat-invite-end">
               Stop the Chat QR code
             </Button>
           </div>

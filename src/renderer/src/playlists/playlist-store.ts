@@ -34,6 +34,8 @@ import { keepSame } from '../library/keep-same';
 import { loadMedia } from '../library/library-store';
 import { describeSome, pushRemoval } from '../library/undo';
 import { dustAway31, gatherBack31 } from '../motion/dust31';
+import { flyToPlaylist31, flyToRows31, type TakeOff31, takeOff31 } from '../motion/fly31';
+import { pulsePressed31 } from '../motion/pulse31';
 import { useMode } from '../operator/mode-store';
 import type { MediaUsage } from '../../../shared/media-removal';
 import { isVideoRow, type KeptVideo, planRowRemoval, type RowRemoval, rowRemovalText } from './row-removal';
@@ -571,6 +573,7 @@ export async function createNode(isFolder: boolean, parentId: string | null = ne
   const [id] = result.ids;
   await loadTree();
   if (!id) return;
+  pulsePressed31({ mine: true });
   // A newly made playlist is immediately the drop destination, while its name is being entered.
   if (!isFolder) await openPlaylist(id);
   usePlaylists.setState((s) => ({
@@ -701,8 +704,9 @@ export async function confirmRemoveNode(): Promise<void> {
   const { confirmRemove: pending, openId } = usePlaylists.getState();
   if (!pending) return;
   usePlaylists.setState({ confirmRemove: null });
+  const asked = api().remove(pending.ids);
   dustAway31(pending.ids);
-  const result = await api().remove(pending.ids);
+  const result = await asked;
   if (!settled(result) || result.ids.length === 0) return;
   const removed = result.ids;
   // The open one deleted (itself, or with its folder): the middle closes it as the list is read again (loadTree), and
@@ -752,11 +756,17 @@ export function markedItems(): PlaylistItemInfo[] {
   return items.filter((i) => marked.includes(i.id));
 }
 
-/** Add presentations, media or a header to a playlist, at a position or at the end. */
-export async function addItems(playlistId: string, at: number | null, items: NewItem[]): Promise<string[]> {
+/** Add presentations, media or a header to a playlist, at a position or at the end; `added` as soon as they are in it. */
+export async function addItems(
+  playlistId: string,
+  at: number | null,
+  items: NewItem[],
+  added?: () => void,
+): Promise<string[]> {
   if (items.length === 0) return [];
   const result = await api().addItems(playlistId, at, items);
   if (!settled(result)) return [];
+  if (result.ids.length > 0) added?.();
   await reload();
   if (usePlaylists.getState().openId === playlistId)
     usePlaylists.setState({ marked: result.ids, anchorId: result.ids[0] ?? null });
@@ -768,17 +778,34 @@ export function itemName(item: PlaylistItemInfo): string {
   return item.kind === 'presentation' ? (item.presentationName ?? item.label) : item.label;
 }
 
+/** A playlist, then the folders it is in, from the nearest out. */
+function andItsFolders(id: string): string[] {
+  const path: string[] = [];
+  for (
+    let next: string | null = id;
+    next !== null && !path.includes(next);
+    next = nodeOf(next)?.parentId ?? null
+  )
+    path.push(next);
+  return path;
+}
+
 /**
  * Library items into a playlist (dropped there, or Add to playlist) as one Undo step: Undo takes
- * them out again.
+ * them out again. `from`: where a button or a menu was pressed for it, which they fly from (takeOff31); a drop has none.
  */
 export async function addFromLibrary(
   playlistId: string,
   at: number | null,
   items: NewItem[],
+  from: TakeOff31 | null = null,
 ): Promise<string[]> {
-  const ids = await addItems(playlistId, at, items);
+  const flight = { flown: false };
+  const ids = await addItems(playlistId, at, items, () => {
+    flight.flown = flyToPlaylist31(from, andItsFolders(playlistId), items);
+  });
   if (ids.length === 0) return ids;
+  if (!flight.flown) flyToRows31(from, items, ids);
   const names = usePlaylists
     .getState()
     .items.filter((i) => ids.includes(i.id))
@@ -793,7 +820,11 @@ export async function addFromLibrary(
 }
 
 /** A drop or import on a library folder: open its one playlist, with one Undo for just the new rows. */
-export async function addToLibraryFolder(folderId: string, items: NewItem[]): Promise<string[]> {
+export async function addToLibraryFolder(
+  folderId: string,
+  items: NewItem[],
+  from: TakeOff31 | null = null,
+): Promise<string[]> {
   if (items.length === 0) return [];
   let result: FolderPlaylistResult;
   try {
@@ -804,10 +835,12 @@ export async function addToLibraryFolder(folderId: string, items: NewItem[]): Pr
     throw new Error(message);
   }
   if (!settled(result)) throw new Error(result.message);
+  const { ids, playlistId } = result;
+  const flown = ids.length === 0 || flyToPlaylist31(from, [playlistId, ...andItsFolders(folderId)], items);
   await loadTree();
   usePlaylists.setState((s) => ({ closed: s.closed.filter((id) => id !== folderId) }));
-  await openPlaylist(result.playlistId);
-  const { ids, playlistId } = result;
+  await openPlaylist(playlistId);
+  if (!flown) flyToRows31(from, items, ids);
   if (ids.length > 0) {
     usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
     pushRemoval({
@@ -822,9 +855,9 @@ export async function addToLibraryFolder(folderId: string, items: NewItem[]): Pr
 
 /** Keep the intended folder even if the operator chooses something else while the files arrive. */
 export const libraryFolderDestination =
-  (folderId: string): ImportDestination =>
+  (folderId: string, from: TakeOff31 | null = null): ImportDestination =>
   async (items) => {
-    await addToLibraryFolder(folderId, items);
+    await addToLibraryFolder(folderId, items, from);
   };
 
 export async function importIntoLibraryFolder(folderId: string, paths: string[]): Promise<void> {
@@ -832,7 +865,12 @@ export async function importIntoLibraryFolder(folderId: string, paths: string[])
 }
 
 /** Capture where to add an import before its files are read. */
-function importDestination(playlistId: string, at: number | null, header: string | null): ImportDestination {
+function importDestination(
+  playlistId: string,
+  at: number | null,
+  header: string | null,
+  from: TakeOff31 | null = null,
+): ImportDestination {
   const start = usePlaylists.getState();
   const beforeId = start.openId === playlistId && at !== null ? (start.items[at]?.id ?? null) : null;
   let addHeader = header !== null;
@@ -840,7 +878,7 @@ function importDestination(playlistId: string, at: number | null, header: string
     const { openId, items } = usePlaylists.getState();
     const index = openId === playlistId && beforeId !== null ? items.findIndex((i) => i.id === beforeId) : -1;
     const given = addHeader && header !== null ? [{ kind: 'header' as const, label: header }, ...made] : made;
-    const ids = await addFromLibrary(playlistId, index >= 0 ? index : null, given);
+    const ids = await addFromLibrary(playlistId, index >= 0 ? index : null, given, from);
     if (ids.length === 0)
       throw new Error(
         usePlaylists.getState().problem ?? 'The imported files couldn’t be added to the playlist.',
@@ -849,14 +887,15 @@ function importDestination(playlistId: string, at: number | null, header: string
   };
 }
 
-export function openImportDestination(): ImportDestination | null {
+/** Where an import goes: the open playlist, or the chosen folder. `from`: the button that asks for it (takeOff31). */
+export function openImportDestination(from: TakeOff31 | null = null): ImportDestination | null {
   const { openId, selectedNodeId, tree } = usePlaylists.getState();
   if (openId !== null) {
     const { at, header } = addingAt();
-    return importDestination(openId, at, header);
+    return importDestination(openId, at, header, from);
   }
   const selected = tree.find((node) => node.id === selectedNodeId && !node.template);
-  return selected?.isFolder ? libraryFolderDestination(selected.id) : null;
+  return selected?.isFolder ? libraryFolderDestination(selected.id, from) : null;
 }
 
 /** Add files to their drop position, or at the end when none was specified. */
@@ -866,8 +905,9 @@ export async function importIntoPlaylist(
   paths: string[],
   header: string | null = null,
   options?: ImportOptions,
+  from: TakeOff31 | null = null,
 ): Promise<void> {
-  await importPaths(paths, options, importDestination(playlistId, at, header));
+  await importPaths(paths, options, importDestination(playlistId, at, header, from));
 }
 
 /**
@@ -905,11 +945,17 @@ export async function dropFolders(
 export async function addToOpenPlaylist(items: NewItem[]): Promise<string[]> {
   const { openId, items: now, marked } = usePlaylists.getState();
   if (!openId) return [];
+  const from = takeOff31();
   const last = now.findLastIndex((i) => marked.includes(i.id));
-  if (last >= 0) return addFromLibrary(openId, last + 1, items);
+  if (last >= 0) return addFromLibrary(openId, last + 1, items, from);
   // Nothing chosen: at the end, or at the end of the folder shown (Session 44).
   const { at, header } = addingAt();
-  return addFromLibrary(openId, at, header === null ? items : [{ kind: 'header', label: header }, ...items]);
+  return addFromLibrary(
+    openId,
+    at,
+    header === null ? items : [{ kind: 'header', label: header }, ...items],
+    from,
+  );
 }
 
 /**
@@ -1421,8 +1467,10 @@ export async function removeMarkedItems(): Promise<void> {
   const { openId } = usePlaylists.getState();
   const items = markedItems();
   if (!openId || items.length === 0) return;
-  dustAway31(items.map((i) => i.id));
-  const result = await api().removeItems(items.map((i) => i.id));
+  const ids = items.map((i) => i.id);
+  const asked = api().removeItems(ids);
+  dustAway31(ids);
+  const result = await asked;
   if (!settled(result) || result.ids.length === 0) return;
   const removed = result.ids;
   const playlist = nodeOf(openId)?.name ?? 'the playlist';

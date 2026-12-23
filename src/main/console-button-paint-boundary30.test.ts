@@ -58,6 +58,14 @@ it('no rule hangs on whether the mouse or the keys are in use: every button was 
   expect(sheets.length).toBeGreaterThan(20);
   const said = (file: string) => readFileSync(join(src, file), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
   expect(sheets.filter((file) => said(file).includes('data-console-pointer30'))).toEqual([]);
+  // <body data-by-key> changes at that key too: a rule that asks for it ends in a mark or a class of its own, never in a
+  // bare tag, or every part of the window with that tag is styled again.
+  const bare = sheets.flatMap((file) =>
+    styleRulesOf(file, said(file)).flatMap((r) =>
+      r.selectors.filter((s) => s.includes('data-by-key') && /[\s>+~][a-z]+$/u.test(s)),
+    ),
+  );
+  expect(bare).toEqual([]);
 });
 
 it('a press goes down 3 px (2 px on a small key) and what changes the screens takes no time over it', () => {

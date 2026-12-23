@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from './database';
 import { TimerRepo } from './timers';
-import { DEFAULT_TIMER_LOOK } from '../../shared/timer-look';
+import { z } from 'zod';
+import { startCountdownFields } from '../../shared/audience-timer';
+import { DEFAULT_TIMER_LOOK, START_COUNTDOWN_LOOK } from '../../shared/timer-look';
+import { timerFieldsSchema } from '../../shared/timers';
 
 describe('timers in the library', () => {
   it('keeps the timers the operator makes, in order, and edits and removes them', () => {
@@ -61,5 +64,103 @@ describe('timers in the library', () => {
     // A timer made again later with nothing of the removed one's look.
     const c = repo.create(fields);
     expect(repo.list().find((t) => t.id === c)?.look).toBeUndefined();
+  });
+
+  it('keeps a timer drawn in dots (alpha.31) beside its look, which alpha.30 still reads whole; gone with its timer', () => {
+    const db = openDatabase(':memory:');
+    const repo = new TimerRepo(db);
+    const fields = {
+      name: 'Placeholder activity',
+      kind: 'countdown' as const,
+      durationMs: 300_000,
+      targetTime: null,
+      allowsOverrun: false,
+    };
+    const plain = { ...DEFAULT_TIMER_LOOK, place: 'top-right' as const, label: 'Placeholder ends in' };
+    const look = { ...plain, digits: 'dots' as const };
+    const setting = (name: string): unknown => {
+      const value = db
+        .prepare<[string], string>('SELECT value FROM app_meta WHERE key = ?')
+        .pluck()
+        .get(`setting.${name}`);
+      return value === undefined ? undefined : JSON.parse(value);
+    };
+    const a = repo.create({ ...fields, look });
+    const b = repo.create({ ...fields, look: plain });
+    expect(repo.list().map((t) => t.look)).toEqual([look, plain]);
+    expect(setting('timer-dots')).toEqual([a]);
+    // alpha.30's own check of a look (its timer-look.ts at 02871a79e): these fields and no other, or none of it.
+    const hex = z.string().regex(/^#[0-9a-f]{6}$/iu);
+    const alpha30 = z
+      .object({
+        place: z.enum(['full', 'top-left', 'top-right', 'bottom-left', 'bottom-right']),
+        over: z.enum(['wallpaper', 'content']),
+        size: z.number().int().min(-3).max(4),
+        font: z.string(),
+        color: hex,
+        labelColor: hex,
+        label: z.string().max(80),
+        format: z.enum(['auto', 'mss', 'hmmss']),
+        timeLeft: z.enum(['ring', 'bar', 'none']),
+        timeLeftColor: hex,
+        warn: z
+          .object({ fromMs: z.number().int().min(1000).max(3_600_000), color: hex })
+          .strict()
+          .nullable(),
+        flash: z.boolean(),
+        atZero: z.enum(['stay', 'message', 'wallpaper', 'gone']),
+        zeroText: z.string().max(120),
+        stage: z.boolean(),
+      })
+      .strict();
+    expect(alpha30.safeParse(look).success).toBe(false);
+    const kept = setting('timer-looks') as Record<string, unknown>;
+    expect(alpha30.parse(kept[a])).toEqual(plain);
+    expect(alpha30.parse(kept[b])).toEqual(plain);
+    // An edit that leaves the look out keeps it; alpha.30 changing the look itself leaves the dots for alpha.31.
+    repo.update(a, { ...fields, name: 'Renamed' });
+    expect(repo.list()[0]).toMatchObject({ name: 'Renamed', look });
+    db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run(
+      JSON.stringify({ ...kept, [a]: { ...plain, place: 'full' } }),
+      'setting.timer-looks',
+    );
+    expect(repo.list()[0]?.look).toEqual({ ...look, place: 'full' });
+    // Letters again, then dots, then deleted: its entry goes with it.
+    repo.update(a, { ...fields, look: plain });
+    expect(repo.list()[0]?.look).toEqual(plain);
+    expect(setting('timer-dots')).toEqual([]);
+    repo.update(a, { ...fields, look });
+    repo.update(b, { ...fields, look });
+    repo.remove(a);
+    expect(setting('timer-dots')).toEqual([b]);
+    expect(Object.keys(setting('timer-looks') as object)).toEqual([b]);
+    // Anything else found there is no timer's.
+    db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run('{"placeholder":1}', 'setting.timer-dots');
+    expect(repo.list()[0]?.look).toEqual(plain);
+  });
+
+  it('keeps the dots chosen for Countdown to the start through a new time, and nothing else of its look', () => {
+    const repo = new TimerRepo(openDatabase(':memory:'));
+    const id = repo.create(startCountdownFields('19:30'));
+    const now = () => repo.list()[0];
+    repo.update(id, startCountdownFields('19:35'));
+    expect(now()).toMatchObject({ targetTime: '19:35', look: START_COUNTDOWN_LOOK });
+    expect(now()?.look).not.toHaveProperty('digits');
+    // As the look's dialog saves it: read over IPC, a copy.
+    const saved = (look: object) =>
+      timerFieldsSchema.parse({
+        ...startCountdownFields('19:35'),
+        look: { ...START_COUNTDOWN_LOOK, ...look },
+      });
+    repo.update(id, saved({ digits: 'dots', color: '#ffd27a' }));
+    expect(now()?.look).toEqual({ ...START_COUNTDOWN_LOOK, digits: 'dots', color: '#ffd27a' });
+    repo.update(id, startCountdownFields('19:40'));
+    expect(now()).toMatchObject({ targetTime: '19:40' });
+    expect(now()?.look).toEqual({ ...START_COUNTDOWN_LOOK, digits: 'dots' });
+    // Letters chosen again, all else as it comes: letters, and they stay through the next time.
+    repo.update(id, saved({}));
+    expect(now()?.look).toEqual(START_COUNTDOWN_LOOK);
+    repo.update(id, startCountdownFields('19:45'));
+    expect(now()?.look).toEqual(START_COUNTDOWN_LOOK);
   });
 });

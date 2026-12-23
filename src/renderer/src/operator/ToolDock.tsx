@@ -12,6 +12,7 @@ import { isKeyboardFocused } from './focus-origin';
 import { useLiveStanding } from './live-standing';
 import { TOOL_BY_ID } from './live-tools';
 import { beforeModeChange } from './mode-store';
+import { foldTool31 } from '../motion/pour31';
 import type { ToolDockStatus as Status } from './tool-dock-status';
 import { eligibleToolIds, toolNeedingFocusRecovery } from './tool-dock-state';
 import type { ToolDockMode, ToolFocusOwner, ToolId } from './tool-dock-state';
@@ -274,6 +275,7 @@ export function ToolDock({
     bodyId,
     onFocusTool: controller.focus,
     onSelect: (id) => {
+      foldTool31();
       if (openWindow?.(id)) controller.request(null, 'rail');
       else controller.request(id, 'rail', true);
     },

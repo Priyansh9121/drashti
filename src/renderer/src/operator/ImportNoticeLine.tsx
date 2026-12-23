@@ -5,6 +5,8 @@ import { Button } from '../ui/Button';
 import { Info, X } from '../ui/icons';
 import { Truncate } from '../ui/Truncate';
 import { cx } from '../ui/cx';
+import { useArrival, useLeaving } from '../ui/motion';
+import { useNoticeArrival31 } from '../ui/notice-arrival31';
 
 type ImportNotice = ReturnType<typeof useImportNotices.getState>['notices'][number];
 
@@ -15,12 +17,18 @@ type ImportNotice = ReturnType<typeof useImportNotices.getState>['notices'][numb
  * absolutely placed, so a longer one takes no room. Only its buttons take a click.
  */
 export function ImportNoticeLine({ item, canFindMissing }: { item: ImportNotice; canFindMissing: boolean }) {
+  const ref = useLeaving<HTMLDivElement>('notice');
+  useNoticeArrival31(ref, useArrival('notice'));
   return (
     <div
+      ref={ref}
       role="alert"
       data-testid="import-notice"
+      data-notice-card=""
+      // One to act on goes before those that came with it (motion/notice-stack31.ts).
+      data-waits31={(item.retry ?? (canFindMissing && item.findMissing)) ? '' : undefined}
       className={cx(
-        'flex max-w-full gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1 text-xs text-fg',
+        'mt-1 flex max-w-full gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1 text-xs text-fg',
         item.whole ? 'items-start' : 'items-center',
       )}
     >
@@ -63,6 +71,7 @@ export function ImportNoticeLine({ item, canFindMissing }: { item: ImportNotice;
         aria-label="Dismiss import notice"
         title={item.text}
         onClick={() => dismissImportNotice(item.id)}
+        data-key31="quiet"
         className="pointer-events-auto -mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm hover:bg-panel-2"
       >
         <X size={12} aria-hidden="true" />
