@@ -21,7 +21,7 @@ interface Flown {
 type Seen = typeof globalThis & {
   flown31: Flown[];
   bounced31: number;
-  button31: { morph: string | null; share: number | null }[];
+  button31: { state: string | null; morph: string | null; share: number | null }[];
   changed31: number;
 };
 
@@ -135,6 +135,7 @@ async function importMany(app: ElectronApplication, win: Page, files: string[]) 
       const fill = el.querySelector<HTMLElement>('[data-console-work30="known"] > span');
       const share = /scaleX\(([\d.]+)\)/u.exec(fill?.style.transform ?? '')?.[1];
       seen.button31.push({
+        state: el.getAttribute('data-console-work-state30'),
         morph: el.getAttribute('data-console-work-morph30'),
         share: share === undefined ? null : Number(share),
       });
@@ -151,7 +152,9 @@ async function importMany(app: ElectronApplication, win: Page, files: string[]) 
   // Files done only ever grow, and were seen part-way, not only at nought and at the end.
   expect(shares).toEqual([...shares].sort((a, b) => a - b));
   expect(shares.filter((s) => s > 0 && s < 1).length).toBeGreaterThan(0);
-  return new Set(seen.filter((s) => s.share !== null).map((s) => s.morph));
+  // Every time it was looked at with a count while it worked; with its tick it is the button again.
+  await expect(button).not.toHaveAttribute('data-console-work-morph30');
+  return new Set(seen.filter((s) => s.state === 'busy' && s.share !== null).map((s) => s.morph));
 }
 
 test('an add flies in an arc from its press to its place, several as a fan of five at most, and an import fills its button', async () => {
