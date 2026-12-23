@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
-import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AUDIENCE_TIMER_FADE_MS,
   audienceTimerShows,
@@ -9,6 +9,7 @@ import {
   timeColor,
   timeLeftShare,
   timerDimmed,
+  timerFadesAt,
   timeSize,
 } from '../../../shared/audience-timer';
 import type { AudienceTimerLayer, EngineState } from '../../../shared/engine/state';
@@ -25,6 +26,7 @@ import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
 import { END_MS, type ShowFrame } from './timer-shows/frame';
+import type * as StageModule from './timer-shows/TimerShowStage';
 import { useNow } from './useNow';
 import { useTimerNow } from './use-timer-now';
 
@@ -45,7 +47,14 @@ import { useTimerNow } from './use-timer-now';
  */
 
 const loadShows = () => import('./timer-shows/TimerShowStage');
-const TimerShowStage = lazy(async () => ({ default: (await loadShows()).TimerShowStage }));
+/** Code that does not come leaves the timer without its picture, never a black screen (render/SceneBoundary.tsx). */
+const NoStage: typeof StageModule.TimerShowStage = () => <canvas hidden />;
+const TimerShowStage = lazy(() =>
+  loadShows().then(
+    (m) => ({ default: m.TimerShowStage }),
+    () => ({ default: NoStage }),
+  ),
+);
 
 /** The ring's circle (a viewBox of 100): its radius and its whole length. */
 const RING_R = 46;
@@ -434,13 +443,15 @@ function ShowBlock({
   const font = fontFamilyFor(look.font, null);
   const frameAt = useCallback(
     (now: number, w: number, h: number): ShowFrame => {
-      const changed = changedAt(timer, now);
       const zero = zeroAt(timer, now);
+      // One that does not stay at zero never counts on below it while its end plays.
+      const at = zero !== null && look.atZero !== 'stay' ? Math.min(now, zero) : now;
+      const changed = changedAt(timer, at);
       const share = timeLeftShare(timer, now, shownAt);
       const left = countsDown(timer) ? timerValue({ ...timer, allowsOverrun: true }, now) : null;
       const top = label === '' ? 0.18 : 0.26;
       const tall = full ? 0.46 * 1.12 ** look.size : 0.52;
-      const text = audienceTimerText(look, timer, now, style);
+      const text = audienceTimerText(look, timer, at, style);
       return {
         w,
         h,
@@ -518,13 +529,6 @@ function ShowBlock({
       )}
     </div>
   );
-}
-
-/** Whether a timer now off went by itself at zero with an animation up: its end still plays, over what comes. */
-function endsWithShow(timer: TimerState, off: number): boolean {
-  const look = lookOf(timer);
-  const zero = zeroAt(timer, off);
-  return showOf(look) !== null && look.atZero === 'gone' && zero !== null && Math.abs(off - zero) < 600;
 }
 
 const CORNER: Record<Exclude<AudienceTimerLook['place'], 'full'>, CSSProperties> = {
@@ -845,14 +849,16 @@ export function AudienceTimerView({
   // The animations' code, as soon as a timer in the library has one: it is there when that timer goes up.
   const wanted = timers.some((t) => showOf(lookOf(t)) !== null);
   useEffect(() => {
-    if (wanted) void loadShows();
+    if (wanted) loadShows().catch(() => undefined);
   }, [wanted]);
   const now = engineNow();
-  const was = off ? timers.find((t) => t.id === off.layer.timerId) : undefined;
-  // It fades out from when it was hidden; an animation that ends by itself, as its end is over.
-  const fadesAt = off
-    ? off.at + (was && endsWithShow(was, off.at) ? END_MS - AUDIENCE_TIMER_FADE_MS : 0)
-    : null;
+  // It fades out from when it was hidden; an animation that ends by itself, as its end is over or as something goes up.
+  // Once going it goes: what went up may have gone itself, or be another by now.
+  const [gone, setGone] = useState<{ off: number; at: number } | null>(null);
+  const goes = off ? (state ? timerFadesAt(state, off) : off.at) : null;
+  const fadesAt = off && goes !== null && gone?.off === off.at ? Math.min(gone.at, goes) : goes;
+  if (off && fadesAt !== null && (gone?.off !== off.at || gone.at !== fadesAt))
+    setGone({ off: off.at, at: fadesAt });
   const shown =
     layer ?? (off && fadesAt !== null && now - fadesAt < AUDIENCE_TIMER_FADE_MS ? off.layer : null);
   const timer = shown ? timers.find((t) => t.id === shown.timerId) : undefined;

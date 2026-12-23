@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineState } from '../../../shared/engine/state';
 import { initialEngineState } from '../../../shared/engine/state';
+import { DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
+import { holdClock } from '../render/clock';
 import { LayerBar } from './LayerBar';
 
 const show = vi.hoisted(() => ({ state: undefined as EngineState | undefined, singleKeys: true }));
@@ -174,6 +176,32 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
     const all = button(bar({ arranged: true }), 'data-variant="strong"');
     expect(all).not.toContain('disabled=""');
     expect(all).toContain('Clear all');
+  });
+
+  it('has Clear all to press while an animated timer’s end still plays, with nothing else up, and not after', () => {
+    const zero = 1_800_000_000_000;
+    const state = initialEngineState();
+    state.timers = [
+      {
+        id: 'placeholder',
+        name: 'Placeholder',
+        kind: 'countdown',
+        durationMs: 60_000,
+        targetTime: null,
+        allowsOverrun: false,
+        startedAt: zero - 60_000,
+        elapsedMs: 0,
+        look: { ...DEFAULT_TIMER_LOOK, digits: 'rocket', atZero: 'gone' },
+      },
+    ];
+    state.timerOff = { layer: { timerId: 'placeholder', shownAt: 0 }, at: zero };
+    show.state = state;
+    const dead = [10, 3100, 3300].map((after) => {
+      holdClock(zero + after);
+      return button(bar({ arranged: true }), 'data-variant="strong"').includes('disabled=""');
+    });
+    holdClock(null);
+    expect(dead).toEqual([false, false, true]);
   });
 
   it('keeps Put it back inside the same Clear all room, with Simple Undo shortcuts preserved', () => {

@@ -1,5 +1,6 @@
 import { contrastRatio, luminance, over } from '../contrast';
 import approved from './approved-colours30.json';
+import { hexToOklch, oklchToHex } from './oklch';
 import { oklabMix } from './set-words';
 
 /**
@@ -129,6 +130,29 @@ export function keyMetal30(
   return [top, ring, side];
 }
 
+/** The bar's keys, where the bar is dark and of a colour (styles/buttons31.css, 8). Their foot is a shade of the bar itself,
+    which stands out of gold, silver, orange and black; out of a deep red, blue, green or gunmetal it did not, 1.1 to 1.9,
+    and they looked sunk. There they stand in the colour's own metal, or in steel where that is lost on the bar as well, and
+    their face is a little lighter than it. */
+const STANDS = 2;
+export function barKey31(
+  paints: ApprovedColour30['t'] | undefined,
+): readonly [lit: string, ring: string, side: string] {
+  const none = ['initial', 'initial', 'initial'] as const;
+  if (!paints || contrastRatio(paints.hdt, '#000000') < 4.5) return none;
+  const { l, c, h } = hexToOklch(paints.hd);
+  const foot = oklchToHex({ l: l * 0.68 + Math.max(0, 0.45 - l) * 1.2, c, h });
+  if (contrastRatio(foot, paints.hd) >= STANDS) return none;
+  const [, own, deep] = keyMetal30(paints);
+  const [ring, side] =
+    own !== 'initial' && contrastRatio(own, paints.hd) >= 3 ? [own, deep] : ['#c3c8cf', '#8d95a0'];
+  for (let step = 0; step < 100; step++) {
+    const stands = over(ring, step / 100, side);
+    if (contrastRatio(stands, paints.hd) >= STANDS) return [over('#ffffff', 0.3, paints.hd), ring, stands];
+  }
+  return [over('#ffffff', 0.3, paints.hd), ring, ring];
+}
+
 /** How far each stop of a metal line is from the ground it lies on: 1.35 along its whole length, and a little over for
     what is mixed and rounded between two of them. */
 const TRIM31 = 1.4;
@@ -252,6 +276,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
   );
   const [knobFace, knobWords, knobFoot] = knob(paints);
   const [setTop, setRing, setSide] = keyMetal30(paints);
+  const [barLit, barRing, barSide] = barKey31(paints);
   const chosen = paints && chosenOn(paints);
   return {
     ...quiet,
@@ -261,6 +286,9 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-set-top': setTop,
     '--console-set-ring': setRing,
     '--console-set-side': setSide,
+    '--console-bar-lit': barLit,
+    '--console-bar-ring': barRing,
+    '--console-bar-side': barSide,
     '--console-chosen-edge': paints ? chosenEdge31(paints) : 'initial',
     '--console-ems-across': paints ? trimAcross31(paints) : 'initial',
     '--console-ems-down': paints ? trimDown31(trimAcross31(paints)) : 'initial',

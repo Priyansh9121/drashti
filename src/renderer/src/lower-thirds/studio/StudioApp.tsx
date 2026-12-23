@@ -267,7 +267,8 @@ export function StudioApp() {
       <div className="flex min-h-0 flex-1">
         <StudioList upId={upId} />
         <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 gap-4 p-4">
+          {/* In the smallest window the 16 px the settings took come from the space around, never from the preview. */}
+          <div className="flex min-h-0 flex-1 gap-4 p-4 max-[1100px]:gap-3 max-[1100px]:px-2.5">
             {/* The preview the screens' shape at any size of the window (alpha.27, ui-editor12: in a wide, short window
                 its height ran out first and it was squeezed, 2.15:1 at 1920 × 800, the lower third drawn too high).
                 The section is the size it is given; the preview with its row and words under it is as wide as the
@@ -385,7 +386,7 @@ export function StudioApp() {
           </div>
           <footer
             data-window-side=""
-            className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2"
+            className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2 max-[1100px]:px-2.5"
           >
             <Button
               variant="ghost"

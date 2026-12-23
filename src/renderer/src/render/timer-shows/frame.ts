@@ -1,3 +1,5 @@
+import { SHOW_END_MS } from '../../../../shared/audience-timer';
+
 /*
  * What an animated timer draws from (alpha.31): one moment of it. A show is a pure function of this and nothing else, so
  * every screen, a node and a phone's picture draw the same frame, a test can hold any moment, and a show keeps nothing
@@ -42,4 +44,4 @@ export interface ShowFrame {
 export type DrawShow = (ctx: CanvasRenderingContext2D, frame: ShowFrame) => void;
 
 /** How long a show's end at zero plays. */
-export const END_MS = 3200;
+export const END_MS = SHOW_END_MS;
