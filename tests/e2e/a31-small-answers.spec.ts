@@ -117,8 +117,16 @@ const drawnOf = (face: Locator) =>
   face.evaluate((node) => {
     const box = node.getBoundingClientRect();
     const [cut = ''] = getComputedStyle(node).clipPath.split('round');
-    const sides = [...cut.matchAll(/-?[\d.]+(?=px)/gu)].map(Number);
-    const [top = 0, right = top, bottom = top, left = right] = sides;
+    // In shares of the face (motion/cut31.ts); the browser may leave out a side that is as another.
+    const sides = [...cut.matchAll(/(-?[\d.]+)%/gu)].map(([, share]) => Number(share) / 100);
+    if (sides.length === 0) throw new Error(`no shares in ${cut}`);
+    const [down = 0, across = down, up = down, back = across] = sides;
+    const [top, right, bottom, left] = [
+      down * box.height,
+      across * box.width,
+      up * box.height,
+      back * box.width,
+    ];
     return {
       x: box.left + left,
       y: box.top + top,

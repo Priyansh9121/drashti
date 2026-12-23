@@ -1,3 +1,5 @@
+import { inset31 } from './cut31';
+
 /** A row as it slides: where it is drawn now, where it now lies, and its height there. */
 export interface SlidingRow31 {
   start: number;
@@ -19,12 +21,14 @@ export function slides31<T extends SlidingRow31>(rows: readonly T[]): (T & { by:
     return { ...row, by: row.start - row.top, foot: foot >= 1 ? foot : 0 };
   });
 }
-/**
- * From where it is drawn to where it lies; its sides and head are never cut, so its light and shadow stay. The foot is a
- * share of its height, never px: on a screen of 2 px to the point Chromium 152 paints a moving clip's px at half.
- */
-export const slideFrames31 = (by: number, foot: number, height: number, rest = 'none'): Keyframe[] => [
-  { translate: `0px ${String(by)}px`, ...(foot > 0 && { clipPath: footCut(foot / height) }) },
-  { translate: rest, ...(foot > 0 && { clipPath: footCut(0) }) },
-];
-const footCut = (share: number): string => `inset(-12px -12px ${String(share * 100)}%)`;
+/** From where it is drawn to where it lies; its sides and head are never cut, so its light and shadow stay. */
+export function slideFrames31(
+  { by, foot, box }: { by: number; foot: number; box: { width: number; height: number } },
+  rest = 'none',
+): Keyframe[] {
+  const cut = (at: number) => foot > 0 && { clipPath: inset31(box, [-12, -12, at, -12]) };
+  return [
+    { translate: `0px ${String(by)}px`, ...cut(foot) },
+    { translate: rest, ...cut(0) },
+  ];
+}

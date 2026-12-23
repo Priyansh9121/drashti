@@ -36,11 +36,12 @@ export function consoleFlipRows30(
     const top = box.top - current + list.scrollTop;
     return [{ row, box, top, start: top + flipOffset30(previous, top, current), height: box.height }];
   });
-  for (const { row, box, by, foot, height } of slides31(known)) {
+  for (const slide of slides31(known)) {
+    const { row, box, by } = slide;
     if (Math.abs(by) < 1 || box.bottom < 0 || box.top > win.innerHeight) continue;
     const original = row.style.translate;
     moves.get(row)?.cancel();
-    const a = row.animate(slideFrames31(by, foot, height, original || 'none'), {
+    const a = row.animate(slideFrames31(slide, original || 'none'), {
       duration: CONSOLE_MOTION30.move,
       easing: win.getComputedStyle(list.ownerDocument.documentElement).getPropertyValue('--a30-glide').trim(),
     });
