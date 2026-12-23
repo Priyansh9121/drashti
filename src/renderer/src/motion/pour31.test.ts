@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONSOLE_MOTION30 } from './console-motion30';
 import {
+  asItWas31,
   clearFrames31,
   faceOf31,
   nearest31,
@@ -140,6 +141,7 @@ describe('a card on Today that opens into its playlist', () => {
       is: 'card',
       ...at(340, 260, 740, 170),
       querySelector: () => null,
+      querySelectorAll: () => [],
       closest: (of: string) => (of === '[data-today-place]' ? place : of === '[data-today]' ? part : null),
     };
     const button = {
@@ -153,7 +155,7 @@ describe('a card on Today that opens into its playlist', () => {
     vi.stubGlobal('getComputedStyle', (of: unknown) =>
       of === part
         ? { container: 'today / inline-size', width: '736px', padding: '32px' }
-        : { backgroundColor: 'rgb(20, 20, 24)', borderTopLeftRadius: '12px' },
+        : { backgroundColor: 'rgb(20, 20, 24)', borderTopLeftRadius: '12px', getPropertyValue: () => '' },
     );
     return { card, button };
   };
@@ -176,7 +178,9 @@ describe('a card on Today that opens into its playlist', () => {
     const closest = vi.fn(() => frame);
     const plays: Keyframe[][] = [];
     const copy = {
+      style: {},
       parentElement: { closest },
+      querySelectorAll: () => [],
       animate: (frames: Keyframe[]) => {
         plays.push(frames);
         return { addEventListener: () => undefined };
@@ -199,6 +203,55 @@ describe('a card on Today that opens into its playlist', () => {
       { transform: 'translate(0px, 0px) scale(1)' },
       { opacity: 1 },
     ]);
+  });
+});
+
+describe('the copy of a card', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  type Says = Record<string, string>;
+  /** A part that the window draws by `says`; what is written on it is kept. */
+  const part = (says: Says, inside: object[] = []) => {
+    const written: Says = {};
+    return {
+      says,
+      written,
+      querySelectorAll: () => inside,
+      style: Object.assign(written, { setProperty: (name: string, to: string) => void (written[name] = to) }),
+    };
+  };
+  const wrote = ({ written }: { written: Says }) =>
+    Object.fromEntries(Object.entries(written).filter(([, to]) => typeof to === 'string'));
+  const copied = (card: object, copy: object) => {
+    vi.stubGlobal('getComputedStyle', (of: { says: Says }) => ({
+      getPropertyValue: (name: string) => of.says[name] ?? '',
+    }));
+    asItWas31(copy as HTMLElement, card as Element);
+  };
+  const key = { 'background-image': 'linear-gradient(gold, brown)', 'box-shadow': '0 0 0 1px gold' };
+
+  it('wears the card’s metal, rim and depth from its first frame, and is not cut at its box', () => {
+    const card = part({ ...key, position: 'relative', overflow: 'visible', color: 'white' });
+    const copy = part({ 'background-image': 'none', position: 'fixed', overflow: 'hidden', color: 'white' });
+    copied(card, copy);
+    // Where it stands is its own (ui/motion.ts); it does not ease into what it wears; what is the same is left alone.
+    expect(wrote(copy)).toEqual({ ...key, transition: 'none', overflow: 'visible' });
+  });
+
+  it('has what lies over the card over it too, and never in the row with its words', () => {
+    const laid = { position: 'absolute', inset: '0px', width: '307px', opacity: '0.3', 'z-index': '0' };
+    const light = part({ position: 'static', inset: 'auto', width: '0px', opacity: '1', 'z-index': '0' });
+    const words = part({ position: 'static', width: '180px' });
+    const card = part({}, [part(laid), part({ position: 'static', width: '190px' })]);
+    copied(card, part({}, [light, words]));
+    expect(wrote(light)).toEqual({
+      position: 'absolute',
+      inset: '0px',
+      width: '307px',
+      opacity: '0.3',
+      transition: 'none',
+    });
+    // What stands in the row finds its own place there.
+    expect(wrote(words)).toEqual({});
   });
 });
 

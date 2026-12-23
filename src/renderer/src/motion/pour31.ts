@@ -377,6 +377,37 @@ export function asWide31(copy: HTMLElement, today: Element): void {
   frame.style.setProperty('display', 'block', 'important');
 }
 
+/** What a part is painted with; and where it lies, for one laid over the others. */
+const PAINT31 = ['color', 'border-color', 'border-radius', 'box-shadow', 'background-color'].concat(
+  ['image', 'size', 'position', 'repeat', 'origin', 'clip'].map((of) => `background-${of}`),
+);
+const LAID31 = ['position', 'inset', 'width', 'height', 'display', 'overflow', 'opacity', 'z-index'];
+/**
+ * A card's copy looks as the card does at that moment, each part of it. A key's rules ask for the window's <body>, which a
+ * copy has not round it: it came without its metal, its rim and its depth, and the soft light laid over a card stood in
+ * the row with its words and pushed them aside. Read all at once and then written, so the window is styled once.
+ */
+export function asItWas31(copy: HTMLElement, card: Element): void {
+  const parts = [copy, ...copy.querySelectorAll<HTMLElement>('*')];
+  const read = (part: Element) => {
+    const style = getComputedStyle(part);
+    return [...PAINT31, ...LAID31].map((name): [string, string] => [name, style.getPropertyValue(name)]);
+  };
+  const were = [card, ...card.querySelectorAll('*')].map(read);
+  const are = parts.map(read);
+  parts.forEach((part, i) => {
+    const other = new Map(were[i]?.filter(([, was], n) => was !== are[i]?.[n]?.[1]));
+    // The copy itself is placed by ui/motion.ts, and cut at its box: a key's rim and what it stands on are outside that.
+    const laid = part !== copy && other.has('position');
+    for (const [name, was] of other)
+      if (laid || PAINT31.includes(name)) {
+        part.style.transition = 'none';
+        part.style.setProperty(name, was);
+      }
+  });
+  copy.style.overflow = 'visible';
+}
+
 /**
  * A card on Today opens into its playlist: that stands there whole from the first frame, and the card, words and picture,
  * grows from its own place to the middle of it and goes. It is a picture, and every press is the playlist's own. Today
@@ -393,6 +424,7 @@ export function openCard31(open: () => Promise<void>): Promise<void> {
   const plan = { duration: POUR31.page, fill: 'forwards' as const };
   leave(card, 'sheet', { clip, background: lookOf31(card).ground }, undefined, (copy, gone) => {
     asWide31(copy, today);
+    asItWas31(copy, card);
     const size = Math.min(to.width / box.width, to.height / box.height, 2.4);
     const x = to.left + to.width / 2 - box.left - box.width / 2;
     const y = to.top + to.height / 2 - box.top - box.height / 2;
