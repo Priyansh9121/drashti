@@ -64,8 +64,15 @@ export const repeatSettingsSchema: z.ZodType<RepeatSettings> = z
 export function repeatSettingsOf(json: string | null): RepeatSettings {
   if (!json) return DEFAULT_REPEAT;
   try {
-    const parsed = repeatSettingsSchema.safeParse(JSON.parse(json));
-    return parsed.success ? parsed.data : DEFAULT_REPEAT;
+    const kept: unknown = JSON.parse(json);
+    const parsed = repeatSettingsSchema.safeParse(kept);
+    if (parsed.success) return parsed.data;
+    // A slide change only a later Drashti has: a Fade here, for the seconds chosen, never round at another speed.
+    const faded = repeatSettingsSchema.safeParse({
+      ...(kept as object),
+      transition: DEFAULT_REPEAT.transition,
+    });
+    return faded.success ? faded.data : DEFAULT_REPEAT;
   } catch {
     return DEFAULT_REPEAT;
   }

@@ -163,8 +163,13 @@ export const deckSlideSchema = z.looseObject({
 export function deckFromJson(json: string | null | undefined): DeckSlide | null {
   if (!json) return null;
   try {
-    const parsed = deckSlideSchema.safeParse(JSON.parse(json));
-    return parsed.success ? parsed.data : null;
+    const kept: unknown = JSON.parse(json);
+    const parsed = deckSlideSchema.safeParse(kept);
+    if (parsed.success) return parsed.data;
+    // A slide change only a later Drashti has: the deck's own builds still play, without it (it stays in the library).
+    const { drashti: _drashti, stepTransitions: _steps, ...own } = kept as Record<string, unknown>;
+    const without = deckSlideSchema.safeParse(own);
+    return without.success ? without.data : null;
   } catch {
     return null;
   }
