@@ -2,7 +2,7 @@ import { contrastRatio, deltaE00, over, VISIONS } from '../contrast';
 import type { Appearance, AppearanceBase, Colours, Decoration, OwnAppearance } from './appearances';
 import { DARK_STATES, LIGHT_FAMILY_SIGNALS, LIGHT_STATES } from './appearances';
 import { hexToOklch, oklchToHex, type Oklch } from './oklch';
-import { appearanceProblems, measureDistances } from './rules';
+import { appearanceProblems, mainStandsApart, measureDistances } from './rules';
 import { plainZones } from './zones';
 
 /*
@@ -350,7 +350,11 @@ function around(colour: string): string[] {
 /** The accent nearest this one (CIEDE2000) that meets every rule on this base, or null. */
 export function nearestAccent(base: AppearanceBase, accent: string, second?: string): string | null {
   for (const hex of around(accent))
-    if (appearanceProblems(madeAppearance('own-check', 'Check', base, hex, second)).length === 0) return hex;
+    if (
+      mainStandsApart(deriveColours(base, hex)) &&
+      appearanceProblems(madeAppearance('own-check', 'Check', base, hex, second)).length === 0
+    )
+      return hex;
   return null;
 }
 
