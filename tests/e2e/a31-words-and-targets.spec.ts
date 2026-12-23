@@ -340,7 +340,8 @@ test('a slide keeps its own colours in a contrast theme wherever it is drawn: a 
 
 /**
  * The grown target of each of these buttons: its size, those that lie over one another, and those that do not take a
- * press all over. A target of a card or a group stands in it (`contain: layout`), so its place is counted from there.
+ * press all over. A target stands in what holds it (`contain: layout`, ui/hit-areas30.css): its card, its group or, for a
+ * key of the header, what stands round that key. So its place is counted from there.
  */
 const targets = (page: Page, buttons: string) =>
   page.evaluate((buttons) => {
@@ -348,7 +349,9 @@ const targets = (page: Page, buttons: string) =>
     const boxOf = (b: HTMLButtonElement) => {
       const s = getComputedStyle(b, '::before');
       if (s.position !== 'fixed' || s.content === 'none') throw new Error(`No target: ${b.outerHTML}`);
-      const holder = b.closest<HTMLElement>('[data-notice-card], [data-targets31]');
+      let holder = b.parentElement;
+      while (holder && !/layout|content|strict|paint/u.test(getComputedStyle(holder).contain))
+        holder = holder.parentElement;
       const from = holder?.getBoundingClientRect();
       const x = (from?.left ?? 0) + (holder?.clientLeft ?? 0) + parseFloat(s.left);
       const y = (from?.top ?? 0) + (holder?.clientTop ?? 0) + parseFloat(s.top);
