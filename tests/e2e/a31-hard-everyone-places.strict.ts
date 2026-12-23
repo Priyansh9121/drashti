@@ -4,7 +4,15 @@ import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { everyThing, kitIn, ringSeen, told, wrongNames } from './a31-everyone';
 import { placesOf } from './a31-places';
-import { faintWords, kindsOn, outOfReach, statesOf, windowPicture, wordsOnWords } from './a31-seen';
+import {
+  faintWords,
+  hardlyNamed,
+  kindsOn,
+  outOfReach,
+  statesOf,
+  windowPicture,
+  wordsOnWords,
+} from './a31-seen';
 import { problemsNow } from './fit-sweep';
 import {
   letTimePass,
@@ -135,6 +143,8 @@ const zoomTo = (page: Page, factor: number) =>
 
 /** The keyboard's ring on one of each kind of control in sight. */
 let ringsRead = 0;
+/** Which controls were asked for their ring, and which of them it could not be read on: no fault says neither. */
+let ringsTold: string[] = [];
 async function rings(page: Page, root: string, known?: Set<string>): Promise<string[]> {
   const out: string[] = [];
   let [asked, read] = [0, 0];
@@ -149,7 +159,10 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
         kind.name.startsWith(`${t.testid} “`) ||
         (t.testid === '' && kind.name.includes(`“${t.name.slice(0, 24)}”`)),
     );
-    if (!thing) continue;
+    if (!thing) {
+      ringsTold.push(`not found  ${root}  ${kind.name}`);
+      continue;
+    }
     let seen = await ringSeen(page, thing);
     // In a contrast theme most things have a line round them already, and the ring is partly on it.
     const enough = (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) ? 0.6 : 0.9;
@@ -157,6 +170,9 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
       await letTimePass(page, 500, 'the ring is at rest');
       seen = await ringSeen(page, thing);
     }
+    ringsTold.push(
+      `${seen ? `${seen.share.toFixed(2)} at ${seen.best.toFixed(1)}` : 'NOT READ  '}  ${root}  ${kind.name}`,
+    );
     if (seen) read += 1;
     if (seen && seen.share < enough) {
       const picture = `ring-${String(Math.floor(Date.now()))}.png`;
@@ -177,8 +193,8 @@ const leastSize = (page: Page) =>
     const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === url);
     if (!w) throw new Error(`No window shows ${url}`);
     const [width = 0, height = 0] = w.getMinimumSize();
-    if (width < 1 || height < 1) throw new Error(`No least size is set for ${url}`);
-    w.setSize(width, height);
+    // The list of the interface's parts, which no volunteer opens, has none.
+    if (width > 0 && height > 0) w.setSize(width, height);
     return w.getSize();
   }, page.url());
 
@@ -229,6 +245,7 @@ for (const way of ways)
     let read = 0;
     let seen = 0;
     ringsRead = 0;
+    ringsTold = [];
     const main = await win.context().newCDPSession(win);
     for (const place of placesOf(app, win)) {
       if (only && !only.includes(place.name)) continue;
@@ -250,6 +267,7 @@ for (const way of ways)
           say(faint.map((f) => `too faint: ${f}`));
         }
         say(await wordsOnWords(page));
+        say((await hardlyNamed(page, root)).map((n) => `hardly any of its name: ${n}`));
         writeFileSync(
           join(OUT, `${way.name}-${place.name}.png`.replace(/[ ,]+/gu, '-')),
           await windowPicture(page),
@@ -264,8 +282,9 @@ for (const way of ways)
                   (p) =>
                     page !== win ||
                     // The window's three columns keep their least width and scroll, each its own way, and what they
-                    // hold may be taller than they are (a11y-display.spec.ts). A row lies under its own keys.
-                    !/^the window scrolls sideways|(tool-slot-[\w-]+|today|sabha-flow|library-sheet) is not whole|presentation-row and button row-delete/u.test(
+                    // hold may be taller than they are (a11y-display.spec.ts). A row lies under its own keys. Today's greeting
+                    // has tall letters in a box as high as they, not as its line: the pictures were looked at.
+                    !/^the window scrolls sideways|(tool-slot-[\w-]+|today|sabha-flow|library-sheet) is not whole|presentation-row and button row-delete|h2 “જય સ્વામિનારાયણ”.* lie over each other/u.test(
                       p,
                     ),
                 )
@@ -285,6 +304,7 @@ for (const way of ways)
       await see(way, win, main, false);
     }
     writeFileSync(join(OUT, `${way.name}.txt`.replace(/ /gu, '-')), `${faults.join('\n')}\n`);
+    writeFileSync(join(OUT, `${way.name}-rings.txt`.replace(/ /gu, '-')), `${ringsTold.join('\n')}\n`);
     console.log(
       `${way.name}: ${String(seen)} places, ${String(read)} lines of words, ${String(ringsRead)} rings, ${String(faults.length)} faults`,
     );

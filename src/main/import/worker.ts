@@ -10,6 +10,7 @@ import { beginImmediately, type Db } from '../db/database';
 import { ImportRepo } from '../db/imports';
 import { schemaVersion } from '../db/migrate';
 import { readInfo } from '../convert/read-info';
+import { unsavedWords } from '../library-problem';
 import { exportKirtanBundle } from './kirtan-bundle';
 import { MediaStore } from './media-store';
 import { OfficeCopies, officeCopiesFile } from './deck/leftovers';
@@ -243,7 +244,9 @@ async function start(message: StartMessage): Promise<void> {
     } catch {
       // The main process marks the run failed when this process stops.
     }
-    result = { type: 'failed', runId: message.runId, message: text };
+    const words = unsavedWords(error, message.dbFile);
+    if (words) post({ type: 'log', level: 'warn', message: `Import ${message.runId}: ${text}` });
+    result = { type: 'failed', runId: message.runId, message: words ?? text };
   } finally {
     stoppers.delete(message.runId);
     db?.close();

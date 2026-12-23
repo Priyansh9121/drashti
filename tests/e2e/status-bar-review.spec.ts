@@ -219,15 +219,25 @@ async function fits(win: Page, where: string) {
         }
         // Sound on LIVE's Audio row.
         const sound = document.querySelector('[data-testid="sound-status"], [data-testid="sound-warning"]');
-        const row = sound?.parentElement;
+        const row = sound?.closest('[data-testid="sound-level-audio"]');
         if (!sound || !row) faults.push('no Sound on the Audio row');
         else {
           const r = sound.getBoundingClientRect();
           if (r.width !== 24 || r.height !== 24)
             faults.push(`Sound ${r.width.toFixed(2)} × ${r.height.toFixed(2)}`);
           if (outside(r, row.getBoundingClientRect())) faults.push('Sound: outside its row');
-          if (row.scrollWidth > row.clientWidth + 1)
-            faults.push(`the Audio row needs ${row.scrollWidth} px of ${row.clientWidth}`);
+          // Each part's own box, one after the other within the row (alpha.31: its press area, 4 px round it, is not drawn).
+          let from = row.getBoundingClientRect().left;
+          for (const part of [...row.children].filter(drawn)) {
+            const box = part.getBoundingClientRect();
+            if (box.left < from - 0.01)
+              faults.push(
+                `the Audio row: ${name(part)} ${(from - box.left).toFixed(2)} px over what is before it`,
+              );
+            from = box.right;
+          }
+          const over = from - row.getBoundingClientRect().right;
+          if (over > 0.01) faults.push(`the Audio row needs ${over.toFixed(2)} px more`);
         }
         // The calendar, or its held room: in the top bar in both modes, once (alpha.29, PARITY-PHOTOS item 5: Pro Mode's
         // top bar date is the Calendar button, its icon and "Sabha · date", the icon alone in alpha.28.1's 24 px box
