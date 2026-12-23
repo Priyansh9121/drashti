@@ -19,7 +19,7 @@ describe('the sheet the cards lie by', () => {
   });
 
   it('opens at once for the keyboard, and moves nothing for it or where the script does not say so', () => {
-    expect(css).toMatch(/:focus\) \{\s*--open31: 1;\s*--home31: 0;\s*transition: none;/u);
+    expect(css).toMatch(/:focus\)\) \{\s*--open31: 1;\s*--home31: 0;\s*transition: none;/u);
     const moving = css.indexOf('body:not([data-by-key]) [data-moves31] [data-stand31] {');
     expect(moving).toBeGreaterThan(0);
     // Before it, only the two waits; what travels is said after.
@@ -28,7 +28,8 @@ describe('the sheet the cards lie by', () => {
 
   it('leaves “2 more” its whole target under the top edge of the place, which cuts what stands over it', () => {
     const px = (rule: RegExp) => Number(rule.exec(css)?.[1]);
-    const margin = px(/\[data-stack-pill31\]\) \{\s*grid-area: 1 \/ 1;\s*margin-top: (\d+)px;/u);
+    expect(css).toMatch(/\[data-stack-pill31\]\) \{\s*grid-area: 1 \/ 1;\s*margin-top: var\(--over31\);/u);
+    const margin = px(/\n\[data-stack31\] \{[^}]*?--over31: (\d+)px;/u);
     const up = px(/\n\[data-stack-pill31\] \{[^}]*?\btop: -(\d+)px;/u);
     const over = px(/\[data-targets31\] > button \{\s*--compact-y-cap30: (\d+)px;/u);
     // The button is 24px tall (Button.tsx, xs).
@@ -45,6 +46,17 @@ describe('the sheet the cards lie by', () => {
     expect(read('ui/scroll-edges30.css')).toMatch(
       /\n\[data-arrangement-alerts\]:has\([^{]*\{[^}]*overflow: hidden auto;\s*scrollbar-gutter: stable;/u,
     );
+  });
+
+  it('is never folded in a place too low for the front one with “2 more” over it, which is told alike open and folded', () => {
+    // Drashti's shortest window: 44px of place. Open with no wait, and first of all by the place, no pointer needed.
+    expect(css).toMatch(/&:is\(\[data-low31\], :has\([^{]*:focus\)\) \{\s*--open31: 1;\s*--home31: 0;/u);
+    const script = read('motion/notice-stack31.ts');
+    expect(script).toContain(
+      "toggleAttribute('data-low31', holds && wantedWhole(place) > place.clientHeight + 1)",
+    );
+    // The room over the front card is asked by its name: its margin is another one while they are open.
+    expect(read('operator/notice-place.ts')).toContain("getPropertyValue('--over31')");
   });
 
   it('lies right with no number on the front card, whose own style stays clean', () => {
