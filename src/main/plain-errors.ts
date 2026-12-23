@@ -15,14 +15,16 @@ const TRY_AGAIN =
 /** An error whose own words are for the person reading it, with what to do: they are shown as they are. */
 export class SaidError extends Error {}
 
+/** The system's or SQLite's own code of an error, or null. */
+export const errorCode = (error: unknown): string | null =>
+  typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : null;
+
 /** A file or folder problem, said plainly with what to do, from its Node error code. */
 export function fileProblem(error: unknown, use: FileUse = 'write'): string {
   if (error instanceof SaidError) return error.message;
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-      ? error.code
-      : null;
-  switch (code) {
+  switch (errorCode(error)) {
     case 'ENOSPC':
       if (use === 'read') return TRY_AGAIN;
       return use === 'own'

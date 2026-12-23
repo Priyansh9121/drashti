@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import type { TaskProgress } from '../../../shared/app-info';
 import type { CommandResult, EngineCommand } from '../../../shared/engine/commands';
 import type { LiveCursor, PlaylistCursor } from '../../../shared/engine/state';
-import { getCurrentEngineState, useEngine } from '../engine/engine-store';
+import { getCurrentEngineState } from '../engine/engine-store';
+import { seen, within } from '../engine/in-turn';
 import { requestRemoval } from '../library/import-store';
 import { undoRemoval } from '../library/undo';
 import { openLibrary, selectPresentation, useLibrary } from '../library/library-store';
@@ -26,38 +27,6 @@ export const useNotice = create<{ text: string | null; media?: { text: string; m
 
 /** A long task's progress (a backup copying the media), or null. */
 export const useTaskProgress = create<{ progress: TaskProgress | null }>(() => ({ progress: null }));
-
-/** Wait until this window's copy of the engine state has reached `rev` (a second at most). */
-function seen(rev: number, ms = 1000): Promise<void> {
-  return new Promise((resolve) => {
-    if (useEngine.getState().rev >= rev) {
-      resolve();
-      return;
-    }
-    const stop = useEngine.subscribe((s) => {
-      if (s.rev < rev) return;
-      stop();
-      clearTimeout(timer);
-      resolve();
-    });
-    const timer = setTimeout(() => {
-      stop();
-      resolve();
-    }, ms);
-  });
-}
-
-/** Settled when `promise` is, or after `ms`, whichever comes first. */
-function within(promise: Promise<unknown>, ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    const done = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-    promise.then(done, done);
-  });
-}
 
 /** Every command sent from this window, settled once answered and seen in its copy of the state. */
 let sent: Promise<void> = Promise.resolve();

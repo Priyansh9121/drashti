@@ -42,7 +42,7 @@ type Ctx = CanvasRenderingContext2D;
 
 // ---- the characters --------------------------------------------------------------------------------
 
-/** The kernels' poses and the popped ones', as they stand in their sheets, from the upper left. */
+/** The kernels' poses and the popped ones', as they stand in their sheets, six in a row, from the upper left. */
 const CORN = [
   'smile',
   'blink',
@@ -72,7 +72,6 @@ const FLUFFY = [
   'glad',
 ] as const;
 type Pose = (typeof CORN)[number] | (typeof FLUFFY)[number];
-const isCorn = (pose: Pose): boolean => (CORN as readonly string[]).includes(pose);
 /** Where the soles are in a pose's square, from its top. */
 const SOLES = 0.93;
 
@@ -80,11 +79,11 @@ const SOLES = 0.93;
 function posed(pose: Pose, size: number): HTMLCanvasElement {
   const s = Math.max(8, Math.round(size));
   return picture(`popcorn|${pose}|${String(s)}`, s, s, (c) => {
-    const own = isCorn(pose);
-    const [from, side, across] = own ? [ART.corn, 260, 6] : [ART.fluffy, 360, 6];
-    const i = (own ? (CORN as readonly string[]) : (FLUFFY as readonly string[])).indexOf(pose);
+    const own = (CORN as readonly string[]).includes(pose);
+    const [from, side] = own ? [ART.corn, 260] : [ART.fluffy, 360];
+    const i = ((own ? CORN : FLUFFY) as readonly string[]).indexOf(pose);
     c.imageSmoothingQuality = 'high';
-    c.drawImage(from, (i % across) * side, Math.floor(i / across) * side, side, side, 0, 0, s, s);
+    c.drawImage(from, (i % 6) * side, Math.floor(i / 6) * side, side, side, 0, 0, s, s);
   });
 }
 interface How {

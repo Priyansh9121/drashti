@@ -1,8 +1,8 @@
 /*
  * What is on the screens (OnScreenList.tsx), where the open tool goes while none is open. Its rows share the room they
  * really have (their box is a size container): one column while each row has 22 px, else two, else three, where the dot
- * says the state. In every look, a contrast theme and more contrast too (alpha.31: with only the look's own rules there,
- * the words ran together, "BackgroundOff"); a look gives the colours (styles/look31.css).
+ * says the state. Here for every look, and for a contrast theme or more contrast, where a look's own rules do not hold;
+ * a look gives the colours (styles/look31.css).
  */
 .on-screen-list {
   position: relative;

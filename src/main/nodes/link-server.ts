@@ -42,6 +42,7 @@ import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
 import { RateLimiter, WrongCodeLimiter } from '../network/limits';
 import {
   connectionSeats,
+  HELLO_WITHIN_MS,
   PairedSeats,
   PAIRED_SEATS_BUSY,
   PAIRED_SEATS_NOTICE,
@@ -148,8 +149,6 @@ const MAX_HELLO_MESSAGE = 4 * 1024;
 const MAX_CLIENTS = 120;
 const MAX_CLIENTS_PER_ADDRESS = 4;
 const MAX_BUFFERED = 8 * 1024 * 1024;
-/** A hello over a slow or broken network takes seconds; until it comes, a feed holds only a waiting place (PairedSeats). */
-const HELLO_WITHIN_MS = 15_000;
 /** A node that answers no ping for two beats is gone: the dashboard says so within about 10 s. */
 const HEARTBEAT_MS = 5000;
 /** A pairing's two steps must follow within this. */

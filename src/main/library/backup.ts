@@ -40,6 +40,7 @@ import {
   retainedOriginals,
   type OriginalDescriptor,
 } from '../import/originals-store';
+import { errorCode } from '../plain-errors';
 import { isDamage, readPages } from './pages';
 import {
   copyOriginalSet,
@@ -173,14 +174,11 @@ function upgradeCopies(dir: string): string[] {
 const noteText = (note: BackupNote) => `${JSON.stringify(note, null, 2)}\n`;
 
 /** A folder in `parent` that does not exist yet: "name", else "name (2)"... */
-function freshFolder(parent: string, name: string): string {
+export function freshFolder(parent: string, name: string): string {
   let folder = join(parent, name);
   for (let n = 2; existsSync(folder); n++) folder = join(parent, `${name} (${String(n)})`);
   return folder;
 }
-
-const errorCode = (error: unknown): string | undefined =>
-  error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
 
 /** What is at `path` itself (a link as a link, not what it leads to), or null when nothing is. */
 function itself(path: string) {
@@ -388,7 +386,7 @@ export type BackupCheck =
 
 export const BACKUP_UNREAD =
   'The library in that backup cannot be read. Is its drive still connected, and not locked?';
-export const BACKUP_DAMAGED =
+const BACKUP_DAMAGED =
   'The library in that backup is damaged, or its copy stopped part-way: copy the backup again, or choose another one.';
 
 /** Whether a folder holds a finished backup this Drashti can restore. Its library's pages are not read (pages.ts). */
@@ -645,7 +643,7 @@ const journalSchema = z.object({
 type Journal = z.infer<typeof journalSchema>;
 
 /** A restore still copying the backup in (alpha.31): written before the first copy, gone once its journal is there. */
-export const RESTORE_COPYING = 'restore-copying.json';
+const RESTORE_COPYING = 'restore-copying.json';
 const copyingSchema = z.object({ from: z.string().min(1).max(1024), keptIn: folderName });
 
 const readJournal = (file: string): Journal | null => {

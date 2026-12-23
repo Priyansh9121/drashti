@@ -4,7 +4,7 @@ import { request } from 'node:https';
 import { connect, type PeerCertificate } from 'node:tls';
 import WebSocket from 'ws';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { CLOCK_DOUBT_MS, clockOffset } from '../../shared/network';
+import { CLOCK_DOUBT_MS, CLOCK_EVERY_MS, clockOffset, SILENT_MS } from '../../shared/network';
 import {
   DEFAULT_NODE_PORT,
   type FromNode,
@@ -428,13 +428,10 @@ export interface LinkEvents {
 const WAITS_MS = [500, 1000, 2000, 2000, 3000];
 /** Once refused for its version, try now and then (Main may have been updated). */
 const REFUSED_WAIT_MS = 30_000;
-const CLOCK_EVERY_MS = 5000;
 /**
- * Main is heard every few seconds, however quiet the show (its beats, the clock's answers). Silent this long, the link is
- * dead though nobody said so (alpha.31: a Wi-Fi that broke): Main has let it go by now, and this node would otherwise
- * show the old slide until its computer gave up, as long again as the break or a minute more.
+ * How often it is looked at whether Main was heard. After SILENT_MS Main has let the link go too, and this node would
+ * otherwise show the old slide until its computer gave up, as long again as the break or a minute more.
  */
-const SILENT_MS = 12_000;
 const LISTEN_EVERY_MS = 2000;
 
 export class LinkClient {

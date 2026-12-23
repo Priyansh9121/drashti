@@ -1,7 +1,8 @@
-import { statfsSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
 import { RateGate } from '../rate-gate';
+import { diskFreeBytes } from '../disk-free';
 import { readPages } from '../library/pages';
+import { errorCode } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
 import type { FromBackupWorker, ToBackupWorker } from './protocol';
 
@@ -61,12 +62,7 @@ port.on('message', (event: { data: ToBackupWorker }) => {
 
 /** Said by its code and a plain message only: an error's own text can hold a path. */
 function failed(error: unknown): void {
-  const code =
-    error instanceof BackupStopped
-      ? error.code
-      : error instanceof Error && 'code' in error && typeof error.code === 'string'
-        ? error.code
-        : 'error';
+  const code = errorCode(error) ?? 'error';
   const message =
     error instanceof BackupStopped
       ? error.message
@@ -99,10 +95,7 @@ async function run(message: Extract<ToBackupWorker, { type: 'start' }>): Promise
           post({ type: 'progress', done, total });
         },
         cancelled: () => cancelled,
-        freeBytes: (dir) => {
-          const s = statfsSync(dir);
-          return s.bavail * s.bsize;
-        },
+        freeBytes: diskFreeBytes,
       },
     );
     post({ type: 'done', ...result });

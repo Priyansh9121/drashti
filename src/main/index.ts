@@ -713,7 +713,7 @@ const errorWords = (what: string, error: unknown) =>
   `${what}: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`;
 let automaticErrorRuntime: ErrorReportRuntime | null = null;
 // Whoever started Drashti (a terminal, a helper) may go first, and the log's lines written there then fail: uncaught, each
-// failure was a line of its own, without end, and Drashti never quit (alpha.31, 23 Dec: 10 MB of log a minute).
+// failure would be a line of its own, without end, and Drashti would never quit.
 for (const out of [process.stdout, process.stderr]) out.on('error', () => undefined);
 /** The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them. */
 const uncaught = (line: string, what: string) =>
