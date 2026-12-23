@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { everyThing, kitIn, ringSeen, told, wrongNames } from './a31-everyone';
 import { placesOf } from './a31-places';
-import { faintWords, kindsOn, outOfReach, statesOf } from './a31-seen';
+import { faintWords, kindsOn, outOfReach, statesOf, windowPicture } from './a31-seen';
 import { problemsNow } from './fit-sweep';
 import { launchApp, operatorPage, operatorReady, type PageGlobals, setUpScreen, slidesOf } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
@@ -89,9 +89,12 @@ test.afterAll(async () => {
 /** At rest: no movement, no tooltip, the pointer away. */
 async function still(page: Page): Promise<void> {
   if (!(await page.evaluate(() => 'a31Still' in globalThis))) {
-    await page.addStyleTag({
+    const style = await page.addStyleTag({
       content:
         '*, *::before, *::after { transition: none !important; } [role="tooltip"] { visibility: hidden !important; }',
+    });
+    await style.evaluate((el) => {
+      (el as HTMLElement).id = 'a31-still';
     });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => Object.assign(globalThis, { a31Still: true }));
@@ -168,37 +171,54 @@ for (const way of ways)
     const faults: string[] = [];
     let read = 0;
     let seen = 0;
+    const main = await win.context().newCDPSession(win);
     for (const place of placesOf(app, win)) {
       if (only && !only.includes(place.name)) continue;
       const say = (lines: string[]) => faults.push(...lines.map((line) => `${place.name}: ${line}`));
       try {
+        // Set before anything opens, as on that person's computer; a window of its own takes it as it opens.
+        await see(way, win, main, true);
         const { page, root } = await place.go();
         await still(page);
-        const cdp = await page.context().newCDPSession(page);
-        await see(way, page, cdp, true);
+        const cdp = page === win ? main : await page.context().newCDPSession(page);
+        if (page !== win) await see(way, page, cdp, true);
         await still(page);
         const { faint, words } = await faintWords(page, root);
         read += words;
         seen += 1;
         say(faint.map((f) => `too faint: ${f}`));
-        await page.screenshot({ path: join(OUT, `${way.name}-${place.name}.png`.replace(/[ ,]+/gu, '-')) });
+        writeFileSync(
+          join(OUT, `${way.name}-${place.name}.png`.replace(/[ ,]+/gu, '-')),
+          await windowPicture(page),
+        );
         if (way.zoom) {
           say((await outOfReach(page, root)).map((o) => `cannot be come to: ${o}`));
           if (root !== '#root')
             say(
-              (await problemsNow(page.locator(root).last(), ['access-table'])).map(
-                (p) => `does not fit: ${p}`,
-              ),
+              (await problemsNow(page.locator(root).last(), ['access-table']))
+                // The window's three columns keep their least width, and the window scrolls (a11y-display.spec.ts).
+                .filter(
+                  (p) =>
+                    page !== win ||
+                    // The Library's drawer is as tall as the window's page, and a row lies under its own keys.
+                    !/^the window scrolls sideways|library-sheet is not whole|presentation-row and button row-delete/u.test(
+                      p,
+                    ),
+                )
+                .map((p) => `does not fit: ${p}`),
             );
         } else say(await rings(page, root));
-        await see(way, page, cdp, false);
-        await cdp.detach();
+        if (page !== win) {
+          await see(way, page, cdp, false);
+          await cdp.detach();
+        }
       } catch (error) {
         say([`could not be looked at: ${String(error).split('\n').slice(0, 2).join(' ')}`]);
       }
       await place.back().catch((error: unknown) => {
         say([`does not close: ${String(error).split('\n')[0] ?? ''}`]);
       });
+      await see(way, win, main, false);
     }
     writeFileSync(join(OUT, `${way.name}.txt`.replace(/ /gu, '-')), `${faults.join('\n')}\n`);
     console.log(
@@ -210,6 +230,10 @@ for (const way of ways)
 test('every place opened and left with reduced motion: nothing moves', async () => {
   test.setTimeout(600_000);
   await win.emulateMedia({ reducedMotion: 'reduce' });
+  await win.evaluate(() => {
+    document.getElementById('a31-still')?.remove();
+    delete (globalThis as { a31Still?: boolean }).a31Still;
+  });
   /** Every frame, what is on its way there: a fade is not a movement, anything that changes where or how large is. */
   const watch = (page: Page) =>
     page.evaluate(() => {

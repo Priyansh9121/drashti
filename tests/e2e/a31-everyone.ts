@@ -328,6 +328,29 @@ export async function ringSeen(
   const on = decodePng(picture);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await frames();
+  // A dialog keeps the keyboard: let go of, it may come back to this same thing. Then it goes to another one there.
+  await page.evaluate(
+    ({ id, clip }) => {
+      const el = (globalThis as KitWindow).a31Kit?.of(id);
+      const now = document.activeElement;
+      if (!el || !now || now === document.body || (now !== el && !el.contains(now))) return;
+      for (const other of (
+        now.closest('[role="dialog"], [role="menu"]') ?? document.body
+      ).querySelectorAll<HTMLElement>('button:enabled, input:enabled, [tabindex]')) {
+        const r = other.getBoundingClientRect();
+        const apart =
+          r.right < clip.x - 8 ||
+          r.left > clip.x + clip.width + 8 ||
+          r.bottom < clip.y - 8 ||
+          r.top > clip.y + clip.height + 8;
+        if (!apart || r.width === 0) continue;
+        other.focus({ preventScroll: true });
+        if (document.activeElement === other) return;
+      }
+    },
+    { id: thing.id, clip },
+  );
+  await frames();
   const off = decodePng(await page.screenshot({ clip, caret: 'hide' }));
   await focusOn(page, thing.id);
   if (on.width !== off.width || on.height !== off.height) return null;

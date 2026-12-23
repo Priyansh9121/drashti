@@ -41,6 +41,15 @@ const EMPTY: Record<string, string> = {
   'letters nobody sees': '\u200b\u200d\u2060\ufeff',
 };
 const TURNED = 'Placeholder \u202eredlohecalP';
+/** The longest a message may be (shared/engine/commands.ts), cut on a whole letter. */
+const upTo300 = (words: string): string => {
+  let out = '';
+  for (const { segment } of new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(words)) {
+    if (out.length + segment.length > 300) break;
+    out += segment;
+  }
+  return out.trim();
+};
 
 let app: ElectronApplication;
 let win: Page;
@@ -127,6 +136,7 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
   test.setTimeout(400_000);
   const faults: string[] = [];
   for (const [what, words] of Object.entries(LONG)) {
+    const short = upTo300(words);
     const say = (where: string, fault: string) => {
       if (fault) faults.push(`${where}, ${what}: ${fault}`);
     };
@@ -151,16 +161,16 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
     await stage.screenshot({ path: join(OUT, `stage-${what.replace(/ /gu, '-')}.png`) });
     await dispatch(win, { type: 'clearAll' });
 
-    await dispatch(win, { type: 'showMessage', message: { id: 'a31-long', text: words } });
-    say('a message', await shown(hall, '[data-message]', words));
+    await dispatch(win, { type: 'showMessage', message: { id: 'a31-long', text: short } });
+    say('a message', await shown(hall, '[data-message]', short));
     await hall.screenshot({ path: join(OUT, `message-${what.replace(/ /gu, '-')}.png`) });
     await dispatch(win, { type: 'hideMessage', messageId: 'a31-long' });
     await expect(hall.locator('[data-message]')).toHaveCount(0, { timeout: 8000 });
 
-    await dispatch(win, { type: 'setStageMessage', text: words });
+    await dispatch(win, { type: 'setStageMessage', text: short });
     say(
       'the stage message',
-      await shown(stage, '[data-testid="stage-message"], [data-testid="stage-message-banner"]', words),
+      await shown(stage, '[data-testid="stage-message"], [data-testid="stage-message-banner"]', short),
     );
     await stage.screenshot({ path: join(OUT, `stage-message-${what.replace(/ /gu, '-')}.png`) });
     await dispatch(win, { type: 'clearStageMessage' });
@@ -221,7 +231,12 @@ test('long, empty and turned names are kept exactly or refused in words, and the
         faults.push(`${where}, ${what}: kept with a name nobody can see or press`);
       if (!empty && a.kept !== null) {
         // Kept whole, or cut on a whole letter: never half an emoji or half a conjunct.
-        const whole = name.normalize('NFC').replace(/\s+/gu, ' ').trim();
+        // The marks that turn the words after them are left out of a name (shared/rename-name.ts).
+        const whole = name
+          .replace(/\p{Bidi_Control}/gu, '')
+          .normalize('NFC')
+          .replace(/\s+/gu, ' ')
+          .trim();
         const kept = a.kept.normalize('NFC').replace(/\s+/gu, ' ').trim().replace(/…$/u, '');
         if (!whole.startsWith(kept))
           faults.push(`${where}, ${what}: another name was kept: ${a.kept.slice(0, 40)}`);
@@ -233,8 +248,8 @@ test('long, empty and turned names are kept exactly or refused in words, and the
           if (!cuts.has(kept.length))
             faults.push(`${where}, ${what}: cut through a letter: …${kept.slice(-6)}`);
         }
-        if (/\u202e/u.test(a.kept) && !/\u202c/u.test(a.kept))
-          console.log(`${where}, ${what}: kept with its turning mark`);
+        if (/\p{Bidi_Control}/u.test(a.kept))
+          faults.push(`${where}, ${what}: kept with a mark that turns the words after it`);
       }
     }
   }

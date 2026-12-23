@@ -110,10 +110,21 @@ export function standsOut(png: Decoded, scale: number, r: { x: number; y: number
   return { ratio: ratios[Math.floor(ratios.length / 30)] ?? 1, ground };
 }
 
+/** All a window shows now. (Playwright's own picture of a page at 200 % is of its first quarter.) */
+export async function windowPicture(page: Page): Promise<Buffer> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    return Buffer.from(data, 'base64');
+  } finally {
+    await cdp.detach();
+  }
+}
+
 /** The words that are too faint, as the page is drawn now. */
 export async function faintWords(page: Page, root: string): Promise<{ faint: string[]; words: number }> {
   const { runs, width } = await runsOn(page, root);
-  const png = decodePng(await page.screenshot({ caret: 'hide' }));
+  const png = decodePng(await windowPicture(page));
   const scale = png.width / width;
   const faint: string[] = [];
   for (const run of runs) {
