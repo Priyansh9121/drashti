@@ -342,7 +342,8 @@ class Crawl {
     await this.check(s);
     if (depth <= 0) return;
     const { page, root, key } = s;
-    for (let guard = 0; guard < 160 && !this.late && !page.isClosed(); guard++) {
+    const late = () => this.late;
+    for (let guard = 0; guard < 160 && !late() && !page.isClosed(); guard++) {
       if ((s.modal || s.menu) && !(await this.over(page)).some((o) => o.sel === root)) return;
       const next = (await everyThing(page, root)).find((t) => {
         const kind = `${key}|${t.testid || `${t.role} ${t.name}`}`;
@@ -438,7 +439,7 @@ class Crawl {
             .some(
               (a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity,
             ) ||
-            /Loading/u.test(document.querySelector('[aria-modal="true"]')?.textContent ?? ''))
+            (document.querySelector('[aria-modal="true"]')?.textContent ?? '').includes('Loading'))
         )
           await new Promise((next) => requestAnimationFrame(next));
       })

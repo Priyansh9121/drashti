@@ -782,6 +782,37 @@ describe('the network server', () => {
       { type: 'clock', t0, clockSet: -3_600_000 },
       { type: 'engine', message: { kind: 'snapshot', rev: 7, clockSet: -3_600_000 } },
     ]);
+    // Two clocks that drifted 1.2 s apart over quiet hours: no figure of the worker's own (the reader's find). One that
+    // was set: the engine's word of it goes first, and the answer has its figure.
+    const real = Date.now.bind(Date);
+    let ahead = 1200;
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead);
+    try {
+      messages.length = 0;
+      ws.send(JSON.stringify({ type: 'clock', t0: 1 }));
+      await until(() => messages.length === 1);
+      expect(messages[0]).toMatchObject({ type: 'clock', t0: 1, clockSet: -3_600_000 });
+      ahead += 7_200_000;
+      ws.send(JSON.stringify({ type: 'clock', t0: 2 }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(messages).toHaveLength(1);
+      s.engine({
+        kind: 'patch',
+        version: ENGINE_STATE_VERSION,
+        baseRev: 7,
+        rev: 8,
+        ops: [],
+        sentAt: Date.now(),
+        clockSet: 3_600_000,
+      });
+      await until(() => messages.length === 3);
+      expect(messages.slice(1)).toMatchObject([
+        { type: 'engine', message: { kind: 'patch', clockSet: 3_600_000 } },
+        { type: 'clock', t0: 2, clockSet: 3_600_000 },
+      ]);
+    } finally {
+      now.mockRestore();
+    }
     const closed = new Promise<number>((resolve) => ws.on('close', (code) => resolve(code)));
     s.setDevices(devices.filter((d) => d.id !== 'd-remote'));
     expect(await closed).toBe(4000);

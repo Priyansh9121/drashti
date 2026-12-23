@@ -218,7 +218,7 @@ export const focusOn = (page: Page, id: number): Promise<boolean> =>
   page.evaluate((id) => {
     const el = (globalThis as KitWindow).a31Kit?.of(id);
     if (!(el instanceof HTMLElement) || !el.isConnected) return false;
-    el.focus({ focusVisible: true } as FocusOptions);
+    el.focus({ focusVisible: true });
     return document.activeElement === el;
   }, id);
 
@@ -506,8 +506,7 @@ export async function listen(page: Page): Promise<void> {
         String(['status', 'alert'].includes(el.getAttribute('role') ?? '') || el.tagName === 'OUTPUT')) ===
       'true';
     const unheard = (el: Element | null) =>
-      !el ||
-      el.closest('[inert], [aria-hidden="true"], [hidden]') !== null ||
+      el?.closest('[inert], [aria-hidden="true"], [hidden]') !== null ||
       !el.checkVisibility({ visibilityProperty: true });
     const words = (n: Node): string => {
       if (n instanceof Text) return unheard(n.parentElement) ? '' : n.data;

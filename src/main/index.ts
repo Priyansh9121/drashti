@@ -4272,6 +4272,7 @@ function start(): void {
   // ---- restart recovery --------------------------------------------------------
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
   const liveWriter = new LiveStateWriter(recoveryFiles, {
+    clockSet: () => engine.clockSetNow(),
     log: (message) => {
       log.warn(message);
     },
