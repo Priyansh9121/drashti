@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { trimmedTitle, type TrimMediaKind } from '../../shared/trim';
 import { safeName } from '../links/names';
 import type { ConvertService, CopyOptions } from './convert-service';
+import { keptParts, worthKeeping } from './pieced-video';
 import { convertArgs, hasAlpha, TARGET_EXT } from './plan';
 import type { MediaInfo } from './plan';
 import { readInfo } from './read-info';
@@ -66,8 +67,15 @@ function trimCopyArgs(input: TrimCopyInput, target: VideoTarget, output: string,
   ];
 }
 
-/** Queue a frame-exact part beside the managed original, with the same safeguards as conversion. */
-export function queueTrimCopy(conversions: Pick<ConvertService, 'saveCopy'>, input: TrimCopyInput) {
+/**
+ * Queue a frame-exact part beside the managed original, with the same safeguards as conversion. A long part of a video
+ * known to be good to copy is not encoded again but at its ends (keptParts), its pieces made in `work`.
+ */
+export function queueTrimCopy(
+  conversions: Pick<ConvertService, 'saveCopy'>,
+  input: TrimCopyInput,
+  work?: string,
+) {
   if (input.kind === 'audio') {
     const dest = join(dirname(input.path), `${trimmedTitle(safeName(input.name, 'Audio'), 'audio')}.m4a`);
     const id = randomUUID();
@@ -93,8 +101,15 @@ export function queueTrimCopy(conversions: Pick<ConvertService, 'saveCopy'>, inp
     `${trimmedTitle(safeName(input.name, 'Video'))}.${TARGET_EXT[target]}`,
   );
   const id = randomUUID();
+  const whole = (tmp: string) => trimCopyArgs(input, target, tmp, id);
+  const parts = [{ startMs: input.startMs, endMs: input.endMs }];
+  const kept =
+    work !== undefined && target === 'mp4' && worthKeeping(input.info, parts)
+      ? keptParts(input.path, parts, join(work, id), whole, ['-metadata', `drashti_trim_id=${id}`])
+      : null;
   const copy: CopyOptions = {
-    args: (tmp) => trimCopyArgs(input, target, tmp, id),
+    args: whole,
+    ...kept,
     lengthMs: input.endMs - input.startMs,
     // Only what plays, the stream or a recording holds a row's cut (alpha.22, shared/save-waits.ts). So it runs while the
     // show is up: at a verified lowest priority, and stopped hard the moment a video starts, as Edit Video's Save is.

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   combineRequestSchema,
@@ -11,27 +10,18 @@ import {
 } from '../../shared/video-copies';
 import type { DetailsRow } from '../media/media-details';
 import {
-  COMBINE_LIST,
-  COMBINE_SOUND,
   combinedName,
-  combineJoin,
   combineJoins,
-  combineList,
-  combinePlan,
   type CombineChoice,
-  type CombineInput,
   type CombinePiece,
-  type CombinePlan,
-  combineProof,
   combineReadArgs,
 } from './combine-plan';
 import type { ExportFileResult } from '../../shared/export-file';
 import { exportMediaFile } from './export-file';
 import type { ConvertService, CopyOptions } from './convert-service';
-import type { PiecesDone } from './pieces';
+import { PiecedVideo } from './pieced-video';
 import type { MediaInfo } from './plan';
 import { TimeLeft } from './time-left';
-import { Written } from './written';
 
 /*
  * Combine videos… (alpha.22; the owner, 24 Nov 2026: "new feature, combine 2 videos", "Yes, one after other"): the
@@ -278,13 +268,8 @@ export class CombineVideos {
     if (!first) return;
     const info: MediaInfo = { durationMs: null, video: null, audio: null };
     const folder = join(this.deps.workDir, job.id);
-    const done: PiecesDone = { moments: new Map(), damaged: new Set(), slow: false };
+    const video = new PiecedVideo(folder, choice);
     const made: {
-      inputs: CombineInput[];
-      plan: CombinePlan | null;
-      /** The pieces it was joined from, and what the join wrote (combineWhole). */
-      pieces: readonly CombinePiece[];
-      written: Written;
       info: MediaInfo | null;
       importId: string | null;
       /** The work file its copy into Media was made from (each attempt's is the same): what to remove if not listed. */
@@ -292,24 +277,11 @@ export class CombineVideos {
       /** That copy being removed as it waits (S4): the next copy into Media waits for it. */
       discarding: Promise<void>;
     } = {
-      inputs: [],
-      plan: null,
-      pieces: [],
-      written: new Written(),
       info: null,
       importId: null,
       temporary: null,
       discarding: Promise.resolve(),
     };
-    /** The videos that are not copied, though they looked as if they could be: they did not pass (combineProof). */
-    const anew = new Set<number>();
-    const plan = () =>
-      combinePlan(
-        made.inputs.map(({ packets, ...input }, at) =>
-          anew.has(at) || !packets ? input : { ...input, packets },
-        ),
-        choice,
-      );
     // The new file is new: its size is about the chosen ones' together (reserved half as much again).
     const bytes = sources.reduce(
       (sum, s) => sum + (statSync(s.path, { throwIfNoEntry: false })?.size ?? 0),
@@ -326,7 +298,7 @@ export class CombineVideos {
       // Its pieces and the new file made of them, both there for a moment.
       estimatedBytes: Math.ceil(bytes * 2),
       alsoRead: rest.map((s) => s.path),
-      readArgs: combineReadArgs,
+      readArgs: (file) => combineReadArgs(file),
       inspect: (read, words) => {
         Object.assign(info, read);
         // A new attempt after a wait that came just after its copy into Media (the gate open again now): that copy,
@@ -341,13 +313,14 @@ export class CombineVideos {
         if (words.more.length !== rest.length) return 'Drashti could not read every chosen video. Try again.';
         try {
           const none: MediaInfo = { durationMs: null, video: null, audio: null };
-          made.inputs = sources.map(({ path: file, sha256, name }, at) => ({
-            ...{ file, sha256, name, info: none, words: '' },
-            ...(at === 0 ? { ...words, info: read } : words.more[at - 1]),
-          }));
-          made.plan = plan();
-          options.lengthMs = Math.max(knownMs, made.plan.lengthMs);
-          entry.work = made.plan.pieces.reduce((sum, piece) => sum + piece.work, 0);
+          const plan = video.of(
+            sources.map(({ path: file, sha256, name }, at) => ({
+              ...{ file, sha256, name, info: none, words: '' },
+              ...(at === 0 ? { ...words, info: read } : words.more[at - 1]),
+            })),
+          );
+          options.lengthMs = Math.max(knownMs, plan.lengthMs);
+          entry.work = plan.pieces.reduce((sum, piece) => sum + piece.work, 0);
           this.time.begin(entry.work * (job.progress ?? 0));
         } catch (error) {
           return error instanceof Error
@@ -357,49 +330,20 @@ export class CombineVideos {
         return undefined;
       },
       pieces: {
-        folder,
-        done,
-        list: () => made.plan?.pieces ?? [],
+        ...{ folder, done: video.done, list: video.list, proof: video.proof, again: video.again },
         made: async (pieces) => {
-          // The sound's pieces end to end, and the list of the picture's (combine-plan.ts), for the join.
-          const sound = join(folder, COMBINE_SOUND);
-          await writeFile(sound, '');
-          const all = pieces as readonly CombinePiece[];
-          for (const { kind, name } of all)
-            if (kind === 'sound') await appendFile(sound, await readFile(join(folder, name)));
-          await writeFile(join(folder, COMBINE_LIST), combineList(all));
-          made.pieces = all;
-          job.damaged = [...done.damaged].sort((a, b) => a - b).map((at) => sources[at]?.name ?? '');
-        },
-        proof: (file) =>
-          made.plan ? combineProof(made.plan, made.pieces, done.moments, made.written, file) : { off: [] },
-        again: (off) => {
-          // The copied ones where it went wrong are made anew; were none copied there, all of it, by the processor.
-          const copied = made.pieces.flatMap(({ kind, from }) => (kind === 'copy' ? from : []));
-          const wrong = copied.filter((at) => off.includes(at));
-          if (wrong.length === 0) {
-            if (done.slow) return false;
-            done.slow = true;
-            done.moments.clear();
-          }
-          for (const at of wrong.length > 0 ? wrong : copied) anew.add(at);
-          made.plan = plan();
-          return true;
+          await video.made(pieces as readonly CombinePiece[]);
+          job.damaged = [...video.done.damaged].sort((a, b) => a - b).map((at) => sources[at]?.name ?? '');
         },
         failed: (from) =>
           from.length === 0
             ? 'The combined video did not come out right, so it was not kept. Combine again, or combine fewer videos at once.'
             : `${from.map((at) => `“${sources[at]?.name ?? ''}”`).join(' or ')} ${UNREADABLE}`,
       },
-      args: (temporary) => {
-        made.written = new Written();
-        return combineJoin(folder, temporary);
-      },
-      stdout: (chunk) => {
-        made.written.push(chunk);
-      },
+      args: (temporary) => video.join(temporary),
+      stdout: video.stdout,
       validate: (read) => {
-        const plan = made.plan;
+        const { plan } = video;
         if (
           !plan ||
           !read.video ||
@@ -452,10 +396,10 @@ export class CombineVideos {
     const result = await copy.done;
     entry.conversionId = null;
     if (result.ok) this.time.end(entry.work ?? 0);
-    // The work file and the pieces are only steps: Media keeps its own copy.
-    for (const step of [folder, ...(result.ok && result.copy ? [result.copy] : [])])
+    // The work file is only a step, as its pieces were: Media keeps its own copy.
+    if (result.ok && result.copy)
       try {
-        rmSync(step, { recursive: true, force: true });
+        rmSync(result.copy, { force: true });
       } catch {
         /* Still held (Windows): the folder is emptied at the next start. */
       }

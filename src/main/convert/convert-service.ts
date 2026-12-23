@@ -279,11 +279,12 @@ export interface CopyOptions {
    * `inspect`, which is given each one's information and FFmpeg's words (in this order) with the source's.
    */
   alsoRead?: readonly string[];
-  /** FFmpeg's arguments to read each file with, when `inspect` needs its packets listed too (combine-plan.ts). */
-  readArgs?(file: string): string[];
+  /** FFmpeg's arguments to read each file with (`at`: which), when `inspect` needs its packets listed (combine-plan.ts). */
+  readArgs?(file: string, at: number): string[];
   /**
-   * Combine videos… (alpha.31): made in pieces, side by side, in this folder (pieces.ts), which `args` then joins. A
-   * show that starts stops them all at once; those already made stay for when it goes on.
+   * Combine videos…, and a part kept of a video (alpha.31): made in pieces, side by side, in this folder (pieces.ts),
+   * which `args` then joins. A show that starts stops them all at once; those already made stay for when it goes on.
+   * The folder goes with the job, however that ends. No pieces in the list: `args` makes the whole of it, as any other.
    */
   pieces?: {
     folder: string;
@@ -295,8 +296,8 @@ export interface CopyOptions {
     proof(tmp: string): { off: readonly number[] } | { seams: readonly Piece[] };
     /** It went wrong at these videos: whether `list` has another way to make them (never the same one twice). */
     again(off: readonly number[]): boolean;
-    /** What to tell the operator when a piece of these videos (none: the joined file) cannot be made. */
-    failed(from: readonly number[]): string;
+    /** What to tell the operator when a piece of these videos (none: the joined file) cannot be made; null: ask `list`. */
+    failed(from: readonly number[]): string | null;
   };
   /** Validate an encoded video in this worker before it receives a public filename. */
   validate?: ((info: MediaInfo) => void) | ((info: MediaInfo) => string);
@@ -833,7 +834,9 @@ export class ConvertService {
       if (
         file.children.size > 0 &&
         !file.stop &&
-        this.deps.freeBytes(dirname(file.job.dest)) < KEEP_FREE_BYTES
+        [file.job.dest, file.job.copy?.pieces?.folder ?? file.job.dest].some(
+          (made) => this.deps.freeBytes(dirname(made)) < KEEP_FREE_BYTES,
+        )
       ) {
         file.stop = 'space';
         endAll(file);
@@ -1218,7 +1221,14 @@ export class ConvertService {
       });
       this.watch();
     });
-    return { id, done };
+    const { pieces } = copy;
+    if (!pieces) return { id, done };
+    return {
+      id,
+      done: done.finally(() => {
+        removeQuietly(pieces.folder);
+      }),
+    };
   }
 
   /** Stop a part being saved (or waiting to be): nothing is left of it. False when there is none such. */
@@ -1469,6 +1479,7 @@ export class ConvertService {
     ffmpeg: string,
     copy: CopyOptions,
     wanted: NonNullable<CopyOptions['pieces']>,
+    whole: () => Promise<FfmpegEnd>,
   ): Promise<FfmpegEnd & { message?: string }> {
     const end: FfmpegEnd = { code: -1, said: '', priorityFailed: false, outputFailed: false };
     const { folder, done } = wanted;
@@ -1510,6 +1521,7 @@ export class ConvertService {
     };
     for (;;) {
       const list = wanted.list();
+      if (list.length === 0) return whole();
       const total = list.reduce((sum, piece) => sum + piece.work, 0);
       const by = done.slow || list.every(({ oneThread }) => oneThread) ? SOFTWARE : await encoder();
       const made = await makePieces(list, {
@@ -1519,8 +1531,11 @@ export class ConvertService {
           if (total > 0) job.options.progress?.((MADE_SHARE * soFar) / total);
         },
       });
-      if (!made.pieces)
-        return { ...end, ...(made.failed ? { message: wanted.failed(made.failed.from) } : {}) };
+      if (!made.pieces) {
+        const message = made.failed ? wanted.failed(made.failed.from) : undefined;
+        if (message === null) continue;
+        return { ...end, message };
+      }
       try {
         await wanted.made(made.pieces);
       } catch {
@@ -1546,10 +1561,10 @@ export class ConvertService {
         if (stopping()) return end;
         off = proved.failed?.piece.from ?? [];
       }
-      if (!wanted.again(off)) return { ...end, said: joined.said, message: wanted.failed([]) };
+      if (!wanted.again(off)) return { ...end, said: joined.said, message: wanted.failed([]) ?? undefined };
       this.deps.log(
         'warn',
-        'A combined video did not pass its check: it is made again with less of it copied',
+        'A video made in pieces did not pass its check: it is made again with less of it copied',
       );
     }
   }
@@ -1632,7 +1647,7 @@ export class ConvertService {
         files.slice(0, this.deps.showBusy?.() ? 1 : READS_AT_ONCE).map(async () => {
           for (const [at, file] of queue) {
             if (running.stop) return;
-            reads[at] = await this.preparationInfo(ffmpeg, file, running, job.copy?.readArgs?.(file));
+            reads[at] = await this.preparationInfo(ffmpeg, file, running, job.copy?.readArgs?.(file, at));
           }
         }),
       );
@@ -1704,15 +1719,17 @@ export class ConvertService {
         job.copy
           ? job.copy.args(tmp)
           : convertArgs('mp4', job.source, tmp, job.info, { maxHeight: job.options.maxHeight });
+      const whole = () =>
+        this.wholeFor(
+          ...([running, ffmpeg, args] as const),
+          (ms) => {
+            if (lengthMs) job.options.progress?.(Math.max(0, Math.min(1, ms / lengthMs)));
+          },
+          job.copy?.stdout?.bind(job.copy),
+        );
       end = job.copy?.pieces
-        ? await this.piecesFor(running, ffmpeg, job.copy, job.copy.pieces)
-        : await this.wholeFor(
-            ...([running, ffmpeg, args] as const),
-            (ms) => {
-              if (lengthMs) job.options.progress?.(Math.max(0, Math.min(1, ms / lengthMs)));
-            },
-            job.copy?.stdout?.bind(job.copy),
-          );
+        ? await this.piecesFor(running, ffmpeg, job.copy, job.copy.pieces, whole)
+        : await whole();
     } catch {
       done({
         ok: false,

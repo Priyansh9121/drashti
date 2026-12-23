@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { basename, extname, join } from 'node:path';
+import type { ClipPart } from '../../shared/clip-parts';
 import { COMBINE_MOST, COMBINE_TRANSITION_MS, type CombineTransition } from '../../shared/video-copies';
 import { libraryInput, ownPieces } from '../media/ffmpeg-input';
 import { pictureLine, turnOf } from '../media/ffmpeg-words';
@@ -41,6 +42,8 @@ export interface CombineInput {
   packets?: Listed;
   /** What names its pieces (its bytes' sha256), so another file of the same path never takes them. */
   sha256?: string;
+  /** Only this part of it (Trim, Export clip: kept-parts.ts); left out: all of it. */
+  part?: ClipPart;
 }
 /** One file of the new video, made by one FFmpeg command: a copied stretch, a made one, or some of the sound. */
 export interface CombinePiece extends Piece {
@@ -190,18 +193,30 @@ const LEAD_S = 1;
  */
 const FRESH = 'filter_units=pass_types=5';
 /**
- * FFmpeg's arguments to read a chosen video: what it holds, its first and last packets, and of those the fresh starts
- * (nothing is decoded). Of another codec than H.264 only what it holds is told: it is never copied.
+ * FFmpeg's arguments to read a chosen video: what it holds, its first and last packets (of the part of it that is
+ * wanted), and of those the fresh starts (nothing is decoded). Of another codec than H.264 only what it holds is told:
+ * it is never copied.
  */
-export function combineReadArgs(file: string): string[] {
+export function combineReadArgs(file: string, part?: ClipPart): string[] {
   const read = ['-threads', '1', ...libraryInput('video')];
+  const listed = String(LISTED_S);
+  const [start, end] = part
+    ? [
+        ['-ss', (part.startMs / 1000).toFixed(6), '-t', listed],
+        // A little past its end too: up to the file's own, when it ends there.
+        ['-ss', Math.max(0, part.endMs / 1000 - LISTED_S).toFixed(6), '-t', String(LISTED_S + 1)],
+      ]
+    : [
+        ['-t', listed],
+        ['-sseof', `-${listed}`],
+      ];
   return [
     '-hide_banner',
     '-nostdin',
     '-copyts',
     '-start_at_zero',
-    ...[...read, '-t', String(LISTED_S), '-i', file],
-    ...[...read, '-sseof', String(-LISTED_S), '-i', file],
+    ...[...read, ...start, '-i', file],
+    ...[...read, ...end, '-i', file],
     ...['-map', '0:V:0', '-map', '1:V:0', '-map', '0:V:0', '-map', '1:V:0', '-c', 'copy'],
     ...['-bsf:v:2', FRESH, '-bsf:v:3', FRESH, ...LISTED],
   ];
@@ -273,9 +288,10 @@ interface Frame {
   rate: string;
   fps: number;
   colours: Colours;
-  /** Each video's first frame in the new video, and how many frames it lasts. */
+  /** Each video's first frame in the new video, how many frames it lasts, and when in its own file it begins (s). */
   at: number[];
   long: number[];
+  own: number[];
   /** Whether a transition leads into each video, and how many frames it covers. */
   into: boolean[];
   overlap: number;
@@ -318,21 +334,26 @@ function copied(frame: Frame, n: number): Stretch | null {
   if (!input?.packets || !fits(input, frame)) return null;
   const [start, end, starts, ends] = input.packets;
   const one = 1 / frame.fps;
-  const long = (frame.long[n] ?? 0) / frame.fps;
+  const begins = frame.own[n] ?? 0;
+  const stops = begins + (frame.long[n] ?? 0) / frame.fps;
   const [first] = starts;
   const keys = (packets: readonly Packet[]) => packets.filter(({ key }) => key).length;
-  // Every keyframe a fresh start, and the first of them its file's first picture (never a phone's trimmed video, whose
-  // first pictures are hidden).
+  // Every keyframe a fresh start, and the first of a whole video its file's first picture (never a phone's trimmed
+  // video, whose first pictures are hidden).
   if (keys(start) !== starts.length || keys(end) !== ends.length) return null;
-  if (!first || first.pts !== start[0]?.pts || first.pts < 0 || first.pts > one) return null;
+  if (!input.part && (!first || first.pts !== start[0]?.pts || first.pts < 0 || first.pts > one)) return null;
   const covered = frame.overlap / frame.fps;
-  const from = frame.into[n] ? starts.find((k) => k.pts >= covered - one / 4) : first;
-  const to = frame.into[n + 1] === true ? ends.findLast((k) => k.pts <= long - covered + one / 4) : null;
+  const opens = begins + (frame.into[n] ? covered : 0);
+  const from = input.part || frame.into[n] ? starts.find((k) => k.pts >= opens - one / 4) : first;
+  const cut = frame.into[n + 1] === true ? stops - covered : stops;
+  // Up to its file's own end when that is where it ends; else up to the last keyframe before.
+  const all = frame.into[n + 1] !== true && (!input.part || lastShown(end) < stops + one / 4);
+  const to = all ? null : ends.findLast((k) => k.pts <= cut + one / 4);
   if (!from || to === undefined) return null;
-  if ((to?.pts ?? long) - from.pts < COPY_LEAST_S) return null;
+  if ((to?.pts ?? stops) - from.pts < COPY_LEAST_S) return null;
   const last = lastShown(end.filter((p) => to === null || p.pts < to.pts));
   // At the new video's own end its last picture is shown up to it: one whose sound runs on much longer is made anew.
-  if (n === frame.inputs.length - 1 && last < long - ENDS_WITHIN_S - one) return null;
+  if (n === frame.inputs.length - 1 && to === null && last < stops - ENDS_WITHIN_S - one) return null;
   return { from: from.pts, to, shown: last - from.pts };
 }
 
@@ -349,7 +370,7 @@ function shown(frame: Frame, n: number, a: number, b: number): string {
       `:in_primaries=${own.primaries}:out_primaries=${colours.primaries}:in_transfer=${own.transfer}:out_transfer=${colours.transfer}`;
   // Its own clock, an eighth of a frame on: a picture exactly between two frames (60 a second made 25) then falls the
   // same way in every piece, so no picture is shown twice or left out where two pieces meet.
-  const shift = Math.round((a * TICKS) / fps - TICKS / fps / 8);
+  const shift = Math.round((frame.own[n] ?? 0) * TICKS + (a * TICKS) / fps - TICKS / fps / 8);
   return [
     `settb=1/${String(TICKS)},setpts=PTS-${String(shift)}`.replace('--', '+'),
     ...(video?.interlaced ? ['bwdif=mode=send_frame:deint=interlaced'] : []),
@@ -385,7 +406,7 @@ const megapixels = (video: { width: number; height: number } | null | undefined)
 
 /** The pictures of frames [from, to) of the new video, made: one or more videos, crossing over at the transitions. */
 function made(frame: Frame, from: number, to: number, startS: number, endS: number): CombinePiece {
-  const { inputs, at, long, overlap, fps, look, width, height } = frame;
+  const { inputs, at, long, own, overlap, fps, look, width, height } = frame;
   const parts = inputs.flatMap((input, n) => {
     const a = Math.max(0, from - (at[n] ?? 0));
     const b = Math.min(long[n] ?? 0, to - (at[n] ?? 0));
@@ -433,14 +454,14 @@ function made(frame: Frame, from: number, to: number, startS: number, endS: numb
       '-filter_complex_threads',
       String(Math.min(2, threads)),
       // An input's options cover only the -i after them, so every video opens with files only (MUST-1).
-      ...parts.flatMap(({ input, a }) => [
+      ...parts.flatMap(({ input, n, a }) => [
         ...(encoder === 'libx264' ? [] : ['-hwaccel', 'auto']),
         '-threads',
         String(Math.min(2, threads)),
         ...libraryInput('video'),
         // One graph from start to end, whatever changes in the video: set up anew, it would count its frames anew.
         ...['-reinit_filter', '0'],
-        ...openedAt(a / fps, input.file),
+        ...openedAt((own[n] ?? 0) + a / fps, input.file),
       ]),
       '-filter_complex',
       filter,
@@ -521,7 +542,7 @@ const SETTLE = { before: 16, after: 4 };
  * so end to end they are that one sound; a piece never begins or ends inside a transition.
  */
 function sounds(frame: Frame, total: number): CombinePiece[] {
-  const { inputs, at, long, into, overlap, look, fps } = frame;
+  const { inputs, at, long, own, into, overlap, look, fps } = frame;
   const sample = (frames: number) => Math.round((frames / fps) * HZ);
   const end = sample(total);
   const spans = inputs.map((input, n) => {
@@ -549,9 +570,10 @@ function sounds(frame: Frame, total: number): CombinePiece[] {
     const graph = heard.map(({ input, n, start, stop }) => {
       const first = Math.max(0, a * AAC - start);
       const samples = String(Math.min(stop, b) - start - first);
+      const since = first + Math.round((own[n] ?? 0) * HZ);
       // Its sound from its file's start (silence until it begins, and wherever it has gaps), then silence to the length.
       return input.info.audio
-        ? `[${String(files.findIndex((one) => one.n === n))}:a:0]aresample=${String(HZ)}:async=1:first_pts=${String(first)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=${samples},asetpts=N/SR/TB[a${String(n)}]`
+        ? `[${String(files.findIndex((one) => one.n === n))}:a:0]aresample=${String(HZ)}:async=1:first_pts=${String(since)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=${samples},asetpts=N/SR/TB[a${String(n)}]`
         : `anullsrc=r=${String(HZ)}:cl=stereo,aformat=sample_fmts=fltp,atrim=end_sample=${samples}[a${String(n)}]`;
     });
     let so = `a${String(heard[0]?.n ?? 0)}`;
@@ -580,9 +602,9 @@ function sounds(frame: Frame, total: number): CombinePiece[] {
       args: (dest) => [
         ...quiet,
         ...['-copyts', '-start_at_zero'],
-        ...files.flatMap(({ input, start }) => [
+        ...files.flatMap(({ input, n, start }) => [
           ...['-vn', '-threads', '1', ...libraryInput('video')],
-          ...openedAt((a * AAC - start) / HZ, input.file),
+          ...openedAt((own[n] ?? 0) + (a * AAC - start) / HZ, input.file),
         ]),
         ...['-filter_complex', filter, '-map', `[${so}]`],
         ...['-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k', '-bsf:a', `noise=drop='${kept}'`],
@@ -626,10 +648,10 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
       );
   }
   const [first] = inputs;
-  if (!first || inputs.length < 2) throw new Error('Choose two or more videos to combine.');
+  if (!first || (inputs.length < 2 && !first.part)) throw new Error('Choose two or more videos to combine.');
   const { width, height, rate } = pictureOf(first);
   const fps = rateNumber(rate);
-  const lengths = inputs.map((input) => input.info.durationMs ?? 0);
+  const lengths = inputs.map(({ info, part }) => (part ? part.endMs - part.startMs : (info.durationMs ?? 0)));
   const { joins, short } = combineJoins(lengths, choice);
   // Never rounded up: two of them always fit in a video twice their length.
   const overlap = choice.transition === 'cut' ? 0 : Math.floor((choice.transitionMs / 1000) * fps + 1e-6);
@@ -643,6 +665,7 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
   }
   const frame: Frame = {
     ...{ inputs, width, height, rate, fps, at, long, into, overlap },
+    own: inputs.map(({ part }) => (part?.startMs ?? 0) / 1000),
     colours: coloursOf(first.words),
     look: choice.transition === 'cut' ? null : LOOKS[choice.transition],
   };
@@ -653,15 +676,17 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
   for (const n of inputs.keys()) {
     const stretch = copied(frame, n);
     if (!stretch) continue;
-    const start = (at[n] ?? 0) / fps;
+    // When its own file's beginning would be, in the new video.
+    const start = (at[n] ?? 0) / fps - (frame.own[n] ?? 0);
     const startS = start + stretch.from;
-    const startFrame = (at[n] ?? 0) + Math.round(stretch.from * fps);
+    const startFrame = Math.round(startS * fps);
     if (startFrame > doneFrame) pictures.push(...makeAll(frame, doneFrame, startFrame, doneS, startS));
     const before = pictures.at(-1);
     // Two copied one after the other: the first shows until the second begins (its first picture may be a moment in).
     if (before) before.lengthS = startS - before.startS;
-    doneS = stretch.to === null ? start + (long[n] ?? 0) / fps : start + stretch.to.pts;
-    doneFrame = (at[n] ?? 0) + (stretch.to === null ? (long[n] ?? 0) : Math.round(stretch.to.pts * fps));
+    const end = (at[n] ?? 0) + (long[n] ?? 0);
+    doneS = stretch.to === null ? end / fps : start + stretch.to.pts;
+    doneFrame = stretch.to === null ? end : Math.round(doneS * fps);
     pictures.push(copy(frame, n, stretch, pictures.length === 0 ? 0 : startS, doneS));
   }
   if (doneFrame < total) pictures.push(...makeAll(frame, doneFrame, total, doneS, total / fps));
@@ -694,25 +719,24 @@ export function combineList(pieces: readonly CombinePiece[]): string {
  * The pieces joined into the new video, copied: nothing is made again. Pieces made by different encoders (or copied from
  * different ones) each carry their own H.264 header: extract_extradata has the MP4 name each one, which QuickTime needs,
  * and each keyframe repeats its own, which Chromium's decoders read. The sound begins one AAC frame early, the frame an
- * encoder always puts first, so it is heard at its very moment.
+ * encoder always puts first, so it is heard at its very moment. Parts of one video (`of`) keep what that file says of
+ * itself (its title, its date), and are given `tags`.
  */
-export function combineJoin(folder: string, dest: string): string[] {
+export function combineJoin(
+  folder: string,
+  dest: string,
+  { of, tags = [] }: { of?: string; tags?: readonly string[] } = {},
+): string[] {
   const what = ['-map', '0:v:0', '-map', '1:a:0', '-c', 'copy'];
   return [
     ...quiet,
     ...ownPieces(join(folder, COMBINE_LIST)),
     ...['-itsoffset', (-AAC / HZ).toFixed(6)],
     ...['-protocol_whitelist', 'file', '-format_whitelist', 'aac', '-i', join(folder, COMBINE_SOUND)],
-    ...[
-      ...what,
-      '-bsf:v',
-      'extract_extradata',
-      '-map_metadata',
-      '-1',
-      '-video_track_timescale',
-      String(TICKS),
-    ],
-    ...['-movflags', '+faststart', '-f', 'mp4', dest],
+    ...(of === undefined ? [] : [...libraryInput('video'), '-i', of]),
+    ...[...what, '-bsf:v', 'extract_extradata', '-video_track_timescale', String(TICKS)],
+    ...['-map_metadata', of === undefined ? '-1' : '2', '-map_chapters', '-1', ...tags],
+    ...['-movflags', `+faststart${tags.length > 0 ? '+use_metadata_tags' : ''}`, '-f', 'mp4', dest],
     ...[...what, ...LISTED],
   ];
 }
