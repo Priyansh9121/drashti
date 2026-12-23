@@ -3,8 +3,8 @@ import { isAbsolute, relative } from 'node:path';
 import type { BackupRun, BackupSchedule, BackupsResult, ScheduledBackupsView } from '../../shared/backups';
 import {
   backupScheduleSchema,
+  keptBackupSchedule,
   leftOutText,
-  NO_BACKUP_SCHEDULE,
   SCHEDULED_FOLDER,
 } from '../../shared/backups';
 import { nextScheduleTime, scheduleTimes } from '../../shared/schedule';
@@ -81,8 +81,7 @@ export class ScheduledBackups {
   }
 
   schedule(): BackupSchedule {
-    const parsed = backupScheduleSchema.safeParse(this.deps.settings.get(SETTING));
-    return parsed.success ? parsed.data : NO_BACKUP_SCHEDULE;
+    return keptBackupSchedule(this.deps.settings.get(SETTING));
   }
 
   private last(): BackupRun | null {
