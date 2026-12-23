@@ -144,8 +144,19 @@ interface Frame {
   showing: string;
   fade: number | null;
   into: Record<string, number>;
+  /** How long each video and sound is (ms), by its key in `into`: its end is where it begins again. */
+  loops: Record<string, number>;
   times: string[];
 }
+
+/** How long after the clock was set (ms) Main sees it (a node's own: the node's), and the page's own clock shows it. */
+interface Seen {
+  main: number;
+  page: number;
+}
+const AT_ONCE: Seen = { main: SEEN_AFTER, page: 0 };
+/** A node's own, both at once, and Main's answer 2 s later. */
+const NODE_AT_ONCE: Seen = { main: 2000, page: 0 };
 
 /**
  * The show on `reader`'s page, Main's clock set by `by` as the slide has been up `after` ms (null: left alone), or a
@@ -157,6 +168,7 @@ async function film(
   after: number,
   ready: number,
   nodeBy: number | null = null,
+  seen: Seen = AT_ONCE,
 ) {
   vi.resetModules();
   vi.setSystemTime(START + (reader.away ?? 0));
@@ -194,12 +206,17 @@ async function film(
   };
   // ---- the page
   if (reader.own) waitForClockWord();
-  if (reader.away !== null) setClockOffset(-reader.away);
+  /** How far the node is from Main, as its own Main measured it by its own clock, which it reads as it says so. */
+  const nodeSays = (is: number, nodeSet = 0) => {
+    if (reader.away !== null) setClockOffset(-is, Math.round(START + time() + reader.away + nodeSet));
+  };
+  if (reader.own) nodeSays(reader.away ?? 0);
+  else if (reader.away !== null) setClockOffset(-reader.away);
   connectEngineSource({ onMessage: (listener) => (hear = listener), resync: () => undefined });
   const players = new Map<string, { v: Media; p: Playback; at: string }>();
   let begun = 0;
   let showing = firstShowing(null, engineNow());
-  let seen: EngineState['layers']['slide'] = null;
+  let slideWas: EngineState['layers']['slide'] = null;
   /** What plays, by the key its component or player knows it by; where it is told to be may change under that key. */
   const plays = (state: EngineState) => {
     const { background, pip, slide } = state.layers;
@@ -232,9 +249,9 @@ async function film(
   const common = { loop: true, volume: 1, kind: 'video' as const };
   let timings = new Map<string, { loop: boolean; seek?: { at: number; toMs: number } }>();
   const draw = (state: EngineState) => {
-    if (state.layers.slide !== seen) {
-      seen = state.layers.slide;
-      showing = nextShowing(showing, seen, engineNow(), state.slideOff ?? null, reader.picturesFirst);
+    if (state.layers.slide !== slideWas) {
+      slideWas = state.layers.slide;
+      showing = nextShowing(showing, slideWas, engineNow(), state.slideOff ?? null, reader.picturesFirst);
     }
     const now = plays(state);
     timings = new Map(now.map((s) => [s.key, { loop: s.loop, ...(s.seek ? { seek: s.seek } : {}) }]));
@@ -301,6 +318,7 @@ async function film(
           timer: now - (up?.shownAt ?? now),
           ...Object.fromEntries([...players].map(([key, { v }]) => [key, v.currentTime * 1000])),
         },
+        loops: Object.fromEntries([...players].map(([key, { v }]) => [key, v.duration * 1000])),
         times: state.timers.filter((t) => t.kind === 'countdown').map((t) => formatTimer(t, now)),
       });
     }
@@ -356,21 +374,29 @@ async function film(
   });
   run(after);
   const before = { state: useEngine.getState().state, jumps: clockJumps() };
-  if (nodeBy !== null) vi.setSystemTime(Date.now() + nodeBy);
-  if (by !== null) {
+  const pageSees = () => {
+    const step = nodeBy ?? (reader.away === null ? by : null);
+    if (step !== null) vi.setSystemTime(Date.now() + step);
+  };
+  const mainSees = () => {
+    if (nodeBy !== null) nodeSays((reader.away ?? 0) + nodeBy, nodeBy);
+    if (by === null) return;
     set += by;
-    if (reader.away === null) vi.setSystemTime(Date.now() + by);
-  }
-  run(SEEN_AFTER);
-  if (by !== null) {
     clockSet += by;
     send(momentsMovedBy(by)(main));
-  }
+  };
+  const [first, last] = seen.page <= seen.main ? [pageSees, mainSees] : [mainSees, pageSees];
+  run(Math.min(seen.page, seen.main));
+  first();
+  run(Math.abs(seen.page - seen.main) / 2);
+  // On Windows, measured again meanwhile and 2 ms from the last time: no word of the clock that was set.
+  const again = nodeBy !== null && seen !== NODE_AT_ONCE;
+  if (again && first === pageSees) nodeSays((reader.away ?? 0) - 2);
+  if (again && first === mainSees) nodeSays((reader.away ?? 0) + nodeBy - 2, nodeBy);
+  run(Math.abs(seen.page - seen.main) / 2);
+  last();
   const now = { state: useEngine.getState().state, jumps: clockJumps() };
-  run(2000);
-  // A node's own clock set, and Main's answer that says so.
-  if (nodeBy !== null) setClockOffset(-(reader.away ?? 0) - nodeBy);
-  run(1000);
+  run(3000);
   // The show goes on: another change of Main's, its moments by the new clock.
   send({
     ...main,
@@ -434,8 +460,11 @@ describe('the clock put right while a slide comes in, as every page reads it', (
       expect(Math.abs((frame.fade ?? -1) - (was?.fade ?? -1)), `the transition at ${at}`).toBeLessThan(0.01);
       const wasInto = Object.values(was?.into ?? {});
       expect(Object.values(frame.into).length, at).toBe(wasInto.length);
-      for (const [n, [what, into]] of Object.entries(frame.into).entries())
-        expect(Math.abs(into - (wasInto[n] ?? NaN)), `${what} at ${at}`).toBeLessThan(20);
+      for (const [n, [what, into]] of Object.entries(frame.into).entries()) {
+        const apart = Math.abs(into - (wasInto[n] ?? NaN));
+        const loop = frame.loops[what];
+        expect(loop ? Math.min(apart, loop - apart) : apart, `${what} at ${at}`).toBeLessThan(20);
+      }
     }
   };
 
@@ -451,13 +480,55 @@ describe('the clock put right while a slide comes in, as every page reads it', (
     120_000,
   );
 
+  // Chromium's Date.now() on Windows goes on by the processor's ticks and looks at the computer's clock once a minute;
+  // Main's sees one set back at once, and one set on within a minute too.
+  it('Windows, where each program sees the clock up to a minute late: nothing moves on Drashti’s own screens', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0' });
+    const hall = READERS[0];
+    if (!hall) throw new Error('No hall screen');
+    for (const seen of [
+      { main: SEEN_AFTER, page: 30_000 },
+      { main: 30_000, page: 0 },
+    ]) {
+      const still = await film(hall, null, 1000, 0, null, seen);
+      for (const by of BY)
+        sameShow(
+          await film(hall, by, 1000, 0, null, seen),
+          still,
+          `set by ${String(by)} ms, seen by Main after ${String(seen.main)} ms and by the page after ${String(seen.page)} ms`,
+        );
+    }
+  }, 120_000);
+
   it('a node’s own clock put right moves nothing on its screens either', async () => {
     const node = READERS[2];
     if (!node) throw new Error('No node');
-    const still = await film(node, null, 1000, 0);
+    const still = await film(node, null, 1000, 0, null, NODE_AT_ONCE);
     for (const by of BY)
-      sameShow(await film(node, null, 1000, 0, by), still, `the node's set by ${String(by)} ms`);
+      sameShow(
+        await film(node, null, 1000, 0, by, NODE_AT_ONCE),
+        still,
+        `the node's set by ${String(by)} ms`,
+      );
   }, 60_000);
+
+  it('nor a node’s on Windows, where its screens see it up to a minute before the node does, or after', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0' });
+    const node = READERS[2];
+    if (!node) throw new Error('No node');
+    for (const seen of [
+      { main: 2000, page: 32_000 },
+      { main: 60_000, page: 0 },
+    ]) {
+      const still = await film(node, null, 1000, 0, null, seen);
+      for (const by of BY)
+        sameShow(
+          await film(node, null, 1000, 0, by, seen),
+          still,
+          `the node's set by ${String(by)} ms, seen by the node after ${String(seen.main)} ms and by the page after ${String(seen.page)} ms`,
+        );
+    }
+  }, 120_000);
 
   it('a clock and a countdown to a time of day go by the new time', async () => {
     const { timerDuration } = await import('../../../shared/timers');

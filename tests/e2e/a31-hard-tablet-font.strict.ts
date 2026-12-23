@@ -14,14 +14,18 @@ const FONT = /gujarati-gujarati-500[^/]*\.woff2?$/u;
 /** Refuses the font's two files as the page opens, and the first time each is asked for again. */
 function refusing(page: Page) {
   const asked: string[] = [];
+  let from = 0;
   const refuse = (route: Route) => {
-    asked.push(route.request().url().split('.').at(-1) ?? '');
-    return asked.length <= 3 ? route.abort('connectionreset') : route.continue();
+    from ||= Date.now();
+    const refused = asked.length < 3;
+    const file = route.request().url().split('.').at(-1) ?? '';
+    asked.push(`${file} ${refused ? 'refused' : 'sent'} at ${((Date.now() - from) / 1000).toFixed(1)} s`);
+    return refused ? route.abort('connectionreset') : route.continue();
   };
   return { asked, on: () => page.route(FONT, refuse) };
 }
 
-/** How many faces of the font are there to draw Gujarati with. */
+/** How many faces of the font are there to draw Gujarati with: its own letters (U+A80), not the symbols’ (U+1FA80). */
 const there = (page: Page): Promise<number> =>
   page.evaluate(
     () =>
@@ -30,8 +34,17 @@ const there = (page: Page): Promise<number> =>
           /gujarati/iu.test(f.family) &&
           f.weight === '500' &&
           f.status === 'loaded' &&
-          /A80/iu.test(f.unicodeRange),
+          /U\+0?A80/iu.test(f.unicodeRange),
       ).length,
+  );
+
+/** Every face of that font, and how it stands. */
+const faces = (page: Page): Promise<string> =>
+  page.evaluate(() =>
+    Array.from(document.fonts)
+      .filter((f) => /gujarati/iu.test(f.family) && f.weight === '500')
+      .map((f) => `${f.family} ${f.unicodeRange.slice(0, 12)} ${f.status}`)
+      .join(' | '),
   );
 
 for (const engine of ['chromium', 'webkit'] satisfies Engine[])
@@ -81,6 +94,7 @@ test('the hall’s page and the stream’s page that lost a font show the show a
       await expect.poll(() => lost.asked.length, `${name}: both files, refused`).toBeGreaterThanOrEqual(2);
       await drawn.toHaveAttribute('data-fonts', 'ready', { timeout: 40_000 });
       await expect.poll(() => there(page), { timeout: 30_000, message: name }).toBeGreaterThan(0);
+      console.log(`x3 font: the ${name}'s page: ${lost.asked.join(', ')}; ${await faces(page)}`);
       expect(lost.asked.length, name).toBe(4);
     }
   } finally {
