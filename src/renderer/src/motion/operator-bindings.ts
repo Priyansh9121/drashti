@@ -6,6 +6,7 @@ import type { AnimationPlaybackControlsWithThen } from 'motion';
 import { sinceShowChanged, onShowChanged } from '../engine/show-changed';
 import { isPillNotice31 } from './notice31';
 import { ownOperatorMotion } from './operator-owner';
+import { CASCADE31, comingIn31, openList31 } from './cascade31';
 import { operatorChannels, type OperatorChannel } from './operator-items';
 import {
   operatorSpringProgress,
@@ -141,6 +142,7 @@ export function installOperatorMotion(doc: Document): () => void {
   // Where the pointer last was, and which: M1-02 answers the pointer's own move only (pointerPlaces).
   const places = pointerPlaces();
   let anchor: DOMRect | null = null;
+  let pressedKey: Element | null = null;
   let quietTimer: number | null = null;
   let showPressedAt = -Infinity;
   let disposed = false;
@@ -476,6 +478,14 @@ export function installOperatorMotion(doc: Document): () => void {
               )
           : undefined,
     });
+    // Opened by its own button, its rows come in too (alpha.31); there because a mode or a side of the window came, not.
+    if (
+      (item === 'M1-05' || node.matches('[data-testid="sabha-flow"]')) &&
+      !node.matches('[data-testid="tool-drawer"]') &&
+      win.performance.now() - gesture.at < CASCADE31.wait &&
+      pressedKey?.matches('[data-testid^="tool-rail-"], [aria-expanded], [aria-controls]')
+    )
+      openList31(node);
     if (item === 'M1-08' && node.getAttribute('aria-modal') === 'true' && node.parentElement)
       play('M1-08', node.parentElement, 'open', 'face', {
         target: 'surface',
@@ -516,7 +526,8 @@ export function installOperatorMotion(doc: Document): () => void {
       }
       return;
     }
-    anchor = element.closest('button')?.getBoundingClientRect() ?? null;
+    pressedKey = element.closest('button');
+    anchor = pressedKey?.getBoundingClientRect() ?? null;
     const toggle = element.closest<HTMLElement>('button[role="switch"]');
     const knob = toggle?.querySelector<HTMLSpanElement>('[data-toggle-track] > span');
     if (toggle && knob) toggleFrom.set(toggle, knob.getBoundingClientRect());
@@ -903,7 +914,8 @@ export function installOperatorMotion(doc: Document): () => void {
       const rows: HTMLElement[] = [];
       for (const row of addedRows) {
         if (rows.length === 3) break;
-        if (operatorTargetSafe(row) && operatorTargetVisible(row) && !alreadyMoved(row)) rows.push(row);
+        if (operatorTargetSafe(row) && operatorTargetVisible(row) && !comingIn31(row) && !alreadyMoved(row))
+          rows.push(row);
       }
       rows.forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
     }

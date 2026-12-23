@@ -1,0 +1,4 @@
+/* A row's paint on its way in (motion/cascade31.ts): the press is the row's own, in its final place under it. */
+[data-cascade31] {
+  pointer-events: none;
+}
