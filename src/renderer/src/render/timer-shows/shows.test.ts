@@ -1,0 +1,470 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../../../shared/timer-look';
+import type { TimerState } from '../../../../shared/timers';
+import { type DrawShow, END_MS, type ShowFrame } from './frame';
+import { showMoment } from './moment';
+import type * as Shows from './shows';
+
+/*
+ * The fourteen animated timers, each held to what every one must be (alpha.31): the same picture for the same moment on
+ * every screen, whatever that screen drew before; no chance and no clock of its own; nothing dear in a frame; and right
+ * at every size, with every time and in every state a hall can meet.
+ */
+
+// ---- a canvas that draws nothing and writes down everything ----------------------------------------
+
+/**
+ * What a canvas, a gradient or a path was made of: each call's name, and a number for what it was given (a frame has
+ * thousands, so they are never kept as words). Two are the same picture when these are.
+ */
+interface Noted {
+  names: string[];
+  marks: number[];
+  /** All its marks in one. */
+  whole: number;
+}
+interface FakeCanvas extends Noted {
+  width: number;
+  height: number;
+  /** What a browser would have refused, or drawn nothing for. */
+  wrong: Set<string>;
+  /** How often a filter or a shadow was set on it, or its pixels read or written: too dear for each frame. */
+  dear: number;
+  context: CanvasRenderingContext2D;
+  getContext: () => CanvasRenderingContext2D;
+}
+type Tell = (what: string) => void;
+
+/** What a browser takes for a colour; one mixed of two is known by its parts. */
+const PLAIN = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgb|hsl)a?\([\d.,%\s/e+-]+\)|[a-z]+)$/iu;
+const MIXED = /^color-mix\(in srgb, (.+?)(?: [\d.]+%)?, ([^,]+?)(?: [\d.]+%)?\)$/u;
+const COLOUR = {
+  test: (text: string): boolean => {
+    const [, one, other] = MIXED.exec(text) ?? [];
+    return (
+      PLAIN.test(text) || (one !== undefined && other !== undefined && PLAIN.test(one) && PLAIN.test(other))
+    );
+  },
+};
+
+/** What is known of the words given so far: a number for them, whether they hold no number, whether they are a colour. */
+const words = new Map<string, { mark: number; bad: boolean; colour: boolean }>();
+function known(text: string): { mark: number; bad: boolean; colour: boolean } {
+  let own = words.get(text);
+  if (!own) {
+    let mark = 5381;
+    for (let i = 0; i < text.length; i++) mark = (Math.imul(mark, 33) + text.charCodeAt(i)) | 0;
+    own = { mark, bad: /NaN|undefined|Infinity/u.test(text), colour: COLOUR.test(text) };
+    if (words.size > 50_000) words.clear();
+    words.set(text, own);
+  }
+  return own;
+}
+const more = (mark: number, by: number): number => (Math.imul(mark, 16_777_619) ^ by) | 0;
+
+/** One number for what a call was given; what is no number, and a picture of nothing, is told. */
+function markOf(value: unknown, tell: Tell): number {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) tell(`the number ${String(value)}`);
+    return Math.round(value * 1000) | 0;
+  }
+  if (typeof value === 'string') {
+    const { bad, mark } = known(value);
+    if (bad) tell(`the words “${value}”`);
+    return mark;
+  }
+  if (Array.isArray(value)) return value.reduce<number>((mark, v) => more(mark, markOf(v, tell)), 7);
+  if (typeof value !== 'object' || value === null) return known(String(value)).mark;
+  if ('marks' in value) {
+    let mark = (value as Noted).whole;
+    if (value instanceof Object && 'width' in value) {
+      const { width, height } = value as FakeCanvas;
+      if (!(width >= 1 && height >= 1)) tell(`a picture of ${String(width)} x ${String(height)}`);
+      mark = more(more(mark, width), height);
+    }
+    return mark;
+  }
+  return Object.entries(value).reduce((mark, [k, v]) => more(more(mark, known(k).mark), markOf(v, tell)), 11);
+}
+
+/** The arguments a browser throws at. */
+function refused(call: string, args: readonly unknown[]): boolean {
+  const below = (i: number) => Number(args[i] ?? 0) < 0;
+  switch (call) {
+    case 'arc':
+      return below(2);
+    case 'arcTo':
+      return below(4);
+    case 'ellipse':
+      return below(2) || below(3);
+    case 'createRadialGradient':
+      return below(2) || below(5);
+    case 'roundRect':
+      return [args[4]].flat().some((r) => typeof r === 'number' && r < 0);
+    case 'addColorStop':
+      return below(0) || Number(args[0]) > 1 || !known(String(args[1])).colour;
+    default:
+      return false;
+  }
+}
+
+function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): void {
+  const told: Tell = (what) => {
+    tell(`${what} in ${name}`);
+  };
+  let mark = known(name).mark;
+  for (const arg of args) mark = more(mark, markOf(arg, told));
+  if (refused(name, args)) tell(`${name}(${args.join(', ')})`);
+  on.names.push(name);
+  on.marks.push(mark);
+  on.whole = more(on.whole, mark);
+}
+
+/** A gradient, a pattern, a path or a matrix: what was done to it is what it is. */
+function noted(name: string, args: readonly unknown[], tell: Tell): object {
+  const target: Noted = { names: [], marks: [], whole: 0 };
+  write(target, name, args, tell);
+  const first = target.whole;
+  return new Proxy(target, {
+    get: (_, key) => {
+      if (key === 'names' || key === 'marks' || key === 'whole') return target[key];
+      if (typeof key === 'symbol') return undefined;
+      return (...given: unknown[]) => {
+        // A pattern kept from frame to frame is moved, not moved on.
+        if (key === 'setTransform') {
+          target.marks.length = target.names.length = 1;
+          target.whole = first;
+        }
+        write(target, key, given, tell);
+      };
+    },
+  });
+}
+
+function fakeCanvas(width = 300, height = 150): FakeCanvas {
+  const wrong = new Set<string>();
+  const tell: Tell = (what) => {
+    wrong.add(what);
+  };
+  const set: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over', font: '' };
+  const size = { width, height };
+  const canvas = { names: [], marks: [], whole: 0, wrong, dear: 0 } as unknown as FakeCanvas;
+  const emptied = () => {
+    canvas.names = [];
+    canvas.marks = [];
+    canvas.whole = 0;
+  };
+  for (const side of ['width', 'height'] as const)
+    Object.defineProperty(canvas, side, {
+      enumerable: true,
+      get: () => size[side],
+      // As a browser has it: whole pixels, and empty again.
+      set: (v: number) => {
+        if (!Number.isFinite(v)) tell(`a canvas with a ${side} of ${String(v)}`);
+        size[side] = Math.trunc(v);
+        emptied();
+      },
+    });
+  const ways = new Map<string, unknown>([
+    ['canvas', canvas],
+    ['getTransform', () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })],
+    [
+      'measureText',
+      (text: string) => {
+        const em = Number(/(\d+(?:\.\d+)?)px/u.exec(String(set['font']))?.[1] ?? 10);
+        const across = text.length * em * 0.58;
+        return {
+          width: across,
+          actualBoundingBoxAscent: em * 0.72,
+          actualBoundingBoxDescent: 0,
+          actualBoundingBoxLeft: 0,
+          actualBoundingBoxRight: across,
+          fontBoundingBoxAscent: em,
+          fontBoundingBoxDescent: em * 0.3,
+        };
+      },
+    ],
+  ]);
+  const call = (name: string) => {
+    if (name.endsWith('ImageData'))
+      return (...args: unknown[]) => {
+        canvas.dear++;
+        write(canvas, name, name === 'putImageData' ? args.slice(1) : args, tell);
+        const [w = 1, h = 1] = args.slice(-2).map(Number);
+        return name === 'putImageData'
+          ? undefined
+          : { width: w, height: h, data: new Uint8ClampedArray(4 * w * h) };
+      };
+    if (name.startsWith('create')) return (...args: unknown[]) => noted(name, args, tell);
+    return (...args: unknown[]) => {
+      // Cleared whole, it is a new picture: one a show draws into again each frame.
+      if (name === 'clearRect' && args[0] === 0 && args[1] === 0)
+        if (Number(args[2]) >= size.width && Number(args[3]) >= size.height) emptied();
+      write(canvas, name, args, tell);
+    };
+  };
+  const context = new Proxy(set, {
+    get: (_, key) => {
+      if (typeof key === 'symbol') return undefined;
+      if (key in set) return set[key];
+      let own = ways.get(key);
+      if (own === undefined) {
+        own = call(key);
+        ways.set(key, own);
+      }
+      return own;
+    },
+    set: (_, key, value: unknown) => {
+      const name = String(key);
+      if (/Style$|^shadowColor$/u.test(name) && typeof value === 'string' && !known(value).colour)
+        tell(`${name} set to no colour: ${value}`);
+      if ((name === 'filter' && value !== 'none') || (name === 'shadowBlur' && value !== 0)) canvas.dear++;
+      set[name] = value;
+      write(canvas, name, [value], tell);
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  canvas.context = context;
+  canvas.getContext = () => context;
+  return canvas;
+}
+
+/** A page's own ways to make a canvas, a path or a matrix; `stop` takes them away again. */
+function fakePage() {
+  const made: FakeCanvas[] = [];
+  const wrong = new Set<string>();
+  const tell: Tell = (what) => {
+    wrong.add(what);
+  };
+  const make = (w?: number, h?: number) => {
+    const canvas = fakeCanvas(w, h);
+    made.push(canvas);
+    return canvas;
+  };
+  const madeBy = (how: (...args: unknown[]) => object) =>
+    function By(...args: unknown[]) {
+      return how(...args);
+    };
+  const own = {
+    // Its fonts have come: no show is drawn before (paint.ts, showFont).
+    document: { createElement: () => make(), fonts: { check: () => true } },
+    OffscreenCanvas: madeBy((w, h) => make(Number(w), Number(h))),
+    Path2D: madeBy((...from) => noted('path', from, tell)),
+    DOMMatrix: madeBy((...from) => noted('matrix', from, tell)),
+  };
+  for (const [name, value] of Object.entries(own)) vi.stubGlobal(name, value);
+  return { made, wrong };
+}
+
+// ---- every moment a hall can meet ----------------------------------------------------------------
+
+const T0 = new Date(2026, 11, 23, 19, 30, 0, 0).getTime();
+const timer = (over: Partial<TimerState> = {}): TimerState => ({
+  id: 't',
+  name: 'Placeholder',
+  kind: 'countdown',
+  durationMs: 300_000,
+  targetTime: null,
+  allowsOverrun: false,
+  startedAt: T0,
+  elapsedMs: 0,
+  ...over,
+});
+interface Moment {
+  name: string;
+  timer?: Partial<TimerState>;
+  look?: Partial<AudienceTimerLook>;
+  /** Since it started; else what is left of it, past its zero when below. */
+  at?: number;
+  left?: number;
+}
+const LEFTS = [
+  ...[300_000, 299_960, 242_400, 180_000, 119_950, 60_000, 59_900, 31_300, 12_300, 10_000, 9_990, 9_850],
+  ...[9_400, 7_600, 5_000, 4_970, 3_200, 1_000, 960, 500, 16],
+];
+const ENDS = [0, 1, 40, 150, 200, 450, 700, 1000, 1700, 2500, 3199, END_MS, 9_000, 3_600_000];
+const COLOURED = { color: '#7fa6ff', warn: { fromMs: 30_000, color: '#ff5a3c' } };
+const MOMENTS: readonly Moment[] = [
+  ...LEFTS.map((left) => ({ name: `${String(left)} ms left`, left })),
+  ...ENDS.map((past) => ({ name: `${String(past)} ms past zero`, left: -past })),
+  ...[0, 60, 900, END_MS].map((past) => ({
+    name: `a message, ${String(past)} ms past zero`,
+    left: -past,
+    look: { atZero: 'message' as const },
+  })),
+  { name: 'below zero', left: -72_300, timer: { allowsOverrun: true } },
+  { name: 'far below zero', left: -4_000_300, timer: { allowsOverrun: true } },
+  { name: 'ten minutes', at: 40, timer: { durationMs: 600_000 } },
+  { name: '10:00 to 9:59', at: 1040, timer: { durationMs: 600_000 } },
+  { name: 'an hour and five', at: 40, timer: { durationMs: 3_900_000 } },
+  { name: '1:00:00 to 59:59', left: 3_599_960, timer: { durationMs: 3_900_000 } },
+  { name: 'a whole day', at: 0, timer: { durationMs: 86_400_000 } },
+  { name: 'not started', at: 5000, timer: { startedAt: null } },
+  { name: 'paused', at: 5000, timer: { startedAt: null, elapsedMs: 121_300 } },
+  { name: 'paused in its last seconds', at: 5000, timer: { startedAt: null, elapsedMs: 295_400 } },
+  { name: 'paused past zero', at: 5000, timer: { startedAt: null, elapsedMs: 301_000 } },
+  { name: 'nothing to count', at: 0, timer: { durationMs: 0 } },
+  { name: 'nothing to count, not started', at: 0, timer: { durationMs: 0, startedAt: null } },
+  { name: 'a clock', at: 12_300, timer: { kind: 'clock' } },
+  { name: 'a clock as its minute turns', at: 60_050, timer: { kind: 'clock' } },
+  { name: 'a count up', at: 65_100, timer: { kind: 'countup' } },
+  { name: 'a count up, paused', at: 0, timer: { kind: 'countup', startedAt: null, elapsedMs: 5_400_000 } },
+  {
+    name: 'to a time',
+    at: 60_020,
+    timer: { kind: 'countdown_to_time', targetTime: '19:35', startedAt: null },
+  },
+  {
+    name: 'to a time gone',
+    at: 0,
+    timer: { kind: 'countdown_to_time', targetTime: '08:00', startedAt: null },
+  },
+  { name: 'to no time', at: 0, timer: { kind: 'countdown_to_time', targetTime: null, startedAt: null } },
+  { name: 'in a colour', left: 45_300, look: COLOURED },
+  { name: 'in its warning', left: 8_300, look: COLOURED },
+  { name: 'its end in its warning', left: -700, look: COLOURED },
+  { name: 'with a label', left: 8_300, look: { label: 'Placeholder ends in' } },
+  { name: 'as small as it goes', left: 8_300, look: { size: -3 } },
+  { name: 'as large as it goes', left: 8_300, look: { size: 4 } },
+  { name: 'in minutes alone', at: 40, look: { format: 'mss' }, timer: { durationMs: 7_200_000 } },
+];
+/** A hall, a corner of one, and (some of the moments) a 4:3 hall, one on its side, a wide wall, small pictures. */
+const SIZES = [
+  { w: 1920, h: 1080, each: 1 },
+  { w: 499, h: 281, each: 4 },
+  { w: 1440, h: 1080, each: 13 },
+  { w: 1080, h: 1920, each: 12 },
+  { w: 1920, h: 480, each: 11 },
+  { w: 232, h: 131, each: 10 },
+  { w: 64, h: 36, each: 9 },
+];
+/** What is drawn when nothing may move (TimerShowStage). */
+const standing = (f: ShowFrame): ShowFrame => ({
+  ...f,
+  since: Infinity,
+  t: 0,
+  past: f.past === null ? null : END_MS,
+});
+
+function frameOf({ timer: own, look, at, left = 0 }: Moment, w: number, h: number): ShowFrame {
+  const t = timer(own);
+  return showMoment(
+    {
+      look: { ...DEFAULT_TIMER_LOOK, ...look, ...(w === 499 ? { place: 'top-right' as const } : {}) },
+      timer: t,
+      shownAt: T0 - 700,
+      style: null,
+    },
+    at === undefined ? T0 + t.durationMs - left : T0 + at,
+    w,
+    h,
+  );
+}
+
+let page: ReturnType<typeof fakePage>;
+beforeEach(() => {
+  page = fakePage();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** The shows as a page that has just opened has them: no picture made yet. */
+async function justOpened(): Promise<typeof Shows.SHOWS> {
+  vi.resetModules();
+  return (await import('./shows')).SHOWS;
+}
+
+/** A frame as a page draws it, with chance and every clock taken away meanwhile. */
+function draw(show: DrawShow, frame: ShowFrame): FakeCanvas {
+  const never = (what: string) => () => {
+    throw new Error(`${what} in a drawing`);
+  };
+  const away = [
+    vi.spyOn(Math, 'random').mockImplementation(never('chance')),
+    vi.spyOn(Date, 'now').mockImplementation(never('the computer’s clock')),
+    vi.spyOn(performance, 'now').mockImplementation(never('the page’s clock')),
+  ];
+  const canvas = fakeCanvas(frame.w, frame.h);
+  try {
+    show(canvas.context, frame);
+  } finally {
+    for (const spy of away) spy.mockRestore();
+  }
+  return canvas;
+}
+const count = (names: readonly string[], what: string): number => names.filter((n) => n === what).length;
+/** The first call in which two drawings differ. */
+function differ(a: Noted, b: Noted): string | null {
+  const at = a.marks.findIndex((mark, i) => mark !== b.marks[i]);
+  if (at < 0) return a.marks.length === b.marks.length ? null : 'one draws on where the other ends';
+  return `call ${String(at)} of ${String(a.marks.length)}: ${String(a.names[at])}, ${String(b.names[at])}`;
+}
+const dearOnes = (): number => page.made.reduce((sum, c) => sum + c.dear, 0);
+
+// Some work their pictures out pixel by pixel, for each size and for each page just opened: seconds on a busy computer.
+describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
+  it('is right at every size, with every time and in every state, and leaves nothing behind it', async () => {
+    const show = (await justOpened())[name];
+    const faults: string[] = [];
+    let looked = 0;
+    const look = (moment: Moment, w: number, h: number, stands: boolean) => {
+      const own = frameOf(moment, w, h);
+      const f = stands ? standing(own) : own;
+      const where = `${moment.name}, ${String(w)} x ${String(h)}${stands ? ', standing' : ''}`;
+      try {
+        const { names, wrong, dear } = draw(show, f);
+        const made = page.made.slice(looked);
+        looked = page.made.length;
+        const all = new Set([...wrong, ...page.wrong, ...made.flatMap((c) => [...c.wrong])]);
+        page.wrong.clear();
+        faults.push(...[...all].slice(0, 2).map((what) => `${where}: ${what}`));
+        if (dear > 0) faults.push(`${where}: a filter, a shadow or pixels read in a frame`);
+        if (names.length === 0 && f.text !== '') faults.push(`${where}: nothing drawn`);
+        if (count(names, 'save') !== count(names, 'restore'))
+          faults.push(`${where}: a save without its restore`);
+      } catch (error) {
+        faults.push(`${where}: ${String(error)}`);
+      }
+    };
+    for (const { w, h, each } of SIZES)
+      MOMENTS.forEach((moment, i) => {
+        if (i % each !== 0) return;
+        look(moment, w, h, false);
+        if (i % 7 === 0) look(moment, w, h, true);
+      });
+    expect(faults.slice(0, 12), `${String(faults.length)} faults`).toEqual([]);
+  });
+
+  it('draws a moment the same whatever its page drew before, with the pictures it has already', async () => {
+    const watched = [...[242_400, 59_900, 9_850, 7_600, 4_970, 960], ...[0, -150, -700, -1700, -END_MS]].map(
+      (left, i) => ({
+        left,
+        young: i % 3 === 0,
+        frame: frameOf({ name: '', left }, ...(i % 2 ? ([499, 281] as const) : ([1920, 1080] as const))),
+      }),
+    );
+    // A page that has been open all evening: every state, in two sizes, colours and fonts, and what it kept of them.
+    const old = (await justOpened())[name];
+    for (const moment of MOMENTS.filter((_, i) => i % 3 === 0)) {
+      draw(old, frameOf(moment, 1920, 1080));
+      draw(
+        old,
+        frameOf({ ...moment, look: { ...moment.look, color: '#d0b0ff', font: 'Noto Serif' } }, 499, 281),
+      );
+    }
+    for (const { left, young, frame } of watched) {
+      const where = `${String(left)} ms left`;
+      const first = draw(old, frame);
+      const [pictures, dear] = [page.made.length, dearOnes()];
+      expect(differ(first, draw(old, frame)), `${where}, twice`).toBeNull();
+      expect(page.made.length, `${where}: pictures made again for the same moment`).toBe(pictures);
+      expect(dearOnes(), `${where}: a filter, a shadow or pixels read again for the same moment`).toBe(dear);
+      if (young)
+        expect(
+          differ(first, draw((await justOpened())[name], frame)),
+          `${where}, on a page just opened`,
+        ).toBeNull();
+    }
+  });
+});
