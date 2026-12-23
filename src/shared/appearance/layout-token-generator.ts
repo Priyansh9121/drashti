@@ -41,7 +41,7 @@ function checkId(value: string): void {
     throw new Error('A combination or arrangement id needs at most 80 kebab-case characters.');
 }
 
-/** The layout argument names an arrangement, not the existing Saral/Ek/Rekha density setting. */
+/** The layout argument names an arrangement, not a Layout (appearances.ts). */
 export function layoutTokenVars(layout: string, combination: LayoutTokenCombination): Record<string, string> {
   if (layout !== combination.layout) throw new Error('The combination belongs to another arrangement.');
   checkId(layout);

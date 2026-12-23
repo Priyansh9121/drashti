@@ -88,7 +88,7 @@ export function switchLook(on: boolean): { variant: ButtonVariant; dot: string; 
 /**
  * Audience and Stage change the hall's screens, so no interface motion ever moves them (uimotion's review): no lift
  * as the pointer rests on one, no press, no press dim (ui/motion.css's, the release lead's review MUST-2), no press
- * shade (a box-shadow: the alpha.28 UI pass's pressed-in shade and Rekha's inset; audit topbar §2 item 1), no colour
+ * shade (a box-shadow: the alpha.28 UI pass's pressed-in shade; audit topbar §2 item 1), no colour
  * fade; each state is there at once, as a show control's is. They are not marked show controls (data-show-control) all
  * the same: the header's decoration gradient never lies under one (appearance-drawing.spec.ts, in every appearance that
  * has one). Important, so these hold over the motion rules.

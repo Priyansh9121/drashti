@@ -1,7 +1,7 @@
 import { APPROVED_ARRANGEMENT_IDS } from './arrangement-ids';
 export { A_H_ARRANGEMENT_IDS, type ReferenceArrangementId } from './arrangement-reference-ids';
 
-/** Approved window arrangements, independent of the existing Saral/Ek/Rekha density setting. */
+/** Approved window arrangements. */
 export const ARRANGEMENT_IDS = APPROVED_ARRANGEMENT_IDS;
 export type ArrangementId = (typeof ARRANGEMENT_IDS)[number];
 export const DEFAULT_ARRANGEMENT: ArrangementId = 'console';

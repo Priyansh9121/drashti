@@ -127,24 +127,20 @@ describe('P3’s background-drawn marks in forced colours', () => {
     });
 });
 
-// The art director (ART-DIRECTION.md §7, 12 Dec 23:1x): in Rekha a title showing a name the operator typed is set in
-// the words' face (Hind), not Montserrat, keeping its size, weight and Rekha's display tracking: the open playlist's
-// (operator-fit.spec.ts:587 cut it by 3 px), the open presentation's and the slide editor's "Slides of “…”".
-describe('a title that shows a typed name, in Rekha', () => {
+// A title showing a name the operator typed: the open playlist's, the open presentation's and the slide editor's
+// "Slides of “…”" (ART-DIRECTION.md §7).
+describe('a title that shows a typed name', () => {
   it.each([
     [
       'playlists/OpenPlaylist.tsx',
-      "className={cx(\n              'flex-1 font-display text-base font-bold rekha:font-sans',\n              simple ? 'min-w-24 [overflow-wrap:anywhere]' : 'min-w-20 truncate',",
+      "className={cx(\n              'flex-1 font-display text-base font-bold',\n              simple ? 'min-w-24 [overflow-wrap:anywhere]' : 'min-w-20 truncate',",
     ],
     [
       'operator/Middle.tsx',
-      'className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold xl:flex-[1_1_auto] rekha:font-sans"',
+      'className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold xl:flex-[1_1_auto]"',
     ],
-    [
-      'editor/EditorTop.tsx',
-      'className="font-display text-sm font-bold rekha:font-sans"',
-    ],
-  ])('%s keeps the title face and its tracking, in Rekha the words’ face', (path, classes) => {
+    ['editor/EditorTop.tsx', 'className="font-display text-sm font-bold rekha:font-sans"'],
+  ])('%s keeps the title face and its tracking', (path, classes) => {
     expect(read(path)).toContain(classes);
   });
 });

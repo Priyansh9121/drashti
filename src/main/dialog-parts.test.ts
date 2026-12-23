@@ -72,7 +72,7 @@ function bareRounded(text: string): number[] {
   for (const m of code.matchAll(/'[^'\n]*'|"[^"\n]*"|`[^`]*`/gu)) {
     const inner = m[0].slice(1, -1);
     // Words for people, never a class list: a capital, a comma, an ellipsis or a sentence's colon or full stop
-    // (outside an arbitrary value's [...] and a template's ${...}). P0's Ek card says "rounded panels" in words.
+    // (outside an arbitrary value's [...] and a template's ${...}).
     if (PROSE.test(inner.replace(/\[[^\]]*\]|\$\{[^}]*\}/gu, ''))) continue;
     const words = inner.trim().split(/\s+/u);
     if (words.length > 1 && words.includes('rounded')) lines.push(code.slice(0, m.index).split('\n').length);
@@ -242,14 +242,14 @@ describe('the thread a dialog or sheet arrives with (O8, Sutra)', () => {
     // Nothing stays: it rests unseen and takes no pointer.
     expect(body).toMatch(/opacity:\s*0;/u);
     expect(body).toMatch(/pointer-events:\s*none;/u);
-    expect(body).toMatch(/height:\s*var\(--thread-size, var\(--thread\)\);/u);
+    expect(body).toMatch(/height:\s*var\(--thread\);/u);
     expect(body).toMatch(/background-color:\s*var\(--color-next\);/u);
-    // Its place is said by the Layout's custom properties, never by making or taking away its box: a new box would
-    // start the thread again (a28-review-ui #1: a Layout chosen with the Appearance sheet open drew it again).
+    // Its place is said by a custom property, never by making or taking away its box: a new box would start the thread
+    // again (a28-review-ui #1).
     expect(body).toMatch(/position:\s*absolute;/u);
     expect(body).toMatch(/inset-inline:\s*var\(--thread-inset, 0px\);/u);
-    expect(body).toMatch(/inset-block-start:\s*var\(--thread-start, 0px\);/u);
-    expect(body).toMatch(/inset-block-end:\s*var\(--thread-end, auto\);/u);
+    expect(body).toMatch(/inset-block-start:\s*0px;/u);
+    expect(body).toMatch(/inset-block-end:\s*auto;/u);
     expect(bare()).not.toMatch(/(?:^|[;{\s])display\s*:|content:\s*none/u);
   });
 
@@ -268,19 +268,12 @@ describe('the thread a dialog or sheet arrives with (O8, Sutra)', () => {
     expect(dialog).toContain("data-still31={moves ? undefined : ''}");
   });
 
-  it('Saral and Ek: across the top edge, clear of the corners; Rekha: along the rule under the title', () => {
+  it('across the top edge, clear of a dialog’s corners', () => {
     const dialog = read('ui/Dialog.tsx');
-    for (const cls of [
-      '[--thread-inset:var(--radius-xl)]',
-      'rekha:[--thread-size:calc(var(--thread)/2)]',
-      'rekha:[--thread-inset:0px]',
-      'rekha:[--thread-start:auto]',
-      'rekha:[--thread-end:calc(var(--thread-size)*-1)]',
-    ])
-      expect(dialog).toContain(cls);
-    expect(dialog).not.toMatch(/--thread-(?:top|rule):/u);
+    expect(dialog).toContain('[--thread-inset:var(--radius-xl)]');
+    expect(dialog).not.toMatch(/--thread-(?!inset)[a-z]+:/u);
     const header = /<header className="([^"]*)"/u.exec(dialog)?.[1]?.split(' ') ?? [];
-    expect(header).toEqual(expect.arrayContaining(['relative', 'border-b', 'rekha:border-line-strong']));
+    expect(header).toEqual(expect.arrayContaining(['relative', 'border-b', 'border-line']));
   });
 
   it('moves only its width and opacity, drawn from the centre, and never in forced colours', () => {

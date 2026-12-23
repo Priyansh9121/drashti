@@ -340,16 +340,12 @@ export function NextBack({
         // height, so the line is exactly as high as before for the same words (Codex's UI review of 11 Dec, P2). The seen
         // words beside the picture lie over that and keep to its height: a word or two past it is cut, never a taller
         // line; the picture's name and title say them all. Hidden from screen readers, so they are said once, in the
-        // picture's name, as Pro Mode's Up next does (P3). In Ek, whose text-sm lines are 21 px (Saral and Rekha 20), both
-        // twins start 5 px down, not 6, so the first line still ends level with the 26 px picture (the art director's
-        // ruling, ART-DIRECTION.md §7, 12 Dec): Ek keeps its own lines and the line its 26 px. Below 700 px tall (the
-        // compact LIVE block, P4e) the line takes at most four lines: past them its words are cut as a word past the
-        // picture is, so a long name with a missing file's words never pushes LIVE's own lines (the file and the sound
-        // missing) out under the show controls in CI's 1024 × 645, where Windows' wrapping gave it one line more than
-        // this Mac's (missing-sound-file.spec :292, a28-fix-sound292). In Ek three: its 21 px lines and 36 px warnings
-        // left the sound's line a pixel under the show controls at four (the lead's ruling, 13 Dec).
+        // picture's name, as Pro Mode's Up next does (P3). Below 700 px tall (the compact LIVE block, P4e) the line takes
+        // at most four lines: past them its words are cut as a word past the picture is, so a long name with a missing
+        // file's words never pushes LIVE's own lines (the file and the sound missing) out under the show controls in
+        // CI's 1024 × 645, where Windows' wrapping gave it one line more than this Mac's (missing-sound-file.spec :292).
         <div
-          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)] ek:before:pt-[5px] [@media(max-height:699px)]:max-h-[calc(4lh_+_0.375rem)] ek:[@media(max-height:699px)]:max-h-[calc(3lh_+_5px)]! [@media(max-height:699px)]:overflow-hidden"
+          className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)] [@media(max-height:699px)]:max-h-[calc(4lh_+_0.375rem)] [@media(max-height:699px)]:overflow-hidden"
           data-next-compact30={next?.kind === 'slide' && !captionParts.extra ? '' : undefined}
           data-words={captionLine ? words : ''}
           data-testid="next-line"
@@ -358,7 +354,7 @@ export function NextBack({
             {picture}
             {captionLine && (
               <p
-                className="min-w-0 flex-1 self-stretch overflow-hidden pt-1.5 break-words ek:pt-[5px]"
+                className="min-w-0 flex-1 self-stretch overflow-hidden pt-1.5 break-words"
                 aria-hidden="true"
                 title={words}
                 data-testid="next-caption"

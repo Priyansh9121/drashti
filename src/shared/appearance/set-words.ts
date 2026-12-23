@@ -64,11 +64,15 @@ const role = (tokens: Readonly<Record<string, string>>, name: string): string =>
   return value;
 };
 
-/** The share of a zone's words each press mixes into its surface (styles/look-depth.css, styles/layouts.css). */
+/** The share of a zone's words Depth's press and hover mix into its surface (styles/look-depth.css). */
 const DEPTH_PRESS = 14;
 const DEPTH_HOVER = 6;
-const REKHA_PRESS = 12;
-const REKHA_HOVER = 8;
+/**
+ * And two stronger fills of its words, a Layout's until alpha.30. Nothing draws them now; they stay among a zone's
+ * grounds (groundsOf), so every accent, warning and mark worked out against them is still the colour it was.
+ */
+const WORDS_PRESS = 12;
+const WORDS_HOVER = 8;
 
 /**
  * How much of a zone's words a press takes: its own share, or, where its words would fall under 4.5:1 on it (a light
@@ -83,14 +87,14 @@ function pressShare(words: string, at: (share: number) => string, own: number, h
 }
 
 /**
- * A zone's two presses in a set, each mixed from its words as drawn: Depth's in a light base (styles/look-depth.css,
- * --state-press) and Rekha's stronger fill (styles/layouts.css, --d-hover-strong), at the share pressShare keeps.
+ * A zone's two presses in a set, each mixed from its words: Depth's in a light base (styles/look-depth.css,
+ * --state-press), as drawn, and the words' own stronger fill (WORDS_PRESS), each at the share pressShare keeps.
  */
 export function setPresses(
   tokens: Readonly<Record<string, string>>,
   base: 'dark' | 'light',
   zone: SetZone,
-): { depth: string; depthShare: number; rekha: string; rekhaShare: number } {
+): { depth: string; depthShare: number; words: string; wordsShare: number } {
   return once(tokens, `presses ${base} ${zone}`, () => presses(tokens, base, zone));
 }
 
@@ -98,22 +102,22 @@ function presses(
   tokens: Readonly<Record<string, string>>,
   base: 'dark' | 'light',
   zone: SetZone,
-): { depth: string; depthShare: number; rekha: string; rekhaShare: number } {
+): { depth: string; depthShare: number; words: string; wordsShare: number } {
   const surface = role(tokens, `--zone-${zone}-surface`);
   const words = role(tokens, `--zone-${zone}-text`);
   const depthAt = (share: number) => (base === 'dark' ? surface : over(words, share, surface));
-  const rekhaAt = (share: number) => oklabMix(surface, 1 - share, words);
+  const wordsAt = (share: number) => oklabMix(surface, 1 - share, words);
   const depthShare = base === 'dark' ? DEPTH_PRESS : pressShare(words, depthAt, DEPTH_PRESS, DEPTH_HOVER);
-  const rekhaShare = pressShare(words, rekhaAt, REKHA_PRESS, REKHA_HOVER);
-  return { depth: depthAt(depthShare / 100), depthShare, rekha: rekhaAt(rekhaShare / 100), rekhaShare };
+  const wordsShare = pressShare(words, wordsAt, WORDS_PRESS, WORDS_HOVER);
+  return { depth: depthAt(depthShare / 100), depthShare, words: wordsAt(wordsShare / 100), wordsShare };
 }
 
 /**
  * Every ground a zone of a set draws words on: its surface, then the fills its rows and controls take as a set draws
  * them (Depth on, with its original formulas, so every panel of a zone is its surface): a resting row; Depth's hover,
  * fill and press where Depth paints its controls' states (the left, the middle and the rest under LIVE, in the right:
- * styles/look-depth.css); Saral's and Ek's hover and its stronger one, Rekha's two (styles/layouts.css; the stronger
- * is each Layout's press); the LIVE row (its tint over the surface); and in the left a chosen row (the lists'
+ * styles/look-depth.css); the lists' hover and its stronger one, their press (styles/layouts.css), and the words' two
+ * (WORDS_PRESS); the LIVE row (its tint over the surface); and in the left a chosen row (the lists'
  * --zone-left-selected, operator/arrangement-left.css). Each press at the share setPresses keeps the words at.
  */
 export function setGrounds(
@@ -153,7 +157,7 @@ function groundsOf(
     oklabMix(surface, 0.88, next),
     oklabMix(surface, 0.84, next),
     oklabMix(surface, 0.92, text),
-    oklabMix(surface, 1 - press.rekhaShare / 100, text),
+    oklabMix(surface, 1 - press.wordsShare / 100, text),
     over(LIVE_TINT, dark ? 0x1c / 255 : 0x14 / 255, surface),
     ...(zone === 'left' ? [role(tokens, '--zone-left-selected')] : []),
   ];
@@ -484,7 +488,7 @@ export const windowHeading = (tokens: Readonly<Record<string, string>>, base: 'd
 
 /**
  * What a set gives each zone of the window (styles/app.css): danger's words, LIVE's marks, the accent's and a warning's
- * words, and its presses where they differ from the Layouts' own; the window's own outside the columns, its words
+ * words, and its press where it differs from Depth's own; the window's own outside the columns, its words
  * and headings; and ON AIR's words. For an appearance that is not a set, and for a zone a set has none of, nothing ('initial'), so the
  * window's own are drawn.
  */
@@ -510,7 +514,6 @@ export function setWordVars(
     vars[`--set-warning-${zone}`] = has ? warningWords(set.tokens, base, zone) : 'initial';
     const press = has ? setPresses(set.tokens, base, zone) : undefined;
     vars[`--set-press-depth-${zone}`] = press && press.depthShare !== DEPTH_PRESS ? press.depth : 'initial';
-    vars[`--set-press-rekha-${zone}`] = press && press.rekhaShare !== REKHA_PRESS ? press.rekha : 'initial';
   }
   vars['--set-words-window'] = set ? role(set.tokens, '--zone-left-text') : 'initial';
   vars['--set-heading-window'] = set ? windowHeading(set.tokens, base) : 'initial';

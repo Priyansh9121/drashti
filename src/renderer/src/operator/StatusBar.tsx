@@ -640,9 +640,8 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
   // A new video in Media (alpha.22: a row's trimmed video): Show in Media, in Pro Mode, whose library has Media.
   const media = useNotice((s) => (s.media?.text === notice ? s.media.mediaId : null));
   const undo = useNotice((s) => (s.undo?.text === notice ? s.undo.run : null));
-  // Its words on the Layout's own whole text-xs line (Saral's 16 px, Ek's 18, Rekha's 17), never leading-snug: 1.375
-  // times the font size gave Rekha 17.1875 px lines (P4, 13 Dec: operator-fit's notices at their most, a Dismiss cut a
-  // sixteenth of a pixel by Windows' whole-pixel scrolling), and Saral 16.5 and Ek 17.875 (GA28b: a25-ui3-followups
+  // Its words on the whole text-xs line, 16 px, never leading-snug: 1.375 times the font size gave 16.5 px lines (P4,
+  // 13 Dec: operator-fit's notices at their most, a Dismiss cut by Windows' whole-pixel scrolling; GA28b: a25-ui3-followups
   // :699 on CI's Mac VM and Windows, which draw a device pixel to a CSS pixel and scroll in whole pixels: a long
   // notice's lines sat on half pixels in LIVE's notices, so its first words could never be scrolled whole into sight).
   return (

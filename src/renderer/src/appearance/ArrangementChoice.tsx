@@ -5,7 +5,7 @@ import { ChosenMark, choiceCard } from '../ui/choice';
 import { SectionTitle } from '../ui/SectionTitle';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 
-/** Controlled independently of the existing Saral/Ek/Rekha Layout and the operator Motion choice. */
+/** Controlled independently of the operator Motion choice. */
 export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoiceProps) {
   const titleId = useId();
   const choices = arrangementChoices().filter((choice) => choice.id === 'console');

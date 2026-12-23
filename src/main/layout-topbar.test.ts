@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
- * The top bar's, the layer bar's and the status bar's CSS in the alpha.28 UI pass (P1): every Layout's bars
+ * The top bar's, the layer bar's and the status bar's CSS in the alpha.28 UI pass (P1): the bars
  * (operator/layout-topbar.css) and the status bar's rooms (audit topbar S1; since alpha.28.1, when the bar went, the
  * fixed 24 px rooms of its parts in their homes, in their sources). Read from the files here, as a renderer test is
  * handed no CSS (Vite gives it an empty string); the sources' half is operator/bars-answer.test.ts, the pictures the
@@ -46,11 +46,12 @@ function rules(css: string): { within: string[]; selector: string; body: string 
 const topbar = rules(readFileSync(join(operator, 'layout-topbar.css'), 'utf8'));
 const body = (s: string) => topbar.find((r) => r.selector === s)?.body ?? '';
 
-describe('the bars in each Layout (layout-topbar.css)', () => {
-  it('is read whole: its answers and all three Layouts’ rules, so no check below passes on nothing', () => {
-    expect(topbar.length).toBeGreaterThanOrEqual(20);
-    for (const layout of ['saral', 'ek', 'rekha'])
-      expect(topbar.some((r) => r.selector.includes(`[data-layout='${layout}']`))).toBe(true);
+describe('the bars (layout-topbar.css)', () => {
+  it('is read whole: its answers and the bars’ own rules, so no check below passes on nothing', () => {
+    expect(topbar.length).toBeGreaterThanOrEqual(15);
+    expect(topbar.filter((r) => r.selector.includes("[data-layout='saral']")).length).toBeGreaterThanOrEqual(
+      2,
+    );
     expect(topbar.filter((r) => r.selector.includes('data-bar-answer')).length).toBeGreaterThanOrEqual(10);
   });
 
@@ -94,7 +95,7 @@ describe('the bars in each Layout (layout-topbar.css)', () => {
     for (const { within, selector, body: b } of topbar) {
       for (const part of selector.split(/,(?![^(]*\))/u)) {
         if (part.includes('data-layout'))
-          expect(part.trim(), selector).toMatch(/^:root\[data-layout='(?:saral|ek|rekha)'\]/u);
+          expect(part.trim(), selector).toMatch(/^:root\[data-layout='saral'\]/u);
       }
       if (selector.includes('data-layout') && /color|shadow|background/u.test(b))
         expect(within, selector).toContain('@media not (forced-colors: active)');
@@ -108,8 +109,8 @@ describe('the bars in each Layout (layout-topbar.css)', () => {
     }
   });
 
-  it('gives each Layout its header edge in place of the border, never a second line beside it, and the layer bar’s', () => {
-    // Saral: the border's pixel lit, and one more inside it (2 px), the bar's height unchanged.
+  it('gives the header its edge in place of the border, never a second line beside it, and the layer bar’s', () => {
+    // The border's pixel lit, and one more inside it (2 px), the bar's height unchanged.
     expect(body(":root[data-layout='saral'] [data-header]")).toMatch(
       /border-bottom-color:\s*var\(--d-lit\)/u,
     );
@@ -119,48 +120,14 @@ describe('the bars in each Layout (layout-topbar.css)', () => {
     expect(body(":root[data-layout='saral'] [data-zone='bar']")).toMatch(
       /border-top-color:\s*var\(--d-lit\)/u,
     );
-    // Ek: on the ground, the header's words taking the window's own measured colours.
-    const ek = body(":root[data-layout='ek'] [data-header]");
-    expect(ek).toMatch(/background-color:\s*var\(--d-ground\)/u);
-    expect(ek).toMatch(/--color-on-header:\s*var\(--color-fg\)/u);
-    expect(ek).toMatch(/--color-on-header-muted:\s*var\(--color-muted\)/u);
-    expect(body(":root[data-layout='ek'] [data-zone='bar']")).toMatch(
-      /background-color:\s*var\(--d-ground\)/u,
-    );
-    // Rekha: line-strong, 3 px, then next; the layer bar's the same, mirrored.
-    expect(body(":root[data-layout='rekha'] [data-header]")).toMatch(
-      /border-bottom-color:\s*var\(--color-line-strong\)/u,
-    );
-    const rule = body(":root[data-layout='rekha'] [data-header]::after");
-    expect(rule).toMatch(/bottom:\s*3px/u);
-    expect(rule).toMatch(/height:\s*1px/u);
-    expect(rule).toMatch(/background-color:\s*var\(--color-next\)/u);
-    expect(body(":root[data-layout='rekha'] [data-zone='bar']")).toMatch(
-      /inset 0 3px 0 var\(--color-panel\),\s*inset 0 4px 0 var\(--color-next\)/u,
-    );
-    // No Layout changes a border's width: the bars keep their heights.
+    // Nothing here changes a border's width: the bars keep their heights.
     for (const { selector, body: b } of topbar)
       expect(b, selector).not.toMatch(/border(?:-bottom|-top)?(?:-width)?:\s*\d/u);
-  });
-
-  it('draws Ek’s bar buttons as pills, with the top bar’s group and Picture in Picture’s room, and Rekha’s square-cut', () => {
-    const ek = topbar.find((r) => r.selector.includes("[data-layout='ek']") && r.body.includes('9999px'));
-    expect(ek?.selector).toContain('[data-variant]');
-    expect(ek?.selector).toContain('[data-top-group]');
-    expect(ek?.selector).toContain('[data-top-pip]');
-    const rekha = topbar.find(
-      (r) => r.selector.includes("[data-layout='rekha']") && r.body.includes('--radius-sm'),
-    );
-    expect(rekha?.selector).toContain('[data-variant]');
-    const group = topbar.find(
-      (r) => r.selector.includes("[data-layout='rekha']") && r.body.includes('--radius-md'),
-    );
-    expect(group?.selector).toContain('[data-top-group]');
   });
 });
 
 describe('the bars’ own controls answer the pointer and a press (audit topbar S4, S5, T5, T6)', () => {
-  it('with the Layout’s own pointed-at and pressed fills (White’s panels are one colour), never panel-2 alone', () => {
+  it('with the window’s own pointed-at and pressed fills (White’s panels are one colour), never panel-2 alone', () => {
     const quiet = topbar.filter((r) => r.selector.includes("[data-bar-answer='quiet']"));
     expect(quiet.some((r) => /background-color:\s*var\(--d-hover\b/u.test(r.body))).toBe(true);
     expect(quiet.some((r) => /background-color:\s*var\(--d-press\b/u.test(r.body))).toBe(true);

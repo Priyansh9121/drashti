@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type Appearance, BUILT_IN, LAYOUTS, type Layout } from '../shared/appearance/appearances';
+import { type Appearance, BUILT_IN } from '../shared/appearance/appearances';
 import { APPROVED_APPEARANCES_30 } from '../shared/appearance/approved-appearance30';
 import { OWN_SAMPLES } from '../shared/appearance/own-samples.fixture';
 import { ZONES } from '../shared/appearance/zones';
 
 /*
- * The Layouts' colours (alpha.28 UI pass; reports/ui29/build/P0-contract.md §2a): every --d-* fill is a mix of the shown
- * appearance's own colours (styles/layouts.css), so each draws all three Layouts, and the words drawn on a
- * fill stay readable on it in every one: the words and the secondary words at 4.5:1 on a control's or row's fill
- * pointed at, a stronger one and a pressed one (the stronger), on the zone's own panel and on Saral's sides as they are
- * warmed (in B · Depth one surface up); on Saral's warm sides the quietest words too, with the section titles' colour
- * at 4.5:1 where they sit; and on each Layout's ground (the header and the layer bar in Ek) every word at 4.5:1, with
+ * The window's own colours (alpha.28 UI pass; reports/ui29/build/P0-contract.md §2a): every --d-* fill is a mix of the
+ * shown appearance's own colours (styles/layouts.css), and the words drawn on a fill stay readable on it in every
+ * appearance: the words and the secondary words at 4.5:1 on a control's or row's fill
+ * pointed at, a stronger one and a pressed one (the stronger), on the zone's own panel and on the sides as they are
+ * warmed (in B · Depth one surface up); on the warm sides the quietest words too, with the section titles' colour
+ * at 4.5:1 where they sit; and on the window's ground every word at 4.5:1, with
  * the fields' edges and the keyboard ring at 3:1; every word at 4.5:1 on a resting row's --d-rest, and the section
  * titles' colour on the ground's ink (the phones' too). Measured as Chromium mixes them (color-mix in oklab, or in srgb
  * where the sheet says so), in the window and in each zone.
@@ -81,33 +81,23 @@ const ratio = (x: string, y: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-/** The mixes styles/layouts.css says, by Layout: pointed at and stronger (pressed is the stronger), as shares of the base. */
-const MIXES: Record<Layout, { other: 'next' | 'fg'; hover: number; strong: number }> = {
-  saral: { other: 'next', hover: 0.88, strong: 0.84 },
-  ek: { other: 'next', hover: 0.88, strong: 0.84 },
-  rekha: { other: 'fg', hover: 0.92, strong: 0.88 },
-};
-/** Saral's sides: the zone's panel with this share kept, the rest the look's next colour. */
+/** The mixes styles/layouts.css says: pointed at and stronger (pressed is the stronger), as shares of the base. */
+const MIX = { hover: 0.88, strong: 0.84 } as const;
+/** The sides: the zone's panel with this share kept, the rest the look's next colour. */
 const SIDE = 0.95;
 
-/** Each Layout's ground, from the look's colours (styles/layouts.css). */
-const groundOf = (layout: Layout, c: Appearance['colours']) =>
-  layout === 'ek' ? oklab(c.ink, 0.5, c['next-wash']) : c.ink;
-
-/** The window and each zone, with the surfaces a control's fill is mixed from there in each Layout. */
+/** The window and each zone, with the surfaces a control's fill is mixed from there. */
 function places(a: Appearance) {
   const sets = [
     { where: 'the window', c: a.colours },
     ...ZONES.map((z) => ({ where: `the ${z} zone`, c: { ...a.colours, ...a.zones[z] } })),
   ];
   return sets.map(({ where, c }) => {
-    const sides = [oklab(c.panel, SIDE, c.next), oklab(c['panel-2'], SIDE, c.next)];
-    const bases = (layout: Layout) => (layout === 'saral' ? [c.panel, ...sides] : [c.panel]);
-    return { where, c, bases };
+    return { where, c, bases: [c.panel, oklab(c.panel, SIDE, c.next), oklab(c['panel-2'], SIDE, c.next)] };
   });
 }
 
-describe('the Layouts’ fills keep every appearance’s words readable', () => {
+describe('the window’s fills keep every appearance’s words readable', () => {
   it('styles/layouts.css says the mixes this test measures', () => {
     const flat = layoutsCss.replace(/\s+/gu, ' ');
     for (const said of [
@@ -117,74 +107,63 @@ describe('the Layouts’ fills keep every appearance’s words readable', () => 
       '--d-hover-strong: color-mix(in oklab, var(--d-hover-base) 84%, var(--d-warm) 16%);',
       '--d-press: var(--d-hover-strong);',
       '--d-side: color-mix(in oklab, var(--color-panel) 95%, var(--d-warm) 5%);',
-      '--d-ground: var(--color-ink);',
       '--d-heading: color-mix(in oklab, var(--color-fg) 70%, var(--d-warm) 30%);',
-      '--d-ground: color-mix(in oklab, var(--color-ink) 50%, var(--color-next-wash) 50%);',
-      '--d-hover: color-mix(in oklab, var(--d-hover-base) 92%, var(--color-fg) 8%);',
-      '--d-hover-strong: color-mix(in oklab, var(--d-hover-base) 88%, var(--color-fg) 12%);',
-      '--d-warm: var(--color-second);',
-      '--d-gap: var(--d-ground);',
       '--d-rest: var(--state-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)));',
       '--d-rest: color-mix(in oklab, var(--color-panel) 94%, var(--color-fg) 6%);',
     ])
       expect(flat).toContain(said);
-    // Said once each: the hover base and the pressed fill (no Layout mixes its own), Saral's side once (its share), and
-    // the gap, Ek's one ground by its other name (the art director's ruling: no band of its own).
-    for (const once of ['--d-hover-base:', '--d-press:', '--d-side: color-mix', '--d-gap:'])
+    // Said once each: the hover base, its two fills and the pressed one, the warmth they are mixed with and the side.
+    for (const once of [
+      '--d-hover-base:',
+      '--d-hover:',
+      '--d-hover-strong:',
+      '--d-press:',
+      '--d-warm:',
+      '--d-side:',
+    ])
       expect(flat.split(once).length - 1, once).toBe(1);
     // Every colour there is a mix of the look's own: no colour of its own.
     expect(layoutsCss.replace(/\/\*[\s\S]*?\*\//gu, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/iu);
   });
 
-  it('the words and the secondary words at 4.5:1 on a fill pointed at, a stronger one and a pressed one: every appearance × 3 Layouts', () => {
+  it('the words and the secondary words at 4.5:1 on a fill pointed at, a stronger one and a pressed one: every appearance', () => {
     expect(LOOKS.length).toBeGreaterThanOrEqual(84);
     const low: string[] = [];
     for (const a of LOOKS)
-      for (const layout of LAYOUTS) {
-        const m = MIXES[layout];
-        for (const { where, c, bases } of places(a)) {
-          const other = m.other === 'next' ? c.next : c.fg;
-          for (const base of bases(layout)) {
-            const fills = [
-              ['--d-hover', oklab(base, m.hover, other)],
-              ['--d-hover-strong and --d-press', oklab(base, m.strong, other)],
-            ] as const;
-            for (const [name, fill] of fills)
-              for (const word of ['fg', 'muted'] as const) {
-                const r = ratio(c[word], fill);
-                if (r < 4.5)
-                  low.push(
-                    `${a.id} ${layout} ${where} on ${base}: ${word} on ${name} ${fill} ${r.toFixed(2)}:1`,
-                  );
-              }
-          }
+      for (const { where, c, bases } of places(a))
+        for (const base of bases) {
+          const fills = [
+            ['--d-hover', oklab(base, MIX.hover, c.next)],
+            ['--d-hover-strong and --d-press', oklab(base, MIX.strong, c.next)],
+          ] as const;
+          for (const [name, fill] of fills)
+            for (const word of ['fg', 'muted'] as const) {
+              const r = ratio(c[word], fill);
+              if (r < 4.5)
+                low.push(`${a.id} ${where} on ${base}: ${word} on ${name} ${fill} ${r.toFixed(2)}:1`);
+            }
         }
-      }
     expect(low).toEqual([]);
   });
 
-  it('every Layout’s ground: every word at 4.5:1, the fields’ edges and the keyboard ring at 3:1', () => {
+  it('the window’s ground (--color-ink): every word at 4.5:1, the fields’ edges and the keyboard ring at 3:1', () => {
     const low: string[] = [];
     for (const a of LOOKS)
-      for (const layout of LAYOUTS)
-        for (const { where, c } of places(a)) {
-          const ground = groundOf(layout, c);
-          for (const [word, least] of [
-            ['fg', 4.5],
-            ['muted', 4.5],
-            ['faint', 4.5],
-            ['field', 3],
-            ['accent', 3],
-          ] as const) {
-            const r = ratio(c[word], ground);
-            if (r < least)
-              low.push(`${a.id} ${layout} ${where}: ${word} on --d-ground ${ground} ${r.toFixed(2)}:1`);
-          }
+      for (const { where, c } of places(a))
+        for (const [word, least] of [
+          ['fg', 4.5],
+          ['muted', 4.5],
+          ['faint', 4.5],
+          ['field', 3],
+          ['accent', 3],
+        ] as const) {
+          const r = ratio(c[word], c.ink);
+          if (r < least) low.push(`${a.id} ${where}: ${word} on --color-ink ${c.ink} ${r.toFixed(2)}:1`);
         }
     expect(low).toEqual([]);
   });
 
-  it('Saral’s warm side columns: every word at 4.5:1, the quietest too, and the section titles’ colour', () => {
+  it('the warm side columns: every word at 4.5:1, the quietest too, and the section titles’ colour', () => {
     const low: string[] = [];
     for (const a of LOOKS)
       for (const { where, c } of places(a)) {
@@ -209,7 +188,7 @@ describe('the Layouts’ fills keep every appearance’s words readable', () => 
     expect(low).toEqual([]);
   });
 
-  it('a resting row’s --d-rest, every Layout’s: every word at 4.5:1, the quietest too, on a dark base and a light one', () => {
+  it('a resting row’s --d-rest: every word at 4.5:1, the quietest too, on a dark base and a light one', () => {
     const low: string[] = [];
     for (const a of LOOKS) {
       for (const { where, c } of places(a)) {
@@ -225,20 +204,17 @@ describe('the Layouts’ fills keep every appearance’s words readable', () => 
   });
 
   // A slide's group chip (alpha.28 UI P3; the art director, ART-DIRECTION.md §7): its words, the secondary words
-  // (playlists/SlideRow.tsx), drawn on a resting row's --d-rest. No Layout says a --d-rest of its own, so each of the
-  // three draws the chip on the same ground; if a look fell short, its words would go to fg, never bolder or larger.
-  it('a slide’s group chip: its words (muted) on --d-rest at 4.5:1, every appearance × 3 Layouts', () => {
+  // (playlists/SlideRow.tsx), drawn on a resting row's --d-rest; if a look fell short, its words would go to fg, never bolder or larger.
+  it('a slide’s group chip: its words (muted) on --d-rest at 4.5:1, every appearance', () => {
     const flat = layoutsCss.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\s+/gu, ' ');
-    expect(flat.split('--d-rest:').length - 1, 'the base’s and the light base’s, no Layout’s own').toBe(2);
-    expect(LAYOUTS).toHaveLength(3);
+    expect(flat.split('--d-rest:').length - 1, 'the base’s and the light base’s').toBe(2);
     const low: string[] = [];
     for (const a of LOOKS) {
-      for (const layout of LAYOUTS)
-        for (const { where, c } of places(a)) {
-          const rest = a.base === 'dark' ? srgb(c.fg, 0.03, c.panel) : oklab(c.panel, 0.94, c.fg);
-          const r = ratio(c.muted, rest);
-          if (r < 4.5) low.push(`${a.id} ${layout} ${where}: muted on --d-rest ${rest} ${r.toFixed(2)}:1`);
-        }
+      for (const { where, c } of places(a)) {
+        const rest = a.base === 'dark' ? srgb(c.fg, 0.03, c.panel) : oklab(c.panel, 0.94, c.fg);
+        const r = ratio(c.muted, rest);
+        if (r < 4.5) low.push(`${a.id} ${where}: muted on --d-rest ${rest} ${r.toFixed(2)}:1`);
+      }
     }
     expect(LOOKS.length).toBeGreaterThanOrEqual(84);
     expect(low).toEqual([]);

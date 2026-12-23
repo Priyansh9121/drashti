@@ -1,17 +1,8 @@
 @import 'tailwindcss';
 @import './console-look30.css';
 @import './console-header30.css';
-/* The Layouts (alpha.28 UI pass): the tokens and hooks every Layout shares (styles/layouts.css). */
+/* The window's own tokens and hooks (styles/layouts.css). */
 @import './layouts.css';
-
-/*
- * The Layout as a variant (alpha.28 UI pass): `ek:rounded-full`, `rekha:border-b`. Zero specificity of its own
- * (:where), so it simply follows the utility it changes. Said on the root alone: other parts of Drashti name a
- * data-layout of their own (the stage's, the phones' remote, the timer slides). reports/ui29/build/P0-contract.md has the rules.
- */
-@custom-variant saral (&:where(:root[data-layout='saral'] *));
-@custom-variant ek (&:where(:root[data-layout='ek'] *));
-@custom-variant rekha (&:where(:root[data-layout='rekha'] *));
 
 /* Titles (h1, h2, a dialog's or sheet's title, the open playlist's name): the Layout's title face and its spacing. */
 @utility font-display {
@@ -499,7 +490,7 @@ body.web {
     background: var(--color-ink);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    /* 14 px, the Layout's own in Ek and Rekha (styles/layouts.css). */
+    /* 14 px. */
     font-size: var(--type-body-size);
     /* Room for Gujarati and Devanagari above and below the line, even in one-line rows. */
     line-height: var(--type-body-lh);
@@ -870,7 +861,6 @@ body {
   --set-accent-now: var(--set-accent-left);
   --set-warning-now: var(--set-warning-left);
   --set-press-depth-now: var(--set-press-depth-left);
-  --set-press-rekha-now: var(--set-press-rekha-left);
 }
 body [data-strip] {
   --color-heading: var(--window-heading);
@@ -884,7 +874,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-left);
   --set-warning-now: var(--set-warning-left);
   --set-press-depth-now: var(--set-press-depth-left);
-  --set-press-rekha-now: var(--set-press-rekha-left);
 }
 [data-zone='middle'] {
   --zone-words-now: var(--zone-middle-text);
@@ -895,7 +884,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-middle);
   --set-warning-now: var(--set-warning-middle);
   --set-press-depth-now: var(--set-press-depth-middle);
-  --set-press-rekha-now: var(--set-press-rekha-middle);
 }
 [data-zone='right'] {
   --zone-words-now: var(--zone-right-text);
@@ -908,7 +896,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-right);
   --set-warning-now: var(--set-warning-right);
   --set-press-depth-now: var(--set-press-depth-right);
-  --set-press-rekha-now: var(--set-press-rekha-right);
 }
 [data-zone='bar'] {
   --zone-words-now: var(--zone-bar-text);
@@ -921,7 +908,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-bar);
   --set-warning-now: var(--set-warning-bar);
   --set-press-depth-now: var(--set-press-depth-bar);
-  --set-press-rekha-now: var(--set-press-rekha-bar);
 }
 [data-zone='top'] {
   --zone-words-now: var(--zone-top-text);
@@ -937,7 +923,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-top);
   --set-warning-now: var(--set-warning-top);
   --set-press-depth-now: var(--set-press-depth-top);
-  --set-press-rekha-now: var(--set-press-rekha-top);
 }
 [data-zone='desk'] {
   --zone-words-now: var(--window-words);
@@ -953,7 +938,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-desk);
   --set-warning-now: var(--set-warning-desk);
   --set-press-depth-now: var(--set-press-depth-desk);
-  --set-press-rekha-now: var(--set-press-rekha-desk);
 }
 [data-zone='side'] {
   --zone-words-now: var(--zone-side-text);
@@ -969,7 +953,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-side);
   --set-warning-now: var(--set-warning-side);
   --set-press-depth-now: var(--set-press-depth-side);
-  --set-press-rekha-now: var(--set-press-rekha-side);
 }
 :is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side']) {
   --color-fg: var(--zone-words-now, var(--window-words));
@@ -1180,18 +1163,11 @@ body
 /*
  * A press in a colour set (the lead's batch 4): where a zone's words would fall under 4.5:1 on its press (a light base
  * lifting a dark zone toward its white words: three sets), the press takes less of them, still more than its hover's,
- * so it still reads as pressed (--set-press-depth-<zone>, --set-press-rekha-<zone>, shared/appearance/set-words.ts). Every
- * other press is the Layouts' own, as these fall back to (styles/look-depth.css, styles/layouts.css); the selector is
- * doubled to win over theirs.
+ * so it still reads as pressed (--set-press-depth-<zone>, shared/appearance/set-words.ts). Every other press is the window's
+ * own, as this falls back to (styles/look-depth.css); the selector is doubled to win over it.
  */
 :root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]):is(body, [data-zone]) {
   --state-press: var(--set-press-depth-now, color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2)));
-}
-:root[data-layout='rekha'] :is(body, [data-zone]):is(body, [data-zone]) {
-  --d-hover-strong: var(
-    --set-press-rekha-now,
-    color-mix(in oklab, var(--d-hover-base) 88%, var(--color-fg) 12%)
-  );
 }
 /*
  * The accent and a warning drawn as words or marks (.text-accent, .text-warning) in a colour set: each zone's, readable

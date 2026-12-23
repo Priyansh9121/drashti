@@ -47,7 +47,7 @@ describe('the bars’ own controls answer the pointer and a press (audit topbar 
     expect(file('HelpSwitch.tsx')).toMatch(/data-bar-answer="quiet"/u);
     expect(file('OscControl.tsx')).toMatch(/data-bar-answer=\{listening \? 'badge' : 'badge-warning'\}/u);
     expect(file('NetworkBadge.tsx')).toMatch(/data-bar-answer=\{failed \? 'badge-warning' : 'badge'\}/u);
-    // Picture in Picture's room carries the hook Ek's pills and Rekha's corners key on (layout-topbar.css).
+    // Picture in Picture's room carries the hook header-arrangement.css and top-bar-fold.ts key on.
     expect(file('Header.tsx')).toMatch(/data-top-pip=""/u);
   });
 });
@@ -131,7 +131,7 @@ describe('every right-click, Shift+F10 and button menu (ui/Menu.tsx; audit topba
     expect(MENU_DANGER).not.toContain('--d-');
     expect(MENU_DANGER).not.toContain('panel');
     expect(MENU_SOURCE).toContain('entry.danger ? MENU_DANGER : MENU_ENTRY');
-    expect(MENU_SEPARATOR.split(' ')).toContain('rekha:bg-line-strong');
+    expect(MENU_SEPARATOR.split(' ')).toContain('bg-line');
   });
 
   it('M5: the opener drawn as open while its menu is', () => {

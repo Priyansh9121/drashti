@@ -500,40 +500,11 @@ describe('the Layouts’ motion and the rows’ rails', () => {
     }));
   const MOTION_TOKEN = /--(?:dur|ease|press|rail|thread|rise|lift|stagger|delay)[a-z-]*:\s*[^;]+;/gu;
 
-  it('only Rekha has times of its own, trimmed inside the budgets, in Lively too; Ek moves as Saral; nothing in layouts.css moves', () => {
-    const declared = [...layouts.matchAll(MOTION_TOKEN)].map((m) => m[0].replace(/\s+/gu, ' '));
-    expect(declared).toEqual([
-      '--dur-hover: 90ms;',
-      '--dur-hover-out: 60ms;',
-      '--dur-thread: 120ms;',
-      '--press-sink: 0px;',
-      '--press-shade: inset 0 2px 0 var(--depth-thumb);',
-      '--rail: 3px;',
-      '--rail-hover: 3px;',
-      '--dur-select: 200ms;',
-      '--dur-thread: 120ms;',
-    ]);
-    const rekha = /:root\[data-layout='rekha'\] \{\n {2}--dur-hover: 90ms;[^}]*\}/u.exec(layouts)?.[0] ?? '';
-    expect(rekha.match(MOTION_TOKEN)?.length).toBe(7);
-    // Rekha with Lively (the art director's ruling): Calm's select and Rekha's own thread, never Lively's 240 ms glides;
-    // more particular than Lively's own rule (app.css), so it holds whichever comes later.
-    const rekhaLively = rules(layouts).find((r) =>
-      r.selectors.includes(":root[data-layout='rekha'][data-interface-motion='lively'][data-chip='yes']"),
-    );
-    expect(rekhaLively?.selectors).toHaveLength(1);
-    expect(rekhaLively?.body.match(MOTION_TOKEN)?.map((t) => t.replace(/\s+/gu, ' '))).toEqual([
-      '--dur-select: 200ms;',
-      '--dur-thread: 120ms;',
-    ]);
-    // Ek and Saral say no time of their own: Ek moves exactly as Saral, in Calm and Lively.
-    const others = rules(layouts).filter((r) =>
-      r.selectors.some((sel) => /data-layout='(?:ek|saral)'/u.test(sel)),
-    );
-    expect(others.length).toBeGreaterThan(0);
-    expect(others.filter((r) => r.body.match(MOTION_TOKEN) !== null).flatMap((r) => r.selectors)).toEqual([]);
-    // (Ek's section titles' text-transform sets letters' case, which never moves.)
+  it('layouts.css says no time of its own, and nothing in it moves', () => {
+    expect(rules(layouts).length).toBeGreaterThan(5);
+    expect([...layouts.matchAll(MOTION_TOKEN)].map((m) => m[0])).toEqual([]);
     expect(layouts).not.toMatch(
-      /\b(?:animation|transition)[a-z-]*\s*:|@keyframes|translate|(?<!text-)transform|scale\s*:/u,
+      /\b(?:animation|transition)[a-z-]*\s*:|@keyframes|translate|transform|scale\s*:/u,
     );
   });
 

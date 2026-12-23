@@ -10,6 +10,7 @@ import {
   LAYOUT_SIDES,
   PIP_LIT_TINT,
   SET_ZONES,
+  setPresses,
   type SetZone,
 } from '../shared/appearance/set-words';
 import { oklabMix } from '../shared/appearance/oklab';
@@ -110,13 +111,11 @@ function groundsMade(
       ],
     );
   out.push(
-    ['Saral’s and Ek’s hover', oklabMix(surface, 0.88, next)],
-    ['Saral’s and Ek’s strong hover and press', oklabMix(surface, 0.84, next)],
-    ['Rekha’s hover', oklabMix(surface, 0.92, words)],
-    [
-      'Rekha’s strong hover and press',
-      given(vars, `--set-press-rekha-${zone}`) ?? oklabMix(surface, 0.88, words),
-    ],
+    ['a list’s hover', oklabMix(surface, 0.88, next)],
+    ['a list’s strong hover and press', oklabMix(surface, 0.84, next)],
+    // No longer drawn (Rekha's, a Layout until alpha.30), still measured: the marks are worked out against them.
+    ['a fill of the words', oklabMix(surface, 0.92, words)],
+    ['a stronger fill of the words', setPresses(entry.tokens, entry.base, zone).words],
     ['the LIVE row', over('#d42a31', dark ? 0x1c / 255 : 0x14 / 255, surface)],
   );
   if (zone === 'left') out.push(['a chosen row', token(entry, '--zone-left-selected')]);
@@ -137,7 +136,6 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
         `--set-accent-now: var(--set-accent-${zone});`,
         `--set-warning-now: var(--set-warning-${zone});`,
         `--set-press-depth-now: var(--set-press-depth-${zone});`,
-        `--set-press-rekha-now: var(--set-press-rekha-${zone});`,
       ])
         expect(block, zone).toContain(line);
     }
@@ -145,22 +143,17 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
       '--window-live-edge: var(--color-live-edge); --window-live-ring: var(--state-live-ring); }',
     );
     expect(css).toContain(
-      'body { --color-heading: var(--set-heading-window, var(--window-heading)); --color-live-edge: var(--set-live-edge-left, var(--window-live-edge)); --set-accent-now: var(--set-accent-left); --set-warning-now: var(--set-warning-left); --set-press-depth-now: var(--set-press-depth-left); --set-press-rekha-now: var(--set-press-rekha-left); }',
+      'body { --color-heading: var(--set-heading-window, var(--window-heading)); --color-live-edge: var(--set-live-edge-left, var(--window-live-edge)); --set-accent-now: var(--set-accent-left); --set-warning-now: var(--set-warning-left); --set-press-depth-now: var(--set-press-depth-left); }',
     );
     expect(css).toContain('body [data-strip] { --color-heading: var(--window-heading); }');
     expect(css).toContain(
       ':not([data-zone] *) { --color-muted: var(--set-words-window, var(--window-words-muted)); --color-faint: var(--set-words-window, var(--window-words-faint)); }',
     );
-    // The presses fall back to the Layouts' own, word for word.
+    // The press falls back to Depth's own, word for word.
     const depthPress = 'color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2))';
-    const rekhaPress = 'color-mix(in oklab, var(--d-hover-base) 88%, var(--color-fg) 12%)';
     expect(flat(source('styles/look-depth.css'))).toContain(`--state-press: ${depthPress};`);
-    expect(flat(source('styles/layouts.css'))).toContain(`--d-hover-strong: ${rekhaPress};`);
     expect(css).toContain(
       `:root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]):is(body, [data-zone]) { --state-press: var(--set-press-depth-now, ${depthPress}); }`,
-    );
-    expect(css).toContain(
-      `:root[data-layout='rekha'] :is(body, [data-zone]):is(body, [data-zone]) { --d-hover-strong: var( --set-press-rekha-now, ${rekhaPress} ); }`,
     );
     expect(css).toContain(
       '@layer utilities { .text-accent { color: var(--set-accent-now, var(--color-accent)); } .text-warning { color: var(--set-warning-now, var(--color-warning)); } }',
@@ -181,14 +174,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
   it('give nothing of their own in an appearance that is not a set', () => {
     const vars = appearanceVars(BLACK);
     for (const zone of SET_ZONES)
-      for (const name of [
-        'set-live-edge',
-        'set-live-ring',
-        'set-accent',
-        'set-warning',
-        'set-press-depth',
-        'set-press-rekha',
-      ])
+      for (const name of ['set-live-edge', 'set-live-ring', 'set-accent', 'set-warning', 'set-press-depth'])
         expect(vars[`--${name}-${zone}`], `--${name}-${zone}`).toBe('initial');
     expect(vars['--set-words-window']).toBe('initial');
     expect(vars['--set-heading-window']).toBe('initial');
@@ -213,11 +199,11 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
   const PRESSED: Readonly<Record<string, readonly string[]>> = {
     'companion-desk.json': [
       'companion-desk/companion-desk-crown-and-foundation side: Depth’s press',
-      'companion-desk/companion-desk-first-light-relay side: Rekha’s press',
+      'companion-desk/companion-desk-first-light-relay side: a stronger fill of the words',
     ],
     'laptop-deck.json': [
       'laptop-deck/laptop-deck-pale-preparation-dark-witness side: Depth’s press',
-      'laptop-deck/laptop-deck-pale-preparation-dark-witness side: Rekha’s press',
+      'laptop-deck/laptop-deck-pale-preparation-dark-witness side: a stronger fill of the words',
       'laptop-deck/laptop-deck-two-upper-accents right: Depth’s press',
     ],
   };
@@ -284,10 +270,10 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
             contrastRatio(over(words, 0.06, surface), surface),
           );
         }
-        const rekha = given(vars, `--set-press-rekha-${zone}`);
-        if (rekha) {
-          pressed.push(`${entry.arrangement}/${entry.id} ${zone}: Rekha’s press`);
-          expect(contrastRatio(rekha, surface)).toBeGreaterThan(
+        const { words: stronger, wordsShare } = setPresses(entry.tokens, entry.base, zone);
+        if (wordsShare !== 12) {
+          pressed.push(`${entry.arrangement}/${entry.id} ${zone}: a stronger fill of the words`);
+          expect(contrastRatio(stronger, surface)).toBeGreaterThan(
             contrastRatio(oklabMix(surface, 0.92, words), surface),
           );
         }

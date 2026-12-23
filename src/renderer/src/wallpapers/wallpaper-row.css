@@ -33,12 +33,6 @@
 }
 
 /* D’s wallpaper belongs to the physical first column, on LIVE’s zone. */
-[data-arrangement='mirror'] .arrangement-wallpaper-row {
-  --wallpaper-surface: var(--zone-right-surface);
-  --wallpaper-text: var(--zone-right-text);
-  --wallpaper-muted: var(--zone-right-muted);
-  --wallpaper-selected: var(--zone-right-band);
-}
 
 .arrangement-wallpaper-row > button {
   min-width: 0;
