@@ -179,8 +179,7 @@ export type FromDevice =
 
 /**
  * Hints that lists a device shows have changed and should be read again; since Session 54 the lower thirds, the
- * audio playlists, and the keys the operator window answers (D5: the single-letter keys turned off or on), and
- * 'files', a phone's added files (D4).
+ * audio playlists, and the keys the operator window answers (D5: the single-letter keys turned off or on).
  */
 export type NetworkChange =
   | 'playlists'
@@ -192,7 +191,6 @@ export type NetworkChange =
   | 'lowerThirds'
   | 'music'
   | 'keys'
-  | 'files'
   /**
    * The phone as a full Drashti (Session 54): the screens' setup, Keep these screens? or a phone's ask to cover the
    * controls changed; a Remote that set them up reads them again (never a Stage device: its 'screens' says enough).

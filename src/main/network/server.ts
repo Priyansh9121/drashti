@@ -49,9 +49,7 @@ import { MediaServing, sendFile } from './media-serving';
 import { acceptsGzip, compressible, GzipPages } from './page-gzip';
 import { PreviewMaker, type PreviewSource } from './previews';
 import { hashToken } from './tokens';
-import { isPiece, UPLOAD_ROUTES, uploadAnswer, uploadsAt } from './upload-routes';
-import type { Uploads } from './uploads';
-import type { ArrivedFile, ArrivedOutcome, UploadPolicy } from '../../shared/phone-files';
+import { UPLOAD_ROUTES } from './upload-routes';
 import { apiQuery, apiSegments, GONE_PAGES, listWebFiles, safeRequestPath, type WebFile } from './web-files';
 import { COULD_NOT } from './messages';
 import { phoneOpRefusal } from '../../shared/phone-rule';
@@ -111,8 +109,6 @@ export interface ServerOptions {
   sockets?: { total: number; perAddress: number };
   /** Tests: fewer feeds that follow only the chat than CHAT_FEEDS_MAX. */
   chatFeeds?: number;
-  /** Files phones add (Session 54): the uploads folder, inside the media folder. None are taken without it. */
-  uploads?: { dir: string; mediaDir: string };
   /** The secure address for Remote and Stage phones (alpha.28, phone-tls.ts), on a port of its own; none without it. */
   secure?: SecureListen | null;
 }
@@ -153,8 +149,6 @@ export interface ServerHost {
   log(level: 'info' | 'warn', message: string): void;
   /** A general operator notice, once per run. */
   busy?(): void;
-  /** A file a phone added has all arrived and is what it should be (Session 54): the main process imports it. */
-  arrived?(file: ArrivedFile): void;
   /** Tests only: this computer's addresses (localInterfaceAddresses() otherwise). */
   interfaces?(): string[];
 }
@@ -497,11 +491,6 @@ export class NetworkServer {
   private readonly feedMessages = new RateLimiter(10, 30);
   private readonly wrongCodes = new WrongCodeLimiter();
   private previews: PreviewMaker | null = null;
-  private uploads: Uploads | null = null;
-  /** The last word on files from phones, kept for the uploads a start makes. */
-  private uploadPolicy: UploadPolicy | null = null;
-  /** A file's pieces, apart from every other request, so sending one never holds up Next. */
-  private readonly pieces = new RateLimiter(10, 20);
   private media: MediaServing | null = null;
   /**
    * The pieces of the video on the screens being sent now, by the video and the device each is for (alpha.28,
@@ -576,8 +565,6 @@ export class NetworkServer {
     this.files = listWebFiles(options.webDir);
     this.gzipPages = new GzipPages();
     this.previews = new PreviewMaker(options.previewDir, options.ffmpeg, this.host.letGo);
-    this.uploads = uploadsAt(options.uploads, this.host);
-    if (this.uploadPolicy) this.uploads?.setPolicy(this.uploadPolicy);
     this.media = new MediaServing(options.previewDir, options.ffmpeg, (id) => this.host.mediaSource(id), {
       sound: (id) => this.host.sharedSound?.(id) ?? Promise.resolve(null),
       letGo: this.host.letGo,
@@ -724,7 +711,6 @@ export class NetworkServer {
   /** Close every connection (telling each device why) and stop listening. */
   stop(reason: ByeReason = 'network-off'): Promise<void> {
     this.stopping = true;
-    void this.uploads?.stop();
     if (this.heartbeat) clearInterval(this.heartbeat);
     this.heartbeat = null;
     for (const c of this.clients) this.bye(c, reason);
@@ -771,7 +757,6 @@ export class NetworkServer {
   setDevices(list: readonly DeviceAuth[]): void {
     this.devices = new Map(list.map((d) => [d.tokenHash, d]));
     const ids = new Map(list.map((d) => [d.id, d]));
-    this.uploads?.keepDevices(new Set(ids.keys()));
     const pairedIds = new Set(list.map((device) => device.id));
     for (const [key, known] of this.socketDevices) {
       for (const id of known.ids) if (!pairedIds.has(id)) known.ids.delete(id);
@@ -797,21 +782,6 @@ export class NetworkServer {
   /** A device paired just now: known before its first request arrives. */
   addDevice(device: DeviceAuth): void {
     this.devices.set(device.tokenHash, device);
-  }
-
-  /** Whether phones may add files now, how large, and whether the stream is on air (Session 54). */
-  setUploadPolicy(policy: UploadPolicy): void {
-    this.uploadPolicy = policy;
-    this.uploads?.setPolicy(policy);
-  }
-
-  /** What the main process made of a file a phone added, and what the phone reads while it waits. */
-  uploadOutcome(id: string, outcome: ArrivedOutcome): void {
-    this.uploads?.outcome(id, outcome);
-  }
-
-  uploadNote(id: string, message: string): void {
-    this.uploads?.note(id, message);
   }
 
   /** A message from the engine: kept, and sent on to every device on the feed. */
@@ -1219,9 +1189,7 @@ export class NetworkServer {
         req.resume();
         throw new HttpError(403, never);
       }
-      // A file's pieces count apart (Session 54): a phone sending one can still tap Next.
-      const limit = isPiece(req.method, segments) ? this.pieces : this.perDevice;
-      if (!limit.take(device.id)) throw new HttpError(429, 'Too many requests: slow down a little.');
+      if (!this.perDevice.take(device.id)) throw new HttpError(429, 'Too many requests: slow down a little.');
       this.host.seen(device.id);
       if (!found.found)
         throw found.method
@@ -1246,12 +1214,6 @@ export class NetworkServer {
       }
       if (r.op === 'preview') {
         await this.preview(res, params['id'] ?? '');
-        return;
-      }
-      // Files a phone adds (Session 54): taken here, in the network's own process.
-      const upload = await uploadAnswer(this.uploads, r.op, req, device, params, () => readJson(req));
-      if (upload) {
-        this.json(res, upload.status, upload.body);
         return;
       }
       if (r.op === 'media.picture' || r.op === 'media.original') {

@@ -5374,10 +5374,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         if (!simpleFeatures.chosen().includes('picture-in-picture')) toolWindows?.close('pip');
       }
       sendToOperator(IPC.app.modeChanged, { mode: next });
-      // A phone's Add photos (Session 55, Part 8) go to Pro Mode's open playlist, and in Simple Mode its pictures to
-      // Simple Mode's playlist (question 5): the phones hear of the change.
-      network?.uploadsChanged();
-      // And (Part 9) a phone shows only what Simple Mode allows, and opens its playlist: it reads the hall again.
+      // A phone shows only what Simple Mode allows, and opens its playlist (Session 55, Part 9): it reads the hall again.
       network?.hint('mode');
     },
     menu: () => {
@@ -8190,10 +8187,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // ---- the local network ----------------------------------------------------------
   // Phones and tablets on the mandir's Wi-Fi, once paired (README "The local network"). Off until
   // the operator turns it on (Pro Mode only); the server runs in a worker of its own.
-  // Files between Drashti and its phones (Session 54): playlists shared with them, and files a phone adds, sent into
-  // the media folder's uploads folder and imported as a dropped file is (network/phone-files.ts).
-  const phoneDevices = new DeviceRepo(db);
-  /** The playlist open in Pro Mode's window, as it says (Session 55, Part 8: a phone's Add photos go there). */
+  /** The playlist open in Pro Mode's window, as it says. */
   let openInPro: string | null = null;
   /** Make a slide… (alpha.21): the playlist a made slide can go into, Pro Mode's open one (a playlist, not a folder). */
   const openPlaylistForSlides = (): { id: string; name: string } | null => {
@@ -8256,42 +8250,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       playlist: itemId !== null && playlist ? playlist.name : null,
     };
   };
+  // The playlists an earlier Drashti shared with its phones, and what its phones left half sent (network/phone-files.ts).
   const phoneFiles = new PhoneFiles({
-    db: libraryDb,
     settings,
     playlists,
-    presentations,
-    search,
-    device: (id) => phoneDevices.get(id),
-    mediaDir,
     dir: join(mediaDir, UPLOADS_DIR),
-    importFiles: async (paths) => {
-      const result = await imports.start(paths, {});
-      return result.ok ? { ok: true, runId: result.run.id } : { ok: false, message: result.message };
+    log: (message) => {
+      log.warn(message);
     },
-    report: (runId) => importRepo.report(runId),
-    onAir: () => streaming.inUse() || testOnAir,
-    simpleMode: () => mode === 'simple',
-    notice: (text) => {
-      sendToOperator(IPC.app.notice, { text });
-    },
-    changed: (renamed) => {
-      for (const id of renamed) slides.invalidate(id);
-      libraryChanged(true);
-      playlistsChanged();
-    },
-    log: (level, message) => {
-      if (level === 'warn') log.warn(message);
-      else log.info(message);
-    },
-    // Tests only (never a packaged Drashti): a smaller size limit.
-    maxBytes: Number(sw('DRASHTI_TEST_UPLOAD_MAX_BYTES') ?? 0) || undefined,
-    // No file is taken while Drashti is not let in (Session 54).
-    letIn: isLetIn,
-    // A phone's Add photos (Session 55, Part 8): the playlist open in Pro Mode's window; none in Simple Mode.
-    openPlaylist: () => (mode === 'pro' ? openInPro : null),
-    // Question 5 (3 Nov 2026): in Simple Mode a phone's pictures go to the end of its playlist (the open one, Session 56).
-    simplePlaylist: () => (mode === 'simple' ? simplePlaylist.current() : null),
   });
   // The library's changes a phone makes as the window does (Session 54, the phone as a full Drashti): filled in
   // below, where the window's own requests for them are registered.
@@ -8379,7 +8345,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       previewDir: join(app.getPath('userData'), 'Network', 'previews'),
       localName: localName(),
       refuseLoopback: networkRefuseLoopback,
-      uploads: { dir: join(mediaDir, UPLOADS_DIR), mediaDir },
     }),
     localName: () => networkShown?.localName ?? localName(),
     // Tests only: a file's addresses, so an end-to-end test moves this computer to another network (alpha.28).
@@ -8667,13 +8632,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       ? osc.configure(settings)
       : { ok: false as const, message: 'Only the operator window can change OSC settings.' },
   );
-  // On air or off, the phones' pieces come slower or at full speed again (Session 54).
-  phoneFiles.watch(() => {
-    net.uploadsChanged();
-  });
-  stops.add('files from phones', () => {
-    phoneFiles.close();
-  });
 
   // ---- output nodes (Session 13) ----------------------------------------------------------------
   const nodeRepo = new NodeRepo(db);
@@ -9773,17 +9731,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     opened: (playlistId) => {
       continueKeeper.opened(playlistId);
       // The window says which it has open, or that it closed it: Simple Mode takes Pro Mode's as it comes (Session 55),
-      // and since Session 56 follows what its own window opens; a phone then opens that one (it reads the hall again),
-      // and its pictures go there.
-      if (simplePlaylist.opened(playlistId, mode)) {
-        network.uploadsChanged();
-        network.hint('mode');
-      }
-      // A phone's Add photos go to it (Session 55, Part 8): the phones hear which.
-      if (mode === 'pro' && playlistId !== openInPro) {
-        openInPro = playlistId;
-        network.uploadsChanged();
-      }
+      // and since Session 56 follows what its own window opens; a phone then opens that one (it reads the hall again).
+      if (simplePlaylist.opened(playlistId, mode)) network.hint('mode');
+      // Make a slide… puts its slide there (alpha.21).
+      if (mode === 'pro') openInPro = playlistId;
       if (playlistId === null) return;
       // Opened on Main, a playlist from an earlier week counts as this week's: nodes copy its media.
       const since = new Date(Date.now() - RECENT_DAYS * 24 * 3600 * 1000).toISOString();

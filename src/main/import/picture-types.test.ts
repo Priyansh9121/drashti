@@ -5,10 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { kindRank } from '../../shared/folder-order';
 import { waitingKind } from '../../shared/links';
 import { IMAGE_EXTENSIONS, IMAGE_FILE_FILTER, imageShownAsIs } from '../../shared/media';
-import { ADD_ACCEPT } from '../../shared/phone-files';
 import { contentTypeOf } from '../media/media-protocol';
 import { copyExtOf } from '../media/sharpened';
-import { whatFileIs } from './file-kind';
 import { probeMedia } from './probe';
 import { importableExtensions, mediaKindOf } from './scan';
 
@@ -95,8 +93,6 @@ describe('one list of the pictures Drashti takes (Session 55, Part 5)', () => {
     expect(contentTypeOf('x.pjp')).toBe('image/jpeg');
     expect(contentTypeOf('x.apng')).toBe('image/apng');
     expect(contentTypeOf('x.ico')).toBe('image/x-icon');
-    // A phone's file picker asks for every picture.
-    expect(ADD_ACCEPT.split(',')).toContain('image/*');
   });
 
   it('says which a screen shows as they are, and which are converted at import', () => {
@@ -146,10 +142,5 @@ describe('one list of the pictures Drashti takes (Session 55, Part 5)', () => {
       });
     // A JPEG called .jfif is a JPEG.
     expect(await probeMedia(file('download.jfif', JPEG))).toMatchObject({ playable: true, kind: 'image' });
-    // From a phone, each by what is inside it.
-    expect(await whatFileIs(file('IMG_0002', ICO))).toEqual({ kind: 'image', ext: 'ico' });
-    expect(await whatFileIs(file('IMG_0003', PSD))).toEqual({ kind: 'image', ext: 'psd' });
-    expect(await whatFileIs(file('IMG_0004', JP2))).toEqual({ kind: 'image', ext: 'jp2' });
-    expect(await whatFileIs(file('IMG_0005', J2K))).toEqual({ kind: 'image', ext: 'j2k' });
   });
 });
