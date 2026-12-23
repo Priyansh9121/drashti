@@ -234,8 +234,8 @@ export function PipWindow() {
   const previewLarge = swapped && !shown ? chosenName : behind;
 
   // Opened by the keyboard: it goes to the chosen kind, once what chooses it is read (until then Camera had it, beside a
-  // chosen Picture or video) and unless it is on something already. By the mouse: nothing has it, so one kind alone looks
-  // chosen and the show's keys stay the show's (operator/handed-keys31.ts).
+  // chosen Picture or video) and unless it is on something already; no key here is the show's before that. By the mouse:
+  // nothing has it, so one kind alone looks chosen and the show's keys stay the show's (operator/handed-keys31.ts).
   const [byKeyboard] = useState(() => byKeyboardFrom(pageSearch()));
   const placed = useRef(false);
   const known = ready && inputs !== null && allMedia !== null;

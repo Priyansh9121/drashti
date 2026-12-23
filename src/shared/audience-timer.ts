@@ -3,9 +3,11 @@ import {
   type AudienceTimerLook,
   DEFAULT_TIMER_LOOK,
   digitsOf,
+  showOf,
   START_COUNTDOWN_LOOK,
   START_COUNTDOWN_NAME,
 } from './timer-look';
+import type { AudienceTimerLayer, EngineState } from './engine/state';
 import type { ClockStyle } from './format';
 import { durationAs, FLASH_FOR_MS, FLASH_STEP_MS } from './stage-timer';
 import {
@@ -164,3 +166,41 @@ export function goesAt(look: AudienceTimerLook, t: TimerState, now: number): num
 
 /** How long a timer for the audience fades in and out (ms): the same on every screen, from the engine's times. */
 export const AUDIENCE_TIMER_FADE_MS = 400;
+
+/** How long an animation's end at zero plays (ms). */
+export const SHOW_END_MS = 3200;
+
+/** Whether a timer taken off at `at` went by itself, at its own zero, with an animation up: its end plays on. */
+export function playsItsEnd(t: TimerState | undefined, at: number): boolean {
+  if (!t) return false;
+  const look = lookOf(t);
+  return showOf(look) !== null && goesAt(look, t, at) === at;
+}
+
+/**
+ * When a timer just taken off fades out, by the engine's clock: as it is hidden, or, where an animation's end plays on,
+ * as that is over. The end never keeps anything from the hall: it gives way as a slide, a slide's click, a background, a
+ * box or a lower third goes up.
+ */
+export function timerFadesAt(
+  state: Pick<EngineState, 'layers' | 'timers'>,
+  off: { layer: AudienceTimerLayer; at: number },
+): number {
+  if (
+    !playsItsEnd(
+      state.timers.find((t) => t.id === off.layer.timerId),
+      off.at,
+    )
+  )
+    return off.at;
+  const { slide, background, pip, lowerThird } = state.layers;
+  const came = [
+    slide?.shownAt,
+    slide?.stepAt,
+    background && background.kind !== 'color' ? background.startedAt : undefined,
+    pip?.shownAt,
+    pip?.changed?.at,
+    lowerThird?.shownAt,
+  ].filter((at): at is number => at !== undefined && at >= off.at);
+  return Math.min(off.at + SHOW_END_MS - AUDIENCE_TIMER_FADE_MS, ...came);
+}

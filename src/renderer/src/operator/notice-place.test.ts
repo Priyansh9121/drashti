@@ -90,14 +90,61 @@ describe('the height and order of the notices in the tool slot', () => {
   });
 });
 
+describe('the status card about the hall itself (a screen computer offline, a mirrored screen)', () => {
+  /** The hall's card is 30 px, and the last. */
+  const withHall = (slot: number, front: number, count: number, cards: readonly number[] = CARDS) =>
+    inTool31({ slot, under: UNDER, front, count, cards, hall: true });
+
+  it('wins over a message, long or short, where only one of them goes in: the smallest window over an open tool', () => {
+    for (const [front, count] of [
+      [LINE, 0],
+      [LINE, COUNT],
+      [126, 0],
+      [222, COUNT],
+    ] as const) {
+      expect(withHall(76, front, count)).toEqual({ height: 38, frontFirst: false, folds: false });
+      // No other card does.
+      expect(at(76, front, count).frontFirst).toBe(true);
+    }
+  });
+
+  it('stands whole over the front message where both go in, though the tool keeps a little less', () => {
+    // 1024 × 645 with a tool open and four messages: 66 px without it, and no status card in sight.
+    expect(withHall(184, LINE, COUNT)).toEqual({ height: 96, frontFirst: true, folds: true });
+    expect(at(184, LINE, COUNT).height).toBe(66);
+  });
+
+  it('is whole in a slot of any height, whatever stands there, and never takes the open tool its header', () => {
+    for (let slot = 76; slot <= 420; slot++)
+      for (const cards of [[30], CARDS, [30, 30, 54, 24, 30]])
+        for (const [front, count] of [
+          [0, 0],
+          [LINE, 0],
+          [LINE, COUNT],
+          [126, 0],
+          [222, COUNT],
+        ] as const) {
+          const { height, frontFirst, folds } = withHall(slot, front, count, cards);
+          const where = JSON.stringify({ slot, cards, front, count, height, frontFirst });
+          expect(height, where).toBeLessThanOrEqual(Math.max(44, slot - 32));
+          const foot = frontFirst ? UNDER + front + (folds && count > 0 ? count : 4) : UNDER;
+          expect(foot + 30, where).toBeLessThanOrEqual(height);
+        }
+  });
+});
+
 describe('a status card that comes while a long message stands there', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   /** A stand-in for the place at 1024 × 645 with no tool open, a slot of 222 px, and what stands in it. */
   const slotOf = (clientHeight: number) => {
-    const holds = { front: 0, cards: [] as number[] };
+    const holds = { front: 0, cards: [] as number[], hall: -1 };
     const marks = new Set<string>();
-    const box = (height: number) => ({ height, offsetHeight: height });
+    const box = (height: number, nth = -1) => ({
+      height,
+      offsetHeight: height,
+      hasAttribute: (name: string) => name === 'data-hall31' && nth >= 0 && nth === holds.hall,
+    });
     let front = box(0);
     vi.stubGlobal('getComputedStyle', (part: { height?: number }) => ({
       height: `${String(part.height ?? 0)}px`,
@@ -106,20 +153,20 @@ describe('a status card that comes while a long message stands there', () => {
     }));
     const place = {
       scrollTop: 0,
-      style: { setProperty: vi.fn() },
+      style: { maxHeight: '' },
       parentElement: { clientHeight },
       firstElementChild: { hasAttribute: () => false },
       hasAttribute: (name: string) => marks.has(name),
       toggleAttribute: (name: string, on: boolean) => (on ? marks.add(name) : marks.delete(name)),
       querySelector: () => (holds.front > 0 ? front : null),
-      querySelectorAll: () => holds.cards.map(box),
+      querySelectorAll: () => holds.cards.map((height, nth) => box(height, nth)),
     };
     return {
       place,
-      /** `tall` px of message, a new one, and the status cards. */
-      stands: (tall: number, cards: number[]) => {
+      /** `tall` px of message, a new one, and the status cards, the `hall`th of them about the hall itself. */
+      stands: (tall: number, cards: number[], hall = -1) => {
         if (tall !== holds.front) front = box(tall);
-        Object.assign(holds, { front: tall, cards });
+        Object.assign(holds, { front: tall, cards, hall });
         fitInTool31(place as unknown as HTMLElement);
         return place.scrollTop;
       },
@@ -137,6 +184,19 @@ describe('a status card that comes while a long message stands there', () => {
     place.scrollTop = -60;
     expect(stands(222, [46])).toBe(-60);
     expect(stands(222, [46, 30])).toBe(0);
+  });
+
+  it('is the hall’s own in the smallest window over an open tool, wherever it stands among the others, while it is so', () => {
+    const { place, stands } = slotOf(76);
+    // The message, from its start. Stage off and an import's line come, and stay out of sight.
+    expect(stands(222, [])).toBe(-186);
+    expect(stands(222, [30, 24])).toBe(-186);
+    // “Placeholder hall 2” offline, a line taller: it alone is what the place shows.
+    expect(stands(222, [30, 34, 24], 1)).toBe(0);
+    expect(place.style.maxHeight).toBe('42px');
+    // Back online: the message is there again, from its start.
+    expect(stands(222, [30, 24])).toBe(-186);
+    expect(place.style.maxHeight).toBe('44px');
   });
 
   it('stays in sight as the message comes after it, and gives the end back to the message as it goes', () => {

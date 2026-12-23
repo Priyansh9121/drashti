@@ -13,6 +13,7 @@ import { installHeldPress } from '../ui/held-press';
 import { installWindowEscape } from '../ui/window-escape';
 import { handShowKeys31 } from '../operator/handed-keys31';
 import { PipWindow } from './PipWindow';
+import { byKeyboardFrom } from './pip-window';
 import { connectPipWindow } from './pip-window-store';
 
 /*
@@ -22,7 +23,11 @@ import { connectPipWindow } from './pip-window-store';
 
 installWindowEscape(window);
 installHeldPress(window);
-handShowKeys31(window, () => Boolean(useEngine.getState().state?.layers.pip));
+handShowKeys31(
+  window,
+  () => Boolean(useEngine.getState().state?.layers.pip),
+  byKeyboardFrom(window.location.search),
+);
 tellShowUp31();
 // How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
 followCapability();

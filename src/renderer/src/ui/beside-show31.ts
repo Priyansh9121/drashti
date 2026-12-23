@@ -1,0 +1,72 @@
+/*
+ * A long read beside the show (alpha.31, the critic's first point): the Manual lay over the tops of the bar's clears and
+ * over Next while something was live, so a volunteer who looked something up had to close it to go on. While the show is
+ * on, such a dialog keeps to what is left of the window: under the top bar, over the show controls, and beside LIVE's
+ * column, which has Next and Back in it. What it leaves free is lit already (motion/stage31.ts) and can be pressed
+ * (Dialog.tsx, `besideShow`).
+ */
+
+export interface Edges31 {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/** Round the dialog, as a dialog has it from the window's own edges (p-4). */
+export const BESIDE_GAP31 = 16;
+
+const HEADER = '[data-header]';
+const BAR = "[data-testid='layer-bar'], [data-testid='simple-buttons']";
+const LIVE = "[data-arrangement-slot='live'], [data-testid='live-column']";
+
+/**
+ * How far in from each edge of the window the dialog stays. LIVE's column stands at one side of the window: all from it to
+ * that side is left free, so what lies past it (the tools' rail) is too. What is not there takes no room.
+ */
+export function besideShow31(
+  width: number,
+  height: number,
+  at: { header?: Edges31 | null; bar?: Edges31 | null; live?: Edges31 | null },
+): Edges31 {
+  const drawn = (box: Edges31 | null | undefined) =>
+    box && box.right > box.left && box.bottom > box.top ? box : null;
+  const [header, bar, live] = [drawn(at.header), drawn(at.bar), drawn(at.live)];
+  const inside = (px: number, most: number) => Math.min(Math.max(Math.ceil(px), 0), most) + BESIDE_GAP31;
+  const atRight = live !== null && (live.left + live.right) / 2 >= width / 2;
+  return {
+    left: inside(live && !atRight ? live.right : 0, width),
+    top: inside(header ? header.bottom : 0, height),
+    right: inside(live && atRight ? width - live.left : 0, width),
+    bottom: inside(bar ? height - bar.top : 0, height),
+  };
+}
+
+/**
+ * Keeps what a dialog stands in (`room`, over the whole window) to that place, as its padding, for as long as the dialog is
+ * there. Its last place stays on it after that: the dialog goes from where it stood.
+ */
+export function keepBeside31(room: HTMLElement): () => void {
+  const doc = room.ownerDocument;
+  const win = doc.defaultView ?? window;
+  const place = () => {
+    const box = (what: string) => doc.querySelector(what)?.getBoundingClientRect() ?? null;
+    const edges = besideShow31(win.innerWidth, win.innerHeight, {
+      header: box(HEADER),
+      bar: box(BAR),
+      live: box(LIVE),
+    });
+    room.style.padding = [edges.top, edges.right, edges.bottom, edges.left]
+      .map((px) => `${String(px)}px`)
+      .join(' ');
+  };
+  place();
+  // LIVE's column dragged wider, the bar on another row.
+  const sizes = new ResizeObserver(place);
+  for (const node of doc.querySelectorAll(`${HEADER}, ${BAR}, ${LIVE}`)) sizes.observe(node);
+  win.addEventListener('resize', place);
+  return () => {
+    sizes.disconnect();
+    win.removeEventListener('resize', place);
+  };
+}

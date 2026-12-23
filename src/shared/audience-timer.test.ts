@@ -11,8 +11,10 @@ import {
   timeColor,
   timeLeftShare,
   timerDimmed,
+  timerFadesAt,
   timeSize,
 } from './audience-timer';
+import { initialEngineState, type Layers } from './engine/state';
 import {
   type AudienceTimerLook,
   audienceTimerLookSchema,
@@ -119,6 +121,34 @@ describe('a timer for the audience', () => {
     expect(goesAt(look({ atZero: 'gone' }), t, T0)).toBe(T0 + 120_000);
     expect(goesAt(look({ atZero: 'stay' }), t, T0)).toBeNull();
     expect(goesAt(look({ atZero: 'gone' }), { ...t, startedAt: null }, T0)).toBeNull();
+  });
+
+  it('taken off, fades from then; an animation gone by itself at zero plays its end first, and gives way to what goes up', () => {
+    const zero = T0 + 120_000;
+    const off = { layer: { timerId: 't1', shownAt: T0 }, at: zero };
+    const from = (own: Partial<AudienceTimerLook>, at = zero, layers: Partial<Layers> = {}, run = {}) =>
+      timerFadesAt(
+        {
+          layers: { ...initialEngineState().layers, ...layers },
+          timers: [{ ...countdown({ ...run }), id: 't1', look: look({ atZero: 'gone', ...own }) }],
+        },
+        { ...off, at },
+      );
+    const show = { digits: 'rocket' } as const;
+    expect(from({})).toBe(zero);
+    expect(from({ digits: 'dots' })).toBe(zero);
+    expect(from(show)).toBe(zero + 2800);
+    // Hidden by hand, however near its zero, or no longer at that zero (reset since): from then.
+    expect(from(show, zero - 100)).toBe(zero - 100);
+    expect(from(show, zero + 100)).toBe(zero + 100);
+    expect(from(show, zero, {}, { startedAt: null })).toBe(zero);
+    // A slide up before it stays under it; one that goes up in it is seen at once.
+    const slide = (shownAt: number, stepAt?: number) =>
+      ({ slide: { shownAt, ...(stepAt === undefined ? {} : { stepAt }) } }) as Partial<Layers>;
+    expect(from(show, zero, slide(zero - 5000))).toBe(zero + 2800);
+    expect(from(show, zero, slide(zero + 700))).toBe(zero + 700);
+    expect(from(show, zero, slide(zero - 5000, zero + 900))).toBe(zero + 900);
+    expect(from(show, zero, { lowerThird: { shownAt: zero + 40 } } as Partial<Layers>)).toBe(zero + 40);
   });
 
   it('writes the time in its format', () => {

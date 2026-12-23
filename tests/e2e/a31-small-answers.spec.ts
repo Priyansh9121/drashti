@@ -969,6 +969,66 @@ test('a second press on a menu’s own button shuts it: the slide editor’s, a 
   }
 });
 
+test('a press on a disabled button shuts an open menu, and the wallpapers’ picker; a finger that only moves does not', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    const sheet = await openLibrary(win);
+    const importer = sheet.getByRole('button', { name: 'Import…', exact: true }),
+      maker = sheet.getByRole('button', { name: 'New…' }),
+      menu = win.getByRole('menu'),
+      off = win.getByRole('button', { name: /^Clear all/ });
+    await expect(off, 'nothing is up: there is nothing to clear').toBeDisabled();
+    const box = await off.boundingBox();
+    if (!box) throw new Error('Clear all is not in sight');
+    const across = box.y + box.height / 2;
+    const places = [
+      ['its edge', box.x + 6],
+      ['its words', box.x + box.width / 2],
+    ] as const;
+    for (const [place, x] of places) {
+      await importer.click();
+      await expect(menu).toBeVisible();
+      await nothingLeft(win);
+      await win.mouse.click(x, across);
+      await expect(menu, `the menu, pressed on ${place}`).toHaveCount(0, { timeout: 2000 });
+    }
+    // A finger that goes down on a button and moves away presses nothing, and the menu stays.
+    await importer.click();
+    await expect(menu).toBeVisible();
+    await nothingLeft(win);
+    const from = await maker.boundingBox();
+    if (!from) throw new Error('New… is not in sight');
+    const at = { x: Math.round(from.x + from.width / 2), y: Math.round(from.y + from.height / 2) };
+    const cdp = await win.context().newCDPSession(win);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    for (const by of [20, 50, 90])
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: at.x, y: at.y + by }],
+      });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await nothingLeft(win);
+    await expect(menu, 'a finger only moved').toBeVisible();
+    await expect(win.getByTestId('words-editor')).toHaveCount(0);
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await closeLibrary(win);
+
+    const picker = win.getByTestId('wallpaper-picker');
+    for (const [place, x] of places) {
+      await win.getByTestId('wallpaper-choose').click();
+      await expect(picker).toBeVisible();
+      await nothingLeft(win);
+      await win.mouse.click(x, across);
+      await expect(picker, `the picker, pressed on ${place}`).toHaveCount(0, { timeout: 2000 });
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 test('with reduced motion none of them plays, and everything works', async () => {
   const { app, win, errors } = await start();
   try {

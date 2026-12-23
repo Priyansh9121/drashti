@@ -1,3 +1,4 @@
+import '../ui/hit-areas30';
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { gridInsertionIndex } from './playlist-layout-geometry';
 import { PlaylistLayoutPicker, usePlaylistLayout } from './PlaylistLayout';
@@ -619,6 +620,7 @@ function MoveButtons({
       role="group"
       aria-label={`Move “${name}”`}
       data-testid="playlist-item-moves"
+      data-targets31=""
       className={cx('mt-1 mb-1 flex flex-wrap items-center justify-end gap-1', hidden && 'invisible')}
     >
       {before}

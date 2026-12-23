@@ -150,7 +150,10 @@ export function SourceLinkDialog({
                   onChange={() => setPictureId(picture.id)}
                 />{' '}
                 Picture {index + 1}
-                <span className="relative mt-1 block aspect-video overflow-hidden rounded-sm border border-line bg-black">
+                <span
+                  className="relative mt-1 block aspect-video overflow-hidden rounded-sm border border-line bg-black"
+                  data-a11y-picture
+                >
                   <PlacedInParent content={rendered} mode="fit" className="absolute inset-0">
                     <SlideView slide={rendered} media="still" />
                   </PlacedInParent>
@@ -191,6 +194,7 @@ export function SourceLinkDialog({
             <div
               key={page.id}
               className="relative mt-3 aspect-video max-h-48 overflow-hidden rounded-sm border border-line bg-black"
+              data-a11y-picture
             >
               <PlacedInParent content={rendered} mode="fit" className="absolute inset-0">
                 <SlideView slide={rendered} media="still" />

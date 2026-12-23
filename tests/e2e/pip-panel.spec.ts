@@ -978,6 +978,36 @@ test('a picture and no camera: opened by the mouse, Picture or video is chosen a
   await app.close();
 });
 
+test('opened by the keyboard while Media cannot be read: no key pressed there is Next, until the mouse is pressed in it (alpha.31)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  const at = (await slideNow(win)) ?? 0;
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('library:list-media');
+    ipcMain.handle('library:list-media', () => new Promise(() => undefined));
+  });
+  const topBar = win.getByTestId('open-pip');
+  await topBar.focus();
+  await win.keyboard.press('Shift+Tab');
+  await win.keyboard.press('Tab');
+  await expect(topBar).toBeFocused();
+  await win.keyboard.press('Enter');
+  const pip = await pipShowing(app);
+  await expect(windowParts(pip).main).toBeVisible();
+  await expect(pip.locator(':focus'), 'the chosen kind is not known').toHaveCount(0);
+  for (const key of ['ArrowRight', 'ArrowDown', 'Space', 'PageDown']) await pip.keyboard.press(key);
+  await holdStill(async () => (await slideNow(win)) === at, 700, 'the slide stays');
+  await windowParts(pip).state.click();
+  await pip.keyboard.press('Space');
+  await expect
+    .poll(() => slideNow(win), { message: 'Space after a press of the mouse is Next' })
+    .toBe(at + 1);
+  await app.close();
+});
+
 test('in forced colours the window keeps its controls whole in system colours, shows which kind, corner and size are chosen, and edges LIVE at its top', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(CAMERA);
@@ -1328,7 +1358,7 @@ test('Simple Mode has it at the top alone, as Pro Mode (alpha.31): the button an
   const w = windowParts(pip);
   // The mouse opened it: nothing there has the keyboard, and the show's keys are the show's before Go live too.
   await expect(pip.locator(':focus'), 'nothing has the keyboard').toHaveCount(0);
-  const opened = await slideNow(win);
+  const opened = (await slideNow(win)) ?? 0;
   await pip.keyboard.press('Space');
   await expect.poll(() => slideNow(win), { message: 'Space as it opened is Next' }).toBe(opened + 1);
   await w.kind('The slides').click();

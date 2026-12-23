@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineState } from '../../../shared/engine/state';
 import { initialEngineState } from '../../../shared/engine/state';
+import { DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
+import { holdClock } from '../render/clock';
 import { LayerBar } from './LayerBar';
 
 const show = vi.hoisted(() => ({ state: undefined as EngineState | undefined, singleKeys: true }));
@@ -95,6 +97,46 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
     expect(markup.slice(black)).not.toMatch(/<button/gu);
   });
 
+  it('stands the Wallpaper, Help and Black-out evenly in Simple Mode, 8 px apart with room to spare (alpha.31)', () => {
+    const span = (markup: string, attribute: string) =>
+      new RegExp(`<span[^>]*${attribute}[^>]*>`, 'u').exec(markup)?.[0] ?? '';
+    const simple = bar({ simple: true, arranged: true });
+    // One gap between the three, and nothing of Help's own beside it.
+    expect(span(simple, 'data-bar-end=""')).toContain('gap-1 min-[1281px]:gap-2');
+    expect(span(simple, 'data-bar-help=""')).not.toMatch(/\bm[lrx]-/u);
+    // Pro Mode's has Help and Black-out alone: 8 px, of which Help gives four.
+    const pro = bar({ arranged: true });
+    expect(span(pro, 'data-bar-end=""')).not.toContain('gap-2');
+    expect(span(pro, 'data-bar-help=""')).toContain('min-[1100px]:mr-1');
+  });
+
+  it('keeps a clear’s icon as it lights in Simple Mode, in its hidden key’s room; Pro Mode’s has its dot (alpha.31)', () => {
+    const state = initialEngineState();
+    show.state = {
+      ...state,
+      layers: { ...state.layers, slide: { kind: 'text' } as unknown as EngineState['layers']['slide'] },
+    };
+    const lit = button(bar({ simple: true, arranged: true }), 'data-testid="simple-clear-slide"');
+    expect(lit).toContain('data-lit="true"');
+    expect((lit.match(/<svg/gu) ?? []).length).toBe(1);
+    expect(lit.indexOf('<svg')).toBeLessThan(lit.indexOf('Slide</span>'));
+    // Help on, or Alt held: the key is shown in that room, and the icon goes.
+    expect(/<svg[^>]*class="([^"]*)"/u.exec(lit)?.[1]?.replaceAll('&amp;', '&')).toContain(
+      '[:root:not([data-keys-hidden])_&]:hidden',
+    );
+    expect(lit).toContain('<kbd');
+    // The room is held by the same unseen copies as ever, so no button is wider for it.
+    const rooms = (markup: string) => markup.match(/<span aria-hidden="true" class="[^"]*invisible[^"]*">/gu);
+    const lighted = rooms(bar({ simple: true, arranged: true }));
+    show.state = state;
+    expect(rooms(bar({ simple: true, arranged: true }))).toEqual(lighted);
+    show.state = {
+      ...state,
+      layers: { ...state.layers, slide: { kind: 'text' } as unknown as EngineState['layers']['slide'] },
+    };
+    expect(button(bar({ arranged: true }), 'aria-label="Clear slide \\(on screen\\)"')).not.toContain('<svg');
+  });
+
   it('retains complete clear words, identity and keys while the empty layers are disabled', () => {
     const markup = bar({ arranged: true });
     for (const [layer, label, key] of [
@@ -134,6 +176,32 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
     const all = button(bar({ arranged: true }), 'data-variant="strong"');
     expect(all).not.toContain('disabled=""');
     expect(all).toContain('Clear all');
+  });
+
+  it('has Clear all to press while an animated timer’s end still plays, with nothing else up, and not after', () => {
+    const zero = 1_800_000_000_000;
+    const state = initialEngineState();
+    state.timers = [
+      {
+        id: 'placeholder',
+        name: 'Placeholder',
+        kind: 'countdown',
+        durationMs: 60_000,
+        targetTime: null,
+        allowsOverrun: false,
+        startedAt: zero - 60_000,
+        elapsedMs: 0,
+        look: { ...DEFAULT_TIMER_LOOK, digits: 'rocket', atZero: 'gone' },
+      },
+    ];
+    state.timerOff = { layer: { timerId: 'placeholder', shownAt: 0 }, at: zero };
+    show.state = state;
+    const dead = [10, 3100, 3300].map((after) => {
+      holdClock(zero + after);
+      return button(bar({ arranged: true }), 'data-variant="strong"').includes('disabled=""');
+    });
+    holdClock(null);
+    expect(dead).toEqual([false, false, true]);
   });
 
   it('keeps Put it back inside the same Clear all room, with Simple Undo shortcuts preserved', () => {

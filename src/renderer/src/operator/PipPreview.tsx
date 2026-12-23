@@ -215,10 +215,9 @@ export function PipPreviewView({
         aria-hidden="true"
         data-a11y-picture
         data-testid={`${testId}-picture`}
-        className="relative w-full overflow-hidden rounded-md border border-line"
+        className="relative w-full overflow-hidden rounded-md border border-line bg-black"
         style={{
           aspectRatio: `${String(canvas.width)} / ${String(canvas.height)}`,
-          background: '#000000',
           containerType: 'inline-size',
         }}
       >

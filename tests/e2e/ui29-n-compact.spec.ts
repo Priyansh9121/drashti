@@ -222,8 +222,8 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
     }),
   );
   // alpha.31's lists have no boxes (look31.css 6): LIVE is lifted, with a red bar down its whole start edge; NEXT has
-  // a bar in Next's own colour there. The bar says which, where a ring and an inset did until alpha.30. In the five black
-  // and white Ultra Pro Max, the dark default among them, LIVE's plate is their lighter panel (calm31.css 6 and 7).
+  // a bar in Next's own colour there. The bar says which, where a ring and an inset did until alpha.30. In a dark
+  // colour LIVE's plate is its lighter panel (calm31.css 6 and 7).
   const bar = { border: '2px', shadow: 'none', at: ['4px 100%', '0% 0%', 'no-repeat', 'border-box'] };
   const drawn = (paint: string) =>
     win.evaluate((image) => {

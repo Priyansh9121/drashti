@@ -13,10 +13,16 @@
 body:is(.operator, .editor, [data-console-private30]) :is([data-notice-card], [data-targets31]) {
   contain: layout;
 }
+/* So does a tool's title strip, which scrolls with its tool, the line of keys of a place with nothing in it, and the
+   Wallpaper's row. */
+body.operator :is(header[data-strip], [data-empty-action], .arrangement-wallpaper-row) {
+  contain: layout;
+}
 body:is(.operator, .editor, [data-console-private30])
   button:is(
     [data-notice-card] button,
     [data-targets31] > button,
+    [data-targets31] > [data-tip-words] > button,
     [data-testid='drashti-home'],
     .arrangement-header-calendar,
     [data-testid='screens-summary'],
@@ -34,7 +40,11 @@ body:is(.operator, .editor, [data-console-private30])
     [data-testid='sound-status'],
     [data-testid='sound-warning'],
     [data-testid='sound-mute-audio'],
-    [data-testid='sound-mute-video']
+    [data-testid='sound-mute-video'],
+    body.operator [data-strip] button,
+    body.operator [data-empty-action] button,
+    .arrangement-list-head > button,
+    .arrangement-wallpaper-row > button
   ):not([inert] *) {
   anchor-name: --compact-target30;
   anchor-scope: --compact-target30;
@@ -46,11 +56,17 @@ body:is(.operator, .editor, [data-console-private30])
     --compact-high30: anchor-size(height, calc(100% + 2px));
     --compact-x30: max(0px, (32px - var(--compact-wide30)) / 2);
     --compact-y30: max(0px, (32px - var(--compact-high30)) / 2);
-    --compact-left30: min(var(--compact-x30), var(--compact-left-cap30, 100vw));
-    --compact-right30: min(var(--compact-x30), var(--compact-right-cap30, 100vw));
+    --compact-left30: min(
+      var(--compact-x30) * var(--compact-left-share30, 1),
+      var(--compact-left-cap30, 100vw)
+    );
+    --compact-right30: min(
+      var(--compact-x30) * var(--compact-right-share30, 1),
+      var(--compact-right-cap30, 100vw)
+    );
     --compact-top30: min(var(--compact-y30), var(--compact-y-cap30, 100vh));
     left: calc(anchor(left, -1px) - var(--compact-left30));
-    top: calc(anchor(top, -1px) - var(--compact-top30));
+    top: calc(anchor(top, -1px) - var(--compact-top30) + var(--compact-down30, 0px));
     width: calc(var(--compact-wide30) + var(--compact-left30) + var(--compact-right30));
     height: calc(var(--compact-high30) + 2 * var(--compact-top30));
     border: 0;
@@ -60,16 +76,33 @@ body:is(.operator, .editor, [data-console-private30])
     cursor: inherit;
   }
 }
-/* A group's gap is4px, or2px where it says `close`: half of it belongs to either neighbour, across and down. */
-[data-targets31] > button {
+/* A group's gap is4px, or2px where it says `close`: half of it belongs to either neighbour, across and down. A title
+   strip's is4px at the least, and what stands under a strip begins at its edge. */
+[data-targets31] > button,
+[data-targets31] > [data-tip-words] > button,
+body.operator [data-strip] button,
+body.operator [data-empty-action] button {
   --compact-left-cap30: 2px;
   --compact-right-cap30: 2px;
   --compact-y-cap30: 2px;
 }
-[data-targets31='close'] > button {
+[data-targets31='close'] > button,
+[data-targets31='close'] > [data-tip-words] > button {
   --compact-left-cap30: 1px;
   --compact-right-cap30: 1px;
   --compact-y-cap30: 1px;
+}
+/* A tool's fold button, 24px in a strip of 32: the strip's whole height, and 2px towards what stands beside it, the rest
+   on its free side. */
+body.operator [data-tool-strip] [data-panel-heading] > button {
+  --compact-left-cap30: 6px;
+  --compact-left-share30: 1.5;
+  --compact-y-cap30: 4px;
+}
+/* The Wallpaper's two halves touch: the narrow one, 30px, takes its 2px away from the other. */
+.arrangement-wallpaper-row > .arrangement-wallpaper-choose {
+  --compact-left-cap30: 0px;
+  --compact-right-share30: 2;
 }
 /* Cards stand4px apart, their buttons3px inside them: a low button's target ends2px outside its card. */
 [data-notice-card] [data-testid='update-status'] {
