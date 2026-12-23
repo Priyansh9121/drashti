@@ -72,7 +72,7 @@
       --k3-fall-on: 9px 10px -6px;
     }
     /* The quiet ones: low keys of the panel's own stuff, without metal until they are pointed at or chosen. */
-    & :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more)) {
+    & :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more), [data-key31='quiet']) {
       --k3-down: 2px;
       --k3-fall: 7px 9px -5px;
       --k3-fall-on: 7px 9px -5px;
@@ -106,6 +106,12 @@
       & [data-chosen-mark] {
         color: inherit;
       }
+    }
+    /* Keys that lay joined in a tray stand on their own, a foot apart. */
+    & [data-keys31] {
+      gap: 6px;
+      border-color: transparent;
+      background-color: transparent;
     }
 
     /* 1. The key. A button that shows its work, and one that leans to the pointer, wear it on a face of their own
