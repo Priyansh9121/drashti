@@ -156,8 +156,8 @@ const cropSchema = z
   .object({
     x: num.min(0).max(1),
     y: num.min(0).max(1),
-    width: num.min(0.01).max(1),
-    height: num.min(0.01).max(1),
+    width: num.min(0.0001).max(1),
+    height: num.min(0.0001).max(1),
   })
   .refine((r) => r.x + r.width <= 1.000001 && r.y + r.height <= 1.000001, 'crop is outside the picture');
 

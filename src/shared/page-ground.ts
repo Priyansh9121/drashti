@@ -95,6 +95,8 @@ function ownPlace(own: SlideElement, others: readonly TextElement[]): Rect | nul
 /** A path's outlines as straight lines, on the page. */
 function outlines(commands: readonly NativePathCommand[], onPage: (p: Point) => Point): Point[][] {
   const lines: Point[][] = [];
+  // A drawing of many curves has small ones: fewer lines each, so a piece of it stays within what a path may hold.
+  const steps = Math.min(16, Math.max(1, Math.floor(2048 / commands.length)));
   let at: Point = { x: 0, y: 0 };
   for (const c of commands) {
     if (c.op === 'Z') continue;
@@ -104,8 +106,8 @@ function outlines(commands: readonly NativePathCommand[], onPage: (p: Point) => 
     if (!line || c.op === 'M') lines.push([onPage(at)]);
     else if (!('x1' in c)) line.push(onPage(at));
     else
-      for (let i = 1; i <= 16; i++) {
-        const [t, u] = [i / 16, 1 - i / 16];
+      for (let i = 1; i <= steps; i++) {
+        const [t, u] = [i / steps, 1 - i / steps];
         const bend = (a: number, b: number, d: number | undefined, e: number) =>
           d === undefined
             ? u * u * a + 2 * u * t * b + t * t * e
@@ -191,8 +193,15 @@ function pieceOf(element: SlideElement, place: Rect, id: string): SlideElement |
   if (!both) return null;
   // Its own share of the picture, in the picture's own turn; the piece turns round its own middle.
   const local = turnedRect(both, middle(frame), -(rotation ?? 0));
-  const { x, y, width, height } = element.crop ?? { x: 0, y: 0, width: 1, height: 1 };
+  const crop = element.crop ?? { x: 0, y: 0, width: 1, height: 1 };
   const at = middle(both);
+  // Within the picture to the last digit: a place is rounded, and a share a hair outside would not be saved.
+  const share = (from: number, size: number, start: number, whole: number, most: number) => {
+    const first = Math.min(1, Math.max(0, start + (from / whole) * most));
+    return [first, Math.min(1 - first, (size / whole) * most)] as const;
+  };
+  const [x, width] = share(local.x - frame.x, local.width, crop.x, frame.width, crop.width);
+  const [y, height] = share(local.y - frame.y, local.height, crop.y, frame.height, crop.height);
   return {
     ...element,
     id,
@@ -202,12 +211,7 @@ function pieceOf(element: SlideElement, place: Rect, id: string): SlideElement |
       width: local.width,
       height: local.height,
     },
-    crop: {
-      x: x + ((local.x - frame.x) / frame.width) * width,
-      y: y + ((local.y - frame.y) / frame.height) * height,
-      width: (local.width / frame.width) * width,
-      height: (local.height / frame.height) * height,
-    },
+    crop: { x, y, width, height },
     ofPage: 'patch',
   };
 }

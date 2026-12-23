@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Rect, SlideElement, TextElement } from './model';
 import { groundUnder } from './page-ground';
+import { groundSchema } from './slide-edit';
 
 const words = (id: string, frame: Partial<Rect>, fontFamily = 'Noto Sans'): TextElement => ({
   id,
@@ -131,4 +132,55 @@ it('is not told where other words lie over these, where something lies askew, or
   expect(groundUnder(own, [own, words('twice', { x: 101 })], '#ffffff')).toBeNull();
   expect(groundUnder(own, [own, { ...words('askew', { y: 400 }), rotation: 12 }], '#ffffff')).toBeNull();
   expect(groundUnder(own, [own], null)).toBeNull();
+});
+
+const picture = {
+  id: '00000000-0000-4000-8000-000000000001',
+  kind: 'image',
+  mediaId: '00000000-0000-4000-8000-000000000002',
+  fit: 'stretch',
+  frame: { x: 0, y: 0, width: 600, height: 800 },
+  ofPage: 'picture',
+} as SlideElement;
+const faults = (pieces: SlideElement[] | null) =>
+  groundSchema.safeParse([picture, ...(pieces ?? [])]).error?.issues ?? [];
+
+/** A round ornament of many curves, as behind many a title. */
+const ornament = (curves: number) => {
+  const round = box('ornament', { x: 180, y: 90, width: 90, height: 60 }, '#ddccaa');
+  if (round.kind !== 'shape' || !round.path) throw new Error('no path');
+  const on = (at: number, far: number) => {
+    const angle = (at / curves) * 2 * Math.PI;
+    return { x: 0.5 + far * Math.cos(angle), y: 0.5 + far * Math.sin(angle) };
+  };
+  round.path.commands = [
+    { op: 'M', x: 1, y: 0.5 },
+    ...Array.from({ length: curves }, (_, i) => {
+      const [bend, end] = [on(i + 0.5, 0.5), on(i + 1, i % 2 ? 0.5 : 0.35)];
+      return { op: 'C' as const, x1: bend.x, y1: bend.y, x2: end.x, y2: end.y, ...end };
+    }),
+    { op: 'Z' },
+  ];
+  return round;
+};
+
+it.each([100, 300, 1000])('is one that can be saved over an ornament of %i curves', (curves) => {
+  const own = words('own', {});
+  const pieces = groundUnder(own, [ornament(curves), own], '#ffffff');
+  expect(pieces).toHaveLength(2);
+  expect(faults(pieces)).toEqual([]);
+});
+
+it('is one that can be saved where the words touch the edge of a picture, or its place is rounded', () => {
+  const own = words('own', {});
+  const photo = (frame: Rect) => ({ ...picture, frame, ofPage: 'object' }) as SlideElement;
+  for (const frame of [
+    { x: 0, y: 0, width: 97.4, height: 900 },
+    { x: 97.0000006, y: 98.0000004, width: 206.0000003, height: 25.0000002 },
+    { x: 96.99999, y: 0, width: 206.00001, height: 101.3 },
+  ]) {
+    const pieces = groundUnder(own, [photo(frame), own], '#ffffff');
+    expect(pieces).toHaveLength(2);
+    expect(faults(pieces)).toEqual([]);
+  }
 });

@@ -239,6 +239,9 @@ const cueSchema: z.ZodType<EditCue> = z
     );
   }, 'a video input as the background needs its name, and no file');
 
+/** What lies under a PDF page's words: its picture and the patches on it. */
+export const groundSchema = z.array(slideElementSchema).max(2000).refine(isGround);
+
 const slideSchema: z.ZodType<EditSlide> = z.object({
   documentPage: documentPageSchema.optional(),
   pageSize: pageSizeSchema.optional(),
@@ -258,7 +261,7 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   macroId: idSchema.nullable().default(null),
   // Up to 500 read from a PDF's page, and what is put on it.
   elements: z.array(slideElementSchema).max(1000),
-  ground: z.array(slideElementSchema).max(2000).refine(isGround).optional(),
+  ground: groundSchema.optional(),
   cues: z.array(cueSchema).max(100),
   // A deck's slide (Session 54, C2); documents saved before have none.
   deck: deckSlideSchema.optional(),

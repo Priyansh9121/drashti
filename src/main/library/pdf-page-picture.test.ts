@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -296,4 +297,47 @@ it('takes marks and a changed word on a page of as many objects as are read from
       })),
     ),
   ).toBe(true);
+});
+
+it('can always be saved, also where each changed line lies over hundreds of shapes', async () => {
+  const { doc } = await open();
+  const words = page(doc).elements.find((element) => element.kind === 'text');
+  if (!words) throw new Error('no words');
+  const lines = Array.from({ length: 6 }, (_, n) => ({
+    ...words,
+    id: randomUUID(),
+    frame: { x: 40, y: 40 + n * 60, width: 200, height: 24 },
+  }));
+  const dots = Array.from({ length: 420 }, (_, n) => ({
+    id: randomUUID(),
+    kind: 'shape' as const,
+    shape: 'path' as const,
+    frame: { x: 0, y: 0, width: 400, height: 400 },
+    fill: '#ddccaa',
+    cornerRadius: 0,
+    opacity: 1,
+    path: {
+      commands: [
+        { op: 'M' as const, x: 0, y: 0 },
+        { op: 'L' as const, x: 1, y: n / 420 },
+        { op: 'L' as const, x: 0, y: 1 },
+        { op: 'Z' as const },
+      ],
+      fillRule: 'nonzero' as const,
+      lineCap: 'butt' as const,
+      lineJoin: 'miter' as const,
+    },
+    ofPage: 'object' as const,
+  }));
+  let now = changed(doc, (slide) => ({ ...slide, elements: [...dots, ...lines] }));
+  for (const { id } of lines) {
+    now = changed(now, (slide) => ({
+      ...slide,
+      elements: slide.elements.map((element) =>
+        element.id === id && element.kind === 'text' ? { ...element, text: 'Placeholder changed' } : element,
+      ),
+    }));
+    expect(editDocSchema.safeParse(now).error?.issues ?? []).toEqual([]);
+  }
+  expect(page(now).elements.filter((element) => element.kind === 'text')).toHaveLength(6);
 });

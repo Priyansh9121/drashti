@@ -3,7 +3,7 @@ import { common, groundUnder, isGround, ofGround, reachOf } from './page-ground'
 import type { Size } from './scaling';
 import { fitElements } from './slide-size';
 import type { EditDoc, EditSlide } from './slide-edit';
-import { slidesOf } from './slide-edit';
+import { groundSchema, slidesOf } from './slide-edit';
 
 /*
  * A PDF's page is its own picture, as the PDF prints it, in the editor, on every screen and in a saved PDF (alpha.31).
@@ -141,9 +141,11 @@ function patched(
     if (!patch) return null;
     patches.push(...patch);
   }
+  const ground = [...(now.ground ?? []), ...patches];
+  if (!groundSchema.safeParse(ground).success) return null;
   return {
     ...now,
-    ground: [...(now.ground ?? []), ...patches],
+    ground,
     elements: now.elements.map((element) => {
       const own = changed.find((each) => each.id === element.id);
       return own ? writtenAs(element, own, widthOf) : element;
