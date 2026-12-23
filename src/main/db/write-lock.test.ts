@@ -46,6 +46,9 @@ describe('the operator’s edits while another program holds the library (alpha.
     write(n);
   };
 
+  /** Looked once more after the last that waited: nobody waits now. */
+  const settled = () => new Promise((r) => setTimeout(r, 30));
+
   it('go at once while it is free', () => {
     expect(new LibraryTurns(main).turn()).toBeNull();
   });
@@ -68,6 +71,7 @@ describe('the operator’s edits while another program holds the library (alpha.
     asked.push(edit(turns, 4));
     await Promise.all([...asked, drained]);
     expect(written()).toEqual(['1', '2', '3', '4']);
+    await settled();
     expect(turns.drained(), 'nothing holds a quit now').toBeNull();
     expect(turns.turn()).toBeNull();
   });
@@ -85,7 +89,7 @@ describe('the operator’s edits while another program holds the library (alpha.
       });
     await Promise.all([refused(1), refused(2)]);
     expect(ran).toEqual([1, 2]);
-    await turns.drained();
+    await settled();
     expect(main.pragma('busy_timeout', { simple: true })).toBe(LIBRARY_BUSY_TIMEOUT_MS);
     other.exec('ROLLBACK');
     expect(written()).toEqual([]);
@@ -100,14 +104,55 @@ describe('the operator’s edits while another program holds the library (alpha.
       expect(said).toEqual([true]);
     }, 3000);
     other.exec('COMMIT');
-    await Promise.all([...asked, turns.drained()]);
+    await Promise.all(asked);
+    await settled();
     expect(said).toEqual([true, false]);
     // One that goes within a moment says nothing.
     other.exec('BEGIN IMMEDIATE');
     const soon = edit(turns, 3);
     other.exec('COMMIT');
-    await Promise.all([soon, turns.drained()]);
+    await soon;
+    await settled();
     expect(said).toEqual([true, false]);
+  });
+
+  it('its “Saving…” that cannot be said stops neither the edits nor a quit', async () => {
+    const turns = new LibraryTurns(main, () => {
+      throw new Error('placeholder: the window is gone');
+    });
+    other.exec('BEGIN IMMEDIATE');
+    const asked = [edit(turns, 1), edit(turns, 2)];
+    await new Promise((r) => setTimeout(r, 600));
+    other.exec('COMMIT');
+    await Promise.all([...asked, turns.drained()]);
+    expect(written()).toEqual(['1', '2']);
+    await settled();
+    expect(turns.turn()).toBeNull();
+  });
+
+  it('a quit waits for the edits asked before it, never for those a phone goes on asking', async () => {
+    const turns = new LibraryTurns(main, undefined, 200);
+    other.exec('BEGIN IMMEDIATE');
+    const ran: string[] = [];
+    void turns.turn()?.then(() => ran.push('before'));
+    const quit = turns.drained()?.then(() => ran.push('quit'));
+    const phone = setInterval(() => void turns.turn()?.then(() => ran.push('after')), 20);
+    await quit;
+    clearInterval(phone);
+    expect(ran).toEqual(['before', 'quit']);
+    other.exec('ROLLBACK');
+    await turns.drained();
+  });
+
+  it('many that waited go quickly once it is free again', async () => {
+    const turns = new LibraryTurns(main);
+    other.exec('BEGIN IMMEDIATE');
+    const asked = Array.from({ length: 200 }, () => turns.turn());
+    other.exec('COMMIT');
+    const t = performance.now();
+    await Promise.all(asked);
+    // At 5 ms and more for each: over a second.
+    expect(performance.now() - t).toBeLessThan(700);
   });
 
   it('a library closed meanwhile holds nobody', async () => {

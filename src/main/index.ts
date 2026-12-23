@@ -11001,9 +11001,12 @@ function start(): void {
 
   /** The operator window made again after a refused source stop (review S3): set where its listeners are known. */
   let reopenOperatorWindow: () => void = () => undefined;
+  /** The edits asked before this quit: waited for, or all gone; null: no quit now. */
+  let editsBeforeQuit: 'waits' | 'gone' | null = null;
   const quitResume: QuitResume = {
     libraryOpen: () => db !== null,
     reset: () => {
+      editsBeforeQuit = null;
       quitStarted = false;
       quitting = false;
       quitConfirmed = false;
@@ -11041,18 +11044,25 @@ function start(): void {
   };
   /**
    * The operator's edits that wait for the library (alpha.31) are made first, while every window is there (each waits
-   * 5 s at most), and the quit goes on by itself. One refused is said, and Drashti stays open: nothing is lost without a
-   * word, and Quit pressed again quits. Whether the quit is held for them.
+   * 5 s at most), and the quit goes on by itself: once, never for what a phone goes on asking. One refused is said, and
+   * Drashti stays open: nothing is lost without a word, and Quit pressed again quits. Whether the quit is held for them.
    */
   const editsFirst = (event: { preventDefault: () => void }): boolean => {
-    const made = libraryTurns.drained();
-    if (!made) return false;
+    if (editsBeforeQuit === 'gone') return false;
+    const made = editsBeforeQuit === 'waits' ? null : libraryTurns.drained();
+    if (made) {
+      const refused = unsavedCount;
+      void made.then(() => {
+        editsBeforeQuit = 'gone';
+        if (unsavedCount === refused) app.quit();
+        else resumeAfterRefusal(quitResume, true);
+      });
+      editsBeforeQuit = 'waits';
+    } else if (!editsBeforeQuit) {
+      editsBeforeQuit = 'gone';
+      return false;
+    }
     event.preventDefault();
-    const refused = unsavedCount;
-    void made.then(() => {
-      if (unsavedCount === refused) app.quit();
-      else resumeAfterQuitRefused();
-    });
     return true;
   };
   /**
@@ -11086,7 +11096,9 @@ function start(): void {
     before();
   };
   const watchQuitRefusal = (window: BrowserWindow) => {
-    window.on('close', (event) => onQuitRefused(event, resumeAfterQuitRefused));
+    window.on('close', (event) =>
+      onQuitRefused(event, resumeAfterQuitRefused, false, () => editsBeforeQuit === 'waits'),
+    );
     window.webContents.on('will-prevent-unload', (event) =>
       onQuitRefused(event, resumeAfterQuitRefused, true),
     );
@@ -11191,8 +11203,7 @@ function start(): void {
     });
     win.on('close', (event) => {
       // Its own X is a quit too, on Windows the usual one, and before-quit comes only once it has closed.
-      // In a quit gone ahead, a hold here would pass for a refusal: before-quit has waited for the edits.
-      if (!quitStarted && editsFirst(event)) return;
+      if (editsFirst(event)) return;
       if (confirmQuit()) watchClosing();
       else event.preventDefault();
     });

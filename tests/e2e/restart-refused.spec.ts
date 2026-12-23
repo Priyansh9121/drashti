@@ -1,6 +1,6 @@
-import { expect, test, type ElectronApplication } from '@playwright/test';
+import { expect, type ElectronApplication, type Page, test } from '@playwright/test';
 import Database from 'better-sqlite3';
-import { appendFileSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRole } from '../../src/main/role';
@@ -42,12 +42,26 @@ async function asked(app: ElectronApplication, restarts: string, refuses: boolea
     { restarts, refuses, from },
   );
 }
+/** The library backed up as the operator does it, and the folder it is in. */
+async function backedUp(app: ElectronApplication, win: Page): Promise<string> {
+  const into = mkdtempSync(join(tmpdir(), 'drashti-restart-backup-'));
+  await app.evaluate(({ dialog }, into) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [into] });
+    dialog.showMessageBox = () => Promise.resolve({ response: 0, checkboxChecked: true });
+  }, into);
+  await chooseMenuItem(app, 'backup-library');
+  await expect(win.getByRole('alert').filter({ hasText: 'Library backed up to' })).toBeVisible({
+    timeout: 30_000,
+  });
+  return join(into, readdirSync(into)[0] ?? '');
+}
 const refused = 'Drashti did not restart: something in it was still at work.';
 
-for (const [what, menu] of [
+const ways = [
   ['Use This Computer as a Node…', 'use-as-node'],
   ['Restore Library…', 'restore-library'],
-] as const)
+] as const;
+for (const [what, menu] of ways)
   test(`${what}, its restart refused: the show goes on and is saved, and a crash later puts it back`, async () => {
     test.setTimeout(120_000);
     const restarts = join(mkdtempSync(join(tmpdir(), 'drashti-restarts-')), 'restarts.txt');
@@ -73,22 +87,14 @@ for (const [what, menu] of [
           { presentationId: kirtanId, slideIndex },
         );
       expect(await goLive(0)).toMatchObject({ ok: true });
-      const into = mkdtempSync(join(tmpdir(), 'drashti-restart-backup-'));
-      await app.evaluate(({ dialog }, into) => {
-        dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [into] });
-        dialog.showMessageBox = () => Promise.resolve({ response: 0, checkboxChecked: true });
-      }, into);
-      await chooseMenuItem(app, 'backup-library');
-      await expect(win.getByRole('alert').filter({ hasText: 'Library backed up to' })).toBeVisible({
-        timeout: 30_000,
-      });
+      const backup = await backedUp(app, win);
       // Changed since the backup: a restore at some later start would take it away.
       await win.evaluate(() =>
         (globalThis as PageGlobals).drashti.library.newFromWords('Placeholder made since', 'Placeholder'),
       );
       const before = await names();
 
-      await asked(app, restarts, true, join(into, readdirSync(into)[0] ?? ''));
+      await asked(app, restarts, true, backup);
       await chooseMenuItem(app, menu);
       await expect(win.getByText(refused), 'the operator is told').toBeVisible({ timeout: 30_000 });
       expect(readFileSync(restarts, 'utf8'), 'no restart waits for a later quit').toBe('');
@@ -135,8 +141,8 @@ test('Use This Computer as a Node…, not refused: Drashti quits, restarts once,
   expect(readRole(userData)).toBe('node');
 });
 
-for (const saved of [true, false])
-  test(`Use This Computer as a Node… while a change waits for the library: ${saved ? 'it is saved first, then Drashti restarts once' : 'it cannot be saved, so Drashti stays, says so, and restarts at no later quit'}`, async () => {
+for (const [[what, menu], saved] of ways.flatMap((way) => [[way, true] as const, [way, false] as const]))
+  test(`${what} while a change waits for the library: ${saved ? 'it is saved first, then Drashti restarts once' : 'it cannot be saved, so Drashti stays, says so, and restarts at no later quit'}`, async () => {
     test.setTimeout(120_000);
     const restarts = join(mkdtempSync(join(tmpdir(), 'drashti-restarts-')), 'restarts.txt');
     appendFileSync(restarts, '');
@@ -144,7 +150,7 @@ for (const saved of [true, false])
     const pid = await app.evaluate(() => process.pid);
     const win = await operatorPage(app);
     await operatorReady(win);
-    await asked(app, restarts, false);
+    await asked(app, restarts, false, await backedUp(app, win));
     const other = new Database(join(userData, 'drashti.sqlite'));
     const kept = () => other.prepare("SELECT 1 FROM messages WHERE name = 'Placeholder Waiting'").get();
     try {
@@ -153,7 +159,7 @@ for (const saved of [true, false])
         const { messages } = (globalThis as PageGlobals).drashti;
         void messages.create({ name: 'Placeholder Waiting', template: 'Placeholder', fields: {} });
       });
-      await chooseMenuItem(app, 'use-as-node');
+      await chooseMenuItem(app, menu);
       await expect(win.getByTestId('task-progress')).toContainText('Saving…');
       if (!saved) {
         await expect(win.getByText(refused)).toBeVisible({ timeout: 30_000 });
@@ -167,7 +173,11 @@ for (const saved of [true, false])
       await expect.poll(() => alive(pid), { message: 'Drashti quits', timeout: 30_000 }).toBe(false);
       expect(Boolean(kept())).toBe(saved);
       expect(readFileSync(restarts, 'utf8')).toBe(saved ? 'restart\n' : '');
-      expect(readRole(userData) === 'node').toBe(saved);
+      const next = [readRole(userData) === 'node', existsSync(join(userData, 'restore-request.json'))];
+      expect(next, 'what the next start does').toEqual([
+        saved && menu === 'use-as-node',
+        saved && menu === 'restore-library',
+      ]);
     } finally {
       other.close();
       if (alive(pid)) await killApp(app);

@@ -31,8 +31,6 @@ const SAY_MS = 400;
 export class LibraryTurns {
   private readonly waiting: { go: () => void; until: number }[] = [];
   private looking = false;
-  private readonly idle: (() => void)[] = [];
-
   /** Told that one waits. */
   private said = false;
 
@@ -49,20 +47,23 @@ export class LibraryTurns {
     if (!this.looking && writeLockFree(this.db)) return null;
     return new Promise((go) => {
       this.waiting.push({ go, until: performance.now() + this.maxMs });
-      if (!this.looking) this.lookSoon();
+      if (!this.looking) this.lookSoon(false);
     });
   }
 
-  /** Before a quit: resolves once every edit that waits has gone (each has its end); null while none does. */
+  /** Before a quit: a turn of its own, after the edits asked before it, each of which has its end by then; null: none. */
   drained(): Promise<void> | null {
-    return this.looking ? new Promise((resolve) => this.idle.push(resolve)) : null;
+    return this.looking ? this.turn() : null;
   }
 
-  private lookSoon(): void {
+  private lookSoon(free: boolean): void {
     this.looking = true;
-    setTimeout(() => {
+    const look = () => {
       this.look();
-    }, 5);
+    };
+    // Free again: the next at once, with the windows' own requests heard between any two.
+    if (free) setImmediate(look);
+    else setTimeout(look, 5);
   }
 
   private look(): void {
@@ -70,23 +71,27 @@ export class LibraryTurns {
     if (!first) {
       // Not before this look: the last one that went has written by now.
       this.looking = false;
-      if (this.said) this.saving(false);
-      this.said = false;
-      for (const resolve of this.idle.splice(0)) resolve();
+      this.say(false);
       return;
     }
     const left = first.until - performance.now();
-    if (!this.said && left < this.maxMs - SAY_MS) {
-      this.said = true;
-      this.saving(true);
-    }
+    if (left < this.maxMs - SAY_MS) this.say(true);
     const free = !this.db.open || writeLockFree(this.db);
-    if (free || left <= 0) {
-      this.waiting.shift();
-      if (!free) this.hardlyWait();
-      first.go();
+    this.lookSoon(free);
+    if (!free && left > 0) return;
+    this.waiting.shift();
+    if (!free) this.hardlyWait();
+    first.go();
+  }
+
+  private say(on: boolean): void {
+    if (on === this.said) return;
+    this.said = on;
+    try {
+      this.saving(on);
+    } catch {
+      // A word only: the edits go on without it.
     }
-    this.lookSoon();
   }
 
   /** Held to the end: the request that goes now (in this same turn of the event loop) does not wait in SQLite too. */
