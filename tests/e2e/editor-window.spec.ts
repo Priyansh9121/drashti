@@ -140,16 +140,11 @@ for (const size of [CI_WINDOW, { width: 1280, height: 720 }] as const)
       Arrange: ['arrange-left', 'arrange-front', 'arrange-back'],
       Design: ['design-color', 'design-darken'],
       Motion: ['motion-transition', 'motion-auto', 'motion-element-in'],
-      Slides: [
-        'slide-new',
-        'slide-new-timer',
-        'group-new',
-        'slide-duplicate',
-        'slide-up',
-        'slide-down',
-        'slide-delete',
-      ],
+      Slides: ['slide-new-timer', 'group-new'],
     };
+    // Beside the slides whichever group is chosen (alpha.31), where they were in Slides alone.
+    const slides = editor.getByTestId('editor-slides');
+    const always = ['slide-new', 'slides-choose', 'slide-duplicate', 'slide-up', 'slide-down', 'slide-delete'];
     // A box selected: the Words group and Arrange act on it.
     const p = await onEditorSlide(ed, 960, 540);
     await ed.mouse.click(p.x, p.y);
@@ -157,6 +152,7 @@ for (const size of [CI_WINDOW, { width: 1280, height: 720 }] as const)
     for (const group of GROUPS) {
       await editorGroup(ed, group);
       for (const id of tools[group]) await expect(ribbon.getByTestId(id), `${group}: ${id}`).toBeVisible();
+      for (const id of always) await expect(slides.getByTestId(id), `${group}: ${id}`).toBeVisible();
       await settled(ed);
       // Nothing along the top cut off, overlapping, or with words that do not fit; the slide still a good size.
       const problems = await ed.evaluate(() => {

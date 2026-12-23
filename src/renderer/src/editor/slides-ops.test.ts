@@ -89,7 +89,7 @@ describe('slides and groups', () => {
     const { doc: d, slideId } = addGroup(doc(), 'Bridge', null);
     expect(d.groups.at(-1)).toMatchObject({ name: 'Bridge', color: '#8ec5ff' });
     expect(slidesOf(d).at(-1)?.id).toBe(slideId);
-    // A group with no usual name: the first default not used (teal; the fixture's groups are indigo and red).
+    // A group with no usual name: the first default not used (gold, as the fixture’s groups have others).
     expect(addGroup(doc(), 'Placeholder group', null).doc.groups.at(-1)).toMatchObject({ color: '#ffc53d' });
   });
 
