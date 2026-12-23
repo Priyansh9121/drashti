@@ -35,7 +35,7 @@
     --k3-lip: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 9%));
     --k3-contact: light-dark(rgb(30 30 40 / 26%), rgb(0 0 0 / 70%));
     --k3-cast: light-dark(rgb(30 30 40 / 30%), rgb(0 0 0 / 70%));
-    --k3-band: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 12%));
+    --k3-band: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 9%));
     --k3-tint: light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 5%));
     --k3-shade: light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%));
     --k3-well: light-dark(
@@ -183,7 +183,7 @@
     & [data-variant='primary']:not(:disabled, [aria-disabled='true']) {
       --k3-face-b: var(--console-acb);
       --k3-face:
-        radial-gradient(72% 58% at 50% 0%, var(--console-kg, rgb(255 255 255 / 24%)), transparent 100%),
+        radial-gradient(72% 41% at 50% 0%, var(--console-kg, rgb(255 255 255 / 24%)), transparent 100%),
         var(--console-primary-image, none);
       --k3-fit: 100% 100%, var(--console-ks, 250% 100%);
       --k3-top: rgb(255 255 255 / 75%);
@@ -236,6 +236,7 @@
       --k3-roll: rgb(0 0 0 / 30%);
       --k3-gap: rgb(0 0 0 / 60%);
       --k3-tint: transparent;
+      --k3-band: transparent;
       --k3-words: #ffffff;
       /* No lighter pointed at: white words on red have nothing to spare. */
       filter: none;
@@ -343,7 +344,7 @@
         [data-console-work-state30='busy'],
         [data-console-work-state30='done']
       ):disabled {
-      opacity: 0.55;
+      opacity: 0.68;
       &:not([data-header] *) {
         color: var(--console-tx);
       }
