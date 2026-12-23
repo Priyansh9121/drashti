@@ -6,7 +6,7 @@ import { useMode } from '../operator/mode-store';
 import { useDragging } from '../playlists/drag';
 import { Button } from '../ui/Button';
 import { Undo2 } from '../ui/icons';
-import { holdLine, lastRemoval, lineRemoval, undoRemoval, useUndo } from './undo';
+import { holdLine, lastRemoval, lineRemoval, pressLineUndo, useUndo } from './undo';
 import { footKept, watchPointer } from './undo-room';
 
 /**
@@ -173,7 +173,7 @@ function UndoLine({
         size="sm"
         icon={Undo2}
         kbd={shortcutText('undo', platform)}
-        onClick={() => void undoRemoval()}
+        onClick={pressLineUndo}
       >
         Undo
       </Button>

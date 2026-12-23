@@ -40,6 +40,21 @@ async function undoLine() {
 }
 
 describe('the Undo line', () => {
+  it('a double click on its Undo takes back the last change only; a click of its own takes back the one before', async () => {
+    const { line, remove, brought, pressLineUndo } = await undoLine();
+    remove('Placeholder first');
+    remove('Placeholder second');
+    pressLineUndo({ detail: 1 });
+    pressLineUndo({ detail: 2 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(brought).toEqual(['Placeholder second']);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder first”');
+    // Enter or Space on it: a click with no count.
+    pressLineUndo({ detail: 0 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(brought).toEqual(['Placeholder second', 'Placeholder first']);
+  });
+
   it('lasts 10 s: there at 9 s and gone by 10 s; Edit > Undo still brings the change back after it has gone', async () => {
     const { line, remove, brought, undoRemoval, useUndo, LINE_MS } = await undoLine();
     expect(LINE_MS).toBe(10_000);
