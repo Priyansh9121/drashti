@@ -805,6 +805,7 @@ test('Next during a video’s first frame, a long import, a mode switch, a dialo
       texts,
     );
     let over = false;
+    const isOver = () => over;
     void done.then(() => {
       over = true;
     });
@@ -812,7 +813,7 @@ test('Next during a video’s first frame, a long import, a mode switch, a dialo
     for (let i = 1; i <= 11; i++) {
       await next();
       await slideIs(win, hall, ids[i] ?? '', `Next during an import, time ${String(i)}`);
-      if (!over) during = i;
+      if (!isOver()) during = i;
     }
     await done;
     expect(during, 'the import was still going on').toBeGreaterThan(2);

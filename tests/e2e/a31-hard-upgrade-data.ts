@@ -196,7 +196,7 @@ export async function fillLibrary(win: Page): Promise<Filled> {
           contrast: 0.1,
           colour: 0.2,
           sharpness: 0,
-        } as never),
+        }),
       );
       await step('video marks', () =>
         d.media.setMarkers(show.videoMediaId ?? '', { startMs: 200, endMs: 1700, markers: [] }),

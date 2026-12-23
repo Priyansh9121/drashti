@@ -74,7 +74,8 @@ export function differences(before: Record<string, unknown>, after: Record<strin
       return;
     }
     // JSON writes nothing for what is not there.
-    const say = (v: unknown) => (JSON.stringify(v) as string | undefined)?.slice(0, 140) ?? 'none';
+    const written = (v: unknown): string | undefined => JSON.stringify(v);
+    const say = (v: unknown) => written(v)?.slice(0, 140) ?? 'none';
     out.push(`${path}: ${say(a)} -> ${say(b)}`);
   };
   for (const k of Object.keys(before)) walk(k, before[k], after[k]);
