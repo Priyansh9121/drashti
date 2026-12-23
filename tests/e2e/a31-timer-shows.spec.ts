@@ -310,6 +310,7 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
     else await expect(stage()).toHaveCount(0);
     await expect(hall.locator('[data-wallpaper-backdrop]')).toHaveCount(atZero === 'gone' ? 0 : 1);
   }
+<<<<<<< HEAD
   // The engine took it off at zero: a page that opens only then draws the same frame of its end as one up all along.
   let zero = await toZero({ atZero: 'gone' });
   await at(zero + 900);
@@ -326,10 +327,25 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
       { timeout: 30_000 },
     )
     .toBe(early);
+=======
+  // The engine took one off at zero, and its end was the same all the same: the finished scene alone, without the 0:00
+  // of one that stays.
+  expect(seen['gone']).toEqual(seen['wallpaper']);
+  for (const i of [2, 3]) expect(seen['gone']?.[i]).not.toBe(seen['stay']?.[i]);
+
+  // A page that has just opened draws the same frame as one that has been up all along.
+  let zero = await toZero({ atZero: 'gone' });
+  await at(zero + 900);
+  expect(await drawn(hall)).toBe(seen['gone']?.[1]);
+  await hall.reload();
+  await outputReady(hall);
+  await expect.poll(() => drawn(hall), { timeout: 30_000 }).toBe(seen['gone']?.[1]);
+>>>>>>> s66-a31-join
 
   // Reset for the next time while its end plays: the hall still has the end, the same.
   zero = await toZero({ atZero: 'gone' });
   await at(zero + 2000);
+<<<<<<< HEAD
   const late = await drawn(hall);
   await at(zero + 900);
   await run({ type: 'resetTimer', timerId });
@@ -338,6 +354,9 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
     .toBeNull();
   await at(zero + 2000);
   expect(await drawn(hall)).toBe(late);
+=======
+  expect(await drawn(hall)).toBe(seen['gone']?.[2]);
+>>>>>>> s66-a31-join
 
   // Black-out: black at once, and nothing is drawn under it.
   zero = await toZero({ atZero: 'gone' });
@@ -479,6 +498,7 @@ test('Its pictures are made before it goes up, never while a video plays, and no
   await hall.evaluate(() => {
     const g = globalThis as { a31Made?: number };
     g.a31Made = 0;
+    /* eslint-disable @typescript-eslint/no-deprecated -- it counts the page's own calls: any other way to make an element would miss them */
     const make = document.createElement.bind(document) as (
       name: string,
       how?: ElementCreationOptions,
@@ -487,6 +507,7 @@ test('Its pictures are made before it goes up, never while a video plays, and no
       if (name.toLowerCase() === 'canvas') g.a31Made = (g.a31Made ?? 0) + 1;
       return make(name, how);
     }) as typeof document.createElement;
+    /* eslint-enable @typescript-eslint/no-deprecated */
   });
   const made = () => hall.evaluate(() => (globalThis as { a31Made?: number }).a31Made ?? 0);
   await run({
@@ -504,7 +525,8 @@ test('Its pictures are made before it goes up, never while a video plays, and no
   await dress({ digits: 'sand', over: 'wallpaper', label: 'Placeholder begins in' });
   await holdStill(
     async () => (await made()) === atFirst,
-    2500,
+    // Longer than the three seconds a show stands still before any is made (render/timer-shows/ahead.ts).
+    5000,
     'a video plays in the hall: no picture is made',
   );
 

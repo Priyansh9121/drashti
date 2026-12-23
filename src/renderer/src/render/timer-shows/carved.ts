@@ -1,5 +1,17 @@
 import type { Box, ShowFrame } from './frame';
-import { cells, fontOf, type Metal, metalFill, put, remembered, tone, unit } from './kit';
+import {
+  type Cell,
+  cells,
+  clear,
+  fontOf,
+  type Metal,
+  metalFill,
+  put,
+  remembered,
+  smooth,
+  tone,
+  unit,
+} from './kit';
 
 /*
  * The numbers of the lotus and of the mandir (alpha.31): each character cut from thick metal, lit from the upper left,
@@ -63,10 +75,38 @@ function carve(f: ShowFrame, ch: string, h: number, metal: Metal): HTMLCanvasEle
   return whole;
 }
 
+const quiet = remembered<HTMLCanvasElement>(4);
+/** At zero, the dark that a message in the middle is read on: soft, nothing at its edge; `a` 0 to 1. */
+export function drawQuiet(ctx: CanvasRenderingContext2D, f: ShowFrame, ink: string, a: number): void {
+  if (a <= 0) return;
+  const pic = quiet(ink, () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const on = c.getContext('2d');
+    if (!on) return c;
+    const g = on.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, clear(ink, 1 - smooth(i / 8)));
+    on.fillStyle = g;
+    on.fillRect(0, 0, 128, 128);
+    return c;
+  });
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.drawImage(pic, 0, f.h * 0.24, f.w, f.h * 0.52);
+  ctx.restore();
+}
+
 /** How a character comes and how it goes: `come` 0 to 1 as it arrives. */
 export type Change = (come: number) => { dy: number; alpha: number; scale: number };
 
-/** The time in `box`; a character that changes goes as `leave` says while the new one comes as `arrive` says. */
+/** A character comes over this long, and the one before it is gone in this: soon, or both lie over each other, ms. */
+const COME = 300;
+const GO = 110;
+
+/**
+ * The time in `box`; a character that changes goes as `leave` says while the new one comes as `arrive` says. A time
+ * that has one digit fewer or more than before (10 to 9, 10:00 to 9:59) stands in new places: it changes as a whole.
+ */
 export function drawCarved(
   ctx: CanvasRenderingContext2D,
   f: ShowFrame,
@@ -76,21 +116,25 @@ export function drawCarved(
   leave: Change,
   gap = 0.02,
 ): void {
-  for (const cell of cells(f, box, gap)) {
+  const turning = f.since < 450;
+  const whole = turning && f.was !== '' && Array.from(f.was).length !== Array.from(f.text).length;
+  const one = (cell: Cell, ch: string, how: { dy: number; alpha: number; scale: number }): void => {
     const h = Math.max(8, Math.round(cell.h));
-    const one = (ch: string, how: { dy: number; alpha: number; scale: number }): void => {
-      if (ch.trim() === '' || how.alpha <= 0) return;
-      const pic = carved(f, ch, h, metal);
-      ctx.save();
-      ctx.globalAlpha *= unit(how.alpha);
-      ctx.translate(cell.x + cell.w / 2, cell.y + cell.h / 2 + how.dy * h);
-      ctx.scale(how.scale, how.scale);
-      ctx.drawImage(pic, -pic.width / 2, -pic.height / 2);
-      ctx.restore();
-    };
-    if (cell.changed && f.since < 450) {
-      one(cell.was, leave(unit(f.since / 220)));
-      one(cell.ch, arrive(unit(f.since / 300)));
-    } else one(cell.ch, { dy: 0, alpha: 1, scale: 1 });
+    if (ch.trim() === '' || how.alpha <= 0) return;
+    const pic = carved(f, ch, h, metal);
+    ctx.save();
+    ctx.globalAlpha *= unit(how.alpha);
+    ctx.translate(cell.x + cell.w / 2, cell.y + cell.h / 2 + how.dy * h);
+    ctx.scale(how.scale, how.scale);
+    ctx.drawImage(pic, -pic.width / 2, -pic.height / 2);
+    ctx.restore();
+  };
+  if (whole)
+    for (const cell of cells({ ...f, text: f.was }, box, gap)) one(cell, cell.ch, leave(unit(f.since / GO)));
+  for (const cell of cells(f, box, gap)) {
+    if (turning && (whole || cell.changed)) {
+      if (!whole) one(cell, cell.was, leave(unit(f.since / GO)));
+      one(cell, cell.ch, arrive(unit(f.since / COME)));
+    } else one(cell, cell.ch, { dy: 0, alpha: 1, scale: 1 });
   }
 }

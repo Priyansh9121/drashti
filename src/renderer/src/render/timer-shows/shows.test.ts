@@ -30,6 +30,8 @@ interface FakeCanvas extends Noted {
   wrong: Set<string>;
   /** How often a filter or a shadow was set on it, or its pixels read or written: too dear for each frame. */
   dear: number;
+  /** Every character on it, written or laid there as a picture. */
+  says: Set<string>;
   context: CanvasRenderingContext2D;
   getContext: () => CanvasRenderingContext2D;
 }
@@ -148,8 +150,9 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
   };
   const set: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over', font: '' };
   const size = { width, height };
-  const canvas = { names: [], marks: [], whole: 0, wrong, dear: 0 } as unknown as FakeCanvas;
+  const canvas = { names: [], marks: [], whole: 0, wrong, dear: 0, says: new Set() } as unknown as FakeCanvas;
   const emptied = () => {
+    canvas.says = new Set();
     canvas.names = [];
     canvas.marks = [];
     canvas.whole = 0;
@@ -200,6 +203,8 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
       // Cleared whole, it is a new picture: one a show draws into again each frame.
       if (name === 'clearRect' && args[0] === 0 && args[1] === 0)
         if (Number(args[2]) >= size.width && Number(args[3]) >= size.height) emptied();
+      if (name === 'fillText' || name === 'strokeText') for (const ch of String(args[0])) canvas.says.add(ch);
+      if (name === 'drawImage') for (const ch of (args[0] as FakeCanvas).says) canvas.says.add(ch);
       write(canvas, name, args, tell);
     };
   };
@@ -291,6 +296,11 @@ const MOMENTS: readonly Moment[] = [
     name: `a message, ${String(past)} ms past zero`,
     left: -past,
     look: { atZero: 'message' as const },
+  })),
+  ...[0, 60, 900, 2700, END_MS].map((past) => ({
+    name: `gone, ${String(past)} ms past zero`,
+    left: -past,
+    look: { atZero: 'gone' as const },
   })),
   { name: 'below zero', left: -72_300, timer: { allowsOverrun: true } },
   { name: 'far below zero', left: -4_000_300, timer: { allowsOverrun: true } },
@@ -412,7 +422,7 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
         page.wrong.clear();
         faults.push(...[...all].slice(0, 2).map((what) => `${where}: ${what}`));
         if (dear > 0) faults.push(`${where}: a filter, a shadow or pixels read in a frame`);
-        if (names.length === 0 && f.text !== '') faults.push(`${where}: nothing drawn`);
+        if (names.length === 0 && !f.message) faults.push(`${where}: nothing drawn`);
         if (count(names, 'save') !== count(names, 'restore'))
           faults.push(`${where}: a save without its restore`);
       } catch (error) {
@@ -433,7 +443,7 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
       (left, i) => ({
         left,
         young: i % 3 === 0,
-        frame: frameOf({ name: '', left }, ...(i % 2 ? ([499, 281] as const) : ([1920, 1080] as const))),
+        frame: frameOf({ name: '', left }, i % 2 ? 499 : 1920, i % 2 ? 281 : 1080),
       }),
     );
     // A page that has been open all evening: every state, in two sizes, colours and fonts, and what it kept of them.
@@ -458,5 +468,60 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
           `${where}, on a page just opened`,
         ).toBeNull();
     }
+  });
+
+  // Three are not read here: two draw their numbers in lines, and a barrel shows the numbers beside its own.
+  const reads = name !== 'liquid' && name !== 'neon' && name !== 'drums';
+
+  it('shows no number that is not the time as it starts, as it stands paused, and where it is drawn once', async () => {
+    const show = (await justOpened())[name];
+    const wrong: string[] = [];
+    const look = (where: string, frame: ShowFrame, own: string, other: string) => {
+      const { says } = draw(show, frame);
+      if (reads && (!says.has(own) || says.has(other))) wrong.push(`${where}: ${[...says].join('')}`);
+    };
+    for (const second of [3, 5, 8]) {
+      const other = String(second + 1);
+      const durationMs = second * 1000;
+      for (const at of [0, 16, 60, 120, 400]) {
+        const frame = frameOf({ name: '', at, timer: { durationMs } }, 1920, 1080);
+        expect(frame).toMatchObject({ text: `0:0${String(second)}`, since: Infinity });
+        look(`${String(at)} ms after a start at ${String(second)}`, frame, String(second), other);
+      }
+      for (const since of [0, 10, 60, 500]) {
+        const left = durationMs - since;
+        const paused = { startedAt: null, elapsedMs: 300_000 - left };
+        const where = `${String(left)} ms left`;
+        look(
+          `paused, ${where}`,
+          frameOf({ name: '', at: 0, timer: paused }, 1920, 1080),
+          String(second),
+          other,
+        );
+        look(
+          `drawn once, ${where}`,
+          standing(frameOf({ name: '', left }, 1920, 1080)),
+          String(second),
+          other,
+        );
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('never shows a part of the time before as one digit goes: the noughts of 10:00 not without its 1', async () => {
+    const show = (await justOpened())[name];
+    const wrong: string[] = [];
+    for (const durationMs of [600_000, 3_600_000])
+      for (const since of [0, 16, 33, 50, 66, 100, 300, 600]) {
+        const { says } = draw(
+          show,
+          frameOf({ name: '', at: 1000 + since, timer: { durationMs } }, 1920, 1080),
+        );
+        const old = says.has('0') || says.has('1');
+        if (reads && (old ? !says.has('0') || !says.has('1') : !says.has('5') || !says.has('9')))
+          wrong.push(`${String(since)} ms after ${String(durationMs / 60_000)}:00: ${[...says].join('')}`);
+      }
+    expect(wrong).toEqual([]);
   });
 });

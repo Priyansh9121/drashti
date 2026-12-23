@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { ListPlus } from './icons';
 
 /** A row being dragged, faint as one: all of it at once, under two round clips that meet at a corner. */
 export const FaintRow = ({ style }: { style: CSSProperties }) => (
@@ -87,6 +88,15 @@ export function SmallAnswers() {
           boxShadow: 'inset 0 9px 4px -6px rgba(60,74,90,0.35), 0 6px 22px rgba(60,74,90,0.35)',
         }}
       />
+      {/* Its icon is drawn again each turn, and with it the middle of the key, where its edge is not in sight. */}
+      <span data-warm-look31="" style={{ ...OWN, left: 8, top: 76 }}>
+        <span
+          data-variant="secondary"
+          className="flex h-8 w-18 items-center justify-center rounded-md border"
+        >
+          <ListPlus size={14} aria-hidden="true" />
+        </span>
+      </span>
     </>
   );
 }
