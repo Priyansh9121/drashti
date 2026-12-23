@@ -488,7 +488,7 @@ function chase(
   tail: number,
   a: number,
 ) {
-  const g = ctx.createConicGradient(head, 0, 0);
+  const g = ctx.createConicGradient(head % TURN, 0, 0);
   for (let k = 0; k < many; k++) {
     g.addColorStop(k / many, clear(colour, k === 0 ? 0 : a * 0.02));
     g.addColorStop((k + 1 - tail) / many, clear(colour, 0));
