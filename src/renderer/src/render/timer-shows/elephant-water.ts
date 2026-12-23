@@ -341,7 +341,7 @@ export function jet(
     ctx.strokeStyle = ink;
     if (dash) {
       ctx.setLineDash([...dash]);
-      ctx.lineDashOffset = -t / 95;
+      ctx.lineDashOffset = -(t / 95) % (dash[0] + dash[1]);
     }
     ctx.stroke();
   }

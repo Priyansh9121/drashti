@@ -171,6 +171,7 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
         ) ?? 0,
       made.id,
     );
+    expect(kept, `${what}: slides kept`).toBeGreaterThan(0);
     await goLive(win, made.id, 0);
     // Forty lines may be made more than one slide: each of them then, and nothing lost between them.
     if (kept === 1) {
@@ -334,7 +335,8 @@ test('long, empty and turned names are kept exactly or refused in words, and the
       }
       if (empty && !(a.kept ?? '').replace(/\s|\u200b|\u200d|\u2060|\ufeff/gu, ''))
         faults.push(`${where}, ${what}: kept with a name nobody can see or press`);
-      if (!empty && a.kept !== null) {
+      if (!empty && !a.kept) faults.push(`${where}, ${what}: said to be kept, and is not found`);
+      if (!empty && a.kept) {
         // Kept whole, or cut on a whole letter: never half an emoji or half a conjunct.
         // The marks that turn the words after them are left out of a name (shared/rename-name.ts).
         const whole = name
@@ -406,9 +408,12 @@ test('notes and words of every script are the same when they are read again, and
   const again = await win.evaluate(async (id) => {
     const opened = await (globalThis as PageGlobals).drashti.library.slidesForEdit(id);
     if (!opened.ok) throw new Error(opened.message);
-    return opened.doc.groups
-      .flatMap((g) => g.slides)
-      .map((s) => ({ notes: s.notes, words: JSON.stringify(s) }));
+    return (
+      opened.doc.groups
+        .flatMap((g) => g.slides)
+        // The slide's own words without its notes: they hold the same words, and would answer for them.
+        .map((s) => ({ notes: s.notes, words: JSON.stringify({ ...s, notes: '' }) }))
+    );
   }, id);
   expect(again.length).toBe(all.length);
   all.forEach((words, i) => {

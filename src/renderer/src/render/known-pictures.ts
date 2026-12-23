@@ -9,6 +9,8 @@ export interface KnownPictures {
 }
 
 const NONE: readonly string[] = [];
+/** How many that have left are kept: more than can fade out at once, and an evening of a thousand photos adds none. */
+const LEFT = 12;
 const same = (a: Record<string, PictureLook>, b: Record<string, PictureLook>) =>
   a === b ||
   (Object.keys(a).length === Object.keys(b).length &&
@@ -27,9 +29,11 @@ export function knownPictures(was: KnownPictures | null, state: EngineState): Kn
   const unsaid = was.opaque.filter((id) => !opaque.includes(id));
   const { now, next } = gone.length + unsaid.length > 0 ? mediaInState(state) : { now: [], next: [] };
   const left = (id: string) => !now.includes(id) && !next.includes(id);
-  const looks = Object.entries(was.pictures).filter(([id]) => gone.includes(id) && left(id));
+  const looks = Object.entries(was.pictures)
+    .filter(([id]) => gone.includes(id) && left(id))
+    .slice(-LEFT);
   const pictures = looks.length > 0 ? { ...Object.fromEntries(looks), ...state.pictures } : state.pictures;
-  const whole = [...unsaid.filter(left), ...opaque];
+  const whole = [...unsaid.filter(left).slice(-LEFT), ...opaque];
   const sameWhole = whole.length === was.opaque.length && whole.every((id) => was.opaque.includes(id));
   if (sameWhole && same(pictures, was.pictures)) return was;
   return { pictures, opaque: sameWhole ? was.opaque : whole };

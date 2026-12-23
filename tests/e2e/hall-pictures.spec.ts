@@ -13,6 +13,7 @@ import {
   outputReady,
   type PageGlobals,
   setUpScreen,
+  windowShowing,
 } from './helpers';
 import { drawPicture, goLive, makeSlides, plain } from './placeholder-slides';
 import { makeTestVideo } from './test-media';
@@ -186,11 +187,15 @@ interface SeenFrame {
   seen: string;
   /** A slide up that still waits for its picture. */
   waiting: boolean;
+  /** Black-out or the Wallpaper button's over it all; '' for neither. */
+  cover: string;
+  /** The words of every slide that could be seen but for a cover. */
+  words: string;
 }
 
 /** From when this runs in the hall's page: what could be seen in every frame it draws. */
 function seenWatcher(): void {
-  const frames: { t: number; seen: string; waiting: boolean }[] = [];
+  const frames: { t: number; seen: string; waiting: boolean; cover: string; words: string }[] = [];
   (globalThis as unknown as { drashtiTestSeen?: typeof frames }).drashtiTestSeen = frames;
   const visible = (el: Element): boolean => {
     for (let at: Element | null = el; at; at = at.parentElement) {
@@ -218,6 +223,15 @@ function seenWatcher(): void {
         .join('+'),
       waiting:
         document.querySelector('[data-layer="slide"][data-fading="true"]:not([data-fade-start])') !== null,
+      cover: document.querySelector('[data-testid="blackout"]')
+        ? 'blackout'
+        : document.querySelector('[data-testid="wallpaper"]')
+          ? 'wallpaper'
+          : '',
+      words: [...document.querySelectorAll('[data-slide-in], [data-slide-out]')]
+        .filter(visible)
+        .map((slide) => slide.textContent)
+        .join(' | '),
     });
     requestAnimationFrame(tick);
   };
@@ -391,5 +405,178 @@ test('what the hall shows stays until a slide put up can draw its picture, never
     'frames without the wallpaper as a waiting slide was taken off',
   ).toBe(0);
 
+  await app.close();
+});
+
+test('the hall and the stream never show black, nor what a cover hid, while a slide waits for its picture: by Oops and by Back with a video taken off in the same change, under Black-out, with Next pressed again, and with a picture-in-picture box up (alpha.31)', async () => {
+  test.setTimeout(300_000);
+  const { app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_TEST_MEDIA_DELAY_MS: String(DELAY_MS),
+  });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-hall-keeps-'));
+  const files: string[] = [];
+  for (let n = 0; n < 16; n++)
+    files.push(
+      await drawPicture(
+        win,
+        join(dir, `Placeholder picture ${String(n)}.png`),
+        plain(`${String(60 + n * 8)},${String(200 - n * 8)},90`),
+      ),
+    );
+  const film = await makeTestVideo(win, join(dir, 'Placeholder film.webm'), { seconds: 4 });
+  const [video = '', wall = '', boxed = '', ...ids] = await importAndGetIds(win, [film, ...files]);
+  await win.evaluate(async (wall) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const added = await d.wallpapers.add([wall], null);
+    if (!added.ok) throw new Error(added.message);
+    const chosen = await d.wallpapers.choose(added.ids[0] ?? null);
+    if (!chosen.ok) throw new Error(chosen.message);
+  }, wall);
+  const word = (n: number) => `Placeholder keeps ${String(n)}.`;
+  const deck = await makeSlides(
+    win,
+    'Placeholder keeps',
+    ids.map((picture, n) => ({ picture, words: word(n) })),
+    { kind: 'cut', durationMs: 0 },
+  );
+  // A playlist of one slide and then the video: Next puts the video up in the slide's place, Back the slide in its.
+  const one = await makeSlides(win, 'Placeholder keeps one', [{ picture: ids[12] ?? '', words: word(12) }], {
+    kind: 'cut',
+    durationMs: 0,
+  });
+  const playlist = await win.evaluate(
+    async ({ one, video }) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const made = await d.playlists.create('Placeholder keeps playlist', null, false);
+      if (!made.ok) throw new Error(made.message);
+      const id = made.ids[0] ?? '';
+      const added = await d.playlists.addItems(id, null, [
+        { kind: 'presentation', presentationId: one },
+        { kind: 'media', mediaId: video },
+      ]);
+      if (!added.ok) throw new Error(added.message);
+      return { id, first: added.ids[0] ?? '' };
+    },
+    { one, video },
+  );
+  await setUpScreen(win);
+  const hall = await outputPage(app);
+  await outputReady(hall);
+  // The stream's page in its Slides layout, which draws the hall's picture (the Camera layout draws no wallpaper).
+  await win.getByTestId('open-stream').click();
+  const stream = await windowShowing(app, (p) => p.url().includes('stream.html'), 'stream');
+  const streamReady = () =>
+    expect(stream.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 60_000 });
+  await streamReady();
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.setLayout('slides'));
+  await expect(stream.getByTestId('program-root')).toHaveAttribute('data-layout', 'slides');
+  const pages = { hall, stream };
+  for (const page of Object.values(pages)) {
+    await page.addInitScript(seenWatcher);
+    await page.evaluate(seenWatcher);
+  }
+
+  const send = (command: EngineCommand) =>
+    win.evaluate(async (c) => {
+      const said = await (globalThis as PageGlobals).drashti.engine.dispatch(c);
+      if (!said.ok) throw new Error(said.message);
+    }, command);
+  const last = (page: Page) =>
+    page.evaluate(() => (globalThis as unknown as { drashtiTestSeen: SeenFrame[] }).drashtiTestSeen.at(-1));
+  /** Both show this, and no slide waits. */
+  const both = async (what: Partial<SeenFrame>, words = '') => {
+    for (const [name, page] of Object.entries(pages))
+      await expect
+        .poll(() => last(page), { timeout: 20_000, message: `${name}: ${JSON.stringify(what)} ${words}` })
+        .toMatchObject({ waiting: false, cover: '', words: expect.stringContaining(words), ...what });
+  };
+  /** The frames each page drew from just before `run` until it shows slide `n`; each waited for the picture. */
+  const until = async (what: string, n: number, run: () => Promise<unknown>) => {
+    const from = { hall: await hallNow(hall), stream: await hallNow(stream) };
+    await run();
+    await both({ seen: 'slide' }, word(n));
+    const got: { name: string; all: SeenFrame[]; waited: SeenFrame[] }[] = [];
+    for (const [name, page] of Object.entries(pages)) {
+      const all = await page.evaluate(
+        (from) =>
+          (globalThis as unknown as { drashtiTestSeen: SeenFrame[] }).drashtiTestSeen.filter(
+            (f) => f.t >= from,
+          ),
+        from[name as keyof typeof from],
+      );
+      const waited = all.filter((f) => f.waiting);
+      expect(waited.length, `${what}, ${name}: its picture came late`).toBeGreaterThan(5);
+      got.push({ name: `${what}, ${name}`, all, waited });
+    }
+    return got;
+  };
+  const noBlack = (got: { name: string; all: SeenFrame[] }[]) => {
+    for (const { name, all } of got)
+      expect
+        .soft(all.filter((f) => f.seen === '').length, `${name}: black frames of ${String(all.length)}`)
+        .toBe(0);
+  };
+  const clear = async () => {
+    await send({ type: 'clearAll' });
+    await both({ seen: 'wallpaper' });
+  };
+  /** Each page opened again onto the video: nothing it drew before is at hand, so the slide's picture comes late again. */
+  const openedAgain = async () => {
+    for (const page of Object.values(pages)) await page.reload();
+    await outputReady(hall);
+    await streamReady();
+    await both({ seen: 'background' });
+  };
+  await both({ seen: 'wallpaper' });
+
+  // A video in a slide's place, then Oops: the slide back and the video off in one change.
+  await until('a slide', 2, () => goLive(win, deck, 2));
+  await send({
+    type: 'setBackground',
+    background: { kind: 'media', mediaId: video, media: 'video', fit: 'fill', loop: true },
+    slideOff: true,
+  });
+  await both({ seen: 'background' });
+  await openedAgain();
+  noBlack(await until('Oops', 2, () => send({ type: 'oops' })));
+  await clear();
+
+  // Next to a video in the playlist, then Back: the same by the show's own keys.
+  await until('a playlist slide', 12, () =>
+    send({ type: 'playItem', playlistId: playlist.id, itemId: playlist.first }),
+  );
+  await send({ type: 'next' });
+  await both({ seen: 'background' });
+  await openedAgain();
+  noBlack(await until('Back', 12, () => send({ type: 'back' })));
+  await clear();
+
+  // Black-out over a slide, taken off by another, and by a third pressed while that one waits: black until the last is
+  // drawn, never the slide it hid.
+  await until('a slide to hide', 4, () => goLive(win, deck, 4));
+  await send({ type: 'setBlackout', on: true });
+  await both({ cover: 'blackout' });
+  for (const { name, all } of await until('under Black-out', 9, async () => {
+    await goLive(win, deck, 7);
+    for (const page of Object.values(pages))
+      await expect.poll(async () => (await last(page))?.waiting, { timeout: 20_000 }).toBe(true);
+    await goLive(win, deck, 9);
+  }))
+    expect
+      .soft(
+        all.filter((f) => f.cover === '' && !f.words.includes(word(9))).map((f) => f.words),
+        `${name}: frames showing what Black-out hid`,
+      )
+      .toEqual([]);
+  await clear();
+
+  // A picture in the box over the wallpaper: the wallpaper stays behind it until the slide is drawn.
+  await send({ type: 'showPip', source: { kind: 'media', mediaId: boxed } });
+  for (const page of Object.values(pages))
+    await expect(page.getByTestId('scene')).toHaveAttribute('data-pip', 'up', { timeout: 20_000 });
+  noBlack(await until('with a box up', 11, () => goLive(win, deck, 11)));
   await app.close();
 });

@@ -44,4 +44,17 @@ describe('what a screen knows of its pictures (alpha.31)', () => {
     expect(knownPictures(then, after)).toBe(then);
     expect(knownPictures(then, { ...after, blackout: true })).toBe(then);
   });
+
+  it('keeps the newest that have left, and no more after an evening of a thousand photos', () => {
+    let known = knownPictures(null, state(null));
+    for (let n = 0; n < 1000; n++) {
+      const id = `p${String(n)}`;
+      const now = state(id, { [id]: bright }, [id]);
+      known = knownPictures(known, now);
+      expect(knownPictures(known, now)).toBe(known);
+    }
+    const last = Array.from({ length: 13 }, (_, i) => `p${String(987 + i)}`);
+    expect(Object.keys(known.pictures)).toEqual(last);
+    expect(known.opaque).toEqual(last);
+  });
 });
