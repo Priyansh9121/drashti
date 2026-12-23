@@ -120,6 +120,9 @@ function fill(dir: string): () => void {
         break;
       }
   closeSync(fd);
+  expect(() => {
+    writeFileSync(join(dir, '..', 'probe'), Buffer.alloc(65_536, 1));
+  }, 'the disk is full').toThrow('ENOSPC');
   return () => {
     for (const one of [file, kept]) rmSync(one, { force: true });
   };
@@ -183,7 +186,7 @@ const saveEverything = (win: Page, tag: string, files: string[], third: unknown)
         try {
           const got = (await act()) as { ok?: boolean; message?: string } | null;
           if (got?.ok === false) did.push({ what, how: 'refused', words: got.message ?? '', ms: ms() });
-          else did.push({ what, how: 'done', words: '', ms: ms(), ...(has ? { has } : {}) });
+          else did.push({ what, how: 'done', words: got?.message ?? '', ms: ms(), ...(has ? { has } : {}) });
         } catch (error) {
           const told = notices.findLast((text) => text.startsWith('Not saved: '));
           did.push({ what, how: told ? 'told' : 'threw', words: told ?? String(error), ms: ms() });
@@ -227,13 +230,40 @@ const saveEverything = (win: Page, tag: string, files: string[], third: unknown)
           const got = await d.library.importPaths([file]);
           if (!got.ok) return got;
           const report = JSON.stringify(got);
-          return report.includes('"outcome":"failed"') ? { ok: false, message: report } : got;
+          const outcomes = [...report.matchAll(/"outcome":"[^"]*"|"(?:reason|message|text)":"[^"]*"/gu)].join(
+            ' ',
+          );
+          return { ok: !report.includes('"outcome":"failed"'), message: outcomes };
         });
       stop();
       return did;
     },
     { tag, files, third },
   );
+
+/** Long songs saved one after another until the library takes no more: each one, and the last as it was refused. */
+const fillLibrary = (win: Page): Promise<Did[]> =>
+  win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const did: Did[] = [];
+    const slide = Array.from({ length: 10 }, () => 'Placeholder long line '.repeat(20)).join('\n');
+    const words = Array.from({ length: 40 }, () => slide).join('\n\n');
+    for (let n = 1; n <= 200; n++) {
+      const has = `Long song ${String(n)}`;
+      const from = performance.now();
+      const got = await d.library
+        .newFromWords(has, words)
+        .catch((error: unknown) => ({ ok: false, message: `threw: ${String(error)}` }));
+      const ms = Math.round(performance.now() - from);
+      if (got.ok) did.push({ what: has, how: 'done', words: '', ms, has });
+      else {
+        const said = 'message' in got ? got.message : '';
+        did.push({ what: has, how: said.startsWith('threw') ? 'threw' : 'refused', words: said, ms });
+        break;
+      }
+    }
+    return did;
+  });
 
 /** Every name in the library, for what must be there. */
 const names = (win: Page) =>
@@ -310,6 +340,16 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       try {
         slides = await slowestSlide(win, show.kirtanId);
         did.push(...(await saveEverything(win, trouble, [text, picture], NEW_LOWER_THIRD)));
+        if (trouble === 'full') {
+          // The library's journal has room of its own from before: small saves go into it for a while. Until it is full too.
+          const long = await fillLibrary(win);
+          expect(long.at(-1)?.how, 'a full disk takes no more songs').not.toBe('done');
+          did.push(...long);
+          did.push(...(await saveEverything(win, 'full to the last byte', [text, picture], NEW_LOWER_THIRD)));
+          expect(() => {
+            writeFileSync(join(d.dir, '..', 'probe'), Buffer.alloc(65_536, 1));
+          }, 'the disk was full all the time').toThrow('ENOSPC');
+        }
         after = await slowestSlide(win, show.kirtanId);
       } catch (error) {
         // SQLite reads its journal's index straight from the drive: the system ends (SIGBUS) whoever reads it there when
@@ -354,12 +394,19 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       await operatorReady(win);
       const now = await names(win);
       // The first song has its new name, when that was saved.
-      for (const name of did.some((one) => one.has === `Renamed ${trouble}` && one.how === 'done')
+      for (const name of did.some((one) => one.has?.startsWith('Renamed') && one.how === 'done')
         ? before.slice(1)
         : before)
         if (!now.includes(name)) wrong.push(`${name}: in the library before, and gone after the next start`);
+      // A song given two new names has the second.
+      const renamed = did.findLast((one) => one.has?.startsWith('Renamed') && one.how === 'done');
       for (const one of did)
-        if (one.how === 'done' && one.has && !now.includes(one.has))
+        if (
+          one.how === 'done' &&
+          one.has &&
+          !now.includes(one.has) &&
+          (one === renamed || !one.has.startsWith('Renamed'))
+        )
           wrong.push(`${one.what}: said to be saved, and gone after the next start`);
       const errors = instanceLines(d.dir).filter((l) => l.includes('[error]'));
       if (errors.length > 0) wrong.push(`the next start: ${errors.map((l) => l.slice(0, 200)).join(' | ')}`);
