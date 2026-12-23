@@ -581,11 +581,17 @@
         0 1px 0 var(--k3-lip);
     }
     /* A bead of glass in its groove: the level's own colour through it, larger than the 4 px it is, and paler where the
-       light comes in and goes out. */
+       light comes in and goes out. In a dark window the dark beside the level is seen in it too, or the bead of a white
+       level is a white ball. */
     & .live-level::-webkit-slider-thumb {
       border: 0;
       background:
         var(--g31-point), var(--g31-gather), var(--g31-thick),
+        radial-gradient(
+          circle at 50% 46%,
+          rgb(0 0 0 / 0%) 2px,
+          light-dark(rgb(0 0 0 / 0%), rgb(0 0 0 / 46%)) 6px
+        ),
         linear-gradient(
           180deg,
           color-mix(in srgb, var(--live-level-fill), #ffffff 26%) 0%,

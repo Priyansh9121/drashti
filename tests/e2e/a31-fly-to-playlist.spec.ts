@@ -16,13 +16,27 @@ interface Flown {
   to: { x: number; y: number };
   /** Whether it goes in an arc: somewhere on its way it is well off the straight line. */
   arc: boolean;
+  /** Its picture's own size, and what is behind the slide in it: never an empty frame. */
+  picture: { width: number; height: number; ground: string };
   takesPresses: boolean;
 }
 type Seen = typeof globalThis & {
   flown31: Flown[];
   bounced31: number;
-  button31: { state: string | null; morph: string | null; share: number | null }[];
+  button31: {
+    state: string | null;
+    morph: string | null;
+    share: number | null;
+    /** What a screen reader hears of it as it shows its tick. */
+    ticked: string | null;
+  }[];
   changed31: number;
+};
+
+/** A row's own picture, 16 by 9: its slide on black, or its icon until that is read, and never seen through. */
+const isPicture = (seen: Flown | undefined) => {
+  expect(seen?.picture).toMatchObject({ width: 80, height: 45 });
+  expect(seen?.picture.ground).not.toMatch(/^(?:none|transparent|rgba\(0, 0, 0, 0\))$/u);
 };
 
 /** Everything here lasts under two seconds, so the page itself keeps count. */
@@ -45,7 +59,13 @@ async function watch(win: Page): Promise<void> {
             Object.assign(from, way[0]);
             Object.assign(to, way.at(-1));
             const long = Math.hypot(to.x - from.x, to.y - from.y);
+            const box = node.querySelector<HTMLElement>('[data-item-preview]');
             seen.flown31.push({
+              picture: {
+                width: box?.offsetWidth ?? 0,
+                height: box?.offsetHeight ?? 0,
+                ground: box ? getComputedStyle(box).backgroundColor : 'none',
+              },
               from,
               to,
               arc: way.some(
@@ -127,7 +147,8 @@ async function start() {
 /** What the Import button showed from its press to its tick, each time it changed. */
 async function importMany(app: ElectronApplication, win: Page, files: string[]) {
   await pickNext(app, files);
-  const button = (await openLibrary(win)).getByRole('button', { name: 'Import…', exact: true });
+  // One button with two names: with its tick it says "Import… — Done" (ui/Button.tsx).
+  const button = (await openLibrary(win)).getByRole('button', { name: /^Import…(?: — Done)?$/u });
   await button.evaluate((el) => {
     const seen = globalThis as unknown as Seen;
     seen.button31 = [];
@@ -138,6 +159,9 @@ async function importMany(app: ElectronApplication, win: Page, files: string[]) 
         state: el.getAttribute('data-console-work-state30'),
         morph: el.getAttribute('data-console-work-morph30'),
         share: share === undefined ? null : Number(share),
+        ticked: el.querySelector('[data-console-work-label30][data-done]')
+          ? el.getAttribute('aria-label')
+          : null,
       });
     };
     new MutationObserver(look).observe(el, { subtree: true, childList: true, attributes: true });
@@ -146,7 +170,10 @@ async function importMany(app: ElectronApplication, win: Page, files: string[]) 
   await win.getByRole('menuitem', { name: 'Files…' }).click();
   await expect(button).toHaveAttribute('data-console-work-state30', 'busy');
   await expect(button).toHaveAttribute('data-console-work-state30', 'done', { timeout: 60_000 });
-  await expect(button.locator('[data-console-work-label30]')).toHaveAttribute('data-done', '');
+  // Its tick is there for a moment only, so it is asked of what the page saw.
+  await expect
+    .poll(() => win.evaluate(() => (globalThis as unknown as Seen).button31.map((s) => s.ticked)))
+    .toContain('Import… — Done');
   const seen = await win.evaluate(() => (globalThis as unknown as Seen).button31);
   const shares = seen.flatMap((s) => (s.share === null ? [] : [s.share]));
   // Files done only ever grow, and were seen part-way, not only at nought and at the end.
@@ -172,6 +199,7 @@ test('an add flies in an arc from its press to its place, several as a fan of fi
     await expect.poll(() => win.evaluate(() => (globalThis as unknown as Seen).flown31.length)).toBe(1);
     const [one] = await flown(win);
     expect(one).toMatchObject({ arc: true, takesPresses: false });
+    isPicture(one);
     near(one?.from, press);
     near(one?.to, await middle(win, '[data-item-row] [data-item-preview]'));
     await nothingLeft(win);
@@ -199,7 +227,10 @@ test('an add flies in an arc from its press to its place, several as a fan of fi
       win,
       '[data-testid="playlist-node"]:has-text("Placeholder sabha") [data-row-icon31]',
     );
-    for (const { to } of fan) near(to, icon);
+    for (const each of fan) {
+      near(each.to, icon);
+      isPicture(each);
+    }
     await expect.poll(() => win.evaluate(() => (globalThis as unknown as Seen).bounced31)).toBe(5);
     await nothingLeft(win);
     expect(await row.boundingBox()).toEqual(at);
