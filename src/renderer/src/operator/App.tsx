@@ -426,9 +426,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
     <div className="relative flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col" data-light-ground31="">
       <MovingLight31 bar={practising ? 'practice' : 'show'} />
       {practising ? <Header platform={platform} onOpenScreens={openScreens} /> : null}
-      {practising ? alerts : null}
       {practising ? (
-        <PracticeShow platform={platform} run={run} />
+        <PracticeShow platform={platform} run={run} alerts={alerts} />
       ) : (
         <ArrangementLiveTools
           arrangement={arrangement}
