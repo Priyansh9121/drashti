@@ -1,11 +1,6 @@
 import { isLowerThirdStyle30 } from './lower-third-identity-30';
 import type { AnimationSpeed, LowerThirdAnimation } from './lower-third-animations';
-import {
-  animationById,
-  isAnimation,
-  LOWER_THIRD_ANIMATIONS,
-  searchAnimations,
-} from './lower-third-animations';
+import { animationById, isAnimation, searchAnimations } from './lower-third-animations';
 import type { LowerThirdMotion, LowerThirdStyle } from './lower-third-styles';
 import { MOTION_FEEL } from './lower-third-styles';
 import { isTemplateAnimation29, isTemplateStyle29 } from './lower-third-template-registration-29';
