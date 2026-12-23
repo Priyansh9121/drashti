@@ -145,7 +145,7 @@ const LIMITS = {
 } as const;
 
 /** An FFmpeg standing in for YouTube, throwing away what it is sent; started again whenever it ends. */
-function youtube(ffmpeg: string, port: number): { stop(): void } {
+export function youtube(ffmpeg: string, port: number): { stop(): void } {
   let child: ChildProcess | null = null;
   let over = false;
   const start = () => {
