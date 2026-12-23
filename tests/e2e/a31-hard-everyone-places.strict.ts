@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { NAME_MAX } from '../../src/shared/media-removal';
-import { kitIn, RING_ENOUGH, ringSeen, thingOf, told, wrongNames } from './a31-everyone';
+import { kitIn, ringLeast, ringSeen, thingOf, told, wrongNames } from './a31-everyone';
 import { faultsIn, inTheirPlace, ownWords, SCRIPTS, seenAs } from './a31-scripts';
 import {
   faintWords,
@@ -144,15 +144,18 @@ async function rings(
 ): Promise<string[]> {
   const kinds = (await kindsOn(page, root)).filter((k) => !k.off && !met.has(k.kind));
   if (kinds.length === 0) return [];
+  // In a contrast theme most things have a line round them already, and the ring is partly on it.
+  const contrast = await page.evaluate(() => matchMedia('(forced-colors: active)').matches);
   const read = await ringsAtOnce(page, cdp, kinds, rest);
   for (const k of kinds) met.add(k.kind);
   const out: string[] = [];
   for (let ring of read) {
+    const enough = contrast ? 0.6 : ringLeast(ring.name.split(' ')[0] ?? '');
     // It had the keyboard already, or stands half out of its list's sight: the keyboard itself is put on it, and shown.
-    if (ring.share < RING_ENOUGH) ring = { ...ring, ...(await ringSeen(page, await thingOf(page, ring.n))) };
+    if (ring.share < enough) ring = { ...ring, ...(await ringSeen(page, await thingOf(page, ring.n))) };
     const line = `${ring.share.toFixed(2)} at ${ring.best.toFixed(1)}  ${ring.name}`;
     ringsRead.push(`${root}  ${line}`);
-    if (ring.share >= RING_ENOUGH) continue;
+    if (ring.share >= enough) continue;
     const picture = `ring-${String(ringsRead.length)}.png`;
     writeFileSync(join(OUT, picture), ring.picture);
     out.push(`the keyboard on ${ring.name} is hardly seen: ${line} (${picture})`);
@@ -394,8 +397,8 @@ test('a button pressed, lit and switched off, in every colour', async () => {
     await chooseColour(id, false);
     await still(page);
     for (const kind of (await kindsOn(page, '#root')).filter((k) => k.button)) {
-      const seen = await statesOf(page, kind);
-      if (!seen) continue;
+      const { missed, ...seen } = await statesOf(page, kind);
+      if (missed) faults.push(`${id}: ${kind.name} was not pressed: ${missed}`);
       for (const [state, share] of Object.entries(seen) as [string, number][]) {
         read.push(`${id} ${state} ${(share * 100).toFixed(1)}  ${kind.name}`);
         if (share < 0.03)

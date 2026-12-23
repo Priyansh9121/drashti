@@ -322,10 +322,17 @@ export interface States {
   /** Switched off, and not. */
   off?: number;
 }
-export async function statesOf(page: Page, kind: { n: string; off: boolean }): Promise<States | null> {
+export async function statesOf(
+  page: Page,
+  kind: { n: string; off: boolean },
+): Promise<States & { missed?: string }> {
   const at = page.locator(`[data-a31-kind="${kind.n}"]`).first();
-  const box = await at.boundingBox().catch(() => null);
-  if (!box) return null;
+  // Its own middle, once it is in sight.
+  const box = await at
+    .scrollIntoViewIfNeeded({ timeout: 2000 })
+    .then(() => at.boundingBox({ timeout: 2000 }))
+    .catch(() => null);
+  if (!box) return { missed: 'it is no longer there, or in no sight' };
   const clip = { x: box.x - 3, y: box.y - 3, width: box.width + 6, height: box.height + 6 };
   const picture = async () => {
     // What a press or a change of state sets going has come to rest.
@@ -340,7 +347,7 @@ export async function statesOf(page: Page, kind: { n: string; off: boolean }): P
   const [variant, pressed, selected, checked] = await Promise.all(
     ['data-variant', 'aria-pressed', 'aria-selected', 'aria-checked'].map((name) => at.getAttribute(name)),
   );
-  const out: States = {};
+  const out: States & { missed?: string } = {};
   const rest = await picture();
   const lit = [
     ['aria-pressed', pressed],
@@ -357,21 +364,20 @@ export async function statesOf(page: Page, kind: { n: string; off: boolean }): P
       out.off = of(rest, await picture());
     });
   if (kind.off) return out;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
   const hover = await picture();
   await page.mouse.down();
   const down = await picture();
-  // A press that never came to it says nothing of its look: what lay there, and what the window made of the mouse.
-  const met = await at.evaluate(
-    (el, { x, y }) => {
-      if (el.matches(':active')) return null;
-      const there = document.elementFromPoint(x, y);
-      return `pointed at: ${String(el.matches(':hover'))}, there: ${there?.outerHTML.slice(0, 90) ?? 'nothing'}, ${document.visibilityState}, ${String(document.hasFocus())}`;
-    },
-    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-  );
-  if (met !== null) throw new Error(`The press did not reach it (${met}).`);
-  out.press = of(hover, down);
+  // A mouse that never came to it says nothing of its look: what lay there, and what the window made of the mouse.
+  const missed = await at.evaluate((el, { x, y }) => {
+    const [over, pressed] = [el.matches(':hover'), el.matches(':active')];
+    if (over && pressed) return null;
+    const there = document.elementFromPoint(x, y)?.outerHTML.slice(0, 90) ?? 'nothing';
+    return `pointed at ${String(over)}, pressed ${String(pressed)}, there: ${there}; the window ${document.visibilityState}, in front ${String(document.hasFocus())}`;
+  }, middle);
+  if (missed === null) out.press = of(hover, down);
+  else out.missed = missed;
   await page.mouse.move(1, 1);
   await page.mouse.up();
   return out;

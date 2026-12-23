@@ -305,10 +305,17 @@ const light = (rgba: Uint8Array, at: number) =>
   0.2126 * linear(rgba[at] ?? 0) + 0.7152 * linear(rgba[at + 1] ?? 0) + 0.0722 * linear(rgba[at + 2] ?? 0);
 
 /**
- * As much of a line round it as is plain to see. A ring that lies partly on an edge of its own (a contrast theme), or
- * under a row's own two buttons, gives 0.7 to 0.9; one that nobody saw gave 0.3 and less (each looked at by eye).
+ * The rings that are looked at one by one, for they measure less than the rest must: each control by its test id, with
+ * its own least share, a hundredth under what was read (s78, s52 and s53, the pictures enlarged, 24 Dec 2026).
  */
-export const RING_ENOUGH = 0.6;
+const LOOKED_AT: Readonly<Record<string, number>> = {
+  // Read 0.71, 0.85, 0.86. Seen: a whole light ring, two pixels wide, just inside the edge of the lit key.
+  'music-loop': 0.7,
+  // Read 0.84, 0.85, 0.87. Seen: a plain ring all round the row, crossed at its end by the row's own two buttons.
+  'music-playlist': 0.83,
+};
+/** The share of a line round it that its ring must have (ringSeen): 0.9, but for those looked at. */
+export const ringLeast = (testid: string): number => LOOKED_AT[testid] ?? 0.9;
 
 /**
  * How well the keyboard's place is seen on this thing (WCAG 2.4.13's measure): the pixels that are different with the
