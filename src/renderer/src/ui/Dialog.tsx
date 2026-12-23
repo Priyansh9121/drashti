@@ -317,9 +317,10 @@ export function Dialog({
     const paper = node.querySelector<HTMLElement>(':scope > [aria-modal]');
     return paper ? foldsBack31(node, paper) : null;
   });
-  useLayoutEffect(() => {
-    if (besideShow && backdrop.current) return keepBeside31(backdrop.current);
-  }, [backdrop, besideShow]);
+  useLayoutEffect(
+    () => (besideShow && backdrop.current ? keepBeside31(backdrop.current) : undefined),
+    [backdrop, besideShow],
+  );
   useLayoutEffect(() => {
     // Once what is in it has found its own places, and still before it is drawn.
     const node = panel.current;

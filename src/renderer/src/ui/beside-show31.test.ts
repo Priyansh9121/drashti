@@ -104,7 +104,7 @@ describe('a long read beside the show', () => {
     expect(manual).toContain('useSyncExternalStore(onShow31, showOn31)');
     // The place over the window takes no press; the dim, cut open over the hall's controls, and the paper do.
     expect(dialog).toContain("besideShow && 'pointer-events-none *:pointer-events-auto'");
-    expect(dialog).toContain('if (besideShow && backdrop.current) return keepBeside31(backdrop.current);');
+    expect(dialog).toContain('besideShow && backdrop.current ? keepBeside31(backdrop.current) : undefined');
     expect(dim).toContain('keepClear31(ref.current)');
   });
 });
