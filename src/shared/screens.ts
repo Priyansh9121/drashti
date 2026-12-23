@@ -257,6 +257,8 @@ export interface OutputContext {
    * 0 on Main, the measured offset on a node.
    */
   clockOffsetMs?: number;
+  /** The node's time as it says so (render/clock.ts, setClockOffset: on Windows its windows' may be another). */
+  clockAt?: number;
   /** How Main writes the time (Sessions 31–36, I18N-8): a node in another time zone shows Main's. */
   clockStyle?: ClockStyle;
   /**
