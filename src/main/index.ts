@@ -230,7 +230,7 @@ import { readOrDefault } from './ipc/read-or-default';
 import { MainWatch, PerfProfile, watchedMedia } from './perf-watch';
 import { LockWatch } from './perf-lock';
 import { isPerfScenario, scenarioFor } from './perf-scenarios';
-import { LaterWrites } from './db/later-writes';
+import { isBusy, LaterWrites } from './db/later-writes';
 import { SoundRepo } from './db/sound';
 import { SoundLevelsKeeper } from './sound/levels';
 import { SoundPass } from './sound/sound-pass';
@@ -383,6 +383,7 @@ import { registerArrangementIpc } from './library/arrangement-ipc';
 import { runRelaunchSelfTest } from './relaunch-selftest';
 import { createdGroupId, runWatchdogSelfTest, type SelfTestResult } from './selftest';
 import {
+  ACCESS_LIST_EDITS,
   SIMPLE_MODE_BOUNDED,
   SIMPLE_MODE_LOCKED,
   type SimpleScope,
@@ -2360,7 +2361,8 @@ function start(): void {
     },
   });
   const libraryTurns = new LibraryTurns(db, (on) => {
-    const progress = on ? { label: 'Saving… (another program is using the library file)' } : null;
+    const why = importer?.activeRunId ? '' : ' (another program is using the library file)';
+    const progress = on ? { label: `Saving…${why}` } : null;
     sendToOperator(IPC.app.progress, { progress });
   });
   // Last as Drashti quits, in this order (lifecycle.ts): every service has stopped using the library.
@@ -3283,7 +3285,7 @@ function start(): void {
       ffmpegBlurRun(pictureFfmpeg),
     );
     if (!saved.ok) return saved;
-    settings.set('pictures.saveFolder', dirname(target));
+    laterSetting('pictures.saveFolder', dirname(target));
     log.info('Pictures: a picture was saved where the operator chose');
     return { ok: true as const, path: target };
   });
@@ -4776,7 +4778,10 @@ function start(): void {
   /** How many were refused since the start, said again or not. */
   let unsavedCount = 0;
   sayUnsaved({
-    words: (error) => unsavedWords(error, libraryFile()),
+    words: (error) =>
+      importer?.activeRunId && isBusy(error)
+        ? 'Not saved: Drashti is still adding files. Try again in a moment.'
+        : unsavedWords(error, libraryFile()),
     tell: (words) => {
       unsavedCount++;
       const at = performance.now();
@@ -4838,6 +4843,7 @@ function start(): void {
     profiles: new StreamProfileRepo(db, (id) => streamKeys.has(id)),
     keys: streamKeys,
     settings,
+    write: laterSetting,
     screens: screenRepo,
     // At Drashti's own priority (File > Run Ahead of Other Programs), so decoding never holds the stream's sound (P1).
     createStreamSound: () =>
@@ -5929,11 +5935,29 @@ function start(): void {
   // These wait for the write lock themselves, after the file dialog and background reading have ended.
   edits.delete(IPC.videoCaptions.add);
   edits.delete(IPC.videoCaptions.select);
-  // On the hall's screens, and nothing written: never held.
-  edits.delete(IPC.lowerThirds.show);
-  edits.delete(IPC.lowerThirds.hide);
+  // On the hall's screens, a dialog, a stop, or a list that is not in the library: nothing to wait for.
+  for (const c of [
+    IPC.lowerThirds.show,
+    IPC.lowerThirds.hide,
+    IPC.wallpapers.pickFiles,
+    IPC.media.stopSave,
+    IPC.media.stopClipExport,
+    IPC.media.stopCombine,
+    IPC.links.stop,
+    IPC.chat.clear,
+    IPC.chat.delete,
+    IPC.chat.remove,
+    IPC.chat.removeChatPhones,
+    IPC.youtube.endBroadcast,
+    ...ACCESS_LIST_EDITS,
+  ])
+    edits.delete(c);
+  // The Screens dialog's own two that Simple Mode does not lock.
+  edits.add(IPC.screens.widePicture);
+  edits.add(IPC.screens.separatePictures);
   /** Heard at once, whatever another program does with the library: an import gives way within a moment. */
   const onAirNow = new Set<string>([
+    IPC.stream.setLayout,
     IPC.stream.goLive,
     IPC.stream.end,
     IPC.stream.stopWaiting,
@@ -7207,6 +7231,7 @@ function start(): void {
     if (!made.ok) return { ok: false, message: made.message };
     const mediaId = await keepMadePicture(made.png, 'QR code.png', 'drashti-qr-');
     if (mediaId === null) return { ok: false, message: 'The code’s picture could not be kept: try again.' };
+    await libraryTurns.turn();
     const libraryId = presentations.ensureLibrary('Default');
     const look = themeLook(themes.themeOrDefault(null), 1920, 1080);
     const id = presentations.insert(
@@ -9476,6 +9501,7 @@ function start(): void {
   const smartFolders = new SmartFolders({
     db: libraryDb,
     playlists,
+    turn: () => libraryTurns.turn(),
     importFiles: async (paths, options) => {
       const result = await imports.start(paths, options);
       return result.ok ? { ok: true, runId: result.run.id } : { ok: false, message: result.message };
