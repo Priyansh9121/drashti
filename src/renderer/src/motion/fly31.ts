@@ -168,9 +168,13 @@ function inPlaylist(id: string): Landing31 | null {
 }
 
 let last = 0;
+let sentAt = -1;
+/** Whether something was sent flying since then (also what leaves with the next frame, or has landed already). */
+export const flownSince31 = (at: number): boolean => sentAt >= at;
 let stopWatching: (() => void) | null = null;
 
 function launch(from: Place31, going: readonly { what: NewItem; landing: Landing31 }[]): void {
+  if (going.length > 0) sentAt = performance.now();
   const { flights } = useFlights31.getState();
   const shown = going.slice(0, FLY31.most - flights.length);
   if (shown.length === 0) return;
@@ -227,6 +231,7 @@ export function flyToRows31(from: TakeOff31 | null, items: readonly NewItem[], i
   if (!from || typeof document === 'undefined' || !showpiece31()) return;
   const start = leavesFrom(from);
   if (!start) return;
+  if (pictured(items).length > 0) sentAt = performance.now();
   requestAnimationFrame(() => {
     if (!showpiece31()) return;
     launch(
