@@ -687,6 +687,69 @@ it(
 
 /** How tall the digits of the timer's font are, as a share of its size. */
 let digitsTall = 0.72;
+
+it(
+  'the star at the film’s zero stands between a label of two lines and the time, and without one where it stood',
+  { timeout: 90_000 },
+  async () => {
+    const { film } = await justOpened();
+    /** From where to where it stands, at the most, as shares of the height; the last while: once it has come. */
+    const star = (w: number, h: number, look: Partial<AudienceTimerLook>) => {
+      const own = fakeCanvas(w, h).context;
+      let [middle, size] = [0, 1];
+      const seen = { top: 1, foot: 0, high: 0 };
+      const ways: Record<string, (...args: never[]) => void> = {
+        translate: (_x: number, y: number) => {
+          middle = y;
+        },
+        scale: (_x: number, y: number) => {
+          size = y;
+        },
+        drawImage: (made: FakeCanvas, x: number, y: number, ...rest: unknown[]) => {
+          if (rest.length > 0 || x !== -made.width / 2 || y !== -made.height / 2) return;
+          // Its points reach 1 of its 1.15 each way, those at its foot 0.81.
+          const r = (made.height / 2.3) * size;
+          seen.top = Math.min(seen.top, (middle - r) / h);
+          seen.foot = Math.max(seen.foot, (middle + 0.81 * r) / h);
+          seen.high = r / h;
+        },
+      };
+      const context = new Proxy(own, {
+        get: (_, key) => ways[String(key)] ?? (Reflect.get(own, key) as unknown),
+        set: (_, key, value) => Reflect.set(own, key, value),
+      });
+      // As it lands it is a little larger for a moment.
+      for (const past of [900, 1300, 1400, 1500, 1700, END_MS])
+        film(context, frameOf({ name: '', left: -past, look }, w, h));
+      return seen;
+    };
+    for (digitsTall of [0.72, 0.8, 0.86])
+      for (const [w, h] of [
+        [1920, 1080],
+        [1440, 1080],
+        [1080, 1920],
+        [499, 281],
+      ] as const)
+        for (const size of [-3, 0, 4])
+          for (const atZero of size === 0 ? (['stay', 'message'] as const) : (['stay'] as const)) {
+            const look = { label: 'Placeholder', size, atZero };
+            const { numbers } = frameOf({ name: '', left: -END_MS, look }, w, h);
+            // The time at its end (film.ts): lower than before, and as tall as its font's digits.
+            const paper = w - 2.1 * Math.min(0.085 * w, 0.15 * h);
+            const tall = Math.min(0.72 * numbers.h, (0.81 * paper) / 2.16);
+            const time = (numbers.y + 0.56 * numbers.h - 1.12 * (digitsTall - 0.357) * tall) / h;
+            const { top, foot, high } = star(w, h, look);
+            const where = `${String(w)} x ${String(h)}, size ${String(size)}, digits ${String(digitsTall)}, ${atZero}`;
+            expect(top, where).toBeGreaterThan(0.25);
+            expect(foot, where).toBeLessThan(time);
+            expect(high, where).toBeGreaterThan(0.04);
+          }
+    digitsTall = 0.72;
+    const { top, high } = star(1920, 1080, {});
+    expect(high).toBeCloseTo(0.115, 2);
+    expect(top).toBeCloseTo(0.285 - 0.115 * 1.1, 1);
+  },
+);
 /** How much taller than its digit's place each of these shows makes the digit's picture. */
 const PICTURES = { sand: 1.24, ring: 1.3, sparks: 1.16, cubes: 1.12 / 1.17, lion: 1.24 } as const;
 
