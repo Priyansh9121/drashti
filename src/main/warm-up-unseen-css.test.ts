@@ -86,7 +86,7 @@ describe('a slide is a picture of what the hall sees: its own colours stay in a 
     'editor/TranslationPreview.tsx': 'editor/TranslationPreview.tsx',
     'node/ControllerView.tsx': 'node/ControllerView.tsx',
   };
-  /** The cards that fan out behind Continue move, so they are never there in a contrast theme (card-fan31.css). */
+  /** The cards that fan out behind Continue are a movement: never there in a contrast theme (motion/showpiece31.ts). */
   const NEVER = ['operator/CardFan31.tsx'];
   const boxes = (path: string) => {
     const text = read(path);

@@ -316,7 +316,7 @@ test('a slide keeps its own colours in a contrast theme wherever it is drawn: a 
     const { ed, editor } = await slideEditorWindow(app);
     const slide = editor.getByTestId('editor-slide');
     await expect(slide).toContainText(words);
-    await slide.getByText(words).click();
+    await slide.locator('[data-element]').first().click();
     await expect(editor.getByTestId('handle-rotate')).toBeVisible();
     // The slide, its selection and its handles, all in their own colours: those are seen on any slide.
     changed['the editor'] = await changedByTheme(slide.locator('..'));
