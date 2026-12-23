@@ -1,6 +1,14 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { Child } from './a31-hard-monkey';
-import { chooseMenuItem, holdStill, openLibrary, openSection } from './helpers';
+import {
+  chooseMenuItem,
+  editorGroup,
+  holdStill,
+  openLibrary,
+  openSection,
+  type PageGlobals,
+  slideEditorWindow,
+} from './helpers';
 
 /*
  * alpha.31, found by the walk (Pro, seed 103): a word typed in the library's search, a lower third deleted, Undo, and
@@ -13,9 +21,9 @@ import { chooseMenuItem, holdStill, openLibrary, openSection } from './helpers';
 type How = 'undo' | 'redo';
 
 /** The two ways it comes: from the Edit menu (its key on a Mac too), and as a key Chromium answers first (Windows). */
-const WAYS: Record<string, (child: Child, how: How) => Promise<void>> = {
-  'the Edit menu': ({ app }, how) => chooseMenuItem(app, how),
-  'the key, as Windows has it': async ({ win }, how) => {
+const WAYS: Record<string, (app: ElectronApplication, win: Page, how: How) => Promise<void>> = {
+  'the Edit menu': (app, _win, how) => chooseMenuItem(app, how),
+  'the key, as Windows has it': async (_app, win, how) => {
     const cdp = await win.context().newCDPSession(win);
     const key =
       how === 'undo'
@@ -59,7 +67,7 @@ for (const [way, press] of Object.entries(WAYS))
 
       // Typed, then something deleted elsewhere: the deletion comes back, the word stays.
       let before = await deleteOne();
-      await press(child, 'undo');
+      await press(child.app, win, 'undo');
       await expect.poll(names, { message: 'the lower third is back' }).toEqual(before);
       await expect(search, 'no letter goes from a field nobody is in').toHaveValue('Placeholder');
       expect(await focused(win)).toBe('no field');
@@ -67,7 +75,7 @@ for (const [way, press] of Object.entries(WAYS))
       // The same with the hand on a slider since.
       before = await deleteOne();
       await win.getByTestId('sound-level-audio-slider').click();
-      await press(child, 'undo');
+      await press(child.app, win, 'undo');
       await expect.poll(names, { message: 'after a slider' }).toEqual(before);
       await expect(search).toHaveValue('Placeholder');
 
@@ -76,7 +84,7 @@ for (const [way, press] of Object.entries(WAYS))
       await win.getByRole('button', { name: 'Find in playlist' }).click();
       const find = win.getByRole('textbox', { name: 'Find in playlist' });
       await expect(find).toBeFocused();
-      await press(child, 'undo');
+      await press(child.app, win, 'undo');
       await expect.poll(names, { message: 'from an empty field' }).toEqual(before);
       await expect(search).toHaveValue('Placeholder');
       await win.keyboard.press('Escape');
@@ -87,22 +95,70 @@ for (const [way, press] of Object.entries(WAYS))
       await search.click();
       await win.keyboard.press('End');
       await win.keyboard.type(' x');
-      await press(child, 'undo');
+      await press(child.app, win, 'undo');
       await expect(search, 'the typing goes').not.toHaveValue('Placeholder x');
       await holdStill(async () => (await names()).length === left.length, 700, 'never both');
 
       // Redo gives a field's typing back only where the keyboard is.
       const said = await search.inputValue();
       await panel.getByTestId('lower-third-delete').first().focus();
-      await press(child, 'redo');
+      await press(child.app, win, 'redo');
       await holdStill(
         async () => (await search.inputValue()) === said,
         700,
         'nothing is typed into a field nobody is in',
       );
       await search.click();
-      await press(child, 'redo');
+      await press(child.app, win, 'redo');
       await expect(search, 'and there it is typed again').toHaveValue('Placeholder x');
+    } finally {
+      await child.close();
+    }
+  });
+
+for (const [way, press] of Object.entries(WAYS))
+  test(`and so in the slide editor's window: ${way}`, async () => {
+    test.setTimeout(180_000);
+    const child = await Child.start({ mode: 'pro', width: 1440, height: 900, colour: 's76' });
+    const { app, win } = child;
+    try {
+      await win.evaluate(
+        (id) => (globalThis as PageGlobals).drashti.slideEditor.open(id, null),
+        child.ids.long,
+      );
+      const { ed, editor } = await slideEditorWindow(app);
+      // The test's windows never take the Mac's keyboard: this one is said to have it, as in front of a person.
+      await app.evaluate(({ BrowserWindow }) => {
+        const own = BrowserWindow.getAllWindows().find((w) =>
+          w.webContents.getURL().includes('slide-editor.html'),
+        );
+        if (own) own.isFocused = () => true;
+      });
+      const slides = () => ed.getByTestId('editor-slide-thumb').count();
+      const all = await slides();
+      await editorGroup(ed, 'Slides');
+      await ed.keyboard.press('ControlOrMeta+f');
+      const find = editor.getByTestId('find-text');
+      await find.click();
+      await ed.keyboard.type('Placeholder');
+
+      // A word typed, then a slide deleted: Undo brings the slide back, and the word stays.
+      await editor.getByTestId('slide-delete').click();
+      await expect.poll(slides).toBeLessThan(all);
+      const left = await slides();
+      await press(app, ed, 'undo');
+      await expect.poll(slides, { message: 'the slide is back' }).toBe(all);
+      await expect(find, 'no letter goes from a field nobody is in').toHaveValue('Placeholder');
+      await press(app, ed, 'redo');
+      await expect.poll(slides, { message: 'and Redo deletes it again' }).toBe(left);
+
+      // In the field: its own typing, and no slide.
+      await find.click();
+      await ed.keyboard.press('End');
+      await ed.keyboard.type(' x');
+      await press(app, ed, 'undo');
+      await expect(find, 'the typing goes').not.toHaveValue('Placeholder x');
+      await holdStill(async () => (await slides()) === left, 700, 'never both');
     } finally {
       await child.close();
     }
