@@ -68,31 +68,6 @@ test-only src/shared/relay/session.ts
 unreachable src/renderer/src/operator/status-priority.ts
 unreachable src/shared/lt-motion-29/frame-cost.run.ts
 unresolved scripts/check-invariants.mjs -> .
-unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./arrangement-registration
-unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./arrangements
-unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./combination-contract
-unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./combination-manifest
-unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./core-derived-roles.v3.json
-unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./core-surface-basis.v1.json
-unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./layout-token-generator
-unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./arrangement-registration
-unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./arrangements
-unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./combination-contract
-unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./combination-manifest
-unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./core-derived-roles.v3.json
-unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./core-surface-basis.v1.json
-unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./layout-token-generator
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./arrangement-registration
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./arrangements
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./combination-contract
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./combination-manifest
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./core-consumer-bindings
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./core-derived-roles.v3.json
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./core-row-fills.v1.json
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./core-surface-basis.v1.json
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./layout-token-generator
-unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./mop-core-consumer-bindings
-unresolved scripts/ui29/colour-validator/source-candidates/st/st-core-consumer-bindings.ts -> ./shared-colour-palette
 unresolved src/main/testing/window-style-rules.ts -> ../../renderer/src/
 unresolved src/main/ui29-motion-libraries.test.ts -> ../../
 unresolved src/renderer/src/appearance/appearance-search-words.test.tsx -> ../../../shared/appearance/catalogues/*.json
