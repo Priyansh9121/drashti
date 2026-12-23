@@ -68,7 +68,9 @@ function named(html: string): string[] {
   // Cut at each "url(", never looked for to the page's end from every one: a slide's words may say it thousands of times.
   const styled = html.slice(0, html.lastIndexOf(')') + 1).split(/url\(/iu);
   for (const rest of styled.slice(1)) {
-    const name = (rest.split(')', 1)[0] ?? '').trim();
+    const end = rest.indexOf(')');
+    // One "url(" inside another's brackets names no file of the page's own.
+    const name = end < 0 ? 'url(' : rest.slice(0, end).trim();
     out.push(/^(["'])(.*)\1$/su.exec(name)?.[2]?.trim() ?? name);
   }
   return out;

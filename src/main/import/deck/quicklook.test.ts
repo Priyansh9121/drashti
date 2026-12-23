@@ -146,11 +146,16 @@ describe('Quick Look’s preview of a deck', () => {
       PAGE.replace('Attachment1.png', 'file:///etc/hosts'),
       PAGE.replace('Attachment1.png', 'Attachment9.png'),
       PAGE.replace('<body>', '<body><script src="Attachment4.js"></script>'),
+      PAGE.replace('<body>', '<body><script>1</script>'),
       PAGE.replace('<head>', '<head><meta http-equiv="refresh" content="0; url=Attachment1.png">'),
       PAGE.replace('<body>', '<body><iframe src="Attachment1.png"></iframe>'),
       PAGE.replace('<body>', '<body style="background:url(https://example.invalid/b.png)">'),
+      PAGE.replace('<body>', '<body style="background:url(Attachment1.png url(Attachment1.png)">'),
     ])
-      expect(await outside(page, { 'Attachment4.js': 'x' })).toMatchObject({ ok: false, why: 'unsafe' });
+      expect(await outside(page), page).toMatchObject({ ok: false, why: 'unsafe' });
+    // A file of another kind beside them is refused by itself, whatever the page says (and nothing else is).
+    expect(await outside(PAGE, { 'Attachment4.js': 'x' })).toMatchObject({ ok: false, why: 'unsafe' });
+    expect(await outside(PAGE)).toMatchObject({ ok: true });
   });
 
   // The built app's check (wehi34, 10 Dec): a slide's words link to a web page. A link is never loaded (no script, no
