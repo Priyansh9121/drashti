@@ -75,6 +75,22 @@ const PlainStage: typeof StageModule.TimerShowStage = ({ frameAt, width, height 
     </div>
   );
 };
+/** Code that comes at once, as in the hall's own windows, leaves no time for the plain letters. */
+const PLAIN_AFTER_MS = 300;
+/** Until the code has come (a stage or stream page opened on slow Wi-Fi with the timer up), the time in plain letters. */
+const PlainMeanwhile: typeof PlainStage = (props) => {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line no-restricted-syntax -- how long this page waits for its code: no frame of a show has it
+    const timer = setTimeout(() => {
+      setLate(true);
+    }, PLAIN_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  return late ? <PlainStage {...props} /> : null;
+};
 const TimerShowStage = lazy(() =>
   loadShows().then(
     (m) => ({ default: m.TimerShowStage }),
@@ -601,6 +617,7 @@ function ShowBlock({
     (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
     [timer, look, shownAt, style],
   );
+  const stage = { show, frameAt, width, height, covered };
   return (
     <div
       ref={ref}
@@ -616,8 +633,8 @@ function ShowBlock({
         background: look.over === 'content' ? SHOW_SCRIM : undefined,
       }}
     >
-      <Suspense fallback={null}>
-        <TimerShowStage show={show} frameAt={frameAt} width={width} height={height} covered={covered} />
+      <Suspense fallback={<PlainMeanwhile {...stage} />}>
+        <TimerShowStage {...stage} />
       </Suspense>
       {label !== '' && (
         <div
