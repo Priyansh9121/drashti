@@ -1000,7 +1000,7 @@ export async function editablePdfPage(
     )
   )
     issues.push(
-      'Some slanted or unusual words are pictures here: they can be moved or deleted, not retyped.',
+      'Some slanted, outlined or unusual words are pictures here: they can be moved or deleted, not retyped.',
     );
   if (
     !hasEffects &&
