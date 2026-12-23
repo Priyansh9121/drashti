@@ -51,7 +51,8 @@ const WORD_WITHIN_MS = 8000;
  * (Chromium's time_win.cc, V8's time.cc): Main's word may come up to a minute before this page's clock shows it was set,
  * or up to a minute after.
  */
-const SHOWN_LATE = /Windows/u.test(globalThis.navigator?.userAgent ?? '');
+const SHOWN_LATE =
+  (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent?.includes('Windows') ?? false;
 const LATE_WORD_WITHIN_MS = 65_000;
 /** What Main has said its clock was set by and this page's own does not show yet (ms): not taken off until it does. */
 let unshown = 0;
