@@ -1,5 +1,14 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { appendFileSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  appendFileSync,
+  constants,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DEFAULT_TIMER_LOOK, TIMER_SHOWS, type TimerShow } from '../../src/shared/timer-look';
@@ -20,7 +29,8 @@ import {
 } from './helpers';
 import { instanceLines } from './log-lines';
 import { oldComputer, type OldComputer } from './old-computer';
-import { drawPicture, engineState, makeSlides, setTransition } from './placeholder-slides';
+import { drawPicture, engineState, holdClock, makeSlides, setTransition } from './placeholder-slides';
+import { decodePng } from './png-decode';
 import { lastStartPhases } from './recovery-figure';
 import { makeTestVideo } from './test-media';
 
@@ -32,6 +42,8 @@ import { makeTestVideo } from './test-media';
  *            build in turns: cold (Chromium's caches gone, as after an update) and warm. The Library's button is pressed
  *            the moment it is there, as by a hurried volunteer: `usable` is when its first song is seen
  *   changes  each moving slide change played once, then Next pressed four times through it, 120 ms apart
+ *   fade     without a graphics chip: a Fade is the same picture drawn as two pictures laid over each other, each painted
+ *            once, as painted whole at every frame; and it is not painted again while it goes
  *   timers   each animated timer full screen over the slides while Next is pressed: in its minutes, its last ten seconds
  *            and its end
  *   ahead    timers with an animation waiting in the library, whose pictures the hall makes while it stands still: Next
@@ -39,7 +51,7 @@ import { makeTestVideo } from './test-media';
  *   over     lower thirds coming and going over a playing video while Next is pressed
  *   crowd    two audience screens, the stage and the stream's page at once: a video, a lower third and a timer up
  * For each: `answer` the press to the operator window's next painted frame; `sent` to the change leaving Main; `hall` to
- * the hall's painted frame (all ms, the worst); `gap` the longest wait between two frames of the hall, `fps` how many it
+ * the hall's painted frame (all ms, the worst); `wake` the first frame of pages that stood still, before any press; `gap` the longest wait between two frames of the hall, `fps` how many it
  * had a second. Placeholder content only. Opt-in, with tests/a31.playwright.config.ts:
  *   A31_PC=cdp4,nochip,auto        the computer (old-computer.ts)
  *   A31_SLOW_ONLY=volcano|iris     those alone, by name
@@ -47,6 +59,8 @@ import { makeTestVideo } from './test-media';
  *   A31_SLOW_BUILDS=a30=/dir,new=/dir, A31_SLOW_ROUNDS=3   the starts' builds, and how often each
  *   A31_SLOW_JUDGE=0               figures only, nothing judged
  *   A31_SLOW_TRACE=/dir            Chromium's own trace of each, there (slower: never with the figures)
+ *   A31_SLOW_TRACE_CATS=*          its categories
+ *   A31_SLOW_CSS='…'               a style tried on every screen, before it is built
  *   DRASHTI_E2E_APP_DIR=/dir       the build measured (its name in A31_SLOW_BUILD)
  */
 
@@ -54,7 +68,7 @@ const only = new RegExp(process.env['A31_SLOW_ONLY'] ?? '.', 'u');
 const out = process.env['A31_SLOW_OUT'] ?? join(process.cwd(), 'test-results', 'a31-hard-slow.jsonl');
 const build = process.env['A31_SLOW_BUILD'] ?? 'this';
 const traces = process.env['A31_SLOW_TRACE'];
-const TRACED = [
+const TRACED = process.env['A31_SLOW_TRACE_CATS']?.split(',') ?? [
   'toplevel',
   'devtools.timeline',
   'disabled-by-default-devtools.timeline',
@@ -94,7 +108,7 @@ test.afterEach(async () => {
 });
 
 /** Drashti with these screens, the hall 1920 x 1080 whatever this Mac's display is. */
-async function start(screens: readonly string[]): Promise<void> {
+async function start(screens: readonly string[], env: Record<string, string> = {}): Promise<void> {
   ({ app } = await launchApp(
     {
       DRASHTI_WINDOWED_OUTPUTS: '1',
@@ -103,6 +117,7 @@ async function start(screens: readonly string[]): Promise<void> {
       // As an installed one starts.
       DRASHTI_TEST_MOTION_AT_START: '',
       ...pc.env,
+      ...env,
     },
     undefined,
     {},
@@ -122,6 +137,8 @@ async function start(screens: readonly string[]): Promise<void> {
   halls = outputPages(app);
   for (const hall of halls) {
     await outputReady(hall);
+    const tried = process.env['A31_SLOW_CSS'];
+    if (tried !== undefined) await hall.addStyleTag({ content: tried });
     const cdp = await hall.context().newCDPSession(hall);
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1920,
@@ -281,6 +298,7 @@ interface Figures {
   sent: number;
   hall: number;
   gap: number;
+  wake: number;
   fps: number;
   [name: string]: unknown;
 }
@@ -294,7 +312,27 @@ async function measured(
   const logged = await Promise.all(
     halls.map((h) => h.evaluate(() => (globalThis as OutputGlobals).drashtiPaintLog?.length ?? 0)),
   );
-  await Promise.all([win, ...halls].map(watch));
+  // How long a page that stood still takes to draw again (macOS starts its display's clock anew): told by itself, or it
+  // would be laid on the first press.
+  const wake = Math.max(
+    ...(await Promise.all(
+      [win, ...halls].map(async (page) => {
+        await watch(page);
+        return page.evaluate(
+          () =>
+            new Promise<number>((done) => {
+              const from = performance.now();
+              requestAnimationFrame(() => {
+                const woke = performance.now() - from;
+                requestAnimationFrame(() => {
+                  done(woke);
+                });
+              });
+            }),
+        );
+      }),
+    )),
+  );
   if (traces !== undefined)
     await app.evaluate(async ({ contentTracing }, categories) => {
       await contentTracing.startRecording({ included_categories: categories, excluded_categories: ['*'] });
@@ -332,6 +370,7 @@ async function measured(
     sent: worst(all.map((s) => s.sent)),
     hall: worst(all.map((s) => s.hall)),
     gap: worst(gapsOf(after)),
+    wake: Math.round(wake),
     fps: Math.round((after.length / Math.max(1, span)) * 10_000) / 10,
     hallTask: worst([0, ...onHalls.flatMap((h) => h.tasks.map((t) => t.ms))]),
     winTask: worst([0, ...(seen?.tasks ?? []).map((t) => t.ms)]),
@@ -511,6 +550,112 @@ test('changes: every moving slide change plays to its end, and Next is never lat
     judge(`change ${kind}, four quick presses`, quick);
     expect((await engineState(win)).layers.slide?.slideIndex, `${kind}: no press lost`).toBe(5);
   }
+});
+
+/** The two slides of a change as they were always drawn (light for light, painted afresh), or laid over each other. */
+const drawnAs = (page: Page, way: 'added' | 'over') =>
+  page.evaluate(async (way) => {
+    for (const root of document.querySelectorAll('[data-layer="slide"][data-fading="true"]')) {
+      const coming = root.querySelector<HTMLElement>(':scope > [data-slide-in]');
+      const going = root.querySelector<HTMLElement>(':scope > [data-slide-out]');
+      if (!coming || !going) throw new Error('no change is going on');
+      const added = way === 'added';
+      coming.style.setProperty('mix-blend-mode', added ? 'plus-lighter' : 'normal', 'important');
+      going.style.setProperty('opacity', added ? String(1 - Number(coming.style.opacity)) : '1', 'important');
+      for (const el of [coming, going])
+        el.style.setProperty('will-change', added ? 'auto' : 'opacity', 'important');
+    }
+    for (let i = 0; i < 2; i++)
+      await new Promise((done) => {
+        requestAnimationFrame(done);
+      });
+  }, way);
+
+/** How far apart two pictures are: the most any one colour of a pixel differs, and how many differ by more than 2. */
+function apart(one: Buffer, two: Buffer): { most: number; many: number } {
+  const [a, b] = [decodePng(one), decodePng(two)];
+  expect([a.width, a.height]).toEqual([b.width, b.height]);
+  let [most, many] = [0, 0];
+  for (let i = 0; i < a.rgba.length; i++) {
+    const d = Math.abs((a.rgba[i] ?? 0) - (b.rgba[i] ?? 0));
+    if (d > most) most = d;
+    if (d > 2) many++;
+  }
+  return { most, many };
+}
+
+test('fade: without a graphics chip, the same picture, painted once', async () => {
+  test.skip(!pc.args.includes('--disable-gpu'), 'A31_PC with nochip');
+  await start(['Main Hall'], { DRASHTI_TEST_CLOCK_HOLD: '1' });
+  const id = await deck(12);
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  for (const [width, height] of [
+    [1920, 1080],
+    [1366, 768],
+    [1024, 768],
+  ] as const) {
+    const cdp = await hall().context().newCDPSession(hall());
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    for (const kind of ['dissolve', 'wipe', 'zoom-dissolve'] as const) {
+      await setTransition(win, id, { kind, durationMs: 2000 });
+      await win.getByTestId('slide-thumb').first().click();
+      await letTimePass(win, 2500, 'the first slide stands');
+      await settled();
+      await holdClock(app, Date.now());
+      await next(1, 100);
+      const slide = async () => (await engineState(win)).layers.slide;
+      await expect.poll(async () => (await slide())?.slideIndex).toBe(1);
+      const shownAt = (await slide())?.shownAt ?? NaN;
+      for (const p of [0.15, 0.5, 0.85]) {
+        await holdClock(app, shownAt + 2000 * p);
+        await expect(hall().locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(1);
+        await drawnAs(hall(), 'added');
+        const added = await hall().screenshot();
+        await drawnAs(hall(), 'over');
+        const d = apart(added, await hall().screenshot());
+        const said = `${kind} at ${String(p)}, ${String(width)} x ${String(height)}`;
+        console.log(`${said}: at most ${String(d.most)} of 255 apart, ${String(d.many)} by more than 2`);
+        expect
+          .soft(d.most, `${said}: how far a colour is from the picture painted whole`)
+          .toBeLessThanOrEqual(2);
+      }
+      await holdClock(app, null);
+      await settled();
+    }
+  }
+  // Going on by itself: nothing of the two slides is painted again between its first frames and its last.
+  await setTransition(win, id, { kind: 'dissolve', durationMs: 3000 });
+  await win.getByTestId('slide-thumb').first().click();
+  await letTimePass(win, 3500, 'the first slide stands');
+  await settled();
+  await next(1, 600);
+  await app.evaluate(({ contentTracing }) =>
+    contentTracing.startRecording({
+      included_categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'],
+      excluded_categories: ['*'],
+    }),
+  );
+  await letTimePass(hall(), 1500, 'the middle of the change');
+  const file = join(dir, 'fade.trace.json');
+  await app.evaluate(({ contentTracing }, file) => contentTracing.stopRecording(file), file);
+  const pid = await app.evaluate(
+    ({ BrowserWindow }, url) =>
+      BrowserWindow.getAllWindows()
+        .find((b) => b.webContents.getURL() === url)
+        ?.webContents.getOSProcessId() ?? 0,
+    hall().url(),
+  );
+  const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as {
+    traceEvents: { name: string; ph: string; pid: number }[];
+  };
+  const painted = traceEvents.filter((e) => e.name === 'RasterTask' && e.ph === 'X' && e.pid === pid).length;
+  console.log(`the hall painted ${String(painted)} tiles in 1.5 s of a Fade`);
+  expect(painted, 'tiles painted in the hall in the middle of a Fade').toBeLessThanOrEqual(4);
 });
 
 test('timers: Next comes before every animated timer', async () => {
