@@ -44,11 +44,6 @@ const reviewed = reviewedLowerThird(ID);
 if (!reviewed) throw new Error(`name-first: no reviewed entry`);
 
 export const NAME_FIRST_SHA256 = 'ce4b15cb1b6ed9c514c4a066cfa8dc46032c704da9048d74fe7234bb2ca6aeca';
-export const NAME_FIRST_OPS = {
-  out: 'nameContourRelease',
-  takeover: 'nameExtentContourMorph',
-  loop: 'outerMarginHighlight',
-} as const;
 /** out.tracks[0] (panel+accent, nameContourRelease), verbatim. */
 export const NAME_FIRST_OUT_KEYS: readonly LtKey29[] = [
   { atMs: 0, value: 0 },

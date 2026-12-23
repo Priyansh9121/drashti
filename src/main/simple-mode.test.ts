@@ -936,6 +936,7 @@ describe('Simple Mode Features (alpha.22): a chosen tool’s operate actions, an
       IPC.timers.create,
       IPC.timers.update,
       IPC.timers.remove,
+      IPC.timers.restore,
       IPC.lowerThirds.save,
       IPC.lowerThirds.remove,
       IPC.lowerThirds.restore,

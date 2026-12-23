@@ -302,14 +302,14 @@ export class PhoneFiles {
 
   private async importArrived(file: ArrivedFile, deviceName: string): Promise<ArrivedOutcome> {
     const result = await this.deps.importFiles([file.file]);
-    if (!result.ok) return { ok: false, message: result.message };
+    if (!result.ok) return { ok: false, message: ADD_FILES_WORDS.stopped };
     const items = this.deps.report(result.runId)?.items ?? [];
     const item = items.find((i) => i.sourcePath === file.file);
     const made = madeFrom(items, [{ path: file.file, relative: file.id }]).get(file.id);
     if (!made || (made.kind !== 'media' && made.kind !== 'presentation'))
       return {
         ok: false,
-        message: item?.message ?? 'The import was stopped on Drashti’s computer: add it again.',
+        message: item?.message ?? ADD_FILES_WORDS.stopped,
       };
     // New in the library: named as the phone named it, and marked with the device's name. One already there (the
     // same file added before, from anywhere) stays as it was.

@@ -42,8 +42,6 @@ export interface ViewerPage {
   size: Size;
   /** What it draws, at its size, inside the zoom. */
   draw: () => ReactNode;
-  /** Under it, outside the zoom: a video's time bar. */
-  below?: () => ReactNode;
   /** Names what the screens show, where the page follows them: the zoom starts again when it changes. */
   showing?: (state: EngineState | null) => string;
   /** Whether the screens show this page now (LIVE at the top), with a picture to zoom or not. */
