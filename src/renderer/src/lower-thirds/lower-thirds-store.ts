@@ -96,10 +96,9 @@ export async function deleteLowerThirds(ids: readonly string[]): Promise<void> {
   const done = result.ids;
   pushRemoval({
     text: `Deleted ${describeSome(names, done.length, 'lower third')}`,
-    restore: async () => {
+    restore: () => {
       gatherBack31(done);
-      const back = await window.drashti.lowerThirds.restore(done);
-      if (!back.ok) useNotice.setState({ text: back.message });
+      return window.drashti.lowerThirds.restore(done);
     },
   });
 }
