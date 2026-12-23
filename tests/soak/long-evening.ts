@@ -11,7 +11,6 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
-import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../src/shared/timer-look';
 import designs from '../e2e/a31-lower-thirds.json';
 import { beepAfterFlash, beepTimes, flashTimes, median, readFrames, readSound } from '../e2e/av-sync';
@@ -46,7 +45,7 @@ import {
   VIDEOS,
 } from './evening';
 import { type Judged, judged, type Point, warmed } from './growth';
-import { type AllocatorSummary, type SnapshotSummary, snapshot } from './heap';
+import { type AllocatorSummary, type SnapshotSummary, summarize, takeSnapshot } from './heap';
 import {
   allocators,
   forgetLoads,
@@ -115,6 +114,8 @@ export interface Verdict {
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, Math.max(0, ms)));
 /** The longest a page's step may take before it is given up and said. */
 const HAND_MS = 15_000;
+/** A timer that is never shown nor deleted: its look is opened again and again while the others come and go. */
+const STANDING = 'Placeholder tea break';
 
 /** In a real mandir: what may never be passed, the evening's whole length and longer. */
 const LIMITS = {
@@ -397,13 +398,12 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       try {
         const all = await readProcesses(app);
         const pids = Object.fromEntries(all.map((p) => [p.name, p.pid]));
-        const snapshots: Record<string, SnapshotSummary> = {};
         for (const [name, page] of Object.entries(pages)) {
           const cdp = cdps[name];
+          const heap = file(`${label}-${name}.heapsnapshot`);
           // The phone's and the tablet's are pages of a browser of their own, not windows of Drashti.
-          if (page !== s.phone.page && page !== s.tablet)
-            snapshots[name] = await pageHeap(app, page, out, `${label}-${name}`, hour());
-          else if (cdp) snapshots[name] = await snapshot(cdp, out, `${label}-${name}`, hour() * 60);
+          if (page !== s.phone.page && page !== s.tablet) await pageHeap(app, page, heap);
+          else if (cdp) await takeSnapshot(cdp, heap);
         }
         const heaps = Date.now();
         const footprint: Record<string, Record<string, number>> = {};
@@ -412,7 +412,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         inside.push({
           label,
           hour: hour(),
-          snapshots,
+          snapshots: {},
           footprint,
           allocators: await allocators(app, out, label, hour(), pids),
         });
@@ -430,6 +430,21 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         stood += Date.now() - from;
       }
       note(`looked inside (${label}), ${String(Math.round((Date.now() - from) / 1000))} s`);
+    };
+
+    /**
+     * The heaps, summed up by kind once the evening is over: reading one of 200 MB holds everything here for a minute and
+     * a half on a busy computer. With A31_SOAK_KEEP=1 the files stay, to see what holds a thing.
+     */
+    const sumUp = (): void => {
+      for (const look of inside)
+        for (const name of Object.keys(pages)) {
+          const heap = file(`${look.label}-${name}.heapsnapshot`);
+          if (!existsSync(heap)) continue;
+          look.snapshots[name] = summarize(heap, `${look.label}-${name}`, look.hour * 60);
+          if (process.env['A31_SOAK_KEEP'] !== '1') rmSync(heap, { force: true });
+        }
+      writeFileSync(file('inside.json'), JSON.stringify(inside));
     };
 
     /** Twelve seconds of the flash and the beep, recorded as the stream sends them: sound against picture for the hall at home. */
@@ -484,9 +499,9 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         fault(
           `${what}: ${String((error as Error).message)
             .split('\n')
-            .slice(0, 3)
+            .slice(0, 6)
             .join(' | ')
-            .slice(0, 400)}`,
+            .slice(0, 600)}`,
         );
       }
     };
@@ -709,7 +724,18 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
           );
         } else if (Date.now() >= next) {
           const one = all[i++ % all.length];
-          if (one) await alone('hand', () => tried(`the hand: ${one.what}`, one.act));
+          if (one)
+            await alone('hand', () =>
+              tried(`the hand: ${one.what}`, async () => {
+                try {
+                  await one.act();
+                } catch (error) {
+                  // What it left open must not stand before all that comes after.
+                  await win.keyboard.press('Escape');
+                  throw error;
+                }
+              }),
+            );
           next = Date.now() + (pace === 1 ? 45_000 : 7000);
         }
       }
@@ -727,6 +753,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       await tried('the last look inside', () => lookInside('end'));
       await tried('the last measures', measure);
     }
+    sumUp();
     note(
       `over: ${String(slides)} slides, ${JSON.stringify(counts)}, the latest ${String(Math.round(late))} ms after its time`,
     );
@@ -829,6 +856,21 @@ async function setUp(
   }
   const [hall, stage] = [byRole.get('audience'), byRole.get('stage')];
   if (!hall || !stage) throw new Error('no hall or no stage screen');
+
+  await win.evaluate(
+    async ({ name, look }) => {
+      const made = await (globalThis as PageGlobals).drashti.timers.create({
+        name,
+        kind: 'countdown',
+        durationMs: 600_000,
+        targetTime: null,
+        allowsOverrun: false,
+        look,
+      });
+      if (!made.ok) throw new Error(made.message);
+    },
+    { name: STANDING, look: { ...DEFAULT_TIMER_LOOK, digits: 'flaps' as const } },
+  );
 
   const ids = await importAndGetIds(win, [...media.videos, ...media.songs, ...media.pictures, media.flash]);
   const [videos, sounds, pictures] = [
@@ -955,8 +997,7 @@ function hands(win: Page): { what: string; act: () => Promise<unknown> }[] {
       what: 'the gallery of timers',
       act: async () => {
         await openSection(win, 'timers');
-        const row = win.getByTestId('timers').getByTestId('timer-row').first();
-        if ((await row.count()) === 0) return;
+        const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: STANDING });
         await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
         const look = win.getByTestId('timer-look');
         for (const show of ['volcano', 'lotus', 'liquid'])
@@ -1000,14 +1041,19 @@ async function cube(win: Page): Promise<void> {
   }
 }
 
-/** A colour spreads from its card. */
+/** A colour spreads from its card: another each time, whichever this build offers. */
 async function colour(app: ElectronApplication, win: Page, n: number): Promise<void> {
   await chooseMenuItem(app, 'appearance-window');
-  const id = APPROVED_COLOURS_30[(7 * n + 3) % APPROVED_COLOURS_30.length]?.id ?? 's76';
-  await win.getByTestId('appearance-dialog').locator(`[role="radio"][data-choice="${id}"]`).first().click();
-  await sleep(1500);
-  await win.keyboard.press('Escape');
-  await win.getByTestId('appearance-dialog').waitFor({ state: 'detached' });
+  const dialog = win.getByTestId('appearance-dialog');
+  try {
+    const all = dialog.locator('[role="radio"][data-choice][aria-checked="false"]');
+    await all.first().waitFor({ state: 'visible' });
+    await all.nth((7 * n + 3) % (await all.count())).click();
+    await sleep(1500);
+  } finally {
+    await win.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+  }
 }
 
 // ---- the verdict -----------------------------------------------------------------------------------------

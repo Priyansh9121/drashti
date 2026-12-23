@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
 import type { OutputGlobals } from '../e2e/helpers';
-import { type AllocatorSummary, type SnapshotSummary, summarize, summarizeTrace } from './heap';
+import { type AllocatorSummary, summarizeTrace } from './heap';
 
 /*
  * What the longest sabha measures every half minute (alpha.31, hard testing): of each process its memory as macOS counts
@@ -433,24 +433,15 @@ export async function allocators(
 }
 
 /**
- * A page's heap summed up by kind. Its own process writes it: sent through the test's line instead, one of 100 MB took
- * half a minute. With A31_SOAK_KEEP=1 the whole snapshot stays in `dir`, to see what holds a thing.
+ * A page's heap as a file. Its own process writes it: sent through the test's line instead, one of 100 MB took half a
+ * minute.
  */
-export async function pageHeap(
-  app: ElectronApplication,
-  page: Page,
-  dir: string,
-  label: string,
-  hour: number,
-): Promise<SnapshotSummary> {
-  const file = join(dir, `${label}.heapsnapshot`);
+export async function pageHeap(app: ElectronApplication, page: Page, file: string): Promise<void> {
   const window = await app.browserWindow(page);
   try {
     await window.evaluate((w, path) => w.webContents.takeHeapSnapshot(path), file);
-    return summarize(file, label, hour * 60);
   } finally {
     await window.dispose();
-    if (process.env['A31_SOAK_KEEP'] !== '1') rmSync(file, { force: true });
   }
 }
 
