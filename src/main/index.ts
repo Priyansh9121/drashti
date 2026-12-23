@@ -4060,6 +4060,11 @@ function start(): void {
     said: (said) => {
       sayScreens(said);
     },
+    mirroringEnded: () => {
+      if (lastSaid?.kind !== 'mirroring') return;
+      lastSaid = null;
+      sendToPage(operatorWindow, IPC.screens.said, null);
+    },
     mirroredOnto: () => displayIds.mirroredOnto(),
     platform: process.platform,
     log: (message) => {

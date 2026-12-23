@@ -50,6 +50,8 @@ export interface InTool31 {
   readonly count: number;
   /** The status cards, from the last one up. */
   readonly cards: readonly number[];
+  /** Whether the last of them is about the hall itself (`data-hall31`): a screen computer offline, or a mirrored screen. */
+  readonly hall?: boolean;
 }
 
 /**
@@ -62,8 +64,10 @@ export interface InTool31 {
  * 3. But one longer than the place's usual most, with no room for a whole status card over it, stays over them as before,
  *    so that it takes no warning's OK out of sight (scheduled-backups :210); not in the shortest window, where nothing of
  *    it would be seen.
+ * 4. A card about the hall itself is always whole, with the message wherever both go in, and else alone: nothing else in
+ *    the window says it (alpha.31: a 1366 × 768 laptop at 125 % has 44 px for all of them over an open tool).
  */
-export function inTool31({ slot, under, front, count, cards }: InTool31): {
+export function inTool31({ slot, under, front, count, cards, hall = false }: InTool31): {
   height: number;
   frontFirst: boolean;
   folds: boolean;
@@ -78,6 +82,9 @@ export function inTool31({ slot, under, front, count, cards }: InTool31): {
   const withOne = alone + CARD_GAP_PX + (cards[0] ?? 0);
   if (front > 0 && cards.length > 0 && alone > usual && withOne > room && room >= NOTICES_MIN_PX)
     return { height: room, frontFirst: false, folds: false };
+  const last = cards[0] ?? 0;
+  if (hall && front > 0 && said + last > room)
+    return { height: Math.min(room, under + last), frontFirst: false, folds: false };
   const folds = said <= room;
   // Where each one's top is, from the place's end up. Never folded, the others lie between the message and the cards.
   const tops = front === 0 ? [] : [folds && count > 0 ? said : alone];
@@ -87,13 +94,16 @@ export function inTool31({ slot, under, front, count, cards }: InTool31): {
       tops.push(top + card);
       top += card + CARD_GAP_PX;
     }
-  // At least the message, and the last card (a warning's OK) with one too long for the usual most.
-  const least = [tops[alone > usual ? 1 : 0], tops[0]].find((at) => at !== undefined && at <= room) ?? room;
+  // At least the message, and the last card: the hall's, or (a warning's OK) with one too long for the usual most.
+  const least =
+    [tops[front > 0 && (hall || alone > usual) ? 1 : 0], tops[0]].find(
+      (at) => at !== undefined && at <= room,
+    ) ?? room;
   const height = Math.max(least, tops.filter((at) => at <= most).at(-1) ?? 0);
   return { height, frontFirst: front > 0, folds };
 }
 
-/** The messages that have stood in front in the tool slot, each brought into sight as it came there. */
+/** The messages that have stood in front in the tool slot, each brought into sight as it comes there. */
 const fronted = new WeakSet<Element>();
 /** How many status cards stood at the place's end at the last look; none while a message stood there. */
 let ended = 0;
@@ -109,10 +119,12 @@ export function fitInTool31(place: HTMLElement): boolean {
   const area = place.firstElementChild;
   if (!area || !place.parentElement) return true;
   const style = getComputedStyle(area);
-  const cards = [...place.querySelectorAll<HTMLElement>('[data-testid="status-cards"] [data-notice-card]')]
-    .map(tall)
-    .filter((height) => height > 0)
+  const drawn = [...place.querySelectorAll<HTMLElement>('[data-testid="status-cards"] [data-notice-card]')]
+    .filter((card) => tall(card) > 0)
     .reverse();
+  // Those about the hall itself are drawn last (motion/notice-stack31.css).
+  const ofHall = (card: Element) => card.hasAttribute('data-hall31');
+  const cards = [...drawn.filter(ofHall), ...drawn.filter((card) => !ofHall(card))].map(tall);
   const front = place.querySelector<HTMLElement>("[data-stand31='front']");
   const under = Number.parseFloat(style.paddingBottom);
   const { height, frontFirst, folds } = inTool31({
@@ -121,10 +133,12 @@ export function fitInTool31(place: HTMLElement): boolean {
     front: front ? tall(front) : 0,
     count: area.hasAttribute('data-stack31') ? Number.parseFloat(style.getPropertyValue('--over31')) : 0,
     cards,
+    hall: drawn.some(ofHall),
   });
   place.style.maxHeight = `${String(height)}px`;
   place.toggleAttribute('data-front31', frontFirst);
-  if (front && frontFirst && !fronted.has(front)) {
+  // New there, or there again as the status cards that took the end for a while have gone.
+  if (front && frontFirst && (ended > 0 || !fronted.has(front))) {
     fronted.add(front);
     // The place scrolls from its end. One too long for it is shown from its start: its first words and its Dismiss.
     place.scrollTop = Math.min(0, height - under - front.offsetHeight);
