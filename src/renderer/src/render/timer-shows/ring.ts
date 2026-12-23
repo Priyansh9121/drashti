@@ -6,6 +6,7 @@ import {
   clear,
   fontOf,
   glow,
+  light,
   type Metal,
   metalFill,
   metalFor,
@@ -29,6 +30,8 @@ import {
 const TURN = Math.PI * 2;
 const TOP = -Math.PI / 2;
 const SAPPHIRE = '#2f63e0';
+/** The light on the dial. */
+const DIAL_BLUE = '#3a66e8';
 /** Its own gold: warm in its shadows, so they are never green or grey. */
 const GOLD: Metal = ['#fff6d0', '#f6c348', '#ffe9ad', '#d8881c', '#8f4c0c'];
 /** The same gold in the shade, and the bronze of the wheels far behind. */
@@ -131,9 +134,6 @@ interface Placed {
   /** Above 0: its lower half is the near one; 0: it faces us. */
   tilt: number;
   heat: number;
-  /** Its metal's light, and that of its bevels. */
-  gold: CanvasGradient;
-  edge: CanvasGradient;
   /** Where the light falls on it: up and to the left, wandering a little. */
   lit: number;
 }
@@ -141,7 +141,7 @@ interface Placed {
 /** From leaning (1) through face on, a little past it and back: how a ring falls into line. */
 const swing = (p: number): number => (1 - p) ** 2 * Math.cos(p * Math.PI * 1.5);
 
-function place(ctx: CanvasRenderingContext2D, s: Scene, ring: Ring, i: number): Placed {
+function place(s: Scene, ring: Ring, i: number): Placed {
   const { left, past } = s.f;
   // Since its own second began, the innermost at ten.
   const since = left === null ? -Infinity : (10 - i) * 1000 - left;
@@ -174,8 +174,6 @@ function place(ctx: CanvasRenderingContext2D, s: Scene, ring: Ring, i: number): 
     dy: c * z,
     tilt,
     heat: heat < 0.02 ? 0 : heat,
-    gold: sheen(ctx, s, lit, tilt),
-    edge: sheen(ctx, s, lit + Math.PI * 0.92, tilt),
     lit,
   };
 }
@@ -280,12 +278,16 @@ function runner(f: ShowFrame): number {
   return TOP - (Math.max(0, f.left) / lap) * TURN;
 }
 
+/**
+ * One ring, or its far or near half. Without a graphics chip a stroke with a round gradient costs six flat ones: only
+ * what is wide enough for its light to be seen going round has one, and nothing that another then covers.
+ */
 function drawRing(ctx: CanvasRenderingContext2D, s: Scene, p: Placed, half: Half): void {
   const { ring, r } = p;
   const { u, f } = s;
   const { kind } = ring;
   const { metal } = s;
-  const { gold, edge, lit } = p;
+  const { lit } = p;
   const wide = ring.wide * u;
   const line = pen(ctx, half);
   const on = (deep: number) => {
@@ -304,14 +306,13 @@ function drawRing(ctx: CanvasRenderingContext2D, s: Scene, p: Placed, half: Half
   if (kind === 'glass') {
     line(r, wide, glassy(ctx, lit + 0.4, 0.8));
     line(r + wide * 0.2, wide * 0.26, glassy(ctx, lit + 2.4, 0.55));
-    line(r - wide / 2, 2.4 * u, glassy(ctx, lit + Math.PI, 1));
-    line(r + wide / 2, 3 * u, glassy(ctx, lit, 1));
-  } else {
-    line(r, wide, gold);
-    if (kind !== 'wire') {
-      line(r + wide * 0.43, wide * 0.14, edge);
-      line(r - wide * 0.43, wide * 0.14, edge);
-    }
+    line(r - wide / 2, 2.4 * u, 'rgba(98, 140, 246, 0.7)');
+    line(r + wide / 2, 3 * u, 'rgba(112, 154, 255, 0.66)');
+  } else if (kind === 'wire') line(r, wide, sheen(ctx, s, lit, p.tilt));
+  else {
+    // Its bevels, lit from the other side than the metal between them; in most a channel lies there instead.
+    line(r, wide, sheen(ctx, s, lit + Math.PI * 0.92, p.tilt));
+    if (kind === 'gear') line(r, wide * 0.72, sheen(ctx, s, lit, p.tilt));
   }
   if (kind === 'ticks') {
     // Engraved: a dark dash for every second, a light in those still to come.
@@ -336,14 +337,17 @@ function drawRing(ctx: CanvasRenderingContext2D, s: Scene, p: Placed, half: Half
     const from = turned % TURN;
     line(r, wide * 0.7, tone(metal[4], -0.6));
     line(r, wide * 0.6, glassy(ctx, lit + 0.2, 1.3), from, from + TURN, [step * 0.76, step * 0.24]);
-    line(r + wide * 0.13, wide * 0.18, glassy(ctx, lit + 2.8, 0.9), from + step * 0.08, from + TURN, [
+    line(r + wide * 0.13, wide * 0.18, 'rgba(120, 160, 255, 0.55)', from + step * 0.08, from + TURN, [
       step * 0.58,
       step * 0.42,
     ]);
   } else if (kind === 'gear') {
     const step = TURN / 72;
     const from = turned % TURN;
-    line(r + wide * 0.68, wide * 0.4, gold, from, from + TURN, [step * 0.5, step * 0.5]);
+    line(r + wide * 0.68, wide * 0.4, sheen(ctx, s, lit, p.tilt), from, from + TURN, [
+      step * 0.5,
+      step * 0.5,
+    ]);
     line(r, wide * 0.3, tone(metal[4], -0.5), from, from + TURN, [step * 4.4, step * 1.6]);
     line(r - wide * 0.13, 1.6 * u, clear(metal[0], 0.7), from, from + TURN, [step * 4.4, step * 1.6]);
   }
@@ -480,7 +484,7 @@ function travellers(ctx: CanvasRenderingContext2D, s: Scene, rings: readonly Pla
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-/** The dial: dark blue enamel over engine-turned lines, dark enough for the numbers over any picture. */
+/** The dial: dark blue enamel over engine-turned lines, dark enough for the numbers over any picture, softly lit. */
 const dial = (metal: Metal): HTMLCanvasElement =>
   picture(`ring dial ${metal.join()}`, 900, 900, (ctx) => {
     ctx.translate(450, 450);
@@ -507,6 +511,15 @@ const dial = (metal: Metal): HTMLCanvasElement =>
       }
       ctx.stroke();
     }
+    // A fan of light stands on it as on brushed steel.
+    const fan = ctx.createConicGradient(0.6, 0, 0);
+    for (let i = 0; i <= 8; i++)
+      fan.addColorStop(i / 8, clear('#9fc0ff', [0.02, 0.12, 0.02, 0.06][i % 4] ?? 0));
+    ctx.fillStyle = fan;
+    ctx.beginPath();
+    ctx.arc(0, 0, 450, 0, TURN);
+    ctx.fill();
+    glow(ctx, DIAL_BLUE, 0, 0, 455, 0.16);
   });
 
 /** A character cut from thick polished metal, lit from above: its side, its bevel, its face. */
@@ -572,7 +585,10 @@ function numerals(
     if (look.only && !look.only(i)) return;
     const pic = numeral(f, metal, cell.ch, h);
     const [w, tall] = [pic.width * look.scale, pic.height * look.scale];
-    ctx.drawImage(pic, cell.x + cell.w / 2 - w / 2, cell.y + cell.h / 2 - tall / 2, w, tall);
+    const [x, y] = [cell.x + cell.w / 2 - w / 2, cell.y + cell.h / 2 - tall / 2];
+    // Standing, on whole pixels: laid down as it is, not drawn anew.
+    if (Math.abs(look.scale - 1) < 0.001) ctx.drawImage(pic, Math.round(x), Math.round(y));
+    else ctx.drawImage(pic, x, y, w, tall);
   });
   ctx.globalAlpha = 1;
 }
@@ -737,19 +753,6 @@ function glint(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a
   ctx.globalAlpha = 1;
 }
 
-/** A thin ring of light, soft on both sides, for the wave that runs out through the rings. */
-const wave = (hot: string): HTMLCanvasElement =>
-  picture(`ring wave ${hot}`, 512, 512, (ctx) => {
-    const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
-    g.addColorStop(0.74, clear(hot, 0));
-    g.addColorStop(0.88, clear(hot, 0.26));
-    g.addColorStop(0.93, clear(tone(hot, 0.7), 0.85));
-    g.addColorStop(0.96, clear(hot, 0.3));
-    g.addColorStop(1, clear(hot, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 512);
-  });
-
 /** The rings open like an iris: three wreaths of petals swing out, one after another, round a calm middle. */
 function rosette(ctx: CanvasRenderingContext2D, s: Scene, past: number, foot: number): void {
   const many = 24;
@@ -842,37 +845,87 @@ function middle(
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-/** The dial in the innermost ring, a fan of light turning on it as on brushed steel. */
-function face(ctx: CanvasRenderingContext2D, s: Scene, p: Placed): void {
-  const r = p.r - 10 * s.u;
+/** A picture of the whole screen's size, made once for this scene: laid down as it is, it costs next to nothing. */
+const still = (s: Scene, name: string, draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement =>
+  picture(`ring ${name} ${[s.f.w, s.f.h, s.x, s.y, s.u].join()} ${s.hot} ${s.ember}`, s.f.w, s.f.h, draw);
+function laid(ctx: CanvasRenderingContext2D, pic: HTMLCanvasElement, a = 1, x = 0, y = 0): void {
+  if (a <= 0.004) return;
+  ctx.globalAlpha = unit(a);
+  ctx.drawImage(pic, x, y);
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * The dial in the innermost ring, `more` light on it. While that ring keeps its place the dial is a still picture at its
+ * own size, and only its edge moves with the ring; as it swings or closes, the dial goes with it.
+ */
+function face(ctx: CanvasRenderingContext2D, s: Scene, p: Placed, more: number): void {
+  const { left, past } = s.f;
+  const r = p.r - 17 * s.u;
+  const free = left === null || left > 10_400;
+  if (!free && (past === null ? p.tilt !== 0 : past < 1400)) {
+    ctx.setTransform(p.ax, p.ay, p.bx, p.by, s.x, s.y);
+    ctx.drawImage(dial(s.metal), -r, -r, 2 * r, 2 * r);
+    glow(ctx, DIAL_BLUE, 0, 0, r, more);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    return;
+  }
+  // A little larger than it is seen: the ring sways.
+  const w =
+    1.05 * (past === null ? (free ? p.ring.free * s.free : p.ring.lock * s.lock) : p.ring.end * s.lock);
+  const h = w * (free ? Math.cos(s.lean) : 1);
+  const pic = picture(`ring face ${[w, h].map(Math.round).join()} ${s.metal.join()}`, 2 * w, 2 * h, (c) => {
+    c.drawImage(dial(s.metal), 0, 0, 2 * w, 2 * h);
+  });
+  const ink = ctx.createPattern(pic, 'repeat');
+  if (!ink) return;
   ctx.setTransform(p.ax, p.ay, p.bx, p.by, s.x, s.y);
-  ctx.drawImage(dial(s.metal), -r, -r, 2 * r, 2 * r);
-  const fan = ctx.createConicGradient(s.f.t / 9000 + s.run * 0.05, 0, 0);
-  for (let i = 0; i <= 8; i++)
-    fan.addColorStop(i / 8, clear('#9fc0ff', [0.02, 0.12, 0.02, 0.06][i % 4] ?? 0));
-  ctx.fillStyle = fan;
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, TURN);
+  const [x, y] = [Math.round(s.x - w), Math.round(s.y - h)];
+  ctx.setTransform(1, 0, 0, 1, x, y);
+  ctx.fillStyle = ink;
   ctx.fill();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const lit = picture(`ring face light ${[w, h].map(Math.round).join()}`, 2 * w, 2 * h, (c, wide, tall) => {
+    c.drawImage(light(DIAL_BLUE), 0, 0, wide, tall);
+  });
+  laid(ctx, lit, more, x, y);
+}
+
+/**
+ * The wave: a thin ring of light, `r` to its outer edge, soft on both sides. It is laid in flat strokes on each other,
+ * each narrower than the last: a picture blown up to the whole screen would cost ten times as much.
+ */
+function wave(ctx: CanvasRenderingContext2D, s: Scene, r: number, a: number): void {
+  if (a <= 0.004) return;
+  ctx.setTransform(1, 0, 0, 1, s.x, s.y);
+  const line = pen(ctx, 'all');
+  const many = 18;
+  for (let i = 0; i < many; i++) {
+    const at = (i + 0.5) / many;
+    const inner = at < 0.3 ? mix(0.74, 0.88, at / 0.3) : mix(0.88, 0.93, (at - 0.3) / 0.7);
+    const outer = at < 0.35 ? mix(1, 0.96, at / 0.35) : mix(0.96, 0.93, (at - 0.35) / 0.65);
+    const ink = at < 0.3 ? s.hot : tone(s.hot, 0.92);
+    line((r * (inner + outer)) / 2, r * (outer - inner), clear(ink, (0.85 / many) * a));
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 /** Dark and soft where a label stands over the numbers: rings pass there, and petals stay. */
 function hush(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
-  const pic = picture('ring hush', 128, 64, (c) => {
-    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  const pic = picture(`ring hush ${String(Math.round(f.h))}`, f.h * 1.24, f.h * 0.28, (c, w, h) => {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
     [1, 0.94, 0.7, 0.3, 0].forEach((k, i) => {
       g.addColorStop(i / 4, `rgba(3, 6, 18, ${String(k)})`);
     });
-    c.setTransform(1, 0, 0, 0.5, 0, 0);
+    c.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2);
     c.fillStyle = g;
-    c.fillRect(0, 0, 128, 128);
+    c.fillRect(-1, -1, 2, 2);
   });
-  ctx.globalAlpha = a;
   ctx.globalCompositeOperation = 'source-atop';
-  ctx.drawImage(pic, f.w / 2 - f.h * 0.62, -f.h * 0.035, f.h * 1.24, f.h * 0.28);
+  laid(ctx, pic, a, Math.round(f.w / 2 - f.h * 0.62), Math.round(-f.h * 0.035));
   ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
 }
 
 /** Ring of light: a jewelled watch's works, falling into line, opening into a rosette. */
@@ -880,7 +933,7 @@ export const ring: DrawShow = (ctx, f) => {
   const s = sceneOf(f);
   const { u, hot } = s;
   const { past } = f;
-  const rings = RINGS.map((r, i) => place(ctx, s, r, i));
+  const rings = RINGS.map((r, i) => place(s, r, i));
   const [first, arc, collar] = rings;
   if (!first || !arc || !collar) return;
   const last = f.left === null ? 0 : 1 - between(f.left, 0, 60_000);
@@ -902,16 +955,31 @@ export const ring: DrawShow = (ctx, f) => {
   const beat = beats ? Math.exp(-f.since / 420) : 0;
   const open = past === null ? 0 : settle((past - 200) / 1300);
   const flat = (p: Placed) => p.tilt === 0;
-  // The light behind it all: warm in the middle, blue farther out.
-  glow(ctx, '#2a50c8', s.x, s.y, 1180 * u, 0.36);
+  // The light behind it all, warm in the middle, blue farther out; what the beats and the end add to it.
+  laid(
+    ctx,
+    still(s, 'air', (c) => {
+      glow(c, '#2a50c8', s.x, s.y, 1180 * u, 0.36);
+      glow(c, s.ember, s.x, s.y, 760 * u, 0.24);
+    }),
+  );
   works(ctx, s);
-  glow(ctx, s.ember, s.x, s.y, (760 + 200 * last) * u, 0.24 + 0.2 * last + 0.12 * beat + 0.3 * open);
-  if (open > 0) middle(ctx, s, beams(hot), 1250 * u * (0.5 + 0.5 * open), open, f.t / 40_000);
+  const embers = still(s, 'embers', (c) => {
+    glow(c, s.ember, s.x, s.y, 960 * u);
+  });
+  laid(ctx, embers, 0.2 * last + 0.12 * beat + 0.3 * open);
+  if (open > 0)
+    laid(
+      ctx,
+      still(s, 'beams', (c) => {
+        middle(c, s, beams(hot), 1250 * u, 1, 0.3);
+      }),
+      open,
+    );
   // Behind: the far halves, the farthest first.
   for (const p of [...rings].reverse()) if (!flat(p)) drawRing(ctx, s, p, p.tilt > 0 ? 1 : 0);
   travellers(ctx, s, rings, false);
-  face(ctx, s, first);
-  glow(ctx, '#3a66e8', s.x, s.y, first.r, 0.16 + 0.1 * last + 0.22 * beat);
+  face(ctx, s, first, 0.1 * last + 0.22 * beat);
   // Those in line, and the petals that open out of them.
   for (const p of rings) if (flat(p) && p.ring.lock > 1.3) drawRing(ctx, s, p, 'all');
   if (past !== null) rosette(ctx, s, past, collar.r);
@@ -921,10 +989,9 @@ export const ring: DrawShow = (ctx, f) => {
   const run = past === null ? f.since / 800 : past / 1300;
   ctx.globalCompositeOperation = 'lighter';
   if ((beats || past !== null) && run < 1)
-    middle(
+    wave(
       ctx,
       s,
-      wave(hot),
       s.lock * mix(1.1, past === null ? 2.2 : 3.4, settle(run)),
       // It swells for a moment: whole at once, it would only be there.
       (1 - run) * (beats ? 0.5 : 1) * smooth(unit((past ?? f.since) / 60)),
@@ -932,13 +999,16 @@ export const ring: DrawShow = (ctx, f) => {
   ctx.globalCompositeOperation = 'source-over';
   if (past !== null) {
     // One light from the upper left over all that gold.
-    const g = ctx.createLinearGradient(s.x - 500 * u, s.y - 500 * u, s.x + 500 * u, s.y + 500 * u);
-    g.addColorStop(0, `rgba(255, 238, 190, ${String(0.24 * open)})`);
-    g.addColorStop(0.45, 'rgba(255, 238, 190, 0)');
-    g.addColorStop(1, `rgba(30, 8, 0, ${String(0.5 * open)})`);
+    const over = still(s, 'end light', (c) => {
+      const g = c.createLinearGradient(s.x - 500 * u, s.y - 500 * u, s.x + 500 * u, s.y + 500 * u);
+      g.addColorStop(0, 'rgba(255, 238, 190, 0.24)');
+      g.addColorStop(0.45, 'rgba(255, 238, 190, 0)');
+      g.addColorStop(1, 'rgba(30, 8, 0, 0.5)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, f.w, f.h);
+    });
     ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, f.w, f.h);
+    laid(ctx, over, open);
     ctx.globalCompositeOperation = 'source-over';
     if (f.message) quiet(ctx, f, smooth(unit(past / 450)));
   }

@@ -50,9 +50,22 @@ export async function showFont(font: string): Promise<void> {
 
 /** Canvas pixels at the most: a 4K screen gets a full HD picture, which nobody tells from 4K across a hall. */
 const MOST = 1920 * 1080;
-/** The canvas of a show `width` x `height` large in the picture, seen `seen` screen pixels wide: as sharp, no sharper. */
-export function canvasSize(seen: number, width: number, height: number): { w: number; h: number } {
-  const scale = Math.min(seen / width, Math.sqrt(MOST / (width * height)));
+/**
+ * And where a page is slow, or draws without a graphics chip: a frame costs half as much there (measured without one:
+ * 2.1 times less on average over the shows). What is no larger anyway, a corner's or a small screen's, stays as it is.
+ */
+const MOST_SMALL = 1280 * 720;
+/**
+ * The canvas of a show `width` x `height` large in the picture, seen `seen` screen pixels wide: as sharp, no sharper, or
+ * `small`. The page draws it over the same place whatever its size.
+ */
+export function canvasSize(
+  seen: number,
+  width: number,
+  height: number,
+  small: boolean,
+): { w: number; h: number } {
+  const scale = Math.min(seen / width, Math.sqrt((small ? MOST_SMALL : MOST) / (width * height)));
   return { w: Math.max(2, Math.round(width * scale)), h: Math.max(2, Math.round(height * scale)) };
 }
 

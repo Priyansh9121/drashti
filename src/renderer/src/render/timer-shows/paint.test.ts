@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { showSize } from '../../../../shared/audience-timer';
+import { DEFAULT_TIMER_LOOK } from '../../../../shared/timer-look';
+import { canvasSize } from './paint';
+
+const both = (seen: number, width: number, height: number) =>
+  [false, true].map((small) => {
+    const { w, h } = canvasSize(seen, width, height, small);
+    return `${String(w)}x${String(h)}`;
+  });
+
+describe('the canvas of an animated timer', () => {
+  it('is as sharp as it is seen, full HD at the most, and 1280 x 720 at the most on a slow page', () => {
+    expect(both(1920, 1920, 1080)).toEqual(['1920x1080', '1280x720']);
+    expect(both(3840, 3840, 2160)).toEqual(['1920x1080', '1280x720']);
+    expect(both(1080, 1080, 1920)).toEqual(['1080x1920', '720x1280']);
+    expect(both(1600, 1920, 1080)).toEqual(['1600x900', '1280x720']);
+  });
+
+  it('stays as it is where it is no larger than that: a corner’s, a phone’s, a small picture’s', () => {
+    for (const size of [-3, 0, 4]) {
+      const { width, height } = showSize(
+        { ...DEFAULT_TIMER_LOOK, place: 'top-right', size },
+        { width: 1920, height: 1080 },
+      );
+      const [full, small] = both(width, width, height);
+      expect(small).toBe(full);
+    }
+    // A phone held upright, 390 points of three pixels each, and the operator's small pictures.
+    expect(both(1170, 1920, 1080)).toEqual(['1170x658', '1170x658']);
+    expect(both(320, 1920, 1080)).toEqual(['320x180', '320x180']);
+  });
+
+  it('has the same shape small, so that it lies over the very same place', () => {
+    for (const [w, h] of [
+      [1920, 1080],
+      [1920, 1200],
+      [1024, 768],
+      [3840, 1080],
+      [1080, 1920],
+    ] as const) {
+      const small = canvasSize(w, w, h, true);
+      expect(Math.abs(small.w / small.h / (w / h) - 1)).toBeLessThan(0.002);
+    }
+  });
+});
