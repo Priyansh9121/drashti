@@ -5946,8 +5946,6 @@ function start(): void {
     IPC.links.stop,
     IPC.chat.clear,
     IPC.chat.delete,
-    IPC.chat.remove,
-    IPC.chat.removeChatPhones,
     IPC.youtube.endBroadcast,
     ...ACCESS_LIST_EDITS,
   ])
@@ -5958,6 +5956,8 @@ function start(): void {
   /** Heard at once, whatever another program does with the library: an import gives way within a moment. */
   const onAirNow = new Set<string>([
     IPC.stream.setLayout,
+    IPC.chat.remove,
+    IPC.chat.removeChatPhones,
     IPC.stream.goLive,
     IPC.stream.end,
     IPC.stream.stopWaiting,
@@ -11029,6 +11029,8 @@ function start(): void {
   let reopenOperatorWindow: () => void = () => undefined;
   /** The edits asked before this quit: waited for, or all gone; null: no quit now. */
   let editsBeforeQuit: 'waits' | 'gone' | null = null;
+  /** When a quit last stayed open for one that could not be saved. */
+  let staysOpenAt = -Infinity;
   const quitResume: QuitResume = {
     libraryOpen: () => db !== null,
     reset: () => {
@@ -11071,7 +11073,8 @@ function start(): void {
   /**
    * The operator's edits that wait for the library (alpha.31) are made first, while every window is there (each waits
    * 5 s at most), and the quit goes on by itself: once, never for what a phone goes on asking. One refused is said, and
-   * Drashti stays open: nothing is lost without a word, and Quit pressed again quits. Whether the quit is held for them.
+   * Drashti stays open: nothing is lost without a word. Quit pressed again within a minute quits, whatever is refused.
+   * Whether the quit is held for them.
    */
   const editsFirst = (event: { preventDefault: () => void }): boolean => {
     if (editsBeforeQuit === 'gone') return false;
@@ -11080,8 +11083,13 @@ function start(): void {
       const refused = unsavedCount;
       void made.then(() => {
         editsBeforeQuit = 'gone';
-        if (unsavedCount === refused) app.quit();
-        else resumeAfterRefusal(quitResume, true);
+        const said = performance.now() - staysOpenAt < 60_000;
+        if (unsavedCount === refused || said) {
+          app.quit();
+          return;
+        }
+        staysOpenAt = performance.now();
+        resumeAfterRefusal(quitResume, true);
       });
       editsBeforeQuit = 'waits';
     } else if (!editsBeforeQuit) {
@@ -11448,7 +11456,7 @@ function start(): void {
     progress: (progress) => {
       sendToOperator(IPC.app.progress, { progress });
       if (operatorWindow && !operatorWindow.isDestroyed())
-        operatorWindow.setProgressBar(progress ? progress.fraction : -1);
+        operatorWindow.setProgressBar(progress?.fraction ?? -1);
     },
     read: (file, readonly) => readInWorker(spawnBackupWorker(), file, readonly),
     showing: () => shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse()),

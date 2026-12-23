@@ -75,48 +75,59 @@ test('while another program holds the library the show goes on, and what was cha
   await app.close();
 });
 
-test('Quit waits for a change that waits for the library, and stays open, saying so, when it cannot be saved', async () => {
-  test.setTimeout(120_000);
-  const { app, userData } = await launchApp();
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  const other = new Database(join(userData, 'drashti.sqlite'));
-  /** A message made while another program holds the library, then Quit pressed. */
-  const saveAndQuit = async (name: string) => {
-    other.exec('BEGIN IMMEDIATE');
-    await win.evaluate((name) => {
-      const { messages } = (globalThis as PageGlobals).drashti;
-      void messages.create({ name, template: 'Placeholder', fields: {} });
-    }, name);
-    await app.evaluate(({ app }) => {
-      app.quit();
+for (const [how, again] of [
+  ['Quit', 'saved, it quits'],
+  ['The window’s X', 'refused once more, it quits all the same'],
+] as const)
+  test(`${how} waits for a change that waits for the library, and Drashti stays open, saying so, when it cannot be saved; asked again, the next change ${again}`, async () => {
+    test.setTimeout(120_000);
+    const { app, userData } = await launchApp();
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const operator = await app.browserWindow(win);
+    const other = new Database(join(userData, 'drashti.sqlite'));
+    /** A message made while another program holds the library, then the quit asked for. */
+    const saveAndQuit = async (name: string) => {
+      other.exec('BEGIN IMMEDIATE');
+      await win.evaluate((name) => {
+        const { messages } = (globalThis as PageGlobals).drashti;
+        void messages.create({ name, template: 'Placeholder', fields: {} });
+      }, name);
+      if (how === 'Quit')
+        await app.evaluate(({ app }) => {
+          app.quit();
+        });
+      else
+        await operator.evaluate((window) => {
+          window.close();
+        });
+      await expect(win.getByTestId('task-progress')).toContainText('Saving…');
+    };
+    let closed = false;
+    app.on('close', () => {
+      closed = true;
     });
-    await expect(win.getByTestId('task-progress')).toContainText('Saving…');
-  };
-  let closed = false;
-  app.on('close', () => {
-    closed = true;
+    try {
+      await saveAndQuit('Placeholder Lost');
+      await expect(win.getByText('Not saved: another program is using the library file.')).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(win.getByTestId('task-progress')).toHaveCount(0);
+      other.exec('ROLLBACK');
+      expect(await messages(win), 'open, with nothing half saved').not.toContain('Placeholder Lost');
+      expect(closed).toBe(false);
+      await saveAndQuit('Placeholder Next');
+      const saved = how === 'Quit';
+      if (saved) other.exec('ROLLBACK');
+      await expect.poll(() => closed, { timeout: 30_000 }).toBe(true);
+      if (!saved) other.exec('ROLLBACK');
+      const names = other.prepare("SELECT name FROM messages WHERE name LIKE 'Placeholder %'").pluck().all();
+      expect(names.includes('Placeholder Next')).toBe(saved);
+    } finally {
+      if (other.inTransaction) other.exec('ROLLBACK');
+      other.close();
+    }
   });
-  try {
-    await saveAndQuit('Placeholder Lost');
-    await expect(win.getByText('Not saved: another program is using the library file.')).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(win.getByTestId('task-progress')).toHaveCount(0);
-    other.exec('ROLLBACK');
-    expect(await messages(win), 'open, with nothing half saved').not.toContain('Placeholder Lost');
-    expect(closed).toBe(false);
-    await saveAndQuit('Placeholder Kept');
-    other.exec('ROLLBACK');
-    await expect.poll(() => closed, { timeout: 30_000 }).toBe(true);
-    expect(
-      other.prepare("SELECT name FROM messages WHERE name LIKE 'Placeholder %'").pluck().all(),
-    ).toContain('Placeholder Kept');
-  } finally {
-    if (other.inTransaction) other.exec('ROLLBACK');
-    other.close();
-  }
-});
 
 test('slides saved while another program holds the library: the editor says why, keeps the change, and saves it when asked again', async () => {
   test.setTimeout(120_000);
