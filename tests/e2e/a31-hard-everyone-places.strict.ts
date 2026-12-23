@@ -21,7 +21,7 @@ import { sizeOperatorWindow } from './window-size';
 /*
  * Every place of Drashti (a31-places.ts) as every person sees it (alpha.31, the hard tests of 23 Dec 2026).
  *
- * "Every way of seeing": the least window, the text at 200 % and 400 %, a contrast theme, more contrast, less transparency, and as a
+ * "Every way of seeing": as it is, in the least window, the text at 200 % and 400 %, a contrast theme, more contrast, less transparency, and as a
  * person who does not tell red, green or blue apart, or tells no colour at all, sees it. Every word is read from the
  * picture, every control must be come to, nothing may be cut, the keyboard's place must show.
  *
@@ -43,6 +43,7 @@ interface Way {
   eyes?: 'protanopia' | 'deuteranopia' | 'tritanopia' | 'achromatopsia';
 }
 const WAYS: Way[] = [
+  { name: 'plain' },
   { name: 'small', small: true },
   { name: 'zoom2', zoom: 2 },
   { name: 'zoom4', zoom: 4 },
