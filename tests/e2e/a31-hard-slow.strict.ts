@@ -839,8 +839,17 @@ test('behind: an edited background photo keeps its look as it goes', async () =>
   for (const p of [0, 0.002]) {
     await holdClock(app, at + 2000 * p);
     await letTimePass(hall(), 300, 'the hall has drawn this moment');
-    const d = apart(before, await hall().screenshot());
-    console.log(`the background at ${String(p)}: at most ${String(d.most)} of 255 from before the press`);
+    const now = await hall().screenshot();
+    const kept = process.env['A31_SLOW_PICTURES'];
+    if (kept !== undefined) {
+      mkdirSync(kept, { recursive: true });
+      writeFileSync(join(kept, 'behind-before.png'), before);
+      writeFileSync(join(kept, `behind-at-${String(p)}.png`), now);
+    }
+    const d = apart(before, now);
+    console.log(
+      `the background at ${String(p)}: at most ${String(d.most)} of 255 from before the press, ${String(d.many)} by more than 2`,
+    );
     expect
       .soft(d.most, `the edited background at ${String(p)} of its Fade, from before the press`)
       .toBeLessThanOrEqual(3);
@@ -869,6 +878,16 @@ test('film: every frame of a running Fade lies between its two slides', async ()
   await expect.poll(async () => (await up())?.slideIndex).toBe(2);
   await edit((await up())?.slide.elements.find((e) => e.kind === 'image'));
   await letTimePass(win, 2500, 'its look is on the screens');
+  // A small screen, so that filming it does not hold the page up; A31_SLOW_FILM=wide: as large as it is, read small.
+  const large = process.env['A31_SLOW_FILM'] === 'wide';
+  const cdp = await hall().context().newCDPSession(hall());
+  if (!large)
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 960,
+      height: 540,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
   const url = hall().url();
   const kinds = of.map((n, i) =>
     n === null
@@ -886,15 +905,18 @@ test('film: every frame of a running Fade lies between its two slides', async ()
     await win.getByTestId('slide-thumb').nth(first).click();
     await letTimePass(win, 2200, 'the first slide stands');
     await settled();
-    await app.evaluate(({ BrowserWindow }, url) => {
-      const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === url);
-      if (!w) throw new Error('no hall window');
-      const film: Buffer[] = [];
-      (globalThis as { a31Film?: Buffer[] }).a31Film = film;
-      w.webContents.beginFrameSubscription(false, (image) => {
-        if (!image.isEmpty()) film.push(image.resize({ width: 480 }).toBitmap());
-      });
-    }, url);
+    await app.evaluate(
+      ({ BrowserWindow }, { url, large }) => {
+        const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === url);
+        if (!w) throw new Error('no hall window');
+        const film: Buffer[] = [];
+        (globalThis as { a31Film?: Buffer[] }).a31Film = film;
+        w.webContents.beginFrameSubscription(false, (image) => {
+          if (!image.isEmpty()) film.push((large ? image.resize({ width: 480 }) : image).toBitmap());
+        });
+      },
+      { url, large },
+    );
     await letTimePass(win, 600, 'the film has the slide at rest');
     await hall().evaluate(() => {
       const w = globalThis as { a31Presented?: number };
@@ -924,7 +946,9 @@ test('film: every frame of a running Fade lies between its two slides', async ()
       delete g.a31Film;
       const [a, b] = [film[0], film.at(-1)];
       if (!a || !b || a.length !== b.length) throw new Error(`${String(film.length)} frames, not one size`);
-      let [darker, brighter, back, far, changed] = [0, 0, 0, 0, 0];
+      let [darker, brighter, back, far, changed, outside] = [0, 0, 0, 0, 0, 0];
+      let where = '';
+      const wide = Math.round(Math.sqrt((a.length / 4) * (16 / 9)));
       let reached = 0;
       for (const frame of film) {
         if (frame.length !== a.length) throw new Error('a frame of another size');
@@ -932,8 +956,12 @@ test('film: every frame of a running Fade lies between its two slides', async ()
         for (let i = 0; i < frame.length; i++) {
           if (i % 4 === 3) continue;
           const [from, to, at] = [a[i] ?? 0, b[i] ?? 0, frame[i] ?? 0];
-          darker = Math.max(darker, Math.min(from, to) - at);
-          brighter = Math.max(brighter, at - Math.max(from, to));
+          const [under, over] = [Math.min(from, to) - at, at - Math.max(from, to)];
+          if (Math.max(under, over) > 4) outside += 1;
+          if (Math.max(under, over) > Math.max(4, darker, brighter))
+            where = `at ${String((i >> 2) % wide)}, ${String(Math.floor((i >> 2) / wide))} of ${String(wide)} wide: ${String(at)} between ${String(from)} and ${String(to)}`;
+          darker = Math.max(darker, under);
+          brighter = Math.max(brighter, over);
           along += (at - from) * (to - from);
           whole += (to - from) ** 2;
         }
@@ -943,10 +971,10 @@ test('film: every frame of a running Fade lies between its two slides', async ()
         if (p > 0.01 && p < 0.99) changed += 1;
         reached = Math.max(reached, p);
       }
-      return { frames: film.length, changed, darker, brighter, back, far };
+      return { frames: film.length, changed, darker, brighter, back, far, outside, where };
     }, url);
     console.log(
-      `${said}: ${String(f.changed)} frames of the Fade read (${String(f.frames)} in all) of ${String(presented)} the page drew; at most ${String(f.darker)} of 255 darker than both slides, ${String(f.brighter)} brighter; back ${f.back.toFixed(3)}, longest step ${f.far.toFixed(3)}`,
+      `${said}: ${String(f.changed)} frames of the Fade read (${String(f.frames)} in all) of ${String(presented)} the page drew; at most ${String(f.darker)} of 255 darker than both slides, ${String(f.brighter)} brighter; back ${f.back.toFixed(3)}, longest step ${f.far.toFixed(3)}; ${String(f.outside)} values outside by more than 4 ${f.where}`,
     );
     expect.soft(f.changed, `${said}: frames read between the two slides`).toBeGreaterThan(5);
     expect.soft(f.darker, `${said}: darker than both slides (of 255)`).toBeLessThanOrEqual(4);
