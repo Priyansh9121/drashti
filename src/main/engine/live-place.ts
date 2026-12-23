@@ -48,13 +48,24 @@ export function placeNow(
   // All of it new (a presentation imported again): nothing to look for, however long.
   const had = new Set(a);
   if (head + tail === 0 && list.length > 0 && !b.some((r) => had.has(r))) return null;
+  const near = (row: string | undefined): number | undefined =>
+    list
+      .flatMap((r, i) => (r.id === row ? [i] : []))
+      .sort((x, y) => Math.abs(x - was.at) - Math.abs(y - was.at))[0];
+  const at = near(id);
+  const its = at !== undefined && (anew || !fewer) ? { at } : null;
+  // Two long lists much unlike (thousands of pictures shuffled) would hold the show up: the nearest of its places, or
+  // after the last one before it that is there still.
+  if (a.length * b.length > 1_000_000) {
+    const still = new Set<string | undefined>(b);
+    const before = near(old.slice(head, was.at).findLast((r) => still.has(r)));
+    return its ?? { goneAt: before === undefined ? head : before + 1 };
+  }
   /** How many of both follow in the same order from `a[i]` and `b[j]` on. */
   const width = b.length + 1;
-  // Two long lists with nothing alike (thousands of pictures shuffled) would hold the show up: the nearest of its places.
-  const long = a.length * b.length > 1_000_000;
-  const kept = new Uint32Array(long ? 0 : (a.length + 1) * width);
+  const kept = new Uint32Array((a.length + 1) * width);
   const keptFrom = (i: number, j: number): number => kept[i * width + j] ?? 0;
-  for (let i = long ? -1 : a.length - 1; i >= 0; i -= 1)
+  for (let i = a.length - 1; i >= 0; i -= 1)
     for (let j = b.length - 1; j >= 0; j -= 1)
       kept[i * width + j] =
         a[i] === b[j] ? keptFrom(i + 1, j + 1) + 1 : Math.max(keptFrom(i + 1, j), keptFrom(i, j + 1));
@@ -67,9 +78,7 @@ export function placeNow(
       goneAt = head + j;
     } else if (keptFrom(i + 1, j) >= keptFrom(i, j + 1)) i += 1;
     else j += 1;
-  const [at] = places(list).sort((x, y) => Math.abs(x - was.at) - Math.abs(y - was.at));
-  if (at !== undefined && (anew || !fewer)) return { at };
-  return { goneAt };
+  return its ?? { goneAt };
 }
 
 /**

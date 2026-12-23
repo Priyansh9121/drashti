@@ -12,7 +12,8 @@ import { folderReadPath, OutsideImportFolder } from './folder-containment';
 export type MediaKind = 'image' | 'video' | 'audio';
 
 /** A link in the folder whose file is gone, or a link to itself. */
-const LEADS_NOWHERE = 'This is a link to a file that is not there, so it was skipped. Copy the file itself.';
+export const LEADS_NOWHERE =
+  'This is a link to a file that is not there, so it was skipped. Copy the file itself.';
 
 const MEDIA: Record<string, MediaKind> = {};
 // Every picture Drashti takes (Session 55, Part 5: one list, in shared/media.ts).

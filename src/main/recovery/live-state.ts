@@ -210,7 +210,8 @@ const savedSchema = z.object({
   session: z.string().min(1).max(64),
   engineVersion: z.number(),
   savedAt: z.string(),
-  clockSet: z.number().int().optional(),
+  // One not understood never costs the show, as the slide's id below (alpha.31).
+  clockSet: z.number().int().optional().catch(undefined),
   slide: z
     .object({
       presentationId: idSchema,

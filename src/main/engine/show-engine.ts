@@ -62,6 +62,7 @@ import { backgroundCueOf, soundCueOf } from '../../shared/library';
 import type { LiveLook, Movement } from '../../shared/looks';
 import { CUT, type RenderSlide, type SlideElement, type Transition } from '../../shared/model';
 import { repeatPlaylistOf, repeatPresentationId } from '../../shared/repeat';
+import { isPassageId } from '../../shared/shastra';
 import { mediaInState } from '../../shared/node-media';
 import { type ChosenWallpaper, DEFAULT_WHEN_ENDS, type WhenEnds } from '../../shared/wallpapers';
 import type { CaptionsShown } from '../../shared/captions';
@@ -1380,12 +1381,11 @@ export class ShowEngine {
       // By its id (alpha.31), by its number only in a file saved before. No longer in the order (deleted, imported again
       // or left out while it was up), none goes up: the one at its number is one nobody chose.
       const { slideId, gone } = request.slide;
-      const slideIndex =
-        slideId !== undefined
-          ? nearestSlide(order?.slides ?? [], slideId, savedIndex)
-          : gone === true
-            ? -1
-            : savedIndex;
+      const placeOf = (id: string) => nearestSlide(order?.slides ?? [], id, savedIndex);
+      let slideIndex = slideId !== undefined ? placeOf(slideId) : gone === true ? -1 : savedIndex;
+      // A verse's piece ("#2.3"), and its verse in fewer pieces now (the stream off since, another Look): its first.
+      if (slideIndex < 0 && slideId !== undefined && isPassageId(presentationId))
+        slideIndex = placeOf(slideId.replace(/\.\d+$/u, '.1'));
       const found = order?.slides[slideIndex];
       if (order && found) {
         const from =

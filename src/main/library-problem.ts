@@ -21,8 +21,7 @@ export function libraryEmptied(file: string): boolean {
   try {
     const bytes = size(file);
     // Gone after a restore, with nothing to put back: never a new one in its place without a word.
-    if (bytes === undefined && size(join(dirname(file), 'library-from-before.json')) !== undefined)
-      return true;
+    if (bytes === undefined && size(join(dirname(file), 'library-from-before.json'))) return true;
     if (bytes !== 0 && (bytes !== undefined || !size(`${file}-wal`))) return false;
     return size(join(dirname(file), 'live-state.json')) !== undefined;
   } catch {

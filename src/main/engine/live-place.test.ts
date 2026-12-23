@@ -87,6 +87,15 @@ describe('where the show is once its list has changed', () => {
     expect(placeNow({ in: pictures, at: 7989 }, turned)).toEqual({ at: 10 });
     expect(placeNow({ in: pictures, at: 10 }, turned.toSpliced(7989, 1))).toHaveProperty('goneAt');
     expect(performance.now() - from, 'ms for the three').toBeLessThan(500);
+    // One new near the start, the one up out, and one near the end: on from where it was, never from the start.
+    const few = pictures.slice(0, 1200);
+    const now = [...few.slice(0, 1), { id: 'new' }, ...few.slice(1, 900), ...few.slice(901, 1198), few[1199]];
+    expect(
+      placeNow(
+        { in: few, at: 900 },
+        now.flatMap((r) => r ?? []),
+      ),
+    ).toEqual({ goneAt: 901 });
   });
 
   it('gives Next what came after it and Back what came before', () => {

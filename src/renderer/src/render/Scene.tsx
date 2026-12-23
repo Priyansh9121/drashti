@@ -621,6 +621,8 @@ const SceneBody = memo(function SceneBody({
           height: canvas.height,
           overflow: canvasClip ? 'hidden' : undefined,
           background: '#000000',
+          // Select All with no field focused would tint LIVE's picture, and LIVE is what the hall shows (alpha.31).
+          userSelect: 'none',
         }}
       >
         <div data-matte={matte ?? undefined} data-off={off ? 'true' : undefined} style={content}>
