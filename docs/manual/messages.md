@@ -49,15 +49,57 @@
 
 ## A timer for the audience
 
-**What it is.** A timer on the hall's screens, in its own look: full screen or a corner, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end.
+**What it is.** A timer on the hall's screens, in its own look: full screen or a corner, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end. Since alpha.31 it can also be animated: see the next part.
 
 **When you would use it.** For a break, or an activity the whole hall times together.
 
 **How:**
 
-1. Press **How it looks for the audience…** to set its look. **Digits** draws the time in **Letters** or in **Dots**, like a board of lamps. With **Dots**, a full-screen countdown's last 10 seconds stand alone and large.
+1. Press **How it looks for the audience…** beside the timer. Choose a picture: **Letters**, **Dots** (like a board of lamps) or an animation. Set the rest, then press **Save**.
 2. Press **Start**, then **Show for the audience**.
 3. Press **Hide** to take it off. **Clear all** takes it off too.
+
+With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. A timer lies over the slides as long as it is up. Press **Hide** when you want the hall to see a slide again.
+
+![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
+
+## An animated timer
+
+**What it is.** Since alpha.31, fourteen moving pictures for a timer on the hall's screens, with the time as part of the picture. Each plays full screen or in a corner.
+
+**When you would use it.** For a countdown the whole hall watches, such as the end of a break.
+
+**How:**
+
+1. In **Timers**, press **How it looks for the audience…** beside the timer.
+2. Point at a picture to see its last seconds and its end. Press one to choose it.
+3. For a countdown, **See how it ends** plays your own timer's last ten seconds, larger. Then press **Save**.
+4. Press **Start**, then **Show for the audience**. **Hide** takes it off.
+
+The fourteen:
+
+- **Volcano**: lava rises inside a mountain. At zero it erupts.
+- **Rocket launch**: a rocket stands on its pad while its fuel rises. At zero it flies away.
+- **Fuse and fireworks**: a spark burns along a golden rope round the time. At zero there are fireworks.
+- **Golden sparks**: numbers of gold dust. At zero a flower of light opens behind them.
+- **Liquid gold**: glass numbers whose gold runs out with the time. At zero the gold splashes up.
+- **Glass cubes**: blue glass blocks that turn over. At zero the last one breaks, and its pieces make a jewel.
+- **Flip board**: a clock of flaps in a gold frame. At zero the wall behind it turns into a golden sun.
+- **Rolling drums**: numbers on rolling drums, with gold wheels behind. At zero the drums spin and stop on flowers and stars.
+- **Ring of light**: gold and blue rings round the time. At zero they open like a flower.
+- **Neon**: neon tubes on a brick wall. At zero they draw fireworks.
+- **Sand glass**: sand runs down as the time goes. At zero the glass turns over.
+- **Old film**: the countdown of an old cinema film. At zero the film runs out and a gold star shines.
+- **Lotus**: a lotus opens on dark water. At zero it glows and lamps light round it.
+- **Mandir rises**: a mandir is built stone by stone before dawn. At zero the sun shines behind its top and its flag flies.
+
+Good to know:
+
+- In a countdown's last ten seconds, one large number stands alone.
+- The end at zero lasts about three seconds. It plays also when the timer goes by itself. If you put up a slide then, the end stops and the slide is seen at once. A clock and a count up have no end.
+- An animation has no ring, bar or flash. With **Time colour** on white it keeps its own colours.
+- A slow computer draws it less smoothly, or as a still picture whose time still changes. On a computer set to reduce motion it always stands still.
+- A Drashti from before alpha.31 shows the same timer in letters.
 
 ![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
 

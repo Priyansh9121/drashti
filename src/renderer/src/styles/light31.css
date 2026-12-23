@@ -75,9 +75,7 @@
   }
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth'][data-look-motion~='light']:not(
-      [data-appearance^='own-']
-    ) {
+  html[data-arrangement='console'][data-window-look='depth'][data-look-motion~='light'][data-appearance] {
     --l31-glass: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
     --l31-veil: color-mix(in srgb, var(--console-bg) 34%, transparent);
     /* The window's ground, once, under the light; everything over it is clear or glass. */

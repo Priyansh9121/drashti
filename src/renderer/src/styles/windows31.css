@@ -13,7 +13,7 @@
 @import './calm31.css';
 
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     body[data-console-private30]:not(#k3) {
     /* 1. The ground, and the panels round it, as the main window's middle, columns and bar. */
     & [data-window-ground] {

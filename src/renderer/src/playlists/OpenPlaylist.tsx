@@ -1,4 +1,3 @@
-import '../ui/hit-areas30';
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { gridInsertionIndex } from './playlist-layout-geometry';
 import { PlaylistLayoutPicker, usePlaylistLayout } from './PlaylistLayout';
@@ -77,7 +76,8 @@ import { practisePlaylist } from '../practice/practice-store';
 import { useCardSlides, wantSlides } from './card-slides';
 import { useDocs, readDocAgain, useWantDocs } from './docs-store';
 import { unfold, useFolded } from './fold-store';
-import { fromNextKey, isNextRow, nextAt, nextKey } from './next-row';
+import { fromNextKey, isNextRow } from './next-row';
+import { useNextRowKey31 } from '../operator/next-puts31';
 import { groupDocId, groupName, type MiddleRow, playlistRows, repeatRows } from './rows';
 import { SlideRow } from './SlideRow';
 import { PresentationPreparing, TrimPreparing } from './PreparingMark';
@@ -620,7 +620,6 @@ function MoveButtons({
       role="group"
       aria-label={`Move “${name}”`}
       data-testid="playlist-item-moves"
-      data-targets31=""
       className={cx('mt-1 mb-1 flex flex-wrap items-center justify-end gap-1', hidden && 'invisible')}
     >
       {before}
@@ -1413,7 +1412,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     [liveSlide, isRepeat],
   );
   // The slide Next puts up, to mark its row NEXT (alpha.28, P12 Signature 3), read as a string as LIVE's is.
-  const nextSlide = useEngine((s) => nextKey(nextAt(s.state?.next, s.state?.live)));
+  const nextSlide = useNextRowKey31();
   const isSlideNext = useMemo(() => {
     const at = fromNextKey(nextSlide);
     return (r: Extract<MiddleRow, { kind: 'slide' }>): boolean =>

@@ -1,0 +1,605 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
+import { SHOW_END_MS } from '../../src/shared/audience-timer';
+import { contrastRatio, WORDS_CONTRAST_AIM } from '../../src/shared/contrast';
+import { type LightGrid, luminance, ninths, redWatch, swings } from '../../src/shared/flash';
+import {
+  type AudienceTimerLook,
+  DEFAULT_TIMER_LOOK,
+  DIGITS_NAMES,
+  TIMER_DIGITS,
+  TIMER_SHOWS,
+  type TimerShow,
+} from '../../src/shared/timer-look';
+import { expectNoSeriousA11yIssues } from './a11y';
+import { timeMomentHall } from './big-moment-recording';
+import {
+  holdStill,
+  importAndGetIds,
+  launchApp,
+  openSection,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  outputReady,
+  type PageGlobals,
+  setUpScreen,
+} from './helpers';
+import { gridOf, PLAIN_COLOURS } from './pixels';
+import { engineState, goLive, holdClock, makeSlides } from './placeholder-slides';
+import { decodePng } from './png-decode';
+import { makeTestVideo } from './test-media';
+
+/*
+ * The animated timers (alpha.31), on real windows: chosen in the timer's look from a gallery that plays the one pointed
+ * at; drawn on the hall; their end whole whatever the timer does at zero, also when it goes by itself then; covered by
+ * Black-out, taken away by Clear all, giving way to a new slide; their words readable at the shows' brightest moments;
+ * no flash by WCAG 2.3.1; their pictures made before they go up; and smooth over a playing video. Placeholder words and
+ * generated pictures only. A31_OUT=<folder> keeps stills and figures; A31_SHOWS=<names> takes those shows alone;
+ * A31_SLOW=<times> measures over the video on a processor slowed so much as well.
+ */
+
+const SHOWS = TIMER_SHOWS.filter((s) => (process.env['A31_SHOWS'] ?? s).split(',').includes(s));
+/** Where a picture or the figures go: A31_OUT keeps them when the tests pass too. */
+function keptAt(name: string): string {
+  const out = process.env['A31_OUT'];
+  if (!out) return test.info().outputPath(name);
+  mkdirSync(out, { recursive: true });
+  return join(out, name);
+}
+
+let app: ElectronApplication;
+let win: Page;
+let hall: Page;
+let timerId = '';
+
+/** The hall's page in this size, whatever this computer's display is. */
+async function hallSize(width: number, height: number): Promise<void> {
+  const cdp = await hall.context().newCDPSession(hall);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+}
+
+test.beforeEach(async () => {
+  test.setTimeout(240_000);
+  ({ app } = await launchApp(
+    { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' },
+    undefined,
+    {},
+    PLAIN_COLOURS,
+  ));
+  win = await operatorPage(app);
+  await operatorReady(win);
+  await setUpScreen(win, 'Main Hall', 0);
+  hall = await outputPage(app);
+  await outputReady(hall);
+  await hall.emulateMedia({ reducedMotion: 'no-preference' });
+  await hallSize(1920, 1080);
+  timerId = await win.evaluate(async () => {
+    const made = await (globalThis as PageGlobals).drashti.timers.create({
+      name: 'Placeholder timer',
+      kind: 'countdown',
+      durationMs: 120_000,
+      targetTime: null,
+      allowsOverrun: false,
+    });
+    if (!made.ok) throw new Error(made.message);
+    return made.id;
+  });
+});
+test.afterEach(async () => {
+  await holdClock(app, null);
+  await app.close();
+});
+
+const run = (command: Parameters<PageGlobals['drashti']['engine']['dispatch']>[0]) =>
+  win.evaluate(async (command) => {
+    const done = await (globalThis as PageGlobals).drashti.engine.dispatch(command);
+    if (!done.ok) throw new Error(done.message);
+  }, command);
+
+/** The timer in this look, and this long. */
+async function dress(look: Partial<AudienceTimerLook>, durationMs = 120_000): Promise<void> {
+  await win.evaluate(
+    async ({ timerId, look, durationMs }) => {
+      const saved = await (globalThis as PageGlobals).drashti.timers.update(timerId, {
+        name: 'Placeholder timer',
+        kind: 'countdown',
+        durationMs,
+        targetTime: null,
+        allowsOverrun: false,
+        look,
+      });
+      if (!saved.ok) throw new Error(saved.message);
+    },
+    { timerId, look: { ...DEFAULT_TIMER_LOOK, ...look }, durationMs },
+  );
+}
+
+/** Counted from its start again, and up; when it started (the engine's clock). */
+async function startAndShow(): Promise<number> {
+  await run({ type: 'resetTimer', timerId });
+  await run({ type: 'startTimer', timerId });
+  await run({ type: 'showAudienceTimer', timerId });
+  const started = (await engineState(win)).timers.find((t) => t.id === timerId)?.startedAt;
+  if (started == null) throw new Error('not started');
+  return started;
+}
+
+const stage = () => hall.locator('[data-layer="timer"] canvas[data-timer-show]');
+/** The hall's clock held at this moment, and the show drawn for it: looked at with every frame. */
+async function heldAt(moment: number): Promise<void> {
+  await holdClock(app, moment);
+  await hall.waitForFunction(
+    (moment) =>
+      document.querySelector<HTMLElement>('[data-layer="timer"] canvas[data-timer-show]')?.dataset[
+        'moment'
+      ] === moment,
+    String(moment),
+  );
+}
+/** The same, and on the screen. */
+async function at(moment: number): Promise<void> {
+  await heldAt(moment);
+  await hall.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+}
+/** What the show itself has drawn, in a word. */
+const drawn = (page: Page, where = '[data-layer="timer"] canvas[data-timer-show]') =>
+  page.evaluate((where) => {
+    const canvas = document.querySelector<HTMLCanvasElement>(where);
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return 'nothing';
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let word = 5381;
+    let seen = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      word =
+        (Math.imul(word, 33) + (((data[i] ?? 0) << 16) | ((data[i + 1] ?? 0) << 8) | (data[i + 2] ?? 0))) | 0;
+      if ((data[i + 3] ?? 0) > 0) seen++;
+    }
+    return seen === 0 ? 'nothing' : `${String(canvas.width)}x${String(canvas.height)} ${String(word)}`;
+  }, where);
+async function still(name: string): Promise<Buffer> {
+  const png = await hall.screenshot({ type: 'png' });
+  writeFileSync(keptAt(`${name}.png`), png);
+  return png;
+}
+
+test('An animation is found in two presses, plays while it is pointed at, and is on the hall once saved', async () => {
+  await openSection(win, 'timers');
+  const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
+  await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
+  const look = win.getByTestId('timer-look');
+  const choices = look.getByRole('radiogroup', { name: 'Digits' });
+  await expect(choices.getByRole('radio')).toHaveCount(TIMER_DIGITS.length);
+  for (const digits of TIMER_DIGITS)
+    await expect(look.getByTestId(`timer-digits-${digits}`)).toHaveAccessibleName(DIGITS_NAMES[digits]);
+  const picture = (show: TimerShow) => `[data-show-picture="${show}"]`;
+  for (const show of TIMER_SHOWS)
+    await expect
+      .poll(() => drawn(win, picture(show)), { message: show, timeout: 30_000 })
+      .not.toBe('nothing');
+
+  // Nothing cut off or out of reach in the smallest windows, and every one large enough to press.
+  const size = win.viewportSize();
+  for (const [width, height] of [
+    [1024, 768],
+    [1280, 720],
+  ] as const) {
+    await win.setViewportSize({ width, height });
+    const cut = await look.evaluate((dialog) => {
+      const own = dialog.getBoundingClientRect();
+      const out: string[] = [];
+      for (const el of dialog.querySelectorAll<HTMLElement>('button, select, input, p, h3')) {
+        el.scrollIntoView({ block: 'nearest' });
+        const box = el.getBoundingClientRect();
+        const name = `${el.tagName} ${el.dataset['testid'] ?? el.textContent.slice(0, 30)}`;
+        if (box.left < own.left - 1 || box.right > own.right + 1) out.push(`${name}: sideways`);
+        if (box.top < own.top - 1 || box.bottom > own.bottom + 1) out.push(`${name}: up or down`);
+        if (el.getAttribute('role') === 'radio' && Math.min(box.width, box.height) < 32)
+          out.push(`${name}: small`);
+        if (el.scrollWidth > el.clientWidth + 1 && el.tagName === 'BUTTON') out.push(`${name}: its words`);
+      }
+      return { out, across: dialog.scrollWidth - dialog.clientWidth };
+    });
+    expect(cut, `${String(width)} x ${String(height)}`).toEqual({ out: [], across: 0 });
+    await look.screenshot({ path: keptAt(`dialog-${String(width)}.png`) });
+  }
+  if (size) await win.setViewportSize(size);
+  await expectNoSeriousA11yIssues(win, 'the gallery of timers', '[data-testid="timer-look"]');
+
+  // Pointed at it plays, and the others stand.
+  const all = () => Promise.all(TIMER_SHOWS.map((show) => drawn(win, picture(show))));
+  const before = await all();
+  await look.getByTestId('timer-digits-liquid').hover();
+  await expect(look.locator('[data-playing="true"]')).toHaveCount(1);
+  const liquid = TIMER_SHOWS.indexOf('liquid');
+  await expect.poll(async () => (await all())[liquid]).not.toBe(before[liquid]);
+  const playing = await all();
+  expect(playing.filter((word, i) => i !== liquid && word !== before[i])).toEqual([]);
+
+  // Chosen by a press, then along with the keyboard.
+  await look.getByTestId('timer-digits-liquid').click();
+  await expect(look.getByTestId('timer-digits-liquid')).toHaveAttribute('aria-checked', 'true');
+  await look.getByTestId('timer-digits-liquid').press('ArrowRight');
+  await expect(look.getByTestId('timer-digits-cubes')).toHaveAttribute('aria-checked', 'true');
+  await expect(look.getByTestId('timer-digits-cubes')).toBeFocused();
+  await expect(look.locator('[data-playing="true"]')).toHaveAttribute('data-testid', 'timer-digits-cubes');
+  // What an animation has no use for is away, and back with letters.
+  await expect(look.getByLabel('Time left')).toHaveCount(0);
+  await expect(look.getByLabel('Flash near the end')).toHaveCount(0);
+
+  // Its end once in the large picture, and back to the timer as it is.
+  const preview = look.getByTestId('timer-look-preview');
+  await expect(preview.locator('canvas[data-timer-show="cubes"]')).toHaveCount(1);
+  await look.getByTestId('timer-look-end').click();
+  await expect(preview).toHaveAttribute('data-ending', 'true');
+  await expect(preview).not.toHaveAttribute('data-ending', { timeout: 30_000 });
+
+  await look.getByRole('button', { name: 'Save' }).click();
+  await expect(look).toHaveCount(0);
+  expect((await engineState(win)).timers.find((t) => t.id === timerId)?.look).toMatchObject({
+    digits: 'cubes',
+  });
+  const started = await startAndShow();
+  await expect(stage()).toHaveAttribute('data-timer-show', 'cubes');
+  await at(started + 60_500);
+  expect(await drawn(hall)).toMatch(/^1920x1080 /u);
+});
+
+test('Its end plays whole whatever the timer does at zero; Black-out covers it, Clear all takes it, a new slide comes through', async () => {
+  const slides = await makeSlides(
+    win,
+    'Placeholder slides',
+    [{ background: '#fdfaf3', words: 'Placeholder words of a slide', wordsColor: '#2a2320' }],
+    { kind: 'cut', durationMs: 0 },
+  );
+  const up = () => engineState(win).then((s) => s.layers.timer ?? null);
+  /** Counted down to zero in the hall's own time, then held `past` ms after it. */
+  const toZero = async (look: Partial<AudienceTimerLook>): Promise<number> => {
+    await holdClock(app, null);
+    await run({ type: 'clearAll' });
+    await expect(stage()).toHaveCount(0);
+    await dress({ digits: 'ring', over: 'wallpaper', ...look }, 2500);
+    const zero = (await startAndShow()) + 2500;
+    await expect(stage()).toHaveCount(1);
+    if (look.atZero === 'gone') await expect.poll(up, { timeout: 15_000 }).toBeNull();
+    else await expect.poll(() => hall.evaluate(() => Date.now())).toBeGreaterThan(zero);
+    return zero;
+  };
+  const seen: Record<string, string[]> = {};
+  for (const atZero of ['stay', 'wallpaper', 'gone', 'message'] as const) {
+    const zero = await toZero({ atZero, zeroText: 'Placeholder message' });
+    seen[atZero] = [];
+    for (const past of [40, 900, 2000, 2790]) {
+      await at(zero + past);
+      seen[atZero].push(await drawn(hall));
+    }
+    await at(zero + 1500);
+    await still(`end-${atZero}`);
+    expect(new Set(seen[atZero]).size, `${atZero}: it moves`).toBe(4);
+    if (atZero === 'message')
+      await expect(hall.getByTestId('audience-timer-message')).toHaveText('Placeholder message');
+    // Over: the numbers stand, or their message; the wallpaper alone; or nothing.
+    await holdClock(app, zero + SHOW_END_MS + 700);
+    if (atZero === 'stay' || atZero === 'message') await expect(stage()).toHaveCount(1);
+    else await expect(stage()).toHaveCount(0);
+    await expect(hall.locator('[data-wallpaper-backdrop]')).toHaveCount(atZero === 'gone' ? 0 : 1);
+  }
+  // The engine took one off at zero, and its end was the same all the same.
+  expect(seen['gone']).toEqual(seen['stay']);
+  expect(seen['wallpaper']).toEqual(seen['stay']);
+
+  // A page that has just opened draws the same frame as one that has been up all along.
+  let zero = await toZero({ atZero: 'gone' });
+  await at(zero + 900);
+  expect(await drawn(hall)).toBe(seen['stay']?.[1]);
+  await hall.reload();
+  await outputReady(hall);
+  await expect.poll(() => drawn(hall), { timeout: 30_000 }).toBe(seen['stay']?.[1]);
+
+  // Reset for the next time while its end plays: the hall still has the end.
+  zero = await toZero({ atZero: 'gone' });
+  await run({ type: 'resetTimer', timerId });
+  await at(zero + 2000);
+  expect(await drawn(hall)).toBe(seen['stay']?.[2]);
+
+  // Black-out: black at once, and nothing is drawn under it.
+  zero = await toZero({ atZero: 'gone' });
+  await at(zero + 900);
+  await run({ type: 'setBlackout', on: true });
+  await expect(hall.locator('[data-layer="blackout"]')).toHaveCount(1);
+  await holdClock(app, zero + 1800);
+  await expect
+    .poll(async () => {
+      const { light } = await gridOf(hall);
+      return Math.max(...light);
+    })
+    .toBe(0);
+  await expect(stage()).toHaveAttribute('data-moment', String(zero + 900));
+  await run({ type: 'setBlackout', on: false });
+  await expect(stage()).toHaveAttribute('data-moment', String(zero + 1800));
+
+  // Clear all: gone at once.
+  await run({ type: 'clearAll' });
+  await expect(stage()).toHaveCount(0);
+
+  // A new slide put up in those seconds: the end goes in its usual 400 ms, and the slide is there.
+  await holdClock(app, null);
+  await dress({ digits: 'ring', over: 'wallpaper', atZero: 'gone' }, 2500);
+  await startAndShow();
+  await expect.poll(up, { timeout: 15_000 }).toBeNull();
+  await goLive(win, slides, 0);
+  const slideAt = (await engineState(win)).layers.slide?.shownAt ?? 0;
+  await at(slideAt + 200);
+  const part = Number(
+    await hall.locator('[data-layer="timer"]').evaluate((e) => getComputedStyle(e).opacity),
+  );
+  expect(part).toBeGreaterThan(0.2);
+  expect(part).toBeLessThan(0.8);
+  await holdClock(app, slideAt + 450);
+  await expect(hall.locator('[data-layer="timer"]')).toHaveCount(0);
+  await still('slide-after-end');
+});
+
+test('Its words are read at 7 to 1 over every show, at its brightest moments', async () => {
+  test.setTimeout(600_000);
+  const table: string[] = [];
+  const poor: string[] = [];
+  for (const show of SHOWS) {
+    for (const atZero of ['stay', 'message'] as const) {
+      await holdClock(app, null);
+      await dress({
+        digits: show,
+        over: 'wallpaper',
+        label: 'Placeholder begins in',
+        atZero,
+        zeroText: 'Placeholder message',
+      });
+      const zero = (await startAndShow()) + 120_000;
+      // The words away, their calm there: what is behind each letter.
+      const style = await hall.addStyleTag({
+        content:
+          '[data-testid="audience-timer-label"], [data-testid="audience-timer-message"] { color: transparent !important; text-shadow: none !important; }',
+      });
+      for (const past of atZero === 'stay'
+        ? [-74_000, -7600, -1600, 200, 700, 1200, 1700, 2400, 3200]
+        : [500, 1200, 2400, 3200]) {
+        await at(zero + past);
+        const png = decodePng(await hall.screenshot());
+        const words = hall.getByTestId(atZero === 'stay' ? 'audience-timer-label' : 'audience-timer-message');
+        const box = await words.locator('[data-calm] + span').evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        });
+        let brightest = [0, 0, 0];
+        let most = -1;
+        for (let y = Math.ceil(box.y); y < box.y + box.height; y++)
+          for (let x = Math.ceil(box.x); x < box.x + box.width; x++) {
+            const o = (y * png.width + x) * 4;
+            const [r = 0, g = 0, b = 0] = png.rgba.subarray(o, o + 3);
+            const light = luminance(r, g, b);
+            if (light > most) [most, brightest] = [light, [r, g, b]];
+          }
+        const behind = `#${brightest.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+        const { labelColor, color } = DEFAULT_TIMER_LOOK;
+        const ratio = contrastRatio(atZero === 'stay' ? labelColor : color, behind);
+        const line = `${show}, ${atZero === 'stay' ? 'label' : 'message'}, ${String(past)} ms past zero: ${ratio.toFixed(1)} to 1 over ${behind}`;
+        table.push(line);
+        // A message comes in over its first moments, as strong as its calm: it is read once it is there.
+        if (ratio < WORDS_CONTRAST_AIM) poor.push(line);
+      }
+      await style.evaluate((e) => {
+        (e as HTMLElement).remove();
+      });
+      await at(zero + 1200);
+      await still(`words-${show}-${atZero}`);
+    }
+  }
+  writeFileSync(keptAt('contrast.txt'), `${table.join('\n')}\n`);
+  expect(poor).toEqual([]);
+});
+
+test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 over any ninth of the screen', async () => {
+  test.setTimeout(1_200_000);
+  await hallSize(960, 540);
+  const table: string[] = [];
+  const failures: string[] = [];
+  const FPS = 30;
+  for (const show of SHOWS) {
+    await holdClock(app, null);
+    await dress({ digits: show, over: 'wallpaper', label: 'Placeholder begins in' });
+    const zero = (await startAndShow()) + 120_000;
+    const frames: LightGrid[] = [];
+    const watch = redWatch();
+    for (let i = -FPS; i <= ((SHOW_END_MS + 200) * FPS) / 1000; i++) {
+      await heldAt(zero + Math.round((i * 1000) / FPS));
+      frames.push(await gridOf(hall, undefined, watch));
+    }
+    const whole = swings(
+      frames.map(({ light }) => light.reduce((sum, v) => sum + v, 0) / light.length),
+      FPS,
+    ).worst;
+    const { light, red } = ninths(frames, FPS);
+    table.push(
+      `${show}: swings a second: frame ${String(whole)}, worst ninth ${String(light.worst)}, red ${String(red.worst)}`,
+    );
+    // A flash is there and back: two swings. At most three a second, over the frame or any ninth of it, red the same.
+    if (whole > 3 || light.worst > 6 || red.worst > 6) failures.push(table.at(-1) ?? show);
+  }
+  writeFileSync(keptAt('flashes.txt'), `${table.join('\n')}\n`);
+  expect(failures).toEqual([]);
+});
+
+test('Its pictures are made before it goes up, never while a video plays, and nothing is drawn where nobody sees it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-shows-'));
+  const video = await makeTestVideo(hall, join(dir, 'Placeholder background.mp4'), {
+    seconds: 12,
+    width: 640,
+    height: 360,
+    fps: 30,
+    h264: true,
+  });
+  const [mediaId = ''] = await importAndGetIds(win, [video]);
+  // Every canvas this page makes from now on.
+  await hall.evaluate(() => {
+    const g = globalThis as { a31Made?: number };
+    g.a31Made = 0;
+    /* eslint-disable @typescript-eslint/no-deprecated -- it counts the page's own calls: any other way to make an element would miss them */
+    const make = document.createElement.bind(document) as (
+      name: string,
+      how?: ElementCreationOptions,
+    ) => HTMLElement;
+    document.createElement = ((name: string, how?: ElementCreationOptions) => {
+      if (name.toLowerCase() === 'canvas') g.a31Made = (g.a31Made ?? 0) + 1;
+      return make(name, how);
+    }) as typeof document.createElement;
+    /* eslint-enable @typescript-eslint/no-deprecated */
+  });
+  const made = () => hall.evaluate(() => (globalThis as { a31Made?: number }).a31Made ?? 0);
+  await run({
+    type: 'setBackground',
+    background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+  });
+  const plays = () =>
+    hall.evaluate(() =>
+      [...document.querySelectorAll('video')].some(
+        (v) => !v.paused && v.readyState >= 2 && v.currentTime > 0,
+      ),
+    );
+  await expect.poll(plays, { timeout: 30_000 }).toBe(true);
+  const atFirst = await made();
+  await dress({ digits: 'sand', over: 'wallpaper', label: 'Placeholder begins in' });
+  await holdStill(
+    async () => (await made()) === atFirst,
+    // Longer than the three seconds a show stands still before any is made (render/timer-shows/ahead.ts).
+    5000,
+    'a video plays in the hall: no picture is made',
+  );
+
+  // The hall at rest: they are made, and then no more.
+  await run({ type: 'clearAll' });
+  await expect.poll(made, { timeout: 30_000 }).toBeGreaterThan(atFirst + 5);
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const [before, now] = [last, await made()];
+        last = now;
+        return before === now;
+      },
+      { intervals: [3000], timeout: 60_000 },
+    )
+    .toBe(true);
+  const ready = await made();
+  await startAndShow();
+  await expect(stage()).toHaveCount(1);
+  await expect.poll(() => drawn(hall)).not.toBe('nothing');
+  // Its own canvas is React's; its pictures are there already.
+  expect((await made()) - ready, 'pictures made as it went up').toBeLessThanOrEqual(2);
+
+  // Behind other windows nothing is drawn; back in front, the time as it is now.
+  const shown = async () => drawn(hall);
+  const word = await shown();
+  await expect.poll(shown).not.toBe(word);
+  const wasVisible = await hall.evaluate(() => {
+    const root = document.documentElement;
+    const was = root.dataset['windowVisible'] ?? null;
+    root.dataset['windowVisible'] = 'no';
+    return was;
+  });
+  const hiddenWord = await shown();
+  await holdStill(
+    async () => (await shown()) === hiddenWord,
+    1500,
+    'the window is behind others: no frame is drawn',
+  );
+  await hall.evaluate((was) => {
+    const root = document.documentElement;
+    if (was === null) delete root.dataset['windowVisible'];
+    else root.dataset['windowVisible'] = was;
+  }, wasVisible);
+  await expect.poll(shown).not.toBe(hiddenWord);
+  // Reduced motion: each time once, standing.
+  await hall.emulateMedia({ reducedMotion: 'reduce' });
+  const words = new Set<string>();
+  await holdStill(
+    async () => {
+      words.add(await shown());
+      return words.size <= 4;
+    },
+    2000,
+    'with reduced motion it changes with the time alone',
+  );
+});
+
+test('Over a playing video the hall’s frames stay as smooth with the dearest two as with letters', async () => {
+  test.setTimeout(600_000);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-shows-'));
+  const video = await makeTestVideo(hall, join(dir, 'Placeholder background.mp4'), {
+    seconds: 12,
+    width: 1280,
+    height: 720,
+    fps: 30,
+    h264: true,
+  });
+  const [mediaId = ''] = await importAndGetIds(win, [video]);
+  await run({
+    type: 'setBackground',
+    background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+  });
+  const plays = () =>
+    hall.evaluate(() =>
+      [...document.querySelectorAll('video')].some(
+        (v) => !v.paused && v.readyState >= 2 && v.currentTime > 0,
+      ),
+    );
+  await expect.poll(plays, { timeout: 30_000 }).toBe(true);
+  const cdp = await hall.context().newCDPSession(hall);
+  const results: Record<
+    string,
+    { count: number; p50: number; p95: number; max: number; over50: number; dropped: number }
+  > = {};
+  const slow = Number(process.env['A31_SLOW'] ?? 1);
+  for (const rate of slow > 1 ? [1, slow] : [1]) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    for (const digits of ['letters', 'lotus', 'volcano'] as const) {
+      await run({ type: 'hideAudienceTimer' });
+      await expect(hall.locator('[data-layer="timer"]')).toHaveCount(0);
+      await dress({ digits, label: 'Placeholder begins in' }, 12_000);
+      const dropped = () =>
+        hall.evaluate(() => {
+          const v = document.querySelector('video');
+          return v?.getVideoPlaybackQuality().droppedVideoFrames ?? 0;
+        });
+      const before = await dropped();
+      const stop = await timeMomentHall(hall);
+      const zero = (await startAndShow()) + 12_000;
+      await expect
+        .poll(() => hall.evaluate(() => Date.now()), { timeout: 60_000 })
+        .toBeGreaterThan(zero + SHOW_END_MS);
+      const { count, p50, p95, max, over50 } = await stop();
+      results[`${digits} x${String(rate)}`] = {
+        count,
+        p50,
+        p95,
+        max,
+        over50,
+        dropped: (await dropped()) - before,
+      };
+      writeFileSync(keptAt('video-timing.json'), JSON.stringify(results, null, 2));
+    }
+  }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const p95 = (digits: string) => results[`${digits} x1`]?.p95 ?? Infinity;
+  for (const digits of ['lotus', 'volcano'])
+    expect(p95(digits), JSON.stringify(results)).toBeLessThan(Math.max(50, p95('letters') + 9));
+});

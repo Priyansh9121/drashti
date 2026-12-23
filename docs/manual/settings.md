@@ -27,7 +27,7 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 - **Shiny**: seventeen in one shiny colour each, on black or on white.
 - **Simple**: **Simple black** and **Simple white**, with plain black or white buttons, no shine and no moving light.
 
-The buttons are three-dimensional in all 55. In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders.
+The buttons are three-dimensional in all 55, and in your own colours. In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders.
 
 **Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
 
@@ -49,7 +49,7 @@ The buttons are three-dimensional in every colour. One goes down when it is pres
 
 ## Your own appearance
 
-**What it is.** An appearance you make from one of the colours: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest, and says if a colour could be taken for LIVE or a warning.
+**What it is.** An appearance you make from one of the colours: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest: its buttons, what you point at, the switches and the levels each get a shade of their own, set in its metal, as in the 55. It says if a colour could be taken for LIVE or a warning.
 
 **When you would use it.** For the mandir's own colours.
 

@@ -605,7 +605,7 @@
    (motion/headline-light31.ts): the letters never move. What a letter has over and under the line is drawn too: the
    paint is cut at the box, so the box has room round it. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] {
     & .today-greeting,
     & .today-greeting .word31 > span {
       margin: -0.25em -0.1em;

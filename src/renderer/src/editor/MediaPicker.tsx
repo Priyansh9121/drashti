@@ -65,7 +65,7 @@ function InputChoice({ input, onChoose }: { input: VideoInput; onChoose: (name: 
         onClick={() => {
           onChoose(input.name);
         }}
-        className="w-full overflow-hidden rounded-lg border-2 border-line bg-black text-left hover:border-field"
+        className="w-full overflow-hidden rounded-lg border-2 border-line bg-black bg-clip-padding text-left hover:border-field"
       >
         <InputPicture capture={capture} className="pointer-events-none w-full" />
         <span className="flex h-7 items-center gap-2 bg-panel-2 px-2 text-xs text-muted">
@@ -180,7 +180,7 @@ export function MediaPicker({
                   onClick={() => {
                     onChoose(m);
                   }}
-                  className="w-full overflow-hidden rounded-lg border-2 border-line bg-black text-left hover:border-field disabled:opacity-50"
+                  className="w-full overflow-hidden rounded-lg border-2 border-line bg-black bg-clip-padding text-left hover:border-field disabled:opacity-50"
                 >
                   <span
                     className="pointer-events-none relative flex aspect-video w-full items-center justify-center"

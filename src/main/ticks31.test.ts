@@ -24,11 +24,12 @@ it('what is chosen is told from what is not, and its tick is seen, in all 55 col
   }
 });
 
-it('the browser’s own drawing stays in forced colours, more contrast and one’s own colours', () => {
+it('the browser’s own drawing stays in forced colours and more contrast; one’s own colours have ours', () => {
   const drawn = rules.filter((r) => r.body.includes('appearance: none'));
   expect(drawn).toHaveLength(1);
   expect(drawn[0]?.media).toEqual([DRAWN]);
-  expect(drawn[0]?.selectors.join()).toContain(":not([data-appearance^='own-'])");
+  expect(drawn[0]?.selectors.join()).toContain('[data-appearance]');
+  expect(drawn[0]?.selectors.join()).not.toContain('own-');
   // Their boxes, 13 px where nobody says otherwise, weigh less than any size a place gives them.
   const boxes = rules.filter((r) => /(?:^|; )width:/u.test(r.body));
   expect(boxes.map((r) => [r.media, r.body])).toEqual([

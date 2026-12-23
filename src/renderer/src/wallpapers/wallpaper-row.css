@@ -25,7 +25,7 @@
 
 /* The approved colours name none of these roles: clear on the column's own ground, and the key's hint quieter than the
    words again (alpha.31). The two buttons themselves are keys (styles/buttons31.css). */
-:root[data-arrangement='console']:not([data-appearance^='own-']) .arrangement-wallpaper-row {
+:root[data-arrangement='console'][data-appearance] .arrangement-wallpaper-row {
   --wallpaper-surface: transparent;
   --wallpaper-text: var(--console-tx);
   --wallpaper-muted: var(--console-quiet-s3);

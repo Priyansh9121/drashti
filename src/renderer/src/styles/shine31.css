@@ -5,7 +5,7 @@
  * Still paint: nothing here moves or repaints. A colour with no metal of its own keeps its plain lines (`ems`, `wms`).
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) body:not(#k3) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] body:not(#k3) {
     --sh-across: linear-gradient(90deg, var(--console-ems-across));
     --sh-down: linear-gradient(180deg, var(--console-ems-down));
 
