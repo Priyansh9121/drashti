@@ -1,4 +1,7 @@
 import { useCallback } from 'react';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../../motion/console-motion30';
+import { showpiece31 } from '../../motion/showpiece31';
+import { grownFrom31 } from '../../motion/window-change31';
 import { Button } from '../../ui/Button';
 import { LayoutTemplate } from '../../ui/icons';
 import { usePersistentState } from '../../ui/persist';
@@ -11,6 +14,34 @@ import { makeNew, useStudio } from './studio-store';
  * shows that it is working until the gallery opens.
  */
 const loadGallery = () => import('./TemplatePicker');
+
+/**
+ * The template chosen grows from its card into the big preview (alpha.31): the preview itself, already drawing it, so it
+ * is one picture all the way. For the mouse only and while nothing is live; it stops at once if anything goes live.
+ */
+function growFrom31(card: DOMRect): void {
+  if (!showpiece31()) return;
+  requestAnimationFrame(() => {
+    const preview = document.querySelector('[data-testid="lower-third-preview"]');
+    const place = preview?.getBoundingClientRect();
+    if (!preview || !place || place.width < 1) return;
+    const under = { transformOrigin: '0 0', zIndex: 1 };
+    const growing = preview.animate(
+      [
+        { ...under, transform: grownFrom31(card, place) },
+        { ...under, transform: 'none' },
+      ],
+      { duration: GROW_MS, easing: CONSOLE_OUT30 },
+    );
+    const watch = () => {
+      if (growing.playState !== 'running') return;
+      if (showpiece31()) requestAnimationFrame(watch);
+      else growing.cancel();
+    };
+    watch();
+  });
+}
+const GROW_MS = CONSOLE_MOTION30.ring;
 
 const isIdList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((id: unknown) => typeof id === 'string');
@@ -59,11 +90,15 @@ export function TemplatePicker({
               favourites.includes(id) ? favourites.filter((item) => item !== id) : [...favourites, id],
             );
           }}
-          onChoose={(template) => {
+          onChoose={(template, card) => {
             onOpenChange(false);
+            // Asked first about changes not saved, the answer is what it follows, and nothing grows any more.
+            let atOnce = true;
             makeNew(template.input, () => {
               setRecent([template.id, ...recent.filter((id) => id !== template.id)].slice(0, 20));
+              if (atOnce) growFrom31(card);
             });
+            atOnce = false;
           }}
         />
       )}

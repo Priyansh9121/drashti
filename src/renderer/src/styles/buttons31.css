@@ -309,7 +309,7 @@
         [aria-pressed='true'],
         [aria-selected='true']
       ),
-    & [data-key31]:not([data-muted]):is([aria-checked='true'], [aria-pressed='true']),
+    & [data-key31]:not([data-muted]):is([aria-checked='true'], [aria-pressed='true'], [aria-selected='true']),
     &
       [data-variant]:not(
         [data-variant='primary'],
