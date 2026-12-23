@@ -73,7 +73,8 @@ export function differences(before: Record<string, unknown>, after: Record<strin
       for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) walk(`${path}.${k}`, x[k], y[k]);
       return;
     }
-    const say = (v: unknown) => JSON.stringify(v)?.slice(0, 140) ?? 'none';
+    // JSON writes nothing for what is not there.
+    const say = (v: unknown) => (JSON.stringify(v) as string | undefined)?.slice(0, 140) ?? 'none';
     out.push(`${path}: ${say(a)} -> ${say(b)}`);
   };
   for (const k of Object.keys(before)) walk(k, before[k], after[k]);

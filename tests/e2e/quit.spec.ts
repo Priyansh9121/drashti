@@ -580,7 +580,7 @@ test('a step of the quit that never comes back (alpha.31): Drashti goes all the 
   await expect
     .poll(() => {
       const file = join(userData, 'live-state.json');
-      return existsSync(file) && /"blackout":true/u.test(readFileSync(file, 'utf8'));
+      return existsSync(file) && readFileSync(file, 'utf8').includes('"blackout":true');
     })
     .toBe(true);
   const mainPid = await app.evaluate(() => process.pid);

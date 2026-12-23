@@ -4,6 +4,7 @@ import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import type { OutputGlobals } from '../e2e/helpers';
 import { topMb } from './growth';
 import { type AllocatorSummary, summarizeTrace } from './heap';
@@ -434,14 +435,17 @@ export async function allocators(
       await new Promise((resolve) => setTimeout(resolve, 9000));
       await contentTracing.stopRecording(path);
     }, file);
-    type Dumps = { process_totals?: object; allocators?: object };
+    interface Dumps {
+      process_totals?: object;
+      allocators?: object;
+    }
     const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as {
       traceEvents: { ph?: string; pid?: number; args?: { dumps?: Dumps } }[];
     };
     return Object.fromEntries(
       Object.entries(pids).map(([name, pid]) => {
         // On a busy computer the last dump comes in pieces, or not to its end: each half from the last that has it.
-        const own = traceEvents.flatMap((e) => (e.ph === 'v' && e.pid === pid && e.args?.dumps) || []);
+        const own = traceEvents.flatMap((e) => (e.ph === 'v' && e.pid === pid ? (e.args?.dumps ?? []) : []));
         const dumps = {
           process_totals: own.findLast((d) => d.process_totals)?.process_totals,
           allocators: own.findLast((d) => d.allocators)?.allocators,
@@ -462,7 +466,7 @@ export async function allocators(
 export async function pageHeap(app: ElectronApplication, page: Page, file: string): Promise<void> {
   const window = await app.browserWindow(page);
   try {
-    await window.evaluate((w, path) => w.webContents.takeHeapSnapshot(path), file);
+    await window.evaluate((w: BrowserWindow, path) => w.webContents.takeHeapSnapshot(path), file);
   } finally {
     await window.dispose();
   }

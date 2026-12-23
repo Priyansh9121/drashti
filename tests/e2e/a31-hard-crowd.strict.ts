@@ -116,7 +116,7 @@ function orders<T>(list: readonly T[]): T[][] {
     orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [one, ...rest]),
   );
 }
-const copy = (model: Model): Model => Object.assign(new Model(), structuredClone({ ...model }));
+const copy = (model: Model): Model => Object.assign(new Model(), structuredClone(model));
 const lookOf = (model: Model): Look => ({
   slide: model.up.slide?.id ?? null,
   picture: model.up.picture,
@@ -130,6 +130,11 @@ const chain = (looks: Look[]): string =>
     .map(({ slide, picture, cover, row }) => JSON.stringify([slide, picture, cover, row]))
     .filter((look, i, all) => look !== all[i - 1])
     .join(' > ');
+function nth<T>(list: readonly T[], i: number): T {
+  const one = list[i];
+  if (one === undefined) throw new Error(`no ${String(i)}. of ${String(list.length)}`);
+  return one;
+}
 const quantile = (values: number[], of: number) =>
   [...values].sort((a, b) => a - b)[Math.max(0, Math.ceil(values.length * of) - 1)] ?? NaN;
 
@@ -328,8 +333,8 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       ];
       const { rev, session } = before;
       const all: Press[] = [
-        keys[[0, 0, 0, 0, 1, 1, 2, 3, 4][upTo(9)] ?? 0] as Press,
-        mouse[[0, 0, 0, 1, 1, 2, 2, 3, 4][upTo(9)] ?? 0] as Press,
+        nth(keys, [0, 0, 0, 0, 1, 1, 2, 3, 4][upTo(9)] ?? 0),
+        nth(mouse, [0, 0, 0, 1, 1, 2, 2, 3, 4][upTo(9)] ?? 0),
         { who: 'clicker', what: 'next', does: key('PageDown') },
         ...(chance() < 0.4 ? [{ who: 'clicker', what: 'back', does: key('PageUp') } as Press] : []),
         ...[

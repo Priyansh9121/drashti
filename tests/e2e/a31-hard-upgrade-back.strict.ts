@@ -50,7 +50,7 @@ test('alpha.31 data opened by alpha.30: it shows in the hall, and is whole here 
     );
     await expect(hall.getByTestId('audience-timer-label')).toHaveText(`Placeholder ${drawn}`);
     const time = await hall.getByTestId('audience-timer-time').first().innerText();
-    if (!/2:0/u.test(time)) faults.push(`${drawn}: the hall's time reads "${time}"`);
+    if (!time.includes('2:0')) faults.push(`${drawn}: the hall's time reads "${time}"`);
   }
   await keep(hall, 'back-3-old-timer');
   await back.win.evaluate(() =>
@@ -63,10 +63,10 @@ test('alpha.31 data opened by alpha.30: it shows in the hall, and is whole here 
     await keep(hall, `back-4-old-${kind}`);
   }
   expect(await goLive(back.win, ids['deck'] ?? '', 0)).toMatchObject({ ok: true });
-  const steps = (await back.win.evaluate(async (id) => {
+  const steps = await back.win.evaluate(async (id) => {
     const p = await (globalThis as PageGlobals).drashti.library.getPresentation(id);
     return (p?.groups ?? []).flatMap((g) => g.slides.map((s) => s.slide.deck?.steps.length ?? -1));
-  }, ids['deck'] ?? '')) as number[];
+  }, ids['deck'] ?? '');
   console.log(`a deck's builds as alpha.30 reads them: ${JSON.stringify(steps)}`);
   const started = await back.win.evaluate(
     (playlistId) => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'startRepeat', playlistId }),
