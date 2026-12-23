@@ -68,6 +68,13 @@ const input = {
 } as const;
 
 describe('LIVE’s line in the top bar, LIVE said once (alpha.24, livesay)', () => {
+  it('a slide another helper has taken out while it is up: never the number of the slide now in its place', () => {
+    expect(line(layers({ slide }), { ...slideAt(1), goneAt: 1 })).toEqual({
+      onAir: true,
+      text: 'Live: Placeholder Kirtan · a slide taken out since',
+    });
+  });
+
   it('says Off and Nothing live with nothing up (the chosen wallpaper or black shows)', () => {
     expect(line(emptyLayers())).toEqual({ onAir: false, text: 'Nothing live' });
   });

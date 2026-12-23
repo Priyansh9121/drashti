@@ -28,6 +28,8 @@ export interface At {
   row: Row | null;
   pres: string | null;
   slide: Slide | null;
+  /** The presentation's slides when the show was last there. */
+  among?: readonly Slide[];
 }
 type Cover = 'blackout' | 'wallpaper' | null;
 
@@ -40,11 +42,9 @@ export class Model {
   cover: Cover = null;
   /** Before each of the last 20 changes, and the cover it left. */
   oops: { up: Up; at: At; cover: Cover; left: Cover }[] = [];
-  /** Before each Next, while nothing but Back and Next has happened since. */
-  nexts: { up: Up; at: At }[] = [];
+  /** Before each Next, while nothing but Back and Next has happened since; and whether others changed its slides since. */
+  nexts: { up: Up; at: At; changed?: boolean }[] = [];
   cleared: { up: Up; cover: Cover } | null = null;
-  /** The presentation changed since the last press: Back is then to the slide before. */
-  changed = false;
 
   /** The next entry (1) or the one before (-1) that is still there. */
   beside<T extends Entry>(list: readonly T[], from: T, delta: 1 | -1): T | null {
@@ -66,7 +66,7 @@ export class Model {
   private to(row: Row | null, pres: string, slide: Slide): { up: Up; at: At } {
     return {
       up: { slide: { pres, id: slide.id, words: slide.words }, picture: this.up.picture },
-      at: { row, pres, slide },
+      at: { row, pres, slide, among: this.living(pres) },
     };
   }
 
@@ -121,7 +121,6 @@ export class Model {
     if (how !== 'clear' && (to.up.slide || to.up.picture)) this.cover = null;
     this.oops = [...this.oops, { ...was, left: this.cover }].slice(-20);
     this.nexts = how === 'next' ? [...this.nexts, was] : how === 'back' ? this.nexts.slice(0, -1) : [];
-    this.changed = false;
     if (how !== 'clear') this.cleared = null;
   }
 
@@ -130,15 +129,18 @@ export class Model {
     if (to) this.change(to, 'next');
   }
 
-  /** Back undoes the last Next; else it goes to the slide before. Either is right once others changed the slides. */
-  back(hall: string | null, within = false): void {
+  /**
+   * Back undoes the last Next; else it goes to the slide before. Either is right once others changed the slides: the one
+   * the hall has now (its slide and picture).
+   */
+  back(hall: { slide: string | null; picture: string | null } | null, within = false): void {
     const was = within ? undefined : this.nexts.at(-1);
     const before = this.step(-1, within);
     const undone = was ? { at: was.at, up: this.fresh(was.up) } : null;
-    const named = (to: { up: Up } | null) => (to ? (to.up.slide?.id ?? to.up.picture) : null);
-    if (undone && (!this.changed || (named(undone) === hall && named(before) !== hall)))
-      this.change(undone, 'back');
-    else if (before) this.change(before, was ? 'put' : 'put');
+    const came = (to: { up: Up } | null) =>
+      to !== null && (to.up.slide?.id ?? null) === hall?.slide && to.up.picture === hall.picture;
+    if (undone && (!was?.changed || came(undone))) this.change(undone, 'back');
+    else if (before) this.change(before, 'put');
   }
 
   nextRow(delta: 1 | -1): void {
@@ -202,7 +204,9 @@ export class Model {
   /** The words up are the library's words (a slide deleted since keeps those it had). */
   libraryChanged(pres: string | null): void {
     this.up = this.fresh(this.up);
-    if (pres === null || pres === this.at.pres) this.changed = true;
+    for (const next of this.nexts)
+      if (pres === null || pres === next.at.pres || pres === this.at.pres) next.changed = true;
+    if (this.at.pres !== null) this.at = { ...this.at, among: this.living(this.at.pres) };
   }
 
   /** The slide whose row is LIVE: the one up, while it is still in its presentation. */
