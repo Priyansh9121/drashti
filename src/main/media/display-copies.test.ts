@@ -180,6 +180,10 @@ describe('original-preserving display copies', () => {
       message:
         'At 12,000 × 9,000 it is too large to show safely: save a smaller copy, up to 8,000 × 6,000, then import that.',
     });
+    // What a phone's camera of 50 megapixels saves is a little more than 50 million, and is taken.
+    const phone = setup(png(8192, 6144));
+    void phone.copies.prepare(phone.candidate);
+    await vi.waitFor(() => expect(phone.windows.opened).toBe(1));
     const words = setup(Buffer.from('Placeholder words'));
     await expect(words.copies.prepare(words.candidate)).resolves.toEqual({
       ok: false,
