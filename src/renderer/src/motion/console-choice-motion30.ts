@@ -98,7 +98,7 @@ export const cutTo31 = (box: Box31, to: Box31, round: number, by = 0): string =>
     .map((side) => `${String(side)}px`)
     .join(' ')} round ${String(Math.max(0, Math.min(round, to.height / 2, to.width / 2) - by))}px)`;
 /** When each row of a menu follows its face, in ms: the first eight one after another, the rest with the eighth. */
-export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows - 1) + 2) * ANSWERS31.row;
+export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows - 1) + 3) * ANSWERS31.row;
 
 /**
  * A menu's face grows out of its button. It is paint of its own under the menu's rows: a line and what is in it, cut to
@@ -176,16 +176,19 @@ export function growMenu31(
   let row = 0;
   for (const part of rows.children) {
     const follow = {
-      duration: ANSWERS31.grow / 3,
+      duration: ANSWERS31.grow / 4,
       delay: rowDelay31(row),
-      easing: CONSOLE_OUT30,
+      easing: CONSOLE_LINEAR30,
       fill: 'backwards' as const,
     };
-    animations.push(part.animate([{ opacity: 0 }, { opacity: 1 }], follow));
+    // To however solid it is: a choice that cannot be made now is dim.
+    animations.push(part.animate([{ opacity: 0, offset: 0 }], follow));
     if (part.localName !== 'button') continue;
     if (row++ < ANSWERS31.rows)
       for (const word of part.querySelectorAll('.motionui-visual'))
-        animations.push(word.animate([{ translate: '0 -8px' }, { translate: '0 0' }], follow));
+        animations.push(
+          word.animate([{ translate: '0 -8px' }, { translate: '0 0' }], { ...follow, easing: CONSOLE_OUT30 }),
+        );
   }
   let over = false;
   return {

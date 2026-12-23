@@ -84,7 +84,7 @@ it('a menu’s face starts as the button’s own rectangle and ends as the menu�
   );
 });
 it('its first eight rows follow one after another, and no row waits longer', () => {
-  expect([0, 1, 7, 8, 30].map(rowDelay31)).toEqual([36, 54, 162, 162, 162]);
+  expect([0, 1, 7, 8, 30].map(rowDelay31)).toEqual([54, 72, 180, 180, 180]);
 });
 it('a menu folds back towards what it came out of, inside its own box, and from as far as it had grown', () => {
   const menu = { left: 100, top: 84, width: 200, height: 216 };
