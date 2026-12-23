@@ -46,7 +46,16 @@ describe('lyrics as plain text', () => {
     expect(lengths(`a\n\n${half}\n${half.slice(1)}`).slides).toEqual([1, 20_000]);
     // One letter in the file, two as it is kept.
     expect(lengths(dda.repeat(15_000)).slides).toEqual([20_000, 10_000]);
-    // To the end of a word, where there is one; never inside a letter, however many marks it has.
+    // To the end of a sentence near the end of the slide, in any of the three languages...
+    for (const stop of ['.', '।', '?”']) {
+      const { groups } = parseLyrics(
+        `${'word '.repeat(3700)}word${stop} ${'word '.repeat(2000)}`,
+        2000,
+        true,
+      );
+      expect(groups[0]?.slides[0]?.[0]?.slice(-6)).toBe(` word${stop}`.slice(-6));
+    }
+    // ...else to the end of a word, where there is one; never inside a letter, however many marks it has.
     expect(lengths('word '.repeat(5000)).slides).toEqual([19_999, 4999]);
     expect(lengths(`a${'\u0301'.repeat(30_000)}`).slides).toEqual([30_000]);
     // More looks than one text box holds: a line of each language in turn.

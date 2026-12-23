@@ -46,14 +46,17 @@ export interface ParsedLyrics {
 /** A group's name as a key: case does not matter ("verse 1" is "Verse 1"). */
 export const groupKey = (name: string): string => name.trim().toLocaleLowerCase('en');
 
-/** A line longer than one text box holds, in parts that do not, each to the end of a word where it has one. */
+/** Up to the last sentence's end, where one is in the last tenth of a text box. */
+const SENTENCES = /^.{18000,}[.!?।॥][”’"')]* /su;
+
+/** A line longer than one text box holds, in parts it does: each to the end of a sentence, else of a word. */
 function partsOf(line: string): string[] {
   if (nfc(line).length <= TEXT_MOST.letters) return [line];
   const parts: string[] = [];
   let rest = nfc(line);
   while (rest.length > TEXT_MOST.letters) {
     const most = cutText(rest, TEXT_MOST.letters);
-    const part = /^.+ /su.exec(most)?.[0] ?? most;
+    const part = (SENTENCES.exec(most) ?? /^.+ /su.exec(most))?.[0] ?? most;
     if (part === '') break;
     parts.push(part.trimEnd());
     rest = rest.slice(part.length).trimStart();
