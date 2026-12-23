@@ -223,6 +223,10 @@ describe('a library that will not open', () => {
     const link = join(mkdtempSync(join(tmpdir(), 'drashti-link-')), 'Drashti');
     symlinkSync('/Volumes/Placeholder gone/Drashti', link);
     expect(mac(link)).toEqual({ name: 'Placeholder gone', connected: false });
+    // And one higher up, with a link of its own on the way.
+    const home = join(mkdtempSync(join(tmpdir(), 'drashti-link-')), 'home');
+    symlinkSync(link, home);
+    expect(mac(join(home, 'Placeholder', 'Drashti'))).toEqual({ name: 'Placeholder gone', connected: false });
   });
 
   it('a library from a newer Drashti says to install that version again, without its schema numbers', () => {

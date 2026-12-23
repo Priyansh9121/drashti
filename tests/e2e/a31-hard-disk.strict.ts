@@ -45,6 +45,8 @@ const QUIT_MS = 20_000;
 /** How long the next slide may take to go up: a hand on the key feels a tenth of a second. */
 const SLIDE_MS = 250;
 
+/** The notice of another drive is left out of the window tests unless one asks (helpers.ts). */
+const ASKED = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_LIBRARY_DRIVE: '' };
 const ANOTHER_DRIVE = 'Drashti’s library is on another drive (“Placeholder';
 
 const run = (command: string, args: string[]) => {
@@ -340,7 +342,7 @@ for (const [trouble, make] of Object.entries(TROUBLES))
     let app: ElectronApplication | null = null;
     let mend: () => void = () => undefined;
     try {
-      ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }, d.dir));
+      ({ app } = await launchApp(ASKED, d.dir));
       let win = await operatorPage(app);
       await operatorReady(win);
       if (trouble === 'pulled out') await expect(win.getByText(ANOTHER_DRIVE)).toBeVisible();
@@ -413,7 +415,7 @@ for (const [trouble, make] of Object.entries(TROUBLES))
 
       mend();
       mend = () => undefined;
-      ({ app } = await relaunchApp(d.dir, { DRASHTI_WINDOWED_OUTPUTS: '1' }));
+      ({ app } = await relaunchApp(d.dir, ASKED));
       win = await operatorPage(app);
       await operatorReady(win);
       if (trouble === 'pulled out') {

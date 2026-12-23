@@ -147,15 +147,26 @@ export function unsavedWords(error: unknown, file: string): string | null {
   return `Not saved: the library file could not be written. After the sabha, start Drashti again. If this shows again, ask the admin to put back the last backup (${GUIDE}).`;
 }
 
-/** Where the data folder really is: through a link too, one that leads nowhere just now included. */
+/** Where the data folder really is: through every link on the way, those that lead nowhere just now included. */
 function whereItIs(dir: string): string {
-  for (const find of [() => realpathSync(dir), () => resolve(dirname(dir), readlinkSync(dir))])
+  let at = dir;
+  for (let links = 0; links < 20; links++) {
     try {
-      return find();
+      return realpathSync(at);
     } catch {
-      // Not there, or no link.
+      // Not there: on through the last link on the way, if there is one.
     }
-  return dir;
+    let next: string | null = null;
+    for (let part = at; next === null && part !== dirname(part); part = dirname(part))
+      try {
+        next = join(resolve(dirname(part), readlinkSync(part)), at.slice(part.length));
+      } catch {
+        // No link.
+      }
+    if (next === null) return at;
+    at = next;
+  }
+  return at;
 }
 
 /**

@@ -273,6 +273,23 @@ test('the drive with the library is not connected: Drashti says to connect it an
   expect(existsSync(drive), 'nothing made where the library should be').toBe(false);
 });
 
+test('a data folder that cannot be written, with nothing in it yet: Drashti says so and goes', async () => {
+  test.skip(process.platform === 'win32', 'Windows keeps no such modes');
+  const locked = mkdtempSync(join(tmpdir(), 'drashti-locked-'));
+  chmodSync(locked, 0o555);
+  try {
+    for (const [DRASHTI_USER_DATA_DIR, why] of [
+      [locked, 'does not let Drashti write to its own folder'],
+      [join(locked, 'Drashti'), 'Drashti cannot write in its folder.'],
+    ] as const)
+      await saysAndGoes(mkdtempSync(join(tmpdir(), 'drashti-e2e-')), why, 'Drashti could not start', {
+        DRASHTI_USER_DATA_DIR,
+      });
+  } finally {
+    chmodSync(locked, 0o755);
+  }
+});
+
 test('a crash, then a start that stops in the middle: once the library is back, so is the show', async () => {
   test.setTimeout(180_000);
   const first = await launchApp();
