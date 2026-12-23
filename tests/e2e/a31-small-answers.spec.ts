@@ -11,7 +11,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { makeTestVideo } from './test-media';
-import { launchMotionApp } from './ui29-operator-motion-native';
+import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -159,8 +159,20 @@ async function start(more: Record<string, string> = {}) {
     for (const name of ['Placeholder aarti', 'Placeholder kirtan'])
       await d.library.newFromWords(name, 'Placeholder words one\n\nPlaceholder words two');
   });
+  await quietOver(win);
   return { app, win, errors };
 }
+/**
+ * For 0.8 s after the show changes nothing starts to move (engine/show-quiet.ts), and the window's first copy of the show
+ * counts as a change: a fast computer had the first press within it. By the window's own clock, which has none until then.
+ */
+const quietOver = (win: Page) =>
+  expect
+    .poll(async () => {
+      const since = (await owner(win)).sinceShow ?? 0;
+      return Number.isFinite(since) ? since : 0;
+    }, 'the show has not changed for 0.8 s')
+    .toBeGreaterThan(800);
 const motion = (win: Page) => expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
 
 test('a menu grows out of its own button, its first row pressed at once, and folds back; a right-click’s grows from the pointer', async () => {
