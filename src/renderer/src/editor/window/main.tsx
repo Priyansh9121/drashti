@@ -16,6 +16,7 @@ import { preloadStudioFonts } from '../../render/studio-fonts';
 import { reportRenderError } from '../../ui/render-errors';
 import { reportFitFailuresTo } from '../../render/shrink-to-fit';
 import { installFitFailureTestIfAsked } from '../../render/fit-failure-test';
+import { installFocusKeeper } from '../../ui/focus-keeper';
 import { WindowBoundary } from '../../ui/WindowBoundary';
 import { EditorWindow } from './EditorWindow';
 import { installEditorToggleMotion } from '../../motion/editor-toggle-bindings';
@@ -28,6 +29,7 @@ import { installEditorToggleMotion } from '../../motion/editor-toggle-bindings';
 tellShowUp31();
 // How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
 followCapability();
+installFocusKeeper();
 const stopCollapseGlide30 = installCollapseGlide30(document);
 window.addEventListener('pagehide', stopCollapseGlide30, { once: true });
 if (import.meta.hot) import.meta.hot.dispose(stopCollapseGlide30);
