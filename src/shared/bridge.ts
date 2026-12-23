@@ -1432,7 +1432,7 @@ export interface DrashtiBridge {
     saidClosed(id: number): Promise<null>;
     /** The Stage preview window (alpha.22): opened, or brought forward. */
     openStagePreview(): Promise<null>;
-    onSaid(listener: (said: ScreensSaid) => void): () => void;
+    onSaid(listener: (said: ScreensSaid | null) => void): () => void;
     removeScreen(screenId: string): Promise<ScreensResult>;
     /** Put one of a node's displays into a group (Session 13). */
     assignNodeDisplay(groupId: string, nodeId: string, displayId: number): Promise<ScreensResult>;

@@ -221,6 +221,8 @@ export interface AutoScreensDeps {
   give(jobs: readonly JobFor[]): ScreensResult;
   /** Tell the operator window (and keep it for a window that opens after). */
   said(said: ScreensSaid): void;
+  /** The computer mirrors no more: its line is not true any longer. */
+  mirroringEnded(): void;
   /** The displays the computer mirrors its screen onto now (display-ids.ts), none when it does not. */
   mirroredOnto(): string[];
   platform: NodeJS.Platform;
@@ -289,7 +291,10 @@ export class AutoScreens {
     const now = onto.join('\n');
     if (now === this.mirroringSaid) return;
     this.mirroringSaid = now;
-    if (onto.length === 0) return;
+    if (onto.length === 0) {
+      this.deps.mirroringEnded();
+      return;
+    }
     const text = sayMirroring(onto, this.deps.platform);
     this.deps.log(`Screens: the computer mirrors its screen onto ${onto.join(', ')}: said how to extend`);
     this.deps.said({ id: ++this.told, kind: 'mirroring', text, displayIds: [] });

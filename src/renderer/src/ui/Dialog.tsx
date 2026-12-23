@@ -12,6 +12,7 @@ import { X } from './icons';
 import { Words31 } from './Answers31';
 import { foldsBack31, pourIn31 } from '../motion/pour31';
 import { Dim31 } from './Dim31';
+import { keepBeside31 } from './beside-show31';
 import { useArrival, useLeaving } from './motion';
 import { usePlace31 } from './notice-arrival31';
 import { focusQuietly } from './quiet-focus';
@@ -258,6 +259,7 @@ export function Dialog({
   testId,
   panelTestId,
   onTop = false,
+  besideShow = false,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -295,6 +297,12 @@ export function Dialog({
    * meanwhile goes under it, so its Enter and Esc still answer it.
    */
   onTop?: boolean;
+  /**
+   * While the show is on, a long read (the Manual) stays under the top bar, over the show controls and beside LIVE's
+   * column (ui/beside-show31.ts), and what the dim leaves lit can be pressed: Next, Back, Black-out, the clears. The
+   * keyboard is the dialog's as ever.
+   */
+  besideShow?: boolean;
 }) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -309,6 +317,10 @@ export function Dialog({
     const paper = node.querySelector<HTMLElement>(':scope > [aria-modal]');
     return paper ? foldsBack31(node, paper) : null;
   });
+  useLayoutEffect(
+    () => (besideShow && backdrop.current ? keepBeside31(backdrop.current) : undefined),
+    [backdrop, besideShow],
+  );
   useLayoutEffect(() => {
     // Once what is in it has found its own places, and still before it is drawn.
     const node = panel.current;
@@ -328,7 +340,9 @@ export function Dialog({
         'fixed inset-0 flex',
         onTop ? 'z-50' : 'z-40',
         right ? 'justify-end' : 'items-center justify-center p-4',
+        besideShow && 'pointer-events-none *:pointer-events-auto',
       )}
+      data-beside-show31={besideShow ? '' : undefined}
     >
       <Dim31 />
       <div

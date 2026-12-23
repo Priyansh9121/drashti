@@ -19,19 +19,19 @@ const ids = (from: number, to: number) =>
  * alpha.30's 51 left the list (each opens as one of these: a31-approved-colours.test.ts).
  */
 /** Black Platinum (s77) went the same day: "Remove black platinum, blend with other master appearances." */
-const STILL = ids(76, 81).filter((id) => id !== 's77');
+const FIVE = ids(76, 81).filter((id) => id !== 's77');
 
 describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () => {
   it('keeps exactly these 55, a family together, Ultra Pro Max first and the two simple ones last', () => {
     const family = (group: string) => APPROVED_COLOURS_30.filter((c) => c.group === group).map((c) => c.id);
     // 23 Dec, later: "Keep only palace sunrise", and "white and black with ultra pro max combinations … non distracting".
-    expect(family('Ultra Pro Max')).toEqual([...STILL, 's75']);
+    expect(family('Ultra Pro Max')).toEqual([...FIVE, 's75']);
     expect(family('Extreme master')).toEqual(ids(51, 63));
     expect(family('Master')).toEqual(ids(31, 47));
     expect(family('Shiny')).toEqual(ids(11, 27));
     expect(family('Simple')).toEqual(ids(1, 2));
     expect(APPROVED_COLOURS_30.map((colour) => colour.id)).toEqual([
-      ...STILL,
+      ...FIVE,
       's75',
       ...ids(51, 63),
       ...ids(31, 47),
@@ -46,8 +46,9 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
       expect(t.hdi !== 'none', `${id}: its bar`).toBe(shiny);
       expect(/#[0-9a-f]{6} 0%/u.test(t.ems), `${id}: the trim's metal`).toBe(shiny);
       expect(/#[0-9a-f]{6} 0%/u.test(t.eds), `${id}: the chosen row's metal edge`).toBe(shiny);
-      // The five black and white Ultra Pro Max are still: no light passes over anything in them.
-      expect(Number(t.shn) > 0, `${id}: a light passes over the bar`).toBe(shiny && !STILL.includes(id));
+      // The five black and white Ultra Pro Max too, since the owner's "bring the … shiny and other required animations in
+      // all appearances" (23 Dec, evening): it rests while anything is live, and five minutes after (light-pace31.ts).
+      expect(Number(t.shn) > 0, `${id}: a light passes over the bar`).toBe(shiny);
     }
     const simple = APPROVED_COLOURS_30.filter((c) => c.group === 'Simple');
     expect(simple.map((c) => [c.name, c.dark])).toEqual([
@@ -118,12 +119,18 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
     }
     expect(light).toBe(21);
   });
-  it('gives each part of the five black and white Ultra Pro Max a colour of its own, and every key words that read', () => {
+  it('gives each part of every colour a paint of its own, and every key words that read', () => {
     // The owner, 23 Dec: "use multiple colours maybe 5-6 different colours, (different for buttons, toggle, hover, etc.)".
-    for (const { id, t: paints } of APPROVED_COLOURS_30.filter((c) => STILL.includes(c.id))) {
+    // Then "bring the button and shiny and other required animations in all appearances". What is chosen has a colour of its
+    // own in those five, and the colour's own metal, which may be Next's, in the rest. The two simple ones have no colour.
+    for (const { id, group, t: paints } of APPROVED_COLOURS_30) {
       const t = paints as Record<keyof typeof paints, string>;
-      const jobs = [t.acb, t.k2, t.h2, t.tg, t.ch, t.sl, t.live];
-      expect(new Set(jobs).size, `${id}: Next, keys, pointed at, switches, chosen, levels, LIVE`).toBe(7);
+      const jobs = [t.acb, t.k2, t.h2, t.tg, t.live];
+      if (group !== 'Simple') jobs.push(t.sl);
+      if (FIVE.includes(id)) jobs.push(t.ch);
+      expect(new Set(jobs).size, `${id}: Next, keys, pointed at, switches, LIVE, levels, chosen`).toBe(
+        jobs.length,
+      );
       for (const face of [t.k1, t.k2, t.k3]) {
         expect(contrastRatio(t.tx, face), `${id}: words on a key`).toBeGreaterThanOrEqual(7);
         expect(contrastRatio(t.mu, face), `${id}: quiet words on a key`).toBeGreaterThanOrEqual(4.5);
@@ -194,9 +201,9 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
       for (const ground of [t.bg, t.wbg, t.s1, t.w1, chosen])
         expect(contrastRatio(edge, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(3);
     }
-    expect(own).toEqual(['s75', 's18', 's02']);
-    // The silver ones, by as little as reads; and one gold, by a shade, where its dawn light is strongest.
-    expect(darker).toEqual(['s59', 's16', 's22', 's24', 's27']);
+    expect(own).toEqual(['s02']);
+    // The silver ones, by as little as reads; and two gold, by a shade, where their dawn light is strongest.
+    expect(darker).toEqual(['s75', 's59', 's16', 's18', 's22', 's24', 's27']);
     expect(approvedConsoleVars30()['--console-chosen-edge']).toBe('initial');
   });
   it('keeps every header ring at least 3:1 using only its own accent or words', () => {

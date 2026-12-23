@@ -1,9 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import type { PageGlobals } from './helpers';
 import { compactHit30 } from './compact-hit30';
+import { sizeOperatorWindow } from './window-size';
 import { hitPadding30 } from '../../src/renderer/src/ui/hit-areas30.fixture';
 
 test('named CSS targets:32px, half gaps, native edge clicks and no scrolling inflation or injected nodes', async () => {
@@ -95,6 +96,77 @@ test('named CSS targets:32px, half gaps, native edge clicks and no scrolling inf
     expect(after.state).toEqual(before.state);
     expect(after.rev).toBe(before.rev);
     expect(after.session).toBe(before.session);
+  } finally {
+    await app.close();
+  }
+});
+
+/** How far a press still lands on the button, half a pixel at a time from its middle, and the box it is drawn in. */
+const reach = (button: Locator) =>
+  button.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const steps = (dx: number, dy: number) => {
+      let n = 0;
+      while (
+        document.elementFromPoint(x + (dx * (n + 1)) / 2, y + (dy * (n + 1)) / 2)?.closest('button') === node
+      )
+        n++;
+      return n / 2;
+    };
+    const [up, down, left, right] = [steps(0, -1), steps(0, 1), steps(-1, 0), steps(1, 0)];
+    return {
+      drawn: { width: box.width, height: box.height },
+      width: left + right,
+      height: up + down,
+      top: y - up,
+      bottom: y + down,
+      x,
+    };
+  });
+
+test('the main window: its small standing keys are pressed over 32px, each on its own box, none moved', async () => {
+  const { app, win } = await launchMotionApp();
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    await win.getByTestId('tool-rail-audio').click();
+    const keys: [string, number][] = [
+      ['library-button', 28],
+      ['sabha-flow-button', 28],
+      ['wallpaper-button', 28],
+      ['wallpaper-choose', 28],
+      ['group-audio-toggle', 24],
+      ['audio-add', 28],
+    ];
+    for (const [id, drawn] of keys) {
+      const key = win.getByTestId(id);
+      await expect(key).toBeVisible();
+      await expect.poll(async () => Math.round((await reach(key)).height), { message: id }).toBe(32);
+      const area = await reach(key);
+      expect(area.drawn.height, id).toBeCloseTo(drawn, 1);
+      // Its whole drawn box is its own: no neighbour's area lies over it.
+      expect(area.width, id).toBeGreaterThanOrEqual(Math.max(32, area.drawn.width) - 1);
+    }
+    const drawer = win.getByTestId('tool-drawer-scroll');
+    expect(await drawer.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+    // A press outside what is drawn, inside the area.
+    const choose = win.getByTestId('wallpaper-choose');
+    const chooseAt = await reach(choose);
+    await win.mouse.click(chooseAt.x, chooseAt.bottom - 1);
+    await expect(choose).toHaveAttribute('aria-expanded', 'true');
+    await win.keyboard.press('Escape');
+    await expect(choose).toHaveAttribute('aria-expanded', 'false');
+    const toggle = win.getByTestId('group-audio-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const toggleAt = await reach(toggle);
+    await win.mouse.click(toggleAt.x, toggleAt.top + 1);
+    // Folded: its heading stays shut, or goes with its tool.
+    await expect(win.locator('[data-testid="group-audio-toggle"][aria-expanded="true"]')).toHaveCount(0);
+    const library = win.getByTestId('library-button');
+    const libraryAt = await reach(library);
+    await win.mouse.click(libraryAt.x, libraryAt.bottom - 1);
+    await expect(win.getByTestId('library-sheet')).toBeVisible();
   } finally {
     await app.close();
   }

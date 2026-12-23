@@ -1,6 +1,6 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IPC } from '../../src/shared/ipc';
@@ -14,6 +14,7 @@ import {
   operatorReady,
   outputPages,
   setUpScreen,
+  slideEditorWindow,
   windowShowing,
 } from './helpers';
 import { pointAtNotices } from './notices31';
@@ -157,21 +158,42 @@ test('in a contrast theme a large playlist on its way is seen and said, and Pro 
 });
 
 /** Every colour the elements under this one are drawn in: a contrast theme replaces them, or drops what it cannot. */
-const coloursUnder = (page: Page, testId: string) =>
-  page.getByTestId(testId).evaluate((root) =>
+const coloursUnder = (picture: Locator) =>
+  picture.evaluate((root) =>
     [...root.querySelectorAll('*')].map((el) => {
       const s = getComputedStyle(el);
-      const drawn = [
-        s.color,
-        s.backgroundColor,
-        s.backgroundImage,
-        s.borderTopColor,
-        s.boxShadow,
-        s.textShadow,
-      ];
-      return [el.tagName, ...drawn].join(' | ');
+      const drawn = [s.color, s.backgroundColor, s.backgroundImage, s.borderTopColor, s.outlineColor];
+      return [el.tagName, ...drawn, s.boxShadow, s.textShadow].join(' | ');
     }),
   );
+const contrast = async (page: Page, on: boolean) => {
+  await page.emulateMedia({ forcedColors: on ? 'active' : 'none', colorScheme: 'light' });
+  await expect.poll(() => page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(on);
+};
+/** What a contrast theme changes in a picture: its ground, and what is drawn on it (the first three of these). */
+async function changedByTheme(picture: Locator): Promise<string[]> {
+  const read = async () => [
+    await picture.evaluate((el) => `ground | ${getComputedStyle(el).backgroundColor}`),
+    ...(await coloursUnder(picture)),
+  ];
+  await contrast(picture.page(), false);
+  const asMade = await read();
+  expect(asMade.length, 'something is drawn').toBeGreaterThan(1);
+  await contrast(picture.page(), true);
+  let now: string[] = [];
+  const same = async () => {
+    now = await read();
+    return now.join('\n') === asMade.join('\n');
+  };
+  // A colour may take its moment to change: what has not come back by then is the theme's.
+  await expect
+    .poll(same, { timeout: 2000 })
+    .toBe(true)
+    .catch(() => undefined);
+  return now
+    .flatMap((line, at) => (line === asMade[at] ? [] : [`${asMade[at] ?? ''} -> ${line}`]))
+    .slice(0, 3);
+}
 
 test('a contrast theme leaves the show its own colours: on the hall’s screen, on the Stage and in LIVE', async () => {
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
@@ -203,14 +225,13 @@ test('a contrast theme leaves the show its own colours: on the hall’s screen, 
     for (const { page, root } of shown) {
       await expect(page.getByTestId(root)).toContainText(words);
       const ground = () => page.getByTestId(root).evaluate((el) => getComputedStyle(el).backgroundColor);
-      const asMade = await coloursUnder(page, root);
+      const asMade = await coloursUnder(page.getByTestId(root));
       // The slide's own ground: the Stage's layout gives the words alone.
       if ((await page.getByTestId(root).getAttribute('data-role')) !== 'stage')
         expect(asMade.join('\n')).toContain('rgb(18, 52, 86)');
-      await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
-      await expect.poll(() => page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+      await contrast(page, true);
       expect(await ground(), 'black round the slide').toBe('rgb(0, 0, 0)');
-      expect(await coloursUnder(page, root)).toEqual(asMade);
+      expect(await coloursUnder(page.getByTestId(root))).toEqual(asMade);
     }
     // LIVE's frame is the window's: in the theme's colour, as its words are, with no glow.
     const frame = await win.getByTestId('live-preview').evaluate((el) => {
@@ -219,6 +240,96 @@ test('a contrast theme leaves the show its own colours: on the hall’s screen, 
     });
     const word = await win.locator('#live-preview-title').evaluate((title) => getComputedStyle(title).color);
     expect(frame).toEqual([word, 'none']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a slide keeps its own colours in a contrast theme wherever it is drawn: a row, a card, Up next, a PDF copy, the editor and its gallery of changes', async () => {
+  test.setTimeout(90_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const words = 'Placeholder words one';
+    const id = await makeSlides(
+      win,
+      'Placeholder contrast',
+      [{ words, background: '#123456' }, { words: 'Placeholder words two' }],
+      { kind: 'cut', durationMs: 0 },
+    );
+    await win.evaluate(async (presentationId) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const made = await d.playlists.create('Placeholder pictures', null, false);
+      if (!made.ok) throw new Error(made.message);
+      const added = await d.playlists.addItems(made.ids[0] ?? '', null, [
+        { kind: 'presentation', presentationId },
+      ]);
+      if (!added.ok) throw new Error(added.message);
+    }, id);
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder pictures' }).click();
+    await goLive(win, id, 0);
+    const changed: Record<string, string[]> = {};
+
+    const row = win.locator('[data-slide-preview]').filter({ hasText: words }).first();
+    const card = win.locator('[data-item-preview]').filter({ hasText: words }).first();
+    const next = win.getByTestId('next-up');
+    await expect(row).toBeVisible();
+    await expect(card).toBeVisible();
+    // The second slide has no ground of its own: white words, on the black of the box they are drawn in.
+    await expect(next).toContainText('Placeholder words two');
+    changed['a row'] = await changedByTheme(row);
+    changed['a card'] = await changedByTheme(card);
+    changed['Up next'] = await changedByTheme(next);
+    // The frame round a slide, and the words beside it, are the theme's.
+    expect(await row.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgb(0, 0, 0)');
+    expect(
+      await win
+        .getByTestId('playlist-item')
+        .first()
+        .evaluate((el) => getComputedStyle(el).color),
+    ).toBe('rgb(0, 0, 0)');
+
+    // A PDF copy is drawn on a page nobody sees, which stands still here until it is let go.
+    const file = test.info().outputPath('Placeholder copy.pdf');
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
+    }, file);
+    await holdItems(app, IPC.pdfExport.print);
+    await win.evaluate(async (presentationId) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const opened = await d.library.slidesForEdit(presentationId);
+      if (!opened.ok) throw new Error(opened.message);
+      void d.library.exportPdf(presentationId, opened.doc, opened.stamp);
+    }, id);
+    const copy = await windowShowing(app, (p) => p.url().includes('pdf-export.html'), 'the PDF copy');
+    await expect(copy.locator('[data-slide]')).toContainText(words);
+    changed['a PDF copy'] = await changedByTheme(copy.locator('html'));
+    await letItems(app);
+    await expect.poll(() => existsSync(file), { timeout: 30_000 }).toBe(true);
+
+    const opened = await win.evaluate(
+      (presentationId) => (globalThis as PageGlobals).drashti.slideEditor.open(presentationId, null),
+      id,
+    );
+    expect(opened.ok).toBe(true);
+    const { ed, editor } = await slideEditorWindow(app);
+    const slide = editor.getByTestId('editor-slide');
+    await expect(slide).toContainText(words);
+    await slide.locator('[data-element]').first().click();
+    await expect(editor.getByTestId('handle-rotate')).toBeVisible();
+    // The slide, its selection and its handles, all in their own colours: those are seen on any slide.
+    changed['the editor'] = await changedByTheme(slide.locator('..'));
+    changed['the editor’s list'] = await changedByTheme(
+      editor.getByTestId('editor-slide-thumb').first().locator('[data-a11y-picture]'),
+    );
+    await editor.getByTestId('slide-transition').click();
+    const sample = ed.getByTestId('transition-gallery').locator('.tg31-sample:has(p)').first();
+    await sample.scrollIntoViewIfNeeded();
+    await expect(sample).toBeVisible();
+    changed['the gallery of changes'] = await changedByTheme(sample);
+
+    expect(Object.entries(changed).filter(([, colours]) => colours.length > 0)).toEqual([]);
   } finally {
     await app.close();
   }

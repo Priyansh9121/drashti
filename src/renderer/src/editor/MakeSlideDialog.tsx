@@ -373,7 +373,7 @@ const PartPreview = memo(function PartPreview({
   return (
     <span
       data-a11y-picture
-      className="pointer-events-none relative block overflow-hidden"
+      className="pointer-events-none relative block overflow-hidden bg-black"
       style={{ width: canvas.width * part.w * scale, height: canvas.height * part.h * scale }}
     >
       <span

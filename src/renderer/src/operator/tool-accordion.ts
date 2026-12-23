@@ -268,6 +268,117 @@ export function revealOpenTool(button: HTMLElement, panel: HTMLElement): void {
   if (delta !== 0) box.scrollTop += delta;
 }
 
+/** Where an open tool's box stands in the window, how tall what it holds is, and what only the operator's hand sizes. */
+export interface ToolStand31 {
+  readonly top: number;
+  /** The box's own height. */
+  readonly high: number;
+  readonly tall: number;
+  /** The window's size and the column's width. */
+  readonly sized: string;
+}
+
+/**
+ * How far what the open tool holds was pushed down (up: under 0) as LIVE over it took more room or gave it back. What
+ * sizes itself by the box (Chat's messages) keeps its foot where it is, so its keys there were not pushed. 0 as the
+ * window or the column is sized by hand, and as only what the tool holds grows.
+ */
+export function toolPush31(was: ToolStand31, now: ToolStand31): number {
+  const down = now.top - was.top;
+  if (was.sized !== now.sized || Math.abs(down) < 0.5) return 0;
+  const fitted = now.tall - was.tall;
+  return down + (down > 0 ? Math.min(0, Math.max(-down, fitted)) : Math.max(0, Math.min(-down, fitted)));
+}
+
+/**
+ * The open tool stays where it is drawn as LIVE over it takes or gives back room (alpha.31): a sound starting gives LIVE
+ * its Back 15 s and Forward 15 s, 42 px, and a message's Show went down by as much under the hand about to press it. The
+ * tool's own box scrolls by what it was pushed, before any frame, whoever's scroll it is: LIVE, the notices and
+ * the Sound desk stand. Where there is not that much to scroll to, `drawer` (what the box scrolls) keeps the room for it
+ * at its foot, or at its head, until the tool closes. Nothing in the first two frames: LIVE may give way as a tool opens.
+ *
+ * `toTop` puts the tool at its box's top as it opened, where it is drawn since.
+ */
+export function holdOpenTool31(
+  box: HTMLElement,
+  drawer: HTMLElement,
+  panel: HTMLElement,
+): { readonly toTop: () => void; readonly stop: () => void } {
+  let head = 0;
+  let foot = 0;
+  // What the tool was pushed since it opened: where its top is, over the box's.
+  let pushed = 0;
+  // How far it was scrolled past that as the box last got room at its foot.
+  let kept = 0;
+  // Where it was scrolled to before the box changed: one that grows cuts the scroll short before anyone hears of it.
+  let at = box.scrollTop;
+  const place = (to: number) => {
+    const holds = drawer.getBoundingClientRect().height - head - foot;
+    head = Math.max(0, -to);
+    foot = to > 0 ? Math.max(0, to + box.clientHeight - holds) : 0;
+    drawer.style.paddingBlock = head + foot > 0 ? `${String(head)}px ${String(foot)}px` : '';
+    box.scrollTop = Math.max(0, to);
+    at = box.scrollTop;
+  };
+  const toTop = () => {
+    place(pushed + kept);
+  };
+  if (typeof ResizeObserver !== 'function') return { toTop, stop: () => undefined };
+  const stand = (): ToolStand31 => ({
+    top: box.getBoundingClientRect().top,
+    high: box.clientHeight,
+    // Its own height, whatever its opening movement makes of it.
+    tall: panel.offsetHeight,
+    sized: `${String(innerWidth)} ${String(innerHeight)} ${String(box.clientWidth)}`,
+  });
+  let last = stand();
+  let settled = false;
+  const scrolled = () => {
+    if (box.getBoundingClientRect().top === last.top && box.clientHeight === last.high) at = box.scrollTop;
+  };
+  box.addEventListener('scroll', scrolled, { passive: true });
+  const hear = () => {
+    const was = last;
+    const now = stand();
+    const push = settled ? toolPush31(was, now) : 0;
+    if (was.sized !== now.sized) pushed = kept = 0;
+    last = now;
+    if (push === 0) {
+      // A notice under the tool goes, by itself too: the box grows at its foot, and may have cut the scroll short.
+      if (settled && was.sized === now.sized && was.tall === now.tall && was.high < now.high) {
+        kept = at - head - pushed;
+        place(at - head);
+      }
+      return;
+    }
+    pushed += push;
+    const cut = box.scrollTop < at && box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+    place((cut ? at : box.scrollTop) - head + push);
+  };
+  const seen = new ResizeObserver(hear);
+  seen.observe(box);
+  seen.observe(panel);
+  // And at once as a row comes to LIVE or leaves it, before anything in the page can find the tool where that put it.
+  const rows = typeof MutationObserver === 'function' ? new MutationObserver(hear) : null;
+  for (const lower of box.ownerDocument.querySelectorAll('[data-live-lower]'))
+    rows?.observe(lower, { childList: true });
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      settled = true;
+    });
+  });
+  return {
+    toTop,
+    stop: () => {
+      cancelAnimationFrame(frame);
+      seen.disconnect();
+      rows?.disconnect();
+      box.removeEventListener('scroll', scrolled);
+      drawer.style.paddingBlock = '';
+    },
+  };
+}
+
 /** A field to type in: one whose focus Chromium brings into view only as far as its caret shows. */
 export const TYPED_IN = 'textarea, input, [contenteditable]:not([contenteditable="false"])';
 
