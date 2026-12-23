@@ -10,7 +10,7 @@ layouts.interface-motions = ["calm","lively","off"]
 layouts.appearance-families = ["Plain","Colour combos","Flags","Dusk","Festivals","Nature","Jewels","Crafts and textiles","Mandir materials","Show tools"]
 layouts.motion-kinds = ["drift","shimmer","sparkle","glint","glow","petals","puffs","rain","kites","clouds","light","blaze","sweep"]
 layouts.header-motions = ["drift","glow","petals","puffs","rain","kites","clouds","sweep"]
-colours.approved-30 = ids=["s76","s77","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=103319 sha=768fa7f766f8563f
+colours.approved-30 = ids=["s76","s77","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=106104 sha=443da70f23c44889
 colours.colour-tokens = ["ink","panel","panel-2","panel-3","line","line-strong","field","fg","muted","faint","accent","primary-hi","primary","primary-lo","on-primary","primary-edge","live","live-edge","next","next-fg","next-wash","warning","warning-bg","warning-fg","success","success-bg","success-fg","danger","danger-strong","danger-bg","danger-fg","onair","rec","guide","selection"]
 colours.decoration-tokens = ["header","on-header","on-header-muted","header-ring","header-field","second","heading","header-2","strip","strip-2","layer","layer-edge"]
 colours.editor-marks = {"guide":"#ff4fd8","selection":"#2563eb"}
@@ -137,7 +137,7 @@ menu.darwin.pro.03-View > 06 separator = {"type":"separator"}
 menu.darwin.pro.03-View > 07 Show Books, Templates and Kirtan Details = {"checked":false,"id":"show-extras","label":"Show Books, Templates and Kirtan Details","type":"checkbox"}
 menu.darwin.pro.03-View > 08 Show Safe Areas = {"checked":false,"id":"show-safe-areas","label":"Show Safe Areas","type":"checkbox"}
 menu.darwin.pro.03-View > 09 separator = {"type":"separator"}
-menu.darwin.pro.03-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (69) sha=ac90bec5127b8019
+menu.darwin.pro.03-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (69) sha=0449ac9bd7e7a7a4
 menu.darwin.pro.03-View > 11 separator = {"type":"separator"}
 menu.darwin.pro.03-View > 12 Access List… = {"id":"access-list","label":"Access List…"}
 menu.darwin.pro.03-View > 13 separator = {"type":"separator"}
@@ -368,7 +368,7 @@ menu.win32.pro.02-View > 06 separator = {"type":"separator"}
 menu.win32.pro.02-View > 07 Show Books, Templates and Kirtan Details = {"checked":false,"id":"show-extras","label":"Show Books, Templates and Kirtan Details","type":"checkbox"}
 menu.win32.pro.02-View > 08 Show Safe Areas = {"checked":false,"id":"show-safe-areas","label":"Show Safe Areas","type":"checkbox"}
 menu.win32.pro.02-View > 09 separator = {"type":"separator"}
-menu.win32.pro.02-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (69) sha=ac90bec5127b8019
+menu.win32.pro.02-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (69) sha=0449ac9bd7e7a7a4
 menu.win32.pro.02-View > 11 separator = {"type":"separator"}
 menu.win32.pro.02-View > 12 Access List… = {"id":"access-list","label":"Access List…"}
 menu.win32.pro.02-View > 13 separator = {"type":"separator"}
@@ -537,62 +537,62 @@ menu.win32.locked.00-File = {"label":"File"} (1)
 menu.win32.locked.00-File > 00 quit = {"role":"quit"}
 menu.win32.locked.01-editMenu = {"role":"editMenu"}
 colours.console.count = 56
-colours.console.s76 = "Black and Platinum" "Ultra Pro Max" dark look=[] vars=406:6e5474dc4f98d9e1
-colours.console.s77 = "Black and White" "Ultra Pro Max" dark look=[] vars=406:9a05abf8fdf025bb
-colours.console.s78 = "Black and Gold" "Ultra Pro Max" dark look=[] vars=406:7349af47bffd1b28
-colours.console.s79 = "White and Black" "Ultra Pro Max" light look=[] vars=406:edeb21e10c36e568
-colours.console.s80 = "White and Platinum" "Ultra Pro Max" light look=[] vars=406:9821844b11133994
-colours.console.s81 = "White and Gold" "Ultra Pro Max" light look=[] vars=406:d0a1657a37124f9d
-colours.console.s75 = "Palace Sunrise" "Ultra Pro Max" light look=["light","blaze","sweep"] vars=406:1626f3ed620ddb7f
-colours.console.s51 = "Obsidian and molten amber" "Extreme master" dark look=["light","sweep"] vars=406:3a6e50968da3a391
-colours.console.s52 = "Oxblood and smoked jade" "Extreme master" dark look=["light","sweep"] vars=406:4edb8d6090c5b1de
-colours.console.s53 = "Midnight indigo and copper" "Extreme master" dark look=["light","sweep"] vars=406:21ad2854cf5de8ce
-colours.console.s54 = "Velvet moss and antique rose" "Extreme master" dark look=["light","sweep"] vars=406:d2bd32d280e05bdc
-colours.console.s55 = "Royal blue and liquid gold" "Extreme master" dark look=["light","sweep"] vars=406:39b34bc1f2879da1
-colours.console.s56 = "Sapphire and platinum" "Extreme master" dark look=["light","sweep"] vars=406:15256edbe7c21b3f
-colours.console.s57 = "Saffron fire" "Extreme master" dark look=["light","sweep"] vars=406:bcf023efd1e69352
-colours.console.s58 = "Black, gold and red eclipse" "Extreme master" dark look=["light","sweep"] vars=406:26bb99559d1ac3f8
-colours.console.s59 = "Pearl and dawn gold" "Extreme master" light look=["light","sweep"] vars=406:e54d22949df64bfe
-colours.console.s60 = "Ruby and champagne" "Extreme master" dark look=["light","sweep"] vars=406:fabfec1494176351
-colours.console.s61 = "Black diamond" "Extreme master" dark look=["light","sweep"] vars=406:8f7a9fb0e77a3973
-colours.console.s62 = "Royal sunrise" "Extreme master" dark look=["light","sweep"] vars=406:9023272ed253bc0b
-colours.console.s63 = "Titanium and molten orange" "Extreme master" dark look=["light","sweep"] vars=406:890174c2c63d92b7
-colours.console.s31 = "Black, silver bar, gold" "Master" dark look=["sweep"] vars=406:14269d42cc3dfedb
-colours.console.s32 = "Black, gold bar, silver" "Master" dark look=["sweep"] vars=406:61a809dfead5b453
-colours.console.s33 = "Black, blue bar, gold" "Master" dark look=["sweep"] vars=406:89669e81198219fd
-colours.console.s34 = "Royal blue, gold bar, white" "Master" dark look=["sweep"] vars=406:2944f02d7a4271fd
-colours.console.s35 = "Royal blue, silver bar, orange" "Master" dark look=["sweep"] vars=406:abacd30e8271f3bb
-colours.console.s36 = "White, blue bar, gold" "Master" light look=["sweep"] vars=406:ab10110c13a6b43e
-colours.console.s37 = "White, black bar, gold" "Master" light look=["sweep"] vars=406:d5264cadd1e4e348
-colours.console.s38 = "Silver, blue bar, orange" "Master" light look=["sweep"] vars=406:d022a23607b35407
-colours.console.s39 = "Black, orange bar, white" "Master" dark look=["sweep"] vars=406:1b5848ba622ed0b7
-colours.console.s40 = "White, orange bar, blue" "Master" light look=["sweep"] vars=406:434312bd5fbfef15
-colours.console.s41 = "Black titanium, pure gold" "Master" dark look=["sweep"] vars=406:80189417bb142dc0
-colours.console.s42 = "Midnight navy, champagne bar" "Master" dark look=["sweep"] vars=406:9baedc04d9b6ce29
-colours.console.s43 = "Royal blue, platinum bar, gold" "Master" dark look=["sweep"] vars=406:4190c642f0e3948d
-colours.console.s44 = "Black, ruby bar, gold" "Master" dark look=["sweep"] vars=406:0fe2a396c2a44e3f
-colours.console.s45 = "White, ruby bar, champagne" "Master" light look=["sweep"] vars=406:b5da90625f815a95
-colours.console.s46 = "White, sapphire bar, saffron" "Master" light look=["sweep"] vars=406:f0c147b28c89894c
-colours.console.s47 = "Ivory, champagne bar, sapphire" "Master" light look=["sweep"] vars=406:49ab3966ae222c3d
-colours.console.s11 = "Shiny gold on black" "Shiny" dark look=["sweep"] vars=406:d8732a82b5444e23
-colours.console.s12 = "Shiny gold on ivory" "Shiny" light look=["sweep"] vars=406:5e696c8a60406f51
-colours.console.s13 = "Shiny orange on black" "Shiny" dark look=["sweep"] vars=406:49c18135f30d2243
-colours.console.s14 = "Shiny orange on white" "Shiny" light look=["sweep"] vars=406:a26d6124c3ff1cac
-colours.console.s15 = "Shiny silver on black" "Shiny" dark look=["sweep"] vars=406:7a08546cd3efb5a4
-colours.console.s16 = "Shiny silver on white" "Shiny" light look=["sweep"] vars=406:c21d264a90eb5a28
-colours.console.s17 = "Shiny red on black" "Shiny" dark look=["sweep"] vars=406:6475cdf968631c93
-colours.console.s18 = "Shiny red on white" "Shiny" light look=["sweep"] vars=406:5fc9463ee282a5dd
-colours.console.s19 = "Shiny blue on black" "Shiny" dark look=["sweep"] vars=406:7e5000dfc0529cc9
-colours.console.s20 = "Shiny blue on white" "Shiny" light look=["sweep"] vars=406:69eabdb870c1189d
-colours.console.s21 = "Piano black" "Shiny" dark look=["sweep"] vars=406:a5252af8d32f05b4
-colours.console.s22 = "Pearl white" "Shiny" light look=["sweep"] vars=406:d165d302b8a11d59
-colours.console.s23 = "Shiny champagne on black" "Shiny" dark look=["sweep"] vars=406:405e598f3655fd46
-colours.console.s24 = "Shiny champagne on ivory" "Shiny" light look=["sweep"] vars=406:a3c03228d5a0e1cc
-colours.console.s25 = "Shiny ruby on black" "Shiny" dark look=["sweep"] vars=406:0b8e19c209ef9b57
-colours.console.s26 = "Shiny saffron on white" "Shiny" light look=["sweep"] vars=406:836a2501596adde8
-colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] vars=406:d4a8af20ff5bbfa2
-colours.console.s01 = "Simple black" "Simple" dark look=[] vars=406:ac859dc0afeb93b9
-colours.console.s02 = "Simple white" "Simple" light look=[] vars=406:1b97c1f5e2f6c0ea
-colours.console.follow-dark = s76 dark look=[] vars=406:6e5474dc4f98d9e1
-colours.console.follow-light = s79 light look=[] vars=406:edeb21e10c36e568
-colours.console.own-sample = dark look=[] vars=406:6069cdc187ab7622
+colours.console.s76 = "Black Royale" "Ultra Pro Max" dark look=[] vars=420:49c817bad61440cc
+colours.console.s77 = "Black Platinum" "Ultra Pro Max" dark look=[] vars=420:81103b848fdd361c
+colours.console.s78 = "Black Ember" "Ultra Pro Max" dark look=[] vars=420:9e6e4530996c449d
+colours.console.s79 = "White Royale" "Ultra Pro Max" light look=[] vars=420:9def6456b6399c14
+colours.console.s80 = "White Platinum" "Ultra Pro Max" light look=[] vars=420:4e93a705add6d332
+colours.console.s81 = "White Onyx" "Ultra Pro Max" light look=[] vars=420:ec4bdcbb48c257d6
+colours.console.s75 = "Palace Sunrise" "Ultra Pro Max" light look=["light","blaze","sweep"] vars=420:dec8dd858295f6c4
+colours.console.s51 = "Obsidian and molten amber" "Extreme master" dark look=["light","sweep"] vars=420:f64f379c3b2d194e
+colours.console.s52 = "Oxblood and smoked jade" "Extreme master" dark look=["light","sweep"] vars=420:3b8f2b1ec25390a1
+colours.console.s53 = "Midnight indigo and copper" "Extreme master" dark look=["light","sweep"] vars=420:92a656410ae4fb86
+colours.console.s54 = "Velvet moss and antique rose" "Extreme master" dark look=["light","sweep"] vars=420:6bebea9b7477b0d8
+colours.console.s55 = "Royal blue and liquid gold" "Extreme master" dark look=["light","sweep"] vars=420:2370250a1eb3f4db
+colours.console.s56 = "Sapphire and platinum" "Extreme master" dark look=["light","sweep"] vars=420:28b7548b0053181c
+colours.console.s57 = "Saffron fire" "Extreme master" dark look=["light","sweep"] vars=420:930366270528120c
+colours.console.s58 = "Black, gold and red eclipse" "Extreme master" dark look=["light","sweep"] vars=420:6f9ad1ec8584c008
+colours.console.s59 = "Pearl and dawn gold" "Extreme master" light look=["light","sweep"] vars=420:8e49c9b9a9e34242
+colours.console.s60 = "Ruby and champagne" "Extreme master" dark look=["light","sweep"] vars=420:8ffb8b1083c5cb7e
+colours.console.s61 = "Black diamond" "Extreme master" dark look=["light","sweep"] vars=420:78310c9a0431280f
+colours.console.s62 = "Royal sunrise" "Extreme master" dark look=["light","sweep"] vars=420:c95462eea11a4257
+colours.console.s63 = "Titanium and molten orange" "Extreme master" dark look=["light","sweep"] vars=420:f8422bfb0142d2be
+colours.console.s31 = "Black, silver bar, gold" "Master" dark look=["sweep"] vars=420:376081447f1c9058
+colours.console.s32 = "Black, gold bar, silver" "Master" dark look=["sweep"] vars=420:c680ff276a6ec75e
+colours.console.s33 = "Black, blue bar, gold" "Master" dark look=["sweep"] vars=420:27ac4c4194d20683
+colours.console.s34 = "Royal blue, gold bar, white" "Master" dark look=["sweep"] vars=420:f31548eaecb07924
+colours.console.s35 = "Royal blue, silver bar, orange" "Master" dark look=["sweep"] vars=420:6147447cdb2ab45e
+colours.console.s36 = "White, blue bar, gold" "Master" light look=["sweep"] vars=420:7e99a090da0c22a7
+colours.console.s37 = "White, black bar, gold" "Master" light look=["sweep"] vars=420:2e9da02e6ab7aa09
+colours.console.s38 = "Silver, blue bar, orange" "Master" light look=["sweep"] vars=420:189e24c97f4b3c93
+colours.console.s39 = "Black, orange bar, white" "Master" dark look=["sweep"] vars=420:08b9bfc8790e76ca
+colours.console.s40 = "White, orange bar, blue" "Master" light look=["sweep"] vars=420:767c9423180e6dfb
+colours.console.s41 = "Black titanium, pure gold" "Master" dark look=["sweep"] vars=420:0a36091a21c55079
+colours.console.s42 = "Midnight navy, champagne bar" "Master" dark look=["sweep"] vars=420:cbb56ee7f900217e
+colours.console.s43 = "Royal blue, platinum bar, gold" "Master" dark look=["sweep"] vars=420:20be828f0e365557
+colours.console.s44 = "Black, ruby bar, gold" "Master" dark look=["sweep"] vars=420:1a7dbc78dd768911
+colours.console.s45 = "White, ruby bar, champagne" "Master" light look=["sweep"] vars=420:6f8a16935f80aa8b
+colours.console.s46 = "White, sapphire bar, saffron" "Master" light look=["sweep"] vars=420:ae1964135af9c1f3
+colours.console.s47 = "Ivory, champagne bar, sapphire" "Master" light look=["sweep"] vars=420:344066d17ad73765
+colours.console.s11 = "Shiny gold on black" "Shiny" dark look=["sweep"] vars=420:caeb396f817fc920
+colours.console.s12 = "Shiny gold on ivory" "Shiny" light look=["sweep"] vars=420:eb7d123c15a11e71
+colours.console.s13 = "Shiny orange on black" "Shiny" dark look=["sweep"] vars=420:795c113c6b801d10
+colours.console.s14 = "Shiny orange on white" "Shiny" light look=["sweep"] vars=420:967be490e4dabafc
+colours.console.s15 = "Shiny silver on black" "Shiny" dark look=["sweep"] vars=420:8d6fa792665f0272
+colours.console.s16 = "Shiny silver on white" "Shiny" light look=["sweep"] vars=420:84a1b164d15700c0
+colours.console.s17 = "Shiny red on black" "Shiny" dark look=["sweep"] vars=420:9266c570de3814b8
+colours.console.s18 = "Shiny red on white" "Shiny" light look=["sweep"] vars=420:d068c53b03d32e52
+colours.console.s19 = "Shiny blue on black" "Shiny" dark look=["sweep"] vars=420:4f8b5f15c20a3f67
+colours.console.s20 = "Shiny blue on white" "Shiny" light look=["sweep"] vars=420:c2e71f728a7ee307
+colours.console.s21 = "Piano black" "Shiny" dark look=["sweep"] vars=420:fdcd4a97cda1899d
+colours.console.s22 = "Pearl white" "Shiny" light look=["sweep"] vars=420:29653a14349b3151
+colours.console.s23 = "Shiny champagne on black" "Shiny" dark look=["sweep"] vars=420:d137097d1f6e3a21
+colours.console.s24 = "Shiny champagne on ivory" "Shiny" light look=["sweep"] vars=420:7a7aa064b47b064a
+colours.console.s25 = "Shiny ruby on black" "Shiny" dark look=["sweep"] vars=420:5346e3a30dea3cbd
+colours.console.s26 = "Shiny saffron on white" "Shiny" light look=["sweep"] vars=420:a21985e67f515bfe
+colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] vars=420:286bfb7a974ea429
+colours.console.s01 = "Simple black" "Simple" dark look=[] vars=420:1770497b1349c029
+colours.console.s02 = "Simple white" "Simple" light look=[] vars=420:61f35ad5bb61e4ef
+colours.console.follow-dark = s76 dark look=[] vars=420:49c817bad61440cc
+colours.console.follow-light = s79 light look=[] vars=420:9def6456b6399c14
+colours.console.own-sample = dark look=[] vars=420:a77f1695a1c7b781
