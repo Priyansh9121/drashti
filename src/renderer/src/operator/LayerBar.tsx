@@ -365,8 +365,10 @@ function CoverButton({
     <span className={ROOM} data-bar-room={testId}>
       <Unseen>
         <BarIcon shape={icon} />
-        {/* With no key to show (the single-letter keys off) the room is still a key's: Black-out stays where it was. */}
-        <WordsAndKey words={onWords} keyText={keyText === '' ? 'B' : keyText} />
+        <WordsAndKey words={onWords} keyText={keyText} />
+        {/* With no key to show (the single-letter keys off) the room is still a key's: an empty one is as wide as a
+            letter's, by its least width. Black-out stays where it was, and no letter is left in the bar. */}
+        {keyText === '' && <Kbd>{''}</Kbd>}
       </Unseen>
       <button
         data-console-button30=""
