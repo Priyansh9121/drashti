@@ -17,6 +17,7 @@ import '../styles/metal31.css';
 import '../styles/look31.css';
 import '../styles/buttons31.css';
 import '../styles/fields31.css';
+import '../styles/icons31.css';
 import '../styles/shine31.css';
 import '../styles/calm31.css';
 import { App } from './App';
