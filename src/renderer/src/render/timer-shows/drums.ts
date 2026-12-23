@@ -378,8 +378,8 @@ const beamsOf = (metal: Metal): Picture =>
 const shadeOf = (): Picture =>
   made('shade', 128, 128, (ctx) => {
     const g = ctx.createRadialGradient(64, 64, 24, 64, 64, 64);
-    g.addColorStop(0, black(0.9));
-    g.addColorStop(0.6, black(0.55));
+    g.addColorStop(0, black(0.8));
+    g.addColorStop(0.6, black(0.4));
     g.addColorStop(1, black(0));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
@@ -681,7 +681,8 @@ export const drums: DrawShow = (ctx, f) => {
     const from = pair ? { x: pair.x, w: last.x + last.w - pair.x } : greatSpan;
     const span = { x: mix(from.x, greatSpan.x, opened), w: mix(from.w, greatSpan.w, opened) };
     // The weight of it is felt as it comes to its place.
-    const thump = f.since > 137 ? Math.exp((137 - f.since) / 85) * Math.sin((f.since - 137) / 20) : 0;
+    const thump =
+      f.since > 137 && f.since < 900 ? Math.exp((137 - f.since) / 85) * Math.sin((f.since - 137) / 20) : 0;
     const now: Row = { cy: cy + 0.018 * G * thump, R: mix(R, G, opened), step: GREAT_STEP };
     frameOf(ctx, now, span.x, span.x + span.w, angle, metal, t, () => {
       drawDrum(ctx, span, now, rolled(f.since, back, 205) + gather, metal, greatAt(alone + 1));
