@@ -264,12 +264,19 @@ describe('runImport', () => {
 
   it('finds media that cannot play, marks it in the library, and says what to do', async () => {
     const t = setup();
-    // Headers only: an AVI file, a PNG, and a ProRes QuickTime movie a slide uses as its background.
+    // Headers only: an AVI file and a ProRes QuickTime movie a slide uses as its background.
     t.write(
       'media/Old clip.avi',
       Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('AVI '), Buffer.alloc(32)]),
     );
-    t.write('media/Logo.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
+    // Whole, as a file cut short is said now (alpha.31).
+    t.write(
+      'media/Logo.png',
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    );
     const u32 = (n: number) => {
       const b = Buffer.alloc(4);
       b.writeUInt32BE(n);

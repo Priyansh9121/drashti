@@ -17,13 +17,14 @@ import { fileNameOf } from './media-resolver';
 import type { MediaProbe } from './probe';
 import { probeMedia } from './probe';
 import { extOf, mediaKindOf } from './scan';
-import { fileProblem } from '../plain-errors';
+import { fileProblem, SaidError } from '../plain-errors';
 import type { VideoCaptionTrack } from '../../shared/video-captions';
 import { VideoCaptionsRepo } from '../db/video-captions';
 import { discoverVideoCaptions } from './video-captions';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 import { markTaken } from '../library/media-taken';
 import { copyAndHash, sha256File } from './copy-and-hash';
+import { wholeFile } from './whole-file';
 
 export { sha256File } from './copy-and-hash';
 
@@ -94,6 +95,8 @@ type MediaSource = { kind: Exclude<ImportSource['kind'], 'pictures'> } & {
 export interface StagedMedia {
   captionTracks?: VideoCaptionTrack[];
   captionIssues?: ImportIssue[];
+  /** It is cut short, or holds nothing to play. */
+  notWhole?: ImportIssue;
   kind: MediaKind;
   name: string;
   /** Path inside the media folder. */
@@ -124,6 +127,17 @@ const GiB = 1024 ** 3;
 
 /** Large direct imports release the previous batch before file IO; small imports keep their existing batching. */
 export const LARGE_MEDIA_BYTES = 64 * 1024 * 1024;
+
+/** A file of 0 bytes: a copy that took the name and never the file. */
+const emptyFile = (path: string): { ok: false; issue: ImportIssue } => ({
+  ok: false,
+  issue: {
+    severity: 'error',
+    code: 'empty-file',
+    message: 'This file is empty: its copy never finished. Copy it again, then import it again.',
+    fix: { kind: 'import-again', sourcePath: path },
+  },
+});
 
 const cloneUnavailable = (error: unknown): boolean =>
   error instanceof Error &&
@@ -231,12 +245,30 @@ export class MediaStore {
     return publication;
   }
 
-  private stageResult(
+  private async stageResult(
     staged: StagedMedia,
     publication: OwnedPublication | null,
-  ): { ok: true; staged: StagedMedia } {
+  ): Promise<{ ok: true; staged: StagedMedia }> {
+    const notWhole = await this.notWhole(staged);
+    if (notWhole) staged.notWhole = notWhole;
     if (publication) this.publishedStages.set(staged, publication);
     return { ok: true, staged };
+  }
+
+  /**
+   * A file its own bytes say was cut short, or a video or sound with nothing in it to play: a copy to a stick that
+   * stopped part-way. It comes in, as some of it may play, and the report says so before a show finds out.
+   */
+  private async notWhole(staged: StagedMedia): Promise<ImportIssue | null> {
+    const unheard = staged.readBy === 'nothing' && staged.probe.playable === null;
+    if (!unheard && (await wholeFile(join(this.dir, staged.rel)).catch(() => 'unknown')) !== 'cut')
+      return null;
+    return {
+      severity: 'warning',
+      code: 'not-whole',
+      message: `${unheard ? 'Drashti found nothing it can play in this file' : 'This file is not whole'}: its copy may have stopped part-way, or it is damaged. Copy it again, then import it again.`,
+      fix: null,
+    };
   }
 
   /**
@@ -431,7 +463,7 @@ export class MediaStore {
         cloned = false;
       }
       if (cloned && (await stat(partial)).size !== before.size)
-        throw new Error('The file changed while it was being copied: import it again.');
+        throw new SaidError('The file changed while it was being copied: import it again.');
       const hashed = cloned
         ? await sha256File(partial, signal)
         : await copyAndHash(source, partial, { signal, maxBytes: before.size });
@@ -446,7 +478,7 @@ export class MediaStore {
         before.ino !== after.ino ||
         before.dev !== after.dev
       )
-        throw new Error('The file changed while it was being copied: import it again.');
+        throw new SaidError('The file changed while it was being copied: import it again.');
       signal?.throwIfAborted();
       const rel = MediaStore.storedPath(hashed.sha256, extOf(path));
       const target = join(this.dir, rel);
@@ -515,6 +547,7 @@ export class MediaStore {
         },
       };
     }
+    if (scannedBytes === 0) return emptyFile(path);
     // A .ts that is no video (a TypeScript file, say) is not taken, nor copied (Session 50).
     if (extOf(path) === 'ts' && !(await this.isVideo(path, folderRoot)))
       return {
@@ -560,6 +593,7 @@ export class MediaStore {
         },
       };
     }
+    if (hashed.bytes === 0) return emptyFile(path);
     const rel = MediaStore.storedPath(hashed.sha256, extOf(path));
     const target = join(this.dir, rel);
     const already =
@@ -595,7 +629,7 @@ export class MediaStore {
             constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL,
           );
           if ((await stat(partial)).size !== hashed.bytes)
-            throw new Error('The file changed while it was being copied: import it again.');
+            throw new SaidError('The file changed while it was being copied: import it again.');
           copied = await sha256File(partial, signal);
         } catch (error) {
           if (!cloneUnavailable(error)) throw error;
@@ -608,7 +642,7 @@ export class MediaStore {
         // The source may change after hashing, even without changing length. Verify the actual unpublished copy
         // before it takes the earlier digest's name. Already stored duplicates do not copy or read again here.
         if (copied.sha256 !== hashed.sha256 || copied.bytes !== hashed.bytes)
-          throw new Error('The file changed while it was being copied: import it again.');
+          throw new SaidError('The file changed while it was being copied: import it again.');
         await rename(partial, target);
         publication = this.notePublication(rel, hashed);
       } catch (error) {
@@ -683,7 +717,7 @@ export class MediaStore {
    */
   addStaged(staged: StagedMedia, source: MediaSource): Extract<MediaImportResult, { mediaId: string }> {
     const result = this.addStagedMedia(staged, source);
-    const issues = [...(staged.captionIssues ?? [])];
+    const issues = [...(staged.notWhole ? [staged.notWhole] : []), ...(staged.captionIssues ?? [])];
     if (staged.captionTracks?.length) {
       if (!new VideoCaptionsRepo(this.db).put(result.mediaId, staged.captionTracks))
         issues.push({
