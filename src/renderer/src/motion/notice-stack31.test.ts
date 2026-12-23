@@ -45,4 +45,9 @@ describe('the sheet the cards lie by', () => {
     // Before it, only the two waits; what travels is said after.
     expect(css.slice(0, moving)).not.toMatch(/animation:|transition:[^;]*(?:translate|scale|transform)/u);
   });
+
+  it('lies right with no number on the front card, whose own style stays clean', () => {
+    expect(css).toContain('var(--nth31, 0)');
+    expect(css).not.toContain('var(--nth31)');
+  });
 });
