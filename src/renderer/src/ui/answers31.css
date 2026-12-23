@@ -131,6 +131,16 @@ body[data-by-key] :is([data-work-light31], [data-work-light31] > i) {
 [data-variant]:disabled:has([data-working31]) {
   opacity: 1 !important;
 }
+/* On a computer that draws slowly the words stand alone, at their full strength: the light would be drawn at every frame
+   for as long as the work lasts, on every row that waits, and take that from the work itself. */
+:root[data-perf='light'] {
+  & [data-work-light31] {
+    display: none;
+  }
+  & [data-working31] > span:first-child {
+    color: inherit;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   [data-work-light31] {
     display: none;
