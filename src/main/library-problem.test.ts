@@ -1,12 +1,27 @@
+import type fs from 'node:fs';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
 
 /* The words for a library that will not open (Sessions 31–36, AI-3): what it means and what to do, never its code. */
 
 const coded = (code: string) => Object.assign(new Error(`${code}: placeholder system text`), { code });
+
+// The room on the drive, as a test says it is.
+let room: number | null = null;
+vi.mock('node:fs', async (real) => {
+  const own = await real<typeof fs>();
+  return {
+    ...own,
+    statfsSync: (path: string) =>
+      room === null ? own.statfsSync(path) : { bavail: room / 4096, bsize: 4096 },
+  };
+});
+afterEach(() => {
+  room = null;
+});
 
 describe('a library that will not open', () => {
   it('says what it means and what to do, never the code or the system’s text', () => {
@@ -37,6 +52,23 @@ describe('a library that will not open', () => {
     // An older backup would mend none of these.
     for (const code of ['SQLITE_ERROR', 'SQLITE_CONSTRAINT_UNIQUE', 'SQLITE_MISMATCH', 'ENOENT'])
       expect(isLibraryProblem(coded(code)), code).toBe(false);
+  });
+
+  it('a full drive is said to be full, though SQLite says a read or a write went wrong (alpha.31)', () => {
+    const file = join(tmpdir(), 'drashti.sqlite');
+    // What a Mac's full disk gives as the library opens, with its last 5 MB kept back.
+    room = 5_160_960;
+    for (const code of ['SQLITE_IOERR_SHMSIZE', 'SQLITE_IOERR_WRITE', 'SQLITE_CANTOPEN'])
+      expect(libraryProblem(coded(code), file), code).toContain('drive is full: free some space');
+    expect(libraryProblem(coded('SQLITE_CORRUPT'), file)).toContain('damaged');
+    room = 60_000_000_000;
+    expect(libraryProblem(coded('SQLITE_IOERR_SHMSIZE'), file)).toContain('Start Drashti again');
+    expect(libraryProblem(coded('SQLITE_CANTOPEN'), file)).toContain('does not let Drashti open');
+    // No folder to ask: as before.
+    room = null;
+    expect(libraryProblem(coded('SQLITE_IOERR_READ'), join(tmpdir(), 'none', 'x.sqlite'))).toContain(
+      'Start Drashti again',
+    );
   });
 
   it('a library emptied where a show has run is no new one; a first start’s, or one an admin moved away, is (alpha.31)', () => {
