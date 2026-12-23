@@ -88,7 +88,7 @@ describe('timers in the library', () => {
     const a = repo.create({ ...fields, look });
     const b = repo.create({ ...fields, look: plain });
     expect(repo.list().map((t) => t.look)).toEqual([look, plain]);
-    expect(setting('timer-dots')).toEqual([a]);
+    expect(setting('timer-digits')).toEqual({ [a]: 'dots' });
     // alpha.30's own check of a look (its timer-look.ts at 02871a79e): these fields and no other, or none of it.
     const hex = z.string().regex(/^#[0-9a-f]{6}$/iu);
     const alpha30 = z
@@ -128,14 +128,17 @@ describe('timers in the library', () => {
     // Letters again, then dots, then deleted: its entry goes with it.
     repo.update(a, { ...fields, look: plain });
     expect(repo.list()[0]?.look).toEqual(plain);
-    expect(setting('timer-dots')).toEqual([]);
+    expect(setting('timer-digits')).toEqual({});
     repo.update(a, { ...fields, look });
     repo.update(b, { ...fields, look });
     repo.remove(a);
-    expect(setting('timer-dots')).toEqual([b]);
+    expect(setting('timer-digits')).toEqual({ [b]: 'dots' });
     expect(Object.keys(setting('timer-looks') as object)).toEqual([b]);
     // Anything else found there is no timer's.
-    db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run('{"placeholder":1}', 'setting.timer-dots');
+    db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run(
+      JSON.stringify({ [b]: 'placeholder' }),
+      'setting.timer-digits',
+    );
     expect(repo.list()[0]?.look).toEqual(plain);
   });
 

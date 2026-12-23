@@ -57,12 +57,51 @@ export const AT_ZERO_NAMES: Record<AudienceTimerAtZero, string> = {
 };
 
 /**
- * How the time is drawn (alpha.31): letters in its font, or a board of round lamps (render/timer-dots.ts), whose last
- * ten seconds stand alone and large when it is full screen. A look kept before has none: letters.
+ * The timer animations (alpha.31, the owner, 23 Dec 2026: "crazy timers animations … when shown in audience screen"), each
+ * drawn whole, numbers and all, by render/timer-shows/, with an end of its own at zero.
  */
-export type TimerDigits = 'letters' | 'dots';
-export const TIMER_DIGITS = ['letters', 'dots'] as const satisfies readonly TimerDigits[];
-export const DIGITS_NAMES: Record<TimerDigits, string> = { letters: 'Letters', dots: 'Dots' };
+export const TIMER_SHOWS = [
+  'volcano',
+  'rocket',
+  'fuse',
+  'sparks',
+  'liquid',
+  'cubes',
+  'flaps',
+  'drums',
+  'ring',
+  'neon',
+  'sand',
+  'film',
+  'lotus',
+  'mandir',
+] as const;
+export type TimerShow = (typeof TIMER_SHOWS)[number];
+
+/**
+ * How the time is drawn (alpha.31): letters in its font, a board of round lamps (render/timer-dots.ts), whose last ten
+ * seconds stand alone and large when it is full screen, or one of the animations. A look kept before has none: letters.
+ */
+export const TIMER_DIGITS = ['letters', 'dots', ...TIMER_SHOWS] as const;
+export type TimerDigits = (typeof TIMER_DIGITS)[number];
+export const DIGITS_NAMES: Record<TimerDigits, string> = {
+  letters: 'Letters',
+  dots: 'Dots',
+  volcano: 'Volcano',
+  rocket: 'Rocket launch',
+  fuse: 'Fuse and fireworks',
+  sparks: 'Golden sparks',
+  liquid: 'Liquid gold',
+  cubes: 'Glass cubes',
+  flaps: 'Flip board',
+  drums: 'Rolling drums',
+  ring: 'Ring of light',
+  neon: 'Neon',
+  sand: 'Sand glass',
+  film: 'Old film',
+  lotus: 'Lotus',
+  mandir: 'Mandir rises',
+};
 
 export interface AudienceTimerLook {
   place: AudienceTimerPlace;
@@ -92,8 +131,14 @@ export interface AudienceTimerLook {
   digits?: TimerDigits | undefined;
 }
 
-/** How a look's time is drawn: letters unless it says dots. */
+/** How a look's time is drawn: letters unless it says otherwise. */
 export const digitsOf = (look: Pick<AudienceTimerLook, 'digits'>): TimerDigits => look.digits ?? 'letters';
+
+/** The animation a look's time is, or null: letters or dots. */
+export function showOf(look: Pick<AudienceTimerLook, 'digits'>): TimerShow | null {
+  const digits = digitsOf(look);
+  return digits === 'letters' || digits === 'dots' ? null : digits;
+}
 
 /** A look with its time drawn so: letters are left unsaid, so such a look is kept as it always was. */
 export function withDigits(look: AudienceTimerLook, digits: TimerDigits): AudienceTimerLook {
