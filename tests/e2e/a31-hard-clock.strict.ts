@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../src/shared/timer-look';
+import { timerElement } from '../../src/shared/timer-slides';
 import { movedClockArgs, setClockBy } from './hard-clock';
 import {
   importAndGetIds,
@@ -313,6 +314,17 @@ for (const [locale, zone] of [
   });
 
 const HOUR = 3_600_000;
+/** What stands on the wall as the clock is set, each known by its element. */
+const PARTS = [
+  'video',
+  '[data-layer="slide"] *',
+  '[data-testid="lower-third-layer"]',
+  '[data-testid="audience-timer-time"]',
+  '[data-layer="messages"] *',
+];
+interface Marked {
+  hardParts?: () => { other: string[]; jumps: number };
+}
 interface Seen {
   at: number;
   time: string;
@@ -410,15 +422,31 @@ test('the computer’s clock set back and on in the middle of a show: nothing on
       .toContain('Placeholder name');
     const [was] = (await watch(1000)).slice(-1);
     if (!was) throw new Error('nothing seen');
+    await hall.evaluate((parts) => {
+      const kept = parts.map((where) => document.querySelector(where));
+      let jumps = 0;
+      const video = document.querySelector('video');
+      for (const event of ['seeking', 'emptied', 'loadstart', 'pause'])
+        video?.addEventListener(event, () => {
+          jumps += 1;
+        });
+      (globalThis as Marked).hardParts = () => ({
+        other: parts.filter((where, i) => kept[i] === null || document.querySelector(where) !== kept[i]),
+        jumps,
+      });
+    }, PARTS);
     const after = watch(9000);
     by += step;
     await setClockBy(app, by);
     const set = await hall.evaluate(() => performance.now());
+    // The step was there to be minded, on the wall's page and in Main.
+    for (const told of [await hall.evaluate(() => Date.now()), await app.evaluate(() => Date.now())])
+      expect(Math.abs(told - Date.now() - by), `${name}: the clock was not set`).toBeLessThan(2000);
     const seen = await after;
     writeFileSync(join(OUT, `step ${name}.png`), await hall.screenshot());
     writeFileSync(join(OUT, `step ${name}.json`), JSON.stringify({ was, set, seen }, null, 1));
-    // Main looks at its clock five times a second: a page that slow for a second has a page's trouble, not a clock's.
-    const later = seen.filter((s) => s.at > set + 1000);
+    // Every frame of them, those before Main has seen that its clock was set too.
+    const later = seen;
     const say = (what: string, bad: Seen[]) => {
       if (bad.length > 0)
         wrong.push(
@@ -442,6 +470,12 @@ test('the computer’s clock set back and on in the middle of a show: nothing on
       'the video is at another place',
       later.filter((s) => Math.abs(was.video + (s.at - was.at) / 1000 - s.video) > 1),
     );
+    const { other, jumps } = await hall.evaluate(
+      () => (globalThis as Marked).hardParts?.() ?? { other: ['nothing was marked'], jumps: 0 },
+    );
+    if (other.length > 0) wrong.push(`${name}: drawn anew: ${other.join(', ')}`);
+    if (jumps > 0)
+      wrong.push(`${name}: the video was sent elsewhere, stopped or loaded again: ${String(jumps)} times`);
     say(
       'the slide is gone',
       seen.filter((s) => s.slide !== was.slide),
@@ -456,4 +490,126 @@ test('the computer’s clock set back and on in the middle of a show: nothing on
     );
   }
   expect(wrong).toEqual([]);
+});
+
+test('a countdown pressed in its last second, frame by frame: longer, shorter, paused, and two that end together', async () => {
+  test.setTimeout(300_000);
+  await start({});
+  /** Each change of what the wall says for `ms`, by the clock of this computer. */
+  const words = (ms: number) =>
+    hall.evaluate(
+      (ms) =>
+        new Promise<{ at: number; says: string; slide: string }[]>((done) => {
+          const seen: { at: number; says: string; slide: string }[] = [];
+          const until = performance.now() + ms;
+          const look = () => {
+            const at = Date.now();
+            const time = document.querySelector<HTMLElement>('[data-testid="audience-timer-time"]');
+            const says = time?.textContent ?? 'nothing';
+            const slide =
+              document
+                .querySelector<HTMLElement>('[data-layer="slide"]')
+                ?.innerText.replace(/\s+/gu, ' ')
+                .trim() ?? '';
+            const last = seen.at(-1);
+            if (last?.says !== says || last.slide !== slide) seen.push({ at, says, slide });
+            if (performance.now() < until) requestAnimationFrame(look);
+            else done(seen);
+          };
+          look();
+        }),
+      ms,
+    );
+  /** Runs `press` when `left` ms are left of the countdown, as near as this computer can, inside the page. */
+  const pressAt = (at: number, timerId: string, press: 'pause' | 'reset' | number) =>
+    win.evaluate(
+      async ({ at, timerId, press, look }) => {
+        const { drashti } = globalThis as PageGlobals;
+        await new Promise<void>((done) => {
+          const wait = () => {
+            if (Date.now() >= at) done();
+            else requestAnimationFrame(wait);
+          };
+          wait();
+        });
+        const answer =
+          typeof press === 'number'
+            ? await drashti.timers.update(timerId, {
+                name: 'Placeholder timer',
+                kind: 'countdown',
+                durationMs: press,
+                targetTime: null,
+                allowsOverrun: false,
+                look,
+              })
+            : await drashti.engine.dispatch({
+                type: press === 'pause' ? 'pauseTimer' : 'resetTimer',
+                timerId,
+              });
+        if (!answer.ok) throw new Error(answer.message);
+      },
+      { at, timerId, press, look: LOOK },
+    );
+  const length = 4000;
+  for (const [name, press, left] of [
+    ['a minute longer in its last second', length + 60_000, 500],
+    ['a minute longer just before its zero', length + 60_000, 40],
+    ['a minute longer just after its zero', length + 60_000, -60],
+    ['shorter than what has gone, in its last second', 1000, 600],
+    ['paused in its last second', 'pause', 500],
+    ['paused at its zero', 'pause', 0],
+    ['put back at its zero', 'reset', 0],
+  ] as const) {
+    const timerId = await makeTimer({ durationMs: length });
+    await run({ type: 'showAudienceTimer', timerId });
+    await run({ type: 'startTimer', timerId });
+    const from = await startedAt(timerId);
+    const seen = words(6500);
+    await pressAt(from + length - left, timerId, press);
+    const now = (await engineState(win)).timers.find((t) => t.id === timerId);
+    if (!now) throw new Error('the timer is gone');
+    const all = await seen;
+    const end = Date.now();
+    const what = `${name}: ${JSON.stringify(all.map((s) => [s.at - from, s.says]))}`;
+    // What it says in the end, by the sum: what is left of its length now, from what Main says has gone of it.
+    const gone = now.elapsedMs + (now.startedAt === null ? 0 : end - now.startedAt);
+    const says = (at: number) => clockwise(Math.max(0, Math.ceil((now.durationMs - at) / 1000)));
+    expect([says(gone), says(gone - 300)], what).toContain(all.at(-1)?.says);
+    // Never a second twice, never one left out, and nothing else in between.
+    const numbers = all.map((s) => s.says.split(':').reduce((n, x) => n * 60 + Number(x), 0));
+    const jumps = numbers.filter((n, i) => i > 0 && n !== (numbers[i - 1] ?? 0) - 1).length;
+    expect(jumps, `one jump at most, at the press: ${what}`).toBeLessThanOrEqual(1);
+    await run({ type: 'hideAudienceTimer' });
+  }
+
+  // Two that end together, each bringing on the next slide: one slide, not two.
+  const pair = [await makeTimer({ durationMs: 3000 }), await makeTimer({ durationMs: 3000 })];
+  const deck = await makeSlides(
+    win,
+    'Placeholder pair',
+    [
+      {
+        elements: pair.map((id, n) => ({
+          ...timerElement(
+            `pair-${String(n)}`,
+            id,
+            { x: 200, y: 200 + n * 400, width: 1500, height: 300 },
+            { fontFamily: null, fontSize: 80, fontWeight: 500, color: '#fde68a', shadow: true },
+            281,
+            'middle',
+          ),
+          atZero: 'next' as const,
+        })),
+      },
+      { words: 'Placeholder second' },
+      { words: 'Placeholder third' },
+    ],
+    { kind: 'cut', durationMs: 0 },
+  );
+  await goLive(win, deck, 0);
+  const seen = words(6000);
+  await Promise.all(pair.map((timerId) => run({ type: 'startTimer', timerId })));
+  const slides = [...new Set((await seen).map((s) => s.slide))];
+  expect(slides.at(-1), slides.join(' | ')).toBe('Placeholder second');
+  expect(slides.join(' ')).not.toContain('third');
 });

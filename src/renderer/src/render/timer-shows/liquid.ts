@@ -648,7 +648,8 @@ function fill(
     if (!pattern) break;
     // As wide while the tubes flow: over an hour a part of a pixel would add up, and the gold hop with each second.
     const k = still ? 1 : side / 256;
-    const [mx, my] = [(t * dx * tall) / 400, (t * dy * tall) / 400];
+    // Within one tile: far out, on a clock that has stood for days, a graphics card has no digits left for a pixel.
+    const [mx, my] = [((t * dx * tall) / 400) % side, ((t * dy * tall) / 400) % side];
     pattern.setTransform(
       new DOMMatrix([k, 0, 0, k, still ? Math.round(mx) : mx, still ? Math.round(my) : my]),
     );
