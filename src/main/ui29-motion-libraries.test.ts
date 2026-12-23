@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 const approved = [
   ['motion', '15.0.2'],
-  ['lottie-web', '5.13.0'],
   ['three', '0.187.0'],
 ] as const;
 const root = new URL('../../', import.meta.url);
@@ -37,7 +36,11 @@ describe('the owner-approved, offline animation libraries', () => {
     expect(builder).toContain('  - from: LICENSES\n    to: licenses');
   });
 
-  it('keeps the existing Anime.js version unchanged', () => {
-    expect(manifest.devDependencies['animejs']).toBe('4.5.0');
+  it.each(['lottie-web', 'animejs'])('%s is gone: nothing in Drashti used it', (name) => {
+    expect(manifest.devDependencies).not.toHaveProperty(name);
+    expect(readFileSync(new URL('pnpm-lock.yaml', root), 'utf8')).not.toContain(`${name}@`);
+    expect(readFileSync(new URL('LICENSES/animation/THIRD-PARTY-NOTICES.txt', root), 'utf8')).not.toContain(
+      `## ${name}@`,
+    );
   });
 });
