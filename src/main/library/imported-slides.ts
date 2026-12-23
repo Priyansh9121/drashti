@@ -18,6 +18,7 @@ import {
   type PreparedSourcePage,
 } from '../../shared/editable-source';
 import { fitPage } from '../../shared/pictures';
+import { turnsOfPage, writeChangedPages } from '../../shared/page-picture';
 import { turnedPage } from '../../shared/page-turn';
 import { editDocSchema, type EditDoc, type EditSlide } from '../../shared/slide-edit';
 import type { ContentRows } from '../db/content';
@@ -174,10 +175,20 @@ function withPagePicture(
   const size = { width: native.width, height: native.height };
   if (slide.pagePicture) {
     // Turned, or of another size, since: its objects go where its picture went.
+    const { frame, rotation } = slide.pagePicture;
     const paper = slideCanvas(slide, doc);
-    const turns = Math.round((slide.pagePicture.rotation ?? 0) / 90) % 4;
+    const turns = Math.round((rotation ?? 0) / 90) % 4;
     const turned = turnedPage({ ...size, elements: own }, turns);
-    return { ...slide, elements: [...fitElements(turned.elements, turned, paper), ...slide.elements] };
+    if (turnsOfPage(slide, paper) !== null)
+      return { ...slide, elements: [...fitElements(turned.elements, turned, paper), ...slide.elements] };
+    // On paper made larger or smaller round it.
+    const [width, height] = turns % 2 ? [frame.height, frame.width] : [frame.width, frame.height];
+    const [x, y] = [frame.x + (frame.width - width) / 2, frame.y + (frame.height - height) / 2];
+    const placed = fitElements(turned.elements, turned, { width, height }).map((element) => ({
+      ...element,
+      frame: { ...element.frame, x: element.frame.x + x, y: element.frame.y + y },
+    }));
+    return { ...slide, elements: [...placed, ...slide.elements] };
   }
   const picture = savedPagePicture(slide, doc);
   const fit = picture && fitPage(native.width, native.height, picture.frame.width, picture.frame.height);
@@ -908,7 +919,9 @@ export class ImportedSlides {
     stamp: string,
   ): { ok: true; doc: EditDoc } | { ok: false; message: string } {
     const cached = this.prepared.get(edited.presentationId);
-    const doc = structuredClone(edited);
+    const sent = structuredClone(edited);
+    // The window writes a page anew as its own words change; what is stored never has the old picture under new words.
+    const doc = cached?.stamp === stamp ? writeChangedPages(cached.doc, sent).doc : sent;
     const prepared = cached?.stamp === stamp ? allSlides(cached.doc) : [];
     const native = new Map(prepared.map((slide) => [slide.id, slide]));
     const storedDoc = editDocOf(before, edited.name).doc;

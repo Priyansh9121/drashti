@@ -220,6 +220,7 @@ export class PdfEditor {
     const originals = new OriginalsStore(this.deps.db, this.deps.mediaDir);
     const retained = originals.list();
     const sources = new Map<string, Uint8Array>();
+    const locked = new Set<string>();
     const pages: PdfCopyJob['pages'] = [];
     let sourceBytes = 0;
     for (const slide of slides) {
@@ -240,6 +241,7 @@ export class PdfEditor {
         throw new PdfEditorError(
           'A page has a video or a running clock on it. Take it off, then save as PDF.',
         );
+      const printed = { kind: 'native' as const, slide: still, ...(ref?.crop ? { crop: ref.crop } : {}) };
       if (ref?.ext === 'pdf' && (untouched || turns !== null)) {
         if (!sources.has(ref.sha256)) {
           const descriptor = retained.find(
@@ -259,6 +261,13 @@ export class PdfEditor {
               'The PDFs these pages came from are larger than 256 MB together. Copy some pages out, and save them on their own.',
             );
           sources.set(ref.sha256, data);
+          if (Buffer.from(data.buffer, data.byteOffset, data.length).includes('/Encrypt'))
+            locked.add(ref.sha256);
+        }
+        // Nothing can be laid over a page of a PDF its owner locked.
+        if (!untouched && locked.has(ref.sha256)) {
+          pages.push(printed);
+          continue;
         }
         pages.push({
           kind: 'original',
@@ -269,7 +278,7 @@ export class PdfEditor {
           ...(ref.crop ? { crop: ref.crop } : {}),
         });
       } else {
-        pages.push({ kind: 'native', slide: still, ...(ref?.crop ? { crop: ref.crop } : {}) });
+        pages.push(printed);
       }
     }
     return { pages, sources: [...sources].map(([id, data]) => ({ id, data })) };

@@ -216,14 +216,17 @@ describe('real PDF editor copy source protection', () => {
 
 describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti slide', () => {
   /** The real imported generated PDF opened in the real editor validator, and a PdfEditor around fakes at its edges. */
-  async function opened(many = false) {
+  async function opened(many = false, foot = '') {
     const restoreLocation = fixtureLocation();
     const world = originalWorld();
     let hash = world.hash;
     if (many) {
-      const bytes = makeTestPdf([
-        { width: 960, height: 540, color: [40, 80, 120], text: 'Placeholder first page' },
-        { width: 540, height: 960, color: [80, 120, 40], text: 'Placeholder second page' },
+      const bytes = Buffer.concat([
+        makeTestPdf([
+          { width: 960, height: 540, color: [40, 80, 120], text: 'Placeholder first page' },
+          { width: 540, height: 960, color: [80, 120, 40], text: 'Placeholder second page' },
+        ]),
+        Buffer.from(foot),
       ]);
       writeFileSync(world.source, bytes);
       hash = createHash('sha256').update(bytes).digest('hex');
@@ -429,6 +432,20 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       }).doc;
       expect((await t.editor.export(t.event, t.imported.id, anew, t.stamp)).ok).toBe(true);
       expect(t.run.mock.calls[1]?.[0].pages.map((page) => page.kind)).toEqual(['native', 'original']);
+    } finally {
+      await t.clean();
+    }
+  });
+
+  it('prints a changed page of a PDF its owner locked, over which nothing can be laid', async () => {
+    const t = await opened(true, '% /Encrypt');
+    try {
+      const first = t.doc.groups[0]?.slides[0];
+      if (!first) throw new Error('Generated pages missing');
+      const turned = turnPdfPageRight(t.doc, first.id);
+      t.saveTo(join(t.world.root, 'Placeholder locked.pdf'));
+      expect((await t.editor.export(t.event, t.imported.id, turned, t.stamp)).ok).toBe(true);
+      expect(t.run.mock.calls[0]?.[0].pages.map((page) => page.kind)).toEqual(['native', 'original']);
     } finally {
       await t.clean();
     }

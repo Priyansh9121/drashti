@@ -5,6 +5,7 @@ import { turnPdfPageRight } from '../../renderer/src/editor/pdf-page-ops';
 import type { SlideElement } from '../../shared/model';
 import { editDocSchema, slidesOf, type EditDoc, type EditSlide } from '../../shared/slide-edit';
 import { writeChangedPages } from '../../shared/page-picture';
+import { resizePresentation } from '../../shared/slide-size';
 import { PresentationRepo } from '../db/presentations';
 import { sourceWrite } from '../documents/source-write';
 import { makeTestPdf } from '../import/testing/make-pdf';
@@ -207,4 +208,53 @@ it('turns the picture with the page, and opens the turned page with its words wh
       ]);
   expect(again.pageSize).toEqual({ width: paper.height, height: paper.width });
   expect(place(again)).toEqual(place(turned));
+});
+
+it('never stores the PDF’s picture under other words, whatever a window sends', async () => {
+  const { doc, stamp } = await open();
+  const sent = structuredClone(doc);
+  const words = page(sent).elements.find((element) => element.kind === 'text');
+  if (words?.kind !== 'text') throw new Error('no words');
+  words.text = 'Placeholder changed';
+  save(sent, stamp);
+  expect(hall().elements).toContainEqual(expect.objectContaining({ text: 'Placeholder changed' }));
+  expect(hall().elements.some((element) => element.kind === 'image' && element.frame.width === 1920)).toBe(
+    false,
+  );
+});
+
+it('finds its words where they are seen on paper made larger round the page', async () => {
+  const { doc, stamp } = await open();
+  const wide = resizePresentation(
+    { ...doc, groups: doc.groups.map((group) => ({ ...group, slides: group.slides.slice(0, 1) })) },
+    { width: 2000, height: 1500 },
+    false,
+  );
+  save(changed(wide, marked), stamp);
+  const again = page((await open()).doc);
+  const where = (slide: EditSlide) =>
+    slide.elements.filter((element) => element.ofPage === 'object').map((element) => element.frame);
+  const [was, now] = [where(page(doc)), where(again)];
+  expect(now).toHaveLength(was.length);
+  for (const [at, frame] of now.entries()) {
+    expect(frame.x).toBeCloseTo(was[at]?.x ?? NaN, 0);
+    expect(frame.y).toBeCloseTo(was[at]?.y ?? NaN, 0);
+    expect(frame.width).toBeCloseTo(was[at]?.width ?? NaN, 0);
+  }
+});
+
+it('takes marks on a page of nearly as many objects as a slide can have', async () => {
+  const { doc } = await open();
+  const own = page(doc).elements[0];
+  if (!own) throw new Error('no objects');
+  const many = Array.from({ length: 499 }, (_, n) => ({ ...own, id: `own-${String(n)}` }));
+  const marks = (count: number) =>
+    Array.from({ length: count }, (_, n) => ({ ...ring, id: `ring-${String(n)}` }));
+  const sent = (count: number) => {
+    const next = structuredClone(doc);
+    page(next).elements = [...many, ...marks(count)];
+    return editDocSchema.safeParse(next).success;
+  };
+  expect(sent(400)).toBe(true);
+  expect(sent(501)).toBe(false);
 });
