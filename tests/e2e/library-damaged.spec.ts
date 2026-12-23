@@ -133,7 +133,7 @@ function large(db: Database.Database): void {
 /** The small window that says what is done to the library before Drashti opens, alone there. */
 async function opening(app: ElectronApplication, words: string): Promise<Page> {
   const page = await windowShowing(app, (p) => p.url().includes('lock.html'), 'small');
-  await expect(page.getByTestId('opening')).toContainText(words);
+  await expect(page.getByTestId('opening').locator('p').first()).toHaveText(words);
   expect(app.windows(), 'nothing else is open yet').toHaveLength(1);
   return page;
 }
