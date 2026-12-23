@@ -7,8 +7,10 @@ import { IPC } from '../../src/shared/ipc';
 import type { PageGlobals } from './helpers';
 import {
   chooseMenuItem,
+  closeLibrary,
   importAndGetIds,
   launchApp,
+  openLibrary,
   openSection,
   operatorPage,
   operatorReady,
@@ -89,18 +91,22 @@ test('a name of 90 letters ends in "…" in the smallest window and with the tex
 
 interface HeldGlobals {
   a31ItemsGo?: () => void;
+  a31ItemsAsked?: boolean;
 }
-/** The main process answers no reading of a playlist's rows until letItems. */
+/** The main process answers no reading of a playlist's rows (or whatever else asks on this channel) until letItems. */
 const holdItems = (app: ElectronApplication, channel: string): Promise<void> =>
   app.evaluate(({ ipcMain }, channel) => {
     type Answer = (...args: unknown[]) => unknown;
     const answers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Answer> })._invokeHandlers;
     const answer = answers?.get(channel);
     if (!answers || !answer) throw new Error(`Nothing answers ${channel}`);
+    const held = globalThis as HeldGlobals;
+    held.a31ItemsAsked = false;
     const go = new Promise<void>((resolve) => {
-      (globalThis as HeldGlobals).a31ItemsGo = resolve;
+      held.a31ItemsGo = resolve;
     });
     answers.set(channel, async (...args) => {
+      held.a31ItemsAsked = true;
       await go;
       return answer(...args);
     });
@@ -267,6 +273,13 @@ test('a slide keeps its own colours in a contrast theme wherever it is drawn: a 
       ]);
       if (!added.ok) throw new Error(added.message);
     }, id);
+    // Chosen in the library too, as an operator's would be: with another presentation chosen and not live, Next starts
+    // that one at its first slide instead of going on (operator/actions.ts), and Up next shows what Next puts up.
+    const sheet = await openLibrary(win);
+    const listed = sheet.getByTestId('presentation-row').filter({ hasText: 'Placeholder contrast' });
+    await listed.click();
+    await expect(listed).toHaveAttribute('aria-current', 'true');
+    await closeLibrary(win);
     await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder pictures' }).click();
     await goLive(win, id, 0);
     const changed: Record<string, string[]> = {};
@@ -304,6 +317,9 @@ test('a slide keeps its own colours in a contrast theme wherever it is drawn: a 
     }, id);
     const copy = await windowShowing(app, (p) => p.url().includes('pdf-export.html'), 'the PDF copy');
     await expect(copy.locator('[data-slide]')).toContainText(words);
+    // Whole, and still from here on: until it asks to be printed, it takes its words' shadows as pictures (its ground
+    // see-through for that moment: pdf-export/text-effects.ts).
+    await expect.poll(() => app.evaluate(() => (globalThis as HeldGlobals).a31ItemsAsked)).toBe(true);
     changed['a PDF copy'] = await changedByTheme(copy.locator('html'));
     await letItems(app);
     await expect.poll(() => existsSync(file), { timeout: 30_000 }).toBe(true);
