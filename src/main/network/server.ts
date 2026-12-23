@@ -179,7 +179,8 @@ const NAMES_AGAIN_MS = 100;
 const askedHost = (header: string | undefined): string | undefined =>
   header === undefined ? undefined : parseAuthority(header)?.host;
 const MAX_BUFFERED = 1024 * 1024;
-const HELLO_WITHIN_MS = 5000;
+/** A hello over a slow or broken Wi-Fi takes seconds; until it comes, a feed holds only a waiting place (PairedSeats). */
+const HELLO_WITHIN_MS = 15_000;
 const HEARTBEAT_MS = 20_000;
 const ID = /^[A-Za-z0-9_-]{1,128}$/u;
 
@@ -1522,8 +1523,9 @@ export class NetworkServer {
       alive: true,
     };
     this.clients.add(client);
+    // Closed without a word: "unauthorized" is what makes a phone forget its pairing, and this one may only be slow.
     const hello = setTimeout(() => {
-      if (!client.device) this.bye(client, 'unauthorized');
+      if (!client.device) ws.terminate();
     }, HELLO_WITHIN_MS);
     ws.on('message', (data, isBinary) => {
       if (isBinary || !this.feedMessages.take(client.id)) {
@@ -1548,8 +1550,14 @@ export class NetworkServer {
       }
       this.onFeedMessage(client, message, hello);
     });
+    // Each ping is answered, and an answer never read waits in this process's memory: no page sends any, so a run of
+    // them (or of pongs nobody asked for) ends the feed, as too many messages do.
+    ws.on('ping', () => {
+      if (!this.feedMessages.take(client.id)) ws.terminate();
+    });
     ws.on('pong', () => {
       client.alive = true;
+      if (!this.feedMessages.take(client.id)) ws.terminate();
     });
     ws.on('close', () => {
       clearTimeout(hello);
