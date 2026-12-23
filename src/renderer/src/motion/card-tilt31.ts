@@ -42,6 +42,24 @@ const WORN = ['class', 'data-chosen', 'aria-pressed', 'aria-checked'];
 export const newPaint31 = (changed: readonly (string | null)[]): boolean =>
   changed.some((name) => name === 'data-appearance' || (name !== null && WORN.includes(name)));
 
+type Edges = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
+/** How far outside its flat box a leaning card's edge may be drawn: its nearest corner stands about 3 px out. */
+const RIM = 4;
+export const onRim31 = (box: Edges, at: { clientX: number; clientY: number }): boolean =>
+  at.clientX >= box.left - RIM &&
+  at.clientX <= box.right + RIM &&
+  at.clientY >= box.top - RIM &&
+  at.clientY <= box.bottom + RIM;
+/**
+ * Whether a press the page gave to `target` began on the card: on it, or on its rim with nothing under the pointer but
+ * what holds the card. Never where something else was pressed.
+ */
+export const pressBegan31 = (
+  target: Pick<Element, 'contains'>,
+  card: { host: Element; box: Edges },
+  at: { clientX: number; clientY: number },
+): boolean => card.host.contains(target as Element) || (target.contains(card.host) && onRim31(card.box, at));
+
 const within = (n: number) => Math.max(-1, Math.min(1, n));
 
 /** The turn for a pointer `x`, `y` from the card's top left. The side pointed at comes nearer. */
@@ -259,9 +277,36 @@ export function installCardTilt31(doc: Document): () => void {
     const to = event.relatedTarget;
     if (!(to instanceof win.Node) || !held.host.contains(to)) flatten(CARD_TILT31.flatMs);
   };
+  /** The button of the card a press began on, or just outside, and where it stands with the card flat. */
+  let pressedOn: { host: HTMLElement; button: HTMLElement; box: DOMRect } | null = null;
+  const buttonOf = ({ host, box }: Held): typeof pressedOn => {
+    const named = host.dataset['tilt31'];
+    const button = named ? host.querySelector<HTMLElement>(named) : host;
+    if (!button) return null;
+    return {
+      host,
+      button,
+      box:
+        button === host
+          ? box
+          : new win.DOMRect(
+              box.left + button.offsetLeft,
+              box.top + button.offsetTop,
+              button.offsetWidth,
+              button.offsetHeight,
+            ),
+    };
+  };
   // Pressed, it goes flat under the finger; let go, it is itself again, so what the press changed on it is seen at once.
   const down = (event: PointerEvent) => {
-    if (!held || !(event.target instanceof win.Node) || !held.host.contains(event.target)) return;
+    pressedOn = null;
+    const { target } = event;
+    if (!(target instanceof win.Element)) return;
+    const card = [...(held ? [held] : []), ...leaving.values()].find((one) =>
+      pressBegan31(target, one, event),
+    );
+    if (card && !target.closest(STILL)) pressedOn = buttonOf(card);
+    if (!held?.host.contains(target)) return;
     pressed = true;
     repaint = true;
     soon();
@@ -269,16 +314,17 @@ export function installCardTilt31(doc: Document): () => void {
   const up = () => {
     if (pressed) flatten(CARD_TILT31.pressMs);
   };
-  const pressedBeside = (event: MouseEvent) => {
-    const host = event.target;
-    if (!(host instanceof win.HTMLElement) || !host.dataset['tilt31']) return;
-    const card = held?.host === host ? held : leaving.get(host);
-    const button = card && host.querySelector<HTMLElement>(host.dataset['tilt31']);
-    if (!button) return;
-    const { left, top } = card.box;
-    const x = event.clientX - left - button.offsetLeft;
-    const y = event.clientY - top - button.offsetTop;
-    if (x >= 0 && y >= 0 && x <= button.offsetWidth && y <= button.offsetHeight) button.click();
+  /**
+   * A press on its button's drawn edge that the button did not hear: the edge stood outside the flat card, or the button
+   * lay down under the finger and was let go of beside it. The page then clicks what holds them both.
+   */
+  const clicked = (event: MouseEvent) => {
+    const on = pressedOn;
+    pressedOn = null;
+    const { target } = event;
+    if (!on?.host.isConnected || !(target instanceof win.Element)) return;
+    // Not on the button itself, nor on another thing of the card's own (its Favourite).
+    if (!on.button.contains(target) && target.contains(on.host) && onRim31(on.box, event)) on.button.click();
   };
   const watching = new win.MutationObserver((records) => {
     if (!consolePointerEnabled30(doc)) stop();
@@ -302,7 +348,7 @@ export function installCardTilt31(doc: Document): () => void {
   doc.addEventListener('pointerout', out, passive);
   doc.addEventListener('pointerdown', down, passive);
   doc.addEventListener('pointerup', up, passive);
-  doc.addEventListener('click', pressedBeside);
+  doc.addEventListener('click', clicked);
   // Where the card was measured is not where it is any more.
   doc.addEventListener('scroll', stop, passive);
   doc.addEventListener('dragstart', stop, true);
@@ -317,7 +363,7 @@ export function installCardTilt31(doc: Document): () => void {
     doc.removeEventListener('pointerout', out, true);
     doc.removeEventListener('pointerdown', down, true);
     doc.removeEventListener('pointerup', up, true);
-    doc.removeEventListener('click', pressedBeside);
+    doc.removeEventListener('click', clicked);
     doc.removeEventListener('scroll', stop, true);
     doc.removeEventListener('dragstart', stop, true);
     win.removeEventListener('keydown', stop, true);

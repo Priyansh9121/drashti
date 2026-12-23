@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { CARD_TILT31, cardTilt31, newPaint31 } from './card-tilt31';
+import { CARD_TILT31, cardTilt31, newPaint31, pressBegan31 } from './card-tilt31';
 import { MAGNETIC30 } from './console-pointer-bindings30';
 
 it('leans the side pointed at nearer, flat in the middle, 7 degrees at most, and the light the other way', () => {
@@ -30,4 +30,29 @@ it('is painted again as it is chosen under the pointer, or the colour changes, a
     expect(newPaint31([null, name]), name).toBe(true);
   expect(newPaint31(['style', 'data-tilting31', 'data-console-pointer30', null])).toBe(false);
   expect(newPaint31([])).toBe(false);
+});
+it('hears a press on its drawn edge, a few pixels outside the flat card, and never one on a neighbour', () => {
+  /** What holds what, as the page's own `contains`. */
+  const node = (...held: unknown[]) => {
+    const self = { contains: (other: unknown): boolean => other === self || held.includes(other) };
+    return self as unknown as Element;
+  };
+  const inside = node();
+  const host = node(inside);
+  const neighbour = node();
+  const list = node(host, inside, neighbour);
+  const card = { host, box: { left: 100, top: 100, right: 300, bottom: 200 } };
+  const at = (clientX: number, clientY: number) => ({ clientX, clientY });
+  expect(pressBegan31(host, card, at(150, 150))).toBe(true);
+  expect(pressBegan31(inside, card, at(150, 150))).toBe(true);
+  // The list heard it, just off the card: on each side, and at a corner.
+  for (const [x, y] of [
+    [97, 150],
+    [303, 150],
+    [200, 97],
+    [303, 203],
+  ] as const)
+    expect(pressBegan31(list, card, at(x, y)), `${String(x)}, ${String(y)}`).toBe(true);
+  expect(pressBegan31(list, card, at(306, 150))).toBe(false);
+  expect(pressBegan31(neighbour, card, at(302, 150))).toBe(false);
 });
