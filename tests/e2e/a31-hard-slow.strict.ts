@@ -179,12 +179,13 @@ async function photo(i: number, rgb: string, kind: 'jpeg' | 'png' = 'jpeg'): Pro
 
 /**
  * A deck of photos with three lines of words on each, open in the operator window; its id. `of`: which photo a slide has
- * (0 to 2; 3 is a PNG with an alpha channel), or null for words alone.
+ * (0 to 2; 3 is a PNG with an alpha channel), or null for words alone; `behind`: the photo it puts up as the background.
  */
 async function deck(
   slides = 12,
   of: (i: number) => number | null = (i) => i % 3,
   background: (i: number) => string | null = () => null,
+  behind: (i: number) => number | null = () => null,
 ): Promise<string> {
   const photos: string[] = [];
   for (const [i, rgb] of ['124,45,18', '30,58,138', '20,83,45'].entries()) photos.push(await photo(i, rgb));
@@ -196,6 +197,7 @@ async function deck(
     Array.from({ length: slides }, (_, i) => ({
       picture: pictures[of(i) ?? -1],
       background: background(i),
+      backgroundCue: pictures[behind(i) ?? -1],
       words: `Placeholder line one ${String(i + 1)}\nનમૂના પંક્તિ ${String(i + 1)}\nनमूना पंक्ति ${String(i + 1)}`,
       wordsColor: '#ffffff',
     })),
@@ -215,6 +217,20 @@ async function deck(
   await win.getByTestId('slide-thumb').first().click();
   await expect(hall().locator('[data-layer="slide"]')).not.toHaveCount(0);
   return id;
+}
+
+/** A photo made brighter, larger and paler, as the Picture editor keeps it. */
+async function edit(picture: object | null | undefined): Promise<void> {
+  if (!picture || !('mediaId' in picture) || typeof picture.mediaId !== 'string')
+    throw new Error('there is no photo to edit');
+  const kept = await win.evaluate(
+    ({ id, look }) => (globalThis as PageGlobals).drashti.media.setLook(id, look),
+    {
+      id: picture.mediaId,
+      look: { zoom: 1.4, x: 0.1, y: 0, brightness: 0.25, contrast: 0, colour: -0.5, sharpness: 0 },
+    },
+  );
+  expect(kept).toMatchObject({ ok: true });
 }
 
 // ---- what is watched ----------------------------------------------------------------------------------------------
@@ -730,14 +746,7 @@ test('photos: nothing flashes, and no old slide stays under a see-through one', 
   const slide = async () => (await engineState(win)).layers.slide;
   await win.getByTestId('slide-thumb').nth(2).click();
   await expect.poll(async () => (await slide())?.slideIndex).toBe(2);
-  const edited = (await slide())?.slide.elements.find((e) => e.kind === 'image');
-  if (edited?.kind !== 'image') throw new Error('the third slide has no photo');
-  const look30 = { zoom: 1.4, x: 0.1, y: 0, brightness: 0.25, contrast: 0, colour: -0.5, sharpness: 0 };
-  const kept = await win.evaluate(
-    ({ id, look }) => (globalThis as PageGlobals).drashti.media.setLook(id, look),
-    { id: edited.mediaId, look: look30 },
-  );
-  expect(kept).toMatchObject({ ok: true });
+  await edit((await slide())?.slide.elements.find((e) => e.kind === 'image'));
   await letTimePass(win, 1500, 'its look is on the screens');
   const alone: Buffer[] = [];
   for (const kind of (['cut', 'dissolve', 'wipe'] as const).filter((k) => k === 'cut' || only.test(k))) {
@@ -798,6 +807,47 @@ test('photos: nothing flashes, and no old slide stays under a see-through one', 
   if (words) expect(apart(words, await look('alone-6')).most, 'words alone after Clear all').toBe(0);
 });
 
+/** A background photo edited in Drashti, going out behind the same words: it leaves as it stood. */
+test('behind: an edited background photo keeps its look as it goes', async () => {
+  await start(['Main Hall'], { DRASHTI_TEST_CLOCK_HOLD: '1' });
+  const id = await deck(
+    3,
+    () => null,
+    () => null,
+    (i) => i % 3,
+  );
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  await setTransition(win, id, { kind: 'dissolve', durationMs: 2000 });
+  const behind = async () => {
+    const b = (await engineState(win)).layers.background;
+    return b?.kind === 'media' ? b : null;
+  };
+  await win.getByTestId('slide-thumb').nth(1).click();
+  await expect.poll(async () => (await engineState(win)).layers.slide?.slideIndex).toBe(1);
+  await expect.poll(async () => (await behind()) !== null).toBe(true);
+  const edited = await behind();
+  await edit(edited);
+  await letTimePass(win, 3000, 'its look is on the screens');
+  await settled();
+  // The words are left out: only the photo behind them is looked at.
+  await hall().addStyleTag({ content: '[data-layer="slide"] { visibility: hidden !important; }' });
+  const before = await hall().screenshot();
+  await holdClock(app, Date.now());
+  await next(1, 100);
+  await expect.poll(async () => (await behind())?.mediaId).not.toBe(edited?.mediaId);
+  const at = (await engineState(win)).layers.slide?.shownAt ?? NaN;
+  for (const p of [0, 0.002]) {
+    await holdClock(app, at + 2000 * p);
+    await letTimePass(hall(), 300, 'the hall has drawn this moment');
+    const d = apart(before, await hall().screenshot());
+    console.log(`the background at ${String(p)}: at most ${String(d.most)} of 255 from before the press`);
+    expect
+      .soft(d.most, `the edited background at ${String(p)} of its Fade, from before the press`)
+      .toBeLessThanOrEqual(3);
+  }
+  await holdClock(app, null);
+});
+
 /**
  * Every frame a running Fade shows, read as it goes to the screen: each colour of each is between the two slides' (none
  * darker than both, none brighter), and the coming slide never goes back. The frames read are counted against those the
@@ -817,16 +867,7 @@ test('film: every frame of a running Fade lies between its two slides', async ()
   await win.getByTestId('slide-thumb').nth(2).click();
   const up = async () => (await engineState(win)).layers.slide;
   await expect.poll(async () => (await up())?.slideIndex).toBe(2);
-  const photo30 = (await up())?.slide.elements.find((e) => e.kind === 'image');
-  if (photo30?.kind !== 'image') throw new Error('the third slide has no photo');
-  const kept = await win.evaluate(
-    ({ id, look }) => (globalThis as PageGlobals).drashti.media.setLook(id, look),
-    {
-      id: photo30.mediaId,
-      look: { zoom: 1.4, x: 0.1, y: 0, brightness: 0.25, contrast: 0, colour: -0.5, sharpness: 0 },
-    },
-  );
-  expect(kept).toMatchObject({ ok: true });
+  await edit((await up())?.slide.elements.find((e) => e.kind === 'image'));
   await letTimePass(win, 2500, 'its look is on the screens');
   const url = hall().url();
   const kinds = of.map((n, i) =>
