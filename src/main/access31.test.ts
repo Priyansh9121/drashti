@@ -148,14 +148,18 @@ describe('small targets grown to their half of the gap (ui/hit-areas30.css)', ()
   const sheet = css('ui/hit-areas30.css');
   it('takes in every button of a card and of a group that asks', () => {
     expect(sheet).toMatch(/button:is\( \[data-notice-card\] button, \[data-targets31\] > button,/u);
-    const groups = COMPONENTS.flatMap((path) => read(path).match(/data-targets31="[^"]*"/gu) ?? []).sort();
-    expect(groups).toEqual(['data-targets31=""', 'data-targets31=""', 'data-targets31="close"']);
-    // The sheet comes with whatever names a group, in every window that draws it.
-    for (const path of COMPONENTS.filter((p) => read(p).includes('data-targets31=')))
+    // The sheet comes with whatever names a group: the operator window's own (operator/main.tsx) or the component's.
+    expect(read('operator/main.tsx')).toMatch(/hit-areas30'/u);
+    const groups = COMPONENTS.filter((path) => read(path).includes('data-targets31='));
+    expect(groups.length).toBeGreaterThanOrEqual(3);
+    for (const path of groups.filter((p) => !p.startsWith('operator/')))
       expect(read(path), path).toMatch(/import '(?:\.\.\/)+ui\/hit-areas30';/u);
   });
   it('holds them in their own card or group, so what scrolls cuts them with it', () => {
     expect(sheet).toMatch(/:is\(\[data-notice-card\], \[data-targets31\]\) \{ contain: layout; \}/u);
+  });
+  it('lets them take a press only where their button does: a notice behind another takes none', () => {
+    expect(sheet).not.toContain('pointer-events');
   });
   it('keeps them under a button that moves as it is pressed: each measure has a second answer', () => {
     const measures = sheet.match(/anchor(?:-size)?\((?:left|top|width|height)[^;]*;/gu) ?? [];

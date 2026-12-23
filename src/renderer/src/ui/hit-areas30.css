@@ -7,6 +7,8 @@
  * A button that lifts or sinks under the pointer (ui/motion.css, ui/choice.css) becomes the ground its target stands on,
  * and is no anchor then: the last words of anchor() and anchor-size() give the same place on it, its 1 px edge counted.
  * Without them the target went as the pointer came, and a press on it did nothing.
+ * A target takes presses as its button does, by inheriting it: a notice behind another in their stack takes none, and one
+ * of its own for the target would let a press on that card's edge reach a button nobody sees.
  */
 body:is(.operator, .editor, [data-console-private30]) :is([data-notice-card], [data-targets31]) {
   contain: layout;
@@ -54,7 +56,6 @@ body:is(.operator, .editor, [data-console-private30])
     padding: 0;
     margin: 0;
     background: transparent;
-    pointer-events: auto;
     cursor: inherit;
   }
 }
