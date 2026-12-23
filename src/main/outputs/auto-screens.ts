@@ -11,7 +11,7 @@ import type {
 import { jobOf } from '../../shared/screens';
 
 /*
- * Screens that set themselves (Session 55, Part 1; Priyansh, 29 Oct 2026: a display plugged in had to be set up by
+ * Screens that set themselves (Session 55, Part 1; the owner, 29 Oct 2026: a display plugged in had to be set up by
  * hand, and Set Up Screens… went round in a loop). A display plugged in is used at once, with no question and no
  * click: the first that is not the one with the controls shows the audience picture, the next the stage (any more,
  * the audience picture too), and a one-line notice says so, with Change…. The display with the controls is never

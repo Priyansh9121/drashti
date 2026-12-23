@@ -11,7 +11,7 @@ import { Info, Monitor, MonitorOff, Settings, Tv, X } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
 
 /*
- * Screens that set themselves (Session 55; Priyansh, 29 Oct 2026: a display plugged in had to be set up by hand).
+ * Screens that set themselves (Session 55; the owner, 29 Oct 2026: a display plugged in had to be set up by hand).
  * A display plugged in is used at once by the main process (outputs/auto-screens.ts), and the window says what it
  * did in one line: "“PLACEHOLDER PJ” shows the audience picture." with Change…, which opens Screens at that display
  * (one click there gives it another job, remembered by the display). Once, too, how to extend when the computer

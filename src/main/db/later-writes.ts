@@ -1,4 +1,4 @@
-import type { Db } from './database';
+import { type Db, withoutWaiting } from './database';
 
 /*
  * Writes the show makes by itself (Session 15): a file's length learned as it
@@ -23,8 +23,6 @@ export function isBusy(error: unknown): boolean {
 }
 
 export interface LaterWritesOptions {
-  /** The connection's usual busy timeout (ms), put back after each try. */
-  busyTimeoutMs: number;
   retryMs?: number;
   /** Told when a write failed for another reason (it is dropped: it is only bookkeeping). */
   warn?: (message: string) => void;
@@ -81,16 +79,13 @@ export class LaterWrites {
 
   /** True once written (or given up on); false while the library is busy. */
   private attempt(key: string, run: () => void): boolean {
-    this.db.pragma('busy_timeout = 0');
     try {
-      run();
+      withoutWaiting(this.db, run);
       return true;
     } catch (error) {
       if (isBusy(error)) return false;
       this.options.warn?.(`A later write (${key}) was not made: ${(error as Error).message}`);
       return true;
-    } finally {
-      this.db.pragma(`busy_timeout = ${String(this.options.busyTimeoutMs)}`);
     }
   }
 

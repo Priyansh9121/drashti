@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { libraryInput } from '../media/ffmpeg-input';
+import { fileTimes, filterLines } from '../media/ffmpeg-words';
 import type { MediaInfo } from './plan';
 
 /*
@@ -67,7 +68,7 @@ export function keyframeArgs(file: string, atMs: number): string[] {
     '-i',
     file,
     '-map',
-    '0:v:0',
+    '0:V:0',
     '-an',
     '-sn',
     '-vf',
@@ -83,11 +84,12 @@ export function keyframeArgs(file: string, atMs: number): string[] {
  * count from its beginning, as -ss does), and each keyframe's time in ms from the beginning, in order.
  */
 export function readKeyframes(text: string): { startMs: number; keys: number[] } {
-  const start = /Duration: [^,]*, start: (-?\d+(?:\.\d+)?)/u.exec(text);
-  const startMs = start ? Math.round(Number(start[1]) * 1000) : 0;
+  const startMs = fileTimes(text).startMs ?? 0;
   const keys: number[] = [];
-  for (const m of text.matchAll(/\bpts_time:\s*(-?\d+(?:\.\d+)?)[^\n]*?\biskey:1/gu))
-    keys.push(Math.round(Number(m[1]) * 1000) - startMs);
+  for (const line of filterLines(text)) {
+    const key = /\bpts_time:\s*(-?\d+(?:\.\d+)?).*?\biskey:1/u.exec(line);
+    if (key) keys.push(Math.round(Number(key[1]) * 1000) - startMs);
+  }
   return { startMs, keys };
 }
 

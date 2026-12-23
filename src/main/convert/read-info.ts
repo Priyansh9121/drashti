@@ -11,6 +11,8 @@ import { type MediaInfo, parseFfmpegInfo } from './plan';
 
 /** The longest FFmpeg may take to read what a file holds (Session 31, MED-6). */
 export const PROBE_MS = 30_000;
+/** The most kept of what it says: a file can hold as many tags as it likes, and FFmpeg prints them all. */
+const MOST_TEXT = 4 * 1024 * 1024;
 
 /**
  * What FFmpeg says the file holds (it prints this and stops: there is no output), within `timeoutMs`
@@ -36,7 +38,9 @@ export function readInfo(
       timedOut = true;
       child.kill('SIGKILL');
     }, options.timeoutMs ?? PROBE_MS);
-    child.stderr.on('data', (d: Buffer) => (text += d.toString()));
+    child.stderr.on('data', (d: Buffer) => {
+      if (text.length < MOST_TEXT) text += d.toString();
+    });
     child.on('error', () => {
       clearTimeout(timer);
       resolve(parseFfmpegInfo(''));

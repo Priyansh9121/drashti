@@ -181,8 +181,6 @@ const NAMES_AGAIN_MS = 100;
 const askedHost = (header: string | undefined): string | undefined =>
   header === undefined ? undefined : parseAuthority(header)?.host;
 const MAX_BUFFERED = 1024 * 1024;
-/** Files open at once to be sent. Ten tablets with a browser's six connections each need 60. */
-const MAX_OPEN_FILES = 256;
 const HEARTBEAT_MS = 20_000;
 const ID = /^[A-Za-z0-9_-]{1,128}$/u;
 
@@ -479,7 +477,7 @@ export class NetworkServer {
    * Every file being sent (a page, a phone's preview, a media file sendFile sends), each with its close: an answer can
    * finish before its file is shut, especially on Windows, and stop() waits for each (GA28, 49011650011).
    */
-  private readonly sentFiles = new Map<ReadStream, Promise<void>>();
+  private readonly sentFiles = new Map<ReadStream, { to: string; shut: Promise<void> }>();
   /** From stop() to the next start(): a file opened now (its request was past its look at the file) is shut at once. */
   private stopping = false;
   /** The pages' text gzipped for phones that take it (alpha.28, perf28 item 3), made again for each start's files. */
@@ -766,7 +764,7 @@ export class NetworkServer {
    * when it was called (GA28, 49011650011). No time limit of its own: main's own limit on stop() stands.
    */
   private async allSentShut(): Promise<void> {
-    while (this.sentFiles.size > 0) await Promise.all(this.sentFiles.values());
+    while (this.sentFiles.size > 0) await Promise.all([...this.sentFiles.values()].map(({ shut }) => shut));
   }
 
   /** The paired devices (replacing the list): one no longer there is cut off at once. */
@@ -1131,8 +1129,11 @@ export class NetworkServer {
     file: WebFile,
     headers: Record<string, string | number>,
   ): void {
-    // Somebody asking for hundreds and reading none could else have the process hold as many files open (alpha.31).
-    if (this.sentFiles.size >= MAX_OPEN_FILES) {
+    // As many files open as connections, in all and for one address: a browser asks for one at a time on each. Somebody
+    // asking for hundreds on one and reading none could else have the process hold as many open (alpha.31).
+    const to = req.socket.remoteAddress ?? '';
+    const its = [...this.sentFiles.values()].filter((f) => f.to === to).length;
+    if (its >= SOCKET_LIMITS.perAddress || this.sentFiles.size >= SOCKET_LIMITS.total) {
       this.json(res, 503, { ok: false, message: 'Too many files at once: try again in a moment.' });
       return;
     }
@@ -1142,7 +1143,7 @@ export class NetworkServer {
       return;
     }
     const stream = createReadStream(file.file);
-    this.keepSent(stream);
+    this.keepSent(stream, to);
     res.once('close', () => stream.destroy());
     stream.on('error', () => res.destroy());
     stream.pipe(res);
@@ -1152,16 +1153,16 @@ export class NetworkServer {
    * A file opened to be sent, kept until it is shut: stop() destroys it and waits for its close. One opened once stop()
    * has begun is shut at once, and waited for all the same.
    */
-  private keepSent(stream: ReadStream): void {
-    this.sentFiles.set(
-      stream,
-      new Promise<void>((resolve) => {
+  private keepSent(stream: ReadStream, to = ''): void {
+    this.sentFiles.set(stream, {
+      to,
+      shut: new Promise<void>((resolve) => {
         stream.once('close', () => {
           this.sentFiles.delete(stream);
           resolve();
         });
       }),
-    );
+    });
     if (this.stopping) stream.destroy();
   }
 
