@@ -1,4 +1,4 @@
-import type { Box, DrawShow, ShowFrame } from './frame';
+import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import {
   between,
   chance,
@@ -667,6 +667,15 @@ const QUARTER = Math.PI / 2;
 const over = (half: V, tip: number): number =>
   half[1] + 0.45 * (half[1] * (Math.abs(Math.cos(tip)) - 1) + half[2] * Math.abs(Math.sin(tip)));
 
+/**
+ * How far a time that counts on below zero has come out of the jewel, 0 to 1: small in it while the end plays, and after
+ * that back in its usual row, to be read from the back.
+ */
+function backOf({ text, since, left, past }: ShowFrame): number {
+  if (past === null || past < END_MS || !/[1-9]/u.test(text)) return 0;
+  return Number.isFinite(since) ? smooth(between(-(left ?? 0) - END_MS, 0, 900)) : 1;
+}
+
 export const cubes: DrawShow = (ctx, f) => {
   const { w, h, t, since } = f;
   const metal = metalFor(f, RICH_GOLD);
@@ -681,24 +690,26 @@ export const cubes: DrawShow = (ctx, f) => {
   const now = rowOf(f.text, n);
   const before = rowOf(f.was === '' ? f.text : f.was, n);
   const p = Number.isFinite(since) ? settle(since / 420) : 1;
+  const back = backOf(f);
+  // How much of the row is one with the great cube, or with the jewel.
+  const shut = f.past === null ? come : 1 - back;
   // A row of one cube fewer stands taller: it grows to that as they roll.
   const [one, was] = [now[0]?.tall ?? side, before[0]?.tall];
-  const row = second === null && f.past === null ? mix(was ?? one, one, p) : one;
+  const row = second === null && (f.past === null || back > 0) ? mix(was ?? one, one, p) : one;
   const tall = mix(row, side, second === null && f.past === null ? 0 : come);
-  const floor = Math.min(
-    mix(n.y + n.h / 2 + tall * 0.53, box.y + box.h, f.past === null ? come : 1),
-    h * 0.9,
-  );
+  const floor = Math.min(mix(n.y + n.h / 2 + tall * 0.53, box.y + box.h, shut), h * 0.9);
   const eye: Eye = { x: w / 2, y: floor - (tall / 2) * OVER, far: tall * 5 };
 
   // The air: deep blue, rays turning slowly in it, stronger to the end.
   const beat = second === null || since > 1000 ? 0 : 1 - settle(since / 900);
   const burst =
-    f.past === null ? 0 : smooth(between(past, 0, 320)) * (1 - 0.75 * smooth(between(past, 500, 2600)));
+    f.past === null
+      ? 0
+      : smooth(between(past, 0, 320)) * (1 - 0.75 * smooth(between(past, 500, 2600))) * (1 - back);
   const reach = Math.min(w * 0.52, h * 0.9);
   // The light goes with the jewel as it closes up.
   const jewel = f.message ? h * 0.76 : n.y + n.h / 2;
-  const core = f.past === null ? eye.y : mix(eye.y, jewel, smooth(between(past, 900, 2300)));
+  const core = f.past === null ? eye.y : mix(eye.y, jewel, smooth(between(past, 900, 2300)) * (1 - back));
   const air = ctx.createRadialGradient(w / 2, core, 0, w / 2, core, reach);
   air.addColorStop(0, `rgba(38, 92, 220, ${String((0.36 + 0.12 * late + 0.06 * beat) * (1 - 0.7 * burst))})`);
   air.addColorStop(0.5, `rgba(20, 52, 150, ${String((0.15 + 0.08 * late) * (1 - 0.7 * burst))})`);
@@ -742,8 +753,8 @@ export const cubes: DrawShow = (ctx, f) => {
   const shines: Flat[] = [];
   const stage = bench('cubes', w, h);
   if (!stage) return;
-  if (f.past === null) {
-    if (come < 1) {
+  if (f.past === null || back > 0) {
+    if (shut < 1) {
       const more = before.length - now.length;
       // One character fewer: what leaves in front rolls over with the others, to an empty face, and is gone.
       const first = now[0];
@@ -757,10 +768,10 @@ export const cubes: DrawShow = (ctx, f) => {
         ...now.map((to, i) => ({ from: (p < 1 ? before[more + i] : undefined) ?? to, to, i })),
       ];
       const blocks: Block[] = all.flatMap(({ from, to, i }) => {
-        if (from.ch.trim() === '' || (to.ch.trim() === '' && i >= 0) || come > 0.97) return [];
+        if (from.ch.trim() === '' || (to.ch.trim() === '' && i >= 0) || shut > 0.97) return [];
         const [wide, high] = [
-          mix(from.wide, to.wide, p) * (1 - come),
-          mix(from.tall, to.tall, p) * (1 - come),
+          mix(from.wide, to.wide, p) * (1 - shut),
+          mix(from.tall, to.tall, p) * (1 - shut),
         ];
         const half: V = [wide / 2, high / 2, high / 2];
         const changes = from.ch !== to.ch && since < 700;
@@ -777,7 +788,7 @@ export const cubes: DrawShow = (ctx, f) => {
           Math.sin(Math.PI * between(turn, 0, 1700)) ** 2 *
           (Math.floor(turnAt / 7600) % 2 === 0 ? 1 : -1);
         const yaw = look + 0.05 * Math.sin(t * 0.0009 + i * 0.8);
-        const x = mix(from.x, to.x, p) * (1 - come);
+        const x = mix(from.x, to.x, p) * (1 - shut);
         return [
           {
             at: [x, tall / 2 - over(half, tip), -half[2]],
@@ -822,10 +833,10 @@ export const cubes: DrawShow = (ctx, f) => {
     }
   }
 
-  if (f.past !== null) {
-    // It breaks, and closes up as a jewel: behind the time, or below a message.
+  if (f.past !== null && back < 1) {
+    // It breaks, and closes up as a jewel: behind the time, or below a message. It dwindles as the time comes out of it.
     const { message } = f;
-    const r = Math.min(h * (message ? 0.16 : 0.35), w * 0.4);
+    const r = Math.min(h * (message ? 0.16 : 0.35), w * 0.4) * (1 - back) ** 2;
     const rock = Math.sin(past * 0.0011 + 0.6);
     const gem: Gem = {
       at: [0, (jewel - eye.y) / OVER, 0],
@@ -850,12 +861,12 @@ export const cubes: DrawShow = (ctx, f) => {
       stage.drawImage(goldOn(f, metal, '1', 680, 680), w / 2 - size / 2, eye.y - size / 2, size, size);
       stage.globalAlpha = 1;
     }
-    if (past > 2500)
+    if (past > 2500 && back === 0)
       for (const a of [0.4, 2, 3.5, 4.4, 5.6]) {
         const [x, y] = see(eye, add(gem.at, turned([r * Math.cos(a), r * Math.sin(a), 0], gem.yaw, gem.tip)));
         shines.push([x, y]);
       }
-    const shows = between(past, 2350, 2750);
+    const shows = between(past, 2350, 2750) * (1 - unit(back * 3));
     if (f.text !== '' && shows > 0) {
       const picture = goldOn(f, metal, f.text, 460, 200);
       const size = ((r * 1.2) / 460) * mix(1.25, 1, settle(shows));

@@ -116,7 +116,7 @@
   [data-testid='simple-mode'] [data-testid='sound-levels'] {
     padding-block: calc(6px - var(--live-give-levels-top, 0px))
       calc(6px - var(--live-give-levels-bottom, 0px));
-    & > * + * {
+    & > [data-testid='sound-level-video'] {
       margin-top: 10px;
     }
   }

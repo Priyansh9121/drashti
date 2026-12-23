@@ -98,6 +98,11 @@ describe('the moment an animated timer draws', () => {
     expect(at(T0, { startedAt: null, durationMs: 0 }).past).toBe(END_MS);
   });
 
+  it('is never before its end’s beginning: one of no length, on a page whose clock is a little behind', () => {
+    for (const early of [1, 40, 1388, 10_321])
+      expect(at(T0 - early, { durationMs: 0 }).past, `${String(early)} ms`).toBe(0);
+  });
+
   it('has no end for a clock, a count up and a countdown to no time', () => {
     const none = { left: null, share: 1, past: null };
     expect(at(T0, { kind: 'clock' })).toMatchObject(none);
@@ -105,6 +110,15 @@ describe('the moment an animated timer draws', () => {
     expect(at(T0, { kind: 'countdown_to_time', startedAt: null })).toMatchObject(none);
     // Its digits alone, without the half of the day some computers write.
     expect(at(T0, { kind: 'clock' }).text).toMatch(/^\d{1,2}:\d{2}$/u);
+  });
+
+  it('has what a count up has counted, from its first second on, and still while it is paused', () => {
+    const up = { kind: 'countup' } as const;
+    expect(at(T0 + 400, up)).toMatchObject({ since: Infinity, counted: 400 });
+    expect(at(T0 + 65_100, up)).toMatchObject({ since: 100, counted: 65_100 });
+    for (const now of [T0, T0 + 1700])
+      expect(at(now, { ...up, startedAt: null, elapsedMs: 5300 })).toMatchObject({ counted: 5300 });
+    for (const over of [{}, { kind: 'clock' as const }]) expect(at(T0 + 900, over).counted).toBeNull();
   });
 
   it('has a clock in plain digits on a computer that writes its own', () => {

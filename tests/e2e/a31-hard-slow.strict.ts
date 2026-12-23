@@ -807,54 +807,135 @@ test('photos: nothing flashes, and no old slide stays under a see-through one', 
   if (words) expect(apart(words, await look('alone-6')).most, 'words alone after Clear all').toBe(0);
 });
 
-/** A background photo edited in Drashti, going out behind the same words: it leaves as it stood. */
-test('behind: an edited background photo keeps its look as it goes', async () => {
-  await start(['Main Hall'], { DRASHTI_TEST_CLOCK_HOLD: '1' });
-  const id = await deck(
-    3,
-    () => null,
-    () => null,
-    (i) => i % 3,
-  );
-  await letTimePass(win, 4000, 'the opening’s own work is done');
-  await setTransition(win, id, { kind: 'dissolve', durationMs: 2000 });
-  const behind = async () => {
-    const b = (await engineState(win)).layers.background;
-    return b?.kind === 'media' ? b : null;
-  };
-  await win.getByTestId('slide-thumb').nth(1).click();
-  await expect.poll(async () => (await engineState(win)).layers.slide?.slideIndex).toBe(1);
-  await expect.poll(async () => (await behind()) !== null).toBe(true);
-  const edited = await behind();
-  await edit(edited);
-  await letTimePass(win, 3000, 'its look is on the screens');
-  await settled();
-  // The words are left out: only the photo behind them is looked at.
-  await hall().addStyleTag({ content: '[data-layer="slide"] { visibility: hidden !important; }' });
-  const before = await hall().screenshot();
-  await holdClock(app, Date.now());
-  await next(1, 100);
-  await expect.poll(async () => (await behind())?.mediaId).not.toBe(edited?.mediaId);
-  const at = (await engineState(win)).layers.slide?.shownAt ?? NaN;
-  for (const p of [0, 0.002]) {
-    await holdClock(app, at + 2000 * p);
-    await letTimePass(hall(), 300, 'the hall has drawn this moment');
-    const now = await hall().screenshot();
-    const kept = process.env['A31_SLOW_PICTURES'];
-    if (kept !== undefined) {
-      mkdirSync(kept, { recursive: true });
-      writeFileSync(join(kept, 'behind-before.png'), before);
-      writeFileSync(join(kept, `behind-at-${String(p)}.png`), now);
+/** A background photo edited in Drashti, or zoomed live, going out behind the same words: it leaves as it stood. */
+for (const [how, change] of [
+  ['edited', edit],
+  [
+    'zoomed live',
+    async () => {
+      const zoomed = await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'zoomLive', zoom: 2, x: 0.1, y: 0 }),
+      );
+      expect(zoomed).toMatchObject({ ok: true });
+    },
+  ],
+] as const)
+  test(`behind: a background photo ${how} stays so as it goes`, async () => {
+    await start(['Main Hall'], { DRASHTI_TEST_CLOCK_HOLD: '1' });
+    const id = await deck(
+      3,
+      () => null,
+      () => null,
+      (i) => i % 3,
+    );
+    await letTimePass(win, 4000, 'the opening’s own work is done');
+    await setTransition(win, id, { kind: 'dissolve', durationMs: 2000 });
+    const behind = async () => {
+      const b = (await engineState(win)).layers.background;
+      return b?.kind === 'media' ? b : null;
+    };
+    await win.getByTestId('slide-thumb').nth(1).click();
+    await expect.poll(async () => (await engineState(win)).layers.slide?.slideIndex).toBe(1);
+    await expect.poll(async () => (await behind()) !== null).toBe(true);
+    const edited = await behind();
+    await change(edited);
+    await letTimePass(win, 3000, 'it is so on the screens');
+    await settled();
+    // The words are left out: only the photo behind them is looked at.
+    await hall().addStyleTag({ content: '[data-layer="slide"] { visibility: hidden !important; }' });
+    const before = await hall().screenshot();
+    await holdClock(app, Date.now());
+    await next(1, 100);
+    await expect.poll(async () => (await behind())?.mediaId).not.toBe(edited?.mediaId);
+    const at = (await engineState(win)).layers.slide?.shownAt ?? NaN;
+    for (const p of [0, 0.002]) {
+      await holdClock(app, at + 2000 * p);
+      await letTimePass(hall(), 300, 'the hall has drawn this moment');
+      const now = await hall().screenshot();
+      const kept = process.env['A31_SLOW_PICTURES'];
+      if (kept !== undefined) {
+        mkdirSync(kept, { recursive: true });
+        writeFileSync(join(kept, `behind-${how}-before.png`), before);
+        writeFileSync(join(kept, `behind-${how}-at-${String(p)}.png`), now);
+      }
+      const d = apart(before, now);
+      console.log(
+        `the background ${how} at ${String(p)}: at most ${String(d.most)} of 255 from before the press, ${String(d.many)} by more than 2`,
+      );
+      expect
+        .soft(d.most, `the background ${how} at ${String(p)} of its Fade, from before the press`)
+        .toBeLessThanOrEqual(3);
     }
-    const d = apart(before, now);
+    await holdClock(app, null);
+  });
+
+/**
+ * A long playlist's rows are drawn a few at a time as a mode opens: each few cost what they are, never every row there
+ * is again. Counted in elements restyled, so it is the same on every computer.
+ */
+test('rows: a long playlist fills without restyling what is there', async () => {
+  await start(['Main Hall']);
+  // A row is a presentation of its own, as in a sabha's playlist: a hundred and twenty of them.
+  const slides = 120;
+  const id = await deck(1, () => null);
+  await win.evaluate(
+    async ({ id, more }) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const list = (await d.playlists.tree()).find((n) => n.name === 'Placeholder old list');
+      const added = await d.playlists.addItems(
+        list?.id ?? '',
+        null,
+        Array.from({ length: more }, () => ({ kind: 'presentation' as const, presentationId: id })),
+      );
+      if (!added.ok) throw new Error(added.message);
+    },
+    { id, more: slides - 1 },
+  );
+  await expect(win.getByTestId('slide-thumb')).toHaveCount(slides);
+  await letTimePass(win, 3000, 'the opening’s own work is done');
+  const pid = await app.evaluate(
+    ({ BrowserWindow }, url) =>
+      BrowserWindow.getAllWindows()
+        .find((b) => b.webContents.getURL() === url)
+        ?.webContents.getOSProcessId() ?? 0,
+    win.url(),
+  );
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-rows-'));
+  for (const [mode, key, there] of [
+    ['Simple', 'simple-mode-switch', 'simple-mode'],
+    ['Pro', 'simple-leave', 'tool-rail-audio'],
+  ] as const) {
+    await app.evaluate(({ contentTracing }) =>
+      contentTracing.startRecording({
+        included_categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'],
+        excluded_categories: ['*'],
+      }),
+    );
+    await win.getByTestId(key).dblclick();
+    await expect(win.getByTestId(there)).toBeVisible();
+    await expect(win.getByTestId('slide-thumb')).toHaveCount(slides);
+    await letTimePass(win, 1500, 'the last rows are drawn');
+    const file = join(dir, `${mode}.trace.json`);
+    await app.evaluate(({ contentTracing }, file) => contentTracing.stopRecording(file), file);
+    const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as {
+      traceEvents: { name: string; ph: string; pid: number; args: { elementCount?: number } }[];
+    };
+    const restyled = traceEvents
+      .filter((e) => e.name === 'UpdateLayoutTree' && e.ph === 'X' && e.pid === pid)
+      .map((e) => e.args.elementCount ?? 0);
+    const all = await win.evaluate(() => document.querySelectorAll('*').length);
+    const sum = restyled.reduce((a, b) => a + b, 0);
     console.log(
-      `the background at ${String(p)}: at most ${String(d.most)} of 255 from before the press, ${String(d.many)} by more than 2`,
+      `${mode} Mode, ${String(slides)} rows: ${String(all)} elements in the window, ${String(sum)} restyled in all, the most at once ${restyled
+        .toSorted((a, b) => b - a)
+        .slice(0, 12)
+        .join(', ')}`,
     );
     expect
-      .soft(d.most, `the edited background at ${String(p)} of its Fade, from before the press`)
-      .toBeLessThanOrEqual(3);
+      .soft(sum / all, `${mode} Mode: how many times over the window was restyled as its rows came`)
+      .toBeLessThanOrEqual(2.5);
   }
-  await holdClock(app, null);
+  rmSync(dir, { recursive: true, force: true });
 });
 
 /**
@@ -945,7 +1026,7 @@ test('film: every frame of a running Fade lies between its two slides', async ()
       const film = g.a31Film ?? [];
       delete g.a31Film;
       const [a, b] = [film[0], film.at(-1)];
-      if (!a || !b || a.length !== b.length) throw new Error(`${String(film.length)} frames, not one size`);
+      if (!a || a.length !== b?.length) throw new Error(`${String(film.length)} frames, not one size`);
       let [darker, brighter, back, far, changed, outside] = [0, 0, 0, 0, 0, 0];
       let where = '';
       const wide = Math.round(Math.sqrt((a.length / 4) * (16 / 9)));

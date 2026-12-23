@@ -68,14 +68,14 @@ export function pull31(node: HTMLElement, axis: Axis, by: number, cut = false): 
   holding.set(node, play31(node, [frame, frame], { duration: CONSOLE_MOTION30.press, fill: 'forwards' }));
   if (before) end31(before);
 }
-/** Lets it go: it springs back to its place. */
-export function letGo31(node: HTMLElement): void {
+/** Lets it go: it springs back to its place. Null where it is there at once. */
+export function letGo31(node: HTMLElement): Animation | null {
   const held = holding.get(node);
-  if (!held) return;
+  if (!held) return null;
   holding.delete(node);
   const { transform, clipPath } = getComputedStyle(node);
   end31(held);
-  if (!node.isConnected || !handMotion31(node.ownerDocument) || transform === 'none') return;
+  if (!node.isConnected || !handMotion31(node.ownerDocument) || transform === 'none') return null;
   const frames: Keyframe[] =
     clipPath === 'none'
       ? [{ transform }, { transform: 'none' }]
@@ -83,7 +83,7 @@ export function letGo31(node: HTMLElement): void {
           { transform, clipPath },
           { transform: 'none', clipPath: 'inset(0% 0% 0% 0%)' },
         ];
-  play31(node, frames, { duration: CONSOLE_MOTION30.move, easing: CONSOLE_SPRING30 });
+  return play31(node, frames, { duration: CONSOLE_MOTION30.move, easing: CONSOLE_SPRING30 });
 }
 
 const scrolls = (style: string) => style === 'auto' || style === 'scroll';
@@ -112,8 +112,16 @@ export function installRubber31(doc: Document): () => void {
   /** This turn of the wheel has had its answer. */
   let answered = false;
   let idle = 0;
+  /** The list on its way back. */
+  let going: Animation | null = null;
+  /**
+   * A button is down: a list off its place stands where it is drawn until it is up again. Going back, or put back at
+   * once, it had another row under the hand by then, and neither got the click.
+   */
+  let pressed = false;
   const back = () => {
-    if (list) letGo31(list.node);
+    if (!list || pressed) return;
+    going = letGo31(list.node);
     list = null;
   };
   const wheel = (event: WheelEvent & { readonly wheelDelta?: number }) => {
@@ -123,7 +131,7 @@ export function installRubber31(doc: Document): () => void {
       back();
       answered = false;
     }, IDLE_MS);
-    if (answered || event.ctrlKey || !handMotion31(doc)) return;
+    if (answered || pressed || event.ctrlKey || !handMotion31(doc)) return;
     const axis: Axis = Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.shiftKey ? 'x' : 'y';
     const turned = axis === 'x' ? event.deltaX || event.deltaY : event.deltaY;
     const delta = event.deltaMode === win.WheelEvent.DOM_DELTA_LINE ? turned * 16 : turned;
@@ -154,8 +162,17 @@ export function installRubber31(doc: Document): () => void {
     if (slider) letGo31(slider.field);
     slider = null;
   };
+  const up = () => {
+    free();
+    if (!pressed) return;
+    pressed = false;
+    if (going?.playState === 'paused') going.play();
+    back();
+  };
   const down = (event: PointerEvent) => {
     free();
+    pressed = true;
+    if (going?.playState === 'running') going.pause();
     const field = event.target;
     if (event.button !== 0 || !(field instanceof win.HTMLInputElement) || field.type !== 'range') return;
     if (field.disabled || field.closest('[data-show-control]') || !handMotion31(doc)) return;
@@ -163,24 +180,24 @@ export function installRubber31(doc: Document): () => void {
     if (width > height) slider = { field, left, right };
   };
   const move = (event: PointerEvent) => {
-    if (!slider) return;
-    if (event.buttons === 0) free();
-    else pull31(slider.field, 'x', past31(event.clientX, slider.left, slider.right));
+    // Let go where nothing heard it.
+    if (event.buttons === 0) up();
+    else if (slider) pull31(slider.field, 'x', past31(event.clientX, slider.left, slider.right));
   };
   const quiet = { capture: true, passive: true };
   win.addEventListener('wheel', wheel, quiet);
   win.addEventListener('pointerdown', down, quiet);
   win.addEventListener('pointermove', move, quiet);
-  win.addEventListener('pointerup', free, quiet);
-  win.addEventListener('pointercancel', free, quiet);
+  win.addEventListener('pointerup', up, quiet);
+  win.addEventListener('pointercancel', up, quiet);
   return () => {
     win.clearTimeout(idle);
+    up();
     back();
-    free();
     win.removeEventListener('wheel', wheel, true);
     win.removeEventListener('pointerdown', down, true);
     win.removeEventListener('pointermove', move, true);
-    win.removeEventListener('pointerup', free, true);
-    win.removeEventListener('pointercancel', free, true);
+    win.removeEventListener('pointerup', up, true);
+    win.removeEventListener('pointercancel', up, true);
   };
 }

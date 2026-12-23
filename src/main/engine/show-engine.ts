@@ -126,7 +126,7 @@ import {
   startsAt,
   startsWith,
 } from './across-slides';
-import { reduce, sameData } from './reducer';
+import { reduce, sameData, theOneUp } from './reducer';
 import { STAGE_RECENT, type StageCall } from '../../shared/stage-message';
 import { dueActions, nextDue } from './timed';
 import { type SkipJump, skipFrom } from './skip';
@@ -264,6 +264,15 @@ interface OopsStep {
   repeat: RepeatRun | null;
   /** Black-out and the Wallpaper just before and just after the change (alpha.24 bug hunt S2-2, coversBack). */
   covers: { before: Covers; after: Covers };
+  /** When the change took the video that was up off (tookOff). */
+  at?: number;
+}
+
+/** When a change took the video that was up off, for goesOn; nothing when it left it up. */
+function tookOff(prev: Layers, next: Layers, at: number): { at?: number } {
+  const [was, is] = [prev.background, next.background];
+  if (was?.kind !== 'media' || was.media !== 'video') return {};
+  return is?.kind === 'media' && is.mediaId === was.mediaId && is.startedAt === was.startedAt ? {} : { at };
 }
 
 /**
@@ -431,9 +440,9 @@ export interface RestoreRequest {
   slide: {
     presentationId: string;
     slideIndex: number;
-    /** Its id, and whether it had been deleted while it was up (alpha.31); left out by files saved before. */
+    /** Its id, and, deleted while it was up, the place it left (alpha.31); left out by files saved before. */
     slideId?: string;
-    gone?: boolean;
+    goneAt?: number;
     arrangementId?: string | null;
     shownAt?: number;
     /** Where the time bar had moved or paused its videos (Session 54): they carry on from there. */
@@ -515,11 +524,13 @@ interface Step {
   /** The position and layers the Next left: still these, or Back cannot undo it. */
   toLive: LiveCursor;
   toLayers: Layers;
+  /** When the Next took the video that was up off (tookOff). */
+  at?: number;
 }
 
 /** What is live in the lists it plays from, each as last seen with it there. */
 interface Seen {
-  slide: Place<PlayedSlide> | null;
+  slide: Place<Pick<PlayedSlide, 'id' | 'autoAdvanceMs'>> | null;
   row: Place | null;
 }
 
@@ -592,7 +603,13 @@ export class ShowEngine {
    * that was going round then (Put it back sets it going again), and the covers then (alpha.24 bug hunt
    * S2-2: one on then and still on stays on).
    */
-  private cleared: { from: Layers; to: Layers; repeat: RepeatRun | null; covers: Covers } | null = null;
+  private cleared: {
+    from: Layers;
+    to: Layers;
+    repeat: RepeatRun | null;
+    covers: Covers;
+    at?: number;
+  } | null = null;
   /** The Nexts Back can undo, latest last. */
   private steps: Step[] = [];
   /** What Oops puts back (Session 55), latest last: before each of the operator's last OOPS_STEPS changes. */
@@ -1373,6 +1390,7 @@ export class ShowEngine {
   private restoreAt(request: RestoreRequest): Restored {
     const actions: EngineAction[] = [];
     let slide = false;
+    let was: Seen['slide'] = null;
     const playlist = request.playlist ? this.checkItem(request.playlist) : null;
     if (request.slide) {
       const { presentationId, arrangementId, shownAt, seeks, step, stepAt, stepFromMs } = request.slide;
@@ -1380,16 +1398,28 @@ export class ShowEngine {
       const order = this.source.order(presentationId, arrangementId);
       // By its id (alpha.31), by its number only in a file saved before. No longer in the order (deleted, imported again
       // or left out while it was up), none goes up: the one at its number is one nobody chose.
-      const { slideId, gone } = request.slide;
+      const { slideId, goneAt } = request.slide;
       const placeOf = (id: string) => nearestSlide(order?.slides ?? [], id, savedIndex);
-      let slideIndex = slideId !== undefined ? placeOf(slideId) : gone === true ? -1 : savedIndex;
+      let slideIndex = slideId !== undefined ? placeOf(slideId) : goneAt === undefined ? savedIndex : -1;
       // A verse's piece ("#2.3"), and its verse in fewer pieces now (the stream off since, another Look): its first.
       if (slideIndex < 0 && slideId !== undefined && isPassageId(presentationId))
         slideIndex = placeOf(slideId.replace(/\.\d+$/u, '.1'));
       const found = order?.slides[slideIndex];
+      const from = playlist?.item.kind === 'presentation' && playlist.item.presentationId === presentationId;
+      // Not at its place any more (deleted, imported again, one of a chorus's places taken out): the show is at the place
+      // it left all the same, so Next and Back go on from there, as with no stop.
+      const count = order?.slides.length ?? 0;
+      const place = Math.min(goneAt ?? savedIndex, count);
+      const left =
+        order && (!found || (goneAt !== undefined && order.slides[goneAt]?.id !== slideId))
+          ? {
+              slideIndex: Math.max(0, Math.min(place, count - 1)),
+              goneAt: place,
+              slideCount: count,
+              arrangementId: order.arrangementId,
+            }
+          : null;
       if (order && found) {
-        const from =
-          playlist?.item.kind === 'presentation' && playlist.item.presentationId === presentationId;
         // From when it went up (Session 51), as a message is (Session 27): its videos and their sound carry
         // on where they would be, and what draws from that time (a lower third's in) is long over. Since Session 3 it
         // went up again at the restart. Never from a time to come (a clock set back since).
@@ -1424,7 +1454,14 @@ export class ShowEngine {
           }),
         );
         slide = true;
-      }
+        // A sound's row live over it: Next goes on from the sound (alpha.31; before, along the slides under it).
+        if (playlist && !from) actions.push({ type: 'live/item', playlist: playlist.cursor });
+        else if (left) actions.push({ type: 'live/move', ...left });
+      } else if (left && (from || !playlist) && repeatPlaylistOf(presentationId) === null) {
+        const live = { presentationId, ...left, playlist: from ? playlist.cursor : null };
+        actions.push({ type: 'show/put', live, layers: this.state.layers });
+      } else if (playlist) actions.push({ type: 'live/item', playlist: playlist.cursor });
+      if (left && slideId !== undefined) was = { in: [found ?? { id: slideId }], at: 0 };
     } else if (
       playlist?.item.kind === 'media' ||
       playlist?.item.kind === 'input' ||
@@ -1528,6 +1565,9 @@ export class ShowEngine {
     } finally {
       this.restoringVideoEdits = false;
     }
+    // Gone, and at the place it left: the next change of its slides is told from there.
+    const { live } = this.state;
+    if (was && live.goneAt !== undefined) this.seen.set(live, this.seeing(live, { slide: was, row: null }));
     // A video or a video input under black-out or the Wallpaper (a file saved before Session 56 could hold both) did not
     // come back: the cover did (one-at-a-time.ts), so the notice never names it.
     const kept = this.state.layers.background !== null;
@@ -2426,13 +2466,7 @@ export class ShowEngine {
       deck?: { step: number; stepAt: number; stepFromMs: number };
     } = {},
   ): EngineAction {
-    const shown = this.state.layers.slide;
-    const carryAt =
-      shown?.presentationId === presentationId &&
-      shown.slideIndex === slideIndex &&
-      this.state.live.goneAt === undefined
-        ? shown.shownAt
-        : undefined;
+    const carryAt = theOneUp(this.state, presentationId, slideIndex, played.slide.id)?.shownAt;
     return {
       type: 'slide/show',
       presentationId,
@@ -3481,12 +3515,28 @@ export class ShowEngine {
       now.presentationId === back.presentationId &&
       now.slideIndex === back.slideIndex &&
       now.shownAt === back.shownAt;
-    const slide = (same ? stepBack(now, this.now()) : null) ?? settledStep(back, this.now());
+    // Next onto a sound's row left it at its click: Back takes the sound off alone (alpha.31; it lost a click too).
+    const stayed = same && stepOf(now) === stepOf(back);
+    const slide = (stayed ? now : same ? stepBack(now, this.now()) : null) ?? settledStep(back, this.now());
     if (slide === back) return this.playingOn(was, layers);
     const out = { ...layers, slide };
     const below = this.steps.at(-1);
     if (below?.toLayers === was) below.toLayers = out;
     return this.playingOn(was, out);
+  }
+
+  /**
+   * What Oops, Put it back and Back put up, a video they took back that played when it was taken off (`off`) and would
+   * be over by now going on from where it was then (alpha.31): it ended in the same moment, so the press did nothing,
+   * or put the next row up. Any other carries on where it would be by now, as it did.
+   */
+  private goesOn(layers: Layers, off: number | undefined): Layers {
+    const bg = layers.background;
+    const now = this.now();
+    if (off === undefined || bg?.kind !== 'media' || !playedToEnd(bg, now) || playedToEnd(bg, off))
+      return layers;
+    const seek = { at: now, toMs: playbackAtMs(bg, bg.durationMs ?? 0, off) };
+    return { ...layers, background: { ...bg, seek } };
   }
 
   /**
@@ -3610,7 +3660,8 @@ export class ShowEngine {
       case 'goVideoCue':
         return this.pressGo(command.cueId);
       case 'cancelVideoCue':
-        this.canceledAutoFrom = this.state.videoCue?.automatic?.from ?? null;
+        // Pressed again with its cue gone already (alpha.31): cancelled still, or the row went on by itself after all.
+        this.canceledAutoFrom = this.state.videoCue?.automatic?.from ?? this.canceledAutoFrom;
         return { ok: true, actions: [{ type: 'videoCue/set', cue: null }] };
       case 'goLive': {
         // One of a Repeat Slides playlist's slides put up: it goes round from there (Session 26d).
@@ -3699,7 +3750,11 @@ export class ShowEngine {
           const below = this.steps.at(-1);
           if (below?.toLive === last.live) below.toLive = live;
           if (below?.toLayers === last.layers) below.toLayers = layers;
-          return { ok: true, actions: [{ type: 'show/put', live, layers: this.backLayers(layers) }] };
+          const back = this.backLayers(layers);
+          const put = this.goesOn(back, last.at);
+          if (put !== back && below && (below.toLayers === layers || below.toLayers === back))
+            below.toLayers = put;
+          return { ok: true, actions: [{ type: 'show/put', live, layers: put }] };
         }
         this.steps = [];
         return this.step(-1);
@@ -3734,7 +3789,7 @@ export class ShowEngine {
         return {
           ok: true,
           actions: [
-            { type: 'show/put', live, layers: this.withLengths(layers) },
+            { type: 'show/put', live, layers: this.goesOn(this.withLengths(layers), step.at) },
             { type: 'repeat/set', repeat: step.repeat },
             // Black-out or the Wallpaper as it was (alpha.24 bug hunt S2-2): a wrong row's click under one took it off.
             ...coversBack(step.covers.before, step.covers.after, coversOf(this.state), seenIn(step.layers)),
@@ -3756,7 +3811,7 @@ export class ShowEngine {
         return {
           ok: true,
           actions: [
-            { type: 'show/put', live, layers: this.withLengths(layers) },
+            { type: 'show/put', live, layers: this.goesOn(this.withLengths(layers), cleared.at) },
             // Repeat Slides that was going round goes round again.
             ...(cleared.repeat ? [{ type: 'repeat/set' as const, repeat: cleared.repeat }] : []),
             // A cover on at Clear all and still on stays on, the layers back under it (alpha.24 bug hunt S2-2, as Oops).
@@ -4063,7 +4118,13 @@ export class ShowEngine {
     }
     if (cause === 'clearAll') {
       if (next.layers !== prev.layers)
-        this.cleared = { from: prev.layers, to: next.layers, repeat: prev.repeat, covers: coversOf(prev) };
+        this.cleared = {
+          from: prev.layers,
+          to: next.layers,
+          repeat: prev.repeat,
+          covers: coversOf(prev),
+          ...tookOff(prev.layers, next.layers, this.now()),
+        };
     } else if (cause === 'dropPutBack') {
       // Put it back's offer over (alpha.27, item 7): Clear all is back; Oops keeps what it had.
       this.cleared = null;
@@ -4083,11 +4144,18 @@ export class ShowEngine {
         repeat: prev.repeat,
         covers: { before: coversOf(prev), after: coversOf(next) },
         ...(translationChanged ? { translationHidden: prev.translationHidden ?? false } : {}),
+        ...tookOff(prev.layers, next.layers, this.now()),
       });
       if (this.oopsSteps.length > OOPS_STEPS) this.oopsSteps.shift();
     }
     if ((cause === 'next' || cause === 'nextItem') && moved) {
-      this.steps.push({ live: prev.live, layers: prev.layers, toLive: next.live, toLayers: next.layers });
+      this.steps.push({
+        live: prev.live,
+        layers: prev.layers,
+        toLive: next.live,
+        toLayers: next.layers,
+        ...tookOff(prev.layers, next.layers, this.now()),
+      });
       if (this.steps.length > MAX_STEPS) this.steps.shift();
     } else if (cause !== 'back' && moved) {
       this.steps = [];

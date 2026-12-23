@@ -65,3 +65,16 @@ it('shows an edit made while an early click waits for the incoming transition, n
     expect(after.on, what).toBe(edited);
   }
 });
+
+it('a click that takes a cover off never shows the step that was hidden (alpha.31)', () => {
+  const now = 10_000;
+  const before = { ...layer, step: 0, stepAt: 2600 };
+  const click = { ...layer, step: 1, stepAt: now };
+  const up = { on: before, off: null, fade: null };
+  expect(nextShowing(up, click, now)).toMatchObject({ on: click, off: before, fade: { kind: 'dissolve' } });
+  expect(nextShowing(up, click, now, null, false, true)).toMatchObject({
+    on: click,
+    off: null,
+    fade: { kind: 'dissolve' },
+  });
+});

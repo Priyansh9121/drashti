@@ -9,7 +9,6 @@ import {
   mkdirSync,
   openSync,
   readSync,
-  renameSync,
   rmSync,
   statSync,
 } from 'node:fs';
@@ -26,6 +25,7 @@ import {
   type OriginalDescriptor,
 } from '../import/originals-store';
 import { realPlace } from '../media/contained';
+import { renameThroughLock } from '../state-file';
 
 export interface OriginalBackupSet {
   version: 1;
@@ -277,7 +277,7 @@ export function mergeOriginalSetSync(
       } catch (error) {
         if (options.moveBadTo === undefined) throw error;
         mkdirSync(options.moveBadTo, { recursive: true });
-        renameSync(target, join(options.moveBadTo, basename(target)));
+        renameThroughLock(target, join(options.moveBadTo, basename(target)));
       }
     }
     const partial = join(dirname(target), `.original-${randomUUID()}.part`);

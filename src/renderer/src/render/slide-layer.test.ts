@@ -92,6 +92,34 @@ describe('the slide layer on a screen', () => {
   });
 });
 
+describe('a slide that a cover hid (alpha.31)', () => {
+  it('never goes out in the change that takes the cover off: a change with a length, a deck’s, its click’s, a cut that waits', () => {
+    const a = layer('a', 1000);
+    const native: DeckNativeTransition = {
+      kind: 'push',
+      deckEffect: 'push',
+      durationMs: 600,
+      direction: 'left',
+    };
+    const deck = { deckId: 'd', slide: 1 } as unknown as NonNullable<SlideLayer['slide']['deck']>;
+    const ofDeck = (l: SlideLayer) => ({ ...l, slide: { ...l.slide, deck } });
+    const up = { on: a, off: null, fade: null };
+    for (const [what, next, picturesFirst] of [
+      ['a Fade', layer('b', 2000, { kind: 'dissolve', durationMs: 800 }), false],
+      ['a deck’s own', layer('b', 2000, native), true],
+      ['a deck’s cut', ofDeck(layer('b', 2000)), false],
+      ['a cut', layer('b', 2000), true],
+    ] as const) {
+      expect(nextShowing(up, next, 2010, null, picturesFirst), what).toMatchObject({ on: next, off: a });
+      const seen = nextShowing(up, next, 2010, null, picturesFirst, true);
+      expect(seen, what).toMatchObject({ on: next, off: null, fade: { start: null } });
+      // Nor in the next one, pressed while that one waits.
+      const c = layer('c', 2100, { kind: 'dissolve', durationMs: 800 });
+      expect(nextShowing(seen, c, 2110, null, picturesFirst), what).toMatchObject({ on: c, off: null });
+    }
+  });
+});
+
 describe('a timer shown alone on a screen (Session 50)', () => {
   const timer = (shownAt: number): SlideLayer => ({
     ...layer('timer:t1', shownAt, { kind: 'push', durationMs: 600 }),

@@ -13,6 +13,7 @@ import { Button, IconButton } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { burst31 } from '../../motion/burst31';
 import { Play, Heart } from '../../ui/icons';
+import { inSight31 } from '../../ui/in-sight31';
 import { motionOff } from '../../ui/motion';
 import { FindBox } from './FindBox';
 import { TILE_BACKDROP } from './backdrop';
@@ -145,8 +146,8 @@ export const TemplateTile = memo(function TemplateTile({
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined');
   useEffect(() => {
     if (!tile.current || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => {
-      const onScreen = entry?.isIntersecting ?? false;
+    const observer = new IntersectionObserver((said) => {
+      const onScreen = inSight31(said);
       setVisible(onScreen);
       if (!onScreen && active) onStop(id);
     });

@@ -83,7 +83,7 @@ function shine(after: number): void {
   });
 }
 
-const PRESS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
+const PRESS = ['pointerdown', 'pointerup', 'pointercancel', 'pointermove'] as const;
 let asked = false;
 let end: (() => void) | null = null;
 
@@ -134,14 +134,24 @@ export function buildWindow31(after: number): boolean {
     holdParts31(false);
     useBuilding31.setState({ words: null });
   };
-  const timer = setTimeout(over, after + BUILD31.all + CONSOLE_MOTION30.move);
+  const whole = after + BUILD31.all + CONSOLE_MOTION30.move;
+  let timer = setTimeout(over, whole);
   const leave = followShow31(() => {
     if (showAsked31()) endBuild31();
   });
   window.addEventListener('keydown', endBuild31, true);
-  // What is pressed stands still under the finger until it is let go, or the click would find something else there.
-  const press = (event: Event) => {
-    holdParts31(event.type === 'pointerdown');
+  // What is pressed stands still under the finger until it is let go, however long that is, or the click would find
+  // something else there. What stood still has its way before it yet: the end is counted anew from there.
+  let held = false;
+  const press = (event: PointerEvent) => {
+    const down = event.type === 'pointerdown';
+    // Let go where nothing heard it, a move has no button down.
+    if (event.type === 'pointermove' && !(held && event.buttons === 0)) return;
+    if (down === held) return;
+    held = down;
+    holdParts31(held);
+    clearTimeout(timer);
+    if (!held) timer = setTimeout(over, whole);
   };
   for (const kind of PRESS) window.addEventListener(kind, press, true);
   end = over;

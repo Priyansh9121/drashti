@@ -227,10 +227,31 @@ it('stands still while the mouse is down, so that its click finds what was press
     press(up);
     expect(states()).toEqual(['running']);
   }
-  // Held longer than all of it takes: not kept half-way for good.
+  // Held longer than all of it takes: under the finger until it is up, and not kept half-way for good.
   press('pointerdown');
   vi.runAllTimers();
+  expect(states()).toEqual(['paused']);
+  press('pointerup');
   expect(states()).toEqual(['running']);
+  // A second press finds it standing still too: it has its way before it yet.
+  press('pointerdown');
+  expect(states()).toEqual(['paused']);
+  press('pointerup');
+  vi.runAllTimers();
+  expect(states()).toEqual(['running']);
+  expect(heard.size).toBe(0);
+});
+it('goes on once the mouse moves with no button down, where nothing heard it let go', () => {
+  build.buildWindow31(0);
+  const parts = played.filter(({ part }) => part !== 'light');
+  const states = () => [...new Set(parts.map(({ state }) => state))];
+  heard.get('pointerdown')?.({ type: 'pointerdown' });
+  vi.runAllTimers();
+  heard.get('pointermove')?.({ type: 'pointermove', buttons: 1 });
+  expect(states()).toEqual(['paused']);
+  heard.get('pointermove')?.({ type: 'pointermove', buttons: 0 });
+  expect(states()).toEqual(['running']);
+  vi.runAllTimers();
   expect(heard.size).toBe(0);
 });
 it('is not begun again by a hand let go after something went live', () => {

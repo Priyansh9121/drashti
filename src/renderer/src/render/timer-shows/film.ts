@@ -696,7 +696,8 @@ export const film: DrawShow = (ctx, f) => {
   const { left } = f;
   const past = f.past === null ? null : Math.min(f.past, END_MS);
   // The film's own clock: its whole seconds are those of the time, so the hand is at the top as the number changes.
-  const clock = left === null ? f.t : 360_000_000 - left;
+  const runs = f.counted ?? (Number.isFinite(f.since) ? f.since : f.t);
+  const clock = left === null ? runs : 360_000_000 - left;
   const turn = past === null ? (clock % 1000) / 1000 : 1;
   const second = Math.floor(clock / 1000) - (past === null ? 0 : 1);
   const rise = left === null ? 0 : between(left, 60_000, 10_000);
@@ -708,7 +709,7 @@ export const film: DrawShow = (ctx, f) => {
   // The edges run on, quicker in the last minute, and in the last ten seconds a pull with each number.
   const quick = left === null ? 0 : Math.max(0, 60_000 - left);
   const pulls = left === null || left > 10_000 ? 0 : 10 - Math.max(0, n) + settle(since / 340);
-  const ran = (left === null ? f.t : -left) * 0.0009 + 3e-8 * quick * quick + 2 * pulls + 9000;
+  const ran = (left === null ? (f.counted ?? f.t) : -left) * 0.0009 + 3e-8 * quick * quick + 2 * pulls + 9000;
 
   // The paper's light goes, sooner where a message comes white upon it.
   const paper = past === null ? 1 : 1 - smooth(f.message ? between(past, 60, 420) : between(past, 150, 600));
