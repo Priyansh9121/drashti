@@ -1,3 +1,4 @@
+import '../../ui/hit-areas30';
 import { ConsoleChoicePill } from '../../ui/ConsoleChoicePill';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -261,6 +262,7 @@ export function StudioApp() {
                     role="radiogroup"
                     aria-label="Behind the preview"
                     aria-describedby={behindWords === undefined ? undefined : 'studio-backdrop-said'}
+                    data-targets31=""
                     className="ml-auto flex gap-1"
                     onKeyDown={radioKeys(BACKDROPS, backdrop, setBackdrop)}
                   >
@@ -298,6 +300,7 @@ export function StudioApp() {
               <div
                 role="tablist"
                 data-console-choice-group=""
+                data-targets31="close"
                 aria-label="Settings"
                 className="flex shrink-0 flex-wrap gap-0.5 border-b border-line pb-2"
                 onKeyDown={radioKeys(tabIds, tab, (next) => {
