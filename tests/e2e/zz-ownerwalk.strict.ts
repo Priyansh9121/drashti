@@ -1581,6 +1581,7 @@ test('the owner’s walk', async () => {
         );
         await shot(win, `w-timer-${name}`);
       }
+      await dialog.getByRole('combobox', { name: 'At zero' }).selectOption({ label: 'It goes by itself' });
       ok('Mandir is still the one', (await card('mandir').getAttribute('aria-checked')) === 'true');
       const end = dialog.getByTestId('timer-look-end');
       const from = Date.now();
@@ -1603,24 +1604,51 @@ test('the owner’s walk', async () => {
       await filmsOn(win, 400);
       await left(win);
     });
-    await at('w-timer-hall', 'the timer up in the hall to its end, a slide in its last seconds', async () => {
+    await at('w-timer-hall', 'the timer up in the hall, a slide under it, and one in its end', async () => {
       if (!hall) throw new Error('no hall');
+      const SHORT = 'Placeholder short';
       if (!(await there(slidesOf(win, KIRTAN)))) await press(win, node(PLAYLIST));
       await openTimers();
-      const leftMs = async () => {
-        const { state: s, now } = (await engine()) as unknown as {
-          state: {
-            timers: { name: string; durationMs: number; elapsedMs: number; startedAt: number | null }[];
-          };
-          now?: number;
-        };
-        const t = s.timers.find((one) => one.name === TIMER);
-        return t
-          ? t.durationMs - t.elapsedMs - (t.startedAt === null ? 0 : (now ?? Date.now()) - t.startedAt)
-          : -1;
-      };
-      await press(win, timerRow.getByRole('button', { name: 'Start' }));
+      const rowOf = (name: string) =>
+        win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: name });
+      // A second one in the same look, short: its end is met without another minute.
+      await win.evaluate(
+        async ([from, name]) => {
+          const d = (globalThis as PageGlobals).drashti;
+          const look = (await d.engine.snapshot()).state.timers.find((t) => t.name === from)?.look;
+          await d.timers.create({
+            name: name ?? '',
+            kind: 'countdown',
+            durationMs: 14_000,
+            targetTime: null,
+            allowsOverrun: false,
+            ...(look ? { look } : {}),
+          });
+        },
+        [TIMER, SHORT],
+      );
       const up = hall.locator('[data-layer="timer"]');
+      const layers = async () => (await engine()).state.layers;
+      const timerUp = async () => ((await layers()).timer ?? null) !== null;
+      const second = async (name: string) =>
+        Number((await rowOf(name).getByTestId('timer-value').innerText()).split(':').at(-1));
+      const words = async () => (await hall.locator('[data-element]').allInnerTexts()).join('|');
+      const send = async (name: string, nth: number, ms: number) => {
+        const before = await words();
+        await film(
+          hall,
+          name,
+          ms,
+          async (f) => {
+            await press(win, slidesOf(win, KIRTAN).nth(nth));
+            f.mark();
+            await soon('the slide is in the hall', async () => (await words()) !== before);
+          },
+          { every: 1 },
+        );
+      };
+
+      await press(win, timerRow.getByRole('button', { name: 'Start' }));
       await film(
         hall,
         'w-timer-up',
@@ -1634,30 +1662,55 @@ test('the owner’s walk', async () => {
       );
       await shot(hall, 'w-hall-timer');
       await shot(win, 'w-timer-live');
-      say(`time left ${String(await leftMs())} ms; ${await timerRow.getByTestId('timer-value').innerText()}`);
-      const second = async () =>
-        Number((await timerRow.getByTestId('timer-value').innerText()).split(':').at(-1));
-      await soon('its last eight seconds', async () => (await second()) <= 8 && (await second()) > 0, 62_000);
-      await shot(hall, 'w-hall-timer-eight');
-      const words = () => hall.locator('[data-element]').allInnerTexts();
-      const before = (await words()).join('|');
+      await soon(
+        'its last ten seconds',
+        async () => (await second(TIMER)) <= 10 && (await second(TIMER)) > 0,
+        62_000,
+      );
+      await send('w-timer-under', 1, 700);
+      ok('the timer still lies over the new slide', await timerUp(), `${String(await second(TIMER))} s left`);
+      await shot(hall, 'w-hall-timer-over');
       await film(
         hall,
-        'w-timer-slide',
-        1200,
+        'w-timer-hide',
+        800,
         async (f) => {
-          await press(win, slidesOf(win, KIRTAN).nth(1));
+          await press(win, timerRow.getByRole('button', { name: 'Hide', exact: true }));
           f.mark();
-          await soon('the slide is in the hall', async () => (await words()).join('|') !== before);
+          await soon('Hide takes it off', async () => !(await timerUp()));
         },
         { every: 1 },
       );
-      say(`with ${String(await second())} s left; ${await state()}`);
-      await shot(hall, 'w-hall-timer-slide');
-      await film(hall, 'w-timer-zero', 9500, () => Promise.resolve(), { every: 8 });
-      await shot(hall, 'w-hall-timer-zero');
-      await shot(win, 'w-timer-zero');
-      say(`after zero: ${await state()}, the timer ${(await there(up)) ? 'up' : 'gone'}`);
+      say(`hidden with ${String(await second(TIMER))} s left; ${await state()}`);
+      ok('nothing of it is left in the hall', (await up.count()) === 0);
+      await shot(hall, 'w-hall-timer-hidden');
+
+      // Its end, and a slide in it.
+      await press(win, rowOf(SHORT).getByRole('button', { name: 'Start' }));
+      await press(win, rowOf(SHORT).getByRole('button', { name: 'Show for the audience' }));
+      await soon('the short one is up', timerUp);
+      await soon('it goes by itself at zero', async () => !(await timerUp()), 20_000);
+      ok('its end plays on', (await up.count()) > 0);
+      await send('w-timer-end-slide', 2, 1500);
+      ok('its end gave way to the slide', (await up.count()) === 0);
+      await shot(hall, 'w-hall-end-slide');
+      say(await state());
+
+      // Its end with nothing sent into it.
+      await press(win, rowOf(SHORT).getByRole('button', { name: 'Reset' }));
+      await press(win, rowOf(SHORT).getByRole('button', { name: 'Start' }));
+      await press(win, rowOf(SHORT).getByRole('button', { name: 'Show for the audience' }));
+      await soon('the short one is up again', timerUp);
+      await soon('its last three seconds', async () => (await second(SHORT)) <= 3, 20_000);
+      await film(hall, 'w-timer-end-alone', 7000, () => Promise.resolve(), { every: 8 });
+      ok('its end is over', (await up.count()) === 0);
+      await shot(hall, 'w-hall-end-over');
+
+      await press(win, timerRow.getByRole('button', { name: 'Reset' }));
+      await press(win, timerRow.getByRole('button', { name: 'Start' }));
+      await press(win, timerRow.getByRole('button', { name: 'Show for the audience' }));
+      await soon('the minute is up again', timerUp);
+      await filmsOn(win, 900);
       await film(
         hall,
         'w-timer-clear',
@@ -1666,8 +1719,8 @@ test('the owner’s walk', async () => {
           await press(win, win.locator('[data-bar-room="clear-all"] button:not([aria-hidden="true"])'));
           f.mark();
           await soon('Clear all takes both away', async () => {
-            const { layers } = (await engine()).state;
-            return layers.slide === null && layers.timer == null;
+            const l = await layers();
+            return l.slide === null && (l.timer ?? null) === null;
           });
         },
         { every: 2 },
