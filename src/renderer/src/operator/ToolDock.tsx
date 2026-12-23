@@ -28,6 +28,7 @@ import {
   followOpenTool,
   revealFocusedField,
   revealOpenTool,
+  revealToolUse31,
   revealWholePart,
   TOOL_DRAWER_INSET,
   TOOL_PANEL_ROW,
@@ -134,6 +135,7 @@ export function ToolDock({
         } else revealOpenTool(button, panel);
         // In a short window under a standing LIVE, then the part LIVE measures whole (Chat's newest messages).
         revealWholePart(panel);
+        if (arranged) revealToolUse31(panel);
       }
     };
     reveal();
