@@ -3,6 +3,7 @@ import type { MotionKind } from '../../../shared/appearance/appearances';
 import { HEADER_MOTIONS, MOTION_KINDS } from '../../../shared/appearance/appearances';
 import { movingNow, type MovingNow } from '../../../shared/appearance/moving';
 import { useStream } from '../stream/stream-store';
+import { usePageReducedMotion } from '../render/page-reduced-motion';
 import { duration, easing } from '../ui/motion';
 import { followPace31 } from './light-pace31';
 
@@ -129,7 +130,7 @@ function useHidden(): boolean {
 /** Moving now, or what holds the touch still (shared/appearance/moving.ts), with the shown look's motions. */
 export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[]; weak: boolean } {
   const root = useRootFacts();
-  const reduced = useMedia('(prefers-reduced-motion: reduce)');
+  const reduced = usePageReducedMotion();
   const forced = useMedia('(forced-colors: active)');
   const hidden = useHidden();
   const busy = useStream((s) =>
