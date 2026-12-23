@@ -30,7 +30,7 @@ import {
   useConvert,
 } from './convert-store';
 import { conversionLabel, convertingWords, jobBusy } from './converting';
-import { EmptyState } from '../ui/States';
+import { EmptyState, Loading } from '../ui/States';
 import { importWithDialog } from './import-store';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, showScrolledRows, visibleRows } from '../ui/virtual';
@@ -139,7 +139,7 @@ function MediaNote({ m, job }: { m: MediaSummary; job: ConversionJob | undefined
           className="w-12 shrink-0"
           data-testid="convert-progress"
         />
-        <span className="truncate tabular-nums">
+        <span className="truncate tabular-nums" title={convertingWords(job)}>
           <Words31>{convertingWords(job)}</Words31>
         </span>
       </span>
@@ -147,7 +147,11 @@ function MediaNote({ m, job }: { m: MediaSummary; job: ConversionJob | undefined
   // Waiting its turn, or for the stream to go off air: converting all the same, until it is done (Session 50).
   if (jobBusy(job))
     return (
-      <span className={`${line} text-muted`} title={job.note ?? undefined} data-testid="media-note">
+      <span
+        className={`${line} text-muted`}
+        title={job.note ?? convertingWords(job)}
+        data-testid="media-note"
+      >
         <Words31>{convertingWords(job)}</Words31>
       </span>
     );
@@ -513,6 +517,7 @@ function MediaFiles({ platform }: { platform: string }) {
           })}
           <li aria-hidden="true" style={{ position: 'absolute', top: layout.total, height: 12, width: 1 }} />
         </ul>
+        {!initialReadSettled && <Loading unseen label="Looking for pictures, videos and sounds…" />}
         <OperatorSkeleton30 identity="library-media" pending={!initialReadSettled} rows />
         {/* Centred as the Presentations tab's "The library is empty" is, from its top when there is no room (alpha.27,
           ui-centre11 a-library: it sat at the top of its room, and the lamp jumped as the tabs changed). */}

@@ -162,7 +162,9 @@ export function Button({
       data-console-work-morph30={paint.bar ? 'bar' : undefined}
       data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
       aria-busy={workState === 'busy' || undefined}
-      aria-label={workState && typeof children === 'string' ? children : undefined}
+      aria-label={
+        workState && typeof children === 'string' ? (paint.done ? `${children} — Done` : children) : undefined
+      }
       {...props}
       onClick={(event) => {
         paint.capturePointer(event.detail > 0);

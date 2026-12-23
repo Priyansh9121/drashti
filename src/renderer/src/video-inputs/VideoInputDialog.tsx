@@ -216,7 +216,7 @@ function InputDialog({
           </Notice>
         )}
         {view === 'checking' ? (
-          <p className="text-sm text-muted">
+          <p role="status" className="text-sm text-muted">
             <Words31>Asking whether Drashti may use the camera…</Words31>
           </p>
         ) : view === 'ask' ? (
@@ -263,7 +263,7 @@ function InputDialog({
             {refused.text}
           </Notice>
         ) : found === null ? (
-          <p className="text-sm text-muted">
+          <p role="status" className="text-sm text-muted">
             <Words31>Looking for this computer’s cameras and capture inputs…</Words31>
           </p>
         ) : found.unnamed && names.length === 0 ? (

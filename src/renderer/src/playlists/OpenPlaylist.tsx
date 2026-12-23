@@ -82,7 +82,7 @@ import { slideRowAt, type SlideRowAt } from './slide-order';
 import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
 import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
-import { EmptyState } from '../ui/States';
+import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { TurningChevron } from '../ui/TurningChevron';
 import { AT_ONCE, useRowsDrawn } from '../ui/rows-drawn';
@@ -1854,6 +1854,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         )}
       </div>
       {!compactFilmstrip && playlistDetails}
+      {/* Its rows on their way, said: the shapes below, in the list, are hidden from a screen reader. */}
+      {opening && <Loading unseen label="Opening the playlist…" />}
       <ul
         ref={listRef}
         tabIndex={-1}
@@ -1891,7 +1893,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         <BoxOverlay box={box.box} as="li" />
         {/* Its rows on their way: under the compact view's own details, which stand already. */}
         <li
-          role="none"
+          aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-[anchor(--compact-details_bottom,0px)] bottom-0 [--skeleton-gap31:32px] [--skeleton-ground31:var(--color-ink)] [--skeleton-in31:44px] [--skeleton-picture31:80px] [--skeleton-row31:57px]"
         >
           <OperatorSkeleton30 identity="open-playlist" pending={opening} shape="slides" />

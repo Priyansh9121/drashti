@@ -367,7 +367,7 @@ function PipDialogBody() {
             )}
             {kind === 'input' &&
               (inputs === null ? (
-                <p className="text-xs text-muted">
+                <p role="status" className="text-xs text-muted">
                   <Words31>Looking for video inputs…</Words31>
                 </p>
               ) : inputs.length === 0 ? (
@@ -393,7 +393,7 @@ function PipDialogBody() {
               ))}
             {kind === 'media' &&
               (!mediaLoaded ? (
-                <p className="text-xs text-muted">
+                <p role="status" className="text-xs text-muted">
                   <Words31>Looking for pictures and videos…</Words31>
                 </p>
               ) : media.length === 0 ? (
