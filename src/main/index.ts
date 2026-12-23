@@ -4494,6 +4494,7 @@ function start(): void {
           : null,
       // Under a timer shown alone it was not on the screens: nothing of it is said.
       slideGone: saved.slide !== null && !put.slide && !saved.timer,
+      timerGone: Boolean(saved.timer) && !put.timer,
       background: put.background,
       blackout: put.blackout,
       wallpaper: put.wallpaper,

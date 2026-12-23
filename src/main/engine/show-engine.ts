@@ -540,8 +540,8 @@ interface Step {
 /** What is live in the lists it plays from, each as last seen with it there. */
 interface Seen {
   slide: Place<Pick<PlayedSlide, 'id' | 'autoAdvanceMs'>> | null;
-  /** What it was in before each time every slide there was replaced: put back by Undo, it is at its own place again. */
-  before?: Place<Pick<PlayedSlide, 'id' | 'autoAdvanceMs'>>[];
+  /** What it was in before each of the last ten times every slide there was replaced, for the Undo of that. */
+  before?: (Place<Pick<PlayedSlide, 'id' | 'autoAdvanceMs'>> & { arrangementId: string | null })[];
   row: Place | null;
 }
 
@@ -1886,15 +1886,21 @@ export class ShowEngine {
     let now = live;
     if (order) {
       const { slides, arrangementId } = order;
-      const find = (at: Seen['slide']) => at && placeNow(at, slides, arrangementId !== live.arrangementId);
+      const find = (at: Seen['slide'], from = live.arrangementId) =>
+        at && placeNow(at, slides, arrangementId !== from);
       let place = find(slide);
       if (slide && !place) {
-        // All of it new (imported again in its place). What it was in is kept, for the Undo that puts that back.
-        const back = before.findLastIndex(find);
-        if (back < 0) before = [...before, slide].slice(-MAX_STEPS);
-        else {
+        // All of it new (imported again in its place). What it was in is kept, for the Undo that puts that back; not
+        // its slides whole, and one with nothing of what is here now is passed over at once: every step of Oops and
+        // Back asks, and Next waits meanwhile.
+        const here = new Set(slides.map((s) => s.id));
+        const back = before.findLastIndex((p) => p.in.some((s) => here.has(s.id)) && find(p));
+        if (back < 0) {
+          const kept = slide.in.map(({ id, autoAdvanceMs }) => ({ id, autoAdvanceMs }));
+          before = [...before.slice(-9), { ...slide, in: kept, arrangementId: live.arrangementId }];
+        } else {
           slide = before[back] ?? null;
-          place = find(slide);
+          place = find(slide, before[back]?.arrangementId);
           before = before.slice(0, back);
         }
       }
