@@ -181,6 +181,8 @@ const NAMES_AGAIN_MS = 100;
 const askedHost = (header: string | undefined): string | undefined =>
   header === undefined ? undefined : parseAuthority(header)?.host;
 const MAX_BUFFERED = 1024 * 1024;
+/** Files open at once to be sent. Ten tablets with a browser's six connections each need 60. */
+const MAX_OPEN_FILES = 256;
 const HEARTBEAT_MS = 20_000;
 const ID = /^[A-Za-z0-9_-]{1,128}$/u;
 
@@ -1129,6 +1131,11 @@ export class NetworkServer {
     file: WebFile,
     headers: Record<string, string | number>,
   ): void {
+    // Somebody asking for hundreds and reading none could else have the process hold as many files open (alpha.31).
+    if (this.sentFiles.size >= MAX_OPEN_FILES) {
+      this.json(res, 503, { ok: false, message: 'Too many files at once: try again in a moment.' });
+      return;
+    }
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();
