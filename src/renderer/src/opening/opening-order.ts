@@ -1,4 +1,5 @@
 import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
+import type { CapabilityProfile } from '../../../shared/capability-profile';
 import type { ScreensSnapshot } from '../../../shared/screens';
 
 /*
@@ -22,7 +23,8 @@ import type { ScreensSnapshot } from '../../../shared/screens';
  * But with a hall screen here (alpha.31): the LIVE picture's warm-up then waits for the hall's own, seconds on a slow
  * computer, and the opening held over the controls for all of it, 15 s at worst. So there the opening goes as soon as
  * the window is ready, and that warm-up begins only once the hall's is over and the opening gone (LivePreview.tsx):
- * its two seconds still never share the GPU with it.
+ * its two seconds still never share the GPU with it. And on a weak computer with no hall screen too, where it takes
+ * seconds: the owner's very old Intel Mac stood under its photo for all of it.
  *
  * Its two waits have their own limits: the screens' OPENING_HOLD_MS, then it plays still; the window's
  * OPENING_START_HOLD_MS (longer: the window's warm-up is over by its own limits before then, its cap and its last
@@ -89,6 +91,11 @@ export function hallScreenHere(snapshot: ScreensSnapshot | null): boolean {
     .filter((group) => group.role !== 'stage')
     .flatMap((group) => group.screens.filter((screen) => screen.nodeId === null).map((screen) => screen.id));
   return snapshot.status.some((status) => status.state === 'showing' && here.includes(status.screenId));
+}
+
+/** Whether the LIVE picture's warm-up waits for the opening's end, and not the opening for it (see the top). */
+export function liveWarmsUpAfter(snapshot: ScreensSnapshot | null, computer: CapabilityProfile): boolean {
+  return computer !== 'capable' || hallScreenHere(snapshot);
 }
 
 /** Once no opening is over the window (its cover, on the page's body: OpeningAtStart.tsx); at once where none is. */

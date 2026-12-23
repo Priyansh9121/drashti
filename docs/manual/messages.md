@@ -41,7 +41,7 @@
 **How:**
 
 1. Press the **Timers** tool button to open its list, then **Start** on a timer. **Pause** stops it; **Reset** starts it over.
-2. Press **Edit** to change its kind, length or name.
+2. Press **Edit** to change its kind, length or name, or to delete it. **Undo** brings a deleted timer back.
 3. The default stage view shows running timers. A custom stage layout shows the timers assigned to its boxes.
 4. **Calendar** opens the calendar in the main Drashti window.
 

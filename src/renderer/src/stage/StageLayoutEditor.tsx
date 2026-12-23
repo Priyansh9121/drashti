@@ -535,7 +535,10 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
                   icon={Undo2}
                   kbd={platform ? shortcutText('undo', platform) : undefined}
                   data-testid="stage-layout-undo"
-                  onClick={() => void undoStage()}
+                  onClick={(e) => {
+                    // Once for a double click, as the operator window's Undo line (library/undo.ts pressLineUndo).
+                    if (e.detail <= 1) void undoStage();
+                  }}
                 >
                   Undo
                 </Button>
@@ -630,7 +633,10 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
               variant="danger"
               icon={Trash2}
               data-testid="stage-layout-delete"
-              onClick={() => void remove(chosenNow)}
+              onClick={(e) => {
+                // Once for a double click: the second found it gone, and said so as if Delete had not worked.
+                if (e.detail <= 1) void remove(chosenNow);
+              }}
             >
               Delete
             </Button>

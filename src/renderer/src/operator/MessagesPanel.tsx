@@ -150,9 +150,7 @@ function TemplateRow({
                     // Undo brings it back as it was, its look too (Session 55).
                     pushRemoval({
                       text: `Deleted the message “${t.name}”`,
-                      restore: async () => {
-                        await window.drashti.messages.restore(t);
-                      },
+                      restore: () => window.drashti.messages.restore(t),
                     });
                   });
                 }}

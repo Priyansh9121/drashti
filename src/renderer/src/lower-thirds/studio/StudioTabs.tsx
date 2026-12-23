@@ -27,6 +27,7 @@ import {
   WHERE_NAMES,
 } from '../../../../shared/lower-thirds';
 import { mediaUrl } from '../../../../shared/media';
+import { systemPrefersReducedMotion } from '../../motion/policy';
 import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
@@ -410,7 +411,7 @@ function previewFacts() {
   return {
     motion: root?.['interfaceMotion'] ?? 'calm',
     chip: root?.['chip'],
-    reduced: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reduced: systemPrefersReducedMotion(),
   };
 }
 

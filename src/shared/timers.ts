@@ -226,6 +226,9 @@ export const timerFieldsSchema = z
   })
   .strict();
 
+/** A deleted timer put back as it was (Undo, alpha.31): its id too. */
+export const keptTimerSchema = timerFieldsSchema.extend({ id: z.string().min(1).max(512) });
+
 export type TimerFields = Omit<TimerDefinition, 'id'>;
 
 export type TimerResult = { ok: true; id: string } | { ok: false; message: string };

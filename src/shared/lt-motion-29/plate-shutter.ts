@@ -141,11 +141,10 @@ export const PLATE_SHUTTER_LIGHT_SPAN = 0.16;
  * are the look's accent; the drifting light is the text colour.
  */
 export const PLATE_SHUTTER_INKS = { p0: 'ground', p1: 'accent', p2: 'accent', light: 'text' } as const;
-/**
+/*
  * Reading of the loop (owner look): its p1 opacity track (0.1 -> 0.2 -> 0.1) is the "dim seam light" that drifts
  * across the top edge (p1-light), so the landed seam itself keeps its full opacity on air.
  */
-export const PLATE_SHUTTER_LOOP_LIGHT_ONLY = true;
 
 const A = PLATE_SHUTTER_29;
 const r = (n: number) => {
