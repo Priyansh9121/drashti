@@ -20,7 +20,7 @@ import { MAX_LIGHTS, type MaxLightId } from '../../../shared/lower-third-max';
 export type LightClip = 'in' | 'out' | 'loop';
 export const LIGHT_CLIPS: readonly LightClip[] = ['in', 'out', 'loop'];
 
-/** Only abstract strip clips remain in the product closure. Old baked emblem files are retained on disk. */
+/** The strip lights' films. The two emblems (a diya, a lotus) have none: the owner wants no symbol drawn by itself. */
 export const MAX_LIGHT_CLIPS: Partial<Record<MaxLightId, Record<LightClip, string>>> = {
   'golden-streak': { in: goldenStreakIn, out: goldenStreakOut, loop: goldenStreakLoop },
   'glass-ribbon': { in: glassRibbonIn, out: glassRibbonOut, loop: glassRibbonLoop },
