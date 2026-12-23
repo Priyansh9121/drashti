@@ -162,6 +162,8 @@ curl -s -X POST "$DRASHTI/api/v1/blackout"     -H "Authorization: Bearer $TOKEN"
 curl -s -X POST "$DRASHTI/api/v1/clear/all"    -H "Authorization: Bearer $TOKEN"
 ```
 
+**A press that comes late (alpha.31).** `trigger/slide`, `trigger/item`, `trigger/back`, `trigger/previous` and `clear/…` take `rev` and `session` as `trigger/next` does (below), and the phone remote sends them with every press: over a Wi-Fi that broke, a press can arrive many seconds after the operator has gone on. Once the slide on the screens is another than the one that phone saw (for a clear: once that layer itself has changed), Back and Previous change nothing (`"changed": false`), and a slide, an item or a clear is refused (`409`, saying the show had moved on). A timer, a message or a lower third going up meanwhile never costs one of these presses (Next is stricter: any change to the show). Without them a press always acts.
+
 **The phone rule (alpha.23).** A Remote may send only `POST /api/v1/trigger/slide`, `trigger/item`, `trigger/next`, `trigger/previous`, `trigger/back` and `clear/slide`, in Pro Mode and for a PowerPoint or a PDF ("The phone rule (alpha.23)", above); every other request in this section, the audio playlists' too, answers it `403`. OSC (below) runs Next, Back, the clears, Black-out, the Wallpaper, timers and messages without a Remote's token.
 
 From Session 54 to alpha.22 the phone remote mirrored the operator window, laid out for the phone: besides Next and Back, the slides and the clears (named with their keys, `GET /api/v1/keys`), it put up and took off the library's pictures, videos and sounds, the lower thirds, a timer for the audience (Session 55; a timer alone on the screens before) and the stage message, started Repeat Slides going round, played and paused the audio playlists, and skipped, moved, paused and played what plays. Each goes up or comes off as the operator window does it, and nothing here changes the library: a lower third or a media item is put up by its id, as Drashti reads it from the library, never sent whole.
@@ -393,7 +395,7 @@ The feed's `{"type":"changed","what":"setup"}` says the screens' setup, Keep the
 
 Paired devices keep their places when new devices are waiting. A new request may receive `503` with a plain busy message; wait before pairing another device. Pairing, tokens and the feed’s hello remain as described below.
 
-`ws://<computer>:8740/api/v1/feed` (Remote and Stage devices; since alpha.23 Chat devices). The first message must say who the device is, within five seconds (`{"type":"hello","token","chat":true}` for a page that follows the chat):
+`ws://<computer>:8740/api/v1/feed` (Remote and Stage devices; since alpha.23 Chat devices). The first message must say who the device is, within 15 seconds (`{"type":"hello","token","chat":true}` for a page that follows the chat):
 
 ```js
 const ws = new WebSocket('ws://192.168.1.20:8740/api/v1/feed');

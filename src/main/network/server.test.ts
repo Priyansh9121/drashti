@@ -943,6 +943,20 @@ describe('the network server', () => {
       body: JSON.stringify({ rev: 3, session: 'run-2' }),
     });
     expect(host.requests.at(-1)?.args).toEqual({ type: 'next', rev: 3, session: 'run-2' });
+    // So do its other presses (alpha.31): one that comes late over a broken Wi-Fi is told from one made now.
+    for (const [path, args] of [
+      ['trigger/back', { type: 'back' }],
+      ['trigger/previous', { type: 'previous' }],
+      ['clear/slide', { type: 'clearLayer', layer: 'slide' }],
+      ['trigger/item', { type: 'playItem', playlistId: 'l1', itemId: 'i1' }],
+    ] as const) {
+      await call(port, `/api/v1/${path}`, {
+        method: 'POST',
+        headers: { ...bearer(REMOTE_TOKEN), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rev: 3, session: 'run-2', ...('itemId' in args ? args : {}) }),
+      });
+      expect(host.requests.at(-1)?.args, path).toEqual({ ...args, rev: 3, session: 'run-2' });
+    }
     after.ws.close();
   });
 

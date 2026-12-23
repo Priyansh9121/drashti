@@ -244,17 +244,25 @@ export const BYE_TEXT: Record<ByeReason, string> = {
   busy: 'Many phones are following the chat: try again in a moment.',
 };
 
+/** Two computers' clocks drift apart by less than this between a few round trips: more, and one was put right. */
+const DRIFT_MS = 20;
+
 /**
- * Clock sync: of several round trips, the shortest says the most. The
- * offset is what to add to this device's clock to get the engine's.
+ * Clock sync: of several round trips (the oldest first), the shortest says the most. The
+ * offset is what to add to this device's clock to get the engine's. One from before either
+ * clock was put right (alpha.31) says what no longer holds: it cannot agree with those after it.
  */
 export function clockOffset(samples: readonly { t0: number; t1: number; server: number }[]): number | null {
   let best: { rtt: number; offset: number } | null = null;
-  for (const s of samples) {
+  let least = -Infinity;
+  let most = Infinity;
+  for (const s of [...samples].reverse()) {
     const rtt = s.t1 - s.t0;
     if (rtt < 0) continue;
-    const offset = s.server - (s.t0 + s.t1) / 2;
-    if (!best || rtt < best.rtt) best = { rtt, offset };
+    least = Math.max(least, s.server - s.t1);
+    most = Math.min(most, s.server - s.t0);
+    if (least > most + DRIFT_MS) break;
+    if (!best || rtt < best.rtt) best = { rtt, offset: s.server - (s.t0 + s.t1) / 2 };
   }
   return best ? best.offset : null;
 }
