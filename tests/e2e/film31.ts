@@ -22,16 +22,17 @@ export async function slowFilm31(
   clip: Place31,
   moments: readonly number[],
   act: () => Promise<void>,
+  slowed = SLOWED,
 ): Promise<void> {
   const clock = await win.context().newCDPSession(win);
   await clock.send('Animation.enable');
-  await clock.send('Animation.setPlaybackRate', { playbackRate: 1 / SLOWED });
+  await clock.send('Animation.setPlaybackRate', { playbackRate: 1 / slowed });
   await act();
   const from = Date.now();
   const shots: { words: string; bytes: string }[] = [];
   for (const moment of moments) {
-    await letTimePass(win, Math.max(0, moment * SLOWED - (Date.now() - from)), 'the picture’s own moment');
-    const at = Math.round((Date.now() - from) / SLOWED);
+    await letTimePass(win, Math.max(0, moment * slowed - (Date.now() - from)), 'the picture’s own moment');
+    const at = Math.round((Date.now() - from) / slowed);
     const bytes = await win.screenshot({ clip, scale: 'device' });
     shots.push({ words: `${String(at)} ms`, bytes: bytes.toString('base64') });
   }
@@ -67,7 +68,7 @@ export async function sheet31(
     );
     const [first] = pictures;
     if (!first) return '';
-    const across = first.width > 1000 ? 2 : 3;
+    const across = Math.min(pictures.length, first.width > 1000 ? 2 : 3);
     const [gap, top] = [16, 34];
     const canvas = new OffscreenCanvas(
       across * (first.width + gap) + gap,

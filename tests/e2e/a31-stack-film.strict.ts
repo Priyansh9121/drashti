@@ -109,6 +109,8 @@ test('films of the stack, the lights and the QR card', async () => {
           });
           await expect(win.locator("[data-answer-layer31='edge-light']")).toHaveCount(1);
         },
+        // The first picture of the panel takes the longest: slower, so that the light's whole way is seen.
+        24,
       );
       await win.keyboard.press('Escape');
     }
