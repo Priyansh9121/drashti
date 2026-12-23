@@ -98,6 +98,7 @@ export function showMoment(
     was,
     since: changed === null ? Infinity : now - changed,
     left,
+    counted: timer.kind === 'countup' ? timerValue(timer, now) : null,
     share: timeLeftShare(timer, now, shownAt) ?? 1,
     t: Math.max(0, now - shownAt),
     past,
