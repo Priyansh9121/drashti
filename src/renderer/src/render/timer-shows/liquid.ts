@@ -8,6 +8,7 @@ import {
   fontOf,
   glow,
   greatBox,
+  kept,
   land,
   lastSecond,
   picture,
@@ -20,6 +21,7 @@ import {
   RICH_GOLD,
   settle,
   sheen,
+  sheet,
   bench,
   smooth,
   tone,
@@ -135,6 +137,8 @@ function lineIn(cell: Cell): Point[] | null {
 /** The glass as it stands: one path of every tube, and what the gold and the drops need of it. */
 interface Glass extends Box {
   path: Path2D;
+  /** What its tubes are when they stand; '' while they flow. */
+  as: string;
   tube: number;
   lines: Point[][];
   /** How low the numbers stand: the pool lies a little under it. */
@@ -184,6 +188,7 @@ function glassOf(f: ShowFrame, second: number | null): Glass {
   const [x, y] = [Math.min(...xs) - tube / 2, Math.min(...ys) - tube / 2];
   return {
     path,
+    as: p < 1 ? '' : JSON.stringify(to),
     tube,
     lines,
     foot:
@@ -222,6 +227,16 @@ const molten = (metal: Metal): HTMLCanvasElement =>
       picture.data[i * 4 + 3] = 255 * (lit ? unit((v - 0.62) * 2.4) * 0.6 : unit((0.55 - v) * 1.8) * 0.7);
     }
     ctx.putImageData(picture, 0, 0);
+  });
+
+/** The same as a tile `side` pixels wide, as it is laid in tubes that stand. */
+const flowing = (metal: Metal, side: number): HTMLCanvasElement =>
+  picture(`flowing ${metal[1]} ${String(side)}`, side, side, (ctx) => {
+    const pattern = ctx.createPattern(molten(metal), 'repeat');
+    if (!pattern) return;
+    pattern.setTransform(new DOMMatrix([side / 256, 0, 0, side / 256, 0, 0]));
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, side, side);
   });
 
 /** A round drop of the metal, lit from the upper left. */
@@ -416,24 +431,30 @@ function thrown(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, at: P
   }
 }
 
-/** The light the gold gives: a warm air round the numbers, and rays turning in it. */
-function warm(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, strong: number): void {
+/** The light the gold gives: a warm air round the numbers, rays turning in it, and the glow of the pool, `at`. */
+function warm(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, strong: number, at: Box): void {
   const [x, y] = [f.w / 2, f.numbers.y + f.numbers.h / 2];
   const r = Math.min(f.w * 0.5, f.h * 0.85);
-  const air = ctx.createRadialGradient(x, y, 0, x, y, r);
+  // Put together at a quarter of the size, as soft as it is: a gradient and two turned pictures are dear without a chip.
+  const [w, h] = [Math.ceil(f.w / 4), Math.ceil(f.h / 4)];
+  const soft = bench('warm', w, h);
+  if (!soft) return;
+  const air = soft.createRadialGradient(x / 4, y / 4, 0, x / 4, y / 4, r / 4);
   air.addColorStop(0, clear(metal[3], 0.42 * strong));
   air.addColorStop(0.45, clear(metal[3], 0.17 * strong));
   air.addColorStop(1, clear(metal[3], 0));
-  ctx.fillStyle = air;
-  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  soft.fillStyle = air;
+  soft.fillRect(0, 0, w, h);
+  soft.globalAlpha = 0.34 * unit(strong);
   for (const turn of [0.00005, -0.00008]) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(f.t * turn + 1);
-    ctx.globalAlpha = 0.34 * unit(strong);
-    ctx.drawImage(rays(metal), -r, -r, 2 * r, 2 * r);
-    ctx.restore();
+    soft.setTransform(0.25, 0, 0, 0.25, x / 4, y / 4);
+    soft.rotate(f.t * turn + 1);
+    soft.drawImage(rays(metal), -r, -r, 2 * r, 2 * r);
   }
+  soft.setTransform(0.25, 0, 0, 0.25, 0, 0);
+  soft.globalAlpha = 1;
+  glow(soft, metal[3], at.x, at.y, at.w * 1.45, 0.2);
+  ctx.drawImage(soft.canvas, 0, 0, 4 * w, 4 * h);
 }
 
 /** A place on the pool that was touched `ago` (ms), `by` how hard. */
@@ -464,7 +485,6 @@ function pool(
     }
     ctx.closePath();
   };
-  glow(ctx, metal[3], x, y, rx * 1.45, 0.2);
   edge(1);
   const body = ctx.createLinearGradient(x - rx, y - ry, x + rx * 0.8, y + ry);
   [0.3, 0.44, 0.24, 0.16, 0.26, 0.17, 0.1].forEach((v, i) => {
@@ -538,21 +558,8 @@ function pool(
   ctx.globalAlpha = 1;
 }
 
-/** The glass on one sheet, the gold in it on another: put together there, so each keeps to its own shape. */
-function fill(
-  f: ShowFrame,
-  metal: Metal,
-  glass: Glass,
-  level: number,
-  top: (x: number) => number,
-): [HTMLCanvasElement, HTMLCanvasElement] | null {
-  const { t, w, h } = f;
-  const { tube } = glass;
-  const tall = tube / TUBE;
-  const back = bench('glass', w, h);
-  const gold = bench('gold', w, h);
-  if (!back || !gold) return null;
-  // The glass: a thick wall, pale as silver, and what it holds a little lighter than the hall.
+/** The tubes: the glass, a thick wall, pale as silver, and what it holds a little lighter than the hall. */
+function glaze(back: CanvasRenderingContext2D, glass: Glass): void {
   const wall = back.createLinearGradient(glass.x, glass.y, glass.x + glass.w * 0.3, glass.y + glass.h);
   ['#ffffff', '#d6e0ee', '#a7b6cc', '#f4f8fd', '#b0bed2', '#eaf1fa'].forEach((c, i) => {
     wall.addColorStop(i / 5, c);
@@ -564,24 +571,90 @@ function fill(
   line(back, glass, 0.88, 'rgba(178, 198, 232, 0.5)');
   back.globalCompositeOperation = 'destination-out';
   line(back, glass, 0.78, 'rgba(0, 0, 0, 0.46)');
-  // The gold: a round tube of it, lit from the upper left; then only what is under its surface.
+  back.globalCompositeOperation = 'source-over';
+}
+/** The gold in them to the brim, a round tube of it, lit from the upper left. */
+function pour(gold: CanvasRenderingContext2D, glass: Glass, metal: Metal): void {
   for (let i = 0; i <= 13; i++) {
     const q = i / 13;
     line(gold, glass, 0.72 * (1 - q) ** 0.75 + 0.03, sheen(metal, 0.12 + 0.72 * q ** 1.5), -0.16 * q);
   }
   line(gold, glass, 0.045, clear(metal[1], 0.8), 0.215);
+}
+/** The tubes as they stand, glass and gold: 18 broad strokes that change only with the time, so laid down once for each. */
+interface Stood {
+  as: string;
+  back: CanvasRenderingContext2D | null;
+  gold: CanvasRenderingContext2D | null;
+}
+const stood = new Map<string, Stood>();
+function stoodAs(f: ShowFrame, metal: Metal, glass: Glass): Stood {
+  const { w, h } = f;
+  const one = kept(stood, `${String(w)} ${String(h)}`, 4, () => {
+    const [[, back], [, gold]] = [sheet(w, h), sheet(w, h)];
+    return { as: '', back, gold };
+  });
+  const as = `${metal.join('')} ${glass.as}`;
+  if (one.as !== as && one.back && one.gold) {
+    one.back.clearRect(0, 0, w, h);
+    one.gold.clearRect(0, 0, w, h);
+    glaze(one.back, glass);
+    pour(one.gold, glass, metal);
+    one.as = as;
+  }
+  return one;
+}
+
+/** The glass on one sheet, the gold in it on another: put together there, so each keeps to its own shape. */
+function fill(
+  f: ShowFrame,
+  metal: Metal,
+  glass: Glass,
+  level: number,
+  top: (x: number) => number,
+): [HTMLCanvasElement, HTMLCanvasElement] | null {
+  const { t, w, h } = f;
+  const { tube } = glass;
+  const tall = tube / TUBE;
+  const gold = bench('gold', w, h);
+  if (!gold) return null;
+  const still = glass.as === '' ? null : stoodAs(f, metal, glass);
+  let back = still?.back;
+  if (still?.gold) gold.drawImage(still.gold.canvas, 0, 0);
+  else pour(gold, glass, metal);
+  if (!back) {
+    back = bench('glass', w, h);
+    if (!back) return null;
+    glaze(back, glass);
+  }
+  // Its surface, seen a little from above: the far edge, the near edge, the light on it.
+  const xs = Array.from({ length: 81 }, (_, i) => glass.x + (glass.w * i) / 80);
+  const near = xs.map(top);
+  const far = xs.map(
+    (x, i) => (near[i] ?? level) - tall * (0.034 + 0.011 * Math.sin((x / tall) * 7 - t * 0.0016)),
+  );
+  // Only what is under its surface stays, so nothing is laid above it.
+  const from = Math.max(glass.y, Math.floor(Math.min(...far)));
+  const deepness = Math.max(0, glass.y + glass.h - from);
   gold.globalCompositeOperation = 'source-atop';
-  const pattern = gold.createPattern(molten(metal), 'repeat');
+  // Standing, its flow is a tile of its own size moved by whole pixels: less work than one that is scaled.
+  const side = Math.max(1, Math.round((256 * tall) / 280));
+  const tile = still ? flowing(metal, side) : molten(metal);
+  const pattern = gold.createPattern(tile, 'repeat');
   for (const [dx, dy, a] of [
     [0.013, -0.006, 0.85],
     [-0.009, -0.013, 0.55],
   ] as const) {
     if (!pattern) break;
-    const k = tall / 280;
-    pattern.setTransform(new DOMMatrix([k, 0, 0, k, (t * dx * tall) / 400, (t * dy * tall) / 400]));
+    // As wide while the tubes flow: over an hour a part of a pixel would add up, and the gold hop with each second.
+    const k = still ? 1 : side / 256;
+    const [mx, my] = [(t * dx * tall) / 400, (t * dy * tall) / 400];
+    pattern.setTransform(
+      new DOMMatrix([k, 0, 0, k, still ? Math.round(mx) : mx, still ? Math.round(my) : my]),
+    );
     gold.globalAlpha = a;
     gold.fillStyle = pattern;
-    gold.fillRect(glass.x, glass.y, glass.w, glass.h);
+    gold.fillRect(glass.x, from, glass.w, deepness);
   }
   gold.globalAlpha = 1;
   const deep = gold.createLinearGradient(0, level, 0, glass.y + glass.h);
@@ -589,7 +662,7 @@ function fill(
   deep.addColorStop(0.22, clear(metal[0], 0));
   deep.addColorStop(1, clear(tone(metal[4], -0.5), 0.4));
   gold.fillStyle = deep;
-  gold.fillRect(glass.x, glass.y, glass.w, glass.h);
+  gold.fillRect(glass.x, from, glass.w, deepness);
   for (let k = 0; k < 30; k++) {
     const p = (t / mix(2600, 5200, chance(k, 21)) + chance(k, 22)) % 1;
     const x = glass.x + glass.w * chance(k, 23) + tall * 0.012 * Math.sin(t * 0.004 + k);
@@ -604,12 +677,6 @@ function fill(
     gold.arc(x - r * 0.35, y - r * 0.35, r * 0.35, 0, 7);
     gold.fill();
   }
-  // Its surface, seen a little from above: the far edge, the near edge, the light on it.
-  const xs = Array.from({ length: 81 }, (_, i) => glass.x + (glass.w * i) / 80);
-  const near = xs.map(top);
-  const far = xs.map(
-    (x, i) => (near[i] ?? level) - tall * (0.034 + 0.011 * Math.sin((x / tall) * 7 - t * 0.0016)),
-  );
   const along = (ys: readonly number[]) => {
     xs.forEach((x, i) => {
       gold.lineTo(x, ys[i] ?? level);
@@ -670,7 +737,10 @@ export const liquid: DrawShow = (ctx, f) => {
   // The light the gold gives.
   const beat = second === null ? 0 : 1 - settle(since / 900);
   const burst = over ? between(past, 0, 260) * (1 - 0.8 * smooth(between(past, 500, 2900))) : 0;
-  warm(ctx, f, metal, 0.5 + 0.35 * late + 0.12 * beat + 0.7 * burst);
+  const rx = Math.min(w * 0.47, w * (0.17 + 0.19 * (1 - f.share) + (over ? 0.1 * settle(past / 1400) : 0)));
+  const ry = Math.min(rx * 0.13, (h - floor) * 0.86);
+  const basin = { x: w / 2, y: floor, w: rx, h: ry };
+  warm(ctx, f, metal, 0.5 + 0.35 * late + 0.12 * beat + 0.7 * burst, basin);
 
   // How high it stands: the time left; in the last ten seconds a tenth more each, to the brim.
   let high = f.left === null ? 0.5 : f.share;
@@ -718,8 +788,6 @@ export const liquid: DrawShow = (ctx, f) => {
   }
 
   // The pool: it holds what has run out, a drop now and then, and what each of the last seconds throws in.
-  const rx = Math.min(w * 0.47, w * (0.17 + 0.19 * (1 - f.share) + (over ? 0.1 * settle(past / 1400) : 0)));
-  const ry = Math.min(rx * 0.13, (h - floor) * 0.86);
   const picture = bead(metal);
   const rings: Ring[] = [];
   const drips: (readonly [x: number, y: number, r: number])[] = [];
@@ -754,7 +822,7 @@ export const liquid: DrawShow = (ctx, f) => {
         ago: past * 0.72 - 420 - k * 170,
         by: 1 - smooth(between(past, 1900, END_MS)),
       });
-  pool(ctx, f, metal, { x: w / 2, y: floor, w: rx, h: ry }, rings, low?.canvas ?? null);
+  pool(ctx, f, metal, basin, rings, low?.canvas ?? null);
   for (const [x, y, r] of drips) drop(ctx, picture, [x, y], [0, 0.6], r);
 
   // Each second of the last ten lands in the pool: a small crown round its foot, and drops off it.

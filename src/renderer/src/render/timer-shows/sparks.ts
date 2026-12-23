@@ -1,5 +1,6 @@
 import type { DrawShow, ShowFrame } from './frame';
 import {
+  bench,
   between,
   type Cell,
   cells,
@@ -14,6 +15,7 @@ import {
   metalFor,
   mix,
   numberAlone,
+  picture,
   put,
   quiet,
   quietLabel,
@@ -289,17 +291,21 @@ export const sparks: DrawShow = (ctx, f) => {
   const wide = Math.max(box.w * 0.66, box.h * 0.95);
   const lens = Math.min(0.46, (f.h * 0.5) / wide);
   const dimmed = past === null ? 1 : mix(1, 0.6, unit(past / 800));
+  // Turned on a sheet of half the size: its dust is finer than its picture anyway, and turning is dear without a chip.
+  const turned = bench('galaxy', Math.ceil(f.w / 2), Math.ceil(f.h / 2));
   ctx.globalCompositeOperation = 'lighter';
-  galaxyOf(own).forEach((pic, i) => {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-0.2);
-    ctx.scale(1, lens);
-    ctx.rotate(spin * (i === 0 ? 1 : 1.35));
-    ctx.globalAlpha = Math.min(1, (i === 0 ? 0.72 : 0.9) * mix(1, 1.25, near) + 0.25 * beat) * dimmed;
-    ctx.drawImage(pic, -wide, -wide, 2 * wide, 2 * wide);
-    ctx.restore();
-  });
+  if (turned) {
+    galaxyOf(own).forEach((pic, i) => {
+      turned.setTransform(0.5, 0, 0, 0.5, cx / 2, cy / 2);
+      turned.rotate(-0.2);
+      turned.scale(1, lens);
+      turned.rotate(spin * (i === 0 ? 1 : 1.35));
+      turned.globalCompositeOperation = 'lighter';
+      turned.globalAlpha = Math.min(1, (i === 0 ? 0.72 : 0.9) * mix(1, 1.25, near) + 0.25 * beat) * dimmed;
+      turned.drawImage(pic, -wide, -wide, 2 * wide, 2 * wide);
+    });
+    ctx.drawImage(turned.canvas, 0, 0, 2 * turned.canvas.width, 2 * turned.canvas.height);
+  }
   // Dust of the galaxy near enough to be seen as grains: it winds in towards the numbers, more of it near the end.
   const winding = Math.round(mix(90, 330, near));
   const winds = past === null ? 1 : 1 - unit(past / 300);
@@ -339,21 +345,23 @@ export const sparks: DrawShow = (ctx, f) => {
   ctx.globalCompositeOperation = 'source-over';
 };
 
-/** A warm light from the middle, over the dust. */
-function warmth(
-  ctx: CanvasRenderingContext2D,
-  f: ShowFrame,
-  x: number,
-  y: number,
-  r: number,
-  a: number,
-): void {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, clear('#e8791a', a));
-  g.addColorStop(0.45, clear('#b4520f', 0.42 * a));
-  g.addColorStop(1, clear('#8a3a0a', 0));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, f.w, f.h);
+/** A warm light over the dust: a picture of the canvas's own size, for a new gradient in every frame is dear. */
+const warmthOf = (f: ShowFrame, x: number, y: number, r: number): HTMLCanvasElement =>
+  picture(`sparks ${[f.w, f.h, x, y, r].map(String).join(' ')}`, f.w, f.h, (ctx) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, '#e8791a');
+    g.addColorStop(0.45, clear('#b4520f', 0.42));
+    g.addColorStop(1, clear('#8a3a0a', 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, f.w, f.h);
+  });
+/** The one the flower opens in. */
+const flowerWarmth = (f: ShowFrame): HTMLCanvasElement =>
+  warmthOf(f, f.numbers.x + f.numbers.w / 2, f.h / 2, flowerSize(f) * 1.7);
+function warmth(ctx: CanvasRenderingContext2D, pic: HTMLCanvasElement, a: number): void {
+  ctx.globalAlpha = unit(a);
+  ctx.drawImage(pic, 0, 0);
+  ctx.globalAlpha = 1;
 }
 
 /** One number alone, as large as the picture bears. */
@@ -378,17 +386,24 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
     for (const cell of said > 1 ? large(f, said - 1) : cells(f)) glyphOf(f, cell.ch, cell.h, metal, width);
     const ring = RINGS[said % RINGS.length];
     if (ring) ringOf(metalFor({ ...f, warn: null }), flowerSize(f), ring, said % RINGS.length);
+    flowerWarmth(f);
   }
 
   const still = (cell: Cell, a: number, size: number) => {
     if (a <= 0) return;
     const { pics } = glyphOf(f, cell.ch, cell.h, metal, width);
-    const [w, h] = [ROOM_W * cell.h * size, ROOM_H * cell.h * size];
     const [mx, my] = [cell.x + cell.w / 2, cell.y + cell.h / 2];
+    // One that stands lies pixel on pixel: ten times as quick without a chip as one drawn a hair larger.
+    const stands = Math.abs(size - 1) < 1e-6;
+    const [w, h] = [ROOM_W * cell.h * size, ROOM_H * cell.h * size];
     pics.forEach((pic, i) => {
-      // The two sheets of grains brighten in turn, and stir a little against each other.
+      // The two sheets of grains brighten in turn, and stir a little against each other while it moves.
       const wave = Math.sin(t / 620 + mx / (170 * u) + i * 2.6);
       ctx.globalAlpha = i === 0 ? a : a * (0.68 + 0.32 * wave);
+      if (stands) {
+        ctx.drawImage(pic, Math.round(mx - w / 2), Math.round(my - h / 2));
+        return;
+      }
       const stir = i === 0 ? 0 : 0.0016 * cell.h;
       const [ox, oy] = [Math.cos(t / 900 + i * 3) * stir, Math.sin(t / 700 + i * 3) * stir];
       ctx.drawImage(pic, mx - w / 2 + ox, my - h / 2 + oy, w, h);
@@ -398,12 +413,11 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
   // One stands before the other has faded: two numbers over each other are none.
   const comes = (p: number): number => smooth(unit(p / 55));
   const goes = (p: number): number => 1 - unit(p / 55);
-  const sway = (cell: Cell): number => 1 + 0.006 * Math.sin(t / 1300 + cell.x);
   if (!all) {
     for (const cell of shown) {
       const p = cell.changed ? since : Infinity;
-      still(cell, comes(p), sway(cell));
-      if (cell.was !== '') still({ ...cell, ch: cell.was }, goes(p), sway(cell));
+      still(cell, comes(p), 1);
+      if (cell.was !== '') still({ ...cell, ch: cell.was }, goes(p), 1);
       ctx.globalCompositeOperation = 'lighter';
       const g = glyphOf(f, cell.ch, cell.h, metal, width);
       const [mx, my] = [cell.x + cell.w / 2, cell.y + cell.h / 2];
@@ -436,11 +450,10 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
   // Blown apart and gathered again. Every number stands solid within 150 ms; its grains are still coming home.
   const before = alone && said === LAST_MS / 1000 ? cells({ ...f, text: f.was }) : large(f, said + 1);
   const p = moving ? since : 1e9;
-  const breath = (cell: Cell): number =>
-    alone ? 1 + 0.03 * unit(p / 1000) - 0.03 * smooth(between(p, 860, 1000)) : sway(cell);
+  const breath = alone ? 1 + 0.03 * unit(p / 1000) - 0.03 * smooth(between(p, 860, 1000)) : 1;
   ctx.globalCompositeOperation = 'lighter';
   if (beat > 0) {
-    warmth(ctx, f, cx, cy, big * 1.2, 0.4 * beat);
+    warmth(ctx, warmthOf(f, cx, cy, big * 1.2), 0.4 * beat);
     // The wave it sends through the dust of the galaxy.
     const wave = settle(p / 900);
     for (let i = 0; i < 260; i++) {
@@ -453,7 +466,7 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
     ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = 'source-over';
-  for (const cell of shown) still(cell, comes(p), mix(1.16, breath(cell), settle(p / 240)));
+  for (const cell of shown) still(cell, comes(p), mix(1.16, breath, settle(p / 240)));
   for (const cell of before) still(cell, goes(p), 1 + 0.12 * settle(p / 200));
   ctx.globalCompositeOperation = 'lighter';
   for (const cell of shown) {
@@ -544,14 +557,7 @@ function flower(
   const turn = resting(past) / 5200;
   const calm = f.message ? 0.62 : 0.8;
   const strength = mix(1, calm, smooth(between(past, 1300, 2900)));
-  warmth(
-    ctx,
-    f,
-    cx,
-    my,
-    size * 1.7,
-    0.5 * settle(past / 260) * mix(1, 0.45, smooth(between(past, 400, 2600))),
-  );
+  warmth(ctx, flowerWarmth(f), 0.5 * settle(past / 260) * mix(1, 0.45, smooth(between(past, 400, 2600))));
   RINGS.forEach((ring, i) => {
     const p = between(past, 60 + i * 110, 760 + i * 130);
     if (p <= 0) return;
