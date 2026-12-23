@@ -58,6 +58,8 @@ const PAIRS = [
   { name: 'white to a photo', from: 0, to: 3 },
   { name: 'photo to photo', from: 3, to: 4 },
   { name: 'red to red', from: 5, to: 6 },
+  { name: 'red to black', from: 5, to: 2 },
+  { name: 'white to red', from: 0, to: 6 },
 ] as const;
 /** Each length, and how many frames of it a second: a slow change moves less from frame to frame. */
 const LENGTHS = [
