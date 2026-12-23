@@ -557,6 +557,36 @@ describe('ImportService', () => {
     }
   });
 
+  it.each([
+    [{ type: 'draw-pdf', requestId: 'r-1', pdf: '/x.pdf', outDir: '/out' }, 'drawPdf'],
+    [{ type: 'quicklook', requestId: 'r-1', file: '/x.key', outDir: '/out' }, 'quickLookPictures'],
+  ] as const)(
+    'pictures that fail to be made say so plainly, never in the system’s words: %o',
+    async (asked, way) => {
+      const log = vi.fn<ImportServiceDeps['log']>();
+      const full = Object.assign(
+        new Error("ENOSPC: no space left on device, mkdir '/Users/placeholder/T/x'"),
+        {
+          code: 'ENOSPC',
+        },
+      );
+      const { service, workers } = setup({ log, [way]: () => Promise.reject(full) });
+      void service.start(['/a']);
+      workers[0]?.emit(asked);
+      await vi.waitFor(() => {
+        expect(workers[0]?.sent.at(-1)).toEqual({
+          type: 'drawn',
+          requestId: 'r-1',
+          result: {
+            ok: false,
+            message: 'This computer’s drive is full: free some space on it, then try again.',
+          },
+        });
+      });
+      expect(log).toHaveBeenCalledExactlyOnceWith('warn', 'Import: pictures were not made (ENOSPC)');
+    },
+  );
+
   it('stops everything when the app quits', async () => {
     const { service, workers } = setup();
     void service.start(['/a']);

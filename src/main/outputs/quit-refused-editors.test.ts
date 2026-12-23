@@ -232,6 +232,16 @@ describe('an editor whose page went and is not back yet (alpha.31)', () => {
   }
 });
 
+it('a studio closed for the access while its question holds a quit: that quit does not go on', () => {
+  quits.mockClear();
+  const studio = new LowerThirdsStudio(deps());
+  studio.open(null);
+  studio.setDirty(true);
+  expect(studio.asksBeforeQuit()).toBe(true);
+  expect(studio.close()).toBe(true);
+  expect(quits).not.toHaveBeenCalled();
+});
+
 describe('an editor whose page went as it closed, its window still there (alpha.31)', () => {
   for (const { name, make } of editors) {
     it(`${name}: its next changes not saved are asked about before it closes`, () => {

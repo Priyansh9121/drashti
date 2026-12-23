@@ -1,51 +1,31 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { placesOf } from './a31-places';
 import { kindsOn } from './a31-seen';
-import {
-  launchApp,
-  letTimePass,
-  operatorPage,
-  operatorReady,
-  type PageGlobals,
-  setUpScreen,
-  slidesOf,
-} from './helpers';
-import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-import { sizeOperatorWindow } from './window-size';
+import { outFolder, type Place, showUp, Walk } from './a31-walk';
+import { letTimePass, type PageGlobals } from './helpers';
 
 /*
  * A person who asked their computer for less movement gets none in any window of Drashti (alpha.31, the hard tests).
  * The app is as a new install on a Mac with a graphics chip has it: lively. The tests' own app is calm and without a
- * chip, and hardly moves whether asked for or not: a test there passes and says nothing. So first every place is
- * opened with movement allowed, and must move; then the same places with less movement asked for, and must not.
+ * chip, and hardly moves whether asked for or not: a test there passes and says nothing. So every place (a31-walk.ts)
+ * is opened and left with movement allowed, and must move; and with less movement asked for, and must not.
  * What is drawn anew by a script at every frame, without an animation of the browser's, is not seen by this.
- *   A31_PLACES=library,home   only these
  */
-const OUT = process.env['A31_OUT'] ?? join('test-results', 'a31-still');
-const only = process.env['A31_PLACES']?.split(',');
+const OUT = outFolder('a31-still');
 
 let app: ElectronApplication;
 let win: Page;
 test.beforeAll(async () => {
-  test.setTimeout(240_000);
-  mkdirSync(OUT, { recursive: true });
-  ({ app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_FAKE_DEVICES: '1',
-    DRASHTI_TEST_NETWORK_LOCAL: '1',
-    DRASHTI_DIAGNOSTICS: '1',
-    DRASHTI_TEST_MOTION_AT_START: '',
-    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
-  }));
-  win = await operatorPage(app);
-  await operatorReady(win);
-  await setUpScreen(win, 'Main Hall', 0);
-  await setUpPlaceholderShow(win, { video: true });
-  await sizeOperatorWindow(app, win, { width: 1280, height: 800 });
-  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
-  await slidesOf(win, KIRTAN).nth(1).click();
+  ({ app, win } = await showUp(
+    { width: 1280, height: 800 },
+    { DRASHTI_TEST_MOTION_AT_START: '', DRASHTI_TEST_GPU_COMPOSITING: 'enabled' },
+  ));
+  const set = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively'));
+  expect(set).toEqual({ ok: true });
+  await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
+  await expect(win.locator('html'), 'a graphics chip').toHaveAttribute('data-chip', 'yes');
+  await watch(win);
 });
 test.afterAll(async () => {
   await app.close();
@@ -127,23 +107,23 @@ const wants = async (page: Page, reducedMotion: 'reduce' | 'no-preference') => {
     .toBe(reducedMotion === 'reduce');
 };
 
-test('every place opened and left: it moves for whom it may, and not for whom asked for less movement', async () => {
-  test.setTimeout(900_000);
-  const places = placesOf(app, win).filter((place) => !only || only.includes(place.name));
-  const set = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively'));
-  expect(set).toEqual({ ok: true });
-  await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
-  await expect(win.locator('html'), 'a graphics chip').toHaveAttribute('data-chip', 'yes');
-  await watch(win);
-
-  const round = async (reducedMotion: 'reduce' | 'no-preference') => {
+for (const [what, reducedMotion] of [
+  ['it moves for whom it may', 'no-preference'],
+  ['not for whom asked for less movement', 'reduce'],
+] as const)
+  test(`every place opened and left: ${what}`, async () => {
     await wants(win, reducedMotion);
     await letTimePass(win, 1000, 'what began before has ended');
     await moved(win);
-    const seen: { place: string; moves: string[]; others: string[] }[] = [];
-    let pointed = 0;
-    for (const place of places) {
-      const { page } = await place.go();
+    const seen: string[] = [];
+    let [pointed, moves] = [0, 0];
+    const keep = async (place: string, page: Page) => {
+      const now = await moved(page);
+      seen.push(place, ...now.moves.map((m) => `  moves: ${m}`), ...now.others.map((m) => `  other: ${m}`));
+      moves += now.moves.length;
+      if (reducedMotion === 'reduce') for (const m of now.moves) walk.bad(place, m);
+    };
+    const look = async ({ page, key }: Place) => {
       if (page !== win) {
         await wants(page, reducedMotion);
         await watch(page);
@@ -156,27 +136,15 @@ test('every place opened and left: it moves for whom it may, and not for whom as
           .hover({ timeout: 400 })
           .then(() => (pointed += 1))
           .catch(() => undefined);
-      seen.push({ place: place.name, ...(await moved(page)) });
-      await place.back();
-      seen.push({ place: `${place.name}, left`, ...(await moved(win)) });
+      await keep(key, page);
+    };
+    const walk: Walk = new Walk(app, win, look, { left: ({ key }, page) => keep(`${key}, left`, page) });
+    try {
+      await walk.everywhere(reducedMotion, OUT);
+    } finally {
+      writeFileSync(join(OUT, `movements-${reducedMotion}.txt`), seen.join('\n'));
+      console.log(`${String(pointed)} controls pointed at, ${String(moves)} movements`);
     }
-    writeFileSync(
-      join(OUT, `${reducedMotion}.txt`),
-      seen
-        .map(
-          (s) =>
-            `${s.place}\n${s.moves.map((m) => `  moves: ${m}\n`).join('')}${s.others.map((m) => `  other: ${m}\n`).join('')}`,
-        )
-        .join(''),
-    );
-    const all = seen.flatMap((s) => s.moves.map((m) => `${s.place}: ${m}`));
-    console.log(
-      `${reducedMotion}: ${String(places.length)} places, ${String(pointed)} controls pointed at, ${String(all.length)} movements in ${String(seen.filter((s) => s.moves.length > 0).length)} openings and leavings`,
-    );
-    expect(pointed, 'controls pointed at').toBeGreaterThan(places.length);
-    return all;
-  };
-
-  expect((await round('no-preference')).length, 'movements where it may move').toBeGreaterThan(places.length);
-  expect(await round('reduce'), 'movements where less was asked for').toEqual([]);
-});
+    expect(pointed, 'controls pointed at').toBeGreaterThan(walk.met.length);
+    if (reducedMotion !== 'reduce') expect(moves, 'movements').toBeGreaterThan(walk.met.length);
+  });

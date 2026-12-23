@@ -80,6 +80,8 @@ export interface StreamServiceDeps {
   profiles: StreamProfileRepo;
   keys: StreamKeyStore;
   settings: SettingsRepo;
+  /** A setting kept when the library is free, never waited for on air (index.ts laterSetting). Left out: at once. */
+  write?: (key: string, value: unknown) => void;
   screens: ScreenRepo;
   createStreamSound(): BrowserWindow;
   createProgram(size: { width: number; height: number }): BrowserWindow;
@@ -652,7 +654,8 @@ export class StreamService {
     const layout = streamLayoutSchema.safeParse(raw);
     if (!layout.success) return { ok: false, message: 'The stream shows the camera or the slides.' };
     this.layout = layout.data;
-    this.deps.settings.set(LAYOUT_SETTING, layout.data);
+    if (this.deps.write) this.deps.write(LAYOUT_SETTING, layout.data);
+    else this.deps.settings.set(LAYOUT_SETTING, layout.data);
     this.contextChanged();
     return { ok: true, status: this.status() };
   }

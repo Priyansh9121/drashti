@@ -1,8 +1,8 @@
-/** A long task's progress, for the operator (a backup copying the media). */
+/** A long task's progress, for the operator (a backup copying the media; a change waiting for the library). */
 export interface TaskProgress {
   label: string;
-  /** From 0 to 1. */
-  fraction: number;
+  /** From 0 to 1; left out where nobody can say. */
+  fraction?: number;
 }
 
 export interface AppInfo {

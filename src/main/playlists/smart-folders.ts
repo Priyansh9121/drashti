@@ -46,6 +46,8 @@ import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } fr
 export interface SmartFolderDeps {
   db: Db;
   playlists: PlaylistRepo;
+  /** The turn to write what the operator asked for (db/write-lock.ts); null or left out: at once. */
+  turn?(): Promise<void> | null;
   /** The normal import. Resolves when it has ended. */
   importFiles(
     paths: string[],
@@ -259,6 +261,7 @@ export class SmartFolders {
         ok: false,
         message: `That folder holds more than ${many(this.max)} videos, pictures, sounds and decks, and a smart playlist follows at most ${many(this.max)}. Choose a smaller folder.`,
       };
+    await this.deps.turn?.();
     const id = this.deps.playlists.createSmart(freeName(this.deps.playlists, basename(folder)), folder);
     this.deps.log(
       'info',
