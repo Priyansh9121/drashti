@@ -129,6 +129,11 @@
     & .live-level:not([data-muted='true'] *) {
       --live-level-fill: var(--console-sl, var(--color-primary));
     }
+    /* A switch that is on: in a colour whose main button is as good as the track of one that is off, a paint of its own. */
+    & [aria-checked='true'] > [data-toggle-track] {
+      border-color: var(--console-tgf, var(--color-primary-hi));
+      background-color: var(--console-tg, var(--color-primary));
+    }
 
     /* 5. Up next, a plate of the same glass, its picture in a metal frame. */
     & [data-testid='up-next'] {

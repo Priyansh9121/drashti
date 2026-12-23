@@ -40,6 +40,28 @@
     --k3-shade: light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%));
     --k3-ball: radial-gradient(62% 62% at 38% 26%, #ffffff, #ececef 45%, #a4a6ad 100%);
 
+    /* Glass, for what is small and slides (9 and 10), drawn by gradients alone. The one light, from above, stands on it
+       as a point, goes through it and gathers at its foot; round its side the glass is thick, and dark. It is held in a
+       ring of the colour's own metal, bright where the light meets it, with a fine dark line about it: one of the two
+       is 3:1 on whatever it lies on (src/main/glass31.test.ts). */
+    --g31-point: radial-gradient(ellipse 30% 17% at 50% 21%, #ffffff 45%, rgb(255 255 255 / 0%) 100%);
+    --g31-gather: radial-gradient(
+      ellipse 50% 28% at 50% 94%,
+      rgb(255 255 255 / 75%),
+      rgb(255 255 255 / 0%) 100%
+    );
+    --g31-thick: radial-gradient(
+      circle closest-side,
+      rgb(0 0 0 / 0%) 50%,
+      light-dark(rgb(20 24 34 / 42%), rgb(0 0 0 / 54%)) 100%
+    );
+    --g31-bright: color-mix(in srgb, var(--console-set-top, #ffffff), #ffffff 50%);
+    --g31-metal: light-dark(
+      var(--console-set-ring, #a2a2aa),
+      color-mix(in srgb, var(--console-set-ring, #a2a2aa), #ffffff 14%)
+    );
+    --g31-line: light-dark(color-mix(in srgb, var(--k3-wall), #000000 40%), rgb(0 0 0 / 70%));
+
     /* What a key is made of, worked out on the key so that each takes its own colours. A state changes these alone: the key
        is drawn once, in 1. Up, it has a light along its top edge, shade at its foot and a long shadow. */
     & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
@@ -489,7 +511,8 @@
       & [data-console-mode-action] {
         border-radius: 999px;
         background: transparent !important;
-        color: #f1f1f4 !important;
+        /* Quieter than the word that is chosen, and still 7:1 in the groove. */
+        color: #b9b9c2 !important;
         @media (hover: hover) and (pointer: fine) {
           &:hover {
             color: #ffffff !important;
@@ -507,38 +530,85 @@
       }
       & [data-console-choice-pill] {
         border-radius: 999px;
-        background: var(--console-knob) !important;
+        /* The colour's metal under glass: the light stands above the word and gathers below it, never on it. */
+        background:
+          radial-gradient(ellipse 40% 4px at 50% 5px, #ffffff 25%, rgb(255 255 255 / 0%) 100%),
+          radial-gradient(ellipse 46% 5px at 50% 100%, rgb(255 255 255 / 80%), rgb(255 255 255 / 0%) 100%),
+          var(--console-knob) !important;
         box-shadow:
-          inset 0 1px 0 rgb(255 255 255 / 65%),
-          inset 0 -4px 5px -3px rgb(0 0 0 / 40%),
+          inset 0 -1px 0 var(--g31-metal),
+          inset 0 0 0 1px var(--g31-bright),
+          inset 0 0 0 2px rgb(0 0 0 / 26%),
+          inset 0 0 5px 2px rgb(0 0 0 / 26%),
           0 0 0 1px rgb(0 0 0 / 60%),
           0 2px 0 var(--console-knob-foot),
           0 5px 6px 1px rgb(0 0 0 / 65%) !important;
       }
     }
 
-    /* 10. Toggles and the two sound levels: a ball of steel in a groove. */
+    /* 10. Toggles and levels. */
     & [data-toggle-track] {
       box-shadow:
         inset 0 2px 4px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%)),
         0 1px 0 var(--k3-lip);
+      /* A bead of glass, the switch's own colour through it: empty while it is off; on, more light in it, and its
+         whole ring lit. */
       & > span {
-        background: var(--k3-ball);
+        --g31-in: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 48%));
+        --g31-out: light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 26%));
+        background:
+          var(--g31-point), var(--g31-gather), var(--g31-thick),
+          linear-gradient(180deg, var(--g31-in), var(--g31-out));
         box-shadow:
-          0 0 0 1px rgb(0 0 0 / 50%),
+          inset 0 1px 0 var(--g31-bright),
+          inset 0 0 0 1px var(--g31-metal),
+          0 0 0 1px var(--g31-line),
           0 2px 4px rgb(0 0 0 / 50%) !important;
       }
+    }
+    & [aria-checked='true'] > [data-toggle-track] > span {
+      --g31-in: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 60%));
+      --g31-out: light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 38%));
+      box-shadow:
+        inset 0 -1px 0 var(--g31-metal),
+        inset 0 0 0 1px var(--g31-bright),
+        0 0 0 1px var(--g31-line),
+        0 2px 4px rgb(0 0 0 / 50%) !important;
     }
     & .live-level::-webkit-slider-runnable-track {
       box-shadow:
         inset 0 1px 2px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 65%)),
         0 1px 0 var(--k3-lip);
     }
+    /* A bead of glass in its groove: the level's own colour through it, larger than the 4 px it is, and paler where the
+       light comes in and goes out. */
     & .live-level::-webkit-slider-thumb {
-      background: var(--k3-ball);
+      border: 0;
+      background:
+        var(--g31-point), var(--g31-gather), var(--g31-thick),
+        linear-gradient(
+          180deg,
+          color-mix(in srgb, var(--live-level-fill), #ffffff 26%) 0%,
+          var(--live-level-fill) 42% 58%,
+          color-mix(in srgb, var(--live-level-fill), #ffffff 62%) 100%
+        );
       box-shadow:
-        0 0 0 1px rgb(0 0 0 / 50%),
-        0 2px 4px rgb(0 0 0 / 55%);
+        inset 0 1px 0 var(--g31-bright),
+        inset 0 0 0 1px var(--g31-metal),
+        0 0 0 1px var(--g31-line),
+        0 2px 4px rgb(0 0 0 / 50%);
+    }
+
+    /* A menu and a tip: a pane of its own ground, solid, with the edge of thick glass: the light along its top, paler
+       inside, a faint one round it and a thin dark line at its foot. */
+    & :is([data-console-choice-menu], [role='tooltip'], [data-testid='words-effects-panel']) {
+      box-shadow:
+        inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 58%)),
+        inset 0 2px 0 light-dark(#ffffff, rgb(255 255 255 / 13%)),
+        inset 0 3px 0 light-dark(#ffffff, rgb(255 255 255 / 6%)),
+        inset 0 -1px 0 light-dark(rgb(30 30 40 / 24%), rgb(0 0 0 / 70%)),
+        inset 0 0 0 1px light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 9%)),
+        var(--shadow-overlay);
     }
   }
 }
@@ -630,7 +700,7 @@
       }
       @starting-style {
         & .console-mode-current {
-          color: #f1f1f4;
+          color: #b9b9c2;
         }
         & [data-console-mode-action] {
           color: var(--console-knob-words) !important;

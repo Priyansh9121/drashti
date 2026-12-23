@@ -19,6 +19,7 @@ import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
 import { logLines } from './log-lines';
+import { pointAtNotices } from './notices31';
 import { apiCall, device, networkOn, NETWORK_ENV, pairByQr, pairingCode, pairToken, TABLET } from './devices';
 import { CHAT_API } from '../../src/shared/chat';
 import {
@@ -1818,6 +1819,7 @@ test('Import from a Link: the Dropbox paste field, status and failure notices', 
     await expect(notices.filter({ hasText: 'Read me.txt' })).toBeVisible();
     await expect(notices.filter({ hasText: 'Placeholder deck' })).toBeVisible();
     await shot(win, 'import-link-report');
+    await pointAtNotices(win);
     for (const button of await notices
       .getByRole('button', { name: 'Dismiss import notice' })
       .all()

@@ -106,9 +106,9 @@ describe('a notice of work that ended well has a tick', () => {
 });
 
 describe('the small movements', () => {
-  it('a shake is 6 px at its widest, sideways, slower each way, and ends where it began', () => {
+  it('a shake is 9 px at its widest, sideways, slower each way, and ends where it began', () => {
     const ways = shakeFrames31().map((frame) => parseFloat(String(frame['translate'])));
-    expect(Math.max(...ways.map(Math.abs))).toBe(6);
+    expect(Math.max(...ways.map(Math.abs))).toBe(9);
     expect([ways[0], ways.at(-1)]).toEqual([0, 0]);
     for (let i = 2; i < ways.length; i++)
       expect(Math.abs(ways[i] ?? 0)).toBeLessThan(Math.abs(ways[i - 1] ?? 0));

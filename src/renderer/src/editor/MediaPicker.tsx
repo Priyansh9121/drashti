@@ -132,6 +132,7 @@ export function MediaPicker({
         disabled={busy}
         aria-label={sounds ? 'Find a sound by name' : 'Find a picture or video by name'}
         placeholder="Find by name"
+        data-search31=""
         value={query}
         autoFocus
         onChange={(e) => {

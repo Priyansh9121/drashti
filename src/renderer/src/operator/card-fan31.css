@@ -29,8 +29,9 @@
     transform: none;
   }
 }
-/* 26 px on the Continue card's 128 px picture, and as much for its size on a tile's; to the right a little less, where
-   the card's words step aside for it. Its buttons, under the picture's foot, stay where they are. The card says so itself
+/* On a tile a fifth of its picture's width; to the right a little less, where its words step aside for it. Continue's
+   picture fills its card's edge (layout-today.css), so there two small ones come out of it to where it melts into the
+   ground, above the buttons' line and beside the words, which step aside too; its buttons stay where they are. The card says so itself
    (data-beside31): a bare `p` or `span` after a :has() restyled every one under an open playlist item each time the mouse
    came or went (main/has-whole-subtree.test.ts). */
 .card-fan31 > [data-side='right'] {
@@ -40,6 +41,33 @@
 .card-fan31 > [data-side='left'] {
   --fan-x31: -20.3%;
   --fan-turn31: -8deg;
+}
+.today-card > .card-fan31 {
+  z-index: 1;
+}
+.today-card > .card-fan31 > * {
+  inset: 11% auto auto 63%;
+  width: 36%;
+  aspect-ratio: 16 / 9;
+}
+.today-card > .card-fan31 > [data-side='right'] {
+  --fan-x31: 6%;
+  --fan-turn31: 9deg;
+}
+.today-card > .card-fan31 > [data-side='left'] {
+  --fan-x31: -3%;
+  --fan-turn31: -6deg;
+  margin-top: 15%;
+}
+@starting-style {
+  .today-card > .card-fan31[data-card-fan31='open'] > * {
+    opacity: 0;
+    transform: translateX(-45%) scale(0.7);
+  }
+}
+.today-card > .card-fan31[data-card-fan31='closing'] > * {
+  opacity: 0;
+  transform: translateX(-45%) scale(0.7);
 }
 .today-card[data-beside31] p {
   translate: 22px;
@@ -53,6 +81,9 @@
   }
   html[data-console-motion30='on'] .card-fan31 > * {
     transition: transform 200ms var(--a30-out);
+  }
+  html[data-console-motion30='on'] .today-card > .card-fan31 > * {
+    transition-property: transform, opacity;
   }
   html[data-console-motion30='on'] .card-fan31[data-card-fan31='open'] > * {
     transition-duration: 280ms;

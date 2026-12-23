@@ -123,12 +123,17 @@ const still = (node: HTMLElement): boolean =>
   node.closest('[data-show-control]') !== null ||
   node.querySelector('[data-show-control]') !== null;
 
+/** Folded into the stack behind a newer one (notice-stack31.css): only its edge shows, and nothing opens or folds there. */
+const inTheBack31 = (node: HTMLElement): boolean =>
+  node.dataset['stand31'] === 'behind' && getComputedStyle(node).contain.includes('size');
+
 /** Into sight, to however solid it is: what cannot be pressed now is dim. */
 const COMES: Keyframe[] = [{ opacity: 0, offset: 0 }];
 
 /** Called as a notice comes, before it is drawn. False where it does not play, and what was there before does. */
 export function arriveNotice31(node: HTMLElement | null): boolean {
   if (!node || still(node) || byKey31(node.ownerDocument) || cameWithItsPlace31(node)) return false;
+  if (inTheBack31(node)) return false;
   const box = node.getBoundingClientRect();
   if (box.width === 0 || box.height === 0) return false;
   mine.add(node);
@@ -218,7 +223,7 @@ export function leaveNotice31(node: HTMLElement): boolean {
   if (still(node) || node.dataset['testid'] === 'chat-pop') return false;
   const doc = node.ownerDocument;
   // Closed by a key, it is simply gone, as everything a key closes.
-  if (byKey31(doc)) return true;
+  if (byKey31(doc) || inTheBack31(node)) return true;
   const box = node.getBoundingClientRect();
   if (box.width === 0) return true;
   const opens = coming.get(node);

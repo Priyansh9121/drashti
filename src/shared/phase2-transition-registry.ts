@@ -1,6 +1,6 @@
 import { BIG_MOMENTS_30, phase2Maximum30, type BigMoment30 } from './big-moments30';
 import { TRANSITION_REWORKS as REWORKS } from './transition-reworks-29';
-/** Forty stable slots; the eighteen reviewed structures replace their variants in place. */
+/** Forty stable slots; the eighteen reviewed structures replace their variants in place. New ones go at the end. */
 export const PHASE2_TRANSITIONS = [
   REWORKS[0],
   REWORKS[1],
@@ -78,6 +78,16 @@ export const PHASE2_TRANSITIONS = [
   { kind: 'gl-swirl', name: 'Swirl', family: 'WebGL', tier: 'max', durationMs: 1000, shader: 'swirl' },
   { kind: 'gl-pixel', name: 'Pixels settle', family: 'WebGL', tier: 'max', durationMs: 900, shader: 'pixel' },
   ...BIG_MOMENTS_30,
+  // alpha.31, after every kind there was, so none of their places in the catalogue changes. Never a default. It plays
+  // where a volunteer chose it, on a Calm screen too (calmSafe, as the Big moments).
+  {
+    kind: 'curved-reveal',
+    name: 'Curved reveal',
+    family: 'Reveal',
+    tier: 'pro',
+    calmSafe: true,
+    durationMs: 900,
+  },
 ] as const;
 
 export type Phase2TransitionKind = (typeof PHASE2_TRANSITIONS)[number]['kind'];

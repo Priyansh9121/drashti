@@ -65,6 +65,9 @@ export function resolveTransitionKind(
       ? 'dissolve'
       : requested;
   }
+  // Chosen by a volunteer, it plays on a Calm screen too; needs no graphics chip. Slides in another style keep Fade.
+  if (requested === 'curved-reveal')
+    return policy.prefersReducedMotion || policy.fullSlide === false ? 'dissolve' : requested;
   if (isAddedTransition(requested) && (policy.prefersReducedMotion || policy.movement === 'calm')) {
     const phase2 = PHASE2_TRANSITIONS.find((item) => item.kind === requested);
     if (policy.prefersReducedMotion || phase2?.tier !== 'standard') return 'dissolve';

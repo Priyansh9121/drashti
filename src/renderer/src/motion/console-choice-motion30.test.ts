@@ -3,6 +3,7 @@ import {
   choicePlan30,
   cutTo31,
   foldFrames31,
+  insetOf31,
   menuSource31,
   rowDelay31,
   knobFrames31,
@@ -82,6 +83,17 @@ it('a menu’s face starts as the button’s own rectangle and ends as the menu�
   expect(cutTo31(whole, { left: 100, top: 84, width: 200, height: 216 }, 10, 1)).toBe(
     'inset(35px 1px 1px 1px round 9px)',
   );
+});
+it('the glass edge is there while a menu opens: its face carries the lights that lie within, a plain menu’s none', () => {
+  // As the browser gives them back: the colour first, `inset` last.
+  const [light, line, shadow] = [
+    'rgba(255, 255, 255, 0.58) 0px 1px 0px 0px inset',
+    'color(srgb 1 1 1 / 0.09) 0px 0px 0px 1px inset',
+    'rgba(0, 0, 0, 0.6) 0px 24px 48px -12px',
+  ];
+  expect(insetOf31([light, line, shadow].join(', '))).toBe([light, line].join(', '));
+  expect(insetOf31(shadow)).toBe('none');
+  expect(insetOf31('none')).toBe('none');
 });
 it('its first eight rows follow one after another, and no row waits longer', () => {
   expect([0, 1, 7, 8, 30].map(rowDelay31)).toEqual([54, 72, 180, 180, 180]);
