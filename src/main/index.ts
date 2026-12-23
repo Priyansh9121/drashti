@@ -4296,6 +4296,7 @@ function start(): void {
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
   const liveWriter = new LiveStateWriter(recoveryFiles, {
     clockSet: () => engine.clockSetNow(),
+    slideId: () => engine.slideAt(),
     log: (message) => {
       log.warn(message);
     },

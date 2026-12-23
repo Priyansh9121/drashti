@@ -363,6 +363,12 @@ export class Model {
       this.forget();
       return;
     }
+    // Cleared before the stop: nothing goes up by itself, and Next goes on from where the show was, as with no stop.
+    if (pres !== null && !this.up.slide && was) {
+      this.at = { row, pres, slide: was, among: this.living(pres) };
+      this.forget();
+      return;
+    }
     this.at = { row: null, pres: null, slide: null };
     if (slide && !isGone(slide) && pres !== null)
       ({ up: this.up, at: this.at } = this.to(row, pres, slide, Math.min(step ?? 0, slide.clicks ?? 0)));

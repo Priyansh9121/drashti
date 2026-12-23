@@ -35,6 +35,7 @@ import {
 } from '../../shared/stage-message';
 import { momentsMovedBy } from '../../shared/engine/moments';
 import { CLOCK_STEP_MS } from '../engine/clock-step';
+import type { SavedPlace } from '../engine/show-engine';
 
 /*
  * Restart recovery (PLAN.md Phase 1). What is live is saved to a small file
@@ -74,21 +75,22 @@ export interface SavedLive {
    * when it went up (Session 51): put back, its videos and their sound carry on from then, and it draws settled.
    * Left out under a timer shown alone (the slide the show was at was not on the screens) and in files before.
    */
-  slide: {
-    presentationId: string;
-    slideIndex: number;
-    /** Its id, and, deleted while it was up, the place it left (alpha.31); left out in files before. */
-    slideId?: string;
-    goneAt?: number;
-    arrangementId: string | null;
-    shownAt?: number;
-    /** Where the time bar had moved or paused its videos (Session 54): put back, they carry on from there. */
-    seeks?: VideoSeeks;
-    /** A deck's slide's step, when it was shown and how far into its clip (Session 54, C2): put back on that step. */
-    step?: number;
-    stepAt?: number;
-    stepFromMs?: number;
-  } | null;
+  slide:
+    | (SavedPlace & {
+        shownAt?: number;
+        /** Where the time bar had moved or paused its videos (Session 54): put back, they carry on from there. */
+        seeks?: VideoSeeks;
+        /** A deck's slide's step, when it was shown and how far into its clip (Session 54, C2): put back on that step. */
+        step?: number;
+        stepAt?: number;
+        stepFromMs?: number;
+      })
+    | null;
+  /**
+   * Where the show is with no slide on the screens (cleared; alpha.31): nothing goes up, and Next carries on from it.
+   * Apart from `slide`, which alpha.30 puts up whatever else the file says. Left out while a slide is up.
+   */
+  place?: SavedPlace | null;
   /** The playlist item being played, so Next carries on after the restart. */
   playlist: PlaylistCursor | null;
   background: BackgroundLayer | null;
@@ -204,6 +206,18 @@ const savedPipSchema: z.ZodType<PipLayer> = z.object({
   layout: pipLayoutSchema.optional(),
 });
 
+/** What names a slide's place in the show (SavedPlace). */
+const placeFields = {
+  presentationId: idSchema,
+  slideIndex: z.number().int().min(0),
+  // Its id, and, deleted while it was up, the place it left (alpha.31); files saved before have none. A passage's id
+  // has its sections' names in it, so it is long; one not understood never costs the rest of the show.
+  slideId: z.string().min(1).max(2000).optional().catch(undefined),
+  goneAt: z.number().int().min(0).optional().catch(undefined),
+  // Files saved before arrangements played every slide in order.
+  arrangementId: idSchema.nullable().default(null),
+};
+
 const savedSchema = z.object({
   videoCue: savedVideoCueSchema.nullable().optional(),
   version: z.union([z.literal(1), z.literal(2)]),
@@ -214,14 +228,7 @@ const savedSchema = z.object({
   clockSet: z.number().int().optional().catch(undefined),
   slide: z
     .object({
-      presentationId: idSchema,
-      slideIndex: z.number().int().min(0),
-      // Its id, and, deleted while it was up, the place it left (alpha.31); files saved before have none. A passage's id
-      // has its sections' names in it, so it is long; one not understood never costs the rest of the show.
-      slideId: z.string().min(1).max(2000).optional().catch(undefined),
-      goneAt: z.number().int().min(0).optional().catch(undefined),
-      // Files saved before arrangements played every slide in order.
-      arrangementId: idSchema.nullable().default(null),
+      ...placeFields,
       // Files saved before Session 51 have none: the slide comes back from the restart.
       shownAt: z.number().optional(),
       // Where the time bar left its videos (Session 54); files saved before have none.
@@ -232,6 +239,8 @@ const savedSchema = z.object({
       stepFromMs: z.number().min(0).optional(),
     })
     .nullable(),
+  // One not understood never costs the rest of the show.
+  place: z.object(placeFields).nullable().optional().catch(undefined),
   // Files saved before playlists could be played have none.
   playlist: z.object({ playlistId: idSchema, itemId: idSchema }).nullable().default(null),
   // Checked below, only when the engine version matches.
@@ -320,11 +329,28 @@ function ownPlaying<T extends { loop: boolean; ab?: { loop: boolean } }>(layer: 
   return { ...rest, loop: ab.loop } as T;
 }
 
-export function savedFrom(state: EngineState, session: string, now = new Date(), clockSet = 0): SavedLive {
+/** `slideId`: the slide the show is at, which its place alone does not name (LiveStateWriterOptions.slideId). */
+export function savedFrom(
+  state: EngineState,
+  session: string,
+  now = new Date(),
+  clockSet = 0,
+  slideId?: string,
+): SavedLive {
   const slide = state.layers.slide;
   // A timer shown alone (Session 50): the slide the show was at under it, and the timer, put back over it.
   const alone = slide?.timer ?? null;
   const cursor = state.live;
+  const place =
+    cursor.presentationId !== null && cursor.slideIndex !== null
+      ? {
+          presentationId: cursor.presentationId,
+          slideIndex: cursor.slideIndex,
+          ...(slideId === undefined ? {} : { slideId }),
+          arrangementId: cursor.arrangementId,
+          ...(cursor.goneAt === undefined ? {} : { goneAt: cursor.goneAt }),
+        }
+      : null;
   return {
     version: 2,
     ...(savedVideoCue(state.videoCue) ? { videoCue: savedVideoCue(state.videoCue) } : {}),
@@ -332,15 +358,9 @@ export function savedFrom(state: EngineState, session: string, now = new Date(),
     engineVersion: ENGINE_STATE_VERSION,
     savedAt: now.toISOString(),
     ...(clockSet === 0 ? {} : { clockSet }),
+    ...(slide || !place ? {} : { place }),
     slide: alone
-      ? cursor.presentationId !== null && cursor.slideIndex !== null
-        ? {
-            presentationId: cursor.presentationId,
-            slideIndex: cursor.slideIndex,
-            arrangementId: cursor.arrangementId,
-            ...(cursor.goneAt === undefined ? {} : { goneAt: cursor.goneAt }),
-          }
-        : null
+      ? place
       : slide
         ? {
             presentationId: slide.presentationId,
@@ -497,6 +517,7 @@ function liveIn(s: Saved): SavedLive | null {
     videoCue !== null,
     s.slide !== null,
     s.playlist !== null,
+    s.place != null,
     background !== null,
     s.blackout,
     s.wallpaper,
@@ -586,6 +607,8 @@ export interface LiveStateWriterOptions {
   now?: () => Date;
   /** How far the computer's clock has been set in all (the engine's own count, SavedLive.clockSet). */
   clockSet?: () => number;
+  /** The slide the show is at, also with nothing up or under a timer shown alone (the engine's own, SavedPlace). */
+  slideId?: () => string | undefined;
   log?: (message: string) => void;
   /**
    * How a save writes its partial file and moves it over the saved one (tests: a disk that fails now and then, as
@@ -702,7 +725,8 @@ export class LiveStateWriter {
 
   /** Saves this state after the saves before it: in order, so never an older show over a newer one. */
   private save(state: EngineState): void {
-    const saved = savedFrom(state, this.session, this.now(), this.options.clockSet?.());
+    const { clockSet, slideId } = this.options;
+    const saved = savedFrom(state, this.session, this.now(), clockSet?.(), slideId?.());
     this.writing = this.writing.then(() => this.write(saved, state));
   }
 
