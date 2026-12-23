@@ -249,6 +249,39 @@ function ends(ctx: Ctx, m: Marks, wind: number, t: number, way: number): void {
   }
 }
 
+/** The scarf itself, round its neck: as it goes round to the front it hangs a little. */
+function scarf(ctx: Ctx, m: Marks, lies: Bird['lies']): void {
+  const [x, up] = m.neck;
+  ctx.save();
+  ctx.translate(x, -up);
+  // Lying, its neck goes across.
+  if (lies) ctx.rotate(lies === 'belly' ? 1.02 : -0.95);
+  const [half, sag, thick] = [0.292, 0.075, 0.052];
+  const y = (at: number): number => sag * Math.sqrt(Math.max(0, 1 - at * at));
+  const band = (from: number, to: number, ink: string): void => {
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    for (let i = 0; i <= 8; i++) {
+      const at = mix(from, to, i / 8);
+      ctx.lineTo(at * half, y(at) - thick * (0.75 + 0.25 * Math.sqrt(Math.max(0, 1 - at * at))));
+    }
+    for (let i = 8; i >= 0; i--) {
+      const at = mix(from, to, i / 8);
+      ctx.lineTo(at * half, y(at) + thick * (0.75 + 0.25 * Math.sqrt(Math.max(0, 1 - at * at))));
+    }
+    ctx.fill();
+  };
+  const ink = ctx.createLinearGradient(0, -thick, 0, sag + thick);
+  ink.addColorStop(0, '#ffd763');
+  ink.addColorStop(0.55, '#fdb728');
+  ink.addColorStop(1, '#c97d0c');
+  band(-1, 1, '#fdb728');
+  ctx.fillStyle = ink;
+  ctx.fill();
+  for (const at of [-0.8, -0.34, 0.18, 0.66]) band(at - 0.07, at + 0.07, '#fff6df');
+  ctx.restore();
+}
+
 export function drawBird(ctx: Ctx, b: Bird): void {
   const chick = b.chick === true;
   const [name, yaw] = b.lies ? [b.lies, 58] : viewOf(b.yaw ?? 0, chick);
@@ -316,7 +349,7 @@ export function drawBird(ctx: Ctx, b: Bird): void {
     ctx.fill();
   }
   // What it wears is round: it looks the same from every side, and only goes with its neck and its head.
-  if (has('scarf') && !b.lies) lay(ctx, from, 'scarf');
+  if (has('scarf')) scarf(ctx, m, b.lies);
   if (has('bow') && Math.abs(yaw) < 75) lay(ctx, from, `bow${yaw > 30 ? '45' : yaw < -30 ? '-45' : '0'}`);
   const crown = (what: string, high: number): void => {
     ctx.save();

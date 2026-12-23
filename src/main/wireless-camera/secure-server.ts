@@ -6,7 +6,12 @@ import type { Duplex } from 'node:stream';
 import { TLSSocket } from 'node:tls';
 import type { Socket } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
-import { CAMERA_SESSION_PROTOCOL, CAMERA_SIGNAL_MAX_BYTES } from '../../shared/wireless-camera';
+import {
+  CAMERA_HERE_MS,
+  CAMERA_SESSION_PROTOCOL,
+  CAMERA_SIGNAL_MAX_BYTES,
+  type CameraServerMessage,
+} from '../../shared/wireless-camera';
 import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
 import { RateLimiter } from '../network/limits';
 import { connectionSeats, PairedSeats, socketSeat } from '../network/paired-seats';
@@ -25,19 +30,24 @@ export interface CameraSecureServerOptions {
 }
 interface Client {
   socket: WebSocket;
-  /** Its connection's place (PairedSeats), and what gives it up. */
+  /** Its connection's place, and its feed's (PairedSeats). */
   seat: string;
-  lose: () => void;
+  wire: Duplex;
   lease: CameraPhoneLease | null;
   alive: boolean;
   hello: ReturnType<typeof setTimeout> | null;
 }
 /** A hello over a slow or broken Wi-Fi takes seconds; until it comes, a phone holds only a waiting place. */
 const HELLO_MS = 15_000;
-const HEARTBEAT_MS = 20_000;
 const MAX_BUFFERED = 256 * 1024;
 /** Phones let in (CAMERA_INPUTS_MAX of them) keep their places; the oldest of those still waiting makes way. */
-const CLIENTS = { total: 24, perAddress: 4, open: 12, openPerAddress: 4 };
+const CLIENTS = {
+  total: 24,
+  perAddress: 4,
+  open: 12,
+  openPerAddress: 4,
+  replaceWaitingAtAddressLimit: true,
+};
 
 /**
  * A dedicated trusted-HTTPS camera page and camera-only WebSocket route. It intentionally exposes none of the
@@ -51,7 +61,7 @@ export class CameraSecureServer {
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private readonly clients = new Set<Client>();
   private readonly sockets = new PairedSeats<string>(connectionSeats(256, 32), () => undefined);
-  private readonly feeds = new PairedSeats<Client>(CLIENTS, () => undefined);
+  private readonly feeds = new PairedSeats<Duplex>(CLIENTS, () => undefined);
   private readonly requests = new RateLimiter(20, 60);
   /** Each ping is answered: without end, the answers would fill the memory of a computer that is running a show. */
   private readonly pings = new RateLimiter(2, 20);
@@ -145,7 +155,7 @@ export class CameraSecureServer {
         const address = server.address();
         if (this.options.port === 0 && address && typeof address === 'object')
           this.origin.port = String(address.port);
-        this.heartbeat = setInterval(() => this.beat(), HEARTBEAT_MS);
+        this.heartbeat = setInterval(() => this.beat(), CAMERA_HERE_MS);
         this.heartbeat.unref();
         resolve();
       });
@@ -254,6 +264,12 @@ export class CameraSecureServer {
   }
 
   private upgrade(wss: WebSocketServer, request: IncomingMessage, socket: Duplex, head: Buffer): void {
+    const refuse = (status: string) => {
+      socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () =>
+        socket.destroy(),
+      );
+    };
+    socket.on('error', () => socket.destroy());
     const address = plainAddress(request.socket.remoteAddress ?? '');
     if (
       !this.allowed(request) ||
@@ -263,17 +279,20 @@ export class CameraSecureServer {
       request.headers['sec-websocket-protocol'] !== CAMERA_SESSION_PROTOCOL ||
       !this.requests.take(address)
     ) {
-      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      refuse('403 Forbidden');
       return;
     }
+    // The place first: a refused connection must never become a WebSocket, whose first frame nobody would hear.
+    const seat = socketSeat(request.socket);
+    const giveUp = () => socket.destroy();
+    if (!this.feeds.add(socket, isLoopback(address) ? seat : address, giveUp)) {
+      refuse('503 Service Unavailable');
+      return;
+    }
+    socket.once('close', () => this.feeds.remove(socket, giveUp));
     wss.handleUpgrade(request, socket, head, (ws) => {
-      const seat = socketSeat(request.socket);
+      const client: Client = { socket: ws, seat, wire: socket, lease: null, alive: true, hello: null };
       const lose = () => this.lose(client);
-      const client: Client = { socket: ws, seat, lose, lease: null, alive: true, hello: null };
-      if (!this.feeds.add(client, isLoopback(address) ? seat : address, lose)) {
-        ws.terminate();
-        return;
-      }
       this.clients.add(client);
       client.hello = setTimeout(lose, HELLO_MS);
       client.hello.unref();
@@ -305,8 +324,10 @@ export class CameraSecureServer {
             if (
               ws.readyState !== WebSocket.OPEN ||
               ws.bufferedAmount + Buffer.byteLength(text) > MAX_BUFFERED
-            )
+            ) {
+              lose();
               return false;
+            }
             ws.send(text);
             return true;
           },
@@ -318,7 +339,7 @@ export class CameraSecureServer {
         }
         client.lease = lease;
         this.sockets.protect(seat);
-        this.feeds.protect(client);
+        this.feeds.protect(client.wire);
         if (client.hello) clearTimeout(client.hello);
         client.hello = null;
       });
@@ -330,7 +351,6 @@ export class CameraSecureServer {
     if (client.hello) clearTimeout(client.hello);
     client.hello = null;
     this.pings.forget(client.seat);
-    this.feeds.remove(client, client.lose);
     const lease = client.lease;
     client.lease = null;
     lease?.closed();
@@ -355,6 +375,8 @@ export class CameraSecureServer {
       else {
         client.alive = false;
         client.socket.ping();
+        // A page never sees a ping: this is how it knows that the Wi-Fi still brings it Drashti's words.
+        if (client.lease) client.socket.send(JSON.stringify({ type: 'here' } satisfies CameraServerMessage));
       }
     }
   }

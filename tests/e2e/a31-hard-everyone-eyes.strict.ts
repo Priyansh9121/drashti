@@ -142,6 +142,9 @@ test('the figures of every timer animation stand out for every eye, as it runs, 
     await dispatch(win, { type: 'startTimer', timerId: id });
     await dispatch(win, { type: 'showAudienceTimer', timerId: id });
     const from = await startedAt(id);
+    // Until its picture is there the time stands in plain figures: what is measured is the animation.
+    if (digits !== 'letters' && digits !== 'dots')
+      await expect(hall.locator(`canvas[data-timer-show="${digits}"]`)).toBeVisible({ timeout: 60_000 });
     // The two moments of a pair show 8 and 1, 4 and 1: strokes in other places.
     for (const [when, a, b] of [
       ['as it runs', 51_500, 58_500],
@@ -167,8 +170,9 @@ test('the figures of every timer animation stand out for every eye, as it runs, 
     await holdClock(app, null);
     await dispatch(win, { type: 'hideAudienceTimer' });
     await dispatch(win, { type: 'resetTimer', timerId: id });
+    // After each: a run cut short still says what it saw.
+    writeFileSync(join(OUT, 'figures.txt'), lines.join('\n'));
   }
-  writeFileSync(join(OUT, 'figures.txt'), lines.join('\n'));
   expect(faults).toEqual([]);
 });
 

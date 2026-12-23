@@ -19,7 +19,8 @@ import { hashDisplayFile } from './display-file-hash';
 export const DISPLAY_DIR = 'display';
 const MAX_SOURCE_BYTES = MAX_DISPLAY_SOURCE_BYTES;
 const MAX_COPY_BYTES = MAX_DISPLAY_COPY_BYTES;
-const MAX_SOURCE_PIXELS = 50_000_000;
+/** A “50 megapixel” phone saves 8,192 × 6,144, a little over 50 million. */
+const MAX_SOURCE_PIXELS = 51_000_000;
 const RESERVE_BYTES = 2 * 1024 ** 3;
 const JOB_MS = 120_000;
 const SHA = /^[a-f0-9]{64}$/u;

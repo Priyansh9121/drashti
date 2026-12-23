@@ -289,6 +289,8 @@ export class PlaylistRepo {
    * paired phone's Undo sends, up to 1,000 at once.
    */
   private kindStmt: Statement<[string], { is_folder: number; is_template: number }> | null = null;
+  /** The plain playlists whose files have been looked at in this run (fromFolderIds). */
+  private readonly lookedAt = new Set<string>();
 
   /**
    * `input`: this computer's video input of a name (Session 51), for the items naming one; none when left out
@@ -484,7 +486,11 @@ export class PlaylistRepo {
       placeholders: number;
     }[];
     const children = new Map<string | null, typeof rows>();
-    for (const r of rows) children.set(r.parent_id, [...(children.get(r.parent_id) ?? []), r]);
+    for (const r of rows) {
+      const inside = children.get(r.parent_id) ?? [];
+      children.set(r.parent_id, inside);
+      inside.push(r);
+    }
     const out: PlaylistNode[] = [];
     const walk = (parentId: string | null) => {
       for (const r of children.get(parentId) ?? []) {
@@ -952,7 +958,8 @@ export class PlaylistRepo {
   /**
    * The playlists made from a folder (Session 44, playlists/folder-origin.ts): smart ones, plain ones marked so,
    * and plain ones an earlier version made from a folder link, whose files lie in the folders their headers name
-   * (marked as they are found).
+   * (marked as they are found). Those are looked at once in a run (alpha.31): only an earlier version left any, and read
+   * again at every change of a playlist, every row of every playlist held the main process up.
    */
   fromFolderIds(): Set<string> {
     const out = new Set<string>();
@@ -963,6 +970,8 @@ export class PlaylistRepo {
       .all() as { id: string; kind: PlaylistKind; settings: string | null }[];
     for (const p of playlists) if (p.kind === 'smart' || markedFromFolder(p.settings)) out.add(p.id);
     // The rest that have headers: does each part's file lie where its header says?
+    const plain = playlists.map((p) => p.id).filter((id) => !out.has(id) && !this.lookedAt.has(id));
+    if (plain.length === 0) return out;
     const rows = this.db
       .prepare(
         `SELECT i.playlist_id, i.kind, i.label, COALESCE(m.source_path, pr.source_path) AS file
@@ -971,11 +980,16 @@ export class PlaylistRepo {
            LEFT JOIN presentations pr ON pr.id = i.presentation_id
           WHERE i.deleted_at IS NULL AND i.playlist_id IN (
             SELECT h.playlist_id FROM playlist_items h
-             WHERE h.kind = 'header' AND h.deleted_at IS NULL)
+             WHERE h.playlist_id IN (SELECT value FROM json_each(?)) AND h.kind = 'header' AND h.deleted_at IS NULL)
           ORDER BY i.playlist_id, i.position`,
       )
-      .all() as { playlist_id: string; kind: string; label: string; file: string | null }[];
-    const plain = new Set(playlists.filter((p) => p.kind === 'normal' && !out.has(p.id)).map((p) => p.id));
+      .all(JSON.stringify(plain)) as {
+      playlist_id: string;
+      kind: string;
+      label: string;
+      file: string | null;
+    }[];
+    for (const id of plain) this.lookedAt.add(id);
     const files = new Map<string, PartFile[]>();
     let part = '';
     let current = '';
@@ -984,10 +998,12 @@ export class PlaylistRepo {
         current = r.playlist_id;
         part = '';
       }
-      if (!plain.has(r.playlist_id)) continue;
       if (r.kind === 'header') part = r.label;
-      else if (r.file !== null)
-        files.set(r.playlist_id, [...(files.get(r.playlist_id) ?? []), { part, file: r.file }]);
+      else if (r.file !== null) {
+        const found = files.get(r.playlist_id) ?? [];
+        files.set(r.playlist_id, found);
+        found.push({ part, file: r.file });
+      }
     }
     // Seen once as made from a folder, it is marked so: something added later from elsewhere (a kirtan, a
     // file from the desktop) never undoes it.

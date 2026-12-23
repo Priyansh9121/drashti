@@ -5,8 +5,7 @@ import { join, win32 } from 'node:path';
 import type { PictureSource } from '../../shared/pictures';
 import { tidyNotes } from '../../shared/pictures';
 import { type PptxDeck, type PptxSlide, readPptxDeck } from './pictures';
-import { readZipEntries } from './zip';
-import { XmlError } from './xml';
+import { readZipEntries, ZipError } from './zip';
 import { fileProblem } from '../plain-errors';
 import { cutText } from '../../shared/text';
 import { letGo } from '../system/let-go';
@@ -141,8 +140,9 @@ export async function checkDeck(
   const unread = (error: unknown) => {
     if (error instanceof Error && 'code' in error && /^E[A-Z]+$/u.test(String(error.code)))
       return { ok: false as const, message: fileProblem(error, 'read') };
-    if (error instanceof XmlError) return damaged('a part of it is not whole');
-    return damaged(error instanceof Error ? error.message.replace(/\.$/u, '') : String(error));
+    // Only words written for this are quoted: never the engine's own (a part nested too deep, a number out of range).
+    const ours = error instanceof ZipError || (error instanceof Error && error.constructor === Error);
+    return damaged(ours ? error.message.replace(/\.$/u, '') : 'a part of it is not whole');
   };
   if (source === 'pptx') {
     try {

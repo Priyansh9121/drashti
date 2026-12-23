@@ -34,6 +34,7 @@ import {
   ENGINE_STATE_VERSION,
   type EngineState,
   initialEngineState,
+  isLayerEmpty,
   type InputBackground,
   type Layers,
   type LiveCursor,
@@ -73,13 +74,14 @@ import {
   type PictureLook,
   slideShowing,
 } from '../../shared/picture-look';
-import { elapsedAt, type TimerDefinition, type TimerRun, zeroAt } from '../../shared/timers';
+import { elapsedAt, type TimerDefinition, type TimerRun, type TimerState, zeroAt } from '../../shared/timers';
 import { BUILT_IN_TIMER_LOOK, timerAloneSlide, type TimerLook, timerShowId } from '../../shared/timer-slides';
 import { INPUT_FADE_MS, type VideoInput } from '../../shared/video-inputs';
 import { ownOrderItem } from '../../shared/order';
 import { NO_STAGE, type StageInput, type StageLayout, type StageState } from '../../shared/stage-layouts';
 import { type SoundLevels, type SoundState, soundFilesOf } from '../../shared/sound';
 import type { EngineAction } from './actions';
+import { momentsMovedBy } from './clock-step';
 import type { PipLayout } from '../../shared/pip-layouts';
 import { hidePip, leavingMedia, placePip, restoredPip, setPipLayout, showPip, swapPip } from './pip';
 import type { MediaMarkers, PlaybackMarker } from '../../shared/markers';
@@ -323,6 +325,8 @@ export interface LookSource {
 }
 
 export interface EngineOptions {
+  /** How far the computer's clock was set since this was last asked (clock-step.ts): 0 when it was not. */
+  clockStep?: () => number;
   /** Trusted identities of the local pages that must load the cued first frame. */
   videoCueParticipants?: () => string[];
   /** The stream page's frame grid (S5, a21-s5), told while a cue waits: a manual Go is placed on its frames. */
@@ -525,6 +529,14 @@ function nearestSlide(slides: readonly PlayedSlide[], slideId: string, near: num
   return best;
 }
 
+/** The zero the slide up goes on at (Session 50): that showing of it, when, and whether it is a time of day. */
+interface SlideZero {
+  slideId: string;
+  shownAt: number;
+  at: number;
+  ofDay: boolean;
+}
+
 interface PlaybackPoints {
   clip?: PlaybackClip;
   marks?: PlaybackMarker[];
@@ -580,14 +592,12 @@ export class ShowEngine {
   private cancelScheduled: (() => void) | null = null;
   /** An audio playlist's track waiting to end (its key), and how to cancel the wait. */
   private musicWait: { key: string; cancel: () => void } | null = null;
-  /** The slide up going on when a countdown on it reaches zero (Session 50): its key, and how to cancel the wait. */
-  private zeroWait: { key: string; cancel: () => void } | null = null;
+  /** The slide up going on when a countdown on it reaches zero (Session 50), and how to cancel the wait. */
+  private zeroWait: (SlideZero & { cancel: () => void }) | null = null;
   /** Waiting for something up to go by itself (Session 55: a message's time up, a timer for the audience at zero). */
   private timedWait: { key: string; cancel: () => void } | null = null;
   /** Waiting for a lower third that hides itself to go (Session 55, Part 16, R): its key, and how to cancel. */
   private lowerThirdWait: { key: string; cancel: () => void } | null = null;
-  /** The last zero that came: it is not waited for again (a slide with nowhere to go holds at 0:00). */
-  private zeroDone: string | null = null;
   /** The background video waited for to end (Session 55, Part 6): its key, and how to cancel the wait. */
   private startWait: { key: string; cancel: () => void } | null = null;
   private cueWait: { key: string; cancel: () => void } | null = null;
@@ -646,12 +656,49 @@ export class ShowEngine {
   /** Make one change at one time. */
   private atOnce<T>(change: () => T): T {
     if (this.at !== null) return change();
+    this.lookAtClock();
     this.at = this.clock();
     try {
       return change();
     } finally {
       this.at = null;
     }
+  }
+
+  /**
+   * The computer's clock set to another time since this last looked (alpha.31, clock-step.ts): everything up goes on as
+   * it was, and what can still come back with it. Looked at before every change, and every CLOCK_LOOK_MS (index.ts).
+   */
+  lookAtClock(): void {
+    const by = this.options.clockStep?.() ?? 0;
+    if (by === 0) return;
+    const moved = momentsMovedBy(by);
+    const reached = by > 0 && this.timeOfDayPassed(this.clock() - by, this.clock());
+    // The zero waited for is as far off as it was; one at a time of day is not, and is looked for afresh.
+    if (this.zeroWait?.ofDay) {
+      this.zeroWait.cancel();
+      this.zeroWait = null;
+    } else if (this.zeroWait) {
+      this.zeroWait.at += by;
+      this.zeroWait.shownAt += by;
+    }
+    this.cleared = moved(this.cleared);
+    this.steps = moved(this.steps);
+    this.oopsSteps = moved(this.oopsSteps);
+    this.inputWas = moved(this.inputWas);
+    if (this.crossfadeHold) this.crossfadeHold.since += by;
+    if (this.heldGo) this.heldGo.boundAt += by;
+    // A slide's and the box's showing are known by when they went up, which moves.
+    for (const layer of ['slide', 'pip'] as const)
+      for (const held of this.heldPoints[layer].values()) held.startedAt += by;
+    const prev = this.state;
+    const next = moved(prev);
+    this.state = next;
+    // Sent with nothing moved too: a page draws its clocks again then (render/clock.ts, noteClockSet).
+    this.send(diffState(prev, next));
+    if (this.disposed) return;
+    this.settled(next);
+    if (reached) this.atOnce(() => this.onAtZero());
   }
 
   get current(): EngineState {
@@ -1221,7 +1268,7 @@ export class ShowEngine {
       return command.type === 'previous' ||
         command.type === 'back' ||
         // Taken off already, by the operator in the same moment: as asked.
-        (command.type === 'clearLayer' && !this.state.layers[command.layer])
+        (command.type === 'clearLayer' && isLayerEmpty(this.state.layers, command.layer))
         ? this.unchanged()
         : {
             ok: false,
@@ -4147,8 +4194,6 @@ export class ShowEngine {
     if (next === prev) return this.unchanged();
     const ops = diffState(prev, next);
     this.state = next;
-    const baseRev = this.revision;
-    this.revision += 1;
     // Live captions, or the operator's levels and mutes (X33), alone: never a change to the show.
     const captionsOnly = ops.every(
       (op) => op.path[0] === 'captions' || (op.path[0] === 'sound' && levelsAlone(prev.sound, next.sound)),
@@ -4157,9 +4202,23 @@ export class ShowEngine {
     // Exempt only metadata; any real change produced during this same apply still invalidates an older press.
     const metadataOnly = this.bookkeeping && cause === null && pressMetadataOnly(prev, next);
     if (!captionsOnly && !metadataOnly) {
-      this.showRevision = this.revision;
-      for (const { path } of ops) this.changedAt.set(path.at(-1) ?? '', this.revision);
+      this.showRevision = this.revision + 1;
+      for (const { path } of ops) this.changedAt.set(path.at(-1) ?? '', this.showRevision);
     }
+    this.send(ops);
+    // Live captions alone (Session 55, Part 10): the screens have them (the patch); nothing in the main process reads
+    // them, so its listeners (the recovery file, the menus, the phones' counts…) and timers are spared the work, every
+    // second or so while someone speaks: the show comes first. The same for the operator's levels and mutes alone
+    // (X33): only the pages that play sound read them, several times a second while a level is dragged.
+    if (captionsOnly) return { ok: true, changed: true, rev: this.revision };
+    this.settled(next);
+    return { ok: true, changed: true, rev: this.revision };
+  }
+
+  /** Every page's copy follows the state, at its next revision. */
+  private send(ops: ReturnType<typeof diffState>): void {
+    const baseRev = this.revision;
+    this.revision += 1;
     this.transport.broadcast({
       kind: 'patch',
       version: ENGINE_STATE_VERSION,
@@ -4168,11 +4227,10 @@ export class ShowEngine {
       ops,
       sentAt: this.now(),
     });
-    // Live captions alone (Session 55, Part 10): the screens have them (the patch); nothing in the main process reads
-    // them, so its listeners (the recovery file, the menus, the phones' counts…) and timers are spared the work, every
-    // second or so while someone speaks: the show comes first. The same for the operator's levels and mutes alone
-    // (X33): only the pages that play sound read them, several times a second while a level is dragged.
-    if (captionsOnly) return { ok: true, changed: true, rev: this.revision };
+  }
+
+  /** What follows a change of the show: the main process hears of it, and what goes by itself is waited for again. */
+  private settled(next: EngineState): void {
     for (const listener of this.listeners) listener(next);
     this.scheduleAdvance();
     this.scheduleMusic();
@@ -4181,7 +4239,6 @@ export class ShowEngine {
     this.scheduleVideoCue();
     this.scheduleTimed();
     this.scheduleLowerThird();
-    return { ok: true, changed: true, rev: this.revision };
   }
 
   /**
@@ -4391,57 +4448,90 @@ export class ShowEngine {
     };
   }
 
+  /** The zeros, by the clock at `now`, of the slide up's countdowns that bring the next one on (Session 50). */
+  private zerosAt(now: number): { at: number; timer: TimerState }[] {
+    const { live, timers, layers } = this.state;
+    const { slide } = layers;
+    if (!slide || slide.timer || live.presentationId !== slide.presentationId) return [];
+    return slide.slide.elements.flatMap((el) => {
+      const timer =
+        el.kind === 'timer' && el.atZero === 'next' ? timers.find((x) => x.id === el.timerId) : undefined;
+      const at = timer ? zeroAt(timer, now) : null;
+      return timer && at !== null ? [{ at, timer }] : [];
+    });
+  }
+
   /**
-   * When the slide up goes on at zero (Session 50): the soonest of its countdowns that say so and are running,
-   * that had not reached zero when it went up, while it is the live presentation's slide. Null when none.
+   * When the slide up goes on at zero (Session 50): the soonest after `after` of its countdowns that say so and are
+   * running, that had not reached zero when it went up, while it is the live presentation's slide. Null when none.
    */
-  private zeroFor(state: EngineState): { at: number; key: string } | null {
-    const slide = state.layers.slide;
-    if (!slide || slide.timer || state.live.presentationId !== slide.presentationId) return null;
-    let at: number | null = null;
-    for (const el of slide.slide.elements) {
-      if (el.kind !== 'timer' || el.atZero !== 'next') continue;
-      const t = state.timers.find((x) => x.id === el.timerId);
-      const zero = t ? zeroAt(t, this.now()) : null;
-      if (zero !== null && zero > slide.shownAt && (at === null || zero < at)) at = zero;
-    }
-    return at === null ? null : { at, key: `${slide.slide.id}@${String(slide.shownAt)}>${String(at)}` };
+  private zeroFor(after: number): SlideZero | null {
+    const { slide } = this.state.layers;
+    if (!slide) return null;
+    const { shownAt } = slide;
+    const first = this.zerosAt(this.now())
+      .filter((z) => z.at > Math.max(shownAt, after))
+      .sort((a, b) => a.at - b.at)[0];
+    if (!first) return null;
+    return {
+      slideId: slide.slide.id,
+      shownAt,
+      at: first.at,
+      ofDay: first.timer.kind === 'countdown_to_time',
+    };
   }
 
   /** Wait for the slide up to reach zero (again when that changed), when it goes on then. */
   private scheduleZero(): void {
-    const found = this.zeroFor(this.state);
-    // A zero already gone by unwaited for (the slide edited to go on at zero after it came): it holds.
-    if (found && found.at <= this.now() && found.key !== this.zeroWait?.key) this.zeroDone = found.key;
-    const want = found && found.key !== this.zeroDone ? found : null;
-    if ((want?.key ?? null) === (this.zeroWait?.key ?? null)) return;
-    this.zeroWait?.cancel();
+    // A zero already gone by unwaited for (the slide edited to go on at zero after it came) holds, and is never in the
+    // way of the slide's other countdown (alpha.31); the one waited for may be a moment late.
+    const was = this.zeroWait;
+    const want = this.zeroFor(Math.min(this.now(), (was?.at ?? Infinity) - 1));
+    if (want?.at === was?.at && want?.shownAt === was?.shownAt && want?.slideId === was?.slideId) return;
+    was?.cancel();
     this.zeroWait = null;
     if (!want) return;
-    const cancel = this.wait(Math.max(0, want.at - this.now()), () => {
-      if (this.zeroWait?.key === want.key) this.zeroWait = null;
-      this.atZero(want.key);
+    const wait: SlideZero & { cancel: () => void } = { ...want, cancel: () => undefined };
+    this.zeroWait = wait;
+    wait.cancel = this.wait(Math.max(0, want.at - this.now()), () => {
+      this.atZero(wait);
     });
-    this.zeroWait = { key: want.key, cancel };
+  }
+
+  /** The zero waited for has come (the clock looked at first: set meanwhile, it moved that zero, or took it away). */
+  private atZero(wait: SlideZero): void {
+    this.atOnce(() => {
+      if (this.zeroWait !== wait) return;
+      this.zeroWait = null;
+      // A timer can come a moment early (its clock and this one differ by a millisecond or so): wait again.
+      if (this.now() < wait.at) this.scheduleZero();
+      else this.onAtZero();
+    });
   }
 
   /**
    * A countdown on the slide up reached zero: the next slide comes on with its transition, as Next would bring
    * it (on into the next playlist item at the end of a presentation). Nowhere to go: it holds at 0:00.
    */
-  private atZero(key: string): void {
-    this.atOnce(() => {
-      const found = this.zeroFor(this.state);
-      if (found?.key !== key) return;
-      // A timer can come a moment early (its clock and this one differ by a millisecond or so): wait again.
-      if (this.now() < found.at) {
-        this.scheduleZero();
-        return;
-      }
-      this.zeroDone = key;
-      const moved = this.step(1);
-      if (moved.ok) this.apply(moved.actions);
-    });
+  private onAtZero(): void {
+    const moved = this.step(1);
+    if (moved.ok) this.apply(moved.actions);
+  }
+
+  /**
+   * The clock was set on from `was` to `now`, past a time of day the slide up was still to go on at (alpha.31, the
+   * lead's decision): that time is reached, its countdown stands at 0:00, and the slide goes on at once, and once. A
+   * slide that came up only after that time holds, as it does anyway.
+   */
+  private timeOfDayPassed(was: number, now: number): boolean {
+    const after = Math.max(
+      this.state.layers.slide?.shownAt ?? 0,
+      Math.min(was, (this.zeroWait?.at ?? Infinity) - 1),
+    );
+    return this.zerosAt(was).some(
+      ({ at, timer }) =>
+        timer.kind === 'countdown_to_time' && at > after && (zeroAt(timer, now) ?? Infinity) <= now,
+    );
   }
 
   /**

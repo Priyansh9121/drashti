@@ -44,7 +44,7 @@ import {
   originAllowed,
   parseAuthority,
 } from './addresses';
-import { RateLimiter, WrongCodeLimiter } from './limits';
+import { RateLimiter, steadyNow, WrongCodeLimiter } from './limits';
 import { MediaServing, sendFile } from './media-serving';
 import { acceptsGzip, compressible, GzipPages } from './page-gzip';
 import { PreviewMaker, type PreviewSource } from './previews';
@@ -884,7 +884,8 @@ export class NetworkServer {
    * A name (DNS rebinding) or a public address never reads them again early; the set is this computer's own either way.
    */
   private allowedNames(asked?: string): Set<string> {
-    const now = Date.now();
+    // Never the computer's own clock: put right as it joins that network, it went back, and the old set stood on.
+    const now = steadyNow();
     const age = this.allowed ? now - this.allowed.at : Infinity;
     const again = asked !== undefined && isIP(asked) !== 0 && isLocalAddress(asked) && age > NAMES_AGAIN_MS;
     if (!this.allowed || age > 5000 || again)
@@ -1486,7 +1487,9 @@ export class NetworkServer {
 
   private onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
     const refuse = (status: number, text: string) => {
-      socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+      socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () =>
+        socket.destroy(),
+      );
     };
     socket.on('error', () => socket.destroy());
     const refused = this.gate(req);

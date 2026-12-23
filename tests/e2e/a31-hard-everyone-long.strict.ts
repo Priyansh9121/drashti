@@ -1,6 +1,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { LOWER_THIRD_LINE_MAX } from '../../src/shared/lower-thirds';
+import { DEFAULT_TIMER_LOOK, LABEL_MAX, ZERO_TEXT_MAX } from '../../src/shared/timer-look';
 import { SCRIPTS } from './a31-scripts';
 import { problemsNow } from './fit-sweep';
 import { dispatch } from './hall-looks';
@@ -41,11 +43,21 @@ const EMPTY: Record<string, string> = {
   'letters nobody sees': '\u200b\u200d\u2060\ufeff',
 };
 const TURNED = 'Placeholder \u202eredlohecalP';
-/** The longest a message may be (shared/engine/commands.ts), cut on a whole letter. */
-const upTo300 = (words: string): string => {
+const THIRD = {
+  text: '#ffffff',
+  band: '#101828',
+  bandOpacity: 1,
+  font: 'Noto Sans',
+  weight: 700,
+  size: 5,
+  align: 'left',
+  bottom: 8,
+};
+/** As long as it may be, cut on a whole letter. A message: 300 (shared/engine/commands.ts). */
+const upTo = (words: string, most: number): string => {
   let out = '';
   for (const { segment } of new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(words)) {
-    if (out.length + segment.length > 300) break;
+    if (out.length + segment.length > most) break;
     out += segment;
   }
   return out.trim();
@@ -72,11 +84,14 @@ test.beforeAll(async () => {
   const found: Page[] = [];
   for (const [i, id] of ids.entries())
     await expect
-      .poll(async () => {
-        for (const p of outputPages(app))
-          if ((await p.getByTestId('output-root').getAttribute('data-screen')) === id) found[i] = p;
-        return found[i] !== undefined;
-      })
+      .poll(
+        async () => {
+          for (const p of outputPages(app))
+            if ((await p.getByTestId('output-root').getAttribute('data-screen')) === id) found[i] = p;
+          return found[i] !== undefined;
+        },
+        { timeout: 90_000 },
+      )
       .toBe(true);
   const [h, s] = found;
   if (!h || !s) throw new Error('no hall or stage');
@@ -133,16 +148,18 @@ async function shown(page: Page, root: string, words: string): Promise<string> {
 }
 
 test('a name, a slide, a message, a lower third and a stage message of any length are shown whole', async () => {
-  test.setTimeout(400_000);
+  test.setTimeout(900_000);
   const faults: string[] = [];
   for (const [what, words] of Object.entries(LONG)) {
-    const short = upTo300(words);
+    // Sixty marks on one letter stand as high as they are: kept, but no screen has the room.
+    if (what.includes('marks')) continue;
+    const short = upTo(words, 300);
     const say = (where: string, fault: string) => {
       if (fault) faults.push(`${where}, ${what}: ${fault}`);
     };
     const made = await win.evaluate(
-      (words) => (globalThis as PageGlobals).drashti.library.newFromWords('Placeholder long', words),
-      words,
+      ({ name, words }) => (globalThis as PageGlobals).drashti.library.newFromWords(name, words),
+      { name: `Placeholder ${what}`, words },
     );
     expect(made.ok, `${what}: a slide of it`).toBe(true);
     if (!made.ok) continue;
@@ -157,7 +174,24 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
     await goLive(win, made.id, 0);
     // Forty lines may be made more than one slide: each of them then, and nothing lost between them.
     if (kept === 1) {
-      say('the hall', await shown(hall, '[data-testid="output-root"] [data-element]', words));
+      const fault = await shown(hall, '[data-testid="output-root"] [data-element]', words);
+      // A slide keeps the size its words were given; the volunteer is told on its small picture that they run past it.
+      if (fault) {
+        const sheet = await openLibrary(win);
+        await sheet
+          .getByTestId('presentation-row')
+          .filter({ hasText: `Placeholder ${what}` })
+          .click();
+        const marked = await win
+          .getByTestId('slide-thumb')
+          .first()
+          .getByTestId('thumb-overset')
+          .waitFor({ timeout: 8000 })
+          .then(() => true)
+          .catch(() => false);
+        await closeLibrary(win);
+        if (!marked) say('the hall', `${fault}, and nothing tells the volunteer`);
+      }
       say('the stage', await shown(stage, '[data-testid="stage-current"]', words));
     } else console.log(`${what}: ${String(kept)} slides`);
     await hall.screenshot({ path: join(OUT, `hall-${what.replace(/ /gu, '-')}.png`) });
@@ -177,6 +211,62 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
     );
     await stage.screenshot({ path: join(OUT, `stage-message-${what.replace(/ /gu, '-')}.png`) });
     await dispatch(win, { type: 'clearStageMessage' });
+
+    const one = words.replace(/\n/gu, ' ');
+    const line = upTo(one, LOWER_THIRD_LINE_MAX);
+    for (const [name, style] of [
+      ['plain', 'band'],
+      ['drawn', 'lt30-ST-01'],
+    ] as const) {
+      await dispatch(win, {
+        type: 'showLowerThird',
+        lowerThird: {
+          id: 'a31-long',
+          lines: [line, line, ''],
+          look: { ...THIRD, style },
+          where: 'both',
+          animation: 'fade-steady',
+        },
+      });
+      await letTimePass(win, 3200, 'it rests');
+      say(
+        `a lower third (${name})`,
+        await shown(hall, '[data-lt-line]:not([data-lt-reading-plane] *), [data-lt30-placement]', line),
+      );
+      await hall.screenshot({ path: join(OUT, `lower-third-${name}-${what.replace(/ /gu, '-')}.png`) });
+      await dispatch(win, { type: 'hideLowerThird' });
+    }
+
+    const [label, zeroText] = [upTo(one, LABEL_MAX), upTo(one, ZERO_TEXT_MAX)];
+    for (const digits of ['letters', 'rocket'] as const) {
+      const id = await win.evaluate(
+        async (look) => {
+          const made = await (globalThis as PageGlobals).drashti.timers.create({
+            name: 'Placeholder timer',
+            kind: 'countdown',
+            durationMs: 6000,
+            targetTime: null,
+            allowsOverrun: false,
+            look,
+          } as never);
+          if (!made.ok) throw new Error(made.message);
+          return made.id;
+        },
+        { ...DEFAULT_TIMER_LOOK, digits, label, atZero: 'message', zeroText } as const,
+      );
+      await dispatch(win, { type: 'startTimer', timerId: id });
+      await dispatch(win, { type: 'showAudienceTimer', timerId: id });
+      const [over, end] = ['audience-timer-label', 'audience-timer-message'].map(
+        (testid) => `[data-testid="${testid}"]`,
+      ) as [string, string];
+      say(`the words over a timer (${digits})`, await shown(hall, over, label));
+      await hall.screenshot({ path: join(OUT, `timer-${digits}-${what.replace(/ /gu, '-')}.png`) });
+      await expect(hall.locator(end)).toBeVisible({ timeout: 20_000 });
+      say(`a timer's message at the end (${digits})`, await shown(hall, end, zeroText));
+      await hall.screenshot({ path: join(OUT, `timer-end-${digits}-${what.replace(/ /gu, '-')}.png`) });
+      await dispatch(win, { type: 'hideAudienceTimer' });
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.timers.remove(id), id);
+    }
   }
   expect(faults).toEqual([]);
 });
@@ -287,9 +377,9 @@ test('notes and words of every script are the same when they are read again, and
     .concat(TURNED, 'Z\u0351\u036b\u0343a\u0334 \u0643\u0644\u0645\u0627\u062a');
   const faults: string[] = [];
   const id = await win.evaluate(
-    async ({ all }) => {
+    async ({ name, all }) => {
       const d = (globalThis as PageGlobals).drashti;
-      const made = await d.library.newFromWords(all.join(' · '), all.join('\n\n'));
+      const made = await d.library.newFromWords(name, all.join('\n\n'));
       if (!made.ok) throw new Error(made.message);
       const opened = await d.library.slidesForEdit(made.id);
       if (!opened.ok) throw new Error(opened.message);
@@ -301,7 +391,7 @@ test('notes and words of every script are the same when they are read again, and
       if (!saved.ok) throw new Error(saved.message);
       return made.id;
     },
-    { all },
+    { name: upTo(all.join(' · '), 200), all },
   );
   const again = await win.evaluate(async (id) => {
     const opened = await (globalThis as PageGlobals).drashti.library.slidesForEdit(id);

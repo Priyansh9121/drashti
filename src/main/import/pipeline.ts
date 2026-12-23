@@ -278,7 +278,19 @@ const SUPPORT_FILES: Record<string, { format: ImportFormat; message: string }> =
   },
   'cclidata.txt': { format: 'text', message: 'CCLI reporting data, not lyrics: not imported.' },
   librarydata: { format: 'pp7', message: 'Library settings, not a presentation: not imported.' },
+  // A backup's folder dropped here (alpha.31).
+  'drashti.sqlite': {
+    format: 'unknown',
+    message:
+      'This is a backup of Drashti, not something to import: to bring a whole library back, choose File › Restore Library… (in Pro Mode) and its folder.',
+  },
 };
+/** What to save another kind of file as, or do with it, by its extension (alpha.31: what a stick holds). */
+const AS_PPTX =
+  'Drashti reads PowerPoint Presentations: open this one in PowerPoint and save it as a PowerPoint Presentation (.pptx) or a PDF, then import that.';
+const UNPACK = 'Unpack it first (on most computers, double-click it), then import the folder that comes out.';
+const FONT =
+  'A font goes on the computer, not in the library: install it on this computer and on each node, then quit and start Drashti again.';
 const PLAYLIST_FILE =
   'This is a list of sounds or videos, not the files themselves: in Audio, choose + › Import, then this file.';
 const CAPTIONS_ALONE =
@@ -286,6 +298,9 @@ const CAPTIONS_ALONE =
 const SUPPORT_EXTENSIONS: Record<string, string> = {
   m3u: PLAYLIST_FILE,
   m3u8: PLAYLIST_FILE,
+  ...Object.fromEntries(['ppsx', 'pps', 'potx', 'pot', 'pptm', 'ppsm', 'odp'].map((ext) => [ext, AS_PPTX])),
+  ...Object.fromEntries(['zip', 'rar', '7z'].map((ext) => [ext, UNPACK])),
+  ...Object.fromEntries(['ttf', 'otf', 'ttc'].map((ext) => [ext, FONT])),
   srt: CAPTIONS_ALONE,
   vtt: CAPTIONS_ALONE,
   pro6dvd: 'DVD clip lists are not imported.',

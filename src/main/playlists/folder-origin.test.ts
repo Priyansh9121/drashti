@@ -1,5 +1,5 @@
 import { posix, win32 } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../db/database';
 import { PlaylistRepo } from '../db/playlists';
 import { filesFitFolders, markedFromFolder } from './folder-origin';
@@ -118,5 +118,30 @@ describe('which playlists came from a folder (Session 44)', () => {
     expect(repo.tree().find((n) => n.id === earlier)?.fromFolder).toBe(true);
     // Templates never are.
     expect(repo.tree(true).some((n) => n.fromFolder)).toBe(false);
+  });
+
+  it('reads the playlists’ files once in a run, not again at every change of one', () => {
+    const db = openDatabase(':memory:');
+    const repo = new PlaylistRepo(db);
+    db.exec(
+      "INSERT INTO media (id, kind, name, path, source_kind, source_path) VALUES ('m', 'video', 'm', 'm', 'media', '/placeholder/m.mp4')",
+    );
+    const rows = [
+      { kind: 'header', label: 'Kirtans' },
+      { kind: 'media', mediaId: 'm' },
+    ] as const;
+    const own = repo.createAtTop('Placeholder Own');
+    repo.addItems(own, null, rows);
+    const asked = vi.spyOn(db, 'prepare');
+    const filesRead = () => asked.mock.calls.filter(([sql]) => sql.includes('source_path')).length;
+    repo.tree();
+    expect(filesRead()).toBe(1);
+    repo.addItems(own, null, rows);
+    repo.tree();
+    expect(filesRead(), 'every row of every playlist was read again for the list of the playlists').toBe(1);
+    // One made since is looked at too.
+    repo.addItems(repo.createAtTop('Placeholder Another'), null, rows);
+    repo.tree();
+    expect(filesRead()).toBe(2);
   });
 });

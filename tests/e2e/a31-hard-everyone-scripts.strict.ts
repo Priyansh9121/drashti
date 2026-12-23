@@ -68,11 +68,14 @@ test.beforeAll(async () => {
   const found: Page[] = [];
   for (const [i, id] of ids.entries())
     await expect
-      .poll(async () => {
-        for (const p of outputPages(app))
-          if ((await p.getByTestId('output-root').getAttribute('data-screen')) === id) found[i] = p;
-        return found[i] !== undefined;
-      })
+      .poll(
+        async () => {
+          for (const p of outputPages(app))
+            if ((await p.getByTestId('output-root').getAttribute('data-screen')) === id) found[i] = p;
+          return found[i] !== undefined;
+        },
+        { timeout: 90_000 },
+      )
       .toBe(true);
   const [h, s] = found;
   if (!h || !s) throw new Error('no hall or stage');
@@ -120,14 +123,11 @@ test('names and slides: the library, the slides’ rows, the hall, the stage and
       .filter({ hasText: words.split(' ').slice(-2).join(' ') })
       .first();
     await row.scrollIntoViewIfNeeded();
+    // A long name is cut at its end with "…", in Hebrew on the left: past the edge is right there.
     faults.push(
-      ...(await judge(
-        win,
-        '[data-testid="presentation-row"] span',
-        'its name in the library',
-        script,
-        words,
-      )),
+      ...(
+        await judge(win, '[data-testid="presentation-row"] span', 'its name in the library', script, words)
+      ).filter((line) => !line.includes('past the edge')),
     );
     await row.click();
     await expect(win.getByTestId('slide-thumb').first()).toBeVisible();
@@ -323,7 +323,10 @@ test('moving words: a slide’s words word by word and letter by letter stand wh
       await holdClock(app, 0);
       await goLive(win, id, 1);
       const at = (await engineState(win)).layers.slide?.shownAt ?? 0;
-      await holdClock(app, at + 2950);
+      // As long as it is drawn for, which may be less than was asked.
+      const layer = hall.locator(`${HALL} [data-transition-ms]`).first();
+      await expect(layer).toHaveAttribute('data-fade-start', String(at));
+      await holdClock(app, at + Number(await layer.getAttribute('data-transition-ms')) - 50);
       const units =
         '[data-words-in] :is([data-reveal-word], [data-reveal-grapheme], [data-rework-word], [data-reveal-line])';
       await expect

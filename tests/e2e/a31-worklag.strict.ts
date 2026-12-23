@@ -6,7 +6,16 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  constants,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
@@ -24,6 +33,7 @@ import {
   outputReady,
   setUpScreen,
 } from './helpers';
+import { oldComputer } from './old-computer';
 import { makeTestVideo } from './test-media';
 
 /*
@@ -49,6 +59,8 @@ import { makeTestVideo } from './test-media';
  *   A31_LAG_PARTS=library,deck         the parts, each on a start of its own, so a run can be short (all of them)
  *   A31_LAG_ONLY=next|tool             the actions measured in them, by their names (all of them)
  *   A31_LAG_DATA=/dir                  the prepared library, made there once and copied for each start
+ *   A31_LAG_PRESENTATIONS=3000         how many presentations it is made with (300)
+ *   A31_PC=cdp4,nochip,auto            on an old computer (old-computer.ts), slowed once the opening is over
  *   A31_LAG_OUT=/file.jsonl            a line for each action
  *   A31_LAG_PROFILE=/dir               CPU profiles of the window and of Main for each action, there
  *   A31_LAG_TRACE=/dir                 Chromium's own trace of each action (styles, layout, paint), there
@@ -79,13 +91,15 @@ const SCREENS = {
   DRASHTI_EXTRA_DISPLAYS: '1',
   DRASHTI_TEST_NO_TEST_SLIDES: '1',
 };
-const PRESENTATIONS = 300;
+const PRESENTATIONS = Number(process.env['A31_LAG_PRESENTATIONS'] ?? '300');
 const MEDIA = 500;
 const ROWS = 200;
 const DECK_SLIDES = 300;
 const DECK = 'Placeholder long deck';
 const LONG = 'Placeholder long playlist';
 const SHORT = 'Placeholder short playlist';
+
+const pc = oldComputer();
 
 const n3 = (n: number) => String(n).padStart(3, '0');
 
@@ -884,6 +898,33 @@ async function deckPart(s: Stage): Promise<void> {
   });
 }
 
+/** One song after another from the Library, and from an open playlist, as when a singer changes his mind. */
+async function songsPart(s: Stage): Promise<void> {
+  const { win } = s;
+  await win.getByTestId('library-button').click();
+  await win.getByTestId('library-search').fill('placeholder kirtan 1');
+  const rows = win.getByTestId('presentation-row');
+  await expect(rows.nth(8)).toBeVisible();
+  for (const at of [1, 4, 7, 2]) {
+    const [name = ''] = (await rows.nth(at).innerText()).split('\n');
+    await act(s, `song: from the Library, row ${String(at)}`, () => press(win, rows.nth(at), 1), {
+      until: `[aria-label="Slides of ${name}"] [data-testid="slide-thumb"]`,
+      presses: ['click'],
+    });
+    await act(
+      s,
+      `song: its first slide up, row ${String(at)}`,
+      () => press(win, win.getByTestId('slide-thumb').first(), 1),
+      {
+        show: true,
+        until: live,
+        presses: ['click'],
+      },
+    );
+  }
+  await win.getByTestId('library-close').click();
+}
+
 /** A playlist of 200 rows. */
 async function playlistPart(s: Stage): Promise<void> {
   const { win } = s;
@@ -1200,6 +1241,7 @@ async function importPart(s: Stage): Promise<void> {
 const PARTS: Record<string, (s: Stage) => Promise<void>> = {
   library: libraryPart,
   deck: deckPart,
+  songs: songsPart,
   playlist: playlistPart,
   tools: toolsPart,
   over: overPart,
@@ -1217,17 +1259,17 @@ async function measured(build: { name: string; dir: string }, part: string, roun
   const run = PARTS[part];
   if (!run) throw new Error(`no part is called “${part}”: ${Object.keys(PARTS).join(', ')}`);
   const folder = mkdtempSync(join(tmpdir(), 'drashti-a31-lag-'));
-  cpSync(join(kept, 'library'), folder, { recursive: true });
+  cpSync(join(kept, 'library'), folder, { recursive: true, mode: constants.COPYFILE_FICLONE });
   // Let in again by this run's own stand-in list: the one the library was made with has gone.
   rmSync(join(folder, 'access.json'), { force: true });
   process.env['DRASHTI_E2E_APP_DIR'] = build.dir;
-  const { app } = await launchApp(SCREENS, folder);
+  const { app } = await launchApp({ ...SCREENS, ...pc.env }, folder, {}, pc.args);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     // A button that is not there ends the run soon: others wait for the lane.
     // Watched closely (a profile, a trace), the app is several times slower.
-    win.setDefaultTimeout((profiles ?? traces) === undefined ? 20_000 : 90_000);
+    win.setDefaultTimeout((profiles ?? traces) === undefined && pc.times === 1 ? 20_000 : 90_000);
     const hall = await outputPage(app);
     await outputReady(hall);
     await app.evaluate(({ BrowserWindow }) => {
@@ -1240,10 +1282,14 @@ async function measured(build: { name: string; dir: string }, part: string, roun
       await letTimePass(win, 6000, 'the opening’s own work is done');
     await watch(win);
     await watchMain(app);
+    pc.begin();
+    await pc.slow(app);
     const s = { app, win, hall, build: build.name, round, dir: kept };
     await act(s, 'nothing', () => Promise.resolve(), { settle: 1500 });
     await run(s);
   } finally {
+    // Let go first: a Drashti held still cannot quit.
+    await pc.end();
     await app.close();
     rmSync(folder, { recursive: true, force: true });
   }
