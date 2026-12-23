@@ -5,7 +5,7 @@ import { cutText } from '../../../shared/text';
 import { Button } from '../ui/Button';
 import { insetCard } from '../ui/cards';
 import { choiceCard } from '../ui/choice';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { SectionTitle } from '../ui/SectionTitle';
 import { ColorInput, Field, TextInput } from '../ui/Field';
 import { Toggle } from '../ui/Toggle';
 import { Notice } from '../ui/Notice';
@@ -66,7 +66,7 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
   };
   return (
     <section aria-labelledby={titleId} {...insetCard('space-y-3')} data-testid="appearance-make">
-      <DialogSectionTitle id={titleId}>Make your own</DialogSectionTitle>
+      <SectionTitle id={titleId}>Make your own</SectionTitle>
       <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
         <div className="space-y-3">
           <Field label="Name" error={named ? null : 'Give it a name.'}>
@@ -81,7 +81,7 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
           </Field>
           <div className="space-y-1">
             {/* Labelled as every Field is (AP7). */}
-            <span id={baseId} className="block text-xs font-medium text-muted">
+            <span id={baseId} className="block d-label">
               Base
             </span>
             <div

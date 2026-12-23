@@ -30,6 +30,7 @@ import { WifiJoinCard } from './WifiJoinCard';
 import { notUsed, notUsedDevices } from './not-used';
 import { useMode } from '../operator/mode-store';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /*
  * The local network's panel (Pro Mode): on or off, the address a phone
@@ -71,7 +72,6 @@ export const HOTSPOT = 'This computer is on a phone’s hotspot: phones must joi
 const firstLower = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
 export function OnOff({ status }: { status: NetworkStatus }) {
-  const [port, setPort] = useState(String(status.port));
   const notEncryptedId = useId();
   const listening = status.state === 'listening';
   // alpha.28: while a Remote or Stage pairing will be secure (its address opens at the first one), the secure lines
@@ -155,6 +155,15 @@ export function OnOff({ status }: { status: NetworkStatus }) {
             'Drashti’s secure address is not open: Remote and Stage phones pair on the plain address.'}
         </Notice>
       )}
+    </section>
+  );
+}
+
+/** Which port Phones listens on: seldom touched, so behind its own line at the foot (alpha.31). */
+function Port({ status }: { status: NetworkStatus }) {
+  const [port, setPort] = useState(String(status.port));
+  return (
+    <MoreAbout label="Change the port">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -178,7 +187,7 @@ export function OnOff({ status }: { status: NetworkStatus }) {
           </div>
         </Field>
       </form>
-    </section>
+    </MoreAbout>
   );
 }
 
@@ -233,7 +242,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
     return (
       <section className="space-y-2">
         <SectionTitle>2. Pair a device</SectionTitle>
-        <p className="text-sm text-muted">Turn the network on to pair a phone or tablet.</p>
+        <p className="text-sm text-muted">Turn on “Let paired phones and tablets connect” first.</p>
       </section>
     );
   if (offer) {
@@ -444,7 +453,7 @@ export function Devices({ status }: { status: NetworkStatus }) {
     <section className="space-y-2">
       <SectionTitle>Paired devices</SectionTitle>
       {status.devices.length === 0 ? (
-        <p className="text-sm text-muted">None yet.</p>
+        <p className="text-sm text-muted">No phone or tablet is paired yet.</p>
       ) : (
         <ul className="space-y-1.5" data-testid="device-list" data-group-lift31="">
           {status.devices.map((d) => (
@@ -489,7 +498,7 @@ export function NetworkPanel() {
   return (
     <Dialog
       title="Phones and tablets"
-      subtitle="Paired phones, tablets and browsers on this Wi-Fi: a remote, a stage screen."
+      subtitle="Let a phone or tablet work the show, or be a stage screen."
       placement="right"
       size="md"
       onClose={closeNetwork}
@@ -517,11 +526,16 @@ export function NetworkPanel() {
           {/* The chat's QR (alpha.23): more people into the chat, each phone paired by itself, for today. */}
           <ChatInviteSection status={status} />
           <Devices status={status} />
-          <p className="text-xs text-faint">
-            If a phone cannot connect: it must be on the same Wi-Fi as this computer. The first time the
-            network is on, the computer may ask whether Drashti may accept connections: choose Allow on a Mac,
-            or Private networks on Windows.
-          </p>
+          <div>
+            <MoreAbout label="If a phone cannot connect">
+              <p>It must be on the same Wi-Fi as this computer, one that lets phones reach it.</p>
+              <p>
+                This computer may ask whether Drashti may accept connections. Say yes: Allow on a Mac, Private
+                networks on Windows.
+              </p>
+            </MoreAbout>
+            <Port status={status} />
+          </div>
         </>
       )}
     </Dialog>

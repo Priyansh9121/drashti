@@ -39,6 +39,7 @@ import { useNow } from './useNow';
 import { chunk31 } from '../ui/chunk31';
 import { useAsItWent } from './use-timer-ends';
 import { useTimerNow } from './use-timer-now';
+import { useWordsFont } from './words-font';
 
 /*
  * A timer for the audience (Session 55, Part 15, shared/audience-timer.ts) as every screen draws it: full screen or in
@@ -229,6 +230,7 @@ function TimeBlock({
   now,
   shownAt,
   canvas,
+  family,
   leaving = false,
   still = leaving,
 }: {
@@ -237,6 +239,8 @@ function TimeBlock({
   now: number;
   shownAt: number;
   canvas: Size;
+  /** The font families of its words (words-font.ts). */
+  family: string;
   /** Drawn only as it goes (its last ten seconds have come): never the timer itself. */
   leaving?: boolean;
   /** Its lamps as they are, whatever they were a moment ago: it comes in the place of a second that stood alone. */
@@ -263,7 +267,6 @@ function TimeBlock({
     />
   );
   const share = look.timeLeft === 'none' ? null : timeLeftShare(timer, now, shownAt);
-  const font = fontFamilyFor(look.font, null);
   // Full screen a board stands on a plate, its label too; round a ring's disc the label has its own. (In a corner over
   // what is up the whole timer has one already.)
   const plated = board !== null && look.place === 'full';
@@ -396,7 +399,7 @@ function TimeBlock({
         flexDirection: 'column',
         alignItems: 'center',
         gap: size * 0.12,
-        fontFamily: font,
+        fontFamily: family,
         fontWeight: 700,
         textShadow: look.over === 'content' && !bare ? '0 0.03em 0.15em rgba(0, 0, 0, 0.8)' : undefined,
         ...(plated && !ring
@@ -440,6 +443,7 @@ function InTheMiddle({
   now,
   shownAt,
   canvas,
+  family,
 }: {
   shows: Standing;
   /** What it is changing from, part-way; null at rest. */
@@ -449,6 +453,7 @@ function InTheMiddle({
   now: number;
   shownAt: number;
   canvas: Size;
+  family: string;
 }) {
   const pitch = pitchFor(canvas.height * LAUNCH_HEIGHT, LAUNCH_ACROSS, canvas.width * 0.8);
   const alone = (second: number, at: number, leaving: boolean) => (
@@ -502,6 +507,7 @@ function InTheMiddle({
               now={came.at - 1}
               shownAt={shownAt}
               canvas={canvas}
+              family={family}
               leaving
             />
           ) : (
@@ -565,6 +571,7 @@ function ShowBlock({
   timer,
   shownAt,
   canvas,
+  family,
   message,
   goes,
   covered,
@@ -574,6 +581,7 @@ function ShowBlock({
   timer: TimerState;
   shownAt: number;
   canvas: Size;
+  family: string;
   /** At zero its message stands where the numbers stood, fading in from then (null: it is simply there). */
   message: { text: string; from: number | null } | null;
   /** Its end is over then, and it fades out: the wallpaper stands alone after it. */
@@ -594,7 +602,6 @@ function ShowBlock({
   const said = message?.text ?? '';
   const words = showWords(label, said, show, { width, height });
   // Worked out from their letters; then measured, for a font with wider ones: smaller yet, never larger.
-  const family = fontFamilyFor(look.font, null);
   const ofIts = useCallback<ArrivalFilter>((faces) => facesChange(familiesIn([family]), faces), [family]);
   const fonts = useFontArrivals(ofIts);
   useLayoutEffect(() => {
@@ -861,6 +868,7 @@ function TimerUp({
   useFade(ref, off ?? layer.shownAt, off !== null);
   const polled = useNow(250);
   const look = lookOf(timer);
+  const family = useWordsFont(look);
   // Lamps change as the second turns, not up to a quarter of a second after: asked for then too.
   const dots = digitsOf(look) === 'dots';
   const show = showOf(look);
@@ -906,6 +914,7 @@ function TimerUp({
           timer={timer}
           shownAt={layer.shownAt}
           canvas={canvas}
+          family={family}
           message={shows === 'message' ? { text: look.zeroText, from: zero } : null}
           goes={goes}
           covered={covered}
@@ -920,6 +929,7 @@ function TimerUp({
         now={now}
         shownAt={layer.shownAt}
         canvas={canvas}
+        family={family}
         still={came !== null}
       />
     );
@@ -930,7 +940,7 @@ function TimerUp({
         style={{
           ...OWN_DIRECTION,
           color: look.color,
-          fontFamily: fontFamilyFor(look.font, null),
+          fontFamily: family,
           fontSize: Math.round(size * (full ? 0.45 : 0.5)),
           fontWeight: 700,
           textAlign: 'center',
@@ -952,6 +962,7 @@ function TimerUp({
         now={now}
         shownAt={layer.shownAt}
         canvas={canvas}
+        family={family}
       />
     );
   return (

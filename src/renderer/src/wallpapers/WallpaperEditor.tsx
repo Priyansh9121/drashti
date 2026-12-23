@@ -62,7 +62,7 @@ export function WallpaperEditor() {
   return (
     <Dialog
       title={`Edit “${wallpaper.name}”`}
-      subtitle="Its pictures go round in this order, each up for its seconds, fading into the next."
+      subtitle="Its pictures go round in this order, each fading into the next."
       size="md"
       onClose={close}
       testId="wallpaper-editor"

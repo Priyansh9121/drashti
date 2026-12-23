@@ -1,7 +1,7 @@
 import { contrastRatio, over } from '../contrast';
 import type { ApprovedColour30 } from './approved-look30';
 import type { Appearance } from './appearances';
-import { neverWantedHue31, ownFamily31 } from './derive';
+import { deepHue31, neverWantedHue31, ownFamily31 } from './derive';
 import { hexToOklch, oklchToHex } from './oklch';
 
 type Paints = ApprovedColour30['t'];
@@ -50,13 +50,14 @@ export function ownPaints31({ base, colours: c, decoration: d }: Appearance): Pa
   const dark = base === 'dark';
   const towards = dark ? 1 : 0;
   const own = hexToOklch(c.primary);
-  // A yellow turns olive as it gets darker: its paints are in gold.
+  // A yellow's paints are in gold.
   const main = { ...own, h: own.h > 88 && own.h < 115 ? 80 : own.h };
   const second = hexToOklch(d.second);
   const grounds = [c.ink, c.panel, c['panel-2'], c['panel-3']];
+  const blue = (x: typeof main) => x.c >= 0.02 && x.h > 230 && x.h < 290;
   // A grey main colour keeps grey metal; its second colour still tells the keys and the switches from it.
   const inHue = (hue: number, most: number) => (l: number) =>
-    oklchToHex({ l, c: Math.min(main.c, most), h: offRed(hue, true) });
+    oklchToHex({ l, c: Math.min(main.c, most), h: offRed(l < 0.6 ? deepHue31(hue) : hue, true) });
   const inSecond = (most: number) => (l: number) =>
     oklchToHex({ l, c: Math.min(second.c, most), h: offRed(second.h) });
   const mu = holding(inHue(main.h, 0.015), dark ? 0.72 : 0.46, towards, [c.ink, c.panel, c['panel-2']], 7.05);
@@ -71,8 +72,10 @@ export function ownPaints31({ base, colours: c, decoration: d }: Appearance): Pa
       if (reads || l <= 0.12) return faces;
     }
   };
+  // A gold as deep as a key is a bronze: copper brown instead, as the approved dark keys are.
+  const copper = (l: number) => oklchToHex({ l, c: Math.min(second.c, 0.08), h: 52 });
   const [k1, k2, k3] = dark
-    ? deep(inSecond(0.11), 0.4, 7, 4.5)
+    ? deep(second.h > 62 && second.h < 115 ? copper : inSecond(0.11), 0.4, 7, 4.5)
     : (['#ffffff', inSecond(0.008)(0.982), inSecond(0.022)(0.93)] as const);
   const [h1, h2, h3] = dark
     ? // Room for the light that crosses it (styles/calm31.css): 4.5 under that too. Duller than a deep main button.
@@ -81,7 +84,15 @@ export function ownPaints31({ base, colours: c, decoration: d }: Appearance): Pa
 
   // 2. A switch that is on, and the Pro / Simple knob: light with dark words, or dark with white ones.
   const knobWords = dark ? inSecond(0.02)(0.17) : '#ffffff';
-  const tg = holding(inSecond(0.16), dark ? 0.78 : 0.54, towards, [knobWords, c['panel-3']], 4.6);
+  // Beside a blue about as dark as itself, a blue one takes a darker step, or Next would look switched on.
+  const alike = !dark && blue(main) && blue(second) && Math.abs(main.l - 0.47) < 0.11;
+  const tg = holding(
+    inSecond(0.16),
+    dark ? 0.78 : alike ? 0.3 : 0.54,
+    towards,
+    [knobWords, c['panel-3']],
+    4.6,
+  );
   const track = hexToOklch(tg).l;
   const tgi = enamel(
     dark ? inSecond(0.05)(Math.min(1, track + 0.13)) : tg,
@@ -100,7 +111,6 @@ export function ownPaints31({ base, colours: c, decoration: d }: Appearance): Pa
   // 4. The levels, on the main colour's other side; in the second colour's hue where that side is one never wanted; and
   // in copper beside two blues, as a blue on light has them.
   const across = main.h - (((second.h - main.h + 540) % 360) - 180);
-  const blue = (x: typeof main) => x.c >= 0.02 && x.h > 230 && x.h < 290;
   const other =
     !dark && blue(main) && blue(second)
       ? LIVE_HUE + AWAY

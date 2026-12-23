@@ -1,6 +1,6 @@
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { cx } from '../ui/cx';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { SectionTitle } from '../ui/SectionTitle';
 import { FilePlus, Film, Search } from '../ui/icons';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { PlaylistKind } from '../../../shared/playlists';
@@ -63,7 +63,7 @@ export function AddVideoChoices({
         </p>
       )}
       <section aria-labelledby={`${id}-library`} className="flex min-h-0 flex-col gap-2">
-        <DialogSectionTitle id={`${id}-library`}>From the Library</DialogSectionTitle>
+        <SectionTitle id={`${id}-library`}>From the Library</SectionTitle>
         <span className="relative flex items-center">
           <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2 text-faint" />
           <TextInput
@@ -124,7 +124,7 @@ export function AddVideoChoices({
         aria-labelledby={`${id}-new`}
         className="flex flex-col items-start gap-2 border-t border-line pt-3"
       >
-        <DialogSectionTitle id={`${id}-new`}>A new video file</DialogSectionTitle>
+        <SectionTitle id={`${id}-new`}>A new video file</SectionTitle>
         <p className="text-xs text-muted">
           Choose a video on this computer: Drashti keeps its own copy in the Library and adds it here. Your
           file stays where it is.
@@ -187,6 +187,7 @@ export function AddVideoDialog({ playlistId, onClose }: { playlistId: string; on
       size="md"
       onClose={onClose}
       testId="add-video-dialog"
+      note={chosen.length === 0 && 'Choose a video first.'}
       bodyClassName="flex min-h-0 flex-col gap-3"
       footer={
         <>

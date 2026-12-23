@@ -186,12 +186,13 @@ function InputDialog({
   return (
     <Dialog
       title={editing ? `Change “${editing.name}”` : 'Add a Video Input'}
-      subtitle="A camera or capture input on this computer (a video mixer’s program through its USB output, say), named in Media’s Video inputs. Nothing goes up until you click it there."
+      subtitle="A camera or the video mixer, kept in Media. Nothing goes up until you click it there."
       onClose={closeInputDialog}
       closeLabel={editing ? `Close Change “${editing.name}”` : 'Close Add a Video Input'}
       describedBy={renaming ? renamingId : undefined}
       size="lg"
       testId="video-input-dialog"
+      note={view === 'list' && chosen === null && 'Choose a camera first.'}
       footer={
         <>
           <Button onClick={closeInputDialog}>Cancel</Button>

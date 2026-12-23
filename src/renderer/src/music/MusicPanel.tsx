@@ -313,7 +313,7 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
         <ConfirmDialog
           title={
             removing.length === 1
-              ? `Delete music “${lists.find((p) => p.id === removing[0])?.name ?? ''}”?`
+              ? `Delete the audio playlist “${lists.find((p) => p.id === removing[0])?.name ?? ''}”?`
               : `Delete ${String(removing.length)} audio playlists?`
           }
           confirmLabel="Delete"
@@ -586,7 +586,7 @@ function AudioPlaylists({
                     }}
                   />
                   <TrashButton
-                    label={`Delete music “${p.name}”`}
+                    label={`Delete “${p.name}”`}
                     testId="music-delete"
                     onPress={() => {
                       onDelete(deleting(p.id));
@@ -852,28 +852,37 @@ function AddSoundsDialog({ playlistId }: { playlistId: string | null }) {
       onClose={close}
       closeLabel="Close add sounds"
       testId="music-add-dialog"
+      note={sounds.length > 0 && ticked.length === 0 && 'Tick the sounds to add.'}
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
           <Button
             variant="primary"
             data-testid="music-add-ticked"
-            disabled={ticked.length === 0}
+            icon={sounds.length === 0 ? Import : undefined}
+            disabled={sounds.length > 0 && ticked.length === 0}
             onClick={() => {
+              if (sounds.length === 0) {
+                close();
+                void importSounds(playlistId);
+                return;
+              }
               void musicAction(() => window.drashti.music.addTracks(playlistId, ticked, null)).then((r) => {
                 if (r.ok) close();
               });
             }}
           >
-            Add {ticked.length > 0 ? String(ticked.length) : ''}
+            {sounds.length === 0
+              ? 'Import sounds…'
+              : ticked.length > 0
+                ? `Add ${plural(ticked.length, 'sound')}`
+                : 'Add sounds'}
           </Button>
         </>
       }
     >
       {sounds.length === 0 ? (
-        <p className="text-sm text-muted">
-          The library has no sounds yet: import some (MP3, M4A, WAV) by dragging them onto the library.
-        </p>
+        <p className="text-sm text-muted">Media has no sounds yet. Bring in MP3, M4A or WAV files.</p>
       ) : (
         <ul className="max-h-96 space-y-1 overflow-y-auto" aria-label="Sounds in the library">
           {sounds.map((m) => (

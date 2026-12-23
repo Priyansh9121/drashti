@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Words31 } from '../ui/Answers31';
 import {
   MANUAL_CHAPTERS,
@@ -15,7 +15,7 @@ import {
 import { parseMarkdown } from '../../../shared/markdown';
 import { cutText } from '../../../shared/text';
 import { useEngine } from '../engine/engine-store';
-import { showOn31 } from '../engine/show-on31';
+import { useBesideShow31 } from '../engine/show-on31';
 import { useStream } from '../stream/stream-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -59,22 +59,6 @@ function outcome(kind: 'print' | 'pdf', result: ManualPrinted): { text: string; 
       ? { text: `Saved the manual as a PDF: ${savedWhere(result.file)}.`, problem: false }
       : { text: 'The manual went to the printer.', problem: false };
   return result.cancelled ? null : { text: result.message, problem: true };
-}
-
-/** The show is on, or was since the Manual opened: it moves beside the show at once, and never back under its reader. */
-function useBesideShow31(): boolean {
-  const on = useSyncExternalStore(onShow31, showOn31);
-  const [was, setWas] = useState(on);
-  if (on && !was) setWas(true);
-  return on || was;
-}
-
-/** Told as the show, the stream or a recording changes. */
-function onShow31(changed: () => void): () => void {
-  const forget = [useEngine.subscribe(changed), useStream.subscribe(changed)];
-  return () => {
-    for (const one of forget) one();
-  };
 }
 
 function ManualWindow({ allowExport }: { allowExport: boolean }) {

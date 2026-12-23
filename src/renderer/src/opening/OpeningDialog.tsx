@@ -4,7 +4,7 @@ import { mediaUrl } from '../../../shared/media';
 import { type OpeningPlan, openingPhotoUrl, openingPlanOf, type OpeningView } from '../../../shared/opening';
 import { MediaPicker } from '../editor/MediaPicker';
 import { MediaStill } from '../render/MediaStill';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { SectionTitle } from '../ui/SectionTitle';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FolderOpen, ImagePlus, Play, X } from '../ui/icons';
@@ -14,6 +14,7 @@ import { Toggle } from '../ui/Toggle';
 import { copyFailed } from './copies';
 import { closeOpening, connectOpening, loadPack, take, useOpening } from './opening-store';
 import { OpeningPlayer } from './OpeningPlayer';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /*
  * File › Opening… (Session 55, Pro Mode; alpha.16, the owner's words of 11 Nov 2026): whether Drashti opens with its
@@ -61,6 +62,7 @@ export function OpeningForm({ view }: { view: OpeningView }) {
   return (
     <Dialog
       title="Opening"
+      subtitle="The mandir’s own photo for two seconds as Drashti starts, on this screen only."
       size="lg"
       onClose={closeOpening}
       closeLabel="Close the opening"
@@ -68,11 +70,6 @@ export function OpeningForm({ view }: { view: OpeningView }) {
       footer={<Button onClick={closeOpening}>Close</Button>}
     >
       <div className="space-y-5">
-        <p className="text-sm text-muted">
-          For two seconds as Drashti starts, the mandir’s own photo, with the opening pack’s sound if it has
-          one, on this screen only: never on the hall’s screens, a node, the stream or a phone. Any key, click
-          or tap ends it at once. With no photo chosen, Drashti’s default photo comes in, with no sound.
-        </p>
         <Toggle
           checked={view.on}
           label="Play the opening as Drashti starts"
@@ -115,7 +112,7 @@ export function OpeningForm({ view }: { view: OpeningView }) {
           </Button>
         </section>
         <section aria-labelledby="opening-photo-title" className="space-y-2">
-          <DialogSectionTitle id="opening-photo-title">Photo</DialogSectionTitle>
+          <SectionTitle id="opening-photo-title">Photo</SectionTitle>
           <div data-testid="opening-photo" className="flex items-center gap-3">
             {chosen ? (
               <>
@@ -160,7 +157,7 @@ export function OpeningForm({ view }: { view: OpeningView }) {
           </div>
         </section>
         <section aria-labelledby="opening-sound-title" className="space-y-2">
-          <DialogSectionTitle id="opening-sound-title">Sound</DialogSectionTitle>
+          <SectionTitle id="opening-sound-title">Sound</SectionTitle>
           <p data-testid="opening-sound" className={view.sound ? 'text-sm' : 'text-sm text-muted'}>
             {view.sound ? (
               <>
@@ -168,7 +165,7 @@ export function OpeningForm({ view }: { view: OpeningView }) {
                 with the photo for its two seconds, never with Drashti’s default photo.
               </>
             ) : (
-              'No sound. An opening pack may hold one beside its photos folder: sound.mp3, sound.m4a or sound.wav.'
+              'No sound. One comes with an opening pack.'
             )}
           </p>
           {view.sound && (
@@ -184,11 +181,9 @@ export function OpeningForm({ view }: { view: OpeningView }) {
           )}
         </section>
         <section aria-labelledby="opening-pack-title" className="space-y-2">
-          <DialogSectionTitle id="opening-pack-title">The opening pack</DialogSectionTitle>
+          <SectionTitle id="opening-pack-title">The opening pack</SectionTitle>
           <p className="text-sm text-muted">
-            A folder with its photo (photos/1.jpg) and, if it has one, its sound beside the photos folder
-            (sound.mp3, sound.m4a or sound.wav). Its photo comes into Media, and it and its sound replace what
-            is chosen here.
+            A folder made for this, with a photo and a sound. They take the place of what is chosen here.
           </p>
           <Button
             icon={FolderOpen}
@@ -201,6 +196,15 @@ export function OpeningForm({ view }: { view: OpeningView }) {
             {loading ? 'Loading the opening pack…' : 'Load the opening pack…'}
           </Button>
         </section>
+        <MoreAbout>
+          <p>The hall’s screens, a node, the stream and the phones never show it.</p>
+          <p>Any key, click or tap ends it at once.</p>
+          <p>With no photo chosen, Drashti’s own photo comes in, with no sound.</p>
+          <p>
+            In a pack the photo is photos/1.jpg; the sound, if there is one, is sound.mp3, sound.m4a or
+            sound.wav beside the photos folder. The photo comes into Media.
+          </p>
+        </MoreAbout>
         {problem && (
           <Notice tone="danger" data-testid="opening-problem">
             {problem}

@@ -14,7 +14,7 @@ import { MediaStill } from '../render/MediaStill';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { DROP_AREA } from '../ui/drop-area';
-import { Dialog } from '../ui/Dialog';
+import { ConfirmDialog } from '../ui/Dialog';
 import {
   AlertTriangle,
   Check,
@@ -301,25 +301,18 @@ function DeleteQuestion() {
     useWallpapers.setState({ asking: null });
   };
   return (
-    <Dialog
+    <ConfirmDialog
       title="Delete the wallpaper in use?"
-      size="sm"
-      onClose={close}
+      confirmLabel="Delete"
+      onCancel={close}
+      onConfirm={() => void deleteWallpaper(asking.id, asking.name)}
       testId="wallpaper-delete-confirm"
-      footer={
-        <>
-          <Button onClick={close}>Cancel</Button>
-          <Button variant="danger" onClick={() => void deleteWallpaper(asking.id, asking.name)}>
-            Delete
-          </Button>
-        </>
-      }
     >
-      <p className="text-sm">
-        “{asking.name}” is the wallpaper in use: the screens show it whenever nothing is up. Deleted, they
-        show black until another is chosen. Undo brings it back.
+      <p>
+        The screens show “{asking.name}” whenever nothing is up. Without it they show black, until another is
+        chosen. Undo brings it back.
       </p>
-    </Dialog>
+    </ConfirmDialog>
   );
 }
 

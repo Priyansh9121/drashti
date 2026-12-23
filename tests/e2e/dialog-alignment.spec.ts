@@ -239,6 +239,7 @@ test('Phones: Use this port centred on its field; a tick box on its words’ fir
       const phones = win.getByRole('dialog', { name: 'Phones and tablets' });
       await expect(phones).toBeVisible();
       await settle(win);
+      await phones.getByText('Change the port', { exact: true }).click();
       const field = phones.getByTestId('network-port');
       const use = phones.getByRole('button', { name: 'Use this port', exact: true });
       await field.scrollIntoViewIfNeeded();
