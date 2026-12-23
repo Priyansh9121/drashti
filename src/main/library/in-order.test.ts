@@ -8,6 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { FromBackupWorker, ToBackupWorker } from '../backup/protocol';
 import { indexesAnew, indexesAnewAtStart } from '../db/background-rebuild';
 import { openDatabase } from '../db/database';
+import { LATEST_VERSION } from '../db/migrate';
 import { type RestoreOutcome, requestRestore } from './backup';
 import { openInOrder } from './in-order';
 
@@ -50,11 +51,13 @@ function world(mark: boolean) {
     (_restored?: () => RestoreOutcome): BrowserWindow | null => operator as unknown as BrowserWindow,
   );
   const quit = vi.fn();
+  const quitRefused = vi.fn();
+  const notInOrder = vi.fn();
   const startFailed = vi.fn();
   const open = () => {
     openInOrder({
       file,
-      schema: 1,
+      schema: LATEST_VERSION,
       app: '1.0.0',
       worker: () => ({
         post: (message) => posted.push(message),
@@ -66,6 +69,8 @@ function world(mark: boolean) {
       start,
       startFailed,
       quit,
+      quitRefused,
+      notInOrder,
       log: { info: () => undefined, warn: () => undefined },
     });
   };
@@ -74,7 +79,10 @@ function world(mark: boolean) {
     else exit(1);
     await new Promise((resolve) => setImmediate(resolve));
   };
-  return { dir, file, said, operator, posted, kill, make, start, quit, startFailed, open, answers };
+  return {
+    ...{ dir, file, said, operator, posted, kill, make, start, quit, quitRefused, notInOrder, startFailed },
+    ...{ open, answers },
+  };
 }
 
 it('nothing asked for: Drashti opens at once, with no window and no process, and nothing is left beside the library', () => {
@@ -111,8 +119,18 @@ it('it cannot be done: Drashti opens all the same, and one that stops as it open
   });
   x.open();
   await x.answers({ type: 'failed', code: 'SQLITE_FULL', message: 'placeholder' });
+  expect(x.notInOrder).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: 'SQLITE_FULL' }));
   expect(x.start).toHaveBeenCalledOnce();
   expect(x.startFailed).toHaveBeenCalledOnce();
+});
+it('a library a newer Drashti wrote is not touched: the opening says so', () => {
+  const x = world(true);
+  const db = new Database(x.file);
+  db.pragma('user_version = 9999');
+  db.close();
+  x.open();
+  expect(x.make).not.toHaveBeenCalled();
+  expect(x.start).toHaveBeenCalledOnce();
 });
 it('the window closed meanwhile: its process ends and Drashti quits; nothing opens after that, and it is still asked for', async () => {
   const x = world(true);
@@ -139,14 +157,14 @@ it('a restore asked for: the library is not touched before it, its window does n
   x.open();
   expect(x.make).toHaveBeenCalledExactlyOnceWith('restore');
   expect([statSync(x.file).mtimeMs, readdirSync(x.dir)]).toEqual(was);
-  expect(x.posted).toEqual([{ type: 'restore', userData: x.dir, schema: 1, app: '1.0.0' }]);
+  expect(x.posted).toEqual([{ type: 'restore', userData: x.dir, schema: LATEST_VERSION, app: '1.0.0' }]);
   expect(x.said.close(), 'closed, or a quit').toBe(false);
+  expect(x.quitRefused).toHaveBeenCalledOnce();
   expect(x.kill).not.toHaveBeenCalled();
   const outcome = { restored: false, code: 'put-back', message: 'placeholder' } as const;
   await x.answers({ type: 'restore-done', outcome });
   expect(x.start.mock.lastCall?.[0]?.()).toBe(outcome);
-  x.operator.emit('show');
-  expect(x.said.gone).toBe(true);
+  expect(x.said.close(), 'over: a quit as Drashti opens is not held').toBe(true);
 });
 it('a restore that fails is said by its code; one whose process is gone is gone on with as Drashti opens', async () => {
   const failed = restoring();

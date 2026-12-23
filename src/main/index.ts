@@ -1514,6 +1514,11 @@ let libraryUpgraded = false;
 
 /** What the opening of the library has to tell the operator, in the start notice. */
 let libraryNote: string | null = null;
+/** A process of its own tried to put the library in order at this start and could not (library/in-order.ts). */
+let mendTried = false;
+const noRoomToMend = () => {
+  libraryNote = `The library needs mending. ${driveFull('then start Drashti again')}`;
+};
 
 /** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
 function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
@@ -1532,15 +1537,14 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
     });
     try {
       try {
-        if (indexesAnew(opened, mendLibrary))
+        if (!mendTried && indexesAnew(opened, mendLibrary))
           log.info('The library’s indexes were built again, as the last backup or restore asked');
       } catch (error) {
         log.warn(
           'The library’s indexes could not be built again; the next backup looks at them once more',
           error,
         );
-        if (isFull(error))
-          libraryNote = `The library needs mending. ${driveFull('then start Drashti again')}`;
+        if (isFull(error)) noRoomToMend();
       }
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
@@ -1918,6 +1922,13 @@ async function startMain(selfTest: boolean): Promise<void> {
           startFailed,
           quit: () => {
             app.quit();
+          },
+          quitRefused: () => {
+            quitting = false;
+          },
+          notInOrder: (error) => {
+            mendTried = true;
+            if (isFull(error)) noRoomToMend();
           },
           log,
         });

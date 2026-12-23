@@ -242,6 +242,22 @@ test('a restore: a small window says so and stays to its end, though closed or D
   await again.app.close();
   expect(restored(), 'both are the backup’s here').toBe(true);
   expect(readPages(library)).toBe('whole');
+
+  // Quit pressed again as Drashti opens, its window not there yet: the restore is over, so it goes (Reading 49).
+  requestRestore(first.userData, backup);
+  const left = await relaunchApp(first.userData);
+  await opening(left.app, RESTORING);
+  const gone = left.app.waitForEvent('close');
+  await left.app.evaluate(({ app }) => {
+    app.quit();
+    app.once('browser-window-created', () => {
+      setImmediate(() => {
+        app.quit();
+      });
+    });
+  });
+  await gone;
+  expect(restored()).toBe(true);
 });
 
 test('a damaged backup that was tried, and stops the start: the library from before is back at the next one', async () => {

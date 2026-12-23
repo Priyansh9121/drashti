@@ -21,11 +21,12 @@ import { type RestoreOutcome, restoreWaits } from './backup';
  */
 
 /** Put in order, asked for? Only read where a crash left a journal: that is the opening's. Else nothing is left behind. */
-function inOrderAsked(file: string): boolean {
+function inOrderAsked(file: string, schema: number): boolean {
   let db: Database.Database | undefined;
   try {
     db = new Database(file, { fileMustExist: true, readonly: existsSync(`${file}-wal`), timeout: 0 });
-    return indexesAnewAsked(db);
+    // One a newer Drashti wrote is not this one's to work on: the opening says so.
+    return (db.pragma('user_version', { simple: true }) as number) <= schema && indexesAnewAsked(db);
   } catch {
     return false;
   } finally {
@@ -45,11 +46,15 @@ export function openInOrder(o: {
   start: (restored?: () => RestoreOutcome) => BrowserWindow | null;
   startFailed: (error: unknown) => void;
   quit: () => void;
+  /** A quit was asked for and not taken: a restore goes to its end. */
+  quitRefused: () => void;
+  /** The library was not put in order: not tried again in Main at this start, where what ended a process would end Drashti. */
+  notInOrder: (error: unknown) => void;
   log: { info: (line: string) => void; warn: (line: string) => void };
 }): void {
   // Asked first: a restore to finish knows the library by its files as they were left, so nothing opens it before that.
   const restoring = restoreWaits(dirname(o.file));
-  if (!restoring && !inOrderAsked(o.file)) {
+  if (!restoring && !inOrderAsked(o.file, o.schema)) {
     o.start();
     return;
   }
@@ -58,7 +63,10 @@ export function openInOrder(o: {
   let opens = false;
   if (restoring)
     window.on('close', (event) => {
+      // Done, and Drashti opening: it holds no quit any more.
+      if (opens) return;
       event.preventDefault();
+      o.quitRefused();
     });
   window.on('closed', () => {
     worker.kill();
@@ -88,6 +96,7 @@ export function openInOrder(o: {
       o.log.warn(
         `${basename(o.file)} was not put in order before Drashti opened (${errorCode(error) ?? 'no code'})`,
       );
+      o.notInOrder(error);
     }
   };
   void (restoring ? restore() : putInOrder())
