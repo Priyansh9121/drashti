@@ -11,6 +11,7 @@ import { PlacedInParent } from '../render/Placed';
 import { SlideView } from '../render/SlideView';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { dragsOver } from '../ui/drags-over';
 import { Field, Select } from '../ui/Field';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { findSlide } from './ops';
@@ -247,9 +248,9 @@ export function MakeSlideDialog({
                   key={picked.id}
                   data-testid="collected-part"
                   className="flex flex-wrap items-center gap-2 rounded-md border border-line p-1.5"
-                  onDragOver={(e) => {
+                  {...dragsOver((e) => {
                     if (!busy && dragging.current !== null) e.preventDefault();
-                  }}
+                  })}
                   onDrop={(e) => {
                     e.preventDefault();
                     const from = parts.findIndex((p) => p.id === dragging.current);
