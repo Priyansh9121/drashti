@@ -93,6 +93,10 @@ it('a menu folds back towards what it came out of, inside its own box, and from 
     { clipPath: 'inset(0px 0px 0px 0px round 10px)' },
     { clipPath: 'inset(0px 0px 188px 120px round 10px)' },
   ]);
+  // Inside its line of 1 px.
+  expect(foldFrames31(menu, button, 10, 1, 1)[1]).toEqual({
+    clipPath: 'inset(1px 1px 189px 121px round 9px)',
+  });
   expect(foldFrames31(menu, button, 10, 0)[0]).toEqual({
     clipPath: 'inset(-34px 0px 220px 120px round 10px)',
   });
