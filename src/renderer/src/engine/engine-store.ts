@@ -4,6 +4,7 @@ import type { EngineMessage } from '../../../shared/engine/protocol';
 import type { EngineState } from '../../../shared/engine/state';
 import { whenCueStarted } from '../render/cue-started';
 import { noteShowChange } from './show-changed';
+import { noteCover31 } from './cover-took31';
 
 interface EngineView {
   /** Drawing snapshot; imperative show decisions use getCurrentEngineState() instead. */
@@ -104,6 +105,7 @@ export function connectEngineSource(source: EngineSource, options: EngineConnect
     if (result === 'applied') {
       const now = Date.now();
       const next = mirror.state;
+      noteCover31(before, next);
       const armed = next?.videoStart;
       const bg = next?.layers.background;
       const deferGo = Boolean(
