@@ -144,6 +144,14 @@
     & [data-testid='tool-grid'] [data-tool-strip] [data-variant='ghost'] {
       --k3-down: 1px;
     }
+    /* On the small plate that says a thing is off (Stage off) the key stands inside it: its foot lay on the plate's edge. */
+    & [data-testid='status-cards'] [data-variant] {
+      --k3-down: 1px;
+      --k3-cast: transparent;
+    }
+    & [data-testid='status-cards'] > :has([data-variant]) {
+      padding-block-end: 5px;
+    }
     /* Simple Mode's Record stands 6 px over the line of the sounds, all that LIVE's block has for it: on the usual foot it
        stood on the line. */
     & [data-simple-record30] [data-variant] {
@@ -287,8 +295,8 @@
     }
     /* What takes something away: set in the words' own colour. Red is for what is on the screens. */
     & [data-variant='danger'] {
-      --k3-ring-top: var(--color-danger);
-      --k3-ring: var(--color-danger);
+      --k3-ring-top: var(--console-tx);
+      --k3-ring: var(--console-tx);
     }
     /* What asks for care, and the ten seconds to put it back: amber, never like its neighbours. */
     & [data-variant='warning']:not(:disabled) {
@@ -473,10 +481,21 @@
     & [role='tablist'][data-console-choice-group] > [data-console-choice-pill] {
       border-radius: 11px;
     }
-    /* The wallpaper's two halves share a foot: the first ends where the second's ring begins, or both lay a shadow on the
-       same two pixels, a dark tick under the seam. (Not while the keyboard's ring is round it.) */
+    /* The wallpaper's two halves share a foot: over and under them the first ends where the second's ring begins, or both
+       lay a shadow on the same two pixels, a dark tick under the seam. Between them it is whole: cut there too, its last
+       pixel took no press. (Not while the keyboard's ring is round it.) */
     & .arrangement-wallpaper-row > .arrangement-wallpaper-main:enabled:not(:focus-visible) {
-      clip-path: inset(-24px 1px -24px -24px);
+      --seam: calc(100% - 1px);
+      clip-path: polygon(
+        -24px -24px,
+        var(--seam) -24px,
+        var(--seam) 0,
+        100% 0,
+        100% 100%,
+        var(--seam) 100%,
+        var(--seam) calc(100% + 24px),
+        -24px calc(100% + 24px)
+      );
     }
 
     /* 8. On the metal bar: keys of smoked glass, so the metal shows through and the words read better than on it. */

@@ -341,6 +341,8 @@ export function ToolDock({
       ref={panelScroller}
       data-testid="tool-drawer-scroll"
       data-live-whole-box=""
+      // Scrolling itself, it cuts the wider targets of its small keys at its own edge (ui/hit-areas30.css).
+      data-targets-box31={arranged || standing ? 'tool' : undefined}
       // While it scrolls it is a named Tab stop of its own (alpha.27's a-drawerfocus), its ring inside its edge.
       role={drawerName === null ? undefined : 'group'}
       aria-label={drawerName ?? undefined}

@@ -1,39 +1,33 @@
-import { chance, light, mix, smooth, tone, unit } from './kit';
+import { chance, light, mix, picture, smooth, tone, unit } from './kit';
 
 /*
  * What the volcano and the rocket are made of (alpha.31): rock, smoke and lava worked out pixel by pixel, once, and kept
  * as pictures. A frame only draws the pictures.
  */
 
-/** An empty picture. Kept in plain memory, where one is laid on another quickest when there is no graphics chip. */
-export function sheet(w: number, h: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
-  c.getContext('2d', { willReadFrequently: true });
-  return c;
-}
-
-/** A canvas filled pixel by pixel: `shade` writes red, green, blue and how solid it is, all 0 to 255. */
-export function byPixel(
-  w: number,
-  h: number,
+/** Fills a canvas pixel by pixel: `shade` writes red, green, blue and how solid it is, all 0 to 255. */
+export function shadeInto(
+  ctx: CanvasRenderingContext2D,
   shade: (x: number, y: number, out: number[]) => void,
-): HTMLCanvasElement {
-  const c = sheet(w, h);
-  const ctx = c.getContext('2d');
-  if (!ctx) return c;
-  const image = ctx.createImageData(c.width, c.height);
+): void {
+  const { width, height } = ctx.canvas;
+  const image = ctx.createImageData(width, height);
   const { data } = image;
   const out = [0, 0, 0, 0];
-  for (let y = 0, at = 0; y < c.height; y++)
-    for (let x = 0; x < c.width; x++, at += 4) {
+  for (let y = 0, at = 0; y < height; y++)
+    for (let x = 0; x < width; x++, at += 4) {
       out[3] = 0;
       shade(x, y, out);
       for (let i = 0; i < 4; i++) data[at + i] = out[i] ?? 0;
     }
   ctx.putImageData(image, 0, 0);
-  return c;
+}
+
+/** Writes a colour into what `shadeInto` hands over. */
+export function tint(out: number[], r: number, g: number, b: number): void {
+  out[0] = r;
+  out[1] = g;
+  out[2] = b;
 }
 
 const GRID = 256;
@@ -61,6 +55,13 @@ export function rough(x: number, y: number, times = 4, every = GRID): number {
     sum += noise(x * fine + i * 17, y * fine + i * 31, Math.min(GRID, every * fine)) / fine;
   return sum / (2 - 2 / fine);
 }
+/** Grain, 256 px across and again and again: looked up for each pixel, it costs nothing. */
+export function grainOf(units: number, times: number): (x: number, y: number) => number {
+  const tile = new Float32Array(65_536);
+  for (let i = 0; i < tile.length; i++)
+    tile[i] = rough(((i & 255) * units) / 256, ((i >> 8) * units) / 256, times, units);
+  return (x, y) => tile[((y & 255) << 8) | (x & 255)] ?? 0;
+}
 /** Sharp crests with round valleys between them, 0 to 1. */
 export const crest = (n: number): number => 1 - Math.abs(2 * n - 1);
 
@@ -79,66 +80,114 @@ export function heatTo(out: number[], v: number): void {
   for (let i = 0; i < 3; i++) out[i] = mix(from[i] ?? 0, to[i] ?? 0, at % 1);
 }
 
-const made = new Map<string, HTMLCanvasElement[]>();
 /** A spark in a colour, 16 px across: hundreds of them cost little. */
-export function spark(hex: string): HTMLCanvasElement {
-  const have = made.get(hex)?.[0];
-  if (have) return have;
-  const c = sheet(16, 16);
-  c.getContext('2d')?.drawImage(light(hex), 0, 0, 16, 16);
-  made.set(hex, [c]);
-  return c;
-}
-/** Molten rock, 256 px across, that joins itself on every side. */
-export function lava(): HTMLCanvasElement {
-  const have = made.get('lava')?.[0];
-  if (have) return have;
-  const c = byPixel(256, 256, (x, y, out) => {
-    const u = x / 64;
-    const v = y / 64;
-    const bend = rough(u + 9, v + 3, 3, 4);
-    const n = rough(u + 1.6 * bend, v + 1.2 * bend, 4, 4);
-    heatTo(out, 0.24 + 0.85 * crest(n) ** 3.2);
-    out[3] = 255;
+export const spark = (hex: string): HTMLCanvasElement =>
+  picture(`spark ${hex}`, 16, 16, (ctx) => {
+    ctx.drawImage(light(hex), 0, 0, 16, 16);
   });
-  made.set('lava', [c]);
-  return c;
-}
-
-/** How many puffs of each smoke there are. */
-export const PUFFS = 4;
-/** Round billows of smoke, each its own, lit in one colour from above (`up` -1) or below (1), dark on the other side. */
-export function puffs(lit: string, dark: string, up: number): HTMLCanvasElement[] {
-  const key = `${lit}${dark}${String(up)}`;
-  const have = made.get(key);
-  if (have) return have;
-  const size = 128;
-  const rgb = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const [bright, body, deep] = [tone(lit, 0.25), dark, tone(dark, -0.45)].map(rgb);
-  const all = Array.from({ length: PUFFS }, (_, k) => {
-    const tall = new Float32Array((size + 1) * (size + 1));
-    for (let y = 0; y <= size; y++)
-      for (let x = 0; x <= size; x++) {
-        const px = (2 * x) / size - 1;
-        const py = (2 * y) / size - 1;
-        const bend = rough(px * 1.5 + 20 * k, py * 1.5 + 70, 3);
-        const n = rough(px * 1.7 + bend + 20 * k + 9, py * 1.7 + bend + 40, 3);
-        tall[y * (size + 1) + x] = 0.94 - Math.hypot(px, py) * 1.22 + (n - 0.5) * 1.5;
-      }
-    return byPixel(size, size, (x, y, out) => {
-      const at = y * (size + 1) + x;
-      const d = tall[at] ?? 0;
-      if (d <= 0) return;
-      const nx = (d - (tall[at + 1] ?? 0)) * 20;
-      const ny = (d - (tall[at + size + 1] ?? 0)) * 20;
-      const facing = (0.55 * nx * -0.6 + ny * up) / Math.sqrt(1 + nx * nx + ny * ny);
-      const p = unit(0.42 + 0.75 * facing + ((2 * y) / size - 1) * 0.3 * up);
-      const [from, to, q] = p < 0.5 ? [deep, body, p * 2] : [body, bright, p * 2 - 1];
-      for (let i = 0; i < 3; i++) out[i] = mix(from?.[i] ?? 0, to?.[i] ?? 0, q);
-      out[3] = 255 * smooth(unit(d * 1.5)) * 0.9;
+/** Molten rock, 256 px across, that joins itself on every side. */
+export const lava = (): HTMLCanvasElement =>
+  picture('lava', 256, 256, (ctx) => {
+    shadeInto(ctx, (x, y, out) => {
+      const u = x / 64;
+      const v = y / 64;
+      const bend = rough(u + 9, v + 3, 3, 4);
+      const n = rough(u + 1.6 * bend, v + 1.2 * bend, 4, 4);
+      heatTo(out, 0.24 + 0.85 * crest(n) ** 3.2);
+      out[3] = 255;
     });
   });
-  if (made.size > 24) made.clear();
-  made.set(key, all);
-  return all;
+
+/** How many puffs of each smoke there are, side by side in one picture, and how large each is. */
+export const PUFFS = 4;
+export const PUFF = 96;
+/** Round billows of smoke, each its own, lit in one colour from above (`up` -1) or below (1), dark on the other side. */
+export const puffs = (lit: string, dark: string, up: number): HTMLCanvasElement =>
+  picture(`puffs ${lit} ${dark} ${String(up)}`, PUFF * PUFFS, PUFF, (ctx) => {
+    const wide = PUFF * PUFFS;
+    const tall = new Float32Array(wide * (PUFF + 1));
+    for (let y = 0; y <= PUFF; y++)
+      for (let x = 0; x < wide; x++) {
+        const k = Math.floor(x / PUFF);
+        const px = (2 * (x % PUFF)) / PUFF - 1;
+        const py = (2 * y) / PUFF - 1;
+        const away = Math.hypot(px, py);
+        if (away > 1.3) continue;
+        const bend = rough(px * 1.5 + 20 * k, py * 1.5 + 70, 2);
+        const n = rough(px * 1.7 + bend + 20 * k + 9, py * 1.7 + bend + 40, 3);
+        tall[y * wide + x] = 0.94 - away * 1.22 + (n - 0.5) * 1.5;
+      }
+    const rgb = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const [bright, body, deep] = [tone(lit, 0.25), dark, tone(dark, -0.45)].map(rgb);
+    shadeInto(ctx, (x, y, out) => {
+      const at = y * wide + x;
+      const d = tall[at] ?? 0;
+      if (d <= 0) return;
+      const nx = (d - (tall[at + 1] ?? 0)) * 15;
+      const ny = (d - (tall[at + wide] ?? 0)) * 15;
+      const facing = (0.55 * nx * -0.6 + ny * up) / Math.sqrt(1 + nx * nx + ny * ny);
+      const p = unit(0.42 + 0.75 * facing + ((2 * y) / PUFF - 1) * 0.3 * up);
+      const [from, to, q] = p < 0.5 ? [deep, body, p * 2] : [body, bright, p * 2 - 1];
+      for (let i = 0; i < 3; i++) out[i] = mix(from?.[i] ?? 0, to?.[i] ?? 0, q);
+      out[3] =
+        255 *
+        smooth(unit(d * 1.5)) *
+        0.9 *
+        smooth(unit((1 - Math.max(Math.abs((2 * (x % PUFF)) / PUFF - 1), Math.abs((2 * y) / PUFF - 1))) * 8));
+    });
+  });
+
+const drawnOn = new Map<string, HTMLCanvasElement>();
+/** A canvas `w` by `h` that a frame draws anew: cleared, and its ink as it is at first. */
+export function scratch(name: string, w: number, h: number): CanvasRenderingContext2D | null {
+  let c = drawnOn.get(name);
+  if (!c) {
+    c = document.createElement('canvas');
+    drawnOn.set(name, c);
+  }
+  // Given its size again, a canvas is as new.
+  c.width = Math.max(1, Math.ceil(w));
+  c.height = Math.max(1, Math.ceil(h));
+  return c.getContext('2d');
+}
+
+let cloth: CanvasPattern | null = null;
+/** Ink of running lava: `size` its grain, moved by `x`, `y`. */
+export function molten(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  x: number,
+  y: number,
+): CanvasPattern | string {
+  cloth ??= ctx.createPattern(lava(), 'repeat');
+  cloth?.setTransform(new DOMMatrix([size / 256, 0, 0, size / 256, x, y]));
+  return cloth ?? '#ff8a2a';
+}
+
+/** Fire in the shape of a picture: lava's own stuff rushing up in it, cooling in these colours from its foot. */
+export function fireIn(
+  shape: HTMLCanvasElement,
+  t: number,
+  cools: readonly string[],
+): HTMLCanvasElement | null {
+  const { width, height } = shape;
+  const ctx = scratch('fire', width, height);
+  if (!ctx) return null;
+  ctx.fillStyle = molten(ctx, 100, t * 0.01, -t * 0.19);
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = molten(ctx, 64, -t * 0.013, -t * 0.27);
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = 1;
+  const ink = ctx.createLinearGradient(0, height, 0, 0);
+  cools.forEach((colour, i) => {
+    ink.addColorStop(i / (cools.length - 1), colour);
+  });
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(shape, 0, 0);
+  return ctx.canvas;
 }

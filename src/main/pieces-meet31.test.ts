@@ -142,3 +142,24 @@ it('a slide’s small picture has a thin line round it, not a black frame: its b
   const rail = RULES.filter((r) => r.selectors.includes('[data-editor-slide][data-current]::before'));
   expect(rail.some((r) => r.body.includes('background-color: var(--console-chosen-edge,'))).toBe(true);
 });
+
+it('a small plate under LIVE holds its key whole, and an open tool’s quiet keys stand clear of the first box', () => {
+  const [key] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='status-cards'\] \[data-variant\]$/u,
+    /--k3-down: /u,
+  );
+  const [plate] = saying(
+    'styles/buttons31.css',
+    /\[data-testid='status-cards'\] > :has\(\[data-variant\]\)$/u,
+    /^padding-block-end: /u,
+  );
+  const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
+  // As above: three pixels more than it says are drawn under its box.
+  expect(Number(/(\d+)px/u.exec(plate?.body ?? '')?.[1])).toBeGreaterThan(down + 3);
+  // Their heading is as tall as the key: the room is given only where the window is tall enough.
+  const sheet = readFileSync(join(import.meta.dirname, '../renderer/src/styles/look31.css'), 'utf8');
+  expect(sheet).toMatch(
+    /@media \(min-height: 760px\) \{\s*& \[data-testid='tool-drawer-scroll'\] \[data-tool-strip\]:has\(\[data-variant='ghost'\]\) \{\s*padding-block-end: 4px;/u,
+  );
+});

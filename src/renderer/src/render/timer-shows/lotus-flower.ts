@@ -1,5 +1,5 @@
 import type { ShowFrame } from './frame';
-import { between, land, mix, smooth, unit } from './kit';
+import { between, land, mix, remembered, smooth, unit } from './kit';
 
 /*
  * The lotus's flower (alpha.31), worked out in the round: each petal a curved leaf that leans from closed to open, seen
@@ -322,11 +322,10 @@ interface Rest {
   /** All of it upside down, for the water: its own middle over the flower's. */
   mirror: HTMLCanvasElement;
 }
-const kept = new Map<string, Rest>();
-function resting(r: number, step: number, bright: boolean): Rest {
-  const key = `${String(r)} ${String(step)} ${String(bright)}`;
-  const have = kept.get(key);
-  if (have) return have;
+const kept = remembered<Rest>(12);
+const resting = (r: number, step: number, bright: boolean): Rest =>
+  kept([r, step, bright].join(' '), () => rested(r, step, bright));
+function rested(r: number, step: number, bright: boolean): Rest {
   const now = STEPS[step] ?? [];
   const ring = now.length > 1;
   const cuts = [0, NEAR];
@@ -357,10 +356,7 @@ function resting(r: number, step: number, bright: boolean): Rest {
     ctx.scale(1, -1);
     for (const part of parts) if (part) ctx.drawImage(part.pic, part.x, part.y);
   }
-  const made = { cuts: sorted, parts, mirror };
-  if (kept.size > 12) kept.clear();
-  kept.set(key, made);
-  return made;
+  return { cuts: sorted, parts, mirror };
 }
 
 /**

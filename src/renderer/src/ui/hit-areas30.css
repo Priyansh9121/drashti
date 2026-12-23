@@ -13,16 +13,16 @@
 body:is(.operator, .editor, [data-console-private30]) :is([data-notice-card], [data-targets31]) {
   contain: layout;
 }
-/* So does a tool's title strip, which scrolls with its tool, the line of keys of a place with nothing in it, and the
-   Wallpaper's row. */
-body.operator :is(header[data-strip], [data-empty-action], .arrangement-wallpaper-row) {
-  contain: layout;
+/* A tool scrolls key by key under its edge. Held in its line, the 2px of a target round a key just gone out of sight went
+   on taking presses there. So the box a tool scrolls in cuts its targets, wherever they are placed, and a target goes as
+   its key does (position-visibility, below). Where a tool has no box of its own to scroll in, its keys have no target. */
+body.operator [data-targets-box31] {
+  clip-path: inset(0);
 }
 body:is(.operator, .editor, [data-console-private30])
   button:is(
     [data-notice-card] button,
     [data-targets31] > button,
-    [data-targets31] > [data-tip-words] > button,
     [data-testid='drashti-home'],
     .arrangement-header-calendar,
     [data-testid='screens-summary'],
@@ -41,8 +41,12 @@ body:is(.operator, .editor, [data-console-private30])
     [data-testid='sound-warning'],
     [data-testid='sound-mute-audio'],
     [data-testid='sound-mute-video'],
-    body.operator [data-strip] button,
-    body.operator [data-empty-action] button,
+    body.operator [data-strip]:not(header) button,
+    body.operator [data-testid='sabha-flow'] > [data-strip] button,
+    body.operator
+      [data-targets-box31='tool']
+      :is([data-tool-strip], [data-empty-action], [data-tool-keys31])
+      button,
     .arrangement-list-head > button,
     .arrangement-wallpaper-row > button
   ):not([inert] *) {
@@ -76,18 +80,21 @@ body:is(.operator, .editor, [data-console-private30])
     cursor: inherit;
   }
 }
+body.operator
+  [data-targets-box31='tool']
+  :is([data-tool-strip], [data-empty-action], [data-tool-keys31])
+  button::before {
+  position-visibility: anchors-visible;
+}
 /* A group's gap is4px, or2px where it says `close`: half of it belongs to either neighbour, across and down. A title
    strip's is4px at the least, and what stands under a strip begins at its edge. */
 [data-targets31] > button,
-[data-targets31] > [data-tip-words] > button,
-body.operator [data-strip] button,
-body.operator [data-empty-action] button {
+body.operator :is([data-strip], [data-empty-action], [data-tool-keys31]) button {
   --compact-left-cap30: 2px;
   --compact-right-cap30: 2px;
   --compact-y-cap30: 2px;
 }
-[data-targets31='close'] > button,
-[data-targets31='close'] > [data-tip-words] > button {
+[data-targets31='close'] > button {
   --compact-left-cap30: 1px;
   --compact-right-cap30: 1px;
   --compact-y-cap30: 1px;
@@ -99,9 +106,15 @@ body.operator [data-tool-strip] [data-panel-heading] > button {
   --compact-left-share30: 1.5;
   --compact-y-cap30: 4px;
 }
-/* The Wallpaper's two halves touch: the narrow one, 30px, takes its 2px away from the other. */
+/* Library and Sabha flow touch, and the Wallpaper's two halves: a target begins 2px inside its own key there, so none lies
+   over the other as they lift. The Wallpaper's narrow half, 30px, takes its 2px on its free side. */
+.arrangement-list-head > button,
+.arrangement-wallpaper-row > button {
+  --compact-left-cap30: -2px;
+  --compact-right-cap30: -2px;
+}
 .arrangement-wallpaper-row > .arrangement-wallpaper-choose {
-  --compact-left-cap30: 0px;
+  --compact-right-cap30: 2px;
   --compact-right-share30: 2;
 }
 /* Cards stand4px apart, their buttons3px inside them: a low button's target ends2px outside its card. */

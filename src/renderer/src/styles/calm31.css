@@ -30,6 +30,16 @@
       --k3-on: var(--console-acs);
     }
 
+    /* A picture is drawn in its key's own paint. One's own colour had a patch of another colour behind each tool's, and
+       the picture was lost on it. */
+    & :is([data-tool-icon], [data-clear-identity-dot]) {
+      background-color: transparent;
+    }
+    & [data-tool-icon-owner]:not([data-live]) > :is(svg, [data-console-icon30]):first-child {
+      background-color: transparent;
+      color: inherit;
+    }
+
     /* The quiet keys, most of those in the other windows: the same enamel, thinned over the panel. Of the panel's stuff
        alone they were plain grey beside the others. */
     &

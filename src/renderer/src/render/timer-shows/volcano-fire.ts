@@ -1,7 +1,19 @@
-import type { ShowFrame } from './frame';
-import { between, chance, light, mix, settle, smooth, unit } from './kit';
-import { byPixel, crest, heatTo, lava, puffs, PUFFS, rough, spark } from './matter';
-import { type Mountain, type Point, SMALL } from './mountain';
+import { END_MS, type ShowFrame } from './frame';
+import { between, chance, light, mix, picture, settle, smooth, unit } from './kit';
+import {
+  crest,
+  fireIn,
+  heatTo,
+  molten,
+  PUFF,
+  puffs,
+  PUFFS,
+  rough,
+  scratch,
+  shadeInto,
+  spark,
+} from './matter';
+import { DEEP, MOUTH, type Point, SHAFT, SKY, sky, type Stand, TALL } from './mountain';
 
 /*
  * What burns and flies about the volcano (alpha.31): lava in the shaft and down the slopes, molten rock thrown on true
@@ -17,76 +29,57 @@ const COOLING = ['#ffbe5c', '#ffa844', '#ff8728', '#e85f18', '#a03a10'] as const
 export const surge = (ms: number, peak: number, fall: number): number =>
   ms < 0 ? 0 : ms < peak ? smooth(ms / peak) : Math.exp(-(ms - peak) / fall);
 
-/** A canvas drawn anew in every frame. */
-const canvas = (): HTMLCanvasElement => document.createElement('canvas');
-
-let cloth: CanvasPattern | null = null;
-/** Ink of running lava: `size` its grain, moved by `x`, `y`. */
-export function molten(ctx: Ctx, size: number, x: number, y: number): CanvasPattern | string {
-  cloth ??= ctx.createPattern(lava(), 'repeat');
-  cloth?.setTransform(new DOMMatrix([size / 256, 0, 0, size / 256, x, y]));
-  return cloth ?? FIRE;
-}
-
-/** The lava in the open shaft, up to `level` (0 its foot, 1 the crater's lip). */
-export function shaft(ctx: Ctx, m: Mountain, t: number, level: number, heat: number, pool: number): void {
-  const y = mix(m.lip + m.tall, m.lip + m.deep * 0.5, level);
-  const wide = m.mouth * 1.8;
+let open: Path2D | null = null;
+/** The lava in the open shaft, up to `level` (0 its foot, 1 the crater's lip), in the mountain's own pixels. */
+export function shaft(ctx: Ctx, t: number, level: number, heat: number, pool: number): void {
+  const y = mix(TALL, DEEP * 0.5, level);
+  const wide = MOUTH * 1.8;
   ctx.save();
-  ctx.clip(m.shaft);
-  const over = ctx.createLinearGradient(0, y - m.tall * 0.45, 0, y);
+  open ??= SHAFT();
+  ctx.clip(open);
+  const over = ctx.createLinearGradient(0, y - TALL * 0.45, 0, y);
   over.addColorStop(0, 'rgba(255, 110, 24, 0)');
   over.addColorStop(1, `rgba(255, 140, 44, ${String(0.45 + 0.35 * heat)})`);
   ctx.fillStyle = over;
-  ctx.fillRect(m.x - wide, y - m.tall * 0.45, 2 * wide, m.tall * 0.46);
+  ctx.fillRect(-wide, y - TALL * 0.45, 2 * wide, TALL * 0.46);
   const top = new Path2D();
-  top.moveTo(m.x - wide, m.lip + m.tall);
+  top.moveTo(-wide, TALL);
   for (let k = 0; k <= 24; k++) {
     const x = (k / 24) * 2 - 1;
-    top.lineTo(m.x + x * wide, y + m.tall * 0.009 * (Math.sin(x * 9 + t / 420) + Math.sin(x * 17 - t / 290)));
+    top.lineTo(x * wide, y + TALL * 0.009 * (Math.sin(x * 9 + t / 420) + Math.sin(x * 17 - t / 290)));
   }
-  top.lineTo(m.x + wide, m.lip + m.tall);
-  ctx.fillStyle = molten(ctx, m.tall * 0.62, m.x, -t * m.tall * 0.00007);
+  top.lineTo(wide, TALL);
+  ctx.fillStyle = molten(ctx, TALL * 0.62, 0, -t * TALL * 0.00007);
   ctx.fill(top);
   // A second flow over the first, slower and wider: it never looks the same twice.
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.5;
-  ctx.fillStyle = molten(ctx, m.tall * 0.95, m.x + Math.sin(t / 2600) * m.tall * 0.05, -t * m.tall * 0.00016);
+  ctx.fillStyle = molten(ctx, TALL * 0.95, Math.sin(t / 2600) * TALL * 0.05, -t * TALL * 0.00016);
   ctx.fill(top);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1 - 0.75 * pool;
   ctx.globalCompositeOperation = 'source-over';
-  const hot = ctx.createLinearGradient(0, y, 0, y + m.tall * 0.3);
+  const hot = ctx.createLinearGradient(0, y, 0, y + TALL * 0.3);
   hot.addColorStop(0, 'rgba(255, 238, 190, 0.95)');
   hot.addColorStop(0.1, 'rgba(255, 186, 84, 0.75)');
   hot.addColorStop(1, 'rgba(255, 130, 30, 0)');
   ctx.fillStyle = hot;
-  ctx.globalAlpha = 1 - 0.75 * pool;
   ctx.fill(top);
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 12; i++) {
     const run = t / 2600 + i / 12;
     const n = Math.floor(run) * 12 + i;
     const p = run % 1;
-    const by = mix(m.lip + m.tall, y, p);
-    const bx =
-      m.x + (chance(n, 41) - 0.5) * m.mouth * mix(1.6, 0.4, p * level) + Math.sin(p * 9 + n) * m.mouth * 0.04;
-    const r = m.mouth * (0.06 + 0.11 * chance(n, 42));
+    const by = mix(TALL, y, p);
+    const bx = MOUTH * ((chance(n, 41) - 0.5) * mix(1.6, 0.4, p * level) + Math.sin(p * 9 + n) * 0.04);
+    const r = MOUTH * (0.06 + 0.11 * chance(n, 42));
     ctx.globalAlpha = smooth(unit(p * 4)) * 0.8;
     ctx.drawImage(spark('#ffb04a'), bx - r, by - r, 2 * r, 2 * r);
   }
   ctx.restore();
 }
 
-/** Lava running down one of the mountain's ways as far as `far`, `wide` px at its broadest. */
-export function stream(
-  ctx: Ctx,
-  m: Mountain,
-  way: Point[],
-  far: number,
-  wide: number,
-  t: number,
-  a: number,
-): void {
+/** Lava running down one of the mountain's ways as far as `far`, `wide` at its broadest, in the mountain's own pixels. */
+export function stream(ctx: Ctx, way: Point[], far: number, wide: number, t: number, a: number): void {
   if (far <= 0.02) return;
   const upTo = far * (way.length - 1);
   const left: Point[] = [];
@@ -111,7 +104,6 @@ export function stream(
   ctx.save();
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = a;
   ctx.globalAlpha = 0.15 * a;
   for (const [i, [x, y]] of left.entries())
     if (i % 2 === 0) {
@@ -120,7 +112,7 @@ export function stream(
     }
   ctx.globalAlpha = a;
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = molten(ctx, m.tall * 0.34, 0, t * m.tall * 0.00022);
+  ctx.fillStyle = molten(ctx, TALL * 0.34, 0, t * TALL * 0.00022);
   ctx.fill(shape);
   ctx.globalCompositeOperation = 'lighter';
   ctx.strokeStyle = 'rgba(255, 170, 70, 0.4)';
@@ -129,44 +121,40 @@ export function stream(
   ctx.restore();
 }
 
-const LONG = 64;
-const HEAD = 52;
-let drops: HTMLCanvasElement[] = [];
 /** A drop of molten rock flying to the right, its tail thinning out behind it: one for each step of its cooling. */
-function dropsOf(): HTMLCanvasElement[] {
-  if (drops.length === 0)
-    drops = COOLING.map((colour) => {
-      const rgb = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
-      return byPixel(LONG, 20, (x, y, out) => {
-        const s = x < HEAD ? (HEAD - x) / HEAD : (x - HEAD) / 11;
-        const across = Math.abs(y - 9.5) / (x < HEAD ? 0.9 + 4.9 * (1 - s) ** 2.4 : 5.8);
-        const core =
-          x < HEAD ? Math.exp(-(across ** 2)) * (1 - s) ** 1.4 : Math.exp(-(across ** 2) - s * s * 2.2);
-        const hot = unit((core - 0.62) * 2.4);
-        for (let i = 0; i < 3; i++) out[i] = mix(rgb[i] ?? 0, [255, 240, 196][i] ?? 0, hot);
-        out[3] = 255 * unit(core * 2.3 - 0.08);
-      });
+const DROP = { w: 64, h: 20, head: 52 };
+const drops = (): HTMLCanvasElement =>
+  picture('volcano drops', DROP.w, DROP.h * COOLING.length, (ctx) => {
+    const inks = COOLING.map((colour) => [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16)));
+    shadeInto(ctx, (x, row, out) => {
+      const y = row % DROP.h;
+      const back = x < DROP.head;
+      const s = back ? (DROP.head - x) / DROP.head : (x - DROP.head) / 11;
+      const across = Math.abs(y - 9.5) / (back ? 0.9 + 4.9 * (1 - s) ** 2.4 : 5.8);
+      const core = back ? Math.exp(-(across ** 2)) * (1 - s) ** 1.4 : Math.exp(-(across ** 2) - s * s * 2.2);
+      const hot = unit((core - 0.62) * 2.4);
+      const ink = inks[Math.floor(row / DROP.h)];
+      for (let i = 0; i < 3; i++) out[i] = mix(ink?.[i] ?? 0, [255, 240, 196][i] ?? 0, hot);
+      out[3] = 255 * unit(core * 2.3 - 0.08);
     });
-  return drops;
-}
+  });
 
-let lumps: HTMLCanvasElement[] = [];
 /** Rocks as they fly: dark crust, the fire still in their cracks. */
-function lumpsOf(): HTMLCanvasElement[] {
-  if (lumps.length === 0)
-    lumps = [0, 1, 2].map((k) =>
-      byPixel(40, 40, (x, y, out) => {
-        const [u, v] = [(x - 19.5) / 19.5, (y - 19.5) / 19.5];
-        const way = Math.atan2(v, u);
-        const edge = 0.66 + 0.5 * (rough(Math.cos(way) * 1.6 + 9 * k + 4, Math.sin(way) * 1.6 + 4, 2) - 0.5);
-        const solid = unit((edge - Math.hypot(u, v)) * 9);
-        const crack = crest(rough(u * 1.7 + 30 * k + 3, v * 1.7 + 8, 3)) ** 7;
-        heatTo(out, 0.06 + 0.85 * crack + 0.25 * unit(0.4 - u * 0.6 - v * 0.6) * rough(u * 6 + 5, v * 6, 2));
-        out[3] = 255 * solid;
-      }),
-    );
-  return lumps;
-}
+const lumps = (): HTMLCanvasElement =>
+  picture('volcano rocks', 120, 40, (ctx) => {
+    shadeInto(ctx, (x, y, out) => {
+      const k = Math.floor(x / 40);
+      const [u, v] = [((x % 40) - 19.5) / 19.5, (y - 19.5) / 19.5];
+      const way = Math.atan2(v, u);
+      const edge = 0.66 + 0.5 * (rough(Math.cos(way) * 1.6 + 9 * k + 4, Math.sin(way) * 1.6 + 4, 2) - 0.5);
+      const crack = crest(rough(u * 1.7 + 30 * k + 3, v * 1.7 + 8, 3)) ** 7;
+      heatTo(
+        out,
+        0.06 + 0.85 * crack + 0.25 * unit(0.4 - u * 0.6 - v * 0.6) * rough(u * 6 + 9, v * 6 + 9, 2),
+      );
+      out[3] = 255 * unit((edge - Math.hypot(u, v)) * 9);
+    });
+  });
 
 interface Throw {
   /** How many drops, over how long they leave (ms), how high the highest goes and how far out they lean. */
@@ -180,10 +168,14 @@ interface Throw {
   salt: number;
   /** Rocks, tumbling at the head of their fire. */
   rocks?: boolean;
+  /** How much of it is seen: 1 but while it goes. */
+  seen?: number;
 }
 /** Molten rock thrown `age` ms ago, on true arcs: every drop goes up as fast as it must, and falls as everything falls. */
-export function thrown(ctx: Ctx, m: Mountain, h: number, age: number, how: Throw): void {
-  const looks = dropsOf();
+export function thrown(ctx: Ctx, m: Stand, h: number, age: number, how: Throw): void {
+  const looks = drops();
+  const { seen = 1 } = how;
+  if (seen <= 0) return;
   // How quickly things fall: slower than by one's feet, so that it is large and far away.
   const g = (h * 1.15) / 1e6;
   ctx.save();
@@ -200,68 +192,45 @@ export function thrown(ctx: Ctx, m: Mountain, h: number, age: number, how: Throw
     const y = m.lip - up * a + (g * a * a) / 2;
     const down = g * a - up;
     const cooled = a / life;
-    const look = looks[Math.min(4, Math.floor(cooled * 4.2 + chance(n, 8) * 0.9))];
+    const look = Math.min(4, Math.floor(cooled * 4.2 + chance(n, 8) * 0.9));
     const r = how.size * (0.4 + 1.2 * chance(n, 7) ** 3) * (1 - 0.4 * cooled);
     const speed = Math.hypot(out, down);
     // As long as the way it made in the last tenth of a second or so, and never longer than all of it.
-    const long = Math.max(r * 5, speed * Math.min(a, 56 + 60 * chance(n, 6)));
+    const long = Math.max(r * 6.5, speed * Math.min(a, 56 + 60 * chance(n, 6)));
     const [c, s] = [out / speed, down / speed];
-    ctx.setTransform((c * long) / HEAD, (s * long) / HEAD, (-s * r) / 5, (c * r) / 5, x, y);
-    ctx.globalAlpha = unit((1 - cooled) * 4);
-    if (look) ctx.drawImage(look, -HEAD, -10);
+    ctx.setTransform((c * long) / DROP.head, (s * long) / DROP.head, (-s * r) / 5, (c * r) / 5, x, y);
+    ctx.globalAlpha = seen * unit((1 - cooled) * 4);
+    ctx.drawImage(looks, 0, look * DROP.h, DROP.w, DROP.h, -DROP.head, -10, DROP.w, DROP.h);
     if (!how.rocks) continue;
     const turn = (chance(n, 9) - 0.5) * a * 0.02;
     const [rc, rs] = [Math.cos(turn) * (r / 14), Math.sin(turn) * (r / 14)];
     ctx.setTransform(rc, rs, -rs, rc, x, y);
-    const lump = lumpsOf()[n % 3];
-    if (lump) ctx.drawImage(lump, -20, -20);
+    ctx.drawImage(lumps(), (n % 3) * 40, 0, 40, 40, -20, -20, 40, 40);
   }
   ctx.restore();
 }
 
-const FLAME = { w: 80, h: 128 };
-const flames = canvas();
-let tongue: HTMLCanvasElement | null = null;
-/** Fire standing on the crater, `high` px, in the small picture of the air: lava's own stuff rushing up in its shape. */
-function flame(on: Ctx, m: Mountain, x0: number, t: number, high: number, a: number): void {
-  const fire = flames.getContext('2d');
-  if (!fire || high < 4 || a <= 0.02) return;
-  if (flames.width !== FLAME.w) [flames.width, flames.height] = [FLAME.w, FLAME.h];
-  tongue ??= byPixel(FLAME.w, FLAME.h, (x, y, out) => {
-    const v = 1 - y / FLAME.h;
-    const u = ((x + 0.5) / FLAME.w) * 2 - 1;
-    const torn = (rough(x / 9 + 3, y / 14, 4) - 0.5) * (0.35 + 1.5 * v);
-    const half = 0.3 + 0.62 * v ** 0.8;
-    out[3] =
-      255 *
-      smooth(unit((1 - Math.abs(u) / half + torn) * 1.7)) *
-      (1 - v) ** 0.75 *
-      smooth(unit((1 - Math.abs(u)) * 4));
+/** Fire's shape as it stands on the crater, torn at its edges and its top. */
+const tongue = (): HTMLCanvasElement =>
+  picture('volcano fire', 80, 128, (ctx, w, h) => {
+    shadeInto(ctx, (x, y, out) => {
+      const v = 1 - y / h;
+      const u = ((x + 0.5) / w) * 2 - 1;
+      const torn = (rough(x / 9 + 3, y / 14, 4) - 0.5) * (0.35 + 1.5 * v);
+      const inside = smooth(unit((1 - Math.abs(u) / (0.3 + 0.62 * v ** 0.8) + torn) * 1.7));
+      out[3] = 255 * inside * (1 - v) ** 0.75 * smooth(unit((1 - Math.abs(u)) * 4));
+    });
   });
-  fire.globalCompositeOperation = 'source-over';
-  fire.globalAlpha = 1;
-  fire.fillStyle = molten(fire, 100, t * 0.01, -t * 0.19);
-  fire.fillRect(0, 0, FLAME.w, FLAME.h);
-  fire.globalCompositeOperation = 'lighter';
-  fire.globalAlpha = 0.55;
-  fire.fillStyle = molten(fire, 64, -t * 0.013, -t * 0.27);
-  fire.fillRect(0, 0, FLAME.w, FLAME.h);
-  // Redder as it goes up and cools.
-  fire.globalCompositeOperation = 'multiply';
-  fire.globalAlpha = 1;
-  const cools = fire.createLinearGradient(0, FLAME.h, 0, 0);
-  cools.addColorStop(0, '#ffe0a8');
-  cools.addColorStop(0.35, '#ffa450');
-  cools.addColorStop(1, '#e85a18');
-  fire.fillStyle = cools;
-  fire.fillRect(0, 0, FLAME.w, FLAME.h);
-  fire.globalCompositeOperation = 'destination-in';
-  fire.drawImage(tongue, 0, 0);
+/** Fire standing on the crater, `high` px, in the small picture of the air. */
+function flame(on: Ctx, m: Stand, x0: number, t: number, high: number, a: number): void {
+  if (high < 4 || a <= 0.02) return;
+  const fire = fireIn(tongue(), t, ['#ffe0a8', '#ffa450', '#f07c30', '#e85a18']);
+  if (!fire) return;
   const wide = m.mouth * 1.5 + high * 0.55;
   on.setTransform(1, 0, 0, 1, 0, 0);
   on.globalAlpha = unit(a);
   on.drawImage(
-    flames,
+    fire,
     (m.x - wide / 2 - x0) / SMALL,
     (m.lip - high) / SMALL,
     wide / SMALL,
@@ -269,7 +238,16 @@ function flame(on: Ctx, m: Mountain, x0: number, t: number, high: number, a: num
   );
 }
 
-const air = canvas();
+/** What moves softly, smoke and light in the sky, is drawn this many times smaller. */
+const SMALL = 5;
+/** Lays one of the sky's three pictures (night, fire, gold), its lip at the mountain's, over all of a width. */
+export function laySky(ctx: Ctx, m: Stand, w: number, scale: number, which: number, by = 0): void {
+  const down = (m.lip * scale) / SKY.lip;
+  const across = Math.max(down, w / SKY.w);
+  const x = m.x * scale - (SKY.w * across) / 2 + by;
+  ctx.drawImage(sky(), 0, which * SKY.h, SKY.w, SKY.h, x, 0, SKY.w * across, SKY.h * down);
+}
+
 /**
  * Smoke that leaves the crater all the time; at zero, `past` ms ago, the eruption's great column with it, and a slow wave
  * of light that goes out over the clouds. Drawn small, and laid on once, large.
@@ -277,53 +255,48 @@ const air = canvas();
 export function smoke(
   ctx: Ctx,
   f: ShowFrame,
-  m: Mountain,
+  m: Stand,
   heat: number,
   kick: number,
   past: number | null,
 ): void {
-  const on = air.getContext('2d');
-  if (!on) return;
-  const great = past !== null && past < 4600 ? past : null;
+  const great = past !== null && past < END_MS ? past : null;
   const x0 = great === null ? m.x - m.mouth * 1.7 : 0;
   const x1 = great === null ? m.x + m.mouth * 2.4 + f.w * 0.06 : f.w;
-  const foot = m.lip + m.deep * 0.6;
-  const [aw, ah] = [Math.ceil((x1 - x0) / SMALL), Math.ceil(foot / SMALL)];
-  if (air.width !== aw || air.height !== ah) [air.width, air.height] = [aw, ah];
-  on.setTransform(1, 0, 0, 1, 0, 0);
-  on.globalCompositeOperation = 'source-over';
-  on.globalAlpha = 1;
-  on.clearRect(0, 0, aw, ah);
+  const [aw, ah] = [Math.ceil((x1 - x0) / SMALL), Math.ceil((m.lip + m.deep * 0.6) / SMALL)];
   if (great !== null && great < 2800) {
+    // The wave: a ring that grows, of the clouds in gold.
+    const wave = scratch('wave', aw, ah);
     const p = great / 2800;
     const [cx, cy, far] = [m.x / SMALL, m.lip / SMALL, (f.w / SMALL) * (0.04 + 0.62 * settle(p))];
-    const g = on.createRadialGradient(cx, cy, far * 0.3, cx, cy, far);
-    g.addColorStop(0, 'rgba(0, 0, 0, 0.12)');
-    g.addColorStop(0.72, 'rgba(0, 0, 0, 1)');
-    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    on.fillStyle = g;
-    on.globalAlpha = smooth(unit(p * 6)) * (1 - p) ** 1.3 * 0.85;
-    on.fillRect(0, 0, aw, ah);
-    on.globalCompositeOperation = 'source-in';
-    on.globalAlpha = 1;
-    on.drawImage(m.gold, 0, 0);
-    on.globalCompositeOperation = 'source-over';
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(air, 0, 0, aw * SMALL, ah * SMALL);
-    ctx.globalCompositeOperation = 'source-over';
-    on.clearRect(0, 0, aw, ah);
+    if (wave) {
+      const g = wave.createRadialGradient(cx, cy, far * 0.3, cx, cy, far);
+      g.addColorStop(0, 'rgba(0, 0, 0, 0.12)');
+      g.addColorStop(0.72, 'rgba(0, 0, 0, 1)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      wave.fillStyle = g;
+      wave.globalAlpha = smooth(unit(p * 6)) * (1 - p) ** 1.3 * 0.85;
+      wave.fillRect(0, 0, aw, ah);
+      wave.globalCompositeOperation = 'source-in';
+      wave.globalAlpha = 1;
+      laySky(wave, m, aw, 1 / SMALL, 2);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(wave.canvas, 0, 0, aw * SMALL, ah * SMALL);
+      ctx.globalCompositeOperation = 'source-over';
+    }
   }
+  const on = scratch('air', aw, ah);
+  if (!on) return;
   const dark = puffs('#7d8298', '#34343f', -1);
   const lit = puffs('#ffa648', '#7a3110', 1);
   const puff = (n: number, x: number, y: number, r: number, turn: number, a: number, warm: number): void => {
-    const [c, s] = [(Math.cos(turn) * r) / 64 / SMALL, (Math.sin(turn) * r) / 64 / SMALL];
+    const [c, s] = [(Math.cos(turn) * r) / (PUFF / 2) / SMALL, (Math.sin(turn) * r) / (PUFF / 2) / SMALL];
     on.setTransform(c, s, -s, c, (x - x0) / SMALL, y / SMALL);
-    const which = Math.floor(chance(n, 13) * PUFFS);
-    const [cool, fire] = [dark[which], lit[which]];
+    const which = Math.floor(chance(n, 13) * PUFFS) * PUFF;
     on.globalAlpha = a;
-    if (cool) on.drawImage(cool, -64, -64);
+    on.drawImage(dark, which, 0, PUFF, PUFF, -PUFF / 2, -PUFF / 2, PUFF, PUFF);
     on.globalAlpha = a * unit(warm);
-    if (fire && warm > 0.03) on.drawImage(fire, -64, -64);
+    if (warm > 0.03) on.drawImage(lit, which, 0, PUFF, PUFF, -PUFF / 2, -PUFF / 2, PUFF, PUFF);
   };
   for (let i = 0; i < 18; i++) {
     const run = f.t / 9500 + i / 18;
@@ -350,7 +323,7 @@ export function smoke(
       const rise = settle(run * 1.2);
       const x = m.x + side * m.mouth * (0.8 + 7 * rise ** 1.5);
       const y = m.lip - rise * m.lip * (0.55 + 0.6 * chance(i, 12));
-      const a = smooth(unit(run * 9)) * (1 - run) ** 1.1;
+      const a = smooth(unit(run * 9)) * (1 - run) ** 1.1 * (1 - smooth(between(great, 2300, END_MS)));
       puff(
         i,
         x,
@@ -367,11 +340,11 @@ export function smoke(
     const up = surge(great, 480, 900);
     flame(on, m, x0, f.t, m.lip * (f.text === '' ? 0.35 : 0.98) * up, 1.1 * up);
   }
-  ctx.drawImage(air, x0, 0, aw * SMALL, ah * SMALL);
+  ctx.drawImage(on.canvas, x0, 0, aw * SMALL, ah * SMALL);
 }
 
 /** Embers on the warm air over the crater, all the time; and after the end, falling over the whole sky like gold rain. */
-export function embers(ctx: Ctx, f: ShowFrame, m: Mountain, share: number, past: number | null): void {
+export function embers(ctx: Ctx, f: ShowFrame, m: Stand, share: number, past: number | null): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const u = m.tall / 340;
@@ -389,7 +362,7 @@ export function embers(ctx: Ctx, f: ShowFrame, m: Mountain, share: number, past:
   if (past !== null)
     for (let i = 0; i < 170; i++) {
       const fall = 5200 + 4200 * chance(i, 25);
-      const run = (past - 900) / fall + 0.62 * chance(i, 26);
+      const run = f.t / fall + chance(i, 26);
       const n = Math.floor(run) * 170 + i;
       const p = run % 1;
       const x = f.w * (0.06 + 0.88 * chance(n, 27)) + Math.sin(p * 8 + n) * f.w * 0.012;
