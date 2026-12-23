@@ -244,6 +244,12 @@ export const BYE_TEXT: Record<ByeReason, string> = {
   busy: 'Many phones are following the chat: try again in a moment.',
 };
 
+/**
+ * A change of the show this far (ms) from the time this device takes it to be: a slow network, or one of the two clocks
+ * set to another time (alpha.31), so it asks the time again at once and clockOffset says which.
+ */
+export const CLOCK_DOUBT_MS = 1000;
+
 /** Two computers' clocks drift apart by less than this between a few round trips: more, and one was put right. */
 const DRIFT_MS = 20;
 

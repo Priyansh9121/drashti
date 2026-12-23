@@ -121,6 +121,7 @@ import type { SimplePhoneScope } from './simple-mode-phones';
 import { groupLookIn, type Movement, NO_LOOK } from '../shared/looks';
 import { hallPicture, type StageLayout } from '../shared/stage-layouts';
 import { DEFAULT_THEME } from '../shared/themes';
+import { CLOCK_LOOK_MS, ClockSteps } from './engine/clock-step';
 import type { SlideSource } from './engine/slide-source';
 import type { Db } from './db/database';
 import { LATEST_VERSION, leaveCopyingToImports, LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from './db/database';
@@ -347,6 +348,7 @@ import type { BackupUi } from './library/backup-ui';
 import { backUp, handBackupRunning, restore } from './library/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
 import type { ScheduledBackupsView } from '../shared/backups';
+import { checkByHand } from './backup/check-by-hand';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
 import { Revisions } from './library/revisions';
 import { styleNewText, themeLook } from './library/themes';
@@ -2418,6 +2420,8 @@ function start(): void {
   /** A page as a cue's list sees it (engine/cue-participants.ts): none once its window is destroyed. */
   const cuePage = (contents: Electron.WebContents | null | undefined): CuePage | null =>
     contents && !contents.isDestroyed() ? { contentsId: contents.id, crashed: contents.isCrashed() } : null;
+  // The computer's clock set to another time while the show runs (alpha.31, engine/clock-step.ts).
+  const clockSteps = new ClockSteps();
   const engine = new ShowEngine(
     playable,
     new FanoutTransport([transport, networkTransport, nodesTransport]),
@@ -2428,6 +2432,7 @@ function start(): void {
       crossfadeMs: (id) => playlists.playOptions(id).crossfadeMs ?? 0,
     },
     {
+      clockStep: () => clockSteps.take(),
       defaultTransition: () => defaultTransition(settings),
       looks: { start: () => lookService?.start() ?? NO_LOOK },
       // Simple Mode refuses Pro Mode's commands, from the window, a phone or the API alike.
@@ -2581,6 +2586,9 @@ function start(): void {
       videoShape: (mediaId) => shapeOverride(playbackOfFile(mediaId).shape),
     },
   );
+  const clockLook = setInterval(() => engine.lookAtClock(), CLOCK_LOOK_MS);
+  clockLook.unref();
+  stops.add('clock steps', () => clearInterval(clockLook));
   cueNowId = () => engine.current.videoCue?.id;
   // Quitting: a slide moving on by itself, or an audio playlist's next track, never fires once the library
   // has closed (seen on CI Windows: "The database connection is not open" from an auto-advance at quit).
@@ -2706,6 +2714,7 @@ function start(): void {
         },
         allowed,
       ),
+    log: (line) => log.warn(line),
   });
   wirelessCameras = cameras;
   let revokeCameraSetup = (): void => undefined;
@@ -9355,10 +9364,12 @@ function start(): void {
   // The computer asleep: the outputs' heartbeat counts none of that time against a page's limits (ALPHA30-DEFERRED #13).
   powerMonitor.on('suspend', () => {
     heartbeat.asleep();
+    clockSteps.sleeps();
   });
   // After the computer sleeps, the folder may have changed with no word of it.
   powerMonitor.on('resume', () => {
     heartbeat.awake();
+    clockSteps.wakes();
     dropFolder.rescan();
     // The stream's encoder watchdog never counts a sleep as an encoder stuck (alpha.27 encwatch).
     stream.resumed();
@@ -11126,6 +11137,7 @@ function start(): void {
       if (operatorWindow && !operatorWindow.isDestroyed())
         operatorWindow.setProgressBar(progress ? progress.fraction : -1);
     },
+    check: (copy, library) => checkByHand(spawnBackupWorker(), copy, library),
     restart: () => {
       // A clean quit, so the next start (with the restored library) puts nothing back on the
       // screens; and the operator has already agreed to the screens going black.

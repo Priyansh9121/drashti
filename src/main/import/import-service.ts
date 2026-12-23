@@ -17,6 +17,8 @@ import type { FromWorker, StartMessage, ToWorker } from './protocol';
  * read or parsed for longer than this: the write then waits for the lock as before).
  */
 export const GIVE_WAY_WAIT_MS = 1500;
+/** The longest a cancelled import may still take over the file it is on: after it, its worker is ended (alpha.31). */
+const CANCEL_WAIT_MS = 15_000;
 
 /** The parts of a worker process the service uses (tests pass a fake). */
 export interface WorkerProcess {
@@ -123,6 +125,8 @@ export class ImportService {
   private told: { runId: string; progress: ImportProgress } | null = null;
   /** The active run's own last progress, and its display copies asked for and not answered yet. */
   private said: ImportProgress | null = null;
+  /** Set once the active run is cancelled: its worker is ended if the run has not ended by then. */
+  private cancelLimit: NodeJS.Timeout | null = null;
   private displayWaits = 0;
   /** The display copies' queue is held for the screens' transitions (displayHeld, from Main). */
   private copyHeld = false;
@@ -189,7 +193,12 @@ export class ImportService {
       return true;
     }
     if (this.active?.job.runId === runId) {
-      this.active.worker.postMessage({ type: 'cancel', runId });
+      const { worker } = this.active;
+      worker.postMessage({ type: 'cancel', runId });
+      // A read from a stick that hangs hears no Cancel, and every later import would wait behind it.
+      this.cancelLimit ??= setTimeout(() => {
+        worker.kill();
+      }, CANCEL_WAIT_MS);
       // A PDF being drawn for it stops too.
       this.active.drawing.abort();
       // ...and its picture's copy is no longer waited for: it no longer says it waits (QA22-L8-1).
@@ -366,6 +375,8 @@ export class ImportService {
     ) => {
       if (settled || this.stopped) return;
       settled = true;
+      if (this.cancelLimit) clearTimeout(this.cancelLimit);
+      this.cancelLimit = null;
       this.deps.running?.(false);
       active.drawing.abort();
       // Writes waiting for the import to give way need wait no more.
@@ -493,7 +504,9 @@ export class ImportService {
       if (settled || this.stopped) return;
       // The last file told, or one soon after it (progress is told ten times a second at most).
       const near = this.said?.runId === job.runId ? this.said.current : null;
-      const message = `The import stopped unexpectedly: import the files again${near ? ` without “${near}” (it stopped near it)` : ''}; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).`;
+      const message = this.cancelLimit
+        ? `The import was stopped${near ? `: “${near}” did not answer` : ''}. Check the drive it is on, then import what is missing again.`
+        : `The import stopped unexpectedly: import the files again${near ? ` without “${near}” (it stopped near it)` : ''}; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).`;
       this.deps.log('warn', `The import stopped unexpectedly (exit code ${code})`);
       this.recordFailure(job, message);
       settle({ ok: false, message }, null);

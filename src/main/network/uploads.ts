@@ -23,6 +23,7 @@ import { diskFreeBytes } from '../disk-free';
 import { whatFileIs } from '../import/file-kind';
 import { realPlaceAsync } from '../media/contained';
 import { RateGate } from '../rate-gate';
+import { steadyNow } from './limits';
 
 /*
  * Files a phone adds (Session 54, D4), as the network worker takes them, so the main process, which carries the
@@ -161,7 +162,7 @@ export class Uploads {
   private readonly wait: (ms: number) => Promise<void>;
 
   constructor(private readonly deps: UploadsDeps) {
-    this.now = deps.now ?? (() => Date.now());
+    this.now = deps.now ?? steadyNow;
     this.free = deps.freeBytes ?? diskFreeBytes;
     this.wait =
       deps.wait ??

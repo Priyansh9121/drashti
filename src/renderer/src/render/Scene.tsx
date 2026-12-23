@@ -128,6 +128,8 @@ export function MessageBanner({
         fontSize: size,
         fontWeight: 500,
         textAlign: 'center',
+        // A long web address has no space to break at: it ran out of the picture (alpha.31).
+        overflowWrap: 'anywhere',
       }}
     >
       {messages.map((m, i) => (

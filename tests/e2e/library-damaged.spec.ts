@@ -5,6 +5,7 @@ import {
   copyFileSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -13,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
 import {
+  chooseMenuItem,
   importAndGetIds,
   killApp,
   launchApp,
@@ -109,6 +111,41 @@ for (const [what, spoil] of SPOILED)
     await operatorReady(await operatorPage(again.app));
     await again.app.close();
   });
+
+test('damaged where no start looks: Back Up Library… makes no backup of it and says so, and copies it only for its repair', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  await operatorReady(await operatorPage(first.app));
+  await first.app.close();
+  zeroTable(join(first.userData, 'drashti.sqlite'), 'import_issues');
+
+  const again = await relaunchApp(first.userData);
+  const win = await operatorPage(again.app);
+  await operatorReady(win);
+  const into = mkdtempSync(join(tmpdir(), 'drashti-damaged-backups-'));
+  await again.app.evaluate(({ dialog }, folder) => {
+    const boxes: string[] = [];
+    (globalThis as unknown as { boxes: string[] }).boxes = boxes;
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
+    dialog.showMessageBox = (...args: unknown[]) => {
+      const { message, detail = '' } = args.at(-1) as { message: string; detail?: string };
+      boxes.push(`${message}\n${detail}`);
+      return Promise.resolve({ response: 0, checkboxChecked: false });
+    };
+  }, into);
+  await chooseMenuItem(again.app, 'backup-library');
+  await expect(win.getByRole('alert').filter({ hasText: 'for its repair only' })).toBeVisible({
+    timeout: 30_000,
+  });
+  const boxes = await again.app.evaluate(() => (globalThis as unknown as { boxes: string[] }).boxes);
+  expect(boxes).toHaveLength(2);
+  expect(boxes[1]).toContain('The library file is damaged, so nothing was backed up');
+  const [copy = '', ...more] = readdirSync(into);
+  expect(copy).toMatch(/^Drashti damaged library /u);
+  expect(more, 'and no backup').toEqual([]);
+  expect(readdirSync(join(into, copy))).toEqual(['drashti.sqlite']);
+  await again.app.close();
+});
 
 const LOCKED: [string, (dir: string, to: 'locked' | 'open') => void, [why: string, title?: string]][] = [
   [

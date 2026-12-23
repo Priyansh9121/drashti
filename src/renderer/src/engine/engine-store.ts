@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { EngineMirror } from '../../../shared/engine/mirror';
 import type { EngineMessage } from '../../../shared/engine/protocol';
 import type { EngineState } from '../../../shared/engine/state';
+import { noteClockSet } from '../render/clock';
 import { whenCueStarted } from '../render/cue-started';
 import { noteShowChange } from './show-changed';
 import { noteCover31 } from './cover-took31';
@@ -149,6 +150,7 @@ export function connectEngineSource(source: EngineSource, options: EngineConnect
         connected: true,
         unread: false,
       });
+      noteClockSet();
       const held = deferGo ? armed : deferCleanup ? start : null;
       if (held && !keepPending) {
         const timer = setTimeout(publish, Math.max(0, held.at + 250 - now));

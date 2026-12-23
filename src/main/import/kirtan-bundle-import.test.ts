@@ -478,6 +478,37 @@ describe('damaged and hostile kirtan bundles', () => {
       expect(t.target.db.prepare('SELECT count(*) FROM presentations').pluck().get()).toBe(0);
     });
 
+  it('a slide change only a later Drashti has leaves a kirtan with no change of its own there, and refuses nothing (alpha.31)', async () => {
+    const t = await setup();
+    const entries = await parts(t);
+    const doc = JSON.parse(String(must(entries[1]).data)) as BundleKirtan;
+    const later = { kind: 'placeholder-later', durationMs: 900 };
+    doc.content.transition = JSON.stringify(later);
+    must(doc.content.slides[0]).transition = JSON.stringify({ ...later, softness: 3 });
+    const kept = JSON.stringify({ kind: 'dissolve', durationMs: 700 });
+    must(doc.content.slides[1]).transition = kept;
+    const bytes = Buffer.from(JSON.stringify(doc));
+    const manifest = JSON.parse(String(must(entries[0]).data)) as BundleManifest;
+    must(manifest.kirtans[0]).sha256 = hash(bytes);
+    must(manifest.kirtans[0]).bytes = bytes.length;
+    const path = join(t.source.dir, 'Later.drashti-kirtans');
+    await writeFile(
+      path,
+      makeZip([
+        { name: 'manifest.json', data: JSON.stringify(manifest) },
+        { ...must(entries[1]), data: bytes },
+        ...entries.slice(2),
+      ]),
+    );
+    expect((await t.run(path)).summary.totals.failed).toBe(0);
+    const changes = t.target.db.prepare('SELECT transition FROM slides ORDER BY position').pluck().all();
+    expect(changes).toContain(kept);
+    expect(changes.filter((c) => typeof c === 'string' && c.includes('later'))).toEqual([]);
+    // The same file again is no other kirtan, and changes nothing.
+    expect((await t.run(path)).summary.totals.failed).toBe(0);
+    expect(t.target.db.prepare('SELECT count(*) FROM presentations').pluck().get()).toBe(1);
+  });
+
   it('validates every kirtan before applying a multi-kirtan bundle, including repeated made-line keys', async () => {
     const t = await setup();
     const entries = await parts(t);
