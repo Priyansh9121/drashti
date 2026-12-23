@@ -4743,6 +4743,12 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
+  /** A window went down with changes not saved: the watchdog loads it again, or it closes. */
+  const lostIn = (name: string, closes = false) => {
+    sendToOperator(IPC.app.notice, {
+      text: `${name} stopped by itself and ${closes ? 'closed' : 'opens again'}. What was not saved in it is gone.`,
+    });
+  };
   // A change the library file or its drive refused: said once, not for every step of a slider.
   let unsavedSaid = { words: '', at: -Infinity };
   sayUnsaved({
@@ -5806,7 +5812,10 @@ function start(): void {
       // It may have loaded a book (or loaded one again): its passages in playlists are there now, so the playlists
       // are read again, in the window and on the phones (alpha.15, the owner's answer of 4 Nov 2026).
       listChanged('shastra');
-      if (run && loadedBooks(importRepo.report(run.id))) {
+      // Its report is read once here: of an import of thousands of files, each reading holds this process a while.
+      const report = run ? importRepo.report(run.id) : null;
+      const items = report?.items ?? [];
+      if (loadedBooks(report)) {
         sendToOperator(IPC.playlists.changed, { at: Date.now() });
         network?.hint('playlists');
       }
@@ -5814,14 +5823,13 @@ function start(): void {
       calendarService?.refresh();
       // What it found Drashti's player cannot play is converted by itself (Session 50): one file at a time,
       // a moment after the import, never while the stream is on air or recording.
-      if (run) conversions.convertImported(importRepo.report(run.id));
+      if (run) conversions.convertImported(report);
       // The media it brought in are checked for a lighter playing copy now, not at the idle scan's next minute.
-      if (run && (importRepo.report(run.id)?.items ?? []).some((item) => item.target?.kind === 'media'))
-        proxiesNoticed();
+      if (items.some((item) => item.target?.kind === 'media')) proxiesNoticed();
       // The photos it brought in have their blurred copies made now, one at a time (Session 55, D).
       if (run)
         blurred.want(
-          (importRepo.report(run.id)?.items ?? []).flatMap((item) =>
+          items.flatMap((item) =>
             item.target?.kind === 'media' && fillsWithBlur(item.target.id, media.look(item.target.id))
               ? [item.target.id]
               : [],
@@ -5836,7 +5844,6 @@ function start(): void {
       // their black and silence too. Bytes it brought back may be new: every file's sound is read from the library again.
       if (run) {
         soundKnown.clear();
-        const items = importRepo.report(run.id)?.items ?? [];
         // By the files' own paths, known before the import began (its run's id comes to the link service after this).
         const media = (fromLink: boolean) =>
           items.flatMap((i) =>
@@ -6848,6 +6855,10 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     closed: () => cancelSourceEdits(),
+    watchdog,
+    lost: () => {
+      lostIn('The slide editor');
+    },
     track: (win) => {
       appearance.track(win);
     },
@@ -7844,6 +7855,10 @@ function start(): void {
     },
     minimized: (on) => {
       studioLive.pause(on);
+    },
+    watchdog,
+    lost: (closes) => {
+      lostIn('The Lower Thirds studio', closes);
     },
     log: (line) => {
       log.info(line);
