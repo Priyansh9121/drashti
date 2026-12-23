@@ -726,7 +726,7 @@ Each kirtan keeps its identity even if the bundle is renamed or moved. An unchan
 
 Without media bytes, Drashti uses the same file already in the receiving library when it can, or keeps a named missing file and says so. Existing media keeps its local points and picture look. New media takes the sender's points and look. Export refuses missing media when it was asked to include it: find the file, or export without media. The private opening pack and computer settings are outside a kirtan bundle.
 
-At most 1,000 kirtans go in one bundle. The whole file is at most 2 GB, and each media file at most 512 MB. Both computers keep 2 GB free for the show. A damaged file or unsafe path is refused before anything from it enters the library. Saving finishes under a temporary name before taking the chosen name; a failed save keeps the earlier file. Copies wait while on air or recording. [The bundle format](kirtan-bundle-format.md) gives the exact checks and limits.
+At most 1,000 kirtans go in one bundle. The whole file is at most 2 GB, and each media file at most 512 MB. Both computers keep 2 GB free for the show. A damaged file or unsafe path is refused before anything from it enters the library. Saving finishes under a temporary name before taking the chosen name; a failed save keeps the earlier file. Copies wait while on air or recording. [The bundle format](kirtan-bundle-format.md) gives the exact checks and limits. A computer that still has alpha.30 refuses the whole bundle when a slide in it uses **Whirlwind** or **Curved reveal**, new in alpha.31: update that computer first.
 
 ## 27. Scheduling on YouTube
 
