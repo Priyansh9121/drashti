@@ -187,38 +187,37 @@ export interface Face {
   mouth: 'none' | 'wide' | 'round';
 }
 
-/** The two pictures of how full he is that lie on each side of it, each drawn as large as he is now. */
-function filled(
-  ctx: CanvasRenderingContext2D,
-  name: 'head' | 'body',
-  fill: number,
-  x: number,
-  y: number,
-  tall = 1,
-) {
+/** His head: the two pictures of how full it is that lie on each side of it, each drawn as large as he is now. */
+function filled(ctx: CanvasRenderingContext2D, fill: number, tall: number) {
   const at = unit(fill) * 3;
   const low = Math.min(2, Math.floor(at)) as 0 | 1 | 2;
   const p = at - low;
-  const [a, b] = [`${name}${String(low)}`, `${name}${String(low + 1)}`] as [Layer, Layer];
+  const [a, b] = [`head${String(low)}`, `head${String(low + 1)}`] as [Layer, Layer];
   const [A, B] = [PLACES[a], PLACES[b]];
   const [w, h] = [mix(A.w, B.w, p), mix(A.h, B.h, p)];
   const alpha = ctx.globalAlpha;
-  if (p < 1) part(ctx, a, x, y, 0, w / A.w / Math.sqrt(tall), (h / A.h) * tall);
+  if (p < 1) part(ctx, a, 0, 0, 0, w / A.w / Math.sqrt(tall), (h / A.h) * tall);
   if (p > 0) {
     ctx.globalAlpha = alpha * p;
-    part(ctx, b, x, y, 0, w / B.w / Math.sqrt(tall), (h / B.h) * tall);
+    part(ctx, b, 0, 0, 0, w / B.w / Math.sqrt(tall), (h / B.h) * tall);
     ctx.globalAlpha = alpha;
   }
 }
-export const torso = (ctx: CanvasRenderingContext2D, fill: number, breath: number): void => {
+/** His shoulders, `out` over the bath's side (0 to 1). No more of him is ever seen: the rim and the steam hide it. */
+export function torso(ctx: CanvasRenderingContext2D, out: number, breath: number): void {
+  const { px, py } = PLACES.body;
   ctx.save();
-  const { px, py } = PLACES.body0;
-  ctx.translate(px, py + 2);
+  // Nothing of him below the rim, beside the bath neither.
+  ctx.beginPath();
+  ctx.rect(-9, -12, 18, 12 + MARKS.rimEnd[1] + 0.1);
+  ctx.clip();
+  ctx.translate(px + 0.95 * out, py + 2);
+  ctx.rotate(0.2 * out);
   ctx.scale(1 + breath * 0.5, 1 + breath);
   ctx.translate(-px, -py - 2);
-  filled(ctx, 'body', fill, 0, 0);
+  part(ctx, 'body');
   ctx.restore();
-};
+}
 
 const iris = (): HTMLCanvasElement =>
   picture('elephant iris', 128, 128, (c) => {
@@ -248,7 +247,7 @@ export function face(ctx: CanvasRenderingContext2D, how: Face): void {
   ctx.translate(-px, -py);
   part(ctx, 'earL', 0, 0, how.ears[0], how.open, 1);
   part(ctx, 'earR', 0, 0, how.ears[1], how.open, 1);
-  filled(ctx, 'head', how.fill, 0, 0, how.tall);
+  filled(ctx, how.fill, how.tall);
   if (how.mouth !== 'none') part(ctx, how.mouth === 'wide' ? 'mouthWide' : 'mouthRound', 0, how.fill * 0.18);
   const eyes = PLACES.eyes;
   const mid = (MARKS.eyeL[1] + MARKS.eyeR[1]) / 2;
