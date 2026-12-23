@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { pdfPageSelection } from '../../../shared/pdf-page-selection';
 import type { EditDoc } from '../../../shared/slide-edit';
 import { slidesOf } from '../../../shared/slide-edit';
@@ -11,8 +11,8 @@ import { Notice } from '../ui/Notice';
 import { plural } from '../ui/text';
 import { setChosenSlides } from './chosen-slides';
 import { showSlide, undo, useEditor } from './editor-store';
-import { PdfPageGrid } from './PdfPageGrid';
-import { deleteChosenSlides } from './slide-actions';
+import { keyboardTo, PdfPageGrid } from './PdfPageGrid';
+import { deleteSlides } from './slide-actions';
 
 /** All the pages side by side (alpha.31): a press goes to one; those ticked are turned, copied out or deleted together. */
 export function PdfAllPages({
@@ -29,8 +29,18 @@ export function PdfAllPages({
   const chosen = useEditor((s) => s.chosenSlides);
   const said = useEditor((s) => (s.said?.doc === s.doc ? s.said?.words : undefined));
   const [number, setNumber] = useState('');
+  // Pages deleted from here: the keyboard goes on from the page shown then, so the next can go too.
+  const deleted = useRef(false);
+  useLayoutEffect(() => {
+    if (deleted.current && here) keyboardTo(here);
+    deleted.current = false;
+  });
   if (!doc) return null;
   const pages = slidesOf(doc);
+  const remove = (these: readonly string[]) => {
+    deleteSlides(these);
+    deleted.current = useEditor.getState().doc !== doc;
+  };
   const wanted = pages[Number(number) - 1];
   const open = (id: string) => {
     showSlide(id);
@@ -59,7 +69,7 @@ export function PdfAllPages({
           </div>
           {chosen.length > 0 && (
             <>
-              <Button variant="danger" icon={Trash2} className="mr-4" onClick={deleteChosenSlides}>
+              <Button variant="danger" icon={Trash2} className="mr-4" onClick={() => remove(chosen)}>
                 Delete {many}
               </Button>
               <Button icon={Copy} onClick={onCopyOut}>
@@ -107,6 +117,7 @@ export function PdfAllPages({
         onChoose={setChosenSlides}
         here={here}
         onOpen={open}
+        onDelete={(id) => remove(chosen.length > 0 ? chosen : [id])}
       />
     </Dialog>
   );

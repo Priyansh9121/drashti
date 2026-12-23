@@ -1,7 +1,8 @@
-import { type EditDoc, slidesOf } from '../../../shared/slide-edit';
-import { closeSlideEditor, type EditStep, isDirty, readSlides, useEditor } from './editor-store';
-import { findSlide } from './ops';
+import { canBeSaved, type EditDoc, slidesOf } from '../../../shared/slide-edit';
+import { closeSlideEditor, commit, type EditStep, isDirty, readSlides, useEditor } from './editor-store';
+import { findSlide, mapSlide } from './ops';
 import { newNames, renamed } from './saved-names';
+import { named } from './slide-actions';
 import { pauseTyping } from './TextBoxEditor';
 
 export interface Saving {
@@ -23,6 +24,7 @@ export async function saveSlides({ force = false, stay = false }: Saving = {}): 
   useEditor.setState({ saving: true, problem: null, conflict: null });
   const result = await window.drashti.library.saveSlides(s.open.presentationId, s.doc, s.stamp, force);
   if (!result.ok) {
+    if (!result.changedElsewhere && (await saveTheOthers(s.doc, s.opened, force))) return;
     useEditor.setState(
       result.changedElsewhere
         ? { saving: false, conflict: { words: result.message, stay } }
@@ -32,6 +34,29 @@ export async function saveSlides({ force = false, stay = false }: Saving = {}): 
   }
   if (stay) await goOnFrom(s.doc);
   else closeSlideEditor();
+}
+
+/**
+ * What of the slides the library refuses goes back to what was saved of it, and all the others are saved: nobody's work
+ * waits for one page. The editor stays open to say which. False where that is not what was wrong.
+ */
+async function saveTheOthers(doc: EditDoc, opened: EditDoc | null, force: boolean): Promise<boolean> {
+  const refused = slidesOf(doc).filter((slide) => !canBeSaved(slide));
+  const which = refused.map(({ id }) => named(doc, [id])).join(', ');
+  const back = refused.flatMap(({ id }) => (opened && findSlide(opened, id)) ?? []);
+  if (!which || back.some((slide) => !canBeSaved(slide))) return false;
+  useEditor.setState({ saving: false });
+  if (back.length < refused.length) {
+    useEditor.setState({
+      problem: `Nothing is saved yet: ${which} cannot be saved. Delete it, then save again.`,
+    });
+    return true;
+  }
+  commit(back.reduce((all, slide) => mapSlide(all, slide.id, () => slide), useEditor.getState().doc ?? doc));
+  await saveSlides({ force, stay: true });
+  if (useEditor.getState().problem === null)
+    useEditor.setState({ problem: `Saved, but not the last changes of ${which}: that is as it was before.` });
+  return true;
 }
 
 /**

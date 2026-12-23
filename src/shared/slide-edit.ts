@@ -272,6 +272,9 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   deck: deckSlideSchema.optional(),
 });
 
+/** Whether the library takes a slide as it is: what is saved is checked by the same rules. */
+export const canBeSaved = (slide: EditSlide): boolean => slideSchema.safeParse(slide).success;
+
 export function masterFromJson(text: string | null | undefined): EditSlide | undefined {
   if (!text) return undefined;
   try {
