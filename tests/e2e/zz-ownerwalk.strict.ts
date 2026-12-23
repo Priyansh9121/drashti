@@ -1,5 +1,5 @@
 import { test, type CDPSession, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import {
@@ -1196,6 +1196,307 @@ test('the owner’s walk', async () => {
           await win.keyboard.press('Escape');
         }
       });
+    /* ---- the last walk before the owner's: his first minutes, as his copy starts ---- */
+    const after = (name: string) => {
+      const n = readdirSync(join(OUT, 'films', name)).filter((f) => f.startsWith('b-')).length;
+      ok(`film ${name} has its movement`, n > 8, `${String(n)} frames after the press`);
+      return n > 8;
+    };
+    const pressed = async () =>
+      say(
+        `clicks heard: ${await win.evaluate((s) => (globalThis as Watch).ow?.presses.filter((p) => p.startsWith(`${s}|`)).join(' ; ') ?? 'none', step)}`,
+      );
+    const turn = async (name: string) => {
+      for (const go of ['a', 'b']) {
+        const simple = `${name}-simple-${go}`;
+        await film(
+          win,
+          simple,
+          900,
+          async (f) => {
+            f.mark();
+            await press(win, mode('Simple'));
+          },
+          { every: 2 },
+        );
+        await soon('Simple Mode', () => there(win.getByTestId('simple-mode')));
+        await win.waitForTimeout(400);
+        await shot(win, simple);
+        const back = `${name}-pro-${go}`;
+        await film(
+          win,
+          back,
+          900,
+          async (f) => {
+            f.mark();
+            await press(win, mode('Pro'));
+          },
+          { every: 2 },
+        );
+        await soon('Pro Mode', async () => !(await there(win.getByTestId('simple-mode'))));
+        await win.waitForTimeout(300);
+        await shot(win, back);
+        if (after(simple) && after(back)) break;
+      }
+      await left(win);
+    };
+    const state = async () => {
+      const { state: s } = await engine();
+      return `slide ${String(s.live.slideIndex)}, layer ${s.layers.slide === null ? 'none' : 'up'}, black ${String(s.blackout)}`;
+    };
+    await at('w-turn-s12', 'to Simple Mode and back, s12', () => turn('w-s12'));
+    await at('w-open', 'a playlist opens', async () => {
+      await film(
+        win,
+        'w-open',
+        900,
+        async (f) => {
+          f.mark();
+          await press(win, node(PLAYLIST));
+          await soon('its slides', () => there(slidesOf(win, KIRTAN)));
+        },
+        { every: 3 },
+      );
+      await shot(win, 'w-open');
+    });
+    await at('w-slide', 'a slide, Next and Back', async () => {
+      const index = async () => (await engine()).state.live.slideIndex;
+      await film(
+        win,
+        'w-slide',
+        700,
+        async (f) => {
+          f.mark();
+          await press(win, slidesOf(win, KIRTAN).first());
+          await soon('the slide is live', async () => (await index()) === 0);
+        },
+        { every: 3 },
+      );
+      await shot(win, 'w-slide-up');
+      if (hall) await shot(hall, 'w-hall-slide');
+      await press(win, win.getByTestId('show-next'));
+      await soon('Next', async () => (await index()) === 1);
+      await win.waitForTimeout(500);
+      await press(win, win.getByTestId('show-next'));
+      await soon('Next again', async () => (await index()) === 2);
+      await win.waitForTimeout(500);
+      await shot(win, 'w-next');
+      await press(win, win.getByTestId('show-back'));
+      await soon('Back', async () => (await index()) === 1);
+      await win.waitForTimeout(500);
+      await shot(win, 'w-back');
+      if (hall) await shot(hall, 'w-hall-back');
+    });
+    await at('w-notice', 'a message comes, and a double click on its Dismiss', async () => {
+      await film(win, 'w-notice', 900, () => drop(1, 'Placeholder page'), { every: 3 });
+      await places('it is there');
+      await shot(win, 'w-notice');
+      const cards = win.locator('[data-testid="notice-place"] [data-notice-card]').filter({ hasText: /\S/u });
+      const before = await cards.count();
+      const dismiss = win.getByTestId('notice-place').getByRole('button', { name: 'Dismiss import notice' });
+      await soon('its Dismiss', () => there(dismiss));
+      await film(
+        win,
+        'w-notice-goes',
+        900,
+        async (f) => {
+          f.mark();
+          await press(win, dismiss, { twice: true });
+        },
+        { every: 3 },
+      );
+      ok(
+        'one went, and only one',
+        (await cards.count()) === before - 1,
+        `${String(before)} to ${String(await cards.count())}`,
+      );
+      await places('after the double click');
+      await shot(win, 'w-notice-gone');
+      await pressed();
+      say(await state());
+    });
+    await at('w-message', 'a message on the hall, and off', async () => {
+      await press(win, win.getByTestId('tool-rail-messages'));
+      const row = win.getByTestId('message-row').first();
+      await soon('Messages opens', () => there(row));
+      await win.waitForTimeout(500);
+      await shot(win, 'w-messages-open');
+      await press(win, row.getByRole('textbox').first());
+      await win.keyboard.type('PLACE 1', { delay: 20 });
+      const shown = async () => (await row.getAttribute('data-shown')) === 'true';
+      await press(win, row.getByRole('button', { name: 'Show', exact: true }));
+      await soon('it is up', shown);
+      await win.waitForTimeout(500);
+      await shot(win, 'w-message-up');
+      if (hall) await shot(hall, 'w-hall-message');
+      await press(win, row.getByRole('button', { name: 'Take off', exact: true }), { twice: true });
+      await win.waitForTimeout(700);
+      say(`after a double click on Take off it is ${(await shown()) ? 'UP' : 'off'}`);
+      await pressed();
+      if (await shown()) await press(win, row.getByRole('button', { name: 'Take off', exact: true }));
+      await press(win, win.getByTestId('tool-rail-messages'));
+      await soon('Messages shuts', async () => !(await there(row)));
+    });
+    await at('w-first', 'the first row of the playlist goes, and Undo', async () => {
+      const items = win.getByTestId('open-playlist').getByTestId('playlist-item');
+      const n = await items.count();
+      const first = await items.first().innerText();
+      await press(win, items.first(), { button: 'right' });
+      const remove = win.getByRole('menuitem', { name: /^Remove from playlist/u });
+      await soon('its menu', () => there(remove));
+      await shot(win, 'w-first-menu');
+      await film(
+        win,
+        'w-first-goes',
+        1200,
+        async (f) => {
+          f.mark();
+          await press(win, remove);
+        },
+        { every: 2 },
+      );
+      ok('one row fewer', (await items.count()) === n - 1, `${String(n)} to ${String(await items.count())}`);
+      await shot(win, 'w-first-gone');
+      const undo = win.getByTestId('undo-removal').getByRole('button', { name: /^Undo/u });
+      await soon('Undo is in sight', () => there(undo));
+      await film(
+        win,
+        'w-first-back',
+        1200,
+        async (f) => {
+          f.mark();
+          await press(win, undo);
+        },
+        { every: 2 },
+      );
+      ok('it is back, first', (await items.count()) === n && (await items.first().innerText()) === first);
+      await shot(win, 'w-first-back');
+      await left(win);
+    });
+    await at('w-lib', 'the Library, its first row goes, Undo, and it shuts', async () => {
+      await film(
+        win,
+        'w-lib-opens',
+        800,
+        async (f) => {
+          f.mark();
+          await openLib();
+        },
+        { every: 2 },
+      );
+      const lib = win.getByTestId('library-sheet');
+      await press(win, lib.getByRole('tab', { name: 'Presentations', exact: true }));
+      const rows = win.getByTestId('presentation-row');
+      await soon('its rows', () => there(rows));
+      await win.waitForTimeout(500);
+      await shot(win, 'w-lib');
+      const n = await rows.count();
+      const first = await rows.first().innerText();
+      await press(win, rows.first());
+      await win.waitForTimeout(500);
+      await press(win, rows.first(), { button: 'right' });
+      await soon('its menu', () => there(win.getByRole('menuitem', { name: 'Delete…' })));
+      const yes = win.getByRole('alertdialog').getByRole('button', { name: /^Delete/u });
+      await film(
+        win,
+        'w-lib-goes',
+        1300,
+        async (f) => {
+          f.mark();
+          await press(win, win.getByRole('menuitem', { name: 'Delete…' }));
+          await win.waitForTimeout(450);
+          if (await there(yes)) {
+            say('it asks first');
+            await shot(win, 'w-lib-asks');
+            f.mark();
+            await press(win, yes);
+          }
+        },
+        { every: 2 },
+      );
+      ok('one row fewer', (await rows.count()) === n - 1, `${String(n)} to ${String(await rows.count())}`);
+      await shot(win, 'w-lib-gone');
+      const undo = win.getByTestId('undo-removal').getByRole('button', { name: /^Undo/u });
+      await soon('Undo is in sight', () => there(undo));
+      await film(
+        win,
+        'w-lib-back',
+        1200,
+        async (f) => {
+          f.mark();
+          await press(win, undo);
+        },
+        { every: 2 },
+      );
+      ok(
+        'it is back',
+        (await rows.count()) === n,
+        (await rows.first().innerText()) === first ? 'first' : 'not first',
+      );
+      await shot(win, 'w-lib-back');
+      await film(
+        win,
+        'w-lib-shuts',
+        700,
+        async (f) => {
+          f.mark();
+          await closeLib();
+        },
+        { every: 2 },
+      );
+      await shot(win, 'w-lib-shut');
+      await left(win);
+    });
+    await at('w-menu', 'menus pressed twice', async () => {
+      const menu = win.getByRole('menu');
+      const twice = async (name: string, opener: Locator) => {
+        await press(win, opener);
+        await soon(`${name} opens`, () => there(menu), 1500);
+        await win.waitForTimeout(350);
+        await shot(win, `w-menu-${name.replace(/\W+/gu, '-')}`);
+        await press(win, opener);
+        await win.waitForTimeout(450);
+        ok(`${name} shuts at the second press`, (await menu.count()) === 0);
+        await press(win, opener);
+        await soon(`${name} opens again`, () => there(menu), 1500);
+        await win.keyboard.press('Escape');
+        await soon(`${name} shuts by Esc`, async () => (await menu.count()) === 0, 1500);
+        await win.waitForTimeout(250);
+      };
+      await twice('New', win.getByRole('button', { name: 'New playlist or folder' }));
+      const line = win
+        .getByTestId('playlist-tree')
+        .locator('li')
+        .filter({ has: node('Placeholder mandal') })
+        .last();
+      await line.hover();
+      await twice('playlist-More', line.locator('button[aria-label^="More for "]'));
+      const more = win.getByTestId('open-playlist').locator('button[aria-haspopup="menu"]').last();
+      if (await there(more).catch(() => false)) await twice('open-playlist-More', more);
+    });
+    await at('w-clear', 'Clear all', async () => {
+      await press(win, slidesOf(win, KIRTAN).nth(1));
+      await win.waitForTimeout(600);
+      say(await state());
+      await film(
+        win,
+        'w-clear',
+        900,
+        async (f) => {
+          f.mark();
+          await press(win, win.locator('[data-bar-room="clear-all"] button:not([aria-hidden="true"])'));
+        },
+        { every: 3 },
+      );
+      ok('nothing is on', (await engine()).state.layers.slide === null, await state());
+      await shot(win, 'w-cleared');
+      if (hall) await shot(hall, 'w-hall-cleared');
+    });
+    await at('w-turn-s76', 'to Simple Mode and back, s76', async () => {
+      await colour('s76');
+      await win.waitForTimeout(700);
+      await turn('w-s76');
+    });
     await at('r2-simple', 'Simple Mode at 1280 x 720 in White Royale', async () => {
       await film(
         win,
