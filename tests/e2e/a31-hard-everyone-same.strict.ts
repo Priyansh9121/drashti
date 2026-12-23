@@ -204,7 +204,7 @@ test('every older lower third stands where it stood, whole and by line, word and
         ['ordinary words', ['Placeholder Name', 'Placeholder words for a role in the sabha', '']],
         ['a full line', [full, 'Placeholder words', '']],
       ] as const) {
-        const align = ['left', 'center', 'right'][(i + j) % 3] ?? 'left';
+        const align = ['left', 'centre', 'right'][(i + j) % 3] ?? 'left';
         const at = await take(style, animation, align, [...lines]);
         for (const [when, ms] of [
           ['at 200 ms', 200],
@@ -225,7 +225,10 @@ test('every older lower third stands where it stood, whole and by line, word and
 test('the words over a timer stand where they stood, full screen and in a corner over a slide', async () => {
   test.setTimeout(600_000);
   const had = faults.length;
-  const slides = await makeSlides(win, 'Beside a timer', [{ words: 'Placeholder words of a slide' }]);
+  const slides = await makeSlides(win, 'Beside a timer', [{ words: 'Placeholder words of a slide' }], {
+    kind: 'cut',
+    durationMs: 0,
+  } as never);
   await goLive(win, slides, 0);
   await letTimePass(win, 1500, 'the slide is up');
   for (const digits of ['letters', 'dots', 'rocket'] as const)
