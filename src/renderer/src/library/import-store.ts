@@ -1,4 +1,4 @@
-import { importSucceeded30, runWork30 } from '../operator/operator-work30';
+import { importSucceeded30, progressWork30, runWork30 } from '../operator/operator-work30';
 import { create } from 'zustand';
 import type {
   AutomaticImportNotice,
@@ -71,11 +71,30 @@ let watching = false;
 const withoutRun = (runs: Record<string, ImportProgress>, runId: string) =>
   Object.fromEntries(Object.entries(runs).filter(([id]) => id !== runId));
 
+/** Told what part of an import's files is done; undefined while that says nothing (being found, or only one). */
+type ImportShare = (share: number | undefined) => void;
+/** This window's imports not heard of yet: the main process takes them, and says "queued", in the order asked. */
+const asked: { share?: ImportShare }[] = [];
+/** Who is told of each run that has been heard of. */
+const shares = new Map<string, ImportShare>();
+
+/** The files done, as they are: the button that asked for the run fills with them (importFromButton31). */
+function tellShare({ runId, phase, done, total }: ImportProgress): void {
+  if (phase === 'queued' && !(runId in useImports.getState().runs)) {
+    const share = asked.shift()?.share;
+    if (share) shares.set(runId, share);
+  }
+  const counted = total > 1 && (phase === 'importing' || phase === 'finished');
+  shares.get(runId)?.(counted ? done / total : undefined);
+  if (phase === 'finished') shares.delete(runId);
+}
+
 /** Follow import progress from the main process. */
 export function watchImports(): void {
   if (watching) return;
   watching = true;
   window.drashti.library.onImportProgress((progress) => {
+    tellShare(progress);
     useImports.setState((s) => ({
       runs:
         progress.phase === 'finished'
@@ -114,6 +133,7 @@ export function importPaths(
   paths: string[],
   options?: ImportOptions,
   destination: ImportDestination | null = openImportDestination(),
+  share?: ImportShare,
 ): Promise<ImportResult | null> {
   const delivered = new Set<string>();
   const placeFiles = async (run: ImportRunSummary, files: string[]) => {
@@ -148,12 +168,18 @@ export function importPaths(
   const importAgain = async (files: string[]): Promise<ImportResult | null> => {
     if (files.length === 0) return null;
     let result: ImportResult;
+    const asking = { share };
+    asked.push(asking);
     try {
       result = await window.drashti.library.importPaths(files, options);
     } catch {
       const message = 'Drashti couldn’t import the selected files. Select them again to retry the import.';
       showImportNotice(message);
       return { ok: false, message };
+    } finally {
+      // Ended without a run (refused at once): the next run is not its own.
+      const unheard = asked.indexOf(asking);
+      if (unheard >= 0) asked.splice(unheard, 1);
     }
     if (!result.ok) {
       if (result.message !== 'Cancelled before it started.') showImportNotice(result.message);
@@ -167,6 +193,21 @@ export function importPaths(
   return importAgain(paths);
 }
 
+/** An import a button asked for: it works until the import has ended, and fills with the files done. */
+export const importFromButton31 = (
+  workScope: string,
+  paths: string[],
+  destination: ImportDestination | null,
+): Promise<ImportResult | null> =>
+  runWork30(
+    workScope,
+    (id) =>
+      importPaths(paths, undefined, destination, (share) => {
+        progressWork30(workScope, id, share);
+      }),
+    importSucceeded30,
+  );
+
 /**
  * The Import button: a system dialog for files or a folder. What it makes goes where `destination` says, taken before
  * the dialog opens: the open playlist too by default, or null for the library only (the library's own Import…, Q57-11).
@@ -178,8 +219,7 @@ export async function importWithDialog(
 ): Promise<void> {
   const paths = await window.drashti.library.pickImportPaths(kind);
   if (paths.length === 0) return;
-  if (workScope)
-    await runWork30(workScope, () => importPaths(paths, undefined, destination), importSucceeded30);
+  if (workScope) await importFromButton31(workScope, paths, destination);
   else await importPaths(paths, undefined, destination);
 }
 

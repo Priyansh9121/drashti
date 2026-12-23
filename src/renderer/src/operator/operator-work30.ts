@@ -28,6 +28,7 @@ export function progressWork30(scope: string, id: string, progress: number | und
   if (current?.id !== id || current.state !== 'busy') return;
   const value =
     progress === undefined || !Number.isFinite(progress) ? undefined : Math.max(0, Math.min(1, progress));
+  if (current.progress === value) return;
   useOperatorWork30.setState((state) => ({
     entries: { ...state.entries, [scope]: { ...current, progress: value } },
   }));
@@ -48,12 +49,12 @@ export function settleWork30(scope: string, id: string, succeeded: boolean): voi
 }
 export async function runWork30<T>(
   scope: string,
-  run: () => Promise<T>,
+  run: (id: string) => Promise<T>,
   successful: (result: T) => boolean,
 ): Promise<T> {
   const id = beginWork30(scope);
   try {
-    const result = await run();
+    const result = await run(id);
     settleWork30(scope, id, successful(result));
     return result;
   } catch (error) {
