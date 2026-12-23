@@ -29,7 +29,7 @@ import { indexesAnewAtStart, searchAnewAtStart } from '../db/background-rebuild'
 import type { Db } from '../db/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../import/media-store';
 import { TRIM_RECORDS_FILE } from '../convert/trim-records';
-import { renameThroughLock, throughLockLater } from '../state-file';
+import { renameThroughLock, throughLock, throughLockLater } from '../state-file';
 import { SHARPENED_DIR } from '../media/sharpened';
 import { BLURRED_DIR } from '../media/blurred';
 import { DISPLAY_DIR } from '../media/display-copies';
@@ -540,6 +540,7 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
   };
 }
 
+const requestSchema = z.object({ from: z.string().min(1), anyway: z.boolean().optional() });
 /** Ask for a restore from `from` at the next start. */
 export function requestRestore(userData: string, from: string, anyway = false): void {
   writeFileSync(join(userData, REQUEST), JSON.stringify({ from, ...(anyway ? { anyway } : {}) }));
@@ -753,7 +754,10 @@ function writeJournal(file: string, journal: Journal | FromBefore): void {
 
 /** A file's bytes on the disk itself, not only in the system's memory. Throws when they cannot be. */
 function flush(file: string): void {
-  const fd = openSync(file, 'r+');
+  let fd = -1;
+  throughLock(() => {
+    fd = openSync(file, 'r+');
+  });
   try {
     fsyncSync(fd);
   } finally {
@@ -806,6 +810,14 @@ function removeJournal(p: Placement): void {
   }
 }
 
+/**
+ * The Media folder moved: Windows moves no folder while a file in it is open, and a virus check can be reading gigabytes
+ * just copied in. No window is there yet, and the whole restore would have to be asked for again: it waits 5.7 s at most.
+ */
+const moveMedia = (from: string, to: string) => {
+  renameThroughLock(from, to, [25, 50, 100, 500, 1000, 2000, 2000]);
+};
+
 interface Move {
   run: () => void;
   back?: () => void;
@@ -828,19 +840,18 @@ function restoreMoves(p: Placement, j: Journal): Move[] {
       {
         // The media from before out, unless the backup's is in already (or there was none).
         run: () => {
-          if (existsSync(p.incomingMedia) && existsSync(p.mediaDir)) renameThroughLock(p.mediaDir, keptMedia);
+          if (existsSync(p.incomingMedia) && existsSync(p.mediaDir)) moveMedia(p.mediaDir, keptMedia);
         },
         back: () => {
-          if (existsSync(keptMedia) && !existsSync(p.mediaDir)) renameThroughLock(keptMedia, p.mediaDir);
+          if (existsSync(keptMedia) && !existsSync(p.mediaDir)) moveMedia(keptMedia, p.mediaDir);
         },
       },
       {
         run: () => {
-          if (existsSync(p.incomingMedia)) renameThroughLock(p.incomingMedia, p.mediaDir);
+          if (existsSync(p.incomingMedia)) moveMedia(p.incomingMedia, p.mediaDir);
         },
         back: () => {
-          if (existsSync(p.mediaDir) && !existsSync(p.incomingMedia))
-            renameThroughLock(p.mediaDir, p.incomingMedia);
+          if (existsSync(p.mediaDir) && !existsSync(p.incomingMedia)) moveMedia(p.mediaDir, p.incomingMedia);
         },
       },
     );
@@ -883,7 +894,10 @@ function restoreMoves(p: Placement, j: Journal): Move[] {
       // them into it.
       backLast: true,
       run: () => {
-        for (const suffix of JOURNALS) rmSync(`${p.current}${suffix}`, { force: true });
+        for (const suffix of JOURNALS)
+          throughLock(() => {
+            rmSync(`${p.current}${suffix}`, { force: true });
+          });
       },
       back: () => {
         for (const suffix of JOURNALS) {
@@ -945,8 +959,20 @@ function putInPlace(p: Placement, j: Journal, finish: boolean): RestoreOutcome {
 function noteWhatIsKept(p: Placement): void {
   try {
     const written = readNote(p.keptIn);
-    if (written?.media && !existsSync(join(p.keptIn, MEDIA)))
-      writeFileSync(join(p.keptIn, NOTE), noteText({ ...written, media: false }));
+    if (!written?.media || existsSync(join(p.keptIn, MEDIA))) return;
+    // Its original documents never came there either: listed as there, they would have it refused for good.
+    const { originals, originalsLeftOut = [], ...rest } = written;
+    const leftOut = [
+      ...originalsLeftOut,
+      ...namedOriginals(join(p.keptIn, LIBRARY_FILE), originals?.files ?? []),
+    ];
+    // Beside it first: a full drive, or a stop now, leaves the note there is.
+    const note = join(p.keptIn, NOTE);
+    writeFileSync(
+      `${note}.tmp`,
+      noteText({ ...rest, media: false, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}) }),
+    );
+    renameThroughLock(`${note}.tmp`, note);
   } catch {
     // As written: Drashti refuses a copy that lacks the media its note claims.
   }
@@ -1053,14 +1079,16 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
     const copying = copyingSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
     from = copying.from;
     const p = placement(userData, copying.keptIn);
+    noteWhatIsKept(p);
     const whole = existsSync(join(p.keptIn, NOTE));
     // The copying was over: only this file could not be removed then (held on Windows). Nothing to tell of.
     if (whole && !existsSync(p.incomingDb)) {
       removeCopying(userData);
       return null;
     }
-    noteWhatIsKept(p);
     cleanUp(p);
+    // Again with that room, when the drive was full.
+    noteWhatIsKept(p);
     // With the library taken away since, what was kept of it may be the last of it: it stays.
     if (!whole && existsSync(p.current)) rmSync(p.keptIn, { recursive: true, force: true });
   } catch {
@@ -1139,24 +1167,29 @@ export function applyPendingRestore(
   if (before) return before;
   const requestFile = join(userData, REQUEST);
   if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
-  let from = '';
-  let anyway = false;
+  let request: unknown;
   try {
-    ({ from, anyway = false } = z
-      .object({ from: z.string().min(1), anyway: z.boolean().optional() })
-      .parse(JSON.parse(readFileSync(requestFile, 'utf8'))));
+    request = JSON.parse(readFileSync(requestFile, 'utf8'));
   } catch {
     // Handled below.
-  } finally {
-    // Asked once: a problem below must not repeat at every start.
-    rmSync(requestFile, { force: true });
   }
-  if (!from)
+  // Asked once: a problem below must not repeat at every start, nor a restore come back that was said not to be done.
+  try {
+    throughLock(() => {
+      rmSync(requestFile, { force: true });
+    });
+  } catch {
+    writeFileSync(requestFile, 'null');
+  }
+  if (request === null) return { restored: false, code: null, message: null };
+  const asked = requestSchema.safeParse(request);
+  if (!asked.success)
     return {
       restored: false,
       code: 'bad-request',
       message: 'The library was not restored: the request to restore could not be read.',
     };
+  const { from, anyway = false } = asked.data;
   const check = checkBackup(from, options.schema);
   if (!check.ok)
     return { restored: false, code: check.code, message: `The library was not restored. ${check.message}` };
@@ -1361,12 +1394,12 @@ function restBack(userData: string, kept: string, failedIn: string, out: readonl
   const keptNote = readNote(kept);
   if (existsSync(join(kept, MEDIA)) && (!keptNote?.originals || keptNote.media)) {
     const failedMedia = join(failedIn, MEDIA);
-    if (existsSync(mediaDir)) renameThroughLock(mediaDir, failedMedia);
+    if (existsSync(mediaDir)) moveMedia(mediaDir, failedMedia);
     try {
-      renameThroughLock(join(kept, MEDIA), mediaDir);
+      moveMedia(join(kept, MEDIA), mediaDir);
     } catch (error) {
       // Better the restored one's than none.
-      if (existsSync(failedMedia)) renameThroughLock(failedMedia, mediaDir);
+      if (existsSync(failedMedia)) moveMedia(failedMedia, mediaDir);
       throw error;
     }
   }

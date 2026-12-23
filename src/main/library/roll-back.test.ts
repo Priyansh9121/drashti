@@ -249,9 +249,14 @@ describe('the way back from a restore (alpha.31)', () => {
       const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
       try {
         const held = new Set<string>();
-        disk.answer = (op, [from = '', to = '']) => {
-          if (op !== 'rename' || held.has(`${from} > ${to}`)) return null;
-          held.add(`${from} > ${to}`);
+        disk.answer = (op, [file = '', to = '']) => {
+          // Moved; read as it is made sure of on the disk; and the old journals taken away.
+          const step =
+            op === 'rename' ||
+            (op === 'open' && to === 'r+') ||
+            (op === 'rm' && file.startsWith(join(dir, `${LIBRARY_FILE}-`)));
+          if (!step || held.has(`${op} ${file} > ${to}`)) return null;
+          held.add(`${op} ${file} > ${to}`);
           return 'EPERM';
         };
         const outcome = rollBackRestore(dir, keptIn, { now: at(2) });
