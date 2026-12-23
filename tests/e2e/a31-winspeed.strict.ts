@@ -24,6 +24,7 @@ import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import { placeholderComputer } from '../access-core';
 import {
   closeLibrary,
+  editorGroup,
   importAndGetIds,
   launchApp,
   letTimePass,
@@ -40,6 +41,7 @@ import {
   windowShowing,
 } from './helpers';
 import { oldComputer } from './old-computer';
+import { generatedPdf } from './pdf-tools-fixtures';
 import { dispatch } from './time-bar-helpers';
 import { LIST, writeFlows } from './sabha-flow-fixtures';
 import { testFfmpeg } from './stream-helpers';
@@ -108,7 +110,8 @@ async function prepare(): Promise<void> {
   mkdirSync(kept, { recursive: true });
   const library = join(kept, 'library');
   cpSync(join(from, 'library'), library, { recursive: true, mode: constants.COPYFILE_FICLONE });
-  process.env['DRASHTI_E2E_APP_DIR'] = builds[0]?.dir ?? '.';
+  // By the oldest build measured, as a library goes up with a build and never down again.
+  process.env['DRASHTI_E2E_APP_DIR'] = process.env['A31_WIN_MAKER'] ?? builds[0]?.dir ?? '.';
   const { app } = await launchApp(SCREENS, library, { as: 'owner' });
   try {
     const win = await operatorPage(app);
@@ -151,7 +154,19 @@ async function prepare(): Promise<void> {
         join(dir, `Placeholder katha video ${n3(i + 1)}.mp4`),
       ),
     );
-    const files = [...pictures, ...videos];
+    const pdf = join(dir, 'Placeholder paper.pdf');
+    writeFileSync(
+      pdf,
+      generatedPdf(
+        Array.from({ length: 40 }, (_, i) => ({
+          width: 640,
+          height: 360,
+          marker: `Placeholder page ${String(i + 1)}`,
+          oldWords: `Placeholder words ${String(i + 1)}`,
+        })),
+      ),
+    );
+    const files = [...pictures, ...videos, pdf];
     for (let i = 0; i < files.length; i += 40) await importAndGetIds(win, files.slice(i, i + 40));
     const calendar = join(dir, 'placeholder-calendar.json');
     writeFileSync(
@@ -481,6 +496,18 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
     await what.pressSequentially(words, { delay: 60 });
   };
   const nothing = () => Promise.resolve();
+  /** The slide editor asked for, for the first presentation of this name. */
+  const edits = (name: RegExp) => async () => {
+    chosenAt = await win.evaluate(async (name) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const it = (await d.library.listPresentations()).find((p) => name.test(p.name));
+      const at = performance.timeOrigin + performance.now();
+      const opened = await d.slideEditor.open(it?.id ?? '', null);
+      if (!opened.ok) throw new Error(opened.message);
+      return at;
+    }, name);
+  };
+  const editorWhole = { root: id('slide-editor'), ready: id('editor-canvas') };
   const media = async (name: RegExp) => {
     await openLibrary(win);
     await press('library-tab-media')();
@@ -560,6 +587,13 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
       after: () => closeLibrary(win),
     },
     {
+      name: 'import menu',
+      before: () => openLibrary(win),
+      open: () => win.getByTestId('library-sheet').getByRole('button', { name: 'Import' }).click(),
+      root: '[role="menu"]',
+      after: () => closeLibrary(win),
+    },
+    {
       name: 'kirtan bundle',
       before: () => openLibrary(win),
       open: press('kirtan-bundle-export'),
@@ -578,6 +612,20 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
       before: mediaMenu(/katha video/u),
       open: item('Edit Video…'),
       root: id('edit-video'),
+      after: toSongs,
+    },
+    {
+      name: 'combine videos',
+      before: async () => {
+        await (await media(/katha video 001/u)).click();
+        const last = win.getByTestId('media-item').filter({ hasText: /katha video 006/u });
+        await last.click({ modifiers: ['Shift'] });
+        await last.click({ button: 'right' });
+        await win.getByRole('menu').waitFor();
+      },
+      open: item('Combine videos…'),
+      root: id('combine-videos'),
+      ready: id('combine-videos-row'),
       after: toSongs,
     },
     {
@@ -835,15 +883,29 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
       after: () => win.getByTestId('slide-thumb').first().click(),
     },
     // In the slide editor's window, and in the Lower Thirds Studio's.
+    { name: 'window slides', open: edits(/^Placeholder/u), page: 'slide-editor.html', ...editorWhole },
+    {
+      name: 'window slides of a PDF',
+      open: edits(/^Placeholder paper/u),
+      page: 'slide-editor.html',
+      ...editorWhole,
+    },
+    {
+      name: 'media picker',
+      before: async () => {
+        await edits(/^Placeholder/u)();
+        await editorGroup((await slideEditorWindow(app)).ed, 'Insert');
+      },
+      where: async () => (await slideEditorWindow(app)).ed,
+      open: async () => (await slideEditorWindow(app)).editor.getByTestId('add-media').click(),
+      root: id('media-picker'),
+      ready: id('media-choice'),
+      act: (page) => type(page.getByTestId('media-picker').getByRole('textbox'), 'darshan 12')(),
+      after: () => closeWindow(app, 'slide-editor'),
+    },
     {
       name: 'transitions',
-      before: async () => {
-        await win.evaluate(async () => {
-          const d = (globalThis as PageGlobals).drashti;
-          const [first] = await d.library.listPresentations();
-          await d.slideEditor.open(first?.id ?? '', null);
-        });
-      },
+      before: edits(/^Placeholder/u),
       where: async () => (await slideEditorWindow(app)).ed,
       open: async () => {
         const { ed } = await slideEditorWindow(app);
