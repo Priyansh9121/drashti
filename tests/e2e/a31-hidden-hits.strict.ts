@@ -8,7 +8,7 @@ import { sizeOperatorWindow } from './window-size';
  * scrolled or folded out of sight must leave nothing behind that takes a press meant for what is drawn there.
  */
 const COMPACT =
-  '[data-testid="help-toggle"],[data-testid="zoom-out"],[data-testid="zoom-fit"],[data-testid="zoom-in"],[data-testid^="live-zoom-"],[data-testid^="flow-zoom-"],[data-testid="sound-status"],[data-testid="sound-warning"],[data-testid="sound-mute-audio"],[data-testid="sound-mute-video"]';
+  '[data-testid="help-toggle"],[data-testid="zoom-out"],[data-testid="zoom-fit"],[data-testid="zoom-in"],[data-testid^="live-zoom-"],[data-testid^="flow-zoom-"],[data-testid="sound-status"],[data-testid="sound-warning"],[data-testid="sound-mute-audio"],[data-testid="sound-mute-video"],[data-strip] button,[data-targets31] button,[data-empty-action] button,.arrangement-list-head > button,.arrangement-wallpaper-row > button';
 
 const strays = (win: Page) =>
   win.evaluate(async (compact) => {

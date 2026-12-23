@@ -159,7 +159,10 @@ function PracticeSlides() {
                   on ? 'border-live-edge shadow-live-thumb' : 'border-line shadow-thumb hover:border-field',
                 )}
               >
-                <span className="pointer-events-none relative block aspect-video w-full" data-a11y-picture>
+                <span
+                  className="pointer-events-none relative block aspect-video w-full bg-black"
+                  data-a11y-picture
+                >
                   <PlacedInParent content={slide} mode="fit" className="absolute inset-0">
                     <SlideView slide={slide} media="still" />
                   </PlacedInParent>

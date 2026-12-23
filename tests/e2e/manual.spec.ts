@@ -1,5 +1,5 @@
 import { expectLiveWords } from './live-words';
-import type { ElectronApplication } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -144,6 +144,39 @@ test('Help › Drashti Manual…: first under Help, every chapter offline, a pic
   await app.close();
 });
 
+/** What of the show the Manual lies over, or runs past: by name, nothing while the show is on (alpha.31). */
+const lyingOver = (win: Page) =>
+  win.evaluate(() => {
+    const manual = document.querySelector('[data-testid="manual"]')?.getBoundingClientRect();
+    if (!manual) return ['no manual'];
+    const over = [
+      '[data-header]',
+      '[data-testid="layer-bar"]',
+      '[data-testid="simple-buttons"]',
+      '[data-testid="live-preview"]',
+      '[data-testid="show-back"]',
+      '[data-testid="show-next"]',
+    ].filter((what) => {
+      const box = document.querySelector(what)?.getBoundingClientRect();
+      return (
+        box !== undefined &&
+        box.width > 0 &&
+        manual.left < box.right &&
+        box.left < manual.right &&
+        manual.top < box.bottom &&
+        box.top < manual.bottom
+      );
+    });
+    // Its own parts inside it: the buttons with the line beside them, in the least of windows too.
+    for (const part of document.querySelectorAll(
+      '[data-testid="manual"] :is(button, input, #manual-waits)',
+    )) {
+      const box = part.getBoundingClientRect();
+      if (box.width > 0 && box.right > manual.right + 0.5) over.push(part.textContent || part.tagName);
+    }
+    return over;
+  });
+
 test('Print… and Save as PDF… wait while anything is up, saying so; with nothing up, Save as PDF… writes the whole manual where you choose, a chapter from a new page, and Print… prints the same pages; on air, a request is refused in words', async () => {
   test.setTimeout(120_000);
   const folder = mkdtempSync(join(tmpdir(), 'drashti-manual-'));
@@ -199,6 +232,20 @@ test('Print… and Save as PDF… wait while anything is up, saying so; with not
   await expect(print).toBeDisabled();
   await expect(save).toBeDisabled();
   await expectNoSeriousA11yIssues(win, 'the manual while something is up');
+  // Beside the show (alpha.31): over none of the bar, the top bar or LIVE's column, in the usual window and in Drashti's
+  // smallest; Next is pressed with the mouse as ever, and the Manual stays open.
+  for (const [width, height] of [
+    [1280, 720],
+    [960, 480],
+  ] as const) {
+    await win.setViewportSize({ width, height });
+    await expect.poll(() => lyingOver(win), `${String(width)} × ${String(height)}`).toEqual([]);
+  }
+  await win.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(() => lyingOver(win)).toEqual([]);
+  await win.getByTestId('show-next').click();
+  await expectLiveWords(win, 'Language test slides · slide 2 of 3');
+  await expect(manual).toBeVisible();
   // Nothing up (Clear all): both as before.
   await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
   await expect(waits).toHaveCount(0);

@@ -13,6 +13,7 @@ import { Check } from './icons';
 import { Kbd } from './Kbd';
 import { budMenu31 } from './goo-menu31';
 import { leave, useArrival } from './motion';
+import { onPagePress } from './page-press';
 import { leaveTransient } from './transient-motion';
 import { Tooltip } from './Tooltip';
 
@@ -193,11 +194,11 @@ export function Menu({
   }, [placed, place.x, place.y, choiceMotion, opener, at, goo]);
 
   useEffect(() => {
-    const outside = (e: MouseEvent) => {
-      if (ref.current?.contains(e.target as Node)) return;
-      onlyCloses(e.target, window, button);
+    const stopHearing = onPagePress((target) => {
+      if (ref.current?.contains(target as Node)) return;
+      onlyCloses(target, window, button);
       close.current();
-    };
+    });
     // Esc is the menu's alone: heard on the window before anything on the page (a dialog's own Esc,
     // the slide editor's "let go of the selection"), and taken no further.
     const keys = (e: KeyboardEvent) => {
@@ -216,11 +217,10 @@ export function Menu({
     const blur = () => {
       close.current();
     };
-    document.addEventListener('mousedown', outside, true);
     window.addEventListener('keydown', keys, true);
     window.addEventListener('blur', blur);
     return () => {
-      document.removeEventListener('mousedown', outside, true);
+      stopHearing();
       window.removeEventListener('keydown', keys, true);
       window.removeEventListener('blur', blur);
     };

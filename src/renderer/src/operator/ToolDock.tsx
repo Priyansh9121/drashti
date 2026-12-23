@@ -26,6 +26,7 @@ import type { ToolDockNavigation, ToolDockNavigationProps } from './tool-dock-na
 import type { ToolDockLayout, ToolDockLayoutParts } from './tool-dock-layout';
 import {
   followOpenTool,
+  holdOpenTool31,
   revealFocusedField,
   revealOpenTool,
   revealToolUse31,
@@ -112,6 +113,21 @@ export function ToolDock({
   // a-drawerfocus): this asks nothing of the page, so the stop is there whenever it can scroll.
   const drawerName = drawerStopName(arranged || standing, selected);
   const chosen = useSimpleFeatures((s) => s.chosen);
+  // The open tool stays where it is drawn as LIVE over it takes or gives back room (tool-accordion.ts holdOpenTool31).
+  // Before the follow below, which brings the tool into view from where this has it.
+  const held = useRef<ReturnType<typeof holdOpenTool31> | null>(null);
+  useLayoutEffect(() => {
+    const box = panelScroller.current;
+    const panel = selected === null ? null : slots.current.get(selected);
+    const drawer = panel?.parentElement;
+    if (!arranged || !box || !panel || !drawer) return;
+    const hold = holdOpenTool31(box, drawer, panel);
+    held.current = hold;
+    return () => {
+      held.current = null;
+      hold.stop();
+    };
+  }, [arranged, selected, state.mode]);
   // A tool opened in this mode comes into view with its button, its panel right under it (the owner, 11 Dec 2026:
   // "Right under its button"; tool-accordion.ts): now, in the next frame (LIVE may stand or give way as it opens, and
   // what scrolls with it), and once its opening motion ends. A mode's change opens nothing to bring into view.
@@ -131,7 +147,7 @@ export function ToolDock({
       if (live && !acted && now.selected[now.mode] === selected && button.isConnected && !panel.hidden) {
         if (arranged) {
           // Navigation may live in a different zone; only the tool body scrolls.
-          if (panelScroller.current) panelScroller.current.scrollTop = 0;
+          held.current?.toTop();
         } else revealOpenTool(button, panel);
         // In a short window under a standing LIVE, then the part LIVE measures whole (Chat's newest messages).
         revealWholePart(panel);

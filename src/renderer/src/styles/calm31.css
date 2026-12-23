@@ -1,17 +1,11 @@
 /*
- * The black and white Ultra Pro Max (the owner, 23 Dec 2026: "white and black … non distracting", then "multiple colours
- * maybe 5-6 different colours, (different for buttons, toggle, hover, etc.)"). Each is black or white under every word, a
- * polished metal round it, and one rich colour for one job: Next, the keys, what is pointed at, the switches, what is
- * chosen, the levels (approved-colours30.json). Red is LIVE's alone, and nothing here moves by itself.
+ * One rich colour for one job (the owner, 23 Dec 2026: "multiple colours maybe 5-6 different colours, (different for buttons,
+ * toggle, hover, etc.)" for the black and white Ultra Pro Max, then "bring the button and shiny and other required animations
+ * in all appearances"): Next, the keys, what is pointed at, the switches, what is chosen, the levels, each named by the
+ * colour itself (approved-colours30.json). Red is LIVE's alone, and nothing here moves by itself.
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:is(
-      [data-appearance='s76'],
-      [data-appearance='s78'],
-      [data-appearance='s79'],
-      [data-appearance='s80'],
-      [data-appearance='s81']
-    )
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     --calm-lit: light-dark(#ffffff, rgb(255 255 255 / 10%));
     --calm-line: light-dark(rgb(20 24 30 / 10%), rgb(255 255 255 / 9%));

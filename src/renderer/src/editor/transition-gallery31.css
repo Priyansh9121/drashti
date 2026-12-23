@@ -108,6 +108,8 @@
   border-radius: 7px;
   color: #f0cd6e;
   background: #05070f;
+  /* A change is seen in its own colours in a contrast theme too, as the slides are (styles/app.css). */
+  forced-color-adjust: none;
   box-shadow:
     0 0 0 1px rgb(0 0 0 / 55%),
     0 1px 0 1px rgb(255 255 255 / 14%);

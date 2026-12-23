@@ -10,6 +10,9 @@ import { actionFor, type KeyInput, type OperatorAction, PAGE_KEYMAP } from '../.
  * - Go live, once it went up (giveKeysBack31);
  * - what the mouse pressed while a box is up, as in the operator window: a corner or Swap clicked, and → or Space is Next,
  *   never the box moved or swapped again in the hall.
+ * Nothing has the keyboard here: they are the show's. But the keyboard opened this window and is not on the chosen kind yet
+ * (pip/PipWindow.tsx: what chooses it is still being read, or cannot be): none is, or an arrow meant for the choices would
+ * be Next in the hall. So from this page's first line until something here has the keyboard, or a press of the mouse.
  */
 const CHANNEL = 'drashti-show-keys31';
 
@@ -47,13 +50,17 @@ export function giveKeysBack31(button: Element | null | undefined): void {
   if (button.ownerDocument.activeElement === button) free = button;
 }
 
-/** Hands the show's keys on from this window; `up`: whether a box is on the screens. Returns how to stop. */
-export function handShowKeys31(win: Window, up: () => boolean): () => void {
+/**
+ * Hands the show's keys on from this window; `up`: whether a box is on the screens; `byKeyboard`: whether the keyboard
+ * opened it. Returns how to stop.
+ */
+export function handShowKeys31(win: Window, up: () => boolean, byKeyboard = false): () => void {
   const doc = win.document;
+  let waits = byKeyboard;
   const channel = new BroadcastChannel(CHANNEL);
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Tab') free = null;
-    if (e.isComposing || !isShowKey(e)) return;
+    if (waits || e.isComposing || !isShowKey(e)) return;
     const at = doc.activeElement;
     const holds = at !== null && at !== doc.body && at !== doc.documentElement && at !== free;
     // An F-key is nobody's here but the show's, as in the slide editor.
@@ -62,16 +69,22 @@ export function handShowKeys31(win: Window, up: () => boolean): () => void {
     e.stopPropagation();
     if (!e.repeat) channel.postMessage({ key: e.key, code: e.code, shiftKey: e.shiftKey } satisfies Pressed);
   };
+  const placed = () => {
+    waits = false;
+  };
   const click = (e: MouseEvent) => {
+    placed();
     const at = doc.activeElement;
     // A click a key made has no detail.
     free = e.detail > 0 && up() && at?.tagName === 'BUTTON' ? at : null;
   };
   // Before a row of choices takes the arrows (ui/radio.ts).
   win.addEventListener('keydown', key, true);
+  win.addEventListener('focusin', placed);
   win.addEventListener('click', click);
   return () => {
     win.removeEventListener('keydown', key, true);
+    win.removeEventListener('focusin', placed);
     win.removeEventListener('click', click);
     channel.close();
   };
