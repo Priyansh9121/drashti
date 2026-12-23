@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { letGo, openingHeld, usedOnce } from './a31-build-in';
+import { letGo, openingHeld, simpleUsedOnce, usedOnce } from './a31-build-in';
 import { holdStill, type PageGlobals } from './helpers';
 
 /*
@@ -277,7 +277,7 @@ for (const size of [
 
 test('in Simple Mode the playlists and the middle come in, and the show’s controls and the Wallpapers stand', async () => {
   test.setTimeout(120_000);
-  const { app, win } = await openingHeld(await usedOnce(), {}, undefined, { mode: 'simple' });
+  const { app, win } = await openingHeld(await simpleUsedOnce());
   try {
     await expect(win.getByTestId('simple-mode')).toBeVisible();
     await watch(win, STANDS_IN_SIMPLE);

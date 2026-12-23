@@ -91,7 +91,8 @@
       --k3-fall: 7px 9px -5px;
       --k3-fall-on: 7px 9px -5px;
     }
-    /* The quiet ones: low keys of the panel's own stuff, without metal until they are pointed at or chosen. */
+    /* The quiet ones: low keys of the panel's own stuff, in the thinned metal of the keys beside them: a grey side among
+       gold ones looked switched off. The full metal comes when they are pointed at or chosen. */
     & :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more), [data-key31='quiet']) {
       --k3-down: 2px;
       --k3-fall: 7px 9px -5px;
@@ -106,9 +107,9 @@
           var(--console-s2)
         );
         --k3-foot: var(--console-s2);
-        --k3-ring-top: var(--console-ln);
-        --k3-ring: var(--console-ln);
-        --k3-wall: light-dark(var(--console-s3), color-mix(in oklab, var(--console-s1), #000000 50%));
+        --k3-ring-top: color-mix(in oklab, var(--console-set-ring, var(--console-ln)) 60%, var(--console-ln));
+        --k3-ring: color-mix(in oklab, var(--console-set-ring, var(--console-ln)) 60%, var(--console-ln));
+        --k3-wall: color-mix(in oklab, var(--console-set-side, var(--console-s3)) 75%, var(--console-s2));
         --k3-rim: transparent;
         --k3-roll: transparent;
         --k3-tray: transparent;
@@ -212,6 +213,10 @@
     }
     & [data-variant='ghost'] > [data-console-work-face30] {
       background-color: transparent !important;
+    }
+    /* The tabs of a row that are not open: low keys too; the open one's lies behind its words and glides (5). */
+    & [data-console-choice-group] > [data-key31='quiet'] {
+      background-image: var(--k3-face) !important;
     }
 
     /* A tool's keyboard ring lies inside its face: no light under it, so the ring stands out from the enamel (3:1). */
@@ -340,6 +345,7 @@
         [aria-selected='true']
       ),
     & [data-key31]:not([data-muted]):is([aria-checked='true'], [aria-pressed='true'], [aria-selected='true']),
+    & [role='tablist'][data-console-choice-group] > [data-console-choice-pill],
     &
       [data-variant]:not(
         [data-variant='primary'],
@@ -357,6 +363,14 @@
         inset 0 0 0 99px var(--k3-wash),
         var(--k3-stand),
         0 7px 9px -5px var(--k3-cast);
+    }
+    /* The open tab's is the piece that glides behind its words, on the foot of the low keys beside it: its fill is laid
+       over a key's own face. */
+    & [role='tablist'][data-console-choice-group] > [data-console-choice-pill] {
+      --k3-down: 2px;
+      --k3-wash: var(--k3-on, var(--console-acs));
+      --k3-cast: transparent;
+      background-image: var(--k3-face);
     }
 
     /* A sound that is off: its key stays down, the other way round, in the words' colour. */
@@ -377,11 +391,10 @@
         0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 16%));
     }
 
-    /* 6. What cannot be pressed is not a key: its tray, empty (a quiet one has none), and its words still to be read. */
+    /* 6. What cannot be pressed is not a key: its tray, empty, and its words still to be read. */
     &
       :is(
         [data-variant]:not(
-          [data-variant='ghost'],
           [data-header] *,
           [data-console-work-state30='busy'],
           [data-console-work-state30='done']
@@ -422,7 +435,8 @@
         [data-header] [data-variant],
         [data-key31],
         :is([data-testid='layer-bar'], [data-testid='simple-buttons']) [data-console-button30]
-      ):not(.arrangement-wallpaper-row > *, [data-console-choice-group] *) {
+      ):not(.arrangement-wallpaper-row > *, [data-console-choice-group] :not([data-key31])),
+    & [role='tablist'][data-console-choice-group] > [data-console-choice-pill] {
       border-radius: 11px;
     }
 
@@ -491,9 +505,10 @@
       background-image: linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 60%);
     }
 
-    /* 9. A choice of two or more: a well, and the chosen one a key standing in it. */
-    & :is([data-list-column-head], .console-mode-group)[data-console-choice-group] [data-console-choice-pill],
-    & [role='tablist'][data-console-choice-group] [data-console-choice-pill] {
+    /* 9. A choice of two: a well, and the chosen one a key standing in it. */
+    &
+      :is([data-list-column-head], .console-mode-group)[data-console-choice-group]
+      [data-console-choice-pill] {
       --k3-down: 2px;
       background: var(--k3-face);
       box-shadow:

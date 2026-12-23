@@ -61,6 +61,7 @@ import { SafeAreas } from './SafeAreas';
 import { connectSafeAreas } from './safe-areas-store';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { dragsOver } from '../ui/drags-over';
 import { ZoomIn, ZoomOut } from '../ui/icons';
 import { isMenuKey, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
 import type { Zoom } from './zoom';
@@ -903,11 +904,11 @@ export function Canvas({
             e.preventDefault();
             openObjectMenu(menuPlace(e), e.clientX === 0 && e.clientY === 0 ? undefined : pointOf(e));
           }}
-          onDragOver={(e) => {
+          {...dragsOver((e) => {
             if (!e.dataTransfer.types.includes('Files')) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
-          }}
+          })}
           onDrop={(e) => {
             if (!e.dataTransfer.types.includes('Files')) return;
             e.preventDefault();

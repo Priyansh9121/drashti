@@ -60,19 +60,31 @@ export async function usedOnce(colour = 's76'): Promise<string> {
   return userData;
 }
 
+/**
+ * A data folder whose Gmail has Simple access, so that every start of it is in Simple Mode: the mode is given with the
+ * access at the first start, and any other start after a clean quit is in Pro Mode.
+ */
+export async function simpleUsedOnce(colour = 's76'): Promise<string> {
+  const { app, userData } = await launchApp({ ...LIVELY, ...OWN_APPEARANCE }, undefined, { mode: 'simple' });
+  const win = await operatorPage(app);
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await win.evaluate((look) => (globalThis as PageGlobals).drashti.appearance.choose(look), colour);
+  await app.close();
+  return userData;
+}
+
 /** Started again with the opening, its photo held still from its start until `letGo`. */
 export async function openingHeld(
   userData: string,
   env: Record<string, string> = {},
   size = { width: 1440, height: 860 },
-  /** Its Gmail with Simple access starts in Simple Mode; any other start after a clean quit is in Pro Mode. */
-  access: Parameters<typeof relaunchApp>[2] = {},
 ): Promise<{ app: ElectronApplication; win: Page }> {
-  const { app } = await relaunchApp(
-    userData,
-    { ...LIVELY, ...OWN_APPEARANCE, DRASHTI_TEST_OPENING: '1', ...env },
-    access,
-  );
+  const { app } = await relaunchApp(userData, {
+    ...LIVELY,
+    ...OWN_APPEARANCE,
+    DRASHTI_TEST_OPENING: '1',
+    ...env,
+  });
   const win = await operatorPage(app);
   await expect
     .poll(

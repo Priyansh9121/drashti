@@ -446,6 +446,8 @@ function drawnAs(kind: TransitionKind, movement: Movement, gpu: boolean): Transi
   if (isAddedTransition(kind) && movement === 'calm' && item?.tier !== 'standard' && !calmSafe)
     return FADE_500;
   if (item && ('shader' in item || 'scene' in item || 'nativeEffect' in item) && !gpu) return FADE_500;
+  // Curved reveal (alpha.31) moves and cuts two whole slides at every frame: a weak computer's is a Fade.
+  if (kind === 'curved-reveal' && !gpu) return FADE_500;
   return kind === 'refrain-hold' ? 'focus-pull' : kind;
 }
 

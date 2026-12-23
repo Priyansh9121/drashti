@@ -221,8 +221,9 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
       };
     }),
   );
-  // alpha.31's lists have no boxes (look31.css 6, shine31.css): LIVE is lifted, with a red bar down its whole start
-  // edge; NEXT has the colour's metal there. The bar says which, where a ring and an inset did until alpha.30.
+  // alpha.31's lists have no boxes (look31.css 6): LIVE is lifted, with a red bar down its whole start edge; NEXT has
+  // a bar in Next's own colour there. The bar says which, where a ring and an inset did until alpha.30. In the five black
+  // and white Ultra Pro Max, the dark default among them, LIVE's plate is their lighter panel (calm31.css 6 and 7).
   const bar = { border: '2px', shadow: 'none', at: ['4px 100%', '0% 0%', 'no-repeat', 'border-box'] };
   const drawn = (paint: string) =>
     win.evaluate((image) => {
@@ -234,14 +235,14 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
       return seen;
     }, paint);
   const red = await drawn('linear-gradient(var(--console-live), var(--console-live))');
-  const metal = await drawn('linear-gradient(180deg, var(--console-eds))');
-  expect(red, 'a bar of its own for each').not.toBe(metal);
+  const gold = await drawn('linear-gradient(var(--console-nx), var(--console-nx))');
+  expect(red, 'a bar of its own for each').not.toBe(gold);
   expect(frames[0], 'LIVE: its red bar, on the lifted card').toEqual({
     ...bar,
     bar: red,
-    fill: await filledAs(win, 'color-mix(in oklab, var(--console-bg), var(--console-tx) 9%)'),
+    fill: await filledAs(win, 'var(--console-s2)'),
   });
-  expect(frames[1], "NEXT: the metal's bar").toMatchObject({ ...bar, bar: metal });
+  expect(frames[1], "NEXT: its bar in Next's colour").toMatchObject({ ...bar, bar: gold });
   await win.screenshot({ path: test.info().outputPath(`${name}-current-next.png`) });
 }
 
