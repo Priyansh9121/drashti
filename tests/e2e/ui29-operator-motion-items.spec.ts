@@ -57,7 +57,9 @@ import {
  *
  * alpha.31: the approved Console motion (DESIGN.md "Movement", the owner's start of 20 Dec 2026) replaced M1-01 to
  * M1-04, M1-06, the menu's M1-07 close and D-01. What they protected is held on what plays now, in
- * console-motion-keeps.spec.ts. Where Console's own motion starts beside one that stayed (the unread mark and its count
+ * console-motion-keeps.spec.ts. A tool's panel and a dialog that grow out of the button pressed (pour31.ts, held in
+ * a31-nine-rules.spec.ts) have that one movement; M1-05 and M1-08 play where they do not, as on a computer that draws
+ * slowly, and are held there (SLOW). Where Console's own motion starts beside one that stayed (the unread mark and its count
  * beside the chat's M1-09), the case names it (`beside`), and it is held as they are.
  */
 
@@ -223,10 +225,13 @@ const atItsIcon = (button: Locator) =>
     const hit = document.elementFromPoint(at.x, at.y);
     return hit?.closest('button') === node ? at : null;
   });
+/** A computer that draws slowly: no showpiece plays on it (showpiece31.ts), and alpha.29's paint does. */
+const SLOW = { DRASHTI_TEST_PERFORMANCE: 'light' };
 const CASES: ItemCase[] = [
   {
     item: 'M1-05',
     title: 'Panel backplate as a tool’s body opens from the rail',
+    env: SLOW,
     own: '[data-tool-body], [id$="-body"], [data-testid="tool-drawer"]',
     pressType: 'click',
     arm: async ({ win }) => {
@@ -280,6 +285,7 @@ const CASES: ItemCase[] = [
   {
     item: 'M1-08',
     title: 'Dialog surface settle as New… opens the words editor',
+    env: SLOW,
     own: '[role="dialog"], [role="alertdialog"], :has(> [role="dialog"][aria-modal="true"])',
     pressType: 'click',
     arm: async ({ win }) => {
@@ -1587,7 +1593,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
 
 test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its panel was, its edge on the panel’s edge, that goes within a frame of Off; Escape makes none', async () => {
   test.setTimeout(180_000);
-  const { app, win } = await launchMotionApp();
+  const { app, win } = await launchMotionApp(SLOW);
   try {
     await openLibrary(win);
     const newWords = win.getByTestId('library-tools').getByRole('button', { name: 'New…' });
@@ -1974,7 +1980,7 @@ test('M1-07: a runner that draws one frame in 1.6 s from the press is waited for
  */
 test('M1-08: a close whose runner draws no frame through its ghost is played again, and the replay is judged', async () => {
   test.setTimeout(120_000);
-  const { app, win } = await launchMotionApp();
+  const { app, win } = await launchMotionApp(SLOW);
   try {
     await openLibrary(win);
     // The words editor's own close, as M1-08's case above: Console's menus leave no ghost of the owner's (alpha.31).
