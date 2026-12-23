@@ -19,24 +19,34 @@ export interface DeckNativeTransition extends Transition {
   over?: Transition;
 }
 
+const KINDS = ['dissolve', 'fade-black', 'slide', 'wipe', 'zoom-dissolve'] as const;
+const EFFECTS = [
+  'dissolve',
+  'fade-black',
+  'push',
+  'wipe',
+  'cover',
+  'uncover',
+  'zoom',
+  'split',
+  'morph',
+] as const;
+
+/** A deck's own change of a kind only a later Drashti has. */
+export function isLaterDeckTransition(t: { kind?: unknown; deckEffect?: unknown }): boolean {
+  const later = (value: unknown, known: readonly string[]) =>
+    typeof value === 'string' && !known.includes(value);
+  return later(t.kind, KINDS) || later(t.deckEffect, EFFECTS);
+}
+
 export const deckNativeTransitionSchema: z.ZodType<DeckNativeTransition> = z.object({
-  kind: z.enum(['dissolve', 'fade-black', 'slide', 'wipe', 'zoom-dissolve']),
+  kind: z.enum(KINDS),
   durationMs: z
     .number()
     .int()
     .positive()
     .max(24 * 3600 * 1000),
-  deckEffect: z.enum([
-    'dissolve',
-    'fade-black',
-    'push',
-    'wipe',
-    'cover',
-    'uncover',
-    'zoom',
-    'split',
-    'morph',
-  ]),
+  deckEffect: z.enum(EFFECTS),
   direction: z.enum(['left', 'right', 'up', 'down']).optional(),
   orient: z.enum(['vertical', 'horizontal']).optional(),
   inward: z.literal(true).optional(),

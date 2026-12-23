@@ -13,6 +13,7 @@ import {
   unit,
 } from './kit';
 import {
+  aloneAs,
   bubble,
   dust,
   evening,
@@ -20,6 +21,7 @@ import {
   type Ground,
   groundOf,
   hare,
+  labelled,
   meadow,
   NOSE,
   number,
@@ -39,7 +41,8 @@ import {
  * stops, and where he is is the time left. The hare has all the time in the world: he runs rings round him, does
  * push-ups, reads, combs his ears, and in the last minute lies down to sleep. In the last ten seconds he wakes, and
  * everything goes wrong, one joke a second; at zero the tortoise wins by the length of his neck, and the hare laughs and
- * lifts him up. Whoever stands, stands beside the numbers; before them he only lies, sits, or runs past.
+ * lifts him up. Nothing stands behind the numbers or before them: the hare and the gate have their place beside them, and
+ * where there is none he only runs along the road, or lies on it, and the gate comes with the last single digits.
  */
 
 /** The hare at one moment. */
@@ -54,6 +57,8 @@ interface Hare {
   wide?: number;
   tall?: number;
   turn?: number;
+  /** How large he is, of his size: smaller where he has little room to stand. */
+  size?: number;
 }
 type Draw = (ctx: CanvasRenderingContext2D) => void;
 /** What is on the hill at one moment. */
@@ -68,6 +73,10 @@ interface Scene {
   /** Where the tortoise starts, where the gate is, where the hare sleeps, and where the winner is lifted up. */
   start: number;
   gate: number;
+  /** One unit of the gate, whether it stands under the numbers, and how long before zero it comes, ms. */
+  post: number;
+  under: boolean;
+  comes: number;
   bed: number;
   place: number;
   /** Where the tortoise is. */
@@ -84,19 +93,17 @@ const ACT = 8000;
 /** How much nearer the animals are in the last ten seconds and at the end, and how far they step back. */
 const NEAR = 1.31;
 const BACK = 0.52;
+/** How much room he needs to each side of him, to stand clear of the numbers. */
+const ROOMY = 0.84;
 /** How far the tortoise's neck comes out at the end, in his units; and how large he is beside the hare. */
 const REACH = 1.15;
 const SMALL = 0.74;
 /** The gate beside the hare. */
 const GATE = 0.9;
-/**
- * The lanes the hare runs on, low before the numbers; stands on beside them; lies or does his push-ups on; and stands on
- * where a narrow frame or a long time has no room beside them: behind them, so that he never hides a digit.
- */
+/** The lanes the hare runs on, low before the numbers; stands on beside them; and lies or does his push-ups on. */
 const RUNS = 2.2;
 const STANDS = 1.2;
 const LIES = 1.7;
-const BEHIND = 0.3;
 
 /** Running: a pose every 38 ms. */
 const RUN: readonly Pose[] = ['run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'run7'];
@@ -128,20 +135,31 @@ function sceneOf(f: ShowFrame): Scene {
   const whole = f.left === null ? Infinity : Math.max(1, f.share > 0 ? f.left / f.share : 1);
   const on = f.left === null ? f.t : whole - Math.max(0, f.left);
   const near = f.left === null ? 0 : smooth(between(f.left, 10_000, 9500));
-  const back = f.message || f.h > f.w;
+  // In a frame higher than it is wide there is no room beside the numbers, but some under them.
+  const under = f.h > f.w;
+  const back = f.message || under;
+  const large = under ? 1 : NEAR;
   const start = Math.max(f.w * 0.1, 1.15 * SMALL * g.toy);
   // The gate stands whole within the frame, its far post too.
-  const gate = f.w * 0.972 - 1.13 * GATE * g.toy;
+  const post = g.toy * (under ? 0.6 : GATE);
+  const gate = f.w * 0.985 - 1.13 * post;
+  const clear = (chars: string): boolean => gate - 1.2 * post > widest(f, chars)[1];
   // His nose is at the ribbon at zero, his neck as long as it gets.
-  const last = gate + 0.45 * g.toy - (NOSE + REACH) * SMALL * NEAR * g.toy;
+  const last = gate + 0.5 * post - (NOSE + REACH) * SMALL * large * g.toy;
   return {
     f,
     g,
     whole,
     on,
-    k: g.toy * mix(1, NEAR, near) * (back ? mix(1, BACK, smooth(unit((f.past ?? 0) / 600))) : 1),
+    k:
+      g.toy *
+      mix(1, large, near) *
+      (back ? mix(1, (BACK * NEAR) / large, smooth(unit((f.past ?? 0) / 600))) : 1),
     start,
     gate,
+    post,
+    under,
+    comes: under || clear('0:00') ? 60_000 : clear('10') ? 10_000 : 9000,
     bed: f.w * 0.29,
     place: gate - 1.43 * NEAR * g.toy,
     slow: placeOf(f, whole, on, start, last),
@@ -203,8 +221,8 @@ const revs = (s: Scene, ms: number, x: number, lane: number, left = false): Hare
 });
 
 function drawHare(ctx: CanvasRenderingContext2D, s: Scene, h: Hare): void {
-  const { lane = STANDS, high = 0, wide = 1, tall = 1, turn = 0, left = false } = h;
-  const { k } = s;
+  const { lane = STANDS, high = 0, wide = 1, tall = 1, turn = 0, left = false, size = 1 } = h;
+  const k = s.k * size;
   const y = s.g.at(h.x, lane);
   // Lying down he is a little farther back than where he stood.
   const lies = h.pose.startsWith('sleep');
@@ -217,11 +235,32 @@ function drawRound(ctx: CanvasRenderingContext2D, s: Scene): void {
   for (const draw of s.round.splice(0)) draw(ctx);
 }
 
-/** From where to where the numbers reach with their widest digits. */
-function widest({ numbers, text }: ShowFrame): [number, number] {
+/** From where to where the numbers reach with their widest digits, for a time, or for one of the last seconds. */
+function widest(f: ShowFrame, chars = f.text): [number, number] {
+  const { numbers } = f;
+  const across = Array.from(chars).reduce((sum, ch) => sum + (ch === ':' ? 0.3 : 0.62), 0);
   const middle = numbers.x + numbers.w / 2;
-  const half = 0.275 * numbers.h * text.length;
+  const half = Math.min((chars.includes(':') ? numbers.h : aloneAs(f)) * across, numbers.w) / 2;
   return [middle - half, middle + half];
+}
+/** A place where he stands clear of the numbers: beside them, or in a high frame on the road under them. */
+interface Spot {
+  x: number;
+  lane: number;
+  size: number;
+}
+/** The one near `x`, to that side of the numbers from `from` to `to`; null where there is none. */
+function spotAt(s: Scene, x: number, [from, to]: readonly [number, number]): Spot | null {
+  const { f, g, k } = s;
+  if (s.under) {
+    const size = Math.min(1, (g.at(x, RUNS) - g.crest) / (2.5 * k));
+    return { x: Math.min(Math.max(x, ROOMY * k), f.w - ROOMY * k), lane: RUNS, size };
+  }
+  const right = x > (from + to) / 2;
+  const size = Math.min(1, (right ? f.w - to : from) / (2 * ROOMY * k));
+  if (size < 0.7) return null;
+  const own = ROOMY * k * size;
+  return { x: right ? Math.max(x, to + own) : Math.min(x, from - own), lane: STANDS, size };
 }
 
 /** From the sleeping hare's ground point to his nose, in his units. */
@@ -332,76 +371,88 @@ function rings(s: Scene, ms: number): Hare {
   const [x, lane, way] = at(ms);
   return { pose: run(ms), x, lane, left: way < 0, tall: 0.9, wide: 1.06 };
 }
-/** From behind the numbers he looks out, here and there. */
-function peek(s: Scene, row: readonly Cell[], ms: number): Hare | null {
-  const [first, last] = [row[0], row[row.length - 1]];
+/** Out of the grass beside the numbers he looks up, here and there. */
+function peek(s: Scene, ms: number): Hare | null {
   const turn = Math.floor(ms / 1500);
   const p = ms % 1500;
   const out = smooth(between(p, 100, 420)) - smooth(between(p, 1080, 1380));
   const pose = (['wave', 'smug', 'amazed', 'wave'] as const)[turn];
-  if (!first || !last || pose === undefined || ms < 0 || out <= 0) return null;
   const right = turn % 2 === 0;
+  const spot = spotAt(s, right ? s.f.w * 0.84 : s.f.w * 0.16, widest(s.f));
+  if (!spot || pose === undefined || ms < 0 || out <= 0) return null;
   return {
     pose,
-    x: right ? last.x + last.w + 0.32 * s.k : first.x - 0.32 * s.k,
+    x: spot.x,
+    size: spot.size,
     lane: 0.12,
     high: -2.5 * (1 - out),
     left: right,
     tall: 1 + 0.05 * hop(between(p, 300, 700)),
   };
 }
-
-/** The lane for one who stands at `x`. The minutes go by the widest digits: he does not change it as they do. */
-function standing(s: Scene, row: readonly Cell[], x: number): number {
-  const [first, last] = [row[0], row[row.length - 1]];
-  if (!first || !last) return STANDS;
-  const [from, to] = lastSecond(s.f) === null ? widest(s.f) : [first.x, last.x + last.w];
-  return x + 0.42 * s.k > from && x - 0.42 * s.k < to ? BEHIND : STANDS;
+/** Only past, along the road; and `again`, back the way he came. */
+function lap(s: Scene, ms: number, again: boolean): Hare | null {
+  const [out, off] = [-s.f.w * 0.16, s.f.w * 1.16];
+  if (ms < 1600) return dash(s, RUNS, ms, 1300, out, off);
+  return again && ms > 4200 ? dash(s, RUNS, ms - 4200, 1300, off, out) : null;
 }
 
 /** The race begins: side by side, and he is off in a cloud before the tortoise has lifted a foot. */
-function opening(s: Scene, row: readonly Cell[]): Hare | null {
+function opening(s: Scene): Hare | null {
   const { on, f } = s;
-  const x = s.start - 0.05 * s.k;
-  if (on < 900) return { pose: 'smug', x };
+  const spot = spotAt(s, s.start - 0.05 * s.k, widest(f));
+  // Where he cannot stand he comes running.
+  if (!spot) return on < 500 ? null : lap(s, on - 500, false);
+  const { x, lane, size } = spot;
+  if (on < 900) return { pose: 'smug', ...spot };
   cloud(s, x, 1.4, on - 900, 7, -1);
-  if (on < 1300) return revs(s, on, x, mix(standing(s, row, x), RUNS, smooth(between(on, 900, 1300))));
+  const p = smooth(between(on, 900, 1300));
+  if (p < 1) return { ...revs(s, on, x, mix(lane, RUNS, p)), size: mix(size, 1, p) };
   return on < 2300 ? dash(s, RUNS, on - 1300, 850, x, f.w * 1.15, starts) : null;
 }
 
 /** The minutes: every eight seconds he comes round again, a lap ahead, and has something else to do. */
-function minutes(s: Scene, row: readonly Cell[]): Hare | null {
+function minutes(s: Scene): Hare | null {
   const { f, on } = s;
   const to = f.left === null ? on - OPENING : ACT - ((f.left - 60_000) % ACT);
   const ms = ((to % ACT) + ACT) % ACT;
   const n = Math.floor((f.left === null ? to : f.left - 60_000) / ACT);
   // One that began before the race was on is left out.
   if (on - ms < OPENING - 1) return null;
-  const which = n % (ACTS.length + 2);
-  const own = ACTS[which];
   const out = -f.w * 0.16;
+  // With hours up he only runs: past, there and back, and round the tortoise.
+  const which = f.text.length > 5 ? ACTS.length + (n % 3 === 2 ? 1 : 0) : n % (ACTS.length + 2);
+  const own = ACTS[which];
   if (!own) {
     // Rings round him need room on both sides of him.
-    if (which === ACTS.length || s.slow < 2.4 * s.k) return peek(s, row, ms - 400);
+    if (which === ACTS.length || s.slow < 2.4 * s.k)
+      return f.text.length > 5 || !spotAt(s, 0, widest(f)) ? lap(s, ms, n % 3 !== 0) : peek(s, ms - 400);
     const by = s.slow - 1.7 * s.k;
     if (ms < 700) return dash(s, 1.95, ms, 700, out, by, settle);
     if (ms < 6400) return rings(s, ms - 700);
     return dash(s, RUNS, ms - 6400, 900, by, f.w * 1.15, starts);
   }
   const beside = s.slow < f.w * 0.5 ? 0.885 : 0.115;
-  const x = f.w * (own.low ? (s.slow < f.w * 0.4 ? 0.6 : 0.24) : beside) + (chance(n, 3) - 0.5) * 0.03 * f.w;
-  const lane = own.low ? LIES : standing(s, row, x);
+  const at = f.w * (own.low ? (s.slow < f.w * 0.4 ? 0.6 : 0.24) : beside) + (chance(n, 3) - 0.5) * 0.03 * f.w;
+  const spot = own.low ? { x: at, lane: LIES, size: 1 } : spotAt(s, at, widest(f));
+  if (!spot) return lap(s, ms, true);
+  const { x, lane, size } = spot;
   if (ms < 800) return dash(s, RUNS, ms, 800, out, x - 0.5 * s.k, brakes);
   cloud(s, x + 0.3 * s.k, lane + 0.3, ms - 780, 7, 1);
   if (ms < 1200) {
     const p = settle(between(ms, 800, 1100));
     // Before the numbers he slides in sitting.
-    return { pose: own.low ? 'slip' : 'skid', x: x - 0.5 * s.k * (1 - p), lane: mix(RUNS, lane, p) };
+    return {
+      pose: own.low ? 'slip' : 'skid',
+      x: x - 0.5 * s.k * (1 - p),
+      lane: mix(RUNS, lane, p),
+      size: mix(1, size, p),
+    };
   }
-  if (ms < 1200 + LENGTH) return { lane, ...own.play(s, x, ms - 1200) };
+  if (ms < 1200 + LENGTH) return { lane, size, ...own.play(s, x, ms - 1200) };
   const go = ms - 1200 - LENGTH;
   cloud(s, x, lane + 0.2, go, 7, -1);
-  if (go < 320) return revs(s, go, x, mix(lane, RUNS, go / 320));
+  if (go < 320) return { ...revs(s, go, x, mix(lane, RUNS, go / 320)), size: mix(size, 1, go / 320) };
   return dash(s, RUNS, go - 320, 900, x, f.w * 1.15, starts);
 }
 
@@ -412,24 +463,35 @@ const SLEEPS = 5600;
 /** The lane of his bed: only the lowest of a digit is behind him, and the tortoise has the road. */
 const BED = 1.45;
 /** He comes, shows the hall how near the finish is, yawns, trots back and lies down under the numbers. */
-function lastMinute(s: Scene, row: readonly Cell[]): Hare | null {
-  const { f, bed } = s;
-  // Under the gate, or beyond it where the numbers reach so far.
-  const gate = standing(s, row, s.gate) === STANDS ? s.gate : Math.max(s.gate, f.w * 0.97 - 0.5 * s.k);
+function lastMinute(s: Scene): Hare | null {
+  const { f, bed, k } = s;
+  // Under the gate, or beside it, or where it will stand.
+  const here = s.comes === 60_000;
+  const spot: Spot | null =
+    here && !s.under
+      ? { x: s.gate, lane: LIES, size: 1 }
+      : spotAt(s, here ? s.gate - 1.2 * s.post - ROOMY * k : f.w * 0.9, widest(f));
   const ms = lateOf(s);
   if (ms < 500) return null;
-  if (ms < 1300) return dash(s, RUNS, ms - 500, 800, -f.w * 0.16, gate - 0.4 * s.k, brakes);
-  cloud(s, gate + 0.3 * s.k, 1.8, ms - 1280, 7, 1);
-  if (ms < 1650)
-    return { pose: 'skid', x: gate - 0.4 * s.k * (1 - settle(between(ms, 1300, 1600))), lane: 1.7 };
-  if (ms < 2700) return { pose: 'point', x: gate, lane: 1.7, high: 0.05 * hop((ms % 480) / 480) };
-  if (ms < 4200) return { pose: 'yawn', x: gate, lane: 1.7, tall: 1 + 0.07 * hop(between(ms, 2700, 4200)) };
-  if (ms < 5200) return dash(s, RUNS, ms - 4200, 1000, gate, bed + 0.5 * s.k, brakes);
+  const gate = spot?.x ?? f.w * 1.16;
+  if (ms < 1300) return dash(s, RUNS, ms - 500, 800, -f.w * 0.16, gate - 0.4 * k, brakes);
+  if (spot && ms < 4200) {
+    const { lane } = spot;
+    cloud(s, gate + 0.3 * k, lane + 0.1, ms - 1280, 7, 1);
+    const p = settle(between(ms, 1300, 1600));
+    const size = mix(1, spot.size, p);
+    if (ms < 1650) return { pose: 'skid', x: gate - 0.4 * k * (1 - p), lane: mix(RUNS, lane, p), size };
+    if (ms < 2700)
+      return { pose: here ? 'point' : 'wave', x: gate, lane, size, high: 0.05 * hop((ms % 480) / 480) };
+    return { pose: 'yawn', x: gate, lane, size, tall: 1 + 0.07 * hop(between(ms, 2700, 4200)) };
+  }
+  if (ms < 4200) return null;
+  if (ms < 5200) return dash(s, RUNS, ms - 4200, 1000, gate, bed + 0.5 * k, brakes);
   const falls = between(ms, 5200, SLEEPS);
   if (falls < 1)
     return {
       pose: 'slip',
-      x: bed + 0.5 * s.k * (1 - falls),
+      x: bed + 0.5 * k * (1 - falls),
       lane: mix(RUNS, BED, falls),
       left: true,
       high: 0.1 * hop(falls),
@@ -442,36 +504,48 @@ function lastMinute(s: Scene, row: readonly Cell[]): Hare | null {
 const HIT = 330;
 const shaken = (ms: number): number =>
   ms <= 0 ? 0 : 0.17 * Math.exp(-ms / 210) * Math.sin(Math.min(ms, 1200) / 62);
-/** How high his ears carry him: under the label, over the hill. */
-const FLIES = 0.55;
 
 /** The last ten seconds, a joke in each. `n` is the number that stands, `ms` how long it has. */
 function lastTen(s: Scene, n: number, ms: number, row: readonly Cell[]): Hare | null {
   const { f, k } = s;
   const [first, last] = [row[0], row[row.length - 1]];
   if (!first || !last) return null;
-  const left = f.w * 0.15;
+  // To the left of the widest of them, and to the right of this one.
+  const spot = spotAt(s, f.w * 0.15, widest(f, '10')) ?? { x: f.w * 0.15, lane: 1, size: 1 };
+  const { x: left, lane, size } = spot;
   const wall = first.x - 0.68 * k;
-  const right = last.x + last.w + 0.62 * k;
+  const edge = last.x + last.w;
+  const right = edge + 0.75 * k;
+  const aside = Math.min(right + 0.3 * k, f.w - 0.55 * k);
+  // How high his ears carry him over the road: under a label.
+  const top = f.h * (labelled(f) ? 0.27 : 0.03);
+  const flies = Math.min(1.28, (s.g.at(left, 1) - top) / k - 2.35);
   if (n === 10) {
     // The number lands, and he with it: from his back into the air, clear of it.
     const up = between(ms, 30, 560);
     if (ms >= 560) {
       cloud(s, left, 1.2, ms - 560, 6);
-      return { pose: 'shock', x: left, tall: 1 - 0.2 * Math.exp(-(ms - 560) / 90) };
+      return { pose: 'shock', ...spot, tall: 1 - 0.2 * Math.exp(-(ms - 560) / 90) };
     }
     const x = mix(s.bed, left, settle(up * 1.5));
-    return { pose: ms < 30 ? 'sleep1' : 'shock', x, high: 0.9 * hop(up), turn: -0.9 * (1 - unit(up * 2.2)) };
+    return {
+      pose: ms < 30 ? 'sleep1' : 'shock',
+      x,
+      lane: mix(BED, lane, up),
+      size: mix(1, size, up),
+      high: Math.max(0.1, Math.min(0.9, flies - 0.4)) * hop(up),
+      turn: -0.9 * (1 - unit(up * 2.2)),
+    };
   }
   if (n === 9) {
     // “Oh.” A look at the hall; then his legs are off, but he is not.
-    if (ms < 420) return { pose: 'oops', x: left, tall: 1 + 0.08 * hop(ms / 200) };
+    if (ms < 420) return { pose: 'oops', ...spot, tall: 1 + 0.08 * hop(ms / 200) };
     cloud(s, left - 0.2 * k, 1.2, ms - 420, 8, -1);
-    return revs(s, ms, left, 1);
+    return { ...revs(s, ms, left, lane), size };
   }
   if (n === 8) {
     cloud(s, left - 0.2 * k, 1.2, ms + 580, 8, -1);
-    if (ms < 260) return revs(s, ms, left, 1);
+    if (ms < 260) return { ...revs(s, ms, left, lane), size };
     // His feet get there before him.
     const fall = between(ms, 260, 620);
     cloud(s, left + 0.2 * k, 1.2, ms - 600, 7);
@@ -479,6 +553,8 @@ function lastTen(s: Scene, n: number, ms: number, row: readonly Cell[]): Hare | 
     return {
       pose: 'slip',
       x: left + 0.25 * k * settle(fall),
+      lane,
+      size,
       high: 0.75 * hop(fall),
       turn: -0.5 * hop(fall),
       tall: 1 - flat,
@@ -487,9 +563,9 @@ function lastTen(s: Scene, n: number, ms: number, row: readonly Cell[]): Hare | 
   if (n === 7) {
     // Up and away, as fast as he can; the wrong way.
     const from = left + 0.25 * k;
-    if (ms < 300) return revs(s, ms, from, 1, true);
+    if (ms < 300) return { ...revs(s, ms, from, lane, true), size };
     cloud(s, from, 1.2, ms - 240, 8, 1);
-    return ms < 900 ? dash(s, 1, ms - 300, 520, from, -0.2 * f.w, starts) : null;
+    return ms < 900 ? dash(s, lane, ms - 300, 520, from, -0.2 * f.w, starts) : null;
   }
   // One ear, an eye, and all of him: he looks in from the side, and it dawns on him.
   const inside = 0.62 * k;
@@ -501,69 +577,77 @@ function lastTen(s: Scene, n: number, ms: number, row: readonly Cell[]): Hare | 
       return {
         pose: ms < 330 ? 'oops' : 'amazed',
         x: mix(-0.9 * k, inside, out),
+        lane,
+        size,
         turn: 0.22 * out * (1 - between(ms, 560, off)),
       };
     }
     cloud(s, inside, 1.2, ms - off, 7, -1);
-    return dash(s, 1, ms - off, there, inside, wall);
+    return { ...dash(s, lane, ms - off, there, inside, wall), lane: mix(lane, 1, (ms - off) / there) };
   }
-  const thrown = f.w * 0.14;
+  const thrown = Math.min(f.w * 0.14, first.x - 0.75 * k);
   if (n === 5) {
-    if (ms < HIT) return dash(s, 1, ms + 1000 - off, there, inside, wall);
+    if (ms < HIT)
+      return {
+        ...dash(s, lane, ms + 1000 - off, there, inside, wall),
+        lane: mix(lane, 1, (ms + 1000 - off) / there),
+      };
     const after = ms - HIT;
     cloud(s, wall, 1.2, after, 7, -1);
     // Flat against the number for a moment, then it throws him back.
     if (after < 130)
-      return { pose: 'shock', x: wall + 0.34 * k, wide: 0.45 + 0.1 * (after / 130), tall: 1.16 };
+      return {
+        pose: 'shock',
+        x: wall + 0.34 * k,
+        wide: 0.45 + 0.1 * (after / 130),
+        tall: Math.min(1.16, (flies + 2.35) / 2.8),
+      };
     const p = between(after, 130, 670);
     return {
       pose: 'shock',
       x: mix(wall, thrown, settle(p)) + 0.6 * k * hop(p * 0.8),
-      high: mix(0, FLIES, p) + 0.35 * hop(p),
+      high: mix(0, flies, p) + Math.max(0, Math.min(0.35, flies - 0.4)) * hop(p),
       turn: -0.9 * hop(p * 0.8),
-      lane: 1 - p,
     };
   }
   if (n === 4) {
-    // Nothing for it but his ears: behind the number, and past it.
-    const p = ms / 1000;
+    // Nothing for it but his ears: beside the number, a whoosh behind it, and past it.
+    const p = smooth(between(ms, 260, 560));
+    const deep = hop(p) > 0 ? 0.3 : 1;
     return {
       pose: turnOf(FLY, ms, 34),
-      x: mix(thrown, right, smooth(p)),
-      high: FLIES + 0.06 * Math.sin(ms / 60),
-      lane: 0,
-      turn: 0.16 * hop(p),
+      x: mix(thrown, right, p),
+      high: flies + 0.06 * Math.sin(ms / 60) - (s.g.at(right, 1) - s.g.at(right, deep)) / k,
+      lane: deep,
+      turn: 0.3 * hop(p),
     };
   }
   if (n === 3) {
     // The ears are tired: slower, and slower, and down.
-    if (ms < 420)
-      return { pose: turnOf(FLY, ms, 34 + ms / 4), x: right, high: FLIES - 0.1 * (ms / 420), lane: 0 };
+    if (ms < 420) return { pose: turnOf(FLY, ms, 34 + ms / 4), x: right, high: flies - 0.1 * (ms / 420) };
     const p = between(ms, 420, 700);
-    if (p < 1) return { pose: 'amazed', x: right + 0.3 * k * p, high: (FLIES - 0.1) * (1 - p * p), lane: p };
-    cloud(s, right + 0.3 * k, 1.2, ms - 700, 7);
+    if (p < 1) return { pose: 'amazed', x: mix(right, aside, p), high: (flies - 0.1) * (1 - p * p) };
+    cloud(s, aside, 1.2, ms - 700, 7);
     const flat = 0.42 * Math.exp(-(ms - 700) / 85);
-    return { pose: 'skid', x: right + 0.3 * k, tall: 1 - flat, wide: 1 + flat * 0.6 };
+    return { pose: 'skid', x: aside, tall: 1 - flat, wide: 1 + flat * 0.6 };
   }
   // Side by side, nose to nose; now one is ahead by a hair, now the other.
   const nose = s.slow + (NOSE + stretch(f)) * SMALL * k;
+  const level = Math.max(nose - 0.62 * k, edge + 0.66 * k);
   if (n === 2) {
-    const level = nose - 0.62 * k + 0.13 * k * Math.sin(ms / 95);
-    trail(
-      s,
-      1.1,
-      ms + 200,
-      Infinity,
-      (at) => mix(right + 0.3 * k, level, settle((at - 200) / 420)) - 0.5 * k,
-    );
-    return { pose: run(ms), x: mix(right + 0.3 * k, level, settle(ms / 420)) };
+    const by = level + 0.13 * k * Math.sin(ms / 95);
+    trail(s, 1.1, ms + 200, Infinity, (at) => mix(aside, by, settle((at - 200) / 420)) - 0.5 * k);
+    return { pose: run(ms), x: mix(aside, by, settle(ms / 420)) };
   }
-  if (ms < 180) return { pose: run(ms), x: nose - 0.62 * k, tall: 1 - 0.1 * hop(ms / 180) };
+  // The 1 is narrow; where he has no room to leap beside it he only runs.
+  const leaps = Math.max(nose - 0.95 * k, edge - 0.1 * last.h + 1.35 * k);
+  if (leaps > f.w - 0.7 * k) return { pose: run(ms), x: level };
+  if (ms < 180) return { pose: run(ms), x: mix(level, leaps, ms / 180), tall: 1 - 0.1 * hop(ms / 180) };
   cloud(s, nose - 0.9 * k, 1.2, ms - 180, 7, -1);
   const p = ms / 1000;
   return {
     pose: 'leap',
-    x: nose - 0.95 * k + 0.05 * k * Math.sin(ms / 50),
+    x: leaps + 0.05 * k * Math.sin(ms / 50),
     high: 0.2 + 0.6 * hop(mix(0.1, 0.62, p)),
     turn: 0.1 * p,
     wide: 1 + 0.08 * p,
@@ -704,11 +788,12 @@ export const race: DrawShow = (ctx, f) => {
   const n = lastSecond(f);
   // At zero the time leaves the friends their room, where they stand beside it.
   const row = numbersOn(f, g, s.back ? f.numbers.x + f.numbers.w : s.place - 0.95 * SMALL * NEAR * g.toy);
-  const gate = { x: s.gate, y: g.at(s.gate, 1), k: f.past !== null && s.back ? s.k / NEAR : g.toy * GATE };
-  // It comes down as the last minute begins; in a short race it stands there from the start.
-  const age = f.left === null ? 0 : s.whole <= 66_000 ? 60_000 : 60_000 - f.left;
-  const numbers = (cells = row): void => {
-    for (const cell of cells) number(ctx, f, g, cell, n === 5 ? shaken(f.since - HIT) : 0);
+  const steps = f.message ? mix(1, 0.58, smooth(unit((f.past ?? 0) / 600))) : 1;
+  const gate = { x: s.gate, y: g.at(s.gate, s.under ? 2 : 1), k: s.post * steps };
+  // It comes down as the last minute begins, in a short race it stands there from the start; or later, with room for it.
+  const age = f.left === null ? 0 : s.comes === 60_000 && s.whole <= 66_000 ? 60_000 : s.comes - f.left;
+  const numbers = (): void => {
+    for (const cell of row) number(ctx, f, g, cell, n === 5 ? shaken(f.since - HIT) : 0);
   };
   const course = (): void => {
     meadow(ctx, f, g);
@@ -721,18 +806,11 @@ export const race: DrawShow = (ctx, f) => {
     if (thud > 0) ribbon(ctx, gate.x, gate.y, gate.k, f.past);
     cloud(s, gate.x, 1.6, thud, 9);
     drawRound(ctx, s);
-    // Where the gate reaches the numbers they stand before its banner: it never hides a digit.
-    const reach = row.filter((cell) => cell.x + cell.w > gate.x - 1.15 * gate.k);
-    if (reach.length === 0) return;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, f.w, g.crest - 0.3 * g.hill);
-    ctx.clip();
-    numbers(reach);
-    ctx.restore();
   };
 
-  evening(ctx, f, g, s.gate);
+  // The low sun, too, stays out of the holes of a long time's last digit.
+  const [, to] = widest(f);
+  evening(ctx, f, g, to > s.gate ? Math.min(f.w * 0.965, to + 0.28 * g.toy) : s.gate);
   if (f.past !== null) {
     numbers();
     course();
@@ -744,12 +822,11 @@ export const race: DrawShow = (ctx, f) => {
     n !== null
       ? lastTen(s, n, Number.isFinite(f.since) ? f.since : 1000 - ((f.left ?? 0) % 1000), row)
       : s.on < OPENING
-        ? opening(s, row)
+        ? opening(s)
         : f.left !== null && f.left <= 60_000
-          ? lastMinute(s, row)
-          : minutes(s, row);
-  if (h) h.lane ??= standing(s, row, h.x);
-  const lane = h?.lane ?? 1;
+          ? lastMinute(s)
+          : minutes(s);
+  const lane = h?.lane ?? STANDS;
   // What is round him now is his: the gate's dust, which `course` lays down, comes after.
   const [round, front] = [s.round.splice(0), s.front];
   const own = (): void => {

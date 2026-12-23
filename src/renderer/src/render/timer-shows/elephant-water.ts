@@ -131,8 +131,69 @@ const HALF = Math.max(...MARKS.window.map(([x]) => x));
 /** How high the water stands in the window, at a level of 0 to 1. */
 export const surface = (level: number): number => mix(FOOT + 0.08, TOP - 0.16, level);
 
-/** The tub's water as its window shows it: over what of him is in it, under the gold. */
-export function inWindow(ctx: CanvasRenderingContext2D, level: number, t: number, wave: number): void {
+/** The glass all steamed up. It lets nothing through: he is never seen behind it. */
+const steam = (): HTMLCanvasElement =>
+  picture('elephant steam', 512, 220, (c) => {
+    const mist = c.createLinearGradient(0, 0, 0, 220);
+    mist.addColorStop(0, '#7f9cc6');
+    mist.addColorStop(0.55, '#a3bbdc');
+    mist.addColorStop(1, '#8ba7d0');
+    c.fillStyle = mist;
+    c.fillRect(0, 0, 512, 220);
+    // Thinner here, thicker there.
+    for (let i = 0; i < 26; i++) {
+      const [x, y, r] = [512 * chance(i, 71), 220 * chance(i, 72), mix(40, 110, chance(i, 73))];
+      const cloud = c.createRadialGradient(x, y, 0, x, y, r);
+      const ink = i % 3 === 0 ? '96, 128, 180' : '214, 228, 246';
+      cloud.addColorStop(0, `rgba(${ink}, 0.26)`);
+      cloud.addColorStop(1, `rgba(${ink}, 0)`);
+      c.fillStyle = cloud;
+      c.fillRect(0, 0, 512, 220);
+    }
+    c.fillStyle = 'rgba(240, 247, 255, 0.5)';
+    for (let i = 0; i < 90; i++) {
+      c.beginPath();
+      c.arc(512 * chance(i, 74), 220 * chance(i, 75), mix(0.8, 2.6, chance(i, 76)), 0, TAU);
+      c.fill();
+    }
+  });
+
+/** A face that a finger drew in the steam; it makes the face he makes. A drop runs from one eye and from the mouth. */
+function drawn(ctx: CanvasRenderingContext2D, glad: boolean): void {
+  const y = mix(TOP, FOOT, 0.3);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Wiped: dark water behind the clear glass, a bright wet edge under it.
+  for (const [ink, wide, down] of [
+    ['rgba(238, 246, 255, 0.7)', 0.2, 0.025],
+    ['#28508f', 0.15, 0],
+  ] as const) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = wide;
+    ctx.beginPath();
+    for (const side of [-1, 1]) {
+      ctx.moveTo(side * 0.42, y - 0.12 + down);
+      ctx.lineTo(side * 0.42, y + 0.08 + down);
+    }
+    if (glad) {
+      ctx.moveTo(-0.72, y + 0.34 + down);
+      ctx.quadraticCurveTo(0, y + 1.02 + down, 0.72, y + 0.34 + down);
+    } else {
+      ctx.moveTo(0.2, y + 0.55 + down);
+      ctx.ellipse(0, y + 0.55 + down, 0.2, 0.23, 0, 0, TAU);
+    }
+    ctx.stroke();
+  }
+}
+
+/** The tub's window: steam, the water before it with foam on top, and the glass. `glad`: the face in the steam smiles. */
+export function inWindow(
+  ctx: CanvasRenderingContext2D,
+  level: number,
+  t: number,
+  wave: number,
+  glad: boolean,
+): void {
   const y0 = surface(level);
   const height = (x: number, k: number) =>
     y0 +
@@ -140,10 +201,12 @@ export function inWindow(ctx: CanvasRenderingContext2D, level: number, t: number
     0.018 * Math.sin(x * 6 + t / 140);
   ctx.save();
   ctx.clip(pane());
+  ctx.drawImage(steam(), -HALF - 0.05, TOP - 0.05, 2 * HALF + 0.1, FOOT - TOP + 0.1);
+  drawn(ctx, glad);
   const depth = ctx.createLinearGradient(0, y0, 0, FOOT);
-  depth.addColorStop(0, 'rgba(66, 138, 255, 0.62)');
-  depth.addColorStop(0.35, 'rgba(28, 84, 225, 0.68)');
-  depth.addColorStop(1, 'rgba(8, 26, 116, 0.86)');
+  depth.addColorStop(0, 'rgba(48, 112, 236, 0.94)');
+  depth.addColorStop(0.35, 'rgba(26, 78, 206, 0.96)');
+  depth.addColorStop(1, 'rgba(10, 32, 128, 0.98)');
   // The far edge of the water first, a little higher and lighter: it has a top.
   for (const [back, k, ink] of [
     [0.13, 1.7, 'rgba(126, 184, 255, 0.5)'],
@@ -193,6 +256,16 @@ export function inWindow(ctx: CanvasRenderingContext2D, level: number, t: number
     ctx.arc(x, y, r, 0, TAU);
   }
   ctx.fill();
+  // Foam swims on it, thick.
+  const { foamBank } = PLACES;
+  for (const [i, x] of [-1.9, 0.5].entries())
+    ctx.drawImage(
+      ART.foamBank,
+      x - 1.4 + 0.1 * Math.sin(t / 1300 + i),
+      height(x, 0) - 0.4 + 0.02 * Math.sin(t / 500 + 2 * i),
+      foamBank.w * 0.32,
+      0.55,
+    );
   // The glass before it all.
   ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
   for (const [x, wide] of [
@@ -343,6 +416,9 @@ export function fountain(
     }
   }
   const pull = 15;
+  // None hangs in the air of the picture that stays.
+  const dry = 1 - smooth(between(q, 2500, 3000));
+  if (dry <= 0) return;
   for (let i = 0; i < 190; i++) {
     const age = (q - mix(20, 1250, chance(i, 71))) / 1000;
     if (age <= 0 || age > 2) continue;
@@ -351,7 +427,7 @@ export function fountain(
     const vy = Math.sqrt(2 * pull * high) * mix(0.72, 1.06, chance(i, 73));
     const [x, y] = [from[0] + vx * age, from[1] - vy * age + (pull * age * age) / 2];
     if (y > foot || y < top - 0.4) continue;
-    const r = mix(0.05, 0.2, chance(i, 74) ** 2);
+    const r = mix(0.05, 0.2, chance(i, 74) ** 2) * dry;
     drip(ctx, x, y, r, 1 + Math.min(0.8, Math.abs(vy - pull * age) / 14));
   }
 }
@@ -504,7 +580,7 @@ export function onGlass(ctx: CanvasRenderingContext2D, w: number, h: number, q: 
     const go = stays ? 0 : Math.max(0, q - born - 900 * chance(i, 98));
     const run = (u * go * go) / 2600;
     if (y + run > h + 2 * r) continue;
-    ctx.globalAlpha = seen * (stays ? 0.8 : 0.85);
+    ctx.globalAlpha = seen * (stays ? 0.8 : 0.85 * (1 - smooth(between(q, 2300, 2800))));
     if (run > r) {
       // The wet way behind it.
       ctx.strokeStyle = 'rgba(170, 206, 255, 0.28)';

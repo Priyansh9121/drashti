@@ -10,6 +10,7 @@ import { fileProblem } from '../plain-errors';
 import { cutText } from '../../shared/text';
 import { letGo } from '../system/let-go';
 import { readKeyDeck } from './deck/key-deck';
+import { compoundKind } from './formats/docx';
 import type { OfficeCopies } from './deck/leftovers';
 import type { DeckShow } from './deck/show-setup';
 import type { StepTimes } from './step-times';
@@ -117,6 +118,10 @@ export async function findConverters(platform: NodeJS.Platform = process.platfor
 
 // ---- checking the file first -------------------------------------------------------------------
 
+const PROTECTED =
+  'This PowerPoint file is protected with a password. Open it in PowerPoint, take the password off (File › Info › Protect Presentation), save it, and import it again.';
+const OLD_KIND =
+  'This is an old PowerPoint file with a .pptx name. Open it in PowerPoint and save it as a PowerPoint Presentation (.pptx), then import that.';
 const OLE_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 
 /**
@@ -150,6 +155,8 @@ export async function checkDeck(
       const deck = await readPptxDeck(path);
       return { ok: true, slides: deck.slides, deck };
     } catch (error) {
+      const kind = error instanceof ZipError ? await compoundKind(path).catch(() => null) : null;
+      if (kind) return { ok: false, message: kind === 'protected' ? PROTECTED : OLD_KIND };
       return unread(error);
     }
   }

@@ -5,7 +5,8 @@ import { cutText } from './text';
  * reports it to the main process for the log. An output draws black when its
  * scene fails, and the main process reloads it once (src/main/watchdog.ts). One
  * in a page's GPU warm-up reloads nothing: the warm-up ended there, and the page
- * draws the show (Session 57).
+ * draws the show (Session 57). Nor does a timer's animation that fails as it is
+ * drawn (alpha.31): the time stands there without its picture.
  */
 
 export interface RenderErrorReport {
@@ -13,9 +14,10 @@ export interface RenderErrorReport {
   where: string;
   /**
    * Caught by an error boundary (the window drew its fallback), not caught (React left the page empty), or caught by
-   * the GPU warm-up's own boundary (Session 57: the warm-up ended there, and the page draws the show without it).
+   * the GPU warm-up's own boundary (Session 57: the warm-up ended there, and the page draws the show without it), or a
+   * timer's animation, which the page shows as its time alone (alpha.31).
    */
-  kind: 'caught' | 'uncaught' | 'warm-up';
+  kind: 'caught' | 'uncaught' | 'warm-up' | 'animation';
   message: string;
   /** The error's stack and React's component stack, cut short. */
   stack: string | null;
@@ -52,7 +54,10 @@ export function parseRenderErrorReport(raw: unknown): RenderErrorReport | null {
   if (
     where === null ||
     message === null ||
-    (r['kind'] !== 'caught' && r['kind'] !== 'uncaught' && r['kind'] !== 'warm-up')
+    (r['kind'] !== 'caught' &&
+      r['kind'] !== 'uncaught' &&
+      r['kind'] !== 'warm-up' &&
+      r['kind'] !== 'animation')
   )
     return null;
   return {

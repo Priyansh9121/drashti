@@ -1,0 +1,724 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { appendFileSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { DEFAULT_TIMER_LOOK, TIMER_SHOWS, type TimerShow } from '../../src/shared/timer-look';
+import { HELD_FADES31, TRANSITION_KINDS } from '../../src/shared/transition-registry';
+import designs from './a31-lower-thirds.json';
+import { dispatch, streamWatched } from './hall-looks';
+import {
+  importAndGetIds,
+  launchApp,
+  letTimePass,
+  operatorPage,
+  operatorReady,
+  outputPages,
+  outputReady,
+  type OutputGlobals,
+  type PageGlobals,
+  setUpScreen,
+} from './helpers';
+import { instanceLines } from './log-lines';
+import { oldComputer, type OldComputer } from './old-computer';
+import { drawPicture, engineState, makeSlides, setTransition } from './placeholder-slides';
+import { lastStartPhases } from './recovery-figure';
+import { makeTestVideo } from './test-media';
+
+/*
+ * alpha.31's hard tests: the show on the oldest computer in the mandir (old-computer.ts, A31_PC). The hall is 1920 x 1080,
+ * the slides are photos with words, Next is pressed by a real mouse, and each press is followed to the frame of every
+ * screen that shows it.
+ *   start    Drashti opened on a large library (A31_LAG_DATA, a31-worklag's), a hall and the stage set, build against
+ *            build in turns: cold (Chromium's caches gone, as after an update) and warm. The Library's button is pressed
+ *            the moment it is there, as by a hurried volunteer: `usable` is when its first song is seen
+ *   changes  each moving slide change played once, then Next pressed four times through it, 120 ms apart
+ *   timers   each animated timer full screen over the slides while Next is pressed: in its minutes, its last ten seconds
+ *            and its end
+ *   ahead    timers with an animation waiting in the library, whose pictures the hall makes while it stands still: Next
+ *            pressed just then
+ *   over     lower thirds coming and going over a playing video while Next is pressed
+ *   crowd    two audience screens, the stage and the stream's page at once: a video, a lower third and a timer up
+ * For each: `answer` the press to the operator window's next painted frame; `sent` to the change leaving Main; `hall` to
+ * the hall's painted frame (all ms, the worst); `gap` the longest wait between two frames of the hall, `fps` how many it
+ * had a second. Placeholder content only. Opt-in, with tests/a31.playwright.config.ts:
+ *   A31_PC=cdp4,nochip,auto        the computer (old-computer.ts)
+ *   A31_SLOW_ONLY=volcano|iris     those alone, by name
+ *   A31_SLOW_OUT=/file.jsonl       a line for each
+ *   A31_SLOW_BUILDS=a30=/dir,new=/dir, A31_SLOW_ROUNDS=3   the starts' builds, and how often each
+ *   A31_SLOW_JUDGE=0               figures only, nothing judged
+ *   A31_SLOW_TRACE=/dir            Chromium's own trace of each, there (slower: never with the figures)
+ *   DRASHTI_E2E_APP_DIR=/dir       the build measured (its name in A31_SLOW_BUILD)
+ */
+
+const only = new RegExp(process.env['A31_SLOW_ONLY'] ?? '.', 'u');
+const out = process.env['A31_SLOW_OUT'] ?? join(process.cwd(), 'test-results', 'a31-hard-slow.jsonl');
+const build = process.env['A31_SLOW_BUILD'] ?? 'this';
+const traces = process.env['A31_SLOW_TRACE'];
+const TRACED = [
+  'toplevel',
+  'devtools.timeline',
+  'disabled-by-default-devtools.timeline',
+  'disabled-by-default-v8.cpu_profiler',
+  'blink.user_timing',
+];
+const judged = process.env['A31_SLOW_JUDGE'] !== '0';
+
+let pc: OldComputer;
+let app: ElectronApplication;
+let win: Page;
+let halls: Page[] = [];
+let dir = '';
+const hall = (): Page => {
+  const [first] = halls;
+  if (!first) throw new Error('no hall is up');
+  return first;
+};
+
+/** The most a press may take on a computer this many times slower than this Mac (ms). */
+const LIMIT = {
+  /** The product's own bound on a live command (source-preparation-responsiveness.spec.ts), to the hall's frame. */
+  hall: () => (pc.times > 4 ? 400 : 250),
+  answer: () => (pc.times > 4 ? 200 : 120),
+};
+
+test.beforeEach(async () => {
+  test.setTimeout(3_600_000);
+  pc = oldComputer();
+  dir = mkdtempSync(join(tmpdir(), 'drashti-a31-slow-'));
+  mkdirSync(dirname(out), { recursive: true });
+});
+test.afterEach(async () => {
+  // Let go first: a Drashti held still cannot quit.
+  await pc.end();
+  await app.close();
+});
+
+/** Drashti with these screens, the hall 1920 x 1080 whatever this Mac's display is. */
+async function start(screens: readonly string[]): Promise<void> {
+  ({ app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_EXTRA_DISPLAYS: String(screens.length),
+      DRASHTI_TEST_NO_TEST_SLIDES: '1',
+      // As an installed one starts.
+      DRASHTI_TEST_MOTION_AT_START: '',
+      ...pc.env,
+    },
+    undefined,
+    {},
+    pc.args,
+  ));
+  win = await operatorPage(app);
+  await operatorReady(win);
+  for (const [i, name] of screens.entries()) await setUpScreen(win, name, i + 1);
+  if (screens.includes('Stage'))
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const stage = (await d.screens.get()).groups.find((g) => g.name === 'Stage');
+      const set = await d.screens.setGroupRole(stage?.id ?? '', 'stage');
+      if (!set.ok) throw new Error(set.message);
+    });
+  await expect.poll(() => outputPages(app).length, { timeout: 30_000 }).toBe(screens.length);
+  halls = outputPages(app);
+  for (const hall of halls) {
+    await outputReady(hall);
+    const cdp = await hall.context().newCDPSession(hall);
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1920,
+      height: 1080,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  }
+}
+
+/** A deck of photos with three lines of words on each, open in the operator window; its id. */
+async function deck(slides = 12): Promise<string> {
+  const photos = await Promise.all(
+    ['124,45,18', '30,58,138', '20,83,45'].map((rgb, i) =>
+      drawPicture(
+        win,
+        join(dir, `Placeholder photo ${String(i)}.png`),
+        [
+          { x: 0, y: 0, width: 1, height: 1, rgb },
+          { x: 0.1, y: 0.1, width: 0.5, height: 0.6, rgb: '200,162,74' },
+          { x: 0.5, y: 0.3, width: 0.4, height: 0.6, rgb: '107,74,43' },
+        ],
+        { width: 1920, height: 1080 },
+      ),
+    ),
+  );
+  const pictures = await importAndGetIds(win, photos);
+  const id = await makeSlides(
+    win,
+    'Placeholder old deck',
+    Array.from({ length: slides }, (_, i) => ({
+      picture: pictures[i % pictures.length],
+      words: `Placeholder line one ${String(i + 1)}\nનમૂના પંક્તિ ${String(i + 1)}\nनमूना पंक्ति ${String(i + 1)}`,
+      wordsColor: '#ffffff',
+    })),
+    { kind: 'dissolve', durationMs: 500 },
+  );
+  await win.evaluate(async (id) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const list = await d.playlists.create('Placeholder old list', null, false);
+    if (!list.ok) throw new Error(list.message);
+    const added = await d.playlists.addItems(list.ids[0] ?? '', null, [
+      { kind: 'presentation', presentationId: id },
+    ]);
+    if (!added.ok) throw new Error(added.message);
+  }, id);
+  await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder old list' }).click();
+  await expect(win.getByTestId('slide-thumb')).toHaveCount(slides);
+  await win.getByTestId('slide-thumb').first().click();
+  await expect(hall().locator('[data-layer="slide"]')).not.toHaveCount(0);
+  return id;
+}
+
+// ---- what is watched ----------------------------------------------------------------------------------------------
+
+interface Change {
+  from: number;
+  to: number;
+  kind: string;
+  ms: number;
+}
+interface Seen {
+  /** When each press came, and when the window's next frame after it was painted (ms, the computer's clock). */
+  presses: { at: number; painted: number }[];
+  frames: number[];
+  changes: Change[];
+  tasks: { at: number; ms: number }[];
+  dropped: number;
+}
+interface Watched {
+  a31Seen?: Seen;
+  a31Stop?: () => void;
+}
+
+/** From now on, in a page: its frames, its long tasks, a mouse's presses, and each change of a slide it draws. */
+const watch = (page: Page) =>
+  page.evaluate(() => {
+    const g = globalThis as Watched;
+    g.a31Stop?.();
+    const clock = (t: number) => performance.timeOrigin + t;
+    const seen: Seen = { presses: [], frames: [], changes: [], tasks: [], dropped: 0 };
+    g.a31Seen = seen;
+    let on = true;
+    let change: Change | null = null;
+    const videos = () =>
+      [...document.querySelectorAll('video')].reduce(
+        (sum, v) => sum + v.getVideoPlaybackQuality().droppedVideoFrames,
+        0,
+      );
+    const before = videos();
+    const frame = (at: number) => {
+      if (!on) return;
+      seen.frames.push(clock(at));
+      const fading = document.querySelector<HTMLElement>('[data-layer="slide"][data-fading="true"]');
+      if (fading && !change) {
+        change = {
+          from: clock(at),
+          to: NaN,
+          kind: fading.dataset['transition'] ?? '',
+          ms: Number(fading.dataset['transitionMs']),
+        };
+        seen.changes.push(change);
+      } else if (!fading && change) {
+        change.to = clock(at);
+        change = null;
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    const press = (e: Event) => {
+      if (!e.isTrusted) return;
+      const one = { at: clock(e.timeStamp), painted: NaN };
+      seen.presses.push(one);
+      requestAnimationFrame(() => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => {
+          one.painted = clock(performance.now());
+        };
+        port2.postMessage(null);
+      });
+    };
+    window.addEventListener('pointerdown', press, true);
+    const tasks = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) seen.tasks.push({ at: clock(e.startTime), ms: e.duration });
+    });
+    tasks.observe({ type: 'longtask' });
+    g.a31Stop = () => {
+      on = false;
+      seen.dropped = videos() - before;
+      window.removeEventListener('pointerdown', press, true);
+      tasks.disconnect();
+    };
+  });
+const watched = (page: Page) =>
+  page.evaluate(() => {
+    const g = globalThis as Watched;
+    g.a31Stop?.();
+    if (!g.a31Seen) throw new Error('nothing was watched');
+    return g.a31Seen;
+  });
+
+const worst = (xs: readonly number[]) => Math.round(xs.length === 0 ? NaN : Math.max(...xs));
+const gapsOf = (frames: readonly number[]) => frames.slice(1).map((at, i) => at - (frames[i] ?? at));
+
+/** Next pressed so many times by a real mouse at its place, `apart` ms between. */
+async function next(times: number, apart: number): Promise<void> {
+  const box = await win.getByTestId('show-next').first().boundingBox();
+  if (!box) throw new Error('Next is not there to press');
+  for (let i = 0; i < times; i++) {
+    await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await letTimePass(win, apart, 'between two presses');
+  }
+}
+
+interface Figures {
+  answer: number;
+  sent: number;
+  hall: number;
+  gap: number;
+  fps: number;
+  [name: string]: unknown;
+}
+
+/** What went on, watched in the window and on every screen; the worst press's figures, and a line written. */
+async function measured(
+  name: string,
+  run: () => Promise<void>,
+  more: () => object = () => ({}),
+): Promise<Figures> {
+  const logged = await Promise.all(
+    halls.map((h) => h.evaluate(() => (globalThis as OutputGlobals).drashtiPaintLog?.length ?? 0)),
+  );
+  await Promise.all([win, ...halls].map(watch));
+  if (traces !== undefined)
+    await app.evaluate(async ({ contentTracing }, categories) => {
+      await contentTracing.startRecording({ included_categories: categories, excluded_categories: ['*'] });
+    }, TRACED);
+  await run();
+  if (traces !== undefined) {
+    mkdirSync(traces, { recursive: true });
+    await app.evaluate(
+      ({ contentTracing }, file) => contentTracing.stopRecording(file),
+      join(traces, `${name.replace(/[^a-z0-9]+/giu, '-')}.trace.json`),
+    );
+  }
+  const [seen, ...onHalls] = await Promise.all([win, ...halls].map(watched));
+  const paints = await Promise.all(
+    halls.map((h, i) =>
+      h.evaluate((from) => ((globalThis as OutputGlobals).drashtiPaintLog ?? []).slice(from), logged[i] ?? 0),
+    ),
+  );
+  const presses = seen?.presses ?? [];
+  // Each press against the first change sent after it, on each screen.
+  const steps = presses.map(({ at }) =>
+    paints.map((log) => {
+      const entry = log.find((e) => e.sentAt >= at - 1);
+      return { sent: (entry?.sentAt ?? Infinity) - at, hall: (entry?.wallAt ?? Infinity) - at };
+    }),
+  );
+  const all = steps.flat();
+  const first = onHalls[0];
+  const frames = first?.frames ?? [];
+  const from = presses[0]?.at ?? frames[0] ?? 0;
+  const after = frames.filter((at) => at >= from);
+  const span = (after.at(-1) ?? from) - from;
+  const figures: Figures = {
+    answer: worst(presses.map((p) => p.painted - p.at)),
+    sent: worst(all.map((s) => s.sent)),
+    hall: worst(all.map((s) => s.hall)),
+    gap: worst(gapsOf(after)),
+    fps: Math.round((after.length / Math.max(1, span)) * 10_000) / 10,
+    hallTask: worst([0, ...onHalls.flatMap((h) => h.tasks.map((t) => t.ms))]),
+    winTask: worst([0, ...(seen?.tasks ?? []).map((t) => t.ms)]),
+    dropped: worst(onHalls.map((h) => h.dropped)),
+    changes: first?.changes.map((c) => ({
+      kind: c.kind,
+      ms: c.ms,
+      first: Math.round(c.from - from),
+      took: Math.round(c.to - c.from),
+      frames: frames.filter((at) => at >= c.from && at <= c.to).length,
+      gap: worst([0, ...gapsOf(frames.filter((at) => at >= c.from && at <= c.to))]),
+    })),
+    ...more(),
+  };
+  appendFileSync(
+    out,
+    `${JSON.stringify({ build, pc: pc.name, name, ...figures, each: steps.map((s) => s.map((x) => Math.round(x.hall))), at: new Date().toISOString() })}\n`,
+  );
+  const { changes, ...said } = figures;
+  console.log(
+    `${build} ${pc.name} ${name.padEnd(34)} ${Object.entries(said)
+      .map(([k, v]) => `${k} ${String(v)}`)
+      .join('  ')}  ${JSON.stringify(changes)}`,
+  );
+  return figures;
+}
+
+/** Judged by the limits, softly: the rest is measured all the same. */
+function judge(name: string, f: Figures): void {
+  if (!judged) return;
+  expect.soft(f.answer, `${name}: the press answers in the window (ms)`).toBeLessThanOrEqual(LIMIT.answer());
+  expect.soft(f.hall, `${name}: the press is seen in the hall (ms)`).toBeLessThanOrEqual(LIMIT.hall());
+}
+
+/** No change of a slide going on in the first hall, and Next free to press. */
+async function settled(): Promise<void> {
+  await expect(hall().locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0, {
+    timeout: 30_000,
+  });
+}
+
+// ---- the tests ----------------------------------------------------------------------------------------------------
+
+/** Chromium's own caches in a data folder: gone after an update, and at a first start. */
+const CACHES = [
+  'Cache',
+  'Code Cache',
+  'GPUCache',
+  'DawnCache',
+  'DawnGraphiteCache',
+  'DawnWebGPUCache',
+  'GrShaderCache',
+  'ShaderCache',
+];
+
+test('start: from the icon to a window that answers', async () => {
+  const kept = process.env['A31_LAG_DATA'] ?? '';
+  expect(existsSync(join(kept, 'ready')), 'A31_LAG_DATA names a library a31-worklag made').toBe(true);
+  const builds = (process.env['A31_SLOW_BUILDS'] ?? `${build}=${process.env['DRASHTI_E2E_APP_DIR'] ?? '.'}`)
+    .split(',')
+    .map((pair) => pair.split('='));
+  const rounds = Number(process.env['A31_SLOW_ROUNDS'] ?? '1');
+  const folders = new Map<string, string>();
+  const env = {
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_EXTRA_DISPLAYS: '2',
+    DRASHTI_TEST_NO_TEST_SLIDES: '1',
+  };
+  for (const [name = '', at = ''] of builds) {
+    const folder = mkdtempSync(join(tmpdir(), 'drashti-a31-start-'));
+    cpSync(join(kept, 'library'), folder, { recursive: true, mode: constants.COPYFILE_FICLONE });
+    rmSync(join(folder, 'access.json'), { force: true });
+    folders.set(name, folder);
+    process.env['DRASHTI_E2E_APP_DIR'] = at;
+    // Once unslowed: what this build does once to a library of an older one is not its start.
+    ({ app } = await launchApp(env, folder));
+    win = await operatorPage(app);
+    await operatorReady(win);
+    await letTimePass(win, 5000, 'what the first start does once');
+    await app.close();
+  }
+  for (let round = 0; round < rounds; round++)
+    for (const [name = '', at = ''] of round % 2 === 0 ? builds : [...builds].reverse())
+      for (const kind of ['cold', 'warm'] as const) {
+        const folder = folders.get(name) ?? '';
+        if (kind === 'cold')
+          for (const c of CACHES) rmSync(join(folder, c), { recursive: true, force: true });
+        process.env['DRASHTI_E2E_APP_DIR'] = at;
+        const asked = Date.now();
+        pc.begin();
+        ({ app } = await launchApp(
+          { ...env, DRASHTI_TEST_MOTION_AT_START: '', ...pc.env },
+          folder,
+          {},
+          pc.args,
+        ));
+        await pc.slow(app);
+        const began = await app.evaluate(() => Date.now() - process.uptime() * 1000);
+        win = await operatorPage(app);
+        await win.getByTestId('library-button').click({ timeout: 120_000 });
+        await win
+          .getByTestId('library-sheet')
+          .getByTestId('presentation-row')
+          .first()
+          .waitFor({ timeout: 120_000 });
+        const usable = await win.evaluate(
+          () =>
+            new Promise<number>((done) => {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  done(performance.timeOrigin + performance.now());
+                });
+              });
+            }),
+        );
+        await expect
+          .poll(() => lastStartPhases(folder).some((p) => p.what.includes('first painted revision')), {
+            timeout: 120_000,
+          })
+          .toBe(true);
+        const paint = await win.evaluate(() => ({
+          origin: performance.timeOrigin,
+          first: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? NaN,
+        }));
+        const drawn = /operator window drawn at (\d+) ms/u.exec(
+          instanceLines(folder).find((l) => l.includes('operator window drawn at')) ?? '',
+        )?.[1];
+        const phases = lastStartPhases(folder);
+        const phase = (what: string) => phases.find((p) => p.what.includes(what))?.ms ?? null;
+        const row = {
+          build: name,
+          pc: pc.name,
+          name: `start ${kind}`,
+          round,
+          process: Math.round(began - asked),
+          libraryOpen: phase('library open'),
+          picture: Math.round(paint.origin + paint.first - began),
+          drawn: Number(drawn ?? NaN),
+          usable: Math.round(usable - began),
+          hall: phase('first painted revision'),
+        };
+        appendFileSync(out, `${JSON.stringify(row)}\n`);
+        console.log(JSON.stringify(row));
+        await letTimePass(win, 3000, 'a volunteer looks before he quits');
+        await pc.end();
+        if (!(round === rounds - 1 && kind === 'warm')) await app.close();
+      }
+});
+
+test('changes: every moving slide change plays to its end, and Next is never late behind one', async () => {
+  const kinds = TRANSITION_KINDS.filter(
+    (k) => k !== 'cut' && k !== 'dissolve' && !HELD_FADES31.includes(k) && only.test(k),
+  );
+  await start(['Main Hall']);
+  const id = await deck();
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  pc.begin();
+  await pc.slow(app);
+  console.log(`${String(kinds.length)} slide changes`);
+  for (const kind of ['dissolve' as const, ...kinds]) {
+    // Two seconds asked, so a change that has a length of its own shows it.
+    await setTransition(win, id, { kind, durationMs: 900 });
+    // By its picture: the playlist's own first slide, so that Next goes on from it.
+    await win.getByTestId('slide-thumb').first().click();
+    await letTimePass(win, 1500, 'the first slide stands');
+    await settled();
+    const one = await measured(`change ${kind}`, async () => {
+      await next(1, 1900);
+      await settled();
+    });
+    judge(`change ${kind}`, one);
+    const quick = await measured(`change ${kind}, four quick presses`, async () => {
+      await next(4, 120);
+      await letTimePass(win, 700, 'the last of them drawn');
+      await settled();
+    });
+    judge(`change ${kind}, four quick presses`, quick);
+    expect((await engineState(win)).layers.slide?.slideIndex, `${kind}: no press lost`).toBe(5);
+  }
+});
+
+test('timers: Next comes before every animated timer', async () => {
+  await start(['Main Hall']);
+  await deck(12);
+  const timerId = await win.evaluate(async () => {
+    const made = await (globalThis as PageGlobals).drashti.timers.create({
+      name: 'Placeholder timer',
+      kind: 'countdown',
+      durationMs: 600_000,
+      targetTime: null,
+      allowsOverrun: false,
+    });
+    if (!made.ok) throw new Error(made.message);
+    return made.id;
+  });
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  pc.begin();
+  await pc.slow(app);
+  const wanted = ['letters', ...TIMER_SHOWS].filter((s) => only.test(s)) as (TimerShow | 'letters')[];
+  for (const digits of wanted) {
+    for (const [act, durationMs, wait] of [
+      ['minutes', 600_000, 4000],
+      ['the last ten', 14_000, 4500],
+      ['its end', 6000, 5600],
+    ] as const) {
+      await win.evaluate(
+        async ({ timerId, look, durationMs }) => {
+          const saved = await (globalThis as PageGlobals).drashti.timers.update(timerId, {
+            name: 'Placeholder timer',
+            kind: 'countdown',
+            durationMs,
+            targetTime: null,
+            allowsOverrun: false,
+            look,
+          });
+          if (!saved.ok) throw new Error(saved.message);
+        },
+        { timerId, look: { ...DEFAULT_TIMER_LOOK, digits }, durationMs },
+      );
+      // Back at the first slide, so that every press has a slide to bring.
+      await win.getByTestId('slide-thumb').first().click();
+      await dispatch(win, { type: 'resetTimer', timerId });
+      await dispatch(win, { type: 'startTimer', timerId });
+      await dispatch(win, { type: 'showAudienceTimer', timerId });
+      await letTimePass(win, wait, 'the timer goes');
+      const up = async () => (await engineState(win)).layers.timer !== undefined;
+      const wasUp = await up();
+      const name = `timer ${digits}, ${act}`;
+      const f = await measured(name, () => next(3, 500));
+      judge(name, f);
+      appendFileSync(out, `${JSON.stringify({ name, wasUp, stillUp: await up() })}\n`);
+    }
+    await dispatch(win, { type: 'hideAudienceTimer' });
+  }
+});
+
+/** A chance of its own, the same at every run with the same seed (A31_SLOW_SEED). */
+function chance(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+test('ahead: Next comes before the pictures of timers that wait', async () => {
+  const seed = Number(process.env['A31_SLOW_SEED'] ?? '31');
+  console.log(`seed ${String(seed)}`);
+  const random = chance(seed);
+  await start(['Main Hall']);
+  await deck(12);
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  pc.begin();
+  await pc.slow(app);
+  const wanted = TIMER_SHOWS.filter((s) => only.test(s));
+  for (let i = 0; i < wanted.length; i += 3) {
+    const three = wanted.slice(i, i + 3);
+    await win.evaluate(
+      async (looks) => {
+        for (const look of looks) {
+          const made = await (globalThis as PageGlobals).drashti.timers.create({
+            name: `Placeholder ${look.digits ?? ''}`,
+            kind: 'countdown',
+            durationMs: 300_000,
+            targetTime: null,
+            allowsOverrun: false,
+            look,
+          });
+          if (!made.ok) throw new Error(made.message);
+        }
+      },
+      three.map((digits) => ({ ...DEFAULT_TIMER_LOOK, digits })),
+    );
+    const name = `waiting ${three.join(', ')}`;
+    await win.getByTestId('slide-thumb').first().click();
+    // The pictures are begun three seconds after the last change, and take a while.
+    judge(
+      name,
+      await measured(name, async () => {
+        await letTimePass(win, 3000, 'the show stands still');
+        for (let k = 0; k < 6; k++) await next(1, Math.round(3000 + 1500 * random()));
+      }),
+    );
+  }
+});
+
+test('over: lower thirds over a playing video, and Next behind none of them', async () => {
+  await start(['Main Hall']);
+  await deck(12);
+  const video = await makeTestVideo(win, join(dir, 'Placeholder background.mp4'), {
+    seconds: 12,
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    h264: true,
+  });
+  const [mediaId = ''] = await importAndGetIds(win, [video]);
+  await dispatch(win, { type: 'clearAll' });
+  await dispatch(win, {
+    type: 'setBackground',
+    background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+  });
+  await expect
+    .poll(
+      () =>
+        hall().evaluate(() =>
+          [...document.querySelectorAll('video')].some(
+            (v) => !v.paused && v.readyState >= 2 && v.currentTime > 0,
+          ),
+        ),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  pc.begin();
+  await pc.slow(app);
+  await measured('video alone', () => letTimePass(win, 3000, 'the video plays'));
+  const groups = new Set<string>();
+  const first = designs.filter((d) => {
+    const two = `${d.group} ${groups.has(`${d.group} 1`) ? '2' : '1'}`;
+    if (groups.has(two)) return false;
+    groups.add(two);
+    return true;
+  });
+  const asked = process.env['A31_SLOW_ONLY'] === undefined ? first : designs.filter((d) => only.test(d.id));
+  for (const d of asked) {
+    const up = Date.now();
+    const f = await measured(`lower third ${d.id} over a video`, async () => {
+      await dispatch(win, {
+        type: 'showLowerThird',
+        lowerThird: {
+          id: `placeholder-slow-${d.id}`,
+          lines: ['Placeholder Longfirstname Familyname', 'Placeholder role in the sabha', ''],
+          look: {
+            text: '#ffffff',
+            band: '#101828',
+            bandOpacity: 1,
+            font: 'Noto Sans',
+            weight: 700,
+            size: 5,
+            align: 'left',
+            bottom: 8,
+            style: `lt30-${d.id}`,
+          },
+          where: 'both',
+          animation: 'slide-left-steady',
+        },
+      });
+      await letTimePass(win, d.inMs + 900, 'its entrance');
+      await dispatch(win, { type: 'hideLowerThird' });
+      await letTimePass(win, 1500, 'its exit');
+    });
+    expect(f.gap, `${d.id} after ${String(Date.now() - up)} ms`).toBeGreaterThan(0);
+  }
+});
+
+test('crowd: two halls, the stage and the stream at once, a video, a lower third and a timer up', async () => {
+  await start(['Main Hall', 'Overflow Hall', 'Stage']);
+  const stream = await streamWatched(app, win);
+  await deck(12);
+  const video = await makeTestVideo(win, join(dir, 'Placeholder background.mp4'), {
+    seconds: 12,
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    h264: true,
+  });
+  const [mediaId = ''] = await importAndGetIds(win, [video]);
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  pc.begin();
+  await pc.slow(app);
+  await win.getByTestId('slide-thumb').first().click();
+  await letTimePass(win, 1500, 'the first slide stands');
+  await watch(stream);
+  judge('crowd, slides alone', await measured('crowd, slides alone', () => next(4, 900)));
+  await dispatch(win, {
+    type: 'setBackground',
+    background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+  });
+  await letTimePass(win, 3000, 'the video is up');
+  judge('crowd, over a video', await measured('crowd, over a video', () => next(4, 900)));
+  const seen = await watched(stream);
+  const gaps = gapsOf(seen.frames);
+  appendFileSync(
+    out,
+    `${JSON.stringify({ build, pc: pc.name, name: 'crowd, the stream’s page', frames: seen.frames.length, gap: worst(gaps), task: worst([0, ...seen.tasks.map((t) => t.ms)]) })}\n`,
+  );
+});

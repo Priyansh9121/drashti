@@ -68,11 +68,12 @@ function numbers(ctx: Ctx, s: Scene): void {
   const cast = CAST(f);
   const age = f.since;
   const down = between(age, 0, 130);
-  const drop = {
+  // Never from above the numbers' own place, where a label may stand.
+  const fall = (cell: Cell): { a: number; up: number; flat: number } => ({
     a: smooth(unit(age / 60)),
-    up: (1 - down ** 1.6) * 0.2,
+    up: (1 - down ** 1.6) * Math.max(0, Math.min(0.2 * cell.h, cell.y - p.lid)),
     flat: age > 120 ? 0.075 * Math.exp(-(age - 120) / 70) * Math.cos((age - 120) / 42) : 0,
-  };
+  });
   const sink = {
     a: 1 - smooth(between(age, 10, 90)),
     up: -0.1 * settle(age / 150),
@@ -93,9 +94,9 @@ function numbers(ctx: Ctx, s: Scene): void {
   if (f.past !== null) {
     for (const cell of old)
       layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, { ...sink, up: sink.up * cell.h });
-    // 0:00, for one that stays: again when the water is down. Its pictures are made at once, not in the middle of that.
-    const back = smooth(between(f.past, 1750, 2050));
-    for (const cell of time) layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, { a: back });
+    // 0:00, for one that stays, drops in at once and whole.
+    for (const cell of time)
+      layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, land ? fall(cell) : {});
     return;
   }
   for (const cell of old)
@@ -103,7 +104,7 @@ function numbers(ctx: Ctx, s: Scene): void {
       layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, { ...sink, up: sink.up * cell.h });
   for (const cell of time) {
     const moves = land && (alone !== null || cell.changed);
-    layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, moves ? { ...drop, up: drop.up * cell.h } : {});
+    layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, moves ? fall(cell) : {});
   }
   if (!land) return;
   for (const cell of time)
@@ -196,7 +197,6 @@ export const penguins: DrawShow = (ctx, f) => {
   const passing = actors.filter((a) => a.depth === 'slide').map((a) => a.bird.x / p.x(1));
   lamps(ctx, p, f.left === null ? 0 : c <= 0 ? 10 : (62 - c) / 5, f.t, passing);
   draw(ctx, s, actors, 'time');
-  numbers(ctx, s);
   draw(ctx, s, actors, 'queue');
   // Whoever is on the upper run is behind its rim; whoever is on the lower one, before that and behind the lower rim.
   const high = (a: Actor): boolean => a.bird.y < p.y(740);
@@ -204,8 +204,7 @@ export const penguins: DrawShow = (ctx, f) => {
   draw(ctx, s, actors.filter(high), 'slide');
   drawBrink(ctx, f, p, 'upper');
   draw(ctx, s, actors.filter(low), 'slide');
-  // The lip reaches over the foot of the usual time's last digit: only once that is gone.
-  drawBrink(ctx, f, p, c < 10 && f.past === null ? 'lip' : 'lower');
+  drawBrink(ctx, f, p, 'lower');
   drawWater(ctx, f, p);
   if (f.message && f.past !== null) veil(ctx, f, smooth(between(f.past, 100, 500)));
   splashes(ctx, s, false);
@@ -213,6 +212,8 @@ export const penguins: DrawShow = (ctx, f) => {
   draw(ctx, s, actors, 'pool');
   draw(ctx, s, actors, 'air');
   splashes(ctx, s, true);
+  // Before them all, always: nobody and no water hides a digit.
+  numbers(ctx, s);
   const minute = f.left === null ? 0 : f.past === null ? smooth(between(-c, -60, -10)) : 1;
   flakes(ctx, f, Math.round(16 + 34 * minute), 1.5, 95, f.t);
   fade(ctx, f);

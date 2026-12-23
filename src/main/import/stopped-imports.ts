@@ -6,7 +6,7 @@ import { ORIGINALS_STAGING_DIR } from './originals-store';
 
 /**
  * What an import was copying as Drashti was stopped dead (a power cut, a crash), removed at the next start, before any
- * import (alpha.31): no list names it, so it stayed for good, a half film's gigabytes, in every backup too.
+ * import (alpha.31): no list names it, so nothing else ever removes it, and it may be gigabytes.
  */
 export function removeStoppedImports(mediaDir: string, log: (line: string) => void): void {
   try {

@@ -8,7 +8,7 @@ import { type Shown, showMoment } from './moment';
  */
 
 /** What has just gone up moves, loads or is about to play for this long at the most. */
-const QUIET_MS = 3000;
+export const QUIET_MS = 3000;
 /** What moves in the show or may at any moment, but for a video: one frame of these pictures would hold it. */
 const MOVING = [
   '[data-transition]',

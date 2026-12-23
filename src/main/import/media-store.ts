@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { MediaMarkers } from '../../shared/markers';
 import type { DisplayCandidate, DisplayResult } from '../media/display-copies';
-import { constants, statfsSync } from 'node:fs';
+import { constants } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { formatBytes } from '../../shared/format';
@@ -22,11 +22,12 @@ import type { VideoCaptionTrack } from '../../shared/video-captions';
 import { VideoCaptionsRepo } from '../db/video-captions';
 import { discoverVideoCaptions } from './video-captions';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
+import { diskFreeBytes } from '../disk-free';
 import { markTaken } from '../library/media-taken';
-import { copyAndHash, sha256File } from './copy-and-hash';
+import { copyAndHash, FILE_CHANGED, sha256File } from './copy-and-hash';
 import { wholeFile } from './whole-file';
 
-export { sha256File } from './copy-and-hash';
+export { diskFreeBytes, sha256File };
 
 /*
  * Drashti's media folder. Every file is stored once, under its sha256
@@ -169,11 +170,6 @@ export function sameMarkers(a: MediaMarkers, b: MediaMarkers): boolean {
 /** The media.playable column: 1, 0, or NULL when not sure. */
 const playableValue = (probe: MediaProbe): number | null =>
   probe.playable === null ? null : probe.playable ? 1 : 0;
-
-export function diskFreeBytes(dir: string): number {
-  const s = statfsSync(dir);
-  return s.bavail * s.bsize;
-}
 
 /** A converted copy standing for a media item (Session 51), as an import reports it. */
 interface StandingCopy {
@@ -465,8 +461,7 @@ export class MediaStore {
         await rm(partial, { force: true });
         cloned = false;
       }
-      if (cloned && (await stat(partial)).size !== before.size)
-        throw new SaidError('The file changed while it was being copied: import it again.');
+      if (cloned && (await stat(partial)).size !== before.size) throw new SaidError(FILE_CHANGED);
       const hashed = cloned
         ? await sha256File(partial, signal)
         : await copyAndHash(source, partial, { signal, maxBytes: before.size });
@@ -481,7 +476,7 @@ export class MediaStore {
         before.ino !== after.ino ||
         before.dev !== after.dev
       )
-        throw new SaidError('The file changed while it was being copied: import it again.');
+        throw new SaidError(FILE_CHANGED);
       signal?.throwIfAborted();
       const rel = MediaStore.storedPath(hashed.sha256, extOf(path));
       const target = join(this.dir, rel);
@@ -631,8 +626,7 @@ export class MediaStore {
             partial,
             constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL,
           );
-          if ((await stat(partial)).size !== hashed.bytes)
-            throw new SaidError('The file changed while it was being copied: import it again.');
+          if ((await stat(partial)).size !== hashed.bytes) throw new SaidError(FILE_CHANGED);
           copied = await sha256File(partial, signal);
         } catch (error) {
           if (!cloneUnavailable(error)) throw error;
@@ -645,7 +639,7 @@ export class MediaStore {
         // The source may change after hashing, even without changing length. Verify the actual unpublished copy
         // before it takes the earlier digest's name. Already stored duplicates do not copy or read again here.
         if (copied.sha256 !== hashed.sha256 || copied.bytes !== hashed.bytes)
-          throw new SaidError('The file changed while it was being copied: import it again.');
+          throw new SaidError(FILE_CHANGED);
         await rename(partial, target);
         publication = this.notePublication(rel, hashed);
       } catch (error) {

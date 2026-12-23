@@ -138,6 +138,7 @@ interface Show {
   hall: Page;
   port: number;
   phone: string;
+  tablet: string;
   stage: string;
   playlistId: string;
   model: Model;
@@ -221,11 +222,12 @@ async function sabha(env: Record<string, string> = {}, display = 0): Promise<Sho
   await outputReady(hall);
   const { port } = await networkOn(win);
   const phone = await pairToken(win, port, 'remote', 'Placeholder phone');
+  const tablet = await pairToken(win, port, 'remote', 'Placeholder tablet');
   const stage = await pairToken(win, port, 'stage', 'Placeholder stage page');
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder crowd sabha' }).first().click();
   await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder crowd sabha');
   await listen(win);
-  return { app, win, hall, port, phone, stage, playlistId: made.playlistId, model };
+  return { app, win, hall, port, phone, tablet, stage, playlistId: made.playlistId, model };
 }
 
 /** The first row put up by one click on its first slide, as a volunteer starts. */
@@ -252,7 +254,7 @@ interface Press {
 test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed ${String(SEED)}): no press lost, none done twice, the hall and Up next right`, async () => {
   test.setTimeout(10 * 60_000 + BURSTS * 1500);
   const show = await sabha();
-  const { app, win, hall, port, phone, stage, playlistId } = show;
+  const { app, win, hall, port, phone, tablet, stage, playlistId } = show;
   let { model } = show;
   try {
     await begin(show);
@@ -326,13 +328,32 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
         mouse[[0, 0, 0, 1, 1, 2, 2, 3, 4][upTo(9)] ?? 0] as Press,
         { who: 'clicker', what: 'next', does: key('PageDown') },
         ...(chance() < 0.4 ? [{ who: 'clicker', what: 'back', does: key('PageUp') } as Press] : []),
-        chance() < 0.7
-          ? {
-              who: 'phone',
-              what: 'phone next',
-              does: api(phone, 'next', { rev, ...(session === null ? {} : { session }) }),
-            }
-          : { who: 'phone', what: 'phone back', does: api(phone, 'back') },
+        ...[
+          { who: 'phone', token: phone, often: 1 },
+          { who: 'tablet', token: tablet, often: 0.4 },
+        ].flatMap(({ who, token, often }): Press[] => {
+          if (chance() >= often) return [];
+          return chance() < 0.7
+            ? [
+                {
+                  who,
+                  what: 'phone next',
+                  does: api(token, 'next', { rev, ...(session === null ? {} : { session }) }),
+                },
+              ]
+            : [{ who, what: 'phone back', does: api(token, 'back') }];
+        }),
+        // The second computer's operator, in the same moment too.
+        ...(chance() < 0.3
+          ? [
+              {
+                who: 'second computer',
+                what: 'next',
+                does: () =>
+                  win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'next' })),
+              } as Press,
+            ]
+          : []),
         ...(chance() < 0.2 ? [{ who: 'stage page', what: 'stage', does: api(stage, 'next') } as Press] : []),
       ];
       while (all.length > 2 + upTo(4)) all.splice(upTo(all.length), 1);
@@ -346,10 +367,9 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       const answer = (i: number) => answers[i] as { status: number; json: Record<string, unknown> };
       const stageAt = burstOf.findIndex((p) => p.what === 'stage');
       if (stageAt >= 0) expect(answer(stageAt).status, `${said}: a stage page may not press`).toBe(403);
-      const phoneAt = burstOf.findIndex((p) => p.who === 'phone');
-      const moved =
-        phoneAt >= 0 && answer(phoneAt).status === 200 && answer(phoneAt).json['changed'] === true;
-      if (phoneAt >= 0 && !moved) refused++;
+      const byPhone = (p: Press) => p.what === 'phone next' || p.what === 'phone back';
+      const moved = (i: number) => answer(i).status === 200 && answer(i).json['changed'] === true;
+      refused += burstOf.filter((p, i) => byPhone(p) && !moved(i)).length;
 
       /** What these presses do in one order; null where that order cannot be the one that happened. */
       const end = (order: number[]): { model: Model; looks: Look[] } | null => {
@@ -360,7 +380,6 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
           const p = burstOf[i];
           if (!p) return null;
           const at = chain([lookOf(m)]);
-          const hallNow = m.up.slide?.id ?? null;
           if (p.what === 'next') m.next();
           else if (p.what === 'back') {
             const to = m.step(-1);
@@ -368,18 +387,18 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
           } else if (p.what === 'oops') m.takeBack();
           else if (p.what === 'black') m.coverPressed('blackout');
           else if (p.what === 'clear') m.clearAll();
-          else if (p.who === 'phone') {
+          else if (byPhone(p)) {
             const onDeck = m.at.pres === [...m.pres.keys()][0] && m.up.slide !== null;
-            if (moved) {
+            if (moved(i)) {
               // Its Next is for the slide it saw: never on top of another's (the phones' own rule).
               if (p.what === 'phone next' && slides > 0) return null;
               if (p.what === 'phone next') m.next(true);
-              else m.back(hallNow, true);
+              else m.back(null, true);
               if (chain([lookOf(m)]) === at) return null;
             } else {
               const could = copy(m);
               if (p.what === 'phone next') could.next(true);
-              else could.back(hallNow, true);
+              else could.back(null, true);
               // Turned away only where it had nothing to do, or another had just changed what it was for.
               if (onDeck && slides === 0 && chain([lookOf(could)]) !== at) return null;
             }

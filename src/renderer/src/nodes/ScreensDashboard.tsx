@@ -10,7 +10,7 @@ import {
 import type { DisplayInfo, ScreenConfig, ScreenState } from '../../../shared/screens';
 import { pictureWhile, SWITCH_NAMES, switchFor, SWITCHED_OFF_PICTURE } from '../../../shared/screen-switches';
 import { RESTARTING_WORDS } from '../../../shared/screens-summary';
-import { useNow } from '../render/useNow';
+import { useTimeOfDay } from '../render/useNow';
 import { useEngine } from '../engine/engine-store';
 import { connectScreens, screensAction, useScreens } from '../screens/screens-store';
 import { Badge, type BadgeTone } from '../ui/Badge';
@@ -436,7 +436,7 @@ export function ScreensDashboard({ simple, onSetUp }: { simple: boolean; onSetUp
   const status = useNodes((s) => s.status);
   const error = useNodes((s) => s.error);
   const snapshot = useScreens((s) => s.snapshot);
-  const now = useNow(2000);
+  const now = useTimeOfDay(2000);
   // A video input (Session 50): on this computer's screens only.
   const background = useEngine((s) => s.state?.layers.background ?? null);
   const onlyHere = thisComputerOnly(background);

@@ -364,7 +364,7 @@ export function pool(s: Scene): Actor[] {
 /** `z` seconds after zero: a small plip, nothing; then all the water there is, and all ten go up with it. */
 const BURST = 0.3;
 export function finale(s: Scene): Actor[] {
-  const { c, t, p, f } = s;
+  const { c, t, p, f, time } = s;
   const z = -c;
   const all: Actor[] = [];
   const calm = f.message ? 0.5 : 1;
@@ -374,7 +374,9 @@ export function finale(s: Scene): Actor[] {
     const start = BURST + (small ? 0 : 0.05 + 0.2 * (1 - home / 1700));
     const long = small ? 1.25 : 1.02 + 0.12 * chance(i, 81);
     const q = (z - start) / long;
-    const high = (small ? 700 : 330 + 190 * chance(i, 82)) * calm;
+    // Those behind the 0:00 go high enough to look over it; under a label it is a little smaller.
+    const over = time.length === 0 || p.tall || (!small && home < 640) ? 0 : p.lid > 0 ? 235 : 285;
+    const high = (small ? 700 : 330 + 190 * chance(i, 82)) * calm + over;
     if (small && q <= 0) {
       // Is that all? It looks at the hall.
       all.push({
