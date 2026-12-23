@@ -35,6 +35,8 @@ import { freePort, setUpStream, testFfmpeg } from './stream-helpers';
  *   A31_VICTIM=hall,gpu    those alone       A31_TIMES=3   how often each is killed, in rounds
  */
 const ONLY = process.env['A31_VICTIM']?.split(',');
+/** Those of its processes which are a window's page; the rest (sound, network) come and go as they are needed. */
+const PAGES = /^(?:index|audio|output \d+|stream|stream-sound|tools’*)$/u;
 const TIMES = Number(process.env['A31_TIMES'] ?? '2');
 /** The most the hall may be without its picture: its own process killed, the graphics chip's (gpu-crash.spec.ts), another. */
 const OWN_MS = 3000;
@@ -314,7 +316,11 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
         .toBe(true);
       const hall = away(seen, 'hall', before.hall, killedAt);
       const stage = away(seen, 'stage', before.stage, killedAt);
-      const back = (await processes(app))[raw];
+      const now = await processes(app);
+      const back = now[raw];
+      // Every page of Drashti's that ran runs again: the operator's, the screens', the sounds', the stream's, the tools'.
+      for (const page of all.filter((one) => PAGES.test(one) && now[one] === undefined))
+        wrong.push(`${name} killed: ${page} does not run again`);
       if (ffmpeg) {
         const was = recorded();
         const goesOn = await expect
