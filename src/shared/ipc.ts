@@ -1675,7 +1675,7 @@ export interface InvokeContract {
   [IPC.health.report]: { args: [report: LiveHealthReport]; result: null };
   [IPC.tools.close]: { args: []; result: null };
   [IPC.tools.open]: {
-    args: [kind: ToolWindowKind, edit: string | null];
+    args: [kind: ToolWindowKind, edit: string | null, byKeyboard?: boolean];
     result: { ok: true } | { ok: false; message: string };
   };
   [IPC.tools.command]: { args: [command: EngineCommand, seen?: EngineSeen]; result: CommandResult };
