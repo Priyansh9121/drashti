@@ -685,7 +685,12 @@ export const drums: DrawShow = (ctx, f) => {
   const toNext = left === null || left <= 0 || !runs ? Infinity : ((left - 1) % 1000) + 1;
   const gather = -BACK * smooth(between(toNext, 130, 0));
   const back = left === null ? 0 : BACK;
-  const opened = alone === null || left === null ? 0 : runs ? settle((10_000 - left) / 460) : 1;
+  // The great barrel comes over the row, which still stands, and only then grows: nothing goes in a single frame.
+  // A countdown of ten seconds or less stands on its great barrel as it is started: no row before it, no number to leave.
+  const since = f.was === f.text ? Infinity : f.since;
+  const into =
+    alone === null || left === null ? 0 : alone < 10 || Number.isFinite(since) ? 10_000 - left : Infinity;
+  const opened = smooth(between(into, 0, 340));
   if (opened < 1) {
     ctx.save();
     // It draws in behind the great barrel.
@@ -707,12 +712,14 @@ export const drums: DrawShow = (ctx, f) => {
     const span = { x: mix(from.x, greatSpan.x, opened), w: mix(from.w, greatSpan.w, opened) };
     // The weight of it is felt as it comes to its place.
     const thump =
-      f.since > 137 && f.since < 900 ? Math.exp((137 - f.since) / 85) * Math.sin((f.since - 137) / 20) : 0;
+      since > 137 && since < 900 ? Math.exp((137 - since) / 85) * Math.sin((since - 137) / 20) : 0;
     const now: Row = { cy: cy + 0.018 * G * thump, R: mix(R, G, opened), step: GREAT_STEP };
+    ctx.globalAlpha = smooth(between(into, 0, 70));
     frameOf(ctx, now, span.x, span.x + span.w, angle, metal, t, () => {
-      drawDrum(ctx, span, now, rolled(f.since, back, 205) + gather, metal, greatAt(alone + 1));
-      sweep(ctx, span, now, f.since / 640);
+      drawDrum(ctx, span, now, rolled(since, back, 205) + gather, metal, greatAt(alone + 1));
+      sweep(ctx, span, now, since / 640);
     });
+    ctx.globalAlpha = 1;
   }
 };
 
