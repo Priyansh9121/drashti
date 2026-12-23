@@ -22,15 +22,6 @@ test-only src/renderer/src/operator/StartHere.tsx
 test-only src/renderer/src/render/lower-third-drawing-now.ts
 test-only src/renderer/src/sound/sound-desk-actions.ts
 test-only src/renderer/src/sound/sound-desk.ts
-test-only src/renderer/src/web/remote/desktop-store.ts
-test-only src/renderer/src/web/remote/item-line.ts
-test-only src/renderer/src/web/remote/library-kinds.ts
-test-only src/renderer/src/web/remote/long-press.ts
-test-only src/renderer/src/web/remote/music-row.ts
-test-only src/renderer/src/web/remote/phone-files-store.ts
-test-only src/renderer/src/web/remote/repeat.ts
-test-only src/renderer/src/web/remote/shared-files.ts
-test-only src/renderer/src/web/remote/upload-client.ts
 test-only src/shared/appearance/core-consumer-bindings.ts
 test-only src/shared/appearance/core-surface-basis.ts
 test-only src/shared/appearance/mop-core-consumer-bindings.ts

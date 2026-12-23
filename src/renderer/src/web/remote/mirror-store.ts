@@ -7,15 +7,10 @@ import type { RemoteKeys } from '../../../../shared/network-mirror';
  * key), and its loaders are gone (alpha.31).
  */
 
-/** What the library showed; read only by code no page loads (library-kinds.ts, phone-files-store.ts). */
-export type LibraryKind = 'presentations' | 'media' | 'shared';
-
 interface MirrorView {
-  libraryKind: LibraryKind;
   keys: RemoteKeys | null;
 }
 
 export const useMirror = create<MirrorView>(() => ({
-  libraryKind: 'presentations',
   keys: null,
 }));
