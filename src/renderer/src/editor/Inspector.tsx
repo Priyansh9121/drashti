@@ -48,7 +48,7 @@ import { LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
 import { commit, noteOutside, startEditing, useEditor } from './editor-store';
 import { MissingFontNote } from './FontOptions';
 import type { BoxPatch, TextPatch } from './ops';
-import { boxSettings, findSlide, mapElements, setShapeFill, styleBox } from './ops';
+import { boxSettings, findSlide, mapElements, setShapeFill, styleBox, withSameAlpha } from './ops';
 import { restyle, restyleAll, selectedLook } from './runs-doc';
 import { crowdedIndicSpacing } from './line-spacing';
 import { deleteSelectedObjects, duplicateSelectedObjects } from './object-actions';
@@ -156,12 +156,6 @@ function Choice<T extends string>({
       ))}
     </div>
   );
-}
-
-/** A colour that may see through (#rrggbbaa): the picker changes the colour, and keeps how much it sees through. */
-function withSameAlpha(next: string, was: string | null | undefined): string {
-  const alpha = was?.length === 9 ? was.slice(7) : '';
-  return `${next}${alpha}`;
 }
 
 /** `className`: more for its box (where the window's size takes it out of the slide's row: a22-ribbonfold). */

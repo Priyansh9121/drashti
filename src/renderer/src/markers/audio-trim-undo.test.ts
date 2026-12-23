@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RowTrimResult } from '../../../shared/trim';
 
 const notice = vi.hoisted(() => vi.fn());
-vi.mock('../operator/actions', () => ({ useNotice: { setState: notice } }));
+vi.mock('../operator/notice-store', () => ({ useNotice: { setState: notice } }));
 beforeEach(() => {
   vi.resetModules();
   notice.mockReset();
@@ -55,7 +55,7 @@ describe('the actual audio Trim renderer Undo closure', () => {
     );
     x.rememberAudioTrim('Placeholder audio', 'audio-row', 'accepted-token');
     const tried = x.undoRemoval();
-    x.pushRemoval({ text: 'Placeholder newer change', restore: () => Promise.resolve(true) });
+    x.pushRemoval({ text: 'Placeholder newer change', restore: () => Promise.resolve({ ok: true }) });
     const said = x.useUndo.getState().said;
     finish({ ok: false, retryable: true, message: 'Take the audio off before undoing this Trim.' });
     await expect(tried).resolves.toBe(false);

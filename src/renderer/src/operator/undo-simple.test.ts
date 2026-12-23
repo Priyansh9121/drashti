@@ -37,7 +37,7 @@ describe('Simple Mode’s Undo', () => {
       text: 'Moved “Placeholder row” up',
       restore: () => {
         restored += 1;
-        return Promise.resolve();
+        return Promise.resolve({ ok: true });
       },
     });
     // Right after Clear all: Put it back, and the row's move stays to undo.
@@ -70,7 +70,7 @@ describe('Simple Mode’s Undo', () => {
     const { undoSimple } = await import('./actions');
     const { useMode } = await import('./mode-store');
     useMode.setState({ mode: 'pro' });
-    const restore = vi.fn().mockResolvedValue(undefined);
+    const restore = vi.fn().mockResolvedValue({ ok: true });
     pushRemoval({ text: 'Deleted playlist “Placeholder Pro playlist”', restore });
     useMode.setState({ mode: 'simple' });
     useEngine.setState({ state: { canPutBack: true } as unknown as EngineState });
@@ -91,8 +91,8 @@ describe('Simple Mode’s Undo', () => {
     const { pushRemoval, undoRemoval, useUndo } = await import('../library/undo');
     const { undoSimple } = await import('./actions');
     const { useMode } = await import('./mode-store');
-    const simpleRestore = vi.fn().mockResolvedValue(undefined);
-    const proRestore = vi.fn().mockResolvedValue(undefined);
+    const simpleRestore = vi.fn().mockResolvedValue({ ok: true });
+    const proRestore = vi.fn().mockResolvedValue({ ok: true });
     useMode.setState({ mode: 'simple' });
     pushRemoval({ text: 'Renamed “Placeholder row”', restore: simpleRestore });
     useMode.setState({ mode: 'pro' });

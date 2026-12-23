@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from 'react';
+import { useId } from 'react';
 import type { PendingScreens } from '../../../shared/keep-screens';
 import { shortcutText } from '../../../shared/keymap';
 import { Button } from '../ui/Button';
+import { useDeviceNow } from '../ui/device-now';
 import { Dialog } from '../ui/Dialog';
 import { Kbd } from '../ui/Kbd';
 import { plural } from '../ui/text';
@@ -22,16 +23,7 @@ import { answerKeepScreens, secondsLeft, useKeepScreens } from './keep-screens-s
  * new deadline (a second change starts the countdown again), so it never shows the last one's clock.
  */
 function Countdown({ deadline }: { deadline: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, 250);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  const seconds = secondsLeft(deadline, now);
+  const seconds = secondsLeft(deadline, useDeviceNow(250));
   return (
     <p
       role="timer"

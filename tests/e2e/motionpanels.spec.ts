@@ -152,7 +152,7 @@ async function watch(win: Page) {
           const from = placeOf(button);
           const played = animate.call(this, keyframes, options);
           const still = () => {
-            if (placeOf(button).some((now, i) => Math.abs(now - (from[i] ?? 0)) > 1))
+            if (placeOf(button).some((now, i) => Math.abs(now - (from[i] ?? 0)) > 0.01))
               probe.shifted.push(button.textContent);
           };
           still();
@@ -510,6 +510,26 @@ test('playlist arrivals, additions, removal and reordering keep all show targets
     await expect(rows).toHaveCount(2);
     // The two rows the playlist opened with, and neither the row moved nor the one added later.
     await onlyRowsPaint(win, 2);
+
+    // While the show is on, nothing in, on or round a show control moves at all, a playlist's row neither, as ever.
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      await d.playlists.create('Placeholder other', null, false);
+      await d.engine.dispatch({
+        type: 'showMessage',
+        message: { id: 'placeholder', text: 'Placeholder message' },
+      });
+    });
+    await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
+    const node = (name: RegExp) => win.getByTestId('playlist-node').filter({ hasText: name });
+    await node(/^Placeholder other/u).click();
+    await expect(rows).toHaveCount(0);
+    await structuralMotionReady(win);
+    await clear(win);
+    await node(/^Placeholder structure/u).click();
+    await expect(rows).toHaveCount(2);
+    await letTimePass(win, 500, 'any row that came in has come');
+    expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
   } finally {
     await app.close();
   }

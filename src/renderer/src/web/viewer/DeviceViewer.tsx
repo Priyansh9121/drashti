@@ -174,12 +174,11 @@ export function ViewerView({
             onView={setView}
             onSettle={settle}
           >
-            {/* Each page its own: a video looked at stops as another page comes. */}
+            {/* Each page its own. */}
             <Fragment key={page.key}>{drawn}</Fragment>
           </ZoomSurface>
         </PictureScaleContext.Provider>
       </div>
-      {page.below?.()}
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line bg-panel pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-1" role="group" aria-label="Zoom on this device">
           <IconButton

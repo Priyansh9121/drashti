@@ -10,6 +10,7 @@ import {
 } from '../../shared/timer-look';
 import type { TimerDefinition, TimerFields, TimerKind } from '../../shared/timers';
 import type { Db } from './database';
+import { Places } from './places';
 import { SettingsRepo } from './settings';
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -54,9 +55,11 @@ const toTimer = (r: TimerRow, look: AudienceTimerLook | undefined): TimerDefinit
 /** The timers the operator has made (how they count; whether they run is the engine's). */
 export class TimerRepo {
   private readonly settings: SettingsRepo;
+  private readonly places: Places;
 
   constructor(private readonly db: Db) {
     this.settings = new SettingsRepo(db);
+    this.places = new Places(db, 'timers');
   }
 
   /** One of the two settings as it stands, by timer: what only a later Drashti can read too, so a save loses none. */
@@ -110,14 +113,14 @@ export class TimerRepo {
   }
 
   /** Made with its look in one transaction (pairsafe27 SHOULD-2): a look refused makes no timer. */
-  create(fields: TimerFields): string {
-    const id = randomUUID();
+  create(fields: TimerFields, id: string = randomUUID()): string {
     this.db.transaction(() => {
       this.db
         .prepare(
-          'INSERT INTO timers (id, name, kind, duration_ms, target_time, allows_overrun) VALUES (?, ?, ?, ?, ?, ?)',
+          'INSERT INTO timers (rowid, id, name, kind, duration_ms, target_time, allows_overrun) VALUES (?, ?, ?, ?, ?, ?, ?)',
         )
         .run(
+          this.places.of(id),
           id,
           fields.name,
           fields.kind,
@@ -158,10 +161,18 @@ export class TimerRepo {
     })();
   }
 
+  /**
+   * A removed timer back as it was and where it was, by its id (alpha.31, Undo): rows, messages and stage layouts name
+   * it by that.
+   */
+  put({ id, ...fields }: TimerDefinition): void {
+    if (!this.update(id, fields)) this.create(fields, id);
+  }
+
   /** Removed with its look in one transaction (pairsafe27 SHOULD-2): its look's write refused, it stays. */
   remove(id: string): boolean {
     return this.db.transaction(() => {
-      const removed = this.db.prepare('DELETE FROM timers WHERE id = ?').run(id).changes === 1;
+      const removed = this.places.remove(id);
       if (removed && [LOOKS, DIGITS].some((key) => Object.hasOwn(this.stored(key), id)))
         this.keepLook(id, null);
       return removed;
