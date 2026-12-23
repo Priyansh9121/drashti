@@ -111,7 +111,7 @@ export function Oops({ platform, run }: { platform: string; run: (action: Operat
       className={OOPS_CENTRED}
       disabled={!canOops}
       data-testid="show-oops"
-      title={canOops ? 'Put back what was on the screens before the last change' : OOPS_IDLE}
+      title={canOops ? 'Put back what was up or playing before the last change' : OOPS_IDLE}
       onClick={() => {
         run('oops');
       }}

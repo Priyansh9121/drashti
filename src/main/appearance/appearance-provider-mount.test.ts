@@ -222,7 +222,7 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
 
   it('keeps native custom colours painted and R1-readable in every approved arrangement', () => {
     // No disc behind a tool's picture and no dot on a clear, as in the 55 (approved-look30-runtime): these alone have no paint.
-    const none = new Set([
+    const none = new Set<string>([
       ...COMBINATION_TOOL_IDS.flatMap((id) => [toolTokenName(id, 'chrome'), toolTokenName(id, 'on-chrome')]),
       ...CLEAR_COLOUR_IDS.map(clearTokenName),
     ]);

@@ -928,12 +928,12 @@ describe('a disk that fails while an update downloads (alpha.27 dlerrors; stream
     await vi.waitFor(() => {
       expect(u.view()).toMatchObject({ phase: 'error', progress: null });
     });
-    expect(u.view().message).toMatch(/disk is full/u);
+    expect(u.view().message).toMatch(/drive is full. Free some space on it/u);
     expect(existsSync(part)).toBe(false);
   });
 
   it.each([
-    ['ENOSPC', /disk is full/u],
+    ['ENOSPC', /drive is full. Free some space on it/u],
     ['EIO', /could not be saved on this computer’s disk/u],
   ])('stops to a said error when the disk fails (%s) while a write waits for room', async (code, words) => {
     const { u, part } = await onAFailingDisk(1, code);

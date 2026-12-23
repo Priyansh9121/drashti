@@ -8,6 +8,7 @@ import type { PresentationRepo } from '../db/presentations';
 import type { Db } from '../db/database';
 import { handle } from '../ipc/handle';
 import { log } from '../log';
+import { driveFull, errorCode, isFull } from '../plain-errors';
 import type { Revisions } from './revisions';
 import type { NewSlideLook } from './words';
 import { applyWords, legacyFonts, presentationFromWords, tooManyWords, wordsOf } from './words';
@@ -36,7 +37,7 @@ const wordsSchema = z.string().max(200_000);
 const nameSchema = cleanNameSchema(200);
 const onlyOperator = { ok: false as const, message: 'Only the operator window can change presentations.' };
 /** Undo of a kept change refused by the library (the owner's O6 A): the drive full, or any other reason. */
-const UNDO_FULL = 'Could not undo: this computer’s drive is full. Free some space on it, then Undo again.';
+const UNDO_FULL = driveFull('then Undo again', 'Could not undo: this computer’s drive');
 const UNDO_NOT_SAVED = 'Could not undo: the change couldn’t be saved. Undo again to try once more.';
 
 /** A full drive must answer the editor, leaving its words and Save button available. */
@@ -44,13 +45,9 @@ function writeWords<T>(save: () => T): T | { ok: false; message: string } {
   try {
     return save();
   } catch (error) {
-    const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
-    if (code !== 'SQLITE_FULL' && code !== 'ENOSPC') throw error;
+    if (!isFull(error)) throw error;
     log.error('Could not save presentation words: drive full.', error);
-    return {
-      ok: false,
-      message: 'This computer’s drive is full: free some space on it, then try again.',
-    };
+    return { ok: false, message: driveFull() };
   }
 }
 
@@ -150,12 +147,8 @@ export function registerWordsIpc({
     try {
       back = putBack();
     } catch (error) {
-      const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
-      const full = code === 'SQLITE_FULL' || code === 'ENOSPC';
-      log.error(
-        `Undo of a kept change refused (${typeof code === 'string' ? code : 'no code'}); its copies are kept`,
-      );
-      return { ok: false, again: true, message: full ? UNDO_FULL : UNDO_NOT_SAVED };
+      log.error(`Undo of a kept change refused (${errorCode(error) ?? 'no code'}); its copies are kept`);
+      return { ok: false, again: true, message: isFull(error) ? UNDO_FULL : UNDO_NOT_SAVED };
     }
     if (!back) return { ok: false, message: 'There is nothing to undo there any more.' };
     changed(back.map((r) => r.presentationId));

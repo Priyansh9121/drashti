@@ -339,6 +339,19 @@ describe('a deck’s own soundtrack or a slide’s own sound plays over the musi
     expect(playing(engine)).toEqual({ ...was, over: { mediaId: 'cue', across: null } });
   });
 
+  it('its row clicked again after a jump changes nothing: Back keeps its way, and Oops gets no empty step', () => {
+    const { engine, elapse } = setup();
+    engine.dispatch(sound);
+    engine.dispatch(goLive('cued', 0, 'i-cued'));
+    elapse(1000);
+    expect(engine.dispatch({ type: 'moveTo', playing: { layer: 'audio' }, toMs: 20_000 })).toMatchObject({
+      changed: true,
+    });
+    const { layers } = engine.current;
+    expect(engine.dispatch(sound)).toMatchObject({ ok: true, changed: false });
+    expect(engine.current.layers).toBe(layers);
+  });
+
   it('with nothing playing, a slide’s own sound is the sound, as before, and the next slide’s own takes its place', () => {
     const { engine } = setup();
     engine.dispatch(goLive('cued', 0, 'i-cued'));

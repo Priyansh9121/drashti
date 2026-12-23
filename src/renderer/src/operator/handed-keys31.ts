@@ -42,19 +42,24 @@ function isShowKey(press: KeyInput): boolean {
 }
 
 /** What has the keyboard and holds no keys, until Tab or a press gives it to something. */
-let free: Element | null = null;
+let free: HTMLElement | null = null;
 
 /** Go live went up: its button, if it has the keyboard still, holds no keys any more. */
-export function giveKeysBack31(button: Element | null | undefined): void {
+export function giveKeysBack31(button: HTMLElement | null | undefined): void {
   if (!button) return;
   if (button.ownerDocument.activeElement === button) free = button;
 }
 
 /**
  * Hands the show's keys on from this window; `up`: whether a box is on the screens; `byKeyboard`: whether the keyboard
- * opened it. Returns how to stop.
+ * opened it, `onByKeyboard`: that it brings it forward again. Returns how to stop.
  */
-export function handShowKeys31(win: Window, up: () => boolean, byKeyboard = false): () => void {
+export function handShowKeys31(
+  win: Window,
+  up: () => boolean,
+  byKeyboard = false,
+  onByKeyboard?: (asked: () => void) => () => void,
+): () => void {
   const doc = win.document;
   let waits = byKeyboard;
   const channel = new BroadcastChannel(CHANNEL);
@@ -76,8 +81,14 @@ export function handShowKeys31(win: Window, up: () => boolean, byKeyboard = fals
     placed();
     const at = doc.activeElement;
     // A click a key made has no detail.
-    free = e.detail > 0 && up() && at?.tagName === 'BUTTON' ? at : null;
+    free = e.detail > 0 && up() && at?.tagName === 'BUTTON' ? (at as HTMLElement) : null;
   };
+  const stopAsked = onByKeyboard?.(() => {
+    // Left on what gave its keys back (Go live): taken off it, or the chosen kind would not get it.
+    if (free !== null && doc.activeElement === free) free.blur();
+    free = null;
+    waits = doc.activeElement === null || doc.activeElement === doc.body;
+  });
   // Before a row of choices takes the arrows (ui/radio.ts).
   win.addEventListener('keydown', key, true);
   win.addEventListener('focusin', placed);
@@ -86,6 +97,7 @@ export function handShowKeys31(win: Window, up: () => boolean, byKeyboard = fals
     win.removeEventListener('keydown', key, true);
     win.removeEventListener('focusin', placed);
     win.removeEventListener('click', click);
+    stopAsked?.();
     channel.close();
   };
 }

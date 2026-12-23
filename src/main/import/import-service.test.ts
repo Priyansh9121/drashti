@@ -579,7 +579,7 @@ describe('ImportService', () => {
           requestId: 'r-1',
           result: {
             ok: false,
-            message: 'This computer’s drive is full: free some space on it, then try again.',
+            message: 'This computer’s drive is full. Free some space on it, then try again.',
           },
         });
       });
