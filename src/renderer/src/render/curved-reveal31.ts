@@ -112,6 +112,8 @@ export function curvedSheet31(rise: number, size: Size, place: SlidePlace = whol
   const move = (by: number) => `translateY(${num((by / size.height) * 100)}%)`;
   const near = Math.max(bow, 0.5);
   const radius = (half * half + near * near) / (2 * near);
+  // On an upright slide the circle closes again above the foot: below that only the slide coming on is left.
+  const low = Math.min(foot, side + 2 * Math.max(0, radius - near));
   const deep = SHADE_DEEP * place.height;
   const dim = DIM * rise;
   // It comes with the first of the sheet and goes with the last of the slide before: it never starts or stops.
@@ -126,12 +128,22 @@ export function curvedSheet31(rise: number, size: Size, place: SlidePlace = whol
       opacity: Math.min(1, (1 - edge.side) / 0.02),
       transform: '',
       clip:
-        place.width >= size.width - 0.5 && place.height >= size.height - 0.5
+        low >= foot && place.width >= size.width - 0.5 && place.height >= size.height - 0.5
           ? ''
-          : `inset(${num(place.y, 3)}px ${num(size.width - place.x - place.width, 3)}px ${num(size.height - foot, 3)}px ${num(place.x, 3)}px)`,
+          : `inset(${num(place.y, 3)}px ${num(size.width - place.x - place.width, 3)}px ${num(size.height - low, 3)}px ${num(place.x, 3)}px)`,
       background:
         `radial-gradient(circle ${num(radius + deep, 3)}px at ${num(middle, 3)}px ${num(side - near + radius, 3)}px, ` +
         `transparent ${num(radius - 0.5, 3)}px, ${stops.join(', ')})`,
     },
   };
 }
+
+/**
+ * The kinds this page's browser cannot cut (clip-path's shape(), new in 2025): an older phone's, or a streaming app's
+ * own browser. There it would cover the slide before at once, so it is the plain Fade.
+ */
+export const notCutHere31 = (): readonly 'curved-reveal'[] =>
+  typeof CSS === 'undefined' ||
+  CSS.supports('clip-path', curvedSheet31(0.5, { width: 16, height: 9 }).in.clip)
+    ? []
+    : ['curved-reveal'];
