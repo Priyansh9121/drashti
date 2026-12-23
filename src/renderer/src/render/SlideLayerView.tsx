@@ -103,6 +103,8 @@ interface Showing {
     picturesBy?: number;
     /** A new scene prepares its own DOM images, even when the initial preloader decoded their addresses. */
     initial?: true;
+    /** The new slide's own picture never came (damaged, or later than MEDIA_WAIT_MS): not laid over (laidOver). */
+    undrawn?: true;
   } | null;
 }
 
@@ -922,6 +924,9 @@ export function SlideLayerView({
     };
   }, [on, off, slides, screen, chipless]);
 
+  // The photo that alone makes the new slide opaque, if one does.
+  const ownPhoto = backings.in?.picture;
+
   // Start the fade once the new slide's pictures and videos can be drawn: at shownAt if they
   // already could (every screen at the same point), else when they can.
   const waiting = fade !== null && fade.start === null;
@@ -952,8 +957,11 @@ export function SlideLayerView({
       initialPictures,
     );
     const begin = (start: number) => {
+      const undrawn = drawnBacking({ colour: '', picture: ownPhoto }, inRef.current) === undefined;
       setShowing((s) =>
-        s.on && keyOf(s.on) === onKey && s.fade?.start === null ? { ...s, fade: { ...s.fade, start } } : s,
+        s.on && keyOf(s.on) === onKey && s.fade?.start === null
+          ? { ...s, fade: { ...s.fade, start, ...(undrawn ? { undrawn } : {}) } }
+          : s,
       );
     };
     const whole = () => (picturesBy === undefined ? null : engineNow() - 1);
@@ -975,7 +983,7 @@ export function SlideLayerView({
     return () => {
       live = false;
     };
-  }, [waiting, on, onKey, native, picturesBy, picturesFirst, initialPictures]);
+  }, [waiting, on, onKey, native, picturesBy, picturesFirst, initialPictures, ownPhoto]);
 
   // Run the transition, frame by frame, from the clock every screen shares.
   const start = fade?.start ?? null;
@@ -1042,6 +1050,8 @@ export function SlideLayerView({
     x <= 0 && y <= 0 && x + w >= width && y + h >= height;
   const laidOver =
     fade !== null &&
+    // With nothing to lay over it, the going one stayed whole to the end and then went to black in one frame.
+    !fade.undrawn &&
     surfaceScope === 'output' &&
     canvasClip &&
     !native &&
