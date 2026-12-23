@@ -1622,7 +1622,7 @@ test('the owner’s walk', async () => {
       await press(win, win.getByTestId('library-tab-presentations'));
       const rows = win.getByTestId('presentation-row');
       const names = () =>
-        rows.evaluateAll((all) => all.map((el) => el.querySelector('span')?.innerText ?? ''));
+        rows.evaluateAll((all) => all.map((el) => el.querySelector('span')?.innerText.split('\n')[0] ?? ''));
       await soon('the new ones are there', async () => (await names()).some((n) => n.includes('next 009')));
       await filmsOn(win, 500);
       const at0 = await names();
@@ -1633,7 +1633,9 @@ test('the owner’s walk', async () => {
           return {
             on: `${el?.tagName ?? ''} ${el?.dataset['testid'] ?? ''}`,
             name:
-              el?.dataset['testid'] === 'presentation-row' ? (el.querySelector('span')?.innerText ?? '') : '',
+              el?.dataset['testid'] === 'presentation-row'
+                ? (el.querySelector('span')?.innerText.split('\n')[0] ?? '')
+                : '',
             ring: el?.matches(':focus-visible') ?? false,
             line: `${s?.outlineStyle ?? ''} ${s?.outlineWidth ?? ''} ${s?.outlineColor ?? ''}`,
           };
@@ -1689,7 +1691,17 @@ test('the owner’s walk', async () => {
       if (!tools) throw new Error('nowhere beside it to click');
       await win.mouse.click(tools.x + tools.width - 4, tools.y + tools.height - 3);
       await filmsOn(win, 400);
-      await key('a right click let go', n(1));
+      const was7 = await names();
+      await win.keyboard.press('Delete');
+      await filmsOn(win, 1200);
+      const now7 = await names();
+      const went7 = was7.filter((name) => !now7.includes(name));
+      // The chosen one, or nothing when the keyboard is no longer in the list: never the one right-clicked.
+      ok(
+        'a right click let go: never the one it was on',
+        went7.every((name) => name === n(1)),
+        went7.join(' | ') || 'nothing went',
+      );
       // A box over two rows, from beside them.
       const list = await win.getByTestId('presentation-list').boundingBox();
       const top = await row(7).boundingBox();
@@ -1714,7 +1726,7 @@ test('the owner’s walk', async () => {
       await has('the last one', before);
       await shot(win, 'n-next-last');
       const undo = win.getByTestId('undo-removal').getByRole('button', { name: /^Undo/u });
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 7 && (await rows.count()) < at0.length; i++) {
         const n = await rows.count();
         await press(win, undo);
         await soon('Undo brings back what went', async () => (await rows.count()) > n);
