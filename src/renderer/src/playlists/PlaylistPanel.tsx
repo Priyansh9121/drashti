@@ -943,10 +943,11 @@ function ViewTabs({ simple }: { simple: boolean }) {
       group="playlist-view"
       label="Playlists or templates"
       size="sm"
-      // In a narrow column (or large text) the tabs give way, their words whole in a tooltip, so New
-      // and What is this? beside them stay in reach.
+      // In a narrow column their icons go first, then a size of their words (alpha.31: both words whole at 1440 and at
+      // 1024, where they were "Pl…" and "Te…"). Narrower still (or in large text) the tabs give way, their words whole in
+      // a tooltip, so New and What is this? beside them stay in reach.
       shrink
-      className="min-w-0 flex-1"
+      className="min-w-0 flex-1 @max-[17.25rem]/playlist-head:[&_svg]:hidden @max-[14.375rem]/playlist-head:[&_button]:px-[5px] @max-[14.375rem]/playlist-head:[&_button]:text-2xs"
       value={view}
       onChange={setView}
       items={[
