@@ -1522,6 +1522,12 @@ test('the owner’s walk', async () => {
     /* ---- a timer's animation: chosen, looked at, and up in the hall to its end ---- */
     const TIMER = 'Placeholder minute';
     const timerRow = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: TIMER });
+    /** A button of a timer's row, brought into sight first, as a hand does. */
+    const pressRow = async (row: Locator, which: (row: Locator) => Locator) => {
+      await which(row).scrollIntoViewIfNeeded({ timeout: 3000 });
+      await filmsOn(win, 60);
+      await press(win, which(row));
+    };
     const openTimers = async () => {
       if (!(await there(win.getByTestId('timers')))) await press(win, win.getByTestId('tool-rail-timers'));
       await soon('Timers opens', () => there(win.getByTestId('timers')));
@@ -1540,6 +1546,7 @@ test('the owner’s walk', async () => {
         ok('a timer of one minute', made.ok);
       }
       await soon('its row', () => there(timerRow));
+      await timerRow.scrollIntoViewIfNeeded({ timeout: 3000 });
       await filmsOn(win, 400);
     };
     await at('w-timer-look', 'how a timer looks for the audience', async () => {
@@ -1552,7 +1559,7 @@ test('the owner’s walk', async () => {
         'w-timer-opens',
         900,
         async (f) => {
-          await press(win, timerRow.getByRole('button', { name: 'How it looks for the audience…' }));
+          await pressRow(timerRow, (r) => r.getByRole('button', { name: 'How it looks for the audience…' }));
           f.mark();
           await soon('its window', () => there(dialog));
         },
@@ -1648,13 +1655,13 @@ test('the owner’s walk', async () => {
         );
       };
 
-      await press(win, timerRow.getByRole('button', { name: 'Start' }));
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Start' }));
       await film(
         hall,
         'w-timer-up',
         1500,
         async (f) => {
-          await press(win, timerRow.getByRole('button', { name: 'Show for the audience' }));
+          await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Show for the audience' }));
           f.mark();
           await soon('it is up in the hall', () => there(up));
         },
@@ -1675,7 +1682,7 @@ test('the owner’s walk', async () => {
         'w-timer-hide',
         800,
         async (f) => {
-          await press(win, timerRow.getByRole('button', { name: 'Hide', exact: true }));
+          await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Hide', exact: true }));
           f.mark();
           await soon('Hide takes it off', async () => !(await timerUp()));
         },
@@ -1686,8 +1693,8 @@ test('the owner’s walk', async () => {
       await shot(hall, 'w-hall-timer-hidden');
 
       // Its end, and a slide in it.
-      await press(win, rowOf(SHORT).getByRole('button', { name: 'Start' }));
-      await press(win, rowOf(SHORT).getByRole('button', { name: 'Show for the audience' }));
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Start' }));
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Show for the audience' }));
       await soon('the short one is up', timerUp);
       await soon('it goes by itself at zero', async () => !(await timerUp()), 20_000);
       ok('its end plays on', (await up.count()) > 0);
@@ -1697,18 +1704,18 @@ test('the owner’s walk', async () => {
       say(await state());
 
       // Its end with nothing sent into it.
-      await press(win, rowOf(SHORT).getByRole('button', { name: 'Reset' }));
-      await press(win, rowOf(SHORT).getByRole('button', { name: 'Start' }));
-      await press(win, rowOf(SHORT).getByRole('button', { name: 'Show for the audience' }));
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Reset' }));
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Start' }));
+      await pressRow(rowOf(SHORT), (r) => r.getByRole('button', { name: 'Show for the audience' }));
       await soon('the short one is up again', timerUp);
       await soon('its last three seconds', async () => (await second(SHORT)) <= 3, 20_000);
       await film(hall, 'w-timer-end-alone', 7000, () => Promise.resolve(), { every: 8 });
       ok('its end is over', (await up.count()) === 0);
       await shot(hall, 'w-hall-end-over');
 
-      await press(win, timerRow.getByRole('button', { name: 'Reset' }));
-      await press(win, timerRow.getByRole('button', { name: 'Start' }));
-      await press(win, timerRow.getByRole('button', { name: 'Show for the audience' }));
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Reset' }));
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Start' }));
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Show for the audience' }));
       await soon('the minute is up again', timerUp);
       await filmsOn(win, 900);
       await film(
@@ -1727,7 +1734,7 @@ test('the owner’s walk', async () => {
       );
       ok('nothing of the timer is left in the hall', (await up.count()) === 0);
       await shot(hall, 'w-hall-timer-cleared');
-      await press(win, timerRow.getByRole('button', { name: 'Reset' }));
+      await pressRow(timerRow, (r) => r.getByRole('button', { name: 'Reset' }));
       await soon('Reset: one minute again', async () =>
         /1:00/u.test(await timerRow.getByTestId('timer-value').innerText()),
       );
