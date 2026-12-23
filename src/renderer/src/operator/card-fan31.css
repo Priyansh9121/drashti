@@ -39,7 +39,7 @@
   --fan-x31: -20.3%;
   --fan-turn31: -8deg;
 }
-.today-card:has(> .card-fan31[data-card-fan31='open']) p {
+.today-card:has(> .card-fan31[data-beside31]) p {
   translate: 22px;
 }
 .today-tile:has(> .card-fan31[data-card-fan31='open']) > .today-thumb + span {

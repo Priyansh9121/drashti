@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { RenderSlide } from '../../../shared/model';
 import type { PlaylistItemInfo } from '../../../shared/playlists';
+import { useEngine } from '../engine/engine-store';
 import { showpiece31 } from '../motion/showpiece31';
 import { MediaStill } from '../render/MediaStill';
 import { PlacedInParent } from '../render/Placed';
@@ -87,7 +88,18 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
         width: `${String(picture.offsetWidth)}px`,
         height: `${String(picture.offsetHeight)}px`,
       });
-      return;
+      // The card's words step aside where they stand beside the picture, not where a narrow middle puts them under it.
+      const words = card.querySelector<HTMLElement>('[data-today-words]');
+      const under = words && words.offsetTop >= picture.offsetTop + picture.offsetHeight;
+      node.toggleAttribute('data-beside31', !under);
+      // Something went up meanwhile (a clicker, a phone): it folds, as the card lies down.
+      const stopShow = useEngine.subscribe(() => {
+        if (!showpiece31()) setFan((now) => now && { ...now, phase: 'closing' });
+      });
+      return () => {
+        node.removeAttribute('data-beside31');
+        stopShow();
+      };
     }
     let stay = false;
     void Promise.allSettled(node.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {
