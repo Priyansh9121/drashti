@@ -106,6 +106,23 @@ describe('a phone whose connection died without a word', () => {
     expect(feed.useFeed.getState().state).toBe('online');
   });
 
+  it('is let connect over a slow Wi-Fi, though it is put away and looked at again meanwhile', () => {
+    FakeSocket.away = true;
+    vi.advanceTimersByTime(15_000);
+    // The next connection is under way, and takes ten seconds.
+    const connecting = FakeSocket.made.at(-1);
+    const made = FakeSocket.made.length;
+    vi.advanceTimersByTime(1000);
+    page.show('hidden');
+    page.show('visible');
+    vi.advanceTimersByTime(9000);
+    expect(FakeSocket.made.length, 'the connection under way was cut off').toBe(made);
+    FakeSocket.away = false;
+    connecting?.onopen?.();
+    vi.advanceTimersByTime(1000);
+    expect(feed.useFeed.getState().state).toBe('online');
+  });
+
   it('keeps a good connection through an hour of a quiet show, seen or put away, and through waking', () => {
     vi.advanceTimersByTime(30 * 60_000);
     page.show('hidden');
