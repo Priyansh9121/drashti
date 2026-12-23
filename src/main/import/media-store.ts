@@ -555,7 +555,7 @@ export class MediaStore {
         issue: {
           severity: 'error',
           code: 'not-media',
-          message: `${name} is not a video Drashti can read.`,
+          message: `${name} is not a video Drashti can read. Copy it again, or save it as an MP4, then import that.`,
           fix: null,
         },
       };
