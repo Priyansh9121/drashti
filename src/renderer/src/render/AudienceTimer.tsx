@@ -6,6 +6,7 @@ import {
   audienceTimerText,
   launchSecond,
   lookOf,
+  SHOW_CALM,
   showSize,
   timeColor,
   timeLeftShare,
@@ -488,6 +489,34 @@ function InTheMiddle({
 /** Behind an animation over what is up: dark enough for its light, and what is up still there. */
 const SHOW_SCRIM = 'rgba(4, 6, 12, 0.78)';
 
+/**
+ * Words over an animation, on a calm of their own: nothing moving or patterned is behind them (the owner's rule). Dark
+ * behind every letter and a little further, then fading out on every side; SHOW_CALM is dark enough for the usual colour
+ * of a label at 7 to 1 over plain white, brighter than any show.
+ */
+const [SIDE, EDGE] = ['1.4em', '0.5em'];
+const fadingOut = (way: string, over: string): string =>
+  `linear-gradient(${way}, transparent, #000 ${over}, #000 calc(100% - ${over}), transparent)`;
+const CALM_MASK = `${fadingOut('90deg', SIDE)}, ${fadingOut('180deg', EDGE)}`;
+function Calm({ children }: { children: string }) {
+  return (
+    <span style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
+      <span
+        data-calm=""
+        style={{
+          position: 'absolute',
+          inset: `calc(-1.1 * ${EDGE}) calc(-1.1 * ${SIDE})`,
+          background: SHOW_CALM.color,
+          opacity: SHOW_CALM.alpha,
+          maskImage: CALM_MASK,
+          maskComposite: 'intersect',
+        }}
+      />
+      <span style={{ position: 'relative' }}>{children}</span>
+    </span>
+  );
+}
+
 /** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
 function ShowBlock({
   show,
@@ -554,7 +583,7 @@ function ShowBlock({
             textShadow: '0 0.05em 0.25em rgba(0, 0, 0, 0.9)',
           }}
         >
-          {label}
+          <Calm>{label}</Calm>
         </div>
       )}
       {message !== null && (
@@ -575,7 +604,7 @@ function ShowBlock({
               textShadow: '0 0.04em 0.2em rgba(0, 0, 0, 0.95)',
             }}
           >
-            {message.text}
+            <Calm>{message.text}</Calm>
           </div>
         </div>
       )}

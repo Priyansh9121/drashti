@@ -67,6 +67,9 @@ export function timeSize(look: Pick<AudienceTimerLook, 'place' | 'size'>, height
   return Math.round(height * base * 1.2 ** step);
 }
 
+/** Behind a label or a message over an animation (render/AudienceTimer.tsx, Calm). */
+export const SHOW_CALM = { color: '#030612', alpha: 0.8 } as const;
+
 /** An animation in a corner: this much of the picture's width at its standard size, as wide as 16 by 9. */
 const SHOW_CORNER = 0.26;
 /** An animation's place in the picture: the whole of it full screen, else a panel for its corner. */
