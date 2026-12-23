@@ -251,8 +251,13 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
     // Drawn over its button at first: its middle there.
     const first = String(grew.frames[0]?.['transform']);
     const [x = 0, y = 0] = [...first.matchAll(/(-?[\d.]+)px/gu)].map((m) => Number(m[1]));
-    expect(Math.abs(grew.box.left + grew.box.width / 2 + x - from.x - from.width / 2)).toBeLessThan(1.5);
-    expect(Math.abs(grew.box.top + grew.box.height / 2 + y - from.y - from.height / 2)).toBeLessThan(1.5);
+    const said = `the button ${JSON.stringify(from)}, the dialog ${JSON.stringify(grew.box)}, its first frame ${first}`;
+    expect(Math.abs(grew.box.left + grew.box.width / 2 + x - from.x - from.width / 2), said).toBeLessThan(
+      1.5,
+    );
+    expect(Math.abs(grew.box.top + grew.box.height / 2 + y - from.y - from.height / 2), said).toBeLessThan(
+      1.5,
+    );
     await expect.poll(() => win.evaluate(() => (globalThis as Seen).dims31.length)).toBeGreaterThan(40);
     const dims = await win.evaluate(() => (globalThis as Seen).dims31);
     expect(Math.max(...dims), 'the dim behind a dialog comes once').toBeLessThanOrEqual(0.61);
