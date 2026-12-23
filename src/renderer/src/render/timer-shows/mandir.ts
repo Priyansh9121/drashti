@@ -66,8 +66,11 @@ const placed = (f: ShowFrame, k: number): Place => {
   return { k, cx, X: (x) => cx + x * k, Y: (y) => down + (y - GROUND) * k };
 };
 const groundOf = (f: ShowFrame): number => f.h * (f.w > f.h * 1.05 ? 0.99 : 0.9);
-/** A countdown's time moves beside the great shikhar; a clock's, and all in a tall picture, stands above the whole. */
-const goesAside = (f: ShowFrame): boolean => f.w > f.h * 1.05 && f.left !== null;
+/**
+ * A countdown's time moves beside the great shikhar where the picture is wide enough for large digits there; a clock's,
+ * and all in a 4:3 or tall picture, stands above the whole (under a label a 4:3 one has more room beside).
+ */
+const goesAside = (f: ShowFrame): boolean => f.w > f.h * (labelled(f) ? 1.05 : 1.4) && f.left !== null;
 /** Where the sky for the time begins: under the label, where one is, of two lines too. */
 const headOf = (f: ShowFrame): number => f.h * (labelled(f) ? 0.26 : 0.045);
 function placesOf(f: ShowFrame): Places {
