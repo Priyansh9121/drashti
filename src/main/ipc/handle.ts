@@ -140,7 +140,7 @@ function tellerFor(channel: string): ((outcome: string, error?: unknown) => void
 
 /**
  * A change the library file or its drive refused (alpha.31: full, held by another program, read-only): `words` gives
- * what to say of it, null for any other error, and `tell` says it where the channel's answer has no place for it.
+ * what to say of it, null for any other error, and `tell` says it to the operator.
  */
 let unsaved: { words: (error: unknown) => string | null; tell: (words: string) => void } | null = null;
 
@@ -155,9 +155,10 @@ export function sayUnsaved(says: typeof unsaved): void {
 function answerFor(channel: string, error: unknown, changes: boolean): unknown {
   const words = unsaved?.words(error) ?? null;
   if (words === null) throw error;
+  // Always, answered or not: an Undo and a few others never look at their answer.
+  if (changes) unsaved?.tell(words);
   const refusal = lock?.refusals.get(channel)?.() as { ok?: unknown; message?: unknown } | null | undefined;
   if (refusal?.ok === false && typeof refusal.message === 'string') return { ...refusal, message: words };
-  if (changes) unsaved?.tell(words);
   throw error;
 }
 

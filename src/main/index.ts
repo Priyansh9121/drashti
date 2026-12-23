@@ -10931,8 +10931,10 @@ function start(): void {
   };
   /** Windows close from here, and closing one can stand still for ever (a hung graphics process), before will-quit. */
   const watchClosing = () => {
-    unwatchQuit();
+    const before = unwatchQuit;
+    // First, as a watch's end looks at the disk.
     unwatchQuit = watchQuit(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+    before();
   };
   const watchQuitRefusal = (window: BrowserWindow) => {
     window.on('close', (event) => onQuitRefused(event, resumeAfterQuitRefused));

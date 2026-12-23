@@ -220,7 +220,7 @@ describe('a change the library refused', () => {
     return { said, logged };
   };
 
-  it('is answered as not done, in words, at once or after a wait, and never thrown', async () => {
+  it('is answered as not done, in words, at once or after a wait, never thrown, and told to the operator', async () => {
     const { said, logged } = ready();
     for (const later of [false, true]) {
       handle(IPC.library.saveSlides, () => (later ? Promise.resolve().then(full) : full()));
@@ -229,11 +229,12 @@ describe('a change the library refused', () => {
         message: 'Placeholder: the drive is full.',
       });
     }
-    expect(said).toEqual([]);
+    // An Undo never looks at its answer: the operator is told whatever the page does with it.
+    expect(said).toEqual(['Placeholder: the drive is full.', 'Placeholder: the drive is full.']);
     expect(logged).toEqual([`${IPC.library.saveSlides} failed`, `${IPC.library.saveSlides} failed`]);
   });
 
-  it('is told to the operator where the answer has no place for words; reading is not', async () => {
+  it('is told where the answer has no place for words too; reading is not', async () => {
     const { said } = ready();
     handle(IPC.flow.remove, () => full());
     expect(() => handlers.get(IPC.flow.remove)?.(page, 'f-1')).toThrow('full');
