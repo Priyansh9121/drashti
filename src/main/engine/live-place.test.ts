@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { mulberry32 } from '../../../tests/e2e/crowd-model31';
 import { placeBeside, placeNow, withGone } from './live-place';
 
 /** Each letter a slide; the live one's place in the list as it was. */
@@ -96,6 +97,37 @@ describe('where the show is once its list has changed', () => {
         now.flatMap((r) => r ?? []),
       ),
     ).toEqual({ goneAt: 901 });
+  });
+
+  it('of 300 slides, some of them choruses, one dragged from anywhere to anywhere: Next passes none over and shows none twice', () => {
+    const random = mulberry32(300);
+    const upTo = (n: number) => Math.floor(random() * n);
+    const rows = Array.from({ length: 300 }, (_, i) => ({
+      id: i % 4 === 1 ? `chorus ${String(Math.floor(i / 12))}` : `verse ${String(i)}`,
+    }));
+    for (let i = 0; i < 2000; i += 1) {
+      const at = 1 + upTo(298);
+      const [before, up, after] = rows.slice(at - 1, at + 2);
+      // Up still, or deleted before the drag.
+      const gone = i % 2 === 1;
+      const had = gone ? rows.toSpliced(at, 1) : rows;
+      const was = gone ? withGone({ in: rows, at }, had, at) : { in: rows, at };
+      // From end to end as often as not. Never one of the three themselves, nor in between them.
+      const end = upTo(3);
+      const [from, to] = end === 0 ? [0, 299] : end === 1 ? [299, 0] : [upTo(300), upTo(300)];
+      const one = had[from] ?? had[0];
+      if (!one || one === before || one === up || one === after) continue;
+      const now = had.filter((row) => row !== one).toSpliced(to, 0, one);
+      const next = now.findIndex((row) => row === after);
+      if (now[next - 1] !== (gone ? before : up)) continue;
+      const place = placeNow(was, now);
+      const got =
+        place && ('at' in place ? placeBeside(place.at, undefined, 1) : placeBeside(0, place.goneAt, 1));
+      expect(
+        now[got ?? -1]?.id,
+        `${gone ? 'gone, ' : ''}${String(at)} up, ${String(from)} to ${String(to)}`,
+      ).toBe(after?.id);
+    }
   });
 
   it('gives Next what came after it and Back what came before', () => {
