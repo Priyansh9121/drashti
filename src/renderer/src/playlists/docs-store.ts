@@ -28,14 +28,19 @@ let watching = false;
 /**
  * Read, and not shown yet. Each answer comes in a turn of its own, and shown so, a sabha of sixty presentations had its
  * whole list drawn again sixty times as it opened (alpha.31: seconds on an older Mac). They wait for one another: until
- * about a screenful of slides has come, or the last of those asked for, and never longer than SHOWN_WITHIN_MS.
+ * about a screenful of slides has come and as many as are shown already, or the last of those asked for, and never
+ * longer than SHOWN_WITHIN_MS. A screenful alone drew a list of three hundred fifty times as a hundred were put back.
  */
 const arrived = new Map<string, PresentationDoc | null>();
 const SLIDES_AT_ONCE = 40;
 const SHOWN_WITHIN_MS = 100;
 let within: ReturnType<typeof setTimeout> | undefined;
 
-const slidesOf = (doc: PresentationDoc | null) => doc?.groups.reduce((n, g) => n + g.slides.length, 0) ?? 0;
+const slidesIn = (docs: Iterable<PresentationDoc | null>): number => {
+  let slides = 0;
+  for (const doc of docs) for (const group of doc?.groups ?? []) slides += group.slides.length;
+  return slides;
+};
 
 /** Show what has arrived, in one change. */
 function show(): void {
@@ -70,8 +75,8 @@ async function read(id: string): Promise<void> {
     asking.delete(id);
   }
   arrived.set(id, doc);
-  const slides = [...arrived.values()].reduce((n, d) => n + slidesOf(d), 0);
-  if (asking.size === 0 || slides >= SLIDES_AT_ONCE) show();
+  const enough = Math.max(SLIDES_AT_ONCE, slidesIn(Object.values(useDocs.getState().docs)));
+  if (asking.size === 0 || slidesIn(arrived.values()) >= enough) show();
   else within ??= setTimeout(show, SHOWN_WITHIN_MS);
 }
 

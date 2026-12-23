@@ -341,7 +341,14 @@ export class Model {
     const { step } = this.at;
     // A sound's row live over a slide: both are back, and the show is at the sound still.
     if (pres === null && this.up.slide) {
-      const there = this.living(this.up.slide.pres).some((s) => s.id === this.up.slide?.id);
+      const there = this.living(this.up.slide.pres).find((s) => s.id === this.up.slide?.id);
+      // That row taken out of the playlist too: at the slide.
+      if (there && !row) {
+        const at = Math.min(step ?? 0, there.clicks ?? 0);
+        ({ up: this.up, at: this.at } = this.to(null, this.up.slide.pres, there, at));
+        this.forget();
+        return;
+      }
       this.up = there ? this.fresh(this.up) : { ...this.up, slide: null };
       this.at = { row, pres, slide: null, step: there ? step : undefined };
       this.forget();
