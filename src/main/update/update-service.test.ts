@@ -223,7 +223,8 @@ describe('updates', () => {
     const name = 'Drashti-1.0.1-setup-x64.exe';
     const r = await releases({ [name]: body }, (base) => {
       const m = manifestFor(base, '1.0.1', name, body);
-      return { ...m, files: [...m.files, { ...m.files[0], platform: 'darwin', kind: 'zip' }] };
+      const mac = m.files.map((file) => ({ ...file, platform: 'darwin' as const, kind: 'zip' as const }));
+      return { ...m, files: [...m.files, ...mac] };
     });
     for (const mac of [false, true]) {
       const did: string[] = [];
