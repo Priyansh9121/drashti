@@ -18,6 +18,7 @@ import { lastStep, stepOf } from '../../../shared/deck-show';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import { boxName } from './pip-store';
 import { useTopBarSoundHidden } from './top-bar-fold';
+import { somethingLive } from '../engine/something-live';
 import { repeatPlaylistOf } from '../../../shared/repeat';
 import { useMode } from './mode-store';
 
@@ -117,24 +118,6 @@ function upWords(layers: Layers, media: readonly MediaSummary[], timer: string |
     ...(layers.audio ? [layers.audio.pausedAtMs === undefined ? 'Audio' : 'Audio · paused'] : []),
   ];
   return parts.length > 0 ? parts.join(', ') : null;
-}
-
-/**
- * Whether anything is on the audience screens, the stream or the hall's sound (topbar, the owner's delegate's A to the
- * a25 list's item 4): a slide, a background, the picture-in-picture box, a lower third (the stream's alone too), a
- * message, the audio or the audience's timer. Never the wallpaper shown with nothing up, nor Black-out alone
- * (its own badge says that), nor what only the stage screens show (their message and timers are for those on stage).
- */
-function somethingLive(layers: Layers): boolean {
-  return (
-    layers.slide !== null ||
-    layers.background !== null ||
-    layers.pip !== null ||
-    layers.lowerThird !== null ||
-    layers.messages.length > 0 ||
-    layers.audio !== null ||
-    (layers.timer ?? null) !== null
-  );
 }
 
 /** The line with nothing live: always drawn whole in the top bar (the lead's ruling of 16 Dec 2026; top-bar-fold.ts). */
