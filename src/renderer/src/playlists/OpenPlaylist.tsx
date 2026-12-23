@@ -1711,6 +1711,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             {node?.name ?? ''}
           </h2>
         )}
+        {/* The ?'s room beside the name, where the row is empty anyway: between Find and the menu it was a hole. */}
+        {help.button}
         <PlaylistLayoutPicker view={layout} />
         {!isTemplate && (
           <>
@@ -1738,7 +1740,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           </>
         )}
         {!simple && <PlaylistFind label="Find in playlist" countTestId="playlist-find-count" find={find} />}
-        {help.button}
         {/* Simple Mode (Session 55, Part 18): no menu of the playlist's own (its Rename and Delete are on the left since
             Session 56, beside the other playlists), and no Close. */}
         {!simple && (
