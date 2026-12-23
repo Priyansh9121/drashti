@@ -316,18 +316,21 @@ test('a slide keeps its own colours in a contrast theme wherever it is drawn: a 
     const { ed, editor } = await slideEditorWindow(app);
     const slide = editor.getByTestId('editor-slide');
     await expect(slide).toContainText(words);
-    await slide.locator('[data-element]').first().click();
-    await expect(editor.getByTestId('handle-rotate')).toBeVisible();
-    // The slide, its selection and its handles, all in their own colours: those are seen on any slide.
-    changed['the editor'] = await changedByTheme(slide.locator('..'));
     changed['the editor’s list'] = await changedByTheme(
       editor.getByTestId('editor-slide-thumb').first().locator('[data-a11y-picture]'),
     );
     await editor.getByTestId('slide-transition').click();
-    const sample = ed.getByTestId('transition-gallery').locator('.tg31-sample:has(p)').first();
+    const gallery = ed.getByTestId('transition-gallery');
+    const sample = gallery.locator('.tg31-sample:has(p)').first();
     await sample.scrollIntoViewIfNeeded();
     await expect(sample).toBeVisible();
     changed['the gallery of changes'] = await changedByTheme(sample);
+    await ed.keyboard.press('Escape');
+    await expect(gallery).toHaveCount(0);
+    // The slide, its selection and its handles, all in their own colours: those are seen on any slide.
+    await slide.locator('[data-element]').first().click();
+    await expect(editor.getByTestId('handle-rotate')).toBeVisible();
+    changed['the editor'] = await changedByTheme(slide.locator('..'));
 
     expect(Object.entries(changed).filter(([, colours]) => colours.length > 0)).toEqual([]);
   } finally {

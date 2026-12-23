@@ -1,0 +1,96 @@
+import { useEffect, useRef } from 'react';
+import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, type TimerShow } from '../../../shared/timer-look';
+import type { TimerState } from '../../../shared/timers';
+import { getCurrentEngineState } from '../engine/engine-store';
+import { somethingLive } from '../engine/something-live';
+import { END_MS } from '../render/timer-shows/frame';
+import { showMoment } from '../render/timer-shows/moment';
+import { drawShow, showFont } from '../render/timer-shows/paint';
+import { whenFree } from '../ui/when-free';
+
+/*
+ * One animation as a small picture in the timer's look (alpha.31): the show itself, drawn once with 7.6 s left, and,
+ * pointed at, its last ten seconds and its end over and over. Its code comes with the shows', as the dialog opens.
+ */
+
+/** A countdown of five minutes, by a clock of its own that starts at 0. */
+const WHOLE_MS = 300_000;
+const COUNTDOWN: TimerState = {
+  id: 'picture',
+  name: '',
+  kind: 'countdown',
+  durationMs: WHOLE_MS,
+  targetTime: null,
+  allowsOverrun: false,
+  startedAt: 0,
+  elapsedMs: 0,
+};
+/** Where it stands, from where it plays, and how long its end is looked at before it begins again. */
+const STILL_MS = 7600;
+const LAST_MS = 10_000;
+const AFTER_MS = 700;
+
+export function TimerShowPicture({
+  show,
+  color,
+  font,
+  playing,
+}: Pick<AudienceTimerLook, 'color' | 'font'> & { show: TimerShow; playing: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const shown = {
+      look: { ...DEFAULT_TIMER_LOOK, color, font, warn: null },
+      timer: COUNTDOWN,
+      shownAt: 0,
+      style: null,
+    };
+    const draw = (left: number) => {
+      const w = Math.round(canvas.clientWidth * window.devicePixelRatio);
+      if (w === 0) return;
+      const h = Math.round((w * 9) / 16);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      drawShow(ctx, show, showMoment(shown, WHOLE_MS - left, w, h));
+    };
+    let here = true;
+    let cancel = () => {};
+    let frame = 0;
+    const rest = () => {
+      if (here) cancel = whenFree(() => draw(STILL_MS));
+    };
+    const play = () => {
+      if (!here) return;
+      // On from the picture it is, then all ten seconds each time.
+      let from = STILL_MS;
+      let start: number | null = null;
+      frame = requestAnimationFrame(function step(now) {
+        start ??= now;
+        const left = from - (now - start);
+        draw(Math.max(-END_MS, left));
+        if (left < -END_MS - AFTER_MS) {
+          from = LAST_MS;
+          start = now;
+          // Beside a live show it plays once and rests.
+          const state = getCurrentEngineState();
+          if (!state || somethingLive(state.layers)) {
+            draw(STILL_MS);
+            return;
+          }
+        }
+        frame = requestAnimationFrame(step);
+      });
+    };
+    void showFont(showMoment(shown, 0, 2, 2).font).then(playing ? play : rest);
+    return () => {
+      here = false;
+      cancel();
+      cancelAnimationFrame(frame);
+    };
+  }, [show, color, font, playing]);
+  return <canvas ref={ref} data-show-picture={show} className="absolute inset-0 block size-full" />;
+}

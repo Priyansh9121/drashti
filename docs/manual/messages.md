@@ -49,15 +49,25 @@
 
 ## A timer for the audience
 
-**What it is.** A timer on the hall's screens, in its own look: full screen or a corner, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end.
+**What it is.** A timer on the hall's screens, in its own look: full screen or a corner, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end. Since alpha.31 the time can also be one of fourteen animations.
 
 **When you would use it.** For a break, or an activity the whole hall times together.
 
 **How:**
 
-1. Press **How it looks for the audience…** to set its look. **Digits** draws the time in **Letters** or in **Dots**, like a board of lamps. With **Dots**, a full-screen countdown's last 10 seconds stand alone and large.
+1. Press **How it looks for the audience…** to set its look. **Digits** draws the time in **Letters**, in **Dots**, like a board of lamps, or as one of the animations below. Then press **Save**.
 2. Press **Start**, then **Show for the audience**.
 3. Press **Hide** to take it off. **Clear all** takes it off too.
+
+With **Dots**, a full-screen countdown's last 10 seconds stand alone and large.
+
+**The animations:** **Volcano**, **Rocket launch**, **Fuse and fireworks**, **Golden sparks**, **Liquid gold**, **Glass cubes**, **Flip board**, **Rolling drums**, **Ring of light**, **Neon**, **Sand glass**, **Old film**, **Lotus** and **Mandir rises**.
+
+- Each timer has one. The numbers are drawn large, to be read from the back of the hall.
+- At zero each animation has an end of its own, about three seconds long. It plays also when the timer goes by itself. A clock and a count up have no end.
+- An animation takes the place of the ring or bar and of the flash.
+- On a computer set to reduce motion, an animation stands still and only its time changes. A slow computer draws it less often, by itself.
+- A Drashti from before alpha.31 shows the same timer in letters.
 
 ![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
 

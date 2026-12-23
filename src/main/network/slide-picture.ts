@@ -1,5 +1,5 @@
 import { designForStyle30 } from '../../shared/lower-third-clock-30';
-import { AUDIENCE_TIMER_FADE_MS } from '../../shared/audience-timer';
+import { AUDIENCE_TIMER_FADE_MS, timerFadesAt } from '../../shared/audience-timer';
 import { nativeStepTiming, stepTiming } from '../../shared/deck-show';
 import { playingNow } from '../../shared/engine/playing';
 import type { EngineState, LowerThirdLayer, MessageItem } from '../../shared/engine/state';
@@ -149,7 +149,7 @@ export function slidePictureReadyAt(state: EngineState, now: number): number {
     state.lowerThirdOff ? state.lowerThirdOff.at + lowerThirdMs(state.lowerThirdOff.layer, 'out') : now,
     // A timer for the audience fading out (render/AudienceTimer.tsx), and the live zoom's glide: a pinch or a drag,
     // from the window or a phone, starts it again.
-    state.timerOff ? state.timerOff.at + AUDIENCE_TIMER_FADE_MS : now,
+    state.timerOff ? timerFadesAt(state, state.timerOff) + AUDIENCE_TIMER_FADE_MS : now,
     state.liveZoom ? state.liveZoom.at + ZOOM_GLIDE_MS : now,
   );
   // Messages with a look of their own come in and go out (render/HallMessages.tsx); the band of the standard ones

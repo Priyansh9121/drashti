@@ -77,10 +77,10 @@
  * The approved colours give a zone its surfaces, its lines and its fields alone (shared/appearance/zones.ts), not the
  * roles below that alpha.29's sets gave the bar. A role nobody sets makes its whole line void: a clear with nothing up
  * kept its full words and looked ready to press, Help on had no ground, and the line before Lower Thirds was gone
- * (alpha.31). Said here on the bar itself; a colour of one's own brings its own.
+ * (alpha.31). Said here on the bar itself.
  */
 @media not (forced-colors: active) {
-  :root[data-arrangement='console']:not([data-appearance^='own-']) [data-arrangement-bottom='true'] {
+  :root[data-arrangement='console'][data-appearance] [data-arrangement-bottom='true'] {
     --zone-bar-surface: var(--console-s1);
     --zone-bar-text: var(--console-tx);
     --zone-bar-muted: var(--console-quiet-s1);
@@ -92,13 +92,11 @@
     --zone-right-live-label: var(--console-lvp, #d91e2a);
     --zone-right-on-live-label: var(--console-lvpt, #ffffff);
   }
-  :root[data-arrangement='console']:not([data-appearance^='own-'])
-    [data-arrangement-bottom='true']
-    [data-bar-divider] {
+  :root[data-arrangement='console'][data-appearance] [data-arrangement-bottom='true'] [data-bar-divider] {
     background: var(--console-ln);
   }
   /* A key's edge is the metal round it: as thin as its neighbours', never a line of its own. */
-  :root[data-arrangement='console']:not([data-appearance^='own-'])
+  :root[data-arrangement='console'][data-appearance]
     [data-arrangement-bottom='true']
     [data-bar-room='clear-all']
     > button:not([data-variant='warning']) {

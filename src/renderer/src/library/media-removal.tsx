@@ -53,7 +53,11 @@ async function confirm(pending: Pending): Promise<void> {
     useNotice.setState({ text: result.message });
     return;
   }
-  useMedia.setState((s) => ({ marked: s.marked.filter((id) => !result.ids.includes(id)) }));
+  useMedia.setState((s) => {
+    const marked = s.marked.filter((id) => !result.ids.includes(id));
+    // The one last clicked, while it is one of the chosen ones left: no longer "just taken out" of those that went.
+    return { marked, anchorId: s.anchorId !== null && marked.includes(s.anchorId) ? s.anchorId : null };
+  });
   await reloadAll();
   const { ids } = result;
   pushRemoval({

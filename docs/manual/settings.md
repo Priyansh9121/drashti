@@ -49,7 +49,7 @@ The buttons are three-dimensional in every colour. One goes down when it is pres
 
 ## Your own appearance
 
-**What it is.** An appearance you make from one of the colours: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest, and says if a colour could be taken for LIVE or a warning.
+**What it is.** An appearance you make from one of the colours: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest: its buttons, what you point at, the switches and the levels each get a shade of their own, set in its metal, as in the 55. It says if a colour could be taken for LIVE or a warning.
 
 **When you would use it.** For the mandir's own colours.
 

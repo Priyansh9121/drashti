@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { contrastRatio, deltaE00, over } from '../contrast';
+import type { Appearance, AppearanceBase } from './appearances';
+import { approvedConsoleVars30, keyMetal30, keyTop30 } from './approved-look30';
+import { madeAppearance } from './derive';
+import { hexToOklch, oklchToHex } from './oklch';
+import { ownPaints31 } from './own-paints31';
+import { appearanceProblems } from './rules';
+
+/* A colour a person made has every paint the 55 have (own-paints31.ts), held to what approved-look30.test.ts holds them to. */
+const ACCENTS = [
+  '#888888',
+  '#5aa2ff',
+  ...Array.from({ length: 24 }, (_, i) => i * 15).flatMap((h) =>
+    [0.4, 0.55, 0.7, 0.85].flatMap((l) => [0.05, 0.12, 0.2].map((c) => oklchToHex({ l, c, h }))),
+  ),
+];
+const made = (base: AppearanceBase): Appearance[] =>
+  [
+    ...ACCENTS.map((accent) => madeAppearance('own-sweep', accent, base, accent)),
+    ...ACCENTS.filter((_, i) => i % 7 === 0).map((accent, i) =>
+      madeAppearance('own-sweep', `${accent} and a second`, base, accent, ACCENTS[(i * 13) % ACCENTS.length]),
+    ),
+  ].filter((appearance) => appearanceProblems(appearance).length === 0);
+
+describe.each(['dark', 'light'] as const)('a colour of one’s own, %s', (base) => {
+  const all = made(base);
+  const least = (
+    what: string,
+    ratio: number,
+    of: (a: Appearance) => readonly (readonly [string, string])[],
+  ) => {
+    const low: string[] = [];
+    for (const a of all)
+      for (const [x, y] of of(a)) {
+        const got = contrastRatio(x, y);
+        if (got < ratio) low.push(`${a.name}: ${x} on ${y} ${got.toFixed(2)}`);
+      }
+    expect(low, what).toEqual([]);
+  };
+  const on = (a: Appearance) => {
+    const t = ownPaints31(a);
+    return { t, vars: approvedConsoleVars30(t) as Record<string, string>, grounds: [t.bg, t.s1, t.s2, t.s3] };
+  };
+
+  it('is checked over many accents, each a colour the maker allows', () => {
+    expect(all.length).toBeGreaterThan(100);
+  });
+  it('reads: 7 or more on its keys and grounds, 4.5 for quiet words on a key and for a key pointed at', () => {
+    least('words on the keys', 7, (a) => {
+      const { t } = on(a);
+      return [t.k1, t.k2, t.k3].map((face) => [t.tx, face] as const);
+    });
+    least('words on the grounds', 7, (a) => {
+      const { t, grounds } = on(a);
+      return grounds.map((ground) => [t.tx, ground] as const);
+    });
+    least(
+      'quiet words on the keys, words on a key pointed at, on Next, on a switch, on the bar',
+      4.5,
+      (a) => {
+        const { t, vars } = on(a);
+        const bar = t.hdi.match(/#[0-9a-f]{6}/gu) ?? [];
+        return [
+          ...[t.k1, t.k2, t.k3].map((face) => [t.mu, face] as const),
+          ...[t.h1, t.h2, t.h3].map((face) => [t.tx, face] as const),
+          ...[t.acb, t.ach, t.acp].map((face) => [t.act, face] as const),
+          [t.tgt, t.tg] as const,
+          [t.tlt, t.tl] as const,
+          ...bar.map((ground) => [t.hdt, ground] as const),
+          [vars['--console-live-words'] ?? '', t.live] as const,
+          [vars['--console-onair-words'] ?? '', t.ac] as const,
+        ];
+      },
+    );
+    least('quiet words, each on its own ground', 7, (a) => {
+      const { t, vars } = on(a);
+      return [
+        ...(['bg', 's1', 's2', 's3'] as const).map(
+          (g) => [vars[`--console-quiet-${g}`] ?? '', t[g]] as const,
+        ),
+        [vars['--console-quiet-selected'] ?? '', vars['--console-selected'] ?? ''],
+        [t.tx, vars['--console-selected'] ?? ''],
+        [vars['--console-next-s1'] ?? '', t.s1],
+        [vars['--console-next-s2'] ?? '', over('#ffffff', 0.06, t.s2)],
+      ];
+    });
+    least('quiet words stay quieter than the full ones', 1.4, (a) => {
+      const { t, vars } = on(a);
+      return [[t.tx, vars['--console-quiet-s1'] ?? '']];
+    });
+  });
+  it('tells a switch that is on from one that is off, and shows rings, levels and what is chosen', () => {
+    least('a switch’s track', 1.6, (a) => {
+      const { t } = on(a);
+      return [[t.tg, t.s3]];
+    });
+    least('edges', 3, (a) => {
+      const { t, vars, grounds } = on(a);
+      const edge = vars['--console-chosen-edge'] ?? 'initial';
+      return [
+        ...grounds.flatMap((g) => [
+          [t.ch, g] as const,
+          [t.sl, g] as const,
+          [t.fr, g] as const,
+          [vars['--console-divider-active'] ?? '', g] as const,
+        ]),
+        [vars['--console-rail-ring'] ?? '', keyTop30(t)] as const,
+        ...(edge === 'initial' ? [] : [[edge, t.s1] as const]),
+      ];
+    });
+  });
+  it('gives each job a paint of its own, never red, and sets its keys in a metal', () => {
+    for (const a of all) {
+      const { t } = on(a);
+      expect(new Set([t.acb, t.k2, t.h2, t.tg, t.sl, t.live]).size, a.name).toBe(6);
+      expect(deltaE00(t.k2, t.h2), `${a.name}: a key at rest and pointed at`).toBeGreaterThan(5);
+      expect(keyMetal30(t), a.name).not.toContain('initial');
+      for (const paint of [t.k2, t.h2, t.tg, t.sl, t.ch]) {
+        const { c, h } = hexToOklch(paint);
+        const far = Math.abs(((h - 27 + 540) % 360) - 180);
+        if (c > 0.05) expect(far, `${a.name}: ${paint} beside LIVE's red`).toBeGreaterThan(22);
+      }
+      for (const [name, value] of Object.entries(t))
+        expect(value, `${a.name}: ${name}`).not.toMatch(/NaN|undefined/u);
+    }
+  });
+});
