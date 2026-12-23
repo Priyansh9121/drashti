@@ -84,8 +84,9 @@ const letGo = (page: Page) =>
   });
 
 /**
- * Nothing plays any more but a light on words, and nothing that was painted for an answer is in the page. What is round
- * an open menu stays set back for as long as that is open (motion/focus31.ts), and no longer.
+ * Nothing plays any more but a light on words and the colour's own over the bar, and nothing that was painted for an
+ * answer is in the page. What is round an open menu stays set back for as long as that is open (motion/focus31.ts), and
+ * no longer.
  */
 async function nothingLeft(page: Page): Promise<void> {
   await expect
@@ -93,8 +94,12 @@ async function nothingLeft(page: Page): Promise<void> {
       page.evaluate(() => ({
         playing: document
           .getAnimations()
-          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.playState !== 'finished')
-          .length,
+          .filter(
+            (a) =>
+              a.effect?.getComputedTiming().iterations !== Infinity &&
+              a.playState !== 'finished' &&
+              !(a.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]'),
+          ).length,
         paint: [
           ...document.querySelectorAll<HTMLElement>(
             '[data-answer-old31], [data-answer-face31], [data-answer-layer31], [data-console-choice-exit], [data-dissolving31]',

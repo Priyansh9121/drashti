@@ -1,6 +1,7 @@
 import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT, ACTIVE_LAYOUTS } from './approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { settled } from './a11y';
 import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
@@ -99,16 +100,14 @@ function cover(under: number[], now: number[], ring: number[], was: number[] = u
 
 /** Until the window's colours have stopped moving (a row's colours glide, transition-colors, and a look's change too):
     every transition and finite animation in it finished, twice over a frame. */
-const settled = (row: Locator) =>
-  row.evaluate(async () => {
-    for (let round = 0; round < 2; round++) {
-      const moving = document
-        .getAnimations()
-        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime ?? Infinity)));
-      await Promise.all(moving.map((a) => a.finished.catch(() => undefined)));
-      await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-    }
-  });
+const atRest = async (row: Locator) => {
+  for (let round = 0; round < 2; round++) {
+    await settled(row.page());
+    await row.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    );
+  }
+};
 
 /** Room around the row for a ring drawn outside it (the window's 2 px ring, 2 px out), and the half pixel past it where a
     row ends between two (Ek's rows, 33 px tall, do). */
@@ -123,7 +122,7 @@ async function ringChange(win: Page, row: Locator, shot?: string): Promise<Chang
   await win.mouse.move(1, 1);
   await row.scrollIntoViewIfNeeded();
   await win.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await settled(row);
+  await atRest(row);
   const rect = await row.evaluate((el) => {
     const r = el.getBoundingClientRect();
     return {
@@ -146,13 +145,13 @@ async function ringChange(win: Page, row: Locator, shot?: string): Promise<Chang
   expect(await row.evaluate((el) => el.matches(':focus-visible')), 'the row has the keyboard’s ring').toBe(
     true,
   );
-  await settled(row);
+  await atRest(row);
   const ringColour = await row.evaluate((el) => getComputedStyle(el).outlineColor);
   const after = await pixels(win, box);
   if (shot) {
     await win.screenshot({ clip: box, path: `${shot}-focused.png`, animations: 'disabled', caret: 'hide' });
     await win.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await settled(row);
+    await atRest(row);
     await win.screenshot({ clip: box, path: `${shot}-unfocused.png`, animations: 'disabled', caret: 'hide' });
   }
   await win.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
