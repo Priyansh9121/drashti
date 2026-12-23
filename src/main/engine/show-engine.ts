@@ -95,7 +95,25 @@ import {
 } from '../../shared/media';
 import { type Place, placeBeside, placeNow, withGone } from './live-place';
 import { NO_PLAYLISTS, type PlayItem, type PlaylistSource } from './playlist-source';
-import { keepMoves, keepRepeat, learnedFiles, pointsAside, resolvePlaying, videoFilesFor } from './playing';
+import {
+  keepMoves,
+  keepRepeat,
+  learnedFiles,
+  operatorSound,
+  playedToEnd,
+  pointsAside,
+  ranOn,
+  resolvePlaying,
+  videoFilesFor,
+} from './playing';
+import {
+  PLAY_PRESSES,
+  type PlayStep,
+  pressedOn,
+  soundBefore,
+  stillStands,
+  waitingAgain,
+} from './oops-playing';
 import { type Playing, type PlayingRef, playingNow, playingOf } from '../../shared/engine/playing';
 import {
   type CannotPlayTook,
@@ -132,7 +150,9 @@ import { dueActions, nextDue } from './timed';
 import { type SkipJump, skipFrom } from './skip';
 import type { PlayedSlide, PlayOrder, SlideSource } from './slide-source';
 
-type Resolved = { ok: true; actions: EngineAction[] } | Extract<CommandResult, { ok: false }>;
+type Resolved =
+  /** `aside`: no change to the slides, so Back and Put it back still do what they would. */
+  { ok: true; actions: EngineAction[]; aside?: true } | Extract<CommandResult, { ok: false }>;
 type MediaItem = Extract<PlayItem, { kind: 'media' }>;
 type InputItem = Extract<PlayItem, { kind: 'input' }>;
 
@@ -160,14 +180,6 @@ function missingSound(played: PlayedSlide, up: AudioLayer | null): string | null
   if (cue?.missing !== true) return null;
   // Playing over the music (Session 55, Part 7) is playing too.
   return up?.mediaId === cue.mediaId || up?.over?.mediaId === cue.mediaId ? null : cue.name;
-}
-
-/**
- * The operator's own sound on the audio layer (Session 55, Part 7): an audio playlist's track, or a sound the operator
- * started (from Media, a playlist's row, Audio); null for none, or for a slide's or a deck's own sound.
- */
-function operatorSound(up: AudioLayer | null): AudioLayer | null {
-  return up !== null && up.mediaId !== null && up.cue === undefined && up.across === undefined ? up : null;
 }
 
 /** The operator's new sound keeps a slide's or a deck's own sound playing over the one before (Part 7). */
@@ -266,6 +278,8 @@ interface OopsStep {
   covers: { before: Covers; after: Covers };
   /** When the change took the video that was up off (tookOff). */
   at?: number;
+  /** This step changes only what plays: music, a Pause, a Play (alpha.31, oops-playing.ts). */
+  played?: PlayStep;
 }
 
 /** When a change took the video that was up off, for goesOn; nothing when it left it up. */
@@ -276,19 +290,10 @@ function tookOff(prev: Layers, next: Layers, at: number): { at?: number } {
 }
 
 /**
- * A video or sound played to its end point (Session 55): not going round, its length known, and not paused (a paused
- * one stays paused, wherever it is). A click on its playlist row starts it again from its start point.
- */
-function playedToEnd(layer: PlaybackClock & { durationMs?: number }, now: number): boolean {
-  const { durationMs } = layer;
-  if (layer.loop || layer.seek?.paused === true || durationMs === undefined || durationMs <= 0) return false;
-  return playbackLeftMs(layer, durationMs, now) <= 0;
-}
-
-/**
  * Audio playlists play independently of the slides (Session 14): starting,
  * pausing or moving through one is not a change Back or Put it back undo,
- * and neither is a track ending and the next starting.
+ * and neither is a track ending and the next starting. Some of these are
+ * steps for Oops, each of what plays alone (oops-playing.ts).
  */
 const MUSIC_COMMANDS: ReadonlySet<string> = new Set([
   // A jump to a marker moves what plays, not the slides; so do Back 15 s and Forward 15 s
@@ -1347,7 +1352,7 @@ export class ShowEngine {
     return this.atOnce(() => {
       const resolved = this.resolve(command);
       if (!resolved.ok) return resolved;
-      if (!MUSIC_COMMANDS.has(command.type)) {
+      if (!MUSIC_COMMANDS.has(command.type) && !resolved.aside) {
         const done = this.apply(resolved.actions, command.type);
         if (command.type !== 'back' && command.type !== 'putBack' && command.type !== 'oops') return done;
         // The slide they bring back exactly names a file found since as missing no more (Session 52): afterwards, as
@@ -3532,11 +3537,33 @@ export class ShowEngine {
    */
   private goesOn(layers: Layers, off: number | undefined): Layers {
     const bg = layers.background;
-    const now = this.now();
-    if (off === undefined || bg?.kind !== 'media' || !playedToEnd(bg, now) || playedToEnd(bg, off))
-      return layers;
-    const seek = { at: now, toMs: playbackAtMs(bg, bg.durationMs ?? 0, off) };
-    return { ...layers, background: { ...bg, seek } };
+    if (off === undefined || bg?.kind !== 'media') return layers;
+    const background = ranOn(bg, off, this.now());
+    return background === bg ? layers : { ...layers, background };
+  }
+
+  /**
+   * Oops of what plays (alpha.31, oops-playing.ts): the sound before the music; a Pause plays on from where it waits;
+   * a Play waits again, during a crossfade both of its videos where they are.
+   */
+  private playedBefore(step: PlayStep): Resolved {
+    if (step.press === 'music') {
+      const audio = soundBefore(this.state, step, this.now());
+      return {
+        ok: true,
+        actions: [audio ? { type: 'audio/set', audio } : { type: 'layer/clear', layer: 'audio' }],
+        aside: true,
+      };
+    }
+    const playing = pressedOn(this.state, step)?.was.ref;
+    const crossfading = playing?.layer === 'background' && this.state.videoCrossfade;
+    if (step.press === 'play' && !crossfading) {
+      const back = waitingAgain(this.state, step);
+      return { ok: true, actions: back ? [back] : [], aside: true };
+    }
+    if (!playing) return NO_CHANGE;
+    const done = this.resolve({ type: step.press === 'play' ? 'pausePlaying' : 'resumePlaying', playing });
+    return done.ok ? { ...done, aside: true } : done;
   }
 
   /**
@@ -3776,13 +3803,16 @@ export class ShowEngine {
       case 'oops': {
         // What was on the screens before the operator's last change (Session 55), a video carrying on where it would
         // be by now; the step before it is next.
-        const step = this.oopsSteps.pop();
+        let step = this.oopsSteps.pop();
+        // What plays has ended or gone since (alpha.31): that step is passed over.
+        while (step?.played && !stillStands(this.state, step.played)) step = this.oopsSteps.pop();
         if (!step)
           return {
             ok: false,
             error: 'nothing-to-put-back',
             message: 'There is nothing for Oops to put back.',
           };
+        if (step.played) return this.playedBefore(step.played);
         if (step.translationHidden !== undefined)
           return { ok: true, actions: [{ type: 'translationHidden/set', hidden: step.translationHidden }] };
         const { live, layers } = this.asNow(step.live, step.layers);
@@ -4114,7 +4144,12 @@ export class ShowEngine {
       if (this.cleared?.to === prev.layers) this.cleared = { ...this.cleared, to: next.layers };
       const last = this.steps.at(-1);
       if (last?.toLayers === prev.layers) last.toLayers = next.layers;
-      return next;
+      const press = cause === null ? undefined : PLAY_PRESSES.get(cause);
+      if (press && next.layers !== prev.layers)
+        this.keepOops(prev, next, {
+          played: { press, layers: prev.layers, toLayers: next.layers, at: this.now() },
+        });
+      return this.offersOops(next);
     }
     if (cause === 'clearAll') {
       if (next.layers !== prev.layers)
@@ -4137,17 +4172,11 @@ export class ShowEngine {
     const translationChanged =
       cause === 'setTranslationHidden' &&
       (prev.translationHidden ?? false) !== (next.translationHidden ?? false);
-    if ((moved || translationChanged) && cause !== null && cause !== 'oops') {
-      this.oopsSteps.push({
-        live: prev.live,
-        layers: prev.layers,
-        repeat: prev.repeat,
-        covers: { before: coversOf(prev), after: coversOf(next) },
+    if ((moved || translationChanged) && cause !== null && cause !== 'oops')
+      this.keepOops(prev, next, {
         ...(translationChanged ? { translationHidden: prev.translationHidden ?? false } : {}),
         ...tookOff(prev.layers, next.layers, this.now()),
       });
-      if (this.oopsSteps.length > OOPS_STEPS) this.oopsSteps.shift();
-    }
     if ((cause === 'next' || cause === 'nextItem') && moved) {
       this.steps.push({
         live: prev.live,
@@ -4162,7 +4191,26 @@ export class ShowEngine {
     }
     const canPutBack = this.cleared !== null;
     if (next.canPutBack !== canPutBack) next = { ...next, canPutBack };
-    const canOops = this.oopsSteps.length > 0;
+    return this.offersOops(next);
+  }
+
+  /** A step for Oops, the latest last: what was up before the operator's change. */
+  private keepOops(
+    prev: EngineState,
+    next: EngineState,
+    more: Pick<OopsStep, 'translationHidden' | 'at' | 'played'>,
+  ): void {
+    const { live, layers, repeat } = prev;
+    const covers = { before: coversOf(prev), after: coversOf(next) };
+    this.oopsSteps.push({ live, layers, repeat, covers, ...more });
+    // What plays has OOPS_STEPS of its own (alpha.31): Pause and Play, however often, never push a slide's change out.
+    const [oldest, ...others] = this.oopsSteps.filter((s) => !s.played === !more.played);
+    if (oldest && others.length >= OOPS_STEPS) this.oopsSteps.splice(this.oopsSteps.indexOf(oldest), 1);
+  }
+
+  /** Whether Oops has anything to put back: what plays only while it still does. */
+  private offersOops(next: EngineState): EngineState {
+    const canOops = this.oopsSteps.some((s) => !s.played || stillStands(next, s.played));
     return (next.canOops ?? false) === canOops ? next : { ...next, canOops };
   }
 

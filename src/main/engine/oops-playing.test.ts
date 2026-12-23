@@ -1,0 +1,440 @@
+import { describe, expect, it } from 'vitest';
+import type { EngineCommand } from '../../shared/engine/commands';
+import { type PlayingRef, playingOf } from '../../shared/engine/playing';
+import { playbackAtMs } from '../../shared/media';
+import type { SlideCue } from '../../shared/library';
+import type { MusicRun } from '../../shared/engine/state';
+import { MemoryPlaylistSource } from './playlist-source';
+import { OOPS_STEPS, ShowEngine } from './show-engine';
+import { makeSource, RecordingTransport, textSlide } from './testing';
+
+/*
+ * alpha.31 (the lead's decision of 24 Dec 2026): what plays, for Oops. Music started, its Next and Previous, a Pause and
+ * a Play are changes of the operator's own. Until then Oops passed over them and took back the change before: with music
+ * started by mistake over a slide, the slide in the hall went back and the music played on. Such a step puts back that one
+ * thing: the slides, what is live, Back and Clear all's Put it back stay as they are. A jump, the time bar, A-B repeat, a
+ * frame and the loop switch are no steps; nor is a track that ends by itself and the next that begins. Placeholder names
+ * and media ids only.
+ */
+
+const LENGTHS: Record<string, number> = {
+  long: 600_000,
+  clip: 10_000,
+  tone: 60_000,
+  a: 60_000,
+  b: 30_000,
+  c: 45_000,
+};
+
+const ownSound: SlideCue = {
+  kind: 'audio',
+  label: 'Placeholder cue',
+  name: 'cue.mp3',
+  missing: false,
+  unplayable: null,
+  mediaId: 'cue',
+  volume: 0.8,
+  loop: true,
+};
+
+const list = (id: string, ...tracks: string[]): Omit<MusicRun, 'index'> => ({
+  playlistId: id,
+  name: `Placeholder ${id}`,
+  loop: false,
+  shuffle: false,
+  tracks: tracks.map((mediaId) => ({ id: `${id}-${mediaId}`, mediaId, title: `Placeholder ${mediaId}` })),
+});
+const play = (index = 0, music = list('music', 'a', 'b', 'c')): EngineCommand => ({
+  type: 'playMusic',
+  music,
+  index,
+});
+const playItem = (itemId: string): EngineCommand => ({ type: 'playItem', playlistId: 'pl', itemId });
+const slide = (slideIndex: number, presentationId = 'words'): EngineCommand => ({
+  type: 'goLive',
+  presentationId,
+  slideIndex,
+});
+const pause = (playing: PlayingRef): EngineCommand => ({ type: 'pausePlaying', playing });
+const resume = (playing: PlayingRef): EngineCommand => ({ type: 'resumePlaying', playing });
+const VIDEO: PlayingRef = { layer: 'background' };
+const SOUND: PlayingRef = { layer: 'audio' };
+const BOX: PlayingRef = { layer: 'pip' };
+const ON_SLIDE: PlayingRef = { layer: 'slide', mediaId: 'long' };
+
+function setup() {
+  const source = makeSource();
+  source.set('words', [textSlide('w1', 'Placeholder one'), textSlide('w2', 'Placeholder two')]);
+  const frame = { x: 0, y: 0, width: 1920, height: 1080 };
+  source.set('film', [
+    {
+      ...textSlide('f1', 'Placeholder film'),
+      elements: [{ id: 'v', kind: 'video', frame, mediaId: 'long' } as never],
+    },
+  ]);
+  source.set(
+    'cued',
+    [textSlide('c1', 'Placeholder silent'), textSlide('c2', 'Placeholder sounding')],
+    [[], [ownSound]],
+  );
+  source.set('timed', [textSlide('t1', 'Timed one'), textSlide('t2', 'Timed two')], [], {
+    autoAdvance: [4000, null],
+    loop: false,
+  });
+  const playlists = new MemoryPlaylistSource();
+  playlists.set('pl', [
+    { id: 'i-words', kind: 'presentation', presentationId: 'words', arrangementId: undefined },
+    { id: 'i-long', kind: 'media', mediaId: 'long', media: 'video', label: 'Placeholder long' },
+    { id: 'i-clip', kind: 'media', mediaId: 'clip', media: 'video', label: 'Placeholder clip' },
+    { id: 'i-tone', kind: 'media', mediaId: 'tone', media: 'audio', label: 'Placeholder tone' },
+  ]);
+  let clock = 1_000_000;
+  const jobs: { at: number; run: () => void; cancelled: boolean }[] = [];
+  const engine = new ShowEngine(source, new RecordingTransport(), () => clock, playlists, {
+    mediaLength: (id) => LENGTHS[id] ?? null,
+    mediaKind: (id) => (['long', 'clip'].includes(id) ? 'video' : 'audio'),
+    schedule: (delay, run) => {
+      const job = { at: clock + delay, run, cancelled: false };
+      jobs.push(job);
+      return () => {
+        job.cancelled = true;
+      };
+    },
+  });
+  const elapse = (ms: number) => {
+    const end = clock + ms;
+    for (;;) {
+      const next = jobs.filter((j) => !j.cancelled && j.at <= end).sort((x, y) => x.at - y.at)[0];
+      if (!next) break;
+      jobs.splice(jobs.indexOf(next), 1);
+      clock = Math.max(clock, next.at);
+      next.run();
+    }
+    clock = end;
+  };
+  /** Pressed, and done: what a press that did nothing would hide is no test. */
+  const press = (...commands: EngineCommand[]) => {
+    for (const command of commands)
+      expect(engine.dispatch(command), command.type).toMatchObject({ ok: true, changed: true });
+  };
+  const oops = () => {
+    press({ type: 'oops' });
+  };
+  const lit = () => engine.current.canOops ?? false;
+  const words = () => {
+    const el = engine.current.layers.slide?.slide.elements[0];
+    return el?.kind === 'text' ? el.text : null;
+  };
+  /** What plays there: its file, how far into it (ms), and whether it waits. */
+  const at = (ref: PlayingRef) => {
+    const p = playingOf(engine.current, ref);
+    return (
+      p &&
+      `${p.mediaId} ${String(playbackAtMs(p.clock, p.durationMs ?? 0, clock))}${p.paused ? ' paused' : ''}`
+    );
+  };
+  return { engine, elapse, press, oops, lit, words, at };
+}
+
+describe('Oops of music started by mistake', () => {
+  it('takes the music off and leaves the slide; the one after it takes back the slide', () => {
+    const { engine, elapse, press, oops, words, at, lit } = setup();
+    press(slide(0), slide(1), play());
+    elapse(5_000);
+    const { live } = engine.current;
+    oops();
+    expect(at(SOUND)).toBeNull();
+    expect(words()).toBe('Placeholder two');
+    expect(engine.current.live).toBe(live);
+    oops();
+    expect(words()).toBe('Placeholder one');
+    oops();
+    expect(lit()).toBe(false);
+  });
+
+  it('is offered with nothing but the music playing, and no more once that is off', () => {
+    const { engine, press, oops, at, lit } = setup();
+    expect(lit()).toBe(false);
+    press(play());
+    expect(lit()).toBe(true);
+    oops();
+    expect(at(SOUND)).toBeNull();
+    expect(lit()).toBe(false);
+    expect(engine.dispatch({ type: 'oops' })).toMatchObject({ ok: false, error: 'nothing-to-put-back' });
+  });
+
+  it('brings back the sound or the music it took off, where it would be by now', () => {
+    for (const first of [playItem('i-tone'), play(0, list('other', 'tone'))]) {
+      const { elapse, press, oops, at } = setup();
+      press(first);
+      elapse(10_000);
+      press(play());
+      elapse(20_000);
+      oops();
+      expect(at(SOUND)).toBe('tone 30000');
+      elapse(1_000);
+      expect(at(SOUND)).toBe('tone 31000');
+    }
+  });
+
+  it('and from where it was taken off when it would be over by now, as a video taken off by mistake', () => {
+    // A row's sound stands at its end, as it does; the music is over.
+    for (const [first, ended] of [
+      [playItem('i-tone'), 'tone 60000'],
+      [play(0, list('other', 'tone')), null],
+    ] as const) {
+      const { elapse, press, oops, at } = setup();
+      press(first);
+      elapse(50_000);
+      press(play(2));
+      elapse(20_000);
+      oops();
+      expect(at(SOUND)).toBe('tone 50000');
+      elapse(9_000);
+      expect(at(SOUND)).toBe('tone 59000');
+      elapse(1_000);
+      expect(at(SOUND), 'it ends as it would have').toBe(ended);
+    }
+  });
+
+  it('leaves a paused one paused where it was', () => {
+    const { elapse, press, oops, at } = setup();
+    press(playItem('i-tone'));
+    elapse(10_000);
+    press(pause(SOUND), play());
+    elapse(30_000);
+    press(play(1));
+    oops();
+    oops();
+    expect(at(SOUND)).toBe('tone 10000 paused');
+  });
+
+  it('leaves a slide’s own sound that came on over it playing', () => {
+    const { engine, press, oops, elapse } = setup();
+    press(slide(0, 'cued'), play(), { type: 'next' });
+    expect(engine.current.layers.audio?.over?.mediaId).toBe('cue');
+    press({ type: 'musicNext' });
+    elapse(1_000);
+    oops();
+    expect(engine.current.layers.audio).toMatchObject({ mediaId: 'a', over: { mediaId: 'cue' } });
+  });
+});
+
+describe('Oops of the music’s Next and Previous', () => {
+  it('brings the track back where it would be by now, one press at a time', () => {
+    const { elapse, press, oops, at } = setup();
+    press(play());
+    elapse(10_000);
+    press({ type: 'musicNext' });
+    elapse(5_000);
+    press({ type: 'musicNext' });
+    elapse(5_000);
+    expect(at(SOUND)).toBe('c 5000');
+    oops();
+    expect(at(SOUND)).toBe('b 10000');
+    oops();
+    expect(at(SOUND)).toBe('a 20000');
+    press({ type: 'musicNext' }, { type: 'musicPrevious' });
+    oops();
+    expect(at(SOUND)).toBe('b 0');
+  });
+
+  it('brings back the last track, which Next had ended the music with', () => {
+    const { elapse, press, oops, at, lit } = setup();
+    press(play(2));
+    elapse(10_000);
+    press({ type: 'musicNext' });
+    expect(at(SOUND)).toBeNull();
+    expect(lit()).toBe(true);
+    elapse(5_000);
+    oops();
+    expect(at(SOUND)).toBe('c 15000');
+  });
+
+  it('brings back the track that was left, never the one that has ended by itself since', () => {
+    const { elapse, press, oops, at } = setup();
+    press(slide(0), slide(1), play());
+    elapse(10_000);
+    press({ type: 'musicNext' });
+    // The second plays to its end, and the third begins.
+    elapse(35_000);
+    expect(at(SOUND)).toBe('c 5000');
+    oops();
+    expect(at(SOUND)).toBe('a 45000');
+  });
+});
+
+describe('Oops of a Pause and of a Play', () => {
+  const things: [string, EngineCommand[], PlayingRef, string][] = [
+    ['the video', [slide(0), playItem('i-long')], VIDEO, 'long'],
+    ['a sound', [slide(0), playItem('i-tone')], SOUND, 'tone'],
+    ['the music', [slide(0), play()], SOUND, 'a'],
+    ['a slide’s video', [slide(0), slide(0, 'film')], ON_SLIDE, 'long'],
+    [
+      'the box’s video',
+      [slide(0), { type: 'showPip', source: { kind: 'media', mediaId: 'long' } }],
+      BOX,
+      'long',
+    ],
+  ];
+
+  it.each(things)('%s paused by mistake runs on from where it was paused, still up', (_, up, ref, file) => {
+    const { engine, elapse, press, oops, at } = setup();
+    press(...up);
+    elapse(10_000);
+    press(pause(ref));
+    elapse(100_000);
+    const { live } = engine.current;
+    oops();
+    expect(at(ref)).toBe(`${file} 10000`);
+    elapse(3_000);
+    expect(at(ref)).toBe(`${file} 13000`);
+    expect(engine.current.live).toBe(live);
+    // The one before it: what put it up.
+    oops();
+    expect(at(ref)).toBeNull();
+  });
+
+  it.each(things)('%s played by mistake waits again where it waited', (_, up, ref, file) => {
+    const { elapse, press, oops, at } = setup();
+    press(...up);
+    elapse(10_000);
+    press(pause(ref));
+    elapse(5_000);
+    press(resume(ref));
+    elapse(7_000);
+    expect(at(ref)).toBe(`${file} 17000`);
+    oops();
+    expect(at(ref)).toBe(`${file} 10000 paused`);
+    oops();
+    expect(at(ref)).toBe(`${file} 10000`);
+  });
+
+  it('a video that had ended and was played again by mistake stands at its end again', () => {
+    const { elapse, press, oops, at } = setup();
+    press({
+      type: 'setBackground',
+      background: { kind: 'media', mediaId: 'clip', media: 'video', fit: 'fit', loop: false },
+    });
+    elapse(20_000);
+    expect(at(VIDEO)).toBe('clip 10000');
+    press(resume(VIDEO));
+    elapse(3_000);
+    expect(at(VIDEO)).toBe('clip 3000');
+    oops();
+    expect(at(VIDEO)).toBe('clip 10000');
+    elapse(1_000);
+    expect(at(VIDEO)).toBe('clip 10000');
+  });
+
+  it('paused where it had ended: Oops never starts it again, and takes back the change before', () => {
+    const { elapse, press, oops, words, at } = setup();
+    press(slide(0), {
+      type: 'setBackground',
+      background: { kind: 'media', mediaId: 'clip', media: 'video', fit: 'fit', loop: false },
+    });
+    press(slide(1));
+    elapse(20_000);
+    press(pause(VIDEO));
+    oops();
+    expect(words()).toBe('Placeholder one');
+    expect(at(VIDEO)).toBe('clip 10000 paused');
+  });
+
+  it('a slide that moved on by itself since stays where it is', () => {
+    const { elapse, press, oops, words, at } = setup();
+    press(playItem('i-tone'), slide(0, 'timed'), pause(SOUND));
+    elapse(5_000);
+    expect(words()).toBe('Timed two');
+    oops();
+    expect(words()).toBe('Timed two');
+    expect(at(SOUND)).toBe('tone 0');
+  });
+});
+
+describe('what is no step for Oops', () => {
+  it('a track that ends by itself: what was pressed on it is passed over, and it never starts again', () => {
+    const { elapse, press, oops, words, at } = setup();
+    press(slide(0), play(), slide(1));
+    elapse(10_000);
+    press(pause(SOUND));
+    elapse(1_000);
+    press(resume(SOUND));
+    elapse(55_000);
+    expect(at(SOUND)).toBe('b 5000');
+    oops();
+    expect(words(), 'the last change that still stands').toBe('Placeholder one');
+    expect(at(SOUND), 'the music goes on').toBe('b 5000');
+    oops();
+    expect(at(SOUND), 'the music was started before').toBeNull();
+    expect(words()).toBe('Placeholder one');
+  });
+
+  it('music that has played to its end: Oops is not offered for it, and never starts it again', () => {
+    const { engine, elapse, press, lit, at } = setup();
+    press(play());
+    elapse(10_000);
+    press(pause(SOUND), resume(SOUND), { type: 'musicNext' });
+    elapse(500_000);
+    expect(at(SOUND)).toBeNull();
+    expect(lit()).toBe(false);
+    expect(engine.dispatch({ type: 'oops' })).toMatchObject({ ok: false, error: 'nothing-to-put-back' });
+    expect(at(SOUND)).toBeNull();
+  });
+
+  it('a jump, the time bar, A-B repeat, a frame and the loop switch', () => {
+    const { elapse, press, oops, words, at } = setup();
+    press(slide(0), playItem('i-long'), play(), slide(1));
+    elapse(20_000);
+    press(
+      { type: 'skip', layer: 'background', jump: 'forward' },
+      { type: 'moveTo', playing: VIDEO, toMs: 100_000 },
+      { type: 'repeatAb', playing: VIDEO, fromMs: 90_000, toMs: 95_000 },
+      { type: 'stopAb', playing: VIDEO },
+      { type: 'setMusicLoop', loop: true },
+      { type: 'moveTo', playing: SOUND, toMs: 30_000 },
+    );
+    oops();
+    expect(words(), 'the slide put up last').toBeNull();
+    expect(at(VIDEO)).toBe('long 90000');
+    expect(at(SOUND)).toBe('a 30000');
+  });
+});
+
+describe('Back and Put it back, as they were before', () => {
+  it('Back still undoes the last Next after music was started and taken back', () => {
+    const { press, oops, words, at } = setup();
+    press(slide(0), { type: 'next' }, play());
+    oops();
+    press({ type: 'back' });
+    expect(words()).toBe('Placeholder one');
+    expect(at(SOUND)).toBeNull();
+  });
+
+  it('Put it back is still offered after music was started and taken back', () => {
+    const { engine, press, oops, words } = setup();
+    press(slide(0), { type: 'clearAll' }, play());
+    expect(engine.current.canPutBack).toBe(true);
+    oops();
+    expect(engine.current.canPutBack).toBe(true);
+    press({ type: 'putBack' });
+    expect(words()).toBe('Placeholder one');
+  });
+});
+
+describe('the last changes Oops keeps', () => {
+  it('a slide change is never pushed out by Pause and Play, however often: each is its own step', () => {
+    const { press, oops, words, at, lit } = setup();
+    press(playItem('i-long'), slide(0), slide(1));
+    for (let i = 0; i < OOPS_STEPS; i++) press(pause(VIDEO), resume(VIDEO));
+    for (let i = 0; i < OOPS_STEPS; i++) oops();
+    expect(words()).toBe('Placeholder two');
+    expect(at(VIDEO)).toBe('long 0');
+    oops();
+    expect(words()).toBe('Placeholder one');
+    oops();
+    oops();
+    expect(at(VIDEO)).toBeNull();
+    expect(lit()).toBe(false);
+  });
+});
