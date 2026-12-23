@@ -632,6 +632,60 @@ it(
 );
 
 it(
+  'none of the film’s last ten numbers stands or comes in over a label, and without one they are as tall as its circle',
+  { timeout: 90_000 },
+  async () => {
+    const { film } = await justOpened();
+    /** The highest edge and the height of the digits drawn in a frame, in shares of its height. */
+    const digits = (w: number, h: number, left: number, label: string) => {
+      const own = fakeCanvas(w, h).context;
+      const found = { top: 1, tall: 0 };
+      const cuts: number[] = [];
+      let [cut, box] = [0, 0];
+      const ways: Record<string, (...args: never[]) => void> = {
+        save: () => cuts.push(cut),
+        restore: () => {
+          cut = cuts.pop() ?? 0;
+        },
+        rect: (_x: number, y: number) => {
+          box = y;
+        },
+        clip: () => {
+          cut = Math.max(cut, box);
+        },
+        drawImage: (made: FakeCanvas, _x: number, y: number, _w?: number, high = made.height) => {
+          if (!/^\d$/u.test([...made.says].join(''))) return;
+          // A digit has 0.12 of its height about it, and its rim begins 0.075 down: 0.195 of 1.24.
+          found.top = Math.min(found.top, Math.max(cut, y + (0.195 / 1.24) * high) / h);
+          found.tall = Math.max(found.tall, high / 1.24 / h);
+        },
+      };
+      const context = new Proxy(own, {
+        get: (_, key) => ways[String(key)] ?? (Reflect.get(own, key) as unknown),
+      });
+      film(context, frameOf({ name: '', left, look: { label } }, w, h));
+      return found;
+    };
+    for (const [w, h] of [
+      [1920, 1080],
+      [1440, 1080],
+      [1080, 1920],
+      [499, 281],
+    ] as const)
+      for (const n of [10, 9, 4, 1])
+        for (const since of [0, 17, 33, 50, 67, 83, 100, 150, 250, 299, 300, 500, 999]) {
+          const { top, tall } = digits(w, h, n * 1000 - since, 'Placeholder');
+          expect(top, `${String(w)} x ${String(h)}, ${String(since)} ms after ${String(n)}`).toBeGreaterThan(
+            0.259,
+          );
+          // Still far larger than the time before them.
+          if (w > h && since >= 100) expect(tall).toBeGreaterThan(0.55);
+        }
+    expect(digits(1920, 1080, 8500, '').tall).toBeGreaterThan(0.8);
+  },
+);
+
+it(
   'the cubes’ time that counts on below zero is back in its row once the end is over',
   { timeout: 90_000 },
   async () => {
