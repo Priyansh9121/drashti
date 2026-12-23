@@ -181,7 +181,7 @@ describe('the Lower Thirds studio closed for practice or Simple Mode', () => {
     studio.open(null);
     studio.setDirty(true);
     const answer = watched(studio.closeFor('practice'));
-    win.webContents.emit('render-process-gone');
+    win.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
     await turn();
     expect(answer()).toBe('closed');
     expect(win.destroyed).toBe(true);

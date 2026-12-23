@@ -17,6 +17,7 @@ import { handle } from '../ipc/handle';
 import { extOf, mediaKindOf } from '../import/scan';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
+import { loadsAgain } from '../windows/loads-again';
 import { pageAlive, sendToPage } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 
@@ -60,8 +61,10 @@ export interface SlideEditorDeps {
   /** One of Drashti's own windows: told of each change of appearance until it closes. */
   track(win: BrowserWindow): void;
   log(line: string): void;
-  /** The actual editor closed; a cancelled dirty-close question does not call this. */
+  /** The actual editor closed, or its page went; a cancelled dirty-close question does not call this. */
   closed?(): void;
+  /** Its page went down and is loaded again, or the window closes: whether changes not saved went with it. */
+  stopped?(lost: boolean, closes: boolean): void;
 }
 
 export class SlideEditorWindow {
@@ -135,6 +138,13 @@ export class SlideEditorWindow {
       this.mayClose = false;
       this.deps.log('The slide editor closed');
       this.deps.closed?.();
+    });
+    loadsAgain(win, (closes) => {
+      const lost = this.dirty;
+      this.dirty = false;
+      this.mayClose = false;
+      this.deps.closed?.();
+      this.deps.stopped?.(lost, closes);
     });
     void loadPage(win, 'slide-editor', {
       presentation: what.presentationId,

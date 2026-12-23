@@ -18,6 +18,7 @@ import { ownWindowKey } from '../access/access-list-window';
 import { handle } from '../ipc/handle';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
+import { loadsAgain } from '../windows/loads-again';
 import { pageAlive, sendToPage } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 
@@ -60,6 +61,8 @@ export interface StudioDeps {
   closed?(): void;
   /** Its window minimized (true) or back (false): Live's stills pause meanwhile (alpha.22). */
   minimized?(on: boolean): void;
+  /** Its page went down and is loaded again, or the window closes: whether changes not saved went with it. */
+  stopped?(lost: boolean, closes: boolean): void;
   log(line: string): void;
 }
 
@@ -128,9 +131,12 @@ export class LowerThirdsStudio {
     });
     // Its page gone (a crash): Live's stills stop until a new page asks again. Gone while it asked for the practice
     // show or Simple Mode, nothing is left to save: it closes.
-    win.webContents.on('render-process-gone', () => {
-      if (this.win !== win) return;
+    loadsAgain(win, (closes) => {
+      const lost = this.dirty;
+      this.dirty = false;
+      this.mayClose = false;
       this.deps.closed?.();
+      this.deps.stopped?.(lost, closes || this.asked !== null);
       if (this.asked) win.destroy();
     });
     // Out of sight in the Dock or the taskbar: Live's stills pause until it is back.

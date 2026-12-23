@@ -2,6 +2,7 @@ import { BrowserWindow, type Rectangle, type WebContents } from 'electron';
 import type { EventChannel, EventContract } from '../../shared/ipc';
 import { windowIcon } from './app-icon';
 import { loadPage } from './renderer';
+import { loadsAgain } from './loads-again';
 import { pageAlive, sendToPage } from './send';
 import { secureWebPreferences } from './web-preferences';
 import { ownWindowKey } from '../access/access-list-window';
@@ -38,6 +39,8 @@ export class OperatorToolWindows {
       workArea(): Rectangle;
       background(): string;
       track(win: BrowserWindow): void;
+      /** A window's page went down and is loaded again, or the window closes. `title`: what its title bar says. */
+      stopped?(title: string, closes: boolean): void;
       /**
        * The kind last put in Picture in Picture's box while Drashti runs (main/pip/pip-places.ts lastKind): its window
        * opens on it, told in its page's address, as Messages and Timers are told which.
@@ -99,6 +102,9 @@ export class OperatorToolWindows {
       if (key === 'close') win.close();
       else if (key === 'undo') win.webContents.undo();
       else if (key === 'redo') win.webContents.redo();
+    });
+    loadsAgain(win, (closes) => {
+      this.deps.stopped?.(windowTitle(kind, edit), closes);
     });
     const page = toolWindowPage(kind);
     // Picture in Picture's page is its own, told only the kind last put in, if any (it opens on it), and whether the

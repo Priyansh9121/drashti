@@ -3,6 +3,7 @@ import './launch-guard';
 import { LiveHealth } from './system/live-health';
 import { parseLiveHealthReport } from '../shared/live-health-report';
 import { pageOf } from '../shared/bridge-page';
+import { stoppedWords } from './windows/loads-again';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
 import { isToolWindowKind } from '../shared/tool-windows';
@@ -4743,6 +4744,12 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
+  /** One of the operator's own windows went down (loads-again.ts). */
+  const windowStopped = (name: string, lost: boolean, closes: boolean) => {
+    const text = stoppedWords(name, lost, closes);
+    log.warn(text);
+    sendToOperator(IPC.app.notice, { text });
+  };
   // A change the library file or its drive refused: said once, not for every step of a slider.
   let unsavedSaid = { words: '', at: -Infinity };
   sayUnsaved({
@@ -6758,6 +6765,9 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     track: (win) => appearance.track(win),
+    stopped: (title, closes) => {
+      windowStopped(`The window “${title}”`, false, closes);
+    },
     // Picture in Picture's window opens on the kind last put in the box (pip/pip-places.ts), as its panel did.
     pipLast: () => pipPlaces.lastKind(),
   });
@@ -6846,6 +6856,9 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     closed: () => cancelSourceEdits(),
+    stopped: (lost, closes) => {
+      windowStopped('The slide editor', lost, closes);
+    },
     track: (win) => {
       appearance.track(win);
     },
@@ -7842,6 +7855,9 @@ function start(): void {
     },
     minimized: (on) => {
       studioLive.pause(on);
+    },
+    stopped: (lost, closes) => {
+      windowStopped('The Lower Thirds studio', lost, closes);
     },
     log: (line) => {
       log.info(line);
