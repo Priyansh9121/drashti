@@ -445,6 +445,26 @@ async function profiled(name: string, action: () => Promise<void>): Promise<stri
   return `${name}\n their own:\n${top(self)}\n with all they call:\n${top(whole)}\n`;
 }
 
+/** The page's standstills of 50 ms and more in `action` (ms), the longest first: how long a press may wait for it. */
+async function standstills(action: () => Promise<void>): Promise<number[]> {
+  await painted();
+  await win.evaluate(() => {
+    const kept = globalThis as unknown as { long31?: number[]; longs31?: PerformanceObserver };
+    kept.longs31?.disconnect();
+    const long = (kept.long31 = [] as number[]);
+    kept.longs31 = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) long.push(entry.duration);
+    });
+    kept.longs31.observe({ type: 'longtask' });
+  });
+  await action();
+  await painted();
+  // Told of in a task of its own, after the last of them.
+  await painted();
+  const all = await win.evaluate(() => (globalThis as unknown as { long31?: number[] }).long31 ?? []);
+  return all.sort((a, b) => b - a);
+}
+
 /** How often the page worked out styles and laid itself out in `action`, and how long that and its scripts took (ms). */
 async function drawnAgain(action: () => Promise<void>): Promise<string> {
   const read = async () => {
@@ -453,15 +473,18 @@ async function drawnAgain(action: () => Promise<void>): Promise<string> {
   };
   await painted();
   const before = await read();
-  await action();
-  await painted();
+  const long = await standstills(action);
   const after = await read();
   const more = (name: string) => after(name) - before(name);
   const ms = (name: string) => `${(more(name) * 1000).toFixed(0)} ms`;
   return (
     `layouts ${String(more('LayoutCount'))} (${ms('LayoutDuration')}), ` +
     `styles ${String(more('RecalcStyleCount'))} (${ms('RecalcStyleDuration')}), ` +
-    `scripts ${ms('ScriptDuration')}, all ${ms('TaskDuration')}`
+    `scripts ${ms('ScriptDuration')}, all ${ms('TaskDuration')}; ` +
+    `standstills over 100 ms: ${String(long.filter((t) => t > 100).length)}, the longest ${long
+      .slice(0, 4)
+      .map((t) => t.toFixed(0))
+      .join(', ')} ms`
   );
 }
 
@@ -476,7 +499,7 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
     const nodes = win.getByTestId('playlist-tree').getByTestId('playlist-node');
     const items = win.getByTestId('playlist-items');
     const told: string[] = [`yardstick ${(await yardstick()).toFixed(0)} ms`];
-    const LENGTHS = [3, 30, 100, 300];
+    const LENGTHS = [3, ...(process.env['A31_LENGTHS'] ?? '30,100,300').split(',').map(Number)];
     const lists = await win.evaluate(async (lengths) => {
       const { playlists } = (globalThis as PageGlobals).drashti;
       const tree = (await playlists.tree()) as unknown as { id: string; name: string }[];
@@ -508,7 +531,8 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
         { what, id, rows },
       );
     const costs: Record<string, number[]> = {};
-    for (const i of [1, 2, 3]) {
+    for (const i of LENGTHS.keys()) {
+      if (i === 0) continue;
       const { id = '', rows = [] } = lists[i] ?? {};
       const length = rows.length;
       const note = (what: string, c: Cost) => {
@@ -561,7 +585,7 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
       };
       note('a third taken out', await cost(1, out));
       note('a third put back', await cost(1, back));
-      await out();
+      await say('a third taken out', out);
       await say('a third put back', back);
       if (process.env['A31_PROFILE'] && length > 30) {
         await out();
@@ -573,8 +597,9 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
     told.push(`yardstick ${(await yardstick()).toFixed(0)} ms`);
     writeFileSync(join(OUT, 'playlist-lengths.txt'), `${told.join('\n')}\n`);
     // From 100 rows to 300: three times the work, and never nine.
+    const at = (length: number) => LENGTHS.indexOf(length) - 1;
     const grown = Object.entries(costs).filter(
-      ([, [, hundred = 0, whole = 0]]) => whole > 40 && whole > Math.max(15, hundred) * 5,
+      ([, all]) => (all[at(300)] ?? 0) > 40 && (all[at(300)] ?? 0) > Math.max(15, all[at(100)] ?? 0) * 5,
     );
     expect(grown, 'grows with the square of the playlist').toEqual([]);
   } finally {
