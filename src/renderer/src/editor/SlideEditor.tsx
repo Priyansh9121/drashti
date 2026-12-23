@@ -218,6 +218,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const live = useEngine(
     (e) => presentationId !== undefined && e.state?.layers.slide?.presentationId === presentationId,
   );
+  const shownLive = useEngine((e) => slideId !== null && e.state?.layers.slide?.slide.id === slideId);
   const conflict = useEditor((s) => s.conflict);
   const unreadable = useEditor((s) => s.unreadable);
   const sourceIssues = useEditor((s) => s.sourceIssues);
@@ -248,11 +249,11 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     setPicking(null);
   }, []);
   const saveWhenReady = useCallback(
-    (force = false) => {
+    (force = false, stay = false) => {
       if (atWork() || useEditor.getState().sourceConversion || useEditor.getState().pdfDrawing) return;
       finishTextEditing();
       if (pendingPick.current.busy) pendingPick.current.save = force;
-      else void saveSlides(force);
+      else void saveSlides(force, stay);
     },
     [atWork],
   );
@@ -439,6 +440,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         onSave={() => {
           saveWhenReady();
         }}
+        {...(live && shownLive ? { onShow: () => saveWhenReady(false, true) } : {})}
         {...(ribbonFolded ? { dropped } : {})}
         onGroup={() => {
           // Folded, a group's tab drops its ribbon over the slide.

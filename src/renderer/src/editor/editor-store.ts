@@ -696,7 +696,7 @@ export function noteMade(id: string): void {
 }
 
 /** Save the changes as one change for the operator window's Undo, and close. */
-export async function saveSlides(force = false): Promise<void> {
+export async function saveSlides(force = false, stay = false): Promise<void> {
   const s = useEditor.getState();
   if (s.sourceConversion) return;
   if (!s.open || !s.doc || s.saving) return;
@@ -716,5 +716,9 @@ export async function saveSlides(force = false): Promise<void> {
     return;
   }
   // One change for the operator window's Undo: main tells it (Session 55, Part 17a).
-  closeSlideEditor();
+  if (stay) {
+    // Opened again as it was kept: what is new on it has the library's own names now.
+    await openSlideEditor(presentationId, s.open.name, s.slideId);
+    sayDone('Saved, and on the screens now.');
+  } else closeSlideEditor();
 }

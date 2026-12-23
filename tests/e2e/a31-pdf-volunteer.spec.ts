@@ -7,6 +7,10 @@ import {
   launchApp,
   operatorPage,
   operatorReady,
+  outputPage,
+  outputReady,
+  type PageGlobals,
+  setUpScreen,
   sizeSlideEditor,
   slideEditorClosed,
   slideEditorWindow,
@@ -229,6 +233,51 @@ test('a volunteer finds, takes out, turns, cuts, marks and joins a PDF’s pages
   };
   for (const [what, presses] of Object.entries(took))
     expect(presses, what).toBeLessThanOrEqual(most[what] ?? 0);
+  await app.close();
+});
+
+test('a word circled while its page is in the hall is there in one press, and the page stays open for the next', async () => {
+  test.setTimeout(150_000);
+  const s = await open(5);
+  const { app, win, ed, editor, button, press } = s;
+  await setUpScreen(win, 'Placeholder hall', 0);
+  const out = await outputPage(app);
+  await outputReady(out);
+  const page = editor.getByTestId('editor-slide');
+  await expect(page).toContainText('Programme page 1');
+  await expect(ed.getByTestId('show-now')).toHaveCount(0);
+  const id = await win.evaluate(async () => {
+    const { drashti } = globalThis as PageGlobals;
+    const [first] = await drashti.library.listPresentations();
+    if (!first) throw new Error('No PDF');
+    await drashti.engine.dispatch({ type: 'goLive', presentationId: first.id, slideIndex: 0 });
+    return first.id;
+  });
+  expect(id).not.toBe('');
+  const hall = out.locator('[data-slide]').last();
+  await expect(hall).toBeVisible();
+  const inHall = () => hall.locator('[data-shape="path"]').count();
+  const before = await inHall();
+  for (const [nth, top] of [
+    [1, 0.2],
+    [2, 0.5],
+  ] as const) {
+    await press(button('Circle'));
+    const box = await page.boundingBox();
+    if (!box) throw new Error('No page');
+    await ed.mouse.move(box.x + box.width * 0.2, box.y + box.height * top);
+    await ed.mouse.down();
+    await ed.mouse.move(box.x + box.width * 0.6, box.y + box.height * (top + 0.1), { steps: 8 });
+    await ed.mouse.up();
+    // Nothing goes to the hall by itself.
+    await expect(ed.getByTestId('editor-saved')).toHaveText('Not saved yet');
+    expect(await inHall()).toBe(before + nth - 1);
+    await press(ed.getByTestId('show-now'));
+    await expect.poll(inHall).toBe(before + nth);
+    await expect(ed.getByTestId('editor-said')).toHaveText('Saved, and on the screens now.');
+    await expect(page).toContainText('Programme page 1');
+    await expect(ed.getByTestId('show-now')).toHaveCount(0);
+  }
   await app.close();
 });
 
