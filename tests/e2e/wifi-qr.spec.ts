@@ -20,11 +20,16 @@ import { sizeOperatorWindow } from './window-size';
 import {
   exitCrop,
   exitGhostFacts,
+  exitInk,
   observeExitGhosts,
+  observeWifiExit,
   qrIn,
+  reportExitPixels,
   reportPicture,
   restoreExitGhosts,
+  restoreWifiExit,
   wholePicture,
+  wifiExitFacts,
 } from './wifi-exit-private';
 
 const NETWORK = { DRASHTI_TEST_NETWORK_LOCAL: '1' };
@@ -34,6 +39,14 @@ const NETWORK = { DRASHTI_TEST_NETWORK_LOCAL: '1' };
  * a25-rail-drawer.spec.ts and motion.spec.ts do; data-chip proves it took.
  */
 const WITH_CHIP = { ...NETWORK, DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
+/**
+ * Since alpha.31 (325d0ca11) a dialog closed by the pointer goes back into its button, as a copy of it; a computer that
+ * draws slowly keeps the owner's ghost (motion/showpiece31.ts). Each keeps the panel private in its own way.
+ */
+const COMPUTERS = [
+  { perf: 'capable', leaves: 'copy' },
+  { perf: 'light', leaves: 'ghost' },
+] as const;
 const SSID = 'Placeholder;,:"\\network';
 const PASSWORD = 'placeholder;,:"\\password';
 const PAYLOAD =
@@ -49,17 +62,24 @@ const EXIT_CASES = [
   { width: 1024, height: 645, form: false, route: 'mode' as const },
 ];
 
-for (const context of EXIT_CASES) {
+for (const { perf, leaves, ...context } of COMPUTERS.flatMap((computer) =>
+  EXIT_CASES.map((exit) => ({ ...computer, ...exit })),
+)) {
   /*
    * alpha.29 (wifi-exit-private.ts, "the lead's approved replacement"; 847a5be00): the Phones panel's exit is the
    * operator motion owner's ghost, played in Lively alone (Calm has no close channel), so it is watched in Lively. Its
    * pointer close makes one ghost, inert, hidden from assistive tech and empty (paint, no word or control); its
    * mode-switch close makes none; and no QR code can be read from the window's picture, the ghost held in it, nor from
    * the report's (its thumbnail and the picture prepared to go with it), where the open panel's QR was read before.
+   *
+   * alpha.31 (325d0ca11): that is a slow computer's now. On any other the panel goes back into its button as alpha.28's
+   * copy: its name and its QR (or its password, shown) are painted once more, so what is judged is the mask again, as
+   * 29a06731d had it: one copy, in a closed root, inert, hidden from assistive tech, its host marked private over the whole
+   * window, and both of the report's pictures plain grey where it stood.
    */
-  test(`leaving Phones report pixels: ${context.route} ${context.form ? 'revealed form' : 'saved QR/name'} ${context.width}x${context.height}`, async () => {
+  test(`leaving Phones report pixels, a ${leaves}: ${context.route} ${context.form ? 'revealed form' : 'saved QR/name'} ${context.width}x${context.height}`, async () => {
     const testInfo = test.info();
-    const { app } = await launchApp(WITH_CHIP);
+    const { app } = await launchApp({ ...WITH_CHIP, DRASHTI_TEST_PERFORMANCE: perf });
     const win = await operatorPage(app);
     try {
       await operatorReady(win);
@@ -70,6 +90,7 @@ for (const context of EXIT_CASES) {
       ).toEqual({ ok: true });
       await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
       await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+      await expect(win.locator('html')).toHaveAttribute('data-perf', perf);
       expect(
         (
           await win.evaluate((details) => (globalThis as PageGlobals).drashti.wifiJoin.save(details), {
@@ -119,10 +140,12 @@ for (const context of EXIT_CASES) {
         await expect(card.getByLabel('Wi-Fi password', { exact: true })).toHaveAttribute('type', 'text');
         await expect(card.getByLabel('Wi-Fi password', { exact: true })).toHaveValue(PASSWORD);
       }
-      // The copy alpha.28 made is not there.
+      // Nothing is leaving yet.
       await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
       await observeExitGhosts(win);
       const pointer = context.route !== 'mode';
+      if (pointer) await observeWifiExit(win);
+      const copyFacts = () => wifiExitFacts(win, SSID, PASSWORD, context.form);
       if (context.route === 'mode') {
         // The switch comes from the app's menu, not the panel.
         await letTimePass(
@@ -134,7 +157,11 @@ for (const context of EXIT_CASES) {
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       } else await panel.getByRole('button', { name: 'Close phones and tablets', exact: true }).click();
       await expect(panel).toHaveCount(0);
-      if (pointer) await expect.poll(() => exitGhostFacts(win).then((ghosts) => ghosts.length)).toBe(1);
+      const copies = pointer && leaves === 'copy' ? 1 : 0;
+      const painted = pointer && leaves === 'ghost' ? 1 : 0;
+      if (copies === 1) await expect.poll(() => copyFacts().then(Boolean)).toBe(true);
+      else if (painted === 1)
+        await expect.poll(() => exitGhostFacts(win).then((ghosts) => ghosts.length)).toBe(1);
       else
         await holdStill(
           () => exitGhostFacts(win).then((ghosts) => ghosts.length === 0),
@@ -144,8 +171,8 @@ for (const context of EXIT_CASES) {
       const ghosts = await exitGhostFacts(win);
       expect(
         ghosts,
-        pointer ? 'the pointer’s close: one ghost' : 'the mode switch’s close: no ghost',
-      ).toHaveLength(pointer ? 1 : 0);
+        painted === 1 ? 'the pointer’s close: one ghost' : 'no ghost beside a copy, nor for the mode switch',
+      ).toHaveLength(painted);
       for (const ghost of ghosts) {
         expect(ghost).toMatchObject({
           connected: true,
@@ -164,14 +191,38 @@ for (const context of EXIT_CASES) {
           `the ghost ${JSON.stringify(ghost.box)} over the QR's place ${JSON.stringify(qrBox)}`,
         ).toBe(true);
       }
-      await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+      // The one copy, held; or none.
+      await expect(win.locator('[data-leaving-host]')).toHaveCount(copies);
+      const facts = await copyFacts();
+      expect(Boolean(facts)).toBe(copies === 1);
       const raw = await win.screenshot({ animations: 'allow' });
       const read = { window: qrIn(wholePicture(raw)), place: qrIn(exitCrop(raw, qrBox, viewport)) };
-      expect(read, 'no QR code read from the window’s picture').toEqual({ window: null, place: null });
+      let ink: number[] = [];
+      if (facts) {
+        expect(facts).toMatchObject({
+          connected: true,
+          closed: true,
+          inert: true,
+          hidden: true,
+          marked: true,
+          nameMatches: true,
+          host: { left: 0, top: 0, ...viewport },
+        });
+        expect(facts.animations).toBeGreaterThan(0);
+        expect(facts.opacity).toBeGreaterThan(0);
+        expect(facts.regions).toHaveLength(2);
+        // It is really painted there, so a mask that failed would be seen.
+        ink = facts.regions.map((box) => exitInk(exitCrop(raw, box, viewport)));
+        for (const contrast of ink) expect(contrast).toBeGreaterThan(24);
+        if (!context.form) expect(read.place, 'the copy’s QR in the window').toBe(PAYLOAD);
+      } else expect(read, 'no QR code read from the window’s picture').toEqual({ window: null, place: null });
       await testInfo.attach('real-private-exit-raw.png', { body: raw, contentType: 'image/png' });
       await chooseMenuItem(app, 'report-problem');
       const report = win.getByRole('dialog', { name: 'Report a Problem' });
-      const thumb = qrIn(wholePicture(await reportPicture(report.locator('img[src^="data:image/jpeg"]'))));
+      const thumbImage = report.locator('img[src^="data:image/jpeg"]');
+      const thumb = qrIn(wholePicture(await reportPicture(thumbImage)));
+      const boxes = facts ? [...facts.regions, facts.host] : [];
+      const masked = await reportExitPixels(thumbImage, boxes, viewport);
       await report.getByLabel('Find a feature').fill('time bar');
       await report.getByRole('checkbox', { name: 'The time bar', exact: true }).check();
       await report
@@ -183,17 +234,27 @@ for (const context of EXIT_CASES) {
         name: 'The picture of the window that goes with the report',
       });
       const prepared = qrIn(wholePicture(await reportPicture(preparedImage)));
+      masked.push(...(await reportExitPixels(preparedImage, boxes, viewport)));
       await testInfo.attach('exit-report-pixel-verdicts.json', {
-        body: Buffer.from(JSON.stringify({ context, ghosts, read, thumb, prepared })),
+        body: Buffer.from(
+          JSON.stringify({ perf, context, facts, ink, masked, ghosts, read, thumb, prepared }),
+        ),
         contentType: 'application/json',
       });
       expect({ thumb, prepared }, 'no QR code read from the report’s pictures').toEqual({
         thumb: null,
         prepared: null,
       });
+      // The copy's name, its secret and its host, in both pictures: plain grey.
+      expect(masked).toHaveLength(facts ? 6 : 0);
+      for (const sample of masked) {
+        expect(sample.count).toBeGreaterThan(200);
+        expect(sample.off).toBeLessThanOrEqual(12);
+      }
       await win.keyboard.press('Escape');
       await expect(report).toHaveCount(0);
     } finally {
+      await restoreWifiExit(win).catch(() => undefined);
       await restoreExitGhosts(win).catch(() => undefined);
       await app.close();
     }
@@ -205,73 +266,104 @@ for (const context of EXIT_CASES) {
  * ghost: none for the keyboard's close (Esc), one, inert, hidden from assistive tech and empty, for the pointer's
  * (its ×) in Lively; with motion Off, and with reduced motion (Calm, which has no close channel), the Phones panel's
  * pointer close makes none, and alpha.28's copy is not made either.
+ *
+ * alpha.31 (325d0ca11): but on a slow computer, its × in Lively leaves one copy in the ghost's place, not marked private
+ * (it holds nothing private: the whole window is then not blanked in a report's picture for it).
  */
-test('private exit containment keeps an ordinary report exit and Off/reduced behavior intact', async () => {
-  const { app } = await launchApp(WITH_CHIP);
-  const win = await operatorPage(app);
-  try {
-    await operatorReady(win);
-    await win.emulateMedia({ reducedMotion: 'no-preference' });
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively'));
-    await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
-    await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
-    await chooseMenuItem(app, 'report-problem');
-    const report = win.getByRole('dialog', { name: 'Report a Problem' });
-    await expect(report).toBeVisible();
-    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
-    await observeExitGhosts(win);
-    await win.keyboard.press('Escape');
-    await expect(report).toHaveCount(0);
-    // None, for longer than any approved exit (--dur-exit).
-    const noGhost = (why: string) =>
-      holdStill(() => exitGhostFacts(win).then((ghosts) => ghosts.length === 0), 600, why);
-    await noGhost('the keyboard’s close makes no ghost');
-    await chooseMenuItem(app, 'report-problem');
-    await expect(report).toBeVisible();
-    await report.getByRole('button', { name: 'Close Report a Problem', exact: true }).click();
-    await expect(report).toHaveCount(0);
-    await expect.poll(() => exitGhostFacts(win).then((ghosts) => ghosts.length)).toBe(1);
-    const [ordinary] = await exitGhostFacts(win);
-    expect(ordinary, 'the pointer’s close: one ghost').toMatchObject({
-      connected: true,
-      inert: true,
-      hidden: true,
-      words: '',
-      onlyPaint: true,
-    });
-    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
-    await restoreExitGhosts(win);
-    await win.evaluate((details) => (globalThis as PageGlobals).drashti.wifiJoin.save(details), {
-      ssid: SSID,
-      password: PASSWORD,
-      authentication: 'WPA' as const,
-      hidden: true,
-    });
-    for (const reduced of [false, true]) {
-      await win.evaluate(
-        (reduceMotion: boolean) =>
-          (globalThis as PageGlobals).drashti.appearance.setMotion(reduceMotion ? 'calm' : 'off'),
-        reduced,
-      );
-      await win.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-      const panel = await openPhones(win);
-      await expect(panel.getByTestId('wifi-join-card').getByTestId('qr-code')).toBeVisible();
-      await observeExitGhosts(win);
-      await panel.getByRole('button', { name: 'Close phones and tablets', exact: true }).click();
-      await expect(panel).toHaveCount(0);
-      await noGhost(
-        reduced
-          ? 'reduced motion: the pointer’s close makes no ghost'
-          : 'motion Off: the pointer’s close makes no ghost',
-      );
+for (const { perf, leaves } of COMPUTERS)
+  test(`private exit containment keeps an ordinary report exit, a ${leaves}, and Off/reduced behavior intact`, async () => {
+    const { app } = await launchApp({ ...WITH_CHIP, DRASHTI_TEST_PERFORMANCE: perf });
+    const win = await operatorPage(app);
+    try {
+      await operatorReady(win);
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively'));
+      await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
+      await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+      await expect(win.locator('html')).toHaveAttribute('data-perf', perf);
+      await chooseMenuItem(app, 'report-problem');
+      const report = win.getByRole('dialog', { name: 'Report a Problem' });
+      await expect(report).toBeVisible();
       await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+      await observeExitGhosts(win);
+      await observeWifiExit(win, true);
+      await win.keyboard.press('Escape');
+      await expect(report).toHaveCount(0);
+      const copyFacts = () => wifiExitFacts(win, SSID, PASSWORD, false);
+      // None, for longer than any approved exit (--dur-exit).
+      const noExit = (why: string) =>
+        holdStill(
+          async () => (await exitGhostFacts(win)).length === 0 && (await copyFacts()) === null,
+          600,
+          why,
+        );
+      await noExit('the keyboard’s close makes no ghost and no copy');
+      await chooseMenuItem(app, 'report-problem');
+      await expect(report).toBeVisible();
+      await report.getByRole('button', { name: 'Close Report a Problem', exact: true }).click();
+      await expect(report).toHaveCount(0);
+      if (leaves === 'copy') {
+        await expect.poll(() => copyFacts().then(Boolean)).toBe(true);
+        const ordinary = await copyFacts();
+        expect(ordinary, 'the pointer’s close: one copy').toMatchObject({
+          connected: true,
+          closed: true,
+          inert: true,
+          hidden: true,
+          marked: false,
+        });
+        expect(ordinary?.animations ?? 0).toBeGreaterThan(0);
+        expect(await exitGhostFacts(win), 'and no ghost beside it').toEqual([]);
+        await expect(win.locator('[data-leaving-host]')).toHaveCount(1);
+      } else {
+        await expect.poll(() => exitGhostFacts(win).then((ghosts) => ghosts.length)).toBe(1);
+        const [ordinary] = await exitGhostFacts(win);
+        expect(ordinary, 'the pointer’s close: one ghost').toMatchObject({
+          connected: true,
+          inert: true,
+          hidden: true,
+          words: '',
+          onlyPaint: true,
+        });
+        expect(await copyFacts(), 'and no copy beside it').toBeNull();
+      }
+      await restoreWifiExit(win);
       await restoreExitGhosts(win);
+      await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+      await win.evaluate((details) => (globalThis as PageGlobals).drashti.wifiJoin.save(details), {
+        ssid: SSID,
+        password: PASSWORD,
+        authentication: 'WPA' as const,
+        hidden: true,
+      });
+      for (const reduced of [false, true]) {
+        await win.evaluate(
+          (reduceMotion: boolean) =>
+            (globalThis as PageGlobals).drashti.appearance.setMotion(reduceMotion ? 'calm' : 'off'),
+          reduced,
+        );
+        await win.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+        const panel = await openPhones(win);
+        await expect(panel.getByTestId('wifi-join-card').getByTestId('qr-code')).toBeVisible();
+        await observeExitGhosts(win);
+        await observeWifiExit(win);
+        await panel.getByRole('button', { name: 'Close phones and tablets', exact: true }).click();
+        await expect(panel).toHaveCount(0);
+        await noExit(
+          reduced
+            ? 'reduced motion: the pointer’s close makes no ghost and no copy'
+            : 'motion Off: the pointer’s close makes no ghost and no copy',
+        );
+        await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+        await restoreWifiExit(win);
+        await restoreExitGhosts(win);
+      }
+    } finally {
+      await restoreWifiExit(win).catch(() => undefined);
+      await restoreExitGhosts(win).catch(() => undefined);
+      await app.close();
     }
-  } finally {
-    await restoreExitGhosts(win).catch(() => undefined);
-    await app.close();
-  }
-});
+  });
 
 async function openPhones(win: Page) {
   await win.getByTestId('open-network').click();
