@@ -495,7 +495,7 @@ function night(seed: number, count: number): void {
   const playlists = new MemoryPlaylistSource();
   const read = (pres: string) => {
     const living = model.living(pres);
-    const own = model.living(`${pres}@x`).map((place) => living.indexOf(place.of as Slide));
+    const own = model.living(`${pres}@x`).map((place) => living.findIndex((s) => s === place.of));
     source.set(
       pres,
       living.map((s) => ({
@@ -839,7 +839,8 @@ function night(seed: number, count: number): void {
             : (['p', 'q', 'r'][upTo(3)] ?? 'p');
         const slides = model.living(pres);
         const kind = random();
-        const live = slides.indexOf(upNow() as Slide);
+        const shown = upNow();
+        const live = slides.findIndex((s) => s === shown);
         const slide =
           slides[kind < 0.4 && live >= 0 ? live : kind < 0.7 && live >= 0 ? live + 1 : upTo(slides.length)];
         if (!slide || slides.length < 2 || stirred.has(slide)) return;
@@ -901,7 +902,7 @@ function night(seed: number, count: number): void {
         for (const slide of old)
           if (slide.gone) all.push(slide);
           else {
-            slide.now = now[Math.min(i, now.length - 1)] as Slide;
+            slide.now = now[Math.min(i, now.length - 1)];
             slide.gone = true;
             all.push(...now.slice(i, i + 1));
             i += 1;
@@ -1093,7 +1094,7 @@ function goingRound(seed: number, count: number): void {
     items: () => living().map(({ id }) => picture(id)),
     slides: new MemorySlideSource(),
   });
-  let due: (() => void) | null = null;
+  let due = null as (() => void) | null;
   let clock = 1000;
   const engine = new ShowEngine(
     { order: (id) => repeating.order(id) },
@@ -1114,7 +1115,7 @@ function goingRound(seed: number, count: number): void {
   let up = pictures[0];
   /** The one after it (1) or before it (-1), going round; null when there is no other. */
   const beside = (delta: 1 | -1): Entry | null => {
-    const at = pictures.indexOf(up as Entry);
+    const at = pictures.findIndex((e) => e === up);
     for (let i = 1; i <= pictures.length; i += 1) {
       const e = pictures[(at + delta * i + pictures.length * 2) % pictures.length];
       if (e && !e.gone) return e === up ? null : e;
@@ -1128,7 +1129,7 @@ function goingRound(seed: number, count: number): void {
     let changed = false;
     if (turn < 4) {
       log.push('its seconds are up');
-      const run = due as (() => void) | null;
+      const run = due;
       if (run) {
         up = beside(1) ?? up;
         run();

@@ -187,8 +187,12 @@ function everyMoment(value: unknown, now: number, key = ''): unknown {
 }
 
 /** Without what is not there: a patch says null for what the engine's own state leaves undefined. */
-const there = (value: unknown): unknown =>
-  JSON.parse(JSON.stringify(value, (_, v: unknown) => (v === null ? undefined : v)) ?? 'null');
+const there = (value: unknown): unknown => {
+  // JSON writes nothing for what is not there.
+  const written = (): string | undefined =>
+    JSON.stringify(value, (_, v: unknown) => (v === null ? undefined : v));
+  return JSON.parse(written() ?? 'null');
+};
 
 /** A small seeded generator (mulberry32): the same numbers on every computer. */
 function seeded(seed: number): () => number {
@@ -239,16 +243,15 @@ const COMMANDS: readonly ((n: number) => EngineCommand)[] = [
     type: 'showMessage',
     message: { id: `m${String(n % 3)}`, text: 'Placeholder words', seconds: 5 + (n % 40) },
   }),
-  (n) =>
-    ({
-      type: 'showLowerThird',
-      lowerThird: {
-        ...NEW_LOWER_THIRD,
-        id: `l${String(n)}`,
-        lines: ['Placeholder', '', ''],
-        ...(n % 2 ? { seconds: 12 } : {}),
-      },
-    }) as EngineCommand,
+  (n) => ({
+    type: 'showLowerThird',
+    lowerThird: {
+      ...NEW_LOWER_THIRD,
+      id: `l${String(n)}`,
+      lines: ['Placeholder', '', ''],
+      ...(n % 2 ? { seconds: 12 } : {}),
+    },
+  }),
   () => ({ type: 'hideLowerThird' }),
   (n) => ({ type: 'startTimer', timerId: `t${String(1 + (n % 3))}` }),
   (n) => ({ type: 'startTimer', timerId: `t${String(1 + (n % 3))}` }),
