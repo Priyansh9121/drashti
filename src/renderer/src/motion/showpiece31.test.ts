@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { showUpNow31 } from '../engine/show-up31';
+import { tellShow31 } from './show-asked31';
 import { flourish31, showpiece31 } from './showpiece31';
 
 const page = vi.hoisted(() => ({ live: false, mouse: true, lively: true }));
@@ -13,6 +15,14 @@ const computer = (perf?: string) => {
 afterEach(() => {
   Object.assign(page, { live: false, mouse: true, lively: true });
   vi.unstubAllGlobals();
+});
+
+it('plays neither in a window that never said how to ask for the show (the lock screen, the access list)', () => {
+  computer('capable');
+  expect([showpiece31(), flourish31()]).toEqual([false, false]);
+  // As every window with the engine does as it starts, and for all the tests below.
+  tellShow31(showUpNow31, () => undefined);
+  expect([showpiece31(), flourish31()]).toEqual([true, true]);
 });
 
 it('plays the big ones on a capable computer, and on one Main has said nothing of', () => {

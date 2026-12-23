@@ -4,6 +4,7 @@ import '../ui/collapse-glide30.css';
 import '../ui/hit-areas30';
 import { installScrollEdges30 } from '../ui/scroll-edges30';
 import '../ui/scroll-edges30.css';
+import { tellShowOn31 } from '../engine/show-on31';
 import { startLiveHealth } from '../engine/start-live-health';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -59,6 +60,7 @@ const stopAsking = useAccess.subscribe(({ view }) => {
 });
 connectAccess();
 preloadFirstFonts();
+tellShowOn31();
 // Before what draws a key aside to the pointer (ui/use-console-motion30.ts): a tile that leans is not drawn aside too.
 installCardTilt31(document);
 installGroupLift31(document);

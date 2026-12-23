@@ -7,6 +7,7 @@ import '../styles/windows31.css';
 import type { MessageTemplate } from '../../../shared/messages';
 import type { TimerState } from '../../../shared/timers';
 import { connectEngine, useEngine } from '../engine/engine-store';
+import { tellShowUp31 } from '../engine/show-up31';
 import { connectMode, useMode } from '../operator/mode-store';
 import { MessageForm } from '../operator/MessageForm';
 import { TimerForm } from '../operator/TimerForm';
@@ -26,6 +27,7 @@ import { isToolWindowKind } from '../../../shared/tool-windows';
 
 setToolCommandSender((command) => window.drashti.tools.command(command));
 installWindowEscape(window);
+tellShowUp31();
 
 const query = new URLSearchParams(window.location.search);
 const kind = query.get('tool');

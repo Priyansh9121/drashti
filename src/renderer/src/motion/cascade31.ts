@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { useEngine } from '../engine/engine-store';
 import { MORPH31 } from './answers31';
 import { trackConsoleAnimation30 } from './console-transition30';
+import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
 import './cascade31.css';
 
@@ -90,7 +90,7 @@ export function cascadeRows31(
     for (const [node, frame] of from) run(node, frame, delay);
   });
   // Something went up meanwhile (a clicker, a phone): every row is where it belongs at once.
-  stopWatching ??= useEngine.subscribe(() => {
+  stopWatching ??= followShow31(() => {
     if (!flourish31()) for (const animation of [...playing]) animation.cancel();
   });
   return true;
