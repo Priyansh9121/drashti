@@ -32,6 +32,7 @@ function ask(ms: number): void {
   asked = true;
   // eslint-disable-next-line no-restricted-syntax -- only when pictures nobody sees yet are made: it decides no frame
   setTimeout(() => {
+    // eslint-disable-next-line no-restricted-syntax -- the same: a moment in which the page has nothing to do
     requestIdleCallback(turn);
   }, ms);
 }
@@ -89,10 +90,8 @@ export function ShowsAhead({
     const ids = (JSON.parse(wanted) as [string][]).map(([id]) => id);
     let sheet: CanvasRenderingContext2D | null = null;
     let ready = false;
-    let gone = false;
     let frames: ShowFrame[] | null = null;
     const over = () => {
-      gone = true;
       jobs.delete(job);
       if (sheet) sheet.canvas.width = sheet.canvas.height = 0;
       sheet = null;
@@ -107,7 +106,7 @@ export function ShowsAhead({
         return false;
       }
       if (frames === null) {
-        const { width, height } = showSize(look, canvas);
+        const { width, height } = showSize(look, { width: canvas.width, height: canvas.height });
         const { w, h } = canvasSize((seen * width) / canvas.width, width, height);
         frames = framesAhead({ look, timer, style: now.current.style }, engineNow(), w, h);
         ready = false;
@@ -142,7 +141,7 @@ export function ShowsAhead({
       return false;
     };
     if (ids.length > 0) jobs.add(job);
-    if (!asked && !gone) ask(PAUSE_MS);
+    if (!asked) ask(PAUSE_MS);
     return over;
   }, [wanted, up, resized, canvas.width, canvas.height]);
   return (
