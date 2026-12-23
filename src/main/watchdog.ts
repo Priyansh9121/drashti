@@ -73,8 +73,8 @@ export function whyText(e: Pick<WatchdogEvent, 'reason' | 'exit'>): string {
 }
 
 export interface WatchdogOptions {
-  /** How long a renderer may stay unresponsive before it is restarted. */
-  hangMs?: number;
+  /** How long a renderer may stay unresponsive before it is restarted; null: never, only said. */
+  hangMs?: number | null;
   /** Give up after this many crashes within a minute (a crash loop). */
   maxCrashesPerMinute?: number;
   /** Waits before each successive reload: the first crash reloads almost at once. */
@@ -315,7 +315,7 @@ export class RendererWatchdog {
   }
 
   watch(target: WatchTarget, name: string, options: WatchdogOptions = {}): void {
-    const hangMs = options.hangMs ?? 5000;
+    const hangMs = options.hangMs === undefined ? 5000 : options.hangMs;
     const maxCrashes = options.maxCrashesPerMinute ?? 5;
     const backoff = options.backoffMs ?? [100, 1000, 2000, 5000];
     const crashes: number[] = [];
@@ -407,6 +407,7 @@ export class RendererWatchdog {
     target.on('unresponsive', () => {
       this.record(target, name, 'unresponsive');
       cancelHang();
+      if (hangMs === null) return;
       hangTimer = this.timers.setTimeout(() => {
         hangTimer = null;
         if (target.isDestroyed()) return;
@@ -416,7 +417,7 @@ export class RendererWatchdog {
     });
 
     target.on('responsive', () => {
-      if (hangTimer !== null) this.record(target, name, 'responsive');
+      if (hangTimer !== null || hangMs === null) this.record(target, name, 'responsive');
       cancelHang();
     });
 

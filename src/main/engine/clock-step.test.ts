@@ -7,6 +7,8 @@ import { NEW_LOWER_THIRD } from '../../shared/lower-thirds';
 import { playbackAtMs, type PlaybackClock } from '../../shared/media';
 import { slideShowing } from '../../shared/picture-look';
 import { formatTimer, type TimerDefinition } from '../../shared/timers';
+import { engineEvents } from '../events/sources';
+import { PlayHistory } from '../media/play-history';
 import { CLOCK_LOOK_MS, ClockSteps } from './clock-step';
 import { ShowEngine } from './show-engine';
 import { MemorySlideSource } from './slide-source';
@@ -60,6 +62,21 @@ function show() {
           kind: 'image',
           frame: { x: 0, y: 0, width: 1920, height: 1080 },
           mediaId: 'picture',
+          fit: 'cover',
+        } as unknown as (typeof drawn.elements)[number],
+      ],
+    },
+  ]);
+  source.set('film', [
+    {
+      ...drawn,
+      id: 'f1',
+      elements: [
+        {
+          id: 'f1-v',
+          kind: 'video',
+          frame: { x: 0, y: 0, width: 1920, height: 1080 },
+          mediaId: 'clip',
           fit: 'cover',
         } as unknown as (typeof drawn.elements)[number],
       ],
@@ -132,9 +149,9 @@ function show() {
 /** Everything the screens draw of a state, by how long it has been so. */
 function seen(s: EngineState, now: number) {
   const { slide, background, audio, messages, lowerThird, timer: up } = s.layers;
-  const file = (mediaId: string, clock: PlaybackClock) => [
+  const file = (mediaId: string | null, clock: PlaybackClock) => [
     mediaId,
-    playbackAtMs(clock, LENGTHS[mediaId] ?? 0, now),
+    playbackAtMs(clock, LENGTHS[mediaId ?? ''] ?? 0, now),
   ];
   return {
     slide: slide && [slide.slide.id, now - slide.shownAt],
@@ -187,8 +204,12 @@ function everyMoment(value: unknown, now: number, key = ''): unknown {
 }
 
 /** Without what is not there: a patch says null for what the engine's own state leaves undefined. */
-const there = (value: unknown): unknown =>
-  JSON.parse(JSON.stringify(value, (_, v: unknown) => (v === null ? undefined : v)) ?? 'null');
+const there = (value: unknown): unknown => {
+  // JSON writes nothing for what is not there.
+  const written = (): string | undefined =>
+    JSON.stringify(value, (_, v: unknown) => (v === null ? undefined : v));
+  return JSON.parse(written() ?? 'null');
+};
 
 /** A small seeded generator (mulberry32): the same numbers on every computer. */
 function seeded(seed: number): () => number {
@@ -241,16 +262,15 @@ const COMMANDS: readonly ((n: number) => EngineCommand)[] = [
     type: 'showMessage',
     message: { id: `m${String(n % 3)}`, text: 'Placeholder words', seconds: 5 + (n % 40) },
   }),
-  (n) =>
-    ({
-      type: 'showLowerThird',
-      lowerThird: {
-        ...NEW_LOWER_THIRD,
-        id: `l${String(n)}`,
-        lines: ['Placeholder', '', ''],
-        ...(n % 2 ? { seconds: 12 } : {}),
-      },
-    }) as EngineCommand,
+  (n) => ({
+    type: 'showLowerThird',
+    lowerThird: {
+      ...NEW_LOWER_THIRD,
+      id: `l${String(n)}`,
+      lines: ['Placeholder', '', ''],
+      ...(n % 2 ? { seconds: 12 } : {}),
+    },
+  }),
   () => ({ type: 'hideLowerThird' }),
   (n) => ({ type: 'startTimer', timerId: `t${String(1 + (n % 3))}` }),
   (n) => ({ type: 'startTimer', timerId: `t${String(1 + (n % 3))}` }),
@@ -316,7 +336,9 @@ describe('the computer’s clock set to another time while the show runs', () =>
         );
       }
       expect(quiet.engine.current.layers.messages).toEqual([]);
-      expect(formatTimer(jumped.engine.current.timers[0]!, jumped.now())).toBe('0:00');
+      const [timer] = jumped.engine.current.timers;
+      if (!timer) throw new Error('its timer has gone');
+      expect(formatTimer(timer, jumped.now())).toBe('0:00');
     },
   );
 
@@ -427,6 +449,50 @@ describe('the computer’s clock set to another time while the show runs', () =>
     expect(s.engine.snapshot()).toMatchObject({ clockSet: 2 * HOUR, sentAt: s.now() });
     s.engine.sayClock();
     expect(s.transport.last).toMatchObject({ kind: 'patch', ops: [], clockSet: 2 * HOUR });
+  });
+
+  it('sends no event, and counts no play, for what was up already: only for what goes up after', () => {
+    const s = show();
+    const sent: string[] = [];
+    const written: string[] = [];
+    const history = new PlayHistory(
+      {
+        later: (_key, run) => {
+          run();
+        },
+        media: {
+          countPlay: (id, at) => written.push(`${id} ${at}`),
+          keepResume: () => undefined,
+          forgetResume: () => undefined,
+        },
+        now: () => s.engine.drawnNow(),
+        date: () => s.now(),
+      },
+      s.engine.drawn,
+    );
+    let was = s.engine.drawn;
+    s.engine.onChange(() => {
+      const is = s.engine.drawn;
+      for (const { kind } of engineEvents(was, is)) sent.push(kind);
+      history.changed(is);
+      was = is;
+    });
+    s.engine.dispatch({ type: 'goLive', presentationId: 'film', slideIndex: 0 });
+    expect(sent).toEqual(['slide.changed']);
+    expect(written).toEqual([`clip ${new Date(s.now()).toISOString()}`]);
+    for (const by of [-HOUR, HOUR, YEARS, -YEARS]) {
+      s.setClock(by);
+      s.elapse(1000);
+    }
+    expect([sent.length, written.length], 'events and plays').toEqual([1, 1]);
+    s.setClock(-DAY);
+    s.elapse(1000);
+    s.engine.dispatch({ type: 'goLive', presentationId: 'still', slideIndex: 0 });
+    s.elapse(1000);
+    s.engine.dispatch({ type: 'goLive', presentationId: 'film', slideIndex: 0 });
+    expect(sent).toHaveLength(3);
+    // The day it was played is the computer's, as it is set then.
+    expect(written[1]).toBe(`clip ${new Date(s.now()).toISOString()}`);
   });
 
   it('small corrections by the network, and the computer asleep, are no such step', () => {

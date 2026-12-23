@@ -120,6 +120,10 @@ export async function findConverters(platform: NodeJS.Platform = process.platfor
 
 const PROTECTED =
   'This PowerPoint file is protected with a password. Open it in PowerPoint, take the password off (File › Info › Protect Presentation), save it, and import it again.';
+/** Beside a Keynote deck's scrambled parts when it has a password: what checks it, and its hint. */
+const KEY_LOCKS = ['.iwpv2', '.iwph'];
+const KEY_PROTECTED =
+  'This Keynote file is protected with a password. Open it in Keynote, take the password off (File › Change Password), save it, and import it again.';
 const OLD_KIND =
   'This is an old PowerPoint file with a .pptx name. Open it in PowerPoint and save it as a PowerPoint Presentation (.pptx), then import that.';
 const OLE_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
@@ -146,7 +150,10 @@ export async function checkDeck(
     if (error instanceof Error && 'code' in error && /^E[A-Z]+$/u.test(String(error.code)))
       return { ok: false as const, message: fileProblem(error, 'read') };
     // Only words written for this are quoted: never the engine's own (a part nested too deep, a number out of range).
-    const ours = error instanceof ZipError || (error instanceof Error && error.constructor === Error);
+    // Nor the unpacker's, a plain Error with a code.
+    const ours =
+      error instanceof ZipError ||
+      (error instanceof Error && error.constructor === Error && !('code' in error));
     return damaged(ours ? error.message.replace(/\.$/u, '') : 'a part of it is not whole');
   };
   if (source === 'pptx') {
@@ -180,8 +187,13 @@ export async function checkDeck(
     try {
       const parts = await readZipEntries(
         path,
-        (name) => name === 'Index/Document.iwa' || name === 'index.apxl' || name === 'index.apxl.gz',
+        (name) =>
+          name === 'Index/Document.iwa' ||
+          name === 'index.apxl' ||
+          name === 'index.apxl.gz' ||
+          KEY_LOCKS.includes(name),
       );
+      if (KEY_LOCKS.some((name) => parts.has(name))) return { ok: false, message: KEY_PROTECTED };
       if (parts.size === 0) return damaged('it has no Keynote document inside');
     } catch (error) {
       return unread(error);

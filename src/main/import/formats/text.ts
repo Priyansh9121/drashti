@@ -146,7 +146,8 @@ export function lyricsPresentation(
     issues.push({
       severity: 'error',
       code: 'no-slides',
-      message: 'The file has no text to make slides from.',
+      message:
+        'The file has no text to make slides from. If its words should be there, copy it again, then import it again.',
       fix: null,
     });
   }

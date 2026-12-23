@@ -246,7 +246,7 @@ describe('the node link', () => {
     s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
     const HOUR = 3_600_000;
     let set = 0;
-    let offset: number | null = null;
+    let offset = null as number | null;
     let answers = 0;
     const states: string[] = [];
     const client = new LinkClient(
@@ -293,7 +293,7 @@ describe('the node link', () => {
       kind: 'patch',
       version: ENGINE_STATE_VERSION,
       baseRev: rev,
-      rev: ++rev,
+      rev: rev + 1,
       ops: [],
       sentAt: Date.now(),
       clockSet: 5 * HOUR,

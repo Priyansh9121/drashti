@@ -156,7 +156,8 @@
   .arrangement-wallpaper-row > .arrangement-wallpaper-main[data-lit='true'] {
     forced-color-adjust: none;
     background: Highlight;
-    outline-color: HighlightText;
+    /* The keyboard's ring lies outside it, on the window's own ground. */
+    outline-color: ButtonText;
 
     &,
     & :is(.arrangement-wallpaper-words, .arrangement-wallpaper-words *, kbd) {

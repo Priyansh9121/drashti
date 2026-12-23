@@ -139,9 +139,22 @@ describe('which playlists came from a folder (Session 44)', () => {
     repo.addItems(own, null, rows);
     repo.tree();
     expect(filesRead(), 'every row of every playlist was read again for the list of the playlists').toBe(1);
+    // One looked at while it was still empty is looked at again once it has something.
+    const empty = repo.createAtTop('Placeholder Empty');
+    repo.tree();
+    const before = filesRead();
+    db.exec(
+      "INSERT INTO media (id, kind, name, path, source_kind, source_path) VALUES ('w', 'video', 'w', 'w', 'media', '/placeholder/Week 1/w.mp4')",
+    );
+    repo.addItems(empty, null, [
+      { kind: 'header', label: 'Week 1' },
+      { kind: 'media', mediaId: 'w' },
+    ]);
+    expect(repo.tree().find((n) => n.id === empty)?.fromFolder).toBe(true);
+    expect(filesRead()).toBe(before + 1);
     // One made since is looked at too.
     repo.addItems(repo.createAtTop('Placeholder Another'), null, rows);
     repo.tree();
-    expect(filesRead()).toBe(2);
+    expect(filesRead()).toBe(before + 2);
   });
 });

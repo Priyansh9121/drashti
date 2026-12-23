@@ -310,6 +310,26 @@ describe('bundles made badly, or to do harm', () => {
     );
   });
 
+  it('a link inside is never followed: a file sent through it does not land where it leads', async () => {
+    const w = world();
+    const outside = join(w.stick, '..', 'outside');
+    mkdirSync(outside);
+    const path = w.put(
+      'linked.probundle',
+      makeZip([
+        { name: 'away', data: outside, unixMode: 0o120777 },
+        { ...song, name: 'away/escaped.txt' },
+        { name: 'secret.txt', data: join(outside, 'secret'), unixMode: 0o120777 },
+        { ...song, name: 'good.txt' },
+      ]),
+    );
+    writeFileSync(join(outside, 'secret'), 'Words from outside');
+    const { items } = await w.bring([path]);
+    expect(readdirSync(outside)).toEqual(['secret']);
+    expect(w.words()).not.toContain('Words from outside');
+    expect(items.find((i) => i.sourcePath.endsWith('good.txt'))?.outcome).toBe('imported');
+  });
+
   it('Cancel stops one in the middle of its unpacking', async () => {
     const w = world();
     const files = Array.from({ length: 300 }, (_, i) => ({ ...song, name: `${String(i)}.txt` }));
@@ -390,6 +410,26 @@ describe('a file under another kind’s name', () => {
     expect(w.count('arrangements')).toBe(0);
   });
 
+  it('an empty text file, and a picture that is none, say what to do next', async () => {
+    const w = world({ ffmpeg: true });
+    const { items } = await w.bring([w.put('empty.txt', ''), w.put('words.png', 'placeholder words')]);
+    expect(said(items)).toEqual([
+      'failed: The file has no text to make slides from. If its words should be there, copy it again, then import it again.',
+      'failed: words.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.',
+    ]);
+  });
+
+  it('a deck damaged inside is told in our words, not the unpacker’s', async () => {
+    const w = world();
+    const deck = makeZip([{ name: 'ppt/presentation.xml', data: 'placeholder '.repeat(50), deflate: true }]);
+    // The first packed byte after its header: a kind of block there is not.
+    deck[30 + 'ppt/presentation.xml'.length] = 0xff;
+    const { items } = await w.bring([w.put('deck.pptx', deck)]);
+    expect(said(items)).toEqual([
+      'failed: This file looks damaged (a part of it is not whole). If it opens in PowerPoint, save it again there (or save it as PDF) and import that.',
+    ]);
+  });
+
   it('a deck locked with a password, or an old one with a new name, is not called damaged', async () => {
     const w = world();
     // Office saves every locked document the same way: only what is inside it differs.
@@ -403,16 +443,42 @@ describe('a file under another kind’s name', () => {
     ]);
   });
 
+  it('a Keynote deck locked with a password says so', async () => {
+    const w = world();
+    // Keynote keeps the zip and scrambles what is in it, with these two beside: a check of the password, and its hint.
+    const { items } = await w.bring([
+      w.put(
+        'locked.key',
+        makeZip([
+          { name: '.iwpv2', data: Buffer.alloc(100, 7) },
+          { name: '.iwph', data: 'Placeholder hint' },
+          { name: 'Index/Document.iwa', data: Buffer.alloc(400, 9) },
+        ]),
+      ),
+    ]);
+    expect(said(items)).toEqual([
+      'failed: This Keynote file is protected with a password. Open it in Keynote, take the password off (File › Change Password), save it, and import it again.',
+    ]);
+  });
+
+  it('a name that means something to the computer’s language is still said', async () => {
+    const w = world();
+    const names = ['constructor', 'x.constructor', 'x.__proto__', 'toString', 'x.valueOf'];
+    const { items } = await w.bring(names.map((name) => w.put(name, 'placeholder')));
+    expect(items.map((i) => [i.name, i.outcome])).toEqual(names.map((name) => [name, 'unsupported']));
+    expectPlain(items);
+  });
+
   it('a list of sounds, and captions alone, say how they come in', async () => {
     const w = world();
     const { items } = await w.bring(
       ['list.m3u', 'list.m3u8', 'words.srt', 'words.vtt'].map((name) => w.put(name, 'Placeholder')),
     );
-    const how = Object.fromEntries(items.map((i) => [i.name, i.message]));
-    expect(how['list.m3u']).toContain('in Audio, choose + › Import');
-    expect(how['list.m3u8']).toBe(how['list.m3u']);
-    expect(how['words.srt']).toContain('give both the same name');
-    expect(how['words.vtt']).toBe(how['words.srt']);
+    const how = (name: string) => items.find((i) => i.name === name)?.message;
+    expect(how('list.m3u')).toContain('in Audio, choose + › Import');
+    expect(how('list.m3u8')).toBe(how('list.m3u'));
+    expect(how('words.srt')).toContain('give both the same name');
+    expect(how('words.vtt')).toBe(how('words.srt'));
   });
 
   it.each([

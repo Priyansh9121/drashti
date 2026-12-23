@@ -4,11 +4,11 @@ import { chooseMenuItem, letTimePass } from './helpers';
 import { applyRun, launchMotionApp, MOTION_RUNS } from './ui29-operator-motion-native';
 
 /*
- * The D-02 Layout-write freeze (sc-opmo-2, 16 Dec 2026, the lead's ruling). Chromium's trace on the dev Mac showed that a
+ * The Layout-write freeze (sc-opmo-2, 16 Dec 2026, the lead's ruling). Chromium's trace on the dev Mac showed that a
  * Bold change of Layout restyled the whole operator page twice in the one task that drew it. The preload's flush (its
- * getAnimations(), which ends the old look's transitions) restyled the page, and the band sweep's turn, written after
- * that flush, restyled it again: 83–94 ms, then 53–58 ms, and up to 1.5 s with no frame on GitHub's Mac. The band sweep's
- * turn now goes with the new look, before the flush.
+ * getAnimations(), which ends the old look's transitions) restyled the page, and what was written on <html> after that
+ * flush (the turn of the top bar's band, gone since alpha.31) restyled it again: 83–94 ms, then 53–58 ms, and up to 1.5 s
+ * with no frame on GitHub's Mac. All of a new look is written before the flush.
  *
  * Judged: each change's own task restyles most of the page once. That count does not depend on the machine's speed.
  * Printed, never judged: the task's length and the longest stretch the operator page drew no frame around each change.
@@ -50,7 +50,7 @@ async function stopTrace(app: ElectronApplication, file: string) {
   }, file);
 }
 
-test('an approved Console colour change restyles the operator page once, not twice (D-02 successor)', async () => {
+test('an approved Console colour change restyles the operator page once, not twice', async () => {
   test.setTimeout(180_000);
   const bold = MOTION_RUNS.find((run) => run.label === 'Bold');
   if (!bold) throw new Error('no Bold run');
@@ -89,13 +89,11 @@ test('an approved Console colour change restyles the operator page once, not twi
     await startTrace(app);
     // The page's clock against the trace's: a mark named with the page's own time.
     await win.evaluate(() => performance.mark(`layout-restyle-align-${String(performance.now())}`));
-    const sweeps: string[] = [];
     for (let i = 0; i < CHANGES_EACH_WAY; i++)
       for (const to of [second, first]) {
         await dialog(win).locator(`[data-choice="${to}"]`).click();
         await expect(win.locator('html')).toHaveAttribute('data-appearance', to);
-        sweeps.push((await win.locator('html').getAttribute('data-band-sweep')) ?? 'none');
-        await letTimePass(win, 1200, 'the change, its band sweep and its frames are over before the next');
+        await letTimePass(win, 1200, 'the change and its frames are over before the next');
       }
     await stopTrace(app, file);
     const page = await win.evaluate(() => (globalThis as Globals).layoutRestyle);
@@ -148,7 +146,6 @@ test('an approved Console colour change restyles the operator page once, not twi
       return {
         change: index + 1,
         to,
-        sweep: sweeps[index] ?? 'none',
         taskFound: task !== undefined,
         restyles: whole.length,
         restyleMs: whole.map((r) => Math.round((r.dur ?? 0) / 1000)),

@@ -48,12 +48,14 @@ import { type Judged, judged, type Point, warmed } from './growth';
 import { type AllocatorSummary, type SnapshotSummary, summarize, takeSnapshot } from './heap';
 import {
   allocators,
+  chromiumErrors,
   forgetLoads,
   frames,
   installMeter,
   type LongFrame,
   madeOf,
   pageHeap,
+  pageOf,
   type PageReading,
   type ProcessReading,
   readMac,
@@ -145,7 +147,7 @@ const LIMITS = {
 } as const;
 
 /** An FFmpeg standing in for YouTube, throwing away what it is sent; started again whenever it ends. */
-function youtube(ffmpeg: string, port: number): { stop(): void } {
+export function youtube(ffmpeg: string, port: number): { stop(): void } {
   let child: ChildProcess | null = null;
   let over = false;
   const start = () => {
@@ -214,6 +216,22 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
   app.process().once('exit', (code, signal) => {
     stopped = `Drashti stopped by itself (${String(code ?? signal)})`;
   });
+  // What Chromium itself complains of: how often, on which page, and what went on.
+  const errors = new Map<string, number>();
+  let last = 'the start';
+  let lastHand = '';
+  chromiumErrors(app, (pid, words) => {
+    const kind = words.replace(/0x[\da-f]+|\d{4,}/gu, '#');
+    const times = (errors.get(kind) ?? 0) + 1;
+    errors.set(kind, times);
+    const when = `after ${last}${lastHand && `, the hand at ${lastHand}`}`;
+    if (times <= (words.includes('tile memory') ? 200 : 20))
+      void pageOf(app, pid)
+        .catch(() => 'unknown')
+        .then((page) => {
+          note(`Chromium, ${page}: ${words.slice(0, 300)} (${when})`);
+        });
+  });
   let phone: Device | null = null;
   try {
     const win = await operatorPage(app);
@@ -224,7 +242,9 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
     const { show } = s;
     ({ phone } = s);
     const filesAllowed = await app.evaluate(() => {
-      const report = process.report.getReport() as { userLimits?: Record<string, { soft?: unknown }> };
+      const report = process.report.getReport() as {
+        userLimits?: Record<string, { soft?: number | string }>;
+      };
       return report.userLimits?.['open_files']?.soft ?? null;
     });
     note(`the main process may have ${String(filesAllowed)} files open`);
@@ -500,13 +520,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         await act();
       } catch (error) {
         if (stopped) return;
-        fault(
-          `${what}: ${String((error as Error).message)
-            .split('\n')
-            .slice(0, 6)
-            .join(' | ')
-            .slice(0, 600)}`,
-        );
+        fault(`${what}: ${(error as Error).message.split('\n').slice(0, 6).join(' | ').slice(0, 600)}`);
       }
     };
 
@@ -542,7 +556,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
     // ---- the evening ---------------------------------------------------------------------------------------
     const timerMs = Math.max(12_000, 90_000 / pace);
     let timers: string[] = [];
-    let timerOff: NodeJS.Timeout | null = null;
+    let timerOff = null as NodeJS.Timeout | null;
     let late = 0;
     let slides = 0;
     const counts: Partial<Record<Happening['what'], number>> = {};
@@ -604,7 +618,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
                 allowsOverrun: false,
                 look,
               });
-              if (!made.ok || made.id === undefined) throw new Error(made.ok ? 'no timer' : made.message);
+              if (!made.ok) throw new Error(made.message);
               return made.id;
             },
             {
@@ -699,6 +713,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
         while (still) await sleep(100);
         late = Math.max(late, Date.now() - due());
         counts[h.what] = (counts[h.what] ?? 0) + 1;
+        last = `${h.what} ${String(h.n)}`;
         await tried(`${h.what} ${String(h.n)}`, () => act(h));
       }
       while (Date.now() < began + stood + length && !stopped) await sleep(250);
@@ -731,6 +746,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
           if (one)
             await alone('hand', () =>
               tried(`the hand: ${one.what}`, async () => {
+                lastHand = one.what;
                 try {
                   await one.act();
                 } catch (error) {
@@ -773,6 +789,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       counts,
       slides,
       late,
+      errors,
       file,
       userData,
     });
@@ -1024,7 +1041,7 @@ function hands(win: Page): { what: string; act: () => Promise<unknown> }[] {
 }
 
 /** A playlist goes as gold dust, and is gathered back. */
-async function dust(win: Page): Promise<void> {
+export async function dust(win: Page): Promise<void> {
   const row = win.getByTestId('playlist-node').filter({ hasText: 'Placeholder spare one' });
   await row.click({ button: 'right' });
   await win.getByRole('menuitem', { name: 'Delete…' }).click();
@@ -1037,7 +1054,7 @@ async function dust(win: Page): Promise<void> {
 }
 
 /** Pro to Simple and back, two sides of a cube. */
-async function cube(win: Page): Promise<void> {
+export async function cube(win: Page): Promise<void> {
   const turn = async (simple: boolean, timeout?: number): Promise<void> => {
     await win.locator('.console-mode-group').getByRole('button').first().dblclick({ timeout });
     await win.getByTestId('simple-mode').waitFor({ state: simple ? 'visible' : 'detached', timeout });
@@ -1087,6 +1104,7 @@ interface Seen {
   counts: Partial<Record<Happening['what'], number>>;
   slides: number;
   late: number;
+  errors: ReadonlyMap<string, number>;
   file: (name: string) => string;
   userData: string;
 }
@@ -1298,6 +1316,12 @@ function judge(seen: Seen): Verdict {
         (l) =>
           `- ${l.page} ${String(l.ms)} ms at ${l.minute.toFixed(1)} min (${String(l.before)} before it drew, ${String(l.styles)} styles, layout and paint): ${l.who}`,
       ),
+    '',
+    '## What Chromium itself complained of',
+    '',
+    ...(seen.errors.size === 0
+      ? ['Nothing.']
+      : [...seen.errors].sort((a, b) => b[1] - a[1]).map(([words, n]) => `- ${String(n)} times: ${words}`)),
     '',
     ...insideWords(seen.inside),
   ].join('\n');

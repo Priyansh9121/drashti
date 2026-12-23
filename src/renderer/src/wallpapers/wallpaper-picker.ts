@@ -47,7 +47,8 @@ export function wallpaperGridIndex(current: number, key: string, count: number, 
 }
 /**
  * Whether a press outside the picker's own box leaves it open: on its ▾ (which toggles it itself), in a menu or dialog
- * of its own (a wallpaper's menu, its editor, Delete's question: portals over it), or in the open card of its own ?
+ * of its own (a wallpaper's menu, its editor, Delete's question: portals over it), on the dim around one (they are drawn
+ * by the picker and would go with it: a double click's second press lands there), or in the open card of its own ?
  * (Help's card is a portal too: alpha.28's panel stayed in sight as Got it closed its card, so the picker does).
  */
 export function pickerKeeps(
@@ -57,6 +58,7 @@ export function pickerKeeps(
 ): boolean {
   if (picker?.contains(target) || opener?.contains(target)) return true;
   if (target.closest('[role="menu"], [role="dialog"], [role="alertdialog"]')) return true;
+  if (target.closest('[data-dim31]')) return true;
   const card = target.closest('[data-testid="what-is-this"]');
   return (
     card !== null &&

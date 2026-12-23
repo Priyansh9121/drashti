@@ -5,6 +5,7 @@ import {
   cells,
   chance,
   fontOf,
+  fromUnderLabel,
   glow,
   land,
   lay,
@@ -12,9 +13,11 @@ import {
   type Metal,
   mix,
   picture,
+  PLAIN,
   settle,
   smooth,
   struck,
+  underLabel,
   unit,
 } from './kit';
 import { BULB, bulbPath, cloud, glassPictures, hall, REACH, sandTile, TILT, wallAt } from './sand-glass';
@@ -483,9 +486,19 @@ function time(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box): void {
   });
 }
 
+/** One of the last ten at its largest, of its size: it lands a little past its place, and grows a little in its second. */
+const MOST = 1.007;
+/** The room of one of the last ten in theirs: all of it, or as much as a label leaves. */
+function roomOf(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box, n: number): Box {
+  const own = { y: box.y + box.h / 2, h: cells({ ...f, text: String(n), was: '' }, box)[0]?.h ?? box.h };
+  const at = underLabel(ctx, f, own, PLAIN.rim / 2, MOST);
+  return at === own ? box : { ...box, y: at.y - at.h / 2, h: at.h };
+}
+
 /** One of the last ten: the sand pours out of the glass and makes it, a beat a second. */
-function single(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box, neck: Pose, left: number): void {
+function single(ctx: CanvasRenderingContext2D, f: ShowFrame, all: Box, neck: Pose, left: number): void {
   const n = Math.ceil(left / 1000);
+  const box = roomOf(ctx, f, all, n);
   // Started, paused or drawn once, it stands: made long since, and nothing of the number before it.
   const since = Math.min(f.since, 1000);
   const loud = 1 - n / 11;
@@ -557,7 +570,7 @@ function single(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box, neck: Pos
       return [mix(neck.x, to.x, p), mix(neck.y, to.y, p) - curl, tall * (0.005 + 0.007 * chance(i, 97))];
     });
   });
-  if (n < 10) gone(ctx, f, box, n + 1, since);
+  if (n < 10) gone(ctx, f, all, n + 1, since);
 }
 
 /** A number that has been runs out as sand. */
@@ -565,10 +578,13 @@ function gone(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box, n: number, 
   const p = since / 750;
   if (p >= 1) return;
   const metal = metalFor(f);
-  for (const cell of cells({ ...f, text: String(n), was: '' }, box)) {
+  for (const cell of cells({ ...f, text: String(n), was: '' }, roomOf(ctx, f, box, n))) {
     const list = pointsOf(f, cell.ch);
     ctx.globalAlpha = 1 - between(since, 0, 110);
-    if (since < 110) lay(ctx, struck(f, cell, metal, metal), cell, 1.045);
+    if (since < 110)
+      fromUnderLabel(ctx, f, () => {
+        lay(ctx, struck(f, cell, metal, metal), cell, 1.045);
+      });
     ctx.globalAlpha = 1 - p * p;
     INKS.forEach((ink, tone) => {
       grains(ctx, ink, MANY / 3, (i) => {

@@ -62,6 +62,7 @@ import {
   withSplits,
 } from './warm-up-deck';
 import { WarmDrawing } from './warm-drawing';
+import { drawWarmGroups, inWarmGroup, warmGroups, warmGroupSize, type WarmGroup } from './warm-groups';
 import { WARM_UP_FAILS } from './warm-up-mode';
 import { WarmUpBoundary } from './WarmUpBoundary';
 import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
@@ -334,6 +335,8 @@ export interface WarmScene {
   draw?: (during: boolean, at: number, canvas: Size, matte: 'fill' | 'key' | null) => ReactNode;
   /** Only the pages that draw it (every page when not said). */
   pages?: readonly WarmPage[];
+  /** Draws several times the page (12 pictures of it, measured): in by itself where they come in groups (warm-groups.ts). */
+  large?: true;
 }
 
 const LONG_AGO = 60_000;
@@ -759,6 +762,7 @@ export function warmScenes(): WarmScene[] {
       const length = resolveTransitionDuration(kind, kind, MAX_TRANSITION_MS);
       transitions.push({
         key: `${kind}/${movement}`,
+        ...(kind === 'crash-zoom' ? { large: true as const } : {}),
         look: look(movement),
         state: (during, at) => ({
           ...base,
@@ -1382,6 +1386,9 @@ export function handOverWarmUp({
   else retire(ready);
 }
 
+/** So long after its moment every change it draws is over: each scene at rest (none is asked for longer). */
+const AT_REST_MS = MAX_TRANSITION_MS;
+
 /** This computer's clock for a length of time, how long a warm-up took (for the log: it times nothing drawn). */
 // eslint-disable-next-line no-restricted-properties -- a length of time for the log, never a time anything is drawn at
 const lengthClock = (): number => performance.now();
@@ -1619,6 +1626,7 @@ export function WarmUp({
   // for a trace (`-cut` when it is taken away before then: the LIVE picture, as something goes up).
   const mark = `${WARM_UP_MARK}:${page}`;
   const finished = useRef(false);
+  const canvasHost = useRef<HTMLDivElement | null>(null);
   // The pause belongs to this warm-up, not to a passive phase effect. A phase cleanup must never
   // release it between ready() and a delayed during commit (which would end every child's fade).
   useEffect(() => () => pauseClock(null), []);
@@ -1632,6 +1640,8 @@ export function WarmUp({
   const hurried = useRef(false);
   // Whether a frame of it part-way has been drawn: from then on, its cap leaves only its last passes (LAST_PASSES_MS).
   const drewPartWay = useRef(false);
+  // Whether some of its groups have never been drawn part-way (inGroups): its time up then, the rest never was at once.
+  const groupsLeft = useRef(false);
   const lastPasses = useRef(false);
   const finish = useCallback(
     (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', short = false) => {
@@ -1647,6 +1657,13 @@ export function WarmUp({
         return;
       }
       finished.current = true;
+      // A hall screen's and the stream page's drawing is unpainted before the clock is let go: let go, every scene in
+      // draws itself again, and was painted whole once more, for nobody, beside the drawing the GPU still held.
+      const drawn =
+        page !== 'live' &&
+        canvasHost.current &&
+        trees.get(canvasHost.current)?.querySelector<HTMLElement>('[data-warm-drawing]');
+      if (drawn) drawn.style.contentVisibility = 'hidden';
       pauseClock(null);
       if (how !== 'drawn') performance.mark(`${mark}-${how}`);
       // Cut short: marked as when it is taken away (no end of its own).
@@ -1655,7 +1672,7 @@ export function WarmUp({
       ended.current?.(
         how,
         lengthClock() - began.current,
-        how === 'cap' && hurried.current && drewPartWay.current,
+        how === 'cap' && hurried.current && drewPartWay.current && !groupsLeft.current,
         !short && (how === 'drawn' || how === 'cap'),
       );
       const then = how === 'cut' ? () => stopped.current?.() : () => done.current();
@@ -1670,7 +1687,7 @@ export function WarmUp({
         },
       });
     },
-    [hold, mark],
+    [hold, mark, page],
   );
   // Told the page draws without a graphics chip (Session 58, h-black2): it ends here.
   useEffect(() => {
@@ -1680,8 +1697,16 @@ export function WarmUp({
     return watchWarmUpEnd({ finish, mark, began, finished, ended });
   }, [finish, mark]);
   const [tree, setTree] = useState<ShadowRoot | null>(null);
-  const canvasHost = useRef<HTMLDivElement | null>(null);
   const [uiParent, setUiParent] = useState<HTMLElement | null>(null);
+  // How many of its scenes are in at once, where they do not all fit the page's tile memory (warm-groups.ts; null: all of
+  // them are), and which of their groups is.
+  const [groupSize, setGroupSize] = useState<number | null>(null);
+  const [group, setGroup] = useState<WarmGroup>({ n: 0, turned: true });
+  const groups = useMemo(
+    () => (groupSize === null ? null : warmGroups(scenes, groupSize)),
+    [scenes, groupSize],
+  );
+  const grouped = groups && inWarmGroup(groups, group);
   const uiDrawing = useRef<HTMLDivElement | null>(null);
   const uiPainted = useRef<HTMLDivElement | null>(null);
   const uiStructure = useRef<HTMLDivElement | null>(null);
@@ -1735,15 +1760,21 @@ export function WarmUp({
       // For a trace (the Performance check's): what the GPU made while it warmed up.
       performance.mark(mark);
       // The LIVE picture's drawing comes in a few scenes at a time first (E188); a hall screen's and the stream page's
-      // all at once, drawn as before from this commit.
+      // is drawn as before from this commit: all of it, or its first group on a page too large for that. A test that
+      // holds it looks at all of it.
       const moment = engineNow();
+      const box = page === 'live' || hold ? null : canvasHost.current?.getBoundingClientRect();
+      if (box) {
+        const size = warmGroupSize(box.width * box.height * window.devicePixelRatio ** 2);
+        if (size < scenes.length) setGroupSize(size);
+      }
       setBefore(moment);
       setStep({ phase: page === 'live' ? 'mounting' : 'before', at: moment });
     });
     return () => {
       live = false;
     };
-  }, [pictures, mark, page]);
+  }, [pictures, mark, page, hold, scenes.length]);
   // The LIVE picture's drawing in, at idle moments, a few scenes at a time (E188): each slice put in at once
   // (flushSync), unpainted (its drawing hidden meanwhile: see below); then its frames, as before.
   useEffect(() => {
@@ -1953,8 +1984,48 @@ export function WarmUp({
       }
       const steadyFrames = () =>
         hurry ? boundedFrames(2) : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep, enough: atCap });
+      const inGroups = async (count: number) => {
+        groupsLeft.current = true;
+        // Its pictures decoded first: the compositor draws none before. Hurried, none is waited for: they may be what is
+        // late, and it was at its limit with nothing but its first group drawn.
+        if (!hurry) {
+          const images = [...(tree?.querySelectorAll('img') ?? [])];
+          await Promise.all(images.map((img) => img.decode().catch(() => undefined)));
+          if (!warming()) return;
+        }
+        const start = lengthClock();
+        // At this pace its cap would come before the last group: every kind once, rather than some of them at every moment.
+        const late = (n: number) =>
+          ((lengthClock() - start) / n) * (count - n) > began.current + CAP_MS - lengthClock();
+        const drawn = await drawWarmGroups({
+          groups: count,
+          put: (now) => {
+            flushSync(() => {
+              setGroup(now);
+            });
+          },
+          moment: (moment) => {
+            pauseClock(step.at + { 'part-way': 0, on: 50, rest: AT_REST_MS }[moment]);
+          },
+          frame: async () => {
+            await boundedFrames(1);
+            // The frame before this one drew it part-way.
+            drewPartWay.current = true;
+          },
+          warming,
+          hasty: (n) => hurry || atCap() || late(n),
+        });
+        if (drawn === 'ended') return;
+        groupsLeft.current = false;
+        await steadyFrames();
+        if (warming()) finish(hurry || atCap() ? 'cap' : 'drawn', drawn === 'once');
+      };
       void (async () => {
         pauseClock(step.at);
+        if (groups) {
+          await inGroups(groups.length);
+          return;
+        }
         // The native image needs its upload and a resumed draw, not two compositor cache hits.
         // Two bounded frames in the existing source complete its four-frame turn; caps stay the same.
         if (page === 'live' && uiParent) {
@@ -2002,7 +2073,7 @@ export function WarmUp({
       clearTimeout(stepCap);
       // The next phase may not commit for seconds: the warm-up owns the pause until finish/unmount.
     };
-  }, [step, turning, tree, finish, page, uiParent, hold, hurry]);
+  }, [step, turning, tree, finish, page, uiParent, hold, hurry, groups]);
   const urlOf = useCallback(
     (id: string, attempt?: number) => pictures[id] ?? mediaUrl(id, attempt),
     [pictures],
@@ -2083,9 +2154,11 @@ export function WarmUp({
                     <TransitionSweep width={canvas.width} warm />
                     <MediaUrls.Provider value={urlOf}>
                       <WarmScenes
-                        list={scenes}
+                        list={grouped ? grouped.list : scenes}
                         count={step.phase === 'mounting' ? mounted : scenes.length}
-                        turned={turning ? turned : step.phase === 'during' ? scenes.length : 0}
+                        turned={
+                          turning ? turned : step.phase === 'during' ? (grouped?.turned ?? scenes.length) : 0
+                        }
                         at={step.at}
                         before={before}
                         canvas={canvas}

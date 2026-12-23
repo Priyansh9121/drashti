@@ -421,6 +421,28 @@ describe('the operator focus keeper', () => {
     expect(main.hasAttribute('tabindex')).toBe(false);
   });
 
+  it('asks for the open dialogs once a search, however many rows are like the one that went, and anew in the next', () => {
+    const region = page.node('section', { 'aria-label': 'Playlist: Placeholder' });
+    const rows = Array.from({ length: 200 }, () =>
+      page.node('button', { 'data-testid': 'placeholder-row' }, region),
+    );
+    const asked = vi.spyOn(page, 'querySelectorAll');
+    const dialogs = () => asked.mock.calls.filter(([selector]) => selector.includes('aria-modal')).length;
+    keeper.installFocusKeeper();
+    rows[2]?.focus();
+    rows[2]?.remove();
+    page.settle();
+    expect(page.activeElement).toBe(region);
+    expect(dialogs()).toBe(1);
+    // A dialog opened since then is seen by the next search: nothing is remembered from one to the other.
+    rows[5]?.focus();
+    page.node('div', { role: 'dialog', 'aria-modal': 'true' });
+    rows[5]?.remove();
+    page.settle();
+    expect(page.activeElement).toBe(page.body);
+    expect(dialogs()).toBe(2);
+  });
+
   it('marks an existing focusable region while kept, then preserves its original tabindex on blur', () => {
     const group = page.node('div', { role: 'group', 'aria-label': 'Placeholder group', tabindex: '0' });
     const control = page.node('button', {}, group);

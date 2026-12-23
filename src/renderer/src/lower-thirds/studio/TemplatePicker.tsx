@@ -13,6 +13,8 @@ import { Button, IconButton } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { burst31 } from '../../motion/burst31';
 import { Play, Heart } from '../../ui/icons';
+import { usePageReducedMotion } from '../../render/page-reduced-motion';
+import { inSight31 } from '../../ui/in-sight31';
 import { motionOff } from '../../ui/motion';
 import { FindBox } from './FindBox';
 import { TILE_BACKDROP } from './backdrop';
@@ -143,10 +145,12 @@ export const TemplateTile = memo(function TemplateTile({
   const tileId = useId();
   const tile = useRef<HTMLLIElement>(null);
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined');
+  /** How often Play preview was pressed: each press plays it from its start, the pointer never away or not (alpha.31). */
+  const [presses, setPresses] = useState(0);
   useEffect(() => {
     if (!tile.current || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => {
-      const onScreen = entry?.isIntersecting ?? false;
+    const observer = new IntersectionObserver((said) => {
+      const onScreen = inSight31(said);
       setVisible(onScreen);
       if (!onScreen && active) onStop(id);
     });
@@ -201,7 +205,7 @@ export const TemplateTile = memo(function TemplateTile({
           <StudioPreview
             key={active ? 'play' : 'still'}
             input={template.input}
-            play={0}
+            play={presses}
             backdrop={TILE_BACKDROP}
             thumbnail={active ? 'play' : 'still'}
             className="pointer-events-none"
@@ -228,6 +232,7 @@ export const TemplateTile = memo(function TemplateTile({
             tooltipSide="bottom"
             className="shrink-0"
             onClick={() => {
+              setPresses((n) => n + 1);
               onPlay(id);
             }}
           />
@@ -270,7 +275,8 @@ export function Gallery({
   const [collection, setCollection] = useState<Collection>('best');
   const [query, setQuery] = useState('');
   const [playing, setPlaying] = useState<string | null>(null);
-  const reduce = motionOff();
+  // Asked anew whenever the computer's own setting changes, the gallery open or not (alpha.31).
+  const reduce = usePageReducedMotion() || motionOff();
   const favouritesButton = useRef<HTMLButtonElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const finding = useRef<HTMLDivElement>(null);

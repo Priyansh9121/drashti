@@ -40,6 +40,8 @@ export interface RelinkContext {
   skipDir?: (dir: string) => boolean;
   onProgress?: (progress: ImportProgress) => void;
   isCancelled?: () => boolean;
+  /** Stops the file being read when the run is cancelled. */
+  signal?: AbortSignal;
   /**
    * Files given points (Session 55, Q20): a missing item merged into the one with its bytes brings the points its
    * import gave it, so what is up playing that one moves to them.
@@ -59,7 +61,7 @@ export async function runRelink(ctx: RelinkContext): Promise<ImportRunSummary> {
   };
   imports.startRun(ctx.runId, [ctx.folder], {});
   ctx.onProgress?.({ runId: ctx.runId, phase: 'scanning', done: 0, total: 0, current: null });
-  const scan = await scanPaths([ctx.folder], { skip: ctx.skipDir });
+  const scan = await scanPaths([ctx.folder], { skip: ctx.skipDir, signal: ctx.signal });
   const wanted = ctx.mediaIds ? new Set(ctx.mediaIds) : null;
   // Asked for by id (a wallpaper's Find…, Ready's, a notice's): those deleted a moment ago too (QA24-WALLBLACK-3).
   const missing = ctx.media.missing(ctx.mediaIds).filter((m) => !wanted || wanted.has(m.id));
@@ -97,9 +99,18 @@ export async function runRelink(ctx: RelinkContext): Promise<ImportRunSummary> {
         ],
       });
     } else {
-      const result = await ctx.media.fillMissing(m.id, found.path, (from, to) => {
-        repointMedia(ctx.db, from, to);
-      });
+      const result = await ctx.media.fillMissing(
+        m.id,
+        found.path,
+        (from, to) => {
+          repointMedia(ctx.db, from, to);
+        },
+        ctx.signal,
+      );
+      if (result.outcome === 'failed' && ctx.signal?.aborted) {
+        cancelled = true;
+        break;
+      }
       if (result.outcome === 'failed') {
         record({
           sourcePath: found.path,

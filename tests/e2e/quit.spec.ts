@@ -549,16 +549,22 @@ test('whoever started Drashti has gone (alpha.31): its log stays small, and it g
     before.split('Uncaught exception').length - 1,
     'the lines nobody read each failed in the main process',
   ).toBe(0);
-  // Quit as a person does, never through Playwright's close alone, which would wait as long as Drashti does.
-  await app.evaluate(({ app: drashti }) => {
+  // Quit as a person does, never through Playwright's close alone, which would wait as long as Drashti does. Its last
+  // moment is the process's own `exit`: after that, only under a test, Node waits for its debugger, and Playwright lets go
+  // when it reads so on the very pipe that is closed here.
+  const ended = join(userData, 'placeholder-exit');
+  await app.evaluate(({ app: drashti }, file) => {
+    process.on('exit', () => {
+      process.getBuiltinModule('node:fs').writeFileSync(file, '');
+    });
     setImmediate(() => {
       drashti.quit();
     });
-  });
+  }, ended);
   try {
     await expect
-      .poll(() => alive(mainPid), { timeout: 20_000, message: 'Drashti said Quitting and never quit' })
-      .toBe(false);
+      .poll(() => existsSync(ended), { timeout: 20_000, message: 'Drashti said Quitting and never quit' })
+      .toBe(true);
   } finally {
     if (alive(mainPid)) await killApp(app);
   }
@@ -580,7 +586,7 @@ test('a step of the quit that never comes back (alpha.31): Drashti goes all the 
   await expect
     .poll(() => {
       const file = join(userData, 'live-state.json');
-      return existsSync(file) && /"blackout":true/u.test(readFileSync(file, 'utf8'));
+      return existsSync(file) && readFileSync(file, 'utf8').includes('"blackout":true');
     })
     .toBe(true);
   const mainPid = await app.evaluate(() => process.pid);
@@ -607,6 +613,82 @@ test('a step of the quit that never comes back (alpha.31): Drashti goes all the 
   expect(
     await win2.evaluate(() => (globalThis as PageGlobals).drashti.app.recovery()),
     'taken for a crash: the show would come back on the screens',
+  ).toBeNull();
+  await again.app.close();
+});
+
+test('a window whose closing never comes back (alpha.31): Drashti goes all the same; and a quit refused before it ends nothing', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp({ DRASHTI_TEST_QUIT_DEADLINE_MS: '3000' });
+  await operatorReady(await operatorPage(app));
+  const mainPid = await app.evaluate(() => process.pid);
+  // Refused, as by a window's "Save changes?": Drashti runs on, well past that quit's last deadline.
+  const refusedAt = await app.evaluate(({ app: drashti, BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows())
+      window.once('close', (event) => {
+        event.preventDefault();
+      });
+    drashti.quit();
+    return process.uptime();
+  });
+  await expect
+    .poll(() => app.evaluate(() => process.uptime()), { timeout: 20_000 })
+    .toBeGreaterThan(refusedAt + 6);
+
+  // As with a hung graphics process: the main thread stands still while the windows close, before will-quit.
+  await app.evaluate(({ app: drashti, BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows())
+      window.on('close', () => {
+        for (;;) if (process.uptime() < 0) return;
+      });
+    setImmediate(() => {
+      drashti.quit();
+    });
+  });
+  try {
+    await expect
+      .poll(() => alive(mainPid), { timeout: 20_000, message: 'Drashti stands in its quit for ever' })
+      .toBe(false);
+  } finally {
+    if (alive(mainPid)) process.kill(mainPid, 'SIGKILL');
+  }
+  expect(logText(userData), 'it stood before will-quit').not.toContain("Quit: Drashti's own stops took");
+  const again = await relaunchApp(userData);
+  await operatorReady(await operatorPage(again.app));
+  await again.app.close();
+});
+
+test('the operator window closed by its own X, and its closing never comes back (alpha.31): Drashti goes all the same', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp({ DRASHTI_TEST_QUIT_DEADLINE_MS: '3000' });
+  await operatorReady(await operatorPage(app));
+  const mainPid = await app.evaluate(() => process.pid);
+  // Before Drashti has heard of any quit (before-quit comes once this window has closed), the main thread stands still.
+  await app.evaluate(({ BrowserWindow }) => {
+    const operator = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('index.html'));
+    operator?.on('close', () => {
+      for (;;) if (process.uptime() < 0) return;
+    });
+    setImmediate(() => {
+      operator?.close();
+    });
+  });
+  try {
+    await expect
+      .poll(() => alive(mainPid), {
+        timeout: 20_000,
+        message: 'Drashti stands there for ever, its window gone',
+      })
+      .toBe(false);
+  } finally {
+    if (alive(mainPid)) process.kill(mainPid, 'SIGKILL');
+  }
+  const again = await relaunchApp(userData);
+  const win = await operatorPage(again.app);
+  await operatorReady(win);
+  expect(
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.recovery()),
+    'taken for a crash',
   ).toBeNull();
   await again.app.close();
 });

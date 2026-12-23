@@ -76,6 +76,21 @@ async function saved(writer: LiveStateWriter, state: EngineState) {
 }
 
 describe('restart recovery', () => {
+  it('removes the half saves a power cut left, and nothing else (alpha.31)', async () => {
+    for (const name of [
+      'live-state.json.1.tmp',
+      'live-state.clean.2.tmp',
+      'live-state.json',
+      'other.json.3.tmp',
+    ])
+      writeFileSync(join(dir, name), '{');
+    const writer = new LiveStateWriter(files, { throttleMs: 60_000 });
+    writer.start(live());
+    expect(readdirSync(dir).sort()).toEqual(['live-state.json', 'other.json.3.tmp']);
+    writer.stop();
+    await writer.settle();
+  });
+
   it('keeps the slide on screen (not just the cursor), the background and black-out', () => {
     expect(savedFrom(live({ blackout: true }), 'run-1', new Date(0))).toEqual({
       // 2 since Session 20 (saved from the run's start); 1 is still read.
@@ -128,7 +143,7 @@ describe('restart recovery', () => {
     // Deleted by another helper while it was up (alpha.31): the start is told, and never takes its number for it.
     const gone = live();
     await saved(writer, { ...gone, live: { ...gone.live, goneAt: 2 } });
-    expect(toRestore(files)?.slide).toMatchObject({ slideId: 's', gone: true });
+    expect(toRestore(files)?.slide).toMatchObject({ slideId: 's', goneAt: 2 });
     // A file saved before has none: the slide comes back from the restart, as it did.
     const was = savedFrom(live(), 'crashed-run', new Date('2026-10-23T10:00:00.000Z'));
     writeFileSync(
@@ -644,7 +659,7 @@ describe('restart recovery', () => {
       before.dispatch({ type: 'goLive', presentationId: 'placeholder', slideIndex: 1 });
       before.dispatch({
         type: 'showPip',
-        source: { kind: 'media', mediaId: 'clouds', media: 'video' },
+        source: { kind: 'media', mediaId: 'clouds' },
         place: DEFAULT_PIP_PLACE,
       });
       before.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } });
@@ -1001,6 +1016,38 @@ describe('restart recovery', () => {
     writer.markClean();
     writeFileSync(kept.state, Buffer.alloc(700));
     expect(startupRecovery(kept)).toMatchObject({ cleanQuit: true, putBack: null });
+  });
+
+  it('never loses the show for its slide’s id: a scripture passage’s is as long as its sections’ names, and one not understood is left out (alpha.31)', async () => {
+    const state = live();
+    const shown = state.layers.slide;
+    if (!shown) throw new Error('no slide up');
+    const id = `shastra:book/${'placeholder-section/'.repeat(24)}#12.3`;
+    const writer = new LiveStateWriter(files, { throttleMs: 10 });
+    await saved(writer, {
+      ...state,
+      layers: { ...state.layers, slide: { ...shown, slide: { ...shown.slide, id } } },
+    });
+    expect(id.length).toBeGreaterThan(450);
+    expect(startupRecovery(files)).toMatchObject({ cleanQuit: false, putBack: { slide: { slideId: id } } });
+    const raw = JSON.parse(readFileSync(files.state, 'utf8')) as { slide: Record<string, unknown> };
+    for (const bad of [{ slideId: 7 }, { slideId: '' }, { slideId: 'x'.repeat(9000) }, { goneAt: 'yes' }]) {
+      writeFileSync(files.state, JSON.stringify({ ...raw, slide: { ...raw.slide, ...bad } }));
+      expect(startupRecovery(files)).toMatchObject({
+        cleanQuit: false,
+        putBack: { slide: { slideIndex: 2 } },
+      });
+    }
+    // Nor for how far the computer's clock was set, not a whole number.
+    writeFileSync(files.state, JSON.stringify({ ...raw, clockSet: 0.5 }));
+    expect(startupRecovery(files)).toMatchObject({ putBack: { slide: { slideId: id } } });
+    // Nor is a clean quit taken for a crash because of what is beside its mark's own run.
+    writer.start(state);
+    writer.markClean();
+    await writer.settle();
+    const mark = JSON.parse(readFileSync(files.cleanMark, 'utf8')) as Record<string, unknown>;
+    writeFileSync(files.cleanMark, JSON.stringify({ ...mark, forced: 'yes' }));
+    expect(startupRecovery(files).cleanQuit).toBe(true);
   });
 
   it('validates an optional background origin without a new engine version', async () => {

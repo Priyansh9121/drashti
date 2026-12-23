@@ -1,5 +1,5 @@
 import type { Appearance } from './appearances';
-import { BAND_MAX, COLOUR_TOKENS, DECORATION_TOKENS } from './appearances';
+import { COLOUR_TOKENS, DECORATION_TOKENS } from './appearances';
 import { brandGold } from './brand';
 import { nextFlame } from './flame';
 import { setWordVars } from './set-words';
@@ -13,9 +13,8 @@ import { ZONE_TOKENS, ZONES } from './zones';
  * graphics chip for a new way of drawing (app.css, "Depth"): on dark surfaces they are black; on light ones a
  * soft grey; the live picture's glow is the live colour's and the primary's its own colour's.
  *
- * Session 42: the decoration's colours too (--color-header and the rest), and the band as BAND_MAX flat blocks:
- * --color-band-N and --band-N (1 for a block that is there, 0 for one that is not, as its share of the width),
- * and --band-height, 0px for an appearance with no band (Black and White), so nothing is drawn or moved there.
+ * Session 42: the decoration's colours too (--color-header and the rest). The old appearances' band is drawn nowhere
+ * since alpha.31.
  *
  * Session 44: each zone's colours (--zone-<zone>-<token>, which app.css's [data-zone] sets over the window's own
  * there), and the two gradients: --header-image, from the header's colour to its far end (none when they are the
@@ -29,9 +28,6 @@ import { ZONE_TOKENS, ZONES } from './zones';
  * it where a bhagwa reads on its fill, else --next-flame-under, the look's own `next`, along its foot under it on the
  * panel; the other of the two transparent.
  */
-
-/** The band's height, when there is one. */
-export const BAND_HEIGHT = '6px';
 
 /** "#rrggbb" at an alpha, as "#rrggbbaa" (rounded to 1/255, as Tailwind writes the @theme's own). */
 export function tint(hex: string, alpha: number): string {
@@ -50,12 +46,6 @@ export function appearanceVars(a: Appearance): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const name of COLOUR_TOKENS) vars[`--color-${name}`] = a.colours[name];
   for (const name of DECORATION_TOKENS) vars[`--color-${name}`] = a.decoration[name];
-  const band = a.decoration.band;
-  for (let i = 0; i < BAND_MAX; i++) {
-    vars[`--color-band-${String(i + 1)}`] = band[i] ?? 'transparent';
-    vars[`--band-${String(i + 1)}`] = band[i] === undefined ? '0' : '1';
-  }
-  vars['--band-height'] = band.length > 0 ? BAND_HEIGHT : '0px';
   for (const zone of ZONES)
     for (const name of ZONE_TOKENS) vars[`--zone-${zone}-${name}`] = a.zones[zone][name];
   // alpha.29: a colour set's danger words for each zone, readable on the zone's own grounds (set-words.ts); 'initial'
@@ -73,9 +63,8 @@ export function appearanceVars(a: Appearance): Record<string, string> {
   const flame = nextFlame(a);
   vars['--next-flame'] = flame ?? 'transparent';
   vars['--next-flame-under'] = flame === null ? a.colours.next : 'transparent';
-  // Session 60: a live look's touch colour (measured with the header's words, rules.ts) and the band's light.
+  // Session 60: a live look's touch colour (measured with the header's words, rules.ts).
   vars['--look-touch'] = a.moving?.touch ?? 'transparent';
-  vars['--look-light'] = tint('#ffffff', a.base === 'dark' ? 0.5 : 0.75);
   const d = DEPTH[a.base];
   const white = (alpha: number) => tint('#ffffff', alpha);
   Object.assign(vars, {

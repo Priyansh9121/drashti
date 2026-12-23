@@ -225,7 +225,7 @@ export function oldComputer(said = process.env['A31_PC'] ?? ''): OldComputer {
     end: async () => {
       const going = beat;
       beat = null;
-      if (going === null || going.exitCode !== null) return;
+      if (going?.exitCode !== null) return;
       const gone = new Promise((resolve) => going.once('exit', resolve));
       going.stdin?.end();
       await gone;

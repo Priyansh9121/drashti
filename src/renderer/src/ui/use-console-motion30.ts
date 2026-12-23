@@ -36,11 +36,14 @@ const GIVE_MS = 80;
 let keyboardEpoch = 0;
 /**
  * The one button the mouse is on, and those it has only just left, for their way back: they alone may swell, shine or
- * give (styles/buttons31.css). A key leaves them as they are drawn, so nothing moves, and only takes their give away:
- * Space presses a button too.
+ * give (styles/buttons31.css), or have the line under their words drawn (ui/arrow-hover30.css). A key leaves them as they
+ * are drawn, so nothing moves, and only takes their give away: Space presses a button too.
  */
 function handOn(target: EventTarget | null): void {
-  const at = target instanceof Element ? target.closest('button, a[href], .today-tile') : null;
+  const at =
+    target instanceof Element
+      ? target.closest('button, a[href], summary[data-help-text-link30], .today-tile')
+      : null;
   // Audience and Stage change the hall's screens: nothing ever moves them (operator/ScreenSwitches.tsx, SWITCH_STILL).
   const next = at?.closest("[data-testid='screen-switches']") ? null : at;
   const was = hand;

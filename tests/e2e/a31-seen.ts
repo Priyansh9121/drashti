@@ -61,13 +61,14 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         const s = getComputedStyle(a);
         const b = a.getBoundingClientRect();
         if (s.overflowY !== 'visible' && (r.top < b.top - 1 || r.bottom > b.bottom + 1)) cut = true;
-        if (/gradient/u.test(s.maskImage)) cut = true;
+        // Its words fade at such a scroller's ends alone.
+        if (s.maskImage.includes('gradient') && (r.top < b.top + 40 || r.bottom > b.bottom - 40)) cut = true;
       }
       if (cut) continue;
       const s = getComputedStyle(el);
       const size = parseFloat(s.fontSize);
       runs.push({
-        where: `${el.closest('[data-testid]')?.getAttribute('data-testid') ?? el.tagName.toLowerCase()}`,
+        where: el.closest('[data-testid]')?.getAttribute('data-testid') ?? el.tagName.toLowerCase(),
         text: text.slice(0, 28),
         x: r.left,
         y: r.top,
@@ -127,15 +128,38 @@ export async function faintWords(page: Page, root: string): Promise<{ faint: str
   const png = decodePng(await windowPicture(page));
   const scale = png.width / width;
   const faint: string[] = [];
+  let words = 0;
   for (const run of runs) {
     if (run.off) continue;
     const seen = standsOut(png, scale, run);
+    if (seen) words += 1;
     // Letters of one thin line never quite come to their own colour: a hundredth part of the ratio is let go.
     if (seen && seen.ratio < run.needs * 0.97)
       faint.push(`${run.where} “${run.text}” ${seen.ratio.toFixed(2)} (needs ${String(run.needs)})`);
   }
-  return { faint: [...new Set(faint)], words: runs.length };
+  // Nothing read is not nothing faint.
+  if (words === 0) faint.push('no words could be read there at all');
+  return { faint: [...new Set(faint)], words };
 }
+
+/** Names cut short with "…" that have room for five letters or fewer: nobody tells one from another by them. */
+export const hardlyNamed = (page: Page, root: string): Promise<string[]> =>
+  page.evaluate((root) => {
+    const top = [...document.querySelectorAll(root)].filter((el) => !el.closest('[inert]')).pop();
+    if (!top) return [`nothing: ${root} is not there`];
+    const out = new Set<string>();
+    for (const el of top.querySelectorAll('*')) {
+      const s = getComputedStyle(el);
+      if (s.textOverflow !== 'ellipsis' || el.scrollWidth <= el.clientWidth + 1) continue;
+      if (el.closest('[data-a11y-picture], [aria-hidden="true"], .sr-only') || el.clientWidth < 2) continue;
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (el.clientWidth < 3.5 * parseFloat(s.fontSize))
+        out.add(
+          `“${el.textContent.trim().slice(0, 32)}” has ${String(el.clientWidth)} px of ${String(el.scrollWidth)} (${el.closest('[data-testid]')?.getAttribute('data-testid') ?? el.tagName.toLowerCase()})`,
+        );
+    }
+    return [...out];
+  }, root);
 
 /** Words drawn upon other words, with nothing solid between them: a panel whose ground has gone. */
 export const wordsOnWords = (page: Page): Promise<string[]> =>
@@ -174,7 +198,8 @@ export const wordsOnWords = (page: Page): Promise<string[]> =>
         const [ia, ib] = [stack.indexOf(a.el), stack.indexOf(b.el)];
         if (ia < 0 || ib < 0) continue;
         const lower = Math.max(ia, ib);
-        const under = stack[lower] as Element;
+        const under = stack[lower];
+        if (!under) continue;
         // The upper one's own ground, or one it stands on, hides the lower one, unless the lower one stands on it too.
         const between = stack.slice(0, lower).some((el) => !el.contains(under) && solid(el));
         if (!between) out.add(`“${a.text}” and “${b.text}” are drawn upon one another`);
@@ -274,7 +299,7 @@ export async function statesOf(
   const set = (off: boolean) =>
     page.evaluate(
       ([n, off]) => {
-        const el = document.querySelector(`[data-a31-kind="${String(n)}"]`);
+        const el = document.querySelector(`[data-a31-kind="${n}"]`);
         if (off) el?.setAttribute('disabled', '');
         else el?.removeAttribute('disabled');
       },
@@ -289,7 +314,9 @@ export async function statesOf(
     off = apart(rest, none, 1.2);
     const scale = rest.width / clip.width;
     const face = { x: 6, y: 6, w: box.width - 4, h: box.height - 4 };
-    words = [standsOut(rest, scale, face)?.ratio ?? 9, standsOut(none, scale, face)?.ratio ?? 1];
+    const [on, dim] = [standsOut(rest, scale, face), standsOut(none, scale, face)];
+    if (!on || !dim) return null; // Too small to be read: the caller counts it as not looked at.
+    words = [on.ratio, dim.ratio];
   }
   return { press: apart(hover, down, 1.1), off, wordsOn: words[0] ?? 9, wordsOff: words[1] ?? 1 };
 }
@@ -299,15 +326,18 @@ export const outOfReach = (page: Page, root: string): Promise<string[]> =>
   page.evaluate((root) => {
     const out: string[] = [];
     const top = [...document.querySelectorAll(root)].filter((el) => !el.closest('[inert]')).pop();
+    if (!top) return [`nothing: ${root} is not there`];
+    let looked = 0;
     const [sx, sy] = [scrollX, scrollY];
-    for (const el of top?.querySelectorAll<HTMLElement>(
+    for (const el of top.querySelectorAll<HTMLElement>(
       'button, a[href], select, input:not([type="hidden"]), textarea, summary, [role="separator"][tabindex="0"], [role="menuitem"]',
-    ) ?? []) {
+    )) {
       if (el.offsetParent === null || el.closest('[hidden], [aria-hidden="true"], [inert]')) continue;
       if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
       const r = el.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) continue; // For a screen reader alone, or with a label that is pressed.
+      looked += 1;
       const hit = document.elementFromPoint(
         Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)),
         Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)),
@@ -319,7 +349,8 @@ export const outOfReach = (page: Page, root: string): Promise<string[]> =>
         );
     }
     for (const el of document.querySelectorAll('*'))
-      if (el.scrollTop > 0 && el.contains(top ?? null)) el.scrollTop = 0;
+      if (el.scrollTop > 0 && el.contains(top)) el.scrollTop = 0;
     scrollTo(sx, sy);
+    if (looked === 0) out.push('nothing: no control was found to look for');
     return out;
   }, root);

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { indexesAnew, indexesAnewAtStart } from '../db/background-rebuild';
 import { openDatabase } from '../db/database';
-import { readPages } from './pages';
+import { mendLibrary, readPages } from './pages';
 
 /* The one judge of a library file, for a backup and a restore alike (alpha.31). Each fault as a failing disk leaves it. */
 
@@ -38,6 +38,16 @@ const inSchema = (sql: string) => (_: string, db: Database.Database) => {
   db.close();
 };
 
+/** So many free pages said to be there more than there are; one too many, and later writes can fail (alpha.31). */
+const freeCount = (more: number) => (file: string, db: Database.Database) => {
+  db.exec('CREATE TABLE gone AS SELECT * FROM things; DROP TABLE gone');
+  db.close();
+  rewrite(file, (bytes) => {
+    bytes.writeUInt32BE(bytes.readUInt32BE(36) + more, 36);
+    return bytes;
+  });
+};
+
 const FAULTS: [
   what: string,
   pages: 'whole' | 'indexes' | 'damaged',
@@ -66,18 +76,8 @@ const FAULTS: [
       });
     },
   ],
-  [
-    'free pages miscounted',
-    'whole',
-    (file, db) => {
-      db.exec('CREATE TABLE gone AS SELECT * FROM things; DROP TABLE gone');
-      db.close();
-      rewrite(file, (bytes) => {
-        bytes.writeUInt32BE(bytes.readUInt32BE(36) - 1, 36);
-        return bytes;
-      });
-    },
-  ],
+  ['a free page not counted', 'indexes', freeCount(-1)],
+  ['a free page counted that is none', 'indexes', freeCount(1)],
   [
     'an old row against a newer rule',
     'whole',
@@ -123,10 +123,44 @@ describe('a library file judged', () => {
     const { file, db } = library();
     FAULTS.at(-1)?.[2](file, db);
     const opened = openDatabase(file);
-    expect(indexesAnew(opened), 'not asked for').toBe(false);
+    expect(indexesAnew(opened, mendLibrary), 'not asked for').toBe(false);
     indexesAnewAtStart(opened);
-    expect(indexesAnew(opened)).toBe(true);
-    expect(indexesAnew(opened)).toBe(false);
+    expect(indexesAnew(opened, mendLibrary)).toBe(true);
+    expect(indexesAnew(opened, mendLibrary)).toBe(false);
+    opened.close();
+    expect(readPages(file)).toBe('whole');
+  });
+
+  it('free pages miscounted are counted anew: the library takes new work again (alpha.31)', () => {
+    const { file, db } = library();
+    freeCount(1)(file, db);
+    const write = (opened: Database.Database) =>
+      opened.transaction(() => {
+        const insert = opened.prepare('INSERT INTO things VALUES (?, ?, ?)');
+        for (let n = 0; n < 6000; n++) insert.run(`new${String(n)}`, 'placeholder', 'y'.repeat(200));
+      })();
+    const opened = openDatabase(file);
+    expect(() => write(opened), 'the fault, as it is met in a show').toThrow(/malformed/u);
+    indexesAnewAtStart(opened);
+    indexesAnew(opened, mendLibrary);
+    write(opened);
+    opened.close();
+    expect(readPages(file)).toBe('whole');
+  });
+
+  it('with no room to mend it, the library stays as it is and usable, and the next start tries again (alpha.31)', () => {
+    const { file, db } = library();
+    FAULTS.at(-1)?.[2](file, db);
+    const opened = openDatabase(file);
+    indexesAnewAtStart(opened);
+    const full = expect.objectContaining({ code: 'SQLITE_FULL' }) as Error;
+    expect(() =>
+      indexesAnew(opened, (it) => {
+        mendLibrary(it, () => 1000);
+      }),
+    ).toThrow(full);
+    expect(opened.prepare('SELECT count(b) FROM things').pluck().get()).toBe(2001);
+    expect(indexesAnew(opened, mendLibrary)).toBe(true);
     opened.close();
     expect(readPages(file)).toBe('whole');
   });

@@ -5,6 +5,7 @@ import { loadPage } from './renderer';
 import { pageAlive, sendToPage } from './send';
 import { secureWebPreferences } from './web-preferences';
 import { ownWindowKey } from '../access/access-list-window';
+import type { RendererWatchdog } from '../watchdog';
 import { toolCommandAllowed, type ToolWindowKind, toolWindowPage } from '../../shared/tool-windows';
 
 /**
@@ -23,6 +24,13 @@ function windowTitle(kind: ToolWindowKind, edit: string | null): string {
   return `${edit === null ? 'New' : 'Edit'} ${kind === 'messages' ? 'message' : 'timer'}`;
 }
 
+/** Each window as the watchdog names it, in the log and in diagnostics. */
+const WATCHED_AS: Readonly<Record<ToolWindowKind, string>> = {
+  messages: 'Messages window',
+  timers: 'Timers window',
+  pip: 'Picture in Picture window',
+};
+
 /**
  * One independent control window per tool; closing it never stops its messages, timers or the box on the screens.
  * Since alpha.28 (P11) Messages and Timers are on the side, as Lower Thirds is, and their window is a small one to
@@ -38,6 +46,8 @@ export class OperatorToolWindows {
       workArea(): Rectangle;
       background(): string;
       track(win: BrowserWindow): void;
+      /** Loads one whose process died again, as every window of Drashti's (alpha.31). */
+      watchdog: Pick<RendererWatchdog, 'watch'>;
       /**
        * The kind last put in Picture in Picture's box while Drashti runs (main/pip/pip-places.ts lastKind): its window
        * opens on it, told in its page's address, as Messages and Timers are told which.
@@ -88,6 +98,8 @@ export class OperatorToolWindows {
     this.windows.set(kind, win);
     this.editing.set(kind, edit);
     this.deps.track(win);
+    // One that only hangs is left: ending it has Main write its crash file, and every slide change would wait for that.
+    this.deps.watchdog.watch(win.webContents, WATCHED_AS[kind], { hangMs: null });
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => {
       if (this.windows.get(kind) === win) this.windows.delete(kind);

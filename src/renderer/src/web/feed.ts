@@ -102,6 +102,8 @@ let retry: ReturnType<typeof setTimeout> | null = null;
 let clock: ReturnType<typeof setInterval> | null = null;
 let silence: ReturnType<typeof setTimeout> | null = null;
 let bye: ByeReason | null = null;
+/** When the connection it has was begun. */
+let begun = 0;
 let samples: { t0: number; t1: number; server: number }[] = [];
 /** The clock asked again out of turn, not answered yet. */
 let asked = false;
@@ -251,6 +253,7 @@ function open(): void {
   // wss:// at the secure address (alpha.28), ws:// at the plain one: the page's own scheme, never a step down.
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${FEED_PATH}`);
   socket = ws;
+  begun = Date.now();
   hearWithin(WELCOME_WITHIN_MS);
   ws.onopen = () => {
     const hello = {
@@ -312,8 +315,12 @@ function open(): void {
 function reconnectNow(shown: boolean): void {
   if (socket) {
     ping();
-    // One still being made (no clock yet) keeps the time a slow Wi-Fi takes.
-    hearWithin(clock ? SHOWN_AGAIN_MS : WELCOME_WITHIN_MS);
+    // One still being made (no clock yet) keeps what is left of the time a slow Wi-Fi takes: never a fresh start at each
+    // look, nor for one begun before the Wi-Fi came back.
+    const left = begun + WELCOME_WITHIN_MS - Date.now();
+    hearWithin(
+      clock || !shown ? SHOWN_AGAIN_MS : Math.min(WELCOME_WITHIN_MS, Math.max(SHOWN_AGAIN_MS, left)),
+    );
     return;
   }
   if (waitingToBeShown && !shown) return;

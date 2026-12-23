@@ -12,9 +12,11 @@ import { folderReadPath, OutsideImportFolder } from './folder-containment';
 export type MediaKind = 'image' | 'video' | 'audio';
 
 /** A link in the folder whose file is gone, or a link to itself. */
-const LEADS_NOWHERE = 'This is a link to a file that is not there, so it was skipped. Copy the file itself.';
+export const LEADS_NOWHERE =
+  'This is a link to a file that is not there, so it was skipped. Copy the file itself.';
 
-const MEDIA: Record<string, MediaKind> = {};
+// No name of its own but these: a file named x.constructor is no picture.
+const MEDIA = Object.create(null) as Record<string, MediaKind>;
 // Every picture Drashti takes (Session 55, Part 5: one list, in shared/media.ts).
 for (const ext of IMAGE_EXTENSIONS) MEDIA[ext] = 'image';
 // Every common video and sound FFmpeg reads (Session 50: shared/media.ts lists them).
@@ -97,6 +99,8 @@ export interface ScanOptions {
   maxDepth?: number;
   /** Folders never to enter (Drashti's own data folder). */
   skip?: (dir: string) => boolean;
+  /** Cancelled: nothing more is looked at. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -160,6 +164,7 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
       return;
     }
     for (const entry of entries) {
+      if (options.signal?.aborted) return;
       const name = entry.name;
       const lower = name.toLowerCase();
       if (name.startsWith('.') || isSystemFileName(name)) continue;

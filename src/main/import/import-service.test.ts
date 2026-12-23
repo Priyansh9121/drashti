@@ -511,6 +511,47 @@ describe('ImportService', () => {
     }
   });
 
+  it('a worker that cannot even be ended does not hold up the next import (alpha.31)', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, mocks, workers } = setup();
+      const hung = service.start(['/stick']);
+      const next = service.start(['/b']);
+      const [w] = workers;
+      service.cancel(w?.runId ?? '');
+      await vi.advanceTimersByTimeAsync(19_900);
+      expect(w?.killed).toBe(true);
+      expect(workers, 'the next one started while the first may still end').toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(200);
+      const message = 'The import was stopped. Check the drive it is on, then import what is missing again.';
+      await expect(hung).resolves.toEqual({ ok: false, message });
+      expect(mocks.failRun).toHaveBeenCalledExactlyOnceWith(w?.runId, ['/stick'], message);
+      const second = workers[1];
+      expect(second?.runId).toBeTruthy();
+      // The drive comes back, and with it the first one's last words and its end: nobody asked any more.
+      const told = mocks.onProgress.mock.calls.length;
+      const late = {
+        runId: w?.runId ?? '',
+        phase: 'importing' as const,
+        done: 1,
+        total: 2,
+        current: 'a.txt',
+      };
+      w?.emit({ type: 'progress', progress: late });
+      w?.emit({ type: 'finished', run: summary(w.runId) });
+      w?.exit(15);
+      expect(mocks.onProgress).toHaveBeenCalledTimes(told);
+      expect(mocks.onFinished).toHaveBeenCalledTimes(1);
+      second?.emit({ type: 'finished', run: summary(second.runId) });
+      await expect(next).resolves.toMatchObject({ ok: true });
+      expect(mocks.failRun).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(mocks.onFinished).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops everything when the app quits', async () => {
     const { service, workers } = setup();
     void service.start(['/a']);

@@ -1,8 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EngineState } from '../../../shared/engine/state';
 import { somethingLive } from '../engine/something-live';
 import { BURSTS31, burst31, piecesOf31, thrown31 } from './burst31';
-import { drawDust31, dustAway31, dustScale31, flight31, gatherBack31, letsGo31, onPixel31 } from './dust31';
+import {
+  drawDust31,
+  dustAway31,
+  dustScale31,
+  flight31,
+  gatherBack31,
+  letsGo31,
+  onPixel31,
+  topsNear31,
+} from './dust31';
 import { showpiece31 } from './showpiece31';
 
 /** A picture for the tests: every place in it the same paint. */
@@ -105,6 +114,67 @@ describe('how finely the dust is drawn', () => {
         // Already on one: it stays there.
         expect(onPixel31(on, screen)).toBeCloseTo(on, 6);
       }
+  });
+});
+
+describe('which rows are asked where they are, as one of them goes', () => {
+  const ROW = 40;
+  const WINDOW = 800;
+  let asked = 0;
+  /** A list of `count` rows, one under the other, scrolled so that the row `at` stands at the window's top. */
+  const listOf = (count: number, at: number) => {
+    vi.stubGlobal('innerHeight', WINDOW);
+    asked = 0;
+    return Array.from({ length: count }, (_, i) => {
+      const top = (i - at) * ROW;
+      return {
+        getAttribute: (name: string) => (name === 'data-select-id' ? String(i) : null),
+        getBoundingClientRect: () => {
+          asked += 1;
+          return { top, bottom: top + ROW };
+        },
+      } as unknown as Element;
+    });
+  };
+  const near = (count: number, at: number, gone: readonly number[]) => {
+    const list = listOf(count, at);
+    // The first of them that is seen; the list's own first, were there none.
+    const first = list.find((_, i) => i >= at && gone.includes(i)) ?? list[0];
+    if (!first) throw new Error('an empty list');
+    return topsNear31(list, first, new Set(gone.map(String)));
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('every one of a short list, in its order, and where it was', () => {
+    const tops = near(20, 0, [2]);
+    expect([...tops.keys()]).toEqual(
+      Array.from({ length: 20 }, (_, i) => String(i)).filter((i) => i !== '2'),
+    );
+    expect(tops.get('0')).toBe(0);
+    expect(tops.get('19')).toBe(19 * ROW);
+  });
+
+  it('as many of 2,000 as of 200, and all that are in the window or may come into it', () => {
+    const tops = near(200, 100, [103]);
+    const few = asked;
+    expect([...near(2000, 100, [103])]).toEqual([...tops]);
+    expect(asked).toBe(few);
+    expect(asked).toBeLessThan(120);
+    // The window's own twenty, and those that come into it as one goes, from under it or, at the list's end, from over it.
+    for (let i = 98; i <= 122; i++)
+      if (i !== 103) expect(tops.get(String(i)), String(i)).toBe((i - 100) * ROW);
+  });
+
+  it('when many go at once, those that come up from as far below as all of them are high', () => {
+    const tops = near(
+      2000,
+      100,
+      Array.from({ length: 300 }, (_, i) => 103 + i),
+    );
+    for (let i = 403; i <= 403 + WINDOW / ROW; i++) expect(tops.has(String(i)), String(i)).toBe(true);
+    expect(tops.size).toBeLessThan(700);
   });
 });
 

@@ -1,4 +1,5 @@
 import { redactNames } from './library-redaction';
+import { errorCode } from './plain-errors';
 
 /*
  * A line in the log for every show command and every operator request (alpha.21, logs for 100+ installs (a), the
@@ -125,6 +126,12 @@ export function commandFields(command: Record<string, unknown>): string[] {
   return out;
 }
 
+/** An error's code (SQLITE_FULL, ENOSPC), nothing else of it: its words may hold a path. */
+const codeSaid = (error: unknown): string => {
+  const code = errorCode(error) ?? '';
+  return /^[A-Z][A-Z0-9_]{1,40}$/u.test(code) ? ` ${code}` : '';
+};
+
 type Result = { ok: true; changed: boolean; rev: number } | { ok: false; error: string; message?: string };
 
 const outcomeOf = (r: Result) =>
@@ -170,11 +177,13 @@ export class CommandLog {
     );
   }
 
-  /** An operator request that changes something (requestLogged), and how it went; a failure by its error's name. */
+  /** An operator request that changes something (requestLogged), and how it went; a failure by its error's name, code. */
   request(channel: string, outcome: string, error?: unknown): void {
     if (!requestLogged(channel)) return;
     const said =
-      outcome === 'failed' ? `failed (${error instanceof Error ? error.name : 'an error'})` : outcome;
+      outcome === 'failed'
+        ? `failed (${error instanceof Error ? error.name : 'an error'}${codeSaid(error)})`
+        : outcome;
     this.heard(`Request: ${channel}`, `: ${said}`, said);
   }
 

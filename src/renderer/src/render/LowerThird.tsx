@@ -16,6 +16,7 @@ import {
   nextLowerThirdRun,
 } from './lower-third-motion';
 import type { UnitFrame } from './reveal';
+import { useWasCovered } from './was-covered';
 
 /*
  * A slide's words as a lower third: the stream's Camera and words layout
@@ -43,6 +44,7 @@ function Lines({ lines }: { lines: LowerThirdLine[] }) {
           lang={line.lang ? htmlLang(line.lang, line.translitOf ?? null) : undefined}
           style={{
             position: 'relative',
+            overflowWrap: 'anywhere',
             fontFamily: fontFamilyFor(null, line.lang),
             ...(line.preparedTranslation ? { lineHeight: 1.45, fontWeight: 400 } : {}),
           }}
@@ -130,6 +132,7 @@ export function MovingLowerThird({
   canvas,
   lift = 0,
   movement = 'calm',
+  covered = false,
 }: {
   lines: LowerThirdLine[];
   shownKey: string | null;
@@ -138,6 +141,8 @@ export function MovingLowerThird({
   canvas: Size;
   lift?: number;
   movement?: Movement;
+  /** Under a cover: words it hid never go out in the change that takes the cover off (was-covered.ts). */
+  covered?: boolean;
 }) {
   const key = lines.length > 0 ? shownKey : null;
   // A screen that comes along later draws what is up, still.
@@ -149,9 +154,20 @@ export function MovingLowerThird({
     start: 0,
   }));
   const [seen, setSeen] = useState(key);
+  const hidden = useWasCovered(covered);
   if (seen !== key) {
     setSeen(key);
-    setRun((was) => nextLowerThirdRun(was, key, lines, shownAt, leaving, movement, engineNow()));
+    setRun((was) =>
+      nextLowerThirdRun(
+        hidden ? { ...was, phase: 'gone' } : was,
+        key,
+        lines,
+        shownAt,
+        leaving,
+        movement,
+        engineNow(),
+      ),
+    );
   }
   // Drawn again when the clock jumps (a test holding it, the warm-up, a node's or a phone's clock set) and at the
   // frame its motion is over (below). Every drawing, whatever asked for it, draws what the engine's time says now.
@@ -275,6 +291,7 @@ export function SlideLowerThird({
   canvas,
   lift = 0,
   movement,
+  covered = false,
 }: {
   layer: SlideLayer | null;
   slideOff: { at: number } | null;
@@ -283,6 +300,7 @@ export function SlideLowerThird({
   /** Canvas pixels to keep clear at the bottom. */
   lift?: number;
   movement: Movement;
+  covered?: boolean;
 }) {
   const lines = useMemo(() => (layer ? lowerThird(layer.slide, languages) : []), [layer, languages]);
   return (
@@ -294,6 +312,7 @@ export function SlideLowerThird({
       canvas={canvas}
       lift={lift}
       movement={movement}
+      covered={covered}
     />
   );
 }
