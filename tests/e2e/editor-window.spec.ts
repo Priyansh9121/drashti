@@ -144,7 +144,14 @@ for (const size of [CI_WINDOW, { width: 1280, height: 720 }] as const)
     };
     // Beside the slides whichever group is chosen (alpha.31), where they were in Slides alone.
     const slides = editor.getByTestId('editor-slides');
-    const always = ['slide-new', 'slides-choose', 'slide-duplicate', 'slide-up', 'slide-down', 'slide-delete'];
+    const always = [
+      'slide-new',
+      'slides-choose',
+      'slide-duplicate',
+      'slide-up',
+      'slide-down',
+      'slide-delete',
+    ];
     // A box selected: the Words group and Arrange act on it.
     const p = await onEditorSlide(ed, 960, 540);
     await ed.mouse.click(p.x, p.y);

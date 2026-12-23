@@ -59,6 +59,30 @@ test('the slide editor, a picture of everything in it', async () => {
   ed.setDefaultTimeout(8000);
   await sizeSlideEditor(app, ed, { width: 1280, height: 800 });
   await shot(ed, 'first-look');
+  if (process.env['A31_LOOKS']) {
+    // The layout alone, in the colours it was started in.
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 645],
+    ] as const) {
+      await sizeSlideEditor(app, ed, { width, height });
+      await editor.getByTestId('editor-slide-thumb').nth(2).click();
+      await shot(ed, `slide-${String(width)}`);
+      await editor
+        .getByTestId('editor-slide')
+        .locator('[data-element]')
+        .filter({ hasText: 'heading 3' })
+        .click();
+      await shot(ed, `words-${String(width)}`);
+      await editor.getByTestId('editor-slide').locator('img[data-element]').click();
+      await shot(ed, `picture-${String(width)}`);
+      await editor.getByTestId('editor-more').click();
+      await shot(ed, `all-${String(width)}`);
+      await editor.getByTestId('editor-more').click();
+    }
+    await app.close();
+    return;
+  }
   const slide = editor.getByTestId('editor-slide');
   const thumbs = editor.getByTestId('editor-slide-thumb');
   const title = slide.locator('[data-element]').filter({ hasText: 'everybody to the' });
