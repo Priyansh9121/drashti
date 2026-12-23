@@ -1,13 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SEARCHES31 } from './answers-bindings31';
-import { discAt31, drawnFrames31, EDGE31, lightFrames31, round31 } from './edge-light31';
+import { discAt31, drawnFrames31, lightFrames31, round31 } from './edge-light31';
 import { handed31 } from './search-light31';
 
-const read = (path: string) => readFileSync(join(__dirname, '..', path), 'utf8');
-
-/** The way of the light round an edge, and which press gives a search box its light. The app: tests/e2e/a31-stack.spec.ts. */
+/** The way of the light round an edge, and which press gives a search box its light. Its sheet and the boxes: main/stack31-css.test.ts; the app: tests/e2e/a31-stack.spec.ts. */
 describe('once round an edge', () => {
   it('goes the way a clock does from where it was pressed, and back to there', () => {
     expect(round31(200, 30, 50).map(({ x, y }) => [x, y])).toEqual([
@@ -62,14 +57,6 @@ describe('once round an edge', () => {
       '50px 0px',
     ]);
   });
-
-  it('is drawn as wide as it is reckoned', () => {
-    const css = read('motion/edge-light31.css');
-    expect(css).toContain(`border: ${String(EDGE31.wide)}px solid var(--edge31, `);
-    expect(css).toContain(
-      `inset: -${String(EDGE31.glow)}px;\n    padding: ${String(EDGE31.glow + EDGE31.wide)}px;`,
-    );
-  });
 });
 
 /** Stands in for a page's part: only what is asked of it here is there. */
@@ -90,29 +77,5 @@ describe('a search box given the hand', () => {
     expect(handed31(box, { on: glass, at: 1000 }, 1050)).toBe(true);
     expect(handed31(box, { on: elsewhere, at: 1000 }, 1050)).toBe(false);
     expect(handed31(box, { on: null, at: -Infinity }, 1050)).toBe(false);
-  });
-
-  it('is every search box the operator has', () => {
-    expect(SEARCHES31).toBe("input[type='search'], [role='search'] input, input[data-search31]");
-    for (const path of [
-      'operator/PresentationList.tsx',
-      'shastra/ShastraPanel.tsx',
-      'shastra/PassagePicker.tsx',
-      'appearance/AppearanceDialog.tsx',
-      'help/GuidesDialog.tsx',
-      'help/ManualDialog.tsx',
-      'help/ReportDialog.tsx',
-      'library/KirtanBundleExport.tsx',
-      'lower-thirds/studio/FindBox.tsx',
-      'playlists/AddVideoDialog.tsx',
-      'playlists/TemplateDialogs.tsx',
-      'access-list/AccessListApp.tsx',
-    ])
-      expect(read(path), path).toContain('type="search"');
-    for (const path of ['playlists/PlaylistFind.tsx', 'editor/FindPanel.tsx'])
-      expect(read(path), path).toContain('role="search"');
-    expect(read('editor/MediaPicker.tsx')).toContain('data-search31=""');
-    // Each window that has one of them moves by the one motion of the app's windows, which has the light.
-    expect(read('ui/use-console-motion30.ts')).toContain('installSearchLight31(doc)');
   });
 });

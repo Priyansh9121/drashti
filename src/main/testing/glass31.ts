@@ -62,7 +62,7 @@ export function glass31(entry: ApprovedColour30): Glass31 {
   const calm = CALM_IDS.includes(entry.id);
   const vars: Vars = {
     ...Object.fromEntries(
-      Object.entries(approvedAppearance30(entry).colours).map(([k, v]) => [`--color-${k}`, String(v)]),
+      Object.entries(approvedAppearance30(entry).colours).map(([k, v]) => [`--color-${k}`, v]),
     ),
     ...approvedConsoleVars30(entry.t),
     ...ROOM,

@@ -53,7 +53,7 @@ it('keeps one picture’s place still: nothing in it moves, waiting or leaving',
   expect(view).toContain(`{phase !== 'hidden' && shape !== 'picture' && (`);
   const moving = windowStyleRules()
     .filter(
-      ({ file, body }) => file === 'operator/operator-skeleton30.css' && /animation: skeleton/u.test(body),
+      ({ file, body }) => file === 'operator/operator-skeleton30.css' && body.includes('animation: skeleton'),
     )
     .flatMap(({ selectors }) => selectors);
   expect(moving.length).toBeGreaterThan(3);
