@@ -291,4 +291,29 @@ describe('a deck’s slides still being prepared (Session 56)', () => {
     });
     expect(repo.clearPreparing()).toBe(1);
   });
+
+  it('are waited for no longer than before while another program holds the library', () => {
+    const file = join(dir, 'library.sqlite');
+    const [db, other] = [openDatabase(file), openDatabase(file)];
+    db.pragma('busy_timeout = 1000');
+    other.exec('BEGIN IMMEDIATE');
+    const exec = db.exec.bind(db);
+    let stood = 0;
+    vi.spyOn(db, 'exec').mockImplementation((sql) => {
+      const from = performance.now();
+      try {
+        return exec(sql);
+      } finally {
+        stood += performance.now() - from;
+      }
+    });
+    // Its own wait, as in alpha.30, and then it says so; none before it for the index.
+    expect(() => new PresentationRepo(db).clearPreparing()).toThrow(/locked/u);
+    expect(stood).toBeLessThan(500);
+    expect(db.pragma('busy_timeout', { simple: true })).toBe(1000);
+    other.exec('ROLLBACK');
+    expect(new PresentationRepo(db).clearPreparing()).toBe(0);
+    other.close();
+    db.close();
+  });
 });

@@ -24,7 +24,7 @@ import { langsOf } from '../../shared/tracks';
 import type { PlayOrder, SlideSource } from '../engine/slide-source';
 import { itemPlayOrder, ownOrderItem, playOrder } from '../../shared/order';
 import type { ItemOrder } from '../../shared/playlists';
-import type { Db } from './database';
+import { type Db, withoutWaiting } from './database';
 import type { ContentRows } from './content';
 import { readContent, transitionFromJson, transitionToJson, writeContent } from './content';
 import {
@@ -889,11 +889,13 @@ export class PresentationRepo {
     // still opens the library.
     if (presentationId === undefined)
       try {
-        this.db.exec(
-          `CREATE INDEX IF NOT EXISTS slides_preparing ON slides(group_id) WHERE ${marked.replaceAll('s.deck', 'deck')}`,
+        withoutWaiting(this.db, () =>
+          this.db.exec(
+            `CREATE INDEX IF NOT EXISTS slides_preparing ON slides(group_id) WHERE ${marked.replaceAll('s.deck', 'deck')}`,
+          ),
         );
       } catch {
-        // No room for it: every slide is looked at, as before.
+        // No room for it, or another program holds the library: every slide is looked at, as before.
       }
     let cleared = 0;
     this.db.transaction(() => {
