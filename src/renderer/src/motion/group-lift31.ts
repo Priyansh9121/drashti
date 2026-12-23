@@ -1,6 +1,6 @@
 import { useEngine } from '../engine/engine-store';
 import { consolePointerEnabled30 } from './console-pointer-bindings30';
-import { showpiece31 } from './showpiece31';
+import { flourish31 } from './showpiece31';
 import './group-lift31.css';
 
 /*
@@ -109,7 +109,7 @@ export function installGroupLift31(doc: Document): () => void {
     const target = event.target instanceof win.Element ? event.target : null;
     const next = target?.closest<HTMLElement>(GROUP) ?? null;
     if (next === null && group === null) return;
-    const may = consolePointerEnabled30(doc) && showpiece31();
+    const may = consolePointerEnabled30(doc) && flourish31();
     if (!next || event.pointerType !== 'mouse' || event.buttons !== 0 || !may) {
       letGo();
       return;
@@ -155,7 +155,7 @@ export function installGroupLift31(doc: Document): () => void {
     attributeFilter: ['data-console-motion30', 'data-console-pointer30', 'data-arrangement'],
   });
   const stopShow = useEngine.subscribe(() => {
-    if (group && !showpiece31()) letGo();
+    if (group && !flourish31()) letGo();
   });
   const passive = { capture: true, passive: true } as const;
   doc.addEventListener('pointermove', pointed, passive);

@@ -561,7 +561,7 @@
       & [data-zone='middle'] {
         --under-name: 12px;
       }
-      & [data-strip]:has(> [data-testid='playlist-title']) > svg:first-child {
+      & [data-strip] > svg:first-child:has(~ [data-testid='playlist-title']) {
         display: none;
       }
       & [data-strip] > [data-testid='playlist-title'] {

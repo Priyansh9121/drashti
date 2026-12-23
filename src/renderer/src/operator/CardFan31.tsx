@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { RenderSlide } from '../../../shared/model';
 import type { PlaylistItemInfo } from '../../../shared/playlists';
 import { useEngine } from '../engine/engine-store';
-import { showpiece31 } from '../motion/showpiece31';
+import { flourish31 } from '../motion/showpiece31';
 import { MediaStill } from '../render/MediaStill';
 import { PlacedInParent } from '../render/Placed';
 import { SlideView } from '../render/SlideView';
@@ -92,11 +92,11 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
     const ask = fanAsk31(
       () => readFan(playlistId, itemId).catch((): FanPicture31[] => []),
       (pictures) => {
-        if (pictures.length > 0 && showpiece31()) setFan({ pictures, phase: 'open' });
+        if (pictures.length > 0 && flourish31()) setFan({ pictures, phase: 'open' });
       },
     );
     const enter = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse' && showpiece31()) ask.enter();
+      if (event.pointerType === 'mouse' && flourish31()) ask.enter();
     };
     const leave = () => {
       ask.leave();
@@ -127,13 +127,13 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
         width: `${String(picture.offsetWidth)}px`,
         height: `${String(picture.offsetHeight)}px`,
       });
-      node.toggleAttribute('data-beside31', wordsBeside31(card));
+      card.toggleAttribute('data-beside31', wordsBeside31(card));
       // Something went up meanwhile (a clicker, a phone): it folds, as the card lies down.
       const stopShow = useEngine.subscribe(() => {
-        if (!showpiece31()) setFan((now) => now && { ...now, phase: 'closing' });
+        if (!flourish31()) setFan((now) => now && { ...now, phase: 'closing' });
       });
       return () => {
-        node.removeAttribute('data-beside31');
+        card.removeAttribute('data-beside31');
         stopShow();
       };
     }
