@@ -161,7 +161,7 @@ function setup(
     chatChanges: () => chatChanges,
     views,
     fromWorker: (m: FromNetworkWorker) => toMain?.(m),
-    workerStops: () => exited?.(),
+    workerStops: () => exited?.(1),
   };
 }
 
