@@ -284,3 +284,19 @@ export function lay(ctx: CanvasRenderingContext2D, made: HTMLCanvasElement, cell
   const h = cell.h * (1 + 2 * ROOM) * size;
   ctx.drawImage(made, cell.x + (cell.w - w) / 2, cell.y + (cell.h - h) / 2, w, h);
 }
+
+/** Dark and soft round the middle, for a message to be read over an end that shines; as strong as `a`. */
+export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
+  const pic = picture('quiet', 128, 128, (c) => {
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(3, 6, 18, 0.88)');
+    g.addColorStop(0.6, 'rgba(3, 6, 18, 0.72)');
+    g.addColorStop(1, 'rgba(3, 6, 18, 0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+  });
+  const middle = f.numbers.y + f.numbers.h / 2;
+  ctx.globalAlpha = unit(a);
+  ctx.drawImage(pic, f.w * 0.04, middle - f.h * 0.27, f.w * 0.92, f.h * 0.54);
+  ctx.globalAlpha = 1;
+}

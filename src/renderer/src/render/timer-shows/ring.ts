@@ -12,6 +12,7 @@ import {
   mix,
   picture,
   put,
+  quiet,
   settle,
   smooth,
   tone,
@@ -396,7 +397,7 @@ function onRing(s: Scene, p: Placed, angle: number, r = p.r) {
 
 /** A small wheel of the works, seen flat: `teeth` round it, spokes, a ruby or a sapphire for its bearing. */
 const wheel = (metal: Metal, teeth: number, ruby: boolean): HTMLCanvasElement =>
-  picture(`wheel ${metal.join()} ${String(teeth)} ${String(ruby)}`, 160, 160, (ctx) => {
+  picture(`ring wheel ${metal.join()} ${String(teeth)} ${String(ruby)}`, 160, 160, (ctx) => {
     ctx.translate(80, 80);
     const g = ctx.createLinearGradient(-60, -60, 60, 60);
     metal.forEach((colour, i) => {
@@ -433,7 +434,7 @@ const wheel = (metal: Metal, teeth: number, ruby: boolean): HTMLCanvasElement =>
 
 /** A round polished stone, or a ball of metal. */
 const jewel = (colour: string): HTMLCanvasElement =>
-  picture(`jewel ${colour}`, 64, 64, (ctx) => {
+  picture(`ring jewel ${colour}`, 64, 64, (ctx) => {
     const g = ctx.createRadialGradient(24, 20, 1, 32, 32, 31);
     g.addColorStop(0, '#ffffff');
     g.addColorStop(0.16, tone(colour, 0.65));
@@ -481,7 +482,7 @@ function travellers(ctx: CanvasRenderingContext2D, s: Scene, rings: readonly Pla
 
 /** The dial: dark blue enamel over engine-turned lines, dark enough for the numbers over any picture. */
 const dial = (metal: Metal): HTMLCanvasElement =>
-  picture(`dial ${metal.join()}`, 900, 900, (ctx) => {
+  picture(`ring dial ${metal.join()}`, 900, 900, (ctx) => {
     ctx.translate(450, 450);
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 450);
     g.addColorStop(0, 'rgba(8, 16, 44, 0.92)');
@@ -635,7 +636,7 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
 
 /** A petal of the rosette, its foot at the bottom, lit from the left: beaten gold, or sapphire enamel in gold. */
 const petal = (metal: Metal, enamel: boolean): HTMLCanvasElement =>
-  picture(`petal ${metal.join()} ${String(enamel)}`, 220, 420, (ctx) => {
+  picture(`ring petal ${metal.join()} ${String(enamel)}`, 220, 420, (ctx) => {
     ctx.translate(110, 0);
     const half = (side: number, k = 1, top = 10) => {
       ctx.beginPath();
@@ -672,7 +673,7 @@ const petal = (metal: Metal, enamel: boolean): HTMLCanvasElement =>
 
 /** Soft beams from the middle, fading to nothing at their ends. */
 const beams = (hot: string): HTMLCanvasElement =>
-  picture(`beams ${hot}`, 512, 512, (ctx) => {
+  picture(`ring beams ${hot}`, 512, 512, (ctx) => {
     ctx.translate(256, 256);
     for (let i = 0; i < 28; i++) {
       const g = ctx.createRadialGradient(0, 0, 40, 0, 0, 256);
@@ -690,7 +691,7 @@ const beams = (hot: string): HTMLCanvasElement =>
 
 /** A lens's star: a hard point with long thin arms. */
 const star = (): HTMLCanvasElement =>
-  picture('star', 256, 256, (ctx) => {
+  picture('ring star', 256, 256, (ctx) => {
     ctx.translate(128, 128);
     for (const [turn, long, thin] of [
       [0, 126, 3],
@@ -728,7 +729,7 @@ function glint(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a
 
 /** A thin ring of light, soft on both sides, for the wave that runs out through the rings. */
 const wave = (hot: string): HTMLCanvasElement =>
-  picture(`wave ${hot}`, 512, 512, (ctx) => {
+  picture(`ring wave ${hot}`, 512, 512, (ctx) => {
     const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
     g.addColorStop(0.74, clear(hot, 0));
     g.addColorStop(0.88, clear(hot, 0.26));
@@ -737,17 +738,6 @@ const wave = (hot: string): HTMLCanvasElement =>
     g.addColorStop(1, clear(hot, 0));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 512, 512);
-  });
-
-/** Dark in the middle, for a message to be read over. */
-const calm = (): HTMLCanvasElement =>
-  picture('calm', 128, 128, (ctx) => {
-    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(3, 6, 18, 0.88)');
-    g.addColorStop(0.6, 'rgba(3, 6, 18, 0.72)');
-    g.addColorStop(1, 'rgba(3, 6, 18, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
   });
 
 /** The rings open like an iris: three wreaths of petals swing out, one after another, round a calm middle. */
@@ -763,7 +753,7 @@ function rosette(ctx: CanvasRenderingContext2D, s: Scene, past: number, foot: nu
     const pic = petal(s.metal, i === 1);
     const out = settle(p);
     const tallness = long * s.lock * out;
-    const across = ((TURN * foot) / many) * (1.35 + i * 0.32);
+    const across = ((TURN * foot) / many) * (1.35 + i * 0.32) * mix(0.3, 1, out);
     for (let k = 0; k < many; k++) {
       const a = ((k + (i === 1 ? 0.5 : 0)) / many) * TURN;
       // One light for them all, up and to the left: a petal that hangs is turned over.
@@ -868,7 +858,7 @@ export const ring: DrawShow = (ctx, f) => {
   const last = f.left === null ? 0 : 1 - between(f.left, 0, 60_000);
   // The end drawn small once, unseen, while there is time: its pictures and its brushes are then ready at zero.
   if (past === null && f.left !== null)
-    picture(`ring's end ${String(f.color)}`, 480, 270, (c, w, h) => {
+    picture(`ring end ${String(f.color)}`, 480, 270, (c, w, h) => {
       ring(c, { ...f, w, h, numbers: { x: 40, y: 70, w: 400, h: 130 }, text: '', left: -900, past: 900 });
     });
   const beats = f.left !== null && f.left <= 10_000 && past === null;
@@ -912,11 +902,7 @@ export const ring: DrawShow = (ctx, f) => {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, f.w, f.h);
     ctx.globalCompositeOperation = 'source-over';
-    if (f.text === '') {
-      ctx.globalAlpha = open;
-      ctx.drawImage(calm(), f.w * 0.04, s.y - f.h * 0.27, f.w * 0.92, f.h * 0.54);
-      ctx.globalAlpha = 1;
-    }
+    if (f.text === '') quiet(ctx, f, smooth(unit(past / 450)));
   }
   dust(ctx, s, past);
   numbers(ctx, s);
