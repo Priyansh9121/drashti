@@ -172,6 +172,7 @@ export function installCardTilt31(doc: Document): () => void {
     }
     // Its own paint is back in one frame: eased, the card would fade in under its words.
     Object.assign(host.style, card.own);
+    host.style.removeProperty('--tilt-ms31');
     host.removeAttribute('data-tilting31');
     host.getBoundingClientRect();
     host.style.removeProperty('transition');
