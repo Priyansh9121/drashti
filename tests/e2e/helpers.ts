@@ -531,6 +531,28 @@ export async function operatorReady(win: Page): Promise<void> {
 }
 
 /**
+ * Wait until every window Drashti opens by itself at its start stands, and nothing else, for a test that counts windows
+ * from there: the operator window, the hidden sound player, and the hidden worker of the pictures' display copies, empty
+ * (launch.spec.ts), which comes only once the operator window has drawn (alpha.31, 33aba85ab), so after operatorReady.
+ * The HEVC question's own page, which Playwright lists too, has gone: up to a minute on a slow Mac (secelectron.spec.ts).
+ */
+export async function startWindowsStand(app: ElectronApplication): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        app
+          .windows()
+          .map((w) => /[^/]+\.html/u.exec(w.url())?.[0] ?? w.url())
+          .sort(),
+      {
+        message: 'the windows of the start, all of them and no other',
+        timeout: 60_000,
+      },
+    )
+    .toEqual(['audio.html', 'display-copy.html', 'index.html']);
+}
+
+/**
  * A slow or failed start says where its time went (question 36 of Session 54: from its 650th test on, every start on
  * CI's Mac took about 15 s more, and nothing in the test's output said where): this start's own lines in Drashti's
  * log (its phase lines with their times, the operator window's own, access, and any warning), and anything of

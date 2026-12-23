@@ -13,11 +13,13 @@ import {
 } from '../../shared/slide-edit';
 import { SHOW_F_KEYS } from '../../shared/keymap';
 import { isShownMenuKey } from '../shown-keys';
+import type { RendererWatchdog } from '../watchdog';
 import { handle } from '../ipc/handle';
 import { extOf, mediaKindOf } from '../import/scan';
 import { windowIcon } from '../windows/app-icon';
+import { QuitQuestion } from '../windows/quit-question';
 import { loadPage } from '../windows/renderer';
-import { pageAlive, sendToPage } from '../windows/send';
+import { pageAlive, sendToPage, stillOpen } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 
 /*
@@ -60,8 +62,14 @@ export interface SlideEditorDeps {
   /** One of Drashti's own windows: told of each change of appearance until it closes. */
   track(win: BrowserWindow): void;
   log(line: string): void;
-  /** The actual editor closed; a cancelled dirty-close question does not call this. */
+  /** The actual editor closed, or its page went; a cancelled dirty-close question does not call this. */
   closed?(): void;
+  /** A quit waited for its question about changes not saved, and it closed: that quit goes on. */
+  quitAgain?(): void;
+  /** Loads its page again when that went down, as every window of Drashti's. */
+  watchdog?: Pick<RendererWatchdog, 'watch'>;
+  /** Its page went down with changes not saved. */
+  lost?(): void;
 }
 
 export class SlideEditorWindow {
@@ -72,13 +80,17 @@ export class SlideEditorWindow {
   private dirty = false;
   /** Its page answered its question: close. */
   private mayClose = false;
+  private readonly quitQuestion = new QuitQuestion(() => {
+    this.deps.quitAgain?.();
+  });
 
   constructor(private readonly deps: SlideEditorDeps) {}
 
   /** Open it on a presentation's slides, or bring it forward and tell it which. */
   open(what: EditSlidesOpen): void {
     const open = this.win;
-    if (open && !open.isDestroyed()) {
+    if (stillOpen(open)) {
+      this.quitQuestion.over();
       if (open.isMinimized()) open.restore();
       open.focus();
       sendToPage(open, IPC.slideEditor.edit, what);
@@ -120,9 +132,11 @@ export class SlideEditorWindow {
     win.on('close', (event) => {
       if (this.goingAway || this.mayClose || !this.dirty) return;
       event.preventDefault();
+      this.quitQuestion.over();
       sendToPage(win, IPC.slideEditor.askClose, null);
     });
     this.win = win;
+    this.quitQuestion.opened(win);
     this.deps.track(win);
     this.deps.log('The slide editor opens');
     win.once('ready-to-show', () => {
@@ -134,6 +148,17 @@ export class SlideEditorWindow {
       this.dirty = false;
       this.mayClose = false;
       this.deps.log('The slide editor closed');
+      this.deps.closed?.();
+      this.quitQuestion.closed();
+    });
+    // Its page gone (alpha.31): the window stood there blank, and with changes not saved not even its X closed it, as that
+    // waits for the page's answer. One that only hangs is left, as a tool window is (operator-tool-windows.ts).
+    this.deps.watchdog?.watch(win.webContents, 'slide editor', { hangMs: null });
+    win.webContents.on('render-process-gone', (_event, { reason }) => {
+      if (this.win !== win || win.isDestroyed() || reason === 'clean-exit') return;
+      if (this.dirty && !this.mayClose) this.deps.lost?.();
+      this.dirty = false;
+      this.mayClose = false;
       this.deps.closed?.();
     });
     void loadPage(win, 'slide-editor', {
@@ -161,6 +186,8 @@ export class SlideEditorWindow {
   /** Its page says whether it has changes not saved. */
   setDirty(dirty: boolean): void {
     this.dirty = dirty;
+    // Changed, or the question answered with the window kept open.
+    if (dirty) this.quitQuestion.over();
   }
 
   /** Its page answered its question (or saved): close it now. */
@@ -171,9 +198,26 @@ export class SlideEditorWindow {
     win.close();
   }
 
+  /** Its window, when it has changes not saved. */
+  unsaved(): BrowserWindow | null {
+    return this.dirty && pageAlive(this.win) ? this.win : null;
+  }
+
+  /** Drashti is asked to quit: whether its page asks about changes not saved first (windows/quit-question.ts). */
+  asksBeforeQuit(): boolean {
+    const win = this.win;
+    return (
+      this.dirty &&
+      this.quitQuestion.asks(win, () => {
+        sendToPage(win, IPC.slideEditor.askClose, null);
+      })
+    );
+  }
+
   /** Drashti is quitting (the operator said so): closing no longer waits for the page's question. */
   quitting(): void {
     this.goingAway = true;
+    this.quitQuestion.over();
   }
 
   /** The quit did not go ahead (bughunt S3-2): closing with changes not saved waits for its page's question again. */

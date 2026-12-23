@@ -17,14 +17,14 @@ import {
   type Rw4Node,
 } from './rw4-kit';
 
-/** Not in the JSON: the diagonal runs from the top-right anchor (x + width, y) down-left to the plate (x, y + height). */
-export const PLATE_DROP_ANCHOR_AT_TOP_RIGHT = true;
+/*
+ * Not in the JSON: the diagonal runs from the top-right anchor (x + width, y) down-left to the plate (x, y + height),
+ * and the plane tilts about its own centre.
+ */
 /** Not in the JSON: radius of the loop's travelling point and of the retained anchor, 1080p px. */
 export const PLATE_DROP_POINT_RADIUS_PX = 3;
 /** Not in the JSON: the diagonal's stroke, 1080p px. */
 export const PLATE_DROP_LINE_PX = RW4_OUTLINE_PX;
-/** Not in the JSON: the plane tilts about its own centre. */
-export const PLATE_DROP_HINGE = 'centre';
 
 interface State {
   /** Fraction of the diagonal drawn, from the anchor. */

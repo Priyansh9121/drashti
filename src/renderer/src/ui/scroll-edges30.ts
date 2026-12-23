@@ -12,29 +12,33 @@ export function installScrollEdges30(doc: Document): () => void {
   const privateWhole =
     '[data-testid="live-scroll"],[data-testid="live-rest"],[data-testid="notice-place"],[data-testid="tool-drawer-scroll"]:not([class~="arrangement-tool-body"])';
   const panes = new Set<HTMLElement>(),
-    observed = new Set<Element>();
+    observed = new Set<Element>(),
+    /** Put in since the last look: only in these is looked, never through a whole long list at each few rows of it. */
+    put = new Set<Element>([doc.body]),
+    /** Of another class since then. */
+    worn = new Set<Element>();
   let queued = false,
     stopped = false;
   const paint = (pane: HTMLElement) => {
     const value = scrollEdges30(pane.scrollTop, pane.scrollHeight, pane.clientHeight);
     if (pane.getAttribute('data-scroll-edges30') !== value) pane.setAttribute('data-scroll-edges30', value);
   };
+  const isPane = (n: Element) =>
+    n.isConnected && n.matches(selector) && !n.closest(excluded) && !n.matches(privateWhole);
   const scan = () => {
     queued = false;
     if (stopped) return;
-    const next = new Set(
-      [...doc.querySelectorAll<HTMLElement>(selector)].filter(
-        (n) => !n.closest(excluded) && !n.matches(privateWhole),
-      ),
-    );
     for (const old of panes)
-      if (!next.has(old)) {
+      if (!isPane(old)) {
         old.removeAttribute('data-scroll-edges30');
         panes.delete(old);
       }
+    for (const node of put) for (const n of node.querySelectorAll(selector)) worn.add(n);
+    for (const n of [...put, ...worn]) if (isPane(n)) panes.add(n as HTMLElement);
+    put.clear();
+    worn.clear();
     const sizes = new Set<Element>();
-    for (const pane of next) {
-      panes.add(pane);
+    for (const pane of panes) {
       sizes.add(pane);
       for (const child of pane.children) sizes.add(child);
     }
@@ -66,19 +70,20 @@ export function installScrollEdges30(doc: Document): () => void {
     for (const pane of panes) paint(pane);
   });
   const mutations = new MutationObserver((records) => {
-    if (
-      records.some((record) => {
-        const node = record.target instanceof Element ? record.target : record.target.parentElement;
-        // A clock's words changing in a row change no pane unless they change its height, which `resize` tells: only a
-        // pane's own words are read again. Nor does the paint of its digits' roll, laid over it (motion/operator-paint.ts).
-        // Every tick of a video's time bars measured every list three or four times (alpha.31).
-        if (record.type === 'characterData' && node && !panes.has(node as HTMLElement)) return false;
-        const moved = [...record.addedNodes, ...record.removedNodes];
-        if (moved.length > 0 && moved.every(isPaint)) return false;
-        return !node?.closest(excluded);
-      })
-    )
+    for (const record of records) {
+      const node = record.target instanceof Element ? record.target : record.target.parentElement;
+      // A clock's words changing in a row change no pane unless they change its height, which `resize` tells: only a
+      // pane's own words are read again. Nor does the paint of its digits' roll, laid over it (motion/operator-paint.ts).
+      // Every tick of a video's time bars measured every list three or four times (alpha.31).
+      if (record.type === 'characterData' && node && !panes.has(node as HTMLElement)) continue;
+      const moved = [...record.addedNodes, ...record.removedNodes];
+      if (moved.length > 0 && moved.every(isPaint)) continue;
+      // Nothing of the live picture is kept for a look that may not come for hours.
+      if (node?.closest(excluded)) continue;
+      if (record.type === 'attributes' && node) worn.add(node);
+      for (const n of record.addedNodes) if (n instanceof Element) put.add(n);
       schedule();
+    }
   });
   mutations.observe(doc.body, {
     subtree: true,

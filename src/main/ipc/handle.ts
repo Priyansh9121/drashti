@@ -150,15 +150,17 @@ export function sayUnsaved(says: typeof unsaved): void {
 
 /**
  * What a request whose handler threw answers: not done, in words, in the shape its own refusal has (the slide editor
- * waited at "Saving…" for ever for an answer that never came, and nothing said why). Any other error is thrown on.
+ * waited at "Saving…" for ever for an answer that never came, and nothing said why). `again`: only for now, so an Undo
+ * keeps its step to be pressed again (renderer library/undo.ts). Any other error is thrown on.
  */
 function answerFor(channel: string, error: unknown, changes: boolean): unknown {
   const words = unsaved?.words(error) ?? null;
   if (words === null) throw error;
-  // Always, answered or not: an Undo and a few others never look at their answer.
+  // Always, answered or not: a few never look at their answer.
   if (changes) unsaved?.tell(words);
   const refusal = lock?.refusals.get(channel)?.() as { ok?: unknown; message?: unknown } | null | undefined;
-  if (refusal?.ok === false && typeof refusal.message === 'string') return { ...refusal, message: words };
+  if (refusal?.ok === false && typeof refusal.message === 'string')
+    return { ...refusal, message: words, again: true };
   throw error;
 }
 

@@ -68,4 +68,15 @@ describe('message templates in the library', () => {
     if (was) repo.put(was);
     expect(repo.list().map((t) => t.id)).toContain(own);
   });
+
+  it('a removed message comes back where it stood in the list (alpha.31)', () => {
+    const repo = new MessageRepo(openDatabase(':memory:'));
+    const make = (name: string) => repo.create({ name, template: 'Placeholder', fields: {} });
+    const ids = ['A', 'B', 'C'].map(make);
+    const [, b = ''] = ids;
+    const was = repo.get(b);
+    repo.remove(b);
+    if (was) repo.put(was);
+    expect(repo.list().map((t) => t.id)).toEqual(ids);
+  });
 });

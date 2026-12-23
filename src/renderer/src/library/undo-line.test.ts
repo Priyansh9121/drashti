@@ -32,7 +32,7 @@ async function undoLine() {
       text: `Deleted the wallpaper “${name}”`,
       restore: () => {
         brought.push(name);
-        return Promise.resolve();
+        return Promise.resolve({ ok: true });
       },
     });
   };
@@ -127,9 +127,12 @@ describe('the Undo line', () => {
     const { line, pushRemoval } = await undoLine();
     const { useMode } = await import('../operator/mode-store');
     useMode.setState({ mode: 'simple' });
-    pushRemoval({ text: 'Moved “Placeholder row” up', restore: () => Promise.resolve() });
+    pushRemoval({ text: 'Moved “Placeholder row” up', restore: () => Promise.resolve({ ok: true }) });
     useMode.setState({ mode: 'pro' });
-    pushRemoval({ text: 'Deleted playlist “Placeholder Pro playlist”', restore: () => Promise.resolve() });
+    pushRemoval({
+      text: 'Deleted playlist “Placeholder Pro playlist”',
+      restore: () => Promise.resolve({ ok: true }),
+    });
     expect(line('simple')).toBe('Moved “Placeholder row” up');
     expect(line('pro')).toBe('Deleted playlist “Placeholder Pro playlist”');
     vi.advanceTimersByTime(10_000);

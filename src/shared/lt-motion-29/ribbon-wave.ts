@@ -176,19 +176,12 @@ export const RIBBON_WAVE_EDGE_STROKE_1080 = 2;
 export const RIBBON_WAVE_TAKEOVER_FOLD_PX = 18;
 /** Not in the JSON (owner look): the reading ground (the reviewed panel) when landed, the reviewed item's own 0.9. */
 export const RIBBON_WAVE_PANEL_OPACITY = 0.9;
-/**
+/*
  * Rules the JSON does not state (owner look): the panel rises with the name's track and leaves with the role's; p2
  * (the role ground) rises with unfoldProgress in the in and the takeover and leaves with the stack (1 -
  * stackProgress); the upper edge is the sheet's own edge, so it dissolves with p0; sections flatten left to right;
  * the out's stack folds onto the first (left) panel.
  */
-export const RIBBON_WAVE_RULES = {
-  ground: 'panel in: name track; out: role track; takeover: landed',
-  roleGround: 'p2 in: unfoldProgress; out: 1 - stackProgress; takeover: to.p0 unfoldProgress',
-  edge: 'p1 opacity follows p0',
-  sections: 'left-to-right',
-  stack: 'fan-fold onto the first panel',
-} as const;
 /** Not in the JSON (owner look): the inks. Sheet: accent; its upper edge: text; the role ground: ground. */
 export const RIBBON_WAVE_INKS = { sheet: 'accent', edge: 'text', p2: 'ground' } as const;
 
@@ -301,7 +294,7 @@ interface SheetPaint {
 /** The sheet's paint: one polygon per panel, the upper edge path and the role ground. */
 export function ribbonWaveSheet29(box: LtBox29, chain: Chain, paint: SheetPaint): LtNodeFrame29[] {
   const light = rad29(RIBBON_WAVE_LIGHT_DEG);
-  // Each vertex written once (points29 / pathOf29's text, exactly): a panel shares its edges with its neighbours and
+  // Each vertex written once (as an SVG's points and path): a panel shares its edges with its neighbours and
   // with the edge path. A chain has a vertex more than its panels (chainOf, mixChains). An out taken mid-loop asks
   // for 33 frames at once (out-from-loop.ts), so this is most of its first frame's cost (A059).
   const xs = chain.vertices.map((v) => num29(v[0]));

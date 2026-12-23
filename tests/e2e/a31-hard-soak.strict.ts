@@ -12,6 +12,8 @@ import { testFfmpeg } from './stream-helpers';
  *   A31_SOAK=pressed    the same evening in half an hour (about 45 minutes with the rests)
  *   A31_SOAK=rehearsal  its first forty minutes in five: every part of it once
  *   A31_SOAK_MINUTES, A31_SOAK_PACE   any other length and pace
+ *   A31_SOAK_PLAIN=1    only what alpha.30 has too, to run beside it
+ *   A31_SOAK_WHOLE=1    all 60 songs and 40 videos in the playlist, however short the run
  *   A31_SOAK_OUT        where the samples and the report go; A31_SOAK_MEDIA, where its media is kept
  */
 const KINDS: Record<string, { minutes: number; pace: number }> = {
