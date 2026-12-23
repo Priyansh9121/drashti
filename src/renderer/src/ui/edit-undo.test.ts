@@ -54,7 +54,10 @@ beforeEach(() => {
     drashti: { app: { onUndo: listen('undo'), onRedo: listen('redo'), undoTyping: chromium } },
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const field = (value: string) => {
   const el = new El('INPUT');
@@ -81,6 +84,31 @@ describe('Undo belongs to where the keyboard is', () => {
       stop();
       expect([...heard.keys(), ...menu.keys()]).toEqual([]);
     });
+
+  it('a key held down in a field takes back its typing and stops there; pressed again, or held elsewhere, it goes on', () => {
+    answerUndo({ undo: () => own.push('undo') });
+    const press = (repeat: boolean) => {
+      heard.get('keydown')?.({ repeat, timeStamp: performance.now() });
+      menu.get('undo')?.();
+    };
+    const search = field('word');
+    on = search;
+    press(false);
+    for (let n = 0; n < 9; n++) press(true);
+    expect(search.value).toBe('');
+    expect(own, 'nothing of the window’s own by a held key').toEqual([]);
+    press(false);
+    expect(own.splice(0), 'pressed again').toEqual(['undo']);
+    on = new El('BODY');
+    press(false);
+    press(true);
+    expect(own.splice(0), 'held with the keyboard in no field').toEqual(['undo', 'undo']);
+    on = field('');
+    press(true);
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000);
+    menu.get('undo')?.();
+    expect(own, 'and the Edit menu by the mouse, a second later').toEqual(['undo']);
+  });
 
   it('a slide’s text box has steps of its own: the window takes them back, not Chromium', () => {
     answerUndo({ undo: () => own.push('undo') });

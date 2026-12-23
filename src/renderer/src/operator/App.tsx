@@ -108,7 +108,7 @@ import { runBack } from './actions';
 import { confirmWork31 } from './confirm-work31';
 import { CalendarDialog } from '../calendar/CalendarDialog';
 import { openCalendar } from '../calendar/calendar-store';
-import { useKeymap } from './useKeymap';
+import { isTyping, useKeymap } from './useKeymap';
 import { KeepScreensQuestion } from './KeepScreens';
 import { connectKeepScreens } from './keep-screens-store';
 import { connectMode, useMode } from './mode-store';
@@ -176,7 +176,8 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
         // The stage layout editor's own steps (Session 55). (The slide editor has a window of its own since Session 55,
         // Part 17a, its Undo its own.)
         if (useStageLayouts.getState().open) void undoStage();
-        else if (useMode.getState().mode === 'simple') void undoSimple();
+        // From a field never the hall: what Clear all took down comes back by its own button there.
+        else if (useMode.getState().mode === 'simple' && !isTyping(document.activeElement)) void undoSimple();
         else void undoRemoval();
       },
     });

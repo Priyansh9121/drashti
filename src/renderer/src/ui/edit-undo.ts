@@ -20,24 +20,37 @@ const HISTORY: Partial<Record<string, How>> = { historyUndo: 'undo', historyRedo
 const typedIn = (el: EventTarget | null) =>
   el === document.activeElement && isTyping(el) && !(el as HTMLElement).isContentEditable;
 
+/** A key held down repeats many times in this long. */
+const HELD_MS = 500;
+
 /** Answer Undo and Redo in this window, `own` its last change. Gives back how to stop. */
 export function answerUndo(own: Partial<Record<How, () => void>>): () => void {
+  // A key held in a field takes back its typing and stops there: never an evening's changes after it.
+  let held = -Infinity;
+  const press = (e: KeyboardEvent) => {
+    held = e.repeat ? e.timeStamp : -Infinity;
+  };
+  const ownLast = (how: How) => {
+    if (!isTyping(document.activeElement) || performance.now() - held > HELD_MS) own[how]?.();
+  };
   const refuse = (e: InputEvent) => {
     const how = HISTORY[e.inputType];
     if (!how || typedIn(e.target)) return;
     e.preventDefault();
-    own[how]?.();
+    ownLast(how);
   };
   const asked = (how: How) => () => {
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- nothing else says whether anything typed can be undone
     if (typedIn(document.activeElement) && document.queryCommandEnabled(how))
       void window.drashti.app.undoTyping(how);
-    else own[how]?.();
+    else ownLast(how);
   };
+  document.addEventListener('keydown', press, true);
   document.addEventListener('beforeinput', refuse, true);
   const { onUndo, onRedo } = window.drashti.app;
   const off = [onUndo(asked('undo')), onRedo(asked('redo'))];
   return () => {
+    document.removeEventListener('keydown', press, true);
     document.removeEventListener('beforeinput', refuse, true);
     for (const stop of off) stop();
   };
