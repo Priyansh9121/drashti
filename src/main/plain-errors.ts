@@ -21,6 +21,10 @@ export const errorCode = (error: unknown): string | null =>
     ? error.code
     : null;
 
+/** The system's own words for an error, for the log only, without the path in them: it can name a person. */
+export const withoutPath = (error: unknown): string =>
+  (error instanceof Error ? error.message : String(error)).replace(/(?: ?'|: (?=\/|[A-Z]:\\)).*$/su, '');
+
 /** A file or folder problem, said plainly with what to do, from its Node error code. */
 export function fileProblem(error: unknown, use: FileUse = 'write'): string {
   if (error instanceof SaidError) return error.message;
