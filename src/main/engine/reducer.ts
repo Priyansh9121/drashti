@@ -39,9 +39,17 @@ function leaving(state: EngineState, gone: readonly MessageItem[], at: number | 
   };
 }
 
-/** Deep equality for plain JSON data. */
+/** Deep equality for plain JSON data, whatever order an object has its keys in; one left out is as one undefined. */
 export function sameData(a: unknown, b: unknown): boolean {
-  return a === b || JSON.stringify(a) === JSON.stringify(b);
+  if (Object.is(a, b) || a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const one = a as Record<string, unknown>;
+  const other = b as Record<string, unknown>;
+  return (
+    Object.keys(one).every((key) => sameData(one[key], other[key])) &&
+    Object.keys(other).every((key) => key in one || other[key] === undefined)
+  );
 }
 
 function withLayers(state: EngineState, layers: Partial<Layers>): EngineState {

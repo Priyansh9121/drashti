@@ -209,6 +209,14 @@ describe('Oops of music started by mistake', () => {
     expect(at(SOUND)).toBe('tone 10000 paused');
   });
 
+  it('never uncovers the hall: Black-out put on since stays on', () => {
+    const { engine, press, oops, at } = setup();
+    press(slide(0), play(), { type: 'setBlackout', on: true });
+    oops();
+    expect(at(SOUND)).toBeNull();
+    expect(engine.current.blackout).toBe(true);
+  });
+
   it('leaves a slide’s own sound that came on over it playing', () => {
     const { engine, press, oops, elapse } = setup();
     press(slide(0, 'cued'), play(), { type: 'next' });
@@ -341,6 +349,16 @@ describe('Oops of a Pause and of a Play', () => {
     expect(at(VIDEO)).toBe('clip 10000 paused');
   });
 
+  it('a Play that had taken Black-out off: the hall is black again', () => {
+    const { engine, press, oops, at } = setup();
+    press(slide(0), { type: 'showPip', source: { kind: 'media', mediaId: 'long' } }, pause(BOX));
+    press({ type: 'setBlackout', on: true }, resume(BOX));
+    expect(engine.current.blackout).toBe(false);
+    oops();
+    expect(engine.current.blackout).toBe(true);
+    expect(at(BOX)).toBe('long 0 paused');
+  });
+
   it('a slide that moved on by itself since stays where it is', () => {
     const { elapse, press, oops, words, at } = setup();
     press(playItem('i-tone'), slide(0, 'timed'), pause(SOUND));
@@ -436,5 +454,100 @@ describe('the last changes Oops keeps', () => {
     oops();
     expect(at(VIDEO)).toBeNull();
     expect(lit()).toBe(false);
+  });
+});
+
+/** How many evenings: OOPS_EVENINGS=3000 for a long run. */
+const EVENINGS = Number(process.env['OOPS_EVENINGS'] ?? '100');
+
+/** A seeded chance, the same evening from the same number. */
+const chance = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+};
+
+describe('a slip taken back at once', () => {
+  it('leaves nothing of itself: the rest of the evening goes as in one without it, Back, Put it back and Oops too', () => {
+    const slips: EngineCommand[] = [
+      play(),
+      play(1, list('other', 'tone', 'b')),
+      { type: 'musicNext' },
+      { type: 'musicPrevious' },
+      { type: 'pauseMusic' },
+      { type: 'resumeMusic' },
+      ...[VIDEO, SOUND, BOX, ON_SLIDE].flatMap((ref) => [pause(ref), resume(ref)]),
+    ];
+    const changes: EngineCommand[] = [
+      ...slips,
+      slide(0),
+      slide(1),
+      slide(0, 'film'),
+      slide(0, 'cued'),
+      slide(0, 'timed'),
+      playItem('i-long'),
+      playItem('i-clip'),
+      playItem('i-tone'),
+      { type: 'showPip', source: { kind: 'media', mediaId: 'long' } },
+      { type: 'hidePip' },
+      { type: 'next' },
+      { type: 'next' },
+      { type: 'back' },
+      { type: 'back' },
+      { type: 'clearAll' },
+      { type: 'putBack' },
+      { type: 'oops' },
+      { type: 'oops' },
+      { type: 'clearLayer', layer: 'audio' },
+      { type: 'clearLayer', layer: 'background' },
+      { type: 'skip', layer: 'audio', jump: 'forward' },
+      { type: 'moveTo', playing: VIDEO, toMs: 30_000 },
+      { type: 'setBlackout', on: true },
+      { type: 'setBlackout', on: false },
+    ];
+    const kinds = new Map<string, number>();
+    for (let seed = 31_000; seed < 31_000 + EVENINGS; seed++) {
+      const next = chance(seed);
+      const pick = <T>(all: readonly T[]) => all[Math.floor(next() * all.length)] as T;
+      const [plain, slipped] = [setup(), setup()];
+      const said = ({ engine, at, words }: ReturnType<typeof setup>) => {
+        const { live, layers, canPutBack, canOops, blackout, next: upNext } = engine.current;
+        return JSON.stringify([
+          live,
+          words(),
+          layers.slide?.shownAt,
+          [VIDEO, SOUND, BOX, ON_SLIDE].map(at),
+          layers.audio?.music?.index,
+          layers.audio?.over?.mediaId,
+          [canPutBack, canOops ?? false, blackout],
+          upNext?.kind,
+        ]);
+      };
+      const done: string[] = [];
+      for (let n = 0; n < 60; n++) {
+        const command = pick(changes);
+        const wait = pick([0, 200, 3_000, 20_000, 70_000]);
+        for (const { engine, elapse } of [plain, slipped]) {
+          engine.dispatch(command);
+          elapse(wait);
+        }
+        done.push(`${JSON.stringify(command)} +${String(wait)}`);
+        const slip = pick(slips);
+        // Paused at its end it is as it was, and played on from there it has ended: no slip that Oops takes back.
+        const on = 'playing' in slip ? slip.playing : /^(pause|resume)/u.test(slip.type) ? SOUND : null;
+        const [file, ms = ''] = (on && slipped.at(on))?.split(' ') ?? [];
+        if (file && LENGTHS[file] === Number(ms)) continue;
+        const result = slipped.engine.dispatch(slip);
+        if (result.ok && result.changed) {
+          kinds.set(slip.type, (kinds.get(slip.type) ?? 0) + 1);
+          done.push(`slip ${JSON.stringify(slip)}`);
+          slipped.engine.dispatch({ type: 'oops' });
+        }
+        expect(said(slipped), `seed ${String(seed)}\n${done.join('\n')}`).toBe(said(plain));
+      }
+    }
+    // Every kind of slip was made, and often.
+    for (const { type } of slips) expect(kinds.get(type), type).toBeGreaterThanOrEqual(EVENINGS / 25);
   });
 });

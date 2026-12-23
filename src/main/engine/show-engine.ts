@@ -86,13 +86,7 @@ import type { EngineAction } from './actions';
 import type { PipLayout } from '../../shared/pip-layouts';
 import { hidePip, leavingMedia, placePip, restoredPip, setPipLayout, showPip, swapPip } from './pip';
 import type { MediaMarkers, PlaybackMarker } from '../../shared/markers';
-import {
-  type PlaybackClip,
-  type PlaybackClock,
-  type PlaybackSeek,
-  playbackAtMs,
-  playbackLeftMs,
-} from '../../shared/media';
+import { type PlaybackClip, type PlaybackSeek, playbackAtMs, playbackLeftMs } from '../../shared/media';
 import { type Place, placeBeside, placeNow, withGone } from './live-place';
 import { NO_PLAYLISTS, type PlayItem, type PlaylistSource } from './playlist-source';
 import {
@@ -3856,7 +3850,12 @@ export class ShowEngine {
             error: 'nothing-to-put-back',
             message: 'There is nothing for Oops to put back.',
           };
-        if (step.played) return this.playedBefore(step.played);
+        if (step.played) {
+          const back = this.playedBefore(step.played);
+          // Black-out or the Wallpaper a Play had taken off is on again; one put on since stays: nothing seen comes back.
+          const covers = coversBack(step.covers.before, step.covers.after, coversOf(this.state), false);
+          return back.ok ? { ...back, actions: [...back.actions, ...covers] } : back;
+        }
         if (step.translationHidden !== undefined)
           return { ok: true, actions: [{ type: 'translationHidden/set', hidden: step.translationHidden }] };
         const { live, layers } = this.asNow(step.live, step.layers);
