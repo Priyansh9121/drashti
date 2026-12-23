@@ -449,7 +449,7 @@ export function StageMessageControl() {
         )}
         {/* The last few, a tap away: one press shows it again on every stage screen (Session 55). */}
         {recent.length > 0 && (
-          <div data-testid="stage-recent" data-targets31="" className="flex flex-wrap items-center gap-1">
+          <div data-testid="stage-recent" data-tool-keys31="" className="flex flex-wrap items-center gap-1">
             <span className="text-xs text-muted">Shown before:</span>
             {recent.map((r) => (
               <Button

@@ -158,6 +158,18 @@ describe('small targets grown to their half of the gap (ui/hit-areas30.css)', ()
   it('holds them in their own card or group, so what scrolls cuts them with it', () => {
     expect(sheet).toMatch(/:is\(\[data-notice-card\], \[data-targets31\]\) \{ contain: layout; \}/u);
   });
+  it('ends them in a tool where the tool’s own box does, and with their key: one scrolled away takes no press', () => {
+    expect(sheet).toMatch(/\[data-targets-box31\] \{ clip-path: inset\(0\); \}/u);
+    expect(sheet).toMatch(
+      /\[data-targets-box31='tool'\] :is\([^)]*\) button::before \{ position-visibility: anchors-visible; \}/u,
+    );
+    const dock = read('operator/ToolDock.tsx');
+    expect(dock).toContain("data-targets-box31={arranged || standing ? 'tool' : undefined}");
+    // A list in a tool that scrolls by itself is a box too.
+    expect(read('lower-thirds/LowerThirdsPanel.tsx')).toMatch(
+      /data-testid="lower-thirds"\s+data-targets-box31=""/u,
+    );
+  });
   it('leaves the Screens key its own edge, 2 px beside the count of screens', () => {
     expect(css('operator/header-arrangement.css')).toMatch(/\[data-top-group\] \{[^}]*gap: 2px;/u);
     expect(sheet).toMatch(/\[data-testid='screens-summary'\] \{ --compact-right-cap30: 2px; \}/u);
