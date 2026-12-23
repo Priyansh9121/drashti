@@ -79,8 +79,8 @@ export type ClipExportResult = { ok: true; job: ClipExportJob | null } | { ok: f
  * more videos in Media, in the operator's order, made into ONE new video that plays them one after the other, added to
  * Media. The originals are never changed. Pro Mode's.
  */
-/** The most videos one combine takes. */
-export const COMBINE_MOST = 10;
+/** The most videos one combine takes: a playlist's clips. Each is read only while its part is made (alpha.31). */
+export const COMBINE_MOST = 50;
 /**
  * What goes between them (the owner, 24 Nov 2026: "transition between 2 merged videos"): Dissolve (picture and sound
  * cross over), Fade through black (the sound dipping), or Cut (none); the same at every join.
@@ -131,8 +131,12 @@ export interface CombineJob {
   transitionMs: number;
   /** The videos too short for the transition, by name: each joined with a plain cut. */
   short: string[];
+  /** The videos with a damaged part, by name: it was gone past, so a moment of their picture or sound may be missing. */
+  damaged: string[];
   state: 'waiting' | 'preparing' | 'done' | 'failed' | 'stopped';
   progress: null | number;
+  /** About how long it still takes (ms), while it is being made. */
+  leftMs: number | null;
   note: string | null;
   message: string | null;
   /** The new video in Media, once it is there. */

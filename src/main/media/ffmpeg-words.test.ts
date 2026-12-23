@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { frameFacts } from '../convert/combine-plan';
 import { frameAtOrBefore } from '../convert/frame-at';
 import { parseMediaDetails } from '../convert/media-details-parse';
 import { frameRateOf } from '../convert/proxy-plan';
@@ -72,6 +73,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('a file’s own words are never taken for F
     ['the black and silence at its start and end', (file) => findEdges(ffmpeg, file, 4000, true)],
     ['the keyframe a trim begins at', (file) => keyframeOf(ffmpeg, file, 2400)],
     ['the frame at a moment', (file) => frameAtOrBefore(ffmpeg, file, 2400)],
+    ['its frame rate, its pixels’ shape and turn', (file) => frameFacts(words(file))],
     ['a deck’s movie', (file) => measureMotion(ffmpeg, file)],
   ];
   it.each(readers)('%s', async (_what, read) => {

@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { availableParallelism } from 'node:os';
-import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import {
   combineRequestSchema,
@@ -11,17 +18,27 @@ import {
 } from '../../shared/video-copies';
 import type { DetailsRow } from '../media/media-details';
 import {
+  COMBINE_LIST,
+  COMBINE_SOUND,
   combinedName,
-  combineEncoderThreads,
+  combineJoin,
   combineJoins,
+  combineList,
   combinePlan,
   type CombineChoice,
+  type CombineInput,
+  type CombinePiece,
   type CombinePlan,
+  combineProof,
+  combineReadArgs,
 } from './combine-plan';
 import type { ExportFileResult } from '../../shared/export-file';
 import { exportMediaFile } from './export-file';
 import type { ConvertService, CopyOptions } from './convert-service';
+import type { PiecesDone } from './pieces';
 import type { MediaInfo } from './plan';
+import { TimeLeft } from './time-left';
+import { Written } from './written';
 
 /*
  * Combine videos… (alpha.22; the owner, 24 Nov 2026: "new feature, combine 2 videos", "Yes, one after other"): the
@@ -85,15 +102,26 @@ interface Entry {
   copyTo: string | null;
   /** Combined from the open playlist: that playlist and its chosen rows (combine27). */
   into: CombineInto | null;
+  /** How much work it is, once its videos are read (combine-plan.ts). */
+  work: number | null;
 }
 /** How many combines may wait at once. */
 const WAITING_MOST = 5;
 /** A chosen video whose file Media now holds as other bytes (or elsewhere) than when it was chosen. */
 const CHANGED = 'One of the videos changed in Media. Choose them again, then Combine.';
+/** One FFmpeg could not read (after its name): which video, and what to do. */
+const UNREADABLE =
+  'could not be read all through: its file may be damaged. Play it in Media to check, import it again, or leave it out, then Combine again.';
+/** How far its length may be from the plan (ms): a picture's time at 25 a second, the slowest usual rate. */
+const ONE_FRAME_MS = 40;
+/** The work (combine-plan.ts) a usual computer does a second, until a first combine shows this one's pace. */
+const USUAL_PACE = 300;
 
 export class CombineVideos {
   private readonly entries: Entry[] = [];
   private closed = false;
+  /** One at a time in the idle worker, so one clock is enough: how long the one going still takes. */
+  private readonly time = new TimeLeft(USUAL_PACE);
   /** Copies into Media going now (a copy of the same bytes takes up an earlier leftover's row): nothing is removed. */
   private copying = 0;
   /** The rows live combines hold (copied into Media, not listed yet): never removed. */
@@ -148,7 +176,15 @@ export class CombineVideos {
     return this.entries.map((entry) => this.told(entry));
   }
   private told(entry: Entry): CombineJob {
-    return { ...entry.job, mediaIds: [...entry.job.mediaIds], short: [...entry.job.short] };
+    const { job, work } = entry;
+    const going = job.state === 'preparing' && job.progress !== null && work !== null;
+    return {
+      ...job,
+      leftMs: going ? this.time.left(work * (job.progress ?? 0), work) : null,
+      mediaIds: [...job.mediaIds],
+      short: [...job.short],
+      damaged: [...job.damaged],
+    };
   }
   /** Each chosen video as Media holds it now, or why it cannot be combined. */
   private resolve(mediaId: string): CombineSource | string {
@@ -217,6 +253,7 @@ export class CombineVideos {
       conversionId: null,
       copyTo,
       into: request.into ?? null,
+      work: null,
       job: {
         id: randomUUID(),
         name,
@@ -224,8 +261,10 @@ export class CombineVideos {
         transition: request.transition,
         transitionMs: request.transitionMs,
         short: known.short.map((at) => sources[at]?.name ?? ''),
+        damaged: [],
         state: 'waiting',
         progress: null,
+        leftMs: null,
         note: 'Waiting for an idle moment.',
         message: null,
         mediaId: null,
@@ -245,8 +284,14 @@ export class CombineVideos {
     const [first, ...rest] = sources;
     if (!first) return;
     const info: MediaInfo = { durationMs: null, video: null, audio: null };
+    const folder = join(this.deps.workDir, job.id);
+    const done: PiecesDone = { moments: new Map(), damaged: new Set(), slow: false };
     const made: {
+      inputs: CombineInput[];
       plan: CombinePlan | null;
+      /** The pieces it was joined from, and what the join wrote (combineWhole). */
+      pieces: readonly CombinePiece[];
+      written: Written;
       info: MediaInfo | null;
       importId: string | null;
       /** The work file its copy into Media was made from (each attempt's is the same): what to remove if not listed. */
@@ -254,12 +299,24 @@ export class CombineVideos {
       /** That copy being removed as it waits (S4): the next copy into Media waits for it. */
       discarding: Promise<void>;
     } = {
+      inputs: [],
       plan: null,
+      pieces: [],
+      written: new Written(),
       info: null,
       importId: null,
       temporary: null,
       discarding: Promise.resolve(),
     };
+    /** The videos that are not copied, though they looked as if they could be: they did not pass (combineProof). */
+    const anew = new Set<number>();
+    const plan = () =>
+      combinePlan(
+        made.inputs.map(({ packets, ...input }, at) =>
+          anew.has(at) || !packets ? input : { ...input, packets },
+        ),
+        choice,
+      );
     // The new file is new: its size is about the chosen ones' together (reserved half as much again).
     const bytes = sources.reduce(
       (sum, s) => sum + (statSync(s.path, { throwIfNoEntry: false })?.size ?? 0),
@@ -273,8 +330,10 @@ export class CombineVideos {
       // Its progress and its time limit (four times its length, and 5 minutes more) by all of them together, as Media
       // knows them and then as the worker read them.
       lengthMs: knownMs,
-      estimatedBytes: Math.ceil(bytes * 1.5),
+      // Its pieces and the new file made of them, both there for a moment.
+      estimatedBytes: Math.ceil(bytes * 2),
       alsoRead: rest.map((s) => s.path),
+      readArgs: combineReadArgs,
       inspect: (read, words) => {
         Object.assign(info, read);
         // A new attempt after a wait that came just after its copy into Media (the gate open again now): that copy,
@@ -288,19 +347,15 @@ export class CombineVideos {
         if (changed) return changed;
         if (words.more.length !== rest.length) return 'Drashti could not read every chosen video. Try again.';
         try {
-          made.plan = combinePlan(
-            [
-              { file: first.path, info: read, words: words.words },
-              ...rest.map((s, at) => ({
-                file: s.path,
-                info: words.more[at]?.info ?? { durationMs: null, video: null, audio: null },
-                words: words.more[at]?.words ?? '',
-              })),
-            ],
-            choice,
-            combineEncoderThreads(availableParallelism()),
-          );
+          const none: MediaInfo = { durationMs: null, video: null, audio: null };
+          made.inputs = sources.map(({ path: file, sha256, name }, at) => ({
+            ...{ file, sha256, name, info: none, words: '' },
+            ...(at === 0 ? { ...words, info: read } : words.more[at - 1]),
+          }));
+          made.plan = plan();
           options.lengthMs = Math.max(knownMs, made.plan.lengthMs);
+          entry.work = made.plan.pieces.reduce((sum, piece) => sum + piece.work, 0);
+          this.time.begin(entry.work * (job.progress ?? 0));
         } catch (error) {
           return error instanceof Error
             ? error.message
@@ -308,9 +363,47 @@ export class CombineVideos {
         }
         return undefined;
       },
+      pieces: {
+        folder,
+        done,
+        list: () => made.plan?.pieces ?? [],
+        made: (pieces) => {
+          // The sound's pieces end to end, and the list of the picture's (combine-plan.ts), for the join.
+          const sound = join(folder, COMBINE_SOUND);
+          writeFileSync(sound, '');
+          const all = pieces as readonly CombinePiece[];
+          for (const { kind, name } of all)
+            if (kind === 'sound') appendFileSync(sound, readFileSync(join(folder, name)));
+          writeFileSync(join(folder, COMBINE_LIST), combineList(all));
+          made.pieces = all;
+          job.damaged = [...done.damaged].sort((a, b) => a - b).map((at) => sources[at]?.name ?? '');
+        },
+        proof: (file) =>
+          made.plan ? combineProof(made.plan, made.pieces, done.moments, made.written, file) : { off: [] },
+        again: (off) => {
+          // The copied ones where it went wrong are made anew; were none copied there, all of it, by the processor.
+          const copied = made.pieces.flatMap(({ kind, from }) => (kind === 'copy' ? from : []));
+          const wrong = copied.filter((at) => off.includes(at));
+          if (wrong.length === 0) {
+            if (done.slow) return false;
+            done.slow = true;
+            done.moments.clear();
+          }
+          for (const at of wrong.length > 0 ? wrong : copied) anew.add(at);
+          made.plan = plan();
+          return true;
+        },
+        failed: (from) =>
+          from.length === 0
+            ? 'The combined video did not come out right, so it was not kept. Combine again, or combine fewer videos at once.'
+            : `${from.map((at) => `“${sources[at]?.name ?? ''}”`).join(' or ')} ${UNREADABLE}`,
+      },
       args: (temporary) => {
-        if (!made.plan) throw new Error('The videos have not been read by the idle worker.');
-        return made.plan.args(temporary);
+        made.written = new Written();
+        return combineJoin(folder, temporary);
+      },
+      stdout: (chunk) => {
+        made.written.push(chunk);
       },
       validate: (read) => {
         const plan = made.plan;
@@ -319,7 +412,7 @@ export class CombineVideos {
           !read.video ||
           !read.audio ||
           !read.durationMs ||
-          Math.abs(read.durationMs - plan.lengthMs) > 250 ||
+          Math.abs(read.durationMs - plan.lengthMs) > ONE_FRAME_MS ||
           read.video.width !== plan.width ||
           read.video.height !== plan.height
         )
@@ -350,7 +443,8 @@ export class CombineVideos {
       },
       progress: (fraction) => {
         if (job.state !== 'waiting' && job.state !== 'preparing') return;
-        job.progress = fraction;
+        // What is made stays made, over a show too: its bar never goes back.
+        job.progress = Math.max(job.progress ?? 0, fraction);
         if (!job.note) job.state = 'preparing';
       },
     };
@@ -364,8 +458,14 @@ export class CombineVideos {
     if (job.note === 'Waiting for an idle moment.') job.note = null;
     const result = await copy.done;
     entry.conversionId = null;
-    // The work file is only a step: Media keeps its own copy.
-    if (result.ok && result.copy) rmSync(result.copy, { force: true });
+    if (result.ok) this.time.end(entry.work ?? 0);
+    // The work file and the pieces are only steps: Media keeps its own copy.
+    for (const step of [folder, ...(result.ok && result.copy ? [result.copy] : [])])
+      try {
+        rmSync(step, { recursive: true, force: true });
+      } catch {
+        /* Still held (Windows): the folder is emptied at the next start. */
+      }
     const listed =
       !this.closed &&
       job.state !== 'stopped' &&
@@ -391,11 +491,12 @@ export class CombineVideos {
     if (!result.ok || !result.copy) {
       job.state = result.ok ? 'failed' : result.stopped ? 'stopped' : 'failed';
       // A video changed while it was made says so in its own words, wherever that was seen (not "free disk space").
+      const unread = !result.ok && result.about !== undefined ? sources[result.about]?.name : undefined;
       job.message = result.ok
         ? 'The combined video was not kept. Try Combine again.'
         : result.stopped
           ? result.message
-          : (this.changed(sources) ?? result.message);
+          : (this.changed(sources) ?? (unread === undefined ? result.message : `“${unread}” ${UNREADABLE}`));
       return;
     }
     if (!listed) {

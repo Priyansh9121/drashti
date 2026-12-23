@@ -102,6 +102,8 @@ export async function copyFixture(
     conversions,
     sha: hashed.sha256,
     maxActive: () => maximum,
+    /** How many of its FFmpegs run now. */
+    active: () => active.size,
     cleanup: () => {
       conversions.close();
       db.close();

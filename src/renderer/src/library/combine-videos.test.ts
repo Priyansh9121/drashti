@@ -63,8 +63,8 @@ describe('Combine videos… in Media’s right-click menu', () => {
     );
   });
 
-  it('takes the first ten of more chosen, in Media’s order, and says how many were left out (a22-review-combine S3)', () => {
-    const many = Array.from({ length: 12 }, (_, i) => video(`v${String(i).padStart(2, '0')}`));
+  it('takes the first fifty of more chosen, in Media’s order, and says how many were left out (a22-review-combine S3)', () => {
+    const many = Array.from({ length: 52 }, (_, i) => video(`v${String(i).padStart(2, '0')}`));
     let got: { videos: CombineVideo[]; left: number } | null = null;
     combineItems(
       target('v11'),
@@ -76,9 +76,9 @@ describe('Combine videos… in Media’s right-click menu', () => {
     )[0]?.onSelect();
     expect(got).toMatchObject({ left: 2 });
     expect((got as { videos: CombineVideo[] } | null)?.videos.map((v) => v.id)).toEqual(
-      many.slice(0, 10).map((m) => m.id),
+      many.slice(0, 50).map((m) => m.id),
     );
-    expect(leftWords(2)).toBe('You chose 12 videos: Combine takes 10 at a time, so the first 10 are here.');
+    expect(leftWords(2)).toBe('You chose 52 videos: Combine takes 50 at a time, so the first 50 are here.');
     expect(leftWords(0)).toBeNull();
   });
 
@@ -278,14 +278,14 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
     expect(combinePlaylistItems(rowTarget('r1', 'a'), null), 'no open playlist').toEqual([]);
   });
 
-  it('eleven or more videos chosen: the first ten in the playlist’s order and the left-out words; only the ten rows taken say where the new one goes (the lead 09:02)', () => {
-    const many = Array.from({ length: 12 }, (_, i) =>
+  it('over fifty videos chosen: the first fifty in the playlist’s order and the left-out words; only the fifty rows taken say where the new one goes (the lead 09:02)', () => {
+    const many = Array.from({ length: 52 }, (_, i) =>
       row(`r${String(i).padStart(2, '0')}`, `v${String(i).padStart(2, '0')}`),
     );
     // After the last video, all chosen: v00 again, a header and a picture. None of them is a row taken.
     const items: PlaylistItemInfo[] = [
       ...many,
-      row('r12', 'v00'),
+      row('r52', 'v00'),
       { id: 'hz', kind: 'header', label: 'Placeholder header', color: null },
       row('rp', 'p', { media: 'image', mediaName: 'Placeholder p.png' }),
     ];
@@ -294,8 +294,8 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
       rowTarget('r11', 'v11'),
     );
     expect(got?.left).toBe(2);
-    expect(got?.videos.map((v) => v.id)).toEqual(many.slice(0, 10).map((r) => r.id.replace('r', 'v')));
-    expect(got?.into).toEqual({ playlistId: 'p', itemIds: many.slice(0, 10).map((r) => r.id) });
+    expect(got?.videos.map((v) => v.id)).toEqual(many.slice(0, 50).map((r) => r.id.replace('r', 'v')));
+    expect(got?.into).toEqual({ playlistId: 'p', itemIds: many.slice(0, 50).map((r) => r.id) });
     // Two videos on 120 chosen rows: their two first rows.
     const long = Array.from({ length: 120 }, (_, i) =>
       row(`x${String(i).padStart(3, '0')}`, i % 2 ? 'b' : 'a'),

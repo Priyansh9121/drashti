@@ -114,6 +114,19 @@ export function libraryInput(...kinds: [LibraryKind, ...LibraryKind[]]): string[
   ];
 }
 
+/**
+ * FFmpeg's input for pieces Drashti itself has just made, played one after the other (Combine videos…, alpha.31): the
+ * one place FFmpeg reads a list. The list is written by Drashti in its own work folder and names only files beside it,
+ * by their bare names (hashes): FFmpeg refuses any other name in it (`-safe 1`: no folder, no address), opens files
+ * only, and reads each as an MP4 only, so nothing a library file holds can send it elsewhere.
+ */
+export function ownPieces(list: string): string[] {
+  return [
+    ...['-protocol_whitelist', 'file', '-format_whitelist', 'concat,mov'],
+    ...['-f', 'concat', '-safe', '1', '-i', list],
+  ];
+}
+
 /*
  * A file read under the name its owner gave it (the lead's N09, alpha.27). A library copy is named by its hash, but
  * import reads a chosen picture before it is copied in (media-store.ts judgePicture). FFmpeg's image2 reader takes a

@@ -27,11 +27,14 @@ import {
   TARGET_EXT,
   TARGET_FORMAT,
 } from './plan';
+import { fileEncoder, SOFTWARE } from './file-encoder';
+import { makePieces, type Piece, type PieceJob, type PiecesDone, piecesRoom } from './pieces';
 import { removeAtQuit } from './quit-removal';
 import { PROBE_MS, readInfo } from './read-info';
 import { copyFinder, moveBack, moveMedia, type Moved, presentationsMoved } from './relink';
 import { Reread, type RereadDeps } from './reread';
 import { freeFileName } from './trim';
+import { type Listed, Written } from './written';
 
 /*
  * Converting media Drashti cannot play (PLAN.md 4.4), one file at a time,
@@ -55,6 +58,13 @@ import { freeFileName } from './trim';
  */
 
 export const KEEP_FREE_BYTES = 2 * 1024 ** 3;
+
+/** How much of a combine's bar its pieces are: joining and proving what they make takes the rest. */
+const MADE_SHARE = 0.95;
+/** How many of a combine's videos are read at once with nothing up (each a moment: its header, and some packets). */
+const READS_AT_ONCE = 4;
+/** The longest a video chip may take over the test picture (file-encoder.ts). */
+const TRY_MS = 15_000;
 
 // Reading what a file holds is its own module (Session 50: the import worker reads every video and sound).
 export { PROBE_MS, readInfo };
@@ -232,7 +242,10 @@ export interface FitOptions {
 }
 
 /** The copy made (null: it was no taller already), or why none could be (`stopped`: someone stopped it). */
-export type FitResult = { ok: true; copy: string | null } | { ok: false; message: string; stopped?: boolean };
+export type FitResult =
+  | { ok: true; copy: string | null }
+  /** `about`: which of the files read it is about (0 the source, then `alsoRead`'s). */
+  | { ok: false; message: string; stopped?: boolean; about?: number };
 
 /**
  * Saving a video's part as an MP4 of its own (Session 26e): FFmpeg copying its streams into a part-file,
@@ -266,6 +279,25 @@ export interface CopyOptions {
    * `inspect`, which is given each one's information and FFmpeg's words (in this order) with the source's.
    */
   alsoRead?: readonly string[];
+  /** FFmpeg's arguments to read each file with, when `inspect` needs its packets listed too (combine-plan.ts). */
+  readArgs?(file: string): string[];
+  /**
+   * Combine videos… (alpha.31): made in pieces, side by side, in this folder (pieces.ts), which `args` then joins. A
+   * show that starts stops them all at once; those already made stay for when it goes on.
+   */
+  pieces?: {
+    folder: string;
+    done: PiecesDone;
+    list(): readonly Piece[];
+    /** All of them are there, in order: `args` joins them next. */
+    made(pieces: readonly Piece[]): void;
+    /** What the joined file, as `args` had it written, is proved by; `off`: the videos it goes wrong at already. */
+    proof(tmp: string): { off: readonly number[] } | { seams: readonly Piece[] };
+    /** It went wrong at these videos: whether `list` has another way to make them (never the same one twice). */
+    again(off: readonly number[]): boolean;
+    /** What to tell the operator when a piece of these videos (none: the joined file) cannot be made. */
+    failed(from: readonly number[]): string;
+  };
   /** Validate an encoded video in this worker before it receives a public filename. */
   validate?: ((info: MediaInfo) => void) | ((info: MediaInfo) => string);
   /** User-requested files go before speculative copies when the worker next becomes free. */
@@ -288,7 +320,9 @@ export interface CopyOptions {
 /** What the idle worker read: FFmpeg's words about the source, and about each of `alsoRead`'s files. */
 export interface ReadWords {
   words: string;
-  more: { info: MediaInfo; words: string }[];
+  /** What `readArgs` lists of its packets (none without). */
+  packets: Listed;
+  more: { info: MediaInfo; words: string; packets: Listed }[];
 }
 
 interface FileJob {
@@ -308,15 +342,31 @@ interface FileJob {
 interface RunningFile {
   preparation?: AbortController;
   job: FileJob;
-  child: ChildProcess | null;
+  /** Every FFmpeg going for it: the reads, the pieces side by side, or the one that writes it. */
+  children: Set<ChildProcess>;
   tmp: string;
   stop: Stop | null;
   limitMs: number;
+}
+/** How one FFmpeg of a file being made ended. */
+interface FfmpegEnd {
+  code: number | null;
+  said: string;
+  /** It could not be given the lowest priority, or what it wrote could not be taken. */
+  priorityFailed: boolean;
+  outputFailed: boolean;
 }
 
 /** FFmpeg's arguments for a preparation's header and index read of `file` (it prints what the file holds and stops). */
 export function preparationInfoArgs(file: string): string[] {
   return ['-hide_banner', '-nostdin', '-threads', '1', ...libraryInput('video'), '-i', file];
+}
+
+/** Stop everything going for a file: at once where its priority is strict (a show starts), else asked to end first. */
+function endAll(running: RunningFile): void {
+  for (const child of running.children)
+    if (running.job.copy?.strictPriority) child.kill('SIGKILL');
+    else letGo(child);
 }
 
 export class ConvertService {
@@ -761,7 +811,7 @@ export class ConvertService {
       running.stop = 'wait';
       if ('preparing' in running) running.preparing?.abort();
       if ('preparation' in running) running.preparation?.abort();
-      if ('copy' in running.job && running.job.copy?.strictPriority) running.child?.kill('SIGKILL');
+      if ('children' in running) endAll(running);
       else if (running.child) letGo(running.child);
     }
     return running.stop;
@@ -777,9 +827,13 @@ export class ConvertService {
     this.activityChanged();
     const file = this.runningFile;
     if (file) {
-      if (file.child && !file.stop && this.deps.freeBytes(dirname(file.job.dest)) < KEEP_FREE_BYTES) {
+      if (
+        file.children.size > 0 &&
+        !file.stop &&
+        this.deps.freeBytes(dirname(file.job.dest)) < KEEP_FREE_BYTES
+      ) {
         file.stop = 'space';
-        letGo(file.child);
+        endAll(file);
       }
       return;
     }
@@ -1176,7 +1230,7 @@ export class ConvertService {
     if (running?.job.id !== id) return false;
     running.stop = 'cancel';
     running.preparation?.abort();
-    if (running.child) letGo(running.child);
+    endAll(running);
     return true;
   }
 
@@ -1232,20 +1286,30 @@ export class ConvertService {
     ffmpeg: string,
     file: string,
     running: RunningFile,
-  ): Promise<{ info: MediaInfo; priorityFailed: boolean; timedOut: boolean; words: string }> {
+    args = preparationInfoArgs(file),
+  ): Promise<{
+    info: MediaInfo;
+    priorityFailed: boolean;
+    timedOut: boolean;
+    words: string;
+    packets: Listed;
+  }> {
     return new Promise((resolve) => {
-      const launched = this.preparationProcess(ffmpeg, preparationInfoArgs(file), true);
+      const launched = this.preparationProcess(ffmpeg, args, true);
       const child = launched.child;
-      running.child = child;
+      running.children.add(child);
       this.deps.children?.started(child.pid, running.tmp);
       let priorityFailed = launched.priorityFailed;
       const reading = { text: '', timedOut: false, done: false };
+      const written = new Written();
       const timer = setTimeout(() => {
         reading.timedOut = true;
         child.kill('SIGKILL');
       }, this.probeMs());
       this.pauseForActivity(running, running.job.waitForShow);
-      child.stdout.resume();
+      child.stdout.on('data', (chunk: Buffer) => {
+        written.push(chunk);
+      });
       child.stderr.on('data', (chunk: Buffer) => {
         if (reading.text.length < 512 * 1024) reading.text += chunk.toString();
       });
@@ -1255,7 +1319,7 @@ export class ConvertService {
         reading.done = true;
         clearTimeout(timer);
         this.deps.children?.ended(child.pid);
-        running.child = null;
+        running.children.delete(child);
         const info = parseFfmpegInfo(reading.text);
         if (
           info.video &&
@@ -1263,7 +1327,8 @@ export class ConvertService {
           /^\s*alpha_mode[ \t]*:[ \t]*1\s*$/imu.test(reading.text)
         )
           info.video.pixFmt = 'yuva420p';
-        resolve({ info, priorityFailed, timedOut: reading.timedOut, words: reading.text });
+        const { timedOut, text: words } = reading;
+        resolve({ info, priorityFailed, timedOut, words, packets: written.streams });
       };
       child.once('error', () => {
         priorityFailed = true;
@@ -1291,6 +1356,166 @@ export class ConvertService {
       guarded: launch.guarded,
       priorityFailed: strict && !launch.guarded && !this.lowerPriority(child),
     };
+  }
+
+  /** Run FFmpeg for the file going, writing to `part` (`limitMs` at most): its end once all it wrote is read. */
+  private ffmpegFor(
+    running: RunningFile,
+    ffmpeg: string,
+    args: string[],
+    part: string,
+    limitMs: number,
+    told: (ms: number) => void,
+    takes?: (chunk: Buffer) => void,
+  ): { stop(): void; ended: Promise<FfmpegEnd> } {
+    const { copy, waitForShow } = running.job;
+    const { child, guarded, priorityFailed } = this.preparationProcess(
+      ffmpeg,
+      args,
+      copy?.strictPriority === true,
+    );
+    const end: FfmpegEnd = { code: null, said: '', priorityFailed, outputFailed: false };
+    running.children.add(child);
+    this.deps.children?.started(child.pid, part);
+    const limit = setTimeout(() => {
+      running.stop ??= 'time';
+      running.limitMs = limitMs;
+      endAll(running);
+      child.kill('SIGKILL');
+    }, limitMs);
+    if (!copy?.strictPriority) {
+      try {
+        if (child.pid !== undefined) setPriority(child.pid, constants.priority.PRIORITY_LOW);
+      } catch {
+        /* Existing conversions may keep their priority. */
+      }
+    }
+    child.stdout.on('data', (chunk: Buffer) => {
+      if (running.stop || end.priorityFailed || end.outputFailed) return;
+      try {
+        takes?.(chunk);
+      } catch {
+        end.outputFailed = true;
+        letGo(child);
+      }
+    });
+    this.pauseForActivity(running, waitForShow);
+    const reader = new ProgressReader(
+      ({ outTimeMs }) => {
+        if (outTimeMs !== null) told(outTimeMs);
+      },
+      // What FFmpeg says when it fails (a stream an MP4 cannot hold, say), for the log's reason.
+      (line) => {
+        if (end.said.length < 2000) end.said += `${line}\n`;
+      },
+    );
+    child.stderr.on('data', (d: Buffer) => {
+      reader.push(d.toString());
+    });
+    const ended = new Promise<number | null>((resolve) => {
+      child.on('error', () => {
+        resolve(-1);
+      });
+      child.on('close', resolve);
+    }).then((code) => {
+      clearTimeout(limit);
+      if (guarded && code === PRIORITY_FAILURE_EXIT) end.priorityFailed = true;
+      this.deps.children?.ended(child.pid);
+      running.children.delete(child);
+      return Object.assign(end, { code });
+    });
+    return {
+      stop: () => child.kill('SIGKILL'),
+      ended,
+    };
+  }
+
+  /**
+   * A file made in pieces (CopyOptions.pieces): the pieces side by side, joined, and the joined file proved. One that
+   * does not pass is made again another way, by itself: the operator only waits longer.
+   */
+  private async piecesFor(
+    running: RunningFile,
+    ffmpeg: string,
+    copy: CopyOptions,
+    wanted: NonNullable<CopyOptions['pieces']>,
+  ): Promise<FfmpegEnd & { message?: string }> {
+    const end: FfmpegEnd = { code: -1, said: '', priorityFailed: false, outputFailed: false };
+    const { folder, done } = wanted;
+    const { tmp, job } = running;
+    try {
+      mkdirSync(folder, { recursive: true });
+    } catch {
+      return { ...end, message: 'Drashti could not write in its own folder: ask the admin.' };
+    }
+    const stopping = () => end.priorityFailed || this.pauseForActivity(running, job.waitForShow) !== null;
+    /** The encoder this computer uses: asked only when there is something to encode. */
+    const encoder = () =>
+      fileEncoder(ffmpeg, async (args) => {
+        if (stopping()) return null;
+        const tried = await this.ffmpegFor(running, ffmpeg, args, tmp, TRY_MS, () => undefined).ended;
+        if (running.stop === 'time') running.stop = null;
+        return stopping() ? null : tried.code === 0;
+      });
+    const room = (by: string) => piecesRoom(by, this.deps.showBusy?.() === true);
+    const run: PieceJob['run'] = (args, part, lengthS, told) => {
+      const written = new Written();
+      const { stop, ended } = this.ffmpegFor(
+        ...([running, ffmpeg, args, part, this.workMs(lengthS * 1000)] as const),
+        (ms) => {
+          told(ms / 1000);
+        },
+        (chunk) => {
+          written.push(chunk);
+        },
+      );
+      return {
+        stop,
+        ended: ended.then(({ code, said, priorityFailed }) => {
+          end.priorityFailed ||= priorityFailed;
+          return { code, said, written };
+        }),
+      };
+    };
+    for (;;) {
+      const list = wanted.list();
+      const total = list.reduce((sum, piece) => sum + piece.work, 0);
+      const by = done.slow || list.every(({ oneThread }) => oneThread) ? SOFTWARE : await encoder();
+      const made = await makePieces(list, {
+        ...{ folder, done, run, stopping },
+        room: () => room(by),
+        progress: (soFar) => {
+          if (total > 0) job.options.progress?.((MADE_SHARE * soFar) / total);
+        },
+      });
+      if (!made.pieces)
+        return { ...end, ...(made.failed ? { message: wanted.failed(made.failed.from) } : {}) };
+      wanted.made(made.pieces);
+      const joined = await this.ffmpegFor(
+        ...([running, ffmpeg, copy.args(tmp), tmp, running.limitMs, () => undefined] as const),
+        copy.stdout?.bind(copy),
+      ).ended;
+      if (stopping() || joined.priorityFailed || joined.outputFailed) return joined;
+      const proof = joined.code === 0 ? wanted.proof(tmp) : { off: [] };
+      let off = 'off' in proof ? proof.off : [];
+      if ('seams' in proof) {
+        const proved = await makePieces(proof.seams, {
+          ...{ folder, run, stopping },
+          // Of this very file: what an earlier one passed says nothing of it.
+          done: { moments: new Map(), damaged: new Set(), slow: false },
+          room: () => room(SOFTWARE),
+          progress: () => undefined,
+        });
+        if (proved.pieces) return joined;
+        if (stopping()) return end;
+        off = proved.failed?.piece.from ?? [];
+      }
+      if (!wanted.again(off)) return { ...end, said: joined.said, message: wanted.failed([]) };
+      this.deps.log(
+        'warn',
+        'A combined video did not pass its check: it is made again with less of it copied',
+      );
+    }
   }
 
   private lowerPriority(child: ChildProcess): boolean {
@@ -1355,12 +1580,25 @@ export class ConvertService {
     }
     const tmp = join(out, `.${job.id}.${job.copy?.temporaryExtension ?? 'mp4'}`);
     let lengthMs = job.copy ? job.copy.lengthMs : job.info.durationMs;
-    const running: RunningFile = { job, child: null, tmp, stop: null, limitMs: this.workMs(lengthMs) };
+    const running: RunningFile = {
+      ...{ job, tmp, stop: null, limitMs: this.workMs(lengthMs) },
+      children: new Set(),
+    };
     this.runningFile = running;
     job.options.progress?.(0);
     if (job.copy?.inspect) {
-      const probe = await this.preparationInfo(ffmpeg, job.source, running);
-      const info = probe.info;
+      // The source, and Combine videos…'s other files (alpha.22), a few side by side: each a moment the show can pause.
+      const files = [job.source, ...(job.copy.alsoRead ?? [])];
+      const reads: Awaited<ReturnType<ConvertService['preparationInfo']>>[] = [];
+      const queue = files.entries();
+      await Promise.all(
+        files.slice(0, this.deps.showBusy?.() ? 1 : READS_AT_ONCE).map(async () => {
+          for (const [at, file] of queue) {
+            if (running.stop) return;
+            reads[at] = await this.preparationInfo(ffmpeg, file, running, job.copy?.readArgs?.(file));
+          }
+        }),
+      );
       const stopped = this.pauseForActivity(running, job.waitForShow);
       if (stopped === 'wait') {
         this.runningFile = null;
@@ -1368,54 +1606,36 @@ export class ConvertService {
         this.watch();
         return;
       }
-      if (
-        stopped ||
-        probe.priorityFailed ||
-        probe.timedOut ||
-        (job.copy.mediaKind === 'audio'
-          ? !info.audio || (info.video !== null && !info.video.still)
-          : !info.video)
-      ) {
+      const audio = job.copy.mediaKind === 'audio';
+      const about = files.findIndex((_file, at) => {
+        const read = reads[at];
+        return (
+          !read ||
+          read.priorityFailed ||
+          read.timedOut ||
+          (audio
+            ? !read.info.audio || (read.info.video !== null && !read.info.video.still)
+            : !read.info.video)
+        );
+      });
+      const [probe, ...more] = reads;
+      if (stopped || about >= 0 || !probe) {
         done({
           ok: false,
-          message: probe.priorityFailed
+          message: reads.some((read) => read.priorityFailed)
             ? 'Drashti could not lower the preparation priority. Check this computer’s permissions, then try again.'
             : stopped
               ? 'Stopped.'
-              : job.copy.mediaKind === 'audio'
+              : audio
                 ? 'Drashti could not read this audio. Check the file, then try again.'
                 : 'Drashti could not read this video. Check the file, then try again.',
-          ...(stopped ? { stopped: true } : {}),
+          ...(stopped ? { stopped: true } : { about }),
         });
         return;
       }
-      // Combine videos… (alpha.22): the other files, read as the source was, each a moment the show can pause it.
-      const more: ReadWords['more'] = [];
-      for (const file of job.copy.alsoRead ?? []) {
-        const also = await this.preparationInfo(ffmpeg, file, running);
-        const held = this.pauseForActivity(running, job.waitForShow);
-        if (held === 'wait') {
-          this.runningFile = null;
-          this.files.unshift(job);
-          this.watch();
-          return;
-        }
-        if (held || also.priorityFailed || also.timedOut || !also.info.video) {
-          done({
-            ok: false,
-            message: also.priorityFailed
-              ? 'Drashti could not lower the preparation priority. Check this computer’s permissions, then try again.'
-              : held
-                ? 'Stopped.'
-                : 'Drashti could not read one of these videos. Check its file, then try again.',
-            ...(held ? { stopped: true } : {}),
-          });
-          return;
-        }
-        more.push({ info: also.info, words: also.words });
-      }
+      const { info } = probe;
       try {
-        const issue = job.copy.inspect(info, { words: probe.words, more });
+        const issue = job.copy.inspect(info, { words: probe.words, packets: probe.packets, more });
         if (issue === false) {
           done({ ok: true, copy: null });
           return;
@@ -1441,11 +1661,21 @@ export class ConvertService {
         return;
       }
     }
-    let args: string[];
+    let end: FfmpegEnd & { message?: string };
     try {
-      args = job.copy
-        ? job.copy.args(tmp)
-        : convertArgs('mp4', job.source, tmp, job.info, { maxHeight: job.options.maxHeight });
+      const args = () =>
+        job.copy
+          ? job.copy.args(tmp)
+          : convertArgs('mp4', job.source, tmp, job.info, { maxHeight: job.options.maxHeight });
+      end = job.copy?.pieces
+        ? await this.piecesFor(running, ffmpeg, job.copy, job.copy.pieces)
+        : await this.ffmpegFor(
+            ...([running, ffmpeg, args(), tmp, running.limitMs] as const),
+            (ms) => {
+              if (lengthMs) job.options.progress?.(Math.max(0, Math.min(1, ms / lengthMs)));
+            },
+            job.copy?.stdout?.bind(job.copy),
+          ).ended;
     } catch {
       done({
         ok: false,
@@ -1453,60 +1683,9 @@ export class ConvertService {
       });
       return;
     }
-    const launched = this.preparationProcess(ffmpeg, args, job.copy?.strictPriority === true);
-    const child = launched.child;
-    running.child = child;
-    this.deps.children?.started(child.pid, tmp);
-    const limit = setTimeout(() => {
-      running.stop ??= 'time';
-      child.kill('SIGKILL');
-    }, running.limitMs);
-    let priorityFailed = launched.priorityFailed;
-    if (!job.copy?.strictPriority) {
-      try {
-        if (child.pid !== undefined) setPriority(child.pid, constants.priority.PRIORITY_LOW);
-      } catch {
-        /* Existing conversions may keep their priority. */
-      }
-    }
-    const output = { failed: false };
-    if (job.copy?.stdout)
-      child.stdout.on('data', (chunk: Buffer) => {
-        if (running.stop || priorityFailed || output.failed) return;
-        try {
-          job.copy?.stdout?.(chunk);
-        } catch {
-          output.failed = true;
-          letGo(child);
-        }
-      });
-    this.pauseForActivity(running, job.waitForShow);
-    // What FFmpeg says when it fails (a stream an MP4 cannot hold, say), for the log's reason.
-    let said = '';
-    const reader = new ProgressReader(
-      (p) => {
-        if (lengthMs && p.outTimeMs !== null)
-          job.options.progress?.(Math.max(0, Math.min(1, p.outTimeMs / lengthMs)));
-      },
-      (line) => {
-        if (said.length < 2000) said += `${line}\n`;
-      },
-    );
-    child.stderr.on('data', (d: Buffer) => {
-      reader.push(d.toString());
-    });
-    const code = await new Promise<number | null>((resolve) => {
-      child.on('error', () => {
-        resolve(-1);
-      });
-      child.on('close', resolve);
-    });
-    clearTimeout(limit);
-    if (launched.guarded && code === PRIORITY_FAILURE_EXIT) priorityFailed = true;
-    this.deps.children?.ended(child.pid);
-    running.child = null;
+    const { code, said, priorityFailed, outputFailed } = end;
     const stop = this.pauseForActivity(running, job.waitForShow);
-    if (code !== 0 || stop || priorityFailed || output.failed) {
+    if (code !== 0 || stop || priorityFailed || outputFailed) {
       removeQuietly(tmp);
       if (stop === 'wait') {
         // It starts again from the beginning once it is safe.
@@ -1536,7 +1715,7 @@ export class ConvertService {
         });
         return;
       }
-      if (priorityFailed || output.failed) {
+      if (priorityFailed || outputFailed) {
         done({
           ok: false,
           message: priorityFailed
@@ -1556,15 +1735,17 @@ export class ConvertService {
         message:
           stop === 'space'
             ? `Stopped: this disk has less than 2 GB free. Free up some space, then ${saving ? 'save it' : 'import it'} again.`
-            : unheld
-              ? 'One of its streams is of a kind an MP4 cannot hold, so it cannot be saved as an MP4 without converting it.'
-              : job.copy?.kind
-                ? 'Drashti could not prepare this video. Check its file and choices, then try again.'
-                : saving
-                  ? job.copy?.mediaKind === 'audio'
-                    ? 'FFmpeg could not save it as M4A.'
-                    : 'FFmpeg could not save it as an MP4.'
-                  : `FFmpeg could not make it ${height}p.`,
+            : end.message !== undefined
+              ? end.message
+              : unheld
+                ? 'One of its streams is of a kind an MP4 cannot hold, so it cannot be saved as an MP4 without converting it.'
+                : job.copy?.kind
+                  ? 'Drashti could not prepare this video. Check its file and choices, then try again.'
+                  : saving
+                    ? job.copy?.mediaKind === 'audio'
+                      ? 'FFmpeg could not save it as M4A.'
+                      : 'FFmpeg could not save it as an MP4.'
+                    : `FFmpeg could not make it ${height}p.`,
       });
       return;
     }
@@ -1694,9 +1875,10 @@ export class ConvertService {
       file.preparation?.abort();
       // Each child here is let go (robust27 R27-1): asked to end, and killed 3 s later if it has not gone; as
       // Drashti quits, at once (index.ts's stops, 'children let go').
-      if (file.child) letGo(file.child);
+      endAll(file);
       // Its part-file, once Windows has let it go with its FFmpeg (quit-removal.ts): never left beside the file chosen.
-      removeAtQuit(file.tmp);
+      // The pieces it was made of go with their folder, in the same wait.
+      removeAtQuit([file.tmp, ...(file.job.copy?.pieces ? [file.job.copy.pieces.folder] : [])]);
     }
     const running = this.running;
     if (running) {
