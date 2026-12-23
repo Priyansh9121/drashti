@@ -74,8 +74,8 @@ export function ControllerView({ view }: { view: SharedView }) {
     return window.drashti.output.onMediaReady(retryFailedStill);
   }, []);
   useEffect(() => {
-    setClockOffset(view.clockOffsetMs);
-  }, [view.clockOffsetMs]);
+    setClockOffset(view.clockOffsetMs, view.clockAt);
+  }, [view.clockOffsetMs, view.clockAt]);
   useEffect(() => {
     if (!view.connected) return;
     for (const media of mediaToPreload(state?.next ?? null)) retryFailedStill(media.mediaId);
