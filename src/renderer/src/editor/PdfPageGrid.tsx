@@ -8,7 +8,8 @@ import { pictureOf, SmallSlide } from './SmallSlide';
 
 /**
  * A PDF's pages side by side, to tick some of them (alpha.31): those shown in the editor, or another PDF's to put in.
- * With `onOpen` a press goes to the page instead, and its corner ticks it, until one is ticked. Shift ticks all between.
+ * With `onOpen` a press goes to the page instead, and the box by its number ticks it, until one is ticked. Shift ticks
+ * all between.
  */
 export function PdfPageGrid({
   doc,
@@ -167,7 +168,9 @@ const PageTile = memo(
           onClick={(e) => press(e, index, false)}
         >
           <SmallSlide picture={pictureOf(doc, page, index)} nearing={nearing} atOnce={false} shape={shape} />
-          <span className="block bg-panel-2 px-2 py-1 text-sm font-bold tabular-nums">{index + 1}</span>
+          <span className="flex h-10 items-center bg-panel-2 px-2 text-sm font-bold tabular-nums">
+            {index + 1}
+          </span>
         </button>
         <button
           type="button"
@@ -176,7 +179,8 @@ const PageTile = memo(
           aria-label={`Tick ${name.toLowerCase()}`}
           aria-pressed={on}
           className={cx(
-            'absolute top-1.5 left-1.5 flex h-8 w-8 items-center justify-center rounded-md border-2 bg-panel text-fg',
+            // In the strip beside its number: nothing lies over the page's words.
+            'absolute right-1.5 bottom-1.5 flex h-8 w-8 items-center justify-center rounded-md border-2 bg-panel text-fg',
             on ? 'border-[var(--console-chosen-edge,var(--color-second))]' : 'border-field',
           )}
           onClick={(e) => press(e, index, true)}

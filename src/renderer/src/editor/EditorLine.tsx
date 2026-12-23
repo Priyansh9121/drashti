@@ -12,17 +12,22 @@ import { undoAny } from './TextBoxEditor';
 import { type Zoom, zoomIn, zoomLabel, zoomOut } from './zoom';
 
 /** What can be done next with what is chosen, for someone who has never been here. */
-function hintFor(chosen: readonly SlideElement[], typing: boolean, empty: boolean): string {
+function hintFor(
+  chosen: readonly SlideElement[],
+  typing: boolean,
+  empty: boolean,
+  word: 'slide' | 'page',
+): string {
   if (typing) return 'Type your words. Click beside them when you are done.';
   const [one] = chosen;
-  if (!one) return empty ? 'This slide is empty.' : 'Click words or a picture on the slide to change it.';
+  if (!one) return empty ? `This ${word} is empty.` : `Click words or a picture on the ${word} to change it.`;
   const how =
     chosen.length > 1
       ? 'Drag them to move them together.'
       : one.kind === 'text'
         ? 'Type to change these words, or drag them.'
         : `Drag ${theseNames(chosen)} to move it, or a corner to change its size.`;
-  return `${how} Click beside the slide when you are done.`;
+  return `${how} Click beside the ${word} when you are done.`;
 }
 
 /**
@@ -42,6 +47,7 @@ export function EditorLine({
   const said = useEditor((s) => (s.said && s.said.doc === s.doc && !s.editing ? s.said.words : null));
   const typing = useEditor((s) => s.editing !== null);
   const pdfTool = useEditor((s) => s.pdfTool);
+  const word = useEditor((s) => slideWord(s.doc));
   const zoom = useEditor((s) => s.zoom);
   const onScreens = useEngine((e) => e.state?.layers.slide?.slide.id.split('/')[0]);
   const live = useEditor((s) => {
@@ -75,7 +81,7 @@ export function EditorLine({
         </Button>
       ) : (
         <p className={cx('line-clamp-2 min-w-0 text-muted', live && 'hidden @[52rem]/editor-line:block')}>
-          {hintFor(chosen, typing, empty)}
+          {hintFor(chosen, typing, empty, word)}
         </p>
       )}
       {live && (
