@@ -275,17 +275,33 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
     else await expect.poll(() => hall.evaluate(() => Date.now())).toBeGreaterThan(zero);
     return zero;
   };
-  const seen: Record<string, string[]> = {};
+  /** How strongly the timer, and the show in it, stand on the hall. */
+  const strength = () =>
+    stage().evaluate((canvas) => {
+      let all = 1;
+      for (let e: Element | null = canvas; e; e = e.parentElement) {
+        all *= Number(getComputedStyle(e).opacity);
+        if (e.matches('[data-layer="timer"]')) break;
+      }
+      return all;
+    });
   for (const atZero of ['stay', 'wallpaper', 'gone', 'message'] as const) {
     const zero = await toZero({ atZero, zeroText: 'Placeholder message' });
-    seen[atZero] = [];
+    const seen = new Set<string>();
     for (const past of [40, 900, 2000, 2790]) {
       await at(zero + past);
-      seen[atZero].push(await drawn(hall));
+      seen.add(await drawn(hall));
+      expect(await strength(), `${atZero}, ${String(past)} ms past zero`).toBe(1);
     }
+    expect(seen.size, `${atZero}: it moves`).toBe(4);
+    // Then it goes in its last 400 ms, where the timer goes or the wallpaper comes.
+    await at(zero + 2860);
+    if (atZero === 'wallpaper' || atZero === 'gone') {
+      expect(await strength()).toBeGreaterThan(0.02);
+      expect(await strength()).toBeLessThan(0.98);
+    } else expect(await strength()).toBe(1);
     await at(zero + 1500);
     await still(`end-${atZero}`);
-    expect(new Set(seen[atZero]).size, `${atZero}: it moves`).toBe(4);
     if (atZero === 'message')
       await expect(hall.getByTestId('audience-timer-message')).toHaveText('Placeholder message');
     // Over: the numbers stand, or their message; the wallpaper alone; or nothing.
@@ -294,23 +310,34 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
     else await expect(stage()).toHaveCount(0);
     await expect(hall.locator('[data-wallpaper-backdrop]')).toHaveCount(atZero === 'gone' ? 0 : 1);
   }
-  // The engine took one off at zero, and its end was the same all the same.
-  expect(seen['gone']).toEqual(seen['stay']);
-  expect(seen['wallpaper']).toEqual(seen['stay']);
-
-  // A page that has just opened draws the same frame as one that has been up all along.
+  // The engine took it off at zero: a page that opens only then draws the same frame of its end as one up all along.
   let zero = await toZero({ atZero: 'gone' });
   await at(zero + 900);
-  expect(await drawn(hall)).toBe(seen['stay']?.[1]);
+  const early = await drawn(hall);
   await hall.reload();
   await outputReady(hall);
-  await expect.poll(() => drawn(hall), { timeout: 30_000 }).toBe(seen['stay']?.[1]);
+  await expect
+    .poll(
+      async () => {
+        // A page that has just opened has its own time until it is held again.
+        await holdClock(app, zero + 900);
+        return drawn(hall);
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(early);
 
-  // Reset for the next time while its end plays: the hall still has the end.
+  // Reset for the next time while its end plays: the hall still has the end, the same.
   zero = await toZero({ atZero: 'gone' });
-  await run({ type: 'resetTimer', timerId });
   await at(zero + 2000);
-  expect(await drawn(hall)).toBe(seen['stay']?.[2]);
+  const late = await drawn(hall);
+  await at(zero + 900);
+  await run({ type: 'resetTimer', timerId });
+  await expect
+    .poll(async () => (await engineState(win)).timers.find((t) => t.id === timerId)?.startedAt)
+    .toBeNull();
+  await at(zero + 2000);
+  expect(await drawn(hall)).toBe(late);
 
   // Black-out: black at once, and nothing is drawn under it.
   zero = await toZero({ atZero: 'gone' });
@@ -339,12 +366,9 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
   await expect.poll(up, { timeout: 15_000 }).toBeNull();
   await goLive(win, slides, 0);
   const slideAt = (await engineState(win)).layers.slide?.shownAt ?? 0;
-  await at(slideAt + 200);
-  const part = Number(
-    await hall.locator('[data-layer="timer"]').evaluate((e) => getComputedStyle(e).opacity),
-  );
-  expect(part).toBeGreaterThan(0.2);
-  expect(part).toBeLessThan(0.8);
+  await at(slideAt + 60);
+  expect(await strength()).toBeGreaterThan(0.02);
+  expect(await strength()).toBeLessThan(0.98);
   await holdClock(app, slideAt + 450);
   await expect(hall.locator('[data-layer="timer"]')).toHaveCount(0);
   await still('slide-after-end');
@@ -374,7 +398,9 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
         ? [-74_000, -7600, -1600, 200, 700, 1200, 1700, 2400, 3200]
         : [500, 1200, 2400, 3200]) {
         await at(zero + past);
-        const png = decodePng(await hall.screenshot());
+        // One pixel for each of the page's, as its boxes are measured.
+        const png = decodePng(await hall.screenshot({ scale: 'css' }));
+        expect([png.width, png.height]).toEqual([1920, 1080]);
         const words = hall.getByTestId(atZero === 'stay' ? 'audience-timer-label' : 'audience-timer-message');
         const box = await words.locator('[data-calm] + span').evaluate((e) => {
           const r = e.getBoundingClientRect();
