@@ -5,6 +5,7 @@ import {
   topBarFolds,
   topBarRoom,
   topBarSoundHidden,
+  wordedWidth,
   type TopBarMeasure,
 } from './top-bar-fold';
 import { toolRailPartition } from './tool-rail-layout';
@@ -171,6 +172,43 @@ describe('topBarRoom: the order the top bar gives way in (the lead’s ruling of
       badgeIcon: false,
     });
     expect(topBarRoom(bar({ has: 10 })).badgeIcon).toBe(false);
+  });
+});
+
+describe('the words’ room, with Picture in Picture in the group or beside it (alpha.31, the owner’s walk)', () => {
+  /** The bar's worded parts, each as wide as it is with its words or without. */
+  const bar = (inGroup: boolean, words: boolean) => {
+    const group = { parentElement: null, getBoundingClientRect: () => ({ width: words ? 789 : 405 }) };
+    const pip = {
+      parentElement: { closest: (what: string) => (inGroup && what === '[data-top-group]' ? group : null) },
+      getBoundingClientRect: () => ({ width: words ? 152 : 32 }),
+    };
+    return {
+      querySelectorAll: () => [group, pip],
+    } as unknown as Pick<HTMLElement, 'querySelectorAll'>;
+  };
+  const room = (inGroup: boolean) => wordedWidth(bar(inGroup, true)) - wordedWidth(bar(inGroup, false));
+
+  it('counts Picture in Picture once: with the group’s own width where it stands in it', () => {
+    expect(room(true)).toBe(384);
+    expect(room(false)).toBe(384 + 120);
+  });
+
+  it('has the words back beside “Cleared: …” at 1440 px, as Simple Mode is left', () => {
+    // As the built app has them, the tools on their rail: none to fold here.
+    const left: TopBarMeasure = {
+      count: 0,
+      folded: 0,
+      words: false,
+      chip,
+      has: 808,
+      full: 354,
+      floor: 145,
+      badgeGives: 0,
+      badgeIcon: false,
+      wordsRoom: room(true),
+    };
+    expect(topBarRoom(left)).toEqual({ folds: 0, words: true, badgeIcon: false });
   });
 });
 

@@ -1337,6 +1337,7 @@ test('Simple Mode has it at the top alone, as Pro Mode (alpha.31): the button an
   await expect(w.goLive).toHaveText(WINDOW.isLive);
   // The window stays and has the keyboard: the next key is the show's all the same, and after a corner clicked there too.
   const slide = await slideNow(win);
+  if (slide === null) throw new Error('no slide is up');
   await pip.keyboard.press('Space');
   await expect.poll(() => slideNow(win), { message: 'Space after Go live is Next' }).toBe(slide + 1);
   await w.corner('top-left').click();

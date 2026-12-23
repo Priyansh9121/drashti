@@ -12,16 +12,19 @@ import {
   openSection,
   operatorPage,
   operatorReady,
+  outputPages,
+  setUpScreen,
   windowShowing,
 } from './helpers';
 import { pointAtNotices } from './notices31';
+import { goLive, makeSlides } from './placeholder-slides';
 import { makeTestImage } from './test-media';
 import { sizeOperatorWindow } from './window-size';
 
 /*
  * alpha.31's access check, in the window itself: a name too long for its line ends in "…" at the smallest window and with
  * the text at 200% (words that change in place had been a box of their own, which the line cut mid-letter); a contrast
- * theme shows a playlist on its way, which a screen reader is told of too; and the small buttons of the cards and the
+ * theme shows a playlist on its way, which a screen reader is told of too, and leaves the show as it was made; and the small buttons of the cards and the
  * studio take a press all over their grown targets, none of which lies over another's. The rules themselves are read from
  * the sources in src/main/access31.test.ts. Placeholder names only.
  */
@@ -148,6 +151,74 @@ test('in a contrast theme a large playlist on its way is seen and said, and Pro 
     await letItems(app);
     await expect(win.getByTestId('playlist-item').first()).toContainText('Placeholder part 1');
     await expect(opening).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+/** Every colour the elements under this one are drawn in: a contrast theme replaces them, or drops what it cannot. */
+const coloursUnder = (page: Page, testId: string) =>
+  page.getByTestId(testId).evaluate((root) =>
+    [...root.querySelectorAll('*')].map((el) => {
+      const s = getComputedStyle(el);
+      const drawn = [
+        s.color,
+        s.backgroundColor,
+        s.backgroundImage,
+        s.borderTopColor,
+        s.boxShadow,
+        s.textShadow,
+      ];
+      return [el.tagName, ...drawn].join(' | ');
+    }),
+  );
+
+test('a contrast theme leaves the show its own colours: on the hall’s screen, on the Stage and in LIVE', async () => {
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win, 'Main Hall', 0);
+    const stageId = await setUpScreen(win, 'Stage', 1);
+    await win.evaluate(async (id) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const group = (await d.screens.get()).groups.find((g) => g.screens.some((s) => s.id === id));
+      const set = await d.screens.setGroupRole(group?.id ?? '', 'stage');
+      if (!set.ok) throw new Error(set.message);
+    }, stageId);
+    const roles = () =>
+      Promise.all(outputPages(app).map((p) => p.getByTestId('output-root').getAttribute('data-role')));
+    await expect.poll(async () => (await roles()).sort()).toEqual(['audience', 'stage']);
+    const words = 'Placeholder words one';
+    const slides = await makeSlides(win, 'Placeholder contrast', [{ words, background: '#123456' }], {
+      kind: 'cut',
+      durationMs: 0,
+    });
+    await goLive(win, slides, 0);
+    await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0);
+    const shown = [
+      ...outputPages(app).map((page) => ({ page, root: 'output-root' })),
+      { page: win, root: 'live-preview' },
+    ];
+    for (const { page, root } of shown) {
+      await expect(page.getByTestId(root)).toContainText(words);
+      const ground = () => page.getByTestId(root).evaluate((el) => getComputedStyle(el).backgroundColor);
+      const asMade = await coloursUnder(page, root);
+      // The slide's own ground: the Stage's layout gives the words alone.
+      if ((await page.getByTestId(root).getAttribute('data-role')) !== 'stage')
+        expect(asMade.join('\n')).toContain('rgb(18, 52, 86)');
+      await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
+      await expect.poll(() => page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+      expect(await ground(), 'black round the slide').toBe('rgb(0, 0, 0)');
+      expect(await coloursUnder(page, root)).toEqual(asMade);
+    }
+    // LIVE's frame is the window's: in the theme's colour, as its words are, with no glow.
+    const frame = await win.getByTestId('live-preview').evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.borderTopColor, s.boxShadow];
+    });
+    const word = await win.locator('#live-preview-title').evaluate((title) => getComputedStyle(title).color);
+    expect(frame).toEqual([word, 'none']);
   } finally {
     await app.close();
   }

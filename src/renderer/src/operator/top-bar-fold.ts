@@ -160,11 +160,16 @@ export function topBarStatesNeed(states: HTMLElement): { full: number; floor: nu
   return { full: full + 1, floor: full - gives + 1, badgeGives };
 }
 
-/** The group's and Picture in Picture's width together (the parts that have words). */
-function wordedWidth(header: HTMLElement): number {
+/**
+ * The group's and Picture in Picture's width together (the parts that have words). Picture in Picture stands beside the
+ * group with the tools in the top bar, and in it otherwise: there its width is the group's own, never counted again. It
+ * was, so the words took some 120 px more to come back than they had left: gone as Simple Mode was left with "Cleared: …"
+ * on the line, they stayed away with room to spare (alpha.31, the owner's walk).
+ */
+export function wordedWidth(header: Pick<HTMLElement, 'querySelectorAll'>): number {
   let width = 0;
   for (const part of header.querySelectorAll('[data-top-group], [data-top-pip]'))
-    width += part.getBoundingClientRect().width;
+    if (!part.parentElement?.closest('[data-top-group]')) width += part.getBoundingClientRect().width;
   return width;
 }
 
