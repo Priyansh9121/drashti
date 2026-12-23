@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Locator } from '@playwrigh
 import { join } from 'node:path';
 import { NETWORK_ENV, networkOn } from './devices';
 import { type Place31, settled31, sheet31, slowFilm31 } from './film31';
-import { chooseMenuItem, closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
+import { closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -94,7 +94,7 @@ test('films of the stack, the lights and the QR card', async () => {
       await closeLibrary(win);
     }
     if (wanted('screen')) {
-      await chooseMenuItem(app, 'set-up-screens');
+      await win.getByRole('button', { name: 'Screens', exact: true }).click();
       const card = win.getByTestId('screens-card-projector');
       await expect(card).toBeVisible();
       await letTimePass(win, 900, 'what came before is at rest');
