@@ -4,6 +4,7 @@ import { lowerThirdName, STUDIO_CLOSED_PRACTICE, STUDIO_KEPT_PRACTICE } from '..
 import { describeSome, pushRemoval } from '../library/undo';
 import { dispatch, useNotice } from '../operator/actions';
 import { stopPractice, usePractice } from '../practice/practice-store';
+import { dustAway31, gatherBack31 } from '../motion/dust31';
 
 /*
  * The Lower Thirds panel's state (Session 44): the library's lower thirds, and those chosen together to delete at
@@ -83,6 +84,7 @@ export function showOrHide(lowerThird: LowerThird, up: boolean): Promise<void> {
 export async function deleteLowerThirds(ids: readonly string[]): Promise<void> {
   const list = useLowerThirds.getState().list ?? [];
   const names = ids.map((id) => lowerThirdName(list.find((l) => l.id === id)?.lines ?? []));
+  dustAway31(ids);
   const result = await window.drashti.lowerThirds.remove([...ids]);
   useLowerThirds.setState({ marked: [], anchor: null });
   if (!result.ok) {
@@ -94,6 +96,7 @@ export async function deleteLowerThirds(ids: readonly string[]): Promise<void> {
   pushRemoval({
     text: `Deleted ${describeSome(names, done.length, 'lower third')}`,
     restore: async () => {
+      gatherBack31(done);
       const back = await window.drashti.lowerThirds.restore(done);
       if (!back.ok) useNotice.setState({ text: back.message });
     },

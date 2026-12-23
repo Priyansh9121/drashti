@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { MusicPlaylist, MusicResult, MusicView } from '../../../shared/music';
 import { describeSome, pushRemoval } from '../library/undo';
 import { useNotice } from '../operator/actions';
+import { dustAway31, gatherBack31 } from '../motion/dust31';
 
 /* Audio playlists in the operator window (Session 14): the library's lists, and which one the panel shows. */
 
@@ -86,11 +87,13 @@ export async function musicAction(run: () => Promise<MusicResult>): Promise<Musi
 
 /** Delete an audio playlist (its trash button, after asking); Undo brings it back (Session 26a). */
 export async function deleteMusic(id: string, name: string): Promise<void> {
+  dustAway31([id]);
   const result = await musicAction(() => window.drashti.music.remove(id));
   if (!result.ok) return;
   pushRemoval({
     text: `Deleted music “${name}”`,
     restore: async () => {
+      gatherBack31([id]);
       await musicAction(() => window.drashti.music.restore(id));
     },
   });
@@ -98,6 +101,7 @@ export async function deleteMusic(id: string, name: string): Promise<void> {
 
 /** Delete several audio playlists at once (after asking); one Undo brings them all back (Session 44). */
 export async function deleteManyMusic(ids: readonly string[], names: readonly string[]): Promise<void> {
+  dustAway31(ids);
   const done: string[] = [];
   for (const id of ids) if ((await musicAction(() => window.drashti.music.remove(id))).ok) done.push(id);
   useMusic.setState({ markedLists: [], listAnchor: null });
@@ -105,6 +109,7 @@ export async function deleteManyMusic(ids: readonly string[], names: readonly st
   pushRemoval({
     text: `Deleted ${describeSome(names, done.length, 'audio playlist')}`,
     restore: async () => {
+      gatherBack31(done);
       for (const id of done) await musicAction(() => window.drashti.music.restore(id));
     },
   });
@@ -115,6 +120,7 @@ export async function takeOutTracks(
   tracks: readonly { id: string; at: number; name: string }[],
   list: string,
 ): Promise<void> {
+  dustAway31(tracks.map((t) => t.id));
   const done: { id: string; at: number }[] = [];
   for (const t of tracks)
     if ((await musicAction(() => window.drashti.music.removeTrack(t.id))).ok)
@@ -128,6 +134,7 @@ export async function takeOutTracks(
       'sound',
     )} from “${list}”`,
     restore: async () => {
+      gatherBack31(done.map((t) => t.id));
       // From the top down, so each lands where it was.
       for (const t of [...done].sort((a, b) => a.at - b.at))
         await musicAction(() => window.drashti.music.restoreTrack(t.id, t.at));
@@ -137,11 +144,13 @@ export async function takeOutTracks(
 
 /** Take a sound out of an audio playlist (the library keeps it); Undo puts it back at its place. */
 export async function takeOutTrack(trackId: string, at: number, name: string, list: string): Promise<void> {
+  dustAway31([trackId]);
   const result = await musicAction(() => window.drashti.music.removeTrack(trackId));
   if (!result.ok) return;
   pushRemoval({
     text: `Removed “${name}” from “${list}”`,
     restore: async () => {
+      gatherBack31([trackId]);
       await musicAction(() => window.drashti.music.restoreTrack(trackId, at));
     },
   });

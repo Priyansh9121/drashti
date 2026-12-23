@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { describeDisplay } from '../../../shared/display-match';
 import { shortcutText } from '../../../shared/keymap';
 import { DISPLAY_JOB_WORDS } from '../../../shared/screens';
@@ -31,6 +31,7 @@ import {
   STEPS,
   useSetup,
 } from './setup-store';
+import { burst31 } from '../motion/burst31';
 
 const useStreamStatus = () => useStream((s) => s.status);
 
@@ -341,14 +342,20 @@ function FinishStep() {
   const plan = planOf(state);
   const controlsDisplayId = state.controlsDisplayId;
   const finished = state.finished;
+  const done = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (finished) burst31('confetti', done.current);
+  }, [finished]);
   if (finished)
     return (
-      <Notice tone="success" data-testid="setup-done">
-        Done.{' '}
-        {finished.showing > 0
-          ? `${plural(finished.showing, 'screen')} ${finished.showing === 1 ? 'shows' : 'show'} now.`
-          : 'No screen is showing yet.'}
-      </Notice>
+      <div ref={done}>
+        <Notice tone="success" data-testid="setup-done">
+          Done.{' '}
+          {finished.showing > 0
+            ? `${plural(finished.showing, 'screen')} ${finished.showing === 1 ? 'shows' : 'show'} now.`
+            : 'No screen is showing yet.'}
+        </Notice>
+      </div>
     );
   return (
     <div className="space-y-3 text-sm">

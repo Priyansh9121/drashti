@@ -6,6 +6,7 @@ import { loadItems, loadTree } from '../playlists/playlist-store';
 import { ConfirmDialog } from '../ui/Dialog';
 import { loadMedia, useMedia } from './library-store';
 import { describeSome, pushRemoval } from './undo';
+import { dustAway31, gatherBack31 } from '../motion/dust31';
 
 /*
  * Deleting media (Session 26a): the media list's Delete key, its rows' trash
@@ -51,13 +52,15 @@ async function confirm(pending: Pending): Promise<void> {
     return;
   }
   useMedia.setState((s) => ({ marked: s.marked.filter((id) => !result.ids.includes(id)) }));
-  await reloadAll();
   const { ids } = result;
+  dustAway31(ids);
+  await reloadAll();
   pushRemoval({
     text: `Deleted ${describeSome(pending.names, ids.length, 'media file')}`,
     restore: async () => {
       const back = await window.drashti.media.restore(ids);
       if (!back.ok) useNotice.setState({ text: back.message });
+      gatherBack31(ids);
       await reloadAll();
     },
   });

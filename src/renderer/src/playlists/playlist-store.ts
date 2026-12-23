@@ -33,6 +33,7 @@ import {
 import { keepSame } from '../library/keep-same';
 import { loadMedia } from '../library/library-store';
 import { describeSome, pushRemoval } from '../library/undo';
+import { dustAway31, gatherBack31 } from '../motion/dust31';
 import { useMode } from '../operator/mode-store';
 import type { MediaUsage } from '../../../shared/media-removal';
 import { isVideoRow, type KeptVideo, planRowRemoval, type RowRemoval, rowRemovalText } from './row-removal';
@@ -699,6 +700,7 @@ export async function confirmRemoveNode(): Promise<void> {
   const result = await api().remove(pending.ids);
   if (!settled(result) || result.ids.length === 0) return;
   const removed = result.ids;
+  dustAway31(removed);
   // The open one deleted (itself, or with its folder): the middle closes it as the list is read again (loadTree), and
   // Undo brings it back open, as Undo brings rows back into the playlist they were in (Session 56, item 3).
   const reopen = openId !== null && removed.includes(openId) ? openId : null;
@@ -707,6 +709,7 @@ export async function confirmRemoveNode(): Promise<void> {
     text: `Deleted ${removingWhat(pending)}`,
     restore: async () => {
       await api().restore(removed);
+      gatherBack31(removed);
       await loadTree();
       if (reopen !== null) await openPlaylist(reopen);
       else usePlaylists.setState({ selectedNodeId: removed[0] ?? null });
@@ -1325,6 +1328,7 @@ async function removeRowsAndVideos(openId: string, names: string[], plan: RowRem
     if (settled(result)) taken = result.ids;
   }
   const gone = leaving.flatMap((v) => v.rows);
+  dustAway31([...gone, ...taken]);
   if (taken.length === 0 && deleted.length === 0) {
     await reload();
     return;
@@ -1333,14 +1337,15 @@ async function removeRowsAndVideos(openId: string, names: string[], plan: RowRem
     text: rowRemovalText(names, taken.length + gone.length, playlist, leaving, kept),
     restore: async () => {
       if (deleted.length > 0) {
-        const back = await window.drashti.media.restore(deleted);
-        if (!back.ok) usePlaylists.setState({ problem: back.message });
+        const media = await window.drashti.media.restore(deleted);
+        if (!media.ok) usePlaylists.setState({ problem: media.message });
       }
       if (taken.length > 0) await api().restoreItems(taken);
+      const back = [...gone, ...taken];
+      gatherBack31(back);
       if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);
       await reload();
       if (deleted.length > 0) await loadMedia();
-      const back = [...gone, ...taken];
       usePlaylists.setState({ marked: back, anchorId: back[0] ?? null });
     },
   });
@@ -1415,6 +1420,7 @@ export async function removeMarkedItems(): Promise<void> {
   const result = await api().removeItems(items.map((i) => i.id));
   if (!settled(result) || result.ids.length === 0) return;
   const removed = result.ids;
+  dustAway31(removed);
   const playlist = nodeOf(openId)?.name ?? 'the playlist';
   pushRemoval({
     text: `Removed ${describeSome(
@@ -1424,6 +1430,7 @@ export async function removeMarkedItems(): Promise<void> {
     )} from “${playlist}”`,
     restore: async () => {
       await api().restoreItems(removed);
+      gatherBack31(removed);
       if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);
       await reload();
       usePlaylists.setState({ marked: removed, anchorId: removed[0] ?? null });

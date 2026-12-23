@@ -40,6 +40,7 @@ import { systemPrefersReducedMotion } from '../motion/policy';
 import { subscribeReducedMotion } from '../motion/preference';
 import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
 import { CORE_DISPLAY_GROUP } from '../../../shared/appearance/combination-manifest';
+import { burst31 } from '../motion/burst31';
 
 /*
  * The Appearance window (Sessions 39–40; View › Appearance…, Pro Mode): every appearance drawn as a small
@@ -372,7 +373,10 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
               aria-pressed={isStarred}
               aria-label={`Favourite: ${shown.name}`}
               data-testid="appearance-favourite"
-              onClick={() => void starAppearance(shown.id, !isStarred)}
+              onClick={(e) => {
+                if (!isStarred) burst31('sparks', e.currentTarget.querySelector('svg'));
+                void starAppearance(shown.id, !isStarred);
+              }}
             >
               <LiquidHeart30 checked={isStarred} />
               Favourite

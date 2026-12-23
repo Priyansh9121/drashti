@@ -11,6 +11,7 @@ import type {
   Layout,
   OwnAppearance,
 } from '../../../shared/appearance/appearances';
+import { revealColours31 } from '../motion/colour-reveal31';
 
 /*
  * The Appearance window (Sessions 39–40): open from View › Appearance…, what it shows (every appearance, the
@@ -83,9 +84,13 @@ export async function chooseAppearance(choice: string): Promise<void> {
   pendingChoices++;
   useAppearance.setState({ pending: true });
   try {
-    const result = await window.drashti.appearance.choose(choice);
-    useAppearance.setState({ problem: result.ok ? null : result.message });
-    await refresh();
+    // From its own card, where a card chose it: a colour, or an arrangement's.
+    const card = document.querySelector(`[role="radio"][data-choice="${CSS.escape(choice)}"]`);
+    await revealColours31(card, async () => {
+      const result = await window.drashti.appearance.choose(choice);
+      useAppearance.setState({ problem: result.ok ? null : result.message });
+      await refresh();
+    });
   } finally {
     pendingChoices--;
     useAppearance.setState({ pending: pendingChoices > 0 });

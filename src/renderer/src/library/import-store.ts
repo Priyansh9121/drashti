@@ -23,6 +23,8 @@ import {
   useLibrary,
 } from './library-store';
 import { describeSome, pushRemoval } from './undo';
+import { dustAway31, gatherBack31 } from '../motion/dust31';
+import { burst31 } from '../motion/burst31';
 
 /*
  * Imports, their reports, and removing presentations with Undo, as the
@@ -159,6 +161,7 @@ export function importPaths(
     }
     finishedRun(result.run);
     await placeFiles(result.run, files);
+    if (importSucceeded30(result)) burst31('confetti', document.querySelector('main'));
     return result;
   };
   return importAgain(paths);
@@ -287,6 +290,7 @@ export async function confirmRemoval(): Promise<void> {
   const result = await window.drashti.library.removePresentations(pending.ids);
   if (result.ok && result.ids.length > 0) {
     const ids = result.ids;
+    dustAway31(ids);
     const { fromItem } = pending;
     pushRemoval({
       text: `Deleted ${describeSome(pending.names, ids.length, 'presentation')}`,
@@ -311,6 +315,7 @@ function cardOpen(card: PresentationCard): boolean {
  */
 async function restorePresentations(ids: string[], fromItem?: PresentationCard): Promise<void> {
   const result = await window.drashti.library.restorePresentations(ids);
+  gatherBack31(ids);
   await loadLibrary();
   const first = result.ok ? result.ids[0] : undefined;
   if (!first) return;
