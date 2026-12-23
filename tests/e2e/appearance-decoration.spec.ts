@@ -29,7 +29,7 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
  */
 
 const CLEAR = 'rgba(0, 0, 0, 0)';
-/** The quiet words of a colour on its panels, 4.5:1 where its light is strongest: the small headings' (alpha.31). */
+/** The quiet words of a colour on its panels, 7:1 where its light is strongest too: the small headings' (alpha.31). */
 const quietWords = (a: Appearance) => approvedConsoleVars30(activePaint(a.id))['--console-quiet-s1'] ?? '';
 
 /** "#rrggbb" as getComputedStyle writes it. */

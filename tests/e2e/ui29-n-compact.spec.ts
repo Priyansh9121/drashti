@@ -22,10 +22,10 @@ function appEnv(extra: Record<string, string>): Record<string, string> {
 /** Actual native content, original commands, no borrowed/fake CSS or gallery fixture. */
 async function assertOwnNColours(win: Page) {
   const t = activePaint(DEFAULT_DARK.id);
-  // alpha.31's quiet words on the ground: 7:1 there, 4.5:1 where its moving light is strongest, 1.5:1 from the full ones.
+  // Quiet words on the ground: 7:1 there, and where a moving light is strongest behind it; 1.5:1 from the full ones.
   const quiet = approvedConsoleVars30(t)['--console-quiet-bg'] ?? '';
   expect(contrastRatio(quiet, t.bg)).toBeGreaterThanOrEqual(7);
-  expect(contrastRatio(quiet, t.wbg)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(quiet, t.wbg)).toBeGreaterThanOrEqual(7);
   expect(contrastRatio(t.tx, quiet)).toBeGreaterThanOrEqual(1.5);
   // Console's middle uses its authored bg, with exact live CSS tokens rather than retired zone aliases.
   const expected = {

@@ -79,6 +79,7 @@
       [data-appearance^='own-']
     ) {
     --l31-glass: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
+    --l31-veil: color-mix(in srgb, var(--console-bg) 34%, transparent);
     /* The window's ground, once, under the light; everything over it is clear or glass. */
     & [data-light-ground31] {
       background-color: var(--console-bg);
@@ -115,15 +116,23 @@
     & [data-testid='panel-kind-keeper'] {
       opacity: 0.01;
     }
-    & :is([data-zone='middle'], [data-today-place]) {
-      background-color: transparent;
+    /* The middle's words stand on the window's own ground: a thin veil of it lies between them and the light and takes a
+       third of its strength, so that quiet words read 7 to 1 there wherever the light is, and still look quieter than the
+       full ones. Where no light is behind it the ground looks as it did. */
+    & [data-zone='middle'] {
+      background-color: var(--l31-veil);
     }
-    /* Five stronger lights: the middle's words are on glass too, so none is ever on the bare light. */
+    /* Five stronger lights: the middle's words are on glass, as the panels'. */
     &[data-look-motion~='blaze'] [data-zone='middle'] {
       background-color: var(--l31-glass);
-      & [data-zone='middle'] {
-        background-color: transparent;
-      }
+    }
+    &
+      :is(
+        [data-zone='middle'] [data-zone='middle'],
+        [data-zone='middle'][data-arrangement-divider],
+        [data-today-place]
+      ) {
+      background-color: transparent;
     }
     & :is(.today-card, .today-tile, .today-step, .today-chip, .today-quick-menu[data-variant]) {
       background-color: var(--l31-glass);
