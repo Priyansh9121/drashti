@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
@@ -44,7 +45,7 @@ const middle = async (part: Locator) => {
 const trackpad = async (app: ElectronApplication, win: Page, at: { x: number; y: number }, by: number) => {
   const native = await app.browserWindow(win);
   await native.evaluate(
-    (w, { x, y, down }) => {
+    (w: BrowserWindow, { x, y, down }) => {
       w.webContents.sendInputEvent({
         type: 'mouseWheel',
         x: Math.round(x),
