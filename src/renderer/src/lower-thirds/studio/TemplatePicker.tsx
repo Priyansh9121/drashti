@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/lower-third-templates';
 import { Button, IconButton } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
+import { burst31 } from '../../motion/burst31';
 import { Play, Heart } from '../../ui/icons';
 import { motionOff } from '../../ui/motion';
 import { FindBox } from './FindBox';
@@ -240,7 +241,8 @@ export const TemplateTile = memo(function TemplateTile({
           size="sm"
           tooltipSide="bottom"
           className="shrink-0"
-          onClick={() => {
+          onClick={(e) => {
+            if (!favourite) burst31('sparks', e.currentTarget.querySelector('svg'));
             onFavourite(id);
           }}
         />
