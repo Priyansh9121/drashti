@@ -104,6 +104,8 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
     presentationId: id,
     /** Position in the playing order. */
     slideIndex: z.number().int().min(0).max(100_000),
+    /** The slide meant there: put up wherever it is by now, when another helper has changed the order since. */
+    slideId: id.optional(),
     /** The order: an arrangement, null for every slide in order, left out for the presentation's own choice. */
     arrangementId: id.nullable().optional(),
     /** The playlist item it is played from, so Next carries on into the next item. */
