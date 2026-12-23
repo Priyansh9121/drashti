@@ -51,6 +51,8 @@ export function afterDrag(then: () => void): void {
   window.addEventListener('dragend', done, true);
 }
 
+export { dragsOver } from '../ui/drags-over';
+
 /** Files dragged in from the Finder or Explorer. */
 export const hasFiles = (e: DragEvent): boolean => e.dataTransfer.types.includes('Files');
 
