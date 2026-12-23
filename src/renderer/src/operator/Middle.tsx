@@ -17,7 +17,8 @@ import { libraryRowsDropped, libraryRowsOver } from '../playlists/DropNewDialog'
 import { dragsOver } from '../playlists/drag';
 import { OpenPlaylist } from '../playlists/OpenPlaylist';
 import { usePlaylists } from '../playlists/playlist-store';
-import { fromNextKey, isNextRow, nextAt, nextKey } from '../playlists/next-row';
+import { fromNextKey, isNextRow } from '../playlists/next-row';
+import { useNextRowKey31 } from './next-puts31';
 import { type MiddleRow, presentationRows } from '../playlists/rows';
 import { SlideRow } from '../playlists/SlideRow';
 import { Button } from '../ui/Button';
@@ -226,7 +227,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
     return shown && !shown.timer ? shown.slide.id : null;
   });
   // The slide Next puts up (alpha.28, P12 Signature 3): its row NEXT here too, as its LIVE is, whatever item plays it.
-  const nextSlide = useEngine((s) => nextKey(nextAt(s.state?.next, s.state?.live)));
+  const nextSlide = useNextRowKey31();
   const nextHere = useMemo(() => fromNextKey(nextSlide), [nextSlide]);
   const order = useMemo(() => playOrder(doc, doc.selectedArrangementId), [doc]);
   const rows = useMemo(() => presentationRows(doc, doc.selectedArrangementId), [doc]);
