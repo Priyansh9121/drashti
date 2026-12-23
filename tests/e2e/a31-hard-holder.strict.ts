@@ -6,6 +6,7 @@ import { oneKind, pressed, smallHall, toldOf } from '../soak/one-kind';
 /*
  * Which action holds memory (tests/soak/one-kind.ts). Started by hand only:
  *   A31_KINDS=slides,videos   which kinds, one after another in one app
+ *   A31_LOOK=stream          a heap snapshot of that page after each block, left in A31_OUT
  *   A31_ROUNDS=2  A31_TIMES=60  A31_STREAM=0  A31_OUT=<folder>  A31_MEDIA=<the longest sabha's media>
  */
 const kinds = (process.env['A31_KINDS'] ?? '').split(',').filter(Boolean);

@@ -21,6 +21,7 @@ import { freePort, streamPage, streamSoundPage, TEST_KEY, testFfmpeg } from '../
 import { audioPage } from '../e2e/time-bar-helpers';
 import { sizeOperatorWindow } from '../e2e/window-size';
 import { SONGS, songWords } from './evening';
+import { takeSnapshot } from './heap';
 import { colour, cube, dust, hands, PLAIN, STANDING, youtube } from './long-evening';
 import { forgetLoads, installMeter, type PageReading, readPage, readProcesses } from './meters';
 
@@ -250,6 +251,16 @@ const message = 'placeholder-parking';
 
 export const KINDS: Record<string, Kind> = {
   nothing: { times: 60, warm: 5, anHour: 0, once: () => sleep(1000) },
+  /** Time alone: a slide stands, the stream is live, the stage's clock goes, and nobody touches anything. */
+  standing: {
+    times: 12,
+    warm: 3,
+    anHour: 60,
+    once: async (h, n) => {
+      if (n === 0) await must(h.win, { type: 'goLive', presentationId: pick(h.songs, 0), slideIndex: 0 });
+      await sleep(60_000);
+    },
+  },
   slides: {
     times: 80,
     warm: 12,
@@ -477,6 +488,9 @@ export async function held(h: Hall, out: string, label: string, settle = 20_000)
   }
   const pids = Object.fromEntries(processes.filter((p) => p.mb > 40).map((p) => [p.name, p.pid]));
   const allocators = await allocated(h.app, join(out, `${label}.trace.json`), pids).catch(() => ({}));
+  // Last, as it costs the page memory of its own: what is alive in one page, to be compared by kind of object.
+  const look = h.cdps[process.env['A31_LOOK'] ?? ''];
+  if (look) await takeSnapshot(look, join(out, `${label}.heapsnapshot`));
   return { mb, pages, allocators };
 }
 
