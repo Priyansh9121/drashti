@@ -6,6 +6,7 @@ import { SHOW_END_MS } from '../../src/shared/audience-timer';
 import { contrastRatio, WORDS_CONTRAST_AIM } from '../../src/shared/contrast';
 import { type LightGrid, luminance, ninths, redWatch, swings } from '../../src/shared/flash';
 import {
+  CHILDREN_SHOWS,
   type AudienceTimerLook,
   DEFAULT_TIMER_LOOK,
   DIGITS_NAMES,
@@ -55,21 +56,24 @@ let win: Page;
 let hall: Page;
 let timerId = '';
 
+/** The hall's screen's pixels to each of the page's. */
+let sharpness = 1;
 /** The hall's page in this size, whatever this computer's display is. */
 async function hallSize(width: number, height: number): Promise<void> {
   const cdp = await hall.context().newCDPSession(hall);
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width,
     height,
-    deviceScaleFactor: 1,
+    // The screen's own: another is gone with the first screenshot, and a show is drawn as sharp as its screen.
+    deviceScaleFactor: sharpness,
     mobile: false,
   });
 }
 
 /**
  * A hall no larger than a show on a slow page is drawn (render/timer-shows/paint.ts): on a loaded computer one showing
- * would shrink and another not, and their pictures be no more alike. Half of 1280, as a Mac's screen has two pixels here
- * for each of the page's.
+ * would shrink and another not, and their pictures be no more alike. Half of 1280, for a screen with two pixels to each
+ * of the page's.
  */
 const ALIKE = [640, 360] as const;
 
@@ -87,6 +91,7 @@ test.beforeEach(async () => {
   hall = await outputPage(app);
   await outputReady(hall);
   await hall.emulateMedia({ reducedMotion: 'no-preference' });
+  sharpness = await hall.evaluate(() => window.devicePixelRatio);
   await hallSize(1920, 1080);
   timerId = await win.evaluate(async () => {
     const made = await (globalThis as PageGlobals).drashti.timers.create({
@@ -228,7 +233,7 @@ test('An animation is found in two presses, plays while it is pointed at, and is
     const cut = await look.evaluate((dialog) => {
       const own = dialog.getBoundingClientRect();
       const out: string[] = [];
-      for (const el of dialog.querySelectorAll<HTMLElement>('button, select, input, p, h3')) {
+      for (const el of dialog.querySelectorAll<HTMLElement>('button, select, input, p, h3, h4')) {
         el.scrollIntoView({ block: 'nearest' });
         const box = el.getBoundingClientRect();
         const name = `${el.tagName} ${el.dataset['testid'] ?? el.textContent.slice(0, 30)}`;
@@ -273,6 +278,25 @@ test('An animation is found in two presses, plays while it is pointed at, and is
   await expect(look.getByTestId('timer-digits-cubes')).toHaveAttribute('aria-checked', 'true');
   await expect(look.getByTestId('timer-digits-cubes')).toBeFocused();
   await expect(look.locator('[data-playing="true"]')).toHaveAttribute('data-testid', 'timer-digits-cubes');
+  // Up and down go by what is seen: out of the children's part, whose rows begin anew, and back into it.
+  const focused = () =>
+    look.locator('[role="radio"]:focus').evaluate((e) => ({
+      left: Math.round(e.getBoundingClientRect().left),
+      children: e.closest('[role="group"]') !== null,
+    }));
+  await look.getByTestId('timer-digits-chicks').click();
+  const first = await focused();
+  expect(first.children).toBe(true);
+  await look.getByTestId('timer-digits-chicks').press('ArrowUp');
+  expect(await focused()).toEqual({ left: first.left, children: false });
+  await look.locator('[role="radio"]:focus').press('ArrowDown');
+  await expect(look.getByTestId('timer-digits-chicks')).toBeFocused();
+  await expect(look.getByRole('group', { name: 'For children' }).getByRole('radio')).toHaveCount(
+    CHILDREN_SHOWS.length,
+  );
+  await look.getByTestId('timer-digits-cubes').click();
+  await look.getByTestId('timer-digits-cubes').press('ArrowLeft');
+  await look.getByTestId('timer-digits-liquid').press('ArrowRight');
   // What an animation has no use for is away, and back with letters.
   await expect(look.getByLabel('Time left')).toHaveCount(0);
   await expect(look.getByLabel('Flash near the end')).toHaveCount(0);
@@ -427,7 +451,7 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
 });
 
 test('Its words are read at 7 to 1 over every show, at its brightest moments', async () => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   const table: string[] = [];
   const poor: string[] = [];
   for (const show of SHOWS) {
@@ -495,7 +519,7 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
 });
 
 test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 over any ninth of the screen', async () => {
-  test.setTimeout(1_200_000);
+  test.setTimeout(1_800_000);
   await hallSize(960, 540);
   const table: string[] = [];
   const failures: string[] = [];

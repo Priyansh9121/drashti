@@ -26,7 +26,7 @@ import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { fileStamp } from '../../shared/format';
 import type { Db } from '../db/database';
-import { CONVERTING_DIR, UPLOADS_DIR } from '../import/media-store';
+import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../import/media-store';
 import { TRIM_RECORDS_FILE } from '../convert/trim-records';
 import { SHARPENED_DIR } from '../media/sharpened';
 import { BLURRED_DIR } from '../media/blurred';
@@ -197,7 +197,7 @@ const PROXY_WORK_DIR = 'video-proxy-work';
 /**
  * A media folder's folders that a backup leaves out: conversions going on (not the library's yet) and
  * pictures' sharpened copies (Session 26f: made again from the pictures after a restore), and (Session 54) files
- * phones are sending.
+ * phones are sending; and (alpha.31, IMPORTING) a file an import is copying.
  */
 // Blurred copies (Session 55, Part 5) are left out as the sharpened ones are: each can be made again.
 // So is the folder a video's smaller copy is made in (S36): a half-made copy is not the library's, and a whole one is
@@ -229,7 +229,7 @@ export async function filesIn(dir: string): Promise<{ path: string; bytes: numbe
     for (const entry of entries) {
       const full = join(at, entry.name);
       if (entry.isDirectory()) {
-        if (at === dir && LEFT_OUT.has(entry.name)) continue;
+        if (at === dir && (LEFT_OUT.has(entry.name) || entry.name.startsWith(IMPORTING))) continue;
         await walk(full);
       } else if (entry.isFile())
         try {

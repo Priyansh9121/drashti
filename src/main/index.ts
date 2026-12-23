@@ -175,6 +175,7 @@ import { musicPlaySchema } from '../shared/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
 import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
+import { UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
@@ -560,6 +561,7 @@ import { HevcAnswer, hevcKindsScript, playsHevcScript } from './convert/plays-he
 import { askInOwnPage, type HevcPage } from './convert/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
 import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
+import { removeStoppedImports } from './import/stopped-imports';
 import { startPerfStream } from './stream/perf-stream';
 import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
 import { confirmedSchema } from '../shared/stream-schema';
@@ -703,16 +705,26 @@ let automaticErrorRuntime: ErrorReportRuntime | null = null;
 // Whoever started Drashti (a terminal, a helper) may go first, and the log's lines written there then fail: uncaught, each
 // failure was a line of its own, without end, and Drashti never quit (alpha.31, 23 Dec: 10 MB of log a minute).
 for (const out of [process.stdout, process.stderr]) out.on('error', () => undefined);
-// The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them.
+/** The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them. */
+const uncaught = (line: string, what: string) =>
+  new UncaughtErrors((error, more) => {
+    log.error(more > 0 ? `${line} (and ${String(more)} more times since it was last said)` : line, error);
+    crashJournal.add(errorWords(what, error));
+    automaticErrorRuntime?.crash();
+  });
+const uncaughtErrors = uncaught(
+  'Uncaught exception in the main process',
+  'an error in the main process that nothing caught',
+);
+const unhandledRejections = uncaught(
+  'Unhandled promise rejection in the main process',
+  'a promise in the main process failed and nothing caught it',
+);
 process.on('uncaughtException', (error) => {
-  log.error('Uncaught exception in the main process', error);
-  crashJournal.add(errorWords('an error in the main process that nothing caught', error));
-  automaticErrorRuntime?.crash();
+  uncaughtErrors.came(error);
 });
 process.on('unhandledRejection', (reason) => {
-  log.error('Unhandled promise rejection in the main process', reason);
-  crashJournal.add(errorWords('a promise in the main process failed and nothing caught it', reason));
-  automaticErrorRuntime?.crash();
+  unhandledRejections.came(reason);
 });
 // What stops as Drashti quits, in one ordered list (lifecycle.ts, Session 23): run at will-quit, or
 // before an exit that skips it (app.exit).
@@ -1771,6 +1783,25 @@ let behind: BehindTheLock | null = null;
 /** Not let in, nor a self-test: nothing may act. */
 const accessShut = (): boolean => behind?.shut() ?? false;
 
+/**
+ * The start stopped in the middle (alpha.31): a library damaged past its first page opens, and fails at a later read.
+ * Before its window is there, nobody could tell: Drashti ran on with nothing on the screen, and starting it again only
+ * found that one running. So it says why, and goes. With the window there it goes on, as with any other error.
+ */
+function startFailed(error: unknown): void {
+  log.error('The start stopped in the middle', error);
+  crashJournal.add(errorWords('the start stopped in the middle', error));
+  if (operatorWindow) return;
+  if (error instanceof Error && 'code' in error && String(error.code).startsWith('SQLITE_'))
+    cannotOpenLibrary(error);
+  else
+    dialog.showErrorBox(
+      'Drashti could not start',
+      'Something stopped it as it opened. Start Drashti again; if this shows again, restart the computer, then ask the admin.',
+    );
+  exitNow(1);
+}
+
 async function startMain(selfTest: boolean): Promise<void> {
   let lock: BehindTheLock;
   try {
@@ -1781,7 +1812,13 @@ async function startMain(selfTest: boolean): Promise<void> {
       background: () => appearance.background(),
       fromOperator,
       operatorWindow: () => operatorWindow,
-      open: start,
+      open: () => {
+        try {
+          start();
+        } catch (error) {
+          startFailed(error);
+        }
+      },
       // The performance check (Session 54, E review): only on a computer let in, by the access in its own data folder.
       ...(perfTest
         ? {
@@ -2066,6 +2103,7 @@ function start(): void {
   // library's clean quit, even when this start stops before the copies' rule below (review3 S1r).
   const recoveryFiles = {
     state: join(app.getPath('userData'), 'live-state.json'),
+    kept: join(app.getPath('userData'), 'live-state.kept.json'),
     cleanMark: join(app.getPath('userData'), 'live-state.clean'),
   };
   const lastRun = quitOnPurpose(recoveryFiles);
@@ -2726,6 +2764,9 @@ function start(): void {
   const userDataDir = app.getPath('userData');
   const mediaDir = join(userDataDir, 'Media');
   mkdirSync(mediaDir, { recursive: true });
+  removeStoppedImports(mediaDir, (line) => {
+    log.info(line);
+  });
   const media = new MediaRepo(db);
   registerEditVideoIpc({
     appendScenes: (id, times, save) => withSceneMarkers(libraryDb, media, id, times, save),

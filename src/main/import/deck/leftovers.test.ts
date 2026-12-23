@@ -41,7 +41,7 @@ const lastRead = (folder: string) => statSync(folder).atimeMs;
 let made = 0;
 /**
  * A data folder; PowerPoint's folder, with a copy not in Drashti's record and a folder of someone else's; and a
- * temporary folder with a deck's work folder and a bundle's. Each thing done in PowerPoint's folder is counted.
+ * temporary folder with a deck's work folder and one of another kind. Each thing done in PowerPoint's folder is counted.
  */
 function places() {
   const at = join(dir, String(++made));
@@ -53,7 +53,7 @@ function places() {
     join(office, 'convert-NotOurs'),
     join(office, 'Placeholder kept'),
     join(temp, 'drashti-pictures-XyZ789', 'bake-1'),
-    join(temp, 'drashti-bundle-Kept'),
+    join(temp, 'drashti-snapshot-Kept'),
   ])
     mkdirSync(d, { recursive: true });
   writeFileSync(join(temp, 'drashti-pictures-XyZ789', 'bake-1', 'movie.mov'), 'placeholder');
@@ -84,7 +84,7 @@ describe('a deck’s leftovers at the start', () => {
     if (process.platform === 'darwin') expect(lastRead(p.office)).toBe(before);
     expect(existsSync(join(p.office, 'convert-NotOurs'))).toBe(true);
     expect(existsSync(join(p.temp, 'drashti-pictures-XyZ789'))).toBe(false);
-    expect(existsSync(join(p.temp, 'drashti-bundle-Kept'))).toBe(true);
+    expect(existsSync(join(p.temp, 'drashti-snapshot-Kept'))).toBe(true);
     expect(cleared).toBe(1);
   });
 
@@ -96,7 +96,7 @@ describe('a deck’s leftovers at the start', () => {
     // Written down and already gone: no trouble. Written down and not a copy's folder in PowerPoint's (the record
     // is Drashti's own, but never trusted to name anything else): forgotten, never touched.
     const gone = join(p.office, 'convert-Gone99');
-    const elsewhere = join(p.temp, 'drashti-bundle-Kept');
+    const elsewhere = join(p.temp, 'drashti-snapshot-Kept');
     const notACopy = join(p.office, 'Placeholder kept');
     for (const folder of [left, gone, elsewhere, notACopy]) p.copies.add(folder);
     const before = lastReadLongAgo(p.office);
@@ -177,5 +177,14 @@ describe('an earlier version’s copies in PowerPoint’s folder', () => {
     expect(await dropOfficeCopy(copies, second)).toBe(true);
     expect(copies.list()).toEqual([]);
     expect(existsSync(officeCopiesFile(p.userData))).toBe(false);
+  });
+
+  it('clears a bundle left unpacked and a PDF page’s part too: gigabytes nobody else would clear (alpha.31)', async () => {
+    const p = places();
+    const left = ['drashti-bundle-AbC123', 'drashti-kirtan-import-AbC123', 'drashti-page-part-AbC123'];
+    for (const name of left) mkdirSync(join(p.temp, name));
+    expect(await clearDeckLeftovers({ office: p.office, temp: p.temp })).toBe(4);
+    for (const name of left) expect(existsSync(join(p.temp, name)), `${name} was left behind`).toBe(false);
+    expect(existsSync(join(p.temp, 'drashti-snapshot-Kept'))).toBe(true);
   });
 });
