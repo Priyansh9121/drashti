@@ -5,6 +5,7 @@ import { volunteerDeck } from './editor-decks31';
 import {
   importAndGetIds,
   launchApp,
+  letTimePass,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -76,6 +77,11 @@ test('the slide editor, a picture of everything in it', async () => {
       await shot(ed, `words-${String(width)}`);
       await editor.getByTestId('editor-slide').locator('img[data-element]').click();
       await shot(ed, `picture-${String(width)}`);
+      await editor.getByTestId('quick-add').click();
+      await expect(ed.getByRole('menuitem', { name: 'Words' })).toBeVisible();
+      await letTimePass(ed, 400, 'the menu has come');
+      await shot(ed, `add-${String(width)}`);
+      await ed.keyboard.press('Escape');
       await editor.getByTestId('editor-more').click();
       await shot(ed, `all-${String(width)}`);
       await editor.getByTestId('editor-more').click();
