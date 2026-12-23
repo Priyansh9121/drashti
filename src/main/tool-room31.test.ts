@@ -22,13 +22,26 @@ it('a tool opens with what it is opened for in sight, clear of its box’s faded
 });
 
 it('Import… has its icon’s room as its neighbours’ icons have theirs, in a small window too', () => {
-  const small = styleRulesOf('styles/look31.css', read('styles/look31.css')).filter(({ media }) =>
-    media.some((one) => one.includes('max-width: 1199px')),
-  );
-  const body = (part: string) =>
-    small.find(({ selectors }) => selectors.some((one) => one.includes(part)))?.body;
+  const inSmall = (media: readonly string[]) => media.some((one) => one.includes('max-width: 1199px'));
+  const all = styleRulesOf('styles/look31.css', read('styles/look31.css'));
+  const room = (small: boolean) =>
+    all.find(
+      ({ selectors, body, media }) =>
+        inSmall(media) === small &&
+        selectors.some((one) => one.includes('.today-quick-menu')) &&
+        value(body, 'margin-inline') !== '',
+    )?.body;
   const icon = 16;
-  expect(parseFloat(value(body('.today-quick-menu'), 'margin-inline')) * 2 + icon).toBe(
-    parseFloat(value(body('.today-quick .today-icon'), 'width')),
+  const wide = styleRulesOf('operator/layout-today.css', read('operator/layout-today.css')).find(
+    ({ selectors }) => selectors.includes('.today-icon'),
+  );
+  expect(value(wide?.body, 'width')).toBe('2rem');
+  expect(parseFloat(value(room(false), 'margin-inline')) * 2 + icon).toBe(32);
+  const small = all.find(
+    ({ selectors, media }) =>
+      inSmall(media) && selectors.some((one) => one.includes('.today-quick .today-icon')),
+  );
+  expect(parseFloat(value(room(true), 'margin-inline')) * 2 + icon).toBe(
+    parseFloat(value(small?.body, 'width')),
   );
 });
