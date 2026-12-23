@@ -141,6 +141,8 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 
 ![Scheduled backups: the folder, the day and the time](../screenshots/scheduled-backups.png)
 
+When the library file is damaged, a scheduled backup is not made, and the older ones are kept (since alpha.31). Drashti says so: ask the admin to put back the last one. If Drashti was stopped while it was copying a backup in, the library is as it was, and the next start says so: choose **File › Restore Library…** again.
+
 ## The drop folder
 
 **What it is.** A folder on this computer whose pictures, videos and sounds come into **Media** by themselves. Drashti never writes to it.

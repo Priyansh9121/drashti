@@ -1968,7 +1968,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       parsed = parsePp6(bytes, file.path);
     } catch (error) {
-      failed(where, 'pp6', basename(file.path), `Not a readable .pro6 file: ${unread(file, error)}`);
+      failed(where, 'pp6', basename(file.path), `Not a .pro6 file Drashti can read. ${unread(file, error)}`);
       return;
     }
     time('parse', t);
@@ -2034,7 +2034,12 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       parsed = parsePp7(bytes, namePath, kind);
     } catch (error) {
-      failed(where, 'pp7', basename(file.path), `Not a readable ${PP7_LABEL[kind]}: ${unread(file, error)}`);
+      failed(
+        where,
+        'pp7',
+        basename(file.path),
+        `Not a ${PP7_LABEL[kind]} Drashti can read. ${unread(file, error)}`,
+      );
       return;
     }
     time('parse', t);
