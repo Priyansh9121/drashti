@@ -22,4 +22,8 @@ it('every window that tells its movements of the show follows how much the compu
     'tools/main.tsx',
   ]);
   for (const { name, source } of windows) expect(source, name).toMatch(/^followCapability\(\);$/mu);
+  // The operator window alone asks WebGL anew: it empties what an earlier run kept, and the others take its answer.
+  const empties = windows.filter(({ source }) => source.includes('KEPT_WEBGL'));
+  expect(empties.map(({ name }) => name)).toEqual(['operator/main.tsx']);
+  expect(empties[0]?.source).toMatch(/^writePersisted\(KEPT_WEBGL, null\);\nfollowCapability\(\);$/mu);
 });

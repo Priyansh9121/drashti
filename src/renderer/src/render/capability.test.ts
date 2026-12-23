@@ -5,6 +5,7 @@ import {
   effectsChip,
   followCapability,
   forgetWebglReading,
+  KEPT_WEBGL,
   markCapability,
   maxEffectsAllowed,
   webglReading,
@@ -47,6 +48,8 @@ function page(o: {
   plain?: string | null;
   cores?: number;
   memory?: number;
+  /** Its user agent, which names this Drashti. */
+  agent?: string;
 }): Page {
   const dataset: Record<string, string | undefined> = {};
   if (o.mode !== undefined) dataset['perfMode'] = o.mode;
@@ -84,7 +87,11 @@ function page(o: {
       },
     }),
   });
-  vi.stubGlobal('navigator', { hardwareConcurrency: o.cores ?? 10, deviceMemory: o.memory ?? 8 });
+  vi.stubGlobal('navigator', {
+    hardwareConcurrency: o.cores ?? 10,
+    deviceMemory: o.memory ?? 8,
+    userAgent: o.agent ?? 'Drashti/31',
+  });
   return state;
 }
 
@@ -222,6 +229,90 @@ describe('an auto page reads this computer', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('one window’s WebGL answer does for the others (alpha.31)', () => {
+  let store: Map<string, string>;
+  /** Another window opened: a page of its own on the same computer, with the same store. */
+  const opened = (o: Parameters<typeof page>[0]): Page => {
+    forgetWebglReading();
+    return page({ mode: 'auto', chip: 'yes', strict: RENDERERS.uhd630, ...o });
+  };
+  beforeEach(() => {
+    store = new Map();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => store.set(key, value),
+      },
+    });
+  });
+
+  it('the first asks; a window opened later takes its answer and makes no context', () => {
+    expect(opened({}).asked).toEqual([]);
+    expect(markCapability()).toBe('light');
+    for (const gpu of [undefined, 'unknown', 'intel-integrated']) {
+      const later = opened(gpu === undefined ? {} : { gpu });
+      expect(markCapability(), gpu).toBe('light');
+      expect(later.dataset['perfWhy']).toBe('intel-graphics');
+      expect(later.asked, gpu).toEqual([]);
+    }
+  });
+
+  it('asked before Chromium had said how it draws, it holds once Chromium has', () => {
+    opened({ chip: 'unknown' });
+    markCapability();
+    const later = opened({});
+    expect(markCapability()).toBe('light');
+    expect(later.asked).toEqual([]);
+  });
+
+  it('another Drashti’s, another chip’s, or none that can be read: the window asks itself', () => {
+    const asksItself = (o: Parameters<typeof page>[0], why: string) => {
+      const later = opened({ strict: RENDERERS.m1, ...o });
+      markCapability();
+      expect(later.asked, why).toEqual([true]);
+    };
+    const keep = (o: Parameters<typeof page>[0]) => {
+      store.clear();
+      opened(o);
+      markCapability();
+    };
+    keep({});
+    asksItself({ agent: 'Drashti/32' }, 'another version');
+    keep({});
+    asksItself({ gpu: 'apple' }, 'another GPU');
+    keep({});
+    asksItself({ chip: 'no' }, 'no chip any more');
+    keep({ chip: 'no' });
+    asksItself({}, 'a chip where there was none');
+    for (const kept of ['null', '7', '{"renderer":"x"}', 'not JSON']) {
+      store.set(`drashti.ui.${KEPT_WEBGL}`, kept);
+      asksItself({}, kept);
+    }
+  });
+
+  it('a pinned window neither takes nor leaves one; a screen never opens the store', () => {
+    opened({ mode: 'capable' });
+    expect(markCapability()).toBe('capable');
+    expect(store.size).toBe(0);
+    opened({});
+    markCapability();
+    expect(store.size).toBe(1);
+    opened({ mode: 'capable' });
+    expect(markCapability()).toBe('capable');
+    vi.stubGlobal('window', {
+      get localStorage(): never {
+        throw new Error('A screen waited for the store');
+      },
+    });
+    const read = vi.spyOn(window, 'localStorage', 'get');
+    forgetWebglReading();
+    const screen = page({ mode: 'auto', strict: RENDERERS.m1 });
+    expect(markCapability()).toBe('capable');
+    expect(screen.asked).toEqual([true]);
+    expect(read).not.toHaveBeenCalled();
   });
 });
 
