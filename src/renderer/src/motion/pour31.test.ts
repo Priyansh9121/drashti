@@ -357,6 +357,7 @@ describe('a tool whose rows come while it opens (Messages)', () => {
       inert?: boolean;
       frames?: Keyframe[];
       time?: KeyframeAnimationOptions;
+      finish?: () => void;
       [does: string]: unknown;
     }
     let over: Layer[] = [];
@@ -376,6 +377,8 @@ describe('a tool whose rows come while it opens (Messages)', () => {
       addEventListener: () => undefined,
       cancel: stops,
     });
+    /** What was asked of the page, and changed in it, in its order. */
+    const order31: ('asked' | 'changed')[] = [];
     const layer = () => {
       const one: Layer = {
         style: {},
@@ -383,10 +386,19 @@ describe('a tool whose rows come while it opens (Messages)', () => {
         setAttribute: () => undefined,
         addEventListener: () => undefined,
         animate: (frames: Keyframe[], time: KeyframeAnimationOptions) => {
-          Object.assign(one, { frames, time });
-          return animation();
+          const ends: (() => void)[] = [];
+          Object.assign(one, {
+            frames,
+            time,
+            finish: () => {
+              for (const end of ends) end();
+            },
+          });
+          const heard = (name: string, does: () => void) => void (name === 'finish' && ends.push(does));
+          return { ...animation(), addEventListener: heard };
         },
         remove: () => {
+          order31.push('changed');
           over = over.filter((other) => other !== one);
         },
       };
@@ -404,14 +416,17 @@ describe('a tool whose rows come while it opens (Messages)', () => {
       querySelector: () => null,
       closest: (of: string) => (of.startsWith('button') ? button : null),
     };
-    vi.stubGlobal('getComputedStyle', (of: unknown) => ({
-      backgroundColor: of === button ? 'rgb(120, 80, 40)' : ground,
-      backgroundImage: 'none',
-      backgroundSize: 'auto',
-      backgroundPosition: '0% 0%',
-      borderTopLeftRadius: '0',
-      position: 'static',
-    }));
+    vi.stubGlobal('getComputedStyle', (of: unknown) => {
+      order31.push('asked');
+      return {
+        backgroundColor: of === button ? 'rgb(120, 80, 40)' : (panel.style['backgroundColor'] ?? ground),
+        backgroundImage: 'none',
+        backgroundSize: 'auto',
+        backgroundPosition: '0% 0%',
+        borderTopLeftRadius: '0',
+        position: 'static',
+      };
+    });
     const moves: { frames: Keyframe[]; stopped: boolean }[] = [];
     const panel = {
       style: {} as Record<string, string>,
@@ -421,15 +436,24 @@ describe('a tool whose rows come while it opens (Messages)', () => {
       closest: () => null,
       querySelector: () => null,
       querySelectorAll: () => [],
+      offsetWidth: 340,
       get offsetHeight() {
+        order31.push('asked');
         return tall;
       },
-      getBoundingClientRect: () => rect(988, 200, 340, tall),
-      prepend: (one: Layer) => over.unshift(one),
+      getBoundingClientRect: () => {
+        order31.push('asked');
+        return rect(988, 200, 340, tall);
+      },
+      prepend: (one: Layer) => {
+        order31.push('changed');
+        over.unshift(one);
+      },
       animate: (frames: Keyframe[]) => {
         const move = { frames, stopped: false };
         moves.push(move);
         return animation(() => {
+          order31.push('changed');
           move.stopped = true;
         });
       },
@@ -438,7 +462,9 @@ describe('a tool whose rows come while it opens (Messages)', () => {
     expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
     const grow = () => {
       tall = 300;
+      order31.length = 0;
       resized();
+      return order31;
     };
     return { panel, over: () => over, moves, grow };
   };
@@ -454,16 +480,35 @@ describe('a tool whose rows come while it opens (Messages)', () => {
     expect(panel.style['pointerEvents']).not.toBe('none');
     // The button's face goes as it was going, where it was seen; the rest of the panel comes clear round that.
     expect(over()).toHaveLength(2);
-    const [slab, clears] = over();
+    const [clears, slab] = over();
     expect(over().map(({ dataset }) => dataset['answerLayer31'])).toEqual(['pour', 'pour']);
     expect(over().every(({ inert }) => inert === true)).toBe(true);
-    expect(slab?.frames?.[0]?.['opacity']).toBeCloseTo(1 - 120 / (POUR31.open * 0.4), 5);
-    expect(slab?.time?.duration).toBeCloseTo(POUR31.open * 0.4 - 120, 5);
+    expect(slab?.frames?.map((frame) => frame['opacity'])).toEqual([1, 0]);
+    expect(slab?.time?.duration).toBeCloseTo(POUR31.open * 0.4, 5);
     // 94 px past the panel's left edge, as it was drawn, and 190 px short of its new foot.
     expect(pixels(slab?.style['inset'])).toEqual([35, -24, 190, 94]);
     expect(clears?.time?.duration).toBe(POUR31.open - 120);
     expect(clears?.frames?.map((frame) => frame['opacity'])).toEqual([1, 0]);
     expect(pixels(clears?.frames?.[0]?.['maskPosition']).slice(0, 2)).toEqual([70, 35]);
+  });
+
+  it('asks the page all it asks before it changes anything: else its styles are worked out again at each question', () => {
+    const { grow } = opening({ at: 60, done: 0.4, ground: bare });
+    const order = grow();
+    expect(order).toContain('changed');
+    expect(order.lastIndexOf('asked')).toBeLessThan(order.indexOf('changed'));
+  });
+
+  it('holds what lies over it until the last of it has gone, and is then as it was', () => {
+    const { panel, over, grow } = opening({ at: 60, done: 0.4, ground: bare });
+    grow();
+    const [clears, slab] = over();
+    slab?.finish?.();
+    expect(over()).toEqual([clears]);
+    expect(panel.style['position']).toBe('relative');
+    clears?.finish?.();
+    expect(over()).toEqual([]);
+    expect(panel.style['position']).toBeUndefined();
   });
 
   it('is there with all that lies over it gone in the same moment, as something goes live', () => {
