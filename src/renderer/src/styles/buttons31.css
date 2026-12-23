@@ -95,7 +95,8 @@
         var(--k3-stand),
         0 14px 14px -7px var(--k3-cast);
     }
-    & [data-console-magnetic-face30] {
+    /* A main button's face keeps the paint it was given: its own metal under its own words. */
+    & :not([data-variant='primary']) > [data-console-magnetic-face30] {
       background-image: var(--k3-face) !important;
       background-size: 100% 100% !important;
     }
@@ -173,7 +174,9 @@
       --k3-rim: rgb(255 255 255 / 16%);
       --k3-roll: rgb(0 0 0 / 30%);
       --k3-gap: rgb(0 0 0 / 76%);
-      --k3-tint: rgb(255 255 255 / 3%);
+      --k3-tint: transparent;
+      /* The light that crosses it: white over dark words, dark over white ones, so they always read. */
+      --k3-band: oklch(from var(--console-act) calc((0.6 - l) * 100) 0 0 / 12%);
       /* Pressed, a shade away from its words: black under white ones, white under dark ones, so they always read. */
       --k3-shade: oklch(from var(--console-act) calc((0.6 - l) * 100) 0 0 / 8%);
       color: var(--console-act);
@@ -263,8 +266,7 @@
         linear-gradient(180deg, rgb(0 0 0 / 26%), transparent 70%), var(--console-primary-image, none);
     }
 
-    /* 5. The open tool's tile, and what is chosen or on in a window of its own: a key that stays down, in a ring of the
-       colour's own. */
+    /* 5. The open tool's tile, and what is chosen or on: a key that stays down, in a ring of the colour's own. */
     &
       .placed-tools
       :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:is(
@@ -273,7 +275,14 @@
         [aria-selected='true']
       ),
     & [data-key31]:is([aria-checked='true'], [aria-pressed='true']),
-    &[data-console-private30] [data-variant]:not(:disabled)[aria-pressed='true'] {
+    &
+      [data-variant]:not(
+        :disabled,
+        [data-variant='primary'],
+        [data-variant='live'],
+        [data-variant='warning'],
+        [data-header] *
+      )[aria-pressed='true'] {
       background-image: linear-gradient(var(--console-acs), var(--console-acs));
       background-size: 100% 100%;
       background-position: 0 0;

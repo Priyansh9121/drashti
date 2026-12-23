@@ -102,6 +102,7 @@ import { connectOsc } from '../osc/osc-store';
 import { LowerThirdsPanel } from '../lower-thirds/LowerThirdsPanel';
 import { closeStudioAsPracticeBegins } from '../lower-thirds/lower-thirds-store';
 import { runBack } from './actions';
+import { confirmWork31 } from './confirm-work31';
 import { CalendarDialog } from '../calendar/CalendarDialog';
 import { openCalendar } from '../calendar/calendar-store';
 import { isTyping, useKeymap } from './useKeymap';
@@ -131,6 +132,7 @@ const firstData = holdOpening();
 
 /** Everything that keeps the window up to date, connected once as it opens. */
 function useConnections(setInfo: (info: AppInfo) => void): void {
+  useEffect(confirmWork31, []);
   useEffect(() => {
     // These two answers let the operator window draw. Ask before the other startup work.
     connectMode();

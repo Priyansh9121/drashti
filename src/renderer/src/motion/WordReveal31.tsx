@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { showpiece31 } from './showpiece31';
+import { flourish31 } from './showpiece31';
 import './word-reveal31.css';
 
 /*
@@ -20,7 +20,7 @@ export function WordReveal31({
   after?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [plays, setPlays] = useState(showpiece31);
+  const [plays, setPlays] = useState(flourish31);
   useLayoutEffect(() => {
     if (!plays || !ref.current) return;
     let here = true;

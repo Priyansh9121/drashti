@@ -431,7 +431,7 @@ export function WallpapersPanel({
           picker ? '[--skeleton-tile31:9rem]' : '[--skeleton-tile31:4.5rem]',
         )}
       >
-        {wallpapers.length === 0 ? (
+        {wallpapers.length === 0 && (view !== null || initialReadSettled) ? (
           <div
             ref={emptyBox}
             role="group"

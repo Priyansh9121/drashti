@@ -42,6 +42,42 @@ html[data-console-motion30='on']
 [data-console-magnetic-surface30] {
   z-index: 0;
 }
+/* A light that runs along the edge of the card pointed at (alpha.31): a disc under a frame two pixels wide, so that only
+   its place changes as the mouse moves. It is there while the mouse is on the card, and no longer. */
+[data-card-edged31] {
+  position: relative;
+}
+[data-card-edge31] {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  padding: 2px;
+  overflow: clip;
+  border-radius: inherit;
+  pointer-events: none;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  & > i {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 240px;
+    height: 240px;
+    background: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--color-accent) 60%, white) 0%,
+      var(--color-accent) 30%,
+      transparent 70%
+    );
+    will-change: transform;
+  }
+}
+@media (forced-colors: active) {
+  [data-card-edge31] {
+    display: none;
+  }
+}
 /* The band of light that crosses a key pointed at (styles/buttons31.css, 12), waiting out of sight beside it: over the
    key's own paint, its edge included, and under its words. */
 [data-console-band31] {

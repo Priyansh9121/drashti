@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { KirtanInfo, TrackEdit, TrackSlide } from '../../../shared/kirtans';
 import type { Lang } from '../../../shared/model';
 import type { ReadWordsProgress } from '../../../shared/read-words';
+import { pulsePressed31 } from '../motion/pulse31';
 import { clickPresentation, loadLibrary, selectPresentation, useLibrary } from './library-store';
 import { pushRemoval } from './undo';
 import { revisionBack } from './undo-revision';
@@ -157,6 +158,7 @@ export async function saveWords(): Promise<void> {
       useWords.setState({ saving: false, problem: result.message });
       return;
     }
+    pulsePressed31({ mine: true });
     closeWords();
     await loadLibrary();
     clickPresentation(result.id, { toggle: false, range: false });
@@ -188,6 +190,7 @@ async function saveTracks(presentationId: string, name: string): Promise<void> {
 
 /** After a save: Undo can put the words back, and the slides show the new ones. */
 async function afterSave(presentationId: string, name: string, revisionId: string | null): Promise<void> {
+  pulsePressed31({ mine: true });
   if (revisionId !== null)
     pushRemoval({
       text: `Edited the words of “${name}”`,

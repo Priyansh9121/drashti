@@ -25,14 +25,6 @@ export const useStream = create<StreamStore>(() => ({
   error: null,
 }));
 
-/** On air (until every place has its last seconds) or recording: the badges ON AIR and REC say so (OnAirBadges.tsx). */
-export function streamLive31(status: StreamStatus | null = useStream.getState().status): boolean {
-  return (
-    status !== null &&
-    (['live', 'reconnecting', 'ending'].includes(status.live.state) || status.recording.state === 'recording')
-  );
-}
-
 let goLiveWork: string | null = null;
 function observeGoLiveWork(status: StreamStatus): void {
   if (!goLiveWork) return;

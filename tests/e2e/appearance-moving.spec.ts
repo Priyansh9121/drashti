@@ -250,9 +250,10 @@ test('the black and white Ultra Pro Max stand completely still while a slide is 
       const [p] = await d.library.listPresentations();
       await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
     });
-    const six = APPROVED_COLOURS_30.filter((c) => c.group === 'Ultra Pro Max' && c.id !== MOVER);
-    expect(six).toHaveLength(6);
-    for (const { id, name } of six) {
+    // Five since the owner took Black Platinum out (23 Dec 2026).
+    const still = APPROVED_COLOURS_30.filter((c) => c.group === 'Ultra Pro Max' && c.id !== MOVER);
+    expect(still).toHaveLength(5);
+    for (const { id, name } of still) {
       await choose(win, id);
       await expect(html(win)).toHaveAttribute('data-moving', 'on');
       await expect(html(win)).toHaveAttribute('data-look-motion', '');

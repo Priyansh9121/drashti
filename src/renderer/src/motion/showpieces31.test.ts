@@ -4,8 +4,6 @@ import { somethingLive } from '../engine/something-live';
 import { BURSTS31, burst31, piecesOf31, thrown31 } from './burst31';
 import { drawDust31, dustAway31, dustScale31, flight31, gatherBack31, letsGo31 } from './dust31';
 import { showpiece31 } from './showpiece31';
-import { streamLive31 } from '../stream/stream-store';
-import type { StreamStatus } from '../../../shared/stream';
 
 /** A picture for the tests: every place in it the same paint. */
 function picture(width: number, height: number, paint: readonly number[] = [0, 0, 0, 0]): ImageData {
@@ -122,15 +120,5 @@ describe('when they may play', () => {
     expect(somethingLive(nothing)).toBe(false);
     for (const layer of ['slide', 'background', 'pip', 'lowerThird', 'audio', 'timer'])
       expect(somethingLive({ ...nothing, [layer]: {} }), layer).toBe(true);
-  });
-
-  it('counts on air and recording as live, though nothing is in the hall', () => {
-    const status = (live: string, recording: string) =>
-      ({ live: { state: live }, recording: { state: recording } }) as StreamStatus;
-    expect(streamLive31(null)).toBe(false);
-    expect(streamLive31(status('off', 'off'))).toBe(false);
-    for (const live of ['live', 'reconnecting', 'ending'])
-      expect(streamLive31(status(live, 'off')), live).toBe(true);
-    expect(streamLive31(status('off', 'recording'))).toBe(true);
   });
 });

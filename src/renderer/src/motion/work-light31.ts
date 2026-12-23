@@ -22,7 +22,8 @@ export const endedWell31 = (words: string): boolean =>
   );
 
 type Colour = readonly [number, number, number];
-const hex = (c: Colour) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+export const hex31 = (c: Colour): string =>
+  `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 const mixed = (top: Colour, share: number, under: Colour): Colour => [
   top[0] * share + under[0] * (1 - share),
   top[1] * share + under[1] * (1 - share),
@@ -65,10 +66,10 @@ export function workColours31(
   const first = grounds[0];
   if (!first) return null;
   const worst = (colour: Colour) =>
-    Math.min(...grounds.map((ground) => contrastRatio(hex(colour), hex(ground))));
+    Math.min(...grounds.map((ground) => contrastRatio(hex31(colour), hex31(ground))));
   const least = Math.min(worst(words), WORDS_CONTRAST_AIM + 0.2);
   // The light is on the words' own side of the ground, or a moment between the two would be the ground's own colour.
-  const far: Colour = luminance(hex(words)) > luminance(hex(first)) ? [255, 255, 255] : [0, 0, 0];
+  const far: Colour = luminance(hex31(words)) > luminance(hex31(first)) ? [255, 255, 255] : [0, 0, 0];
   const band = worst(far) > worst(words) ? far : words;
   let base = words;
   for (let share = 0.98; share >= 0.5; share -= 0.02) {
@@ -76,5 +77,5 @@ export function workColours31(
     if (worst(quieter) < least) break;
     base = quieter;
   }
-  return { base: hex(base), band: hex(band) };
+  return { base: hex31(base), band: hex31(band) };
 }
