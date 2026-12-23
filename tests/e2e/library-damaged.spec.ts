@@ -27,6 +27,7 @@ import {
   relaunchApp,
   setUpScreen,
 } from './helpers';
+import { logText } from './log-lines';
 
 /*
  * A library a failing disk has damaged (alpha.31, sudden death): Drashti says so in plain words and goes. Never a
@@ -290,6 +291,8 @@ test('a crash, then a start that stops in the middle: once the library is back, 
 
   const library = join(first.userData, 'drashti.sqlite');
   const db = new Database(library);
+  // And a check had found an index damaged: building them again takes a large library seconds.
+  db.prepare("INSERT INTO app_meta (key, value) VALUES ('indexes.anew', 1)").run();
   db.pragma('wal_checkpoint(TRUNCATE)');
   db.close();
   const good = join(mkdtempSync(join(tmpdir(), 'drashti-good-library-')), 'drashti.sqlite');
@@ -305,5 +308,12 @@ test('a crash, then a start that stops in the middle: once the library is back, 
     output.locator('[data-layer="slide"]'),
     'the start that failed was taken for a quit on purpose: the show did not come back',
   ).toContainText('Placeholder slide of before');
+  const built = () => logText(first.userData).split('indexes were built again').length - 1;
+  expect(built(), 'the hall waited for the library’s indexes, with a show to put back').toBe(0);
   await again.app.close();
+  // After a quit on purpose nothing waits on the screens: now they are.
+  const calm = await relaunchApp(first.userData);
+  await operatorReady(await operatorPage(calm.app));
+  expect(built()).toBe(1);
+  await calm.app.close();
 });

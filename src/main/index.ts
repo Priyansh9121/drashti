@@ -1503,8 +1503,11 @@ let libraryUpgraded = false;
 /** What the opening of the library has to tell the operator, in the start notice. */
 let libraryNote: string | null = null;
 
-/** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
-function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
+/**
+ * Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. `showWaits`: a
+ * show is to be put back on the screens, and nothing that can wait for another start comes before it.
+ */
+function openLibrary(cleanRun: string | null, showWaits: boolean): { db: Db } | { error: unknown } {
   try {
     if (libraryEmptied(libraryFile()))
       throw Object.assign(new Error('The library file is empty'), { code: 'SQLITE_NOTADB' });
@@ -1520,7 +1523,7 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
     });
     try {
       try {
-        if (indexesAnew(opened, mendLibrary))
+        if (!showWaits && indexesAnew(opened, mendLibrary))
           log.info('The library’s indexes were built again, as the last backup or restore asked');
       } catch (error) {
         log.warn(
@@ -2190,7 +2193,8 @@ function start(): void {
       outputsWarmed.before(counts);
     });
   }
-  let opened = openLibrary(lastRun);
+  const showWaits = !restored.restored && startupRecovery(recoveryFiles).putBack !== null;
+  let opened = openLibrary(lastRun, showWaits);
   // The library from before a restore, kept aside: who may connect is taken from it (once the restored
   // library has opened as it should).
   let keptAccess = restored.restored
@@ -2212,7 +2216,7 @@ function start(): void {
       return;
     }
     log.info('The library from before the restore is back');
-    opened = openLibrary(lastRun);
+    opened = openLibrary(lastRun, showWaits);
     startNotice = `The backup “${restored.from}” could not be opened after the restore, so Drashti put back the library from before it. The backup itself is unchanged; the copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.${back.but ? ` ${back.but}` : ''}`;
   }
   if ('error' in opened) {
