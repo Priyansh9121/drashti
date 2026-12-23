@@ -2,6 +2,7 @@ import { BrowserWindow, type WebContents, type WebFrameMain } from 'electron';
 import { ZOOM_WINDOW_TITLE, type ZoomProgram } from '../../shared/zoom';
 import { IPC } from '../../shared/ipc';
 import { isShownMenuKey } from '../shown-keys';
+import type { RendererWatchdog } from '../watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
 import { pageAlive } from '../windows/send';
@@ -30,6 +31,8 @@ export interface ZoomWindowDeps {
   /** Where its size and place are kept (this computer's own folder). */
   placeFile: string;
   log(line: string): void;
+  /** Loads it again when its process died, as every window of Drashti's (alpha.31). */
+  watchdog: Pick<RendererWatchdog, 'watch'>;
 }
 
 export class ZoomWindow {
@@ -76,6 +79,8 @@ export class ZoomWindow {
         if (isShownMenuKey(input, process.platform)) event.preventDefault();
       });
     this.win = win;
+    // One that only hangs is left, as a tool window is (operator-tool-windows.ts).
+    this.deps.watchdog.watch(win.webContents, 'window for Zoom', { hangMs: null });
     this.deps.holdProgram(true);
     this.deps.log('The window for Zoom opens');
     const keep = () => {

@@ -119,6 +119,17 @@ it('never back to a slide that was in sight as it went live: the hand that press
   expect(scrollIntoView).not.toHaveBeenCalled();
 });
 
+it('nor back to one pressed by its last strip at the edge of the list, its middle out of sight', () => {
+  drawnThere = nextButton;
+  mouse('pointerdown', inRow, 1);
+  mouse('pointerup', inRow);
+  liveInView(row);
+  vi.advanceTimersByTime(300);
+  mouse('wheel', inList);
+  vi.advanceTimersByTime(5000);
+  expect(scrollIntoView).not.toHaveBeenCalled();
+});
+
 it('not at all once it is live no more', () => {
   mouse('pointermove', inList);
   liveInView(row)?.();

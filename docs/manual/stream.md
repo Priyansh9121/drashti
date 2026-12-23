@@ -61,6 +61,8 @@ When the stream starts following a show already running, the current picture is 
 3. Press **Stop sound recording** or **Stop video recording** when finished.
 4. The file goes to the **Recording folder** set in **Stream settings**.
 
+The computer's clock can be set right while you record: the recording and its time go on as they were (since alpha.31).
+
 ![The Stream panel on air and recording](../screenshots/stream-panel.png)
 
 ## Stream settings

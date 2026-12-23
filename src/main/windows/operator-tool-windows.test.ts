@@ -67,12 +67,12 @@ beforeEach(() => {
   fakes.windows.length = 0;
   vi.clearAllMocks();
 });
-const setup = () =>
+const setup = (watchdog = new RendererWatchdog()) =>
   new OperatorToolWindows({
     workArea: () => ({ x: 100, y: 50, width: 1000, height: 700 }),
     background: () => '#000000',
     track: vi.fn(),
-    watchdog: new RendererWatchdog(),
+    watchdog,
   });
 const sender = (at: number) => fakes.windows[at]?.webContents as unknown as WebContents;
 
@@ -385,11 +385,15 @@ describe('one whose process dies', () => {
   });
 
   it('only hangs: it is not ended, whose crash file Main would write while every slide change waits', () => {
-    const tools = setup();
+    const said: string[] = [];
+    const tools = setup(new RendererWatchdog((e) => said.push(`${e.window} ${e.kind}`)));
     tools.open('messages');
     fakes.windows[0]?.pageSays('unresponsive');
     vi.advanceTimersByTime(60_000);
     expect(fakes.windows[0]?.webContents.forcefullyCrashRenderer).not.toHaveBeenCalled();
+    // The log says that it came back, as it said that it hung.
+    fakes.windows[0]?.pageSays('responsive');
+    expect(said).toEqual(['Messages window unresponsive', 'Messages window responsive']);
     // Its process dies after all: loaded again.
     dies(0);
     vi.advanceTimersByTime(200);

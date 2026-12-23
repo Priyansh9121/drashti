@@ -98,6 +98,8 @@ A lit clear shows its word and its key, with no icon, at any width. From 1280 px
 2. Press it again to go back one more step.
 3. It is dimmed when there is nothing to put back.
 
+A video comes back where it would be by now. If it would be over by now, it goes on from where it was taken off (since alpha.31). **Back** and **Put it back** do the same.
+
 ![Earlier LIVE controls; Oops is now beside Next](../screenshots/time-bar.png)
 
 ## The time bar
