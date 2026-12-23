@@ -93,6 +93,61 @@ describe('a change of the whole window', () => {
     ]);
   });
 
+  it('is covered as it is drawn, before main has answered, and laid once: never the new window bare first', async () => {
+    let answer: (done: boolean) => void = () => undefined;
+    const turned = turnWindow31('simple', (drawn) => {
+      expect(laid).toEqual([]);
+      drawn();
+      // In the same turn, so in the frame that draws the new mode first.
+      expect(laid).toEqual([{ kind: 'turn', gone: false }]);
+      drawn();
+      return new Promise((resolve) => (answer = resolve));
+    });
+    answer(true);
+    await turned;
+    expect(laid).toEqual([{ kind: 'turn', gone: false }]);
+  });
+
+  it('that fails after it was drawn takes its own movement away, and no other', async () => {
+    await turnWindow31('simple', (drawn) => {
+      drawn();
+      return Promise.resolve(false);
+    });
+    expect(laid).toEqual([{ kind: 'turn', gone: true }]);
+    await expect(
+      turnWindow31('pro', (drawn) => {
+        drawn();
+        return Promise.reject(new Error('Placeholder'));
+      }),
+    ).rejects.toThrow('Placeholder');
+    expect(laid.map(({ gone }) => gone)).toEqual([true, true]);
+    await turnWindow31('simple', async (drawn) => {
+      drawn();
+      await revealColours31('s76', () => Promise.resolve(true));
+      return false;
+    });
+    expect(laid.slice(2)).toEqual([
+      { kind: 'turn', gone: true },
+      { kind: 'colour', gone: false },
+    ]);
+  });
+
+  it('that was drawn late, or while something is live, is not covered afterwards either', async () => {
+    may = false;
+    await turnWindow31('simple', (drawn) => {
+      drawn();
+      may = true;
+      return Promise.resolve(true);
+    });
+    vi.useFakeTimers({ toFake: ['performance'] });
+    await turnWindow31('simple', (drawn) => {
+      vi.advanceTimersByTime(LATE_MS31 + 1);
+      drawn();
+      return Promise.resolve(true);
+    });
+    expect(laid).toEqual([]);
+  });
+
   it('that is refused, or fails, turns nothing', async () => {
     await turnWindow31('simple', () => Promise.resolve(false));
     await expect(turnWindow31('pro', () => Promise.reject(new Error('Placeholder')))).rejects.toThrow(
