@@ -8,7 +8,7 @@ import { sizeOperatorWindow } from './window-size';
 /*
  * Three movements made to be seen (alpha.31; the owner, 23 Dec 2026: "this seems that not much has been used", "could be
  * more better in all sense, with buttons"): a list that opens comes in row by row, a dragged row is lifted and lands,
- * and a button or a card answers the mouse. Paint alone: whatever takes a press is where it was from the first frame.
+ * and a button or a card answers the mouse. Paint alone: whatever takes a press is where it was in its list from the first frame.
  * None of it while anything is live, for the keyboard, or with movement off. Placeholder names only.
  */
 interface Play {
@@ -18,7 +18,7 @@ interface Play {
   from: string;
   delay: number;
 }
-type Watched = typeof globalThis & { rose31?: Play[]; moved31?: string[] };
+type Watched = typeof globalThis & { rose31?: Play[]; moved31?: string[]; took31?: number };
 /** Every part of a row that comes in from off its place, as it starts, and whether its row's own box ever moved. */
 const watch = (win: Page) =>
   win.evaluate(() => {
@@ -39,11 +39,29 @@ const watch = (win: Page) =>
           delay: options.delay ?? 0,
         });
         const pressed = row.matches('button') ? row : (row.querySelector('button') ?? row);
-        const place = () => JSON.stringify(pressed.getBoundingClientRect());
+        // In its own list, at its own size: the Library grows out of its button as it opens, list and all
+        // (motion/pour31.ts), and that is not what is asked here.
+        const list = row.parentElement;
+        const place = () => {
+          const [at, all] = [pressed.getBoundingClientRect(), (list ?? row).getBoundingClientRect()];
+          const [across, down] = [
+            all.width / (list?.offsetWidth || 1),
+            all.height / (list?.offsetHeight || 1),
+          ];
+          return [
+            (at.left - all.left) / across,
+            (at.top - all.top) / down,
+            at.width / across,
+            at.height / down,
+          ];
+        };
         const played = animate.apply(this, args);
         const during = place();
         void played.finished.then(
-          () => place() === during || page.moved31?.push(row.textContent),
+          () => {
+            if (place().some((now, i) => Math.abs(now - (during[i] ?? 0)) > 1))
+              page.moved31?.push(row.textContent);
+          },
           () => undefined,
         );
         return played;
@@ -175,10 +193,33 @@ test('a list opened by the mouse comes in row by row, once, and is pressed where
     const folder = win
       .getByTestId('playlists')
       .getByRole('button', { name: 'Placeholder folder', exact: true });
-    if ((await node(win, 'Placeholder Two').count()) > 0) await folder.click();
-    await expect(node(win, 'Placeholder Two')).toHaveCount(0);
-    await rose(win);
-    await folder.click();
+    // Where the computer is too busy to show them within half a second they are simply there, and that is right
+    // (library/filter-motion30.ts): only a folder opened in time says anything here.
+    let took = Infinity;
+    for (let tries = 0; took > 500 && tries < 5; tries++) {
+      if ((await node(win, 'Placeholder Two').count()) > 0) await folder.click();
+      await expect(node(win, 'Placeholder Two')).toHaveCount(0);
+      await rose(win);
+      await win.evaluate(() => {
+        const page = globalThis as Watched;
+        delete page.took31;
+        const press = () => {
+          const at = performance.now();
+          const shown = new MutationObserver(() => {
+            if (!document.querySelector('[data-testid="playlists"]')?.textContent.includes('Placeholder Two'))
+              return;
+            page.took31 = performance.now() - at;
+            shown.disconnect();
+          });
+          shown.observe(document.body, { childList: true, subtree: true });
+        };
+        addEventListener('click', press, { capture: true, once: true });
+      });
+      await folder.click();
+      await expect(node(win, 'Placeholder Two')).toHaveCount(1);
+      took = await win.evaluate(() => (globalThis as Watched).took31 ?? Infinity);
+    }
+    expect(took, 'a folder took more than half a second to open, five times').toBeLessThanOrEqual(500);
     await expect.poll(() => rose(win)).toEqual({ delays: [0, 40, 80], from: ['0 -14px'], rows: 3 });
     await nothingLeft(win);
     expect(await win.evaluate(() => (globalThis as Watched).moved31)).toEqual([]);
