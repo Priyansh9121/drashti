@@ -20,7 +20,7 @@ Every show action has a key, so the show can be run from the keyboard alone. The
 
 When a control disappears or becomes disabled while it has the keyboard, focus stays in its part of the operator window; press Tab to continue from there. Esc closes a dialog and returns to what opened it, or to that part of the window if its button has gone.
 
-**Today** (since alpha.28), the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every **Layout**: Saral, Ek or Rekha.
+**Today** (since alpha.28), the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every colour.
 
 **What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first).
 
@@ -135,7 +135,7 @@ With the mouse, **Shift**-click chooses a run of rows and **Ctrl**-click (**⌘*
 
 ### Moving round any window: dialogs, menus, tabs and dividers
 
-In the Appearance window, **Layout** is a choice of one: the arrows choose **Saral**, **Ek** or **Rekha**, and the window is drawn that way at once.
+In the Appearance window, **Motion** is a choice of one: the arrows choose **Bold**, **Calm** or **Reduced**, at once.
 
 | What it does                                                            | Every computer                                |
 | ----------------------------------------------------------------------- | --------------------------------------------- |
@@ -276,7 +276,7 @@ In the Appearance window, **Layout** is a choice of one: the arrows choose **Sar
 
 ### The Sabha flow and Picture in Picture…
 
-The Picture in Picture window opens only from the top bar. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. With Help on, its **?** opens a card: Esc closes that card before closing the window.
+The Picture in Picture window opens from the top bar, or from the **Tools** menu. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. With Help on, its **?** opens a card: Esc closes that card before closing the window.
 
 To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn the wheel, or pinch.
 
