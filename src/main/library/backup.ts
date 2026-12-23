@@ -552,9 +552,39 @@ export function requestRestore(userData: string, from: string, anyway = false): 
   );
 }
 
+/**
+ * The request to restore, taken away for good: its words ('' when they cannot be read), or null with none and with one
+ * done already. One held so that it cannot be taken away (a virus checker reads a file seconds old) is noted as done, and
+ * every later start passes it over (alpha.31).
+ */
+function takeRequest(userData: string): string | null {
+  const request = join(userData, REQUEST);
+  const doneFile = join(userData, REQUEST_DONE);
+  if (!existsSync(request)) return null;
+  let words = '';
+  let done = false;
+  try {
+    throughLock(() => {
+      words = readFileSync(request, 'utf8');
+    });
+    done = existsSync(doneFile) && readFileSync(doneFile, 'utf8') === words;
+  } catch {
+    // Not to be read: taken away all the same.
+  }
+  try {
+    throughLock(() => {
+      rmSync(request, { force: true });
+    });
+    if (existsSync(doneFile)) removeNote(userData, REQUEST_DONE);
+  } catch {
+    if (!done) writeFileSync(doneFile, words);
+  }
+  return done ? null : words;
+}
+
 /** The restart for it was refused (alpha.31): never at some later start, over what was changed since. */
 export function withdrawRestore(userData: string): void {
-  rmSync(join(userData, REQUEST), { force: true });
+  takeRequest(userData);
 }
 
 type CheckFailure = Extract<BackupCheck, { ok: false }>['code'];
@@ -1182,30 +1212,16 @@ export function applyPendingRestore(
   const copying = stoppedCopying(userData);
   const before = stopped ?? copying;
   if (before) return before;
-  const requestFile = join(userData, REQUEST);
-  const doneFile = join(userData, REQUEST_DONE);
-  if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
-  let words = '';
+  // Asked once: a problem below must not repeat at every start, nor a restore come back that was said not to be done.
+  const words = takeRequest(userData);
+  // null as words: how one that could not be taken away was marked before.
+  if (words === null || words === 'null') return { restored: false, code: null, message: null };
   let request: unknown;
-  let done = false;
   try {
-    words = readFileSync(requestFile, 'utf8');
-    done = existsSync(doneFile) && readFileSync(doneFile, 'utf8') === words;
     request = JSON.parse(words);
   } catch {
     // Handled below.
   }
-  // Asked once: a problem below must not repeat at every start, nor a restore come back that was said not to be done.
-  try {
-    throughLock(() => {
-      rmSync(requestFile, { force: true });
-    });
-    if (existsSync(doneFile)) removeNote(userData, REQUEST_DONE);
-  } catch {
-    if (!done) writeFileSync(doneFile, words);
-  }
-  // null: how a request that could not be taken away was marked before.
-  if (done || request === null) return { restored: false, code: null, message: null };
   const asked = requestSchema.safeParse(request);
   if (!asked.success)
     return {
