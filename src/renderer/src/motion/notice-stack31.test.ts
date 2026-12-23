@@ -33,7 +33,12 @@ describe('which notice stands in front', () => {
 
 describe('the sheet the cards lie by', () => {
   it('hides those behind from the eye alone, never from the keyboard or from reading out', () => {
-    const folded = css.slice(css.indexOf('@container style(--open31: 0)'), css.indexOf('/* "2 more"'));
+    const from = css.indexOf('@container style(--open31: 0)');
+    // Up to the button that says how many wait, which is no notice.
+    const to = css.indexOf('\n[data-stack-pill31] {');
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    const folded = css.slice(from, to);
     expect(folded).toContain("[data-stand31='behind']");
     expect(folded).not.toMatch(/display:\s*none|visibility/u);
   });
