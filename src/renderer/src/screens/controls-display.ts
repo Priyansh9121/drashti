@@ -1,7 +1,5 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { describeDisplay } from '../../../shared/display-match';
-import type { DisplayInfo } from '../../../shared/screens';
 import { useScreens } from './screens-store';
 
 /*

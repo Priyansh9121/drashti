@@ -198,15 +198,6 @@ export const copiedElementsSchema: z.ZodType<CopiedElements> = z.object({
   height: z.number().int().min(16).max(16384),
 });
 
-/** A slide as the editor has it, for "Make a theme from this slide". */
-export interface ThemeSlide {
-  width: number;
-  height: number;
-  background: string | null;
-  elements: SlideElement[];
-  cues: EditCue[];
-}
-
 // ---- checks for a save arriving over IPC ----------------------------------------------
 
 const MAX_SLIDES = 2_000;

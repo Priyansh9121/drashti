@@ -14,9 +14,6 @@ import type { Transition } from './model';
  * as before, with its videos and sounds still real media.
  */
 
-/** Which app made the deck's movie, or none (pictures, as before Session 54). */
-export type DeckBaker = 'powerpoint' | 'keynote' | 'pictures';
-
 export type DeckEffectDirection = 'left' | 'right' | 'up' | 'down';
 
 export type DeckEffectKind =

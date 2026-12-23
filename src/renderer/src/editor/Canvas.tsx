@@ -38,7 +38,6 @@ import {
   menuTarget,
   overlaps,
   resizeFrame,
-  rotatePoint,
   rotationToward,
   snapLines,
   snapMove,
