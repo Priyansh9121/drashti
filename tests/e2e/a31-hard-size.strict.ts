@@ -445,6 +445,73 @@ async function profiled(name: string, action: () => Promise<void>): Promise<stri
   return `${name}\n their own:\n${top(self)}\n with all they call:\n${top(whole)}\n`;
 }
 
+interface TimelineEvent {
+  name: string;
+  ph: string;
+  ts: number;
+  dur?: number;
+  pid: number;
+  tid: number;
+  args?: { name?: string };
+}
+/** What the browser itself did on the page's main thread in `action`, by its own steps, each without those in it (ms). */
+async function timeline(name: string, action: () => Promise<void>): Promise<string> {
+  await painted();
+  await app.evaluate(({ contentTracing }) =>
+    contentTracing.startRecording({
+      included_categories: [
+        'devtools.timeline',
+        'disabled-by-default-devtools.timeline',
+        'blink',
+        'cc',
+        'v8',
+        'disabled-by-default-v8.gc',
+        'blink_gc',
+        'toplevel',
+        'accessibility',
+      ],
+      excluded_categories: ['*'],
+    }),
+  );
+  await action();
+  await painted();
+  const file = await app.evaluate(({ contentTracing }) => contentTracing.stopRecording());
+  const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as { traceEvents: TimelineEvent[] };
+  rmSync(file, { force: true });
+  const page = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().map((w) => w.webContents.getOSProcessId()),
+  );
+  const mains = traceEvents.filter(
+    (e) => e.ph === 'M' && e.name === 'thread_name' && e.args?.name === 'CrRendererMain',
+  );
+  const lines = mains
+    .filter((m) => page.includes(m.pid))
+    .map((m) => {
+      const own = new Map<string, number>();
+      const open: { name: string; end: number }[] = [];
+      let all = 0;
+      for (const e of traceEvents
+        .filter((e) => e.ph === 'X' && e.pid === m.pid && e.tid === m.tid)
+        .sort((a, b) => a.ts - b.ts || (b.dur ?? 0) - (a.dur ?? 0))) {
+        const ms = (e.dur ?? 0) / 1000;
+        while (open.length > 0 && (open.at(-1)?.end ?? 0) <= e.ts) open.pop();
+        const above = open.at(-1);
+        if (above) own.set(above.name, (own.get(above.name) ?? 0) - ms);
+        else all += ms;
+        own.set(e.name, (own.get(e.name) ?? 0) + ms);
+        open.push({ name: e.name, end: e.ts + (e.dur ?? 0) });
+      }
+      return { all, own };
+    })
+    .sort((a, b) => b.all - a.all);
+  const [most] = lines;
+  const top = [...(most?.own ?? [])]
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 22)
+    .map(([key, ms]) => `  ${ms.toFixed(0)} ${key}`);
+  return `${name}, the browser's own steps, ${(most?.all ?? 0).toFixed(0)} ms in all\n${top.join('\n')}\n`;
+}
+
 /** The page's standstills of 50 ms and more in `action` (ms), the longest first: how long a press may wait for it. */
 async function standstills(action: () => Promise<void>): Promise<number[]> {
   await painted();
@@ -592,6 +659,9 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
       if (process.env['A31_PROFILE'] && length > 30) {
         told.push(await profiled(`taken out ${String(length)}`, out));
         await back();
+        told.push(await timeline(`taken out ${String(length)}`, out));
+        told.push(await timeline(`put back ${String(length)}`, back));
+        told.push(await timeline(`moved ${String(length)}`, move));
       }
       for (let n = 0; n < TIMES; n++) {
         await say('a third taken out', out);
