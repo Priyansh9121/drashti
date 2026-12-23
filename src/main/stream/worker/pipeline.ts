@@ -1139,12 +1139,18 @@ export class StreamPipeline {
 
   /**
    * About every 10 s the disk is asked to keep what has been written (fdatasync), so a power cut loses
-   * seconds, not minutes: one at a time, never waited for (Session 31, MED-2).
+   * seconds, not minutes: one at a time, never waited for (Session 31, MED-2). A clock set back counts as time gone by.
    */
   private keepOnDisk(now: number): void {
     const out = this.recordFile;
     const fd = this.recordFd;
-    if (!out || fd === null || this.syncing || out.writableEnded || now - this.lastSync < SYNC_EVERY_MS)
+    if (
+      !out ||
+      fd === null ||
+      this.syncing ||
+      out.writableEnded ||
+      Math.abs(now - this.lastSync) < SYNC_EVERY_MS
+    )
       return;
     this.syncing = true;
     this.lastSync = now;
@@ -1623,9 +1629,11 @@ export class StreamPipeline {
       !this.stopping &&
       (this.connections.length > 0 || this.recording.state !== 'off');
     if (this.encoderWatch?.tick(wanted)) this.restartEncoder();
-    // A place not on air PLACE_BOUND_MS after its try started connects again (S02).
+    // A place not on air PLACE_BOUND_MS after its try started connects again (S02), and at once when the computer's
+    // clock was set back since: it would wait as long as that.
     for (const c of [...this.connections])
-      if (c.pusher && c.live.state !== 'live' && Date.now() - c.boundFrom >= PLACE_BOUND_MS) this.bound(c);
+      if (c.pusher && c.live.state !== 'live' && Math.abs(Date.now() - c.boundFrom) >= PLACE_BOUND_MS)
+        this.bound(c);
     // Each connection's health, from FFmpeg's progress and what is waiting to go out.
     for (const c of this.connections) {
       if (c.live.state !== 'live' || !c.pusher) continue;
@@ -1650,7 +1658,7 @@ export class StreamPipeline {
       const now = Date.now();
       this.keepOnDisk(now);
       this.bytesSeen.push({ at: now, bytes: this.recordedBytes });
-      while ((this.bytesSeen[0]?.at ?? now) < now - 10_000) this.bytesSeen.shift();
+      while (Math.abs(now - (this.bytesSeen[0]?.at ?? now)) > 10_000) this.bytesSeen.shift();
       const first = this.bytesSeen[0];
       const rate =
         first && now > first.at ? ((this.recordedBytes - first.bytes) * 1000) / (now - first.at) : null;
