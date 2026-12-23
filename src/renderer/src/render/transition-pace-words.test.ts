@@ -9,6 +9,7 @@ import {
 } from '../../../shared/phase2-transition-registry';
 import { isTransitionRework } from '../../../shared/transition-reworks-29';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
+import { curvedEdge31 } from './curved-reveal31';
 import { phase2PlainWordClock, phase2UnitFrame, transitionPhase2Frame } from './transitions-phase2';
 
 /*
@@ -50,7 +51,12 @@ function settled(kind: string, progress: number, durationMs: number): boolean {
       return unit.opacity === 1 && unit.transform === '' && unit.clip === '';
     }),
   );
-  return words && units;
+  // A slide that carries its words up with it (Curved reveal): the edge is past them, and they are within 1 % of a
+  // slide of where they stay.
+  const edge = frame.sheet
+    ? curvedEdge31(frame.sheet.rise, size.width / size.height)
+    : { side: 1, middle: 1 };
+  return words && units && edge.side >= 0.9 && edge.middle >= 0.98;
 }
 
 const readable = new Map<string, number>();
