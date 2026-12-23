@@ -3,9 +3,11 @@ import {
   closeSync,
   createWriteStream,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readFileSync,
+  rmSync,
   utimesSync,
   writeFileSync,
   writeSync,
@@ -182,6 +184,32 @@ describe('updates', () => {
     again.quit();
     expect(t.installed).toHaveLength(1);
     expect(readFileSync(t.installed[0] ?? '').equals(body)).toBe(true);
+  });
+
+  it('say when the say-so could not be saved (a full disk), and never install at quit while the switch is off', async () => {
+    const body = Buffer.alloc(300_000, 7);
+    const r = await releases({ 'Drashti-1.0.1-setup-x64.exe': body }, (base) =>
+      manifestFor(base, '1.0.1', 'Drashti-1.0.1-setup-x64.exe', body),
+    );
+    const t = service(r.base);
+    const u = t.make();
+    await u.check();
+    u.download();
+    await until(() => u.view().phase === 'ready');
+    // Nothing can be written there: a folder has its name.
+    mkdirSync(join(t.dir, 'pending.json'));
+    expect(await u.setInstallOnQuit(true)).toMatchObject({ ok: true, view: { installOnQuit: false } });
+    expect(u.view().message).toContain('could not be saved');
+    u.quit();
+    expect(t.installed, 'installed at quit, though it was never kept').toEqual([]);
+    // Room again: kept, and the words go.
+    rmSync(join(t.dir, 'pending.json'), { recursive: true });
+    expect(await u.setInstallOnQuit(true)).toMatchObject({
+      ok: true,
+      view: { installOnQuit: true, message: null },
+    });
+    u.quit();
+    expect(t.installed).toHaveLength(1);
   });
 
   it('carry a stopped download on only into the same version, as the release names never change', async () => {

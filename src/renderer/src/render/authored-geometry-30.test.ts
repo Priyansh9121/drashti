@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildAuthored30 } from './authored-geometry-30';
+import { buildAuthored30, nameUnits30 } from './authored-geometry-30';
 
 describe('runtime approved geometry', () => {
   it('generates every design from supplied names without fixed sample people', () => {
@@ -156,4 +156,24 @@ it('omits the complete royal third-line bar when neither person supplied a third
       );
     }
   }
+});
+
+describe('a name’s letters', () => {
+  it('are the written ones: every conjunct and mark whole', () => {
+    expect(nameUnits30('શ્રીજી')).toEqual(['શ્રી', 'જી']);
+    expect(nameUnits30('ஸ்ரீ கொடு')).toEqual(['ஸ்ரீ', ' ', 'கொ', 'டு']);
+  });
+  it('in Hebrew and Arabic are one: they join, and run from the right', () => {
+    for (const n of ['أحمد نمونة', 'דוגמה Name']) {
+      expect(nameUnits30(n)).toEqual([n]);
+      const names = [{ n, r: 'Role', s: '', i: 'N' }];
+      const lib = buildAuthored30({ acc: 'own', met: 'own' }, [...names, ...names]);
+      const words = Object.values(lib.on)
+        .flat()
+        .flatMap(([, , , pieces]) => pieces.flatMap((p) => p.faces.map((f) => f.words)))
+        .filter((w) => w.length > 0);
+      expect(words.length).toBeGreaterThan(5);
+      for (const w of words) expect(w.map((one) => one.t)).toEqual([n]);
+    }
+  });
 });

@@ -5,7 +5,7 @@ import { controls30, recolour30 } from '../../../shared/lower-third-controls-30'
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/lower-thirds';
 import { fontFamilyFor } from './fonts';
 import { createElement, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { buildAuthored30, type Piece30 } from './authored-geometry-30';
+import { buildAuthored30, nameUnits30, type Piece30 } from './authored-geometry-30';
 import {
   fallbackNameChangeClock30,
   lowerThirdDesign30,
@@ -169,9 +169,8 @@ export function AuthoredLowerThird30({
   );
   const root = useRef<HTMLDivElement>(null);
   const animations = useRef<{ animation: Animation; loops: boolean; endTime: number }[]>([]);
-  const units = new Intl.Segmenter('gu', { granularity: 'grapheme' });
   const neededSlots = Math.max(
-    ...[lines[0] ?? '', previousLines?.[0] ?? ''].map((text) => [...units.segment(text)].length),
+    ...[lines[0] ?? '', previousLines?.[0] ?? ''].map((text) => nameUnits30(text).length),
   );
   const [nameSlots, setNameSlots] = useState(neededSlots);
   const [tileWidths, setTileWidths] = useState<readonly number[]>([]);

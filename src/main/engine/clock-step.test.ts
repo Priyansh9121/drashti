@@ -3,6 +3,7 @@ import type { EngineCommand } from '../../shared/engine/commands';
 import type { EngineState } from '../../shared/engine/state';
 import { NEW_LOWER_THIRD } from '../../shared/lower-thirds';
 import { playbackAtMs, type PlaybackClock } from '../../shared/media';
+import { slideShowing } from '../../shared/picture-look';
 import { formatTimer, type TimerDefinition } from '../../shared/timers';
 import { CLOCK_LOOK_MS, ClockSteps, momentsMovedBy } from './clock-step';
 import { ShowEngine } from './show-engine';
@@ -45,7 +46,23 @@ function show() {
     loop: true,
     transition: { kind: 'dissolve', durationMs: 700 },
   });
-  source.set('still', [textSlide('s1', 'Still one'), textSlide('s2', 'Still two')]);
+  const drawn = textSlide('s2', 'Still two');
+  source.set('still', [
+    textSlide('s1', 'Still one'),
+    {
+      ...drawn,
+      elements: [
+        ...drawn.elements,
+        {
+          id: 's2-p',
+          kind: 'image',
+          frame: { x: 0, y: 0, width: 1920, height: 1080 },
+          mediaId: 'picture',
+          fit: 'cover',
+        } as unknown as (typeof drawn.elements)[number],
+      ],
+    },
+  ]);
   const transport = new RecordingTransport();
   const engine = new ShowEngine(source, transport, wall, undefined, {
     clockStep: () => steps.take(),
@@ -117,7 +134,31 @@ function seen(s: EngineState, now: number) {
     next: s.autoAdvance && [now - s.autoAdvance.startedAt, s.autoAdvance.durationMs],
     covers: [s.blackout, s.wallpaper],
     back: [s.canOops, s.canPutBack, s.live.presentationId, s.live.slideIndex],
+    all: everyMoment(s, now),
   };
+}
+
+/**
+ * The whole state with every moment in it, under whatever name or in a word, as how long ago it was: a new one the
+ * step should move and does not is found here. A file's or an input's start, by which it is known, is left out, and
+ * where a file is said instead (`seen` has it to the millisecond).
+ */
+function everyMoment(value: unknown, now: number, key = ''): unknown {
+  if (typeof value === 'number') return value > 1e11 ? `${String(now - value)} ms ago` : value;
+  if (typeof value === 'string')
+    return key === 'from'
+      ? 'a file'
+      : value.replace(/\d{12,14}/gu, (n) =>
+          value.startsWith('background:') ? 'a file' : String(now - Number(n)),
+        );
+  if (Array.isArray(value)) return value.map((v) => everyMoment(v, now, key));
+  if (typeof value !== 'object' || value === null) return value;
+  const plays = 'mediaId' in value || 'inputId' in value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([k]) => !plays || (k !== 'startedAt' && k !== 'seek'))
+      .map(([k, v]) => [k, everyMoment(v, now, k)]),
+  );
 }
 
 /** A small seeded generator (mulberry32): the same numbers on every computer. */
@@ -147,6 +188,7 @@ const bar = { layer: 'background' } as const;
 const COMMANDS: readonly ((n: number) => EngineCommand)[] = [
   () => ({ type: 'goLive', presentationId: 'deck', slideIndex: 0 }),
   () => ({ type: 'goLive', presentationId: 'still', slideIndex: 1 }),
+  (n) => ({ type: 'zoomLive', zoom: 1 + (n % 3), x: 0.1, y: 0 }),
   () => ({ type: 'next' }),
   () => ({ type: 'previous' }),
   () => ({ type: 'back' }),
@@ -188,6 +230,34 @@ const COMMANDS: readonly ((n: number) => EngineCommand)[] = [
 ];
 
 describe('the computer’s clock set to another time while the show runs', () => {
+  it('a picture zoomed on the screens stays zoomed: a zoom knows its slide by when it came on', () => {
+    const s = show();
+    s.engine.dispatch({ type: 'goLive', presentationId: 'still', slideIndex: 1 });
+    expect(s.engine.dispatch({ type: 'zoomLive', zoom: 2, x: 0, y: 0 })).toMatchObject({ ok: true });
+    s.setClock(HOUR);
+    s.elapse(1000);
+    const { layers, liveZoom } = s.engine.current;
+    expect(liveZoom).toMatchObject({ zoom: 2, showing: slideShowing(layers.slide?.shownAt ?? 0) });
+  });
+
+  it('what goes by the time of day goes by the new one: a clock, and a countdown to 19:30', () => {
+    const s = show();
+    const until = timer('u', { kind: 'countdown_to_time', targetTime: '19:30' });
+    s.engine.setTimers([timer('c', { kind: 'clock' }), until]);
+    s.engine.dispatch({ type: 'startTimer', timerId: 'u' });
+    const at = (hours: number, minutes: number) => new Date(2027, 0, 20, hours, minutes).getTime();
+    for (const [hours, minutes, clock, left] of [
+      [18, 30, '18:30', '1:00:00'],
+      [19, 20, '19:20', '10:00'],
+      [17, 0, '17:00', '2:30:00'],
+    ] as const) {
+      s.setClock(at(hours, minutes) - s.now());
+      s.engine.lookAtClock();
+      const style = { locale: 'en-GB', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+      expect(s.engine.current.timers.map((t) => formatTimer(t, s.now(), style))).toEqual([clock, left]);
+    }
+  });
+
   const jumps = [-HOUR, HOUR, -DAY, DAY, -YEARS, YEARS, -5 * HOUR - HOUR / 2, 1500];
 
   it.each(jumps)(
@@ -263,9 +333,11 @@ describe('the computer’s clock set to another time while the show runs', () =>
     s.engine.dispatch(video('loop', true));
     s.engine.dispatch({ type: 'playMusic', music } as EngineCommand);
     s.elapse(3000);
-    const before = s.engine.current.layers;
+    const { live, layers: before } = s.engine.current;
     s.setClock(HOUR);
     s.elapse(CLOCK_LOOK_MS);
+    // What the engine knows of the place in the show it knows by this very object (its `seen`).
+    expect(s.engine.current.live).toBe(live);
     const after = s.engine.current.layers;
     expect(after.background).toMatchObject({
       startedAt: before.background?.kind === 'media' && before.background.startedAt,

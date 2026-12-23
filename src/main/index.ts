@@ -130,6 +130,7 @@ import { carryInputName } from './db/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
 import { MediaRepo } from './db/media';
 import { PlaylistRepo } from './db/playlists';
+import { searchAnewAtStart } from './db/background-rebuild';
 import { SearchIndex } from './db/search';
 import { TimerRepo } from './db/timers';
 import { ThemeRepo } from './db/themes';
@@ -176,6 +177,8 @@ import { musicPlaySchema } from '../shared/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
 import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
+import { QUIT_DEADLINE_MS, quitDeadline } from './quit-deadline';
+import { UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
@@ -228,7 +231,7 @@ import { spawnImportWorker } from './import/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
-import { libraryProblem } from './library-problem';
+import { isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
@@ -561,6 +564,7 @@ import { HevcAnswer, hevcKindsScript, playsHevcScript } from './convert/plays-he
 import { askInOwnPage, type HevcPage } from './convert/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
 import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
+import { removeStoppedImports } from './import/stopped-imports';
 import { startPerfStream } from './stream/perf-stream';
 import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
 import { confirmedSchema } from '../shared/stream-schema';
@@ -701,16 +705,29 @@ const crashJournal = new CrashJournal(join(app.getPath('userData'), JOURNAL_FILE
 const errorWords = (what: string, error: unknown) =>
   `${what}: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`;
 let automaticErrorRuntime: ErrorReportRuntime | null = null;
-// The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them.
+// Whoever started Drashti (a terminal, a helper) may go first, and the log's lines written there then fail: uncaught, each
+// failure was a line of its own, without end, and Drashti never quit (alpha.31, 23 Dec: 10 MB of log a minute).
+for (const out of [process.stdout, process.stderr]) out.on('error', () => undefined);
+/** The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them. */
+const uncaught = (line: string, what: string) =>
+  new UncaughtErrors((error, more) => {
+    log.error(more > 0 ? `${line} (and ${String(more)} more times since it was last said)` : line, error);
+    crashJournal.add(errorWords(what, error));
+    automaticErrorRuntime?.crash();
+  });
+const uncaughtErrors = uncaught(
+  'Uncaught exception in the main process',
+  'an error in the main process that nothing caught',
+);
+const unhandledRejections = uncaught(
+  'Unhandled promise rejection in the main process',
+  'a promise in the main process failed and nothing caught it',
+);
 process.on('uncaughtException', (error) => {
-  log.error('Uncaught exception in the main process', error);
-  crashJournal.add(errorWords('an error in the main process that nothing caught', error));
-  automaticErrorRuntime?.crash();
+  uncaughtErrors.came(error);
 });
 process.on('unhandledRejection', (reason) => {
-  log.error('Unhandled promise rejection in the main process', reason);
-  crashJournal.add(errorWords('a promise in the main process failed and nothing caught it', reason));
-  automaticErrorRuntime?.crash();
+  unhandledRejections.came(reason);
 });
 // What stops as Drashti quits, in one ordered list (lifecycle.ts, Session 23): run at will-quit, or
 // before an exit that skips it (app.exit).
@@ -726,6 +743,7 @@ stops.addLast('children let go', () => {
 const exitNow = (code: number) => {
   quitting = true;
   const finish = () => {
+    quitDeadline(null);
     stops.run();
     app.exit(code);
   };
@@ -1277,6 +1295,8 @@ if (!packaged() && sw('DRASHTI_TEST_ON_AIR_HOOK') === '1')
     testOnAir = on;
     testTrimActivityChanged?.();
   };
+// Tests only: a quit's last deadline comes this soon (quit-deadline.ts), ms.
+const testQuitDeadline = packaged() ? null : Number(sw('DRASHTI_TEST_QUIT_DEADLINE_MS') ?? 0) || null;
 // Tests only: scheduled backups copy at this rate (bytes a second), so a test can watch one wait.
 const testBackupRate = packaged() ? null : Number(sw('DRASHTI_TEST_BACKUP_RATE') ?? 0) || null;
 // The performance check only: so many devices connected while it measures, and (to compare) the
@@ -1462,6 +1482,8 @@ let libraryUpgraded = false;
 /** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
 function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
   try {
+    if (libraryEmptied(libraryFile()))
+      throw Object.assign(new Error('The library file is empty'), { code: 'SQLITE_NOTADB' });
     const opened = openDatabase(libraryFile(), undefined, {
       warn: (line) => {
         log.warn(line);
@@ -1769,6 +1791,28 @@ let behind: BehindTheLock | null = null;
 /** Not let in, nor a self-test: nothing may act. */
 const accessShut = (): boolean => behind?.shut() ?? false;
 
+/** The start stopped in the middle and Drashti goes: what stops then is no quit on purpose. */
+let startStopped = false;
+/**
+ * The start stopped in the middle (alpha.31): a library damaged past its first page opens, and fails at a later read.
+ * Before its window is there, nobody could tell: Drashti ran on with nothing on the screen, and starting it again only
+ * found that one running. So it says why, and goes. With the window there it goes on, as with any other error.
+ */
+function startFailed(error: unknown): void {
+  log.error('The start stopped in the middle', error);
+  crashJournal.add(errorWords('the start stopped in the middle', error));
+  if (operatorWindow) return;
+  if (isLibraryProblem(error)) cannotOpenLibrary(error);
+  else
+    dialog.showErrorBox(
+      'Drashti could not start',
+      'Something stopped it as it opened. Start Drashti again; if this shows again, restart the computer, then ask the admin.',
+    );
+  // No quit on purpose: the show from before a crash still comes back once Drashti opens again.
+  startStopped = true;
+  exitNow(1);
+}
+
 async function startMain(selfTest: boolean): Promise<void> {
   let lock: BehindTheLock;
   try {
@@ -1780,6 +1824,7 @@ async function startMain(selfTest: boolean): Promise<void> {
       fromOperator,
       operatorWindow: () => operatorWindow,
       open: start,
+      openFailed: startFailed,
       // The performance check (Session 54, E review): only on a computer let in, by the access in its own data folder.
       ...(perfTest
         ? {
@@ -2064,6 +2109,7 @@ function start(): void {
   // library's clean quit, even when this start stops before the copies' rule below (review3 S1r).
   const recoveryFiles = {
     state: join(app.getPath('userData'), 'live-state.json'),
+    kept: join(app.getPath('userData'), 'live-state.kept.json'),
     cleanMark: join(app.getPath('userData'), 'live-state.clean'),
   };
   const lastRun = quitOnPurpose(recoveryFiles);
@@ -2730,6 +2776,9 @@ function start(): void {
   const userDataDir = app.getPath('userData');
   const mediaDir = join(userDataDir, 'Media');
   mkdirSync(mediaDir, { recursive: true });
+  removeStoppedImports(mediaDir, (line) => {
+    log.info(line);
+  });
   const media = new MediaRepo(db);
   registerEditVideoIpc({
     appendScenes: (id, times, save) => withSceneMarkers(libraryDb, media, id, times, save),
@@ -4506,9 +4555,13 @@ function start(): void {
       return { ok: false as const, message: 'Only the operator window can show a file.' };
     return revealed(fileActions.presentationFile(id.data), 'that presentation: it was made in Drashti');
   });
+  // Before every other step of will-quit: no question can refuse the quit any more, and none of them may hold it for ever.
+  app.prependOnceListener('will-quit', () => {
+    quitDeadline(startStopped ? null : liveWriter.cleanMark, testQuitDeadline ?? QUIT_DEADLINE_MS);
+  });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
-    liveWriter.markClean();
+    if (!startStopped) liveWriter.markClean();
   });
 
   // Automatic error reports (alpha.21): their own consent and outbox, off until the owner turns them on; only the typed
@@ -5615,7 +5668,11 @@ function start(): void {
     },
     onWrote: (wrote) => {
       perfWatch?.note('import wrote a presentation');
-      if (wrote.replaced) slides.invalidate(wrote.presentationId);
+      if (wrote.replaced) {
+        slides.invalidate(wrote.presentationId);
+        // Up next names its new slides at once: Next already puts them up, long before the whole import is over.
+        engine.refreshLive(wrote.presentationId);
+      }
       // It names the presentation it wrote (F1, alpha.27), unless it changed media others show (wroteNames).
       libraryChanged(false, wroteNames(wrote));
     },
@@ -7186,6 +7243,10 @@ function start(): void {
     log: (level, message) => {
       if (level === 'warn') log.warn(message);
       else log.info(message);
+    },
+    searchDamaged: () => {
+      log.warn('A search index of the library is damaged: both are built again at the next start');
+      searchAnewAtStart(db);
     },
     ...(testBackupRate ? { bytesPerSecond: testBackupRate } : {}),
   });
@@ -12047,6 +12108,16 @@ function start(): void {
 }
 
 if (!app.requestSingleInstanceLock()) {
+  // No lock comes either where the data folder cannot be written (copied there by another user of the computer, say): no
+  // other Drashti runs then, and this one went without a word (alpha.31).
+  try {
+    const probe = join(app.getPath('userData'), 'drashti-may-write');
+    writeFileSync(probe, '');
+    rmSync(probe, { force: true });
+  } catch (error) {
+    log.error('The data folder cannot be written', error);
+    cannotOpenLibrary(error);
+  }
   app.quit();
 } else {
   app.on('second-instance', () => {

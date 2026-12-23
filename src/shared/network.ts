@@ -244,29 +244,31 @@ export const BYE_TEXT: Record<ByeReason, string> = {
   busy: 'Many phones are following the chat: try again in a moment.',
 };
 
-/** How far two clocks drift apart by themselves between answers (ms): further, and one of them was set. */
-const CLOCKS_DRIFT_MS = 250;
 /**
  * A change of the show this far (ms) from the time this device takes it to be: a slow network, or one of the two clocks
- * set to another time (alpha.31), so it asks the time again at once.
+ * set to another time (alpha.31), so it asks the time again at once and clockOffset says which.
  */
 export const CLOCK_DOUBT_MS = 1000;
 
+/** Two computers' clocks drift apart by less than this between a few round trips: more, and one was put right. */
+const DRIFT_MS = 20;
+
 /**
- * Clock sync: of several round trips (the newest last), the shortest says the most, but for those the newest shows to
- * be from before one of the two clocks was set: an answer is out by half its round trip at most. The offset is what to
- * add to this device's clock to get the engine's.
+ * Clock sync: of several round trips (the oldest first), the shortest says the most. The
+ * offset is what to add to this device's clock to get the engine's. One from before either
+ * clock was put right (alpha.31) says what no longer holds: it cannot agree with those after it.
  */
 export function clockOffset(samples: readonly { t0: number; t1: number; server: number }[]): number | null {
-  const trips = samples
-    .map((s) => ({ rtt: s.t1 - s.t0, offset: s.server - (s.t0 + s.t1) / 2 }))
-    .filter((s) => s.rtt >= 0);
-  const newest = trips.at(-1);
-  if (!newest) return null;
-  let best = newest;
-  for (const s of trips) {
-    const apart = Math.abs(s.offset - newest.offset) - (s.rtt + newest.rtt) / 2;
-    if (s.rtt < best.rtt && apart <= CLOCKS_DRIFT_MS) best = s;
+  let best: { rtt: number; offset: number } | null = null;
+  let least = -Infinity;
+  let most = Infinity;
+  for (const s of [...samples].reverse()) {
+    const rtt = s.t1 - s.t0;
+    if (rtt < 0) continue;
+    least = Math.max(least, s.server - s.t1);
+    most = Math.min(most, s.server - s.t0);
+    if (least > most + DRIFT_MS) break;
+    if (!best || rtt < best.rtt) best = { rtt, offset: s.server - (s.t0 + s.t1) / 2 };
   }
-  return best.offset;
+  return best ? best.offset : null;
 }

@@ -5,9 +5,10 @@
  * the screens for the hour and stood the video on its first frame, and an hour on ended them all at once.
  *
  * So the step is measured against a clock nobody can set, and every moment the show keeps is moved by as much
- * (show-engine.ts, clockStepped): a countdown, a video, the music, a message's time up and a slide moving on by itself
+ * (show-engine.ts, lookAtClock): a countdown, a video, the music, a message's time up and a slide moving on by itself
  * go on as they were. What shows the time of day itself, a clock and a countdown to 19:30, goes by the new time.
  */
+import { slideShowing } from '../../shared/picture-look';
 
 /** A step this long or longer (ms) is a clock that was set; a shorter one is a network's small correction. */
 export const CLOCK_STEP_MS = 1000;
@@ -50,6 +51,7 @@ const MOMENTS: ReadonlySet<string> = new Set([
   'pausedAt',
   'shownAt',
   'since',
+  'standardBandOff',
   'startedAt',
   'stepAt',
   'until',
@@ -67,6 +69,11 @@ const isMoment = (key: string, value: unknown): value is number =>
  */
 export function momentsMovedBy(by: number): <T>(value: T) => T {
   const done = new WeakMap<object, unknown>();
+  /** A live zoom's word for the slide it is of, by when that came on (shared/picture-look.ts); a background's stays. */
+  const showing = (word: string): string => {
+    const shownAt = /^slide:(\d+)$/u.exec(word)?.[1];
+    return shownAt === undefined ? word : slideShowing(Number(shownAt) + by);
+  };
   const move = (value: unknown): unknown => {
     if (typeof value !== 'object' || value === null) return value;
     const before = done.get(value);
@@ -80,7 +87,8 @@ export function momentsMovedBy(by: number): <T>(value: T) => T {
       const plays = 'mediaId' in from || 'inputId' in from;
       const to: Record<string, unknown> = {};
       for (const [key, v] of Object.entries(from))
-        to[key] = isMoment(key, v) ? (plays && key === 'startedAt' ? v : v + by) : move(v);
+        if (isMoment(key, v)) to[key] = plays && key === 'startedAt' ? v : v + by;
+        else to[key] = key === 'showing' && typeof v === 'string' ? showing(v) : move(v);
       const { startedAt, clip } = from;
       const running = 'mediaId' in from && from['media'] !== 'image' && from['pausedAtMs'] === undefined;
       if (running && isMoment('startedAt', startedAt) && !from['seek'])

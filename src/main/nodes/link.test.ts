@@ -248,12 +248,13 @@ describe('the node link', () => {
     let set = 0;
     let offset: number | null = null;
     let answers = 0;
+    const states: string[] = [];
     const client = new LinkClient(
       paired.main,
       paired.token,
       VERSION,
       {
-        state: () => undefined,
+        state: (state) => states.push(state),
         welcome: () => undefined,
         message: () => undefined,
         clock: (c) => {
@@ -287,6 +288,7 @@ describe('the node link', () => {
         })
         .toBe(true);
     }
+    expect(states.at(-1), 'a clock set is no dead link').toBe('online');
     client.stop();
   });
 

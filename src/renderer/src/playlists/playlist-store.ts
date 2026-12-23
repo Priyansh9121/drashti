@@ -256,13 +256,17 @@ export async function loadItems(): Promise<void> {
     anchorId: s.anchorId && ids.has(s.anchorId) ? s.anchorId : null,
     unread: { ...s.unread, itemsOf: null },
   }));
-  // The item in the slide grid follows its changes (a new order, a filled placeholder); gone, the grid lets it go.
+  // The item in the slide grid follows its changes (a new order, a filled placeholder); gone, the grid lets it go. Gone
+  // while it is live (another helper took it out), it stays until the show moves on (watchPlaylists): let go, Next would
+  // start the presentation last chosen instead of going on.
   const shown = useLibrary.getState().item;
   if (shown?.playlistId === openId) {
     const now = items.find((i) => i.id === shown.id);
     const { playlistId: _, ...before } = shown;
-    if (!now) leaveItem();
-    else if (JSON.stringify(now) !== JSON.stringify(before)) await showItem({ ...now, playlistId: openId });
+    if (!now) {
+      const live = getCurrentEngineState()?.live.playlist;
+      if (live?.playlistId !== openId || live.itemId !== shown.id) leaveItem();
+    } else if (JSON.stringify(now) !== JSON.stringify(before)) await showItem({ ...now, playlistId: openId });
   }
 }
 
@@ -301,10 +305,15 @@ export function watchPlaylists(): void {
   useEngine.subscribe((s, before) => {
     const now = s.state?.live.playlist ?? null;
     const was = before.state?.live.playlist ?? null;
-    if (!now || (was?.playlistId === now.playlistId && was.itemId === now.itemId)) return;
+    if (was?.playlistId === now?.playlistId && was?.itemId === now?.itemId) return;
     const shown = useLibrary.getState().item;
     const following =
       shown !== null && was !== null && shown.playlistId === was.playlistId && shown.id === was.itemId;
+    if (!now) {
+      // No row is live now: one taken out while it was is let go (loadItems).
+      if (following) void loadItems();
+      return;
+    }
     const firstLook = before.state === null && shown === null;
     if (following || firstLook) void followItem(now);
     else if (was) followFolder(was, now);
@@ -359,7 +368,10 @@ export function addingAt(): { at: number | null; header: string | null } {
 /** Open the playlist being played and show its live item. */
 async function followItem(cursor: PlaylistCursor): Promise<void> {
   if (usePlaylists.getState().openId !== cursor.playlistId) await openPlaylist(cursor.playlistId);
-  const item = usePlaylists.getState().items.find((i) => i.id === cursor.itemId);
+  const find = () => usePlaylists.getState().items.find((i) => i.id === cursor.itemId);
+  // A row another helper put in a moment ago may not have been read yet.
+  if (!find()) await loadItems();
+  const item = find();
   if (!item) return;
   // Shown a folder at a time (Session 44): the middle shows the folder the live item is in.
   usePlaylists.setState({ marked: [item.id], anchorId: item.id, folder: folderOfItem(item.id) });
