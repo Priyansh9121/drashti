@@ -112,11 +112,11 @@ beforeAll(async () => {
 });
 
 /** A trial's own copy of that data folder. Removed at its end: only ever the folder made here. */
-function trial(run: (dir: string) => void): void {
+function trial<T>(run: (dir: string) => T): T {
   const own = mkdtempSync(join(tmpdir(), 'drashti-roll-back-trial-'));
   try {
     cpSync(made, own, { recursive: true });
-    run(own);
+    return run(own);
   } finally {
     disk.answer = null;
     rmSync(own, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -125,14 +125,8 @@ function trial(run: (dir: string) => void): void {
 
 /** A trial for the first change of the disk, the second, and so on; `run` gives false when none was left to stop at. */
 function eachChange(run: (dir: string, change: number) => boolean): number {
-  let more = true;
-  let change = 0;
-  while (more) {
-    change++;
-    trial((dir) => {
-      more = run(dir, change);
-    });
-  }
+  let change = 1;
+  while (trial((dir) => run(dir, change))) change++;
   return change - 1;
 }
 
@@ -241,6 +235,7 @@ describe('the way back from a restore (alpha.31)', () => {
       if (back.ok && back.but) {
         expect(back.but, when).toContain(`Backups/${keptIn}`);
         expect(restoreNotShown(dir), when).toBeNull();
+        expect(readdirSync(join(dir, 'Media')), `${when}: media of one of them, never none`).toHaveLength(1);
         return true;
       }
       const putBack = !next.restored && next.code === 'put-back';
@@ -261,6 +256,39 @@ describe('the way back from a restore (alpha.31)', () => {
       }
       expect(rollBackRestore(dir, keptIn, { now: at(4) })).toMatchObject({ ok: true });
       whole(dir, 'before', 'once let go');
+    });
+  });
+
+  it('stopped on its way, then held at the next starts: each of them is still the restoring one', () => {
+    trial((dir) => {
+      const file = join(dir, LIBRARY_FILE);
+      const wal = `${file}-wal`;
+      let gone = false;
+      // Killed at its first move: noted, and the copy whole beside.
+      disk.answer = (op, paths) => {
+        gone ||= op === 'rename' && paths[0] === wal;
+        return gone ? 'EIO' : null;
+      };
+      rollBackRestore(dir, keptIn, { now: at(2) });
+      disk.answer = null;
+      expect(existsSync(`${file}.from-before`)).toBe(true);
+      // No room to note that it is given up, either.
+      disk.answer = (op, paths) =>
+        op === 'rename' && paths[0] === wal ? 'EBUSY' : /^(?:open|write)$/u.test(op) ? 'ENOSPC' : null;
+      for (const minute of [3, 4]) {
+        // Restored: true, so who may connect is taken from the library from before, and its window ends it.
+        expect(start(dir, minute)).toMatchObject({ restored: true, keptIn });
+        expect(rollBackRestore(dir, keptIn, { now: at(minute) })).toMatchObject({ ok: false });
+        expect(restoreNotShown(dir)).toMatchObject({ restored: true, keptIn });
+      }
+      disk.answer = null;
+      restoreSettled(dir);
+      expect(start(dir, 5), 'an evening’s work in it is never undone').toMatchObject({
+        restored: false,
+        code: null,
+      });
+      // The start after drops the copy beside, and nothing else.
+      whole(dir, 'restored', 'after its window');
     });
   });
 
@@ -287,6 +315,11 @@ describe('the way back from a restore (alpha.31)', () => {
       expect(restoreNotShown(dir)).toMatchObject({ restored: true, keptIn, media: true });
       restoreSettled(dir);
       expect(readdirSync(dir)).not.toContain(FROM_BEFORE);
+    });
+    // Its note held: it says nothing any more, all the same.
+    trial((dir) => {
+      disk.answer = (op, paths) => (op === 'rm' && paths[0]?.endsWith(FROM_BEFORE) ? 'EBUSY' : null);
+      restoreSettled(dir);
       expect(start(dir, 3)).toEqual({ restored: false, code: null, message: null });
       expect(restoreNotShown(dir)).toBeNull();
       whole(dir, 'restored', 'after its window');

@@ -903,8 +903,8 @@ async function songsPart(s: Stage): Promise<void> {
   const { win } = s;
   await win.getByTestId('library-button').click();
   await win.getByTestId('library-search').fill('placeholder kirtan 1');
-  const rows = win.getByTestId('presentation-row');
-  await expect(rows.nth(8)).toBeVisible();
+  const rows = win.getByTestId('search-hit').filter({ hasText: /^Placeholder kirtan/u });
+  await expect(rows.nth(7)).toBeVisible();
   for (const at of [1, 4, 7, 2]) {
     const [name = ''] = (await rows.nth(at).innerText()).split('\n');
     await act(s, `song: from the Library, row ${String(at)}`, () => press(win, rows.nth(at), 1), {

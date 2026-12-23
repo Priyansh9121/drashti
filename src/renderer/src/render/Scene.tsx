@@ -26,6 +26,7 @@ import { OWN_DIRECTION, textLang } from './lang';
 import { keyOf, MEDIA_WAIT_MS, SlideLayerView } from './SlideLayerView';
 import { SlideLowerThird } from './LowerThird';
 import { LowerThirdView } from './LowerThirdView';
+import { knownPictures } from './known-pictures';
 import { BackgroundBox, ScreenPictures } from './picture-looks';
 import { TimerText } from './TimerText';
 import { useLiveHere } from './live-here';
@@ -406,15 +407,15 @@ const SceneBody = memo(function SceneBody({
   // A swap held for its new pictures on this screen (pip10): the box and the main picture's dissolve wait together.
   const [run, refreshRun, holder] = usePipRun(layers.pip, state.pipOff, look.movement, canvas);
   const up = boxHere(layers.pip) ? layers.pip : null;
-  // With a box up the slide may be in it, or its place taken by it: as before.
-  const slideComing = slideKey !== null && up === null && drawnSlide !== slideKey;
+  // A box of the slides has a slide layer of its own, which tells nothing here; any other lies over the main picture's.
+  const slideComing = slideKey !== null && up?.source.kind !== 'slides' && drawnSlide !== slideKey;
   const heldUntil = covers.held?.until;
   const heldCover =
     covers.held !== null &&
     ((heldUntil === wantedKey && drawnKey !== wantedKey) || (heldUntil === slideKey && slideComing))
       ? covers.held.cover
       : null;
-  // Over once what it waited for is drawn (or a box is up): it never comes back by itself.
+  // Over once what it waited for is drawn (or a box has the slides): it never comes back by itself.
   if (
     covers.held !== null &&
     heldCover === null &&
@@ -534,15 +535,19 @@ const SceneBody = memo(function SceneBody({
   const content: CSSProperties = matte === 'key' ? { ...FULL, filter: 'brightness(0) invert(1)' } : FULL;
   // The pictures' looks and the live zoom, as the state carries them (Session 26e): every screen alike.
   // Which can draw no see-through pixel too (X11): a deck's moving slide over one is backed without a chip.
+  // One just gone from the state is still drawn while it fades out: it stays as it was (alpha.31, known-pictures.ts).
+  const [keptPictures, setKeptPictures] = useState(() => knownPictures(null, state));
+  const known = knownPictures(keptPictures, state);
+  if (known !== keptPictures) setKeptPictures(known);
   const pictures = useMemo(
     () => ({
-      pictures: state.pictures,
+      pictures: known.pictures,
       liveZoom: state.liveZoom,
-      ...(state.opaquePictures ? { opaque: state.opaquePictures } : {}),
+      ...(known.opaque.length > 0 ? { opaque: known.opaque } : {}),
       // Sound and picture…'s Shape (alpha.20, x55): the videos drawn in a shape of their own.
       ...(state.videoShapes ? { videoShapes: state.videoShapes } : {}),
     }),
-    [state.pictures, state.liveZoom, state.opaquePictures, state.videoShapes],
+    [known, state.liveZoom, state.videoShapes],
   );
   // The box as drawn: the one up, or the one going out (Take off) over the main picture, already whole again.
   const boxRun = run.layer !== null && boxHere(run.layer) ? run : null;
@@ -621,6 +626,8 @@ const SceneBody = memo(function SceneBody({
           height: canvas.height,
           overflow: canvasClip ? 'hidden' : undefined,
           background: '#000000',
+          // Select All with no field focused would tint LIVE's picture, and LIVE is what the hall shows (alpha.31).
+          userSelect: 'none',
         }}
       >
         <div data-matte={matte ?? undefined} data-off={off ? 'true' : undefined} style={content}>

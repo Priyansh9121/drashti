@@ -95,10 +95,10 @@ For everyone:
 
 **For children**, under a heading of their own:
 
-- **Ten little chicks**: ten eggs lie in a nest beside a sleepy hen. In the last ten seconds a chick hatches each second. At zero the biggest egg opens, and out comes the smallest chick of all. They all lean on the hen, and the smallest falls asleep on her head.
+- **Ten little chicks**: ten eggs lie in a nest beside a sleepy hen. One small chick is out already, its shell still on its head like a hat. In the last ten seconds a chick hatches each second. At zero the biggest egg opens, and out comes the smallest chick of all. They all lean on the hen, and the smallest falls asleep on her head.
 - **Sleepy lion**: a lion cub sleeps with the time lying on him, and a butterfly teases him. At zero he roars out leaves and confetti, and then comes a tiny hiccup. He hides behind a paw, then waves, the butterfly on his head.
 - **Popcorn**: corn kernels take a bath in a hot pot. In the last ten seconds one pops and flies out each second. At zero the lid goes and the rest pop. One sleeps through it all, and pops last.
-- **Elephant’s bath**: a little elephant sits in a tub that fills as the time goes, a duck on his head. In the last ten seconds he drinks it all. At zero he blows it out again, over everything.
+- **Elephant’s bath**: a little elephant hangs out over the side of a bath that is far too small, a duck on his head. The bath has a steamed-up window, and the water in it rises as the time goes. In the last ten seconds he drinks it all. At zero he blows it out again, over everything.
 - **Tortoise and hare**: the tortoise walks on and never stops. The hare plays about, then falls asleep. At zero the tortoise stretches his neck and wins by a nose. The cup is far too large for him, and the hare lifts him onto his head.
 - **Penguin slide**: ten penguins wait at the top of an ice slide, and nobody dares. In the last ten seconds they go, one by one. At zero the smallest hops in with the greatest splash, and all ten wear golden sunglasses.
 

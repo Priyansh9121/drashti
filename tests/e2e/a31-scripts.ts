@@ -17,7 +17,7 @@ export const SCRIPTS: Record<string, { words: string; right?: true }> = {
   'Hebrew and English': { words: 'מילים Placeholder words לדוגמה 2026!', right: true },
   'English and Arabic': { words: 'Placeholder كلمات تجريبية فقط words 2026!' },
   Chinese: { words: '这只是示例文字，仅供测试 2026！' },
-  Emoji: { words: '👨‍👩‍👧‍👦 family 👩🏽‍🚀 one 🇦🇺 flag ❤️‍🔥 heart 1️⃣' },
+  Emoji: { words: '👨\u200D👩\u200D👧\u200D👦 family 👩🏽\u200D🚀 one 🇦🇺 flag ❤️\u200D🔥 heart 1️⃣' },
   Marks: {
     words:
       'Z\u0351\u036b\u0343a\u0334\u0310l\u0337g\u0321o ṣ\u0304rī ḷ\u0325\u0304 e\u0301\u0302\u0303 many marks!',
@@ -102,10 +102,13 @@ export const seenAs = (page: Page, root: string, text: string): Promise<Seen> =>
       plain.dir = 'auto';
       plain.lang = by.closest('[lang]')?.getAttribute('lang') ?? '';
       plain.style.cssText = `position:fixed;left:0;top:0;width:60000px;visibility:hidden;white-space:pre;font-family:${style.fontFamily.replace(/"/gu, "'")};font-size:${style.fontSize};font-weight:${style.fontWeight};font-style:${style.fontStyle};letter-spacing:${style.letterSpacing};font-kerning:${style.fontKerning}`;
-      plain.textContent = text;
+      // As it is looked for (NFC): else the measure is not found, and nothing would be compared.
+      plain.textContent = text.normalize('NFC');
       document.body.append(plain);
-      const there = placesOf(plain) ?? [];
+      const there = placesOf(plain);
       plain.remove();
+      if (!there || there.length !== here.length || here.length === 0)
+        throw new Error(`There is nothing to measure these words by: ${text}`);
       // How much the page draws it larger or smaller than it lays it out (a scaled picture), by the words' own box.
       const block = by.closest<HTMLElement>('div, p, li, button, span') ?? by;
       const scale =

@@ -448,7 +448,8 @@ function warm(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, strong:
   soft.globalAlpha = 0.34 * unit(strong);
   for (const turn of [0.00005, -0.00008]) {
     soft.setTransform(0.25, 0, 0, 0.25, x / 4, y / 4);
-    soft.rotate(f.t * turn + 1);
+    // Within one turn: an angle is kept in degrees with few digits, and after days it would go on in hops.
+    soft.rotate((f.t * turn + 1) % (2 * Math.PI));
     soft.drawImage(rays(metal), -r, -r, 2 * r, 2 * r);
   }
   soft.setTransform(0.25, 0, 0, 0.25, 0, 0);
@@ -648,7 +649,8 @@ function fill(
     if (!pattern) break;
     // As wide while the tubes flow: over an hour a part of a pixel would add up, and the gold hop with each second.
     const k = still ? 1 : side / 256;
-    const [mx, my] = [(t * dx * tall) / 400, (t * dy * tall) / 400];
+    // Within one tile: far out, on a clock that has stood for days, a graphics card has no digits left for a pixel.
+    const [mx, my] = [((t * dx * tall) / 400) % side, ((t * dy * tall) / 400) % side];
     pattern.setTransform(
       new DOMMatrix([k, 0, 0, k, still ? Math.round(mx) : mx, still ? Math.round(my) : my]),
     );

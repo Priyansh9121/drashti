@@ -89,6 +89,16 @@ function markOf(value: unknown, tell: Tell): number {
   return Object.entries(value).reduce((mark, [k, v]) => more(more(mark, known(k).mark), markOf(v, tell)), 11);
 }
 
+/**
+ * What repeats is moved or turned within one round. A graphics card counts with 24 bits: far out, nothing is left of them
+ * for a part of a pixel, and a clock that has stood for days is torn in stripes, or its light hops.
+ */
+/** In pixels; an angle, which a canvas keeps in degrees, in turns' own measure. */
+const FAR = { matrix: 16_384, lineDashOffset: 16_384, createConicGradient: 1000, rotate: 1000 } as Record<
+  string,
+  number
+>;
+
 /** The arguments a browser throws at. */
 function refused(call: string, args: readonly unknown[]): boolean {
   const below = (i: number) => Number(args[i] ?? 0) < 0;
@@ -115,7 +125,12 @@ function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): v
     tell(`${what} in ${name}`);
   };
   let mark = known(name).mark;
-  for (const arg of args) mark = more(mark, markOf(arg, told));
+  for (const arg of args) {
+    mark = more(mark, markOf(arg, told));
+    for (const n of [arg].flat())
+      if (typeof n === 'number' && Math.abs(n) > (FAR[name] ?? Infinity))
+        tell(`${name} as far out as ${String(n)}`);
+  }
   if (refused(name, args)) tell(`${name}(${args.join(', ')})`);
   on.names.push(name);
   on.marks.push(mark);
@@ -338,6 +353,7 @@ const MOMENTS: readonly Moment[] = [
   { name: 'with a label', left: 8_300, look: { label: 'Placeholder ends in' } },
   { name: 'as small as it goes', left: 8_300, look: { size: -3 } },
   { name: 'as large as it goes', left: 8_300, look: { size: 4 } },
+  { name: 'a clock up for two months', at: 60 * 86_400_000 + 12_300, timer: { kind: 'clock' } },
   { name: 'in minutes alone', at: 40, look: { format: 'mss' }, timer: { durationMs: 7_200_000 } },
 ];
 /** A hall, a corner of one, and (some of the moments) a 4:3 hall, one on its side, a wide wall, small pictures. */
@@ -411,17 +427,15 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
   it('is right at every size, with every time and in every state, and leaves nothing behind it', async () => {
     const show = (await justOpened())[name];
     const faults: string[] = [];
-    let looked = 0;
     const look = (moment: Moment, w: number, h: number, stands: boolean) => {
       const own = frameOf(moment, w, h);
       const f = stands ? standing(own) : own;
       const where = `${moment.name}, ${String(w)} x ${String(h)}${stands ? ', standing' : ''}`;
       try {
         const { names, wrong, dear } = draw(show, f);
-        const made = page.made.slice(looked);
-        looked = page.made.length;
-        const all = new Set([...wrong, ...page.wrong, ...made.flatMap((c) => [...c.wrong])]);
-        page.wrong.clear();
+        // On every sheet, those made for an earlier moment and drawn on again too.
+        const all = new Set([...wrong, ...page.wrong, ...page.made.flatMap((c) => [...c.wrong])]);
+        for (const { wrong: told } of [page, ...page.made]) told.clear();
         faults.push(...[...all].slice(0, 2).map((what) => `${where}: ${what}`));
         if (dear > 0) faults.push(`${where}: a filter, a shadow or pixels read in a frame`);
         if (names.length === 0 && !f.message) faults.push(`${where}: nothing drawn`);
@@ -558,4 +572,25 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
       }
     expect(wrong).toEqual([]);
   });
+});
+
+it('the volcano’s sky goes down to the picture’s foot, however high its crater stands: no black strip over the far ridges', async () => {
+  await justOpened();
+  const { laySky } = await import('./volcano-fire');
+  const { stand } = await import('./mountain');
+  for (const [w, h, lip] of [
+    [1920, 1080, 0.55],
+    [1920, 1080, 0.661],
+    [1920, 1080, 0.8],
+    [499, 281, 0.68],
+  ] as const) {
+    const parts: [number, number][] = [];
+    const drawImage = (...[, , , , , , y, , tall]: number[]) => parts.push([y ?? 0, (y ?? 0) + (tall ?? 0)]);
+    laySky({ drawImage } as unknown as CanvasRenderingContext2D, stand(w, h, h * lip), w, 1, 0);
+    const down = parts.reduce((to, [from, end]) => (from <= to ? Math.max(to, end) : to), 0);
+    expect(
+      down,
+      `${String(w)} x ${String(h)}, its crater ${String(lip)} of the way down`,
+    ).toBeGreaterThanOrEqual(h - 0.001);
+  }
 });

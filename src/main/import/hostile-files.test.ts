@@ -310,6 +310,26 @@ describe('bundles made badly, or to do harm', () => {
     );
   });
 
+  it('a link inside is never followed: a file sent through it does not land where it leads', async () => {
+    const w = world();
+    const outside = join(w.stick, '..', 'outside');
+    mkdirSync(outside);
+    const path = w.put(
+      'linked.probundle',
+      makeZip([
+        { name: 'away', data: outside, unixMode: 0o120777 },
+        { ...song, name: 'away/escaped.txt' },
+        { name: 'secret.txt', data: join(outside, 'secret'), unixMode: 0o120777 },
+        { ...song, name: 'good.txt' },
+      ]),
+    );
+    writeFileSync(join(outside, 'secret'), 'Words from outside');
+    const { items } = await w.bring([path]);
+    expect(readdirSync(outside)).toEqual(['secret']);
+    expect(w.words()).not.toContain('Words from outside');
+    expect(items.find((i) => i.sourcePath.endsWith('good.txt'))?.outcome).toBe('imported');
+  });
+
   it('Cancel stops one in the middle of its unpacking', async () => {
     const w = world();
     const files = Array.from({ length: 300 }, (_, i) => ({ ...song, name: `${String(i)}.txt` }));

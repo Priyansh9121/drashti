@@ -299,7 +299,7 @@ export const sparks: DrawShow = (ctx, f) => {
       turned.setTransform(0.5, 0, 0, 0.5, cx / 2, cy / 2);
       turned.rotate(-0.2);
       turned.scale(1, lens);
-      turned.rotate(spin * (i === 0 ? 1 : 1.35));
+      turned.rotate((spin * (i === 0 ? 1 : 1.35)) % (2 * Math.PI));
       turned.globalCompositeOperation = 'lighter';
       turned.globalAlpha = Math.min(1, (i === 0 ? 0.72 : 0.9) * mix(1, 1.25, near) + 0.25 * beat) * dimmed;
       turned.drawImage(pic, -wide, -wide, 2 * wide, 2 * wide);

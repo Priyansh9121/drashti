@@ -711,7 +711,7 @@ export const cubes: DrawShow = (ctx, f) => {
   ] as const) {
     ctx.save();
     ctx.translate(w / 2, core);
-    ctx.rotate(t * turn);
+    ctx.rotate((t * turn) % (2 * Math.PI));
     ctx.globalAlpha = unit(a);
     ctx.drawImage(rays(of), -reach, -reach, 2 * reach, 2 * reach);
     ctx.restore();

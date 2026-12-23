@@ -7,6 +7,6 @@ import base from './a31.playwright.config';
  */
 export default defineConfig({
   ...base,
-  testMatch: '**/a31-hard-soak.strict.ts',
+  testMatch: ['**/a31-hard-soak.strict.ts', '**/a31-hard-film.strict.ts'],
   use: { trace: 'off', screenshot: 'off', video: 'off' },
 });
