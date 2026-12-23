@@ -59,6 +59,18 @@
   --fan-turn31: -6deg;
   margin-top: 15%;
 }
+/* A narrow picture (layout-today.css): further out, clear of a face in the middle of it. */
+@container today (width < 33rem) {
+  .today-card > .card-fan31 > * {
+    left: 74%;
+    width: 34%;
+  }
+}
+@container today (width < 28.5rem) {
+  .today-card > .card-fan31 > * {
+    left: 69%;
+  }
+}
 @starting-style {
   .today-card > .card-fan31[data-card-fan31='open'] > * {
     opacity: 0;
