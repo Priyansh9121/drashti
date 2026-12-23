@@ -287,8 +287,9 @@ export async function confirmRemoval(): Promise<void> {
   const pending = useImports.getState().confirmRemove;
   if (!pending) return;
   useImports.setState({ confirmRemove: null });
+  const asked = window.drashti.library.removePresentations(pending.ids);
   dustAway31(pending.ids);
-  const result = await window.drashti.library.removePresentations(pending.ids);
+  const result = await asked;
   if (result.ok && result.ids.length > 0) {
     const ids = result.ids;
     const { fromItem } = pending;
