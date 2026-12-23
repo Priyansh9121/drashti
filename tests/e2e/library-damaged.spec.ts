@@ -1,20 +1,26 @@
-import { expect, test } from '@playwright/test';
+import { type ElectronApplication, expect, test } from '@playwright/test';
 import Database from 'better-sqlite3';
 import {
   chmodSync,
+  closeSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   rmSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { indexesAnewAtStart } from '../../src/main/db/background-rebuild';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
 import { applyPendingRestore, requestRestore } from '../../src/main/library/backup';
+import { readPages } from '../../src/main/library/pages';
 import {
   chooseMenuItem,
   importAndGetIds,
@@ -26,7 +32,9 @@ import {
   type PageGlobals,
   relaunchApp,
   setUpScreen,
+  windowShowing,
 } from './helpers';
+import { setUpPlaceholderShow } from './placeholder-show';
 
 /*
  * A library a failing disk has damaged (alpha.31, sudden death): Drashti says so in plain words and goes. Never a
@@ -113,6 +121,71 @@ for (const [what, spoil] of SPOILED)
     await operatorReady(await operatorPage(again.app));
     await again.app.close();
   });
+
+/** A large library with one free page too many counted, as a check found it: every later write could fail. */
+function miscounted(library: string): void {
+  const db = new Database(library);
+  db.exec(
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)
+     INSERT INTO app_meta (key, value) SELECT 'placeholder.' || i, randomblob(1000000) FROM n`,
+  );
+  db.exec("DELETE FROM app_meta WHERE key LIKE 'placeholder.1%'");
+  indexesAnewAtStart(db);
+  db.close();
+  const file = openSync(library, 'r+');
+  const free = Buffer.alloc(4);
+  readSync(file, free, 0, 4, 36);
+  free.writeUInt32BE(free.readUInt32BE(0) + 1);
+  writeSync(file, free, 0, 4, 36);
+  closeSync(file);
+}
+
+test('after a crash, with a library to be put in order first: a small window says so, and then the show comes back; closed meanwhile, nothing is lost', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  const win = await operatorPage(first.app);
+  await operatorReady(win);
+  const { kirtanId } = await setUpPlaceholderShow(win);
+  await win.evaluate(
+    (presentationId) =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'goLive', presentationId, slideIndex: 1 }),
+    kirtanId,
+  );
+  await expect
+    .poll(() => readFileSync(join(first.userData, 'live-state.json'), 'utf8'))
+    .toMatch(/"slideIndex":\s*1/u);
+  await killApp(first.app);
+  const library = join(first.userData, 'drashti.sqlite');
+  miscounted(library);
+  expect(readPages(library)).toBe('indexes');
+
+  const inOrder = async (app: ElectronApplication) => {
+    const page = await windowShowing(app, (p) => p.url().includes('lock.html'), 'small');
+    await expect(page.getByTestId('in-order')).toContainText('Putting your library in order.');
+    expect(app.windows(), 'nothing else is open yet').toHaveLength(1);
+    return page;
+  };
+  const closed = await relaunchApp(first.userData);
+  const gone = closed.app.waitForEvent('close');
+  await (await inOrder(closed.app)).close();
+  await gone;
+  expect(readPages(library), 'as it was').toBe('indexes');
+
+  const again = await relaunchApp(first.userData);
+  const small = await inOrder(again.app);
+  const back = await operatorPage(again.app);
+  await operatorReady(back);
+  await expect.poll(() => small.isClosed()).toBe(true);
+  expect(
+    await back.evaluate(
+      async () =>
+        (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.slide?.slideIndex ?? null,
+    ),
+    'the show is back',
+  ).toBe(1);
+  await again.app.close();
+  expect(readPages(library)).toBe('whole');
+});
 
 test('a damaged backup that was tried, and stops the start: the library from before is back at the next one', async () => {
   test.setTimeout(180_000);

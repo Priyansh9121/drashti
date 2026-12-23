@@ -1,10 +1,12 @@
+import Database from 'better-sqlite3';
 import { constants, setPriority } from 'node:os';
 import { RateGate } from '../rate-gate';
 import { diskFreeBytes } from '../disk-free';
-import { readPages } from '../library/pages';
+import { indexesAnew } from '../db/background-rebuild';
+import { mendLibrary, readPages } from '../library/pages';
 import { driveFull, errorCode, isFull } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
-import type { FromBackupWorker, ToBackupWorker } from './protocol';
+import { type FromBackupWorker, HURRY, type ToBackupWorker } from './protocol';
 
 /*
  * The backup worker: an Electron utility process started for each scheduled
@@ -15,7 +17,8 @@ import type { FromBackupWorker, ToBackupWorker } from './protocol';
 
 const port = process.parentPort;
 try {
-  setPriority(constants.priority.PRIORITY_LOW);
+  // Somebody waits for a library put in order: that one goes at its full speed.
+  if (!process.argv.includes(HURRY)) setPriority(constants.priority.PRIORITY_LOW);
 } catch {
   // Not allowed on this system: run at normal priority (the speed limit still holds).
 }
@@ -49,6 +52,17 @@ port.on('message', (event: { data: ToBackupWorker }) => {
   } else if (message.type === 'cancel') {
     cancelled = true;
     resumeAll();
+  } else if (message.type === 'mend') {
+    let db: Database.Database | undefined;
+    try {
+      db = new Database(message.file, { fileMustExist: true });
+      indexesAnew(db, mendLibrary);
+      db.close();
+      post({ type: 'mended' });
+    } catch (error) {
+      db?.close();
+      failed(error);
+    }
   } else if (message.type === 'read') {
     try {
       post({ type: 'read', pages: readPages(message.file, { readonly: message.readonly }) });

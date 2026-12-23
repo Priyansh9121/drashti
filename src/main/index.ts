@@ -25,7 +25,7 @@ import { videoEditTimes } from '../shared/video-edit-time';
 import { soundForEditedVideo } from '../shared/video-edit-sound';
 import { type PlaybackSettings, playbackSettingsSchema, toneOf } from '../shared/playback-settings';
 import { shapeOverride } from '../shared/video-shape';
-import { fileProblem, isFull } from './plain-errors';
+import { driveFull, fileProblem, isFull } from './plain-errors';
 import { importM3u, M3uError, writeM3u, type M3uExportRow } from './playlists/m3u';
 import { playlistPlayOptionsSchema } from '../shared/playlist-playback';
 import type { M3uResult, M3uNotTaken } from '../shared/m3u';
@@ -363,6 +363,7 @@ import {
   sameDisk,
   withdrawRestore,
 } from './library/backup';
+import { openInOrder } from './library/in-order';
 import { mendLibrary } from './library/pages';
 import { keepAccessAfterRestore } from './library/restore-access';
 import type { BackupUi } from './library/backup-ui';
@@ -648,6 +649,7 @@ import { hostname } from 'node:os';
 import { cutText } from '../shared/text';
 import { mainClockStyle } from './clock-style';
 import { STOPPED_REFUSAL } from '../shared/access';
+import { createInOrderWindow } from './access/access-ipc';
 import { askThisComputer, type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
 import { accessState, isLetIn, onAccessChange, simpleAccess } from './access/gate';
@@ -1537,8 +1539,7 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
           error,
         );
         if (isFull(error))
-          libraryNote =
-            'The library needs mending, and there was no room for it: free some space on this computer’s drive, then start Drashti again.';
+          libraryNote = `The library needs mending. ${driveFull('then start Drashti again')}`;
       }
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
@@ -1897,7 +1898,22 @@ async function startMain(selfTest: boolean): Promise<void> {
       background: () => appearance.background(),
       fromOperator,
       operatorWindow: () => operatorWindow,
-      open: start,
+      open: () => {
+        openInOrder({
+          file: libraryFile(),
+          worker: () => spawnBackupWorker(true),
+          window: () => createInOrderWindow(appearance.background()),
+          start: () => {
+            start();
+            return operatorWindow;
+          },
+          startFailed,
+          quit: () => {
+            app.quit();
+          },
+          log,
+        });
+      },
       openFailed: startFailed,
       // The performance check (Session 54, E review): only on a computer let in, by the access in its own data folder.
       ...(perfTest

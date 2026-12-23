@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
 import '../styles/windows31.css';
+import { InOrder } from './InOrder';
 import { LockApp } from './LockApp';
 import { WindowBoundary } from '../ui/WindowBoundary';
 import { reportRenderError } from '../ui/render-errors';
@@ -17,7 +18,7 @@ createRoot(root, {
 }).render(
   <StrictMode>
     <WindowBoundary reloadLabel="Reload the lock screen">
-      <LockApp />
+      {new URLSearchParams(window.location.search).get('doing') === 'in-order' ? <InOrder /> : <LockApp />}
     </WindowBoundary>
   </StrictMode>,
 );

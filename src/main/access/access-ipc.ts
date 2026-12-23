@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, type BrowserWindowConstructorOptions } from 'electron';
 import { IPC } from '../../shared/ipc';
 import { cutText } from '../../shared/text';
 import { handle } from '../ipc/handle';
@@ -47,11 +47,21 @@ export function registerAccessIpc(o: {
  * drawn, on its appearance's window colour.
  */
 export function createLockWindow(background: string): BrowserWindow {
+  return beforeDrashti(background, { width: 760, height: 600, minWidth: 480, minHeight: 420 });
+}
+
+/** The same page, small, with one line: the library is put in order before Drashti opens (library/in-order.ts). */
+export function createInOrderWindow(background: string): BrowserWindow {
+  return beforeDrashti(background, { width: 480, height: 200, resizable: false }, { doing: 'in-order' });
+}
+
+function beforeDrashti(
+  background: string,
+  size: BrowserWindowConstructorOptions,
+  given: Record<string, string> = {},
+): BrowserWindow {
   const win = new BrowserWindow({
-    width: 760,
-    height: 600,
-    minWidth: 480,
-    minHeight: 420,
+    ...size,
     show: false,
     center: true,
     title: 'Drashti',
@@ -63,6 +73,6 @@ export function createLockWindow(background: string): BrowserWindow {
   win.once('ready-to-show', () => {
     win.show();
   });
-  void loadPage(win, 'lock');
+  void loadPage(win, 'lock', given);
   return win;
 }
