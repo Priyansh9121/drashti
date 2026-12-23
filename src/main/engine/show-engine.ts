@@ -1437,7 +1437,7 @@ export class ShowEngine {
       // it left all the same, so Next and Back go on from there, as with no stop.
       const count = order?.slides.length ?? 0;
       const place = Math.min(goneAt ?? savedIndex, count);
-      const gone = !found || (goneAt !== undefined && order?.slides[goneAt]?.id !== slideId);
+      const gone = !found || (goneAt !== undefined && order.slides[goneAt]?.id !== slideId);
       // Cleared before the stop: at its place too, and nothing goes up.
       const left =
         order && (gone || !up)
