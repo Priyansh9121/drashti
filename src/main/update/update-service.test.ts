@@ -458,25 +458,34 @@ describe('a pending update, after a restart (Session 30)', () => {
         message: takes ? null : 'Placeholder refusal',
       });
       expect(existsSync(join(t.dir, 'pending.json'))).toBe(takes);
+      // Refused: a quit brings no say-so back.
+      u.quit();
+      expect(existsSync(join(t.dir, 'pending.json'))).toBe(false);
     }
   });
 
   it('a Mac that stops each time it is given the update is given it once, not at every start (alpha.31)', async () => {
     let given = 0;
+    let ready: Installer['prepare'] = () => Promise.resolve({ ok: true });
     const t = service('http://127.0.0.1:9', {
       current: '1.0.0',
       mac: true,
       installer: {
         mode: 'at-quit',
-        prepare: () => {
+        prepare: (file, version) => {
           given += 1;
-          return Promise.resolve({ ok: true });
+          return ready(file, version);
         },
         atQuit: () => ({ ok: true }),
       },
     });
     pend(t.dir, '1.0.1', body);
-    // A start that ends in a quit which starts Drashti again at once is no stop.
+    // No stop: a quit while the Mac is still given it, or one that starts Drashti again at once.
+    ready = () => new Promise(() => undefined);
+    const quick = t.make();
+    await until(() => given === 1);
+    quick.quit();
+    ready = () => Promise.resolve({ ok: true });
     const held = t.make();
     await until(() => held.view().installOnQuit);
     held.holdForNextQuit();
@@ -484,17 +493,17 @@ describe('a pending update, after a restart (Session 30)', () => {
     // It stops, with no quit.
     const stopped = t.make();
     await until(() => stopped.view().installOnQuit);
-    expect(given).toBe(2);
+    expect(given).toBe(3);
     const next = t.make();
     await until(() => next.view().phase === 'ready');
-    expect(given, 'it was given again after it had stopped').toBe(2);
+    expect(given, 'it was given again after it had stopped').toBe(3);
     expect(next.view().installOnQuit).toBe(false);
     expect(next.view().message).toContain('not given again by itself');
     expect(existsSync(join(t.dir, 'pending.json'))).toBe(false);
     // And as it says: turned on again, it is given once more.
     await next.setInstallOnQuit(true);
     expect(next.view()).toMatchObject({ installOnQuit: true, message: null });
-    expect(given).toBe(3);
+    expect(given).toBe(4);
   });
 
   it('turned off after a restart and on again, it still installs, and its bytes are checked again (alpha.31)', async () => {
