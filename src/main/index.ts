@@ -560,6 +560,7 @@ import { HevcAnswer, hevcKindsScript, playsHevcScript } from './convert/plays-he
 import { askInOwnPage, type HevcPage } from './convert/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
 import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
+import { removeStoppedImports } from './import/stopped-imports';
 import { startPerfStream } from './stream/perf-stream';
 import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
 import { confirmedSchema } from '../shared/stream-schema';
@@ -2726,6 +2727,9 @@ function start(): void {
   const userDataDir = app.getPath('userData');
   const mediaDir = join(userDataDir, 'Media');
   mkdirSync(mediaDir, { recursive: true });
+  removeStoppedImports(mediaDir, (line) => {
+    log.info(line);
+  });
   const media = new MediaRepo(db);
   registerEditVideoIpc({
     appendScenes: (id, times, save) => withSceneMarkers(libraryDb, media, id, times, save),
