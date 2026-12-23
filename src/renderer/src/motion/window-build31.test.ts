@@ -16,10 +16,11 @@ interface Played {
   from: Keyframe;
   timing: { delay: number; duration: number };
   gone: boolean;
+  state: 'running' | 'paused' | 'idle';
 }
 let played: Played[] = [];
 let panel = { width: 281, height: 709 };
-let keys: (() => void)[] = [];
+let heard = new Map<string, (event: object) => void>();
 
 /** As much of the page as it asks for: each part is told by the words that found it. */
 class Part {
@@ -43,15 +44,23 @@ class Part {
       from: Array.isArray(frames) ? (frames[0] ?? {}) : {},
       timing,
       gone: false,
+      state: 'running',
     };
     played.push(one);
     const ends: (() => void)[] = [];
     return {
       finished: new Promise(() => undefined),
+      get playState() {
+        return one.state;
+      },
+      pause: () => (one.state = 'paused'),
+      play: () => (one.state = 'running'),
       addEventListener: (kind: string, over: () => void) => kind === 'cancel' && ends.push(over),
       cancel: () => {
         one.gone = true;
-        for (const over of ends) over();
+        one.state = 'idle';
+        // The browser says so only later.
+        queueMicrotask(() => ends.forEach((over) => over()));
       },
     };
   }
@@ -63,7 +72,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.resetModules();
   played = [];
-  keys = [];
+  heard = new Map();
   Object.assign(page, { live: false, lively: true, mouse: false, show: [] });
   vi.stubGlobal('document', {
     documentElement: { dataset: { consoleMotion30: 'on', perf: 'capable' } },
@@ -74,8 +83,8 @@ beforeEach(async () => {
       Array.from({ length: words.includes('today') ? 8 : 10 }, (_, n) => new Part(`${words} ${String(n)}`)),
   });
   vi.stubGlobal('window', {
-    addEventListener: (_: string, heard: () => void) => keys.push(heard),
-    removeEventListener: () => undefined,
+    addEventListener: (kind: string, does: (event: object) => void) => heard.set(kind, does),
+    removeEventListener: (kind: string) => heard.delete(kind),
   });
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
@@ -186,7 +195,7 @@ it.each([
 });
 
 it.each([
-  ['a key', () => keys.forEach((heard) => heard())],
+  ['a key', () => heard.get('keydown')?.({})],
   [
     'something that goes live',
     () => {
@@ -201,4 +210,32 @@ it.each([
   comes();
   expect(parts.every(({ gone }) => gone)).toBe(true);
   expect(piece.useBuilding31.getState().words).toBeNull();
+});
+
+it('stands still while the mouse is down, so that its click finds what was pressed, and then goes on', () => {
+  build.buildWindow31(0);
+  const parts = played.filter(({ part }) => part !== 'light');
+  const states = () => [...new Set(parts.map(({ state }) => state))];
+  const press = (type: string) => heard.get(type)?.({ type });
+  for (const up of ['pointerup', 'pointercancel']) {
+    press('pointerdown');
+    expect(states()).toEqual(['paused']);
+    press(up);
+    expect(states()).toEqual(['running']);
+  }
+  // Held longer than all of it takes: not kept half-way for good.
+  press('pointerdown');
+  vi.runAllTimers();
+  expect(states()).toEqual(['running']);
+  expect(heard.size).toBe(0);
+});
+it('is not begun again by a hand let go after something went live', () => {
+  build.buildWindow31(0);
+  const parts = played.filter(({ part }) => part !== 'light');
+  const up = heard.get('pointerup');
+  heard.get('pointerdown')?.({ type: 'pointerdown' });
+  page.live = true;
+  for (const changed of page.show) changed();
+  up?.({ type: 'pointerup' });
+  expect(parts.every(({ state }) => state === 'idle')).toBe(true);
 });
