@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { EngineCommand } from '../../src/shared/engine/commands';
 import {
   importAndGetIds,
   launchApp,
@@ -10,9 +11,11 @@ import {
   operatorReady,
   outputPage,
   outputReady,
+  type PageGlobals,
   setUpScreen,
 } from './helpers';
 import { drawPicture, goLive, makeSlides, plain } from './placeholder-slides';
+import { makeTestVideo } from './test-media';
 
 /*
  * The hall's screens wait for a slide's pictures, as the stream's page does (Session 59, X19; the owner's decision
@@ -174,5 +177,183 @@ test('a hall screen never shows a slide before its pictures can be drawn: the fi
     again.filter((f) => f.bad !== '').map((f) => f.bad),
     'the reloaded screen showed the slide before its picture could be drawn',
   ).toEqual([]);
+  await app.close();
+});
+
+interface SeenFrame {
+  t: number;
+  /** What could be seen in it: the chosen wallpaper, a background, a slide with its picture; '' for black. */
+  seen: string;
+  /** A slide up that still waits for its picture. */
+  waiting: boolean;
+}
+
+/** From when this runs in the hall's page: what could be seen in every frame it draws. */
+function seenWatcher(): void {
+  const frames: { t: number; seen: string; waiting: boolean }[] = [];
+  (globalThis as unknown as { drashtiTestSeen?: typeof frames }).drashtiTestSeen = frames;
+  const visible = (el: Element): boolean => {
+    for (let at: Element | null = el; at; at = at.parentElement) {
+      const s = getComputedStyle(at);
+      if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return false;
+    }
+    return true;
+  };
+  const drawn = (where: string) =>
+    [...document.querySelectorAll(where)].some(
+      (el) =>
+        (el instanceof HTMLImageElement
+          ? el.complete && el.naturalWidth > 0
+          : el instanceof HTMLVideoElement && el.readyState >= 2) && visible(el),
+    );
+  const tick = () => {
+    frames.push({
+      t: performance.now(),
+      seen: [
+        drawn('[data-testid="wallpaper-picture"] img') ? 'wallpaper' : '',
+        drawn('[data-bg-slot], [data-bg-slot] video, [data-bg-slot] img') ? 'background' : '',
+        drawn('[data-layer="slide"] img') ? 'slide' : '',
+      ]
+        .filter(Boolean)
+        .join('+'),
+      waiting:
+        document.querySelector('[data-layer="slide"][data-fading="true"]:not([data-fade-start])') !== null,
+    });
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+test('what the hall shows stays until a slide put up can draw its picture, never black between: over the wallpaper, under the Wallpaper button, over a video, by a cut and by a dissolve, and with the slide taken off again meanwhile (alpha.31)', async () => {
+  test.setTimeout(300_000);
+  const { app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_TEST_MEDIA_DELAY_MS: String(DELAY_MS),
+  });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-hall-stays-'));
+  const files: string[] = [];
+  for (let n = 0; n < 17; n++)
+    files.push(
+      await drawPicture(
+        win,
+        join(dir, `Placeholder picture ${String(n)}.png`),
+        plain(`${String(60 + n * 8)},${String(200 - n * 8)},90`),
+      ),
+    );
+  const film = await makeTestVideo(win, join(dir, 'Placeholder film.webm'), { seconds: 4 });
+  const [video = '', wall = '', ...ids] = await importAndGetIds(win, [film, ...files]);
+  await win.evaluate(async (wall) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const added = await d.wallpapers.add([wall], null);
+    if (!added.ok) throw new Error(added.message);
+    const chosen = await d.wallpapers.choose(added.ids[0] ?? null);
+    if (!chosen.ok) throw new Error(chosen.message);
+  }, wall);
+  const slides = (name: string, from: number, transition: Parameters<typeof makeSlides>[3]) =>
+    makeSlides(
+      win,
+      name,
+      ids.slice(from, from + 8).map((picture, n) => ({ picture, words: `${name} ${String(n)}` })),
+      transition,
+    );
+  const cut = await slides('Placeholder cut', 0, { kind: 'cut', durationMs: 0 });
+  const dissolve = await slides('Placeholder dissolve', 8, { kind: 'dissolve', durationMs: 400 });
+  await setUpScreen(win);
+  const hall = await outputPage(app);
+  await outputReady(hall);
+  await hall.evaluate(seenWatcher);
+  const frames = (from: number) =>
+    hall.evaluate(
+      (from) =>
+        (globalThis as unknown as { drashtiTestSeen: SeenFrame[] }).drashtiTestSeen.filter(
+          (f) => f.t >= from,
+        ),
+      from,
+    );
+  const now = () =>
+    hall.evaluate(() => (globalThis as unknown as { drashtiTestSeen: SeenFrame[] }).drashtiTestSeen.at(-1));
+  const until = (seen: string) =>
+    expect.poll(now, { timeout: 20_000, message: seen }).toMatchObject({ seen, waiting: false });
+  const send = (command: EngineCommand) =>
+    win.evaluate(async (c) => {
+      const said = await (globalThis as PageGlobals).drashti.engine.dispatch(c);
+      if (!said.ok) throw new Error(said.message);
+    }, command);
+  const clear = async () => {
+    await send({ type: 'clearAll' });
+    await until('wallpaper');
+  };
+  /**
+   * The slide `run` puts up, until the hall shows it: it waited, and no frame was black; by a dissolve, which comes in
+   * from black, no frame of the wait.
+   */
+  const stays = async (what: string, run: () => Promise<unknown>, by: 'cut' | 'dissolve' = 'cut') => {
+    const from = await hallNow(hall);
+    await run();
+    await until('slide');
+    const all = await frames(from);
+    const waited = all.filter((f) => f.waiting);
+    expect(waited.length, `${what}: its picture came late`).toBeGreaterThan(5);
+    const black = all.filter((f) => f.seen === '' && (by === 'cut' || f.waiting));
+    expect
+      .soft(
+        `${String(black.length)} black frames of ${String(waited.length)} waited`,
+        `${what}: over ${String(Math.round((black.at(-1)?.t ?? 0) - (black[0]?.t ?? 0)))} ms`,
+      )
+      .toBe(`0 black frames of ${String(waited.length)} waited`);
+    return waited;
+  };
+
+  await until('wallpaper');
+  // Not one of these pictures is Next's as it goes up, so none is loaded ahead.
+  await stays('a cut over the wallpaper', () => goLive(win, cut, 2));
+  await clear();
+  await stays('a dissolve over the wallpaper', () => goLive(win, dissolve, 2), 'dissolve');
+  await clear();
+
+  // The Wallpaper button's own: it goes as the slide goes up, and never shows the slide it hid.
+  await stays('a slide first', () => goLive(win, cut, 5));
+  await send({ type: 'toggleWallpaper' });
+  await expect.poll(async () => (await now())?.seen).toContain('wallpaper');
+  const covered = await stays(
+    'a dissolve under the Wallpaper button',
+    () => goLive(win, dissolve, 5),
+    'dissolve',
+  );
+  expect(
+    covered.filter((f) => !f.seen.includes('wallpaper')).length,
+    'frames of the wait showing the slide the Wallpaper hid',
+  ).toBe(0);
+  await clear();
+
+  // A video up, then a slide: whatever the show does with the video, the hall is never black for the wait.
+  await send({
+    type: 'setBackground',
+    background: { kind: 'media', mediaId: video, media: 'video', fit: 'fill', loop: true },
+  });
+  await expect.poll(async () => (await now())?.seen, { timeout: 20_000 }).toContain('background');
+  const overVideo = await hallNow(hall);
+  await goLive(win, cut, 7);
+  await expect.poll(async () => (await now())?.seen, { timeout: 20_000 }).toContain('slide');
+  expect(
+    (await frames(overVideo)).filter((f) => f.seen === '').length,
+    'black frames as a slide went up over a video',
+  ).toBe(0);
+  await clear();
+
+  // Taken off again while its picture is still on its way: the wallpaper never left.
+  const from = await hallNow(hall);
+  await goLive(win, dissolve, 7);
+  await expect.poll(async () => (await now())?.waiting).toBe(true);
+  await send({ type: 'clearLayer', layer: 'slide' });
+  await expect.poll(async () => (await now())?.waiting).toBe(false);
+  await until('wallpaper');
+  expect(
+    (await frames(from)).filter((f) => f.seen !== 'wallpaper').length,
+    'frames without the wallpaper as a waiting slide was taken off',
+  ).toBe(0);
+
   await app.close();
 });
