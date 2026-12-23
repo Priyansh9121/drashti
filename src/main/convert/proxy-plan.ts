@@ -124,7 +124,6 @@ export function proxyArgs(
         ? ['-c:V:0', 'libvpx']
         : [];
   args.splice(input, 0, '-nostdin', '-threads', '1', '-filter_threads', '1', ...decoder);
-  args[args.indexOf('0:v:0')] = '0:V:0';
   const filter = args.indexOf('-vf') + 1;
   const normalize = "scale=w='trunc(iw*if(gt(sar,0),sar,1)/2)*2':h=trunc(ih/2)*2,setsar=1";
   const bound =

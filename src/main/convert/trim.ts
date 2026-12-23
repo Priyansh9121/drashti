@@ -68,7 +68,7 @@ export function keyframeArgs(file: string, atMs: number): string[] {
     '-i',
     file,
     '-map',
-    '0:v:0',
+    '0:V:0',
     '-an',
     '-sn',
     '-vf',

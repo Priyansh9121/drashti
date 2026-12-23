@@ -90,6 +90,8 @@ export function parseFfmpegInfo(text: string): MediaInfo {
   const durationMs = fileTimes(text).lengthMs;
   let video: MediaInfo['video'] = null;
   let audio: MediaInfo['audio'] = null;
+  /** What `video` holds is a cover picture: the moving picture after it takes its place. */
+  let cover = false;
   for (const line of streamLines(text)) {
     // A HEIC's tiles come as a stream group: it is one picture, the size of the grid.
     const group = /Stream group #\S+ Tile Grid: (\w+)[^,]*, (\w+)(?:\([^)]*\))?, (\d+)x(\d+)/u.exec(line);
@@ -107,10 +109,11 @@ export function parseFfmpegInfo(text: string): MediaInfo {
     const v = /Stream #\S+: Video: (\w+)[^,]*, (\w+)(?:\(((?:[^()]|\([^()]*\))*)\))?, (\d+)x(\d+)/u.exec(
       line,
     );
-    if (v && !video) {
+    const attached = line.includes('attached pic');
+    if (v && (!video || (cover && !attached))) {
+      cover = attached;
       // A picture is one frame: no frame rate, or a cover picture ("attached pic").
-      const still =
-        line.includes('attached pic') || !/fps|tbr/u.test(line) || line.includes('Main Still Picture');
+      const still = attached || !/fps|tbr/u.test(line) || line.includes('Main Still Picture');
       // Interlaced (alpha.20): its fields in turn, the top's or the bottom's first.
       const interlaced = /(^|, )(top|bottom)\b/u.test(v[3] ?? '');
       // Its frame rate (a28-seek): "25 fps", "29.97 fps", "1k fps".
@@ -524,7 +527,7 @@ export function convertArgs(
         return [
           ...head,
           '-map',
-          '0:v:0',
+          '0:V:0',
           ...(info.audio ? ['-map', '0:a:0', '-c:a', 'aac', '-b:a', '192k'] : []),
           '-c:v',
           'copy',
@@ -535,7 +538,7 @@ export function convertArgs(
       return [
         ...head,
         '-map',
-        '0:v:0',
+        '0:V:0',
         ...(info.audio ? ['-map', '0:a:0'] : []),
         '-vf',
         `${smooth}${even},format=yuv420p`,
@@ -556,7 +559,7 @@ export function convertArgs(
       return [
         ...head,
         '-map',
-        '0:v:0',
+        '0:V:0',
         ...(info.audio ? ['-map', '0:a:0'] : []),
         '-vf',
         `${smooth}${even},format=yuva420p`,

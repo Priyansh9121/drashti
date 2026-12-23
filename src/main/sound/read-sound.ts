@@ -239,7 +239,7 @@ function edgeArgs(file: string, audio: boolean, window: { fromEnd?: number; firs
     '-filter_threads',
     '1',
     '-map',
-    '0:v:0',
+    '0:V:0',
     '-vf',
     'blackdetect=d=0.05:pic_th=0.98:pix_th=0.10',
     ...(audio ? ['-map', '0:a:0', '-af', 'silencedetect=n=-50dB:d=0.05'] : []),
