@@ -11,10 +11,15 @@ export interface KnownPictures {
 const NONE: readonly string[] = [];
 /** How many that have left are kept: more than can fade out at once, and an evening of a thousand photos adds none. */
 const LEFT = 12;
-const same = (a: Record<string, PictureLook>, b: Record<string, PictureLook>) =>
-  a === b ||
-  (Object.keys(a).length === Object.keys(b).length &&
-    Object.entries(a).every(([id, look]) => b[id] === look));
+/** The same looks in the same order: the newest are last, so one gone back to is no longer among the oldest. */
+const same = (a: Record<string, PictureLook>, b: Record<string, PictureLook>) => {
+  const ids = Object.keys(b);
+  return (
+    a === b ||
+    (Object.keys(a).length === ids.length &&
+      Object.entries(a).every(([id, look], i) => ids[i] === id && b[id] === look))
+  );
+};
 
 /**
  * As the state says of the pictures up and coming next; of one that has just left it, as it last was (`was`). The state
@@ -34,7 +39,7 @@ export function knownPictures(was: KnownPictures | null, state: EngineState): Kn
     .slice(-LEFT);
   const pictures = looks.length > 0 ? { ...Object.fromEntries(looks), ...state.pictures } : state.pictures;
   const whole = [...unsaid.filter(left).slice(-LEFT), ...opaque];
-  const sameWhole = whole.length === was.opaque.length && whole.every((id) => was.opaque.includes(id));
+  const sameWhole = whole.length === was.opaque.length && whole.every((id, i) => was.opaque[i] === id);
   if (sameWhole && same(pictures, was.pictures)) return was;
   return { pictures, opaque: sameWhole ? was.opaque : whole };
 }
