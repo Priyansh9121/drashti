@@ -96,6 +96,9 @@ export function setGiveWay(wait: ((channel: string) => Promise<() => void> | nul
   giveWay = wait;
 }
 
+/** The same wait for a phone's request, which does as the window's own on this channel (network-service.ts). */
+export const giveWayFor = (channel: InvokeChannel): Promise<() => void> | null => giveWay?.(channel) ?? null;
+
 /** The performance check's watch (Session 15): told of every request answered, and how long it took. */
 let heard: ((channel: string, ms: number) => void) | null = null;
 

@@ -1,5 +1,5 @@
 import { extname, join } from 'node:path';
-import type { Db } from '../db/database';
+import { type Db, withoutWaiting } from '../db/database';
 import { isBusy } from '../db/later-writes';
 import { readWithFfmpeg } from '../media/media-details';
 import { atImport, describeMedia, type MediaInfo, parseFfmpegInfo } from './plan';
@@ -35,8 +35,6 @@ export interface RereadDeps {
   /** A file it found Drashti's player cannot play, marked so: converted by itself. */
   convert(mediaId: string): void;
   log(message: string): void;
-  /** The library's usual busy timeout (ms), put back after each write. */
-  busyTimeoutMs: number;
 }
 
 /** FFmpeg's reading, below normal priority (media/media-details.ts), as the import's reading reads it. */
@@ -112,23 +110,19 @@ export class Reread {
     play: { playable: 0 | 1; format: string } | null,
   ): boolean {
     const db = this.deps.db;
-    db.pragma('busy_timeout = 0');
     try {
-      if (play)
-        db.prepare('UPDATE media SET read_by = ?, playable = ?, format = ? WHERE id = ?').run(
-          readBy,
-          play.playable,
-          play.format,
-          id,
-        );
-      else db.prepare('UPDATE media SET read_by = ? WHERE id = ?').run(readBy, id);
+      withoutWaiting(db, () =>
+        play
+          ? db
+              .prepare('UPDATE media SET read_by = ?, playable = ?, format = ? WHERE id = ?')
+              .run(readBy, play.playable, play.format, id)
+          : db.prepare('UPDATE media SET read_by = ? WHERE id = ?').run(readBy, id),
+      );
       return true;
     } catch (error) {
       // Busy: read again next turn. Anything else is said, never thrown into the idle moment's caller.
       if (!isBusy(error)) this.deps.log(`What FFmpeg read could not be kept: ${(error as Error).message}`);
       return false;
-    } finally {
-      db.pragma(`busy_timeout = ${String(this.deps.busyTimeoutMs)}`);
     }
   }
 }

@@ -124,7 +124,7 @@ import { DEFAULT_THEME } from '../shared/themes';
 import { CLOCK_LOOK_MS, ClockSteps } from './engine/clock-step';
 import type { SlideSource } from './engine/slide-source';
 import type { Db } from './db/database';
-import { LATEST_VERSION, leaveCopyingToImports, LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from './db/database';
+import { LATEST_VERSION, leaveCopyingToImports, openDatabase } from './db/database';
 import { ImportRepo } from './db/imports';
 import { carryInputName } from './db/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
@@ -221,6 +221,7 @@ import {
   refusalFor,
   refusedLater,
   sayUnsaved,
+  giveWayFor,
   setGiveWay,
   tellRequests,
 } from './ipc/handle';
@@ -388,7 +389,7 @@ import {
   simpleModeRefusals,
 } from './simple-mode';
 import { applyPriority, describePriorities, describePriority, readPriority, writePriority } from './priority';
-import { whenFree, writeLockFree } from './db/write-lock';
+import { LibraryTurns, writeLockFree } from './db/write-lock';
 import { writeOldLibrary } from './old-library-selftest';
 import {
   createOutputWindow,
@@ -2349,10 +2350,13 @@ function start(): void {
   // Bookkeeping the show writes by itself (a file's length, the music played last, a playlist opened,
   // devices and nodes last seen, the mode) never waits for an import's write lock (Session 15).
   const later = new LaterWrites(db, {
-    busyTimeoutMs: LIBRARY_BUSY_TIMEOUT_MS,
     warn: (message) => {
       log.warn(message);
     },
+  });
+  const libraryTurns = new LibraryTurns(db, (on) => {
+    const progress = on ? { label: 'Saving… (another program is using the library file)' } : null;
+    sendToOperator(IPC.app.progress, { progress });
   });
   // Last as Drashti quits, in this order (lifecycle.ts): every service has stopped using the library.
   stops.addLast('later writes', () => {
@@ -4751,9 +4755,12 @@ function start(): void {
   };
   // A change the library file or its drive refused: said once, not for every step of a slider.
   let unsavedSaid = { words: '', at: -Infinity };
+  /** How many were refused since the start, said again or not. */
+  let unsavedCount = 0;
   sayUnsaved({
     words: (error) => unsavedWords(error, libraryFile()),
     tell: (words) => {
+      unsavedCount++;
       const at = performance.now();
       if (words === unsavedSaid.words && at - unsavedSaid.at < 10_000) return;
       unsavedSaid = { words, at };
@@ -5875,7 +5882,8 @@ function start(): void {
   stops.add('imports', () => {
     imports.stop();
   });
-  // An operator's edit during an import (Session 16) waits for the import to give way between files.
+  // An operator's edit during an import (Session 16) waits for the import to give way between files, and while another
+  // program holds the library (alpha.31), its turn: never in SQLite, where every slide change would wait with it.
   // Starting and stopping video recording had the same wait before Simple Mode gained Record.
   const edits = new Set<string>([
     ...SIMPLE_MODE_LOCKED,
@@ -5903,20 +5911,30 @@ function start(): void {
   // These wait for the write lock themselves, after the file dialog and background reading have ended.
   edits.delete(IPC.videoCaptions.add);
   edits.delete(IPC.videoCaptions.select);
+  // On the hall's screens, and nothing written: never held.
+  edits.delete(IPC.lowerThirds.show);
+  edits.delete(IPC.lowerThirds.hide);
+  /** Heard at once, whatever another program does with the library: an import gives way within a moment. */
+  const onAirNow = new Set<string>([
+    IPC.stream.goLive,
+    IPC.stream.end,
+    IPC.stream.stopWaiting,
+    IPC.stream.startRecording,
+    IPC.stream.stopRecording,
+  ]);
   setGiveWay((channel) => {
-    if (imports.activeRunId === null || !edits.has(channel)) return null;
+    if (!edits.has(channel)) return null;
+    const importing = imports.activeRunId !== null;
+    if (!importing && (onAirNow.has(channel) || !requestLogged(channel))) return null;
     // Usually the lock is free (the import holds it only while it writes a group): go at once.
-    if (writeLockFree(libraryDb, LIBRARY_BUSY_TIMEOUT_MS)) {
-      imports.wayStats.free++;
+    const turn = libraryTurns.turn();
+    if (!turn) {
+      if (importing) imports.wayStats.free++;
       return null;
     }
-    // Taken: ask the import to give way, and go the moment the lock is free (its group's own commit
-    // may come first), never waiting for it here.
+    // Taken: ask the import to give way, and go the moment the lock is free (its group's own commit may come first).
     const way = imports.giveWay();
-    return whenFree(() => writeLockFree(libraryDb, LIBRARY_BUSY_TIMEOUT_MS), way.ready).then((how) => {
-      if (how === 'free') imports.wayStats.freedMeanwhile++;
-      return way.done;
-    });
+    return turn.then(() => way.done);
   });
 
   // What holds a save the operator asked for (alpha.22, the owner's "Trim on a row"; shared/save-waits.ts): a row's
@@ -8396,6 +8414,7 @@ function start(): void {
     },
     // With the window request's own arguments where a phone's has them (Session 55, Part 9: Simple Mode's bounds).
     refused: (channel, args) => refusalFor(channel, args) !== undefined,
+    giveWay: giveWayFor,
     // In words true for this computer's access (Session 55).
     refusal: () => simpleRefusalText(modes.simpleOnly()),
     // In Simple Mode a phone does only what its window does (Session 55, the owner's answer of 30 Oct 2026).
@@ -10956,6 +10975,22 @@ function start(): void {
   const resumeAfterQuitRefused = () => {
     resumeAfterRefusal(quitResume, false);
   };
+  /**
+   * The operator's edits that wait for the library (alpha.31) are made first, while every window is there (each waits
+   * 5 s at most), and the quit goes on by itself. One refused is said, and Drashti stays open: nothing is lost without a
+   * word, and Quit pressed again quits. Whether the quit is held for them.
+   */
+  const editsFirst = (event: { preventDefault: () => void }): boolean => {
+    const made = libraryTurns.drained();
+    if (!made) return false;
+    event.preventDefault();
+    const refused = unsavedCount;
+    void made.then(() => {
+      if (unsavedCount === refused) app.quit();
+      else resumeAfterQuitRefused();
+    });
+    return true;
+  };
   /** Windows close from here, and closing one can stand still for ever (a hung graphics process), before will-quit. */
   const watchClosing = () => {
     const before = unwatchQuit;
@@ -11069,6 +11104,7 @@ function start(): void {
     });
     win.on('close', (event) => {
       // Its own X is a quit too, on Windows the usual one, and before-quit comes only once it has closed.
+      if (editsFirst(event)) return;
       if (confirmQuit()) watchClosing();
       else event.preventDefault();
     });
@@ -11167,6 +11203,10 @@ function start(): void {
     // Our bounded sound/source drains resume the quit themselves; preventDefault there is a hold, not refusal.
     let held = false;
     onQuitRefused(event, resumeAfterQuitRefused, false, () => held);
+    if (editsFirst(event)) {
+      held = true;
+      return;
+    }
     if (!confirmQuit()) {
       event.preventDefault();
       return;
@@ -12071,7 +12111,7 @@ function start(): void {
           }),
         cpu: () => app.getAppMetrics().reduce((sum, m) => sum + m.cpu.percentCPUUsage, 0),
         // The library's write lock as Main sees it while measured (Session 58): a write then would have waited so long.
-        lock: new LockWatch({ free: () => writeLockFree(libraryDb, LIBRARY_BUSY_TIMEOUT_MS) }),
+        lock: new LockWatch({ free: () => writeLockFree(libraryDb) }),
         // Each page's warm-up marks (Session 58, WU-1): the LIVE picture's, the stream's page's and each output's.
         warmUps: async () => {
           const pages: [string, Electron.WebContents | null][] = [

@@ -148,8 +148,6 @@ export class ImportService {
   readonly wayStats = {
     /** Edits during an import that found the write lock free at once. */
     free: 0,
-    /** ...that found it free before the import had given way (its group's own commit). */
-    freedMeanwhile: 0,
     asked: 0,
     answeredWaiting: 0,
     answeredAtOnce: 0,
