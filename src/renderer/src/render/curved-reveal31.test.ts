@@ -4,7 +4,11 @@ import {
   PHASE2_TRANSITIONS,
   phase2TransitionPace,
 } from '../../../shared/phase2-transition-registry';
-import { CATALOGUE_TRANSITIONS, TRANSITION_KINDS } from '../../../shared/transition-registry';
+import {
+  BOLD_ONLY_KINDS,
+  CATALOGUE_TRANSITIONS,
+  TRANSITION_KINDS,
+} from '../../../shared/transition-registry';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { curvedEdge31, curvedRise31, curvedSheet31, sheetPlace31 } from './curved-reveal31';
@@ -57,15 +61,27 @@ describe('Curved reveal', () => {
     expect(PHASE2_PACES.map((pace) => phase2TransitionPace('curved-reveal', pace))).toEqual([540, 900, 1440]);
   });
 
-  it('is the plain half-second Fade on a Calm screen and with reduced motion, and needs no graphics chip', () => {
-    for (const policy of [{ movement: 'calm' }, { movement: 'bold', prefersReducedMotion: true }] as const) {
+  it('plays where it was chosen, on a Calm screen too and without a graphics chip; reduced motion keeps Fade', () => {
+    expect(BOLD_ONLY_KINDS).not.toContain('curved-reveal');
+    for (const policy of [
+      { movement: 'calm', prefersReducedMotion: true },
+      { movement: 'bold', prefersReducedMotion: true },
+      // Slides drawn in another style than their own (a lower third's), as the Big moments.
+      { movement: 'calm', fullSlide: false },
+    ] as const) {
       const drawn = resolveTransitionKind('curved-reveal', policy);
       expect(drawn).toBe('dissolve');
       expect(resolveTransitionDuration('curved-reveal', drawn, 1440)).toBe(500);
     }
-    expect(resolveTransitionKind('curved-reveal', { movement: 'bold', gpuAvailable: false })).toBe(
-      'curved-reveal',
-    );
+    for (const movement of ['calm', 'bold'] as const) {
+      const drawn = resolveTransitionKind('curved-reveal', {
+        movement,
+        gpuAvailable: false,
+        fullSlide: true,
+      });
+      expect(drawn).toBe('curved-reveal');
+      expect(resolveTransitionDuration('curved-reveal', drawn, 1440)).toBe(1440);
+    }
   });
 
   it('starts softly, never goes back, and lands without a bounce', () => {

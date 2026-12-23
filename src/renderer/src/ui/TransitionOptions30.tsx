@@ -38,7 +38,7 @@ export function transitionNote31(kind: string): string | null {
   if (kind === 'words')
     return 'For titles and announcements: a kirtan’s slides play it as Line cascade on Bold screens; other screens fade.';
   if (kind === 'curved-reveal')
-    return 'The next slide comes up from below behind a curve, its picture too, on screens whose Look is Bold; other screens fade.';
+    return 'The next slide comes up from below behind a curve, its picture too. With reduced motion it is a Fade.';
   return (BOLD_ONLY_KINDS as readonly string[]).includes(kind)
     ? 'It moves the words only on screens whose Look is Bold; other screens fade. Pictures always fade.'
     : null;
