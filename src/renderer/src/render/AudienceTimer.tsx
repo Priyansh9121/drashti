@@ -20,14 +20,17 @@ import type { Size } from '../../../shared/scaling';
 import { FLASH_DIM } from '../../../shared/stage-timer';
 import { type AudienceTimerLook, digitsOf, showOf, type TimerShow } from '../../../shared/timer-look';
 import { changedAt, type TimerState, zeroAt } from '../../../shared/timers';
+import { fittedSize } from './audience-picture';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { ClockStyleContext } from './clock-style';
 import { DotTime, Settling } from './DotTime';
 import { EASE, seg } from './easing';
-import { fontFamilyFor } from './fonts';
+import { type ArrivalFilter, useFontArrivals } from './font-arrivals';
+import { facesChange, familiesIn, fontFamilyFor } from './fonts';
 import { OWN_DIRECTION } from './lang';
 import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
+import { LABEL, MESSAGE, messageRoom, showWords } from './show-words';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
 import { END_MS, type ShowFrame } from './timer-shows/frame';
 import { showMoment } from './timer-shows/moment';
@@ -498,7 +501,7 @@ function InTheMiddle({
 }
 
 /** Behind an animation over what is up: dark enough for its light, and what is up still there. */
-const SHOW_SCRIM = 'rgba(4, 6, 12, 0.78)';
+const SHOW_SCRIM = 'rgba(4, 6, 12, 0.82)';
 
 /**
  * Words over an animation, on a calm of their own: nothing moving or patterned is behind them (the owner's rule). Dark
@@ -537,25 +540,8 @@ function Calm({ color, children }: { color: string; children: string }) {
   );
 }
 
-/** 1, and less for more words than stand on six lines: a message of 120 letters ran over the picture's top and bottom. */
-const messageScale = (words: string, aspect: number): number =>
-  Math.min(1, Math.sqrt((52 * aspect) / words.length));
-
-/**
- * Where a message over an animation stands, in shares of its height: in the middle, and one of more lines grows up from
- * there to the label, for what a show has to show at zero stands below it (the mandir's shikhars: mandir.ts).
- */
-const [MESSAGE_HIGH, MESSAGE_FOOT, MESSAGE_LINE] = [0.24, 0.62, 1.15];
-/** How wide words are in their size, about, a capital more than another letter: for how many lines they will have. */
-const wideness = (words: string): number =>
-  words.length * 0.58 + (words.match(/\p{Lu}/gu)?.length ?? 0) * 0.14;
-/** The size at which a message's words fit into a room, in as many lines as let them be largest. */
-const largest = (words: string, wide: number, high: number): number =>
-  Math.max(
-    ...[1, 2, 3, 4, 5, 6, 7, 8].map((lines) =>
-      Math.min((lines * wide) / wideness(words), high / (lines * MESSAGE_LINE)),
-    ),
-  );
+/** A message of one line stands in the middle, in this share of the height; one of more grows up from there. */
+const MESSAGE_HIGH = 0.24;
 
 /** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
 function ShowBlock({
@@ -581,21 +567,36 @@ function ShowBlock({
 }) {
   const style = useContext(ClockStyleContext);
   const ref = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
   const messageRef = useRef<HTMLDivElement>(null);
+  const wordsRef = useRef<HTMLDivElement>(null);
   useFade(ref, goes, true);
   useFade(messageRef, message?.from ?? null, false);
   const full = look.place === 'full';
   const size = timeSize(look, canvas.height);
   const { width, height } = showSize(look, canvas);
   const label = look.label.trim();
-  const labelSize = Math.round(height * 0.075);
-  const labelLines = Math.ceil((wideness(label) * labelSize) / (width * 0.92));
-  /** Where the sky for a message begins: under the label. */
-  const messageTop = height * (label === '' ? 0.045 : 0.07) + labelLines * labelSize * 1.2;
-  /** What a message has of it: a long label on a picture that stands on end leaves none, and it is still to be read. */
-  const messageRoom = Math.max(height * 0.1, height * MESSAGE_FOOT - messageTop);
-  /** Neither a label nor the mandir is there for its words to lie on: a message keeps its size. */
-  const alone = label === '' && show !== 'mandir';
+  const said = message?.text ?? '';
+  const words = showWords(label, said, show, { width, height });
+  // Worked out from their letters; then measured, for a font with wider ones: smaller yet, never larger.
+  const family = fontFamilyFor(look.font, null);
+  const ofIts = useCallback<ArrivalFilter>((faces) => facesChange(familiesIn([family]), faces), [family]);
+  const fonts = useFontArrivals(ofIts);
+  useLayoutEffect(() => {
+    const fit = (box: HTMLElement, size: number, high: number) => {
+      const draw = (px: number) => {
+        box.style.fontSize = `${String(px)}px`;
+        return box.offsetHeight <= high + 1;
+      };
+      draw(fittedSize(size, draw));
+    };
+    const [over, room, box] = [labelRef.current, messageRef.current, wordsRef.current];
+    if (over) fit(over, words.label, height * LABEL.high);
+    if (!room || !box) return;
+    const { top, high } = messageRoom(over && over.offsetTop + over.offsetHeight, show, height);
+    room.style.paddingTop = `${String(top)}px`;
+    fit(box, words.message, high);
+  }, [label, said, words.label, words.message, show, width, height, family, fonts]);
   const frameAt = useCallback(
     (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
     [timer, look, shownAt, style],
@@ -610,7 +611,7 @@ function ShowBlock({
         width,
         height,
         overflow: 'hidden',
-        fontFamily: fontFamilyFor(look.font, null),
+        fontFamily: family,
         borderRadius: full ? 0 : size * 0.15,
         background: look.over === 'content' ? SHOW_SCRIM : undefined,
       }}
@@ -620,6 +621,7 @@ function ShowBlock({
       </Suspense>
       {label !== '' && (
         <div
+          ref={labelRef}
           data-testid="audience-timer-label"
           style={{
             position: 'absolute',
@@ -627,9 +629,9 @@ function ShowBlock({
             top: '6%',
             color: look.labelColor,
             overflowWrap: 'anywhere',
-            fontSize: labelSize,
+            fontSize: words.label,
             fontWeight: 600,
-            lineHeight: 1.2,
+            lineHeight: LABEL.line,
             textAlign: 'center',
             textShadow: '0 0.05em 0.25em rgba(0, 0, 0, 0.9)',
           }}
@@ -644,7 +646,7 @@ function ShowBlock({
             position: 'absolute',
             inset: 0,
             boxSizing: 'border-box',
-            paddingTop: messageTop,
+            paddingTop: words.top,
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'flex-end',
@@ -652,6 +654,7 @@ function ShowBlock({
           }}
         >
           <div
+            ref={wordsRef}
             data-testid="audience-timer-message"
             style={{
               flex: 'none',
@@ -660,14 +663,9 @@ function ShowBlock({
               minHeight: height * MESSAGE_HIGH,
               maxWidth: '84%',
               color: look.color,
-              fontSize: Math.round(
-                Math.min(
-                  height * 0.13 * messageScale(message.text, width / height),
-                  alone ? Infinity : largest(message.text, width * 0.84, messageRoom),
-                ),
-              ),
+              fontSize: words.message,
               fontWeight: 800,
-              lineHeight: MESSAGE_LINE,
+              lineHeight: MESSAGE.line,
               textAlign: 'center',
               // Two lines or three of one length: no last word alone.
               textWrap: 'balance',
@@ -677,7 +675,7 @@ function ShowBlock({
           >
             <Calm color={look.color}>{message.text}</Calm>
           </div>
-          <div style={{ flex: `0 1 ${String(height * (1 - MESSAGE_FOOT))}px` }} />
+          <div style={{ flex: `0 1 ${String(height * (1 - MESSAGE.foot))}px` }} />
         </div>
       )}
     </div>
