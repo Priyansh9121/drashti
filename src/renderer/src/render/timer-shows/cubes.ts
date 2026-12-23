@@ -680,7 +680,11 @@ export const cubes: DrawShow = (ctx, f) => {
   const come = second === null ? 0 : second === 10 ? smooth(unit(since / 340)) : 1;
   const now = rowOf(f.text, n);
   const before = rowOf(f.was === '' ? f.text : f.was, n);
-  const tall = mix(now[0]?.tall ?? side, side, second === null && f.past === null ? 0 : come);
+  const p = Number.isFinite(since) ? settle(since / 420) : 1;
+  // A row of one cube fewer stands taller: it grows to that as they roll.
+  const [one, was] = [now[0]?.tall ?? side, before[0]?.tall];
+  const row = second === null && f.past === null ? mix(was ?? one, one, p) : one;
+  const tall = mix(row, side, second === null && f.past === null ? 0 : come);
   const floor = Math.min(
     mix(n.y + n.h / 2 + tall * 0.53, box.y + box.h, f.past === null ? come : 1),
     h * 0.9,
@@ -740,11 +744,20 @@ export const cubes: DrawShow = (ctx, f) => {
   if (!stage) return;
   if (f.past === null) {
     if (come < 1) {
-      const p = Number.isFinite(since) ? settle(since / 420) : 1;
       const more = before.length - now.length;
-      const blocks: Block[] = now.flatMap((to, i) => {
-        if (to.ch.trim() === '' || come > 0.97) return [];
-        const from = (p < 1 ? before[more + i] : undefined) ?? to;
+      // One character fewer: what leaves in front rolls over with the others, to an empty face, and is gone.
+      const first = now[0];
+      const leaving = p < 1 && first ? before.slice(0, Math.max(0, more)) : [];
+      const all = [
+        ...leaving.map((from) => ({
+          from,
+          to: { ...from, ch: '', x: (first?.x ?? 0) - tall, wide: 0, tall: 0 },
+          i: -1,
+        })),
+        ...now.map((to, i) => ({ from: (p < 1 ? before[more + i] : undefined) ?? to, to, i })),
+      ];
+      const blocks: Block[] = all.flatMap(({ from, to, i }) => {
+        if (from.ch.trim() === '' || (to.ch.trim() === '' && i >= 0) || come > 0.97) return [];
         const [wide, high] = [
           mix(from.wide, to.wide, p) * (1 - come),
           mix(from.tall, to.tall, p) * (1 - come),
@@ -773,7 +786,7 @@ export const cubes: DrawShow = (ctx, f) => {
             tip,
             says: { [FRONT]: to.ch, [UNDER]: from.ch },
             n: i,
-            sharp: to.tall,
+            sharp: to.tall || from.tall,
           },
         ];
       });

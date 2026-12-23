@@ -702,7 +702,8 @@ export const film: DrawShow = (ctx, f) => {
   const rise = left === null ? 0 : between(left, 60_000, 10_000);
   const last = past === null && left !== null && left <= 10_000;
   const n = left === null ? 0 : Math.ceil(left / 1000);
-  const since = clock % 1000;
+  // Started, paused or drawn once, its number stands: come long since, and nothing of the one before it.
+  const since = Math.min(past ?? f.since, 1000);
 
   // The edges run on, quicker in the last minute, and in the last ten seconds a pull with each number.
   const quick = left === null ? 0 : Math.max(0, 60_000 - left);

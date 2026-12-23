@@ -61,7 +61,11 @@ export function showMoment(
   const zero = zeroAt(timer, now);
   // One that does not stay at zero never counts on below it while its end plays.
   const at = zero !== null && look.atZero !== 'stay' ? Math.min(now, zero) : now;
-  const changed = changedAt(timer, at);
+  const text = written(at);
+  // One started on a whole second has shown its first number since then, but has not changed: no number went before it.
+  const turned = changedAt(timer, at);
+  const was = turned === null ? text : written(turned - 1);
+  const changed = was === text ? null : turned;
   // A clock, a count up, and a countdown to no time have no end.
   const ends = countsDown(timer) && (timer.kind === 'countdown' || timer.targetTime !== null);
   const left = ends ? timerValue({ ...timer, allowsOverrun: true }, now) : null;
@@ -81,8 +85,8 @@ export function showMoment(
       h: h * Math.min(tall, 0.66),
     },
     // By this very time, not the page's last drawing: 0:00 never shows for a moment under a message.
-    text: audienceTimerShows(look, timer, now) === 'message' ? '' : written(at),
-    was: written(changed === null ? at : changed - 1),
+    text: audienceTimerShows(look, timer, now) === 'message' ? '' : text,
+    was,
     since: changed === null ? Infinity : now - changed,
     left,
     share: timeLeftShare(timer, now, shownAt) ?? 1,

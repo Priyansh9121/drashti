@@ -486,7 +486,8 @@ function time(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box): void {
 /** One of the last ten: the sand pours out of the glass and makes it, a beat a second. */
 function single(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box, neck: Pose, left: number): void {
   const n = Math.ceil(left / 1000);
-  const since = n * 1000 - left;
+  // Started, paused or drawn once, it stands: made long since, and nothing of the number before it.
+  const since = Math.min(f.since, 1000);
   const loud = 1 - n / 11;
   const one = { ...f, text: String(n), was: '' };
   const metal = metalFor(f);
@@ -532,7 +533,7 @@ function single(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box, neck: Pos
       const cell = places[i % places.length];
       if (!cell) return null;
       const list = pointsOf(f, cell.ch);
-      const p = (since / 1000 + chance(i, 100 + tone)) % 1;
+      const p = (n - left / 1000 + chance(i, 100 + tone)) % 1;
       const at = (i * 3 + tone) * 2;
       const y = cell.y + cell.h / 2 + (list[at + 1] ?? 0) * cell.h + tall * 0.55 * p * p;
       const r = tall * (0.004 + 0.006 * chance(i, 103)) * Math.sin(Math.PI * p);

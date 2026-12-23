@@ -562,7 +562,8 @@ function cardsOf(f: ShowFrame): { cards: Cell[]; about: Box; full: number } {
   const [long, short] = fewer ? [old, now] : [now, old];
   const [more, r] = [long.length - short.length, fewer ? is.h / was.h : was.h / is.h];
   const [edge, from] = [fewer ? is : was, long[more]?.x ?? 0];
-  const p = settle(f.since / GLIDE);
+  // Not before the cards have turned: else what leaves would be gone while the old time still stands.
+  const p = smooth(between(f.since, 80, GLIDE));
   const cards = long.map((c, i): Cell => {
     // Where it stands among the fewer cards; the one they do not have, beside their first.
     const at = short[i - more] ?? { x: edge.x - (from - c.x) * r, y: edge.y, w: c.w * r, h: c.h * r };
