@@ -80,6 +80,32 @@ describe('ShowEngine', () => {
     // Session 53: a page left open while Drashti restarted can press Next before its copy has the new run (its feed
     // connects again a few seconds after the server is back). The new run counts from 0 again, so the last run's
     // revision may by chance be this run's.
+    it('no other press of a phone that comes late, over a Wi-Fi that broke, undoes what the show has done since (alpha.31)', () => {
+      const { engine } = setup();
+      engine.dispatch(goLive('p1', 1));
+      const seen = { rev: engine.rev, session: engine.session };
+      engine.dispatch(goLive('p1', 2));
+      const now = engine.current;
+      for (const late of ['back', 'previous'] as const)
+        expect(engine.dispatch({ type: late, ...seen })).toEqual({
+          ok: true,
+          changed: false,
+          rev: engine.rev,
+        });
+      for (const late of [
+        { ...goLive('p1', 0), ...seen },
+        { type: 'playItem', playlistId: 'l1', itemId: 'i1', ...seen },
+        { type: 'clearLayer', layer: 'slide', ...seen },
+      ] as const)
+        expect(engine.dispatch(late)).toMatchObject({ ok: false, error: 'moved-on' });
+      expect(engine.current).toBe(now);
+      // Seen as it is now, or sent without a revision (Companion, an older phone): done.
+      expect(engine.dispatch({ type: 'back', rev: engine.rev, session: engine.session })).toMatchObject({
+        changed: true,
+      });
+      expect(engine.dispatch({ type: 'clearLayer', layer: 'slide' })).toMatchObject({ changed: true });
+    });
+
     it('does nothing when the revision it saw is from another run of the engine, even the same number (Session 53)', () => {
       const { engine } = setup();
       engine.dispatch(goLive('p1', 0));

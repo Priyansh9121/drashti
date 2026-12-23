@@ -230,6 +230,12 @@ const PRESENTATION_ID =
 
 const command = (type: string) => () => ({ type });
 
+/** The revision a press's phone saw, and its run, when it says (Sessions 31–36, TST-11; Session 53; every press's, alpha.31). */
+const seen = (b: Record<string, unknown>) => ({
+  ...(b['rev'] !== undefined ? { rev: b['rev'] } : {}),
+  ...(b['session'] !== undefined ? { session: b['session'] } : {}),
+});
+
 /** The API (docs/api.md). Order matters where a fixed segment and a parameter could both match. */
 const ROUTES: Route[] = [
   route('GET', '/api/v1/me', 'me'),
@@ -291,19 +297,19 @@ const ROUTES: Route[] = [
   route('POST', '/api/v1/shastra', 'shastra', (b) => ({ reference: b['reference'] })),
   // Next with the revision it saw, when it says (Sessions 31–36, TST-11): nothing when the show has moved since;
   // with the run that revision is from, nothing in another run either (Session 53: Drashti restarted since).
-  route('POST', '/api/v1/trigger/next', 'command', (b) => ({
-    type: 'next',
-    ...(b['rev'] !== undefined ? { rev: b['rev'] } : {}),
-    ...(b['session'] !== undefined ? { session: b['session'] } : {}),
-  })),
-  route('POST', '/api/v1/trigger/back', 'command', command('back')),
-  route('POST', '/api/v1/trigger/previous', 'command', command('previous')),
+  route('POST', '/api/v1/trigger/next', 'command', (b) => ({ type: 'next', ...seen(b) })),
+  route('POST', '/api/v1/trigger/back', 'command', (b) => ({ type: 'back', ...seen(b) })),
+  route('POST', '/api/v1/trigger/previous', 'command', (b) => ({ type: 'previous', ...seen(b) })),
   route('POST', '/api/v1/trigger/next-item', 'command', command('nextItem')),
   route('POST', '/api/v1/trigger/previous-item', 'command', command('previousItem')),
   route('POST', '/api/v1/trigger/slide', 'command', (b) => ({ ...b, type: 'goLive' })),
   route('POST', '/api/v1/trigger/item', 'command', (b) => ({ ...b, type: 'playItem' })),
   route('POST', '/api/v1/clear/all', 'command', command('clearAll')),
-  route('POST', '/api/v1/clear/:id', 'command', (_b, p) => ({ type: 'clearLayer', layer: p['id'] })),
+  route('POST', '/api/v1/clear/:id', 'command', (b, p) => ({
+    type: 'clearLayer',
+    layer: p['id'],
+    ...seen(b),
+  })),
   route('POST', '/api/v1/put-back', 'command', command('putBack')),
   // The live zoom from a phone (Session 54, D2): the zoom of the picture it looks at, and Back to Whole.
   route('POST', '/api/v1/zoom', 'command', (b) => ({

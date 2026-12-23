@@ -1177,12 +1177,20 @@ export class ShowEngine {
     if (refused !== null) return { ok: false, error: 'forbidden', message: refused };
     // A Next sent with the revision it saw, the show having moved since (Sessions 31–36, TST-11), or seen in another
     // run of the engine (Session 53: a page's copy from before Drashti restarted, whatever the number): nothing.
+    // So every other press of a phone's (alpha.31): one that comes late over a broken Wi-Fi never undoes what the
+    // operator did meanwhile. A tapped slide, an item and Clear say so; Next and Back do nothing, as two at once.
     if (
-      command.type === 'next' &&
+      'rev' in command &&
       ((command.rev !== undefined && !this.acceptsPress(command.rev, command.session)) ||
         (command.session !== undefined && command.session !== this.session))
     )
-      return this.unchanged();
+      return command.type === 'next' || command.type === 'previous' || command.type === 'back'
+        ? this.unchanged()
+        : {
+            ok: false,
+            error: 'moved-on',
+            message: 'The show had moved on before this came through. Press it again if you still want it.',
+          };
     // The operator's Go held for a page re-priming goes before any other of their commands, so they keep their order
     // (a slide after Go stays up); Cancel drops it, and another press of Go changes nothing (alpha.30).
     if (this.heldGo && command.type !== 'goVideoCue' && command.type !== 'cancelVideoCue')
