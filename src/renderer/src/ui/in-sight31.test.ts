@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { inSight31, nearing31, watching31 } from './in-sight31';
-
-it('goes by the last word of a busy page, which says in one go all that has been', () => {
-  expect(inSight31([{ isIntersecting: false }, { isIntersecting: true }])).toBe(true);
-  expect(inSight31([{ isIntersecting: true }, { isIntersecting: false }])).toBe(false);
-  expect(inSight31([])).toBe(false);
-});
+import { nearing31, watching31 } from './in-sight31';
 
 describe('the tiles of a grid', () => {
   type Say = (said: { target: object; isIntersecting: boolean }[]) => void;

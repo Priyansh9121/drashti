@@ -1,13 +1,6 @@
 /** What a watcher says of one part: whether it is in sight, and which it is. */
 type Said = Pick<IntersectionObserverEntry, 'isIntersecting' | 'target'>;
 
-/**
- * Whether the one part a watcher watches is in sight. A busy page says all that has been since it said last in one go,
- * the oldest first: only the last of it is so now.
- */
-export const inSight31 = (said: readonly Pick<Said, 'isIntersecting'>[]): boolean =>
-  said.at(-1)?.isIntersecting ?? false;
-
 /** Says of `part` whether it is in sight, now and at every change. What comes back leaves off watching it. */
 export type Watching31 = (part: Element, say: (inSight: boolean) => void) => () => void;
 /**

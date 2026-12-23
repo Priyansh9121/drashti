@@ -869,8 +869,8 @@ export function SlideLayerView({
   covered?: boolean;
   /** Told before each painting which slide is drawn (keyOf): one coming in counts once its pictures can be drawn. */
   onDrawn?: (key: string | null) => void;
-  /** Explicit active preview opt-in. Ordinary operator scenes never construct an effect surface or GPU context. */
-  effectScope?: 'output' | 'preview' | 'operator';
+  /** For a test, which has no page: an output's effects. Else the page says; the operator's own draw none. */
+  effectScope?: 'output' | 'operator';
 }) {
   // A screen that comes along later shows the slide as it is (no fade): the stream's page once its pictures can be drawn.
   const [showing, setShowing] = useState<Showing>(() => firstShowing(layer, engineNow(), picturesFirst));
@@ -1528,7 +1528,6 @@ export function SlideLayerView({
               size={canvas}
               scope={surfaceScope}
               gpu={chip && !effectFailures.gpu}
-              reducedPreview={reduced}
               onFailure={effectFailure}
             />
           )}
@@ -1547,7 +1546,6 @@ export function SlideLayerView({
               size={canvas}
               scope={surfaceScope}
               gpu={chip && !effectFailures.gpu}
-              reducedPreview={reduced}
               onFailure={shaderFailure}
             />
           )}
