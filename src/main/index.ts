@@ -2078,6 +2078,7 @@ function start(): void {
   // library's clean quit, even when this start stops before the copies' rule below (review3 S1r).
   const recoveryFiles = {
     state: join(app.getPath('userData'), 'live-state.json'),
+    kept: join(app.getPath('userData'), 'live-state.kept.json'),
     cleanMark: join(app.getPath('userData'), 'live-state.clean'),
   };
   const lastRun = quitOnPurpose(recoveryFiles);
