@@ -220,6 +220,7 @@ import {
   lockChannels,
   refusalFor,
   refusedLater,
+  sayUnsaved,
   setGiveWay,
   tellRequests,
 } from './ipc/handle';
@@ -244,6 +245,7 @@ import {
   journalsWritable,
   libraryEmptied,
   libraryProblem,
+  unsavedWords,
 } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
@@ -4741,6 +4743,17 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
+  // A change the library file or its drive refused: said once, not for every step of a slider.
+  let unsavedSaid = { words: '', at: -Infinity };
+  sayUnsaved({
+    words: (error) => unsavedWords(error, libraryFile()),
+    tell: (words) => {
+      const at = performance.now();
+      if (words === unsavedSaid.words && at - unsavedSaid.at < 10_000) return;
+      unsavedSaid = { words, at };
+      sendToOperator(IPC.app.notice, { text: words });
+    },
+  });
   // A watched folder can finish its first look before the operator window subscribes.
   const importNotices = automaticImportNotices((notice) =>
     sendToPage(operatorWindow, IPC.library.automaticImportNotice, notice),
