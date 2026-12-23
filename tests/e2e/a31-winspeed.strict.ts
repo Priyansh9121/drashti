@@ -1177,7 +1177,7 @@ async function measure(
       asked: asks,
     };
     if (here.waiting.length > 0) line['waiting'] = [...new Set(here.waiting)].join(' ');
-    if (shots !== undefined && turn === 'warm') {
+    if (shots !== undefined && (turn === 'warm' || turns.length === 1)) {
       mkdirSync(shots, { recursive: true });
       await page.screenshot({
         path: join(shots, `${build}-${place.name.replace(/[^a-z0-9]+/giu, '-')}.png`),
