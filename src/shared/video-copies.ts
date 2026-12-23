@@ -137,6 +137,8 @@ export interface CombineJob {
   progress: null | number;
   /** About how long it still takes (ms), while it is being made. */
   leftMs: number | null;
+  /** One of its videos could not be joined as it is: it is made again, so it takes longer than was said. */
+  longer: boolean;
   note: string | null;
   message: string | null;
   /** The new video in Media, once it is there. */

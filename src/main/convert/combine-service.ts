@@ -85,7 +85,7 @@ interface Entry {
   copyTo: string | null;
   /** Combined from the open playlist: that playlist and its chosen rows (combine27). */
   into: CombineInto | null;
-  /** How much work it is, once its videos are read (combine-plan.ts). */
+  /** How much work it is, once it is begun (convert-service.ts). */
   work: number | null;
 }
 /** How many combines may wait at once. */
@@ -248,7 +248,8 @@ export class CombineVideos {
         state: 'waiting',
         progress: null,
         leftMs: null,
-        note: 'Waiting for an idle moment.',
+        longer: false,
+        note: null,
         message: null,
         mediaId: null,
         savedTo: null,
@@ -320,8 +321,7 @@ export class CombineVideos {
             })),
           );
           options.lengthMs = Math.max(knownMs, plan.lengthMs);
-          entry.work = plan.pieces.reduce((sum, piece) => sum + piece.work, 0);
-          this.time.begin(entry.work * (job.progress ?? 0));
+          entry.work = null;
         } catch (error) {
           return error instanceof Error
             ? error.message
@@ -331,6 +331,13 @@ export class CombineVideos {
       },
       pieces: {
         ...{ folder, done: video.done, list: video.list, proof: video.proof, again: video.again },
+        work: (work, done) => {
+          if (work === entry.work) return;
+          // More to do than was planned: a video could not be joined as it is. The bar goes back to what is done of it.
+          if (entry.work !== null) Object.assign(job, { longer: true, progress: 0 });
+          entry.work = work;
+          this.time.begin(done);
+        },
         made: async (pieces) => {
           await video.made(pieces as readonly CombinePiece[]);
           job.damaged = [...video.done.damaged].sort((a, b) => a - b).map((at) => sources[at]?.name ?? '');
@@ -392,7 +399,6 @@ export class CombineVideos {
       options,
     );
     entry.conversionId = copy.id;
-    if (job.note === 'Waiting for an idle moment.') job.note = null;
     const result = await copy.done;
     entry.conversionId = null;
     if (result.ok) this.time.end(entry.work ?? 0);

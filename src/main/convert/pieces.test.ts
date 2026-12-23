@@ -27,7 +27,12 @@ interface Going {
   end(how?: Partial<PieceEnd> & { pictures?: number }): void;
 }
 function bench({ threads = 6, encodes = 3, encoder = SOFTWARE } = {}) {
-  const now = { room: { threads, encodes, encoder }, stopping: false, progress: [] as number[] };
+  const now = {
+    room: { threads, encodes, encoder },
+    stopping: false,
+    progress: [] as number[],
+    work: [] as number[],
+  };
   const runs: Going[] = [];
   const live = new Set<Going>();
   let most = 0;
@@ -63,8 +68,9 @@ function bench({ threads = 6, encodes = 3, encoder = SOFTWARE } = {}) {
       };
     },
     stopping: () => now.stopping,
-    progress: (done: number) => {
+    progress: (done: number, work: number) => {
       now.progress.push(done);
+      now.work.push(work);
     },
   };
   return { now, runs, live, job, most: () => most };
@@ -212,8 +218,8 @@ describe('makePieces', () => {
   });
 
   it('a copied stretch that did not come out whole is made anew in its place', async () => {
-    const { runs, live, job } = bench();
-    const instead = () => [piece('b1'), piece('b2')];
+    const { now, runs, live, job } = bench();
+    const instead = () => [piece('b1', { work: 200 }), piece('b2', { work: 200 })];
     const made = makePieces([piece('a'), piece('b', { instead }), piece('c')], job);
     await seen();
     runs[1]?.end({ pictures: 0 });
@@ -223,6 +229,9 @@ describe('makePieces', () => {
     }
     expect((await made).pieces?.map((one) => one.name)).toEqual(['a', 'b1', 'b2', 'c']);
     expect(existsSync(join(folder, 'b'))).toBe(false);
+    // How much there is to do is told anew with it, so a bar never says more is done than is.
+    expect([now.work[0], now.work.at(-1), now.progress.at(-1)]).toEqual([30, 420, 420]);
+    expect(now.progress.every((done, n) => done <= (now.work[n] ?? 0))).toBe(true);
   });
 
   it('the same piece twice is made once; a video FFmpeg went past a damaged part of is told', async () => {

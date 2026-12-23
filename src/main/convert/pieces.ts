@@ -58,8 +58,8 @@ export interface PieceJob {
   ): { stop(): void; ended: Promise<PieceEnd> };
   /** The job is stopping (Stop, a show starting, quitting): nothing more is begun. */
   stopping(): boolean;
-  /** How much of the work is done (0 to the sum of `work`). */
-  progress(done: number): void;
+  /** How much of the work is done, and how much there is: more than at first when a copied stretch is made after all. */
+  progress(done: number, work: number): void;
 }
 export interface PiecesMade<P extends Piece> {
   /** What was made, in order (what stood in for a piece in its place); null when it could not be, or was stopped. */
@@ -132,7 +132,11 @@ export async function makePieces<P extends Piece>(
   const { moments, damaged } = job.done;
   const changed = () => new Promise<void>((resolve) => (now.wake = resolve));
   const tell = () => {
-    job.progress(now.slots.reduce((sum, { piece, share }) => sum + piece.work * share, 0));
+    const { slots } = now;
+    job.progress(
+      slots.reduce((sum, { piece, share }) => sum + piece.work * share, 0),
+      slots.reduce((sum, { piece }) => sum + piece.work, 0),
+    );
   };
   const make = async (one: Slot<P>, encoder: string, threads: number): Promise<void> => {
     const { piece } = one;

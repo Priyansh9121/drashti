@@ -165,6 +165,7 @@ describe('a combine’s words in its window', () => {
     state: 'waiting',
     progress: null,
     leftMs: null,
+    longer: false,
     note: null,
     message: null,
     mediaId: null,
@@ -177,6 +178,9 @@ describe('a combine’s words in its window', () => {
         job({ note: 'Waits while the stream is on air or recording, then carries on by itself.' }),
       ),
     ).toEqual(['Waits while the stream is on air or recording, then carries on by itself.']);
+    expect(combineJobWords(job({ state: 'preparing', progress: 0 }))).toEqual([
+      'Combining “Placeholder a + Placeholder b.mp4”… starting',
+    ]);
     expect(combineJobWords(job({ state: 'preparing', progress: 0.42 }))).toEqual([
       'Combining “Placeholder a + Placeholder b.mp4”… 42%',
     ]);
@@ -203,6 +207,11 @@ describe('a combine’s words in its window', () => {
     expect(combineJobWords(job({ state: 'preparing', progress: 0.42, leftMs: 118_000 }))).toEqual([
       'Combining “Placeholder a + Placeholder b.mp4”… about 2 minutes left',
     ]);
+    expect(combineJobWords(job({ state: 'preparing', leftMs: 610_000, longer: true }))).toEqual([
+      'Combining “Placeholder a + Placeholder b.mp4”… about 10 minutes left',
+      'One of the videos could not be joined as it is, so Drashti makes it again: this takes longer.',
+    ]);
+    expect(combineJobWords(job({ state: 'done', longer: true }))).toHaveLength(1);
     expect(combineJobWords(job({ state: 'done', damaged: ['Placeholder b.mp4'] }))).toEqual([
       'Added “Placeholder a + Placeholder b.mp4” to Media.',
       '“Placeholder b.mp4” has a damaged part: a moment of its picture or sound may be missing there.',

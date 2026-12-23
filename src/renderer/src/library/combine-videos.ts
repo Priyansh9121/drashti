@@ -220,10 +220,18 @@ export function combineJobWords(job: CombineJob): string[] {
   else if (job.state === 'waiting') lines.push(job.note ?? `Waiting to combine “${job.name}”.`);
   else if (job.state === 'preparing') {
     const far =
-      job.leftMs === null ? `${String(Math.round((job.progress ?? 0) * 100))}%` : timeLeft(job.leftMs);
+      job.leftMs !== null
+        ? timeLeft(job.leftMs)
+        : job.progress
+          ? `${String(Math.round(job.progress * 100))}%`
+          : 'starting';
     lines.push(job.note ?? `Combining “${job.name}”… ${far}`);
   } else if (job.state === 'stopped') lines.push(job.message ?? 'Stopped. Nothing was added to Media.');
   else lines.push(job.message ?? 'The videos could not be combined. Check them, then Combine again.');
+  if (isGoing(job) && job.longer)
+    lines.push(
+      'One of the videos could not be joined as it is, so Drashti makes it again: this takes longer.',
+    );
   if (job.state !== 'failed' && job.state !== 'stopped') {
     for (const name of job.short)
       lines.push(

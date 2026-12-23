@@ -4,7 +4,12 @@ import { saveWaitsFor } from '../../shared/save-waits';
 import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sha256File } from '../import/media-store';
-import { combineRequestSchema, COMBINE_INTO_MOST, type CombineInto } from '../../shared/video-copies';
+import {
+  combineRequestSchema,
+  COMBINE_INTO_MOST,
+  type CombineInto,
+  type CombineJob,
+} from '../../shared/video-copies';
 import { CombineVideos } from './combine-service';
 import { SOFTWARE } from './file-encoder';
 import { piecesRoom } from './pieces';
@@ -352,8 +357,24 @@ it('a video damaged where only decoding shows it: made again without copying tha
   // Inside its first picture: what FFmpeg copies still holds together.
   await add('two', (bytes) => bytes.fill(0, bytes.indexOf('mdat') + 12_000, bytes.indexOf('mdat') + 12_400));
   await add('three');
-  const job = await settled((await started(ask(['one', 'two', 'three']))).id);
+  const { id } = await started(ask(['one', 'two', 'three']));
+  // Nothing holds it: it says so at once, not that it waits.
+  expect(combines.list().find((one) => one.id === id)).toMatchObject({ state: 'preparing', note: null });
+  // What the operator sees meanwhile, each few milliseconds.
+  const seen: CombineJob[] = [];
+  const looks = setInterval(() => {
+    seen.push(...combines.list().filter((one) => one.id === id && one.state === 'preparing'));
+  }, 5);
+  const job = await settled(id);
+  clearInterval(looks);
   expect(joins).toBe(2);
+  // It never says all of it is done while there is more to do; and once it is known to take longer, it says so, and
+  // its bar and its time begin again from what is done.
+  expect(Math.max(...seen.map((one) => one.progress ?? 0))).toBeLessThan(1);
+  const longer = seen.findIndex((one) => one.longer);
+  expect(longer).toBeGreaterThan(0);
+  expect(seen.slice(longer).every((one) => one.longer)).toBe(true);
+  expect(seen[longer]?.progress).toBeLessThan(seen[longer - 1]?.progress ?? 0);
   expect(job.damaged).toEqual(['Placeholder two.mp4']);
   const made = await readTrimInfo(
     copyFfmpeg,

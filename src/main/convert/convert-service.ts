@@ -60,8 +60,11 @@ import { type Listed, Written } from './written';
 
 export const KEEP_FREE_BYTES = 2 * 1024 ** 3;
 
-/** How much of a combine's bar its pieces are: joining and proving what they make takes the rest. */
-const MADE_SHARE = 0.95;
+/** What joining and proving count for beside the pieces, in their work: at least this, and this much for each second. */
+const JOIN_LEAST = 900;
+const JOIN_WORK = 1.5;
+/** How much of that is the join's reading, which FFmpeg tells of: writing its index and the proof take the rest. */
+const JOIN_TOLD = 0.6;
 /** How many of a combine's videos are read at once with nothing up (each a moment: its header, and some packets). */
 const READS_AT_ONCE = 4;
 /** The longest a video chip may take over the test picture (file-encoder.ts). */
@@ -291,6 +294,8 @@ export interface CopyOptions {
     folder: string;
     done: PiecesDone;
     list(): readonly Piece[];
+    /** How much there is to do, and how much of it is done, before each `progress`: what its time left is told by. */
+    work?(work: number, done: number): void;
     /** All of them are there, in order: `args` joins them next. Off Main's own time: a slide may be up. */
     made(pieces: readonly Piece[]): Promise<void>;
     /** What the joined file, as `args` had it written, is proved by; `off`: the videos it goes wrong at already. */
@@ -1519,13 +1524,21 @@ export class ConvertService {
     for (;;) {
       const list = wanted.list();
       if (list.length === 0) return whole();
-      const total = list.reduce((sum, piece) => sum + piece.work, 0);
+      // The sound's pieces last as long as the picture's: its length, twice.
+      const lasts = list.reduce((sum, { lengthS }) => sum + lengthS, 0) / 2;
+      const tell = (soFar: number, work: number) => {
+        const all = work + JOIN_LEAST + lasts * JOIN_WORK;
+        wanted.work?.(all, soFar);
+        job.options.progress?.(soFar / all);
+      };
+      let pieces = 0;
       const by = done.slow || list.every(({ oneThread }) => oneThread) ? SOFTWARE : await encoder();
       const made = await makePieces(list, {
         ...{ folder, done, run, stopping },
         room: () => room(by),
-        progress: (soFar) => {
-          if (total > 0) job.options.progress?.((MADE_SHARE * soFar) / total);
+        progress: (soFar, work) => {
+          pieces = work;
+          tell(soFar, work);
         },
       });
       if (!made.pieces) {
@@ -1540,7 +1553,10 @@ export class ConvertService {
       }
       if (stopping()) return end;
       const joined = await this.ffmpegFor(
-        ...([running, ffmpeg, copy.args(tmp), tmp, running.limitMs, () => undefined] as const),
+        ...([running, ffmpeg, copy.args(tmp), tmp, running.limitMs] as const),
+        (ms) => {
+          tell(pieces + JOIN_WORK * JOIN_TOLD * Math.min(lasts, ms / 1000), pieces);
+        },
         copy.stdout?.bind(copy),
       ).ended;
       if (stopping() || joined.priorityFailed || joined.outputFailed) return joined;
