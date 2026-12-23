@@ -82,6 +82,11 @@ const STEP_BUDGET_MS = 8;
 /** Rows read at a time by a step. */
 const PAGE = 64;
 
+/** A check found a search index damaged (alpha.31): the library's and the books' are both built again at the next start. */
+export function searchAnewAtStart(db: Db): void {
+  db.prepare("DELETE FROM app_meta WHERE key IN ('search.version', 'shastra.search.version')").run();
+}
+
 /** The rebuilds under way, by library and index: a second start, and an index's rebuild at once, stop it first. */
 const building = new WeakMap<Db, Map<string, Rebuild>>();
 

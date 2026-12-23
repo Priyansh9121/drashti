@@ -7,12 +7,22 @@
 
 const GUIDE = 'the admin’s guide, section 5, “When the library cannot be opened”';
 
-/** What a library that will not open means, and what to do next. */
-export function libraryProblem(error: unknown): string {
+/** SQLite's own code without its longer end: SQLITE_CORRUPT_INDEX is SQLITE_CORRUPT. */
+const codeOf = (error: unknown): string | null => {
   const code =
     typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
       ? error.code
       : null;
+  return code === null ? null : (/^SQLITE_[A-Z]+/u.exec(code)?.[0] ?? code);
+};
+
+/** Whether the library file itself, or the drive it is on, is what went wrong: never a fault of Drashti's own. */
+export const isLibraryProblem = (error: unknown): boolean =>
+  /^SQLITE_(?:CORRUPT|NOTADB|FULL|BUSY|LOCKED|READONLY|PERM|CANTOPEN|AUTH|IOERR)$/u.test(codeOf(error) ?? '');
+
+/** What a library that will not open means, and what to do next. */
+export function libraryProblem(error: unknown): string {
+  const code = codeOf(error);
   const text = error instanceof Error ? error.message : '';
   if (text.includes('written by a newer Drashti'))
     return 'This library was saved by a newer version of Drashti, which this one cannot read: install the newer version again (the admin’s guide, section 2).';
