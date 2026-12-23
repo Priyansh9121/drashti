@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { build } from 'esbuild';
 import { type CDPSession, type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { openDatabase } from '../../src/main/db/database';
 import { fillHardLibrary, hardSizes, ROWS_EACH } from '../../src/main/db/testing/hard-library';
@@ -20,6 +21,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { chooseView } from './playlist-view';
 
 /*
  * The operator window with a library larger than any mandir's (alpha.31, the hard size tests): 3,000 presentations of
@@ -108,6 +110,35 @@ async function cost(
   if (!least) throw new Error('nothing was measured');
   return least;
 }
+/** For a build that has not ui/far-rows.ts yet: the same put into its window, to be measured before it is built. */
+async function tryFarRows(): Promise<void> {
+  const made = await build({
+    stdin: {
+      contents: `import { followFarRows } from ${JSON.stringify(join(process.cwd(), 'src/renderer/src/ui/far-rows.ts'))};
+let was = ''; let list = null; let stop;
+const look = () => {
+  const now = document.querySelector('[data-testid="playlist-items"]');
+  const layout = now?.closest('[data-playlist-layout]')?.getAttribute('data-playlist-layout') ?? '';
+  if (now !== list || layout !== was) {
+    stop?.(); list = now; was = layout; stop = now ? followFarRows(now, 'data-item-row') : undefined;
+  }
+  requestAnimationFrame(look);
+};
+look();`,
+      resolveDir: process.cwd(),
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    outdir: DATA,
+    platform: 'browser',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    logLevel: 'silent',
+  });
+  const js = made.outputFiles[0]?.text ?? '';
+  if (!js) throw new Error('far-rows was not bundled');
+  await win.evaluate(js);
+}
 /** Drashti with a library of that size: how long until its playlists are there (ms). */
 async function start(share: number): Promise<number> {
   const file = join(DATA, `lib-${String(share)}.sqlite`);
@@ -127,6 +158,7 @@ async function start(share: number): Promise<number> {
     timeout: 60_000,
   });
   const ready = performance.now() - from;
+  if (process.env['A31_FAR']) await tryFarRows();
   cdp = await win.context().newCDPSession(win);
   await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
   return ready;
@@ -921,7 +953,7 @@ test('rows put back above the live one: nothing moves under the hand, and Next i
               top: row ? row.getBoundingClientRect().top : null,
               under: `${under?.closest('[data-item-row]')?.getAttribute('data-item-row') ?? ''} ${under?.closest('[data-index]')?.getAttribute('data-index') ?? ''}`,
               keys: `${keys?.closest('[data-item-row]')?.getAttribute('data-item-row') ?? keys?.tagName ?? ''} ${keys?.getAttribute('data-testid') ?? ''}`,
-              picture: (row?.querySelector('[data-slide-preview], [data-label]')?.childElementCount ?? 0) > 0,
+              picture: (row?.querySelector('[data-item-preview]')?.childElementCount ?? 0) > 0,
             });
             if (!kept.stop31) requestAnimationFrame(look);
           };
@@ -998,6 +1030,19 @@ test('rows put back above the live one: nothing moves under the hand, and Next i
     );
 
     // The keyboard, on a row the mouse is not on: up a place by Alt and the arrow, and brought from the end by Undo.
+    // Only once the last of those presses is on the page: the list follows the live slide with each.
+    let up = '';
+    await expect
+      .poll(async () => {
+        const was = up;
+        up = await win.evaluate(async () => {
+          const { live } = (await (globalThis as PageGlobals).drashti.engine.snapshot()).state;
+          const row = document.querySelector('[data-testid="slide-thumb"][aria-current]');
+          return `${JSON.stringify(live)} ${row?.getAttribute('data-slide-id') ?? ''} ${String(row?.getBoundingClientRect().top)}`;
+        });
+        return up === was;
+      })
+      .toBe(true);
     await win.mouse.move(2, 2);
     const near = list.rows[middle + 3]?.id ?? '';
     const name = (id: string) => win.locator(`[data-item-row="${id}"] [data-testid="playlist-item"]`);
@@ -1014,12 +1059,18 @@ test('rows put back above the live one: nothing moves under the hand, and Next i
       { near, was: middle + 3 },
     );
     await painted();
-    tell(`Alt+Up: ${summary(await seen())}`);
+    const lifted = await seen();
+    tell(`Alt+Up: ${summary(lifted)}`);
     const keysAt = () =>
       win.evaluate(
         () => document.activeElement?.closest('[data-item-row]')?.getAttribute('data-item-row') ?? '',
       );
     expect(await keysAt(), 'the keyboard after Alt+Up').toBe(near);
+    const inPlace = lifted.map((s) => s.top ?? NaN);
+    expect(
+      Math.max(...inPlace) - Math.min(...inPlace),
+      'the row moved by Alt+Up went elsewhere in the window (px)',
+    ).toBeLessThan(2);
 
     const last = list.rows.at(-1)?.id ?? '';
     await name(last).evaluate((el) => {
@@ -1067,6 +1118,122 @@ test('rows put back above the live one: nothing moves under the hand, and Next i
     expect(Math.max(...tops) - Math.min(...tops), 'the live row moved under the mouse (px)').toBeLessThan(2);
     expect(waited.length).toBeGreaterThan(3);
     expect(drag.filter((s) => !s.picture)).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('rows out of sight keep their place in every view, and Find, the keyboard and a screen reader reach them', async () => {
+  test.setTimeout(600_000);
+  try {
+    await start(Math.min(...SHARES));
+    const COUNT = 60;
+    const { name, last } = await win.evaluate(async (count) => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const [first] = (await playlists.tree()) as unknown as { id: string; name: string }[];
+      if (!first) throw new Error('no playlist');
+      const all = await playlists.items(first.id);
+      const done = await playlists.removeItems(all.slice(count).map((item) => item.id));
+      if (!done.ok) throw new Error(done.message);
+      const last = all.slice(0, count).findLast(({ kind }) => kind === 'presentation');
+      return { name: first.name, last: last?.id ?? '' };
+    }, COUNT);
+    await win.getByTestId('playlist-tree').getByTestId('playlist-node').filter({ hasText: name }).click();
+    await shows(COUNT, true, name);
+    const open = win.getByTestId('open-playlist');
+    const list = win.getByTestId('playlist-items');
+    /** The rows left out, once they are the ones out of sight; and each row's place with them and with none left out. */
+    const places = async () => {
+      await win.waitForFunction(() => {
+        const list = document.querySelector('[data-testid="playlist-items"]');
+        const pane = list?.getBoundingClientRect();
+        if (!list || !pane) return false;
+        return [...list.querySelectorAll('[data-item-row]')].every((row) => {
+          const at = row.getBoundingClientRect();
+          const away = Math.max(pane.top - at.bottom, at.top - pane.bottom);
+          return away < pane.height + 1 || at.height <= 160 || row.hasAttribute('data-far31');
+        });
+      });
+      return list.evaluate((list) => {
+        const all = [...list.querySelectorAll<HTMLElement>('[data-item-row]')];
+        const tops = () => [...all.map((row) => row.offsetTop), list.scrollHeight];
+        const left = all.filter((row) => row.hasAttribute('data-far31'));
+        const before = tops();
+        for (const row of left) row.style.contain = 'none';
+        const whole = tops();
+        for (const row of left) row.style.contain = 'strict';
+        return { left: left.length, moved: before.filter((top, i) => Math.abs(top - (whole[i] ?? 0)) > 1) };
+      });
+    };
+    const inSight = (row: ReturnType<typeof win.locator>) =>
+      row.evaluate((el) => {
+        const pane = el.closest('[data-testid="playlist-items"]')?.getBoundingClientRect();
+        const at = el.getBoundingClientRect();
+        return pane !== undefined && at.top >= pane.top - 1 && at.bottom <= pane.bottom + 1;
+      });
+    /** What a screen reader has of the slides: their names, in order. */
+    const heard = async () => {
+      const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+      return nodes
+        .filter((node) => !node.ignored && node.role?.value === 'button')
+        .map((node) => String(node.name?.value))
+        .filter((name) => name.includes('Placeholder line'));
+    };
+    /** None left out for a moment, and those again. */
+    const unfar = (none: boolean) =>
+      list.evaluate((list, none) => {
+        for (const row of list.querySelectorAll<HTMLElement>('[data-far31]'))
+          row.style.contain = none ? 'none' : 'strict';
+      }, none);
+    const deck = win.locator(`[data-item-row="${last}"]`);
+    const slide = deck.getByTestId('slide-thumb').nth(4);
+    /** The one slide, as the browser tells a screen reader of it when asked for it alone. */
+    const ofSlide = async () => {
+      const { result } = await cdp.send('Runtime.evaluate', {
+        expression: `document.querySelectorAll('[data-item-row="${last}"] [data-testid="slide-thumb"]')[4]`,
+      });
+      const { nodes } = await cdp.send('Accessibility.getPartialAXTree', {
+        ...(result.objectId === undefined ? {} : { objectId: result.objectId }),
+        fetchRelatives: false,
+      });
+      return nodes;
+    };
+    for (const view of ['list', 'grid', 'cards'] as const) {
+      if (view !== 'list') await chooseView(open, view);
+      await list.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+      const { left, moved } = await places();
+      expect(left, `${view}: rows left out`).toBeGreaterThan(COUNT / 2);
+      expect(moved, `${view}: rows elsewhere than with none left out`).toEqual([]);
+
+      const spoken = await heard();
+      await unfar(true);
+      const spokenWhole = await heard();
+      await unfar(false);
+      writeFileSync(
+        join(OUT, `heard, ${view}.json`),
+        JSON.stringify({ spoken, spokenWhole, slide: await ofSlide() }, null, 1),
+      );
+      expect(spokenWhole.length, `${view}: a screen reader's slides`).toBeGreaterThan(COUNT * 5);
+      expect(spoken, `${view}: a screen reader's rows, with those out of sight left out`).toEqual(
+        spokenWhole,
+      );
+
+      await slide.focus();
+      await expect(slide, `${view}: the keyboard on it`).toBeFocused();
+      expect(await inSight(slide), `${view}: focused, it is in sight`).toBe(true);
+      await list.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+      await places();
+
+      const words = (await slide.getByTestId('slide-line').textContent()) ?? '';
+      await open.getByRole('button', { name: 'Find in playlist', exact: true }).click();
+      const find = open.getByRole('textbox', { name: 'Find in playlist', exact: true });
+      await find.fill(words);
+      await expect(slide, `${view}: found`).toHaveAttribute('data-found', 'true');
+      await painted();
+      expect(await inSight(slide), `${view}: found, it is in sight`).toBe(true);
+      await win.screenshot({ path: join(OUT, `found, ${view}.png`) });
+      await find.press('Escape');
+    }
   } finally {
     await app.close();
   }
