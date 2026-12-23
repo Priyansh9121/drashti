@@ -243,6 +243,8 @@ export interface NetworkDeps {
    * Mode bounds is weighed within its bounds), else with none (a bounded channel is then refused whole).
    */
   refused(channel: InvokeChannel, args?: readonly unknown[]): boolean;
+  /** What this window channel's request waits for before it changes the library (ipc/handle.ts); left out: nothing. */
+  giveWay?(channel: InvokeChannel): Promise<() => void> | null;
   /** Simple Mode's refusal in words true for this computer's access (Session 55); left out: SIMPLE_MODE_REFUSAL. */
   refusal?(): string;
   /**
@@ -1156,7 +1158,17 @@ export class NetworkService implements EngineTransport {
           answer = await this.presentationPicture(request);
         // A page of the Sabha flow (alpha.23): its PNG, read from the flow's store.
         else if (request.op === 'flow.page') answer = await this.flowPage(request);
-        else answer = this.answer(request);
+        else {
+          // A phone's change waits its turn for the library as the window's does; every rule is asked at its turn.
+          const channel = OP_CHANNEL[request.op];
+          const turn = (channel && this.deps.giveWay?.(channel)) ?? null;
+          const done = turn ? await turn : null;
+          try {
+            answer = this.answer(request);
+          } finally {
+            done?.();
+          }
+        }
       } else if (question.kind === 'pair') answer = this.pairAsked(id, question.code, question.address);
       // No file while Drashti is not let in (Session 54): a preview, a picture, an original, a shared sound.
       else if (!this.letIn()) answer = null;

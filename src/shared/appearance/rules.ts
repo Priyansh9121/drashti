@@ -546,7 +546,7 @@ export function decorationLacks(a: Appearance): string[] {
 }
 
 /*
- * Four hues at least (Session 44; Priyansh: "mostly one or two colours"): a colourful built-in appearance draws
+ * Four hues at least (Session 44; the owner: "mostly one or two colours"): a colourful built-in appearance draws
  * each of its places in a colour of that place's kind, the header, the left column, the middle, the right column,
  * the layer bar, the panels' title strips, the band and the layer buttons, with four hues at least among them, 30°
  * or more apart in OKLCH. A place's colour carries a hue when its chroma is 0.03 at least on a dark appearance

@@ -8,7 +8,7 @@ import {
 } from '../../shared/engine/state';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../shared/lower-thirds';
 import type { EngineAction } from './actions';
-import { reduce } from './reducer';
+import { reduce, sameData } from './reducer';
 import { deepFreeze, textSlide } from './testing';
 
 const show = (index: number, text = `Slide ${index + 1}`, at = 1000 + index): EngineAction => ({
@@ -295,5 +295,23 @@ describe('reduce', () => {
       expect(initialEngineState().layers.ticker).toBeNull();
       expect(reduce(fullState(), { type: 'layers/clearAll' }).layers.ticker).toBeNull();
     });
+  });
+});
+
+describe('sameData', () => {
+  it('compares what an object says itself, whatever the order of its keys, both ways round', () => {
+    expect(sameData({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 })).toBe(true);
+    expect(sameData({ a: 1, b: undefined }, { a: 1 })).toBe(true);
+    for (const [one, other] of [
+      [{}, { constructor: 1 }],
+      [[], {}],
+      [[1], [1, 2]],
+      [{ a: 1 }, { b: 1 }],
+      [{ a: null }, {}],
+      [0, null],
+    ]) {
+      expect(sameData(one, other)).toBe(false);
+      expect(sameData(other, one)).toBe(false);
+    }
   });
 });

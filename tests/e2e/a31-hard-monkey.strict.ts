@@ -18,6 +18,7 @@ import {
   type Step,
   type Target,
 } from './a31-hard-monkey';
+import { openToolPanel } from './tool-window';
 
 /*
  * alpha.31, the hard testing: a child at the keyboard. A walk by chance over the real window, in Pro and in Simple, at
@@ -26,7 +27,7 @@ import {
  * again. a31-hard-monkey.ts holds what must be true after every step. What goes wrong is made short by itself, in new
  * Drashtis, and written down as a test (in A31_OUT, else .scratch/a31-hard-monkey: *.found.ts, for a31-hard-found.strict.ts).
  *   A31_SEED=1  A31_MINUTES=3 (the walk)  A31_MODE=pro|simple (both)  A31_SHORTEN=6 (minutes a find may take)
- *   A31_TOTAL=60 (minutes for the walk and all of that together)
+ *   A31_TOTAL=60 (minutes for the walk and all of that together)  A31_WINDOWS=1 (the small windows open all the time)
  *   node_modules/.bin/playwright test -c tests/a31.playwright.config.ts a31-hard-monkey
  * What the walk presses follows from what the window shows, so a busy computer can lead one seed another way: the steps
  * themselves are what is kept. To look into a find: A31_AGAIN=<its .json> A31_LAST=16 A31_TIMES=3 does its last steps
@@ -37,6 +38,8 @@ const SEED = Number(process.env['A31_SEED'] ?? '1');
 const MINUTES = Number(process.env['A31_MINUTES'] ?? '3');
 const SHORTEN = Number(process.env['A31_SHORTEN'] ?? '6');
 /** The walk and everything made short after it, together: a turn others wait behind. */
+/** The Lower Thirds, new message and new timer windows open beside it all the time. */
+const WINDOWS = process.env['A31_WINDOWS'] === '1';
 const TOTAL = Number(process.env['A31_TOTAL'] ?? String(MINUTES + 8 * SHORTEN));
 const MODES = (['pro', 'simple'] as const).filter((m) => (process.env['A31_MODE'] ?? m) === m);
 const SIZES = [
@@ -133,6 +136,8 @@ const pickOf =
   <T>(list: readonly T[]): T =>
     list[Math.floor(next() * list.length)] as T;
 
+const deletes = (f: Target) => /delete|remove|trash/iu.test(`${f.id} ${f.name}`);
+
 /** The next step, from what this Drashti shows now. */
 async function choose(child: Child, next: Chance, since: number): Promise<Step> {
   const pick = pickOf(next);
@@ -142,7 +147,7 @@ async function choose(child: Child, next: Chance, since: number): Promise<Step> 
   const looked = then === undefined ? {} : { then };
   if (since >= 14) return { do: 'agree' };
   const others = child.others();
-  const where = others.length > 0 && next() < 0.35 ? pick(others) : undefined;
+  const where = others.length > 0 && next() < (others.length > 2 ? 0.6 : 0.35) ? pick(others) : undefined;
   const at = where ? { in: where } : {};
   const act = next();
   if (act < 0.6 && !(where === undefined && act < 0.1)) {
@@ -154,7 +159,9 @@ async function choose(child: Child, next: Chance, since: number): Promise<Step> 
       : [];
     // One kind of control first, then one of that kind: fifty colours are one kind.
     const kinds = [...new Set(all.map((f) => f.id))];
-    const kind = pick(kinds);
+    // What deletes, more often than chance would have it, and half of the times by a double click.
+    const trash = [...new Set(all.filter(deletes).map((f) => f.id))];
+    const kind = trash.length > 0 && next() < 0.15 ? pick(trash) : pick(kinds);
     const f = pick(all.filter((x) => x.id === kind)) as Found | undefined;
     if (!f) return { do: 'key', key: 'Escape', ...at };
     const on: Target = { id: f.id, name: f.name, nth: f.nth };
@@ -172,6 +179,7 @@ async function choose(child: Child, next: Chance, since: number): Promise<Step> 
           ...looked,
         };
     }
+    if (deletes(f) && next() < 0.5) return { do: 'press', on, how: 'double', ...at, ...looked };
     if (how > 0.97) return { do: 'hold', on, ms: 700, ...at, ...looked };
     return {
       do: 'press',
@@ -295,7 +303,13 @@ for (const mode of AGAIN ? [] : MODES)
     // Its Drashti lives as long as the walk does; one that cannot go on is taken away and another started.
     while (Date.now() < until) {
       const [width, height] = pick(SIZES);
-      const start: Start = { mode, width, height, colour: pick(COLOURS) };
+      const start: Start = {
+        mode,
+        width,
+        height,
+        colour: pick(COLOURS),
+        ...(WINDOWS ? { windows: true } : {}),
+      };
       const child = await Child.start(start);
       const steps: Step[] = [];
       let modalFor = 0;
@@ -305,7 +319,7 @@ for (const mode of AGAIN ? [] : MODES)
         let alive = true;
         while (alive && Date.now() < until) {
           let s: Step = await choose(child, next, since);
-          if (child.tookAway && next() < 0.7) s = { do: 'undo' };
+          if (child.tookAway && next() < 0.7) s = { do: 'undo', ...(next() < 0.4 ? { twice: true } : {}) };
           else if (modalFor > 25) s = { do: 'close all' };
           since = s.do === 'agree' ? 0 : since + 1;
           steps.push(s);
@@ -510,6 +524,17 @@ test('the rules see a fault made on purpose', async () => {
       style('[data-testid="show-oops"] { display: none !important; }'),
       unstyle,
     );
+    // Oops puts a swapped box back, which is an answer; pressed and not heard, it is none.
+    await child.step({ do: 'put', what: 'box of slides', then: 900 });
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'swapPip' }));
+    await child.step({ ...wait, then: 900 });
+    expect(await child.step({ do: 'answers', which: 'oops' }), 'Oops answers a swap').toEqual([]);
+    expect((await child.engine()).layers.pip?.swapped, 'the box is as it was').toBe(false);
+    await seen(/does not answer: oops/u, { do: 'answers', which: 'oops' }, () =>
+      win.evaluate(() => {
+        addEventListener('click', (e) => e.stopImmediatePropagation(), { capture: true, once: true });
+      }),
+    );
     await seen(/scrolls sideways/u, wait, style('body { min-width: 1400px; }'), unstyle);
     await child.step(wait);
     await seen(/said an error|threw/u, { ...wait, then: 400 }, () =>
@@ -544,6 +569,21 @@ test('the rules see a fault made on purpose', async () => {
       { do: 'agree' },
       () => hall?.locator(words).evaluate((el) => el.append('Placeholder more')) ?? Promise.resolve(),
       () => hall?.reload() ?? Promise.resolve(),
+    );
+    // A message deleted, and Main no longer putting one back.
+    await openToolPanel(win, 'messages');
+    await child.step({
+      do: 'press',
+      on: { id: 'message-delete', name: '', nth: 0 },
+      how: 'double',
+      then: 300,
+    });
+    expect(child.tookAway, 'the walk saw it go').toBe(true);
+    await seen(/Undo: messages not as before/u, { do: 'undo' }, () =>
+      app.evaluate(({ ipcMain }) => {
+        ipcMain.removeHandler('messages:restore');
+        ipcMain.handle('messages:restore', () => ({ ok: true }));
+      }),
     );
     await child.step({ do: 'put', what: 'long slide', then: 1500 });
     await child.step({ do: 'agree' });

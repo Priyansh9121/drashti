@@ -95,7 +95,7 @@ function plain(value: string): string {
     value
       .replace(/<!--[^]*?-->/gu, '')
       .replace(/<(script|style)\b[^>]*>[^]*?<\/\1\s*>/giu, '')
-      .replace(/<br\s*\/?\s*>/giu, '\n')
+      .replace(/<br\s*(?:\/\s*)?>/giu, '\n')
       .replace(/<[^>]*>/gu, '')
       .replace(/\{\\[^}]*\}/gu, '')
       .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/giu, (whole: string, key: string) => {
@@ -150,7 +150,7 @@ export function readVideoCaptions(source: string): { cues: VideoCaptionCue[]; pr
       if (block.trim()) damaged++;
       continue;
     }
-    const match = /^\s*(\S+)\s+-->\s+(\S+)(?:\s+.*)?$/u.exec(lines[timing] ?? '');
+    const match = /^\s*(\S+)\s+-->\s+(\S+)/u.exec(lines[timing] ?? '');
     const startMs = timestamp(match?.[1] ?? '');
     const endMs = timestamp(match?.[2] ?? '');
     const raw = lines.slice(timing + 1).join('\n');

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady, relaunchApp, type PageGlobals } from './helpers';
+import { holdOpeningFromItsStart } from './opening-hold';
 
 /*
  * No press is lost once a control is drawn (alpha.31: a press on Phones 0.7 s after the start opened nothing). Until the
@@ -65,6 +66,8 @@ test('the press after the one that ended the opening acts, however soon it comes
     DRASHTI_TEST_NETWORK_LOCAL: '1',
   });
   try {
+    // Held from its first frame: on a busy computer it was over before the first answer from the page (7.7 s).
+    await holdOpeningFromItsStart(app);
     const win = await operatorPage(app);
     // Drawn under the opening, which still plays.
     const box = await win.getByTestId('open-network').boundingBox();

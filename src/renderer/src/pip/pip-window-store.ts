@@ -22,6 +22,8 @@ export interface PipWindowView {
   chosenInput: string | null;
   /** Media's list (null: still looking). */
   media: MediaSummary[] | null;
+  /** How often the keyboard has brought this window forward since it opened. */
+  askedAgain: number;
   /** Where the next box goes, as the main process remembers it (null until read). */
   remembered: PipPlace | null;
   /** The PiP layouts to choose from (P10, through pip-layouts-seam.ts): the classic box alone without them. */
@@ -33,6 +35,7 @@ export const usePipWindow = create<PipWindowView>(() => ({
   inputs: null,
   chosenInput: null,
   media: null,
+  askedAgain: 0,
   remembered: null,
   layouts: CLASSIC_ONLY,
 }));
@@ -72,6 +75,9 @@ export function connectPipWindow(boxUp: (listener: (up: boolean) => void) => voi
   );
   window.drashti.app.onModeChanged((mode) => {
     usePipWindow.setState({ simple: mode === 'simple' });
+  });
+  window.drashti.tools.onByKeyboard(() => {
+    usePipWindow.setState((s) => ({ askedAgain: s.askedAgain + 1 }));
   });
   void window.drashti.videoInputs.list().then(
     (view) => {
