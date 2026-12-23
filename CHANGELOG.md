@@ -13,6 +13,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Simple Mode: the right column no longer shakes; Picture in Picture is in the top bar, on from the start.
 - Pro Mode: what is on the screens is listed under LIVE while no tool is open; what comes next is named in full.
 - With a projector connected the opening no longer stays up while the computer gets its pictures ready.
+- A fifth Big moment to choose for a slide, Whirlwind: the slide breaks into gold-edged pieces that spin up into a whirlwind and lock together as the next slide. It never plays unless chosen, and is a Fade with reduced motion or on a computer that cannot draw it smoothly.
 - Two messages at once at the top of a small window no longer hide Next, Back and Oops.
 - Chat in a small window: the box to type in comes into sight as it opens.
 - Quitting no longer waits for a display copy.

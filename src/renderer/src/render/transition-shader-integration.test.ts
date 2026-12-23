@@ -7,15 +7,16 @@ import { TRANSITION_REWORKS } from '../../../shared/transition-reworks-29';
 import { resolveTransitionDuration } from './catalogue-motion';
 import { transitionReworkFrame } from './transition-reworks';
 
-describe('all71 production transition routes', () => {
+describe('all72 production transition routes', () => {
   it('registers all18 reviewed structures in their existing slots instead of the old variant names', () => {
-    expect(TRANSITION_KINDS).toHaveLength(71);
-    expect(new Set(TRANSITION_KINDS).size).toBe(71);
+    expect(TRANSITION_KINDS).toHaveLength(72);
+    expect(new Set(TRANSITION_KINDS).size).toBe(72);
     expect(TRANSITION_KINDS.slice(67)).toEqual([
       'gold-dust',
       'photo-tunnel',
       'letter-portal',
       'line-drawing',
+      'whirlwind',
     ]);
     for (const item of TRANSITION_REWORKS) {
       expect(TRANSITION_NAMES[item.kind]).toBe(item.name);

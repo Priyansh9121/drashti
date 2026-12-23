@@ -36,6 +36,15 @@ export const BIG_MOMENTS_30 = [
     durationMs: 1800,
     nativeEffect: 'line-drawing',
   },
+  {
+    kind: 'whirlwind',
+    name: 'Whirlwind',
+    family: 'Big moments',
+    tier: 'max',
+    calmSafe: true,
+    durationMs: 2000,
+    nativeEffect: 'whirlwind',
+  },
 ] as const;
 export type BigMoment30 = (typeof BIG_MOMENTS_30)[number]['kind'];
 export const isBigMoment30 = (kind: string): kind is BigMoment30 =>

@@ -437,7 +437,7 @@ const FADE_500 = 'the 500 ms Fade';
  * and Max transitions as Fade", "no GPU → fallback"). On Calm every added kind but the Standard tier's is the 500 ms
  * Fade (catalogue-motion.test.ts:30, :45); so is a WebGL or 3D one where its page draws without the GPU (`gpu`); a
  * refrain is held only where both kirtan slides share one, else it is a Focus pull (catalogue-motion.test.ts:58). Every
- * other kind is drawn as itself, for the length it is asked. Alpha.30's four calmSafe native moments also play on Calm,
+ * other kind is drawn as itself, for the length it is asked. The five calmSafe native moments also play on Calm,
  * and use Fade without a chip; a capable hall must paint each one before its first show.
  */
 function drawnAs(kind: TransitionKind, movement: Movement, gpu: boolean): TransitionKind | typeof FADE_500 {
@@ -451,7 +451,7 @@ function drawnAs(kind: TransitionKind, movement: Movement, gpu: boolean): Transi
 
 async function expectNativeWarmPaint(page: Page, scope: string, what: string): Promise<void> {
   const native = PHASE2_TRANSITIONS.filter((item) => 'nativeEffect' in item).map((item) => item.kind);
-  expect(native).toEqual(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing']);
+  expect(native).toEqual(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind']);
   // Before the first show, each native effect must actually paint part-way, not merely advertise its kind.
   await expect
     .poll(
@@ -485,7 +485,7 @@ async function expectNativeWarmPaint(page: Page, scope: string, what: string): P
           },
           { scope, native, movements: [...MOVEMENTS] },
         ),
-      { message: `${what}: all four native effects painted before first show` },
+      { message: `${what}: all five native effects painted before first show` },
     )
     .toEqual(Array.from({ length: native.length * MOVEMENTS.length }, () => true));
 }
@@ -718,7 +718,7 @@ async function launchHeld(): Promise<{ app: ElectronApplication; win: Page }> {
   return { app, win };
 }
 
-test('a capable hall paints all four native effects in both Movements before its first show', async () => {
+test('a capable hall paints all five native effects in both Movements before its first show', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({
     ...HOLD,

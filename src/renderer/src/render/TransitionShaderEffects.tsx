@@ -64,7 +64,7 @@ export function TransitionShaderEffects({
       onFailure: () => onFailure(kind, true),
       onCaptureFailure: () => onFailure(kind, false),
       incoming: () =>
-        shader === 'photo-tunnel'
+        shader === 'photo-tunnel' || shader === 'whirlwind'
           ? roots([incomingPictures, incomingOrnaments, incoming])
           : shader === 'letter-portal'
             ? roots([incomingPictures, incomingOrnaments, incoming])
@@ -74,7 +74,7 @@ export function TransitionShaderEffects({
                 incoming,
               ]),
       outgoing: () =>
-        shader === 'photo-tunnel'
+        shader === 'photo-tunnel' || shader === 'whirlwind'
           ? roots([outgoingPictures, outgoingOrnaments, outgoing])
           : shader === 'letter-portal'
             ? roots([outgoingPictures, outgoingOrnaments, outgoing])
@@ -84,7 +84,10 @@ export function TransitionShaderEffects({
                 outgoing,
               ]),
       ...(shader === 'letter-portal' ? { outgoingShape: () => roots([outgoing]) } : {}),
-      ...(shader === 'gold-dust' || shader === 'line-drawing' || shader === 'photo-tunnel'
+      ...(shader === 'gold-dust' ||
+      shader === 'line-drawing' ||
+      shader === 'photo-tunnel' ||
+      shader === 'whirlwind'
         ? {
             incomingBackground: () => roots([incomingPictures]),
             outgoingBackground: () => roots([outgoingPictures]),

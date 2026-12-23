@@ -233,9 +233,11 @@ export function paintCatalogueLayers(
     const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
     if (isBigMoment30(kind) && layers.wordsIn)
       layers.wordsIn.style.zIndex =
-        kind === 'gold-dust' || kind === 'letter-portal' || kind === 'photo-tunnel' ? '' : '4';
+        kind === 'gold-dust' || kind === 'letter-portal' || kind === 'photo-tunnel' || kind === 'whirlwind'
+          ? ''
+          : '4';
     if (
-      (kind === 'photo-tunnel' || kind === 'letter-portal' || kind === 'gold-dust') &&
+      (kind === 'photo-tunnel' || kind === 'letter-portal' || kind === 'gold-dust' || kind === 'whirlwind') &&
       result === 'painted'
     ) {
       paint(layers.in, { opacity: 0, transform: '', clip: '' });
