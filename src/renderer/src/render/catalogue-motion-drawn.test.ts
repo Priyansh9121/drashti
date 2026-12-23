@@ -33,13 +33,23 @@ const drawn = (
 describe('the length a slide layer draws (and shows as data-transition-ms)', () => {
   it('an added kind the policy draws as a dissolve runs the 500 ms Fade, however long it was asked', () => {
     for (const ms of [100, 620, 4000]) {
-      expect(drawn('whip-pan', ms, 'calm')).toEqual({ kind: 'dissolve', ms: 500 });
+      expect(drawn('crash-zoom', ms, 'calm')).toEqual({ kind: 'dissolve', ms: 500 });
+      expect(drawn('whip-pan', ms, 'calm', { reduced: true })).toEqual({ kind: 'dissolve', ms: 500 });
       expect(drawn('whip-pan', ms, 'bold', { reduced: true })).toEqual({ kind: 'dissolve', ms: 500 });
     }
   });
 
   it('an added kind drawn as itself runs as long as asked', () => {
     expect(drawn('whip-pan', 100, 'bold')).toEqual({ kind: 'whip-pan', ms: 100 });
+  });
+
+  it('chosen on a Calm screen, it runs as long as asked, but between 300 and 1100 ms (alpha.31)', () => {
+    for (const [asked, ms] of [
+      [100, 300],
+      [620, 620],
+      [4000, 1100],
+    ] as const)
+      expect(drawn('whip-pan', asked, 'calm')).toEqual({ kind: 'whip-pan', ms });
   });
 
   it('a phase-2 kind runs between 300 and 1500 ms, on Calm (a standard one) and Bold', () => {
@@ -62,18 +72,24 @@ describe('the length a slide layer draws (and shows as data-transition-ms)', () 
     expect(drawn('words', 800, 'bold')).toEqual({ kind: 'words', ms: 800 });
   });
 
-  it("Calm: a kirtan's word by word fades whole, as Line cascade and Word rise do (the final Calm policy)", () => {
-    expect(drawn('words', 800, 'calm', { kirtan: true })).toEqual({ kind: 'dissolve', ms: 800 });
+  it("Calm: a kirtan's word by word comes line by line, as Word rise does there (alpha.31: a chosen change plays)", () => {
+    expect(drawn('words', 800, 'calm', { kirtan: true })).toEqual({ kind: 'line-cascade', ms: 800 });
+    expect(drawn('word-rise', 800, 'calm', { kirtan: true })).toEqual({ kind: 'line-cascade', ms: 800 });
     expect(drawn('words', 800, 'calm')).toEqual({ kind: 'words', ms: 800 });
   });
 
-  it('Calm draws no transition as Focus pull, on a kirtan or not (alpha.29: a Calm Look draws Pro and Max as Fade)', () => {
+  it('Calm draws no transition as Focus pull but itself, and Refrain hold where no refrain is shared', () => {
     const pulled = TRANSITION_KINDS.flatMap((kind) =>
       [false, true]
         .filter((kirtan) => drawn(kind, 800, 'calm', { kirtan }).kind === 'focus-pull')
         .map((kirtan) => `${kind}${kirtan ? ' (a kirtan)' : ''}`),
     );
-    expect(pulled).toEqual([]);
+    expect(pulled).toEqual([
+      'focus-pull',
+      'focus-pull (a kirtan)',
+      'refrain-hold',
+      'refrain-hold (a kirtan)',
+    ]);
   });
 
   it('with no transition running, the kind asked, never resolved', () => {

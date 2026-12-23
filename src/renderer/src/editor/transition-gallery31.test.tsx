@@ -68,19 +68,27 @@ describe('the gallery of slide changes (alpha.31)', () => {
       'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo. Reduced motion and screens that cannot draw them smoothly use Fade.';
     expect(transitionNote31('whirlwind')).toBe(whirlwind);
     expect(transitionNote31('gold-dust')).toMatch(/^Big moments are calm changes\./u);
-    // Every screen moves calmly, and nothing in the app changes that (main/looks/look-service.ts): it names no choice.
-    const fades = TRANSITION_KINDS.filter((kind) => transitionNote31(kind)?.startsWith('On the screens'));
     expect(transitionNote31('wipe')).toBe(
-      'On the screens this is a soft fade: only the Big moments, Curved reveal and nine others move there.',
+      'It moves the words; pictures always fade. With reduced motion, or on a slow computer, it is a Fade.',
     );
+    for (const kind of ['gl-page', 'barn-doors-v', 'zoom-through'])
+      expect(transitionNote31(kind), kind).toBe(
+        'The hall’s screens play this as a Fade, so that LIVE shows what they show.',
+      );
+    for (const kind of ['crash-zoom', 'impact-cut', 'soft-flare'])
+      expect(transitionNote31(kind), kind).toMatch(/^The hall’s screens play this as a Fade/u);
+    // Every screen moves calmly, and nothing in the app changes that (main/looks/look-service.ts): it names no choice.
+    const fades = TRANSITION_KINDS.filter((kind) => transitionNote31(kind)?.startsWith('The hall’s screens'));
+    expect(fades).toHaveLength(12);
     for (const kirtan of [false, true])
       for (const kind of fades)
         expect(resolveTransitionKind(kind, { movement: 'calm', kirtan }), kind).toBe('dissolve');
     const moves = TRANSITION_KINDS.filter(
       (kind) => !fades.includes(kind) && !['cut', 'dissolve'].includes(kind),
     );
-    expect(moves).toHaveLength(BIG_MOMENTS_30.length + 1 + 9);
-    const policy = { movement: 'calm', prefersReducedMotion: false } as const;
+    // The nine that always moved there, and the 44 that play since alpha.31.
+    expect(moves).toHaveLength(BIG_MOMENTS_30.length + 1 + 9 + 44);
+    const policy = { movement: 'calm', prefersReducedMotion: false, sharedRefrain: true } as const;
     for (const kind of moves)
       expect(
         drawnSlideTransition({
@@ -88,7 +96,8 @@ describe('the gallery of slide changes (alpha.31)', () => {
           requested: kind,
           requestedMs: 500,
           native: false,
-          kirtan: false,
+          // Refrain hold is a kirtan’s: on any other slide it is Focus pull.
+          kirtan: kind === 'refrain-hold',
           policy,
         }).kind,
         kind,
@@ -96,8 +105,10 @@ describe('the gallery of slide changes (alpha.31)', () => {
     expect(transitionNote31('curved-reveal')).toBe(
       'The next slide comes up from below behind a curve, its picture too. With reduced motion, or on a slow computer, it is a Fade.',
     );
-    expect(transitionNote31('words')).toMatch(/^For titles and announcements/u);
-    expect(resolveTransitionKind('words', { movement: 'calm', kirtan: true })).toBe('dissolve');
+    expect(transitionNote31('words')).toBe(
+      'For titles and announcements: a kirtan’s slides play it as Line cascade.',
+    );
+    expect(resolveTransitionKind('words', { movement: 'calm', kirtan: true })).toBe('line-cascade');
     for (const kind of ['none', 'cut', 'deck', 'dissolve']) expect(transitionNote31(kind)).toBeNull();
     const html = draw('whirlwind');
     expect(html).toContain(`aria-description="${whirlwind}"`);

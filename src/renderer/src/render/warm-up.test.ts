@@ -11,6 +11,7 @@ import { nativeStepTiming } from '../../../shared/deck-show';
 import { isDeckNativeTransition } from '../../../shared/deck-transition';
 import type { SlideLayer } from '../../../shared/engine/state';
 import { MOVEMENTS } from '../../../shared/looks';
+import { WORD_MOVES31 } from '../../../shared/transition-registry';
 import { TRANSITION_KINDS } from '../../../shared/model';
 import { OPENING_START_HOLD_MS } from '../../../shared/opening';
 import { LIVE_WAITS, windowWarms } from '../opening/opening-order';
@@ -71,8 +72,10 @@ describe('the warm-up', () => {
     const keys = warmScenes().map((s) => s.key);
     for (const movement of MOVEMENTS)
       for (const kind of TRANSITION_KINDS.filter((k) => k !== 'cut')) {
-        expect(keys).toContain(`${kind}/${movement}`);
-        expect(keys).toContain(`${kind}/${movement}/clipped`);
+        // One Calm draws as Bold does, being chosen (alpha.31), is drawn once: the start takes no longer for it.
+        const once = movement === 'calm' && WORD_MOVES31.includes(kind);
+        expect(keys.includes(`${kind}/${movement}`), `${kind}/${movement}`).toBe(!once);
+        expect(keys.includes(`${kind}/${movement}/clipped`), `${kind}/${movement}/clipped`).toBe(!once);
       }
   });
 
@@ -105,7 +108,7 @@ describe('the warm-up', () => {
       expect(frame.out, key).toEqual({ opacity: 1, transform: '' });
     }
     // Again under the same notched clip as Drashti's own.
-    expect(scene('deck-wipe/calm/clipped').clip).toBe(scene('wipe/calm/clipped').clip);
+    expect(scene('deck-wipe/calm/clipped').clip).toBe(scene('dissolve/calm/clipped').clip);
   });
 
   it('draws a deck’s own Wipe again half a pixel off the grid, so its mask is drawn as an anti-aliased rect too (review-c2 MEDIUM-2)', () => {
@@ -206,7 +209,7 @@ describe('the warm-up', () => {
       expect(frame.in.transform, key).toMatch(/^translate[XY]\(/u);
       expect(frame.in.mask ?? '', key).toBe('');
     }
-    expect(scene('deck-cover/calm/clipped').clip).toBe(scene('wipe/calm/clipped').clip);
+    expect(scene('deck-cover/calm/clipped').clip).toBe(scene('dissolve/calm/clipped').clip);
   });
 
   it('the Wipe’s slide going is a deck’s Drashti plays itself, its picture, shape and words each part-way through a Split: masks of 4, 5 and 6 stops', () => {

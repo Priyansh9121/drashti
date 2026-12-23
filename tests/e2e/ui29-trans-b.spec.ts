@@ -286,10 +286,16 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
       await setMovement(app, 'calm');
       const calmAt = await begin(app, win, id, 'crane-up', 960, screens);
       await holdClock(app, calmAt + 350);
-      for (const page of screens) {
-        await expect(layer(page)).toHaveAttribute('data-transition', 'dissolve');
-        await expect(page.locator('[data-transition-parts]')).toHaveCount(0);
-        await expect(layer(page)).toHaveAttribute('data-transition-requested', 'crane-up');
+      // Chosen, it plays on Calm too (alpha.31); the two that throw a white flash are the Fade there.
+      for (const page of screens) await expectParts(page, 'crane-up');
+      for (const kind of ['crash-zoom', 'impact-cut'] as const) {
+        const heldAt = await begin(app, win, id, kind, 420, screens);
+        await holdClock(app, heldAt + 190);
+        for (const page of screens) {
+          await expect(layer(page)).toHaveAttribute('data-transition', 'dissolve');
+          await expect(page.locator('[data-transition-parts]')).toHaveCount(0);
+          await expect(layer(page)).toHaveAttribute('data-transition-requested', kind);
+        }
       }
 
       await setMovement(app, 'bold');

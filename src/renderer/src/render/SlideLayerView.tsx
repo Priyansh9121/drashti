@@ -31,6 +31,7 @@ import { drawsWithoutChip } from './chipless';
 import { useDrawsWithoutChip, useEffectsChip } from './capability';
 import { ScreenPictures } from './picture-looks';
 import {
+  drawnMovement31,
   drawnSlideTransition,
   effectFailed,
   type EffectFailure,
@@ -978,29 +979,33 @@ export function SlideLayerView({
     [on, off, languages],
   );
   // What it draws, and for how long: the fade below runs for `ms`, and the layer shows it (data-transition-ms).
+  const policy = {
+    movement,
+    prefersReducedMotion: reduced,
+    sharedRefrain: commonRefrain.length > 0,
+    gpuAvailable: surfaceScope !== 'operator' && chip && !effectFailures.gpu,
+    weak: !chip,
+    failedKinds: failedKindsAt(effectFailures, onKey),
+    fullSlide: slides === 'designed',
+  };
+  const kirtan = on?.slide.kirtan;
   const { kind, ms } = drawnSlideTransition({
     fading: fade !== null,
     requested: requestedKind,
     requestedMs,
     native: native !== undefined,
-    kirtan: on?.slide.kirtan,
-    policy: {
-      movement,
-      prefersReducedMotion: reduced,
-      sharedRefrain: commonRefrain.length > 0,
-      gpuAvailable: surfaceScope !== 'operator' && chip && !effectFailures.gpu,
-      weak: !chip,
-      failedKinds: failedKindsAt(effectFailures, onKey),
-      fullSlide: slides === 'designed',
-    },
+    kirtan,
+    policy,
   });
+  // A change the volunteer chose moves as on a Bold screen (alpha.31); the slide's own Timers keep to the screen's.
+  const moves = drawnMovement31(requestedKind, kind, native !== undefined, { ...policy, kirtan });
   const catalogueKind =
     fade !== null && !native && slides === 'designed' && isAddedTransition(kind) ? kind : undefined;
   // How its words move while it runs (Session 27): never word by word on a kirtan's slide; slides as designed
   // only (a lower third has its own way).
   const moveNow =
     fade !== null && !native && on !== null && slides === 'designed' && !reduced
-      ? wordsMove(kind, movement, on.slide.kirtan === true)
+      ? wordsMove(kind, moves, on.slide.kirtan === true)
       : null;
   const { width, height } = canvas;
   // Where each slide is in the layer's box, as Placed puts it: a deck's own transition measures its moves and its Wipe's
@@ -1075,7 +1080,7 @@ export function SlideLayerView({
         {
           kind,
           native,
-          movement,
+          movement: moves,
           move: moveNow,
           catalogue: catalogueKind,
           catalogueDurationMs: ms,
@@ -1121,7 +1126,7 @@ export function SlideLayerView({
     native,
     morphing,
     backings,
-    movement,
+    moves,
     moveNow,
     catalogueKind,
     width,
@@ -1174,7 +1179,7 @@ export function SlideLayerView({
       {
         kind: fading ? kind : null,
         native,
-        movement,
+        movement: moves,
         move: moveNow,
         catalogue: catalogueKind,
         catalogueDurationMs: ms,
@@ -1217,7 +1222,7 @@ export function SlideLayerView({
   const adds =
     fading &&
     off !== null &&
-    (native ? deckTransitionFrame(native, 0, movement) : transitionFrame(kind, 0, movement)).add;
+    (native ? deckTransitionFrame(native, 0, moves) : transitionFrame(kind, 0, moves)).add;
   // A Bold move (Session 27): the words drawn apart, above both slides' pictures, shapes and colour, which
   // only dissolve. Slides as designed only (a lower third has its own); none for a cut or a Calm dissolve.
   const move = fading ? moveNow : null;

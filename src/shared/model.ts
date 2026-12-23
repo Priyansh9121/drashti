@@ -9,7 +9,7 @@ import type { PreparedTranslation } from './prepared-translations';
 import type { TransitionKind } from './transition-registry';
 
 export type { TransitionKind } from './transition-registry';
-export { BOLD_ONLY_KINDS, TRANSITION_KINDS, TRANSITION_NAMES } from './transition-registry';
+export { TRANSITION_KINDS, TRANSITION_NAMES } from './transition-registry';
 
 /**
  * Languages: English, Gujarati, Hindi (Devanagari), Roman transliteration,
@@ -479,9 +479,9 @@ export interface RenderSlide {
  * the new slide added light for light over the old), a fade through black, a slide in from the right, or
  * a slow zoom (a fade, the slide then zooming in slowly while it is up). Those three came with Repeat
  * Slides (Session 26d); any slide or presentation can pick them. Session 27 added the design lab's: a
- * hard diagonal wipe, a push and a zoom (each moving only the words, and only on screens whose Look moves
- * Bold: elsewhere they fade), and the words line by line or word by word (never word by word on a
- * kirtan's slides). Pictures only ever dissolve.
+ * hard diagonal wipe, a push and a zoom (each moving only the words; a Fade with reduced motion or on a slow
+ * computer), and the words line by line or word by word (never word by word on a kirtan's slides). Pictures
+ * only ever dissolve.
  */
 export interface Transition {
   kind: TransitionKind;

@@ -4,8 +4,9 @@ Import from `motion/index.ts`. Audience and stage rendering stays in the existin
 their transform, opacity and rect clips. Never attach anime.js to those DOM nodes. Pictures and backgrounds only
 dissolve. The numeric timeline helper has no DOM target or clock; it can supply deterministic values when needed.
 
-`resolveSlideMotion(requested, policy)` returns the requested kind in Bold, `focus-pull` in Calm and `dissolve` in
-Reduced or with `prefersReducedMotion`. Kirtan `words` and `crash-zoom` requests become `lines` in Bold. Set
+`resolveSlideMotion(requested, policy)` returns the requested kind in Bold, and `dissolve` in Calm, in Reduced and with
+`prefersReducedMotion`. Since alpha.31 a slide change a volunteer chose is asked for as Bold on a Calm screen too
+(`render/catalogue-motion.ts`, `playsAsChosen31`). Kirtan `words` and `crash-zoom` requests become `lines` in Bold. Set
 `wordByWord` for another word-by-word kind and `requiresKirtan` for Refrain hold. The transition registry belongs to
 the transition workers; this module neither registers kinds nor changes the model.
 

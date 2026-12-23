@@ -7,7 +7,7 @@ import {
   PHASE2_TRANSITIONS,
   type Phase2TransitionKind,
 } from '../../../shared/phase2-transition-registry';
-import { isAddedTransition } from '../../../shared/transition-registry';
+import { isAddedTransition, WORD_MOVES31 } from '../../../shared/transition-registry';
 
 export interface CatalogueMotionPolicy {
   /** Existing per-group design choice, independent of the operator window's comfort preference. */
@@ -56,11 +56,26 @@ export const failedKindsAt = (
   key: string | null,
 ): readonly Phase2TransitionKind[] => (slide?.key === key ? [...kinds, slide.kind] : kinds);
 
+/**
+ * Whether a change plays on a Calm screen because a volunteer chose it, drawn as a Bold screen draws it (alpha.31). It
+ * keeps to Curved reveal's rules: a Fade with reduced motion, on a weak computer, and where slides are drawn as a lower
+ * third. The ones held for their flash, or because LIVE could not show them, are not in WORD_MOVES31. A kirtan's words
+ * never come word by word: there Word by word is Line cascade.
+ */
+export function playsAsChosen31(requested: TransitionKind, policy: CatalogueMotionPolicy): boolean {
+  if (policy.movement !== 'calm' || policy.prefersReducedMotion || policy.weak || policy.fullSlide === false)
+    return false;
+  return WORD_MOVES31.includes(requested) || (requested === 'words' && policy.kirtan === true);
+}
+
 /** Adapt the shared pure policy to the additive catalogue, keeping legacy frame functions unchanged. */
 export function resolveTransitionKind(
   requested: TransitionKind,
-  policy: CatalogueMotionPolicy,
+  asked: CatalogueMotionPolicy,
 ): TransitionKind {
+  const policy: CatalogueMotionPolicy = playsAsChosen31(requested, asked)
+    ? { ...asked, movement: 'bold' }
+    : asked;
   if (isPhase2Transition(requested) && policy.failedKinds?.includes(requested)) return 'dissolve';
   if (isBigMoment30(requested)) {
     return policy.prefersReducedMotion || policy.gpuAvailable === false || policy.fullSlide === false
@@ -127,7 +142,29 @@ export function drawnSlideTransition(input: {
     fading && !native && requested !== 'cut' && cataloguePolicy
       ? resolveTransitionKind(requested, { ...policy, kirtan })
       : requested;
-  return { kind, ms: native ? requestedMs : resolveTransitionDuration(requested, kind, requestedMs) };
+  if (native) return { kind, ms: requestedMs };
+  const ms = resolveTransitionDuration(requested, kind, requestedMs);
+  if (kind === 'dissolve' || !playsAsChosen31(requested, { ...policy, kirtan })) return { kind, ms };
+  // On a Calm screen the length of most was never seen (one saved at five seconds was the 500 ms Fade), and a Slow one
+  // may ask a second and a half. Where one plays it is over in about a second, whatever was saved.
+  return { kind, ms: Math.min(LONGEST_CHOSEN_MS31, isAddedTransition(requested) ? Math.max(300, ms) : ms) };
+}
+
+/** The longest a change runs that plays because it was chosen (the lead, 23 Dec: nothing over about a second). */
+export const LONGEST_CHOSEN_MS31 = 1100;
+
+/**
+ * The Movement a slide layer draws its change by: its screen's, but Bold's where the change plays because it was chosen
+ * (`drawn`, as drawnSlideTransition has it), so the hall draws exactly what a Bold screen always did. One that came down
+ * to the Fade is the Calm Fade, and a deck's own Push or Wipe is the deck's.
+ */
+export function drawnMovement31(
+  requested: TransitionKind,
+  drawn: TransitionKind,
+  native: boolean,
+  policy: CatalogueMotionPolicy,
+): Movement {
+  return !native && drawn !== 'dissolve' && playsAsChosen31(requested, policy) ? 'bold' : policy.movement;
 }
 
 /** The approved fallback is the existing500ms Fade. Legacy saved durations remain untouched. */

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { gpuKindOf } from '../../src/shared/capability-profile';
 import type { TransitionKind } from '../../src/shared/model';
 import { PHASE2_TRANSITIONS } from '../../src/shared/phase2-transition-registry';
+import { HELD_FADES31 } from '../../src/shared/transition-registry';
 import { TRANSITION_REWORKS, isTransitionRework } from '../../src/shared/transition-reworks-29';
 import {
   importAndGetIds,
@@ -34,8 +35,10 @@ import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
  * the 16 CSS ones and the 7 WebGL ones, played in the built app on a real audience screen and the stream's page, frame by frame from the shared
  * held clock. Each must end on the incoming slide with its words and logo clear (BASICS point 12, as the review page's
  * end-state gate checks it: at the end and in the hold every incoming word is revealed, at least 95 % opaque, with
- * nothing that draws stacked above it; a GL tile's pixels settled by its end). Calm keeps only the Standard tier;
- * Reduced and a computer without a graphics chip get the 500 ms Fade. Generated pictures and placeholder words only.
+ * nothing that draws stacked above it; a GL tile's pixels settled by its end). Calm plays each as itself but one that
+ * is held (alpha.31: a chosen change plays; one that flashes, or that LIVE cannot show, does not); Reduced and a
+ * computer without a graphics chip get the 500 ms Fade.
+ * Generated pictures and placeholder words only.
  */
 
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
@@ -846,7 +849,7 @@ for (const proof of [
     }
   });
 
-test('Calm keeps only the Standard tier, and each screen’s own Reduced takes the 500 ms Fade', async ({
+test('Calm plays every chosen change but one that is held, and each screen’s own Reduced takes the 500 ms Fade', async ({
   browserName: _browserName,
 }, info) => {
   skipOnCiEpyc7763('ui29-transitions-22, Calm and Reduced');
@@ -875,24 +878,24 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
     const pages = [audience, program];
     for (const page of pages) await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-    // Calm: the Standard tier plays as itself at its own length; Pro and Max are the 500 ms Fade.
+    // Calm: every tier plays as itself at its own length (alpha.31); one that is held is the 500 ms Fade.
     await setMovement(app, 'calm');
     for (const item of chosenOf(NEW22)) {
-      const standard = item.tier === 'standard' || ('calmSafe' in item && item.calmSafe);
+      const plays = !HELD_FADES31.includes(item.kind);
       const at = await begin(app, win, id, item.kind, item.durationMs, pages);
       await holdClock(app, at + 1);
       for (const page of pages) {
         await expect(root(page)).toHaveAttribute('data-transition-requested', item.kind);
         await expect(root(page), `Calm ${item.kind}`).toHaveAttribute(
           'data-transition',
-          standard ? item.kind : 'dissolve',
+          plays ? item.kind : 'dissolve',
         );
-        await expect(page.locator('[data-transition-parts]')).toHaveCount(standard ? 1 : 0);
+        await expect(page.locator('[data-transition-parts]')).toHaveCount(plays ? 1 : 0);
         await expect(page.locator('canvas[data-transition-shader]')).toHaveCount(
           'nativeEffect' in item ? 1 : 0,
         );
       }
-      const length = standard ? item.durationMs : FADE_MS;
+      const length = plays ? item.durationMs : FADE_MS;
       await holdClock(app, at + length - 1);
       for (const page of pages) await expect(root(page)).toHaveAttribute('data-fading', 'true');
       await holdClock(app, at + length);

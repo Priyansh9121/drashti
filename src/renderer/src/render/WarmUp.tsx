@@ -21,6 +21,7 @@ import { mediaUrl } from '../../../shared/media';
 import type { Darken, RenderSlide, TextStyle, Transition, TransitionKind } from '../../../shared/model';
 import { MAX_TRANSITION_MS, TRANSITION_KINDS } from '../../../shared/model';
 import { WARM_UP_MARK } from '../../../shared/perf-marks';
+import { WORD_MOVES31 } from '../../../shared/transition-registry';
 import type { Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
 import { animationById, animationLength, cutIntoUnits } from '../../../shared/lower-third-animations';
@@ -745,6 +746,9 @@ export function warmScenes(): WarmScene[] {
     // rest of what comes in (a message, a picture with a look; a prop until Session 55, the ticker's band until
     // alpha.25).
     for (const kind of TRANSITION_KINDS.filter((k): k is Exclude<TransitionKind, 'cut'> => k !== 'cut')) {
+      // Chosen, it is drawn on a Calm screen as on a Bold one (alpha.31, catalogue-motion.ts playsAsChosen31): once is
+      // enough, so the start takes no longer than when Calm drew them all as the Fade.
+      if (movement === 'calm' && WORD_MOVES31.includes(kind)) continue;
       const all = kind === 'dissolve';
       // PART through the length the slide layer draws this kind for when looked at, as a lower third's own length is
       // (catalogue-motion.ts: a Phase 2 kind at most 1.5 s, the rest as asked). One that falls back to the 500 ms

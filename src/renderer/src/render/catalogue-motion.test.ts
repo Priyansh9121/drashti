@@ -20,14 +20,14 @@ async function selection() {
 }
 
 describe('catalogue slide motion selection', () => {
-  it('uses the existing group Movement and ignores an unrelated operator comfort choice', async () => {
+  it('plays a chosen change on both Movements and ignores an unrelated operator comfort choice', async () => {
     const { resolveTransitionKind } = await selection();
     const kind = 'whip-pan';
     for (const interfaceMotion of ['lively', 'calm', 'off']) {
       const bold = { movement: 'bold' as const, interfaceMotion };
       const calm = { movement: 'calm' as const, interfaceMotion };
       expect(resolveTransitionKind(kind, bold)).toBe(kind);
-      expect(resolveTransitionKind(kind, calm)).toBe('dissolve');
+      expect(resolveTransitionKind(kind, calm)).toBe(kind);
     }
   });
 
@@ -43,16 +43,22 @@ describe('catalogue slide motion selection', () => {
       ).toBe('dissolve');
   });
 
-  it('makes every approved kept Pro effect a Fade in Calm, including the earlier seven catalogue choices', async () => {
+  it('plays every approved kept Pro effect in Calm where it is chosen, with a kirtan’s own fallbacks (alpha.31)', async () => {
     const { resolveTransitionKind } = await selection();
-    for (const kind of ['iris', 'line-cascade', 'word-rise', 'refrain-hold'] as const)
-      expect(resolveTransitionKind(kind, { movement: 'calm', kirtan: true })).toBe('dissolve');
+    const calm = { movement: 'calm', kirtan: true } as const;
+    for (const kind of ['iris', 'line-cascade'] as const)
+      expect(resolveTransitionKind(kind, calm)).toBe(kind);
+    for (const kind of ['word-rise', 'words'] as const)
+      expect(resolveTransitionKind(kind, calm), kind).toBe('line-cascade');
+    expect(resolveTransitionKind('refrain-hold', calm)).toBe('focus-pull');
+    expect(resolveTransitionKind('refrain-hold', { ...calm, sharedRefrain: true })).toBe('refrain-hold');
   });
 
-  it("makes a kirtan's word by word a Fade in Calm, as its Line cascade is", async () => {
+  it('keeps Crash zoom, Impact cut and Soft flare a Fade in Calm, on a kirtan or not: they flash (alpha.31)', async () => {
     const { resolveTransitionKind } = await selection();
-    for (const kind of ['word-rise', 'words', 'crash-zoom', 'line-cascade'] as const)
-      expect(resolveTransitionKind(kind, { movement: 'calm', kirtan: true }), kind).toBe('dissolve');
+    for (const kind of ['crash-zoom', 'impact-cut', 'soft-flare'] as const)
+      for (const kirtan of [true, false])
+        expect(resolveTransitionKind(kind, { movement: 'calm', kirtan }), kind).toBe('dissolve');
   });
 
   it('maps both word-by-word kinds and Crash zoom on a kirtan to the new Line cascade', async () => {

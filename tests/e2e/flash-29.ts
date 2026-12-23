@@ -832,10 +832,16 @@ const LINES_A = ['Placeholder name', 'ભૂમિકા · Placeholder role', '
 const LINES_B = ['Placeholder other', 'ભૂમિકા · Placeholder next', 'Placeholder more'] as const;
 
 /** The pairs of slides a transition runs between (flash-pixels' pictures): their places in the deck. */
-export type TransitionPair = 'dark to bright' | 'red to grey';
+export type TransitionPair = 'dark to bright' | 'red to grey' | typeof QUICK_PRESSES;
+/**
+ * Next pressed four times, a quarter of a second apart, between two slides on the same middling picture with different
+ * words: only what the change itself does can flash (a Fade does nothing there).
+ */
+export const QUICK_PRESSES = 'four quick presses';
 const PAIRS: Readonly<Record<TransitionPair, readonly [number, number]>> = {
   'dark to bright': [0, 1],
   'red to grey': [2, 3],
+  [QUICK_PRESSES]: [4, 5],
 };
 
 /** What a page's slide layers said they draw while a transition ran: each "kind ms" seen (data-transition{,-ms}). */
@@ -957,10 +963,11 @@ export async function flashTransitions(
           ['Placeholder bright', halves('70,70,110', '235,235,215')],
           ['Placeholder red', plain('255,0,0')],
           ['Placeholder grey', plain('127,127,127')],
+          ['Placeholder middle', plain('115,115,115')],
         ] as const
       ).map(([name, patches]) => drawPicture(win, join(dir, `${name}.png`), [...patches])),
     );
-    const [dark = '', bright = '', red = '', grey = ''] = await importAndGetIds(win, files);
+    const [dark = '', bright = '', red = '', grey = '', middle = ''] = await importAndGetIds(win, files);
     const id = await makeSlides(
       win,
       'Placeholder flash 29',
@@ -969,6 +976,8 @@ export async function flashTransitions(
         { picture: bright, words: 'Placeholder words three\nPlaceholder line four' },
         { picture: red },
         { picture: grey },
+        { picture: middle, words: 'Placeholder words five\nPlaceholder line six' },
+        { picture: middle, words: 'Placeholder words seven\nPlaceholder line eight' },
       ],
       { kind: 'cut', durationMs: 0 },
     );
@@ -1024,6 +1033,11 @@ export async function flashTransitions(
                 await letTimePass(win, 150, 'recorded still before the transition');
                 mark('go');
                 await goLive(win, id, to);
+                if (pair === QUICK_PRESSES)
+                  for (const next of [from, to, from]) {
+                    await letTimePass(win, 240, 'a quick press of Next after the last');
+                    await goLive(win, id, next);
+                  }
                 await letTimePass(win, 200, 'the transition begins');
                 await still();
                 await letTimePass(win, 400, 'recorded past its end');
