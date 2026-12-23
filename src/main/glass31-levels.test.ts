@@ -25,9 +25,23 @@ it('is found on every ground a level lies on, in all 55 colours: its ring or the
 it('shows the level’s own colour through it, muted or not, and has the place and the size it had', () => {
   const layers = parts31(BEAD['background'] ?? '');
   expect(layers.slice(0, 3)).toEqual(['var(--g31-point)', 'var(--g31-gather)', 'var(--g31-thick)']);
-  expect(layers).toHaveLength(4);
+  expect(layers).toHaveLength(5);
   // No colour of its own in it: the level's, and light.
-  const own = (layers[3] ?? '').replaceAll('color-mix(in srgb,', '').replaceAll('#ffffff', '');
+  const own = (layers[4] ?? '').replaceAll('color-mix(in srgb,', '').replaceAll('#ffffff', '');
   expect(own.replaceAll('var(--live-level-fill)', '')).not.toMatch(/#|rgb|var\(/u);
   expect(Object.keys(BEAD).sort()).toEqual(['background', 'border', 'box-shadow']);
+});
+
+it('is no white ball, not even where the level is white: in a dark window its side is far darker than its heart', () => {
+  const beside = (parts31(BEAD['background'] ?? '')[3] ?? '').replaceAll('( ', '(').replaceAll(' )', ')');
+  const dark = /^radial-gradient\(circle at 50% 46%, rgb\(0 0 0 \/ 0%\) 2px, light-dark\((.+)\) 6px\)$/u.exec(
+    beside,
+  );
+  const [inLight = '', inDark = ''] = parts31(dark?.[1] ?? '');
+  expect(inLight).toBe('rgb(0 0 0 / 0%)');
+  for (const entry of APPROVED_COLOURS_30.filter((c) => c.dark)) {
+    const glass = glass31(entry);
+    const heart = glass.paint('var(--console-sl)').hex;
+    expect(contrastRatio(glass.on(inDark, heart), heart), entry.id).toBeGreaterThanOrEqual(1.5);
+  }
 });
