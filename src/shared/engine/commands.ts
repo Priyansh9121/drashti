@@ -367,6 +367,8 @@ export type EngineErrorCode =
   | 'forbidden'
   | 'unknown-presentation'
   | 'slide-out-of-range'
+  /** The slide asked for by its id is no longer in its presentation (alpha.31). */
+  | 'unknown-slide'
   | 'nothing-live'
   | 'unknown-item'
   | 'not-playable'

@@ -68,6 +68,9 @@ export interface SavedLive {
   slide: {
     presentationId: string;
     slideIndex: number;
+    /** Its id, and whether it had been deleted while it was up (alpha.31); left out in files before. */
+    slideId?: string;
+    gone?: boolean;
     arrangementId: string | null;
     shownAt?: number;
     /** Where the time bar had moved or paused its videos (Session 54): put back, they carry on from there. */
@@ -202,6 +205,9 @@ const savedSchema = z.object({
     .object({
       presentationId: idSchema,
       slideIndex: z.number().int().min(0),
+      // Its id, and whether it had been deleted while it was up (alpha.31); files saved before have none.
+      slideId: z.string().min(1).max(200).optional(),
+      gone: z.boolean().optional(),
       // Files saved before arrangements played every slide in order.
       arrangementId: idSchema.nullable().default(null),
       // Files saved before Session 51 have none: the slide comes back from the restart.
@@ -315,12 +321,17 @@ export function savedFrom(state: EngineState, session: string, now = new Date())
             presentationId: cursor.presentationId,
             slideIndex: cursor.slideIndex,
             arrangementId: cursor.arrangementId,
+            ...(cursor.goneAt === undefined ? {} : { gone: true }),
           }
         : null
       : slide
         ? {
             presentationId: slide.presentationId,
             slideIndex: slide.slideIndex,
+            slideId: slide.slide.id,
+            ...(cursor.goneAt === undefined || cursor.presentationId !== slide.presentationId
+              ? {}
+              : { gone: true }),
             arrangementId: state.live.arrangementId,
             shownAt: slide.shownAt,
             ...(slide.seeks ? { seeks: slide.seeks } : {}),

@@ -1693,13 +1693,11 @@ export class PlaylistRepo {
 
   /**
    * An item's own order of slides (Session 55, Part 4b), with its presentation: what the engine's "item:<id>" plays.
-   * Null when the item is gone or plays another order.
+   * Null when it plays another order. One taken out is read still: it may be live, and its slides play on (alpha.31).
    */
   ownOrder(itemId: string): { presentationId: string; order: Extract<ItemOrder, { mode: 'slides' }> } | null {
     const row = this.db
-      .prepare(
-        "SELECT presentation_id, own_order FROM playlist_items WHERE id = ? AND kind = 'presentation' AND deleted_at IS NULL",
-      )
+      .prepare("SELECT presentation_id, own_order FROM playlist_items WHERE id = ? AND kind = 'presentation'")
       .get(itemId) as { presentation_id: string | null; own_order: string | null } | undefined;
     const order = ownOrderOf(row?.own_order ?? null);
     return row?.presentation_id && order ? { presentationId: row.presentation_id, order } : null;
