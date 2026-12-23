@@ -1,5 +1,6 @@
 import { smoothedProgress } from './deck-motion';
 import type { Outline, Rect, SlideElement, TextRun } from './model';
+import { lerp, lerpRect } from './lerp';
 
 /*
  * PowerPoint's Morph (p159:morph), drawn by Drashti's own engine (alpha.28; the plan: assister/s59-notes/reports/
@@ -108,17 +109,6 @@ export function morphPairs(from: readonly SlideElement[], to: readonly SlideElem
       content(a, goingWords) === content(b, comingWords),
   );
   return pairs;
-}
-
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-function lerpRect(a: Rect, b: Rect, t: number): Rect {
-  return {
-    x: lerp(a.x, b.x, t),
-    y: lerp(a.y, b.y, t),
-    width: lerp(a.width, b.width, t),
-    height: lerp(a.height, b.height, t),
-  };
 }
 
 /** "#rgb", "#rrggbb" or "#rrggbbaa" as 0-255 channels and alpha 0-1; null for anything else. */

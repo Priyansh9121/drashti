@@ -7,6 +7,7 @@
  */
 import type { LtBox29, LtKey29, LtMotionContext29, LtNodeFrame29, LtNodePaint29 } from './contract';
 import { ltLoopMs29, ltSample29 } from './contract';
+import { lerp } from '../lerp';
 
 /** JSON keyframes, written as [atMs, value] pairs exactly as authored. */
 export const ltKeys29 = (pairs: readonly (readonly [number, number])[]): readonly LtKey29[] =>
@@ -76,7 +77,6 @@ export function lncTakeoverWords(ms: number, ctx: LtMotionContext29): { from: nu
 /** The outgoing band for a takeover morph: ctx.from, else this item's own band. */
 export const lncFromBox = (ctx: LtMotionContext29): LtBox29 => ctx.from ?? ctx.box;
 
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
