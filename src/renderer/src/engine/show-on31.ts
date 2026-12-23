@@ -1,7 +1,7 @@
 import type { EngineState } from '../../../shared/engine/state';
 import { useStream } from '../stream/stream-store';
 import { coverTook31 } from './cover-took31';
-import { getCurrentEngineState } from './engine-store';
+import { getCurrentEngineState, useEngine } from './engine-store';
 import { somethingLive } from './something-live';
 
 /**
@@ -25,4 +25,15 @@ export function showOn31(): boolean {
     showUp31(state) ||
     (stream !== null && (stream.live.state !== 'off' || stream.recording.state !== 'off'))
   );
+}
+
+/** Calls `say` as soon as the show is on, whatever brings it on (and again while it is). Returns the end of it. */
+export function whenShowOn31(say: () => void): () => void {
+  const look = () => {
+    if (showOn31()) say();
+  };
+  const stops = [useEngine.subscribe(look), useStream.subscribe(look)];
+  return () => {
+    for (const stop of stops) stop();
+  };
 }
