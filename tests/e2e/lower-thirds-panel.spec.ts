@@ -19,7 +19,7 @@ import {
 } from './helpers';
 
 /*
- * Lower Thirds (Session 44; Priyansh: lower thirds in Macros' place). Made with up to three lines, a look, where it
+ * Lower Thirds (Session 44; the owner: lower thirds in Macros' place). Made with up to three lines, a look, where it
  * shows and an animation found by its plain words (Session 55, Part 16: in the Lower Thirds studio, a window of its
  * own that New… opens); Show puts it up on a placeholder hall screen and the same button hides it; Clear all takes
  * it off at once and Put it back brings it back; Black-out covers it; one for the stream never shows in the hall.

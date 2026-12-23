@@ -47,7 +47,7 @@ after live admission checks; long searches/rendering still need main/root alloca
 jobs may run, reserving the fourth lane. Never change the launcher, locks or lane count.
 
 ```sh
-HEAVY_WHO=codex-ui29-colours-a /Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/bin/heavy worker ui29-validator python3 -I -B -m unittest discover -s scripts/ui29/colour-validator -p 'test_*.py' -v
+HEAVY_WHO=codex-ui29-colours-a /Users/owner/Desktop/Drashti/assister/s59-notes/bin/heavy worker ui29-validator python3 -I -B -m unittest discover -s scripts/ui29/colour-validator -p 'test_*.py' -v
 ```
 
 `test_colour_math.py` includes independently published numeric anchors and reference parity. It imports only

@@ -22,7 +22,7 @@ import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
- * One click puts it live (Session 54, F2; Priyansh: "1 click means its live. only the pdf/pptx open into the
+ * One click puts it live (Session 54, F2; the owner: "1 click means its live. only the pdf/pptx open into the
  * middle"): in Pro Mode's open playlist, one click on a video, a picture or a sound puts it on the screens at
  * once, and Enter on its card does the same; a double click puts it up once and never starts it again;
  * Cmd/Ctrl-click and Shift-click only mark, right-click opens the card's menu. Since Session 55 (Part 4) a PDF's and a

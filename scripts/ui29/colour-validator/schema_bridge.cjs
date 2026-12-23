@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const root = path.resolve(__dirname, '../../..');
-const sharedRequire = Module.createRequire('/Users/priyanshranpura/Desktop/Drashti/app/package.json');
+const sharedRequire = Module.createRequire('/Users/owner/Desktop/Drashti/app/package.json');
 try {
   const esbuild = sharedRequire('esbuild');
   const built = esbuild.buildSync({
@@ -19,7 +19,7 @@ try {
     format: 'cjs',
     write: false,
     logLevel: 'silent',
-    nodePaths: ['/Users/priyanshranpura/Desktop/Drashti/app/node_modules'],
+    nodePaths: ['/Users/owner/Desktop/Drashti/app/node_modules'],
   });
   const compiled = new Module(path.join(__dirname, 'strict-schema-in-memory.cjs'));
   compiled.paths = Module._nodeModulePaths(root);
