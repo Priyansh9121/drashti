@@ -71,8 +71,15 @@ export function useWorkProps30(scope: string): WorkProps30 {
   };
 }
 
+/** Every file asked for came in: one that failed, is of a kind Drashti does not take, or waits for an answer is not Done. */
 export const importSucceeded30 = (result: ImportResult | null): boolean =>
-  Boolean(result?.ok && result.run.status === 'done' && result.run.totals.failed === 0);
+  Boolean(
+    result?.ok &&
+    result.run.status === 'done' &&
+    result.run.totals.failed === 0 &&
+    result.run.totals.unsupported === 0 &&
+    result.run.totals.conflicts === 0,
+  );
 export const exportSucceeded30 = (result: ExportFileResult): boolean => result.ok && result.path !== null;
 export const streamPhaseWork30 = (phase: string): boolean | null =>
   phase === 'live' ? true : phase === 'off' ? false : null;
