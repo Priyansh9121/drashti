@@ -95,3 +95,29 @@
     conic-gradient(var(--wc31-edge)), var(--wc31-ground);
   mask: radial-gradient(closest-side, transparent 42%, #000 66% 98%, transparent);
 }
+
+/* 3. The light that runs along the top bar as the window builds itself (window-build31.ts), which gives it the bar's height. */
+[data-showpiece31='build'] {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+
+  & > [data-part='shine'] {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 30%;
+    will-change: transform;
+    background: linear-gradient(
+      100deg,
+      transparent,
+      rgb(255 255 255 / 18%) 30%,
+      rgb(255 255 255 / 80%) 50%,
+      rgb(255 255 255 / 18%) 70%,
+      transparent
+    );
+  }
+}

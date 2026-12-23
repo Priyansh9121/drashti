@@ -26,7 +26,11 @@ const POUR = 'cubic-bezier(0.36, 0.14, 0.6, 0.86)';
 let end: (() => void) | null = null;
 
 /** Lay one movement over the window until its last part is over or it may not play any more. One at a time. */
-function lay31(kind: string, parts: readonly string[], play: (made: HTMLElement[]) => Animation[]): void {
+export function lay31(
+  kind: string,
+  parts: readonly string[],
+  play: (made: HTMLElement[]) => Animation[],
+): void {
   end?.();
   const over = document.createElement('div');
   over.dataset['showpiece31'] = kind;
