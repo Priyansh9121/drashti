@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { AGAIN_MS } from '../../src/main/keeps-failing';
 import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
 import { DEFAULT_TIMER_LOOK } from '../../src/shared/timer-look';
 import { networkOn } from './devices';
@@ -29,7 +30,9 @@ import { freePort, setUpStream, testFfmpeg } from './stream-helpers';
  * network on. A sampler in the main process reads the hall every 50 ms: how long it is not as it was, and that it comes
  * back by itself with the same slide, lower third, timer and video. It records meanwhile, and the Messages and Timers
  * windows are open: the recording goes on or starts again by itself, and every file of it can be read afterwards.
- *   A31_VICTIM=hall,gpu    those alone       A31_TIMES=3   how often each is killed (its last kills sooner than it mends)
+ * Each is killed again only more than a minute after its last time: a page that fails twice within one with a video up
+ * has that video taken off, on purpose (src/main/keeps-failing.ts, the owner's Q60-50 A), and it stays off.
+ *   A31_VICTIM=hall,gpu    those alone       A31_TIMES=3   how often each is killed, in rounds
  */
 const ONLY = process.env['A31_VICTIM']?.split(',');
 const TIMES = Number(process.env['A31_TIMES'] ?? '2');
@@ -292,11 +295,15 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
   const wrong: string[] = [];
   const all = Object.keys(await processes(app));
   console.log(`Its processes: ${all.join(', ')}`);
-  for (const raw of all) {
-    const name =
-      raw === `output ${String(ids.hall)}` ? 'hall' : raw === `output ${String(ids.stage)}` ? 'stage' : raw;
-    if (ONLY && !ONLY.some((o) => name.includes(o))) continue;
-    for (let time = 1; time <= TIMES; time++) {
+  const lastKilled = new Map<string, number>();
+  for (let time = 1; time <= TIMES; time++) {
+    for (const raw of all) {
+      const name =
+        raw === `output ${String(ids.hall)}` ? 'hall' : raw === `output ${String(ids.stage)}` ? 'stage' : raw;
+      if (ONLY && !ONLY.some((o) => name.includes(o))) continue;
+      // The same one again only after the minute in which a page's second failure takes the video off (keeps-failing.ts).
+      const mayBeKilled = (lastKilled.get(raw) ?? 0) + AGAIN_MS + 1000;
+      await expect.poll(() => Date.now() >= mayBeKilled, { intervals: [500], timeout: 0 }).toBe(true);
       const pid = (await processes(app))[raw];
       if (pid === undefined) {
         // One that comes only when it is needed.
@@ -305,6 +312,7 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
       }
       await samples(app);
       const killedAt = Date.now();
+      lastKilled.set(raw, killedAt);
       process.kill(pid, 'SIGKILL');
       await expect
         .poll(async () => (await processes(app))[raw] !== pid, { message: `${name} never went` })

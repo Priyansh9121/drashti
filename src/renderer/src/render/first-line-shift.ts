@@ -48,13 +48,24 @@ function lineLook(
 }
 
 /**
+ * How many of the screen's own pixels there are to each of the page's, where the page lays its lines out in whole ones
+ * of the screen's: Chromium. A browser on another engine (an iPad's Safari) rounds in the page's own: one to each.
+ */
+export function layoutDensity(): number {
+  const page = globalThis as { navigator?: { userAgent?: string }; devicePixelRatio?: number };
+  const chromium = /\bChrom(?:e|ium)\//u.test(page.navigator?.userAgent ?? '');
+  return (chromium ? page.devicePixelRatio : undefined) ?? 1;
+}
+
+/**
  * How far a deck box's words move down from where CSS lays them out (unfitted slide px; up when negative), or
  * undefined for a box that draws as it always has: one made in Drashti, one without a deck's paragraphs, one set
- * vertically.
+ * vertically. `density`: layoutDensity's.
  */
 export function deckWordsShift(
   el: TextElement,
   heightsOf: (family: string) => FontHeights | null,
+  density = 1,
 ): number | undefined {
   if (el.sourceShapeId === undefined || !el.runs?.some((run) => run.paragraph)) return undefined;
   if (el.style.writingMode) return undefined;
@@ -76,7 +87,9 @@ export function deckWordsShift(
   const first = lineLook(firstLine, el, heightsOf, fit);
   const last = lineLook(lastLine, el, heightsOf, fit);
   if (!first || !last) return undefined;
-  const shift = deckFirstLineShift(el.style.verticalAlign, first, last, chromiumFirstBaseline) / fit;
+  const laidOut = (font: FontHeights, size: number, line: number) =>
+    chromiumFirstBaseline(font, size, line, density);
+  const shift = deckFirstLineShift(el.style.verticalAlign, first, last, laidOut) / fit;
   return Number.isFinite(shift) ? Math.round(shift * 1000) / 1000 : undefined;
 }
 
@@ -113,9 +126,10 @@ export function useDeckWordsShift(el: TextElement): number | undefined {
   // Only a face of one of the box's own fonts (R03, render/font-arrivals.ts): not each of the Lower Thirds studio's
   // faces, which load in every window once it has drawn and drew every deck box again.
   const fonts = useFontArrivals(boxArrivals(el), deck);
+  const density = layoutDensity();
   // Again whenever such a font has arrived (`fonts` counts them), as one still on its way measures as its fallback.
   return useMemo(
-    () => (deck && fonts >= 0 ? deckWordsShift(el, fontHeightsOf) : undefined),
-    [el, deck, fonts],
+    () => (deck && fonts >= 0 ? deckWordsShift(el, fontHeightsOf, density) : undefined),
+    [el, deck, fonts, density],
   );
 }

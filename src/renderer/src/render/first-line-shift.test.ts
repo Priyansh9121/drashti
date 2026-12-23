@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FontHeights } from '../../../shared/first-line';
 import type { TextElement, TextRun } from '../../../shared/model';
-import { deckWordsShift } from './first-line-shift';
+import { deckWordsShift, layoutDensity } from './first-line-shift';
 
 /*
  * X20 (h-run6, Session 59): how far a deck box's words move so that its first line sits where PowerPoint puts it
@@ -97,5 +97,39 @@ describe('a deck box’s words moved to PowerPoint’s first line (X20)', () => 
         () => null,
       ),
     ).toBeUndefined();
+  });
+
+  it('moves them by what a Retina or scaled screen draws, and exactly as before on one of a pixel each', () => {
+    // 150% lines at 53.33 px: twice as fine, the font's heights are 97 and 23 px of 192: the baseline at 66.5 px, not 66.
+    const at = (density?: number) =>
+      deckWordsShift(box({ align: 'left', lineHeight: 1.8 }), heights, density) ?? Number.NaN;
+    expect(at(2)).toBeCloseTo(72 - 66.5, 3);
+    expect(at(1)).toBe(at());
+  });
+});
+
+describe('how fine the page lays its lines out (alpha.31)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const CHROMIUM =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Electron/44.4.5 Safari/537.36';
+  const SAFARI =
+    'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+  it.each([
+    ['Drashti’s own window on a Retina screen', CHROMIUM, 2, 2],
+    ['on an ordinary screen', CHROMIUM, 1, 1],
+    ['on Windows at 150%', CHROMIUM, 1.5, 1.5],
+    ['a page that knows of none', CHROMIUM, 0, 1],
+    ['an iPad’s Safari, which rounds in the page’s own', SAFARI, 2, 1],
+  ])('%s', (_, userAgent, devicePixelRatio, density) => {
+    vi.stubGlobal('navigator', { userAgent });
+    vi.stubGlobal('devicePixelRatio', devicePixelRatio);
+    expect(layoutDensity()).toBe(density);
+  });
+
+  it('is one where there is no page', () => {
+    vi.stubGlobal('navigator', undefined);
+    vi.stubGlobal('devicePixelRatio', undefined);
+    expect(layoutDensity()).toBe(1);
   });
 });

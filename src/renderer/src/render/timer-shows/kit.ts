@@ -224,7 +224,7 @@ export interface Strike {
   rim: number;
   gloss: number;
 }
-const PLAIN: Strike = { shade: 'rgba(8, 4, 0, 0.05)', rim: 0.034, gloss: 0 };
+export const PLAIN: Strike = { shade: 'rgba(8, 4, 0, 0.05)', rim: 0.034, gloss: 0 };
 /**
  * A character struck in metal, made once: deep, with a polished rim, and a fine line engraved inside its edge. Laid down
  * with `lay`.
@@ -445,6 +445,53 @@ export function remembered<T>(most: number): (key: string, make: () => T) => T {
 
 /** Whether the timer's label stands at the top: the numbers then stand lower than the middle. */
 export const labelled = (f: ShowFrame): boolean => f.numbers.y + f.numbers.h / 2 > f.h * 0.525;
+/** Where a label of two lines ends with its shade, as a share of the height. */
+export const LABEL_FOOT = 0.26;
+/**
+ * How far the top of the digits is above the middle of their place, as a share of its height: a font's may be a good deal
+ * taller than most (Libre Baskerville, Oswald).
+ */
+export function rises(ctx: CanvasRenderingContext2D, f: ShowFrame): number {
+  ctx.font = fontOf(f, 100);
+  return ctx.measureText('0123456789').actualBoundingBoxAscent / 100 - 1.12 * 0.357;
+}
+/** The middle and the height of a number that stands alone. */
+export interface Alone {
+  y: number;
+  h: number;
+}
+/**
+ * The same, clear of a label: its foot stays where it is, and it is as much smaller as brings its top, with the `rim`
+ * round it and at its largest (`most` times its size), down to the label's foot. As it is where there is room.
+ */
+export function underLabel(
+  ctx: CanvasRenderingContext2D,
+  f: ShowFrame,
+  own: Alone,
+  rim = 0,
+  most = 1,
+): Alone {
+  if (!labelled(f)) return own;
+  const up = (rises(ctx, f) + rim) * most;
+  const top = f.h * LABEL_FOOT;
+  if (own.y - up * own.h >= top) return own;
+  const down = 1.12 * 0.357;
+  const h = Math.max(0, own.y + down * own.h - top) / (up + down);
+  return { y: top + up * h, h };
+}
+/** Draws a number that is larger as it comes from behind a label's foot, never over the words. */
+export function fromUnderLabel(ctx: CanvasRenderingContext2D, f: ShowFrame, draw: () => void): void {
+  if (!labelled(f)) {
+    draw();
+    return;
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, f.h * LABEL_FOOT, f.w, f.h);
+  ctx.clip();
+  draw();
+  ctx.restore();
+}
 /** As `quiet`, behind the label, where one stands. */
 export function quietLabel(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
   if (a <= 0 || !labelled(f)) return;

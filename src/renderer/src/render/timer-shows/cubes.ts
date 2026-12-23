@@ -3,8 +3,11 @@ import {
   between,
   chance,
   clear,
+  fromUnderLabel,
   glow,
   greatBox,
+  LABEL_FOOT,
+  labelled,
   land,
   lastSecond,
   picture,
@@ -14,6 +17,7 @@ import {
   mix,
   rays,
   RICH_GOLD,
+  rises,
   settle,
   sheen,
   bench,
@@ -668,6 +672,37 @@ const over = (half: V, tip: number): number =>
   half[1] + 0.45 * (half[1] * (Math.abs(Math.cos(tip)) - 1) + half[2] * Math.abs(Math.sin(tip)));
 
 /**
+ * How large the great cube is under a label, of the `size` it has: as large, or, where the number on its front would come
+ * over the label's foot as it rolls, as much smaller as keeps it there. `placed` is the cube of a size, on the floor.
+ */
+function clearOf(
+  ctx: CanvasRenderingContext2D,
+  f: ShowFrame,
+  eye: Eye,
+  size: number,
+  placed: (size: number) => Pick<Block, 'at' | 'half' | 'yaw' | 'tip'>,
+): number {
+  if (!labelled(f)) return size;
+  // On a face the number is written larger than in its place in a row (`goldOn`).
+  const up = (rises(ctx, f) * 1.17) / 1.12;
+  const foot = f.h * LABEL_FOOT;
+  const top = (of: number): number => {
+    const { at, half, yaw, tip } = placed(of);
+    return Math.min(
+      ...[-0.3, 0, 0.3].map((x) => see(eye, add(at, turned([x * of, -up * of, half[2]], yaw, tip)))[1]),
+    );
+  };
+  const floor = top(0);
+  let own = size;
+  // Nearly in proportion: what is nearer is a little larger.
+  for (let i = 0; i < 3; i++) {
+    const high = top(own);
+    if (high < foot) own *= (floor - foot) / (floor - high);
+  }
+  return own;
+}
+
+/**
  * How far a time that counts on below zero has come out of the jewel, 0 to 1: small in it while the end plays, and after
  * that back in its usual row, to be read from the back.
  */
@@ -812,13 +847,18 @@ export const cubes: DrawShow = (ctx, f) => {
       const go = QUARTER * (1 - land(since / 440));
       // On its edge it is a little farther off, or it would roll through the label over it.
       const size = side * mix(0.1, 1, come) * (turnsUp ? 1 - 0.12 * Math.sin(2 * Math.abs(go)) : 1);
-      const half: V = [size / 2, size / 2, size / 2];
       const swing = 0.16 * Math.sin(t * 0.0013);
+      const placed = (of: number): Pick<Block, 'at' | 'half' | 'yaw' | 'tip'> => {
+        const half: V = [of / 2, of / 2, of / 2];
+        return {
+          at: [0, tall / 2 - over(half, turnsUp ? go : 0), -half[2]],
+          half,
+          yaw: swing + (turnsUp ? 0 : go),
+          tip: turnsUp ? go : 0,
+        };
+      };
       const cube: Block = {
-        at: [0, tall / 2 - over(half, turnsUp ? go : 0), -half[2]],
-        half,
-        yaw: swing + (turnsUp ? 0 : go),
-        tip: turnsUp ? go : 0,
+        ...placed(clearOf(ctx, f, eye, size, placed)),
         says: {
           [FRONT]: String(second),
           // One that stands has no number before it on its side.
@@ -858,7 +898,9 @@ export const cubes: DrawShow = (ctx, f) => {
       // The last number comes on towards the hall, and is gone.
       const size = side * mix(0.93, 1.45, past / 340);
       stage.globalAlpha = (1 - past / 340) ** 1.3;
-      stage.drawImage(goldOn(f, metal, '1', 680, 680), w / 2 - size / 2, eye.y - size / 2, size, size);
+      fromUnderLabel(stage, f, () => {
+        stage.drawImage(goldOn(f, metal, '1', 680, 680), w / 2 - size / 2, eye.y - size / 2, size, size);
+      });
       stage.globalAlpha = 1;
     }
     if (past > 2500 && back === 0)
