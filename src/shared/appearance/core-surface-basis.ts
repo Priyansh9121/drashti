@@ -77,8 +77,6 @@ const schema = z
 const data = schema.parse(snapshot);
 export const CORE_SURFACE_BASIS_VERSION = data.version;
 export const CORE_SURFACE_BASIS_SOURCE = Object.freeze({ ...data.source });
-export const CORE_DERIVED_ROLE_FIXES_VERSION = derived.version;
-export const CORE_DERIVED_ROLE_FIXES_SOURCE = Object.freeze({ ...derived.source });
 
 /** Published basis plus explicitly approved derived-role fixes; still incomplete and unpromoted. */
 export function coreSurfaceBasis(layout: DraftArrangement, id: CoreCombinationId): CoreSurfaceBasis {

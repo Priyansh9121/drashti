@@ -407,8 +407,3 @@ export function outName(id: string): string {
 
 /** How long one that hides itself may stay up (seconds). */
 export const HIDE_AFTER = LOWER_THIRD_SECONDS;
-
-/** Every animation the library has that the studio does not offer (left out of OFFERED, or never in it). */
-export const NOT_OFFERED: readonly LowerThirdAnimation[] = LOWER_THIRD_ANIMATIONS.filter(
-  (a) => !isOffered(a.id),
-);
