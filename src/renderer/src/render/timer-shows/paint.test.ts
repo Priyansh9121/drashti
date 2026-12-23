@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { showSize } from '../../../../shared/audience-timer';
-import { DEFAULT_TIMER_LOOK } from '../../../../shared/timer-look';
-import { canvasSize } from './paint';
+import type { RenderErrorReport } from '../../../../shared/render-errors';
+import { DEFAULT_TIMER_LOOK, type TimerShow } from '../../../../shared/timer-look';
+import { reportRenderError } from '../../ui/render-errors';
+import type { ShowFrame } from './frame';
+import { canvasSize, drawShow } from './paint';
+import { SHOWS } from './shows';
 
 const both = (seen: number, width: number, height: number) =>
   [false, true].map((small) => {
@@ -42,5 +46,72 @@ describe('the canvas of an animated timer', () => {
       const small = canvasSize(w, w, h, true);
       expect(Math.abs(small.w / small.h / (w / h) - 1)).toBeLessThan(0.002);
     }
+  });
+});
+
+describe('an animated timer whose drawing fails', () => {
+  const FRAME: ShowFrame = {
+    w: 640,
+    h: 360,
+    numbers: { x: 120, y: 90, w: 400, h: 180 },
+    text: '0:45',
+    was: '0:46',
+    since: 500,
+    left: 45_000,
+    share: 0.4,
+    t: 75_000,
+    past: null,
+    message: false,
+    color: null,
+    warn: null,
+    font: 'sans-serif',
+  };
+  /** A canvas that writes down what is written on it. */
+  const paper = () => {
+    const wrote: string[] = [];
+    const ctx = new Proxy(
+      { canvas: { width: 640, height: 360 }, fillText: (text: string) => wrote.push(text) },
+      {
+        get: (own, name) =>
+          Reflect.get(own, name) ??
+          (/^create|^measure/u.test(String(name))
+            ? () => ({ addColorStop: () => undefined, width: 10 })
+            : () => undefined),
+        set: () => true,
+      },
+    ) as unknown as CanvasRenderingContext2D;
+    return { ctx, wrote };
+  };
+  const breaks = (show: TimerShow) =>
+    vi.spyOn(SHOWS, show).mockImplementation(() => {
+      throw new ReferenceError('ours is not defined');
+    });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('is its time alone, and said once on each page as its render errors are: which one it is, and why', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const sent: RenderErrorReport[] = [];
+    reportRenderError('output', 'caught', (report) => {
+      sent.push(report);
+      return Promise.resolve(null);
+    });
+    breaks('volcano');
+    breaks('rocket');
+    for (let i = 0; i < 60; i++) {
+      const { ctx, wrote } = paper();
+      drawShow(ctx, 'volcano', FRAME);
+      expect(wrote.join('')).toContain('0:45');
+    }
+    drawShow(paper().ctx, 'rocket', FRAME);
+    expect(sent.map(({ where, kind, message }) => [where, kind, message])).toEqual([
+      ['output', 'animation', 'volcano: ReferenceError: ours is not defined'],
+      ['output', 'animation', 'rocket: ReferenceError: ours is not defined'],
+    ]);
   });
 });

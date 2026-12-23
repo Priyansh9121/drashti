@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { SCHEDULED_FOLDER } from '../../shared/backups';
-import { searchAnewAtStart } from '../db/background-rebuild';
+import { indexesAnewAtStart } from '../db/background-rebuild';
 import { openDatabase } from '../db/database';
 import { PresentationRepo } from '../db/presentations';
 import { SearchIndex } from '../db/search';
@@ -361,13 +361,13 @@ describe('scheduled backups into a shared media folder', () => {
     const libraryId = presentations.ensureLibrary('Default');
     for (let n = 0; n < 50; n++)
       presentations.insert({ libraryId, name: `Placeholder song ${String(n)}`, groups: [] });
-    expect(await backUp(w, 1)).not.toHaveProperty('searchDamaged');
+    expect(await backUp(w, 1)).not.toHaveProperty('indexesDamaged');
     db.unsafeMode(true);
     db.prepare('UPDATE search_fts_data SET block = zeroblob(length(block)) WHERE id > 10').run();
     db.unsafeMode(false);
-    expect(await backUp(w, 2)).toMatchObject({ searchDamaged: true });
+    expect(await backUp(w, 2)).toMatchObject({ indexesDamaged: true });
 
-    searchAnewAtStart(db);
+    indexesAnewAtStart(db);
     const index = new SearchIndex(db);
     const turns: (() => void)[] = [];
     expect(
@@ -378,6 +378,6 @@ describe('scheduled backups into a shared media folder', () => {
     expect(index.search('song 7').hits.map((hit) => hit.name)).toContain('Placeholder song 7');
     expect(db.pragma('quick_check(1)', { simple: true })).toBe('ok');
     db.close();
-    expect(await backUp(w, 3)).not.toHaveProperty('searchDamaged');
+    expect(await backUp(w, 3)).not.toHaveProperty('indexesDamaged');
   });
 });

@@ -1,6 +1,9 @@
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { connect as tlsConnect } from 'node:tls';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { BadWifi } from '../../../tests/e2e/bad-wifi';
@@ -22,6 +25,8 @@ import { hashToken } from './tokens';
 const TOKEN = 'test-made-up-token-000000000000000000';
 const identity = makeIdentity('Placeholder Main');
 const stops: (() => unknown)[] = [];
+/** The server started last, for its count of connections. */
+let lastServer: object = {};
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -41,6 +46,7 @@ async function phones(): Promise<string> {
     resync: () => undefined,
     log: () => undefined,
   });
+  lastServer = server;
   const started = await server.start({
     port: 0,
     bind: '127.0.0.1',
@@ -73,6 +79,7 @@ async function link() {
     resync: () => undefined,
     log: () => undefined,
   });
+  lastServer = server;
   const started = await server.start({
     port: 0,
     bind: '127.0.0.1',
@@ -158,6 +165,29 @@ describe('a hello that comes late', () => {
       expect(feed.heard).toEqual([]);
     },
   );
+});
+
+describe('a refused caller that never closes', () => {
+  it.each(['a phone', 'a node'])('keeps no connection of the server of %s', async (who) => {
+    const url = new URL(who === 'a phone' ? await phones() : (await link()).url);
+    const to = { host: '127.0.0.1', port: Number(url.port) };
+    const secure = url.protocol === 'wss:';
+    for (let i = 0; i < 5; i++) {
+      // Nobody reads the answer, so nothing closes at this end.
+      const caller = secure ? tlsConnect({ ...to, rejectUnauthorized: false }) : connect(to);
+      caller.on('error', () => undefined);
+      stops.push(() => caller.destroy());
+      await once(caller, secure ? 'secureConnect' : 'connect');
+      caller.write(
+        `GET /x HTTP/1.1\r\nHost: ${url.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n`,
+      );
+    }
+    const kept = () =>
+      new Promise<number>((resolve) => {
+        (lastServer as { server: Server }).server.getConnections((_error, count) => resolve(count));
+      });
+    await expect.poll(kept, { message: 'connections kept', timeout: 3000 }).toBe(0);
+  });
 });
 
 describe('pings without end', () => {
