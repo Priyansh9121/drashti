@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useEngine } from '../engine/engine-store';
+import { seen, within } from '../engine/in-turn';
 import { api, type ApiAnswer } from './device';
 
 /*
@@ -13,37 +14,6 @@ import { api, type ApiAnswer } from './device';
 
 /** The last problem to show (for example "Nothing is live"), or null. */
 export const useTapNotice = create<{ text: string | null }>(() => ({ text: null }));
-
-/** Until this page's copy of the state has reached `rev` (a second at most). */
-function seen(rev: number, ms = 1000): Promise<void> {
-  return new Promise((resolve) => {
-    if (useEngine.getState().rev >= rev) {
-      resolve();
-      return;
-    }
-    const stop = useEngine.subscribe((s) => {
-      if (s.rev < rev) return;
-      stop();
-      clearTimeout(timer);
-      resolve();
-    });
-    const timer = setTimeout(() => {
-      stop();
-      resolve();
-    }, ms);
-  });
-}
-
-function within(promise: Promise<unknown>, ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    const done = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-    promise.then(done, done);
-  });
-}
 
 /**
  * A press that changes the show, with the revision and run this page saw (Next's since Sessions 31–36 and 53; every one

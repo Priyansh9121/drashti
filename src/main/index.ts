@@ -130,7 +130,7 @@ import { carryInputName } from './db/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
 import { MediaRepo } from './db/media';
 import { PlaylistRepo } from './db/playlists';
-import { searchAnewAtStart } from './db/background-rebuild';
+import { indexesAnew, indexesAnewAtStart } from './db/background-rebuild';
 import { SearchIndex } from './db/search';
 import { TimerRepo } from './db/timers';
 import { ThemeRepo } from './db/themes';
@@ -177,7 +177,7 @@ import { musicPlaySchema } from '../shared/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
 import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
-import { QUIT_DEADLINE_MS, quitDeadline } from './quit-deadline';
+import { QUIT_DEADLINE_MS, type QuitDeadline, quitDeadline, UPDATE_DEADLINE_MS } from './quit-deadline';
 import { UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
@@ -231,7 +231,13 @@ import { spawnImportWorker } from './import/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
-import { isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
+import {
+  folderRefusal,
+  isLibraryProblem,
+  journalsWritable,
+  libraryEmptied,
+  libraryProblem,
+} from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
@@ -348,6 +354,7 @@ import type { BackupUi } from './library/backup-ui';
 import { backUp, handBackupRunning, restore } from './library/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
 import type { ScheduledBackupsView } from '../shared/backups';
+import { readInWorker } from './backup/read-in-worker';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
 import { Revisions } from './library/revisions';
 import { styleNewText, themeLook } from './library/themes';
@@ -706,7 +713,7 @@ const errorWords = (what: string, error: unknown) =>
   `${what}: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`;
 let automaticErrorRuntime: ErrorReportRuntime | null = null;
 // Whoever started Drashti (a terminal, a helper) may go first, and the log's lines written there then fail: uncaught, each
-// failure was a line of its own, without end, and Drashti never quit (alpha.31, 23 Dec: 10 MB of log a minute).
+// failure would be a line of its own, without end, and Drashti would never quit.
 for (const out of [process.stdout, process.stderr]) out.on('error', () => undefined);
 /** The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them. */
 const uncaught = (line: string, what: string) =>
@@ -739,11 +746,13 @@ const stops = new StopList((name, error) => {
 stops.addLast('children let go', () => {
   killAllLetGo();
 });
+/** The last deadline of the quit under way (quit-deadline.ts). */
+let lastDeadline: QuitDeadline | null = null;
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {
   quitting = true;
   const finish = () => {
-    quitDeadline(null);
+    lastDeadline = quitDeadline(null);
     stops.run();
     app.exit(code);
   };
@@ -1484,6 +1493,7 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
   try {
     if (libraryEmptied(libraryFile()))
       throw Object.assign(new Error('The library file is empty'), { code: 'SQLITE_NOTADB' });
+    journalsWritable(libraryFile());
     const opened = openDatabase(libraryFile(), undefined, {
       warn: (line) => {
         log.warn(line);
@@ -1494,6 +1504,15 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
       cleanRun,
     });
     try {
+      try {
+        if (indexesAnew(opened))
+          log.info('The library’s indexes were built again, as the last backup or restore asked');
+      } catch (error) {
+        log.warn(
+          'The library’s indexes could not be built again; the next backup looks at them once more',
+          error,
+        );
+      }
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
       // seeded. Never in the way of opening the library: if the look fails, they stay, and it is tried again
@@ -1528,7 +1547,7 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
   // What it means and what to do; the error itself is in the log ("Could not open the library").
   dialog.showErrorBox(
     'Drashti cannot open its library',
-    `${before}${libraryProblem(error)}\n\nFile: ${libraryFile()}`,
+    `${before}${libraryProblem(error, libraryFile())}\n\nFile: ${libraryFile()}`,
   );
 }
 
@@ -2711,6 +2730,7 @@ function start(): void {
         },
         allowed,
       ),
+    log: (line) => log.warn(line),
   });
   wirelessCameras = cameras;
   let revokeCameraSetup = (): void => undefined;
@@ -4557,7 +4577,10 @@ function start(): void {
   });
   // Before every other step of will-quit: no question can refuse the quit any more, and none of them may hold it for ever.
   app.prependOnceListener('will-quit', () => {
-    quitDeadline(startStopped ? null : liveWriter.cleanMark, testQuitDeadline ?? QUIT_DEADLINE_MS);
+    lastDeadline = quitDeadline(
+      startStopped ? null : liveWriter.forcedMark,
+      testQuitDeadline ?? QUIT_DEADLINE_MS,
+    );
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
@@ -7244,9 +7267,9 @@ function start(): void {
       if (level === 'warn') log.warn(message);
       else log.info(message);
     },
-    searchDamaged: () => {
-      log.warn('A search index of the library is damaged: both are built again at the next start');
-      searchAnewAtStart(db);
+    indexesDamaged: () => {
+      log.warn('An index of the library is damaged: all are built again at the next start');
+      if (db) indexesAnewAtStart(db);
     },
     ...(testBackupRate ? { bytesPerSecond: testBackupRate } : {}),
   });
@@ -7326,7 +7349,10 @@ function start(): void {
   });
   // The very last step: the installer may close Drashti as it starts, so everything else is done first.
   stops.addLast('updates (an install at quit)', () => {
+    // Its checks can take a slow computer a minute, and the library is closed by now.
+    lastDeadline?.later(UPDATE_DEADLINE_MS);
     updates.quit();
+    lastDeadline?.later(testQuitDeadline ?? QUIT_DEADLINE_MS);
   });
   const notUpdatesOperator = { ok: false as const, message: 'Only the operator window can update Drashti.' };
   handle(IPC.updates.view, () => updates.view());
@@ -11128,6 +11154,7 @@ function start(): void {
       if (operatorWindow && !operatorWindow.isDestroyed())
         operatorWindow.setProgressBar(progress ? progress.fraction : -1);
     },
+    read: (file, readonly) => readInWorker(spawnBackupWorker(), file, readonly),
     restart: () => {
       // A clean quit, so the next start (with the restored library) puts nothing back on the
       // screens; and the operator has already agreed to the screens going black.
@@ -12109,15 +12136,10 @@ function start(): void {
 }
 
 if (!app.requestSingleInstanceLock()) {
-  // No lock comes either where the data folder cannot be written (copied there by another user of the computer, say): no
-  // other Drashti runs then, and this one went without a word (alpha.31).
-  try {
-    const probe = join(app.getPath('userData'), 'drashti-may-write');
-    writeFileSync(probe, '');
-    rmSync(probe, { force: true });
-  } catch (error) {
-    log.error('The data folder cannot be written', error);
-    cannotOpenLibrary(error);
+  const refused = folderRefusal(app.getPath('userData'));
+  if (refused !== null) {
+    log.error('The data folder cannot be written');
+    dialog.showErrorBox('Drashti could not start', `${refused}\n\nFolder: ${app.getPath('userData')}`);
   }
   app.quit();
 } else {

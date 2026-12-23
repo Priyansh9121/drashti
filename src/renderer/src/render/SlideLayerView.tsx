@@ -271,6 +271,8 @@ export interface Paint {
    * with the devicePerCanvas and backings its layer read with it. Left out: the page's word now (render/chipless.ts).
    */
   chipless?: boolean;
+  /** The coming slide is laid over the going one, which stays whole under it (alpha.31, laidOver below). */
+  laid?: boolean;
   /** A deck's own Morph's paired shapes, each as the going slide and the coming one draw it (alpha.28). */
   morphPairs?: readonly { from: SlideElement; to: SlideElement }[];
 }
@@ -379,7 +381,7 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
   );
   set(
     els.out,
-    frame ? String(frame.out.opacity) : '',
+    frame ? (how.laid ? '1' : String(frame.out.opacity)) : '',
     stillOut ? STILL_LAYER : moveOf(frame?.out),
     frame?.out.clip,
   );
@@ -1031,6 +1033,24 @@ export function SlideLayerView({
   const outHeight = off && placedOut ? off.slide.height * placedOut.scaleY : height;
   const scaleIn = (on?.slide.height ?? 1080) / 1080;
   const scaleOut = (off?.slide.height ?? 1080) / 1080;
+  // Without a graphics chip, a Fade between two slides known to draw no see-through pixel anywhere on the screen
+  // (render/slide-backing.ts) lays the coming one over the going one, each a layer of its own and painted once (alpha.31).
+  // The picture is the same as light for light (a31-hard-slow.strict.ts); that painted both again whole at every frame,
+  // some 84 ms of an M5's work, so that a Fade of 900 ms had 12 pictures, and on a slower computer Next waited behind it.
+  // The hall's and the stream's pages alone: in LIVE's small picture the letters' edges would differ.
+  const whole = (x: number, y: number, w: number, h: number) =>
+    x <= 0 && y <= 0 && x + w >= width && y + h >= height;
+  const laidOver =
+    fade !== null &&
+    surfaceScope === 'output' &&
+    canvasClip &&
+    !native &&
+    catalogueKind === undefined &&
+    transitionFrame(kind, 0, moves).add &&
+    backings.in !== null &&
+    backings.out !== null &&
+    whole(inX, inY, inWidth, inHeight) &&
+    whole(outX, outY, outWidth, outHeight);
   const blackRef = useRef<HTMLDivElement>(null);
   // The two slides' words, while a Bold move draws them apart (Session 27).
   const wordsInRef = useRef<HTMLDivElement>(null);
@@ -1104,6 +1124,7 @@ export function SlideLayerView({
           ...(backingOut === undefined ? {} : { backingOut }),
           ...(morphing ? { morphPairs: morphing.shapes } : {}),
           chipless,
+          laid: laidOver,
         },
         p,
       );
@@ -1151,6 +1172,7 @@ export function SlideLayerView({
     outWidth,
     outHeight,
     chipless,
+    laidOver,
   ]);
 
   // After every render, before it is painted: where the transition is now (the frames between renders set
@@ -1203,6 +1225,7 @@ export function SlideLayerView({
         ...(backingOut === undefined ? {} : { backingOut }),
         ...(morphing ? { morphPairs: morphing.shapes } : {}),
         chipless,
+        laid: laidOver,
       },
       start !== null ? fadeAt({ ms, start }, engineNow()) : 0,
     );
@@ -1231,6 +1254,7 @@ export function SlideLayerView({
   const adds =
     fading &&
     off !== null &&
+    !laidOver &&
     (native ? deckTransitionFrame(native, 0, moves) : transitionFrame(kind, 0, moves)).add;
   // A Bold move (Session 27): the words drawn apart, above both slides' pictures, shapes and colour, which
   // only dissolve. Slides as designed only (a lower third has its own); none for a cut or a Calm dissolve.
@@ -1341,7 +1365,7 @@ export function SlideLayerView({
               position: 'absolute',
               inset: 0,
               mixBlendMode: adds && incoming ? 'plus-lighter' : undefined,
-              willChange: ownLayers ? 'opacity' : undefined,
+              willChange: ownLayers || laidOver ? 'opacity' : undefined,
             }}
           >
             {/* Its two boxes, as they have been since Session 58 (its Wipe's band boxes then; named for the Wipe alone

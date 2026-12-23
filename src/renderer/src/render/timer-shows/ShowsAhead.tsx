@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { lookOf, showSize } from '../../../../shared/audience-timer';
+import type { EngineState } from '../../../../shared/engine/state';
 import type { Size } from '../../../../shared/scaling';
 import { type AudienceTimerLook, showOf } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
@@ -49,10 +50,13 @@ function turn(): void {
 }
 
 export function ShowsAhead({
+  show,
   timers,
   canvas,
   up,
 }: {
+  /** The show itself, another with each change. What is only drawn again (a clock, a video's last seconds) is none. */
+  show: EngineState;
   timers: readonly TimerState[];
   canvas: Size;
   /** A timer is up, or going: the others wait. */
@@ -61,11 +65,12 @@ export function ShowsAhead({
   const ref = useRef<HTMLDivElement>(null);
   const style = useContext(ClockStyleContext);
   const now = useRef({ timers, style });
-  // With every change of the show, whatever it was.
   useEffect(() => {
     now.current = { timers, style };
-    showChanged(engineNow());
   });
+  useEffect(() => {
+    showChanged(engineNow());
+  }, [show]);
   const [resized, setResized] = useState(0);
   useEffect(() => {
     const again = () => {

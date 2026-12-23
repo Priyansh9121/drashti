@@ -11,17 +11,50 @@ import { Worker } from 'node:worker_threads';
 /** Far more than a slow computer's quit takes (the stops took 2.2 s on CI's Windows, the stream's wait is 5 s at most). */
 export const QUIT_DEADLINE_MS = 30_000;
 
+/**
+ * For the last step, an update's install on Windows: it reads its own signature and the installer's (30 s each at most)
+ * and the installer's bytes, on a slow computer too.
+ */
+export const UPDATE_DEADLINE_MS = 120_000;
+
 const DEADLINE = `
-  const { workerData } = require('node:worker_threads');
+  const { parentPort, workerData } = require('node:worker_threads');
   const { writeFile } = require('node:fs');
-  setTimeout(() => {
+  let mark = workerData.mark;
+  const end = () => {
     // Never waited for: the disk may be what does not answer.
     setTimeout(() => process.kill(process.pid, 'SIGKILL'), 1000);
-    if (workerData.mark) writeFile(workerData.mark.file, workerData.mark.text, () => undefined);
-  }, workerData.ms);
+    if (mark) writeFile(mark.file, mark.text, () => undefined);
+  };
+  let timer = setTimeout(end, workerData.ms);
+  parentPort.on('message', (ms) => {
+    mark = null;
+    clearTimeout(timer);
+    timer = setTimeout(end, ms);
+  });
 `;
 
-/** From here the process ends within `ms`, whatever its main thread does. */
-export function quitDeadline(mark: { file: string; text: string } | null, ms = QUIT_DEADLINE_MS): void {
-  new Worker(DEADLINE, { eval: true, workerData: { mark, ms } }).unref();
+export interface QuitDeadline {
+  /** The library is closed and the quit marked: the rest has `ms` more, from now, and no mark is written any more. */
+  later(ms: number): void;
+}
+
+/** From here the process ends within `ms`, whatever its main thread does. Never throws: the quit's steps come first. */
+export function quitDeadline(
+  mark: { file: string; text: string } | null,
+  ms = QUIT_DEADLINE_MS,
+): QuitDeadline | null {
+  try {
+    const worker = new Worker(DEADLINE, { eval: true, workerData: { mark, ms } });
+    worker.on('error', () => undefined);
+    worker.unref();
+    return {
+      later: (more) => {
+        worker.postMessage(more);
+      },
+    };
+  } catch {
+    // No thread to be had: the quit goes without a last deadline, as before alpha.31.
+    return null;
+  }
 }

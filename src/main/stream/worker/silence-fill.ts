@@ -19,7 +19,7 @@ import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream';
 /** pipeline.ts's silence timer asks every 50 ms: a tick more than this after the one before came after a stall. */
 export const STALLED_MS = 100;
 /** A tick this long after the one before, or before it: the computer slept. */
-export const NOT_HERE_MS = 10_000;
+const NOT_HERE_MS = 10_000;
 
 /**
  * How long a quiet stretch is due as silence at a tick at `now`, the last sound having been taken at `lastAudioAt`: 0

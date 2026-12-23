@@ -215,6 +215,7 @@ function PictureWords({ box, off, unseen }: { box: Size; off: boolean; unseen: r
           key={line}
           data-testid="stage-audience-unseen"
           data-unseen-line=""
+          dir="auto"
           lang={textLang(line)}
           style={{
             margin: 0,

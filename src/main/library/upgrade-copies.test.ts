@@ -1007,6 +1007,15 @@ describe('a clean quit is one the files show (live-state’s quitOnPurpose)', ()
     expect(quitOnPurpose(files)).toBeNull();
   });
 
+  it('a quit its last deadline had to end is on purpose, and no clean run to count (alpha.31)', () => {
+    const files = recoveryIn(dir);
+    const writer = new LiveStateWriter(files, { throttleMs: 10 });
+    writer.start(initialEngineState());
+    writeFileSync(writer.forcedMark.file, writer.forcedMark.text);
+    expect(startupRecovery(files).cleanQuit, 'the show does not come back by itself').toBe(true);
+    expect(quitOnPurpose(files), 'towards removing the copy from before an upgrade').toBeNull();
+  });
+
   it('a run that stopped before its first save leaves the files of the run before it: the same run again', () => {
     const files = recoveryIn(dir);
     runQuitOnPurpose(files);

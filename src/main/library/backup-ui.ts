@@ -6,12 +6,24 @@ import { leftOutText } from '../../shared/backups';
 import { formatBytes } from '../../shared/format';
 import type { TaskProgress } from '../../shared/app-info';
 import { plural } from '../../shared/text';
+import { BackupStopped, copyDamaged, LIBRARY_DAMAGED } from '../backup/pooled';
+import { indexesAnewAtStart } from '../db/background-rebuild';
 import type { Db } from '../db/database';
 import { diskFreeBytes } from '../import/media-store';
 import { ORIGINALS_DIR, retainedOriginals } from '../import/originals-store';
-import { backupLibrary, checkBackup, filesIn, LIBRARY_FILE, requestRestore, sameDisk } from './backup';
+import {
+  BACKUP_UNREAD,
+  backupLibrary,
+  checkBackup,
+  copyDamagedLibrary,
+  filesIn,
+  LIBRARY_FILE,
+  requestRestore,
+  sameDisk,
+} from './backup';
+import { isDamage, type Pages } from './pages';
 import type { FileUse } from '../plain-errors';
-import { fileProblem } from '../plain-errors';
+import { errorCode, fileProblem } from '../plain-errors';
 
 /*
  * File > Back Up Library… and Restore Library…: the questions the operator
@@ -28,6 +40,8 @@ export interface BackupUi {
   schema: number;
   notice: (text: string) => void;
   progress: (progress: TaskProgress | null) => void;
+  /** A library file read whole, off Main (backup/read-in-worker.ts). */
+  read: (file: string, readonly: boolean) => Promise<Pages>;
   /** Quit on purpose, with nothing live and without the usual question, and start again. */
   restart: () => void;
   log: { info: (message: string) => void; warn: (message: string) => void };
@@ -51,8 +65,6 @@ const inside = (child: string, parent: string) => {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 };
 const bytesOf = (file: string) => (existsSync(file) ? statSync(file).size : 0);
-const errorCode = (error: unknown) =>
-  error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'error';
 
 let busy = false;
 
@@ -69,7 +81,7 @@ async function guarded(
   try {
     await flow(ui);
   } catch (error) {
-    ui.log.warn(`${what} stopped unexpectedly (${errorCode(error)})`);
+    ui.log.warn(`${what} stopped unexpectedly (${errorCode(error) ?? 'error'})`);
     ui.notice(`${what} stopped. ${fileProblem(error, use)}`);
   }
 }
@@ -102,9 +114,47 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
     });
     return;
   }
+  try {
+    await backUpInto(ui, into);
+  } catch (error) {
+    if (!libraryDamaged(error)) throw error;
+    await offerDamagedCopy(ui, into);
+  }
+}
+
+/** The library file itself is what is damaged, not the backup drive's copy of it. */
+const libraryDamaged = (error: unknown) => errorCode(error) === 'damaged';
+
+/** The library is damaged (alpha.31): no backup is made of it, only a copy for its repair, where the person wants one. */
+async function offerDamagedCopy(ui: BackupUi, into: string): Promise<void> {
+  ui.log.warn('The library file is damaged: no backup was made of it');
+  const answer = await messageBox(ui, {
+    type: 'warning',
+    message: 'Nothing was backed up',
+    detail: `${LIBRARY_DAMAGED}\n\nWhoever repairs the library needs a copy of it as it is now. Such a copy is not a backup, and Drashti never restores it. It holds all that a backup holds: give it only to somebody you trust.`,
+    buttons: ['Copy for Repair', 'Close'],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (answer.response !== 0) return;
+  busy = true;
+  try {
+    const folder = await copyDamagedLibrary(ui.db, into, new Date());
+    ui.notice(`The damaged library was copied, for its repair only, to ${folder}`);
+  } finally {
+    busy = false;
+  }
+}
+
+async function backUpInto(ui: BackupUi, into: string): Promise<void> {
   // The original documents (the PDF and PowerPoint files kept for editing) go with the library, even without
   // the media (alpha.15): counted with it, and not again with the media.
-  const originals = retainedOriginals(ui.db);
+  let originals: ReturnType<typeof retainedOriginals>;
+  try {
+    originals = retainedOriginals(ui.db);
+  } catch (error) {
+    throw isDamage(error) ? copyDamaged('damaged') : error;
+  }
   const originalBytes = originals.reduce((sum, original) => sum + original.bytes, 0);
   const media = (await filesIn(ui.mediaDir)).filter((f) => f.path.split(/[\\/]/u)[0] !== ORIGINALS_DIR);
   const mediaBytes = media.reduce((sum, f) => sum + f.bytes, 0);
@@ -148,6 +198,7 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
   busy = true;
   const started = Date.now();
   let shown = 0;
+  const found = { indexes: false };
   try {
     const {
       folder,
@@ -158,6 +209,11 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
       app: ui.version,
       schema: ui.schema,
       now: new Date(),
+      check: async (copy) => {
+        const pages = await ui.read(copy, false);
+        if (pages === 'damaged') throw copyDamaged(await ui.read(join(ui.userData, LIBRARY_FILE), false));
+        found.indexes = pages === 'indexes';
+      },
       // A quick backup shows no bar; a long one updates it a few times a second.
       onProgress: (done, total) => {
         const now = Date.now();
@@ -180,15 +236,22 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
       ui.notice(`Library backed up to ${folder}, but ${leftOutText(originalsLeftOut)}`);
     } else ui.notice(`Library backed up to ${folder}`);
   } catch (error) {
-    ui.log.warn(`The backup did not finish (${errorCode(error)})`);
+    if (libraryDamaged(error)) throw error;
+    ui.log.warn(`The backup did not finish (${errorCode(error) ?? 'error'})`);
     ui.notice(
-      errorCode(error) === 'ENOSPC'
-        ? 'The backup did not finish: the drive is full. Nothing was left there.'
-        : 'The backup did not finish (see the log). Nothing was left there.',
+      error instanceof BackupStopped
+        ? error.message
+        : errorCode(error) === 'ENOSPC'
+          ? 'The backup did not finish: the drive is full. Nothing was left there.'
+          : 'The backup did not finish (see the log). Nothing was left there.',
     );
   } finally {
     busy = false;
     ui.progress(null);
+  }
+  if (found.indexes) {
+    ui.log.warn('An index of the library is damaged: all are built again at the next start');
+    indexesAnewAtStart(ui.db);
   }
 }
 
@@ -205,17 +268,17 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
   });
   const from = pick.canceled ? undefined : pick.filePaths[0];
   if (!from) return;
-  const check = checkBackup(from, ui.schema);
-  if (!check.ok) {
-    ui.log.warn(`A backup was refused for restoring (${check.code})`);
+  const refused = async (why: { code: string; message: string }) => {
+    ui.log.warn(`A backup was refused for restoring (${why.code})`);
     await messageBox(ui, {
       type: 'warning',
       message: 'That folder cannot be restored',
-      detail: check.message,
+      detail: why.message,
       buttons: ['OK'],
     });
-    return;
-  }
+  };
+  const check = checkBackup(from, ui.schema);
+  if (!check.ok) return refused(check);
   const made = new Date(check.note.createdAt);
   const when = Number.isNaN(made.getTime())
     ? ''
@@ -236,7 +299,32 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
     cancelId: 1,
   });
   if (answer.response !== 0) return;
-  requestRestore(ui.userData, from);
+  // Read whole only now that the operator has said yes: a slow stick takes a while (alpha.31).
+  let pages: Pages;
+  busy = true;
+  ui.progress({ label: 'Reading the backup…', fraction: 0 });
+  try {
+    pages = await ui.read(join(from, LIBRARY_FILE), true);
+  } catch (error) {
+    return await refused({ code: errorCode(error) ?? 'error', message: BACKUP_UNREAD });
+  } finally {
+    busy = false;
+    ui.progress(null);
+  }
+  if (pages === 'damaged') {
+    ui.log.warn('The backup chosen for restoring is damaged');
+    const tried = await messageBox(ui, {
+      type: 'warning',
+      message: 'Part of the library in that backup is damaged',
+      detail:
+        'Choose another backup if you have one. If this is the only one, Drashti can try it: some things may be missing, and the library you have now is kept.',
+      buttons: ['Try It', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (tried.response !== 0) return;
+  }
+  requestRestore(ui.userData, from, pages === 'damaged');
   ui.log.info(
     `Restore asked for (${check.media ? 'with' : 'without'} media, schema ${String(check.schema)}); restarting`,
   );

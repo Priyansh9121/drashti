@@ -6,12 +6,14 @@ import {
   BYE_TEXT,
   type ByeReason,
   CLOCK_DOUBT_MS,
+  CLOCK_EVERY_MS,
   clockOffset,
   type DeviceKind,
   FEED_PATH,
   type FromDevice,
   type NetworkChange,
   PHONE_LOWER_THIRD_MOTIONS,
+  SILENT_MS,
   type ToDevice,
 } from '../../../shared/network';
 import { connectEngineSource } from '../engine/engine-store';
@@ -49,14 +51,11 @@ export const useFeed = create<FeedView>(() => ({
 }));
 
 const WAITS_MS = [1000, 2000, 4000, 8000];
-const CLOCK_EVERY_MS = 5000;
 /*
- * A connection can die without a word (alpha.31): a Wi-Fi that broke, a phone that slept. The browser would call it open
- * for minutes, the page "Connected" over an old slide. So Drashti, which answers each clock message at once, is to be
- * heard: within this of opening, of its last word, and of the page being shown again.
+ * A connection can die without a word (SILENT_MS), and the browser would call it open for minutes, the page "Connected"
+ * over an old slide. So Drashti is to be heard also within this of opening, and of the page being shown again.
  */
 const WELCOME_WITHIN_MS = 15_000;
-const SILENT_MS = 12_000;
 const SHOWN_AGAIN_MS = 4000;
 
 const changeListeners = new Set<(what: NetworkChange, ids?: readonly string[]) => void>();

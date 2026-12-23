@@ -175,6 +175,13 @@ export function samvatLine(day: CalendarDay, lang: CalendarLang): string {
 export const festivalsLine = (day: CalendarDay, lang: CalendarLang): string =>
   day.festivals.map((f) => nameIn(f, lang)).join(' · ');
 
+/** A message's Samvat date and tithi, with any festival; nothing when the calendars do not give today. */
+export function samvatText(calendar: CalendarDay | null, lang: CalendarLang): string {
+  if (!calendar) return '';
+  const festivals = festivalsLine(calendar, lang);
+  return festivals ? `${samvatLine(calendar, lang)} · ${festivals}` : samvatLine(calendar, lang);
+}
+
 /** The local date of a time, "YYYY-MM-DD" (this computer's time zone). */
 export function localDateOf(ms: number): string {
   const d = new Date(ms);

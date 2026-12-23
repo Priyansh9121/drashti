@@ -244,6 +244,13 @@ export const BYE_TEXT: Record<ByeReason, string> = {
   busy: 'Many phones are following the chat: try again in a moment.',
 };
 
+/** How often a page, or a node, asks the time. */
+export const CLOCK_EVERY_MS = 5000;
+/**
+ * Drashti answers each clock message at once: silent this long, a connection is dead though nobody said so (alpha.31: a
+ * Wi-Fi that broke, a phone that slept).
+ */
+export const SILENT_MS = 12_000;
 /**
  * A change of the show this far (ms) from the time this device takes it to be: a slow network, or one of the two clocks
  * set to another time (alpha.31), so it asks the time again at once and clockOffset says which.

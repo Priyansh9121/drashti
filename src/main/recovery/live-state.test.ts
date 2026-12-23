@@ -82,7 +82,7 @@ describe('restart recovery', () => {
       engineVersion: ENGINE_STATE_VERSION,
       savedAt: '1970-01-01T00:00:00.000Z',
       // With when it went up (Session 51), so its videos carry on.
-      slide: { presentationId: 'p1', slideIndex: 2, arrangementId: null, shownAt: 5 },
+      slide: { presentationId: 'p1', slideIndex: 2, slideId: 's', arrangementId: null, shownAt: 5 },
       playlist: null,
       background,
       blackout: true,
@@ -119,9 +119,14 @@ describe('restart recovery', () => {
     expect(toRestore(files)?.slide).toEqual({
       presentationId: 'p1',
       slideIndex: 2,
+      slideId: 's',
       arrangementId: null,
       shownAt: 5,
     });
+    // Deleted by another helper while it was up (alpha.31): the start is told, and never takes its number for it.
+    const gone = live();
+    await saved(writer, { ...gone, live: { ...gone.live, goneAt: 2 } });
+    expect(toRestore(files)?.slide).toMatchObject({ slideId: 's', gone: true });
     // A file saved before has none: the slide comes back from the restart, as it did.
     const was = savedFrom(live(), 'crashed-run', new Date('2026-10-23T10:00:00.000Z'));
     writeFileSync(
@@ -868,6 +873,7 @@ describe('restart recovery', () => {
     expect(toRestore(files)?.slide).toEqual({
       presentationId: 'p1',
       slideIndex: 4,
+      slideId: 's',
       arrangementId: null,
       shownAt: 5,
     });

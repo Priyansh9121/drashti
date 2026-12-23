@@ -13,26 +13,39 @@ export interface Entry {
   gone: boolean;
   /** Its presentation replaced since: the slide of the new version in its place. */
   now?: Entry;
+  /** One place of an order of its own ("pres@order"): the presentation's slide it plays, a chorus's several times. */
+  of?: Slide;
 }
 export interface Slide extends Entry {
   words: string;
+  /** A deck's slide: the clicks Next goes through before the next slide. */
+  clicks?: number;
 }
+/** Deleted, or taken out of its order. */
+export const isGone = (e: Entry): boolean => e.gone || e.of?.gone === true;
+/** The presentation an order is of. */
+export const presOf = (order: string): string => order.split('@')[0] ?? order;
 export interface Row extends Entry {
   item: PlayItem | null;
 }
 export interface Up {
-  slide: { pres: string; id: string; words: string } | null;
+  slide: { pres: string; id: string; words: string; clicks?: number | undefined } | null;
   picture: string | null;
 }
 export interface At {
   row: Row | null;
   pres: string | null;
   slide: Slide | null;
+  /** How many of its clicks have been pressed. */
+  step?: number | undefined;
+  /** The order's slides when the show was last there. */
+  among?: readonly Slide[];
 }
 type Cover = 'blackout' | 'wallpaper' | null;
 
 /** A small show of the manual's words. A change of the library never moves the hall but for the words of what is up. */
 export class Model {
+  /** Each presentation's slides, and, as "pres@order", those of an order of its own a row plays. */
   readonly pres = new Map<string, Slide[]>();
   rows: Row[] = [];
   up: Up = { slide: null, picture: null };
@@ -40,21 +53,19 @@ export class Model {
   cover: Cover = null;
   /** Before each of the last 20 changes, and the cover it left. */
   oops: { up: Up; at: At; cover: Cover; left: Cover }[] = [];
-  /** Before each Next, while nothing but Back and Next has happened since. */
-  nexts: { up: Up; at: At }[] = [];
+  /** Before each Next, while nothing but Back and Next has happened since; and whether others changed its slides since. */
+  nexts: { up: Up; at: At; changed?: boolean }[] = [];
   cleared: { up: Up; cover: Cover } | null = null;
-  /** The presentation changed since the last press: Back is then to the slide before. */
-  changed = false;
 
   /** The next entry (1) or the one before (-1) that is still there. */
   beside<T extends Entry>(list: readonly T[], from: T, delta: 1 | -1): T | null {
     for (let i = list.indexOf(from) + delta; i >= 0 && i < list.length; i += delta)
-      if (list[i]?.gone === false) return list[i] ?? null;
+      if (list[i] && !isGone(list[i] as T)) return list[i] ?? null;
     return null;
   }
 
   living(pres: string): Slide[] {
-    return (this.pres.get(pres) ?? []).filter((s) => !s.gone);
+    return (this.pres.get(pres) ?? []).filter((s) => !isGone(s));
   }
 
   private slideNow(at: At): Slide | null {
@@ -63,10 +74,13 @@ export class Model {
     return slide;
   }
 
-  private to(row: Row | null, pres: string, slide: Slide): { up: Up; at: At } {
+  private to(row: Row | null, pres: string, slide: Slide, step = 0): { up: Up; at: At } {
     return {
-      up: { slide: { pres, id: slide.id, words: slide.words }, picture: this.up.picture },
-      at: { row, pres, slide },
+      up: {
+        slide: { pres: presOf(pres), id: slide.id, words: (slide.of ?? slide).words, clicks: slide.clicks },
+        picture: this.up.picture,
+      },
+      at: { row, pres, slide, step, among: this.living(pres) },
     };
   }
 
@@ -74,9 +88,15 @@ export class Model {
     if (!row.item) return null;
     if (row.item.kind === 'media')
       return { up: { slide: null, picture: row.item.mediaId }, at: { row, pres: null, slide: null } };
-    if (row.item.kind !== 'presentation') return null;
-    const slide = this.living(row.item.presentationId).at(last ? -1 : 0);
-    return slide ? this.to(row, row.item.presentationId, slide) : null;
+    const order = this.orderOf(row);
+    const slide = order === null ? undefined : this.living(order).at(last ? -1 : 0);
+    return order !== null && slide ? this.to(row, order, slide, last ? (slide.clicks ?? 0) : 0) : null;
+  }
+
+  /** The order a row plays: its presentation's, or its own. */
+  orderOf({ item }: Row): string | null {
+    if (item?.kind !== 'presentation') return null;
+    return item.arrangementId ? `${item.presentationId}@${item.arrangementId}` : item.presentationId;
   }
 
   /** What the next row that can play (or the one before) puts up. */
@@ -91,26 +111,35 @@ export class Model {
 
   /** What Next (1) puts up, or the slide before (-1): along the presentation, then on into the playlist's rows. */
   step(delta: 1 | -1, within = false): { up: Up; at: At } | null {
+    // A deck's slide up: through its clicks first, or back through them.
+    const step = (this.at.step ?? 0) + delta;
+    if (this.up.slide && step >= 0 && step <= (this.up.slide.clicks ?? 0))
+      return { up: this.up, at: { ...this.at, step } };
     const slide = this.slideNow(this.at);
     if (slide && this.at.pres !== null) {
       const next = this.beside(this.pres.get(this.at.pres) ?? [], slide, delta);
-      if (next) return this.to(this.at.row, this.at.pres, next);
+      if (next) return this.to(this.at.row, this.at.pres, next, delta < 0 ? (next.clicks ?? 0) : 0);
     }
     return within ? null : this.row(delta, delta < 0);
   }
 
-  /** What Next will show, named as Up next names it. */
+  /** What Next will show, named as Up next names it: a deck's slide with the click it will be at. */
   promised(): string | null {
     const next = this.step(1);
-    return next ? (next.up.slide?.id ?? next.up.picture) : null;
+    const click = next?.up.slide?.clicks === undefined ? '' : ` click ${String(next.at.step)}`;
+    return next ? (next.up.slide ? `${next.up.slide.id}${click}` : next.up.picture) : null;
   }
 
-  change(to: { up: Up; at: At }, how: 'next' | 'back' | 'put' | 'clear'): void {
+  change(to: { up: Up; at: At }, how: 'next' | 'back' | 'put' | 'pressed' | 'clear'): void {
     const was = { up: this.up, at: this.at, cover: this.cover };
+    // A press on the deck's slide up, or on its new version, never starts it again.
+    if (how === 'pressed' && was.up.slide && to.at.slide === this.slideNow(was.at))
+      to.at.step = Math.min(was.at.step ?? 0, to.up.slide?.clicks ?? 0);
     // What is up already, put up again: only seen again.
     if (
       JSON.stringify([to.up, to.at.row?.id]) === JSON.stringify([was.up, was.at.row?.id]) &&
-      to.at.slide === was.at.slide
+      to.at.slide === was.at.slide &&
+      to.at.step === was.at.step
     ) {
       if (how !== 'clear') this.cover = null;
       return;
@@ -121,7 +150,6 @@ export class Model {
     if (how !== 'clear' && (to.up.slide || to.up.picture)) this.cover = null;
     this.oops = [...this.oops, { ...was, left: this.cover }].slice(-20);
     this.nexts = how === 'next' ? [...this.nexts, was] : how === 'back' ? this.nexts.slice(0, -1) : [];
-    this.changed = false;
     if (how !== 'clear') this.cleared = null;
   }
 
@@ -130,15 +158,31 @@ export class Model {
     if (to) this.change(to, 'next');
   }
 
-  /** Back undoes the last Next; else it goes to the slide before. Either is right once others changed the slides. */
-  back(hall: string | null, within = false): void {
+  /**
+   * Back undoes the last Next; else it goes to the slide before. Either is right once others changed the slides: the one
+   * the hall has now (its slide, at its click and its place, and its picture).
+   */
+  back(
+    hall: { slide: string | null; picture: string | null; click: number; place: number | null } | null,
+    within = false,
+  ): void {
     const was = within ? undefined : this.nexts.at(-1);
     const before = this.step(-1, within);
-    const undone = was ? { at: was.at, up: this.fresh(was.up) } : null;
-    const named = (to: { up: Up } | null) => (to ? (to.up.slide?.id ?? to.up.picture) : null);
-    if (undone && (!this.changed || (named(undone) === hall && named(before) !== hall)))
-      this.change(undone, 'back');
-    else if (before) this.change(before, was ? 'put' : 'put');
+    // A click of the slide up is undone first, whatever Next did before.
+    const clicked = this.up.slide !== null && (this.at.step ?? 0) > 0;
+    const undone = was && !clicked ? { at: was.at, up: this.fresh(was.up) } : null;
+    const came = (to: { up: Up; at: At }) => {
+      // Of a chorus's places, which one.
+      const place = to.at.pres === null ? -1 : this.living(to.at.pres).indexOf(to.at.slide as Slide);
+      return (
+        (to.up.slide?.id ?? null) === hall?.slide &&
+        to.up.picture === hall.picture &&
+        (to.up.slide ? (to.at.step ?? 0) : 0) === hall.click &&
+        (place < 0 || place === hall.place)
+      );
+    };
+    if (undone && (!was?.changed || came(undone))) this.change(undone, 'back');
+    else if (before) this.change(before, clicked && was?.at.slide === this.at.slide ? 'back' : 'put');
   }
 
   nextRow(delta: 1 | -1): void {
@@ -146,15 +190,22 @@ export class Model {
     if (to) this.change(to, delta > 0 ? 'next' : 'put');
   }
 
+  /** A slide's row: that slide, or none once it is gone; without its id, the one at its number. */
   press(pres: string, id: string, index: number, row: Row | null): void {
     const list = this.living(pres);
-    const slide = list.find((s) => s.id === id) ?? list[index];
-    if (slide) this.change(this.to(row && !row.gone ? row : null, pres, slide), 'put');
+    // Of a chorus's rows, the nearest to the number pressed.
+    const [slide] =
+      id === ''
+        ? list.slice(index, index + 1)
+        : list
+            .filter((s) => s.id === id)
+            .sort((x, y) => Math.abs(list.indexOf(x) - index) - Math.abs(list.indexOf(y) - index));
+    if (slide) this.change(this.to(row && !row.gone ? row : null, pres, slide), 'pressed');
   }
 
   pressRow(row: Row): void {
     const to = row.gone ? null : this.start(row, false);
-    if (to) this.change(to, 'put');
+    if (to) this.change(to, 'pressed');
   }
 
   /** What was up, with the words its slide has now. */
@@ -202,13 +253,39 @@ export class Model {
   /** The words up are the library's words (a slide deleted since keeps those it had). */
   libraryChanged(pres: string | null): void {
     this.up = this.fresh(this.up);
-    if (pres === null || pres === this.at.pres) this.changed = true;
+    for (const next of this.nexts)
+      if (pres === null || [next.at.pres, this.at.pres].some((at) => at !== null && presOf(at) === pres))
+        next.changed = true;
+    if (this.at.pres !== null) this.at = { ...this.at, among: this.living(this.at.pres) };
   }
 
-  /** The slide whose row is LIVE: the one up, while it is still in its presentation. */
-  liveRow(): string | null {
+  /** The slide whose row is LIVE, and which row: the one up, while it is still in the order it is played in. */
+  liveRow(): [string, number] | null {
     const slide = this.up.slide && this.slideNow(this.at);
-    return slide && !slide.gone ? slide.id : null;
+    return slide && !isGone(slide) && this.at.pres !== null
+      ? [slide.id, this.living(this.at.pres).indexOf(slide)]
+      : null;
+  }
+
+  /**
+   * Stopped unexpectedly and started again: what was on the screens is back as it is now, and Next goes on from it; a
+   * slide deleted since is not. Nothing before the stop can be taken back.
+   */
+  restart(): void {
+    const slide = this.up.slide && this.slideNow(this.at);
+    const { pres } = this.at;
+    const row = this.at.row && !this.at.row.gone ? this.at.row : null;
+    const { step } = this.at;
+    this.at = { row: null, pres: null, slide: null };
+    if (slide && !isGone(slide) && pres !== null)
+      ({ up: this.up, at: this.at } = this.to(row, pres, slide, Math.min(step ?? 0, slide.clicks ?? 0)));
+    else {
+      if (this.up.slide === null && row?.item?.kind === 'media') this.at = { row, pres: null, slide: null };
+      this.up = { ...this.up, slide: null };
+    }
+    this.oops = [];
+    this.nexts = [];
+    this.cleared = null;
   }
 }
 

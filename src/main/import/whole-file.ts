@@ -12,6 +12,7 @@ import {
   icoWhole,
   mxfWhole,
   psdWhole,
+  readAt,
   rmWhole,
   tgaWhole,
   tiffWhole,
@@ -92,12 +93,6 @@ const MAX_PARTS = 100_000;
 const MAX_READ = 64 * 1024 * 1024;
 /** How much of a file's end is read for its end mark (a PDF's trailer, a zip's directory record, an Ogg page). */
 const TAIL = 66 * 1024;
-
-async function readAt(fh: FileHandle, position: number, length: number): Promise<Buffer> {
-  const buf = Buffer.alloc(Math.max(0, length));
-  const { bytesRead } = await fh.read(buf, 0, buf.length, Math.max(0, position));
-  return buf.subarray(0, bytesRead);
-}
 
 const EOI = Buffer.from([0xff, 0xd9]);
 

@@ -13,57 +13,78 @@ interface Row {
 export interface Place<T extends Row = Row> {
   in: readonly T[];
   at: number;
+  /** It is gone from the list, and only here still. */
+  gone?: true;
 }
 
 /**
- * Where what was up is in `list` now: at its place (of a chorus's places, the one with the most of its neighbours beside
- * it, then the nearest: a verse taken out before it never makes it the next chorus); or, gone from the list, `goneAt`,
- * the place of what comes after it now (the list's length when nothing does): where the most of what was before it is
- * before, and of what was after it, after; one put in just there comes after it. Null when the list has nothing of what it had: another in its place.
+ * Where what was up is in `list` now, told by the most of the two lists that is in the same order, so of a chorus's
+ * places it is its own, whatever went or came round it: at its place (moved: the nearest of its places); or, gone from
+ * the list, `goneAt`, the place of what comes after it now (the list's length when nothing does), one put in just there
+ * with it. Null when the list has nothing of what it had: another in its place. `anew`: another order was chosen, so any
+ * place of it there is its own.
  */
-export function placeNow(was: Place, list: readonly Row[]): { at: number } | { goneAt: number } | null {
-  const row = (i: number) => was.in[i]?.id;
-  /** How many of the ones before (-1) or after (1) it are there still, one beside the other, from `list[from]` on. */
-  const beside = (from: number, way: 1 | -1): number => {
-    let n = 0;
-    while (list[from + n * way] && list[from + n * way]?.id === row(was.at + (n + 1) * way)) n += 1;
-    return n;
-  };
-  let at = -1;
-  let most = -1;
-  list.forEach(({ id }, i) => {
-    if (id !== row(was.at)) return;
-    const n = beside(i - 1, -1) + beside(i + 1, 1);
-    if (n < most || (n === most && Math.abs(i - was.at) >= Math.abs(at - was.at))) return;
-    at = i;
-    most = n;
-  });
-  if (at >= 0) return { at };
-  // Of a chorus's places, as many come before it as came before it.
-  const before = new Map<string, number>();
-  for (const { id } of was.in.slice(0, was.at)) before.set(id, (before.get(id) ?? 0) + 1);
-  const after = new Set(was.in.slice(was.at + 1).map(({ id }) => id));
-  if (!list.some(({ id }) => before.has(id) || after.has(id))) return null;
-  let goneAt = 0;
-  let right = 0;
-  let best = 0;
-  list.forEach(({ id }, i) => {
-    const left = before.get(id) ?? 0;
-    before.set(id, left - 1);
-    if (left > 0) right += 1;
-    else if (after.has(id)) right -= 1;
-    if (right <= best) return;
-    goneAt = i + 1;
-    best = right;
-  });
+export function placeNow(
+  was: Place,
+  list: readonly Row[],
+  anew = false,
+): { at: number } | { goneAt: number } | null {
+  const id = was.in[was.at]?.id;
+  if (id === undefined) return null;
+  const places = (rows: readonly Row[]) => rows.flatMap((r, i) => (r.id === id ? [i] : []));
+  const fewer = places(list).length < places(was.in).length;
+  // One gone before is gone still while the list has no more of it: never the chorus after it.
+  const old = was.in.map((r, i) => (was.gone && fewer && i === was.at ? undefined : r.id));
+  // The same from the start on, and from the end back: most changes leave only a row or two between.
+  const shorter = Math.min(old.length, list.length);
+  let head = 0;
+  while (head < shorter && old[head] === list[head]?.id) head += 1;
+  if (was.at < head) return { at: was.at };
+  let tail = 0;
+  while (tail < shorter - head && old.at(-1 - tail) === list.at(-1 - tail)?.id) tail += 1;
+  if (was.at >= old.length - tail) return { at: was.at + list.length - old.length };
+  const a = old.slice(head, old.length - tail);
+  const b = list.slice(head, list.length - tail).map((r) => r.id);
+  // All of it new (a presentation imported again): nothing to look for, however long.
+  const had = new Set(a);
+  if (head + tail === 0 && list.length > 0 && !b.some((r) => had.has(r))) return null;
+  /** How many of both follow in the same order from `a[i]` and `b[j]` on. */
+  const width = b.length + 1;
+  const kept = new Uint32Array((a.length + 1) * width);
+  const keptFrom = (i: number, j: number): number => kept[i * width + j] ?? 0;
+  for (let i = a.length - 1; i >= 0; i -= 1)
+    for (let j = b.length - 1; j >= 0; j -= 1)
+      kept[i * width + j] =
+        a[i] === b[j] ? keptFrom(i + 1, j + 1) + 1 : Math.max(keptFrom(i + 1, j), keptFrom(i, j + 1));
+  let goneAt = head;
+  for (let i = 0, j = 0; i <= was.at - head && j < b.length;)
+    if (a[i] === b[j]) {
+      if (i === was.at - head) return { at: head + j };
+      i += 1;
+      j += 1;
+      goneAt = head + j;
+    } else if (keptFrom(i + 1, j) >= keptFrom(i, j + 1)) i += 1;
+    else j += 1;
+  const [at] = places(list).sort((x, y) => Math.abs(x - was.at) - Math.abs(y - was.at));
+  if (at !== undefined && (anew || !fewer)) return { at };
   return { goneAt };
 }
 
-/** `list` with what is gone from it still at the place it left, so the next change is told from there. */
+/**
+ * `list` with what is gone from it still at the place it left, so the next change is told from there; and with those
+ * beside it that are gone too (every slide hidden, for a moment), so any put back is before or after it as it was.
+ */
 export function withGone<T extends Row>(was: Place<T>, list: readonly T[], goneAt: number): Place<T> {
+  const here = new Set(list.map((r) => r.id));
+  const gone = (i: number): boolean => was.in[i] !== undefined && !here.has(was.in[i].id);
+  let from = was.at;
+  while (gone(from - 1)) from -= 1;
+  let to = was.at + 1;
+  while (gone(to)) to += 1;
   return {
-    in: [...list.slice(0, goneAt), ...was.in.slice(was.at, was.at + 1), ...list.slice(goneAt)],
-    at: goneAt,
+    in: [...list.slice(0, goneAt), ...was.in.slice(from, to), ...list.slice(goneAt)],
+    at: goneAt + was.at - from,
+    gone: true,
   };
 }
 

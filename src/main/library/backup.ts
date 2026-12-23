@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import {
+  chmodSync,
   closeSync,
   constants,
   copyFileSync,
@@ -25,6 +26,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { fileStamp } from '../../shared/format';
+import { indexesAnewAtStart } from '../db/background-rebuild';
 import type { Db } from '../db/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../import/media-store';
 import { TRIM_RECORDS_FILE } from '../convert/trim-records';
@@ -38,6 +40,8 @@ import {
   retainedOriginals,
   type OriginalDescriptor,
 } from '../import/originals-store';
+import { errorCode } from '../plain-errors';
+import { isDamage, readPages } from './pages';
 import {
   copyOriginalSet,
   freshOriginalSet,
@@ -170,14 +174,11 @@ function upgradeCopies(dir: string): string[] {
 const noteText = (note: BackupNote) => `${JSON.stringify(note, null, 2)}\n`;
 
 /** A folder in `parent` that does not exist yet: "name", else "name (2)"... */
-function freshFolder(parent: string, name: string): string {
+export function freshFolder(parent: string, name: string): string {
   let folder = join(parent, name);
   for (let n = 2; existsSync(folder); n++) folder = join(parent, `${name} (${String(n)})`);
   return folder;
 }
-
-const errorCode = (error: unknown): string | undefined =>
-  error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
 
 /** What is at `path` itself (a link as a link, not what it leads to), or null when nothing is. */
 function itself(path: string) {
@@ -290,8 +291,26 @@ export interface BackupOptions {
   app: string;
   schema: number;
   now: Date;
+  /** Reads the copy of the library back before anything else is copied: it throws where the copy is not whole. */
+  check?: (copy: string) => Promise<unknown>;
   /** Media bytes copied so far, of the total. */
   onProgress?: (done: number, total: number) => void;
+}
+
+/**
+ * A damaged library as it is, for whoever repairs it (alpha.31): with no note beside it and no backup's name, so nobody
+ * takes it for a backup and it is never restored. Always a new folder.
+ */
+export async function copyDamagedLibrary(db: Db, into: string, now: Date): Promise<string> {
+  const folder = freshFolder(into, `Drashti damaged library ${fileStamp(now)}`);
+  await mkdir(folder, { recursive: true });
+  try {
+    await db.backup(join(folder, LIBRARY_FILE));
+    return folder;
+  } catch (error) {
+    await rm(folder, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 /**
@@ -307,6 +326,7 @@ export async function backupLibrary(
   await mkdir(folder, { recursive: true });
   try {
     await db.backup(join(folder, LIBRARY_FILE));
+    await options.check?.(join(folder, LIBRARY_FILE));
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
     const originalMedia = originalRoot(db.name, options.mediaDir);
     const mediaDir = options.mediaDir !== null && existsSync(options.mediaDir) ? options.mediaDir : null;
@@ -364,7 +384,12 @@ export type BackupCheck =
     }
   | { ok: false; code: 'no-library' | 'unfinished' | 'unreadable' | 'newer'; message: string };
 
-/** Whether a folder holds a finished backup this Drashti can restore. */
+export const BACKUP_UNREAD =
+  'The library in that backup cannot be read. Is its drive still connected, and not locked?';
+const BACKUP_DAMAGED =
+  'The library in that backup is damaged, or its copy stopped part-way: copy the backup again, or choose another one.';
+
+/** Whether a folder holds a finished backup this Drashti can restore. Its library's pages are not read (pages.ts). */
 export function checkBackup(folder: string, latestSchema: number): BackupCheck {
   const file = join(folder, LIBRARY_FILE);
   if (!existsSync(file))
@@ -394,8 +419,9 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
     } finally {
       db.close();
     }
-  } catch {
-    return { ok: false, code: 'unreadable', message: 'The library in that backup cannot be read.' };
+  } catch (error) {
+    // A stick that is locked or was pulled out is no damaged library.
+    return { ok: false, code: 'unreadable', message: isDamage(error) ? BACKUP_DAMAGED : BACKUP_UNREAD };
   }
   if (schema > latestSchema)
     return {
@@ -502,8 +528,8 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
 }
 
 /** Ask for a restore from `from` at the next start. */
-export function requestRestore(userData: string, from: string): void {
-  writeFileSync(join(userData, REQUEST), JSON.stringify({ from }));
+export function requestRestore(userData: string, from: string, anyway = false): void {
+  writeFileSync(join(userData, REQUEST), JSON.stringify({ from, ...(anyway ? { anyway } : {}) }));
 }
 
 type CheckFailure = Extract<BackupCheck, { ok: false }>['code'];
@@ -617,7 +643,7 @@ const journalSchema = z.object({
 type Journal = z.infer<typeof journalSchema>;
 
 /** A restore still copying the backup in (alpha.31): written before the first copy, gone once its journal is there. */
-export const RESTORE_COPYING = 'restore-copying.json';
+const RESTORE_COPYING = 'restore-copying.json';
 const copyingSchema = z.object({ from: z.string().min(1).max(1024), keptIn: folderName });
 
 const readJournal = (file: string): Journal | null => {
@@ -688,7 +714,14 @@ type Placement = ReturnType<typeof placement>;
  * records one left is never taken for the backup's: only one this restore copied is put in place).
  */
 function cleanUp(p: Placement): void {
-  for (const leftover of [p.incomingMedia, p.incomingDb, p.incomingTrimRecords, `${p.journal}.tmp`])
+  for (const leftover of [
+    p.incomingMedia,
+    p.incomingDb,
+    `${p.incomingDb}-wal`,
+    `${p.incomingDb}-shm`,
+    p.incomingTrimRecords,
+    `${p.journal}.tmp`,
+  ])
     try {
       rmSync(leftover, { recursive: true, force: true });
     } catch {
@@ -952,6 +985,43 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
   };
 }
 
+class BackupDamaged extends Error {}
+
+/**
+ * The backup's library copied in beside the one in use, and read whole as it stands here: what was read is what is put in
+ * place (alpha.31). A kept one (Before restore …) can have a journal beside it, which holds its newest work: it goes into
+ * the copy first. A damaged one is refused, unless the person said to try it anyway.
+ */
+function copyLibraryIn(from: string, incoming: string, anyway: boolean): void {
+  for (const journal of ['-wal', '-shm']) rmSync(`${incoming}${journal}`, { force: true });
+  for (const journal of ['', '-wal']) {
+    const file = join(from, `${LIBRARY_FILE}${journal}`);
+    // A journal that is a plain file only, never a link's target.
+    if (journal && !itself(file)?.isFile()) continue;
+    copyFileSync(file, `${incoming}${journal}`);
+    // From a locked stick or a disc a copy comes read-only, and Drashti could not open such a library.
+    chmodSync(`${incoming}${journal}`, statSync(`${incoming}${journal}`).mode | 0o200);
+  }
+  const db = new Database(incoming, { fileMustExist: true });
+  try {
+    db.pragma('journal_mode = DELETE');
+  } catch (error) {
+    throw isDamage(error) ? new BackupDamaged() : error;
+  } finally {
+    db.close();
+  }
+  if (anyway) return;
+  const pages = readPages(incoming);
+  if (pages === 'damaged') throw new BackupDamaged();
+  if (pages === 'whole') return;
+  const mended = new Database(incoming, { fileMustExist: true });
+  try {
+    indexesAnewAtStart(mended);
+  } finally {
+    mended.close();
+  }
+}
+
 /**
  * At start, before the library opens: carry out a restore that was asked
  * for. The current library (and its media, when the backup brings its own)
@@ -971,8 +1041,11 @@ export function applyPendingRestore(
   const requestFile = join(userData, REQUEST);
   if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
   let from = '';
+  let anyway = false;
   try {
-    from = z.object({ from: z.string().min(1) }).parse(JSON.parse(readFileSync(requestFile, 'utf8'))).from;
+    ({ from, anyway = false } = z
+      .object({ from: z.string().min(1), anyway: z.boolean().optional() })
+      .parse(JSON.parse(readFileSync(requestFile, 'utf8'))));
   } catch {
     // Handled below.
   } finally {
@@ -1008,6 +1081,7 @@ export function applyPendingRestore(
     for (const suffix of ['', '-wal', '-shm'])
       if (existsSync(`${current}${suffix}`))
         copyFileSync(`${current}${suffix}`, join(keptIn, `${LIBRARY_FILE}${suffix}`));
+    copyLibraryIn(from, incomingDb, anyway);
     rmSync(incomingMedia, { recursive: true, force: true });
     if (check.pool && check.media) {
       // A scheduled backup: the files it lists, from the pool shared by the backups beside it.
@@ -1052,7 +1126,6 @@ export function applyPendingRestore(
       );
       if (absent.length) notKept = namedOriginals(current, absent);
     }
-    copyFileSync(join(from, LIBRARY_FILE), incomingDb);
     // A kept copy of a library from before (Before restore …) holds its Trim records: they come back with it, copied
     // as Roll back does, so the copy stays a backup (gatekeeper27 L9). A plain file only, never a link's target. Put
     // in place last, below.
@@ -1111,6 +1184,12 @@ export function applyPendingRestore(
       // offered as a backup, and the answer keeps its own reason.
     }
     removeCopying(userData);
+    if (error instanceof BackupDamaged)
+      return {
+        restored: false,
+        code: 'unreadable',
+        message: `The library was not restored. ${BACKUP_DAMAGED}`,
+      };
     return {
       restored: false,
       code: 'copy-failed',

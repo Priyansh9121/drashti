@@ -7,8 +7,8 @@ import {
 } from '../../../shared/prepared-output-state';
 import type { CSSProperties, ReactNode, ComponentProps } from 'react';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { CalendarDay, CalendarLang } from '../../../shared/calendar';
-import { festivalsLine, samvatLine } from '../../../shared/calendar';
+import type { CalendarDay } from '../../../shared/calendar';
+import { samvatText } from '../../../shared/calendar';
 import type { BackgroundLayer, EngineState, MessageItem, PipLayer } from '../../../shared/engine/state';
 import { nothingUpBehindBox } from '../../../shared/engine/state';
 import type { GroupLayer, LiveGroupLook, Movement } from '../../../shared/looks';
@@ -58,13 +58,6 @@ import { useHeightOf } from './height-of';
 import { AudienceTimerView } from './AudienceTimer';
 import { HallMessages } from './HallMessages';
 import { CaptionsView } from './CaptionsView';
-
-/** Today's Samvat date and tithi, with any festival; nothing when the calendars do not give today. */
-export function samvatText(calendar: CalendarDay | null, lang: CalendarLang): string {
-  if (!calendar) return '';
-  const festivals = festivalsLine(calendar, lang);
-  return festivals ? `${samvatLine(calendar, lang)} · ${festivals}` : samvatLine(calendar, lang);
-}
 
 /** A message's words, live timers and today's Samvat date. */
 function MessageText({
@@ -135,6 +128,8 @@ export function MessageBanner({
         fontSize: size,
         fontWeight: 500,
         textAlign: 'center',
+        // A long web address has no space to break at: it ran out of the picture (alpha.31).
+        overflowWrap: 'anywhere',
       }}
     >
       {messages.map((m, i) => (

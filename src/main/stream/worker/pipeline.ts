@@ -1,9 +1,10 @@
 import { onRecordClosed30 } from './record-closed30';
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { createWriteStream, fdatasync, openSync, statfsSync, type WriteStream } from 'node:fs';
+import { createWriteStream, fdatasync, openSync, type WriteStream } from 'node:fs';
 import { setPriority } from 'node:os';
 import { dirname } from 'node:path';
 import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream';
+import { diskFreeBytes } from '../../disk-free';
 import { redact } from '../redact';
 import { SilenceFill } from './silence-fill';
 import { SoundTimeline } from './sound-timeline';
@@ -1188,8 +1189,7 @@ export class StreamPipeline {
   private freeBytes(file: string): number | null {
     if (this.hooks.freeBytes) return this.hooks.freeBytes(dirname(file));
     try {
-      const s = statfsSync(dirname(file));
-      return s.bavail * s.bsize;
+      return diskFreeBytes(dirname(file));
     } catch {
       return null;
     }

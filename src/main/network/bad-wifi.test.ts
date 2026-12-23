@@ -1,6 +1,9 @@
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { connect as tlsConnect } from 'node:tls';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { BadWifi } from '../../../tests/e2e/bad-wifi';
@@ -22,6 +25,8 @@ import { hashToken } from './tokens';
 const TOKEN = 'test-made-up-token-000000000000000000';
 const identity = makeIdentity('Placeholder Main');
 const stops: (() => unknown)[] = [];
+/** The server started last, for its count of connections. */
+let lastServer: object = {};
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -41,6 +46,7 @@ async function phones(): Promise<string> {
     resync: () => undefined,
     log: () => undefined,
   });
+  lastServer = server;
   const started = await server.start({
     port: 0,
     bind: '127.0.0.1',
@@ -73,6 +79,7 @@ async function link() {
     resync: () => undefined,
     log: () => undefined,
   });
+  lastServer = server;
   const started = await server.start({
     port: 0,
     bind: '127.0.0.1',
@@ -160,6 +167,29 @@ describe('a hello that comes late', () => {
   );
 });
 
+describe('a refused caller that never closes', () => {
+  it.each(['a phone', 'a node'])('keeps no connection of the server of %s', async (who) => {
+    const url = new URL(who === 'a phone' ? await phones() : (await link()).url);
+    const to = { host: '127.0.0.1', port: Number(url.port) };
+    const secure = url.protocol === 'wss:';
+    for (let i = 0; i < 5; i++) {
+      // Nobody reads the answer, so nothing closes at this end.
+      const caller = secure ? tlsConnect({ ...to, rejectUnauthorized: false }) : connect(to);
+      caller.on('error', () => undefined);
+      stops.push(() => caller.destroy());
+      await once(caller, secure ? 'secureConnect' : 'connect');
+      caller.write(
+        `GET /x HTTP/1.1\r\nHost: ${url.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n`,
+      );
+    }
+    const kept = () =>
+      new Promise<number>((resolve) => {
+        (lastServer as { server: Server }).server.getConnections((_error, count) => resolve(count));
+      });
+    await expect.poll(kept, { message: 'connections kept', timeout: 3000 }).toBe(0);
+  });
+});
+
 describe('pings without end', () => {
   it.each(['a phone', 'a node'])(
     'the feed of %s that sends them is ended, each answer not kept in memory for good',
@@ -169,7 +199,9 @@ describe('pings without end', () => {
         for (let i = 0; i < 1000; i++) ws.ping(Buffer.alloc(125));
         await new Promise((resolve) => setImmediate(resolve));
       }
-      await expect.poll(() => ws.readyState, 'twenty thousand pings were all taken').not.toBe(WebSocket.OPEN);
+      await expect
+        .poll(() => ws.readyState, { message: 'twenty thousand pings were all taken' })
+        .not.toBe(WebSocket.OPEN);
       await closed;
     },
   );
@@ -192,7 +224,9 @@ describe('a Wi-Fi that breaks without a word', () => {
     wifi.goAway();
     show(2);
     vi.advanceTimersByTime(20_000);
-    await expect.poll(() => node.states.at(-1), 'the node still thinks it is connected').not.toBe('online');
+    await expect
+      .poll(() => node.states.at(-1), { message: 'the node still thinks it is connected' })
+      .not.toBe('online');
     wifi.comeBack();
     await expect.poll(() => node.rev, { timeout: 5000 }).toBe(2);
     expect(node.removed).toBe(false);

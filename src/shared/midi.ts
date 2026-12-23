@@ -71,9 +71,17 @@ const actionSchema: z.ZodType<MidiAction> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('macro'), macroId: idSchema }),
 ]);
 
+const MAPPINGS_MAX = 128;
+const deviceName = z.string().min(1).max(200).nullable();
+const mappingSchema: z.ZodType<MidiMapping> = z.object({ input: inputSchema, action: actionSchema });
 export const midiSettingsSchema: z.ZodType<MidiSettings> = z.object({
-  deviceName: z.string().min(1).max(200).nullable(),
-  mappings: z.array(z.object({ input: inputSchema, action: actionSchema })).max(128),
+  deviceName,
+  mappings: z.array(mappingSchema).max(MAPPINGS_MAX),
+});
+/** As kept: each pad read by itself, so one only a later Drashti knows takes no other with it (alpha.31). */
+const keptSchema = z.object({
+  deviceName: deviceName.catch(null),
+  mappings: z.array(z.unknown()).catch([]),
 });
 
 export type MidiResult = { ok: true; settings: MidiSettings } | { ok: false; message: string };
@@ -83,13 +91,14 @@ export type MidiResult = { ok: true; settings: MidiSettings } | { ok: false; mes
  * Wallpaper, which took its place; anything that cannot be read is no settings.
  */
 export function midiSettingsNow(raw: unknown): MidiSettings {
-  const parsed = midiSettingsSchema.safeParse(raw);
-  if (!parsed.success) return NO_MIDI;
+  const { data } = keptSchema.safeParse(raw);
+  if (!data) return NO_MIDI;
   return {
-    ...parsed.data,
-    mappings: parsed.data.mappings.map((m) =>
-      m.action.kind === 'logo' ? { ...m, action: { kind: 'wallpaper' } } : m,
-    ),
+    deviceName: data.deviceName,
+    mappings: data.mappings
+      .flatMap((one) => mappingSchema.safeParse(one).data ?? [])
+      .slice(0, MAPPINGS_MAX)
+      .map((m) => (m.action.kind === 'logo' ? { ...m, action: { kind: 'wallpaper' } } : m)),
   };
 }
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evening, MINUTE, slidesOf } from '../../../tests/soak/evening';
-import { fitted, judged, type Point, warmed } from '../../../tests/soak/growth';
-import { topMb } from '../../../tests/soak/meters';
+import { fitted, judged, type Point, topMb, warmed } from '../../../tests/soak/growth';
 
 /* The longest sabha's own arithmetic (tests/soak): what happens in it, and when growth is red. */
 
