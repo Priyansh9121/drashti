@@ -9,6 +9,7 @@ import {
   POINTER_CARD31,
   type Edges31,
 } from './console-pointer-drag30';
+import { headlineLight31 } from './headline-light31';
 import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
 import './console-pointer30.css';
@@ -92,6 +93,7 @@ export function installConsolePointer30(doc: Document): () => void {
   const forget = () => {
     boxes = new Map();
   };
+  const headline = headlineLight31(win, boxOf);
   const animations = new Map<HTMLElement, Animation>();
   const originals = new Map<HTMLElement, string>();
   const surfaces = new Map<
@@ -280,6 +282,7 @@ export function installConsolePointer30(doc: Document): () => void {
   };
   const release = (immediate = false) => {
     const released = held;
+    if (immediate) headline.back();
     dim(immediate);
     forget();
     if (released)
@@ -369,11 +372,15 @@ export function installConsolePointer30(doc: Document): () => void {
       paint.style.transform = `translate(${p.x}px, ${p.y}px)`;
     }
     follow(target.closest<HTMLElement>(edged31), e.clientX, e.clientY);
+    headline.follow(flourish31() ? target : null, e.clientX);
   };
   const out = (event: Event) => {
     const e = event as PointerEvent;
     const related = e.relatedTarget instanceof win.Node ? e.relatedTarget : null;
-    if (!related) cross(null);
+    if (!related) {
+      cross(null);
+      headline.back();
+    }
     if (
       !related ||
       (held && !held.contains(related)) ||
@@ -408,11 +415,17 @@ export function installConsolePointer30(doc: Document): () => void {
   // Something went up while it was drawn aside or lit (a clicker, a phone): it is as it was. One held live already
   // stays where it is: a slide that changes moves nothing.
   const stopShow = followShow31(() => {
-    if (((held && heldLively) || edge) && !flourish31()) release();
+    if (flourish31()) return;
+    headline.back();
+    if ((held && heldLively) || edge) release();
   });
+  const resized = () => {
+    forget();
+    headline.back();
+  };
   // Scrolled, or a window made larger: what was read stands somewhere else.
   doc.addEventListener('scroll', forget, { capture: true, passive: true });
-  win.addEventListener('resize', forget);
+  win.addEventListener('resize', resized);
   doc.addEventListener('pointermove', pointed, { capture: true, passive: true });
   doc.addEventListener('pointerout', out, true);
   doc.addEventListener('keydown', reset, true);
@@ -424,7 +437,7 @@ export function installConsolePointer30(doc: Document): () => void {
     observer.disconnect();
     stopShow();
     doc.removeEventListener('scroll', forget, true);
-    win.removeEventListener('resize', forget);
+    win.removeEventListener('resize', resized);
     doc.removeEventListener('pointermove', pointed, true);
     doc.removeEventListener('pointerout', out, true);
     doc.removeEventListener('keydown', reset, true);

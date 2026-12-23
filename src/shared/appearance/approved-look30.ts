@@ -147,13 +147,13 @@ export function metalWords31(paints: ApprovedColour30['t']): string {
   if (luminance(paints.bg) > luminance(paints.tx)) {
     const lit = reads(side, '#000000');
     const deep = over('#000000', 0.42, lit);
-    return `${deep} 0%,${lit} 20%,${deep} 40%,${deep} 54%,${lit} 74%,${deep} 100%`;
+    return `${deep} 0%,${deep} 4%,${lit} 22%,${deep} 41%,${deep} 58%,${lit} 80%,${deep} 96%,${deep} 100%`;
   }
   const gloss = paints.ems.match(/#[0-9a-f]{6}/gu)?.[2] ?? top;
   const body = reads(ring, gloss);
   const lit = least(gloss) >= 1.4 * least(body) ? gloss : over(paints.tx, 0.6, body);
   const spark = least(top) >= least(lit) ? top : lit;
-  return `${body} 0%,${lit} 16%,${spark} 22%,${lit} 28%,${body} 46%,${body} 60%,${lit} 74%,${spark} 80%,${lit} 86%,${body} 100%`;
+  return `${body} 0%,${body} 4%,${lit} 16%,${spark} 22%,${lit} 28%,${body} 46%,${body} 60%,${lit} 74%,${spark} 80%,${lit} 86%,${body} 96%,${body} 100%`;
 }
 
 /** The light top of a key, where its face starts (styles/buttons31.css, --k3-face-a): the lightest a ring on it lies on. */

@@ -63,6 +63,24 @@ describe('Today’s greeting in the colour’s own metal', () => {
     );
   });
 
+  it('has a light the hand moves: the metal alone goes along, in 400 ms back, and only where movement is on', () => {
+    // As motion/headline-light31.test.ts works with it.
+    expect(css).toContain('background-image: linear-gradient(100deg, var(--console-big');
+    expect(css).toContain('background-size: 7.6em 100%;');
+    expect(css).toContain('background-position-x: var(--light31, 0em);');
+    const moves = css.slice(css.indexOf('var(--light31, 0em)'));
+    expect(moves).toMatch(
+      /@media \(prefers-reduced-motion: no-preference\) and \(forced-colors: none\) \{\s*html\[data-console-motion30='on'\] \.today-greeting \{\s*transition: background-position-x 400ms/u,
+    );
+    // Nothing of it moves by itself, and no letter does.
+    expect(moves).not.toMatch(/animation|filter|transform|translate/u);
+    const pointer = readFileSync(
+      join(__dirname, '../renderer/src/motion/console-pointer-bindings30.ts'),
+      'utf8',
+    );
+    expect(pointer).toContain('headline.follow(flourish31() ? target : null, e.clientX);');
+  });
+
   it('is one line that always fits: 7.39 letters’ heights of words, in hundredths of the middle', () => {
     const rule = /\.today-greeting \{([^}]*)\}/u.exec(css)?.[1] ?? '';
     expect(rule).toContain('white-space: nowrap;');
