@@ -389,7 +389,7 @@ function thrown(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, at: P
   const s = (f.past ?? 0) / 1000;
   const { h } = f;
   // Under a message it goes out to the sides.
-  const [lift, out] = f.text === '' ? [0.7, 0.75] : [1, 0.24];
+  const [lift, out] = f.message ? [0.7, 0.75] : [1, 0.24];
   const g = h * 1.75;
   const picture = bead(metal);
   for (let k = far ? 0 : 1; k < 18; k += 2) {
@@ -697,7 +697,7 @@ export const liquid: DrawShow = (ctx, f) => {
   const parts = stands ? fill(f, metal, glass, level, top) : null;
 
   // How far it has gone down into the pool at zero, and what comes up has risen: the floor mirrors only what stands.
-  const gone = over ? unit(past / (f.text === '' ? SINKS * 0.6 : SINKS)) ** 2 : 0;
+  const gone = over ? unit(past / (f.message ? SINKS * 0.6 : SINKS)) ** 2 : 0;
   const mirrored = !over ? 1 : past < SINKS ? 1 - gone : smooth(between(past, SINKS + 160, SINKS + 780));
   // What stands on it seen in the dark floor, soft and turned over.
   const low = parts && bench('floor', Math.ceil(w / 4), Math.ceil(h / 4));
@@ -787,7 +787,7 @@ export const liquid: DrawShow = (ctx, f) => {
   }
 
   // Zero: the crown, its wall down before its jets; low under a message.
-  const lift = f.text === '' ? h * 0.2 : Math.min(h * 0.66, floor - f.numbers.y + h * 0.03);
+  const lift = f.message ? h * 0.2 : Math.min(h * 0.66, floor - f.numbers.y + h * 0.03);
   const up = over ? lift * settle(past / 380) * (1 - smooth(between(past, 480, 1250))) : 0;
   const jets = over ? lift * settle(past / 520) * (1 - smooth(between(past, 640, 1500))) : 0;
   const wide = Math.min(w * 0.3, h * 0.44) * mix(0.42, 1, settle(past / 1100));

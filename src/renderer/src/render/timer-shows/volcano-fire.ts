@@ -340,7 +340,7 @@ export function smoke(
   if (great !== null) {
     // Behind a message it stays low, so that the message is read.
     const up = surge(great, 480, 900);
-    flame(on, m, x0, f.t, m.lip * (f.text === '' ? 0.35 : 0.98) * up, 1.1 * up);
+    flame(on, m, x0, f.t, m.lip * (f.message ? 0.35 : 0.98) * up, 1.1 * up);
   }
   ctx.drawImage(on.canvas, x0, 0, aw * SMALL, ah * SMALL);
 }

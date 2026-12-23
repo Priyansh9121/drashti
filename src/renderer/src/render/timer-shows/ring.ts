@@ -591,7 +591,7 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { f } = s;
   if (f.past !== null) {
     // The last second goes first, under a message too, and only then does the time stand there again.
-    const goes = f.text === '' ? 150 : 280;
+    const goes = f.message ? 150 : 280;
     if (f.past < goes)
       numerals(ctx, s, '1', tall(s, '1', true), {
         alpha: 1 - smooth(f.past / goes),
@@ -887,7 +887,16 @@ export const ring: DrawShow = (ctx, f) => {
   // The end drawn small once, unseen, while there is time: its pictures and its brushes are then ready at zero.
   if (past === null && f.left !== null)
     picture(`ring end ${String(f.color)}`, 480, 270, (c, w, h) => {
-      ring(c, { ...f, w, h, numbers: { x: 40, y: 70, w: 400, h: 130 }, text: '', left: -900, past: 900 });
+      ring(c, {
+        ...f,
+        w,
+        h,
+        numbers: { x: 40, y: 70, w: 400, h: 130 },
+        text: '',
+        message: true,
+        left: -900,
+        past: 900,
+      });
     });
   const beats = f.left !== null && f.left <= 10_000 && past === null;
   const beat = beats ? Math.exp(-f.since / 420) : 0;
@@ -931,7 +940,7 @@ export const ring: DrawShow = (ctx, f) => {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, f.w, f.h);
     ctx.globalCompositeOperation = 'source-over';
-    if (f.text === '') quiet(ctx, f, smooth(unit(past / 450)));
+    if (f.message) quiet(ctx, f, smooth(unit(past / 450)));
   }
   dust(ctx, s, past);
   numbers(ctx, s);

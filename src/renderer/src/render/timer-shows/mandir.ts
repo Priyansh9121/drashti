@@ -645,7 +645,7 @@ export const mandir: DrawShow = (ctx, f) => {
 
   if (done || endless) end(ctx, f, k, X, Y, done ? past : Infinity, label);
 
-  if (done && f.text === '') drawQuiet(ctx, f, '#1c1016', 0.62 * smooth(unit(past / 500)));
+  if (f.message) drawQuiet(ctx, f, '#1c1016', 0.62 * smooth(unit(past / 500)));
 
   // The numbers in the sky before it; in the last ten seconds one number alone; at zero it goes up into the light.
   const metal = metalFor(f, METALS.gold);
@@ -658,7 +658,7 @@ export const mandir: DrawShow = (ctx, f) => {
   const bottom = top > box.y + box.h * 0.5 ? top - 14 * k : box.y + box.h * 1.04;
   const alone = { ...box, h: bottom - box.y };
   const second = Math.ceil(left / 1000);
-  const away = f.text === '' ? 240 : 560;
+  const away = f.message ? 240 : 560;
   if (last && second === 10) {
     const gone = smooth(unit(f.since / 110));
     ctx.globalAlpha = 1 - gone;

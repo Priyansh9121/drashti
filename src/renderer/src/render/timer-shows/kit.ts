@@ -46,6 +46,8 @@ export function cells(f: ShowFrame, box: Box = f.numbers, gap = 0): Cell[] {
   if (chars.length === 0) return [];
   // From the right, so the seconds stay with the seconds as 10:00 turns to 9:59.
   const before = Array.from(f.was);
+  // One character fewer, and what is left of the old time was never the time ("0:00" of 10:00): it changes whole, at once.
+  const whole = before.length <= chars.length && Number.isFinite(f.since);
   const across = chars.reduce((sum, ch) => sum + wide(ch), 0) + gap * (chars.length - 1);
   const h = Math.min(box.h, box.w / across);
   let x = box.x + (box.w - across * h) / 2;
@@ -53,7 +55,7 @@ export function cells(f: ShowFrame, box: Box = f.numbers, gap = 0): Cell[] {
   return chars.map((ch, i) => {
     const was = before[before.length - chars.length + i] ?? '';
     const w = wide(ch) * h;
-    const cell = { ch, was, x, y, w, h, changed: was !== ch && Number.isFinite(f.since) };
+    const cell = { ch, was, x, y, w, h, changed: whole && was !== ch };
     x += w + gap * h;
     return cell;
   });

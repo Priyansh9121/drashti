@@ -64,7 +64,8 @@ const SINGLY = ALL_OPEN - 10;
 function opening(f: ShowFrame): { step: number; ms: number; long: number } {
   if (f.left === null || f.past !== null) return { step: ALL_OPEN, ms: 0, long: 1 };
   const early = Math.max(0, (f.share > 0 ? f.left / f.share : 0) - 10000) / (SINGLY + 1);
-  for (let step = 0; step < ALL_OPEN; step++) {
+  // One of ten seconds or less has no time for the first of them: they are open as it stands ready.
+  for (let step = early > 0 ? 0 : SINGLY; step < ALL_OPEN; step++) {
     const from = step < SINGLY ? 10000 + early * (SINGLY - step) : (ALL_OPEN - step) * 1000;
     const long = step < SINGLY ? Math.max(1, Math.min(early, 7000)) : 900;
     if (from - long < f.left) return { step, ms: Math.max(0, from - f.left), long };

@@ -357,7 +357,7 @@ export const lotus: DrawShow = (ctx, f) => {
     glow(ctx, '#ffd070', x, y, size * 1.5, Math.sin(age * Math.PI) ** 0.7);
   }
 
-  if (done && f.text === '') {
+  if (f.message) {
     // Amber, and more of it on the heart: a black over its yellow would be olive.
     const come = smooth(unit(past / 500));
     glow(ctx, '#b4540a', cx, cy - r * 0.16, r * 0.62, 0.4 * come);
@@ -376,7 +376,7 @@ export const lotus: DrawShow = (ctx, f) => {
   const within = { ...box, y: box.y - box.h * 0.12, h: box.h * 1.1 };
   const n = Math.ceil((f.left ?? 0) / 1000);
   // The last number goes slowly, or at once when a message comes in its place.
-  const away = f.text === '' ? 240 : 560;
+  const away = f.message ? 240 : 560;
   if (last && n === 10) {
     // From the time above the flower to the ten alone in it.
     const gone = smooth(unit(f.since / 110));

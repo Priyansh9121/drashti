@@ -44,6 +44,30 @@ describe('the moment an animated timer draws', () => {
     expect(at(T0 + 57_400).t).toBe(58_400);
   });
 
+  it.each([10_000, 5000, 3000, 60_000, 61_000, 600_000])(
+    'has no number before its first, started at %i ms, until it changes',
+    (durationMs) => {
+      const first = at(T0, { startedAt: null, durationMs }).text;
+      for (const since of [0, 1, 40, 400, 999])
+        expect(at(T0 + since, { durationMs })).toMatchObject({ text: first, was: first, since: Infinity });
+      expect(at(T0 + 1040, { durationMs })).toMatchObject({ was: first, since: 40 });
+      // A count up too: its nought was there before it was started.
+      expect(at(T0 + 40, { kind: 'countup' })).toMatchObject({ text: '0:00', was: '0:00', since: Infinity });
+    },
+  );
+
+  it('goes on from a pause on the number it stood at, and starts anew in the middle of its end', () => {
+    const elapsedMs = 293_030;
+    const seven = { text: '0:07', was: '0:07', since: Infinity };
+    expect(at(T0 + 9000, { startedAt: null, elapsedMs })).toMatchObject(seven);
+    expect(at(T0 + 960, { elapsedMs })).toMatchObject(seven);
+    expect(at(T0 + 1000, { elapsedMs })).toMatchObject({ text: '0:06', was: '0:07', since: 30 });
+    expect(at(ZERO + 920, { startedAt: ZERO + 900, durationMs: 10_000 })).toMatchObject({
+      ...{ text: '0:10', was: '0:10', since: Infinity },
+      past: null,
+    });
+  });
+
   it('stands while it is paused or not started', () => {
     expect(at(T0 + 900, { startedAt: null })).toMatchObject({ text: '5:00', since: Infinity, left: 300_000 });
     expect(at(T0, { startedAt: null, elapsedMs: 121_300 })).toMatchObject({ text: '2:59', since: Infinity });
@@ -53,18 +77,19 @@ describe('the moment an animated timer draws', () => {
     'plays its end whole when it does “%s” at zero',
     (atZero) => {
       const look = { atZero, zeroText: 'Placeholder' };
-      expect(at(ZERO - 1, {}, look).past).toBeNull();
+      expect(at(ZERO - 1, {}, look)).toMatchObject({ past: null, text: '0:01', message: false });
+      // Wanted so: 0:00 stands only where the timer stays. Where it goes, or leaves the wallpaper, as under a message, the
+      // finished scene is alone, so that no time comes back half made as it fades.
       for (const past of [0, 40, 1600, END_MS - 1, END_MS])
         expect(at(ZERO + past, {}, look)).toMatchObject({
           past,
           left: -past || 0,
-          text: atZero === 'message' ? '' : '0:00',
+          text: atZero === 'stay' ? '0:00' : '',
+          message: atZero === 'message',
         });
       expect(at(ZERO + 60_000, {}, look).past).toBe(END_MS);
       // One that may count on below zero does so only when it stays.
-      expect(at(ZERO + 2500, { allowsOverrun: true }, look).text).toBe(
-        atZero === 'stay' ? '-0:02' : atZero === 'message' ? '' : '0:00',
-      );
+      expect(at(ZERO + 2500, { allowsOverrun: true }, look).text).toBe(atZero === 'stay' ? '-0:02' : '');
     },
   );
 

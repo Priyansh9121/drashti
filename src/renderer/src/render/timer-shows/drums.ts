@@ -644,12 +644,13 @@ export const drums: DrawShow = (ctx, f) => {
   const { left, past, t } = f;
   const metal = metalFor(f);
   const [cx, cy] = [f.w / 2, f.numbers.y + f.numbers.h / 2];
-  const runs = Number.isFinite(f.since);
+  const { since } = f;
+  const runs = Number.isFinite(since);
   const alone = past === null && left !== null && left > 0 && left <= 10_000 ? Math.ceil(left / 1000) : null;
   // The clockwork turns all the time: faster through the last minute, and fastest at zero.
   const late = left === null ? 0 : 60 - Math.min(60, Math.max(0, left) / 1000);
   const angle = t / 2600 + 0.006 * late * late + (past === null ? 0 : 3 * settle(past / 2600));
-  const beat = alone === null ? 0 : between(f.since, 0, 140) * Math.exp(-Math.max(0, f.since - 140) / 300);
+  const beat = alone === null ? 0 : between(since, 0, 140) * Math.exp(-Math.max(0, since - 140) / 300);
   const won = past === null ? 0 : smooth(between(past, 700, 2600));
   clockwork(ctx, f, cy, angle, metal, 0.24 + 0.003 * late + 0.14 * beat, won);
   if (past !== null) rain(ctx, f, past, metal, false);
@@ -665,31 +666,46 @@ export const drums: DrawShow = (ctx, f) => {
       first - k >= 0 ? numeral(f, String(first - k), bandOf(greatSpan, G), great) : null;
   if (past !== null) {
     jackpot(ctx, f, past, metal, angle, great, greatSpan, greatAt(1));
-    if (f.text !== '') rain(ctx, f, past, metal, true);
+    if (!f.message) rain(ctx, f, past, metal, true);
     return;
   }
 
   // The row of the time: as large as fits.
-  const chars = barrelsOf(f);
-  const across = chars.reduce((sum, c) => sum + c.wide, 0);
-  const R = Math.min(f.numbers.h * 0.72, (f.numbers.w * 1.07) / (across + 2 * END));
-  const row: Row = { cy, R, step: STEP };
-  let x = cx - (across * R) / 2;
-  const places = chars.map((c) => {
-    const place = { ...c, x, w: c.wide * R };
-    x += place.w;
-    return place;
-  });
-  const [first, last, pair] = [places[0], places[places.length - 1], places[places.length - 2]];
-  if (!first || !last) return;
+  const rowOf = (g: ShowFrame) => {
+    const chars = barrelsOf(g);
+    const across = chars.reduce((sum, c) => sum + c.wide, 0);
+    const R = Math.min(g.numbers.h * 0.72, (g.numbers.w * 1.07) / (across + 2 * END));
+    let x = cx - (across * R) / 2;
+    const places = chars.map((c) => {
+      const place = { ...c, x, w: c.wide * R };
+      x += place.w;
+      return place;
+    });
+    return { R, places };
+  };
+  const { R, places } = rowOf(f);
+  const [last, pair] = [places[places.length - 1], places[places.length - 2]];
+  if (!last) return;
   const toNext = left === null || left <= 0 || !runs ? Infinity : ((left - 1) % 1000) + 1;
   const gather = -BACK * smooth(between(toNext, 130, 0));
   const back = left === null ? 0 : BACK;
+  const drawRow = (g: ShowFrame, wound: number): void => {
+    const { R: tall, places: all } = rowOf(g);
+    const [from, to] = [all[0], all[all.length - 1]];
+    if (!from || !to) return;
+    const row: Row = { cy, R: tall, step: STEP };
+    frameOf(ctx, row, from.x, to.x + to.w, angle, metal, t, () => {
+      for (const c of all) {
+        if (c.ch === ':') hub(ctx, c, row, metal);
+        if (c.ch === ':' || c.ch.trim() === '') continue;
+        const { turn, faceAt } = turning(g, c, left === null ? 1 : -1, row, c.after === 0 ? back : 0);
+        drawDrum(ctx, c, row, turn + (c.after === 0 ? wound : 0), metal, faceAt);
+      }
+    });
+  };
   // The great barrel comes over the row, which still stands, and only then grows: nothing goes in a single frame.
-  // A countdown of ten seconds or less stands on its great barrel as it is started: no row before it, no number to leave.
-  const since = f.was === f.text ? Infinity : f.since;
-  const into =
-    alone === null || left === null ? 0 : alone < 10 || Number.isFinite(since) ? 10_000 - left : Infinity;
+  // One of ten seconds or less stands on its great barrel as it is started: no row before it, no number to leave.
+  const into = alone === null || left === null ? 0 : alone < 10 || runs ? 10_000 - left : Infinity;
   const opened = smooth(between(into, 0, 340));
   if (opened < 1) {
     ctx.save();
@@ -697,14 +713,12 @@ export const drums: DrawShow = (ctx, f) => {
     ctx.translate(cx, 0);
     ctx.scale(1 - 0.35 * opened, 1);
     ctx.translate(-cx, 0);
-    frameOf(ctx, row, first.x, last.x + last.w, angle, metal, t, () => {
-      for (const c of places) {
-        if (c.ch === ':') hub(ctx, c, row, metal);
-        if (c.ch === ':' || c.ch.trim() === '') continue;
-        const { turn, faceAt } = turning(f, c, left === null ? 1 : -1, row, c.after === 0 ? back : 0);
-        drawDrum(ctx, c, row, turn + (c.after === 0 ? gather : 0), metal, faceAt);
-      }
-    });
+    drawRow(f, gather);
+    if (alone === null && f.was.length > f.text.length && since < 90) {
+      // A barrel fewer is another row: the one that stood there goes from before it.
+      ctx.globalAlpha = 1 - smooth(since / 90);
+      drawRow({ ...f, text: f.was, since: Infinity }, -back);
+    }
     ctx.restore();
   }
   if (alone !== null) {
@@ -750,9 +764,15 @@ function jackpot(
   greatSpan: Span,
   greatAt: FaceAt,
 ): void {
-  const message = f.text === '';
+  const { message } = f;
+  // Where no time is to stand, the flowers do.
+  const flowers = f.text === '' && !message;
   const minus = f.text.startsWith('-');
-  const time = barrelsOf({ ...f, text: f.text.replace('-', ''), was: f.was.replace('-', '') });
+  const time = barrelsOf({
+    ...f,
+    text: (flowers ? '0:00' : f.text).replace('-', ''),
+    was: f.was.replace('-', ''),
+  });
   const bare = (ch: string, wide: number): Barrel => ({
     ch,
     was: ch,
@@ -795,7 +815,7 @@ function jackpot(
       // Counted from the right, so all keep their beat when a minus comes. The seconds roll on last, at two seconds.
       right--;
       const stop = message ? 1150 : 1600 - 200 * right;
-      const on = c.ch === '' ? 0 : past - 2000 + 70 * (right - (ends ? 1 : 0));
+      const on = c.ch === '' || flowers ? 0 : past - 2000 + 70 * (right - (ends ? 1 : 0));
       lights.push({ x: s.x, stop });
       if (s.w < 0.3 * r.R) continue;
       const { away, speed } = spun(past, stop);

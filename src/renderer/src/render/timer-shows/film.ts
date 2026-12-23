@@ -702,7 +702,8 @@ export const film: DrawShow = (ctx, f) => {
   const rise = left === null ? 0 : between(left, 60_000, 10_000);
   const last = past === null && left !== null && left <= 10_000;
   const n = left === null ? 0 : Math.ceil(left / 1000);
-  const since = clock % 1000;
+  // Started, paused or drawn once, its number stands: come long since, and nothing of the one before it.
+  const since = Math.min(past ?? f.since, 1000);
 
   // The edges run on, quicker in the last minute, and in the last ten seconds a pull with each number.
   const quick = left === null ? 0 : Math.max(0, 60_000 - left);
@@ -710,8 +711,7 @@ export const film: DrawShow = (ctx, f) => {
   const ran = (left === null ? f.t : -left) * 0.0009 + 3e-8 * quick * quick + 2 * pulls + 9000;
 
   // The paper's light goes, sooner where a message comes white upon it.
-  const paper =
-    past === null ? 1 : 1 - smooth(f.text === '' ? between(past, 60, 420) : between(past, 150, 600));
+  const paper = past === null ? 1 : 1 - smooth(f.message ? between(past, 60, 420) : between(past, 150, 600));
   if (past !== null) {
     const ember = smooth(unit(past / 300)) * (1 - smooth(between(past, 500, 2300)));
     ctx.globalAlpha = ember;

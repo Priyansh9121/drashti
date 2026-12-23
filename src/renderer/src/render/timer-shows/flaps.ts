@@ -562,7 +562,8 @@ function cardsOf(f: ShowFrame): { cards: Cell[]; about: Box; full: number } {
   const [long, short] = fewer ? [old, now] : [now, old];
   const [more, r] = [long.length - short.length, fewer ? is.h / was.h : was.h / is.h];
   const [edge, from] = [fewer ? is : was, long[more]?.x ?? 0];
-  const p = settle(f.since / GLIDE);
+  // Not before the cards have turned: else what leaves would be gone while the old time still stands.
+  const p = smooth(between(f.since, 80, GLIDE));
   const cards = long.map((c, i): Cell => {
     // Where it stands among the fewer cards; the one they do not have, beside their first.
     const at = short[i - more] ?? { x: edge.x - (from - c.x) * r, y: edge.y, w: c.w * r, h: c.h * r };
@@ -611,7 +612,7 @@ export const flaps: DrawShow = (ctx, f) => {
   const jolt = landed > 0 && landed < 400 ? Math.exp(-landed / 70) * Math.sin(landed / 16) : 0;
   const near = left === null ? 0 : between(left, 60_000, 0);
   const strong = 0.3 + 0.25 * near + (alone === null ? 0 : 0.2 * beat);
-  if (f.text === '') {
+  if (f.message) {
     // The message's place: calm and dark, the sun shining round it.
     ctx.globalAlpha = 0.5 + 0.5 * gone;
     ctx.drawImage(shade, 0, cy - f.h * 0.36, f.w, f.h * 0.72);

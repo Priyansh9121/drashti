@@ -1001,7 +1001,16 @@ export const neon: DrawShow = (ctx, f) => {
   // The end drawn small once, unseen, while there is time: its brushes are then ready at zero.
   if (past === null && f.left !== null)
     picture('neon end', 480, 270, (c, w, h) => {
-      neon(c, { ...f, w, h, numbers: { x: 40, y: 70, w: 400, h: 130 }, text: '', left: -1500, past: 1500 });
+      neon(c, {
+        ...f,
+        w,
+        h,
+        numbers: { x: 40, y: 70, w: 400, h: 130 },
+        text: '',
+        message: true,
+        left: -1500,
+        past: 1500,
+      });
     });
   const last = f.left === null ? 0 : 1 - between(f.left, 0, 60_000);
   const e = f.left === null ? 0 : (10_000 - Math.max(0, f.left)) / 1000;
@@ -1042,13 +1051,13 @@ export const neon: DrawShow = (ctx, f) => {
       ] as const) {
         // On a tall picture only above: the floor is below.
         if (h > w && out > 0) continue;
-        const [x, y] = h > w ? [over, out] : [out, f.text === '' ? (over < 0 ? -0.66 : 0.5) : over];
-        const small = r * (h > w ? size * 0.8 : f.text === '' ? 0.24 : size);
+        const [x, y] = h > w ? [over, out] : [out, f.message ? (over < 0 ? -0.66 : 0.5) : over];
+        const small = r * (h > w ? size * 0.8 : f.message ? 0.24 : size);
         firework(ctx, s, s.x + x * s.across, s.y + y * s.up, small, past - late, true);
       }
     sparks(ctx, s, past);
     firework(ctx, s, s.x, s.y, r, past, false);
-    if (f.text === '') quiet(ctx, f, smooth(unit(past / 450)));
+    if (f.message) quiet(ctx, f, smooth(unit(past / 450)));
   }
   numbers(ctx, s);
   // The tunnel comes past the floor, towards us: nothing is seen in it then.

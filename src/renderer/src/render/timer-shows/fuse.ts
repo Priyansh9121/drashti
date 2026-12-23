@@ -775,7 +775,7 @@ export const fuse: DrawShow = (ctx, f) => {
   if (nearly !== null) sky(ctx, f, way, nearly);
   if (past !== null) {
     quietLabel(ctx, f, 0.65 * smooth(unit(past / 300)));
-    if (f.text === '') quiet(ctx, f, 0.5 * smooth(unit(past / 450)));
+    if (f.message) quiet(ctx, f, 0.5 * smooth(unit(past / 450)));
   }
   softEdges(ctx, f.w, f.h, 70 * u);
 
@@ -835,7 +835,7 @@ export const fuse: DrawShow = (ctx, f) => {
   });
 
   if (nearly !== null) {
-    const high = f.text === '' ? 0.62 : 0.85;
+    const high = f.message ? 0.62 : 0.85;
     const power =
       nearly < 0
         ? 0.16 * between(nearly, -480, -200)
