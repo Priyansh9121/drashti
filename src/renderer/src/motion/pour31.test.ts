@@ -93,15 +93,24 @@ describe('a press while a dialog opens', () => {
       over = over.filter((one) => one !== this);
     },
   });
-  let over: object[] = [];
+  let over: { style: { pointerEvents?: string } }[] = [];
+  const standing = {
+    contains: (one: unknown) => one === standing,
+    closest: () => null,
+    dispatchEvent: vi.fn(),
+  };
   let heard: Heard = new Map();
   beforeEach(() => {
     heard = new Map();
     vi.stubGlobal('document', {
       createElement: () => part(heard),
-      elementFromPoint: () => null,
-      body: { append: (one: object) => over.push(one) },
+      // The last one put there that takes a press, else what stands under them all.
+      elementFromPoint: () => over.findLast((one) => one.style.pointerEvents === 'auto') ?? standing,
+      querySelectorAll: () => over,
+      body: { append: (one: (typeof over)[number]) => over.push(one) },
     });
+    for (const kind of ['HTMLSelectElement', 'HTMLInputElement', 'MouseEvent']) vi.stubGlobal(kind, class {});
+    vi.stubGlobal('window', {});
     vi.stubGlobal('getComputedStyle', () => ({
       backgroundColor: 'rgb(20, 20, 24)',
       borderTopLeftRadius: '0',
@@ -119,6 +128,13 @@ describe('a press while a dialog opens', () => {
     expect(over).toHaveLength(1);
     heard.get('click')?.({});
     expect(over).toEqual([]);
+  });
+  it('finds what stands there under what a tool closed while it opened, and opened again, left over it too', () => {
+    expect(pourIn31(part() as unknown as HTMLElement)).toBe(true);
+    expect(over).toHaveLength(2);
+    heard.get('pointerdown')?.({ button: 0 });
+    heard.get('click')?.({});
+    expect(standing.dispatchEvent).toHaveBeenCalledOnce();
   });
   it.each([1, 2])('with button %i leaves nothing over the dialog, as no click comes of it', (button) => {
     heard.get('pointerdown')?.({ button });

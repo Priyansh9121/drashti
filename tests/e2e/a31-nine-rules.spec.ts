@@ -176,6 +176,9 @@ test('no press is lost while something opens: a row under Today’s card, a tool
     const modal = win.locator('[aria-modal="true"]');
     if ((await tool.getAttribute('aria-expanded')) !== 'true') await tool.click();
     await expect(calendar).toBeVisible();
+    // Where it stands once the panel is there, not where the panel is drawn on its way.
+    const body = win.getByTestId('tool-drawer').locator('[data-tool-body]');
+    await expect.poll(() => body.evaluate((node) => node.getAnimations().length)).toBe(0);
     const inTool = await middle(calendar);
     await whileItOpens(async () => {
       if ((await tool.getAttribute('aria-expanded')) === 'true') await tool.click();

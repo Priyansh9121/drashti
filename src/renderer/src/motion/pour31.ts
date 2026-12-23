@@ -160,9 +160,11 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   let held = false;
   let meant: Element | null = null;
   const under = (event: MouseEvent) => {
-    cover.style.pointerEvents = 'none';
+    // Under every cover: a tool closed again while it opened leaves its own there for a moment.
+    const covers = doc.querySelectorAll<HTMLElement>("[data-answer-layer31='catch']");
+    for (const each of covers) each.style.pointerEvents = 'none';
     const at = doc.elementFromPoint(event.clientX, event.clientY);
-    cover.style.pointerEvents = 'auto';
+    for (const each of covers) each.style.pointerEvents = 'auto';
     return at;
   };
   cover.addEventListener('pointerdown', (event) => {
