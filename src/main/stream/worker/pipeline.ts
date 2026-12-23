@@ -887,8 +887,9 @@ export class StreamPipeline {
     const now = Date.now();
     const quiet = this.silence.due(now, this.lastAudioAt);
     if (quiet === 0) return;
-    const frames = Math.round((quiet * SAMPLE_RATE) / 1000);
     this.lastAudioAt = now;
+    if (quiet === null) return;
+    const frames = Math.round((quiet * SAMPLE_RATE) / 1000);
     // It stands for the capture's time that follows: the sound that waited meanwhile is not filled twice.
     this.timeline.filled(frames);
     this.writeSilence(frames);
