@@ -107,6 +107,15 @@ describe('the moment an animated timer draws', () => {
     expect(at(T0, { kind: 'clock' }).text).toMatch(/^\d{1,2}:\d{2}$/u);
   });
 
+  it('has what a count up has counted, from its first second on, and still while it is paused', () => {
+    const up = { kind: 'countup' } as const;
+    expect(at(T0 + 400, up)).toMatchObject({ since: Infinity, counted: 400 });
+    expect(at(T0 + 65_100, up)).toMatchObject({ since: 100, counted: 65_100 });
+    for (const now of [T0, T0 + 1700])
+      expect(at(now, { ...up, startedAt: null, elapsedMs: 5300 })).toMatchObject({ counted: 5300 });
+    for (const over of [{}, { kind: 'clock' as const }]) expect(at(T0 + 900, over).counted).toBeNull();
+  });
+
   it('has a clock in plain digits on a computer that writes its own', () => {
     for (const locale of ['mr', 'bn', 'fa', 'ar-EG', 'ar-SA', 'en-AU', 'gu', 'hi', 'fi', 'ko'])
       for (let minute = 0; minute < 24 * 60; minute += 7) {

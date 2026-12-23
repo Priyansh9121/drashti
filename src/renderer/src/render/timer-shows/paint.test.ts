@@ -58,6 +58,7 @@ describe('an animated timer whose drawing fails', () => {
     was: '0:46',
     since: 500,
     left: 45_000,
+    counted: null,
     share: 0.4,
     t: 75_000,
     past: null,

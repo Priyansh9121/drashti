@@ -294,9 +294,14 @@ export const lotus: DrawShow = (ctx, f) => {
     if (on > 0) {
       glow(ctx, '#ff9a2e', x, y, size * 1.9, 0.62 * on);
       // Its light in the water.
+      ctx.save();
       ctx.globalAlpha = 0.5 * on;
-      ctx.drawImage(beam(), 0, 256, 128, -256, x - size * 0.4, y + size * 0.2, size * 0.8, size * 2.3 * lick);
-      ctx.globalAlpha = 1;
+      ctx.translate(x, y + size * 0.2);
+      // Upside down, so that it is brightest at the lamp and lost towards us.
+      ctx.scale(1, -1);
+      const long = size * 2.3 * lick;
+      ctx.drawImage(beam(), -size * 0.4, -long, size * 0.8, long);
+      ctx.restore();
     }
     ctx.drawImage(lamp(), x - size * 0.5, y - size * 0.1, size, size * 0.56);
     if (on > 0) {
