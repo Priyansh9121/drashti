@@ -7,7 +7,8 @@ import { z } from 'zod';
 /*
  * What a deck's import leaves behind when Drashti stops in the middle of it (Session 54, C review): the copies it
  * opened in PowerPoint's own folder (Office's Drashti/convert-*), and its work folders (drashti-pictures-*, the
- * timed copy, the movie and its cut steps), cleared at Drashti's next start, before any import runs.
+ * timed copy, the movie and its cut steps; alpha.31: a bundle's too, unpacked, which may be gigabytes and which
+ * Windows never clears by itself), cleared at Drashti's next start, before any import runs.
  *
  * PowerPoint's folder is another app's (Session 56): each time Drashti reads it, macOS asks the operator whether it
  * may ("Keeping app data separate makes it easier to manage your privacy and security"), and the start read it every
@@ -23,6 +24,9 @@ import { z } from 'zod';
 
 /** PowerPoint for Mac's own folder, where Drashti puts the copies it opens there. */
 export const OFFICE_DRASHTI = join(homedir(), 'Library', 'Group Containers', 'UBF8T346G9.Office', 'Drashti');
+
+/** An import's work folders in the temporary folder: a deck's, a PDF page's part, a bundle's, a kirtan bundle's. */
+const WORK_FOLDER = /^drashti-(?:pictures|page-part|bundle|kirtan-import)-/u;
 
 /** Drashti's record of the copies it put in PowerPoint's folder, in a data folder. */
 export const officeCopiesFile = (userData: string) => join(userData, 'office-copies.json');
@@ -138,7 +142,7 @@ export async function clearDeckLeftovers(where: LeftoverPlaces = {}): Promise<nu
   } catch {
     return cleared;
   }
-  for (const name of names.filter((n) => n.startsWith('drashti-pictures-'))) {
+  for (const name of names.filter((n) => WORK_FOLDER.test(n))) {
     await rm(join(temp, name), { recursive: true, force: true }).catch(() => undefined);
     cleared++;
   }
