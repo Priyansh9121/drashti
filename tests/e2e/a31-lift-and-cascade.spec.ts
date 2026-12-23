@@ -69,19 +69,29 @@ const watch = (win: Page) =>
       return animate.apply(this, args);
     };
   });
+interface Rose {
+  delays: number[];
+  from: string[];
+  rows: number;
+}
 /** The rows that came in since the last look, each with when it started, and none of them by the place it is pressed. */
-async function rose(win: Page): Promise<{ delays: number[]; from: string[]; rows: number }> {
-  const plays = await win.evaluate(() => {
+async function rose(win: Page, forget = true): Promise<Rose> {
+  const plays = await win.evaluate((forget) => {
     const was = (globalThis as Watched).rose31 ?? [];
-    (globalThis as Watched).rose31 = [];
+    if (forget) (globalThis as Watched).rose31 = [];
     return was;
-  });
+  }, forget);
   expect(plays.filter((p) => p.presses)).toEqual([]);
   return {
     delays: [...new Set(plays.map((p) => p.delay))].sort((a, b) => a - b),
     from: [...new Set(plays.map((p) => p.from))],
     rows: new Set(plays.map((p) => p.words)).size,
   };
+}
+/** Just these come in. Looked at again and again without being forgotten, so that a red one says what did come. */
+async function rises(win: Page, want: Rose): Promise<void> {
+  await expect.poll(() => rose(win, false)).toEqual(want);
+  await rose(win);
 }
 const SIX = { delays: [0, 40, 80, 120, 160, 200], rows: 6 };
 const NONE = { delays: [], from: [], rows: 0 };
@@ -170,7 +180,7 @@ test('a list opened by the mouse comes in row by row, once, and is pressed where
   const { app, win } = await start();
   try {
     await win.getByTestId('library-button').click();
-    await expect.poll(() => rose(win)).toEqual({ ...SIX, from: ['0 14px'] });
+    await rises(win, { ...SIX, from: ['0 14px'] });
     await nothingLeft(win);
 
     // Not for a letter typed in the search, nor as it is emptied again. Filled and emptied without a key, so that the
@@ -185,7 +195,7 @@ test('a list opened by the mouse comes in row by row, once, and is pressed where
 
     // A playlist's rows are show controls: what is drawn on them comes in, and the button never moves.
     await node(win, LIST).click();
-    await expect.poll(() => rose(win)).toEqual({ ...SIX, from: ['0 14px'] });
+    await rises(win, { ...SIX, from: ['0 14px'] });
     await expect(items(win)).toHaveCount(ITEMS.length);
     await nothingLeft(win);
 
@@ -220,7 +230,7 @@ test('a list opened by the mouse comes in row by row, once, and is pressed where
       took = await win.evaluate(() => (globalThis as Watched).took31 ?? Infinity);
     }
     expect(took, 'a folder took more than half a second to open, five times').toBeLessThanOrEqual(500);
-    await expect.poll(() => rose(win)).toEqual({ delays: [0, 40, 80], from: ['0 -14px'], rows: 3 });
+    await rises(win, { delays: [0, 40, 80], from: ['0 -14px'], rows: 3 });
     await nothingLeft(win);
     expect(await win.evaluate(() => (globalThis as Watched).moved31)).toEqual([]);
   } finally {

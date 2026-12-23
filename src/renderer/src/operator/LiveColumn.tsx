@@ -9,7 +9,7 @@ import {
   wholeNeeds,
 } from './live-stand';
 import { LiveStanding } from './live-standing';
-import { useNoticePlace, wantedWhole } from './notice-place';
+import { NOTICES_MIN_PX, NOTICES_SHARE, useNoticePlace, wantedWhole } from './notice-place';
 // The live column in each Layout (alpha.28 UI pass, P4): saral, ek, rekha (P0-contract.md).
 import './layout-live.css';
 
@@ -154,10 +154,6 @@ function giveSpacing(block: HTMLElement, takes: Partial<Record<GiveSlot, number>
  * block and no more than 40 % of the column, or the last card whole when it fits under LIVE (and this much at least).
  * A longer card scrolls on its own, from its end, instead of taking LIVE's room away.
  */
-export const NOTICES_MIN_PX = 72;
-const NOTICES_SHARE = 0.4;
-
-/** A tall last card may use the room under LIVE, but cannot shrink LIVE to make itself fit. */
 export function noticesMaxHeight(column: number, block: number, last: number): number {
   return Math.floor(
     Math.max(NOTICES_MIN_PX, Math.min(column - block, Math.max(last, column * NOTICES_SHARE))),
