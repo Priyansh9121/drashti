@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import { fileStamp } from '../../shared/format';
 import { SPEECH_RATE, type Heard } from '../../shared/speech';
 import { RECORD_PART_BYTES, type StreamStatus } from '../../shared/stream';
+import { ClockSteps } from '../engine/clock-step';
 import { recordingWarning } from './recording-drive';
 import { QUIET_DBFS } from './worker/sound-meter';
 
@@ -63,6 +64,10 @@ interface Session {
   stem: string;
   number: number;
   startedAt: number;
+  /** The computer's clock set while it records (alpha.31): every moment here moves with it (`now`). */
+  clock: ClockSteps;
+  /** Sound was taken since the start: only the first is measured against it. */
+  begun: boolean;
   part: Part | null;
   spans: CaptureSpan[];
   writes: Promise<void>;
@@ -86,6 +91,8 @@ interface Session {
 
 interface Options {
   now(): number;
+  /** A clock nobody can set (tests give their own). */
+  steady?: () => number;
   freeBytes(folder: string): Promise<number | null>;
   keepFree: number;
   partBytes?: number;
@@ -178,6 +185,8 @@ export class SoundRecording {
       stem: `Drashti sound ${fileStamp(new Date(now))}`,
       number: 1,
       startedAt: now,
+      clock: new ClockSteps(() => this.options.now(), this.options.steady),
+      begun: false,
       part: null,
       spans: [],
       writes: Promise.resolve(),
@@ -217,9 +226,27 @@ export class SoundRecording {
     this.options.changed();
   }
 
+  /**
+   * The time now. When the computer's clock was set since it was last asked, all this recording measures by it is moved
+   * as far: an hour back dropped every sound for that hour, without a word, and some seconds on stopped the recording as
+   * if nothing came.
+   */
+  private now(session: Session): number {
+    const by = session.clock.take();
+    if (by !== 0) {
+      session.startedAt += by;
+      session.lastAudioAt += by;
+      session.lastSoundAt += by;
+      session.lastSyncAt += by;
+      const { since } = this.status;
+      this.status = { ...this.status, since: since === null ? null : since + by };
+    }
+    return this.options.now();
+  }
+
   /** Each second: the sound input's wait, the disk every third second, and No sound's judging (`tick`). */
   private everySecond(session: Session): void {
-    const nothingFor = this.nothingFor(session, this.options.now());
+    const nothingFor = this.nothingFor(session, this.now(session));
     if (nothingFor >= INPUT_WAIT_MS) {
       void this.stop(INPUT_STOPPED);
       return;
@@ -254,7 +281,7 @@ export class SoundRecording {
   quietMs(): number {
     const session = this.session;
     if (!session || session.finishing) return 0;
-    const now = this.options.now();
+    const now = this.now(session);
     this.holdBack(session, now);
     return now - session.lastSoundAt;
   }
@@ -264,7 +291,7 @@ export class SoundRecording {
     if (!session) return null;
     session.message ??= message ?? null;
     if (session.finishing) return session.finishing;
-    const endedAt = this.options.now();
+    const endedAt = this.now(session);
     if (session.timer) clearInterval(session.timer);
     session.finishing = session.writes
       .then(async () => {
@@ -333,15 +360,21 @@ export class SoundRecording {
 
   chunk(samples: Int16Array, endAt: number, startAt: number): void {
     const session = this.session;
-    if (!session || session.finishing || endAt < session.startedAt) return;
-    const offset = Math.max(0, Math.ceil(((session.startedAt - startAt) * SPEECH_RATE) / 1000));
+    if (!session || session.finishing) return;
+    const now = this.now(session);
+    // Only the first batch is measured against the start. One that ended a second and more before it was told by another
+    // time: the clock was set on as Record was pressed, and the sound's page has not heard of it yet.
+    const ahead = session.startedAt - startAt;
+    const told = ahead <= 1000 + (samples.length * 1000) / SPEECH_RATE;
+    const before = session.begun || !told ? 0 : ahead;
+    const offset = Math.max(0, Math.ceil((before * SPEECH_RATE) / 1000));
     if (offset >= samples.length) return;
+    session.begun = true;
     const audio = samples.subarray(offset);
     if (session.queuedBytes + audio.byteLength > MAX_QUEUED_BYTES) {
       void this.stop('Sound recording stopped because the disk could not keep up.');
       return;
     }
-    const now = this.options.now();
     session.lastAudioAt = now;
     this.hear(session, audio, now);
     if (session.inputWarned) {
@@ -431,7 +464,7 @@ export class SoundRecording {
       secondsLeft: free === null ? null : (free - this.options.keepFree) / BYTES_PER_SECOND,
     };
     if (first) this.warnAboutDrive(session);
-    const now = this.options.now();
+    const now = this.now(session);
     if (session.part && now - session.lastSyncAt >= SYNC_EVERY_MS) {
       await writeAt(session.part.file, wavHeader(session.part.bytes), 0);
       await session.part.file.datasync();
@@ -518,6 +551,8 @@ export class SoundRecording {
     // or a quit that could not wait for the disk, leaves at most the last second outside it for players that trust it.
     if (Math.floor(part.bytes / BYTES_PER_SECOND) > Math.floor(before / BYTES_PER_SECOND))
       await writeAt(part.file, wavHeader(part.bytes), 0);
+    // The clock was set back: what was heard at the same times before is not what a caption means now.
+    if (endAt < (session.spans.at(-1)?.endAt ?? endAt)) session.spans = [];
     session.spans.push({ part, startAt, endAt, fromMs, toMs: (part.bytes / BYTES_PER_SECOND) * 1000 });
     const oldest = endAt - CAPTION_WINDOW_MS;
     while ((session.spans[0]?.endAt ?? endAt) < oldest) session.spans.shift();

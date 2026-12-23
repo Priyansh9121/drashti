@@ -41,8 +41,6 @@ test('no channel answers a wrong sender, and none crashes, hangs or holds the sh
     async (electron, { SEED, ROUNDS, ids, elsewhere }) => {
       const { app, BrowserWindow, clipboard, dialog, ipcMain, net, session, shell } = electron;
       const { autoUpdater, desktopCapturer, systemPreferences } = electron;
-      const node = <T>(name: string) =>
-        (process as unknown as { getBuiltinModule(n: string): T }).getBuiltinModule(name);
       const outside: Record<string, number> = {};
       const note = (what: string) => void (outside[what] = (outside[what] ?? 0) + 1);
       const undo: (() => void)[] = [];
@@ -118,15 +116,16 @@ test('no channel answers a wrong sender, and none crashes, hangs or holds the sh
         note('net request');
         throw new Error('stood in for');
       });
-      const child = node<Record<string, unknown>>('node:child_process');
+      const child = process.getBuiltinModule('node:child_process');
       for (const name of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork'])
-        put(child, name, (program: string) => {
+        put(child, name, (program: unknown) => {
           note(`program ${name} ${String(program).split('/').at(-1)}`);
           throw new Error('stood in for');
         });
-      node<{ syncBuiltinESMExports(): void }>('node:module').syncBuiltinESMExports();
-      const socket = node<{ Socket: { prototype: { connect(...a: unknown[]): unknown } } }>('node:net').Socket
-        .prototype;
+      process.getBuiltinModule('node:module').syncBuiltinESMExports();
+      const socket = process.getBuiltinModule('node:net').Socket.prototype as unknown as {
+        connect: (this: object, ...a: unknown[]) => unknown;
+      };
       const connect = socket.connect;
       put(socket, 'connect', function (this: { destroy(e: Error): void }, ...args: unknown[]) {
         const first = (Array.isArray(args[0]) ? args[0][0] : args[0]) as { host?: string } | undefined;
@@ -193,7 +192,8 @@ test('no channel answers a wrong sender, and none crashes, hangs or holds the sh
         ),
       };
       const uncaught: string[] = [];
-      const caught = (e: unknown) => uncaught.push(String((e as Error)?.stack ?? e).slice(0, 600));
+      const caught = (e: unknown) =>
+        uncaught.push(String((e as { stack?: string } | null | undefined)?.stack ?? e).slice(0, 600));
       process.on('uncaughtException', caught);
       process.on('unhandledRejection', caught);
 
@@ -204,7 +204,7 @@ test('no channel answers a wrong sender, and none crashes, hangs or holds the sh
             await handler(event);
             answered.push(`${channel} answered ${who}`);
           } catch (error) {
-            if (!(error instanceof Error) || !/Refused/u.test(error.message))
+            if (!(error instanceof Error) || !error.message.includes('Refused'))
               answered.push(`${channel}, ${who}: ${String(error).slice(0, 160)}`);
           }
         }
@@ -295,7 +295,7 @@ test('no channel answers a wrong sender, and none crashes, hangs or holds the sh
       const rubbishKey = () => pick(KEYS);
       const said = (args: unknown[]) => {
         try {
-          return (JSON.stringify(args) ?? '').slice(0, 200);
+          return JSON.stringify(args).slice(0, 200);
         } catch {
           return '(cannot be said)';
         }
@@ -354,6 +354,7 @@ test('no channel answers a wrong sender, and none crashes, hangs or holds the sh
               uncaught.push(`one-way ${String(name)}: ${String((error as Error).stack).slice(0, 400)}`);
             }
           }
+      // eslint-disable-next-line no-restricted-syntax -- in the main process: what was asked may fail after its answer, and is listened for 3 s more
       await new Promise((resolve) => setTimeout(resolve, 3000));
       process.off('uncaughtException', caught);
       process.off('unhandledRejection', caught);
@@ -469,7 +470,10 @@ test('a paired phone that sends rubbish to every request gets an answer each tim
           method,
           token: key,
           body: method === 'POST' ? body() : undefined,
-        }).catch((error: Error) => ({ status: 599, json: { message: error.message } }));
+        }).catch((error: unknown) => ({
+          status: 599,
+          json: { message: error instanceof Error ? error.message : String(error) },
+        }));
         // Too many at once is an answer too (429).
         if (answer.status >= 500 && answer.status !== 503) odd.push(`${kind} ${route}: ${answer.status}`);
         if (Date.now() - from > 5000) odd.push(`${kind} ${route}: ${Date.now() - from} ms`);

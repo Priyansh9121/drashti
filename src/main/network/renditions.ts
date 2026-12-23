@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { pictureStep } from '../../shared/device-pictures';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { letGo } from '../system/let-go';
+import { steadyNow } from './limits';
 import { BROWSER_PICTURES, PICTURE_TYPES, type PictureInfo, readPictureInfo } from './picture-info';
 import type { PreviewSource } from './previews';
 import { libraryInput } from '../media/ffmpeg-input';
@@ -119,11 +120,12 @@ export class RenditionMaker {
   /** What the folder holds, by name: read once, then kept as files are made, used and let go. */
   private kept: Map<string, { bytes: number; at: number }> | null = null;
   private readonly infos = new Map<string, Promise<PictureInfo | null>>();
-  /** Steps not made, by name, and until when they are not tried again. */
+  /** Steps not made, by name, and until when they are not tried again (by a clock nobody can set). */
   private readonly failed = new Map<string, number>();
   private readonly run: RenditionRun | null;
   private readonly maxBytes: number;
   private readonly now: () => number;
+  private readonly steady: () => number;
   private readonly freeBytes: (dir: string) => Promise<number | null>;
 
   constructor(
@@ -134,6 +136,7 @@ export class RenditionMaker {
     this.run = options.run ?? (ffmpeg ? runFfmpeg(ffmpeg, options.letGo ?? letGo) : null);
     this.maxBytes = options.maxBytes ?? RENDITIONS_MAX_BYTES;
     this.now = options.now ?? (() => Date.now());
+    this.steady = options.now ?? steadyNow;
     this.freeBytes = options.freeBytes ?? freeBytesOf;
   }
 
@@ -162,7 +165,7 @@ export class RenditionMaker {
     const already = this.pending.get(name);
     if (already) return already;
     const run = this.run;
-    if (!run || this.queue.length >= QUEUE_MAX || (this.failed.get(name) ?? 0) > this.now()) return null;
+    if (!run || this.queue.length >= QUEUE_MAX || (this.failed.get(name) ?? 0) > this.steady()) return null;
     const job = new Promise<Rendition | null>((resolve) => {
       this.queue.push(async () => {
         // A step that cannot be made at all (its folder refused: EACCES, ENOSPC, a cache folder that is not there;
@@ -173,7 +176,7 @@ export class RenditionMaker {
         if (ok) this.failed.delete(name);
         else {
           if (this.failed.size > 1000) this.failed.clear();
-          this.failed.set(name, this.now() + FAILED_MS);
+          this.failed.set(name, this.steady() + FAILED_MS);
         }
         resolve(ok ? made : null);
       });

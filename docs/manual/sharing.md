@@ -99,6 +99,8 @@ PowerPoint table styles and first-line spacing come across more closely in alpha
 3. Press **Save bundle…** and choose where to save it.
 4. Send the file privately.
 
+A computer that still has alpha.30 refuses the whole bundle when a slide in it uses **Whirlwind** or **Curved reveal**, new in alpha.31. Ask that mandir to update Drashti first, or choose another transition for that slide.
+
 ![Export kirtan bundle…: placeholder kirtans ticked](../screenshots/manual-kirtan-bundle.png)
 
 ## Bringing in a kirtan bundle

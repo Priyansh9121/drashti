@@ -107,7 +107,7 @@ export const seenAs = (page: Page, root: string, text: string): Promise<Seen> =>
       document.body.append(plain);
       const there = placesOf(plain);
       plain.remove();
-      if (!there || there.length !== here.length || here.length === 0)
+      if (there?.length !== here.length || here.length === 0)
         throw new Error(`There is nothing to measure these words by: ${text}`);
       // How much the page draws it larger or smaller than it lays it out (a scaled picture), by the words' own box.
       const block = by.closest<HTMLElement>('div, p, li, button, span') ?? by;
