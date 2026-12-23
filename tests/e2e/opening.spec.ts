@@ -926,8 +926,9 @@ test('after an unexpected stop more than three hours before, it plays again: tha
     JSON.stringify({ ...saved, savedAt: new Date(Date.now() - RECOVERY_MAX_AGE_MS - 60_000).toISOString() }),
   );
   const second = await relaunchApp(userData, ASK);
+  await noteOpeningFromItsStart(second.app);
   const win = await operatorPage(second.app);
-  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  await openingStartNoted(win, 15_000);
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
   await second.app.close();
@@ -944,8 +945,9 @@ test('never at a new version’s first start (an update’s), nor when the windo
   await updated.app.close();
   // The same version again: it plays; the window loaded again (as the watchdog reloads it): it does not.
   const again = await relaunchApp(userData, { ...ASK, DRASHTI_TEST_VERSION: '1.0.0-alpha.99' });
+  await noteOpeningFromItsStart(again.app);
   const page = await operatorPage(again.app);
-  await expect(opening(page)).toBeVisible({ timeout: 15_000 });
+  await openingStartNoted(page, 15_000);
   await page.keyboard.press('Shift');
   await expect(opening(page)).toHaveCount(0);
   await again.app.evaluate(({ BrowserWindow }) => {
@@ -976,8 +978,9 @@ test('on a library’s first start the welcome comes instead, never both; once i
   await win.getByTestId('welcome-skip').click();
   await first.app.close();
   const second = await relaunchApp(userData, WELCOME);
+  await noteOpeningFromItsStart(second.app);
   const next = await operatorPage(second.app);
-  await expect(opening(next)).toBeVisible({ timeout: 15_000 });
+  await openingStartNoted(next, 15_000);
   await expect(next.getByTestId('welcome')).toHaveCount(0);
   await second.app.close();
 });
