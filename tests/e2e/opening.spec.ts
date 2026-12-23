@@ -276,6 +276,53 @@ async function openingStartNoted(win: Page, timeout: number) {
 const photoSourcesNoted = (win: Page) =>
   win.evaluate(() => (globalThis as StartNoteGlobals).openingStartNote?.photoSources ?? []);
 
+/** The opening as it plays, read by the page itself as its parts have started: its whole two seconds are to come. */
+interface AsItPlays {
+  motion: string | null;
+  photos: string | null;
+  /** Its photo 0's source. */
+  source: string | null;
+  /** The most words, lights passing and sparkles there have been in it at once, to its end. */
+  words: number;
+  /** When its last part ends (ms from its start). */
+  ends: number;
+}
+type PlaysGlobals = typeof globalThis & { openingAsItPlays?: AsItPlays | null };
+
+/** In the operator page from its first moments: what a look at the opening as it plays would read, noted once. */
+function noteOpeningAsItPlays(words: string): void {
+  const g = globalThis as PlaysGlobals;
+  if (g.openingAsItPlays !== undefined) return;
+  g.openingAsItPlays = null;
+  const until = Date.now() + 120_000;
+  const look = () => {
+    const player = document.querySelector('[data-testid="opening-start"] [data-testid="opening"]');
+    const parts = player?.getAnimations({ subtree: true }) ?? [];
+    const noted = g.openingAsItPlays;
+    const inIt = player?.querySelectorAll(words).length ?? 0;
+    if (noted) noted.words = Math.max(noted.words, inIt);
+    else if (player && parts.length > 0)
+      g.openingAsItPlays = {
+        motion: player.getAttribute('data-opening-motion'),
+        photos: player.getAttribute('data-photos'),
+        source: player.querySelector('img[data-opening-photo="0"]')?.getAttribute('src') ?? null,
+        words: inIt,
+        ends: Math.max(0, ...parts.map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0))),
+      };
+    if ((player || !noted) && Date.now() < until) requestAnimationFrame(look);
+  };
+  look();
+}
+
+/** What the page noted of it as it played (noteOpeningAsItPlays): as long as a look would wait. */
+async function openingAsItPlayed(win: Page): Promise<AsItPlays> {
+  const noted = () => win.evaluate(() => (globalThis as PlaysGlobals).openingAsItPlays ?? null);
+  await expect.poll(noted, { message: 'the opening, playing', timeout: 15_000 }).not.toBeNull();
+  const played = await noted();
+  if (!played) throw new Error('The page noted nothing of the opening.');
+  return played;
+}
+
 /**
  * Wait, as long as a look at the attribute would have, until the page has noted this moment (latchOpening), and give
  * what it noted.
@@ -398,19 +445,17 @@ test('plays as Drashti starts, over the operator window only, once the hall’s 
   }, WINDOWED);
   // The screens draw at once (no warm-up, a test switch), so it moves as soon as they have.
   const { app } = await relaunchApp(userData, { ...ASK, ...WINDOWED, DRASHTI_TEST_SKIP_WARM_UP: '1' });
+  // Never held, since its own end is judged here: read by its page as it plays, as it can be over before a first look.
+  await noteOpeningFromItsStart(app);
+  await fromThePagesStart(app, noteOpeningAsItPlays, WORDS_AND_SPARKLES);
   const win = await operatorPage(app);
-  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
-  const player = win.getByTestId('opening');
-  await expect(player).toHaveAttribute('data-opening-motion', 'full');
-  await expect(player).toHaveAttribute('data-photos', '1');
-  await expect(player.locator('img[data-opening-photo="0"]')).toHaveAttribute(
-    'src',
-    /^drashti-media:\/\/(opening|media)\//u,
-  );
-  // No words, no light passing, no sparkles.
-  expect(await countIn(player, WORDS_AND_SPARKLES)).toBe(0);
+  await openingStartNoted(win, 15_000);
+  const played = await openingAsItPlayed(win);
+  expect(played.motion).toBe('full');
+  expect(played.photos).toBe('1');
+  expect(played.source).toMatch(/^drashti-media:\/\/(opening|media)\//u);
   // Two seconds, every part: the whole has gone into the window by then.
-  await expect.poll(async () => Math.max(0, ...(await endTimes(win)))).toBe(TWO_SECONDS);
+  expect(played.ends).toBe(TWO_SECONDS);
   // Underneath, the window has started: its controls are there and listening.
   await operatorReady(win);
   // Never on a hall screen.
@@ -420,6 +465,8 @@ test('plays as Drashti starts, over the operator window only, once the hall’s 
   await expect(output.getByTestId('opening-start')).toHaveCount(0);
   // Gone by itself once its two seconds are.
   await expect(opening(win)).toHaveCount(0, { timeout: 10_000 });
+  // No words, no light passing, no sparkles, from its start to its end.
+  expect((await openingAsItPlayed(win)).words).toBe(0);
   await expect.poll(() => openingLog(userData).join(' | ')).toContain('Opening: ended by itself after');
   const log = openingLog(userData);
   // The first start (a test not asking) said why it did not play; this one, that it did.
