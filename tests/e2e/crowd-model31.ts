@@ -276,11 +276,12 @@ export class Model {
 
   /**
    * Stopped unexpectedly and started again: what was on the screens is back as it is now, and Next goes on from it; a
-   * slide deleted since is not. A chorus whose own place was taken out is, at the nearest of its places. Nothing before
-   * the stop can be taken back.
+   * slide deleted or replaced since is not. A chorus whose own place was taken out is, at the nearest of its places.
+   * Nothing before the stop can be taken back.
    */
   restart(): void {
-    let slide = this.up.slide && this.slideNow(this.at);
+    // Imported again while it was up, the one at its place now is another.
+    let slide = this.up.slide?.id === this.at.slide?.id ? this.at.slide : null;
     const { pres } = this.at;
     if (slide?.of && slide.gone && pres !== null) {
       const all = this.pres.get(pres) ?? [];

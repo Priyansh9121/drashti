@@ -142,11 +142,64 @@ function piece(
   ctx.globalAlpha = alpha;
 }
 
+/**
+ * The sky from its height down to the horizon. As over any morning it is deepest above and the day comes up from below;
+ * where a label or a message stands it stays deep behind the words, so that the dark they are read on melts into it.
+ */
 const SKIES = {
-  night: ['#081229', '#0f2045', '#1f3560', '#4a5578', '#8d7270'],
-  dawn: ['#16305d', '#2f568c', '#6d8fb5', '#d5b48f', '#f3bd7d'],
-  morning: ['#255a9a', '#4f88c4', '#a4c8e0', '#f0e2bd', '#ffe3a6'],
+  night: [
+    [0, '#081229'],
+    [0.3, '#0f2045'],
+    [0.62, '#1f3560'],
+    [0.88, '#4a5578'],
+    [1, '#8d7270'],
+  ],
+  dawn: [
+    [0, '#16305d'],
+    [0.3, '#2f568c'],
+    [0.62, '#6d8fb5'],
+    [0.88, '#d5b48f'],
+    [1, '#f3bd7d'],
+  ],
+  morning: [
+    [0, '#255a9a'],
+    [0.3, '#4f88c4'],
+    [0.62, '#a4c8e0'],
+    [0.88, '#f0e2bd'],
+    [1, '#ffe3a6'],
+  ],
+  'dawn, a label': [
+    [0, '#060f28'],
+    [0.22, '#081535'],
+    [0.34, '#10264f'],
+    [0.48, '#274b7f'],
+    [0.66, '#6d8fb5'],
+    [0.88, '#d5b48f'],
+    [1, '#f3bd7d'],
+  ],
+  'morning, a label': [
+    [0, '#050f2a'],
+    [0.22, '#071536'],
+    [0.34, '#0f2f68'],
+    [0.48, '#2f66a8'],
+    [0.66, '#94bedd'],
+    [0.88, '#f0e2bd'],
+    [1, '#ffe3a6'],
+  ],
+  'morning, a message': [
+    [0, '#0a1e4e'],
+    [0.3, '#07163a'],
+    [0.64, '#08183f'],
+    [0.74, '#123871'],
+    [0.84, '#4f88c4'],
+    [0.93, '#c9dbdc'],
+    [1, '#ffe3a6'],
+  ],
 } as const;
+const skyOf = (f: ShowFrame, hour: keyof typeof COURTS): keyof typeof SKIES => {
+  if (hour === 'morning' && f.message) return 'morning, a message';
+  return hour === 'night' || !labelled(f) ? hour : `${hour}, a label`;
+};
 /** The court before it, from the horizon, where it is lost in the sky's own light, to the eye. */
 const COURTS = {
   night: ['#5c5566', '#2f3550', '#12141f'],
@@ -160,13 +213,11 @@ const OPEN = [
   [0.14, 1],
 ] as const;
 /** The sky at an hour over the court, plain and calm; `far` down lies the horizon, `deep` it is in all. */
-const sky = (hour: keyof typeof SKIES, f: ShowFrame, far: number, deep: number): HTMLCanvasElement =>
-  picture(`mandir ${hour} ${[f.w, far, deep].join()}`, f.w / 2, deep / 2, (on, w, h) => {
+const sky = (hour: keyof typeof COURTS, f: ShowFrame, far: number, deep: number): HTMLCanvasElement =>
+  picture(`mandir ${skyOf(f, hour)} ${[f.w, far, deep].join()}`, f.w / 2, deep / 2, (on, w, h) => {
     const low = Math.round(far / 2);
     const over = on.createLinearGradient(0, 0, 0, low);
-    SKIES[hour].forEach((ink, i) => {
-      over.addColorStop([0, 0.3, 0.62, 0.88, 1][i] ?? 1, ink);
-    });
+    for (const [at, ink] of SKIES[skyOf(f, hour)]) over.addColorStop(at, ink);
     on.fillStyle = over;
     on.fillRect(0, 0, w, low);
     const court = on.createLinearGradient(0, low, 0, h);
@@ -210,13 +261,15 @@ export const mandir: DrawShow = (ctx, f) => {
 
   // Before dawn, dawn as its last minute falls, and at zero the morning.
   const near = done || endless ? 1 : smooth(unit(1 - left / Math.min(45_000, total)));
-  const rise = endless ? 1 : smooth(unit(past / 1900));
+  const rise = endless ? 1 : smooth(unit(past / (f.message ? 700 : 1900)));
   // The horizon goes up as the eye goes nearer, the court is as much deeper; down as it steps back, the sky with it.
   const [far, risen] = [Math.round(away.Y(HORIZON)), away.Y(HORIZON) - now.Y(HORIZON)];
   const deep = f.h + Math.ceil((GROUND - HORIZON) * (whole.k - away.k)) + 2;
+  // A message's deep sky stands alone in the end: dawn would shine through at its open sides.
+  const before = f.message ? 1 - smooth(unit((rise - 0.7) / 0.3)) : 1;
   for (const [hour, a] of [
-    ['night', 1],
-    ['dawn', Math.max(0.75 * grown ** 1.5, near)],
+    ['night', before],
+    ['dawn', before * Math.max(0.75 * grown ** 1.5, near)],
     ['morning', rise],
   ] as const) {
     if (a <= 0) continue;

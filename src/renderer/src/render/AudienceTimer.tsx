@@ -531,13 +531,22 @@ function Calm({ color, children }: { color: string; children: string }) {
           maskComposite: 'intersect',
         }}
       />
-      <span style={{ position: 'relative' }}>{children}</span>
+      {/* Over every such calm of its timer: a long message's reaches up to the label. */}
+      <span style={{ position: 'relative', zIndex: 1 }}>{children}</span>
     </span>
   );
 }
 
-/** How much smaller many words over an animation are: a message of 120 letters ran over the picture's top and bottom. */
-const smaller = (words: string, most: number): number => Math.min(1, Math.sqrt(most / words.length));
+/** 1, and less for more words than stand on six lines: a message of 120 letters ran over the picture's top and bottom. */
+const messageScale = (words: string, aspect: number): number =>
+  Math.min(1, Math.sqrt((52 * aspect) / words.length));
+
+/**
+ * Where a message over an animation stands, in shares of its height: in the middle, and one of more lines grows up from
+ * there, for what a show has to show at zero stands below it (the mandir's shikhars: mandir.ts). Only one that would
+ * reach the label, or the picture's top, goes further down.
+ */
+const [MESSAGE_HIGH, MESSAGE_FOOT] = [0.24, 0.62];
 
 /** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
 function ShowBlock({
@@ -570,6 +579,9 @@ function ShowBlock({
   const size = timeSize(look, canvas.height);
   const { width, height } = showSize(look, canvas);
   const label = look.label.trim();
+  const labelSize = Math.round(height * 0.075);
+  // About as many lines as it has: a letter is some 0.6 of its size wide.
+  const labelLines = Math.ceil((label.length * 0.6 * labelSize) / (width * 0.92));
   const frameAt = useCallback(
     (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
     [timer, look, shownAt, style],
@@ -579,6 +591,8 @@ function ShowBlock({
       ref={ref}
       style={{
         position: 'relative',
+        // Its words are over its own calms alone, never over what covers the timer.
+        isolation: 'isolate',
         width,
         height,
         overflow: 'hidden',
@@ -599,7 +613,7 @@ function ShowBlock({
             top: '6%',
             color: look.labelColor,
             overflowWrap: 'anywhere',
-            fontSize: Math.round(height * 0.075 * smaller(label, 40)),
+            fontSize: labelSize,
             fontWeight: 600,
             lineHeight: 1.2,
             textAlign: 'center',
@@ -612,14 +626,27 @@ function ShowBlock({
       {message !== null && (
         <div
           ref={messageRef}
-          style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            boxSizing: 'border-box',
+            paddingTop: height * (label === '' ? 0.045 : 0.07) + labelLines * labelSize * 1.2,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+          }}
         >
           <div
             data-testid="audience-timer-message"
             style={{
+              flex: 'none',
+              display: 'grid',
+              placeContent: 'center',
+              minHeight: height * MESSAGE_HIGH,
               maxWidth: '84%',
               color: look.color,
-              fontSize: Math.round(height * 0.13 * smaller(message.text, 60)),
+              fontSize: Math.round(height * 0.13 * messageScale(message.text, width / height)),
               fontWeight: 800,
               lineHeight: 1.15,
               textAlign: 'center',
@@ -631,6 +658,7 @@ function ShowBlock({
           >
             <Calm color={look.color}>{message.text}</Calm>
           </div>
+          <div style={{ flex: `0 1 ${String(height * (1 - MESSAGE_FOOT))}px` }} />
         </div>
       )}
     </div>
