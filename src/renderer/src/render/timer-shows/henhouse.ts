@@ -47,15 +47,19 @@ export function sceneOf(f: ShowFrame): Scene {
   const wide = w * (tall ? 0.98 : 0.93);
   const nest = { x: (w - wide) / 2, w: wide, h: wide / 5, y: 0 };
   nest.y = h * (tall ? 0.965 : 0.995) - nest.h * 0.83;
-  // On a squarer screen the numbers leave the hen her corner.
-  const time = [n, n.y + n.h * mix(0.1, 0.02, between(w / h, 1.4, 1.7)), n.y + n.h * 0.9] as const;
   const stand = nest.y + nest.h * 0.48;
   const from = nest.x + wide * 0.075;
   const step = ((tall ? w - from : w * 0.985 - 408 * k) - k * 46 - from) / 9;
   const size = Math.min(k * 72, step / 1.55);
-  // The single number stands clear of the eggs (of the hen, on an upright screen), and of a label over it.
-  const ink = Math.min(h * 0.58, w * 0.6);
+  // The numbers stand clear of the eggs (of the hen, on an upright screen), and of a label over them.
   const clear = tall ? nest.y + nest.h * 0.4 - w * 0.52 : stand - 2.1 * size;
+  const time = [
+    n,
+    // On a squarer screen they leave the hen her corner.
+    n.y + n.h * mix(0.1, 0.02, between(w / h, 1.4, 1.7)),
+    Math.min(n.y + n.h * 0.9, clear + (tall ? 0.1 * h : 0)),
+  ] as const;
+  const ink = Math.min(h * 0.58, w * 0.6);
   const foot = Math.min(n.y + n.h * 0.9, n.y + n.h / 2 + ink * 0.62, clear);
   const top = Math.max(foot - ink, labelled(f) ? h * 0.18 : h * 0.06);
   const half = (foot - top) * 0.345;
