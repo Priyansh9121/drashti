@@ -1,5 +1,5 @@
 import { drawCarved } from './carved';
-import type { DrawShow } from './frame';
+import { type DrawShow, END_MS } from './frame';
 import { chance, glow, light, METALS, metalFor, mix, settle, smooth, unit } from './kit';
 import { drawFlower, drawMirror, LIFT } from './lotus-flower';
 
@@ -389,9 +389,9 @@ export const lotus: DrawShow = (ctx, f) => {
     ctx.globalAlpha = 1 - smooth(past / away);
     const up = { ...within, y: within.y - box.h * 0.3 * (past / away) ** 1.6 };
     drawCarved(ctx, { ...f, text: '1', since: Infinity }, up, metal, arrive, leave);
-  } else if (/[1-9]/u.test(f.text)) {
-    // It counts on past zero.
-    ctx.globalAlpha = unit((past - 800) / 600);
+  } else {
+    // It stays at 0:00, or counts on past it: the time comes back softly as the end settles.
+    ctx.globalAlpha = smooth(unit((past - END_MS + 1000) / 1000));
     drawCarved(ctx, f, above, metal, arrive, leave);
   }
   ctx.globalAlpha = 1;
