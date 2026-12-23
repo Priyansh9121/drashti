@@ -497,6 +497,115 @@ test('Pro Mode, under Stage off, the screens’ line and N items not imported: t
   }
 });
 
+/** A screen computer, as the main process tells the window of it: offline, or none at all. */
+const screenComputer = async (app: ElectronApplication, win: Page, offline: boolean) => {
+  const status = await win.evaluate(() => (globalThis as PageGlobals).drashti.nodes.status());
+  await app.evaluate(
+    ({ BrowserWindow }, { status, offline }) => {
+      const node = {
+        id: 'placeholder-node',
+        name: 'Placeholder hall 2',
+        pairedAt: '2026-12-23T08:00:00.000Z',
+        online: false,
+        since: '2026-12-23T08:02:00.000Z',
+        lastSeenAt: null,
+        address: null,
+        health: null,
+        latencyMs: null,
+        versionRefused: null,
+        everything: false,
+        behindSince: null,
+      };
+      for (const w of BrowserWindow.getAllWindows())
+        if (w.webContents.getURL().includes('index.html'))
+          w.webContents.send('nodes:changed', { ...status, nodes: offline ? [node] : [] });
+    },
+    { status, offline },
+  );
+};
+/** Whether a card is whole in the notices' place, and the last button in it is what a press there reaches. */
+const wholeAndPressed = (card: Locator) =>
+  card.evaluate((inside) => {
+    const whole = inside.closest('[data-notice-card]') ?? inside;
+    const place = whole.closest('[data-testid="notice-place"]')?.getBoundingClientRect();
+    const { top, bottom } = whole.getBoundingClientRect();
+    const button = [...whole.querySelectorAll('button')].at(-1);
+    if (!place || !button) return 'no place or no button';
+    const at = button.getBoundingClientRect();
+    if (top < place.top - 1 || bottom > place.bottom + 1)
+      return `${String(top - place.top)} to ${String(bottom - place.top)} of ${String(place.height)}`;
+    return button.contains(document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2))
+      ? 'whole and pressed'
+      : 'something lies over its button';
+  });
+
+test('a screen computer offline, or this computer’s screen mirrored onto the hall’s, is in sight before any message in the smallest window over an open tool, and the message is there again as it goes', async () => {
+  test.setTimeout(90_000);
+  const { app, win, errors } = await start({ ...DISPLAYS, DRASHTI_TEST_MIRRORED_ONTO: 'PLACEHOLDER PJ' });
+  try {
+    const mirrored = win.locator('[data-testid="screens-said"][data-kind="mirroring"]');
+    const offline = win.getByTestId('node-warning');
+    const message = win.getByTestId('operator-notice');
+    await expect(mirrored).toBeVisible();
+    // A 1366 × 768 laptop at 125 %: all the room it has for Drashti (main/windows/operator-window.ts).
+    await sizeOperatorWindow(app, win, { width: 1093, height: 540 });
+    await selectLiveTool(win, 'timers');
+    await settledFrames(win);
+    const still31 = async () => [
+      await boxOf(win.getByTestId('live-preview')),
+      await boxOf(win.getByTestId('show-back')),
+      await boxOf(win.getByTestId('show-next')),
+      await boxOf(win.getByTestId('show-oops')),
+      await boxOf(win.getByTestId('group-timers-toggle')),
+    ];
+    const stood = await still31();
+    await win.mouse.move(10, 400);
+    await tell(
+      app,
+      0,
+      `Placeholder news of the window. ${'Words that go on for some lines more. '.repeat(8)}`,
+    );
+    await expect(message).toBeVisible();
+    await expect.poll(() => wholeAndPressed(mirrored), 'the mirrored screen').toBe('whole and pressed');
+
+    await screenComputer(app, win, true);
+    await expect(offline).toContainText('offline since');
+    await expect.poll(() => wholeAndPressed(offline), 'the screen computer').toBe('whole and pressed');
+    expect(await still31(), 'LIVE, the show’s keys and the open tool never move').toEqual(stood);
+
+    // Each only while it is so.
+    await screenComputer(app, win, false);
+    await expect(offline).toHaveCount(0);
+    await expect.poll(() => wholeAndPressed(mirrored), 'the mirrored screen again').toBe('whole and pressed');
+    await mirrored.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(mirrored).toHaveCount(0);
+    // The message again, from its first words, its Dismiss at hand.
+    const dismiss = message.getByRole('button', { name: 'Dismiss', exact: true });
+    await expect(dismiss).toBeInViewport({ ratio: 1 });
+    const place = await boxOf(win.getByTestId('notice-place'));
+    expect((await boxOf(message)).y).toBeGreaterThanOrEqual(place.y - 1);
+    expect(await still31()).toEqual(stood);
+    await dismiss.click();
+    await expect(message).toHaveCount(0);
+
+    // Where there is a little more room, with the front message and how many wait.
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    await settledFrames(win);
+    await tell(app, 4, null);
+    await expect(win.getByTestId('import-notice')).toHaveCount(4);
+    await screenComputer(app, win, true);
+    await expect(offline).toContainText('offline since');
+    await still(win);
+    await expect.poll(() => wholeAndPressed(offline), 'at 1024 × 645').toBe('whole and pressed');
+    expect(await wholeAndPressed(front(win))).toBe('whole and pressed');
+    await expect(win.getByTestId('notices-more')).toHaveText('3 more');
+    await open(win, '0');
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 test('a projector plugged in while Screens is open has a light round its card, once; no hall screen has any, and none while live', async () => {
   test.setTimeout(120_000);
   const { app, win, errors } = await start(DISPLAYS);

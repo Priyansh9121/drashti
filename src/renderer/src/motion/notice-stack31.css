@@ -120,6 +120,10 @@
 [data-front31] > [data-stack31] {
   --row31: 2;
 }
+/* Those about the hall itself are the last of the status cards, so the first that are kept in sight. */
+[data-in-tool31] [data-testid='status-cards'] > :is([data-hall31], :has(> [data-hall31])) {
+  order: 1;
+}
 /* Where the notices float over the window's foot, their own cards are what is pointed at. */
 [data-stack31]:not([data-testid='notice-place'] > *) [data-stand31] {
   pointer-events: auto;

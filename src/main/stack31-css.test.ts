@@ -50,6 +50,19 @@ describe('the sheet the cards lie by', () => {
     );
   });
 
+  it('has what is about the hall itself last of the status cards, so the first kept in sight in Pro Mode', () => {
+    expect(css).toMatch(
+      /\n\[data-in-tool31\] \[data-testid='status-cards'\] > :is\(\[data-hall31\], :has\(> \[data-hall31\]\)\) \{\s*order: 1;/u,
+    );
+    // A screen computer offline or out of step, and this computer's screen mirrored onto the hall's; no other card.
+    const bar = read('operator/StatusBar.tsx');
+    expect(bar).toMatch(/<StatusCard hall>\s*<NodeWarnings \/>/u);
+    expect(bar.match(/<StatusCard hall/gu)).toHaveLength(1);
+    expect(read('screens/ScreensSaid.tsx')).toContain(
+      "data-hall31={said.kind === 'mirroring' ? '' : undefined}",
+    );
+  });
+
   it('is never folded in a place too low for the front one with “2 more” over it, which is told alike open and folded', () => {
     // Drashti's shortest window: 44px of place. Open with no wait, and first of all by the place, no pointer needed.
     expect(css).toMatch(/&:is\(\[data-low31\], :has\([^{]*:focus\)\) \{\s*--open31: 1;\s*--home31: 0;/u);
