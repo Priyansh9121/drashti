@@ -174,6 +174,20 @@ test('a menu grows out of its own button, its first row pressed at once, and fol
     const first = await drawnOf(menu.locator('[data-console-choice-surface30]'));
     for (const side of ['x', 'y', 'width', 'height'] as const)
       expect(first[side], `the face's ${side}`).toBeCloseTo(button[side], 0);
+    // What is round it steps back, its button does not; and no place is kept clear for the menu, which stands above that:
+    // it was seen as a bright box round the menu until it was as large.
+    expect(
+      await win.locator('[data-answer-layer31="stage"]').evaluate(
+        (dim, { menu, button }) => {
+          const [, cut = ''] = /"(.+)"/u.exec(getComputedStyle(dim).clipPath) ?? [];
+          const pen = new OffscreenCanvas(1, 1).getContext('2d');
+          const dark = (box: { x: number; y: number; width: number; height: number }) =>
+            pen?.isPointInPath(new Path2D(cut), box.x + box.width / 2, box.y + box.height / 2, 'evenodd');
+          return { menu: dark(menu), button: dark(button) };
+        },
+        { menu: await boxOf(menu), button },
+      ),
+    ).toEqual({ menu: true, button: false });
     // Its rows follow 18 ms apart, and are all there in 240 ms.
     const rows = await on(win, '[role="menuitem"]');
     expect(rows.map((r) => r.ms - (rows[0]?.ms ?? 0))).toEqual(rows.map((_, i) => i * 18));

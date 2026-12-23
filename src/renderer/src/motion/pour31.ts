@@ -2,7 +2,15 @@ import { onShowChanged } from '../engine/show-changed';
 import { end31, layer31, MORPH31, play31, standOver31 } from './answers31';
 import type { Box31 } from './console-choice-motion30';
 import { CONSOLE_LINEAR30, CONSOLE_MOTION30 } from './console-motion30';
-import { lastPress31, lookOf31, openedBy31, pressStands31, whatOpened31, type Look31 } from './press31';
+import {
+  justPressed31,
+  lastPress31,
+  lookOf31,
+  openedBy31,
+  pressStands31,
+  whatOpened31,
+  type Look31,
+} from './press31';
 import { showpiece31 } from './showpiece31';
 import { holedCut31 } from './stage31';
 import { backgroundOf, clipInside, seenOf } from '../ui/fold';
@@ -322,7 +330,9 @@ export function foldsBack31(
   panel: HTMLElement,
   into: 'its own button' | 'any' = 'any',
 ): Folding31 | null {
-  if (!showpiece31() || heldIn31(panel) || panel.querySelectorAll('*').length > POUR31.most) return null;
+  // Gone with a change of mode, or once a long task is done, it is no answer to a press: nothing folds away by itself.
+  if (!showpiece31() || !justPressed31()) return null;
+  if (heldIn31(panel) || panel.querySelectorAll('*').length > POUR31.most) return null;
   const to = panel.getBoundingClientRect();
   if (to.width === 0 || to.height === 0) return null;
   const press = whatOpened31(panel);
@@ -374,23 +384,73 @@ export function pourTool31(body: HTMLElement): void {
 }
 
 /**
- * A card on Today opens into its playlist: the card, words and picture, grows and goes as Today is cleared away from
- * the card's own place outwards. Both are pictures, laid over the playlist: that stands there from the first frame,
- * whole, and takes every press itself.
+ * A card's copy stands outside Today, and Today's width is what a card's measures and its layouts in a narrow window go by
+ * (its container, operator/layout-today.css): without it the picture took its share of the whole window, and the words
+ * were a letter or two wide. The frame that stands for Today round the copy is made as wide, and draws nothing.
+ */
+export function asWide31(copy: HTMLElement, today: Element): void {
+  const frame = copy.parentElement?.closest<HTMLElement>('[data-today]');
+  if (!frame) return;
+  const { container, width, padding } = getComputedStyle(today);
+  Object.assign(frame.style, {
+    position: 'fixed',
+    left: '0',
+    top: '0',
+    height: '0',
+    boxSizing: 'border-box',
+  });
+  Object.assign(frame.style, { container, width, padding });
+  frame.style.setProperty('display', 'block', 'important');
+}
+
+/** What a part is painted with; and where it lies, for one laid over the others. */
+const PAINT31 = ['color', 'border-color', 'border-radius', 'box-shadow', 'background-color'].concat(
+  ['image', 'size', 'position', 'repeat', 'origin', 'clip'].map((of) => `background-${of}`),
+);
+const LAID31 = ['position', 'inset', 'width', 'height', 'display', 'overflow', 'opacity', 'z-index'];
+/**
+ * A card's copy looks as the card does at that moment, each part of it. A key's rules ask for the window's <body>, which a
+ * copy has not round it: it came without its metal, its rim and its depth, and the soft light laid over a card stood in
+ * the row with its words and pushed them aside. Read all at once and then written, so the window is styled once.
+ */
+export function asItWas31(copy: HTMLElement, card: Element): void {
+  const parts = [copy, ...copy.querySelectorAll<HTMLElement>('*')];
+  const read = (part: Element) => {
+    const style = getComputedStyle(part);
+    return [...PAINT31, ...LAID31].map((name): [string, string] => [name, style.getPropertyValue(name)]);
+  };
+  const were = [card, ...card.querySelectorAll('*')].map(read);
+  const are = parts.map(read);
+  parts.forEach((part, i) => {
+    const other = new Map(were[i]?.filter(([, was], n) => was !== are[i]?.[n]?.[1]));
+    // The copy itself is placed by ui/motion.ts, and cut at its box: a key's rim and what it stands on are outside that.
+    const laid = part !== copy && other.has('position');
+    for (const [name, was] of other)
+      if (laid || PAINT31.includes(name)) {
+        part.style.transition = 'none';
+        part.style.setProperty(name, was);
+      }
+  });
+  copy.style.overflow = 'visible';
+}
+
+/**
+ * A card on Today opens into its playlist: that stands there whole from the first frame, and the card, words and picture,
+ * grows from its own place to the middle of it and goes. It is a picture, and every press is the playlist's own. Today
+ * leaves none of its own: a copy of all of it came out as an empty slab over the playlist's name (23 Dec).
  */
 export function openCard31(open: () => Promise<void>): Promise<void> {
   const card = lastPress31()?.control.closest<HTMLElement>('.today-card, .today-tile');
-  const today = card?.closest<HTMLElement>('[data-today-place]');
-  if (!card || !today || !showpiece31()) return open();
+  const page = card?.closest<HTMLElement>('[data-today-place]');
+  const today = card?.closest<HTMLElement>('[data-today]');
+  if (!card || !page || !today || !showpiece31()) return open();
   const box = card.getBoundingClientRect();
-  const to = today.getBoundingClientRect();
+  const to = page.getBoundingClientRect();
   const clip = clipInside(to, { width: innerWidth, height: innerHeight });
   const plan = { duration: POUR31.page, fill: 'forwards' as const };
-  if (today.querySelectorAll('*').length <= POUR31.most)
-    leave(today, 'sheet', { clip, background: backgroundOf(today) }, undefined, (copy, gone) => {
-      play31(copy, clearFrames31(box, to), { ...plan, easing: MORPH31 }, gone);
-    });
   leave(card, 'sheet', { clip, background: lookOf31(card).ground }, undefined, (copy, gone) => {
+    asWide31(copy, today);
+    asItWas31(copy, card);
     const size = Math.min(to.width / box.width, to.height / box.height, 2.4);
     const x = to.left + to.width / 2 - box.left - box.width / 2;
     const y = to.top + to.height / 2 - box.top - box.height / 2;

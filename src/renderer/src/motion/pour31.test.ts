@@ -1,9 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONSOLE_MOTION30 } from './console-motion30';
-import { clearFrames31, faceOf31, nearest31, POUR31, pourFrames31, pourIn31, risingFrames31 } from './pour31';
+import {
+  asItWas31,
+  clearFrames31,
+  faceOf31,
+  nearest31,
+  openCard31,
+  POUR31,
+  pourFrames31,
+  pourIn31,
+  risingFrames31,
+} from './pour31';
+import { rememberPress31 } from './press31';
+import { leave } from '../ui/motion';
 import { holedCut31, STAGE31 } from './stage31';
 
 vi.mock('./showpiece31', () => ({ showpiece31: () => true }));
+vi.mock('../ui/motion', async (own) => ({ ...(await own<object>()), leave: vi.fn() }));
 
 interface Place {
   left: number;
@@ -108,6 +121,137 @@ describe('what grows out of a button is made of the button’s stuff', () => {
     expect(faceOf31({ ...plain, face: light, ground })).toBe(ground);
     expect(faceOf31({ ...plain, face: 'none', ground: 'rgba(0, 0, 0, 0)' })).toBeNull();
     expect(faceOf31({ ...plain, face: light, ground: 'transparent' })).toBeNull();
+  });
+});
+
+describe('a card on Today that opens into its playlist', () => {
+  afterEach(() => {
+    rememberPress31(null, 0);
+    vi.unstubAllGlobals();
+    vi.mocked(leave).mockReset();
+  });
+  /** Today's place, its part that says its width, a card in it and the button on that. */
+  const today = () => {
+    const at = (left: number, top: number, width: number, height: number) => ({
+      getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }),
+    });
+    const place = { is: 'place', ...at(280, 60, 860, 700) };
+    const part = { is: 'part' };
+    const card = {
+      is: 'card',
+      ...at(340, 260, 740, 170),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      closest: (of: string) => (of === '[data-today-place]' ? place : of === '[data-today]' ? part : null),
+    };
+    const button = {
+      ...at(700, 380, 120, 32),
+      querySelector: () => null,
+      closest: (of: string) =>
+        of.startsWith('button') ? button : of.startsWith('.today-card') ? card : null,
+    };
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerHeight', 900);
+    vi.stubGlobal('getComputedStyle', (of: unknown) =>
+      of === part
+        ? { container: 'today / inline-size', width: '736px', padding: '32px' }
+        : { backgroundColor: 'rgb(20, 20, 24)', borderTopLeftRadius: '12px', getPropertyValue: () => '' },
+    );
+    return { card, button };
+  };
+
+  it('grows by itself, once: of the rest of Today no picture is left to lie over the playlist', async () => {
+    const { card, button } = today();
+    rememberPress31(button as unknown as Element, 0);
+    const opened = vi.fn(() => Promise.resolve());
+    await openCard31(opened);
+    expect(opened).toHaveBeenCalledOnce();
+    expect(vi.mocked(leave).mock.calls.map(([node]) => node)).toEqual([card]);
+  });
+
+  it('keeps the measures it has on Today, whose width they go by, though its copy stands outside it', async () => {
+    const { button } = today();
+    rememberPress31(button as unknown as Element, 0);
+    await openCard31(() => Promise.resolve());
+    const set: Record<string, string> = {};
+    const frame = { style: { setProperty: (name: string, to: string) => void (set[name] = to) } };
+    const closest = vi.fn(() => frame);
+    const plays: Keyframe[][] = [];
+    const copy = {
+      style: {},
+      parentElement: { closest },
+      querySelectorAll: () => [],
+      animate: (frames: Keyframe[]) => {
+        plays.push(frames);
+        return { addEventListener: () => undefined };
+      },
+    };
+    vi.mocked(leave).mock.calls[0]?.[4]?.(copy as unknown as HTMLElement, () => undefined);
+    // The frame that stands for Today round the copy (ui/motion.ts, frameLike): no class is left on it.
+    expect(closest).toHaveBeenCalledWith('[data-today]');
+    expect(frame.style).toMatchObject({
+      container: 'today / inline-size',
+      width: '736px',
+      padding: '32px',
+      boxSizing: 'border-box',
+      position: 'fixed',
+    });
+    // Drawn at all, or it would hold nothing: a copy's frame is `display: contents`.
+    expect(set).toEqual({ display: 'block' });
+    // From its own place, as large as it is and wholly there.
+    expect(plays.map(([first]) => first)).toEqual([
+      { transform: 'translate(0px, 0px) scale(1)' },
+      { opacity: 1 },
+    ]);
+  });
+});
+
+describe('the copy of a card', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  type Says = Record<string, string>;
+  /** A part that the window draws by `says`; what is written on it is kept. */
+  const part = (says: Says, inside: object[] = []) => {
+    const written: Says = {};
+    return {
+      says,
+      written,
+      querySelectorAll: () => inside,
+      style: Object.assign(written, { setProperty: (name: string, to: string) => void (written[name] = to) }),
+    };
+  };
+  const wrote = ({ written }: { written: Says }) =>
+    Object.fromEntries(Object.entries(written).filter(([, to]) => typeof to === 'string'));
+  const copied = (card: object, copy: object) => {
+    vi.stubGlobal('getComputedStyle', (of: { says: Says }) => ({
+      getPropertyValue: (name: string) => of.says[name] ?? '',
+    }));
+    asItWas31(copy as HTMLElement, card as Element);
+  };
+  const key = { 'background-image': 'linear-gradient(gold, brown)', 'box-shadow': '0 0 0 1px gold' };
+
+  it('wears the card’s metal, rim and depth from its first frame, and is not cut at its box', () => {
+    const card = part({ ...key, position: 'relative', overflow: 'visible', color: 'white' });
+    const copy = part({ 'background-image': 'none', position: 'fixed', overflow: 'hidden', color: 'white' });
+    copied(card, copy);
+    // Where it stands is its own (ui/motion.ts); it does not ease into what it wears; what is the same is left alone.
+    expect(wrote(copy)).toEqual({ ...key, transition: 'none', overflow: 'visible' });
+  });
+
+  it('has what lies over the card over it too, and never in the row with its words', () => {
+    const laid = { position: 'absolute', inset: '0px', width: '307px', opacity: '0.3', 'z-index': '0' };
+    const light = part({ position: 'static', inset: 'auto', width: '0px', opacity: '1', 'z-index': '0' });
+    const words = part({ position: 'static', width: '180px' });
+    const card = part({}, [part(laid), part({ position: 'static', width: '190px' })]);
+    copied(card, part({}, [light, words]));
+    expect(wrote(light)).toEqual({
+      position: 'absolute',
+      inset: '0px',
+      width: '307px',
+      opacity: '0.3',
+      transition: 'none',
+    });
+    // What stands in the row finds its own place there.
+    expect(wrote(words)).toEqual({});
   });
 });
 

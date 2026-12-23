@@ -292,7 +292,8 @@ async function newWaysToDraw(win: Page) {
         const chip = document.documentElement.dataset['chip'] === 'yes';
         const name = light
           ? `the moving light${chip ? '' : ', without a chip'}: ${el.tagName.toLowerCase()}${pseudo ?? ''}`
-          : `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''}`;
+          : // The window's name is its heading's letters, whichever part of it wears the metal (styles/shine31.css).
+            `${el.matches('h1 [data-press31]') ? 'h1' : (el.getAttribute('data-testid') ?? el.tagName.toLowerCase())}${pseudo ?? ''}`;
         const corner = Math.max(
           ...[
             st.borderTopLeftRadius,
