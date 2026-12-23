@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isLibraryProblem, libraryProblem } from './library-problem';
+import { isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
 
 /* The words for a library that will not open (Sessions 31–36, AI-3): what it means and what to do, never its code. */
 
@@ -34,6 +37,22 @@ describe('a library that will not open', () => {
     // An older backup would mend none of these.
     for (const code of ['SQLITE_ERROR', 'SQLITE_CONSTRAINT_UNIQUE', 'SQLITE_MISMATCH', 'ENOENT'])
       expect(isLibraryProblem(coded(code)), code).toBe(false);
+  });
+
+  it('a library emptied where a show has run is no new one; a first start’s, or one an admin moved away, is (alpha.31)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-emptied-'));
+    const library = join(dir, 'drashti.sqlite');
+    expect(libraryEmptied(library), 'a new data folder').toBe(false);
+    writeFileSync(library, '');
+    expect(libraryEmptied(library), 'a first start stopped as it made the library').toBe(false);
+    writeFileSync(join(dir, 'live-state.json'), '{}');
+    expect(libraryEmptied(library), 'emptied').toBe(true);
+    writeFileSync(library, 'placeholder');
+    expect(libraryEmptied(library), 'a library').toBe(false);
+    rmSync(library);
+    expect(libraryEmptied(library), 'moved away, as the guide says').toBe(false);
+    writeFileSync(`${library}-wal`, 'placeholder');
+    expect(libraryEmptied(library), 'gone, its journal left').toBe(true);
   });
 
   it('a library from a newer Drashti says to install that version again, without its schema numbers', () => {

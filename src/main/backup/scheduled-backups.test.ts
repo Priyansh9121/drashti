@@ -16,7 +16,7 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
   const workers: { sent: ToBackupWorker[]; reply: (m: FromBackupWorker) => void; killed: boolean }[] = [];
   const views: ScheduledBackupsView[] = [];
   const logs: string[] = [];
-  const state = { onAir: false, busy: false };
+  const state = { onAir: false, busy: false, held: false };
   let searchDamaged = 0;
   const drive = mkdtempSync(join(tmpdir(), 'drashti-sched-'));
   const service = new ScheduledBackups({
@@ -52,6 +52,7 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
     },
     searchDamaged: () => {
       searchDamaged++;
+      if (state.held) throw new Error('placeholder: the library is held');
     },
     schedule: (ms, run) => {
       const t = { at: clock.now + ms, run };
@@ -141,6 +142,28 @@ describe('scheduled backups', () => {
     });
     expect(t.searchDamaged()).toBe(1);
     expect(t.service.view()).toMatchObject({ warning: null, last: { outcome: 'done' } });
+  });
+
+  it('a library held as that is noted never keeps the next backup away (alpha.31)', () => {
+    const t = setup();
+    t.service.save(t.schedule());
+    t.tick(61 * 60_000);
+    t.state.held = true;
+    expect(() =>
+      t.workers[0]?.reply({
+        type: 'done',
+        folder: 'Drashti backup x',
+        copied: 0,
+        files: 0,
+        bytesCopied: 0,
+        removed: 0,
+        poolRemoved: 0,
+        searchDamaged: true,
+      }),
+    ).toThrow('held');
+    expect(t.service.view().state).toBe('idle');
+    t.tick(24 * 3600_000);
+    expect(t.workers, 'the next day’s').toHaveLength(2);
   });
 
   it('say once it has finished that an original was left out, until the next one or dismissed (alpha.15)', () => {

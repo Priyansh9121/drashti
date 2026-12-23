@@ -69,6 +69,7 @@ function putBack(good: string, library: string): void {
 
 const SPOILED: [string, (library: string) => void][] = [
   ['no library at all any more', (library) => writeFileSync(library, 'Placeholder rubbish '.repeat(500))],
+  ['nothing in it any more', (library) => writeFileSync(library, '')],
   ['one page of it, which opens and fails at a later read', (library) => zeroTable(library, 'timers')],
 ];
 
