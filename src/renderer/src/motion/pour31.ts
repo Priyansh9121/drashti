@@ -327,6 +327,7 @@ export function foldsBack31(
 
 /** A tool's panel goes back into the tool's own button. Called as the button is pressed, before the panel is taken away. */
 export function foldTool31(): void {
+  if (!showpiece31()) return;
   const body = document.querySelector<HTMLElement>("[data-testid='tool-drawer'] [data-tool-body]");
   const folds = body && foldsBack31(body, body, 'its own button');
   if (body && folds) leave(body, 'sheet', { clip: 'none', background: backgroundOf(body) }, undefined, folds);

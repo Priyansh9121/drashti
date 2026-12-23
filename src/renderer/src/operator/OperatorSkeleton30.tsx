@@ -6,12 +6,14 @@ import './operator-skeleton30.css';
 /** What is waited for: one picture (the box itself), a list's rows, a grid of tiles, or an open playlist's slides. */
 export type SkeletonShape31 = 'picture' | 'rows' | 'tiles' | 'slides';
 /** How many places of its shape stand there: enough for a tall window, cut at the box's own foot. */
-const PLACES: Record<SkeletonShape31, number> = { picture: 0, rows: 14, tiles: 18, slides: 14 };
+const PLACES: Record<Exclude<SkeletonShape31, 'picture'>, number> = { rows: 14, tiles: 18, slides: 14 };
 
 /**
  * A private inert overlay inside an existing operator viewport. Never imported by output renderers. Waited for longer
  * than 150 ms, what comes stands there first in its own shape under a slow light like a cloud's; the real thing, in its
- * place under it from its first frame, is then wiped in from left to right, so nothing ever jumps in size.
+ * place under it from its first frame, is then wiped in from left to right, so nothing ever jumps in size. One picture's
+ * place has the light drawn still, and fades: a window holds sixty of them at once, and the slower the computer reads the
+ * pictures, the longer they stand there.
  */
 export function OperatorSkeleton30({
   identity,
@@ -89,8 +91,9 @@ function SkeletonPaint30({
       data-rows={shape === 'picture' ? undefined : ''}
       data-shape31={shape}
     >
-      {/* Drawn only while it is seen: a window holds over a hundred of these. */}
-      {phase !== 'hidden' && (
+      {/* Drawn only while it is seen: a window holds over a hundred of these, so a picture's place is one still part. */}
+      {phase !== 'hidden' && shape === 'picture' && <span data-skeleton-face31="" />}
+      {phase !== 'hidden' && shape !== 'picture' && (
         <span data-skeleton-wipe31="">
           <span data-skeleton-face31="">
             {Array.from({ length: PLACES[shape] }, (_, i) => (
