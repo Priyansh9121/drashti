@@ -18,6 +18,13 @@ const MOVING = [
   '[data-layer="pip"]',
 ].join();
 
+/** When the show last changed on this page, by the engine's clock; and how long ago that is. */
+let changedAt = -Infinity;
+export const showChanged = (now: number): void => {
+  changedAt = now;
+};
+export const sinceChange = (now: number): number => now - changedAt;
+
 /** Whether the show on this page stands still, `since` its last change (ms). */
 export const showStands = (
   page: Pick<Document, 'querySelector' | 'querySelectorAll'>,
