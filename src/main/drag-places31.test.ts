@@ -28,7 +28,7 @@ it('every place that takes a drag hears it come to anything inside it, too', () 
       'wallpapers/WallpapersPanel.tsx',
       'wallpapers/ArrangementWallpapers.tsx',
       'editor/Canvas.tsx',
-      'editor/SlideEditor.tsx',
+      'editor/SlideList.tsx',
       'editor/MakeSlideDialog.tsx',
     ]),
   );

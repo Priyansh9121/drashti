@@ -121,7 +121,7 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
     await ed.keyboard.press('Escape');
     await press(editor.getByTestId('quick-picture'));
     await press(ed.getByRole('menuitem', { name: 'From this computer…' }));
-    const added = slideOf(editor).locator('[data-element] img');
+    const added = slideOf(editor).locator('img[data-element]');
     await expect(added).toHaveCount(1);
     await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'image');
     took['picture'] = counted();
@@ -255,11 +255,10 @@ test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, w
     await sizeSlideEditor(app, ed, size);
     const what = `${String(size.width)} × ${String(size.height)}`;
     await thumbs(editor).nth(2).click();
-    await ed.keyboard.press('Escape');
     expect.soft(await cut(), `nothing chosen, ${what}`).toEqual([]);
     for (const [kind, thing] of [
       ['text', slideOf(editor).locator('[data-element]').filter({ hasText: 'heading 3' })],
-      ['image', slideOf(editor).locator('[data-element]:has(img)')],
+      ['image', slideOf(editor).locator('img[data-element]')],
     ] as const) {
       await thing.click();
       await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', kind);

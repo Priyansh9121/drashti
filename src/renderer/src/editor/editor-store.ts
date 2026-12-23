@@ -651,7 +651,9 @@ export function startEditing(elementId: string, at: Point | null = null): void {
     return;
   }
   if (element.hidden) {
-    tell('These words are hidden. Turn on All tools, and press the eye beside them at the right to show them.');
+    tell(
+      'These words are hidden. Turn on All tools, and press the eye beside them at the right to show them.',
+    );
     return;
   }
   const legacy = legacyFontOf(element);
