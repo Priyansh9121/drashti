@@ -165,7 +165,7 @@ function TransitionField({
       {value && (BOLD_ONLY_KINDS.includes(value.kind) || isBigMoment30(value.kind)) && (
         <p className="pl-2 text-xs text-muted" data-testid={`${testId}-bold-note`}>
           {isBigMoment30(value.kind)
-            ? `${value.kind === 'whirlwind' ? 'The boldest change, for one special moment.' : 'Big moments are calm changes.'} Reduced motion and screens that cannot draw them smoothly use Fade.`
+            ? `${value.kind === 'whirlwind' ? 'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo.' : 'Big moments are calm changes.'} Reduced motion and screens that cannot draw them smoothly use Fade.`
             : 'It moves the words only on screens whose Look is Bold; other screens fade. Pictures always fade.'}
         </p>
       )}
