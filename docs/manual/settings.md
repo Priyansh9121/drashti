@@ -143,6 +143,8 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 
 When the library file is damaged, no backup is made, and the older ones are kept (since alpha.31). Drashti says so: ask the admin to put back the last one. If Drashti was stopped while it was copying a backup in, the library is as it was, and the next start says so: choose **File › Restore Library…** again.
 
+Before it restores, Drashti reads the whole backup. If part of the library in it is damaged, choose another backup. When it is the only one, **Try It**: some things may be missing. The library you had is kept, in a **Before restore …** folder; the admin's guide (section 5) says where. If the restored library will not open, Drashti puts the one from before back by itself and says so. If the message says the backup cannot be read, check that its drive is still connected and not locked.
+
 ## The drop folder
 
 **What it is.** A folder on this computer whose pictures, videos and sounds come into **Media** by themselves. Drashti never writes to it.
