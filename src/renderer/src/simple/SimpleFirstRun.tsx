@@ -8,8 +8,8 @@ import { Kbd } from '../ui/Kbd';
 
 /*
  * Simple Mode's first steps (Sessions 31–36): three short steps for a volunteer the first time Simple Mode
- * opens on this library, never while a slide is live. They sit in the window's own flow, under the header,
- * so they never cover the show's controls, and they take no keys: the show's keys work all along. Skip ends
+ * opens on this library, never while a slide is live. They sit in the window's own flow, over the playlist alone
+ * (alpha.31), so LIVE and the show's controls never move as they go, and they take no keys: those work all along. Skip ends
  * them, and so do Done and a slide going up (the volunteer has begun); then they never come again. The
  * main process keeps "seen" in the library's settings, through a channel Simple Mode allows. Since Session 55
  * (Part 18) they say what Simple Mode is now: Pro Mode's window with only what a sabha with one projector needs.
@@ -117,9 +117,9 @@ export function SimpleFirstRun({ platform }: { platform: string }) {
       aria-labelledby={titleId}
       data-testid="simple-first-run"
       data-step={step + 1}
-      className="mx-3 mt-3 flex shrink-0 items-center gap-4 rounded-lg border border-line-strong bg-panel-2 px-4 py-3"
+      className="mx-3 mt-3 flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-lg border border-line-strong bg-panel-2 px-4 py-3"
     >
-      <div className="min-w-0 flex-1">
+      <div className="max-h-[35vh] min-w-0 grow basis-96 overflow-y-auto">
         <h2 id={titleId} className="text-base font-bold">
           <span className="mr-2 text-sm font-medium text-muted">
             First steps, {String(step + 1)} of {String(STEPS.length)}:
