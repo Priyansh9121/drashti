@@ -26,6 +26,16 @@ describe('the sheet the cards lie by', () => {
     expect(css.slice(0, moving)).not.toMatch(/animation:|transition:[^;]*(?:translate|scale|transform)/u);
   });
 
+  it('leaves “2 more” its whole target under the top edge of the place, which cuts what stands over it', () => {
+    const px = (rule: RegExp) => Number(rule.exec(css)?.[1]);
+    const margin = px(/\[data-stack-pill31\]\) \{\s*grid-area: 1 \/ 1;\s*margin-top: (\d+)px;/u);
+    const up = px(/\n\[data-stack-pill31\] \{[^}]*?\btop: -(\d+)px;/u);
+    const over = px(/\[data-targets31\] > button \{\s*--compact-y-cap30: (\d+)px;/u);
+    // The button is 24px tall (Button.tsx, xs).
+    expect(24 + 2 * over).toBeGreaterThanOrEqual(32);
+    expect(margin - up).toBeGreaterThanOrEqual(over);
+  });
+
   it('lies right with no number on the front card, whose own style stays clean', () => {
     expect(css).toContain('var(--nth31, 0)');
     expect(css).not.toContain('var(--nth31)');
