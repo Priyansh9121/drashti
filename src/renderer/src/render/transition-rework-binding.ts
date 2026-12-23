@@ -1,5 +1,6 @@
 import type { Size } from '../../../shared/scaling';
 import { inSight31 } from '../ui/in-sight31';
+import { watchNativeParts } from './native-parts-watch';
 import type { ReworkReadingRect, TransitionReworkPaint } from './transition-rework-types';
 import { invalidateReworkWordLayout } from './transition-rework-word-paint';
 import {
@@ -29,16 +30,6 @@ export function transitionEffectPageScope(doc: Document): 'output' | 'operator' 
     ? 'output'
     : 'operator';
 }
-const withoutPaint = (style: string) =>
-  style
-    .split(';')
-    .map((declaration) => declaration.trim())
-    .filter(
-      (declaration) =>
-        declaration &&
-        !/^(?:opacity|transform|transform-origin|clip-path|mask|z-index)\s*:/u.test(declaration),
-    )
-    .join(';');
 
 /** One binding per native pair. It follows visibility/layout events; only the existing show clock requests a frame. */
 export function bindTransitionRework(
@@ -143,32 +134,7 @@ export function bindTransitionRework(
     }
     return reading;
   };
-  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(invalidate);
-  resize?.observe(options.host);
-  const mutations =
-    typeof MutationObserver === 'undefined'
-      ? null
-      : new MutationObserver((records) => {
-          if (
-            records.some(
-              (record) =>
-                record.type !== 'attributes' ||
-                record.attributeName !== 'style' ||
-                withoutPaint(record.oldValue ?? '') !==
-                  withoutPaint((record.target as Element).getAttribute('style') ?? ''),
-            )
-          )
-            invalidate();
-        });
-  for (const root of options.words())
-    mutations?.observe(root, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-      attributes: true,
-      attributeOldValue: true,
-      attributeFilter: ['style', 'class', 'data-fit'],
-    });
+  const unwatch = watchNativeParts(options.host, options.words(), invalidate);
   const intersection =
     options.scope === 'preview' && typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver((said) => {
@@ -178,7 +144,6 @@ export function bindTransitionRework(
       : null;
   intersection?.observe(options.host);
   doc.addEventListener('visibilitychange', visibility);
-  doc.fonts.addEventListener('loadingdone', invalidate);
   const binding: ReworkBinding = {
     paint(frame, progress, size) {
       if (disposed || superseded) return 'inactive';
@@ -201,11 +166,9 @@ export function bindTransitionRework(
       if (disposed) return;
       disposed = true;
       release();
-      resize?.disconnect();
-      mutations?.disconnect();
+      unwatch();
       intersection?.disconnect();
       doc.removeEventListener('visibilitychange', visibility);
-      doc.fonts.removeEventListener('loadingdone', invalidate);
       if (bindings.get(options.host) === binding) bindings.delete(options.host);
     },
   };

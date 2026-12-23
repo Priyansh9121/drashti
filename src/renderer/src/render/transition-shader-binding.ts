@@ -17,6 +17,7 @@ import {
   type OutputEffectOptions,
   type OutputEffectSession,
 } from './output-effect-session';
+import { watchNativeParts } from './native-parts-watch';
 import { loadThreeBackends, threeBackendsNow } from './three-effects';
 import type { nativePartTexture as NativePartTextureCapture } from './native-part-texture';
 const nativePartTexture: typeof NativePartTextureCapture = async (...args) =>
@@ -49,14 +50,6 @@ export interface TransitionShaderBinding {
   dispose(): void;
 }
 const bindings = new WeakMap<HTMLDivElement, TransitionShaderBinding>();
-const withoutPaint = (value: string) =>
-  value
-    .split(';')
-    .map((part) => part.trim())
-    .filter(
-      (part) => part && !/^(?:opacity|transform|transform-origin|clip-path|mask|z-index)\s*:/u.test(part),
-    )
-    .join(';');
 
 /**
  * A native pair becomes two textures. The existing output clock is the only source of motion time. With no `factory`,
@@ -217,32 +210,7 @@ export function bindTransitionShader(
       },
     );
   };
-  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(invalidate);
-  resize?.observe(options.host);
-  const mutations =
-    typeof MutationObserver === 'undefined'
-      ? null
-      : new MutationObserver((records) => {
-          if (
-            records.some(
-              (record) =>
-                record.type !== 'attributes' ||
-                record.attributeName !== 'style' ||
-                withoutPaint(record.oldValue ?? '') !==
-                  withoutPaint((record.target as Element).getAttribute('style') ?? ''),
-            )
-          )
-            invalidate();
-        });
-  for (const root of roots())
-    mutations?.observe(root, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-      attributes: true,
-      attributeOldValue: true,
-      attributeFilter: ['style', 'class', 'data-fit'],
-    });
+  const unwatch = watchNativeParts(options.host, roots(), invalidate);
   const intersection =
     options.scope === 'preview' && typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver((said) => {
@@ -252,7 +220,6 @@ export function bindTransitionShader(
       : null;
   intersection?.observe(options.host);
   doc.addEventListener('visibilitychange', visibility);
-  doc.fonts.addEventListener('loadingdone', invalidate);
   const binding: TransitionShaderBinding = {
     paint(progress, wordProgress, size) {
       last = { progress, wordProgress, size };
@@ -374,11 +341,9 @@ export function bindTransitionShader(
       disposed = true;
       stopCapture();
       release();
-      resize?.disconnect();
-      mutations?.disconnect();
+      unwatch();
       intersection?.disconnect();
       doc.removeEventListener('visibilitychange', visibility);
-      doc.fonts.removeEventListener('loadingdone', invalidate);
       options.canvas.removeEventListener('contextrestored', restored);
       if (bindings.get(options.host) === binding) bindings.delete(options.host);
     },
