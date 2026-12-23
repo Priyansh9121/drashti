@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Words31 } from '../ui/Answers31';
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { mediaUrl } from '../../../shared/media';
@@ -10,7 +10,8 @@ import { MissingBadge, UnplayableBadge } from '../ui/Badge';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { Image, Music } from '../ui/icons';
-import { nearing31, type Nearing31 } from '../ui/in-sight31';
+import { nearing31 } from '../ui/in-sight31';
+import { Near31 } from '../ui/Near31';
 import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { InputPicture, useSmallPicture } from '../video-inputs/InputPicture';
@@ -77,6 +78,9 @@ function InputChoice({ input, onChoose }: { input: VideoInput; onChoose: (name: 
   );
 }
 
+/** A tile draws its picture so far from sight (px): two rows and more, so the wheel finds them there. */
+const nearing = nearing31('ul', 400);
+
 /**
  * One picture, video or sound to choose. Its picture, and what is seen until that has come, are drawn once it is near:
  * with 3,000 in the Library, all asked for at once, those in sight came 4.5 s after the press, and half a second after it
@@ -85,25 +89,14 @@ function InputChoice({ input, onChoose }: { input: VideoInput; onChoose: (name: 
 const Choice = memo(function Choice({
   media: m,
   busy,
-  nearing,
   onChoose,
 }: {
   media: MediaSummary;
   busy: boolean;
-  nearing: Nearing31;
   onChoose: (media: MediaSummary) => void;
 }) {
-  const tile = useRef<HTMLLIElement>(null);
-  const [near, setNear] = useState(false);
-  const pictured = m.kind !== 'audio' && !m.missing;
-  useEffect(() => {
-    if (!tile.current || !pictured || near) return;
-    return nearing(tile.current, () => {
-      setNear(true);
-    });
-  }, [nearing, pictured, near]);
   return (
-    <li ref={tile}>
+    <li>
       <button
         type="button"
         data-testid="media-choice"
@@ -121,12 +114,11 @@ const Choice = memo(function Choice({
           {m.kind === 'audio' ? (
             <Music size={36} aria-hidden="true" className="text-muted" />
           ) : (
-            pictured &&
-            near && (
-              <>
+            !m.missing && (
+              <Near31 nearing={nearing}>
                 <MediaStill mediaId={m.id} media={m.kind} />
                 <OperatorSkeleton30 identity={`media-choice-${m.id}`} />
-              </>
+              </Near31>
             )
           )}
         </span>
@@ -138,9 +130,6 @@ const Choice = memo(function Choice({
     </li>
   );
 });
-
-/** How far from sight a tile draws its picture (px): two rows and more, so the wheel finds them there. */
-const AHEAD = 400;
 
 export function MediaPicker({
   title,
@@ -169,7 +158,6 @@ export function MediaPicker({
   const media = useMedia((s) => s.media);
   const loaded = useMedia((s) => s.loaded || s.initialReadSettled);
   const [query, setQuery] = useState('');
-  const [nearing] = useState(() => nearing31('ul', AHEAD));
   useEffect(() => {
     void loadMedia();
   }, []);
@@ -238,7 +226,7 @@ export function MediaPicker({
             aria-label={sounds ? 'Sounds' : 'Pictures and videos'}
           >
             {shown.map((m) => (
-              <Choice key={m.id} media={m} busy={busy} nearing={nearing} onChoose={onChoose} />
+              <Choice key={m.id} media={m} busy={busy} onChoose={onChoose} />
             ))}
           </ul>
         )}

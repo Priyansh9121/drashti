@@ -65,4 +65,19 @@ describe('the tiles of a grid', () => {
     watchers[1]?.say([{ target: one, isIntersecting: true }]);
     expect(told).toHaveBeenCalledOnce();
   });
+
+  it('of two lists at once each have their own list’s watcher', () => {
+    const nearing = nearing31('ul', 400);
+    const other = {};
+    const told = vi.fn();
+    nearing(tiles(1)[0] as Element, vi.fn());
+    const there = { closest: () => other } as unknown as Element;
+    nearing(there, told);
+    expect(watchers.map((one) => one.how)).toEqual(
+      [list, other].map((root) => ({ root, rootMargin: '400px 0px' })),
+    );
+    watchers[1]?.say([{ target: there, isIntersecting: true }]);
+    expect(told).toHaveBeenCalledOnce();
+    expect(watchers.map((one) => one.on)).toEqual([true, false]);
+  });
 });

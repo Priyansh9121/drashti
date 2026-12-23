@@ -12,33 +12,41 @@ export const inSight31 = (said: readonly Pick<Said, 'isIntersecting'>[]): boolea
 export type Nearing31 = (part: Element, near: () => void) => () => void;
 /**
  * One watcher for all the tiles of a grid, `ahead` of the part of it that is in sight (px): a tile draws its picture as
- * it comes near, and not three thousand of them as the grid opens. `grid` is the selector of what scrolls round them.
+ * it comes near, and not three thousand of them as the grid opens. `grid` is the selector of what scrolls round them;
+ * each such list in the window has a watcher of its own.
  */
 export function nearing31(grid: string, ahead: number): Nearing31 {
-  const waiting = new Map<Element, () => void>();
-  let watcher: IntersectionObserver | null = null;
-  const leave = (part: Element) => {
-    waiting.delete(part);
-    watcher?.unobserve(part);
-    if (waiting.size > 0) return;
-    watcher?.disconnect();
-    watcher = null;
+  const grids = new Map<
+    Element | null,
+    { waiting: Map<Element, () => void>; watcher: IntersectionObserver }
+  >();
+  const leave = (root: Element | null, part: Element) => {
+    const its = grids.get(root);
+    if (!its?.waiting.delete(part)) return;
+    its.watcher.unobserve(part);
+    if (its.waiting.size > 0) return;
+    its.watcher.disconnect();
+    grids.delete(root);
   };
-  const say = (said: readonly Said[]) => {
-    for (const [part, isNear] of new Map(said.map((one) => [one.target, one.isIntersecting]))) {
-      const near = waiting.get(part);
-      if (!isNear || !near) continue;
-      leave(part);
-      near();
-    }
+  const watch = (root: Element | null) => {
+    const waiting = new Map<Element, () => void>();
+    const say = (said: readonly Said[]) => {
+      for (const [part, isNear] of new Map(said.map((one) => [one.target, one.isIntersecting]))) {
+        const near = waiting.get(part);
+        if (!isNear || !near) continue;
+        leave(root, part);
+        near();
+      }
+    };
+    const watcher = new IntersectionObserver(say, { root, rootMargin: `${String(ahead)}px 0px` });
+    grids.set(root, { waiting, watcher });
+    return { waiting, watcher };
   };
   return (part, near) => {
-    watcher ??= new IntersectionObserver(say, {
-      root: part.closest(grid),
-      rootMargin: `${String(ahead)}px 0px`,
-    });
+    const root = part.closest(grid);
+    const { waiting, watcher } = grids.get(root) ?? watch(root);
     waiting.set(part, near);
     watcher.observe(part);
-    return () => leave(part);
+    return () => leave(root, part);
   };
 }

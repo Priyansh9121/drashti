@@ -9,6 +9,7 @@ import {
 } from '../../../shared/report';
 import { guessFeatures, reportFeatures, type ReportFeature } from '../../../shared/report-features';
 import { type LogPeriod, periodChoices } from '../../../shared/log-period';
+import { readManual } from './manual-store';
 
 /*
  * Help › Report a Problem…'s window (x49, the owner's Q60-38 and his "Yes, all A" to Q60-42), in either mode: what the
@@ -77,7 +78,7 @@ export const useReport = create<ReportUi>(() => ({
 async function features(): Promise<ReportFeature[]> {
   const known = useReport.getState().features;
   if (known.length > 0) return known;
-  const read = await window.drashti.manual.read();
+  const read = await readManual();
   if (!read.ok) return [];
   const list = reportFeatures(read.chapters);
   useReport.setState({ features: list });
