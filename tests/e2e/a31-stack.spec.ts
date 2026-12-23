@@ -445,7 +445,10 @@ test('Pro Mode, under Stage off, the screens’ line and N items not imported: t
             3,
           );
           for (const card of now.status) expect(['whole', 'out of sight'], where).toContain(card);
-          expect(now.underHeader, `${where}: under the tool's header`).toBeGreaterThanOrEqual(32);
+          // The open tool keeps its header, and 72 px under it for Show, Start and Stop, but in the shortest window.
+          expect(now.underHeader, `${where}: the tool's own room`).toBeGreaterThanOrEqual(
+            height > 540 ? 32 + 72 : 32,
+          );
           if (tool === 'Timers open') {
             const header = win.getByTestId('tool-slot-timers').getByTestId('group-timers-toggle');
             expect(
