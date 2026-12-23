@@ -660,13 +660,18 @@ export class LiveStateWriter {
   private removeHalfSaves(): void {
     const dir = dirname(this.files.state);
     const saves = [this.files.state, this.files.cleanMark].map((file) => `${basename(file)}.`);
-    try {
+    const tidy = (what: () => void) => {
+      try {
+        what();
+      } catch {
+        // Tidying only: one a program holds (Windows) keeps none of the others.
+      }
+    };
+    tidy(() => {
       for (const name of readdirSync(dir))
         if (name.endsWith('.tmp') && saves.some((save) => name.startsWith(save)))
-          rmSync(join(dir, name), { force: true });
-    } catch {
-      // Tidying only.
-    }
+          tidy(() => rmSync(join(dir, name), { force: true }));
+    });
   }
 
   /**

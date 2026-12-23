@@ -83,19 +83,24 @@ const box = {
   },
 } as unknown as TextElement;
 
+/** The box as a page draws it, once for each call. */
+function Drawn(element: TextElement): number | undefined {
+  return useDeckWordsShift(element);
+}
+
 it('is drawn again in its place each time the scaling changes', () => {
-  expect(useDeckWordsShift(box)).toBe(deckWordsShift(box, fontHeightsOf, 1));
+  expect(Drawn(box)).toBe(deckWordsShift(box, fontHeightsOf, 1));
   for (const [i, density] of [1.5, 2, 1].entries()) {
     scaling(density);
     expect(react.drawAgain.count, `asked to draw it again at ${String(density)}`).toBe(i + 1);
-    expect(useDeckWordsShift(box)).toBe(deckWordsShift(box, fontHeightsOf, density));
+    expect(Drawn(box)).toBe(deckWordsShift(box, fontHeightsOf, density));
   }
   expect(deckWordsShift(box, fontHeightsOf, 2)).not.toBe(deckWordsShift(box, fontHeightsOf, 1));
 });
 
 it('asks nothing for a box made in Drashti, which stands where it is laid out', () => {
   const { sourceShapeId: _, ...own } = box;
-  expect(useDeckWordsShift(own as TextElement)).toBeUndefined();
+  expect(Drawn(own as TextElement)).toBeUndefined();
   scaling(1.5);
   expect(react.drawAgain.count).toBe(0);
 });

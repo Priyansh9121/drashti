@@ -227,9 +227,11 @@ describe('a change the library refused', () => {
       expect(await handlers.get(IPC.library.saveSlides)?.(page, 'p-1')).toEqual({
         ok: false,
         message: 'Placeholder: the drive is full.',
+        // Only for now: an Undo keeps its step for this one (library/undo.ts), not for one refused for good.
+        again: true,
       });
     }
-    // An Undo never looks at its answer: the operator is told whatever the page does with it.
+    // Some never look at their answer: the operator is told whatever the page does with it.
     expect(said).toEqual(['Placeholder: the drive is full.', 'Placeholder: the drive is full.']);
     expect(logged).toEqual([`${IPC.library.saveSlides} failed`, `${IPC.library.saveSlides} failed`]);
   });

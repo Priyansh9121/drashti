@@ -379,7 +379,7 @@ export class ImportService {
           'warn',
           code === undefined
             ? 'The import did not end when it was stopped: given up'
-            : `The import stopped unexpectedly (exit code ${code})`,
+            : `The import ${this.cancelLimit ? 'was stopped after Cancel' : 'stopped unexpectedly'} (exit code ${code})`,
         );
         this.recordFailure(job, message);
         settle({ ok: false, message }, null);

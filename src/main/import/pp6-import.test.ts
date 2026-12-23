@@ -456,7 +456,9 @@ describe('importing ProPresenter 6 files', () => {
       ['B', 'failed'],
       ['C', 'imported'],
     ]);
-    expect(report?.items.find((i) => i.name === 'B')?.message).toMatch(/^Could not write this presentation/u);
+    expect(report?.items.find((i) => i.name === 'B')?.message).toMatch(
+      /^Could not write this presentation\. Try again; /u,
+    );
     expect(summary.totals).toMatchObject({ presentations: 2, failed: 1 });
     expect(t.presentations.list().map((p) => p.name)).toEqual(['A', 'C']);
   });
