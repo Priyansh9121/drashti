@@ -228,7 +228,7 @@ import { spawnImportWorker } from './import/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
-import { libraryProblem } from './library-problem';
+import { isLibraryProblem, libraryProblem } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
@@ -1788,17 +1788,19 @@ const accessShut = (): boolean => behind?.shut() ?? false;
  * Before its window is there, nobody could tell: Drashti ran on with nothing on the screen, and starting it again only
  * found that one running. So it says why, and goes. With the window there it goes on, as with any other error.
  */
+let startStopped = false;
 function startFailed(error: unknown): void {
   log.error('The start stopped in the middle', error);
   crashJournal.add(errorWords('the start stopped in the middle', error));
   if (operatorWindow) return;
-  if (error instanceof Error && 'code' in error && String(error.code).startsWith('SQLITE_'))
-    cannotOpenLibrary(error);
+  if (isLibraryProblem(error)) cannotOpenLibrary(error);
   else
     dialog.showErrorBox(
       'Drashti could not start',
       'Something stopped it as it opened. Start Drashti again; if this shows again, restart the computer, then ask the admin.',
     );
+  // No quit on purpose: the show from before a crash still comes back once Drashti opens again.
+  startStopped = true;
   exitNow(1);
 }
 
@@ -4540,7 +4542,7 @@ function start(): void {
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
-    liveWriter.markClean();
+    if (!startStopped) liveWriter.markClean();
   });
 
   // Automatic error reports (alpha.21): their own consent and outbox, off until the owner turns them on; only the typed

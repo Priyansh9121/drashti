@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { libraryProblem } from './library-problem';
+import { isLibraryProblem, libraryProblem } from './library-problem';
 
 /* The words for a library that will not open (Sessions 31–36, AI-3): what it means and what to do, never its code. */
 
@@ -24,6 +24,16 @@ describe('a library that will not open', () => {
     expect(libraryProblem(coded('SQLITE_CORRUPT'))).toContain('put back the last backup');
     expect(libraryProblem(coded('SQLITE_FULL'))).toContain('free some space');
     expect(libraryProblem('not an error')).toContain('Start Drashti again');
+  });
+
+  it('knows SQLite’s longer codes, and a fault of Drashti’s own from the library’s (alpha.31)', () => {
+    expect(libraryProblem(coded('SQLITE_CORRUPT_INDEX'))).toContain('The library file is damaged');
+    expect(libraryProblem(coded('SQLITE_READONLY_DBMOVED'))).toContain('does not let Drashti open');
+    for (const code of ['SQLITE_CORRUPT_VTAB', 'SQLITE_NOTADB', 'SQLITE_IOERR_READ', 'SQLITE_BUSY_SNAPSHOT'])
+      expect(isLibraryProblem(coded(code)), code).toBe(true);
+    // An older backup would mend none of these.
+    for (const code of ['SQLITE_ERROR', 'SQLITE_CONSTRAINT_UNIQUE', 'SQLITE_MISMATCH', 'ENOENT'])
+      expect(isLibraryProblem(coded(code)), code).toBe(false);
   });
 
   it('a library from a newer Drashti says to install that version again, without its schema numbers', () => {
