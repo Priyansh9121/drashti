@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { Passage } from './markdown';
 import { type Layers, nothingUp } from './engine/state';
 import type { OperatorMode } from './mode';
