@@ -25,7 +25,7 @@ export const CASCADE31 = {
 const SHOW = '[data-show-control]';
 const PRESSED = `button, a[href], input, select, textarea, summary, [role="button"], [role="switch"], [tabindex], [draggable="true"], ${SHOW}`;
 /** A playlist's own rows: a presentation's name, and each of its slides. */
-const MIDDLE = '[data-testid="playlist-item"], [data-testid="slide-thumb"]';
+export const MIDDLE31 = '[data-testid="playlist-item"], [data-testid="slide-thumb"]';
 const SOON = 'data-cascade-soon31';
 
 /** What is drawn in a row, in as few parts as hold nothing that takes a press: those may move, the rest stays. */
@@ -98,7 +98,7 @@ export function cascadeRows31(
 
 /** The rows of a list in sight, from its first. */
 export function seenRows31(list: HTMLElement): { row: Element; stays: boolean }[] {
-  const middle = list.querySelectorAll(MIDDLE);
+  const middle = list.querySelectorAll(MIDDLE31);
   const all =
     middle.length > 0 ? middle : list.querySelectorAll('li:not([aria-hidden="true"], [role="none"], li li)');
   if (all.length === 0) return [];
