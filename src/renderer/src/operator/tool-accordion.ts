@@ -271,6 +271,8 @@ export function revealOpenTool(button: HTMLElement, panel: HTMLElement): void {
 /** Where an open tool's box stands in the window, how tall what it holds is, and what only the operator's hand sizes. */
 export interface ToolStand31 {
   readonly top: number;
+  /** The box's own height. */
+  readonly high: number;
   readonly tall: number;
   /** The window's size and the column's width. */
   readonly sized: string;
@@ -306,6 +308,8 @@ export function holdOpenTool31(
   let foot = 0;
   // What the tool was pushed since it opened: where its top is, over the box's.
   let pushed = 0;
+  // How far it was scrolled past that as the box last got room at its foot.
+  let kept = 0;
   // Where it was scrolled to before the box changed: one that grows cuts the scroll short before anyone hears of it.
   let at = box.scrollTop;
   const place = (to: number) => {
@@ -317,26 +321,36 @@ export function holdOpenTool31(
     at = box.scrollTop;
   };
   const toTop = () => {
-    place(pushed);
+    place(pushed + kept);
   };
   if (typeof ResizeObserver !== 'function') return { toTop, stop: () => undefined };
   const stand = (): ToolStand31 => ({
     top: box.getBoundingClientRect().top,
-    tall: panel.getBoundingClientRect().height,
+    high: box.clientHeight,
+    // Its own height, whatever its opening movement makes of it.
+    tall: panel.offsetHeight,
     sized: `${String(innerWidth)} ${String(innerHeight)} ${String(box.clientWidth)}`,
   });
   let last = stand();
   let settled = false;
   const scrolled = () => {
-    if (box.getBoundingClientRect().top === last.top) at = box.scrollTop;
+    if (box.getBoundingClientRect().top === last.top && box.clientHeight === last.high) at = box.scrollTop;
   };
   box.addEventListener('scroll', scrolled, { passive: true });
   const hear = () => {
+    const was = last;
     const now = stand();
-    const push = settled ? toolPush31(last, now) : 0;
-    if (last.sized !== now.sized) pushed = 0;
+    const push = settled ? toolPush31(was, now) : 0;
+    if (was.sized !== now.sized) pushed = kept = 0;
     last = now;
-    if (push === 0) return;
+    if (push === 0) {
+      // A notice under the tool goes, by itself too: the box grows at its foot, and may have cut the scroll short.
+      if (settled && was.sized === now.sized && was.tall === now.tall && was.high < now.high) {
+        kept = at - head - pushed;
+        place(at - head);
+      }
+      return;
+    }
     pushed += push;
     const cut = box.scrollTop < at && box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
     place((cut ? at : box.scrollTop) - head + push);

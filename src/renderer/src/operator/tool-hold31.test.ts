@@ -44,7 +44,7 @@ afterEach(() => {
   rows.length = 0;
 });
 
-/** A tool's box from `top` to a foot that never moves (550), and what it holds: `tall`, its pads round it. */
+/** A tool's box from `top` to `foot`, which only a notice under it moves, and what it holds: `tall`, its pads round it. */
 function tool(top: number, tall: number, fitted = false) {
   const style = { paddingBlock: '' };
   const pads = () => (style.paddingBlock === '' ? [0, 0] : style.paddingBlock.split(' ').map(parseFloat));
@@ -58,8 +58,9 @@ function tool(top: number, tall: number, fitted = false) {
     removeEventListener: (_: string, tell: () => void) => scrolls.delete(tell),
     clientWidth: 372,
     top,
+    foot: 550,
     get clientHeight() {
-      return 550 - this.top;
+      return this.foot - this.top;
     },
     get scrollHeight() {
       return Math.max(this.clientHeight, holds() + pads().reduce((a, b) => a + b, 0));
@@ -81,7 +82,11 @@ function tool(top: number, tall: number, fitted = false) {
     style,
     getBoundingClientRect: () => ({ height: holds() + pads().reduce((a, b) => a + b, 0) }),
   };
-  const panel = { getBoundingClientRect: () => ({ height: holds() }) };
+  const panel = {
+    get offsetHeight() {
+      return holds();
+    },
+  };
   const hold = holdOpenTool31(
     box as unknown as HTMLElement,
     drawer as unknown as HTMLElement,
@@ -96,6 +101,11 @@ function tool(top: number, tall: number, fitted = false) {
     foot: () => box.top - box.scrollTop + (pads()[0] ?? 0) + holds(),
     live: (px: number) => {
       box.top += px;
+      for (const tell of heard) tell();
+    },
+    /** A notice comes under the tool (over 0) or goes. */
+    notice: (px: number) => {
+      box.foot -= px;
       for (const tell of heard) tell();
     },
   };
@@ -148,6 +158,32 @@ it('a tool opened while a sound plays stays as the sound ends, and is brought ba
   expect(it.style.paddingBlock, 'nothing is left on the drawer for the next tool').toBe('');
 });
 
+it('a notice that goes while a sound plays leaves the tool where it is drawn, and so does the sound as it ends', () => {
+  const it = tool(412, 100);
+  twoFrames();
+  it.notice(40);
+  const drawn = it.drawn();
+  it.live(42);
+  expect(it.drawn()).toBe(drawn);
+  it.notice(-40);
+  expect(it.drawn(), 'the box grew at its foot and cut the scroll short').toBe(drawn);
+  it.live(-42);
+  expect(it.drawn()).toBe(drawn);
+  expect(it.style.paddingBlock).toBe('');
+});
+
+it('a tool opened scrolled over a notice stays as it goes, and as its opening brings it into view again', () => {
+  const it = tool(412, 200);
+  it.notice(56);
+  twoFrames();
+  it.box.scrollTop = 98;
+  const drawn = it.drawn();
+  it.notice(-56);
+  expect(it.drawn()).toBe(drawn);
+  it.hold.toTop();
+  expect(it.drawn()).toBe(drawn);
+});
+
 it('what sizes itself by the box keeps its foot, and its keys there with it', () => {
   const chat = tool(412, 0, true);
   twoFrames();
@@ -168,7 +204,7 @@ it('it is not held as it opens, nor as the window or the column is sized by hand
   it.box.clientWidth = 400;
   it.live(40);
   expect(it.box.scrollTop, 'the column widens').toBe(0);
-  const was = { top: 412, tall: 300, sized: '' };
+  const was = { top: 412, high: 138, tall: 300, sized: '' };
   expect(toolPush31(was, { ...was, tall: 340 })).toBe(0);
   // More than the push arrives in what it holds in the same frame: held by its top, never up by what came.
   expect(toolPush31(was, { ...was, top: 454, tall: 360 })).toBe(42);
