@@ -1,7 +1,7 @@
-import { useEngine } from '../engine/engine-store';
 import { MIDDLE31, paintParts31 } from './cascade31';
 import { CONSOLE_GLIDE30, CONSOLE_LINEAR30, CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
 import { trackConsoleAnimation30 } from './console-transition30';
+import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
 import './drag-lift31.css';
 
@@ -241,7 +241,7 @@ export function liftDrag31(
   addEventListener('drop', drop, true);
 
   let calm: (() => void) | null = null;
-  const stopShow = useEngine.subscribe(() => {
+  const stopShow = followShow31(() => {
     if (!calm || flourish31()) return;
     lines.disconnect();
     closeUp();
