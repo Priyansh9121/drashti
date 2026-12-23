@@ -109,6 +109,20 @@ describe('the rendered pictures of an animated timer', () => {
     expect(come).not.toHaveBeenCalled();
   });
 
+  it('all go once the gallery has closed, but for one that is up', async () => {
+    for (const show of [a, b, c]) art.art(show, { body: `${show}.webp` });
+    const down = art.holdArt(b, vi.fn());
+    for (const show of [a, b, c]) await art.loadArt(show);
+    art.letGo(0);
+    expect(closed).toEqual([`${a}.webp`, `${c}.webp`]);
+    down();
+    art.letGo(0);
+    expect(closed).toHaveLength(3);
+    // And they come again when they are wanted.
+    await art.loadArt(a);
+    expect(art.artHere(a)).toBe(true);
+  });
+
   it('one that is up keeps its own, though it is drawn no more: paused, under a Black-out, with less movement', async () => {
     for (const show of [a, b, c, d, e, f]) art.art(show, { body: `${show}.webp` });
     const down = art.holdArt(a, vi.fn());

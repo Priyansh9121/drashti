@@ -850,6 +850,8 @@ test('The gallery has every rendered picture drawn, and lets go of what it does 
   if (SHOWS.length === TIMER_SHOWS.length) expect(asked).toBe(FILES);
   await look.getByRole('button', { name: 'Cancel' }).click();
   await expect(look).toHaveCount(0);
+  // Closed: none is kept for nothing.
+  await expect.poll(async () => (await files(win)).alive).toBe(0);
   writeFileSync(
     keptAt('gallery-files.json'),
     JSON.stringify({ asked, alive, after: await files(win), shows: RENDERED }, null, 2),
