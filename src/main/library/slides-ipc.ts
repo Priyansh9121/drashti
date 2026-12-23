@@ -518,7 +518,7 @@ export function registerSlidesIpc({
     } catch {
       return {
         ok: false as const,
-        message: 'Those PDF pages could not be extracted. Choose their page numbers again.',
+        message: 'Those pages could not be copied out. Tick them again.',
       };
     }
   });

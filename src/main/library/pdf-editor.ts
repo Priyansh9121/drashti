@@ -92,9 +92,7 @@ export class PdfEditor {
     const extracting = rawPages !== undefined;
     if (extracting && this.onAir()) return Promise.resolve(failed(PDF_PAGES_ON_AIR));
     if (this.stopped || this.active || this.historyWork || !this.deps.allowed(event))
-      return Promise.resolve(
-        failed('A PDF is being saved already. Wait until it is done, then try again.'),
-      );
+      return Promise.resolve(failed('A PDF is being saved already. Wait until it is done, then try again.'));
     const id = idSchema.safeParse(rawId),
       checked = editDocSchema.safeParse(rawDoc);
     if (
@@ -207,16 +205,16 @@ export class PdfEditor {
       if (error instanceof PdfEditorError) return failed(error.message);
       if (error instanceof PdfCopyError && (error.code === 'source-limit' || error.code === 'output-exists'))
         return failed(error.message);
-      return failed(
-        'The PDF could not be saved there. Give it a new name, in a folder such as Documents.',
-      );
+      return failed('The PDF could not be saved there. Give it a new name, in a folder such as Documents.');
     }
   }
 
   private async plan(doc: EditDoc, current: () => boolean): Promise<Omit<PdfCopyJob, 'id'>> {
     const slides = doc.groups.flatMap((group) => group.slides);
     if (!slides.length || slides.length > 400)
-      throw new PdfEditorError('A PDF can have 400 pages at most. Copy some of the pages out, and save them on their own.');
+      throw new PdfEditorError(
+        'A PDF can have 400 pages at most. Copy some of the pages out, and save them on their own.',
+      );
     const originals = new OriginalsStore(this.deps.db, this.deps.mediaDir);
     const retained = originals.list();
     const sources = new Map<string, Uint8Array>();

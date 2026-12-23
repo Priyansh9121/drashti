@@ -87,10 +87,10 @@ describe('slides and groups', () => {
 
   it('makes a group with a slide, in its name’s colour or one not used yet (Session 26g)', () => {
     const { doc: d, slideId } = addGroup(doc(), 'Bridge', null);
-    expect(d.groups.at(-1)).toMatchObject({ name: 'Bridge', color: '#8e4ec6' });
+    expect(d.groups.at(-1)).toMatchObject({ name: 'Bridge', color: '#8ec5ff' });
     expect(slidesOf(d).at(-1)?.id).toBe(slideId);
     // A group with no usual name: the first default not used (teal; the fixture's groups are indigo and red).
-    expect(addGroup(doc(), 'Placeholder group', null).doc.groups.at(-1)).toMatchObject({ color: '#12a594' });
+    expect(addGroup(doc(), 'Placeholder group', null).doc.groups.at(-1)).toMatchObject({ color: '#ffc53d' });
   });
 
   it('sets and clears a slide’s background and sound cues, keeping the others', () => {

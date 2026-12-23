@@ -434,7 +434,7 @@ test('a guide can be moved on the canvas with one Undo, and is saved with its sl
   try {
     await editorGroup(ed, 'Arrange');
     await editor.getByTestId('arrange-guides').check();
-    await editor.getByRole('button', { name: 'Place guides…', exact: true }).click();
+    await editor.getByRole('button', { name: 'Place guide lines…', exact: true }).click();
     await ed.getByRole('spinbutton', { name: 'Across guide 1', exact: true }).fill('400');
     await ed.getByTestId('editor-guide-settings').getByRole('button', { name: 'Done', exact: true }).click();
     const guides = editor.getByTestId('editor-guides');

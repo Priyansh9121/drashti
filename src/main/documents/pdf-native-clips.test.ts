@@ -544,14 +544,10 @@ describe('long and complex generated PDFs', () => {
         if (grouped) {
           expect(words).not.toContain(PDF_GROUP_WORDS);
           expect(result.assets).toHaveLength(1);
-          expect(
-            result.issues.some((issue) =>
-              /transparency group.*picture|picture.*transparency group/u.test(issue),
-            ),
-          ).toBe(true);
+          expect(result.issues.some((issue) => issue.includes('words are part of a picture'))).toBe(true);
         } else {
           expect(words).toContain(PDF_GROUP_WORDS);
-          expect(result.issues.some((issue) => issue.includes('transparency group'))).toBe(false);
+          expect(result.issues.some((issue) => issue.includes('part of a picture'))).toBe(false);
         }
       });
     },

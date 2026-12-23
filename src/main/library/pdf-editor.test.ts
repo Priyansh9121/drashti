@@ -674,7 +674,7 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       expect(await t.editor.export(t.event, t.imported.id, t.doc, t.stamp, [0])).toEqual({
         ok: false,
         message:
-          'No pages are extracted while the stream is on air or recording: extract them once it has stopped.',
+          'Pages can’t be copied out while the stream is on air or recording. Try again once it has stopped.',
       });
       expect(t.run).not.toHaveBeenCalled();
       expect(existsSync(onAir)).toBe(false);
@@ -689,7 +689,7 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       expect(await t.editor.export(t.event, t.imported.id, t.doc, t.stamp, [0])).toEqual({
         ok: false,
         message:
-          'The pages were not extracted: the stream went on air or started recording. Extract them again once it has stopped.',
+          'The pages were not copied out: the stream went on air or started recording. Try again once it has stopped.',
       });
       expect(existsSync(starting)).toBe(false);
     } finally {

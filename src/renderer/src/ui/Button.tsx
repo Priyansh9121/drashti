@@ -26,9 +26,10 @@ import { Tooltip } from './Tooltip';
 export type ButtonVariant = 'primary' | 'strong' | 'secondary' | 'ghost' | 'danger' | 'live' | 'warning';
 /**
  * sm and md for panels; lg for dialogs and the live controls; xl and xxl for Simple Mode; xs (24 px, the ?'s size and
- * WCAG 2.5.8's least target) for a line that must not grow, as the live zoom's on Oops's line (alpha.27).
+ * WCAG 2.5.8's least target) for a line that must not grow, as the live zoom's on Oops's line (alpha.27); tool for a
+ * window's few main tools, the icon over its word (alpha.31, the slide editor's).
  */
-export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | 'tool';
 
 const variants: Record<ButtonVariant, string> = {
   /*
@@ -57,9 +58,10 @@ const sizes: Record<ButtonSize, string> = {
   lg: 'h-10 gap-2 px-4 text-base rounded-lg [--glow-spread:-12px]',
   xl: 'min-h-16 gap-3 px-5 py-2 text-xl rounded-xl [--glow-spread:-18px]',
   xxl: 'min-h-24 gap-4 px-6 py-3 text-3xl rounded-xl [--glow-spread:-18px]',
+  tool: 'h-13 min-w-13 flex-col gap-1 px-1.5 text-xs leading-none rounded-lg',
 };
 
-const iconSizes: Record<ButtonSize, number> = { xs: 14, sm: 14, md: 16, lg: 18, xl: 26, xxl: 36 };
+const iconSizes: Record<ButtonSize, number> = { xs: 14, sm: 14, md: 16, lg: 18, xl: 26, xxl: 36, tool: 20 };
 const squareSizes: Record<ButtonSize, string> = {
   xs: 'h-6 w-6 rounded-md',
   sm: 'h-7 w-7 rounded-md',
@@ -67,6 +69,7 @@ const squareSizes: Record<ButtonSize, string> = {
   lg: 'h-10 w-10 rounded-lg [--glow-spread:-12px]',
   xl: 'h-16 w-16 rounded-xl [--glow-spread:-18px]',
   xxl: 'h-24 w-24 rounded-xl [--glow-spread:-18px]',
+  tool: 'h-13 w-13 rounded-lg',
 };
 
 /*

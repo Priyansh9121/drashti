@@ -253,6 +253,7 @@ export function TextBoxEditor({
     const root = mount.current;
     if (!root) return;
     const schema = textSchema(() => ({}));
+    const opened = performance.now();
     // Bullets and numbering drawn as the screens draw them (Session 55, Part 17a), from the box as it is now.
     const lists = new Plugin({
       props: {
@@ -343,6 +344,14 @@ export function TextBoxEditor({
         },
         // Nothing is dropped in: words are typed or pasted.
         handleDrop: () => true,
+        // The second press of the double-click that opened the box puts the caret there; it chooses no word.
+        handleDOMEvents: {
+          mousedown: (_view, event) => {
+            if (event.detail !== 2 || event.timeStamp - opened > 500) return false;
+            event.preventDefault();
+            return true;
+          },
+        },
       },
     );
     view.current = pm;

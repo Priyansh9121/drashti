@@ -1,0 +1,211 @@
+import { useMemo, type Ref } from 'react';
+import type { editorKeys } from '../../../shared/window-keys';
+import { Button } from '../ui/Button';
+import {
+  ArrowLeftRight,
+  Download,
+  LayoutTemplate,
+  ListPlus,
+  Palette,
+  Redo2,
+  SlidersHorizontal,
+  Sparkles,
+  Type,
+  Undo2,
+} from '../ui/icons';
+import type { TabItem } from '../ui/Tabs';
+import { Tabs } from '../ui/Tabs';
+import { Tooltip } from '../ui/Tooltip';
+import { Truncate } from '../ui/Truncate';
+import type { EditorGroup } from './editor-store';
+import { isDirty, requestClose, revokeSourceContent, useEditor } from './editor-store';
+import { pdfEditorTabs } from './pdf-context';
+import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
+import type { PdfWork } from './use-pdf-work';
+
+/** The groups along the top, in their order (Session 55, Part 17a), behind More tools (alpha.31). */
+const GROUPS: readonly TabItem<EditorGroup>[] = [
+  { id: 'words', label: 'Words', icon: Type },
+  { id: 'insert', label: 'Insert', icon: ListPlus },
+  { id: 'arrange', label: 'Arrange', icon: ArrowLeftRight },
+  { id: 'design', label: 'Design', icon: Palette },
+  { id: 'motion', label: 'Motion', icon: Sparkles },
+  { id: 'slides', label: 'Slides', icon: LayoutTemplate },
+];
+
+/** Words shown where the top has room for them (alpha.21: a 60rem top); each button is named either way. */
+const WORDS_WHEN_ROOM = 'hidden @[60rem]/editor-top:inline';
+
+/**
+ * The top of the editor's window: whose slides these are and whether they are saved, Undo and Redo, More tools, and one
+ * gold button that says what it does: Save and close, or Close while nothing has changed.
+ */
+export function EditorTop({
+  ref,
+  titleId,
+  name,
+  more,
+  onMore,
+  pdf,
+  shown,
+  blocked,
+  dropped,
+  onSave,
+  onGroup,
+}: {
+  ref: Ref<HTMLElement>;
+  titleId: string;
+  name: string;
+  more: boolean;
+  onMore: (more: boolean) => void;
+  pdf: PdfWork;
+  /** A key of the window, as this computer writes it. */
+  shown: (name: Parameters<typeof editorKeys>[0]) => string;
+  /** Something is still at work: not to be saved now. */
+  blocked: boolean;
+  /** Where the tools fold in a short window: whether they are down over the slide. */
+  dropped?: boolean;
+  onSave: () => void;
+  onGroup: () => void;
+}) {
+  const ready = useEditor((s) => s.doc !== null);
+  const saving = useEditor((s) => s.saving);
+  const dirty = useEditor((s) => isDirty(s) || (s.editing !== null && s.typing.undo > 0));
+  // Undo and Redo, typing too (Session 55, Part 17a): while typing, its own steps first, then the editor's.
+  const canUndo = useEditor(
+    (s) => !s.outsideBusy && (s.past.length > 0 || (s.editing !== null && s.typing.undo > 0)),
+  );
+  const canRedo = useEditor(
+    (s) => !s.outsideBusy && (s.future.length > 0 || (s.editing !== null && s.typing.redo > 0)),
+  );
+  const tabs = useMemo(() => pdfEditorTabs(GROUPS, pdf.page), [pdf.page]);
+  const close = () => {
+    // Words still being typed count as a change: keep them first, so closing asks.
+    finishTextEditing();
+    requestClose();
+  };
+  return (
+    /* Below xl the top wraps whole controls, in their order, only where one row cannot hold them (200% zoom): the title's
+       basis is its least width, so a line breaks only where one row would overflow (a22-review-x96 M1). From xl up it
+       never wraps. */
+    <header
+      ref={ref}
+      data-window-bar=""
+      className="@container/editor-top flex shrink-0 items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5 max-xl:flex-wrap"
+    >
+      <div className="min-w-20 flex-[1_1_5rem]">
+        {/* In Rekha a name the operator typed is set in its words' face (the art director, ART-DIRECTION.md §7). */}
+        <h1 id={titleId} className="font-display text-sm font-bold rekha:font-sans">
+          <Truncate text={`Slides of “${name}”`} />
+        </h1>
+        {ready && (
+          <p role="status" data-testid="editor-saved" className="truncate text-xs text-muted">
+            {saving ? 'Saving…' : dirty ? 'Not saved yet' : 'Saved'}
+          </p>
+        )}
+      </div>
+      {more && (
+        <Tabs
+          group="editor"
+          label="The editor’s groups"
+          items={tabs}
+          value={pdf.shownGroup}
+          size="sm"
+          className="max-xl:[&_svg]:hidden xl:gap-1"
+          {...(dropped === undefined ? {} : { expanded: dropped })}
+          onChange={(next) => {
+            const now = useEditor.getState();
+            if (next !== 'pdf') {
+              if (now.pdfTool && now.slideId) revokeSourceContent(now.slideId);
+              useEditor.setState({ group: next, pdfTool: null, pdfDrawing: false });
+            } else useEditor.setState({ group: next });
+            onGroup();
+          }}
+        />
+      )}
+      <Tooltip content="Undo the last change" kbd={shown('undo')} side="bottom">
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Undo2}
+          aria-label="Undo"
+          disabled={!canUndo}
+          onClick={undoAny}
+        >
+          <span className={WORDS_WHEN_ROOM}>Undo</span>
+        </Button>
+      </Tooltip>
+      <Tooltip content="Redo the change you undid" kbd={shown('redo')} side="bottom">
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Redo2}
+          aria-label="Redo"
+          disabled={!canRedo}
+          onClick={redoAny}
+        >
+          <span className={WORDS_WHEN_ROOM}>Redo</span>
+        </Button>
+      </Tooltip>
+      {more && !pdf.rowShown && (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Download}
+          data-testid="pdf-save-copy"
+          successKey={pdf.copied}
+          aria-label="Save as PDF…"
+          title="Save as PDF…"
+          disabled={!ready || pdf.busy}
+          onClick={() => {
+            void pdf.saveCopy();
+          }}
+        >
+          <span className={WORDS_WHEN_ROOM}>Save as PDF…</span>
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={SlidersHorizontal}
+        aria-pressed={more}
+        aria-label="More tools"
+        title={more ? 'Show only the tools used most' : 'Every tool, and the settings of what is chosen'}
+        data-testid="editor-more"
+        onClick={() => {
+          onMore(!more);
+        }}
+      >
+        <span className={more ? WORDS_WHEN_ROOM : undefined}>More tools</span>
+      </Button>
+      {dirty && (
+        <Button
+          size="sm"
+          disabled={pdf.pending !== null}
+          data-testid="editor-close"
+          aria-label="Close without saving…"
+          onClick={close}
+        >
+          Close<span className={WORDS_WHEN_ROOM}> without saving…</span>
+        </Button>
+      )}
+      <Button
+        variant="primary"
+        size="sm"
+        kbd={shown('save')}
+        disabled={saving || blocked}
+        data-testid="save-slides"
+        aria-label={dirty ? 'Save and close' : 'Close'}
+        onClick={onSave}
+      >
+        {dirty ? (
+          <span>
+            Save<span className={WORDS_WHEN_ROOM}> and close</span>
+          </span>
+        ) : (
+          'Close'
+        )}
+      </Button>
+    </header>
+  );
+}

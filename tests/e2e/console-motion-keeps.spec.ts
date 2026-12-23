@@ -792,7 +792,7 @@ const CASES: KeepCase[] = [
       await editor.getByTestId('editor-slide').locator('[data-element]').first().click();
       await expect(editor.getByTestId('editor-status')).toContainText('Text box');
       const toggle = editor.getByTestId('field-shrink');
-      const opener = editor.getByRole('button', { name: 'Inspector', exact: true });
+      const opener = editor.getByRole('button', { name: 'Settings of what is chosen', exact: true });
       await expect(toggle.or(opener).first()).toBeVisible();
       if (await opener.isVisible()) {
         await opener.click();

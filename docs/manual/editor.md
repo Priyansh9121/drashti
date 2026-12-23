@@ -137,16 +137,16 @@ The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter
 
 ## PDF pages
 
-**What it is.** A PDF's pages marked and changed: **Highlight**, **Underline**, **Strike through**, **Draw** and **Cover**, a page turned or deleted, another PDF's pages brought in, and a new PDF saved. The original PDF stays as it was.
+**What it is.** A PDF's pages marked and changed: **Highlight**, **Underline**, **Circle**, **Draw** and **Write**, a page turned, its edges cut, another PDF's pages put in, and a new PDF saved. The original PDF stays as it was.
 
 **When you would use it.** To highlight a line of a PDF before showing it.
 
 **How:**
 
-1. Choose the page on the left, then open **PDF pages**.
-2. Choose a mark, then drag over the part wanted.
-3. Use **Turn page right** or **Delete page**, or drag the page to move it.
-4. Press **Save** to keep it in the library.
+1. Choose the page on the left, or find it with **All pages…**
+2. Press **Highlight** or **Circle**, then drag across the words. Press **Stop** when you are done.
+3. Use **Turn page** or **Cut edges…**; delete, copy or drag pages in the list on the left.
+4. Press **Save** to keep it in the library, or **Save as PDF…** for a file to send.
 
 ![Placeholder PDF marks and the page controls](../screenshots/pdf-marks-pages.png)
 

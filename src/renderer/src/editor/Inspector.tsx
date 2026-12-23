@@ -37,7 +37,7 @@ import { SHAPE_KINDS, SHAPE_NAMES, TIMER_FORMATS, type TimerFormat } from '../..
 import { wordsContrast, WORDS_CONTRAST_AIM, WORDS_CONTRAST_MIN } from '../../../shared/contrast';
 import { LANG_NAMES } from '../../../shared/themes';
 import { boxLines } from '../../../shared/tracks';
-import { Button, IconButton } from '../ui/Button';
+import { IconButton } from '../ui/Button';
 import { SectionTitle } from '../ui/SectionTitle';
 import { cx } from '../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../ui/Field';
@@ -48,17 +48,10 @@ import { LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
 import { commit, noteOutside, startEditing, useEditor } from './editor-store';
 import { MissingFontNote } from './FontOptions';
 import type { BoxPatch, TextPatch } from './ops';
-import {
-  boxSettings,
-  deleteElements,
-  duplicateElements,
-  findSlide,
-  mapElements,
-  setShapeFill,
-  styleBox,
-} from './ops';
+import { boxSettings, findSlide, mapElements, setShapeFill, styleBox } from './ops';
 import { restyle, restyleAll, selectedLook } from './runs-doc';
 import { crowdedIndicSpacing } from './line-spacing';
+import { deleteSelectedObjects, duplicateSelectedObjects } from './object-actions';
 import { SlidePanel } from './SlidePanel';
 import { withShapeKind } from './shape-kind';
 import { SourceObjectFormat, TableEditor } from './SourceObjectTools';
@@ -184,7 +177,7 @@ export function Inspector({ className }: { className?: string } = {}) {
     return (
       <aside
         className={cx('w-72 shrink-0 border-l border-line bg-panel', className)}
-        aria-label="Inspector"
+        aria-label="Settings of what is chosen"
       />
     );
   const selected = slide.elements.filter((e) => selection.includes(e.id));
@@ -207,7 +200,7 @@ export function Inspector({ className }: { className?: string } = {}) {
   return (
     <aside
       className={cx('w-72 shrink-0 overflow-y-auto border-l border-line bg-panel', className)}
-      aria-label="Inspector"
+      aria-label="Settings of what is chosen"
       data-testid="inspector"
     >
       <div className="px-3 pt-2 empty:hidden">
@@ -235,26 +228,13 @@ export function Inspector({ className }: { className?: string } = {}) {
           <Section title={single ? 'Selected' : `${selected.length} selected`} testId="inspector-arrange">
             {/* Lining up, spacing out, front and back: the Arrange group along the top (Session 55, Part 17a). */}
             <div className="flex flex-wrap gap-1">
-              <IconButton
-                icon={CopyPlus}
-                size="sm"
-                label="Duplicate"
-                onClick={() => {
-                  const now = useEditor.getState().doc;
-                  if (!now) return;
-                  const copied = duplicateElements(now, slide.id, selection);
-                  commit(copied.doc, { select: copied.ids });
-                }}
-              />
+              <IconButton icon={CopyPlus} size="sm" label="Duplicate" onClick={duplicateSelectedObjects} />
               <IconButton
                 icon={Trash2}
                 size="sm"
                 variant="danger"
                 label="Delete"
-                onClick={() => {
-                  const now = useEditor.getState().doc;
-                  if (now) commit(deleteElements(now, slide.id, selection), { select: [] });
-                }}
+                onClick={deleteSelectedObjects}
               />
             </div>
           </Section>
@@ -344,7 +324,7 @@ function PlaceSection({ el, change }: { el: SlideElement; change: Change }) {
         />
         <NumberField
           stack
-          label="Opacity"
+          label="How solid"
           unit="%"
           value={Math.round(opacity * 100)}
           min={0}
@@ -422,8 +402,8 @@ function Readability({ el }: { el: TextElement }) {
       {el.text.trim() !== '' &&
         (overPicture ? (
           <p className="text-sm text-muted" data-testid="inspector-contrast" data-level="unknown">
-            Over a picture or a video the words’ contrast cannot be measured: darkening behind the words (the
-            slide’s own settings) keeps them readable.
+            Words over a picture or a video can be hard to read: darken behind them, in the slide’s own
+            settings.
           </p>
         ) : (
           ratio !== null &&
@@ -434,10 +414,10 @@ function Readability({ el }: { el: TextElement }) {
               data-level={contrastLevel}
             >
               {contrastLevel === 'warning'
-                ? `The words are ${ratio.toFixed(1)}:1 against what is behind them: below ${String(WORDS_CONTRAST_MIN)}:1 they fade on a projector. Choose another colour, or darken behind the words (the slide’s own settings).`
+                ? 'These words are hard to read on a projector: their colour is too near what is behind them. Choose another colour, or darken behind the words (the slide’s own settings).'
                 : contrastLevel === 'note'
-                  ? `The words are ${ratio.toFixed(1)}:1 against what is behind them: ${String(WORDS_CONTRAST_AIM)}:1 reads best.`
-                  : `The words are ${ratio.toFixed(1)}:1 against what is behind them.`}
+                  ? 'These words can be read, but a colour further from what is behind them reads better.'
+                  : 'These words are easy to read on what is behind them.'}
             </p>
           )
         ))}
@@ -559,7 +539,7 @@ function TextSection({ el, slideId, editing }: { el: TextElement; slideId: strin
           ))}
         </Select>
       </Field>
-      <Field label="Weight" layout="inline">
+      <Field label="Thickness" layout="inline">
         <Select
           data-testid="field-weight"
           value={String(shown.weight >= 650 ? 700 : shown.weight >= 450 ? 500 : 400)}
@@ -1008,7 +988,7 @@ function TimerSection({ el, change }: { el: TimerElement; change: Change }) {
             setStyle({ fontSize: v }, `timer-size:${el.id}`);
           }}
         />
-        <Field label="Weight" layout="inline">
+        <Field label="Thickness" layout="inline">
           <Select
             data-testid="field-timer-weight"
             value={String(s.fontWeight >= 650 ? 700 : s.fontWeight >= 450 ? 500 : 400)}
@@ -1267,24 +1247,5 @@ function TimerSection({ el, change }: { el: TimerElement; change: Change }) {
         )}
       </div>
     </Section>
-  );
-}
-
-/** For the editor's toolbar: a button that adds something. */
-export function AddButton({
-  icon,
-  label,
-  onClick,
-  testId,
-}: {
-  icon: Icon;
-  label: string;
-  onClick: () => void;
-  testId?: string;
-}) {
-  return (
-    <Button size="sm" icon={icon} onClick={onClick} data-testid={testId}>
-      {label}
-    </Button>
   );
 }

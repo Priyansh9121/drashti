@@ -72,7 +72,7 @@ test('a switch on its words’ first line and its words from the left, one line 
     await expect(editor.getByTestId('editor-status')).toContainText('Text box');
     const everyScreen = editor.getByTestId('field-every-screen');
     // Folded behind its button in a small window: opened, and kept open beside the slide (as ui-editor12 saw it).
-    const opener = editor.getByRole('button', { name: 'Inspector', exact: true });
+    const opener = editor.getByRole('button', { name: 'Settings of what is chosen', exact: true });
     await expect(everyScreen.or(opener).first()).toBeVisible();
     if (await opener.isVisible()) {
       await opener.click();

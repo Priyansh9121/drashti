@@ -480,7 +480,9 @@ export class ImportedSlides {
               throw new Error('Source preparation cancelled.');
           }
           if (failed)
-            issues.push('Some pages could not be opened for editing. They stay pictures, and show as before.');
+            issues.push(
+              'Some pages could not be opened for editing. They stay pictures, and show as before.',
+            );
         } catch {
           if (!allowed()) throw new Error('Source preparation cancelled.');
           issues.push(
@@ -530,8 +532,7 @@ export class ImportedSlides {
     if (source.unreadable)
       return {
         ok: false,
-        message:
-          'Some things on that PDF’s pages cannot be copied. Open it in Edit slides to see which.',
+        message: 'Some things on that PDF’s pages cannot be copied. Open it in Edit slides to see which.',
       };
     const prepared = await this.prepare(sourceRows, source.doc, sourceStamp, guard);
     return this.adoptInsertion(baseline, prepared, guard);
@@ -577,8 +578,7 @@ export class ImportedSlides {
     )
       return {
         ok: false,
-        message:
-          'That PDF’s pages cannot be copied: its file is missing. Bring it back from a backup first.',
+        message: 'That PDF’s pages cannot be copied: its file is missing. Bring it back from a backup first.',
       };
     const pages = original.map((page): EditSlide => {
       const rendered = renderEditedSlide(prepared.doc, page);
@@ -665,7 +665,8 @@ export class ImportedSlides {
         retainOutput ||= count.retainOutput === true;
         return {
           ok: false,
-          message: 'That PDF could not be read. If it asks for a password, save it without one and choose it again.',
+          message:
+            'That PDF could not be read. If it asks for a password, save it without one and choose it again.',
         };
       }
       if (!allowed()) throw new Error('Source preparation cancelled.');

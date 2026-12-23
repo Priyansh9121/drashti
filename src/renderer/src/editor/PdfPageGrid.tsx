@@ -1,12 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { renderEditedSlide } from '../../../shared/slide-design';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
-import { PlacedInParent } from '../render/Placed';
-import { SlideView } from '../render/SlideView';
 import { cx } from '../ui/cx';
 import { Check } from '../ui/icons';
 import { nearing31 } from '../ui/in-sight31';
+import { pictureOf, SmallSlide } from './SmallSlide';
 
 /**
  * A PDF's pages side by side, to tick some of them (alpha.31): those shown in the editor, or another PDF's to put in.
@@ -91,7 +89,7 @@ export function PdfPageGrid({
     e.preventDefault();
     e.stopPropagation();
   };
-  const first = pages[0] && renderEditedSlide(doc, pages[0]);
+  const first = pages[0] && pictureOf(doc, pages[0], 0);
   const shape = first ? Math.max(0.7, Math.min(1.78, first.width / first.height)) : 1;
   return (
     <div
@@ -149,15 +147,10 @@ const PageTile = memo(
     opens: boolean;
     press: (e: MouseEvent, index: number, corner: boolean) => void;
   }) {
-    const box = useRef<HTMLButtonElement>(null);
-    const [near, setNear] = useState(false);
-    useEffect(() => (box.current ? nearing(box.current, () => setNear(true)) : undefined), []);
     const name = `Page ${String(index + 1)}`;
-    const picture = near ? renderEditedSlide(doc, page) : null;
     return (
       <li className="relative">
         <button
-          ref={box}
           type="button"
           data-page={page.id}
           data-testid="pdf-page"
@@ -173,13 +166,7 @@ const PageTile = memo(
           )}
           onClick={(e) => press(e, index, false)}
         >
-          <span className="relative block w-full" style={{ aspectRatio: shape }} data-a11y-picture>
-            {picture && (
-              <PlacedInParent fractional content={picture} mode="fit" className="absolute inset-0">
-                <SlideView slide={picture} media="still" />
-              </PlacedInParent>
-            )}
-          </span>
+          <SmallSlide picture={pictureOf(doc, page, index)} nearing={nearing} atOnce={false} shape={shape} />
           <span className="block bg-panel-2 px-2 py-1 text-sm font-bold tabular-nums">{index + 1}</span>
         </button>
         <button

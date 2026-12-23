@@ -19,13 +19,12 @@ import {
 // is chosen; never remove the behavior/content/pixel expectations to match a UI.
 export const PDF_LABELS = {
   group: 'PDF pages',
-  export: 'Save a PDF copy…',
-  rotateRight: 'Turn page right',
-  deletePage: 'Delete page',
-  insertPages: 'Insert pages…',
+  export: 'Save as PDF…',
+  rotateRight: 'Turn page',
+  insertPages: 'Add pages…',
   highlight: 'Highlight',
   underline: 'Underline',
-  strike: 'Strike through',
+  strike: 'Cross out',
   draw: 'Draw',
   cover: 'Cover',
 } as const;
@@ -128,6 +127,34 @@ export function generatedPdf(pages: readonly GeneratedPage[]): Buffer {
   return Buffer.concat(parts);
 }
 
+/** A white A4 page for each list of lines, as a letter has them: its words inside a wide margin, black. */
+export function paperPdf(pages: readonly (readonly string[])[]): Buffer {
+  const objects: string[] = ['<< /Type /Catalog /Pages 2 0 R >>', ''];
+  const add = (body: string) => objects.push(body);
+  add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const kids = pages.map((lines) => {
+    const paint = lines
+      .map((words, at) => `BT /F1 ${at === 0 ? 30 : 18} Tf 90 ${720 - at * 44} Td ${pdfString(words)} Tj ET`)
+      .join('\n');
+    const contents = add(`<< /Length ${paint.length} >>\nstream\n${paint}\nendstream`);
+    return add(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contents} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+    );
+  });
+  objects[1] = `<< /Type /Pages /Kids [${kids.map((id) => `${id} 0 R`).join(' ')}] /Count ${kids.length} >>`;
+  let file = '%PDF-1.4\n';
+  const offsets = objects.map((object, i) => {
+    const at = file.length;
+    file += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return at;
+  });
+  const xref = offsets.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('');
+  return Buffer.from(
+    `${file}xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${xref}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${file.length}\n%%EOF\n`,
+    'latin1',
+  );
+}
+
 export async function openGeneratedPdf(
   pages: readonly GeneratedPage[] = PDF_PAGES,
   makeBytes: (pages: readonly GeneratedPage[]) => Buffer = generatedPdf,
@@ -180,7 +207,7 @@ export async function savePdfCopy(app: ElectronApplication, ed: Page, file: stri
     dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: path });
   }, file);
   const save = ed.getByRole('button', { name: PDF_LABELS.export, exact: true });
-  await expect(save, 'Save a PDF copy is an actual editor action').toBeVisible();
+  await expect(save, 'Save as PDF is an actual editor action').toBeVisible();
   await save.click();
   await expect
     .poll(

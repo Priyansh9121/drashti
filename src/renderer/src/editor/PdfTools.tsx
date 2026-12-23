@@ -19,11 +19,13 @@ import {
   Strikethrough,
   Type,
   Underline,
+  Undo2,
   type Icon,
 } from '../ui/icons';
-import { useEditor } from './editor-store';
+import { select, useEditor } from './editor-store';
 import type { PdfCanvasTool } from './pdf-marks';
-import { Cluster, Divider, GROUP_ROW } from './RibbonParts';
+import { Cluster, Divider, GROUP_ROW, Tool } from './RibbonParts';
+import { undoAny } from './TextBoxEditor';
 
 /*
  * What can be done with a PDF's page, in words anyone knows (alpha.31): on the page, the marks and words; to the page, or
@@ -31,21 +33,51 @@ import { Cluster, Divider, GROUP_ROW } from './RibbonParts';
  */
 
 /** Each tool of the page: its button, and what to do once it is on. */
-const PAGE_TOOLS: Record<PdfCanvasTool, { name: string; icon: Icon; how: string }> = {
-  highlight: { name: 'Highlight', icon: Highlighter, how: 'Drag over the words to colour them.' },
-  underline: { name: 'Underline', icon: Underline, how: 'Drag along under the words.' },
-  circle: { name: 'Circle', icon: Circle, how: 'Drag across the words to put a ring round them.' },
-  draw: { name: 'Draw', icon: Pencil, how: 'Draw on the page.' },
-  write: { name: 'Write', icon: Type, how: 'Press the page where the words go, then type.' },
-  strike: { name: 'Cross out', icon: Strikethrough, how: 'Drag along through the words.' },
+const PAGE_TOOLS: Record<PdfCanvasTool, { name: string; icon: Icon; how: string; done: string }> = {
+  highlight: {
+    name: 'Highlight',
+    icon: Highlighter,
+    how: 'Drag over the words to colour them.',
+    done: 'Highlighted.',
+  },
+  underline: { name: 'Underline', icon: Underline, how: 'Drag along under the words.', done: 'Underlined.' },
+  circle: {
+    name: 'Circle',
+    icon: Circle,
+    how: 'Drag across the words to put a ring round them.',
+    done: 'Circled.',
+  },
+  draw: { name: 'Draw', icon: Pencil, how: 'Draw on the page.', done: 'Drawn.' },
+  write: {
+    name: 'Write',
+    icon: Type,
+    how: 'Press the page where the words go, then type.',
+    done: 'Written.',
+  },
+  strike: {
+    name: 'Cross out',
+    icon: Strikethrough,
+    how: 'Drag along through the words.',
+    done: 'Crossed out.',
+  },
   cover: {
     name: 'Cover',
     icon: RectangleHorizontal,
     how: 'Drag over the part to hide in black. Its words stay in the file underneath.',
+    done: 'Covered.',
   },
 };
 const FRONT: readonly PdfCanvasTool[] = ['highlight', 'underline', 'circle', 'draw', 'write'];
 const RARE: readonly PdfCanvasTool[] = ['strike', 'cover'];
+
+/** A mark just made, said in the line under the page. */
+export const markMade = (tool: PdfCanvasTool): string => PAGE_TOOLS[tool].done;
+
+/** The page tool put down, and nothing chosen: what is next is the page's again. */
+export function stopPdfTool(): void {
+  useEditor.setState({ pdfTool: null });
+  select([]);
+}
 
 export interface PdfToolsProps {
   /** The rare jobs too. */
@@ -85,164 +117,159 @@ export interface PdfToolsProps {
 export function PdfTools(p: PdfToolsProps) {
   const { all = false, blocked, pages, pagesWait = false, tool } = p;
   const busy = blocked || p.saving;
+  // Alone in sight, each has its icon over its word; behind More tools the row is as the others there.
+  const big = !all;
+  const Part = big ? Kind : Cluster;
   const pageTools = (names: readonly PdfCanvasTool[]) =>
     names.map((name) => (
-      <PdfTool
+      <Tool
         key={name}
         icon={PAGE_TOOLS[name].icon}
-        id={`pdf-${name}`}
+        big={big}
+        testId={`pdf-${name}`}
         disabled={busy}
-        on={tool === name || (name === 'underline' && p.underlined) || (name === 'strike' && p.struckThrough)}
+        aria-pressed={
+          tool === name || (name === 'underline' && p.underlined) || (name === 'strike' && p.struckThrough)
+        }
         onClick={() => p.onTool(name)}
       >
         {PAGE_TOOLS[name].name}
-      </PdfTool>
+      </Tool>
     ));
   const waits = { disabled: busy || pagesWait, title: pagesWait ? PDF_PAGES_WAIT_NOTE : undefined };
   const these = pages > 1 ? `${String(pages)} pages` : 'page';
   return (
     <div className={GROUP_ROW} data-testid="pdf-pages-group" aria-busy={p.saving}>
-      <Cluster name="On the page">{pageTools(all ? [...FRONT, ...RARE] : FRONT)}</Cluster>
+      <Part name="On the page">{pageTools(all ? [...FRONT, ...RARE] : FRONT)}</Part>
       <Divider />
-      <Cluster name="Pages">
-        <PdfTool
+      <Part name="Pages">
+        <Tool
           icon={RotateCw}
-          id="pdf-rotate-right"
+          big={big}
+          testId="pdf-rotate-right"
           disabled={busy || !p.canTurn}
           title={pages > 1 ? 'Turn them a quarter to the right' : 'Turn it a quarter to the right'}
           onClick={p.onTurn}
         >
           Turn {these}
-        </PdfTool>
-        <PdfTool
+        </Tool>
+        <Tool
           icon={Crop}
-          id="pdf-crop-page"
+          big={big}
+          testId="pdf-crop-page"
           disabled={busy || pagesWait}
           title={pagesWait ? PDF_CUT_WAIT : 'Cut the white edge off, or show one part only'}
           onClick={p.onCut}
         >
           Cut edges…
-        </PdfTool>
-        <PdfTool
+        </Tool>
+        <Tool
           icon={FilePlus}
-          id="pdf-insert-pages"
+          big={big}
+          testId="pdf-insert-pages"
           disabled={busy}
           title="Put pages of another PDF in, after this page"
           onClick={p.onAdd}
         >
           Add pages…
-        </PdfTool>
-        <PdfTool
+        </Tool>
+        <Tool
           icon={LayoutGrid}
-          id="pdf-all-pages"
+          big={big}
+          testId="pdf-all-pages"
           disabled={busy}
           title="See the pages side by side, and go to one"
           onClick={p.onAllPages}
         >
           All pages…
-        </PdfTool>
-        <PdfTool
+        </Tool>
+        <Tool
           icon={Presentation}
-          id="pdf-make-slide"
+          big={big}
+          testId="pdf-make-slide"
           disabled={busy}
           title="This page, or a part of it you drag out, as a slide of its own"
           onClick={p.onMakeSlide}
         >
           Make a slide…
-        </PdfTool>
-      </Cluster>
+        </Tool>
+      </Part>
       {all && (
         <>
           <Divider />
-          <Cluster name="More for pages">
-            <PdfTool icon={Replace} id="pdf-swap" {...waits} onClick={p.onSwap}>
+          <Part name="More for pages">
+            <Tool icon={Replace} big={big} testId="pdf-swap" {...waits} onClick={p.onSwap}>
               Swap this page…
-            </PdfTool>
-            <PdfTool icon={Copy} id="pdf-copy-out" {...waits} onClick={p.onCopyOut}>
+            </Tool>
+            <Tool icon={Copy} big={big} testId="pdf-copy-out" {...waits} onClick={p.onCopyOut}>
               Copy pages out…
-            </PdfTool>
-            <PdfTool
+            </Tool>
+            <Tool
               icon={Scissors}
-              id="pdf-split"
+              big={big}
+              testId="pdf-split"
               {...waits}
               disabled={waits.disabled || !p.canSplit}
               title={waits.title ?? (p.canSplit ? undefined : 'Go to the page the second part begins with')}
               onClick={p.onSplit}
             >
               Split in two…
-            </PdfTool>
-            <PdfTool icon={Rows2} id="pdf-every-page" {...waits} onClick={p.onEveryPage}>
+            </Tool>
+            <Tool icon={Rows2} big={big} testId="pdf-every-page" {...waits} onClick={p.onEveryPage}>
               Words on every page…
-            </PdfTool>
-          </Cluster>
+            </Tool>
+          </Part>
         </>
       )}
       <Divider />
-      <Cluster name="Share">
-        <PdfTool
+      <Part name="Share">
+        <Tool
           icon={Download}
-          id="pdf-save-copy"
+          big={big}
+          testId="pdf-save-copy"
           disabled={busy}
           title="A PDF file of these pages as they are now. The first file stays as it is."
-          busy={p.saving}
+          workState={p.saving ? 'busy' : undefined}
           successKey={p.copied}
           onClick={p.onSave}
         >
           Save as PDF…
-        </PdfTool>
-      </Cluster>
+        </Tool>
+      </Part>
       {pagesWait && (
-        <p className="ml-3 self-center text-xs text-muted" role="status" data-testid="pdf-pages-wait">
-          {PDF_CUT_WAIT} {all && PDF_PAGES_WAIT_NOTE}
+        <p className="ml-3 max-w-60 self-center text-xs text-muted" role="status">
+          <span data-testid="pdf-crop-wait">{PDF_CUT_WAIT}</span>{' '}
+          {all && <span data-testid="pdf-pages-wait">{PDF_PAGES_WAIT_NOTE}</span>}
         </p>
       )}
     </div>
   );
 }
 
-function PdfTool({
-  icon,
-  id,
-  on,
-  busy = false,
-  children,
-  ...rest
-}: {
-  icon: Icon;
-  id: string;
-  on?: boolean;
-  busy?: boolean;
-  disabled: boolean;
-  title?: string | undefined;
-  successKey?: number;
-  onClick: () => void;
-  children: ReactNode;
-}) {
+/** Tools of one kind where each has its own word large enough: named for screen readers only. */
+function Kind({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <Button
-      variant="ghost"
-      icon={icon}
-      data-testid={id}
-      aria-pressed={on}
-      workState={busy ? 'busy' : undefined}
-      {...rest}
-    >
+    <div role="group" aria-label={name} className="flex items-center gap-1">
       {children}
-    </Button>
+    </div>
   );
 }
 
-/** Over the page while one of its tools is on: what to do, and how to stop. */
-export function PdfToolHint() {
-  const tool = useEditor((s) => s.pdfTool);
-  if (!tool) return null;
+/** In the line under the page while one of its tools is on: what was done, what to do, and how to stop. */
+export function PdfToolLine({ tool, said }: { tool: PdfCanvasTool; said: boolean }) {
   return (
-    <div
-      className="absolute top-2 left-1/2 z-10 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line-strong bg-panel py-1 pr-1 pl-3 text-sm text-fg shadow-overlay"
-      data-testid="pdf-tool-hint"
-    >
-      <p role="status">{PAGE_TOOLS[tool].how}</p>
-      <Button onClick={() => useEditor.setState({ pdfTool: null })}>Stop</Button>
-    </div>
+    <>
+      <p role="status" className="min-w-0 truncate text-fg" data-testid="pdf-tool-line">
+        {PAGE_TOOLS[tool].how}
+      </p>
+      {said && (
+        <Button size="sm" icon={Undo2} onClick={undoAny}>
+          Undo
+        </Button>
+      )}
+      <Button size="sm" data-testid="pdf-tool-stop" onClick={stopPdfTool}>
+        Stop
+      </Button>
+    </>
   );
 }

@@ -1008,8 +1008,6 @@ export async function editablePdfPage(
       (index) => list.fnArray[index] === ops['constructPath'] && native.get(index)?.kind !== 'shape',
     )
   )
-    issues.push(
-      'Some line drawings are pictures here: they can be moved or deleted, not redrawn.',
-    );
+    issues.push('Some line drawings are pictures here: they can be moved or deleted, not redrawn.');
   return { width: base.width, height: base.height, elements: pdfParagraphs(elements), assets, issues };
 }
