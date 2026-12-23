@@ -139,6 +139,9 @@
       --k3-down: 1px;
       margin-block: -1px 1px;
     }
+    & [data-testid='tool-grid'] [data-tool-strip] [data-variant='ghost'] {
+      --k3-down: 1px;
+    }
     /* Keys that lay joined in a tray stand on their own, a foot apart. */
     & [data-keys31] {
       gap: 6px;
@@ -225,7 +228,12 @@
       --k3-glow: transparent;
     }
 
-    /* The tools stand close together in a small window: lower keys, so none covers the next one's edge. */
+    /* The tools stand close together in a small window, and in Simple Mode over their panel: lower keys, so none covers
+       the next one's edge. */
+    & [data-testid='tool-grid'] [role='toolbar'] [data-variant] {
+      --k3-down: 2px;
+      --k3-cast: transparent;
+    }
     @media (max-width: 1199px), (max-height: 819px) {
       & .placed-tools :is(.placed-tool-trigger, .placed-tool-more)[data-variant] {
         --k3-down: 2px;
@@ -344,6 +352,7 @@
         [aria-pressed='true'],
         [aria-selected='true']
       ),
+    & [data-variant][aria-expanded='true']:has(> [data-tool-open-bar]):not(.placed-tools *),
     & [data-key31]:not([data-muted]):is([aria-checked='true'], [aria-pressed='true'], [aria-selected='true']),
     & [role='tablist'][data-console-choice-group] > [data-console-choice-pill],
     &
@@ -440,6 +449,11 @@
       ):not(.arrangement-wallpaper-row > *, [data-console-choice-group] :not([data-key31])),
     & [role='tablist'][data-console-choice-group] > [data-console-choice-pill] {
       border-radius: 11px;
+    }
+    /* The wallpaper's two halves share a foot: the first ends where the second's ring begins, or both lay a shadow on the
+       same two pixels, a dark tick under the seam. (Not while the keyboard's ring is round it.) */
+    & .arrangement-wallpaper-row > .arrangement-wallpaper-main:enabled:not(:focus-visible) {
+      clip-path: inset(-24px 1px -24px -24px);
     }
 
     /* 8. On the metal bar: keys of smoked glass, so the metal shows through and the words read better than on it. */
