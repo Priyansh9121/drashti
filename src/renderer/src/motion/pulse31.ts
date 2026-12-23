@@ -67,7 +67,12 @@ export function pulse31(control: HTMLElement | null, was?: { box: DOMRect; look:
   const paint = (name: string) => root.getPropertyValue(name).trim();
   const round = groundsUnder31(control.parentElement ?? doc.body);
   const colour =
-    ringMetal31(paint('--console-set-ring'), paint('--console-set-side'), round) ??
+    ringMetal31(
+      paint('--console-set-ring'),
+      // Silver's own shade is too pale on white: there it goes towards the edge of a chosen row (chosenEdge31).
+      paint('--console-chosen-edge') || paint('--console-set-side'),
+      round,
+    ) ??
     ringColour31(
       [...(middle ? [middle] : []), look.ground, look.edge, look.words].map((c) => channels31(c, doc)),
       round,
