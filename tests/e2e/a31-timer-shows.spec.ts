@@ -532,6 +532,59 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
   expect(poor).toEqual([]);
 });
 
+test('A message of any length stands between the label and what is seen at zero, on a wide hall and on a 4:3 one', async () => {
+  const wrong: string[] = [];
+  for (const [width, height] of [
+    [1920, 1080],
+    [1440, 1080],
+  ] as const) {
+    await hallSize(width, height);
+    await win.evaluate(
+      async (size) => {
+        const { screens } = (globalThis as PageGlobals).drashti;
+        for (const { id } of (await screens.get()).groups.flatMap((g) => g.screens)) {
+          const set = await screens.updateScreen(id, size);
+          if (!set.ok) throw new Error(set.message);
+        }
+      },
+      { canvasWidth: width, canvasHeight: height },
+    );
+    await expect(hall.locator(`[data-canvas="${String(width)}x${String(height)}"]`).first()).toBeAttached();
+    for (const [name, zeroText] of Object.entries({
+      short: 'Placeholder message',
+      long: 'Placeholder words that are long enough for three whole lines',
+      longest: `${'Placeholder words that go on and on '.repeat(4).slice(0, 119)}.`,
+      capitals: 'PLACEHOLDER WORDS IN CAPITALS THAT ARE AS WIDE AS THEY COME',
+    }))
+      for (const label of [
+        '',
+        'Placeholder begins in',
+        'Placeholder words of a label that is as long '.repeat(2).slice(0, 80),
+      ]) {
+        await holdClock(app, null);
+        await dress({ digits: 'mandir', over: 'wallpaper', label, atZero: 'message', zeroText });
+        await at((await startAndShow()) + 126_000);
+        const { top, foot, under } = await hall.evaluate(() => {
+          const box = (id: string) =>
+            document.querySelector(`[data-testid="${id}"] [data-calm] + span`)?.getBoundingClientRect();
+          const words = box('audience-timer-message');
+          return {
+            top: (words?.top ?? NaN) / innerHeight,
+            foot: (words?.bottom ?? NaN) / innerHeight,
+            under: (box('audience-timer-label')?.bottom ?? 0) / innerHeight,
+          };
+        });
+        // A letter's own box is taller than its line, above and below.
+        if (!(foot <= 0.65 && top >= under - 0.02))
+          wrong.push(
+            `${String(width)}, ${name}, a label of ${String(label.length)}: ${[under, top, foot].map((n) => n.toFixed(3)).join(' ')}`,
+          );
+        await still(`room-${String(width)}-${name}-${String(label.length)}`);
+      }
+  }
+  expect(wrong).toEqual([]);
+});
+
 test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 over any ninth of the screen', async () => {
   test.setTimeout(1_800_000);
   await hallSize(960, 540);

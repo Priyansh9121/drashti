@@ -67,7 +67,8 @@ it('many words over an animation are smaller, few are as they were', () => {
     ];
   };
   expect(at('Placeholder words')).toEqual([81, 140]);
-  expect(at('P'.repeat(80))).toEqual([57, 122]);
+  // As large as there is room for between the label and what the show has at zero.
+  expect(at('P'.repeat(80))).toEqual([57, 99]);
 });
 
 it('a long line of a lower third goes on under itself, however it comes in', () => {

@@ -546,12 +546,13 @@ const smaller = (words: string, most: number): number => Math.min(1, Math.sqrt(m
  */
 const [MESSAGE_HIGH, MESSAGE_FOOT, MESSAGE_LINE] = [0.24, 0.62, 1.15];
 /** How wide words are in their size, about, a capital more than another letter: for how many lines they will have. */
-const across = (words: string): number => words.length * 0.58 + (words.match(/\p{Lu}/gu)?.length ?? 0) * 0.14;
+const wideness = (words: string): number =>
+  words.length * 0.58 + (words.match(/\p{Lu}/gu)?.length ?? 0) * 0.14;
 /** The size at which a message's words fit into a room, in as many lines as let them be largest. */
-const fitting = (words: string, wide: number, high: number): number =>
+const largest = (words: string, wide: number, high: number): number =>
   Math.max(
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((lines) =>
-      Math.min((lines * wide) / across(words), high / (lines * MESSAGE_LINE)),
+      Math.min((lines * wide) / wideness(words), high / (lines * MESSAGE_LINE)),
     ),
   );
 
@@ -587,7 +588,7 @@ function ShowBlock({
   const { width, height } = showSize(look, canvas);
   const label = look.label.trim();
   const labelSize = Math.round(height * 0.075 * smaller(label, 40));
-  const labelLines = Math.ceil((across(label) * labelSize) / (width * 0.92));
+  const labelLines = Math.ceil((wideness(label) * labelSize) / (width * 0.92));
   /** Where the sky for a message begins: under the label. */
   const messageTop = height * (label === '' ? 0.045 : 0.07) + labelLines * labelSize * 1.2;
   const frameAt = useCallback(
@@ -657,7 +658,7 @@ function ShowBlock({
               fontSize: Math.round(
                 Math.min(
                   height * 0.13 * smaller(message.text, 60),
-                  fitting(message.text, width * 0.84, height * MESSAGE_FOOT - messageTop),
+                  largest(message.text, width * 0.84, height * MESSAGE_FOOT - messageTop),
                 ),
               ),
               fontWeight: 800,
