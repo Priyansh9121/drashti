@@ -287,8 +287,8 @@
     }
     /* What takes something away: set in the words' own colour. Red is for what is on the screens. */
     & [data-variant='danger'] {
-      --k3-ring-top: var(--color-danger);
-      --k3-ring: var(--color-danger);
+      --k3-ring-top: var(--console-tx);
+      --k3-ring: var(--console-tx);
     }
     /* What asks for care, and the ten seconds to put it back: amber, never like its neighbours. */
     & [data-variant='warning']:not(:disabled) {
