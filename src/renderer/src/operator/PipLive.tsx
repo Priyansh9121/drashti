@@ -12,6 +12,7 @@ import { dispatch, useNotice } from './actions';
 import { useToolHere } from '../simple/simple-features-store';
 import { openPip } from './pip-open';
 import { placeBox, takeOffPip, useBoxName, usePipBox } from './pip-store';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * The picture-in-picture box under LIVE (Session 50, Pro Mode): what is in it, in words, with Swap and Take off a
@@ -195,10 +196,7 @@ export function PipDragHandle({
         onPointerMove={(e) => {
           if (drag?.pointerId !== e.pointerId) return;
           // Only while the button is held: a system box can take the mouse, and this never hears it go.
-          if ((e.buttons & 1) === 0) {
-            letGo(e);
-            return;
-          }
+          if (!stillHeld(e, letGo)) return;
           setDrag({ ...drag, dx: e.clientX - drag.x, dy: e.clientY - drag.y });
         }}
         onPointerUp={(e) => {
