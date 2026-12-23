@@ -1,4 +1,4 @@
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { ScreenStatus } from '../../../shared/screens';
 import { captionsFor, type CaptionsShown } from '../../../shared/captions';
 import { screensSummary } from '../../../shared/screens-summary';
@@ -152,7 +152,11 @@ export function liveLine({
   if (timerAlone !== null) place = `Timer · ${timerAlone}`;
   else if (live?.presentationId && live.slideIndex !== null) {
     // A deck's slide's click (Session 54, C2).
-    place = `${presentation ?? 'presentation'} · slide ${String(live.slideIndex + 1)} of ${String(live.slideCount)}${slideShown ? clickWords(layers?.slide) : ''}`;
+    const at =
+      live.goneAt === undefined
+        ? `slide ${String(live.slideIndex + 1)} of ${String(live.slideCount)}`
+        : 'a slide taken out since';
+    place = `${presentation ?? 'presentation'} · ${at}${slideShown ? clickWords(layers?.slide) : ''}`;
     cleared = !slideShown;
   } else if (live?.playlist) {
     place = item?.label ?? 'playlist item';
@@ -227,9 +231,36 @@ export function LiveLineWords({
   );
 }
 
+/** How soon after a change the next one waits, and how long it must then stay as it is to be said. */
+const LATELY_MS = 1000;
+const AT_REST_MS = 600;
+
+/**
+ * The live line as a screen reader says it, whole at each change (alpha.31): what covers the screens first (Black-out,
+ * the Wallpaper), and what is under it again as it goes off, which nothing said. At once; but Next pressed several times
+ * says the first slide and then the one it stopped at, not each in turn long after.
+ */
+export function LiveSaid({ words }: { words: string }) {
+  const [said, setSaid] = useState(words);
+  const last = useRef(-Infinity);
+  useEffect(() => {
+    if (words === said) return;
+    const now = performance.now();
+    const say = setTimeout(() => setSaid(words), now - last.current < LATELY_MS ? AT_REST_MS : 0);
+    last.current = now;
+    return () => clearTimeout(say);
+  }, [words, said]);
+  return (
+    <span className="sr-only" data-testid="live-said">
+      {said}
+    </span>
+  );
+}
+
 export function LiveStatus() {
   const live = useEngine((s) => s.state?.live);
   const blackout = useEngine((s) => s.state?.blackout ?? false);
+  const wallpaper = useEngine((s) => s.state?.wallpaper ?? false);
   const audio = useEngine((s) => s.state?.layers.audio?.title ?? null);
   // Whether the sound's part beside the line has given way (top-bar-fold.ts): the line's tooltip then has its name.
   const soundHidden = useTopBarSoundHidden((s) => s.hidden);
@@ -285,20 +316,27 @@ export function LiveStatus() {
       data-on-air={onAir || undefined}
       aria-live="polite"
     >
-      <span className="inline-grid shrink-0" data-live-badge-room="">
+      <span aria-hidden="true" className="inline-grid shrink-0" data-live-badge-room="">
         {shown}
         <span aria-hidden="true" className="invisible col-start-1 row-start-1 grid">
           {held}
         </span>
       </span>
-      <LiveLineWords text={text} onAir={onAir} audio={audio} soundHidden={soundHidden} badgeShown />
-      {blackout && <Badge tone="live">Black-out</Badge>}
+      {/* Said by LiveSaid, below; these are the same, seen. */}
+      <span aria-hidden="true" className="flex min-w-0">
+        <LiveLineWords text={text} onAir={onAir} audio={audio} soundHidden={soundHidden} badgeShown />
+      </span>
+      {blackout && (
+        <span aria-hidden="true" className="flex shrink-0">
+          <Badge tone="live">Black-out</Badge>
+        </span>
+      )}
       {audio !== null && (
         // In the arranged top bar the sound's part gives way wholly before any tool folds, its name then in the line's own
         // tooltip and still read with the line by screen readers (data-header-sound-hidden; top-bar-fold.ts; the lead's
         // ruling of 16 Dec 2026), so the audio going live moves no chip. The window's own tooltip, not the system's
         // (alpha.28 UI pass, P1: audit topbar S3), its wrapper shrinking as the sound's name did before it had one.
-        <span className="flex min-w-0" data-top-sound="">
+        <span aria-hidden="true" className="flex min-w-0" data-top-sound="">
           <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
             <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
               <Music size={14} aria-hidden="true" className="shrink-0" />
@@ -307,6 +345,11 @@ export function LiveStatus() {
           </Tooltip>
         </span>
       )}
+      <LiveSaid
+        words={[blackout ? 'Black-out' : wallpaper ? 'Wallpaper' : '', text, audio ?? '']
+          .filter(Boolean)
+          .join('. ')}
+      />
     </div>
   );
 }

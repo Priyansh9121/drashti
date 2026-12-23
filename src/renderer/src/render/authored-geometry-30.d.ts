@@ -19,6 +19,7 @@ interface Name30 {
   s: string;
 }
 type Spec30 = Record<string, unknown>;
+export function nameUnits30(name: string): string[];
 export function buildAuthored30(
   s: {
     acc: string;

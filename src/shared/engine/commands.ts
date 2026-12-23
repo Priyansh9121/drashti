@@ -95,6 +95,17 @@ export const musicStartSchema = z.object({
   shuffle: z.boolean(),
 });
 
+/**
+ * What a phone had seen when it was pressed: the revision, and the run of the engine it is from. Once what it acts on (the
+ * slide, or a Clear's own layer) is another, the press is not done (ShowEngine.movedOn): over a Wi-Fi that broke it can
+ * come many seconds late, after the operator has gone on (alpha.31). Left out (the operator's own, Companion, an older
+ * phone), it always acts.
+ */
+const pressSeen = {
+  rev: z.number().int().nonnegative().optional(),
+  session: z.string().min(1).max(128).optional(),
+};
+
 export const engineCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cueVideo'), mediaId: id, playlist: playlistCursor.optional() }),
   z.object({ type: z.literal('goVideoCue'), cueId: z.string().min(1).max(128) }),
@@ -104,13 +115,16 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
     presentationId: id,
     /** Position in the playing order. */
     slideIndex: z.number().int().min(0).max(100_000),
+    /** The slide meant there: put up wherever it is by now, when another helper has changed the order since. */
+    slideId: id.optional(),
     /** The order: an arrangement, null for every slide in order, left out for the presentation's own choice. */
     arrangementId: id.nullable().optional(),
     /** The playlist item it is played from, so Next carries on into the next item. */
     playlist: playlistCursor.nullable().optional(),
+    ...pressSeen,
   }),
   /** Start a playlist item: a presentation at its first slide, or a picture, video or sound. */
-  z.object({ type: z.literal('playItem'), playlistId: id, itemId: id }),
+  z.object({ type: z.literal('playItem'), playlistId: id, itemId: id, ...pressSeen }),
   /**
    * Repeat Slides (Session 26d): start a Repeat Slides playlist going round, from its first slide or the
    * one given; stop it, leaving the slide on the screens.
@@ -146,8 +160,7 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
    */
   z.object({
     type: z.literal('next'),
-    rev: z.number().int().nonnegative().optional(),
-    session: z.string().min(1).max(128).optional(),
+    ...pressSeen,
     /**
      * A phone's (alpha.23, QA23-PHONE-1: "Only PPT and PDF"), which the main process adds, the PowerPoint or PDF live:
      * Next, Previous and Back stay inside this presentation, its clicks and slides only (never what was cued, a video
@@ -156,17 +169,17 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
      */
     within: id.optional(),
   }),
-  z.object({ type: z.literal('previous'), within: id.optional() }),
+  z.object({ type: z.literal('previous'), within: id.optional(), ...pressSeen }),
   /**
    * Back: undoes the last Next exactly (the slide, background and sound as
    * they were) while nothing else has changed since; otherwise Previous.
    * With `within` (a phone's, QA23-PHONE-1), always Previous inside it.
    */
-  z.object({ type: z.literal('back'), within: id.optional() }),
+  z.object({ type: z.literal('back'), within: id.optional(), ...pressSeen }),
   /** The first slide of the next (or previous) playlist item that can play. */
   z.object({ type: z.literal('nextItem') }),
   z.object({ type: z.literal('previousItem') }),
-  z.object({ type: z.literal('clearLayer'), layer: z.enum(LAYER_NAMES) }),
+  z.object({ type: z.literal('clearLayer'), layer: z.enum(LAYER_NAMES), ...pressSeen }),
   z.object({ type: z.literal('clearAll') }),
   /** Put back what Clear all took down, while nothing else has gone up since. */
   z.object({ type: z.literal('putBack') }),
@@ -370,7 +383,9 @@ export type EngineErrorCode =
   | 'nothing-playing'
   | 'no-length'
   /** Next on a deck's slide still being prepared (Session 56): it waits, saying so. */
-  | 'preparing';
+  | 'preparing'
+  /** A phone's press that came once the show had moved on (alpha.31). */
+  | 'moved-on';
 
 export type CommandResult =
   { ok: true; changed: boolean; rev: number } | { ok: false; error: EngineErrorCode; message: string };

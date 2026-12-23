@@ -1864,6 +1864,7 @@ function LowerThirdPicture({
                 key={i}
                 data-lt-line=""
                 lang={textLang(text)}
+                dir="auto"
                 style={{
                   position: 'relative',
                   // A design's line keeps its words' box, room and all (below), to itself: the box's margins never

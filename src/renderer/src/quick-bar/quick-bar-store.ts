@@ -141,7 +141,7 @@ async function putUpSlide(pin: Extract<QuickPin, { kind: 'slide' }>): Promise<vo
       const order = itemOrder(item, doc);
       const at = order.slides.findIndex((s) => s.slide.id === pin.slideId);
       if (at >= 0) {
-        await goLive(pin.presentationId, at, order.arrangementId, { playlistId, itemId });
+        await goLive(pin.presentationId, at, order.arrangementId, { playlistId, itemId }, pin.slideId);
         return;
       }
     }
@@ -152,7 +152,7 @@ async function putUpSlide(pin: Extract<QuickPin, { kind: 'slide' }>): Promise<vo
     gone(pin, 'in its presentation');
     return;
   }
-  await goLive(pin.presentationId, at, order.arrangementId, null);
+  await goLive(pin.presentationId, at, order.arrangementId, null, pin.slideId);
 }
 
 /** A message's pin: shown as its Show does; one with words to fill in is shown from Messages. */

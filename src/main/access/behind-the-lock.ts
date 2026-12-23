@@ -69,6 +69,8 @@ export async function prepareTheLock(o: {
   operatorWindow: () => BrowserWindow | null;
   /** Drashti opens (index.ts's start). */
   open: () => void;
+  /** Opening stopped in the middle (index.ts's startFailed): nothing else would say so. */
+  openFailed: (error: unknown) => void;
   /**
    * The performance check (Session 54, E review): it runs only on a computer let in. Its access is checked with the
    * list as any start's is, from this computer's own data folder (`home`), never its throwaway one; and only once let
@@ -190,10 +192,17 @@ export async function prepareTheLock(o: {
     app.once('will-quit', stopWatching);
   }
 
+  const open = () => {
+    try {
+      o.open();
+    } catch (error) {
+      o.openFailed(error);
+    }
+  };
   const begin = () => {
     if (selfTest) {
       service.start();
-      o.open();
+      open();
       return;
     }
     if (perfCheck) {
@@ -210,7 +219,7 @@ export async function prepareTheLock(o: {
       if (state.phase === 'in' || state.phase === 'warning') {
         opened = true;
         log.info('Access: let in: the performance check runs');
-        o.open();
+        open();
       } else if (state.phase === 'locked') {
         said = true;
         notLetIn(
@@ -244,7 +253,7 @@ export async function prepareTheLock(o: {
         opened = true;
         clearTimeout(lockAfter);
         log.info('Access: let in: Drashti opens');
-        o.open();
+        open();
         // Once the operator window is there: closing the last window would quit.
         const was = lockWindow;
         setTimeout(() => {

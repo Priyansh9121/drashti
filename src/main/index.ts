@@ -129,6 +129,7 @@ import { carryInputName } from './db/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
 import { MediaRepo } from './db/media';
 import { PlaylistRepo } from './db/playlists';
+import { searchAnewAtStart } from './db/background-rebuild';
 import { SearchIndex } from './db/search';
 import { TimerRepo } from './db/timers';
 import { ThemeRepo } from './db/themes';
@@ -228,7 +229,7 @@ import { spawnImportWorker } from './import/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
-import { libraryProblem } from './library-problem';
+import { isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
@@ -1476,6 +1477,8 @@ let libraryUpgraded = false;
 /** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
 function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
   try {
+    if (libraryEmptied(libraryFile()))
+      throw Object.assign(new Error('The library file is empty'), { code: 'SQLITE_NOTADB' });
     const opened = openDatabase(libraryFile(), undefined, {
       warn: (line) => {
         log.warn(line);
@@ -1783,6 +1786,8 @@ let behind: BehindTheLock | null = null;
 /** Not let in, nor a self-test: nothing may act. */
 const accessShut = (): boolean => behind?.shut() ?? false;
 
+/** The start stopped in the middle and Drashti goes: what stops then is no quit on purpose. */
+let startStopped = false;
 /**
  * The start stopped in the middle (alpha.31): a library damaged past its first page opens, and fails at a later read.
  * Before its window is there, nobody could tell: Drashti ran on with nothing on the screen, and starting it again only
@@ -1792,13 +1797,14 @@ function startFailed(error: unknown): void {
   log.error('The start stopped in the middle', error);
   crashJournal.add(errorWords('the start stopped in the middle', error));
   if (operatorWindow) return;
-  if (error instanceof Error && 'code' in error && String(error.code).startsWith('SQLITE_'))
-    cannotOpenLibrary(error);
+  if (isLibraryProblem(error)) cannotOpenLibrary(error);
   else
     dialog.showErrorBox(
       'Drashti could not start',
       'Something stopped it as it opened. Start Drashti again; if this shows again, restart the computer, then ask the admin.',
     );
+  // No quit on purpose: the show from before a crash still comes back once Drashti opens again.
+  startStopped = true;
   exitNow(1);
 }
 
@@ -1812,13 +1818,8 @@ async function startMain(selfTest: boolean): Promise<void> {
       background: () => appearance.background(),
       fromOperator,
       operatorWindow: () => operatorWindow,
-      open: () => {
-        try {
-          start();
-        } catch (error) {
-          startFailed(error);
-        }
-      },
+      open: start,
+      openFailed: startFailed,
       // The performance check (Session 54, E review): only on a computer let in, by the access in its own data folder.
       ...(perfTest
         ? {
@@ -4545,7 +4546,7 @@ function start(): void {
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
-    liveWriter.markClean();
+    if (!startStopped) liveWriter.markClean();
   });
 
   // Automatic error reports (alpha.21): their own consent and outbox, off until the owner turns them on; only the typed
@@ -5652,7 +5653,11 @@ function start(): void {
     },
     onWrote: (wrote) => {
       perfWatch?.note('import wrote a presentation');
-      if (wrote.replaced) slides.invalidate(wrote.presentationId);
+      if (wrote.replaced) {
+        slides.invalidate(wrote.presentationId);
+        // Up next names its new slides at once: Next already puts them up, long before the whole import is over.
+        engine.refreshLive(wrote.presentationId);
+      }
       // It names the presentation it wrote (F1, alpha.27), unless it changed media others show (wroteNames).
       libraryChanged(false, wroteNames(wrote));
     },
@@ -7223,6 +7228,10 @@ function start(): void {
     log: (level, message) => {
       if (level === 'warn') log.warn(message);
       else log.info(message);
+    },
+    searchDamaged: () => {
+      log.warn('A search index of the library is damaged: both are built again at the next start');
+      searchAnewAtStart(db);
     },
     ...(testBackupRate ? { bytesPerSecond: testBackupRate } : {}),
   });

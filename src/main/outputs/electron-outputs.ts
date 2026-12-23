@@ -1,4 +1,4 @@
-import { BrowserWindow, type Display, screen } from 'electron';
+import { app, BrowserWindow, type Display, screen } from 'electron';
 import type { DisplayInfo, ScreenConfig } from '../../shared/screens';
 import { log } from '../log';
 import { windowIcon } from '../windows/app-icon';
@@ -186,6 +186,12 @@ export function createOutputWindow(
     }
     win.setBounds(b);
   }
+  // The Mac's Hide Drashti (⌘H), or Hide Others in another app, hides every window of Drashti's, the hall's too, and
+  // the audience saw the desktop (alpha.31): shown again at once. One hidden as its display went away stays so.
+  if (process.platform === 'darwin')
+    win.on('hide', () => {
+      if (app.isHidden()) win.showInactive();
+    });
   const show = showWhenReady(win);
   void loadPage(win, 'output', { screen: config.id });
   const contentsId = win.webContents.id;

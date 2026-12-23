@@ -87,11 +87,11 @@ export function TimerShowPicture({
       drawShow(ctx, show, showMoment(shown, WHOLE_MS - left, w, h));
       onDrawn();
     };
-    let here = true;
+    let wanted = true;
     let frame = 0;
     const ready = () => showReady(show, showMoment(shown, 0, 2, 2).font);
     const play = () => {
-      if (!here) return;
+      if (!wanted) return;
       // On from the picture it is, then all ten seconds each time.
       let from = STILL_MS;
       let start: number | null = null;
@@ -115,14 +115,14 @@ export function TimerShowPicture({
     if (playing) void ready().then(play);
     else
       inTurn(
-        () => here,
+        () => wanted,
         ready,
         () => {
           draw(STILL_MS);
         },
       );
     return () => {
-      here = false;
+      wanted = false;
       cancelAnimationFrame(frame);
     };
   }, [show, color, font, playing, onDrawn]);

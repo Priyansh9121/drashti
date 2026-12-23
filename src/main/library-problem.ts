@@ -1,3 +1,6 @@
+import { statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
 /*
  * Why Drashti could not open its library at start, and what to do, in words (Sessions 31–36, AI-3): never
  * SQLite's own text or code, which go to the log. The library is the file drashti.sqlite in the data folder;
@@ -5,14 +8,37 @@
  * the library.
  */
 
+/**
+ * Whether the library was emptied, by a power cut or a failing disk: no bytes, or gone with its journal left, in a data
+ * folder that a show has run from. SQLite would take it for a new one and open it with nothing in it, without a word
+ * (alpha.31). Never at a first start stopped as it made the library, nor after the guide's own steps, which move the
+ * library and its journal away.
+ */
+export function libraryEmptied(file: string): boolean {
+  const size = (path: string) => statSync(path, { throwIfNoEntry: false })?.size;
+  if (size(join(dirname(file), 'live-state.json')) === undefined) return false;
+  const bytes = size(file);
+  return bytes === 0 || (bytes === undefined && (size(`${file}-wal`) ?? 0) > 0);
+}
+
 const GUIDE = 'the admin’s guide, section 5, “When the library cannot be opened”';
 
-/** What a library that will not open means, and what to do next. */
-export function libraryProblem(error: unknown): string {
+/** SQLite's own code without its longer end: SQLITE_CORRUPT_INDEX is SQLITE_CORRUPT. */
+const codeOf = (error: unknown): string | null => {
   const code =
     typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
       ? error.code
       : null;
+  return code === null ? null : (/^SQLITE_[A-Z]+/u.exec(code)?.[0] ?? code);
+};
+
+/** Whether the library file itself, or the drive it is on, is what went wrong: never a fault of Drashti's own. */
+export const isLibraryProblem = (error: unknown): boolean =>
+  /^SQLITE_(?:CORRUPT|NOTADB|FULL|BUSY|LOCKED|READONLY|PERM|CANTOPEN|AUTH|IOERR)$/u.test(codeOf(error) ?? '');
+
+/** What a library that will not open means, and what to do next. */
+export function libraryProblem(error: unknown): string {
+  const code = codeOf(error);
   const text = error instanceof Error ? error.message : '';
   if (text.includes('written by a newer Drashti'))
     return 'This library was saved by a newer version of Drashti, which this one cannot read: install the newer version again (the admin’s guide, section 2).';

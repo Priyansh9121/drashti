@@ -311,6 +311,10 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
   return out.length > 40 ? [...out.slice(0, 40), `… and ${String(out.length - 40)} more`] : out;
 }
 
+/** What in `root` does not fit as it stands now, at whatever size, zoom or media it has (a31-hard-everyone.strict.ts). */
+export const problemsNow = (root: Locator, sideways: readonly string[] = []): Promise<string[]> =>
+  root.evaluate(problemsIn, sideways);
+
 type AxeWindow = typeof globalThis & { axe?: typeof axe };
 
 /** The targets in `root` smaller than 24 × 24 px without the room round them (axe's target-size, WCAG 2.5.8). */

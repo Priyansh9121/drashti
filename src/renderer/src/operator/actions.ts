@@ -154,8 +154,10 @@ export function goLive(
   slideIndex: number,
   arrangementId: string | null,
   playlist: PlaylistCursor | null = null,
+  /** The slide meant there: it goes up though another helper has just changed the order (alpha.31). */
+  slideId?: string,
 ): Promise<void> {
-  return dispatch({ type: 'goLive', presentationId, slideIndex, arrangementId, playlist });
+  return dispatch({ type: 'goLive', presentationId, slideIndex, slideId, arrangementId, playlist });
 }
 
 /** Start a playlist item: a presentation at its first slide, or a picture, video or sound. */

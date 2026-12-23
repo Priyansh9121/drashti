@@ -151,6 +151,20 @@ export function revealToolUse31(panel: HTMLElement): void {
   if (delta !== 0) box.scrollTop += delta;
 }
 
+/** Whether those keys and that field are whole in sight in the tool's own box as they are drawn, under its fade too. */
+export function seesToolUse31(panel: HTMLElement): boolean {
+  const keys = panel.querySelector<HTMLElement>('[data-tool-use31]');
+  if (!keys) return false;
+  const box = scrollingBox(keys);
+  if (!box?.hasAttribute(WHOLE_BOX)) return false;
+  const first = keys.parentElement?.querySelector(TYPED_IN) ?? keys;
+  const top = box.getBoundingClientRect().top + box.clientTop;
+  return (
+    first.getBoundingClientRect().top >= top - 0.5 &&
+    keys.getBoundingClientRect().bottom <= top + box.clientHeight + 0.5
+  );
+}
+
 /**
  * What the operator does that makes the scroll theirs (followOpenTool stops at the first). A click alone too: what a
  * screen reader's or Voice Control's press sends, with no press or key before it. Help switched so with QR code open at
@@ -297,13 +311,15 @@ export function toolPush31(was: ToolStand31, now: ToolStand31): number {
  * the Sound desk stand. Where there is not that much to scroll to, `drawer` (what the box scrolls) keeps the room for it
  * at its foot, or at its head, until the tool closes. Nothing in the first two frames: LIVE may give way as a tool opens.
  *
- * `toTop` puts the tool at its box's top as it opened, where it is drawn since.
+ * `toTop` puts the tool at its box's top as it opened, where it is drawn since. `stands`: since then only LIVE has taken or
+ * given back room, and the tool stood. Brought into view again then, before the operator's first act, a message's Show
+ * moved by 5 px as a sound started: its room was 10 px lower, and it was put in the middle of that (alpha.31).
  */
 export function holdOpenTool31(
   box: HTMLElement,
   drawer: HTMLElement,
   panel: HTMLElement,
-): { readonly toTop: () => void; readonly stop: () => void } {
+): { readonly toTop: () => void; readonly stands: () => boolean; readonly stop: () => void } {
   let head = 0;
   let foot = 0;
   // What the tool was pushed since it opened: where its top is, over the box's.
@@ -320,10 +336,6 @@ export function holdOpenTool31(
     box.scrollTop = Math.max(0, to);
     at = box.scrollTop;
   };
-  const toTop = () => {
-    place(pushed + kept);
-  };
-  if (typeof ResizeObserver !== 'function') return { toTop, stop: () => undefined };
   const stand = (): ToolStand31 => ({
     top: box.getBoundingClientRect().top,
     high: box.clientHeight,
@@ -332,6 +344,25 @@ export function holdOpenTool31(
     sized: `${String(innerWidth)} ${String(innerHeight)} ${String(box.clientWidth)}`,
   });
   let last = stand();
+  // Where it stood as it was last brought to its top, and whether LIVE has pushed it since.
+  let brought = last;
+  let since = false;
+  const toTop = () => {
+    place(pushed + kept);
+    brought = stand();
+    since = false;
+  };
+  const stands = () => {
+    const now = stand();
+    return (
+      since &&
+      now.sized === brought.sized &&
+      now.tall === brought.tall &&
+      // Its box ends where it did: no notice came or went under it.
+      Math.abs(now.top + now.high - brought.top - brought.high) < 1
+    );
+  };
+  if (typeof ResizeObserver !== 'function') return { toTop, stands, stop: () => undefined };
   let settled = false;
   const scrolled = () => {
     if (box.getBoundingClientRect().top === last.top && box.clientHeight === last.high) at = box.scrollTop;
@@ -352,6 +383,7 @@ export function holdOpenTool31(
       return;
     }
     pushed += push;
+    since = true;
     const cut = box.scrollTop < at && box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
     place((cut ? at : box.scrollTop) - head + push);
   };
@@ -369,6 +401,7 @@ export function holdOpenTool31(
   });
   return {
     toTop,
+    stands,
     stop: () => {
       cancelAnimationFrame(frame);
       seen.disconnect();

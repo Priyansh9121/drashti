@@ -44,7 +44,7 @@ const PART = '.part';
 
 export class BackupStopped extends Error {
   constructor(
-    readonly code: 'no-room' | 'cancelled' | 'no-folder' | 'damaged',
+    readonly code: 'no-room' | 'cancelled' | 'no-folder' | 'damaged' | 'bad-copy',
     message: string,
   ) {
     super(message);
@@ -91,6 +91,8 @@ export interface PooledResult {
    * is done; the next backup's prune removes the rest (gatekeeper27 L10).
    */
   pruneError?: string;
+  /** Only a search index of the library is damaged: all that matters is in the backup, and Drashti builds it again. */
+  searchDamaged?: boolean;
   /** Required originals missing or damaged in the library, so left out of this backup (alpha.15). */
   originalsLeftOut?: LeftOutOriginal[];
 }
@@ -116,13 +118,19 @@ async function sizeOf(file: string): Promise<number | null> {
   }
 }
 
-/** Whether every page of a library's copy can be read (SQLite's quick check: 60 ms for 56 MB, in the worker). */
-function isWhole(file: string): boolean {
+/**
+ * SQLite's quick check of every page of a library file (60 ms for 56 MB, in the worker). It looks at the search indexes
+ * (FTS5) last, so a word against one of them means that all the rest is whole. A file that cannot be read at all (a
+ * drive that fails, a file held) is thrown on: that is no damage of the library.
+ */
+function checkPages(file: string): 'whole' | 'search' | 'damaged' {
   const db = new Database(file, { fileMustExist: true });
   try {
-    return db.pragma('quick_check(1)', { simple: true }) === 'ok';
-  } catch {
-    return false;
+    const said = String(db.pragma('quick_check(1)', { simple: true }));
+    return said === 'ok' ? 'whole' : /fts5/iu.test(said) ? 'search' : 'damaged';
+  } catch (error) {
+    if (/^SQLITE_(?:CORRUPT|NOTADB)/u.test(errorCode(error) ?? '')) return 'damaged';
+    throw error;
   } finally {
     db.close();
   }
@@ -168,7 +176,14 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
 
     // Page for page, the copy holds whatever harm a failing disk did to the library: made and pruned as ever, such copies
     // pushed out every good one before anybody saw a word (alpha.31).
-    if (!isWhole(join(folder, LIBRARY_FILE)))
+    const pages = checkPages(join(folder, LIBRARY_FILE));
+    // The backup drive's fault, not the library's: never words that send anybody back to an older library.
+    if (pages === 'damaged' && checkPages(options.dbFile) !== 'damaged')
+      throw new BackupStopped(
+        'bad-copy',
+        'The copy on the backup drive could not be read back, so it was not kept. The library itself is whole. Back up again; if it happens again, choose another drive.',
+      );
+    if (pages === 'damaged')
       throw new BackupStopped(
         'damaged',
         'The library file is damaged, so nothing was backed up and the older backups were kept: ask the admin to put back the last one (the admin’s guide, section 5, “When the library cannot be opened”).',
@@ -304,6 +319,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       files: files.length,
       bytesCopied: done,
       ...pruned,
+      ...(pages === 'search' ? { searchDamaged: true } : {}),
       ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
     };
   } catch (error) {

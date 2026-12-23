@@ -616,6 +616,10 @@ const journalSchema = z.object({
 });
 type Journal = z.infer<typeof journalSchema>;
 
+/** A restore still copying the backup in (alpha.31): written before the first copy, gone once its journal is there. */
+export const RESTORE_COPYING = 'restore-copying.json';
+const copyingSchema = z.object({ from: z.string().min(1).max(1024), keptIn: folderName });
+
 const readJournal = (file: string): Journal | null => {
   try {
     return journalSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
@@ -906,6 +910,48 @@ function stoppedRestore(userData: string): RestoreOutcome | null {
   return null;
 }
 
+/** One that cannot be removed (held on Windows) is taken up at the next start. */
+function removeCopying(userData: string): void {
+  try {
+    rmSync(join(userData, RESTORE_COPYING), { force: true });
+  } catch {
+    // As said.
+  }
+}
+
+/**
+ * At start: a restore stopped while it was still copying the backup in (alpha.31). The library is as it was, but nobody
+ * was told, and what had been copied, gigabytes of media at times, stayed in the data folder for good. It goes now, and
+ * the start says so. A kept copy with its note is a finished backup, which a restore that went on needs: it stays.
+ */
+function stoppedCopying(userData: string): RestoreOutcome | null {
+  const file = join(userData, RESTORE_COPYING);
+  if (!existsSync(file)) return null;
+  let from: string | null = null;
+  try {
+    const copying = copyingSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+    from = copying.from;
+    const p = placement(userData, copying.keptIn);
+    const whole = existsSync(join(p.keptIn, NOTE));
+    // The copying was over: only this file could not be removed then (held on Windows). Nothing to tell of.
+    if (whole && !existsSync(p.incomingDb)) {
+      removeCopying(userData);
+      return null;
+    }
+    cleanUp(p);
+    // With the library taken away since, what was kept of it may be the last of it: it stays.
+    if (!whole && existsSync(p.current)) rmSync(p.keptIn, { recursive: true, force: true });
+  } catch {
+    // Held (Windows) or not readable: tidying only.
+  }
+  removeCopying(userData);
+  return {
+    restored: false,
+    code: 'copy-failed',
+    message: `The library was not restored: Drashti was stopped while it was copying the backup in${from === null ? '' : ` (“${from}”)`}. The library is as it was. To restore the backup, choose File › Restore Library… again.`,
+  };
+}
+
 /**
  * At start, before the library opens: carry out a restore that was asked
  * for. The current library (and its media, when the backup brings its own)
@@ -919,7 +965,9 @@ export function applyPendingRestore(
   // A restore stopped while it put the backup in place goes first (gatekeeper27 L7). A request cannot be there with it
   // (it is removed before anything is copied); if one ever is, it waits for the start after.
   const stopped = stoppedRestore(userData);
-  if (stopped) return stopped;
+  const copying = stoppedCopying(userData);
+  const before = stopped ?? copying;
+  if (before) return before;
   const requestFile = join(userData, REQUEST);
   if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
   let from = '';
@@ -952,6 +1000,10 @@ export function applyPendingRestore(
 
   // 1. Everything copied in beside the library first: if that fails, the library is as it was.
   try {
+    writeFileSync(
+      join(userData, RESTORE_COPYING),
+      JSON.stringify({ from: basename(from), keptIn: basename(keptIn) }),
+    );
     mkdirSync(keptIn, { recursive: true });
     for (const suffix of ['', '-wal', '-shm'])
       if (existsSync(`${current}${suffix}`))
@@ -1058,6 +1110,7 @@ export function applyPendingRestore(
       // Tidying too (reviewer27's SHOULD-1): left without its note, as a stop in step 1 leaves it, it is never
       // offered as a backup, and the answer keeps its own reason.
     }
+    removeCopying(userData);
     return {
       restored: false,
       code: 'copy-failed',
@@ -1069,6 +1122,7 @@ export function applyPendingRestore(
     };
   }
 
+  removeCopying(userData);
   return putInPlace(p, journal, true);
 }
 
