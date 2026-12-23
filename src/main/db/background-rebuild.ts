@@ -1,4 +1,5 @@
 import type { Statement } from 'better-sqlite3';
+import { isFull } from '../plain-errors';
 import { type Db, withoutWaiting } from './database';
 import { isBusy, RETRY_MS } from './later-writes';
 
@@ -103,7 +104,7 @@ export function indexesAnew(db: Db, mend: (db: Db) => void): boolean {
     mend(db);
   } catch (error) {
     // With room again, the next start does it. Any other failure is not met anew at every start.
-    if (!(error instanceof Error && 'code' in error && error.code === 'SQLITE_FULL')) done();
+    if (!isFull(error)) done();
     throw error;
   }
   done();

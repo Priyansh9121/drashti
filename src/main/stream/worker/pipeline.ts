@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream';
 import { diskFreeBytes } from '../../disk-free';
 import { ClockSteps } from '../../engine/clock-step';
+import { driveFull, isFull } from '../../plain-errors';
 import { redact } from '../redact';
 import { SilenceFill } from './silence-fill';
 import { SoundTimeline } from './sound-timeline';
@@ -77,6 +78,7 @@ export interface PipelineHooks {
  * over, 20 Nov 2026).
  */
 const SYNC_EVERY_MS = 8000;
+const RECORDING_FULL = driveFull('then record again', 'The recording stopped: its drive');
 
 /** A recording's later part beside its first: "<name> part 2.mkv", "<name> part 3.mkv"... */
 export const partFile = (first: string, n: number) => `${first.replace(/\.mkv$/u, '')} part ${String(n)}.mkv`;
@@ -1090,10 +1092,7 @@ export class StreamPipeline {
   }
 
   private recordingWriteFailure(error: unknown): string {
-    const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
-    return code === 'ENOSPC'
-      ? 'The recording stopped: the disk is full.'
-      : 'The recording stopped: the file could not be written.';
+    return isFull(error) ? RECORDING_FULL : 'The recording stopped: the file could not be written.';
   }
 
   /** The next part could not be made: the recording ends here, saying why (the stream goes on). */
@@ -1165,8 +1164,8 @@ export class StreamPipeline {
       this.syncFailed = true;
       this.log('warn', `The recording could not be kept on the disk as it goes: ${error.message}`);
       this.stopRecording(
-        error.code === 'ENOSPC'
-          ? 'The recording stopped: the disk is full.'
+        isFull(error)
+          ? RECORDING_FULL
           : 'The recording stopped: the disk could not keep what was written. Check that it is still connected.',
       );
     });

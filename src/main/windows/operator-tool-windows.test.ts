@@ -235,6 +235,15 @@ describe('the Picture in Picture window', () => {
     last = null;
     tools.open('pip', null, true);
     expect(fakes.loadPage).toHaveBeenLastCalledWith(fakes.windows.at(-1), 'pip', { by: 'keyboard' });
+    // Open already: told before it comes forward, so that no key there is the show's first. By the mouse: not told.
+    const open = fakes.windows.at(-1);
+    open?.show.mockClear();
+    tools.open('pip');
+    expect(open?.webContents.send).not.toHaveBeenCalled();
+    tools.open('pip', null, true);
+    expect(open?.webContents.send).toHaveBeenCalledExactlyOnceWith(IPC.tools.byKeyboard, null);
+    const [told, shown] = [open?.webContents.send, open?.show].map((f) => f?.mock.invocationCallOrder.at(-1));
+    expect(told).toBeLessThan(shown ?? 0);
   });
 
   it('opens about 600 × 640 in the middle of the work area, named, sandboxed, with nothing but its page', () => {

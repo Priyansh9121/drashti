@@ -45,10 +45,10 @@ describe('H6 full disk during a recording write', () => {
       );
       expect(pipeline.status().recording.state).toBe('off');
       expect(pipeline.status().recording.message, 'a known full disk is named plainly').toContain(
-        'disk is full',
+        'The recording stopped: its drive is full. Free some space on it, then record again.',
       );
       expect(reports.at(-1)?.recording.message, 'the operator receives the actual cause').toContain(
-        'disk is full',
+        'The recording stopped: its drive is full. Free some space on it, then record again.',
       );
     } finally {
       pipeline.stop();
@@ -86,9 +86,11 @@ describe('H6 full disk while opening a recording file', () => {
         );
         expect(pipeline.status().recording.state).toBe('off');
         expect(pipeline.status().recording.message, 'a known full disk is named plainly').toContain(
-          'disk is full',
+          'The recording stopped: its drive is full. Free some space on it, then record again.',
         );
-        expect(reports.at(-1)?.recording.message).toContain('disk is full');
+        expect(reports.at(-1)?.recording.message).toContain(
+          'The recording stopped: its drive is full. Free some space on it, then record again.',
+        );
       } finally {
         disk.failOpen = false;
         pipeline.stop();

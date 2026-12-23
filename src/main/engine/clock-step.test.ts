@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EngineCommand } from '../../shared/engine/commands';
 import { EngineMirror } from '../../shared/engine/mirror';
 import { momentsMovedBy, PageTime } from '../../shared/engine/moments';
+import { type EngineMessage, isClockWord } from '../../shared/engine/protocol';
 import type { EngineState } from '../../shared/engine/state';
 import { NEW_LOWER_THIRD } from '../../shared/lower-thirds';
 import { playbackAtMs, type PlaybackClock } from '../../shared/media';
@@ -9,7 +10,7 @@ import { slideShowing } from '../../shared/picture-look';
 import { formatTimer, type TimerDefinition } from '../../shared/timers';
 import { engineEvents } from '../events/sources';
 import { PlayHistory } from '../media/play-history';
-import { CLOCK_LOOK_MS, ClockSteps } from './clock-step';
+import { CLOCK_LOOK_MS, CLOCK_WORD_MS, ClockSteps } from './clock-step';
 import { ShowEngine } from './show-engine';
 import { MemorySlideSource } from './slide-source';
 import { RecordingTransport, textSlide } from './testing';
@@ -447,8 +448,38 @@ describe('the computer’s clock set to another time while the show runs', () =>
     // Said from then on with every message, in all; and in a whole copy asked for before anything looked at the clock.
     s.setClock(3 * HOUR);
     expect(s.engine.snapshot()).toMatchObject({ clockSet: 2 * HOUR, sentAt: s.now() });
+    const { rev } = s.engine;
     s.engine.sayClock();
     expect(s.transport.last).toMatchObject({ kind: 'patch', ops: [], clockSet: 2 * HOUR });
+    // Said alone, it is no change of the show: a press by the revision before it is not late.
+    expect(isClockWord(s.transport.last as EngineMessage)).toBe(true);
+    expect(s.engine.rev).toBe(rev);
+    // Set, and not looked at since: every page has the moved moments first, and only then the time.
+    s.setClock(HOUR);
+    s.engine.sayClock();
+    expect(s.transport.messages.slice(-2)).toMatchObject([
+      { rev: rev + 1, clockSet: 3 * HOUR },
+      { baseRev: rev + 1, rev: rev + 1, ops: [], clockSet: 3 * HOUR },
+    ]);
+  });
+
+  it('said by itself all through a quiet sabha of four hours, it asks nothing of Drashti but to be sent', () => {
+    const s = show();
+    s.engine.dispatch({ type: 'goLive', presentationId: 'still', slideIndex: 0 });
+    // Whatever Drashti writes, counts or redraws at a change of the show, the recovery file first, waits on this.
+    const changes = vi.fn();
+    s.engine.onChange(changes);
+    const { current, rev } = s.engine;
+    const told = s.transport.messages.length;
+    const words = (4 * HOUR) / CLOCK_WORD_MS;
+    for (let i = 0; i < words; i += 1) s.engine.sayClock();
+    expect(changes).not.toHaveBeenCalled();
+    expect(s.engine.current).toBe(current);
+    expect(s.engine.rev).toBe(rev);
+    const said = s.transport.messages.slice(told);
+    expect(said).toHaveLength(1800);
+    expect(said.every(isClockWord)).toBe(true);
+    expect(JSON.stringify(said[0]).length, 'letters a word').toBeLessThan(120);
   });
 
   it('sends no event, and counts no play, for what was up already: only for what goes up after', () => {
