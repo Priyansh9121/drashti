@@ -123,6 +123,8 @@
 
 /* ---------- Continue ---------- */
 .today-card {
+  /* How far its picture reaches: also where its words begin. */
+  --picture31: 38cqi;
   position: relative;
   display: flex;
   align-items: center;
@@ -135,7 +137,7 @@
 }
 /* Its words stand on the card's own ground, clear of where the picture has melted into it. */
 .today-card > [data-today-words] {
-  margin-inline-start: calc(38cqi - var(--room-panel, 1.25rem));
+  margin-inline-start: calc(var(--picture31) - var(--room-panel, 1.25rem));
 }
 .today-kicker {
   font-size: var(--text-2xs);
@@ -191,7 +193,7 @@
     rgb(0 0 0 / 11%) 93%, transparent;
   position: absolute;
   inset: -1px auto -1px -1px;
-  width: 38cqi;
+  width: var(--picture31);
   aspect-ratio: auto;
   border: 0;
   border-radius: 0;
@@ -521,12 +523,19 @@
   }
 }
 
-/* Where both of Continue's buttons cannot stand beside its picture, they keep a row of their own under it: the picture
-   fills the card's corner over them, and melts down into the ground too. */
-@container today (width < 31rem) {
+/* A 1280-wide window: a narrower picture, so that "Open playlist" and "Open at its last row" stand beside it. */
+@container today (width < 33rem) {
+  .today-card {
+    --picture31: 31cqi;
+  }
+}
+/* Where they cannot, they keep a row of their own under it: the picture fills the card's corner over them, and melts
+   down into the ground too. */
+@container today (width < 28.5rem) {
   :root .today-card {
+    --picture31: 36cqi;
     display: grid;
-    grid-template-columns: calc(38cqi - var(--room-panel, 1.25rem)) minmax(0, 1fr);
+    grid-template-columns: calc(var(--picture31) - var(--room-panel, 1.25rem)) minmax(0, 1fr);
     column-gap: 0;
     row-gap: 2px;
     align-items: stretch;
@@ -541,7 +550,7 @@
     grid-column: 1;
     grid-row: 1 / 4;
     /* From the card's corner, over its line and its room. */
-    width: 40cqi;
+    width: calc(var(--picture31) + 2cqi);
     min-height: 6.5rem;
     margin: calc(-1px - var(--room-panel, 1rem)) 0 0 calc(-1px - var(--room-panel, 1.25rem));
     border-bottom-left-radius: 0;
@@ -563,7 +572,7 @@
 
 /* Nor 12rem of words with a scrollbar's room (a 1024-wide window with Windows' 17 px scrollbar, at larger text): the
    picture goes over them, from edge to edge, and melts down. */
-@container today (width < 23rem) {
+@container today (width < 20.25rem) {
   :root .today-card {
     grid-template-columns: minmax(0, 1fr);
   }
