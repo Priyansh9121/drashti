@@ -190,7 +190,7 @@ function BarIcon({ shape }: { shape: Icon }) {
   );
 }
 
-function ClearIcon({ layer, className }: { layer: ClearedLayer; className?: string }) {
+function ClearIcon({ layer, className }: { layer: ClearedLayer; className?: string | undefined }) {
   const IconShape = icons[layer];
   return (
     <IconShape
