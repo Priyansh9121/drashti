@@ -1661,7 +1661,7 @@ function SlideList({
                       )}
                     >
                       <span
-                        className="pointer-events-none relative block aspect-video w-full"
+                        className="pointer-events-none relative block aspect-video w-full bg-black"
                         data-a11y-picture
                       >
                         <PlacedInParent
