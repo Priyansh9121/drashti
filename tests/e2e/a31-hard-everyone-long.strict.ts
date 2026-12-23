@@ -214,9 +214,12 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
 
     const one = words.replace(/\n/gu, ' ');
     const line = upTo(one, LOWER_THIRD_LINE_MAX);
-    for (const [name, style] of [
-      ['plain', 'band'],
-      ['drawn', 'lt30-ST-01'],
+    for (const [name, style, animation] of [
+      ['plain', 'band', 'fade-steady'],
+      ['by line', 'band', 'line-rise-band-fade-quick'],
+      ['by word', 'band', 'word-fade-band-fade-quick'],
+      ['by letter', 'band', 'letter-type-band-fade-quick'],
+      ['drawn', 'lt30-ST-01', 'fade-steady'],
     ] as const) {
       await dispatch(win, {
         type: 'showLowerThird',
@@ -225,7 +228,7 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
           lines: [line, line, ''],
           look: { ...THIRD, style },
           where: 'both',
-          animation: 'fade-steady',
+          animation,
         },
       });
       await letTimePass(win, 3200, 'it rests');
@@ -383,9 +386,16 @@ test('notes and words of every script are the same when they are read again, and
       if (!made.ok) throw new Error(made.message);
       const opened = await d.library.slidesForEdit(made.id);
       if (!opened.ok) throw new Error(opened.message);
+      let i = -1;
       const doc = {
         ...opened.doc,
-        slides: opened.doc.slides.map((s, i) => ({ ...s, notes: `${all[i] ?? ''}\n${all[i] ?? ''}` })),
+        groups: opened.doc.groups.map((g) => ({
+          ...g,
+          slides: g.slides.map((s) => {
+            i += 1;
+            return { ...s, notes: `${all[i] ?? ''}\n${all[i] ?? ''}` };
+          }),
+        })),
       };
       const saved = await d.library.saveSlides(made.id, doc, opened.stamp);
       if (!saved.ok) throw new Error(saved.message);
@@ -396,7 +406,9 @@ test('notes and words of every script are the same when they are read again, and
   const again = await win.evaluate(async (id) => {
     const opened = await (globalThis as PageGlobals).drashti.library.slidesForEdit(id);
     if (!opened.ok) throw new Error(opened.message);
-    return opened.doc.slides.map((s) => ({ notes: s.notes, words: JSON.stringify(s) }));
+    return opened.doc.groups
+      .flatMap((g) => g.slides)
+      .map((s) => ({ notes: s.notes, words: JSON.stringify(s) }));
   }, id);
   expect(again.length).toBe(all.length);
   all.forEach((words, i) => {
