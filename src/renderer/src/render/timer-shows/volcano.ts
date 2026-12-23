@@ -13,7 +13,7 @@ import {
   tone,
   unit,
 } from './kit';
-import { molten, scratch } from './matter';
+import { fadeSides, molten, scratch, shine } from './matter';
 import { ABOVE, DEEP, ground, MOUTH, SIDE, stand, STARS, TALL, veins, VEINS, WAYS } from './mountain';
 import { embers, FIRE, laySky, shaft, smoke, stream, surge, thrown } from './volcano-fire';
 
@@ -53,13 +53,7 @@ export const volcano: DrawShow = (ctx, f) => {
     0.035 * (Math.sin(t / 310) + Math.sin(t / 470 + 2));
 
   laySky(ctx, m, w, 1, 0);
-  ctx.fillStyle = '#dfe8ff';
-  for (const [i, star] of STARS.entries()) {
-    ctx.globalAlpha = star.a * (0.75 + 0.25 * Math.sin(t / 700 + i * 2.4));
-    ctx.beginPath();
-    ctx.arc(star.x * w, star.y * m.lip, (star.r * h) / 1080, 0, 7);
-    ctx.fill();
-  }
+  shine(ctx, STARS, w, m.lip, t);
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = unit(0.1 + 0.62 * heat);
   laySky(ctx, m, w, 1, 1, m.tall * 0.05 * Math.sin(t / 5000));
@@ -115,15 +109,7 @@ export const volcano: DrawShow = (ctx, f) => {
     stream(ctx, way, past === null ? first : Math.max(first, flood), wide, t, unit(0.6 + 0.5 * heat));
   });
   ctx.restore();
-  // The scene goes to nothing at its sides: never a hard edge, in a corner or over what is up.
-  ctx.globalCompositeOperation = 'destination-out';
-  for (const from of [0, w]) {
-    const ink = ctx.createLinearGradient(from, 0, Math.abs(from - w * 0.14), 0);
-    for (let k = 0; k <= 4; k++) ink.addColorStop(k / 4, `rgba(0, 0, 0, ${String(1 - smooth(k / 4))})`);
-    ctx.fillStyle = ink;
-    ctx.fillRect(from === 0 ? 0 : w * 0.86, 0, w * 0.14 + 1, h);
-  }
-  ctx.globalCompositeOperation = 'source-over';
+  fadeSides(ctx, w, h, w * 0.14);
 
   smoke(ctx, f, m, heat, kick, past);
   // It simmers, more as the end comes near; each of the last ten seconds throws a gout; zero throws it all.
@@ -209,6 +195,7 @@ export const volcano: DrawShow = (ctx, f) => {
     deep: 0.05,
     sides: [tone(metal[4], -0.3), '#f08024'],
     under: FIRE,
+    edge: FIRE,
     hot: '#fff4d6',
     poured: 0.42,
   };

@@ -1,5 +1,5 @@
 import { between, chance, mix, picture, smooth, unit } from './kit';
-import { crest, grainOf, noise, rough, shadeInto, tint } from './matter';
+import { crest, grainOf, noise, rough, shadeInto, type Star, tint } from './matter';
 
 /*
  * The volcano's mountain and sky (alpha.31): worked out by the pixel once, at one size, for every size it is drawn at.
@@ -227,7 +227,7 @@ export const sky = (): HTMLCanvasElement =>
   });
 
 /** Stars, as they stand in the sky: where (0 to 1 across and down to the lip), how large, how bright. */
-export const STARS = Array.from({ length: 70 }, (_, i) => ({
+export const STARS: Star[] = Array.from({ length: 70 }, (_, i) => ({
   x: chance(i, 71),
   y: 0.04 + 0.76 * chance(i, 72),
   r: 0.7 + 1.5 * chance(i, 74) ** 3,
