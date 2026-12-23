@@ -20,7 +20,7 @@ export class ClockSteps {
   private asleep = false;
 
   constructor(
-    private readonly wall: () => number = Date.now,
+    private readonly wall: () => number = () => Date.now(),
     private readonly steady: () => number = () => Number(process.hrtime.bigint()) / 1e6,
   ) {
     this.apart = wall() - steady();

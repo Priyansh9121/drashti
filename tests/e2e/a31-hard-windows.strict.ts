@@ -42,7 +42,7 @@ interface Sample {
   hall: string;
   stage: string;
 }
-type Sampled = typeof globalThis & { a31Hall?: { samples: Sample[]; timer: NodeJS.Timeout } };
+type Sampled = typeof globalThis & { a31Hall?: { samples: Sample[] } };
 
 /** What a screen draws, in words, asked of its page; its video as whether it moves. */
 const LOOK = `(() => {
@@ -77,13 +77,16 @@ const startSampling = (app: ElectronApplication, hallId: number, stageId: number
           new Promise<string>((resolve) => setTimeout(() => resolve('no answer'), 400)),
         ]);
       };
-      const timer = setInterval(() => {
-        const at = Date.now();
-        void Promise.all([read(hallId), read(stageId)]).then(([hall, stage]) => {
-          samples.push({ at, hall, stage });
-        });
-      }, 50);
-      g.a31Hall = { samples, timer };
+      g.a31Hall = { samples };
+      // On Main's own turn (e2e-main-evaluate.test.ts): a timer started inside the call itself can hang Main.
+      setImmediate(() => {
+        setInterval(() => {
+          const at = Date.now();
+          void Promise.all([read(hallId), read(stageId)]).then(([hall, stage]) => {
+            samples.push({ at, hall, stage });
+          });
+        }, 50);
+      });
     },
     { hallId, stageId, look: LOOK },
   );
@@ -106,7 +109,7 @@ const processes = (app: ElectronApplication) =>
       if (m.type === 'Browser') continue;
       const page = pages.get(m.pid);
       let name = page
-        ? /output\.html/u.test(page.url)
+        ? page.url.includes('output.html')
           ? `output ${String(page.id)}`
           : (/([\w-]+)\.html/u.exec(page.url)?.[1] ?? 'page')
         : m.type === 'GPU'
@@ -269,12 +272,15 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
       const stageMay = name === 'stage' ? OWN_MS : name === 'gpu' ? GPU_MS : OTHER_MS;
       const seen: Sample[] = [];
       const until = killedAt + Math.max(6000, hallMay + 2000);
-      while (Date.now() < until) {
-        await app.evaluate(
-          () => new Promise<void>((resolve) => setImmediate(() => setTimeout(resolve, 500))),
-        );
-        seen.push(...(await samples(app)));
-      }
+      await expect
+        .poll(
+          async () => {
+            seen.push(...(await samples(app)));
+            return Date.now() >= until;
+          },
+          { intervals: [500], timeout: 0 },
+        )
+        .toBe(true);
       const hall = away(seen, 'hall', before.hall, killedAt);
       const stage = away(seen, 'stage', before.stage, killedAt);
       const back = (await processes(app))[raw];

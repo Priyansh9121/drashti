@@ -8,12 +8,12 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { indexesAnew } from '../db/background-rebuild';
 import { LATEST_VERSION, openDatabase } from '../db/database';
 import { PresentationRepo } from '../db/presentations';
 import {
@@ -102,7 +102,16 @@ describe('backing up the library', () => {
       media: true,
     });
 
-    const only = await backupLibrary(db, into, options(now, null));
+    let meanwhile: string[] = [];
+    const only = await backupLibrary(db, into, {
+      ...options(now, null),
+      check: () => Promise.resolve((meanwhile = readdirSync(into))),
+    });
+    // Stopped there by a power cut (alpha.31), it must not look like a backup.
+    expect(meanwhile.sort()).toEqual([
+      'Drashti backup 2026-09-29 18-30',
+      'Drashti backup 2026-09-29 18-30 (not finished)',
+    ]);
     expect(only).toEqual({ folder: join(into, 'Drashti backup 2026-09-29 18-30 (2)'), mediaFiles: 0 });
     expect(existsSync(join(only.folder, 'Media'))).toBe(false);
     expect(checkBackup(only.folder, LATEST_VERSION)).toMatchObject({
@@ -255,6 +264,54 @@ describe('restoring the library at the next start', () => {
     expect(readdirSync(now.dir).filter((name) => name.includes('restoring'))).toEqual([]);
   });
 
+  it('never plays what a stopped restore left beside its copy into the next backup (alpha.31)', async () => {
+    const into = mkdtempSync(join(tmpdir(), 'drashti-backups-'));
+    const other = dataFolder('Placeholder Other');
+    const { folder: first } = await backupLibrary(other.db, into, options(new Date(), null));
+    other.db.close();
+    const backup = dataFolder('Placeholder Then');
+    const { folder } = await backupLibrary(backup.db, into, options(new Date(), null));
+    backup.db.close();
+    const now = dataFolder('Placeholder Now');
+    now.db.close();
+
+    // Killed as SQLite wrote into the copy: its journal, with the other library's pages, stays.
+    const copy = join(now.dir, 'other.sqlite');
+    copyFileSync(join(first, LIBRARY_FILE), copy);
+    const db = new Database(copy);
+    db.pragma('journal_mode = DELETE');
+    // Every page it holds counts at once, as after the sync before the library itself is written.
+    db.pragma('synchronous = OFF');
+    db.exec("BEGIN; UPDATE presentations SET notes = 'placeholder'");
+    copyFileSync(`${copy}-journal`, join(now.dir, `${LIBRARY_FILE}.restoring-journal`));
+    db.close();
+
+    requestRestore(now.dir, folder);
+    expect(applyPendingRestore(now.dir, restoring())).toMatchObject({ restored: true });
+    expect(readdirSync(now.dir).filter((name) => name.includes('restoring'))).toEqual([]);
+    const restored = new Database(join(now.dir, LIBRARY_FILE));
+    expect(restored.prepare('SELECT * FROM presentations').all()).toMatchObject([
+      { name: 'Placeholder Then' },
+    ]);
+    restored.close();
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps the restored library to this person alone, whatever the stick let others read (alpha.31)',
+    async () => {
+      const backup = dataFolder('Placeholder Then');
+      const into = mkdtempSync(join(tmpdir(), 'drashti-backups-'));
+      const { folder } = await backupLibrary(backup.db, into, options(new Date(), null));
+      backup.db.close();
+      chmodSync(join(folder, LIBRARY_FILE), 0o777);
+      const now = dataFolder('Placeholder Now');
+      now.db.close();
+      requestRestore(now.dir, folder);
+      expect(applyPendingRestore(now.dir, restoring())).toMatchObject({ restored: true });
+      expect((statSync(join(now.dir, LIBRARY_FILE)).mode & 0o777).toString(8)).toBe('600');
+    },
+  );
+
   it('tries a damaged backup when the person said so, and has its indexes made again when only they are (alpha.31)', async () => {
     const backup = dataFolder('Placeholder Then');
     const into = mkdtempSync(join(tmpdir(), 'drashti-backups-'));
@@ -273,14 +330,16 @@ describe('restoring the library at the next start', () => {
     requestRestore(now.dir, folder);
     expect(applyPendingRestore(now.dir, restoring())).toMatchObject({ restored: true });
     const restored = openDatabase(join(now.dir, LIBRARY_FILE));
-    expect(indexesAnew(restored), 'said to this start').toBe(true);
+    const versions =
+      "SELECT count(*) FROM app_meta WHERE key IN ('search.version', 'shastra.search.version')";
+    expect(restored.prepare(versions).pluck().get(), 'the search index is built at this start').toBe(0);
     restored.close();
 
     writeFileSync(library, readFileSync(library).fill(0, (page - 1) * 4096, page * 4096));
     requestRestore(now.dir, folder);
     expect(applyPendingRestore(now.dir, restoring())).toMatchObject({ restored: false, code: 'unreadable' });
     requestRestore(now.dir, folder, true);
-    expect(applyPendingRestore(now.dir, restoring())).toMatchObject({ restored: true });
+    expect(applyPendingRestore(now.dir, restoring())).toMatchObject({ restored: true, damaged: true });
     expect(names(join(now.dir, LIBRARY_FILE))).toEqual(['Placeholder Then']);
   });
 

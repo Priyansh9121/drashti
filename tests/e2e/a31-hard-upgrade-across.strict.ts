@@ -155,6 +155,9 @@ const STRANGE: unknown[] = [
   false,
 ];
 
+/** As JSON writes it, which is nothing for what is not there. */
+const written = (value: unknown): string | undefined => JSON.stringify(value);
+
 /** One value somewhere inside `value`, made one nobody knows; where, for the find. */
 function strange(value: unknown, random: () => number, path = ''): [unknown, string] {
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)] as T;
@@ -165,7 +168,7 @@ function strange(value: unknown, random: () => number, path = ''): [unknown, str
     return [{ ...value, [key]: inner }, at];
   }
   const other = pick(STRANGE.filter((v) => JSON.stringify(v) !== JSON.stringify(value)));
-  return [other, `${path}: ${JSON.stringify(value)?.slice(0, 60)} -> ${JSON.stringify(other)}`];
+  return [other, `${path}: ${String(written(value)?.slice(0, 60))} -> ${JSON.stringify(other)}`];
 }
 
 test('settings and state files with values nobody knows: it opens, everything made is there, and the hall works', async () => {
@@ -181,7 +184,7 @@ test('settings and state files with values nobody knows: it opens, everything ma
   const file = join(userData, 'drashti.sqlite');
   const library = readFileSync(file);
   // Who may use this computer is not a setting (it is signed, and its own specs change it).
-  const states = readdirSync(userData).filter((n) => /\.json$/u.test(n) && !/access/u.test(n));
+  const states = readdirSync(userData).filter((n) => n.endsWith('.json') && !n.includes('access'));
   const kept = new Map(states.map((n) => [n, readFileSync(join(userData, n), 'utf8')]));
   const faults: string[] = [];
   for (const seed of seeds) {
@@ -222,7 +225,7 @@ test('settings and state files with values nobody knows: it opens, everything ma
         'templates',
         'music',
       ])
-        if (JSON.stringify(after[list])?.length !== JSON.stringify(before[list])?.length)
+        if (written(after[list])?.length !== written(before[list])?.length)
           faults.push(`seed ${String(seed)}: ${list} are not as they were`);
       for (const [list, value] of Object.entries(after))
         if (typeof value === 'string' && value.startsWith('FAILED'))

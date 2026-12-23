@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -29,7 +30,7 @@ import {
 } from './helpers';
 import { instanceLines } from './log-lines';
 import { oldComputer, type OldComputer } from './old-computer';
-import { drawPicture, engineState, holdClock, makeSlides, setTransition } from './placeholder-slides';
+import { engineState, holdClock, makeSlides, setTransition } from './placeholder-slides';
 import { decodePng } from './png-decode';
 import { lastStartPhases } from './recovery-figure';
 import { makeTestVideo } from './test-media';
@@ -95,7 +96,7 @@ const LIMIT = {
   answer: () => (pc.times > 4 ? 200 : 120),
 };
 
-test.beforeEach(async () => {
+test.beforeEach(() => {
   test.setTimeout(3_600_000);
   pc = oldComputer();
   dir = mkdtempSync(join(tmpdir(), 'drashti-a31-slow-'));
@@ -149,28 +150,52 @@ async function start(screens: readonly string[], env: Record<string, string> = {
   }
 }
 
-/** A deck of photos with three lines of words on each, open in the operator window; its id. */
-async function deck(slides = 12): Promise<string> {
-  const photos = await Promise.all(
-    ['124,45,18', '30,58,138', '20,83,45'].map((rgb, i) =>
-      drawPicture(
-        win,
-        join(dir, `Placeholder photo ${String(i)}.png`),
-        [
-          { x: 0, y: 0, width: 1, height: 1, rgb },
-          { x: 0.1, y: 0.1, width: 0.5, height: 0.6, rgb: '200,162,74' },
-          { x: 0.5, y: 0.3, width: 0.4, height: 0.6, rgb: '107,74,43' },
-        ],
-        { width: 1920, height: 1080 },
-      ),
-    ),
+/**
+ * A photo as a camera saves one: a JPEG, which nothing can be seen through; or (`png`) the same as a PNG with an alpha
+ * channel, which the app cannot know to be whole.
+ */
+async function photo(i: number, rgb: string, kind: 'jpeg' | 'png' = 'jpeg'): Promise<string> {
+  const data = await win.evaluate(
+    ({ rgb, kind }) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 });
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('no 2d context');
+      for (const [fill, x, y, w, h] of [
+        [`rgb(${rgb})`, 0, 0, 1920, 1080],
+        ['rgb(200,162,74)', 192, 108, 960, 648],
+        ['rgb(107,74,43)', 960, 324, 768, 648],
+      ] as const) {
+        ctx.fillStyle = fill;
+        ctx.fillRect(x, y, w, h);
+      }
+      return canvas.toDataURL(`image/${kind}`, 0.95).split(',')[1] ?? '';
+    },
+    { rgb, kind },
   );
+  const file = join(dir, `Placeholder photo ${String(i)}.${kind === 'jpeg' ? 'jpg' : 'png'}`);
+  writeFileSync(file, Buffer.from(data, 'base64'));
+  return file;
+}
+
+/**
+ * A deck of photos with three lines of words on each, open in the operator window; its id. `of`: which photo a slide has
+ * (0 to 2; 3 is a PNG with an alpha channel), or null for words alone.
+ */
+async function deck(
+  slides = 12,
+  of: (i: number) => number | null = (i) => i % 3,
+  background: (i: number) => string | null = () => null,
+): Promise<string> {
+  const photos: string[] = [];
+  for (const [i, rgb] of ['124,45,18', '30,58,138', '20,83,45'].entries()) photos.push(await photo(i, rgb));
+  photos.push(await photo(3, '88,28,135', 'png'));
   const pictures = await importAndGetIds(win, photos);
   const id = await makeSlides(
     win,
     'Placeholder old deck',
     Array.from({ length: slides }, (_, i) => ({
-      picture: pictures[i % pictures.length],
+      picture: pictures[of(i) ?? -1],
+      background: background(i),
       words: `Placeholder line one ${String(i + 1)}\nનમૂના પંક્તિ ${String(i + 1)}\nनमूना पंक्ति ${String(i + 1)}`,
       wordsColor: '#ffffff',
     })),
@@ -587,7 +612,12 @@ function apart(one: Buffer, two: Buffer): { most: number; many: number } {
 test('fade: without a graphics chip, the same picture, painted once', async () => {
   test.skip(!pc.args.includes('--disable-gpu'), 'A31_PC with nochip');
   await start(['Main Hall'], { DRASHTI_TEST_CLOCK_HOLD: '1' });
-  const id = await deck(12);
+  // Photos first, then slides of a colour of their own, as most a PowerPoint deck brings.
+  const id = await deck(
+    12,
+    (i) => (i < 6 ? i % 3 : null),
+    (i) => (i < 6 ? null : (['#7c2d12', '#1e3a8a', '#14532d'][i % 3] ?? null)),
+  );
   await letTimePass(win, 4000, 'the opening’s own work is done');
   for (const [width, height] of [
     [1920, 1080],
@@ -630,32 +660,142 @@ test('fade: without a graphics chip, the same picture, painted once', async () =
   }
   // Going on by itself: nothing of the two slides is painted again between its first frames and its last.
   await setTransition(win, id, { kind: 'dissolve', durationMs: 3000 });
-  await win.getByTestId('slide-thumb').first().click();
-  await letTimePass(win, 3500, 'the first slide stands');
-  await settled();
-  await next(1, 600);
-  await app.evaluate(({ contentTracing }) =>
-    contentTracing.startRecording({
-      included_categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'],
-      excluded_categories: ['*'],
-    }),
-  );
-  await letTimePass(hall(), 1500, 'the middle of the change');
-  const file = join(dir, 'fade.trace.json');
-  await app.evaluate(({ contentTracing }, file) => contentTracing.stopRecording(file), file);
-  const pid = await app.evaluate(
-    ({ BrowserWindow }, url) =>
-      BrowserWindow.getAllWindows()
-        .find((b) => b.webContents.getURL() === url)
-        ?.webContents.getOSProcessId() ?? 0,
-    hall().url(),
-  );
-  const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as {
-    traceEvents: { name: string; ph: string; pid: number }[];
+  for (const [what, first] of [
+    ['photos', 0],
+    ['slides of a colour', 6],
+  ] as const) {
+    await win.getByTestId('slide-thumb').nth(first).click();
+    await letTimePass(win, 3500, 'the first slide stands');
+    await settled();
+    await next(1, 600);
+    await app.evaluate(({ contentTracing }) =>
+      contentTracing.startRecording({
+        included_categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'],
+        excluded_categories: ['*'],
+      }),
+    );
+    await letTimePass(hall(), 1500, 'the middle of the change');
+    const file = join(dir, `fade-${String(first)}.trace.json`);
+    await app.evaluate(({ contentTracing }, file) => contentTracing.stopRecording(file), file);
+    const pid = await app.evaluate(
+      ({ BrowserWindow }, url) =>
+        BrowserWindow.getAllWindows()
+          .find((b) => b.webContents.getURL() === url)
+          ?.webContents.getOSProcessId() ?? 0,
+      hall().url(),
+    );
+    const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as {
+      traceEvents: { name: string; ph: string; pid: number }[];
+    };
+    const of = (name: string) => traceEvents.filter((e) => e.name === name && e.pid === pid);
+    const painted = of('RasterTask').filter((e) => e.ph === 'X').length;
+    const drawn = of('AnimationFrame::Presentation').length;
+    console.log(
+      `${what}: the hall painted ${String(painted)} tiles in 1.5 s of a Fade, ${String(drawn)} pictures shown`,
+    );
+    expect.soft(drawn, `${what}: pictures of the Fade shown`).toBeGreaterThan(5);
+    expect.soft(painted, `${what}: tiles painted in the middle of a Fade`).toBeLessThanOrEqual(4);
+  }
+});
+
+test('photos: nothing flashes, and no old slide stays under a see-through one', async () => {
+  test.skip(!pc.args.includes('--disable-gpu'), 'A31_PC with nochip');
+  await start(['Main Hall'], { DRASHTI_TEST_CLOCK_HOLD: '1' });
+  // Two photos, a photo made brighter and larger in Drashti, words alone, a photo, words alone twice, one photo twice, and
+  // to and from a PNG.
+  const of = [0, 2, 1, null, 2, null, null, 0, 0, 3, 0];
+  const id = await deck(of.length, (i) => of[i] ?? null);
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  const cdp = await hall().context().newCDPSession(hall());
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 1920,
+    height: 1080,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  const [into, against] = [process.env['A31_SLOW_PICTURES'], process.env['A31_SLOW_AGAINST']];
+  if (into !== undefined) mkdirSync(into, { recursive: true });
+  const look = async (name: string): Promise<Buffer> => {
+    const picture = await hall().screenshot();
+    if (into !== undefined) writeFileSync(join(into, `${name}.png`), picture);
+    if (against !== undefined) {
+      const d = apart(readFileSync(join(against, `${name}.png`)), picture);
+      console.log(
+        `${name}: at most ${String(d.most)} of 255 from the other build, ${String(d.many)} by more than 2`,
+      );
+      expect.soft(d.most, `${name}: how far a colour is from the other build's`).toBeLessThanOrEqual(2);
+    }
+    return picture;
   };
-  const painted = traceEvents.filter((e) => e.name === 'RasterTask' && e.ph === 'X' && e.pid === pid).length;
-  console.log(`the hall painted ${String(painted)} tiles in 1.5 s of a Fade`);
-  expect(painted, 'tiles painted in the hall in the middle of a Fade').toBeLessThanOrEqual(4);
+  const slide = async () => (await engineState(win)).layers.slide;
+  await win.getByTestId('slide-thumb').nth(2).click();
+  await expect.poll(async () => (await slide())?.slideIndex).toBe(2);
+  const edited = (await slide())?.slide.elements.find((e) => e.kind === 'image');
+  if (edited?.kind !== 'image') throw new Error('the third slide has no photo');
+  const look30 = { zoom: 1.4, x: 0.1, y: 0, brightness: 0.25, contrast: 0, colour: -0.5, sharpness: 0 };
+  const kept = await win.evaluate(
+    ({ id, look }) => (globalThis as PageGlobals).drashti.media.setLook(id, look),
+    { id: edited.mediaId, look: look30 },
+  );
+  expect(kept).toMatchObject({ ok: true });
+  await letTimePass(win, 1500, 'its look is on the screens');
+  const alone: Buffer[] = [];
+  for (const kind of (['cut', 'dissolve', 'wipe'] as const).filter((k) => k === 'cut' || only.test(k))) {
+    await setTransition(win, id, { kind, durationMs: kind === 'cut' ? 0 : 2000 });
+    await win.getByTestId('slide-thumb').first().click();
+    await letTimePass(win, 2500, 'the first slide stands');
+    await settled();
+    for (let i = 0; i < of.length; i++) {
+      if (i > 0) {
+        const before = alone[i - 1];
+        if (kind !== 'cut') await holdClock(app, Date.now());
+        await next(1, 100);
+        await expect.poll(async () => (await slide())?.slideIndex).toBe(i);
+        const shownAt = (await slide())?.shownAt ?? NaN;
+        for (const p of kind === 'cut' ? [] : [0, 0.002, 0.5, 0.998, 1]) {
+          await holdClock(app, shownAt + 2000 * p);
+          await letTimePass(hall(), 120, 'the hall has drawn this moment');
+          const picture = await look(`${kind}-${String(i)}-to-${String(i + 1)}-at-${String(p)}`);
+          const [near, which] = p < 0.01 ? [before, 'before'] : [alone[i], 'after'];
+          if (p === 0.5 || !near) continue;
+          const d = apart(near, picture);
+          // A wipe's edge stands on the screen at its first and last moments; a dissolve is all but at rest.
+          if (kind === 'dissolve')
+            expect
+              .soft(
+                d.most,
+                `dissolve ${String(i)} to ${String(i + 1)} at ${String(p)}: from the slide ${which}`,
+              )
+              .toBeLessThanOrEqual(3);
+        }
+        if (kind !== 'cut') await holdClock(app, null);
+        await letTimePass(win, kind === 'cut' ? 400 : 2400, 'the change is over');
+        await settled();
+      }
+      const still = await look(`${kind}-rest-${String(i + 1)}`);
+      if (kind === 'cut') alone.push(still);
+      else {
+        const d = apart(alone[i] ?? still, still);
+        console.log(
+          `${kind}, slide ${String(i + 1)} at rest: at most ${String(d.most)} of 255 from after a cut`,
+        );
+        expect
+          .soft(d.most, `${kind}, slide ${String(i + 1)} at rest: anything left of the one before`)
+          .toBe(0);
+      }
+    }
+  }
+  // After Clear all, a see-through slide alone: what a cut left it with is nothing but itself.
+  const words = alone[5];
+  await win
+    .getByRole('button', { name: /^Clear all/u })
+    .first()
+    .click();
+  await letTimePass(win, 2500, 'the screens are clear');
+  await win.getByTestId('slide-thumb').nth(5).click();
+  await letTimePass(win, 2500, 'the words stand alone');
+  await settled();
+  if (words) expect(apart(words, await look('alone-6')).most, 'words alone after Clear all').toBe(0);
 });
 
 test('timers: Next comes before every animated timer', async () => {
@@ -740,7 +880,7 @@ test('ahead: Next comes before the pictures of timers that wait', async () => {
       async (looks) => {
         for (const look of looks) {
           const made = await (globalThis as PageGlobals).drashti.timers.create({
-            name: `Placeholder ${look.digits ?? ''}`,
+            name: `Placeholder ${look.digits}`,
             kind: 'countdown',
             durationMs: 300_000,
             targetTime: null,

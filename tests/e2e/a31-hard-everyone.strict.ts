@@ -148,7 +148,8 @@ class Crawl {
     // The arrows may choose, and what is chosen may draw other controls: each is known by its words, too.
     const called = (t: Thing) => `${t.role} ${t.testid} “${t.name}”`;
     if (s.menu) {
-      for (const id of (await arrows(page, root)).keys()) reached.set(id, start as Thing);
+      const met = await arrows(page, root);
+      if (start) for (const id of met.keys()) reached.set(id, start);
     } else {
       const there = await walk(page, root);
       for (const stop of there.stops) reached.set(stop.id, stop);
@@ -341,7 +342,8 @@ class Crawl {
     await this.check(s);
     if (depth <= 0) return;
     const { page, root, key } = s;
-    for (let guard = 0; guard < 160 && !this.late && !page.isClosed(); guard++) {
+    const late = () => this.late;
+    for (let guard = 0; guard < 160 && !late() && !page.isClosed(); guard++) {
       if ((s.modal || s.menu) && !(await this.over(page)).some((o) => o.sel === root)) return;
       const next = (await everyThing(page, root)).find((t) => {
         const kind = `${key}|${t.testid || `${t.role} ${t.name}`}`;
@@ -437,7 +439,7 @@ class Crawl {
             .some(
               (a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity,
             ) ||
-            /Loading/u.test(document.querySelector('[aria-modal="true"]')?.textContent ?? ''))
+            (document.querySelector('[aria-modal="true"]')?.textContent ?? '').includes('Loading'))
         )
           await new Promise((next) => requestAnimationFrame(next));
       })

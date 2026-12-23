@@ -8,6 +8,12 @@ let ahead = 0;
 /** How far the time of day is ahead of the show's time here (ms). */
 export const wallAhead = (): number => ahead;
 
+/**
+ * When a file playing (a background, a sound) started, by the show's time here. Its `startedAt` is what it is known by,
+ * so it stays Main's own moment on a page (moments.ts); a slide's, the box's and every other moment are moved already.
+ */
+export const fileStartedAt = (startedAt: number): number => startedAt - ahead;
+
 /** A page's own word only (renderer/src/render/clock.ts). */
 export function setWallAhead(ms: number): void {
   ahead = ms;

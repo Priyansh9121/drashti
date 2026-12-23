@@ -246,7 +246,7 @@ describe('the node link', () => {
     s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
     const HOUR = 3_600_000;
     let set = 0;
-    let offset: number | null = null;
+    let offset = null as number | null;
     let answers = 0;
     const states: string[] = [];
     const client = new LinkClient(
@@ -293,7 +293,7 @@ describe('the node link', () => {
       kind: 'patch',
       version: ENGINE_STATE_VERSION,
       baseRev: rev,
-      rev: ++rev,
+      rev: rev + 1,
       ops: [],
       sentAt: Date.now(),
       clockSet: 5 * HOUR,
@@ -301,6 +301,32 @@ describe('the node link', () => {
     await expect.poll(() => Math.abs((offset ?? NaN) + set + 5 * HOUR) < 500, { timeout: 2000 }).toBe(true);
     expect(states.at(-1), 'a clock set is no dead link').toBe('online');
     client.stop();
+  });
+
+  it('two clocks of Main’s that drifted apart over quiet hours are no clock set: a node that comes then is told the right time (alpha.31)', async () => {
+    const { port, host, server: s } = await start();
+    s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
+    const paired = await pair(port, '482913');
+    if (!paired.ok) throw new Error(paired.message);
+    s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
+    const real = Date.now.bind(Date);
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => real() + 1200);
+    const offsets: number[] = [];
+    const client = new LinkClient(paired.main, paired.token, VERSION, {
+      state: () => undefined,
+      welcome: () => undefined,
+      message: () => undefined,
+      clock: (c) => offsets.push(c.offsetMs),
+      removed: () => undefined,
+    });
+    try {
+      client.start();
+      await expect.poll(() => offsets.length, { timeout: 5000 }).toBeGreaterThanOrEqual(6);
+      expect(Math.abs(offsets.at(-1) ?? NaN)).toBeLessThan(100);
+    } finally {
+      client.stop();
+      now.mockRestore();
+    }
   });
 
   it('says plainly when the two computers disagree about the date, and keeps trying', async () => {

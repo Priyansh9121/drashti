@@ -521,7 +521,7 @@ describe('a pending update, after a restart (Session 30)', () => {
   });
 
   it('while the one kept is got ready, no other is looked for (alpha.31)', async () => {
-    let takeIt = () => undefined as void;
+    let takeIt: () => void = () => undefined;
     const t = service('http://127.0.0.1:9', {
       current: '1.0.0',
       mac: true,

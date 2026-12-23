@@ -42,6 +42,8 @@ export interface BackupUi {
   progress: (progress: TaskProgress | null) => void;
   /** A library file read whole, off Main (backup/read-in-worker.ts). */
   read: (file: string, readonly: boolean) => Promise<Pages>;
+  /** Whether a restart would take something off the screens or the stream now. */
+  showing: () => boolean;
   /** Quit on purpose, with nothing live and without the usual question, and start again. */
   restart: () => void;
   log: { info: (message: string) => void; warn: (message: string) => void };
@@ -301,12 +303,14 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
   if (answer.response !== 0) return;
   // Read whole only now that the operator has said yes: a slow stick takes a while (alpha.31).
   let pages: Pages;
+  const agreed = Date.now();
   busy = true;
   ui.progress({ label: 'Reading the backup…', fraction: 0 });
   try {
     pages = await ui.read(join(from, LIBRARY_FILE), true);
   } catch (error) {
-    return await refused({ code: errorCode(error) ?? 'error', message: BACKUP_UNREAD });
+    await refused({ code: errorCode(error) ?? 'error', message: BACKUP_UNREAD });
+    return;
   } finally {
     busy = false;
     ui.progress(null);
@@ -323,6 +327,19 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
       cancelId: 1,
     });
     if (tried.response !== 0) return;
+  }
+  // The show goes on while a slow stick is read: a yes from before that is asked for again.
+  if (Date.now() - agreed > 5000 && ui.showing()) {
+    const now = await messageBox(ui, {
+      type: 'warning',
+      message: 'Restart now to restore the library?',
+      detail:
+        'The backup has been read. Something is on the screens or the stream: the screens go black while it restarts, and nothing is on them afterwards.',
+      buttons: ['Restart Now', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (now.response !== 0) return;
   }
   requestRestore(ui.userData, from, pages === 'damaged');
   ui.log.info(
