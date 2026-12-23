@@ -360,7 +360,18 @@ export async function statesOf(page: Page, kind: { n: string; off: boolean }): P
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const hover = await picture();
   await page.mouse.down();
-  out.press = of(hover, await picture());
+  const down = await picture();
+  // A press that never came to it says nothing of its look: what lay there, and what the window made of the mouse.
+  const met = await at.evaluate(
+    (el, { x, y }) => {
+      if (el.matches(':active')) return null;
+      const there = document.elementFromPoint(x, y);
+      return `pointed at: ${String(el.matches(':hover'))}, there: ${there?.outerHTML.slice(0, 90) ?? 'nothing'}, ${document.visibilityState}, ${String(document.hasFocus())}`;
+    },
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+  if (met !== null) throw new Error(`The press did not reach it (${met}).`);
+  out.press = of(hover, down);
   await page.mouse.move(1, 1);
   await page.mouse.up();
   return out;
