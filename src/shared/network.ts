@@ -244,17 +244,29 @@ export const BYE_TEXT: Record<ByeReason, string> = {
   busy: 'Many phones are following the chat: try again in a moment.',
 };
 
+/** How far two clocks drift apart by themselves between answers (ms): further, and one of them was set. */
+const CLOCKS_DRIFT_MS = 250;
 /**
- * Clock sync: of several round trips, the shortest says the most. The
- * offset is what to add to this device's clock to get the engine's.
+ * A change of the show this far (ms) from the time this device takes it to be: a slow network, or one of the two clocks
+ * set to another time (alpha.31), so it asks the time again at once.
+ */
+export const CLOCK_DOUBT_MS = 1000;
+
+/**
+ * Clock sync: of several round trips (the newest last), the shortest says the most, but for those the newest shows to
+ * be from before one of the two clocks was set: an answer is out by half its round trip at most. The offset is what to
+ * add to this device's clock to get the engine's.
  */
 export function clockOffset(samples: readonly { t0: number; t1: number; server: number }[]): number | null {
-  let best: { rtt: number; offset: number } | null = null;
-  for (const s of samples) {
-    const rtt = s.t1 - s.t0;
-    if (rtt < 0) continue;
-    const offset = s.server - (s.t0 + s.t1) / 2;
-    if (!best || rtt < best.rtt) best = { rtt, offset };
+  const trips = samples
+    .map((s) => ({ rtt: s.t1 - s.t0, offset: s.server - (s.t0 + s.t1) / 2 }))
+    .filter((s) => s.rtt >= 0);
+  const newest = trips.at(-1);
+  if (!newest) return null;
+  let best = newest;
+  for (const s of trips) {
+    const apart = Math.abs(s.offset - newest.offset) - (s.rtt + newest.rtt) / 2;
+    if (s.rtt < best.rtt && apart <= CLOCKS_DRIFT_MS) best = s;
   }
-  return best ? best.offset : null;
+  return best.offset;
 }

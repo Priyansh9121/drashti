@@ -4,7 +4,7 @@ import { request } from 'node:https';
 import { connect, type PeerCertificate } from 'node:tls';
 import WebSocket from 'ws';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { clockOffset } from '../../shared/network';
+import { CLOCK_DOUBT_MS, clockOffset } from '../../shared/network';
 import {
   DEFAULT_NODE_PORT,
   type FromNode,
@@ -436,6 +436,9 @@ export class LinkClient {
   private retry: NodeJS.Timeout | null = null;
   private clockTimer: NodeJS.Timeout | null = null;
   private samples: { t0: number; t1: number; server: number }[] = [];
+  /** Main's clock less this one's, as last learned; and whether it was asked again out of turn, not answered yet. */
+  private offset = 0;
+  private asked = false;
   private stopped = false;
   private lastBye: { reason: NodeByeReason; mainVersion?: string } | null = null;
   private addressIndex = 0;
@@ -610,6 +613,8 @@ export class LinkClient {
           return rtt >= 0 && (!b || rtt < b.rtt) ? { rtt } : b;
         }, null);
         const offset = clockOffset(this.samples);
+        this.asked = false;
+        this.offset = offset ?? this.offset;
         if (offset !== null && best)
           this.events.clock({ offsetMs: offset, rttMs: best.rtt, at: message.server });
         return;
@@ -617,9 +622,20 @@ export class LinkClient {
       case 'bye':
         this.lastBye = { reason: message.reason, mainVersion: message.mainVersion };
         return;
+      case 'engine':
+        this.doubt(message.message.sentAt);
+        this.events.message(message);
+        return;
       default:
         this.events.message(message);
     }
+  }
+
+  /** Main's clock or this one was set to another time (CLOCK_DOUBT_MS): asked now, not in 5 s. */
+  private doubt(sentAt: number): void {
+    if (this.asked || Math.abs(sentAt - this.localNow() - this.offset) < CLOCK_DOUBT_MS) return;
+    this.asked = true;
+    this.ping();
   }
 
   private ping = (): void => {
@@ -628,6 +644,7 @@ export class LinkClient {
 
   private startClock(): void {
     this.samples = [];
+    this.asked = false;
     for (let i = 0; i < 6; i++) setTimeout(this.ping, i * 120);
     if (this.clockTimer) clearInterval(this.clockTimer);
     this.clockTimer = setInterval(this.ping, CLOCK_EVERY_MS);

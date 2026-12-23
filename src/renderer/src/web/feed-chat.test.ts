@@ -194,4 +194,48 @@ describe('the feed brings the chat to its pages (QA23-CHAT-1)', () => {
     expect(feed.useFeed.getState().state).toBe('online');
     expect(online).toHaveBeenCalledTimes(1);
   });
+
+  it('asks the time again at once when a change of the show says another one (a clock set, alpha.31)', async () => {
+    const { ENGINE_STATE_VERSION, initialEngineState } = await import('../../../shared/engine/state');
+    const { engineNow } = await import('../render/clock');
+    feed.startFeed();
+    const socket = FakeSocket.made[0];
+    socket?.onopen?.();
+    socket?.hear({ type: 'welcome', device: { name: 'Placeholder phone', kind: 'chat' } });
+    const asks = () =>
+      socket?.sent.filter((m) => m.includes('"clock"')).map((m) => JSON.parse(m) as { t0: number }) ?? [];
+    let ahead = 0;
+    const answer = () => {
+      const t0 = asks().at(-1)?.t0 ?? 0;
+      vi.advanceTimersByTime(4);
+      socket?.hear({ type: 'clock', t0, server: Date.now() - 2 + ahead });
+    };
+    const change = () =>
+      socket?.hear({
+        type: 'engine',
+        message: {
+          kind: 'snapshot',
+          version: ENGINE_STATE_VERSION,
+          rev: 1,
+          state: initialEngineState(),
+          sentAt: Date.now() + ahead,
+        },
+      });
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(150);
+      answer();
+    }
+    const before = asks().length;
+    change();
+    expect(asks(), 'nothing is asked while the two agree').toHaveLength(before);
+    for (const by of [-3_600_000, 7_200_000]) {
+      ahead += by;
+      const had = asks().length;
+      change();
+      change();
+      expect(asks(), 'asked once, not at each change').toHaveLength(had + 1);
+      answer();
+      expect(Math.abs(engineNow() - Date.now() - ahead)).toBeLessThan(50);
+    }
+  });
 });
