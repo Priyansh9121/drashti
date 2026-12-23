@@ -79,6 +79,14 @@ describe('where the show is once its list has changed', () => {
         goneAt: 2000,
       });
     expect(performance.now() - began, 'ms for 20 of them').toBeLessThan(500);
+    // Nothing of it in the order it was (thousands of pictures shuffled): its own place there, or gone.
+    const pictures = Array.from({ length: 8000 }, (_, i) => ({ id: `picture ${String(i)}` }));
+    const turned = [...pictures].reverse();
+    const from = performance.now();
+    expect(placeNow({ in: pictures, at: 10 }, turned)).toEqual({ at: 7989 });
+    expect(placeNow({ in: pictures, at: 7989 }, turned)).toEqual({ at: 10 });
+    expect(placeNow({ in: pictures, at: 10 }, turned.toSpliced(7989, 1))).toHaveProperty('goneAt');
+    expect(performance.now() - from, 'ms for the three').toBeLessThan(500);
   });
 
   it('gives Next what came after it and Back what came before', () => {

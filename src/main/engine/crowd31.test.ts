@@ -442,11 +442,26 @@ describe('a start after a crash', () => {
     });
   });
 
-  it('finds the slide by itself, not by its number; all of its presentation new since, by its number', () => {
+  it('finds the slide by itself, not by its number', () => {
     const s = show();
     s.press(PRESS_ROW(1));
     expect(again(s, 'NABCDE')).toMatchObject({ hall: 'B', next: { slide: { id: 'C' } } });
-    expect(again(s, 'VWXYZ')).toMatchObject({ hall: 'W', next: { slide: { id: 'X' } } });
+  });
+
+  it('with its presentation imported again, or its arrangement written anew without it: never another at its number', () => {
+    const s = show();
+    s.press(PRESS_ROW(1));
+    s.edit('VWXYZ');
+    expect(again(s, 'VWXYZ')).toMatchObject({ put: { slide: false }, hall: null });
+    const own = show();
+    own.source.set('p', slides('ABCDE'), [], { arrangements: { x: [0, 1] } });
+    own.engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 1, arrangementId: 'x' });
+    expect(own.hall()).toBe('B');
+    const saved = savedFrom(own.engine.current, 'run');
+    own.source.set('p', slides('ABCDE'), [], { arrangements: { x: [3, 4] } });
+    const engine = new ShowEngine(own.source, new RecordingTransport(), () => 90_000, own.playlists);
+    expect(engine.restore(saved).slide).toBe(false);
+    expect(engine.current.layers.slide).toBeNull();
   });
 });
 
