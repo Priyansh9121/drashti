@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
@@ -18,15 +18,15 @@ const plain = [
   ['cut', 'Cut (at once)'],
 ] as const;
 const nothing = () => undefined;
-const draw = (value: string, choices: readonly (readonly [string, string])[] = plain) =>
+const draw = (value: string) =>
   renderToStaticMarkup(
-    createElement(TransitionGallery31, {
-      label: 'Comes on with',
-      value,
-      plain: choices,
-      onChoose: nothing,
-      onClose: nothing,
-    }),
+    <TransitionGallery31
+      label="Comes on with"
+      value={value}
+      plain={plain}
+      onChoose={nothing}
+      onClose={nothing}
+    />,
   );
 const tiles = (html: string) => html.match(/<button[^>]*role="option"[^>]*>/gu) ?? [];
 
@@ -81,13 +81,13 @@ describe('the gallery of slide changes (alpha.31)', () => {
 describe('the list that opens it', () => {
   const list = (repeat = false) =>
     renderToStaticMarkup(
-      createElement(TransitionSelect31, {
-        value: 'cut',
-        'data-testid': 'a-transition',
-        repeat,
-        ...(repeat ? {} : { plain }),
-        onChoose: nothing,
-      }),
+      <TransitionSelect31
+        value="cut"
+        data-testid="a-transition"
+        repeat={repeat}
+        plain={repeat ? [] : plain}
+        onChoose={nothing}
+      />,
     );
   const values = (html: string) => [...html.matchAll(/<option value="([^"]+)"/gu)].map((match) => match[1]);
 
