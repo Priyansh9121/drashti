@@ -168,22 +168,28 @@ export function picture(
 
 /** The room round a struck character, as a share of its height. */
 const ROOM = 0.12;
+/** How a struck character differs from solid gold on the dark: its shade, how wide its rim is, a gloss over its face. */
+export interface Strike {
+  shade: string;
+  rim: number;
+  gloss: number;
+}
+const PLAIN: Strike = { shade: 'rgba(8, 4, 0, 0.05)', rim: 0.034, gloss: 0 };
 /**
- * A character struck in metal, made once: deep, with a polished rim, and a fine line engraved inside its edge. `touch`
- * may work on its face alone (`kind` names what it does). Laid down with `lay`.
+ * A character struck in metal, made once: deep, with a polished rim, and a fine line engraved inside its edge. Laid down
+ * with `lay`.
  */
 export function struck(
   f: ShowFrame,
   cell: Cell,
   face: Metal,
   rim: Metal,
-  kind = '',
-  touch?: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  how: Strike = PLAIN,
 ): HTMLCanvasElement {
   const h = Math.round(cell.h);
   const room = h * ROOM;
   const at: Box = { x: room, y: room, w: cell.w, h };
-  const name = `struck|${f.font}|${cell.ch}|${String(h)}|${face.join()}|${rim.join()}|${kind}`;
+  const name = `struck|${f.font}|${cell.ch}|${String(h)}|${face.join()}|${rim.join()}|${Object.values(how).join()}`;
   return picture(name, cell.w + 2 * room, h + 2 * room, (ctx, w, tall) => {
     const top = document.createElement('canvas');
     top.width = w;
@@ -203,28 +209,37 @@ export function struck(
       c.strokeText(cell.ch, at.x + at.w / 2 + by * h, line + by * h);
     };
     // Its shade on what is behind it, then its depth, down and to the right: the light is at the upper left.
-    for (let wide = 0.18; wide > 0.05; wide -= 0.01) edge(ctx, wide, 'rgba(8, 4, 0, 0.05)', 0.012);
+    for (let wide = 0.18; wide > 0.05; wide -= 0.01) edge(ctx, wide, how.shade, 0.012);
     const deep = Math.max(2, Math.round(h * 0.04));
     for (let i = deep; i > 0; i--) {
       const ink = tone(rim[4], -0.75 + 0.45 * (1 - i / deep));
-      edge(ctx, 0.034, ink, (i / h) * 0.8);
+      edge(ctx, how.rim, ink, (i / h) * 0.8);
     }
     const lit = ctx.createLinearGradient(at.x, at.y, at.x + at.w * 0.7, at.y + h);
     [rim[0], rim[1], rim[0], rim[3], rim[4], rim[1]].forEach((ink, i) => {
       lit.addColorStop(i / 5, ink);
     });
-    edge(ctx, 0.034, lit);
+    edge(ctx, how.rim, lit);
     // The face by itself, so the engraved line stays inside it.
     const body = metalFill(on, face, at.y + h * 0.1, h * 0.8);
     on.fillStyle = body;
     on.fillText(cell.ch, at.x + at.w / 2, line);
     on.globalCompositeOperation = 'source-atop';
-    touch?.(on, w, tall);
     if (h > 60) {
       edge(on, 0.058, clear(face[0], 0.9), 0.004);
       edge(on, 0.058, clear(tone(face[4], -0.2), 0.75));
       edge(on, 0.047, body);
       edge(on, 0.01, clear(tone(face[4], -0.3), 0.45));
+    }
+    if (how.gloss > 0) {
+      // A lamp's reflection over its upper part, with a clean lower edge, as lacquer shows it.
+      const lamp = on.createLinearGradient(0, at.y, 0, at.y + h * 0.62);
+      lamp.addColorStop(0, `rgba(255, 214, 150, ${String(how.gloss)})`);
+      lamp.addColorStop(1, `rgba(255, 190, 110, ${String(how.gloss * 0.2)})`);
+      on.fillStyle = lamp;
+      on.beginPath();
+      on.ellipse(at.x + at.w * 0.3, at.y + h * 0.08, at.w * 1.15, h * 0.46, -0.32, 0, 2 * Math.PI);
+      on.fill();
     }
     ctx.drawImage(top, 0, 0);
   });
