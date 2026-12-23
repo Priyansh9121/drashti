@@ -36,7 +36,7 @@ export function LanguagePicker({
   };
   return (
     <fieldset className="space-y-1.5" disabled={disabled} data-testid="language-picker">
-      <legend className="mb-1 text-xs font-medium text-muted">{label}</legend>
+      <legend className="mb-1 d-label">{label}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <label className="inline-flex items-center gap-2">
           <input

@@ -61,7 +61,7 @@ export function PlaylistCrossfadeDialog({
       <div className="space-y-3">
         <Field
           label="Crossfade seconds"
-          hint="0 is off. Videos with Next item blend into the following video. Limited to half the shorter video so only two videos play at once."
+          hint="0 is off. A video set to Next item blends into the next video."
           error={!valid ? 'Enter 0 to 10 seconds.' : problem}
         >
           <NumberInput

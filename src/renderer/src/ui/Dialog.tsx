@@ -8,7 +8,7 @@ import { cx } from './cx';
 import type { Stacked } from './dialog-stack';
 import { DialogStack } from './dialog-stack';
 import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
-import { X } from './icons';
+import { Trash2, X } from './icons';
 import { Words31 } from './Answers31';
 import { endPour31, foldsBack31, pourIn31 } from '../motion/pour31';
 import { Dim31 } from './Dim31';
@@ -251,6 +251,7 @@ export function Dialog({
   role = 'dialog',
   headerActions,
   footer,
+  note,
   children,
   bodyClassName,
   bodyFocusable = false,
@@ -275,6 +276,8 @@ export function Dialog({
   role?: 'dialog' | 'alertdialog';
   headerActions?: ReactNode;
   footer?: ReactNode;
+  /** At the left of the foot, in a few words: what still has to be done before its main button can be pressed. */
+  note?: ReactNode;
   children: ReactNode;
   bodyClassName?: string;
   /**
@@ -372,7 +375,8 @@ export function Dialog({
           className,
         )}
       >
-        <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col">
+        {/* A line of help is 75 letters at most. */}
+        <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[70ch]">
           <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative rekha:border-line-strong">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
@@ -385,7 +389,7 @@ export function Dialog({
                 {title}
               </h2>
               {subtitle && (
-                <div className="mt-0.5 text-xs text-muted">
+                <div className="mt-0.5 max-w-[70ch] text-sm text-muted">
                   {typeof subtitle === 'string' ? <Words31>{subtitle}</Words31> : subtitle}
                 </div>
               )}
@@ -414,7 +418,11 @@ export function Dialog({
             {children}
           </div>
           {footer && (
-            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
+            // One size of key in every foot; what takes something away stands apart from the one beside it.
+            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-[10px] border-t border-line px-5 py-3 [&_[data-variant=danger]]:ml-2 [&_[data-variant]]:h-9 [&_[data-variant]]:px-4">
+              {note && (
+                <p className="mr-auto min-w-0 flex-1 basis-40 text-sm text-pretty text-muted">{note}</p>
+              )}
               {footer}
             </footer>
           )}
@@ -424,6 +432,9 @@ export function Dialog({
     document.body,
   );
 }
+
+/** What these words do is throw something away: they stand beside a bin. */
+const throwsAway = /^(?:Delete|Remove|Clear|Take out|Forget)\b/u;
 
 /**
  * "Remove this?": the question, what will happen, and Cancel (which has the
@@ -435,6 +446,7 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = 'danger',
   cancelLabel = 'Cancel',
+  besideShow,
   onConfirm,
   onCancel,
   testId,
@@ -444,6 +456,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   confirmVariant?: ButtonVariant;
   cancelLabel?: string;
+  /** While the show is on: beside LIVE, never over it (as the Manual). */
+  besideShow?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   testId?: string;
@@ -458,12 +472,17 @@ export function ConfirmDialog({
       closeButton={false}
       describedBy={textId}
       testId={testId}
+      besideShow={besideShow}
       footer={
         <>
           <Button data-autofocus onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button variant={confirmVariant} onClick={onConfirm}>
+          <Button
+            variant={confirmVariant}
+            icon={confirmVariant === 'danger' && throwsAway.test(confirmLabel) ? Trash2 : undefined}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
         </>

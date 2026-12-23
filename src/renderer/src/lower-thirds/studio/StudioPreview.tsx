@@ -35,7 +35,7 @@ const HOLD_MOVING_MS = 3500;
 const GAP_MS = 700;
 
 /** Words for a lower third with none yet. */
-const SAMPLE = ['Placeholder name', 'Placeholder title', 'Placeholder place'];
+const SAMPLE = ['Name', 'Title', 'Place'];
 
 const FULL: CSSProperties = { position: 'absolute', inset: 0 };
 

@@ -20,6 +20,7 @@ import { Notice } from '../ui/Notice';
 import { useSavedSetting } from '../ui/saved-setting';
 import { Checkbox } from '../ui/Toggle';
 import { closeEventsOut, connectEventsOut, useEventsOut } from './events-store';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /*
  * File › Events Out… (Session 28, decision 20): the addresses Drashti tells what happens in the show, what
@@ -122,7 +123,7 @@ function Address({
       </div>
       <StatusLine a={a} index={index} />
       <fieldset className="space-y-1">
-        <legend className="mb-1 text-xs font-medium text-muted">It gets</legend>
+        <legend className="mb-1 d-label">It gets</legend>
         {EVENT_KINDS.map((kind) => (
           <div key={kind} className="flex flex-wrap items-center gap-x-4">
             <Checkbox
@@ -253,6 +254,7 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
   return (
     <Dialog
       title="Events out"
+      subtitle="Tells another program, such as the lights, what happens in the show."
       size="lg"
       onClose={closeEventsOut}
       closeLabel="Close events out"
@@ -260,11 +262,6 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
       footer={<Button onClick={closeEventsOut}>Close</Button>}
     >
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          Drashti can tell another program what happens in the show (n8n on this computer or this network,
-          say) by a signed request to each address added here. Nothing is sent until you tick what an address
-          gets, and then only ids and kinds, unless you tick Include the words.
-        </p>
         {!view.available && view.message && <Notice tone="warning">{view.message}</Notice>}
         {secret && (
           <Notice tone="info" title="The secret, shown once" data-testid="events-secret">
@@ -369,6 +366,11 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
             </Button>
           </div>
         </form>
+        <MoreAbout label="What is sent">
+          <p>Nothing, until you tick what an address gets.</p>
+          <p>Then only which thing happened, never its words, unless you tick Include the words.</p>
+          <p>Each one is signed with the address’s secret, so the other program knows it is from Drashti.</p>
+        </MoreAbout>
       </div>
     </Dialog>
   );

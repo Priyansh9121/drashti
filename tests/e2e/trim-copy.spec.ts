@@ -320,11 +320,11 @@ test('Trim waits while on air, cuts exact frames in the same row, and widens or 
         video.currentTime = 0.8;
       });
     });
-    const here = dialog.getByRole('button', { name: 'Here', exact: true }).first();
+    const here = dialog.getByRole('button', { name: 'Start here', exact: true });
     await here.evaluate((button) => {
       const video = button.closest('form')?.querySelector('video');
       if (!(button instanceof HTMLButtonElement) || !video) throw new Error('Trim’s preview is missing.');
-      // Use Here in the same turn as a seek, before the new frame can be presented.
+      // Use Start here in the same turn as a seek, before the new frame can be presented.
       video.currentTime = 1.2;
       button.click();
     });
