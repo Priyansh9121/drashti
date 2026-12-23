@@ -93,12 +93,14 @@ interface How {
   squash?: number;
   flip?: boolean;
   a?: number;
+  /** The size its picture is made at, where it grows as it goes: one picture, not one for every frame. */
+  made?: number;
 }
 /** A character with its soles at `x`, `foot`. */
 function stand(ctx: Ctx, pose: Pose, x: number, foot: number, size: number, how: How = {}): void {
-  const { turn = 0, squash = 0, flip = false, a = 1 } = how;
+  const { turn = 0, squash = 0, flip = false, a = 1, made: large = size } = how;
   if (a <= 0) return;
-  const made = posed(pose, size);
+  const made = posed(pose, large);
   ctx.save();
   ctx.globalAlpha *= unit(a);
   ctx.translate(x, foot);
@@ -235,6 +237,13 @@ function drawLid(ctx: Ctx, p: Place, lid: Lid): void {
 function flame(ctx: Ctx, i: number, x: number, y: number, tall: number, t: number): void {
   const made = picture(`popcorn|flame${String(i % 2)}`, 200, 280, (c) => {
     c.drawImage(ART.bits, 1152, (i % 2) * 280, 200, 280, 0, 0, 200, 280);
+    // Its foot fades into the floor's light.
+    c.globalCompositeOperation = 'destination-in';
+    const g = c.createLinearGradient(0, 272, 0, 196);
+    g.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    g.addColorStop(1, '#000');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 200, 280);
   });
   const beat = Math.sin(t / (90 + 23 * (i % 3)) + i * 2.1) * 0.13 + Math.sin(t / 211 + i * 1.3) * 0.1;
   const high = tall * (1 + beat);
@@ -384,11 +393,21 @@ function bathe(
 }
 
 /** The one who sleeps through it all: his breath, his bubble, and the little z's over him. */
-function sleep(ctx: Ctx, x: number, foot: number, size: number, t: number, bubble = 1, hop = 0): void {
+function sleep(
+  ctx: Ctx,
+  x: number,
+  foot: number,
+  size: number,
+  t: number,
+  bubble = 1,
+  hop = 0,
+  made = size,
+): void {
   const breath = Math.sin(t / 620);
   shade(ctx, x, foot, size * 0.75);
   stand(ctx, 'sleep', x, foot - hop, size, {
-    squash: -0.022 * breath + thud(hop > 0 ? -1 : 0, 0),
+    made,
+    squash: -0.022 * breath,
     turn: 0.03 * Math.sin(t / 1240),
   });
   const r = size * (0.045 + 0.075 * (0.5 + 0.5 * breath)) * bubble;
@@ -869,6 +888,11 @@ const brimful = (u: number): HTMLCanvasElement =>
   picture(`popcorn|full|${String(Math.round(u))}`, 2.9 * u, 1.98 * u, (c, W, H) => {
     c.imageSmoothingQuality = 'high';
     c.drawImage(ART.heap, 560, 74, 790, 446, 0, 0, W, H);
+    // Round at its shoulders, where the rim is.
+    c.globalCompositeOperation = 'destination-in';
+    c.beginPath();
+    c.roundRect(0, 0, W, H, [W * 0.17, W * 0.17, 0, 0]);
+    c.fill();
     // Darker to the bottom and the sides: it lies in the pot.
     c.globalCompositeOperation = 'source-atop';
     const g = c.createRadialGradient(W * 0.45, H * 0.1, 0, W * 0.45, H * 0.1, W * 0.75);
@@ -919,6 +943,8 @@ function ending(ctx: Ctx, f: ShowFrame, p: Place, past: number): void {
   const seeds = fountain(f, p, past);
   for (const s of seeds) if (!s.soft) drawPiece(ctx, s.i, s.x, s.y, s.size, s.turn);
   pop(ctx, mouth(p).x, mouth(p).y, h * 0.42, past * 0.8, 90);
+  // His bubble bursts with it, and he sleeps on.
+  pop(ctx, p.sleeper - p.size * 0.2, p.floor - p.size * 0.4, p.size * 0.45, past, 91);
   // A message stands in the middle: what is behind it goes dark, and the heap with its faces comes before that.
   if (calm) quiet(ctx, f, smooth(between(past, 0, 220)));
   if (come > 0) ctx.drawImage(back, Math.round((w - wide) / 2), Math.round(topY - front.height * 0.1));
@@ -974,7 +1000,7 @@ function ending(ctx: Ctx, f: ShowFrame, p: Place, past: number): void {
       { turn: -2.4 * q },
     );
   }
-  if (past < WAKES) sleep(ctx, x, foot, size, t, 1.25, 0);
+  if (past < WAKES) sleep(ctx, x, foot, size, t, mix(0.25, 1.25, unit(past / 1200)), 0, p.size * 1.18);
   else if (past < POPS) {
     const ms = past - WAKES;
     stand(ctx, 'wake', x + (ms > 300 ? Math.sin(ms / 14) * size * 0.012 : 0), foot, size, {
@@ -1111,7 +1137,7 @@ export const popcorn: DrawShow = (ctx, f) => {
     if (down > 0) {
       ctx.save();
       ctx.globalAlpha = unit(down * 2);
-      ctx.translate(0, -(1 - down) * f.h * 0.3);
+      ctx.translate(0, -(1 - down) * f.h * 0.1);
       drawTime(
         ctx,
         past < END_MS ? { ...f, since: Infinity } : f,
@@ -1142,13 +1168,23 @@ export const popcorn: DrawShow = (ctx, f) => {
     trick(5);
     const lid = lidOf(second, ms);
     const jump = (i: number): number => (hush ? 0 : 0.16 * leap((ms - i * 25) / 330));
+    if (hush) {
+      // All hold their breath: time to lay ready what the end needs.
+      laidHeap(f, false);
+      laidHeap(f, true);
+      brimful(p.u);
+    }
     const swell = hush ? 0.05 * smooth(unit(ms / 900)) : 0;
     kitchen(ctx, f, p, 0.95, lid, hush ? 'puff' : null, jump, swell, () => {
       if (second === 4) trick(4);
     });
     drawLid(ctx, p, lid);
     pop(ctx, mouth(p).x, mouth(p).y, p.u * 1.5, hush || second === 4 ? -1 : ms, second);
-    drawTime(ctx, all, own);
+    const given =
+      second === 7 && ms > 420
+        ? 0.035 * p.alone.h * Math.exp((420 - ms) / 110) * Math.sin((ms - 420) / 38)
+        : 0;
+    drawTime(ctx, all, own, -given);
     outside(ctx, f, p, 1, hush);
     for (const n of [10, 9, 6, 2, 7]) trick(n);
     sleep(
@@ -1176,7 +1212,8 @@ export const popcorn: DrawShow = (ctx, f) => {
   // The one that pops goes up out of the pot, over the top, and down onto the numbers.
   const stage = own[own.length - 1];
   const from = mouth(p);
-  if (r.pops && stage && r.push >= POP) popper(ctx, f, p, stage, r.push - POP);
+  const out = r.about ? r.at + PUSH - POP : r.pops ? r.push - POP : -1;
+  if (stage && out >= 0 && out < LANDS) popper(ctx, f, p, stage, out);
   drawLid(ctx, p, lid);
   if (r.pops) pop(ctx, from.x, from.y, p.u * 1.3, r.push - POP, 5);
   if (slapped >= 0 && slapped < 420) {
@@ -1184,18 +1221,31 @@ export const popcorn: DrawShow = (ctx, f) => {
     for (const side of [-1, 1])
       ctx.drawImage(sparkle(), p.x + side * 1.65 * p.u - s / 2, p.y - 2.2 * p.u - s / 2, s, s);
   }
+  // Those on the numbers stand before them, and jump down behind them.
+  const [first] = own;
+  if (stage && gone(f, out) > 0) popper(ctx, f, p, stage, out);
+  if (first && leaving(f) > 0) bather(ctx, f, p, r.heat, first);
   drawTime(ctx, f, own);
-  outside(ctx, f, p, r.heat, false, own[0]);
-  if (r.about && stage) popper(ctx, f, p, stage, r.at + PUSH - POP);
+  outside(ctx, f, p, r.heat, false);
+  if (stage && out >= LANDS && gone(f, out) <= 0) popper(ctx, f, p, stage, out);
+  if (first && leaving(f) <= 0) bather(ctx, f, p, r.heat, first);
   sleep(ctx, p.sleeper, p.floor, p.size, t, 1, p.size * 0.12 * leap((slapped - 40) / 300));
 };
+
+/** Those on the numbers jump down before the last ten seconds: how far, 0 to 1. */
+const leaving = (f: ShowFrame): number => (f.left === null || f.left > 10_800 ? 0 : (10_800 - f.left) / 700);
+
+/** When the one that popped lands on the numbers, and how far it has jumped down again. */
+const LANDS = 900;
+const gone = (f: ShowFrame, ms: number): number =>
+  ms < LANDS ? 0 : Math.max(0, (ms - LANDS - 5600) / 600, leaving(f));
 
 /** One that popped before its time: over it goes, onto the numbers, sees what it has become, is glad, and hops off. */
 function popper(ctx: Ctx, f: ShowFrame, p: Place, cell: Cell, ms: number): void {
   const top = topOf(cell);
   const from = mouth(p);
-  if (ms < 900) {
-    const q = ms / 900;
+  if (ms < LANDS) {
+    const q = ms / LANDS;
     fly(
       ctx,
       'oh',
@@ -1210,9 +1260,9 @@ function popper(ctx: Ctx, f: ShowFrame, p: Place, cell: Cell, ms: number): void 
     );
     return;
   }
-  const stays = ms - 900;
+  const stays = ms - LANDS;
   if (stays > 6200) return;
-  const off = (stays - 5600) / 600;
+  const off = gone(f, ms);
   const pose: Pose = stays < 2300 ? 'oh' : stays < 3300 ? 'stare' : 'wave';
   // The digit under it changes each second: it is up in the air for a moment each time.
   const hop = Number.isFinite(f.since) ? p.size * 0.12 * leap(f.since / 260) : 0;
@@ -1225,34 +1275,28 @@ function popper(ctx: Ctx, f: ShowFrame, p: Place, cell: Cell, ms: number): void 
     p.size,
     {
       squash: thud(change, 0.2),
-      a: 1 - unit(off * 1.4 - 0.4),
+      a: 1 - between(off, 0.75, 1),
       flip: pose === 'stare',
     },
   );
 }
 
-/** Two who chat on the floor under the numbers, and one who lies in the sun on top of them until it is too warm. */
-function outside(ctx: Ctx, f: ShowFrame, p: Place, heat: number, hush: boolean, first?: Cell): void {
+/** One talks and the other listens, and then the other way about; the hotter it is, the less they say. */
+function chat(turn: number, i: number, heat: number): Pose {
+  const talks = (turn + i) % 2 === 0;
+  if (heat > 0.55 && chance(turn, 70 + i) < heat) return talks ? 'fan' : 'sweat';
+  if (talks) return 'talk';
+  return turn % 3 === 0 ? 'laugh' : 'smile';
+}
+
+/** Two who chat on the floor under the numbers. */
+function outside(ctx: Ctx, f: ShowFrame, p: Place, heat: number, hush: boolean): void {
   const { t } = f;
   const turn = Math.floor(t / 2600);
   const hop = (i: number): number =>
     heat >= 1 && !hush ? p.size * 0.17 * leap((f.since - 30 - i * 18) / 300) : 0;
   for (const i of [0, 1]) {
-    const talks = (turn + i) % 2 === 0;
-    const warm = heat > 0.55 && chance(turn, 70 + i) < heat;
-    const pose: Pose = hush
-      ? 'puff'
-      : heat >= 1
-        ? 'dance'
-        : warm
-          ? talks
-            ? 'fan'
-            : 'sweat'
-          : talks
-            ? 'talk'
-            : turn % 3 === 0
-              ? 'laugh'
-              : 'smile';
+    const pose = hush ? 'puff' : heat >= 1 ? 'dance' : chat(turn, i, heat);
     const x = p.row(i);
     shade(ctx, x, p.floor, p.size * 0.7);
     stand(ctx, pose, x, p.floor - hop(i), p.size, {
@@ -1262,11 +1306,18 @@ function outside(ctx: Ctx, f: ShowFrame, p: Place, heat: number, hush: boolean, 
         (pose === 'talk' || pose === 'laugh' ? 0.025 * Math.sin(t / 60) : 0.01 * Math.sin(t / 400)),
     });
   }
-  if (!first || first.ch.trim() === '') return;
+}
+
+/** One lies in the sun on top of the numbers until it is too warm for that. */
+function bather(ctx: Ctx, f: ShowFrame, p: Place, heat: number, first: Cell): void {
+  if (first.ch.trim() === '') return;
   const top = topOf(first);
   const shaken = Number.isFinite(f.since) && first.changed ? p.size * 0.2 * leap(f.since / 300) : 0;
   const pose: Pose = heat > 0.75 ? 'sweat' : heat > 0.5 ? 'fan' : 'sun';
-  stand(ctx, pose, top.x, top.y - shaken + (pose === 'sun' ? p.size * 0.22 : 0), p.size, {
-    squash: 0.014 * Math.sin(t / 700),
+  const off = leaving(f);
+  const lower = (pose === 'sun' ? 0.22 : 0) + (off > 0 ? (off * 2.2 - leap(off)) * 0.5 : 0);
+  stand(ctx, pose, top.x - off * p.size * 0.4, top.y - shaken + lower * p.size, p.size, {
+    squash: 0.014 * Math.sin(f.t / 700),
+    a: 1 - between(off, 0.75, 1),
   });
 }
