@@ -114,7 +114,7 @@ const readRing = (win: Page): Promise<RingRead | null> =>
         parts.findIndex((part) => part.share >= at),
       );
       const [from, to] = [parts[next - 1], parts[next]];
-      if (!from || !to || from.alpha !== to.alpha) return null;
+      if (!to || from?.alpha !== to.alpha) return null;
       const way = (at - from.share) / (to.share - from.share);
       return { hex: mix({ hex: to.hex, alpha: way }, from.hex), alpha: from.alpha };
     };

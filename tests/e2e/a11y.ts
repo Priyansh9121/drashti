@@ -23,15 +23,19 @@ const ACCEPTED = (
 
 /**
  * Wait for things still arriving (a dialog rising, a sheet sliding in: Session 26g) to settle, so a
- * check sees the window as people do once it has, not part-way through a fade. One that is held has settled too: the
- * light over the bar stands where it is for as long as a slide is live (appearance/light-pace31.ts), and never ends.
+ * check sees the window as people do once it has, not part-way through a fade. The light over the bar has settled too
+ * once it is held: it stands where it is while something is live, and five minutes more (appearance/light-pace31.ts),
+ * and never ends. Nothing else may be held: that is waited for, as ever.
  */
 export async function settled(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const coming = document
       .getAnimations()
       .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
-    while (coming.some((a) => a.playState === 'running'))
+    const resting = (a: Animation) =>
+      a.playState === 'paused' &&
+      Boolean((a.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]'));
+    while (coming.some((a) => a.playState !== 'finished' && a.playState !== 'idle' && !resting(a)))
       await new Promise((next) => requestAnimationFrame(next));
   });
 }

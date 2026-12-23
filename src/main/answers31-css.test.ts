@@ -22,11 +22,12 @@ it('the light moves inside the words’ own box, so nothing they are in can scro
   expect(box).toContain('overflow: hidden;');
   expect(box).not.toMatch(/animation|transform|translate|mask/u);
   for (const [part, name] of [
-    ['i', 'work-light31'],
-    ['i::before', 'work-words31'],
+    ['', 'work-light31'],
+    ['::before', 'work-words31'],
   ] as const)
+    // The words are found by their own mark, no longer by a bare `i` (d284cfbb4).
     expect(answers).toMatch(
-      new RegExp(`\\n\\[data-work-light31\\] > ${part} \\{[^}]*animation: ${name} `, 'u'),
+      new RegExp(`\\n\\[data-work-light31\\] > \\[data-words\\]${part} \\{[^}]*animation: ${name} `, 'u'),
     );
 });
 

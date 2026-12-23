@@ -16,6 +16,7 @@ import { followCapability } from '../render/capability';
 import { Button } from '../ui/Button';
 import { Loading } from '../ui/States';
 import { WindowBoundary } from '../ui/WindowBoundary';
+import { installHeldPress } from '../ui/held-press';
 import { installWindowEscape } from '../ui/window-escape';
 import { isToolWindowKind } from '../../../shared/tool-windows';
 
@@ -28,6 +29,7 @@ import { isToolWindowKind } from '../../../shared/tool-windows';
 
 setToolCommandSender((command) => window.drashti.tools.command(command));
 installWindowEscape(window);
+installHeldPress(window);
 tellShowUp31();
 // How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
 followCapability();

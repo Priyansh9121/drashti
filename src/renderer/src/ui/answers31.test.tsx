@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { noteShowChange } from '../engine/show-changed';
@@ -122,6 +120,16 @@ describe('a press on the button of an open menu', () => {
     heard.get('pointerdown')?.({});
     expect(heard.has('click')).toBe(false);
   });
+  /** Where these buttons are written. */
+  const MENUS = import.meta.glob<string>(
+    [
+      '../editor/InsertTools.tsx',
+      '../editor/Ribbon.tsx',
+      '../editor/WordsGroup.tsx',
+      '../playlists/PlaylistPanel.tsx',
+    ],
+    { query: '?raw', import: 'default', eager: true },
+  );
   it.each([
     ['Insert’s Icon', 'editor/InsertTools.tsx', 'data-testid="add-icon"'],
     ['the ribbon’s Shape', 'editor/Ribbon.tsx', 'testId="add-shape"'],
@@ -130,7 +138,7 @@ describe('a press on the button of an open menu', () => {
     ['Words’ kinds of numbering', 'editor/WordsGroup.tsx', 'data-testid="words-numbers-menu"'],
     ['a playlist’s More', 'playlists/PlaylistPanel.tsx', 'label={`More for ${node.name}`}'],
   ])('%s does not say that its menu is open, and shuts it all the same', (_, file, mark) => {
-    const source = readFileSync(join(import.meta.dirname, '..', file), 'utf8');
+    const source = MENUS[`../${file}`] ?? '';
     const at = source.indexOf(mark);
     expect(at).toBeGreaterThan(-1);
     const tag = source.slice(source.lastIndexOf('<', at), source.indexOf('onClick', at));

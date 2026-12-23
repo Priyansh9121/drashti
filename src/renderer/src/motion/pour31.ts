@@ -2,6 +2,7 @@ import { onShowChanged } from '../engine/show-changed';
 import { end31, layer31, MORPH31, play31, standOver31 } from './answers31';
 import type { Box31 } from './console-choice-motion30';
 import { CONSOLE_LINEAR30, CONSOLE_MOTION30 } from './console-motion30';
+import { inset31 } from './cut31';
 import {
   justPressed31,
   lastPress31,
@@ -57,15 +58,16 @@ export function pourFrames31(from: Box31, to: Box31, corner: { from: number; to:
   const x = from.left + from.width / 2 - to.left - to.width / 2;
   const y = from.top + from.height / 2 - to.top - to.height / 2;
   const side = (whole: number, seen: number) => Math.max(0, (whole - seen / size) / 2);
-  const cut = `${String(side(to.height, from.height))}px ${String(side(to.width, from.width))}px`;
+  const [down, across] = [side(to.height, from.height), side(to.width, from.width)];
+  const { shade } = POUR31;
   return [
     {
       transform: `translate(${String(x)}px, ${String(y)}px) scale(${String(size)})`,
-      clipPath: `inset(${cut} round ${String(corner.from / size)}px)`,
+      clipPath: inset31(to, [down, across, down, across], `${String(corner.from / size)}px`),
     },
     {
       transform: 'translate(0px, 0px) scale(1)',
-      clipPath: `inset(-${String(POUR31.shade)}px -${String(POUR31.shade)}px round ${String(corner.to)}px)`,
+      clipPath: inset31(to, [-shade, -shade, -shade, -shade], `${String(corner.to)}px`),
     },
   ];
 }
@@ -107,7 +109,8 @@ function allBut31(inside: { left: number; top: number; right: number; bottom: nu
 }
 /**
  * What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. It fades as it
- * goes, or its edge would cut hard through the words it crosses.
+ * goes, or its edge would cut hard through the words it crosses: in the same frames, so that px are painted right
+ * (motion/cut31.ts).
  */
 export function clearFrames31(from: Box31, to: Box31): Keyframe[] {
   const start = nearest31(from, to);
@@ -261,7 +264,10 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   });
   const over = (event: PointerEvent) => {
     if (held) {
-      if (slides(meant)) slideTo31(meant, event.clientX);
+      if (!slides(meant)) return;
+      // Let go where nothing heard it (another window came to the front): the level stays where the hand left it.
+      if (event.buttons === 0) cover.remove();
+      else slideTo31(meant, event.clientX);
     } else if (drags(event)) end();
   };
   // Both: a hand that rests where the panel opens never moves onto it.

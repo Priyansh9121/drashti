@@ -1,7 +1,7 @@
 import { CONSOLE_GLIDE30 } from './console-motion30';
 import { trackConsoleAnimation30 } from './console-transition30';
 import { showpiece31 } from './showpiece31';
-import { slideFrames31, slides31 } from './slide-beside31';
+import { gapOf31, slideFrames31, slides31, type SlidingRow31 } from './slide-beside31';
 
 /*
  * A deleted row leaves as gold dust, and Undo gathers it back (alpha.31; the owner, 23 Dec: "add delete playlist
@@ -371,6 +371,33 @@ function dropGlides(): void {
   for (const glide of glides.values()) glide.cancel();
   glides.clear();
 }
+/**
+ * The rows still there close the gap once the dust has cleared them, `since` ms after it began. One that stays, but has
+ * grown under it (the library's first, chosen as another goes), shows its new line when the dust has passed that: given
+ * back apart, as a second delete drops the glides and that line has still to wait.
+ */
+export function closeUp31(
+  rows: readonly (SlidingRow31 & { id: string; el: Element; box: DOMRect })[],
+  dust: readonly { readonly top: number }[],
+  since: number,
+): Animation | undefined {
+  const timing = { duration: GLIDE_MS31, easing: CONSOLE_GLIDE30, fill: 'backwards' } as const;
+  let line: Animation | undefined;
+  for (const slide of slides31(rows)) {
+    const { id, el, by, foot, start, height } = slide;
+    if (Math.abs(by) >= 1 || foot > 0) {
+      const delay = Math.max(0, 240 - since);
+      glides.set(id, trackConsoleAnimation30(el.animate(slideFrames31(slide), { ...timing, delay })));
+    } else if (dust.some(({ top }) => top > start && top < start + height - 1)) {
+      const delay = Math.max(0, DUST_MS31 * (1 - LIFE) - since);
+      line = el
+        .querySelector('[data-testid="add-to-playlist"]')
+        ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: GLIDE_MS31 / 2, delay });
+      if (line) trackConsoleAnimation30(line);
+    }
+  }
+  return line;
+}
 let endGathering: (() => void) | null = null;
 
 /**
@@ -400,6 +427,7 @@ function goAsDust(ids: readonly string[]): void {
   );
   let left = rows.length;
   let began = 0;
+  let line: Animation | undefined;
   asChanged(() => {
     const still = rows.filter(({ id }) => document.querySelector(named(id)) !== null).length;
     if (still === left) return false;
@@ -410,29 +438,24 @@ function goAsDust(ids: readonly string[]): void {
       began = performance.now();
       play(pictures, false, () => {
         // Something is live now: nothing goes on gliding under it.
-        if (!showpiece31()) dropGlides();
+        if (showpiece31()) return;
+        dropGlides();
+        line?.cancel();
       });
     }
     dropGlides();
-    // The rows under it wait for the dust to clear them, then close the gap. All are measured before any moves.
-    const delay = Math.max(0, 240 - (performance.now() - began));
+    line?.cancel();
+    // All are measured before any moves.
     const now = [...tops].flatMap(([id, start]) => {
       const el = document.querySelector(named(id));
       const box = el?.getBoundingClientRect();
-      return el && box ? [{ id, el, start, top: box.top, height: box.height }] : [];
+      return el && box ? [{ id, el, box, start, top: box.top, height: box.height, gap: gapOf31(el) }] : [];
     });
-    for (const { id, el, by, foot, height } of slides31(now)) {
-      if (Math.abs(by) < 1) continue;
-      const glide = trackConsoleAnimation30(
-        el.animate(slideFrames31(by, foot, height), {
-          duration: GLIDE_MS31,
-          delay,
-          easing: CONSOLE_GLIDE30,
-          fill: 'backwards',
-        }),
-      );
-      glides.set(id, glide);
-    }
+    line = closeUp31(
+      now,
+      pictures.map(({ box }) => box),
+      performance.now() - began,
+    );
     return left === 0;
   });
 }

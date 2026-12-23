@@ -1,5 +1,7 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { consoleFlipRows30 } from './console-row-flip30';
+import { inset31 } from './cut31';
+import { closeUp31, DUST_MS31, letsGo31 } from './dust31';
 import { slideFrames31, slides31, type SlidingRow31 } from './slide-beside31';
 
 /*
@@ -15,6 +17,7 @@ vi.mock('./console-pointer-bindings30', () => ({
 
 const ROW = 48;
 const LINE = 36;
+const WIDE = 300;
 /** Where a row is drawn at `at` (0 to 1) of its slide: its head, and its foot as far as it is shown. */
 function drawn(row: SlidingRow31, frames: readonly Keyframe[], at: number) {
   const [from = 0, to = 0] = frames.map((f) =>
@@ -22,7 +25,7 @@ function drawn(row: SlidingRow31, frames: readonly Keyframe[], at: number) {
   );
   // As it is painted: a share of the row. In px it would be painted at half on a 2x screen, so no px is taken for it.
   const [cut = 0, end = 0] = frames.map(
-    (f) => (row.height * Number(/ ([\d.]+)%\)$/u.exec(String(f['clipPath'] ?? ''))?.[1] ?? 0)) / 100,
+    (f) => (row.height * Number(/ ([\d.]+)% \S+%\)$/u.exec(String(f['clipPath'] ?? ''))?.[1] ?? 0)) / 100,
   );
   const head = row.top + from + (to - from) * at;
   return { head, foot: head + row.height - (cut + (end - cut) * at) };
@@ -38,7 +41,10 @@ function covered(rows: readonly { row: SlidingRow31; frames: readonly Keyframe[]
   return most;
 }
 const slid = (rows: readonly SlidingRow31[]) =>
-  slides31(rows).map((row) => ({ row, frames: slideFrames31(row.by, row.foot, row.height) }));
+  slides31(rows).map((row) => ({
+    row,
+    frames: slideFrames31({ ...row, box: { width: WIDE, height: row.height } }),
+  }));
 
 /** The first of six went, chosen and so taller; the library chooses its new first. Their old places, and their new. */
 const closing: SlidingRow31[] = [
@@ -54,9 +60,10 @@ it('a row that has grown opens its new line as the row under it leaves it room: 
   expect(slides31(closing).map((row) => row.foot)).toEqual([LINE, 0, 0, 0, 0]);
   // All of them only slide up, and at the end nothing of the grown row is hidden.
   for (const { by } of slides31(closing)) expect(by).toBeGreaterThanOrEqual(0);
-  expect(slideFrames31(ROW + LINE, LINE, ROW + LINE)[1]).toEqual({
+  const box = { width: WIDE, height: ROW + LINE };
+  expect(slideFrames31({ by: ROW + LINE, foot: LINE, box })[1]).toEqual({
     translate: 'none',
-    clipPath: 'inset(-12px -12px 0%)',
+    clipPath: inset31(box, [-12, -12, 0, -12]),
   });
 });
 
@@ -97,10 +104,98 @@ it('cuts nothing of rows of any height that only close up, of rows that make roo
   ).toEqual([0, 0, 0]);
 });
 
+/**
+ * The third of six went, chosen and so taller, and the library's first is chosen: it stays where it is and has the line,
+ * and the second makes room for it, downwards.
+ */
+const further: SlidingRow31[] = [
+  { start: 0, top: 0, height: ROW + LINE },
+  { start: ROW, top: ROW + LINE, height: ROW },
+  { start: 3 * ROW + LINE, top: 2 * ROW + LINE, height: ROW },
+  { start: 4 * ROW + LINE, top: 3 * ROW + LINE, height: ROW },
+];
+
+it('the strip between two rows stays bare while they wait: nothing of the new line looks out at the cut', () => {
+  const GAP = 4;
+  const rows = slides31(closing.map((row) => ({ ...row, gap: GAP })));
+  expect(rows.map((row) => row.foot)).toEqual([LINE + GAP, 0, 0, 0, 0]);
+  const [first, next] = rows.map((row) => ({
+    row,
+    frames: slideFrames31({ ...row, box: { width: WIDE, height: row.height } }),
+  }));
+  if (!first || !next) throw new Error('no rows');
+  // Its own plate ends where its line begins, a strip above the row under it.
+  expect(drawn(next.row, next.frames, 0).head - drawn(first.row, first.frames, 0).foot).toBeCloseTo(GAP, 2);
+  expect(drawn(first.row, first.frames, 1).foot).toBe(ROW + LINE);
+});
+
 const started = new Map<string, Keyframe[]>();
 beforeEach(() => started.clear());
+const still: Keyframe[] = [{ translate: 'none' }, { translate: 'none' }];
+/** What the rows that were moved cover of each other; one that was not stands whole in its place. */
+const coveredAsStarted = (rows: readonly SlidingRow31[]) =>
+  covered(rows.map((row, i) => ({ row, frames: started.get(String(i)) ?? still })));
 
-it('the library’s own rows are moved so', () => {
+describe('under the dust', () => {
+  const lines: { frames: Keyframe[]; delay: number }[] = [];
+  /** The rows as they stand once one has gone, the first of them with its line, and the tops of what is dust. */
+  const close = (rows: readonly SlidingRow31[], dust: number[], since = 0) => {
+    lines.length = 0;
+    vi.stubGlobal('getComputedStyle', () => ({}));
+    const moving = () => ({ addEventListener: () => undefined, cancel: () => undefined });
+    return closeUp31(
+      rows.map((row, i) => {
+        const line = {
+          animate: (frames: Keyframe[], { delay = 0 }: KeyframeAnimationOptions) => {
+            lines.push({ frames, delay });
+            return moving();
+          },
+        };
+        const el = {
+          animate: (frames: Keyframe[]) => {
+            started.set(String(i), frames);
+            return moving();
+          },
+          querySelector: () => (row.height > ROW ? line : null),
+        };
+        const box = { width: WIDE, height: row.height };
+        return { ...row, id: String(i), el: el as unknown as Element, box: box as DOMRect };
+      }),
+      dust.map((top) => ({ top })),
+      since,
+    );
+  };
+
+  it('a first row that stays, with a line more, waits for the row under it to make room', () => {
+    close(further, [2 * ROW]);
+    expect(coveredAsStarted(further)).toBeLessThan(0.01);
+    expect(lines).toEqual([]);
+  });
+
+  it('and with the dust itself where its line comes, shows that when the last grain there has let go', () => {
+    // The second went, chosen: its dust begins where the first row ended.
+    const second: SlidingRow31[] = [
+      { start: 0, top: 0, height: ROW + LINE },
+      { start: 2 * ROW + LINE, top: ROW + LINE, height: ROW },
+      { start: 3 * ROW + LINE, top: 2 * ROW + LINE, height: ROW },
+    ];
+    expect(close(second, [ROW], 20)).toBeDefined();
+    expect([...started.keys()]).toEqual(['1', '2']);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    const last = Math.max(...Array.from({ length: 400 }, (_, grain) => letsGo31(1, grain)));
+    expect(20 + (lines[0]?.delay ?? 0)).toBeGreaterThanOrEqual(last * DUST_MS31);
+    // Another further down goes soon after: that is not this line's matter.
+    started.clear();
+    expect(close(second.slice(0, 2), [3 * ROW + LINE])).toBeUndefined();
+    expect(lines).toEqual([]);
+  });
+});
+
+it.each([
+  ['the first', closing, ['0', '1', '2', '3', '4']],
+  ['the third, chosen', further, ['0', '1', '2', '3']],
+])('the library’s own rows are moved so as %s goes', (_, were, moved) => {
   vi.stubGlobal('getComputedStyle', () => ({ translate: 'none', getPropertyValue: () => 'linear' }));
   const ownerDocument = {
     documentElement: {},
@@ -113,7 +208,7 @@ it('the library’s own rows are moved so', () => {
       },
     },
   };
-  const rows = closing.map(({ top, height }, i) => ({
+  const rows = were.map(({ top, height }, i) => ({
     ownerDocument,
     style: { translate: '' },
     getAttribute: () => String(i),
@@ -126,11 +221,8 @@ it('the library’s own rows are moved so', () => {
     },
   }));
   const list = { ownerDocument, scrollTop: 0, querySelectorAll: () => rows } as unknown as HTMLElement;
-  const before = new Map(closing.map(({ start }, i) => [String(i), start]));
+  const before = new Map(were.map(({ start }, i) => [String(i), start]));
   expect(consoleFlipRows30(list, 'data-structure-row', before)).toBe(true);
-  expect([...started.keys()]).toEqual(['0', '1', '2', '3', '4']);
-  const still: Keyframe[] = [{ translate: 'none' }, { translate: 'none' }];
-  expect(covered(closing.map((row, i) => ({ row, frames: started.get(String(i)) ?? still })))).toBeLessThan(
-    0.01,
-  );
+  expect([...started.keys()]).toEqual(moved);
+  expect(coveredAsStarted(were)).toBeLessThan(0.01);
 });

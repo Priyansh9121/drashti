@@ -81,6 +81,27 @@ describe('swipes on the live picture (Session 55, Part 9)', () => {
     expect(drag(s, [300, 100], [100, 100], { at: 2000 })).toBe('next');
   });
 
+  it('counts again from the next touch when a finger’s lift was never heard, alone or with a second one', () => {
+    const touch = (pointerId: number, isPrimary: boolean, timeStamp: number) => ({
+      pointerId,
+      isPrimary,
+      timeStamp,
+      pointerType: 'touch',
+      clientY: 100,
+    });
+    for (const fingers of [1, 2]) {
+      const s = new Swipes();
+      for (let n = 1; n <= fingers; n++) s.down({ ...touch(n, n === 1, 1000 + n), clientX: 100 * n });
+      s.down({ ...touch(7, true, 5000), clientX: 300 });
+      expect(s.up({ ...touch(7, true, 5200), clientX: 120 }), `${String(fingers)} down`).toBe('next');
+    }
+    // A pen is the first of its own kind while a finger is down: together they are still no swipe.
+    const s = new Swipes();
+    s.down({ ...touch(1, true, 1000), clientX: 100 });
+    s.down({ ...touch(2, true, 1010), pointerType: 'pen', clientX: 300 });
+    expect(s.up({ ...touch(2, true, 1200), pointerType: 'pen', clientX: 120 })).toBeNull();
+  });
+
   it('never counts what the browser took for itself (a scroll or its own zoom: pointercancel), nor a mouse', () => {
     const s = new Swipes();
     s.down({ pointerId: 1, pointerType: 'touch', clientX: 300, clientY: 100, timeStamp: 1000 });

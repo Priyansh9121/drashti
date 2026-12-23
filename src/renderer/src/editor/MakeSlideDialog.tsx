@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { slideCanvas } from '../../../shared/document-page';
 import type { MadeSlidePlace, SlidePlace } from '../../../shared/page-part';
 import type { CropRect, CropShape } from '../../../shared/picture-look';
@@ -48,7 +48,7 @@ export function MakeSlideDialog({
   const [slideId, setSlideId] = useState(base.slideId);
   const [parts, setParts] = useState<{ id: number; slideId: string; part: CropRect }[]>([]);
   const nextPart = useRef(1);
-  const dragging = useRef<number | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
   const slide = findSlide(base.doc, slideId);
   const canvas = slide ? renderEditedSlide(base.doc, slide) : slideCanvas(slide, base.doc);
   const [part, setPart] = useState<CropRect>(FULL_CROP);
@@ -249,13 +249,13 @@ export function MakeSlideDialog({
                   data-testid="collected-part"
                   className="flex flex-wrap items-center gap-2 rounded-md border border-line p-1.5"
                   {...dragsOver((e) => {
-                    if (!busy && dragging.current !== null) e.preventDefault();
+                    if (!busy && dragging !== null) e.preventDefault();
                   })}
                   onDrop={(e) => {
                     e.preventDefault();
-                    const from = parts.findIndex((p) => p.id === dragging.current);
+                    const from = parts.findIndex((p) => p.id === dragging);
                     if (!busy && from >= 0) reorder(from, index);
-                    dragging.current = null;
+                    setDragging(null);
                   }}
                 >
                   <button
@@ -265,12 +265,12 @@ export function MakeSlideDialog({
                     aria-label={`Drag part ${String(index + 1)}`}
                     title="Drag to reorder"
                     onDragStart={(e) => {
-                      dragging.current = picked.id;
+                      setDragging(picked.id);
                       e.dataTransfer.effectAllowed = 'move';
                       e.dataTransfer.setData('text/plain', String(picked.id));
                     }}
                     onDragEnd={() => {
-                      dragging.current = null;
+                      setDragging(null);
                     }}
                     className="shrink-0 cursor-grab rounded-sm border border-line bg-black"
                   >
@@ -353,8 +353,19 @@ export function MakeSlideDialog({
   );
 }
 
-/** The collected part as it will look, clipped from the edited page, without the crop handles. */
-function PartPreview({ doc, slideId, part }: { doc: EditDoc; slideId: string; part: CropRect }) {
+/**
+ * The collected part as it will look, clipped from the edited page, without the crop handles. Drawn again only when it
+ * has changed itself: there may be 400 of them, and one being dragged.
+ */
+const PartPreview = memo(function PartPreview({
+  doc,
+  slideId,
+  part,
+}: {
+  doc: EditDoc;
+  slideId: string;
+  part: CropRect;
+}) {
   const slide = findSlide(doc, slideId);
   if (!slide) return null;
   const canvas = renderEditedSlide(doc, slide);
@@ -380,4 +391,4 @@ function PartPreview({ doc, slideId, part }: { doc: EditDoc; slideId: string; pa
       </span>
     </span>
   );
-}
+});

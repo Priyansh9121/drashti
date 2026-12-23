@@ -14,9 +14,10 @@ import './time-bar-forced-colors.css';
  * follows the finger (Esc, or the pointer taken away, moves nothing); and it is a slider for the keyboard (the arrows
  * 5 s, Page Up and Page Down 30 s, Home and End its points), each key a move. Given `onScrub` too (Session 56: LIVE's
  * bar for a video, markers/scrub.ts), the picture follows a drag as an ordinary player's does: once the pointer held on
- * the bar has moved a few pixels, each new time under it, and null if the drag is let go of with no move (Esc, the
- * pointer taken away), to put it back. Without `onMove`, the bar only shows. Purely what it is given: where it is now
- * comes from its parent, each drawing.
+ * the bar has moved a few pixels, each new time under it, and null if the drag is let go of with no move (Esc), to put
+ * it back. A hand that is gone with no release heard (alpha.31: a system box took the mouse, or the pointer was taken
+ * away) leaves the picture where it followed to: the hall has seen it there. Without `onMove`, the bar only shows. Purely
+ * what it is given: where it is now comes from its parent, each drawing.
  */
 
 /** How far (CSS px) the pointer held on the bar moves before the picture follows it: a click stays one move. */
@@ -46,7 +47,7 @@ export interface TimeBarProps {
   onMove?: (ms: number) => void;
   /**
    * The picture follows a drag (Session 56): each new time under the pointer held and moved on the bar; null when the
-   * drag is let go of with no move (Esc, the pointer taken away). onMove still has where it is let go.
+   * drag is let go of with no move (Esc). onMove still has where it is let go, or was last held.
    */
   onScrub?: (ms: number | null) => void;
   /** Alt with ← or → (alpha.20): one frame back (-1) or on (1); left out, those keys do nothing here. */
@@ -127,6 +128,10 @@ export function TimeBar({
     // The picture followed a drag let go of with no move: it goes back.
     else if (followed) onScrub?.(null);
   };
+  /** The hand is gone, and no release was heard: where the picture followed it to it stays, else nothing moves. */
+  const handGone = () => {
+    letGo(scrubbed.current ? heldAt.current : null);
+  };
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!movable || e.button !== 0) return;
     e.preventDefault();
@@ -140,6 +145,11 @@ export function TimeBar({
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (pointer.current !== e.pointerId) return;
+    // Only while the button is held: the mouse passing over the bar would go on moving what the hall sees.
+    if ((e.buttons & 1) === 0) {
+      handGone();
+      return;
+    }
     const under = timeUnder(e.clientX);
     hold(under);
     // The picture follows (Session 56) once the pointer has moved a few pixels: a click stays one move.
@@ -150,12 +160,12 @@ export function TimeBar({
     lastScrub.current = under;
     onScrub(under);
   };
-  // Let go: it moves where it was held, once. Taken away (the system's own gesture, a phone's scroll): nothing moves.
+  // Let go: it moves where it was held, once. Taken away (the system's own gesture, a phone's scroll): handGone.
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     if (pointer.current === e.pointerId) letGo(heldAt.current ?? timeUnder(e.clientX));
   };
-  const onPointerCancel = (e: PointerEvent<HTMLDivElement>) => {
-    if (pointer.current === e.pointerId) letGo(null);
+  const onPointerGone = (e: PointerEvent<HTMLDivElement>) => {
+    if (pointer.current === e.pointerId) handGone();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // A drag under way: Esc lets go of it, moving nothing.
@@ -230,10 +240,8 @@ export function TimeBar({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-        onLostPointerCapture={(e) => {
-          if (pointer.current === e.pointerId) letGo(null);
-        }}
+        onPointerCancel={onPointerGone}
+        onLostPointerCapture={onPointerGone}
         onKeyDown={onKeyDown}
       >
         {/* The whole file; outside its points dimmed; from its start point to where it is, filled. */}

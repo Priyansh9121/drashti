@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { settled } from './a11y';
 import { openLibrary, closeLibrary, letTimePass, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -57,13 +58,8 @@ for (const [mode, colour] of [
       await expect(win.locator('.console-mode-group')).toHaveAttribute('data-console-mode', mode);
       await win.evaluate(async () => {
         await document.fonts.ready;
-        await Promise.all(
-          document
-            .getAnimations()
-            .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-            .map((a) => a.finished.catch(() => undefined)),
-        );
       });
+      await settled(win);
       const before = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
       const controls = [
         win.getByTestId('show-next'),
@@ -100,14 +96,7 @@ for (const [mode, colour] of [
       expect(after.state).toEqual(before.state);
       expect(after.rev).toBe(before.rev);
       expect(after.session).toBe(before.session);
-      await win.evaluate(async () => {
-        await Promise.all(
-          document
-            .getAnimations()
-            .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-            .map((a) => a.finished.catch(() => undefined)),
-        );
-      });
+      await settled(win);
       const rest = () =>
         win.evaluate(() => {
           const visible = (n: HTMLElement) =>
@@ -140,12 +129,12 @@ for (const [mode, colour] of [
             oldNumbers: document.querySelectorAll('[data-roll-old30]').length,
           };
         });
-      const settled = await rest();
-      expect(settled.unsharp).toEqual([]);
-      expect(settled.hints).toEqual([]);
-      expect(settled.oldNumbers).toBe(0);
+      const still = await rest();
+      expect(still.unsharp).toEqual([]);
+      expect(still.hints).toEqual([]);
+      expect(still.oldNumbers).toBe(0);
       await letTimePass(win, 180, 'settled readable paint keeps the same coordinates across later frames');
-      expect((await rest()).boxes).toEqual(settled.boxes);
+      expect((await rest()).boxes).toEqual(still.boxes);
       await win.screenshot({ path: test.info().outputPath(`${mode}-${colour}-settled.png`) });
     } finally {
       await app.close();
