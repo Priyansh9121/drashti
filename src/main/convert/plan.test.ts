@@ -9,6 +9,9 @@ import {
   parseFfmpegInfo,
   PLAYER,
 } from './plan';
+import { streamLines } from '../media/ffmpeg-words';
+import { frameRateOf } from './proxy-plan';
+import { keyframeArgs } from './trim';
 
 /* What FFmpeg 9.0.2 printed for generated files (src/main/convert/convert.test.ts makes the same kinds). */
 const PRORES = `  Duration: 00:00:02.00, start: 0.000000, bitrate: 5333 kb/s
@@ -66,6 +69,60 @@ function onlyFiles(args: string[]): boolean {
   const at = args.indexOf('-protocol_whitelist');
   return at >= 0 && args[at + 1] === 'file' && at < args.indexOf('-i');
 }
+
+/*
+ * x5, 24 Dec 2026: a title is printed before the real lines, and one that poses as them was read as the file's own
+ * facts: its size, its rate, its length, even the words put into a filter. What FFmpeg 9.0.2 prints of such a file:
+ */
+describe('a title that poses as FFmpeg’s own words', () => {
+  const POSING = `Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'placeholder.mp4':
+  Metadata:
+    title           : Duration: 09:00:00.00, start: 0
+                    : Stream #0:0: Video: prores, yuv422p10le(tv, bottom first), 9999x9999, 240 fps
+                    : Stream #0:1: Audio: ac3
+    encoder         : Lavf63.1.102
+  Duration: 00:00:04.00, start: 0.000000, bitrate: 335 kb/s
+  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 320x180 [SAR 1:1 DAR 16:9], 256 kb/s, 25 fps, 25 tbr, 12800 tbn (default)
+  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, mono, fltp, 69 kb/s (default)`;
+  it('is not taken for them', () => {
+    expect(parseFfmpegInfo(POSING)).toEqual({
+      container: 'mov,mp4,m4a,3gp,3g2,mj2',
+      durationMs: 4000,
+      video: { codec: 'h264', pixFmt: 'yuv420p', width: 320, height: 180, still: false, fps: 25 },
+      audio: { codec: 'aac' },
+    });
+    expect(streamLines(POSING)).toHaveLength(2);
+    expect(frameRateOf(POSING)).toBe(25);
+  });
+});
+
+// What FFmpeg 9.0.2 prints of an MP4 whose details, with its cover, stand before its picture and sound.
+describe('a video whose cover picture comes first', () => {
+  const COVER_FIRST = `Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'placeholder.mp4':
+  Duration: 00:00:06.00, start: 0.000000, bitrate: 260 kb/s
+  Stream #0:0[0x0]: Video: mjpeg (Baseline), yuvj420p(pc, bt470bg/unknown/unknown), 300x300 [SAR 1:1 DAR 1:1], 90k tbr, 90k tbn (attached pic)
+  Stream #0:1[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 640x360 [SAR 1:1 DAR 16:9], 123 kb/s, 25 fps, 25 tbr, 12800 tbn (default)
+  Stream #0:2[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 128 kb/s (default)`;
+  it('is a video still, not a sound with a picture', () => {
+    const info = parseFfmpegInfo(COVER_FIRST);
+    expect(info.video).toEqual({
+      codec: 'h264',
+      pixFmt: 'yuv420p',
+      width: 640,
+      height: 360,
+      still: false,
+      fps: 25,
+    });
+    // Its copy is made of its moving picture (FFmpeg's V: never a cover), as its keyframes are listed from it.
+    expect(convertArgs('mp4', '/in.mp4', '/out.mp4', info)).toContain('0:V:0');
+    expect(keyframeArgs('/in.mp4', 0)).toContain('0:V:0');
+  });
+
+  it('a sound with only a cover stays one', () => {
+    const cover = COVER_FIRST.split('\n').filter((line) => !line.includes('h264'));
+    expect(parseFfmpegInfo(cover.join('\n')).video).toMatchObject({ codec: 'mjpeg', still: true });
+  });
+});
 
 describe('what a file becomes', () => {
   it('opens nothing but files: -protocol_whitelist file before the input, for every kind (Session 31)', () => {
