@@ -4,7 +4,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OUTSIDE_IMPORT_FOLDER } from './folder-containment';
 import { awayFrom, leadsAway, stepTo } from './link-walk';
-import { scanPaths } from './scan';
+import { LEADS_NOWHERE, scanPaths } from './scan';
 
 /*
  * A link in a chosen folder is not followed to another computer, even to be refused (sec27c S2b, from the lead's
@@ -156,7 +156,14 @@ describe('a link in a chosen folder is not followed to another computer, even to
     await symlink(join(selected, 'Loop 1.txt'), join(selected, 'Loop 2.txt'), 'file');
     const result = await scanPaths([selected]);
     expect(result.files.map((file) => relative(selected, file.path))).toEqual(['Alias.txt', 'Song.txt']);
-    expect(result.skipped).toEqual([{ path: join(selected, 'Outside.txt'), message: OUTSIDE_IMPORT_FOLDER }]);
+    // A link that leads nowhere is said too (alpha.31): it was left out without a word.
+    expect(result.skipped).toEqual([
+      ...['Broken.txt', 'Loop 1.txt', 'Loop 2.txt'].map((name) => ({
+        path: join(selected, name),
+        message: LEADS_NOWHERE,
+      })),
+      { path: join(selected, 'Outside.txt'), message: OUTSIDE_IMPORT_FOLDER },
+    ]);
   });
 
   it('walks only links: a plain file costs no look outside the chosen folder', async () => {

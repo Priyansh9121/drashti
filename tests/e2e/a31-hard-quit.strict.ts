@@ -141,19 +141,22 @@ const mainOver = (app: ElectronApplication, ms: number) =>
   app.evaluate(
     (_electron, ms) =>
       new Promise<{ longest: number; cpu: number }>((resolve) => {
-        const cpu = process.cpuUsage();
-        const from = performance.now();
-        let last = from;
-        let longest = 0;
-        const tick = setInterval(() => {
-          const now = performance.now();
-          longest = Math.max(longest, now - last - 5);
-          last = now;
-          if (now - from < ms) return;
-          clearInterval(tick);
-          const used = process.cpuUsage(cpu);
-          resolve({ longest, cpu: (used.user + used.system) / 1000 / (now - from) });
-        }, 5);
+        // On Main's own turn (e2e-main-evaluate.test.ts): a timer started inside the call itself can hang Main.
+        setImmediate(() => {
+          const cpu = process.cpuUsage();
+          const from = performance.now();
+          let last = from;
+          let longest = 0;
+          const tick = setInterval(() => {
+            const now = performance.now();
+            longest = Math.max(longest, now - last - 5);
+            last = now;
+            if (now - from < ms) return;
+            clearInterval(tick);
+            const used = process.cpuUsage(cpu);
+            resolve({ longest, cpu: (used.user + used.system) / 1000 / (now - from) });
+          }, 5);
+        });
       }),
     ms,
   );
@@ -173,9 +176,11 @@ for (const logGone of [false, true])
       }
       const lettersBefore = logGone ? 0 : logText(l.userData).length;
       await l.app.evaluate((_electron, every) => {
-        setInterval(() => {
-          throw new Error('Placeholder error that comes again');
-        }, every);
+        setImmediate(() => {
+          setInterval(() => {
+            throw new Error('Placeholder error that comes again');
+          }, every);
+        });
       }, ERROR_EVERY_MS);
       const during = await mainOver(l.app, 15_000);
       const letters = logGone ? 0 : logText(l.userData).length - lettersBefore;

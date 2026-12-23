@@ -42,7 +42,7 @@ interface Sample {
   hall: string;
   stage: string;
 }
-type Sampled = typeof globalThis & { a31Hall?: { samples: Sample[]; timer: NodeJS.Timeout } };
+type Sampled = typeof globalThis & { a31Hall?: { samples: Sample[] } };
 
 /** What a screen draws, in words, asked of its page; its video as whether it moves. */
 const LOOK = `(() => {
@@ -77,13 +77,16 @@ const startSampling = (app: ElectronApplication, hallId: number, stageId: number
           new Promise<string>((resolve) => setTimeout(() => resolve('no answer'), 400)),
         ]);
       };
-      const timer = setInterval(() => {
-        const at = Date.now();
-        void Promise.all([read(hallId), read(stageId)]).then(([hall, stage]) => {
-          samples.push({ at, hall, stage });
-        });
-      }, 50);
-      g.a31Hall = { samples, timer };
+      g.a31Hall = { samples };
+      // On Main's own turn (e2e-main-evaluate.test.ts): a timer started inside the call itself can hang Main.
+      setImmediate(() => {
+        setInterval(() => {
+          const at = Date.now();
+          void Promise.all([read(hallId), read(stageId)]).then(([hall, stage]) => {
+            samples.push({ at, hall, stage });
+          });
+        }, 50);
+      });
     },
     { hallId, stageId, look: LOOK },
   );

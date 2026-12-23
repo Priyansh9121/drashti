@@ -32,7 +32,7 @@ const forty = Array.from({ length: 40 }, (_, i) => `Placeholder line ${String(i 
 const LONG: Record<string, string> = {
   'one word of 300 letters': 'Placeholder'.repeat(28).slice(0, 300),
   'one Gujarati word of 300 letters': 'નમૂનાક્ષરશ્રી'.repeat(25).slice(0, 300),
-  '60 families with no space': '👨‍👩‍👧‍👦'.repeat(60),
+  '60 families with no space': '👨\u200D👩\u200D👧\u200D👦'.repeat(60),
   'forty lines': forty,
   'a letter with 60 marks': `Pl${'a' + '\u0301\u0323'.repeat(30)}ceholder`,
 };
@@ -285,7 +285,7 @@ test('long, empty and turned names are kept exactly or refused in words, and the
     // As long as a name may be: 200.
     'one word of 200 letters': 'Placeholder'.repeat(28).slice(0, 200),
     'one Gujarati word of 200 letters': 'નમૂનાક્ષરશ્રી'.repeat(25).slice(0, 195),
-    '18 families with no space': '👨‍👩‍👧‍👦'.repeat(18),
+    '18 families with no space': '👨\u200D👩\u200D👧\u200D👦'.repeat(18),
     'a sentence of 200 letters': 'Placeholder words for a long name '.repeat(9).slice(0, 199).trim(),
     ...EMPTY,
     'a name that turns round': TURNED,

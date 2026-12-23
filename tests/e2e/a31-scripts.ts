@@ -17,7 +17,7 @@ export const SCRIPTS: Record<string, { words: string; right?: true }> = {
   'Hebrew and English': { words: 'מילים Placeholder words לדוגמה 2026!', right: true },
   'English and Arabic': { words: 'Placeholder كلمات تجريبية فقط words 2026!' },
   Chinese: { words: '这只是示例文字，仅供测试 2026！' },
-  Emoji: { words: '👨‍👩‍👧‍👦 family 👩🏽‍🚀 one 🇦🇺 flag ❤️‍🔥 heart 1️⃣' },
+  Emoji: { words: '👨\u200D👩\u200D👧\u200D👦 family 👩🏽\u200D🚀 one 🇦🇺 flag ❤️\u200D🔥 heart 1️⃣' },
   Marks: {
     words:
       'Z\u0351\u036b\u0343a\u0334\u0310l\u0337g\u0321o ṣ\u0304rī ḷ\u0325\u0304 e\u0301\u0302\u0303 many marks!',
