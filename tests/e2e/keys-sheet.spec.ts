@@ -167,9 +167,12 @@ test('single-letter keys (B, . and ?) are on to begin with, and can be turned of
   await expect(single).toHaveAccessibleName('Single-letter keys (B, . and ?)');
   await expect(single).toBeChecked();
   expect(await singleKeys(win)).toBe(true);
+  const blackoutStood = await blackoutButton.boundingBox();
   await single.click();
   await expect(single).not.toBeChecked();
   expect(await singleKeys(win)).toBe(false);
+  // Black-out loses its key's letter and not a pixel of its place (it was 19 px narrower from then on: alpha.31).
+  expect(await blackoutButton.boundingBox()).toEqual(blackoutStood);
   // The sheet says they are off, beside each of them too.
   await expect(sheet.getByTestId('keys-single-off')).toContainText('B, . and ? do nothing');
   await expect(sheet.getByTestId('keys-single-off')).not.toContainText('Logo');

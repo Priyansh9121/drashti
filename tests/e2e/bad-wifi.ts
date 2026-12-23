@@ -49,6 +49,8 @@ class Lane {
   private timer: NodeJS.Timeout | null = null;
   /** When the last packet handed on lands: the next never lands before it. */
   private landsAt = 0;
+  /** On their way, in order: two timers due in the same millisecond may ring in either order, TCP's bytes never do. */
+  private readonly flying: (() => void)[] = [];
   private free = 0;
   dead = false;
 
@@ -118,9 +120,11 @@ class Lane {
         }
         this.to.write(packet.bytes);
       };
+      this.flying.push(land);
+      const next = () => this.flying.shift()?.();
       const wait = this.landsAt - now;
-      if (wait <= 0) land();
-      else setTimeout(land, wait);
+      if (wait <= 0 && this.flying.length === 1) next();
+      else setTimeout(next, Math.max(0, wait));
     }
   }
 
@@ -135,13 +139,14 @@ class Lane {
 export class BadWifi {
   faults: Faults = {};
   private away = false;
+  private port = 0;
   private server: Server | null = null;
   private readonly pairs = new Set<{ near: Socket; far: Socket; up: Lane; down: Lane }>();
   private readonly roll: () => number;
   /** Connections made through it so far. */
   made = 0;
-  /** The address each connection made to Drashti comes from, by its port there (a stand-in for 40 phones' own). */
-  onConnect: ((localPort: number) => void) | null = null;
+  /** The port the next connection to Drashti comes from (so that a test can stand in for 40 phones' own addresses). */
+  nextPort: (() => number) | null = null;
 
   constructor(
     private readonly target: number,
@@ -154,15 +159,17 @@ export class BadWifi {
   async listen(port = 0): Promise<number> {
     const server = createServer({ noDelay: true }, (near) => {
       this.made += 1;
-      const far = connect({ port: this.target, host: '127.0.0.1', noDelay: true });
-      far.on('connect', () => {
-        if (far.localPort !== undefined) this.onConnect?.(far.localPort);
+      const far = connect({
+        port: this.target,
+        host: '127.0.0.1',
+        noDelay: true,
+        ...(this.nextPort ? { localPort: this.nextPort() } : {}),
       });
       const up = new Lane(this, near, far, () => near.resetAndDestroy());
       const down = new Lane(this, far, near, () => far.resetAndDestroy());
       const pair = { near, far, up, down };
       this.pairs.add(pair);
-      near.on('data', (bytes: Buffer) => up.put({ bytes }));
+      near.on('data', (bytes: Buffer) => up.put({ bytes: this.addressed(bytes) }));
       far.on('data', (bytes: Buffer) => down.put({ bytes }));
       const gone = () => {
         if (near.destroyed && far.destroyed) {
@@ -187,7 +194,15 @@ export class BadWifi {
       server.once('error', reject);
       server.listen(port, '127.0.0.1', resolve);
     });
-    return (server.address() as AddressInfo).port;
+    this.port = (server.address() as AddressInfo).port;
+    return this.port;
+  }
+
+  /** Drashti answers only its own address and port (the Host and Origin a browser sends): the proxy's is made that. */
+  private addressed(bytes: Buffer): Buffer {
+    const at = (port: number) => `127.0.0.1:${port}`;
+    if (!bytes.includes(at(this.port)) || at(this.port).length !== at(this.target).length) return bytes;
+    return Buffer.from(bytes.toString('latin1').replaceAll(at(this.port), at(this.target)), 'latin1');
   }
 
   /** The Wi-Fi is gone: nothing passes, and neither side is told. */

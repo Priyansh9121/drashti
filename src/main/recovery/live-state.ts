@@ -32,6 +32,7 @@ import {
   type StageCall,
   stageColorSchema,
 } from '../../shared/stage-message';
+import { CLOCK_STEP_MS, momentsMovedBy } from '../engine/clock-step';
 
 /*
  * Restart recovery (PLAN.md Phase 1). What is live is saved to a small file
@@ -279,7 +280,11 @@ const audioLayerSchema = z.intersection(
   // A slide's own sound or a deck's own soundtrack over the music (Session 55, Part 7): it comes back over it.
   z.object({ over: z.intersection(audioChoiceSchema, soundLayerFields).optional() }),
 );
-const markSchema = z.object({ session: z.string().min(1).max(64) });
+const markSchema = z.object({
+  session: z.string().min(1).max(64),
+  /** The quit's last deadline wrote it (quit-deadline.ts): on purpose, but the library was perhaps never closed. */
+  forced: z.boolean().optional(),
+});
 
 /** The picture-in-picture box as it is, without what it was animating (Session 50). */
 function stillBox(box: PipLayer | null): PipLayer | null {
@@ -512,8 +517,11 @@ export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = 
   // Saved every minute while it ran, so the last save is the stop, within a minute.
   const age = (options.now ?? new Date()).getTime() - Date.parse(saved.savedAt);
   const recentStop = age < RECOVERY_MAX_AGE_MS;
-  const show = liveIn(saved);
-  if (!show) return { cleanQuit: false, recentStop, putBack: null, tooOld: null };
+  const was = liveIn(saved);
+  if (!was) return { cleanQuit: false, recentStop, putBack: null, tooOld: null };
+  // Saved at a time still to come: this clock was set back since (a power cut, and a computer whose battery is flat).
+  // How long ago it stopped nobody knows, so it goes on from where it was; the clock put right later moves it along.
+  const show = age <= -CLOCK_STEP_MS ? momentsMovedBy(age)(was) : was;
   return recentStop
     ? { cleanQuit: false, recentStop, putBack: show, tooOld: null }
     : { cleanQuit: false, recentStop, putBack: null, tooOld: show };
@@ -531,7 +539,8 @@ export function quitOnPurpose(files: RecoveryFiles): string | null {
   const saved = readSaved(files);
   if (!saved) return null;
   const mark = markSchema.safeParse(readJson(files.cleanMark));
-  return mark.success && mark.data.session === saved.session ? saved.session : null;
+  // One that its last deadline ended is no clean run to count: something of this computer did not answer.
+  return mark.success && mark.data.session === saved.session && !mark.data.forced ? saved.session : null;
 }
 
 /** What to put back at startup (see startupRecovery), or null. */
@@ -747,9 +756,9 @@ export class LiveStateWriter {
     this.retry = null;
   }
 
-  /** The clean-quit mark of this run, as markClean writes it (quit-deadline.ts). */
-  get cleanMark(): { file: string; text: string } {
-    return { file: this.files.cleanMark, text: JSON.stringify({ session: this.session }) };
+  /** The mark of a quit on purpose that its last deadline had to end (quit-deadline.ts). */
+  get forcedMark(): { file: string; text: string } {
+    return { file: this.files.cleanMark, text: JSON.stringify({ session: this.session, forced: true }) };
   }
 
   /**
@@ -775,13 +784,12 @@ export class LiveStateWriter {
         this.options.log?.(`Could not save the live state at quit: ${(error as Error).message}`);
       }
     }
-    const { file, text } = this.cleanMark;
-    const partial = `${file}.${randomUUID()}.tmp`;
+    const partial = `${this.files.cleanMark}.${randomUUID()}.tmp`;
     try {
       // On the disk before the move (pairsafe27 S5b): a power cut soon after a quit never leaves the mark
       // torn, which the next start would read as a crash, putting the show back.
-      writeFileSync(partial, text, { flush: true });
-      renameSync(partial, file);
+      writeFileSync(partial, JSON.stringify({ session: this.session }), { flush: true });
+      renameSync(partial, this.files.cleanMark);
     } catch (error) {
       this.options.log?.(`Could not mark a clean quit: ${(error as Error).message}`);
     }

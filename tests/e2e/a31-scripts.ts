@@ -133,6 +133,17 @@ export const seenAs = (page: Page, root: string, text: string): Promise<Seen> =>
         const wants = nt.left + nt.right > t.left + t.right;
         if (after !== wants) order.push(`"${n.token}" is ${after ? 'right' : 'left'} of "${h.token}"`);
       });
+      if (order.length > 0) {
+        // How it is drawn, for whoever mends it.
+        const chain: string[] = [];
+        for (let el: Element | null = by; el && chain.length < 6; el = el.parentElement) {
+          const s = getComputedStyle(el);
+          chain.push(
+            `${el.tagName.toLowerCase()}.${(el.getAttribute('class') ?? '').slice(0, 20)} ${s.display} ${s.direction} ${s.unicodeBidi}`,
+          );
+        }
+        order.push(`drawn in ${chain.join(' < ')}`);
+      }
       return { whole: true, order, shapes, outside };
     },
     { root, text },
@@ -142,7 +153,9 @@ export const seenAs = (page: Page, root: string, text: string): Promise<Seen> =>
 export const faultsIn = (where: string, script: string, seen: Seen): string[] => [
   ...(seen.whole ? [] : [`${where}, ${script}: the words are not there whole`]),
   ...(seen.order.length
-    ? [`${where}, ${script}: in the wrong order: ${seen.order.slice(0, 4).join('; ')}`]
+    ? [
+        `${where}, ${script}: in the wrong order: ${[...seen.order.slice(0, 3), ...seen.order.slice(-1)].join('; ')}`,
+      ]
     : []),
   ...(seen.shapes.length
     ? [`${where}, ${script}: letters taken apart: ${seen.shapes.slice(0, 4).join('; ')}`]

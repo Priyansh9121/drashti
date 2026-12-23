@@ -166,6 +166,21 @@ describe('ShowEngine', () => {
         });
         expect(engine.current.layers.lowerThird).not.toBeNull();
       });
+
+      it('Clear of what the operator took off in the same moment: nothing to do, and no word of the show moving on', () => {
+        const { engine } = setup();
+        engine.dispatch(goLive('p1', 0));
+        engine.dispatch(message);
+        const seen = { rev: engine.rev, session: engine.session };
+        for (const layer of ['slide', 'messages'] as const) {
+          engine.dispatch({ type: 'clearLayer', layer });
+          expect(engine.dispatch({ type: 'clearLayer', layer, ...seen }), layer).toEqual({
+            ok: true,
+            changed: false,
+            rev: engine.rev,
+          });
+        }
+      });
     });
 
     // Session 53: a page left open while Drashti restarted can press Next before its copy has the new run (its feed

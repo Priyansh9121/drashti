@@ -1,5 +1,6 @@
 import {
   CAMERA_SESSION_PROTOCOL,
+  CAMERA_SILENT_MS,
   readCameraPhoneMessage,
   readCameraServerMessage,
   type CameraPhoneMessage,
@@ -86,6 +87,7 @@ export class CameraPhoneClient {
   private invitation: string | null = null;
   private resume: CameraResume | null = null;
   private reconnect: ReturnType<typeof setTimeout> | null = null;
+  private silence: ReturnType<typeof setTimeout> | null = null;
   private failures = 0;
   private view: CameraPhoneView;
 
@@ -191,12 +193,41 @@ export class CameraPhoneClient {
       () => this.unavailable(),
     );
     const current = () => this.socket === socket && this.generation === generation && this.wanted;
+    const lost = (code: number) => {
+      this.queue?.close();
+      this.queue = null;
+      this.socket = null;
+      this.paired = false;
+      this.sender.connectionLost();
+      if (code === 1008 || !this.resume) {
+        this.unavailable();
+        return;
+      }
+      this.set({ ...this.view, connection: 'disconnected' });
+      if (!this.deps.visible()) return;
+      const delay = [1000, 3000, 8000, 15000][Math.min(this.failures++, 3)] ?? 15000;
+      this.reconnect = setTimeout(() => {
+        this.reconnect = null;
+        this.open();
+      }, delay);
+    };
+    // A Wi-Fi that breaks for long closes nothing by itself: silence is all this page would ever notice of it.
+    const heard = () => {
+      if (this.silence) clearTimeout(this.silence);
+      this.silence = setTimeout(() => {
+        if (!current()) return;
+        socket.close();
+        lost(1006);
+      }, CAMERA_SILENT_MS);
+    };
+    heard();
     socket.onopen = () => {
       if (!current()) return;
       if (socket.protocol !== CAMERA_SESSION_PROTOCOL || !this.sendRaw(admission)) this.unavailable();
     };
     socket.onmessage = (event) => {
       if (!current()) return;
+      heard();
       if (typeof event.data !== 'string') {
         this.unavailable();
         return;
@@ -206,6 +237,7 @@ export class CameraPhoneClient {
         this.unavailable();
         return;
       }
+      if (message.type === 'here') return;
       if (message.type === 'paired') {
         if (this.paired || (admission.type === 'resume' && message.cameraId !== admission.cameraId)) {
           this.unavailable();
@@ -242,23 +274,7 @@ export class CameraPhoneClient {
       /* close owns the bounded reconnect, including a TLS/network failure. */
     };
     socket.onclose = (event) => {
-      if (!current()) return;
-      this.queue?.close();
-      this.queue = null;
-      this.socket = null;
-      this.paired = false;
-      this.sender.connectionLost();
-      if (event.code === 1008 || !this.resume) {
-        this.unavailable();
-        return;
-      }
-      this.set({ ...this.view, connection: 'disconnected' });
-      if (!this.deps.visible()) return;
-      const delay = [1000, 3000, 8000, 15000][Math.min(this.failures++, 3)] ?? 15000;
-      this.reconnect = setTimeout(() => {
-        this.reconnect = null;
-        this.open();
-      }, delay);
+      if (current()) lost(event.code);
     };
   }
 
@@ -296,6 +312,8 @@ export class CameraPhoneClient {
     this.queue = null;
     if (this.reconnect) clearTimeout(this.reconnect);
     this.reconnect = null;
+    if (this.silence) clearTimeout(this.silence);
+    this.silence = null;
     const socket = this.socket;
     this.socket = null;
     this.paired = false;

@@ -69,11 +69,24 @@ export class AudioPlaylistRepo {
   }
 
   list(): MusicPlaylist[] {
+    return this.whole(
+      this.db
+        .prepare(
+          'SELECT id, name, loop, shuffle FROM audio_playlists WHERE deleted_at IS NULL ORDER BY position, rowid',
+        )
+        .all() as PlaylistRow[],
+    );
+  }
+
+  /** One playlist, read alone: a folder's sounds ask for each folder's own (music/folder-audios.ts). */
+  get(id: string): MusicPlaylist | null {
     const rows = this.db
-      .prepare(
-        'SELECT id, name, loop, shuffle FROM audio_playlists WHERE deleted_at IS NULL ORDER BY position, rowid',
-      )
-      .all() as PlaylistRow[];
+      .prepare('SELECT id, name, loop, shuffle FROM audio_playlists WHERE id = ? AND deleted_at IS NULL')
+      .all(id) as PlaylistRow[];
+    return this.whole(rows)[0] ?? null;
+  }
+
+  private whole(rows: readonly PlaylistRow[]): MusicPlaylist[] {
     const tracks = this.tracksOf(rows.map((r) => r.id));
     return rows.map((r) => ({
       id: r.id,
@@ -82,10 +95,6 @@ export class AudioPlaylistRepo {
       shuffle: r.shuffle === 1,
       tracks: tracks.get(r.id) ?? [],
     }));
-  }
-
-  get(id: string): MusicPlaylist | null {
-    return this.list().find((p) => p.id === id) ?? null;
   }
 
   create(name: string): string {

@@ -5,6 +5,7 @@ import {
   copyFileSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -13,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
 import {
+  chooseMenuItem,
   importAndGetIds,
   killApp,
   launchApp,
@@ -53,7 +55,11 @@ function zeroTable(library: string, table: string): void {
 }
 
 /** Starts Drashti with that library: it says what is wrong, in plain words, and goes. */
-async function saysAndGoes(userData: string, why = 'The library file is damaged'): Promise<void> {
+async function saysAndGoes(
+  userData: string,
+  why = 'The library file is damaged',
+  title = 'Drashti cannot open its library',
+): Promise<void> {
   const said = join(mkdtempSync(join(tmpdir(), 'drashti-said-')), 'said.txt');
   // One that goes at once may be gone before Playwright has it.
   const child = await relaunchApp(userData, {}, {}, boxesInto(said)).then(
@@ -71,7 +77,7 @@ async function saysAndGoes(userData: string, why = 'The library file is damaged'
       })
       .toBe(true);
   const words = existsSync(said) ? readFileSync(said, 'utf8') : '';
-  expect(words, 'what it said before it went').toContain('Drashti cannot open its library');
+  expect(words, 'what it said before it went').toContain(title);
   expect(words).toContain(why);
   expect(words).not.toMatch(/SQLITE|EACCES|malformed/u);
 }
@@ -106,12 +112,55 @@ for (const [what, spoil] of SPOILED)
     await again.app.close();
   });
 
-const LOCKED: [string, (dir: string, to: 'locked' | 'open') => void][] = [
-  ['library', (dir, to) => chmodSync(join(dir, 'drashti.sqlite'), to === 'locked' ? 0o444 : 0o644)],
-  ['data folder', (dir, to) => chmodSync(dir, to === 'locked' ? 0o555 : 0o755)],
+test('damaged where no start looks: Back Up Library… makes no backup of it and says so, and copies it only for its repair', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  await operatorReady(await operatorPage(first.app));
+  await first.app.close();
+  zeroTable(join(first.userData, 'drashti.sqlite'), 'import_issues');
+
+  const again = await relaunchApp(first.userData);
+  const win = await operatorPage(again.app);
+  await operatorReady(win);
+  const into = mkdtempSync(join(tmpdir(), 'drashti-damaged-backups-'));
+  await again.app.evaluate(({ dialog }, folder) => {
+    const boxes: string[] = [];
+    (globalThis as unknown as { boxes: string[] }).boxes = boxes;
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
+    dialog.showMessageBox = (...args: unknown[]) => {
+      const { message, detail = '' } = args.at(-1) as { message: string; detail?: string };
+      boxes.push(`${message}\n${detail}`);
+      return Promise.resolve({ response: 0, checkboxChecked: false });
+    };
+  }, into);
+  await chooseMenuItem(again.app, 'backup-library');
+  await expect(win.getByRole('alert').filter({ hasText: 'for its repair only' })).toBeVisible({
+    timeout: 30_000,
+  });
+  const boxes = await again.app.evaluate(() => (globalThis as unknown as { boxes: string[] }).boxes);
+  expect(boxes).toHaveLength(2);
+  expect(boxes[1]).toContain('The library file is damaged, so nothing was backed up');
+  const [copy = '', ...more] = readdirSync(into);
+  expect(copy).toMatch(/^Drashti damaged library /u);
+  expect(more, 'and no backup').toEqual([]);
+  expect(readdirSync(join(into, copy))).toEqual(['drashti.sqlite']);
+  await again.app.close();
+});
+
+const LOCKED: [string, (dir: string, to: 'locked' | 'open') => void, [why: string, title?: string]][] = [
+  [
+    'library',
+    (dir, to) => chmodSync(join(dir, 'drashti.sqlite'), to === 'locked' ? 0o444 : 0o644),
+    ['does not let Drashti open its own library file'],
+  ],
+  [
+    'data folder',
+    (dir, to) => chmodSync(dir, to === 'locked' ? 0o555 : 0o755),
+    ['does not let Drashti write to its own folder', 'Drashti could not start'],
+  ],
 ];
 
-for (const [what, set] of LOCKED)
+for (const [what, set, says] of LOCKED)
   test(`a ${what} that Drashti may not write to: it says so and goes, and opens once it may`, async () => {
     test.skip(process.platform === 'win32', 'Windows keeps no such modes');
     test.setTimeout(180_000);
@@ -120,7 +169,7 @@ for (const [what, set] of LOCKED)
     await first.app.close();
     set(first.userData, 'locked');
     try {
-      await saysAndGoes(first.userData, 'does not let Drashti open its own library file');
+      await saysAndGoes(first.userData, ...says);
     } finally {
       set(first.userData, 'open');
     }

@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import designs from './a31-lower-thirds.json';
 import { faultsIn, fontsOf, SCRIPTS, seenAs } from './a31-scripts';
+import { DEFAULT_TIMER_LOOK } from '../../src/shared/timer-look';
 import { dispatch, streamWatched } from './hall-looks';
 import {
   launchApp,
@@ -13,7 +14,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
-import { goLive, makeSlides } from './placeholder-slides';
+import { engineState, goLive, holdClock, makeSlides, setMovement } from './placeholder-slides';
 
 /*
  * alpha.31: words of every script (tests/e2e/a31-scripts.ts) everywhere Drashti shows words: the library, the slides,
@@ -50,7 +51,11 @@ const PROGRAM = '[data-testid="program-root"]';
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
-  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' }));
+  ({ app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_EXTRA_DISPLAYS: '1',
+    DRASHTI_TEST_CLOCK_HOLD: '1',
+  }));
   win = await operatorPage(app);
   await operatorReady(win);
   const ids = [await setUpScreen(win, 'Hall', 0), await setUpScreen(win, 'Stage', 1)];
@@ -63,11 +68,14 @@ test.beforeAll(async () => {
   const found: Page[] = [];
   for (const [i, id] of ids.entries())
     await expect
-      .poll(async () => {
-        for (const p of outputPages(app))
-          if ((await p.getByTestId('output-root').getAttribute('data-screen')) === id) found[i] = p;
-        return found[i] !== undefined;
-      })
+      .poll(
+        async () => {
+          for (const p of outputPages(app))
+            if ((await p.getByTestId('output-root').getAttribute('data-screen')) === id) found[i] = p;
+          return found[i] !== undefined;
+        },
+        { timeout: 90_000 },
+      )
       .toBe(true);
   const [h, s] = found;
   if (!h || !s) throw new Error('no hall or stage');
@@ -109,7 +117,11 @@ test('names and slides: the library, the slides’ rows, the hall, the stage and
       { name: words, words: `${words}\n${words}` },
     );
     const sheet = await openLibrary(win);
-    const row = sheet.getByTestId('presentation-row').filter({ hasText: words }).first();
+    // By its last two words: a letter with its marks may be kept in fewer pieces than it was typed in.
+    const row = sheet
+      .getByTestId('presentation-row')
+      .filter({ hasText: words.split(' ').slice(-2).join(' ') })
+      .first();
     await row.scrollIntoViewIfNeeded();
     faults.push(
       ...(await judge(
@@ -196,6 +208,51 @@ test('messages and the stage message: every way a message comes in', async () =>
   expect(faults).toEqual([]);
 });
 
+test('a timer’s words over it and its message at the end, in letters and in an animation', async () => {
+  test.setTimeout(EVERY ? 1_200_000 : 240_000);
+  const faults: string[] = [];
+  for (const [script, { words }] of some)
+    for (const digits of ['letters', 'rocket'] as const) {
+      const short = words.replace(/ 2026.$/u, '!').slice(0, 80);
+      const id = await win.evaluate(
+        async (look) => {
+          const made = await (globalThis as PageGlobals).drashti.timers.create({
+            name: 'Placeholder timer',
+            kind: 'countdown',
+            durationMs: 6000,
+            targetTime: null,
+            allowsOverrun: false,
+            look,
+          } as never);
+          if (!made.ok) throw new Error(made.message);
+          return made.id;
+        },
+        { ...DEFAULT_TIMER_LOOK, digits, label: short, atZero: 'message', zeroText: words } as const,
+      );
+      await dispatch(win, { type: 'startTimer', timerId: id });
+      await dispatch(win, { type: 'showAudienceTimer', timerId: id });
+      faults.push(
+        ...(await judge(
+          hall,
+          '[data-testid="audience-timer-label"]',
+          `the words over a timer (${digits})`,
+          script,
+          short,
+        )),
+        ...(await judge(
+          hall,
+          '[data-testid="audience-timer-message"]',
+          `a timer’s message at the end (${digits})`,
+          script,
+          words,
+        )),
+      );
+      await dispatch(win, { type: 'hideAudienceTimer' });
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.timers.remove(id), id);
+    }
+  expect(faults).toEqual([]);
+});
+
 test('lower thirds: the designs, and the older ones by line, word and letter', async () => {
   test.setTimeout(EVERY ? 3_600_000 : 420_000);
   const look = {
@@ -241,7 +298,8 @@ test('lower thirds: the designs, and the older ones by line, word and letter', a
       faults.push(
         ...(await judge(
           hall,
-          '[data-lt-line], [data-lt30]',
+          // Not the unseen words a drawn design keeps for a screen reader.
+          '[data-lt-line]:not([data-lt-reading-plane] *), [data-lt30-placement]',
           design ? `lower third ${design.id}` : `a lower third (${animation})`,
           script,
           short,
@@ -255,6 +313,7 @@ test('lower thirds: the designs, and the older ones by line, word and letter', a
 test('moving words: a slide’s words word by word and letter by letter stand where they will rest', async () => {
   test.setTimeout(420_000);
   const faults: string[] = [];
+  await setMovement(app, 'bold');
   for (const kind of MOVING)
     for (const [script, { words }] of some) {
       const id = await makeSlides(win, `Moving ${kind} ${script}`, [{ words: 'Placeholder' }, { words }], {
@@ -262,12 +321,21 @@ test('moving words: a slide’s words word by word and letter by letter stand wh
         durationMs: 3000,
       } as never);
       await goLive(win, id, 0);
+      await letTimePass(win, 500, 'the first slide is up');
+      // The clock held just before the end: every word and letter has nearly come to its place.
+      await holdClock(app, 0);
       await goLive(win, id, 1);
-      const unit =
-        '[data-slide-in] :is([data-reveal-word], [data-reveal-grapheme], [data-rework-word], [data-reveal-line])';
-      await expect.poll(() => hall.locator(unit).count(), { timeout: 8000 }).toBeGreaterThan(0);
-      const seen = await seenAs(hall, `${HALL} [data-slide-in] [data-element]`, words);
+      const at = (await engineState(win)).layers.slide?.shownAt ?? 0;
+      await holdClock(app, at + 2950);
+      const units =
+        '[data-words-in] :is([data-reveal-word], [data-reveal-grapheme], [data-rework-word], [data-reveal-line])';
+      await expect
+        .poll(() => hall.locator(units).count(), { timeout: 8000 })
+        .toBeGreaterThan(0)
+        .catch(() => faults.push(`moving words (${kind}), ${script}: no word of it moves by itself`));
+      const seen = await seenAs(hall, `${HALL} [data-words-in]`, words);
       faults.push(...faultsIn(`moving words (${kind})`, script, { ...seen, outside: [] }));
+      await holdClock(app, null);
     }
   expect(faults).toEqual([]);
 });

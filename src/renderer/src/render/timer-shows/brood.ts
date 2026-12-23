@@ -4,7 +4,7 @@ import { picture, unit } from './kit';
 import bits from './pictures/chicks/bits.webp';
 import body from './pictures/chicks/body.webp';
 import chick from './pictures/chicks/chick.webp';
-import flat from './pictures/chicks/flat.webp';
+import cosy from './pictures/chicks/cosy.webp';
 import head from './pictures/chicks/head.webp';
 import nest from './pictures/chicks/nest.webp';
 
@@ -15,7 +15,7 @@ import nest from './pictures/chicks/nest.webp';
  * looking the other way.
  */
 
-const ART = art('chicks', { chick, head, body, flat, bits, nest });
+const ART = art('chicks', { chick, head, body, cosy, bits, nest });
 
 /** A cell of a sheet: which file, where, and how many of its pixels a chick's (a hen's, an egg's) half width takes. */
 interface Part {
@@ -100,9 +100,9 @@ const BITS = sheet(
   100,
   [0.5, 0.5],
 );
-const HEN: Record<'body' | 'flat', Part> = {
+const HEN: Record<'body' | 'cosy', Part> = {
   body: { file: 'body', cell: { x: 0, y: 0, w: 720, h: 520 }, unit: 720 / 4.6, foot: [0.457, 0.93] },
-  flat: { file: 'flat', cell: { x: 0, y: 0, w: 720, h: 480 }, unit: 720 / 5.3, foot: [0.5, 0.95] },
+  cosy: { file: 'cosy', cell: { x: 0, y: 0, w: 720, h: 520 }, unit: 720 / 5.2, foot: [0.554, 0.935] },
 };
 const NEST: Record<'back' | 'front', Part> = {
   back: { file: 'nest', cell: { x: 0, y: 0, w: 1500, h: 300 }, unit: 100, foot: [0, 0.114] },

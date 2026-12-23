@@ -32,6 +32,14 @@ describe('the clock’s offset from Main’s', () => {
     expect(clockOffset([trip(0, 2, 1000), trip(5000, 6, 1006), trip(10_000, 6, 1010)])).toBe(1000);
   });
 
+  it('once followed, is the shortest since, and one way far slower than the other is no clock put right', () => {
+    const before = [1, 2, 3, 4, 5].map((i) => trip(i * 1000, 2, 40));
+    expect(clockOffset([...before, trip(9000, 60, 5000), trip(9900, 6, 5010), trip(12_000, 30, 5000)])).toBe(
+      5010,
+    );
+    expect(clockOffset([trip(1000, 4, 0), { t0: 5000, t1: 5900, server: 5900 }])).toBe(0);
+  });
+
   it('says nothing of no round trip, or of one that ended before it began', () => {
     expect(clockOffset([])).toBeNull();
     expect(clockOffset([{ t0: 10, t1: 5, server: 7 }])).toBeNull();
