@@ -31,6 +31,7 @@ import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
 import { glideHighlight } from '../ui/motion';
 import { EmptyState } from '../ui/States';
+import { useRowsDrawn } from '../ui/rows-drawn';
 import { useScrolls } from '../ui/scrolls';
 import { Tooltip } from '../ui/Tooltip';
 import { TabPanel, Tabs } from '../ui/Tabs';
@@ -261,6 +262,12 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     }
     return out;
   }, [tree, closed]);
+  // Up to the open or chosen one, or one being named, at once; the rest a few a turn (alpha.31).
+  const drawn = useRowsDrawn(
+    'tree',
+    rows.length,
+    rows.findLastIndex(({ node }) => [selectedNodeId, openId, renaming].includes(node.id)),
+  );
 
   const openMenu = (e: MouseEvent, node: PlaylistNode) => {
     e.preventDefault();
@@ -439,7 +446,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           )}
         >
           <BoxOverlay box={box.box} as="li" />
-          {rows.map(({ node, depth }) => {
+          {rows.slice(0, drawn).map(({ node, depth }) => {
             const open = node.isFolder && !closed.includes(node.id);
             // 7 px and the row's 1 px edge: its icon 8 px in, on the headings' icon line (left audit A4).
             const indent = { paddingLeft: 7 + depth * 14 };

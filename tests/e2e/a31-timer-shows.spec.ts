@@ -880,13 +880,19 @@ test('A page opened on slow Wi-Fi with an animated timer up has the time in plai
 });
 
 test('An animated timer goes up with its animation, never a frame without it, also the first time', async () => {
+  const made = await countCanvases();
   await dress({ digits: 'lotus', over: 'wallpaper', label: 'Placeholder begins in' });
-  // Its code is read as soon as the library has such a timer.
+  // Its code is there, and its first pictures are made from it (render/timer-shows/ShowsAhead.tsx); then no more.
+  await expect.poll(made, { timeout: 30_000 }).toBeGreaterThan(5);
+  let last = -1;
   await expect
-    .poll(() =>
-      hall.evaluate(() =>
-        performance.getEntriesByType('resource').some((file) => /TimerShowStage.*js/u.test(file.name)),
-      ),
+    .poll(
+      async () => {
+        const [before, now] = [last, await made()];
+        last = now;
+        return before === now;
+      },
+      { intervals: [3000], timeout: 60_000 },
     )
     .toBe(true);
   await hall.evaluate(() => {

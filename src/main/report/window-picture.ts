@@ -15,7 +15,7 @@ import {
  */
 
 /** The window's pixels, blanked, and a small copy to show beside the tick. */
-export interface HeldPicture {
+interface HeldPicture {
   picture: CapturedPicture;
   thumb: string;
 }
