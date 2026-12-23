@@ -389,7 +389,9 @@ async function onScreen(win: Page, live: boolean): Promise<void> {
     return (await engine.dispatch(live ? { type: 'showMessage', message } : { type: 'clearAll' })).ok;
   }, live);
   expect(done, live ? 'a message goes up' : 'the screens are cleared').toBe(true);
-  await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', live ? 'true' : 'false');
+  // LIVE's badge in the top bar, not the word over the picture: that one lights for a slide, a picture or a video alone.
+  const badge = win.getByTestId('live-status').locator('[data-live-badge-room] > [data-badge]');
+  await (live ? expect(badge).toHaveText('Live') : expect(badge).not.toHaveText('Live'));
 }
 
 /** What was seen, once every movement that ends has ended and two more frames are drawn. */
