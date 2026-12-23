@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LowerThird, NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
 import { StudioApp } from './StudioApp';
-import { inputOf } from './studio-store';
+import type * as Store from './studio-store';
+import { inputOf, showOrHide } from './studio-store';
 
 /*
  * alpha.31: the studio with nothing made yet is plain at a glance: its list says so with one lit key that makes the
@@ -11,10 +12,18 @@ import { inputOf } from './studio-store';
  * Placeholder words only.
  */
 
-const studio = vi.hoisted((): { state: Record<string, unknown> } => ({ state: {} }));
+const studio = vi.hoisted((): { state: Record<string, unknown>; upId: string | null } => ({
+  state: {},
+  upId: null,
+}));
 vi.mock('./studio-store', async (original) => ({
   ...(await original<object>()),
   useStudio: (select: (s: Record<string, unknown>) => unknown) => select(studio.state),
+}));
+vi.mock('../../engine/engine-store', async (original) => ({
+  ...(await original<object>()),
+  useEngine: (select: (s: unknown) => unknown) =>
+    select({ state: studio.upId === null ? null : { layers: { lowerThird: { id: studio.upId } } } }),
 }));
 vi.mock('./StudioPreview', () => ({ StudioPreview: () => null }));
 
@@ -23,6 +32,7 @@ const blank = inputOf({ ...NEW_LOWER_THIRD, lines: [] });
 const REASON = 'Type a first line to save it.';
 
 beforeEach(() => {
+  studio.upId = null;
   studio.state = {
     list: [],
     id: null,
@@ -97,6 +107,34 @@ describe('the studio with one made, or its list not read yet', () => {
     expect(tag(html, 'studio-list')).toMatch(/^<ul/u);
     expect(html).not.toContain('No lower thirds yet');
     expect(html).not.toContain(REASON);
+  });
+
+  it('one up on the screens with its words erased here: Hide can still be pressed, and only hides', async () => {
+    studio.upId = made.id;
+    const erased = { list: [made], id: made.id, draft: blank, saved: inputOf(made) };
+    const html = draw(erased);
+    expect(isOff(tag(html, 'studio-show'))).toBe(false);
+    expect(tag(html, 'studio-show')).not.toContain(REASON);
+    expect(isOff(tag(html, 'lower-third-save'))).toBe(true);
+
+    const calls: string[] = [];
+    const answer = (name: string) => () => {
+      calls.push(name);
+      return Promise.resolve({ ok: true, id: made.id });
+    };
+    vi.stubGlobal('window', {
+      drashti: { lowerThirds: { hide: answer('hide'), save: answer('save'), show: answer('show') } },
+    });
+    const real = await vi.importActual<typeof Store>('./studio-store');
+    real.useStudio.setState(erased);
+    await showOrHide(true);
+    vi.unstubAllGlobals();
+    expect(calls).toEqual(['hide']);
+    expect(real.useStudio.getState()).toMatchObject({ draft: blank, saved: inputOf(made), problem: null });
+
+    // Off the screens again, there is nothing to hide and no words to show.
+    studio.upId = null;
+    expect(isOff(tag(draw(erased), 'studio-show'))).toBe(true);
   });
 
   it('never says there are none before it knows', () => {

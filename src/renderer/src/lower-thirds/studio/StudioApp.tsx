@@ -426,7 +426,8 @@ export function StudioApp() {
               size="sm"
               instant
               data-testid="studio-show"
-              disabled={!hasWords || saving}
+              // Hide needs no words: what is up comes off, whatever has been erased here since.
+              disabled={(!up && !hasWords) || saving}
               {...(up ? {} : saveWaits)}
               onClick={() => void showOrHide(up)}
             >
