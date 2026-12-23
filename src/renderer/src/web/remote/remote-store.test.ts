@@ -566,6 +566,21 @@ describe('the phone’s open playlist', () => {
     );
   });
 
+  it('the phone tools’ own listener lets go of only the presentations a library change names (a24-review-phonefix S3)', async () => {
+    const tools = await import('./phone-tools-store');
+    tools.startPhoneTools();
+    tools.usePhoneTools.setState({
+      docs: new Map([
+        ['deck', null],
+        ['other', null],
+      ]),
+    });
+    changed('presentations', ['deck']);
+    expect([...tools.usePhoneTools.getState().docs.keys()]).toEqual(['other']);
+    changed('presentations');
+    expect(tools.usePhoneTools.getState().docs.size).toBe(0);
+  });
+
   it('clears the previous playlist’s rows while reading the next one', async () => {
     remote.useRemote.setState({ items: [header('old')] });
     const reading = remote.showPlaylist('two');
