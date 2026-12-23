@@ -1496,6 +1496,121 @@ test('the owner’s walk', async () => {
       await filmsOn(win, 700);
       await turn('w-s76');
     });
+    /* ---- the mends of the last walk's 2 and 3, and whose the line at the Library's edge was ---- */
+    const topBar = (name: string) =>
+      win
+        .evaluate(() => {
+          const wide = (what: string) =>
+            Math.round(document.querySelector(what)?.getBoundingClientRect().width ?? 0);
+          const states = document.querySelector<HTMLElement>('[data-header-states]');
+          const own = states?.style.width ?? '';
+          const has = wide('[data-header-states]');
+          if (states) states.style.width = 'max-content';
+          const full = wide('[data-header-states]');
+          if (states) states.style.width = own;
+          return {
+            words: document.querySelector('[data-header]')?.hasAttribute('data-header-words-fit') ?? false,
+            says: document.querySelector('[data-testid="live-text"]')?.textContent ?? '',
+            has,
+            full,
+            group: wide('[data-top-group]'),
+            pip: wide('[data-top-pip]'),
+          };
+        })
+        .then((bar) => {
+          say(`${name}: ${JSON.stringify(bar)}`);
+          return bar;
+        });
+    await at('n-top', 'the top bar has its words back after Simple Mode', async () => {
+      await topBar('a slide is up');
+      await press(win, win.locator('[data-bar-room="clear-all"] button:not([aria-hidden="true"])'));
+      await filmsOn(win, 900);
+      const was = await topBar('cleared');
+      await press(win, mode('Simple'), { twice: true });
+      await soon('Simple Mode', () => there(win.getByTestId('simple-mode')));
+      await filmsOn(win, 1200);
+      await film(
+        win,
+        'n-top',
+        900,
+        async (f) => {
+          f.mark();
+          await press(win, mode('Pro'), { twice: true });
+          await soon('Pro Mode', async () => !(await there(win.getByTestId('simple-mode'))));
+        },
+        { every: 2 },
+      );
+      const is = await topBar('back in Pro Mode');
+      ok('its words are as they were', is.words === was.words && is.says === was.says);
+      await shot(win, 'n-top');
+      for (const wide of [1439, 1440]) {
+        await app.evaluate(({ BrowserWindow }, w) => {
+          const own = BrowserWindow.getAllWindows().find((b) =>
+            b.webContents.getURL().includes('index.html'),
+          );
+          own?.setContentSize(w, own.getContentSize()[1] ?? 831);
+        }, wide);
+        await filmsOn(win, 500);
+        await topBar(`${String(wide)} px wide`);
+      }
+    });
+    await at('n-mark', 'a double click marks no words', async () => {
+      const marked = async (name: string) => {
+        const words = await win.evaluate(() => getSelection()?.toString() ?? '');
+        ok(`${name}: no words marked`, words.trim() === '', JSON.stringify(words));
+        await win.evaluate(() => getSelection()?.removeAllRanges());
+      };
+      await press(win, win.getByTestId('tool-rail-messages'));
+      const row = win.getByTestId('message-row').first();
+      await soon('Messages opens', () => there(row));
+      await filmsOn(win, 600);
+      const field = row.getByRole('textbox').first();
+      await press(win, field);
+      await win.keyboard.type('PLACE 1', { delay: 20 });
+      await press(win, row.getByRole('button', { name: 'Show', exact: true }));
+      await soon('it is up', async () => (await row.getAttribute('data-shown')) === 'true');
+      await filmsOn(win, 400);
+      await press(win, row.getByRole('button', { name: 'Take off', exact: true }), { twice: true });
+      await filmsOn(win, 500);
+      ok('it is off', (await row.getAttribute('data-shown')) !== 'true');
+      await marked('Take off');
+      await shot(win, 'n-mark');
+      const cards = win.getByTestId('status-cards');
+      await press(win, cards.getByText('Stage off'), { twice: true });
+      await marked('the words Stage off themselves');
+      await press(win, field, { twice: true });
+      ok(
+        'a word in the field is still marked by a double click',
+        await field.evaluate((el: HTMLInputElement) => (el.selectionEnd ?? 0) > (el.selectionStart ?? 0)),
+      );
+      await press(win, win.getByTestId('tool-rail-messages'));
+    });
+    await at('n-line', 'whose the line at the Library’s edge is', async () => {
+      await openLib();
+      await press(win, win.getByTestId('library-tab-presentations'));
+      const rows = win.getByTestId('presentation-row');
+      await soon('its rows', () => there(rows));
+      await filmsOn(win, 400);
+      await press(win, rows.first(), { button: 'right' });
+      const item = win.getByRole('menuitem', { name: 'Delete…' });
+      await soon('its menu', () => there(item));
+      const p = await press(win, item);
+      await filmsOn(win, 1500);
+      const under = () =>
+        win.evaluate(({ x, y }) => {
+          const on = document.elementFromPoint(x, y);
+          const line = document.querySelector('.splitter-column-target > span');
+          const has = document.activeElement;
+          return `at ${String(Math.round(x))}: ${on?.getAttribute('class')?.slice(0, 40) ?? ''}; the divider under the mouse: ${String(document.querySelector('.splitter-column-target')?.matches(':hover'))}, its line ${line ? getComputedStyle(line).backgroundColor : 'none'}; the keyboard is on ${has?.tagName ?? ''} ${has?.getAttribute('data-testid') ?? ''}`;
+        }, p);
+      say(`the mouse where the menu was, ${await under()}`);
+      await shot(win, 'n-line-under-mouse');
+      await win.mouse.move(700, 500, { steps: 3 });
+      await filmsOn(win, 400);
+      say(`the mouse away, ${await under()}`);
+      await shot(win, 'n-line-away');
+      await closeLib();
+    });
     await at('r2-simple', 'Simple Mode at 1280 x 720 in White Royale', async () => {
       await film(
         win,
