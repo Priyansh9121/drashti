@@ -463,11 +463,6 @@ export interface DrashtiBridge {
     onChanged(listener: (change: { mediaId: string; view: VideoCaptionChoice }) => void): () => void;
   };
 
-  /**
-   * Caption and translation models (alpha.22, cap-pack; operator window, Pro Mode): the offline packs on this
-   * computer. The pack's folder or zip is chosen in main's own dialog; never fetched.
-   */
-
   /** Audio playlists (Session 14, operator window). */
   music: {
     view(): Promise<MusicView>;
@@ -1301,12 +1296,6 @@ export interface DrashtiBridge {
     slidePlace(): Promise<SlidePlace>;
     /** The operator window: a slide was made in the editor's window (one change for its Undo). */
     onSlideMade(listener: (made: SlideMade) => void): () => void;
-    /** Prepare translations (alpha.22): whether the offline engine can draft this direction here. */
-
-    /** One text box's draft (Pro Mode, off air): a named reader checks it before it can show. */
-
-    /** Stop Prepare translations. */
-
     /**
      * The stream's state, read only (x85's Extract, Replace, Split and Hand-out wait while it is on air or recording):
      * the editor's narrower bridge (ARCH-7) has none of the stream's controls.

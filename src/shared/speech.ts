@@ -1,7 +1,6 @@
 /*
- * What the speech hub hears (Session 55, Part 10; the lead's interface of 4 Nov 2026). Main process only:
- * a window, phone or node never receives speech. Captions reach the screens through the engine state, as
- * everything else drawn does. Final phrases can go into the local draft beside an operator's sound recording.
+ * The sound taken for a recording, the languages of captions' words, and one stretch of speech with its words' times
+ * (the shape the recording's caption draft and the words left out of captions take).
  */
 
 /** The stream's raw sound tap supplies mono PCM at this sample rate. */
@@ -41,42 +40,3 @@ export interface Heard {
   endAt: number;
   heardAt: number;
 }
-
-/**
- * Why captions rest when the computer cannot keep up (cap-threads): what the whisper engine measured, numbers only.
- * It holds when one answer is more than 8 s behind the speaker, or three answers in a row take over 1.5 steps.
- */
-export interface SlowHold {
-  /** How long the last answer took (ms), and how far behind the speaker its phrase's end then was (ms). */
-  answerMs: number;
-  behindMs: number;
-  /** An answer slower than this counts as slow (ms): 1.5 times New words every (cap-review-threads n4). */
-  limitMs: number;
-  /** The engine's threads, and this computer's logical processors. */
-  threads: number;
-  processors: number;
-  /** Rests in a row with no phrase heard whole between them: 1 at the first. */
-  rests: number;
-  /**
-   * Whether a phrase has been heard whole since this start of listening (cap-review-threads MUST-1): a computer that
-   * has kept up once is only busy for a while, and is never stopped for it.
-   */
-  keptUp: boolean;
-  /**
-   * The engine's one decision (the owner, Q-CT-1: "Say so and stop"): this rest is the CAPTIONS_STOP_AFTER_RESTS-th in a
-   * row with nothing heard whole since this start, so it stops trying and captions turn off.
-   */
-  stops: boolean;
-}
-
-/** What the listening is doing now. */
-export type SpeechState =
-  /** The admin's switch is off, or nobody listens. */
-  | { phase: 'off' }
-  /** The engine and its model are being loaded (the model downloaded once first, if it is not there yet). */
-  | { phase: 'starting' }
-  | { phase: 'listening'; language: SpeechLanguage | 'auto' }
-  /** Stopped by itself: the computer is short (the show comes first), there is no sound input, or no model. */
-  /** `slow`: what the whisper engine measured when it rested for slowness (cap-threads); left out otherwise. */
-  | { phase: 'held'; reason: 'busy' | 'no-sound-input' | 'no-model'; slow?: SlowHold }
-  | { phase: 'failed'; message: string };
