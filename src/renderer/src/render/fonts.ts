@@ -1,6 +1,7 @@
 import { familiesIn, familyKey, STUDIO_FAMILIES } from '../../../shared/font-families';
 import { fontChoice, LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
 import type { Lang, TextElement } from '../../../shared/model';
+import { askAgainForFonts } from './font-again';
 
 export const BUNDLED_FAMILIES = ['Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari'] as const;
 export const BUNDLED_WEIGHTS = [400, 500, 700] as const;
@@ -79,16 +80,19 @@ let loading: Promise<void> | null = null;
  * flashes a fallback font when the first slide goes live. Drashti's own Noto
  * fonts only: the Lower Thirds studio's are asked for by each page once it has
  * drawn (render/studio-fonts.ts), never with its start (Session 55, PERF-1).
- * One that does not come (a request a tablet's Wi-Fi lost, a file another program
- * holds) keeps nothing back (alpha.31): its words are drawn in the next font of
- * their list. A stage tablet said "Connecting to Drashti…" for good, connected.
+ * One that does not come (a tablet's Wi-Fi gone for a moment, a file another
+ * program holds) keeps nothing back (alpha.31): its words are drawn in the next
+ * font of their list until it does (font-again.ts). A stage tablet said
+ * "Connecting to Drashti…" for good, connected.
  */
 export function preloadFonts(): Promise<void> {
   loading ??= Promise.allSettled(
     BUNDLED_FAMILIES.flatMap((family) =>
       BUNDLED_WEIGHTS.map((weight) => document.fonts.load(`${weight} 48px "${family}"`, SAMPLES[family])),
     ),
-  ).then(() => undefined);
+  ).then((fonts) => {
+    if (fonts.some((font) => font.status === 'rejected')) void askAgainForFonts();
+  });
   return loading;
 }
 
