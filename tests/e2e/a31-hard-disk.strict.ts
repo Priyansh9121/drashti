@@ -110,8 +110,9 @@ while size >= 4096:
 function fill(dir: string): () => void {
   const file = join(dir, '..', 'filler');
   const kept = `${file}-kept`;
-  run('/usr/bin/python3', ['-I', '-c', KEEP_ROOM, kept]);
+  // Open before the room goes: a full disk makes no new file.
   const fd = openSync(file, 'w');
+  run('/usr/bin/python3', ['-I', '-c', KEEP_ROOM, kept]);
   for (const size of [8 << 20, 1 << 20, 64 << 10, 4096, 512, 1])
     for (;;)
       try {
