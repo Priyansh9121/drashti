@@ -80,6 +80,11 @@ const change = (rows: Row[]) => {
 const gliding = () =>
   page.filter((row) => row.moves.some(({ frames, over }) => !over && 'translate' in (frames[0] ?? {})));
 const without = (...ids: string[]) => page.filter(({ id }) => !ids.includes(id));
+const rowOf = (id: string) => {
+  const row = page.find((r) => r.id === id);
+  if (!row) throw new Error(`no row ${id}`);
+  return row;
+};
 const rowsOf = (count: number) => Array.from({ length: count }, (_, i) => new Row(String(i)));
 
 beforeEach(() => {
@@ -109,7 +114,7 @@ beforeEach(() => {
       };
     },
   );
-  for (const kind of ['SVGSVGElement', 'HTMLImageElement', 'Element']) vi.stubGlobal(kind, class {});
+  for (const kind of ['SVGSVGElement', 'HTMLImageElement', 'Element']) vi.stubGlobal(kind, vi.fn());
   vi.stubGlobal('CSS', { escape: (id: string) => id });
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
@@ -124,7 +129,7 @@ afterEach(() => {
 
 it('Undo while the dust still flies ends it and the closing of the gap, and gathers the row at once', () => {
   page = rowsOf(12);
-  const gone = page[2] as Row;
+  const gone = rowOf('2');
   dustAway31(['2']);
   change(without('2'));
   expect(shown).toEqual(['dust']);
@@ -141,7 +146,7 @@ it('Undo while the dust still flies ends it and the closing of the gap, and gath
 
 it('Undo of one row leaves the dust of another alone', () => {
   page = rowsOf(12);
-  const gone = page[5] as Row;
+  const gone = rowOf('5');
   dustAway31(['2']);
   change(without('2'));
   dustAway31(['5']);

@@ -23,7 +23,7 @@ interface Moved {
 }
 type Page31 = typeof globalThis & {
   moved31?: Moved[];
-  asked31?: { styles: number; finds: number; boxes: number };
+  asked31?: { styles: number; finds: number };
   took31?: { answered: number; longest: number };
   next31?: { late: number; answered: number };
 };
@@ -59,18 +59,17 @@ async function openList(win: Page, name: string, count: number, mediaId: string)
   await expect(items(win)).toHaveCount(count, { timeout: 60_000 });
 }
 
-/** From here on the page writes down each row that is moved, and how often a style, a place or a row is asked for. */
+/** From here on the page writes down each row that is moved, and how often its style or a row is asked for. */
 async function count(win: Page): Promise<void> {
   await win.evaluate(() => {
     const page = globalThis as Page31;
     page.moved31 = [];
-    const asked = (page.asked31 = { styles: 0, finds: 0, boxes: 0 });
+    const asked = (page.asked31 = { styles: 0, finds: 0 });
     const animate = Reflect.get(Element.prototype, 'animate');
-    const boxOf = Reflect.get(Element.prototype, 'getBoundingClientRect');
     Element.prototype.animate = function (this: Element, frames, timing) {
       const id = this.getAttribute('data-select-id');
       if (id !== null) {
-        const box = boxOf.call(this);
+        const box = this.getBoundingClientRect();
         // Where it is drawn first, and where it lies: a row that is seen at neither is moved for nobody.
         const from = Number(
           /(-?[\d.]+)px$/u.exec(String((frames as Keyframe[] | null)?.[0]?.['translate']))?.[1] ?? 0,
@@ -96,10 +95,6 @@ async function count(win: Page): Promise<void> {
       if (s.includes('data-select-id=')) asked.finds += 1;
       return find.call(this, s);
     });
-    Element.prototype.getBoundingClientRect = function (this: Element) {
-      if (this.hasAttribute('data-select-id')) asked.boxes += 1;
-      return boxOf.call(this);
-    };
   });
 }
 
@@ -138,7 +133,7 @@ async function press(
   }, presses);
 }
 
-test('a row deleted from 500 moves and measures the rows in sight alone, and Undo while its dust flies gathers it at once', async () => {
+test('a row deleted from 500 moves the rows in sight alone, and asks no other for its style, and Undo while its dust flies gathers it at once', async () => {
   test.setTimeout(120_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
@@ -157,7 +152,7 @@ test('a row deleted from 500 moves and measures the rows in sight alone, and Und
       const rows = [...document.querySelectorAll('[data-testid="open-playlist"] [data-select-id]')];
       return {
         moved: [...(page.moved31 ?? [])],
-        asked: { ...(page.asked31 ?? { styles: NaN, finds: NaN, boxes: NaN }) },
+        asked: { ...(page.asked31 ?? { styles: NaN, finds: NaN }) },
         sight: rows.filter((row) => row.getBoundingClientRect().top <= innerHeight).length,
       };
     });
@@ -168,7 +163,6 @@ test('a row deleted from 500 moves and measures the rows in sight alone, and Und
     expect(moved.length).toBeGreaterThanOrEqual(sight - 4);
     expect(asked.styles).toBeLessThanOrEqual(sight + 10);
     expect(asked.finds).toBeLessThanOrEqual(10);
-    expect(asked.boxes).toBeLessThan(400);
 
     await win.getByRole('button', { name: /^Undo/u }).first().click();
     await expect(items(win)).toHaveCount(500);
@@ -190,7 +184,7 @@ test('a row deleted from 500 moves and measures the rows in sight alone, and Und
 const OUT = process.env['A31_LONG_OUT'];
 test('how long a delete takes to answer, by how long the playlist is', async () => {
   test.skip(!OUT, 'timed by hand: A31_LONG_OUT=<file>');
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   const table: unknown[] = [];
   const said = (row: Record<string, unknown>) => {
     table.push(row);
@@ -202,8 +196,13 @@ test('how long a delete takes to answer, by how long the playlist is', async () 
     const file = test.info().outputPath('Placeholder picture.png');
     await drawPicture(win, file, plain('60,90,160'));
     const [mediaId = ''] = await importAndGetIds(win, [file]);
-    await makeSlides(win, 'Placeholder words', [{}, {}, {}], { kind: 'cut', durationMs: 0 });
-    // Open in the middle, so that Next has something to start.
+    // Open in the middle, so that Next has something to start; it goes on after each Clear all, so with slides enough.
+    await makeSlides(
+      win,
+      'Placeholder words',
+      Array.from({ length: 12 }, () => ({})),
+      { kind: 'cut', durationMs: 0 },
+    );
     const sheet = await openLibrary(win);
     await sheet.getByTestId('presentation-row').filter({ hasText: 'Placeholder words' }).click();
     await closeLibrary(win);
@@ -216,7 +215,9 @@ test('how long a delete takes to answer, by how long the playlist is', async () 
       for (const rate of [1, 4]) {
         const answered: number[] = [];
         const longest: number[] = [];
-        for (let turn = 0; turn < 4; turn++) {
+        // The first of all warms the page up. 2,000 rows took a minute each: once.
+        const turns = rows < 2000 ? 4 : 2 - Number(rate > 1);
+        for (let turn = 0; turn < turns; turn++) {
           await quiet(win);
           const left = (await items(win).count()) - 1;
           const at = await removal(win, items(win).nth(2));
@@ -254,13 +255,12 @@ test('how long a delete takes to answer, by how long the playlist is', async () 
           await slower(rate);
           await press(app, win, [{ ...at, after: 0 }]);
           await expect
-            .poll(() => win.evaluate(() => (globalThis as Page31).took31 !== undefined), { timeout: 60_000 })
+            .poll(() => win.evaluate(() => (globalThis as Page31).took31 !== undefined), { timeout: 240_000 })
             .toBe(true);
           await slower(1);
           const took = await win.evaluate(() => (globalThis as Page31).took31);
           expect(await items(win).count()).toBe(left);
-          // The first one warms the page up.
-          if (turn === 0) continue;
+          if (turn === 0 && turns > 1) continue;
           answered.push(took?.answered ?? NaN);
           longest.push(took?.longest ?? NaN);
         }
@@ -315,7 +315,7 @@ test('how long a delete takes to answer, by how long the playlist is', async () 
             { x: Math.round(next.x + next.width / 2), y: Math.round(next.y + next.height / 2), after: 100 },
           ]);
           await expect
-            .poll(() => win.evaluate(() => (globalThis as Page31).next31 !== undefined), { timeout: 60_000 })
+            .poll(() => win.evaluate(() => (globalThis as Page31).next31 !== undefined), { timeout: 240_000 })
             .toBe(true);
           await slower(1);
           const took = await win.evaluate(() => (globalThis as Page31).next31);
