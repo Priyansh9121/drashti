@@ -931,8 +931,18 @@ function putInPlace(p: Placement, j: Journal, finish: boolean): RestoreOutcome {
   // The journal first (reviewer27's INFO 1): a copy that cannot be removed then never leaves one a later start resumes.
   removeJournal(p);
   cleanUp(p);
-  // The kept copy's note says what is in it (reviewer27's NIT-1): undone, the Media folder from before is back in
-  // place, not in the copy. Written once the journal is gone, so a start after a stop never finds the note changed.
+  // Undone, the Media folder from before is back in place, not in the copy. Written once the journal is gone, so a start
+  // after a stop never finds the note changed.
+  noteWhatIsKept(p);
+  return {
+    restored: false,
+    code: 'swap-failed',
+    message: `The library was not restored completely (${reason(failure)}). The library from before is kept in Backups/${basename(p.keptIn)} in Drashti’s data folder.`,
+  };
+}
+
+/** The kept copy's note says what is in it (reviewer27's NIT-1): no media, when the Media folder never moved there. */
+function noteWhatIsKept(p: Placement): void {
   try {
     const written = readNote(p.keptIn);
     if (written?.media && !existsSync(join(p.keptIn, MEDIA)))
@@ -940,11 +950,6 @@ function putInPlace(p: Placement, j: Journal, finish: boolean): RestoreOutcome {
   } catch {
     // As written: Drashti refuses a copy that lacks the media its note claims.
   }
-  return {
-    restored: false,
-    code: 'swap-failed',
-    message: `The library was not restored completely (${reason(failure)}). The library from before is kept in Backups/${basename(p.keptIn)} in Drashti’s data folder.`,
-  };
 }
 
 /** The backup's library in place: its Trim records last, what was brought in tidied, the journal removed. */
@@ -1054,6 +1059,7 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
       removeCopying(userData);
       return null;
     }
+    noteWhatIsKept(p);
     cleanUp(p);
     // With the library taken away since, what was kept of it may be the last of it: it stays.
     if (!whole && existsSync(p.current)) rmSync(p.keptIn, { recursive: true, force: true });

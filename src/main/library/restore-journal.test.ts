@@ -477,8 +477,12 @@ describe('a restore stopped while putting the backup in place is finished at the
         if (!ended && !next.restored && next.message === null) quiet.push(at);
         const left = readdirSync(d).filter((name) => name.includes('restor'));
         expect(left, stoppedAt).toEqual([]);
-        for (const folder of kept(d))
+        for (const folder of kept(d)) {
           expect(checkBackup(folder, LATEST_VERSION), stoppedAt).toMatchObject({ ok: true });
+          // Its note says what is in it: with originals in the library, one that claims more is refused.
+          const media = existsSync(join(folder, 'Media'));
+          expect(JSON.parse(text(join(folder, 'backup.json')) ?? ''), stoppedAt).toMatchObject({ media });
+        }
         if (!ended) stops = stop;
       } finally {
         restart();
