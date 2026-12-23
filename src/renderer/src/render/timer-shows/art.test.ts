@@ -109,14 +109,14 @@ describe('the rendered pictures of an animated timer', () => {
     expect(come).not.toHaveBeenCalled();
   });
 
-  it('all go once the gallery has closed, but for one that is up', async () => {
+  it('all go that need not stay, but for one that is up', async () => {
     for (const show of [a, b, c]) art.art(show, { body: `${show}.webp` });
     const down = art.holdArt(b, vi.fn());
     for (const show of [a, b, c]) await art.loadArt(show);
-    art.letGo(0);
+    art.letGoArt(() => false);
     expect(closed).toEqual([`${a}.webp`, `${c}.webp`]);
     down();
-    art.letGo(0);
+    art.letGoArt(() => false);
     expect(closed).toHaveLength(3);
     // And they come again when they are wanted.
     await art.loadArt(a);

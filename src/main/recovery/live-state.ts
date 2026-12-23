@@ -747,6 +747,11 @@ export class LiveStateWriter {
     this.retry = null;
   }
 
+  /** The clean-quit mark of this run, as markClean writes it (quit-deadline.ts). */
+  get cleanMark(): { file: string; text: string } {
+    return { file: this.files.cleanMark, text: JSON.stringify({ session: this.session }) };
+  }
+
   /**
    * Drashti is quitting on purpose: save the show as it is now and write the
    * clean-quit mark, synchronously, so both are on disk before the process
@@ -770,12 +775,13 @@ export class LiveStateWriter {
         this.options.log?.(`Could not save the live state at quit: ${(error as Error).message}`);
       }
     }
-    const partial = `${this.files.cleanMark}.${randomUUID()}.tmp`;
+    const { file, text } = this.cleanMark;
+    const partial = `${file}.${randomUUID()}.tmp`;
     try {
       // On the disk before the move (pairsafe27 S5b): a power cut soon after a quit never leaves the mark
       // torn, which the next start would read as a crash, putting the show back.
-      writeFileSync(partial, JSON.stringify({ session: this.session }), { flush: true });
-      renameSync(partial, this.files.cleanMark);
+      writeFileSync(partial, text, { flush: true });
+      renameSync(partial, file);
     } catch (error) {
       this.options.log?.(`Could not mark a clean quit: ${(error as Error).message}`);
     }

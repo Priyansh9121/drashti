@@ -176,6 +176,7 @@ import { musicPlaySchema } from '../shared/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
 import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
+import { QUIT_DEADLINE_MS, quitDeadline } from './quit-deadline';
 import { UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
@@ -741,6 +742,7 @@ stops.addLast('children let go', () => {
 const exitNow = (code: number) => {
   quitting = true;
   const finish = () => {
+    quitDeadline(null);
     stops.run();
     app.exit(code);
   };
@@ -1292,6 +1294,8 @@ if (!packaged() && sw('DRASHTI_TEST_ON_AIR_HOOK') === '1')
     testOnAir = on;
     testTrimActivityChanged?.();
   };
+// Tests only: a quit's last deadline comes this soon (quit-deadline.ts), ms.
+const testQuitDeadline = packaged() ? null : Number(sw('DRASHTI_TEST_QUIT_DEADLINE_MS') ?? 0) || null;
 // Tests only: scheduled backups copy at this rate (bytes a second), so a test can watch one wait.
 const testBackupRate = packaged() ? null : Number(sw('DRASHTI_TEST_BACKUP_RATE') ?? 0) || null;
 // The performance check only: so many devices connected while it measures, and (to compare) the
@@ -4543,6 +4547,10 @@ function start(): void {
     if (!fromOperator(e) || !id.success)
       return { ok: false as const, message: 'Only the operator window can show a file.' };
     return revealed(fileActions.presentationFile(id.data), 'that presentation: it was made in Drashti');
+  });
+  // Before every other step of will-quit: no question can refuse the quit any more, and none of them may hold it for ever.
+  app.prependOnceListener('will-quit', () => {
+    quitDeadline(startStopped ? null : liveWriter.cleanMark, testQuitDeadline ?? QUIT_DEADLINE_MS);
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
@@ -12091,6 +12099,16 @@ function start(): void {
 }
 
 if (!app.requestSingleInstanceLock()) {
+  // No lock comes either where the data folder cannot be written (copied there by another user of the computer, say): no
+  // other Drashti runs then, and this one went without a word (alpha.31).
+  try {
+    const probe = join(app.getPath('userData'), 'drashti-may-write');
+    writeFileSync(probe, '');
+    rmSync(probe, { force: true });
+  } catch (error) {
+    log.error('The data folder cannot be written', error);
+    cannotOpenLibrary(error);
+  }
   app.quit();
 } else {
   app.on('second-instance', () => {

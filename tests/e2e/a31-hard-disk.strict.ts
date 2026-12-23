@@ -1,0 +1,331 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import {
+  chmodSync,
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
+import {
+  killApp,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  outputReady,
+  type PageGlobals,
+  relaunchApp,
+  setUpScreen,
+} from './helpers';
+import { instanceLines } from './log-lines';
+import { setUpPlaceholderShow } from './placeholder-show';
+import { alive } from './processes';
+
+/*
+ * alpha.31, sudden death: the disk with Drashti's data folder is full, may no longer be written, is pulled out, or its
+ * library is held by another program, in the middle of a sabha. The folder is on a small disk image of its own, never
+ * on this Mac's disk. The show must go on at once each time; whatever is saved meanwhile is either there after the next
+ * start or refused in plain words; Drashti quits; and with the disk put right it opens again with everything.
+ *   A31_DISK=full,held     those alone
+ */
+test.skip(process.platform !== 'darwin', 'its disk images are a Mac’s');
+const ONLY = process.env['A31_DISK']?.split(',');
+const QUIT_MS = 20_000;
+/** How long the next slide may take to go up: a hand on the key feels a tenth of a second. */
+const SLIDE_MS = 250;
+
+const run = (command: string, args: string[]) => {
+  const done = spawnSync(command, args, { encoding: 'utf8' });
+  if (done.status !== 0) throw new Error(`${command} ${args.join(' ')}: ${done.stderr}`);
+  return done.stdout;
+};
+
+interface Disk {
+  /** Drashti's data folder on it. */
+  dir: string;
+  attach(): void;
+  detach(): void;
+  remove(): void;
+}
+function disk(): Disk {
+  const at = mkdtempSync(join(tmpdir(), 'drashti-disk-'));
+  const image = join(at, 'small.dmg');
+  const mount = join(at, 'mount');
+  mkdirSync(mount);
+  run('/usr/bin/hdiutil', [
+    'create',
+    '-size',
+    '200m',
+    '-fs',
+    'APFS',
+    '-volname',
+    'Placeholder',
+    '-quiet',
+    image,
+  ]);
+  const attach = () => {
+    run('/usr/bin/hdiutil', ['attach', image, '-nobrowse', '-quiet', '-mountpoint', mount]);
+  };
+  const detach = () => {
+    spawnSync('/usr/bin/hdiutil', ['detach', mount, '-force', '-quiet']);
+  };
+  attach();
+  mkdirSync(join(mount, 'data'));
+  return {
+    dir: join(mount, 'data'),
+    attach,
+    detach,
+    remove: () => {
+      detach();
+      rmSync(at, { recursive: true, force: true });
+    },
+  };
+}
+
+/** Fill the disk to its last byte; what gives the room back. */
+function fill(dir: string): () => void {
+  const file = join(dir, '..', 'filler');
+  const fd = openSync(file, 'w');
+  for (const size of [8 << 20, 1 << 20, 64 << 10, 4096, 512, 1])
+    for (;;)
+      try {
+        writeSync(fd, Buffer.alloc(size, 1));
+      } catch {
+        break;
+      }
+  closeSync(fd);
+  return () => rmSync(file, { force: true });
+}
+
+/** Each way the disk goes wrong: done, and put right again. */
+const TROUBLES: Record<string, (d: Disk) => Promise<() => void>> = {
+  full: (d) => Promise.resolve(fill(d.dir)),
+  'read-only': (d) => {
+    const all = ['.', ...readdirSync(d.dir, { recursive: true, encoding: 'utf8' })];
+    const modes = (dirs: number, files: number) => {
+      for (const path of all)
+        try {
+          const at = join(d.dir, path);
+          chmodSync(at, existsSync(join(at, '.')) ? dirs : files);
+        } catch {
+          // Gone meanwhile (a journal, a lock).
+        }
+    };
+    modes(0o555, 0o444);
+    return Promise.resolve(() => modes(0o755, 0o644));
+  },
+  'pulled out': (d) => {
+    d.detach();
+    return Promise.resolve(() => d.attach());
+  },
+  held: async (d) => {
+    const other = spawn('/usr/bin/sqlite3', [join(d.dir, 'drashti.sqlite')], {
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    other.stdin.write("BEGIN IMMEDIATE;\nSELECT 'held';\n");
+    await once(other.stdout, 'data');
+    return () => {
+      other.kill('SIGKILL');
+    };
+  },
+};
+
+interface Did {
+  what: string;
+  how: 'done' | 'refused' | 'threw';
+  words: string;
+  ms: number;
+  /** What the library must have after the next start, when it was done. */
+  has?: string;
+}
+/** One of each thing an operator saves, each under a name of its own. */
+const saveEverything = (win: Page, tag: string, files: string[], third: unknown): Promise<Did[]> =>
+  win.evaluate(
+    async ({ tag, files, third }) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const did: Did[] = [];
+      const go = async (what: string, act: () => Promise<unknown>, has?: string) => {
+        const from = performance.now();
+        const ms = () => Math.round(performance.now() - from);
+        try {
+          const got = (await act()) as { ok?: boolean; message?: string } | null;
+          if (got?.ok === false) did.push({ what, how: 'refused', words: got.message ?? '', ms: ms() });
+          else did.push({ what, how: 'done', words: '', ms: ms(), ...(has ? { has } : {}) });
+        } catch (error) {
+          did.push({ what, how: 'threw', words: String(error), ms: ms() });
+        }
+      };
+      const song = (await d.library.listPresentations())[0]?.id ?? '';
+      const list = (await d.playlists.tree())[0]?.id ?? '';
+      await go('a new song', () => d.library.newFromWords(`Song ${tag}`, 'Placeholder line'), `Song ${tag}`);
+      await go('a new name', () => d.library.renamePresentation(song, `Renamed ${tag}`), `Renamed ${tag}`);
+      await go('words changed', () => d.library.saveWords(song, `Placeholder words ${tag}`));
+      await go('a playlist', () => d.playlists.create(`List ${tag}`, null, false), `List ${tag}`);
+      await go('a playlist item', () =>
+        d.playlists.addItems(list, null, [{ kind: 'header', label: `Header ${tag}` }]),
+      );
+      await go(
+        'a message',
+        () => d.messages.create({ name: `Message ${tag}`, template: 'Placeholder', fields: {} }),
+        `Message ${tag}`,
+      );
+      await go(
+        'a timer',
+        () =>
+          d.timers.create({
+            name: `Timer ${tag}`,
+            kind: 'countdown',
+            durationMs: 60_000,
+            targetTime: null,
+            allowsOverrun: false,
+          }),
+        `Timer ${tag}`,
+      );
+      await go('a lower third', () =>
+        d.lowerThirds.save(null, { ...(third as object), lines: [`Third ${tag}`, '', ''] } as never),
+      );
+      await go('music', () => d.music.create(`Music ${tag}`), `Music ${tag}`);
+      await go('a screen', () => d.screens.createGroup(`Screen ${tag}`), `Screen ${tag}`);
+      await go('the appearance', () => d.appearance.setMotion('off'));
+      await go('a setting', () => d.app.setSingleKeys(true));
+      for (const file of files)
+        await go(`an import (${file.slice(-3)})`, async () => {
+          const got = await d.library.importPaths([file]);
+          if (!got.ok) return got;
+          const report = JSON.stringify(got);
+          return /"outcome":"failed"/u.test(report) ? { ok: false, message: report } : got;
+        });
+      return did;
+    },
+    { tag, files, third },
+  );
+
+/** Every name in the library, for what must be there. */
+const names = (win: Page) =>
+  win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    return [
+      ...(await d.library.listPresentations()).map((p) => p.name),
+      ...(await d.playlists.tree()).map((p) => p.name),
+      ...(await d.messages.list()).map((m) => m.name),
+      ...(await d.engine.snapshot()).state.timers.map((t) => t.name),
+      ...(await d.music.view()).playlists.map((p) => p.name),
+      ...(await d.screens.get()).groups.map((g) => g.name),
+    ];
+  });
+
+/** The next slides go up one after another on the hall: the slowest, in ms, by the operator's own clock. */
+async function slowestSlide(win: Page, id: string): Promise<number> {
+  return win.evaluate(async (id) => {
+    const d = (globalThis as PageGlobals).drashti;
+    let slowest = 0;
+    for (const slideIndex of [0, 1, 2, 3, 4, 3, 2, 1]) {
+      const from = performance.now();
+      const done = await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex });
+      if (!done.ok) return Number.POSITIVE_INFINITY;
+      slowest = Math.max(slowest, performance.now() - from);
+    }
+    return Math.round(slowest);
+  }, id);
+}
+
+async function gone(app: ElectronApplication, pid: number): Promise<number | null> {
+  await app.evaluate(({ app: drashti }) => {
+    setImmediate(() => {
+      drashti.quit();
+    });
+  });
+  const asked = Date.now();
+  await expect
+    .poll(() => alive(pid), { timeout: QUIT_MS, intervals: [100] })
+    .toBe(false)
+    .catch(() => undefined);
+  return alive(pid) ? null : Date.now() - asked;
+}
+
+for (const [trouble, make] of Object.entries(TROUBLES))
+  test(`the disk with the library ${trouble} in the middle of a sabha: the show goes on, nothing is lost unsaid`, async () => {
+    test.skip(ONLY !== undefined && !ONLY.includes(trouble), 'not asked for');
+    test.setTimeout(300_000);
+    const d = disk();
+    const wrong: string[] = [];
+    let app: ElectronApplication | null = null;
+    let mend: () => void = () => undefined;
+    try {
+      ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }, d.dir));
+      let win = await operatorPage(app);
+      await operatorReady(win);
+      await setUpScreen(win);
+      const hall = await outputPage(app);
+      await outputReady(hall);
+      const show = await setUpPlaceholderShow(win);
+      const files = mkdtempSync(join(tmpdir(), 'drashti-files-'));
+      const text = join(files, 'Placeholder import.txt');
+      writeFileSync(text, 'Placeholder import words\n');
+      const picture = join(files, 'Placeholder picture.jpg');
+      copyFileSync('resources/opening/default.jpg', picture);
+      console.log(`${trouble}: slowest slide before ${String(await slowestSlide(win, show.kirtanId))} ms`);
+
+      mend = await make(d);
+      const slides = await slowestSlide(win, show.kirtanId);
+      const did = await saveEverything(win, trouble, [text, picture], NEW_LOWER_THIRD);
+      const after = await slowestSlide(win, show.kirtanId);
+      console.log(`${trouble}: slowest slide ${String(slides)} ms, after the saves ${String(after)} ms`);
+      for (const one of did) {
+        console.log(`  ${one.what}: ${one.how} in ${String(one.ms)} ms ${one.words.slice(0, 260)}`);
+        if (one.how === 'threw') wrong.push(`${one.what}: no plain answer: ${one.words.slice(0, 200)}`);
+        if (
+          /SQLITE|ENOSPC|EACCES|EPERM|EROFS|EIO|ENOENT|errno|undefined|database|disk image/iu.test(one.words)
+        )
+          wrong.push(`${one.what}: said in the system's words: ${one.words.slice(0, 300)}`);
+      }
+      if (Math.max(slides, after) > SLIDE_MS)
+        wrong.push(`a slide took ${String(Math.max(slides, after))} ms to go up`);
+      await expect(hall.locator('[data-layer="slide"]').last()).toContainText('Placeholder');
+      const seen = await win.evaluate(() =>
+        [...document.querySelectorAll('[role="alert"],[role="status"],[role="alertdialog"]')]
+          .map((e) => (e.textContent ?? '').trim().slice(0, 300))
+          .filter(Boolean),
+      );
+      console.log(`  the window says: ${JSON.stringify(seen)}`);
+
+      const pid = await app.evaluate(() => process.pid);
+      const quit = await gone(app, pid);
+      console.log(`  quit: ${quit === null ? 'NEVER' : `${String(quit)} ms`}`);
+      if (quit === null) {
+        wrong.push(`Drashti had not quit ${String(QUIT_MS)} ms after it was asked`);
+        await killApp(app);
+      }
+      app = null;
+
+      mend();
+      mend = () => undefined;
+      ({ app } = await relaunchApp(d.dir, { DRASHTI_WINDOWED_OUTPUTS: '1' }));
+      win = await operatorPage(app);
+      await operatorReady(win);
+      const now = await names(win);
+      for (const one of did)
+        if (one.how === 'done' && one.has && !now.includes(one.has))
+          wrong.push(`${one.what}: said to be saved, and gone after the next start`);
+      const errors = instanceLines(d.dir).filter((l) => /\[error\]/u.test(l));
+      if (errors.length > 0) wrong.push(`the next start: ${errors.map((l) => l.slice(0, 200)).join(' | ')}`);
+      await app.close();
+      app = null;
+    } finally {
+      if (app) await killApp(app);
+      mend();
+      d.remove();
+    }
+    expect(wrong, wrong.join('\n')).toEqual([]);
+  });

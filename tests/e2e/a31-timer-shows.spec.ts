@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
@@ -14,6 +14,7 @@ import {
   TIMER_SHOWS,
   type TimerShow,
 } from '../../src/shared/timer-look';
+import { summarizeTrace } from '../soak/heap';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { timeMomentHall } from './big-moment-recording';
 import {
@@ -803,9 +804,13 @@ test('A show whose rendered pictures come late has its time until then, on the s
     await expect(stage()).toHaveAttribute('data-first', 'true');
     await still(`rendered-${show}`);
   }
-  // Every file was asked for once, and what is not used any more is let go.
+  // Every file was asked for once, and what is not used any more is let go: at once past the last four, and those a
+  // minute after they were drawn, but for the one that is up.
   const all = (list: readonly number[]) => list.reduce((sum, n) => sum + n, 0);
-  expect(await files(hall)).toEqual({ asked: all(eachAsked), alive: all(eachAsked.slice(-KEPT)) });
+  const { asked, alive } = await files(hall);
+  expect(asked).toBe(all(eachAsked));
+  expect(alive).toBeLessThanOrEqual(all(eachAsked.slice(-KEPT)));
+  expect(alive).toBeGreaterThanOrEqual(eachAsked.at(-1) ?? 0);
 });
 
 test('Rendered pictures that do not come leave the time, asked for now and then; once they come, a paused timer has them too', async () => {
@@ -850,8 +855,8 @@ test('The gallery has every rendered picture drawn, and lets go of what it does 
   if (SHOWS.length === TIMER_SHOWS.length) expect(asked).toBe(FILES);
   await look.getByRole('button', { name: 'Cancel' }).click();
   await expect(look).toHaveCount(0);
-  // Closed: none is kept for nothing.
-  await expect.poll(async () => (await files(win)).alive).toBe(0);
+  // Closed: a minute later none is kept for nothing.
+  await expect.poll(async () => (await files(win)).alive, { timeout: 100_000 }).toBe(0);
   writeFileSync(
     keptAt('gallery-files.json'),
     JSON.stringify({ asked, alive, after: await files(win), shows: RENDERED }, null, 2),
@@ -878,6 +883,57 @@ test('The hall and the stream have the same rendered show at the same moment', a
     );
   writeFileSync(keptAt('stream.png'), await stream.screenshot());
   await still('stream-hall');
+});
+
+/** What this page's canvases take (MB), by Chromium's own account: nothing is collected for it. */
+async function canvasMemory(page: Page): Promise<number> {
+  const window = await app.browserWindow(page);
+  const pid = await window.evaluate((w) => w.webContents.getOSProcessId());
+  const file = test.info().outputPath('memory.trace.json');
+  await app.evaluate(async ({ contentTracing }, path) => {
+    await contentTracing.startRecording({
+      included_categories: ['disabled-by-default-memory-infra'],
+      excluded_categories: ['*'],
+      memory_dump_config: { triggers: [{ mode: 'detailed', periodic_interval_ms: 1500 }] },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 6000));
+    await contentTracing.stopRecording(path);
+  }, file);
+  const { allocators } = summarizeTrace(readFileSync(file, 'utf8'), pid, 'canvas', 0);
+  rmSync(file, { force: true });
+  expect(Object.keys(allocators).length, 'the page is in the account').toBeGreaterThan(0);
+  return Math.round(allocators['canvas'] ?? 0);
+}
+
+test('Seven shows one after another: two minutes after the last, the hall has back the memory they took', async () => {
+  test.setTimeout(600_000);
+  await dress({ digits: 'letters', over: 'wallpaper' });
+  await startAndShow();
+  await hall.waitForTimeout(3000);
+  await run({ type: 'hideAudienceTimer' });
+  const before = await canvasMemory(hall);
+  const took: Record<string, number> = {};
+  for (const show of SHOWS.slice(-7)) {
+    await dress({ digits: show, over: 'wallpaper', label: 'Placeholder begins in' });
+    await startAndShow();
+    await expect(stage()).toHaveAttribute('data-timer-show', show);
+    await hall.waitForTimeout(3000);
+    took[show] = await canvasMemory(hall);
+    await run({ type: 'hideAudienceTimer' });
+    await expect(stage()).toHaveCount(0);
+  }
+  // The timer's look is the last show's: that one is made ready for when it goes up again.
+  await hall.waitForTimeout(120_000);
+  const ahead = await canvasMemory(hall);
+  await dress({ digits: 'letters', over: 'wallpaper' });
+  await hall.waitForTimeout(120_000);
+  const after = await canvasMemory(hall);
+  const figures = { before, took, ahead, after };
+  writeFileSync(keptAt('memory.json'), JSON.stringify(figures, null, 2));
+  const most = Math.max(...Object.values(took));
+  expect(most - before, 'the shows took memory at all').toBeGreaterThan(20);
+  expect(ahead - before, JSON.stringify(figures)).toBeLessThan((most - before) / 2);
+  expect(after - before, JSON.stringify(figures)).toBeLessThanOrEqual(16);
 });
 
 test('Over a playing video the hall’s frames stay as smooth with the dearest two as with letters', async () => {

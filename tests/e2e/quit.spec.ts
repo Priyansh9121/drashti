@@ -567,3 +567,46 @@ test('whoever started Drashti has gone (alpha.31): its log stays small, and it g
   expect(log).not.toContain('Uncaught exception');
   expect(log.length, 'the log of one short run, in letters').toBeLessThan(200_000);
 });
+
+test('a step of the quit that never comes back (alpha.31): Drashti goes all the same, and it was a quit on purpose', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp({ DRASHTI_TEST_QUIT_DEADLINE_MS: '3000' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await setUpScreen(win);
+  await win.evaluate(() =>
+    (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'setBlackout', on: true }),
+  );
+  await expect
+    .poll(() => {
+      const file = join(userData, 'live-state.json');
+      return existsSync(file) && /"blackout":true/u.test(readFileSync(file, 'utf8'));
+    })
+    .toBe(true);
+  const mainPid = await app.evaluate(() => process.pid);
+  // The first service made stops last, before the library closes: there the main thread stands still.
+  await app.evaluate(({ app: drashti, globalShortcut }) => {
+    globalShortcut.unregisterAll = () => {
+      for (;;) if (process.uptime() < 0) return;
+    };
+    setImmediate(() => {
+      drashti.quit();
+    });
+  });
+  try {
+    await expect
+      .poll(() => alive(mainPid), { timeout: 20_000, message: 'Drashti stands in its quit for ever' })
+      .toBe(false);
+  } finally {
+    if (alive(mainPid)) process.kill(mainPid, 'SIGKILL');
+  }
+  expect(logText(userData), 'it did stand there').not.toContain("Quit: Drashti's own stops took");
+  const again = await relaunchApp(userData);
+  const win2 = await operatorPage(again.app);
+  await operatorReady(win2);
+  expect(
+    await win2.evaluate(() => (globalThis as PageGlobals).drashti.app.recovery()),
+    'taken for a crash: the show would come back on the screens',
+  ).toBeNull();
+  await again.app.close();
+});
