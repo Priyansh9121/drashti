@@ -361,6 +361,8 @@ function make(
     asked?: AccessAsked;
     counts?: boolean;
     checkEveryMs?: number;
+    /** How far this computer's clock was set while awake (behind-the-lock.ts). */
+    clockSet?: () => number;
     /** The time without an answer: an hour unless a test says (`days`: the real 15 days). */
     stopAfterMs?: number | 'days';
   } = {},
@@ -377,6 +379,7 @@ function make(
     version: '1.0.0-alpha.13',
     monotonic: () => clock.t,
     now: () => clock.wall,
+    ...(o.clockSet ? { clockSet: o.clockSet } : {}),
     setTimer: clock.setTimer,
     log: (level, message) => logs.push(`${level}: ${message}`),
   });
@@ -1627,6 +1630,60 @@ describe('15 days without the internet (Session 55, the owner’s decision of 29
     await pass(20 * MINUTE);
     expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact', owner: false });
     expect(logs.join('\n')).toContain('Access: no answer from the access list for 15 days');
+  });
+
+  /** Let in, and then this computer's clock is set `by` while it is awake, with nothing heard from the list after. */
+  async function setWhileOpen(by: number) {
+    let set = 0;
+    const put = (by: number) => {
+      clock.wall += by;
+      set += by;
+    };
+    keep();
+    const s = make({ ...DAYS, clockSet: () => set });
+    s.start();
+    await clock.move(0);
+    await pass(EVERY);
+    put(by);
+    list.check_ = 'silent';
+    return { s, put };
+  }
+  const left = (s: AccessService) => Math.floor((s.view().stopsInMs ?? 0) / HOUR);
+
+  it('goes on when this computer’s clock is set on by weeks while it is open: they are no weeks without an answer (alpha.31)', async () => {
+    const { s } = await setWhileOpen(400 * DAY);
+    await pass(3 * EVERY);
+    expect(accessState().phase).toBe('warning');
+    expect(left(s)).toBe(15 * 24 - 1);
+    await pass(14 * DAY);
+    expect(isLetIn()).toBe(true);
+    await pass(DAY);
+    expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact' });
+  });
+
+  for (const [how, back] of [
+    ['', 0],
+    [' and back again', -20 * DAY],
+  ] as const)
+    it(`gains no one a day by a clock set on${how}: a sleep after it counts (alpha.31)`, async () => {
+      const { s, put } = await setWhileOpen(20 * DAY);
+      await pass(EVERY);
+      put(back);
+      clock.macSleep(10 * DAY);
+      await pass(3 * EVERY);
+      expect(accessState().phase).toBe('warning');
+      expect(left(s)).toBe(5 * 24 - 1);
+      clock.macSleep(5 * DAY);
+      await pass(EVERY);
+      expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact' });
+    });
+
+  it('a start with the clock still set on by weeks says to ask for access again, as before (alpha.31)', async () => {
+    await setWhileOpen(20 * DAY);
+    service?.dispose();
+    const s = startAgain(DAYS);
+    await clock.move(0);
+    expect(s.view()).toMatchObject({ phase: 'locked', reason: 'no-contact' });
   });
 
   it('started again within the 15 days with no internet: it opens at once, for what is left of them', async () => {
