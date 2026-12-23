@@ -244,6 +244,32 @@ describe('the way back from a restore (alpha.31)', () => {
     });
   }, 90_000);
 
+  it('on Windows, every file and folder held for a moment as it is moved: the way back and a restore go through', () => {
+    trial((dir) => {
+      const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+      try {
+        const held = new Set<string>();
+        disk.answer = (op, [from = '', to = '']) => {
+          if (op !== 'rename' || held.has(`${from} > ${to}`)) return null;
+          held.add(`${from} > ${to}`);
+          return 'EPERM';
+        };
+        const outcome = rollBackRestore(dir, keptIn, { now: at(2) });
+        expect(outcome).toMatchObject({ ok: true });
+        expect(outcome).not.toHaveProperty('but');
+        const back = held.size;
+        whole(dir, 'before', 'the way back');
+        restoreSettled(dir);
+        requestRestore(dir, join(dir, 'Backups', keptIn));
+        expect(start(dir, 3)).toMatchObject({ restored: true });
+        expect(back, 'moves of the way back').toBeGreaterThan(5);
+        expect(held.size, 'moves of the restore').toBeGreaterThan(back + 2);
+      } finally {
+        platform.mockRestore();
+      }
+    });
+  });
+
   it('its journal held by another program, twice in a row, then let go: the restored one stays until it can', () => {
     trial((dir) => {
       for (const minute of [2, 3]) {
