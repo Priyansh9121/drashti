@@ -337,7 +337,7 @@ test('everything is in its place at once when something goes live in the middle 
       const d = (globalThis as PageGlobals).drashti;
       const deck = (await d.library.listPresentations())[0];
       if (deck) await d.engine.dispatch({ type: 'goLive', presentationId: deck.id, slideIndex: 0 });
-      while ((await d.engine.snapshot()).state.live === null)
+      while ((await d.engine.snapshot()).state.layers.slide === null)
         await new Promise((drawn) => requestAnimationFrame(drawn));
       await new Promise((drawn) => requestAnimationFrame(drawn));
       return document.querySelectorAll('[data-cascade31], [data-word-reveal31]').length;

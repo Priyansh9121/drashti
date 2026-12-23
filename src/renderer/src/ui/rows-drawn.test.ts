@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { A_TURN, AT_ONCE, placesFor, rowsAtOnce, rowsDrawn, type RowsDrawn } from './rows-drawn';
 
@@ -67,9 +65,7 @@ describe('how many of a long list’s rows are drawn', () => {
     // An older laptop's window, a full HD one, and one taller than thirty rows.
     expect([700, 860, 1080, 2160].map((height) => rowsAtOnce(false, height))).toEqual([15, 18, 23, AT_ONCE]);
     expect(rowsAtOnce(true, 700)).toBe(AT_ONCE);
-    // Never a hole at the foot: a row is 48 px or more (SlideRow.tsx), and that many fill the whole window.
-    const row = readFileSync(join(__dirname, '../playlists/SlideRow.tsx'), 'utf8');
-    expect(row).toContain('group flex min-h-12 w-full items-center');
+    // Never a hole at the foot: a row is 48 px or more (main/mode-change-once.test.ts), and that many fill the window.
     for (let height = 480; height <= 1440; height += 1)
       expect(rowsAtOnce(false, height) * 48).toBeGreaterThanOrEqual(height);
   });

@@ -290,6 +290,7 @@ test('the studio’s chosen template grows from its card into the big preview, a
     await studio.evaluate(() => {
       type Seen = typeof globalThis & { seen31?: string[] };
       const seen: string[] = ((globalThis as Seen).seen31 = []);
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its own element below
       const animate = Element.prototype.animate;
       // Held a moment after it begins, to be seen on its way.
       Element.prototype.animate = function (this: Element, frames, options) {

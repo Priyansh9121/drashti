@@ -24,6 +24,7 @@ const watch = (win: Page) =>
     const page = globalThis as Watched;
     page.rose31 = [];
     page.moved31 = [];
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its own element below
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
       const [frames, options] = args;
@@ -34,7 +35,7 @@ const watch = (win: Page) =>
           words: row.textContent.trim().slice(0, 24),
           presses: this.matches('button, [data-show-control]'),
           from,
-          delay: Number(options.delay ?? 0),
+          delay: options.delay ?? 0,
         });
         const pressed = row.matches('button') ? row : (row.querySelector('button') ?? row);
         const place = () => JSON.stringify(pressed.getBoundingClientRect());

@@ -27,7 +27,7 @@ export async function usedOnce(colour = 's76'): Promise<string> {
   await operatorReady(win);
   await win.evaluate(async (look) => {
     const d = (globalThis as PageGlobals).drashti;
-    await d.appearance.choose(look as Parameters<typeof d.appearance.choose>[0]);
+    await d.appearance.choose(look);
     const deck = (await d.library.listPresentations())[0];
     if (!deck) throw new Error('no placeholder presentation');
     for (const name of ['Placeholder morning', 'Placeholder youth', 'Placeholder evening']) {
