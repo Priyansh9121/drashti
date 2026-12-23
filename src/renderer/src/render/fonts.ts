@@ -106,15 +106,13 @@ const LONGEST_S = 10;
  * face that is still coming is not asked for twice.
  */
 async function askUntilThere(): Promise<void> {
-  let there = false;
   const all = askForAll().then((fonts) => {
-    there = true;
     if (fonts.some((font) => font.status === 'rejected')) askAgainForFonts();
     askAgainOnFailure();
+    return true;
   });
   for (let s = 0; s < LONGEST_S; s++) {
-    await Promise.race([all, wait(1000)]);
-    if (there) return;
+    if (await Promise.race([all, wait(1000).then(() => false)])) return;
     void askForAll();
   }
 }
