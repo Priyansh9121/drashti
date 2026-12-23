@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
-import { loadavg } from 'node:os';
+import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
@@ -19,7 +19,7 @@ const MB = 1024 ** 2;
 
 // ---- in a page ---------------------------------------------------------------------------------------
 
-interface LongFrame {
+export interface LongFrame {
   ms: number;
   /** When it began (the computer's clock), and which script took longest in it. */
   at: number;
@@ -318,34 +318,38 @@ export function topMb(word: string): number {
 
 /** Every process of the app by what it is: the window's page, its number where there are several. */
 export async function readProcesses(app: ElectronApplication): Promise<ProcessReading[]> {
-  const own = await app.evaluate(({ app: a, webContents }, pages) => {
-    const names = new Map<number, string>();
-    const count = new Map<string, number>();
-    const all = webContents.getAllWebContents().sort((x, y) => x.id - y.id);
-    for (const wc of all) {
-      const url = wc.getURL();
-      const page = pages.find((p) => url.includes(`${p}.html`)) ?? 'other';
-      const n = (count.get(page) ?? 0) + 1;
-      count.set(page, n);
-      const pid = wc.getOSProcessId();
-      const name = n > 1 || page === 'output' ? `${page} ${String(n)}` : page;
-      names.set(pid, names.has(pid) ? `${names.get(pid) ?? ''}+${name}` : name);
-    }
-    return a.getAppMetrics().map((m) => ({
-      pid: m.pid,
-      name:
-        m.type === 'Browser'
-          ? 'main'
-          : m.type === 'GPU'
-            ? 'gpu'
-            : m.type === 'Utility'
-              ? `utility ${m.name ?? m.serviceName ?? ''}`
-              : (names.get(m.pid) ?? 'spare window'),
-      residentMb: m.memory.workingSetSize / 1024,
-      privateMb: (m.memory.privateBytes ?? 0) / 1024,
-      cpu: m.cpu.percentCPUUsage,
-    }));
-  }, PAGES);
+  const own = await app.evaluate(
+    ({ app: a, webContents }, { pages, cores }) => {
+      const names = new Map<number, string>();
+      const count = new Map<string, number>();
+      const all = webContents.getAllWebContents().sort((x, y) => x.id - y.id);
+      for (const wc of all) {
+        const url = wc.getURL();
+        const page = pages.find((p) => url.includes(`${p}.html`)) ?? 'other';
+        const n = (count.get(page) ?? 0) + 1;
+        count.set(page, n);
+        const pid = wc.getOSProcessId();
+        const name = n > 1 || page === 'output' ? `${page} ${String(n)}` : page;
+        names.set(pid, names.has(pid) ? `${names.get(pid) ?? ''}+${name}` : name);
+      }
+      return a.getAppMetrics().map((m) => ({
+        pid: m.pid,
+        name:
+          m.type === 'Browser'
+            ? 'main'
+            : m.type === 'GPU'
+              ? 'gpu'
+              : m.type === 'Utility'
+                ? `utility ${m.name ?? m.serviceName ?? ''}`
+                : (names.get(m.pid) ?? 'spare window'),
+        residentMb: m.memory.workingSetSize / 1024,
+        privateMb: (m.memory.privateBytes ?? 0) / 1024,
+        // Electron's is of the whole computer: of one core here.
+        cpu: m.cpu.percentCPUUsage * cores,
+      }));
+    },
+    { pages: PAGES, cores: cpus().length },
+  );
   const [mem, files] = await Promise.all([
     footprints(own.map((p) => p.pid)),
     openFiles(own.map((p) => p.pid)),
