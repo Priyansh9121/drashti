@@ -164,8 +164,6 @@ describe('motion in the interface is tokens', () => {
       join('help', 'WhatIsThis.tsx'),
       join('operator', 'StatusBar.tsx'),
       join('operator', 'RecoveryBanner.tsx'),
-      // Kept, unused since alpha.28's Today (P8), until the owner says it may go (his no-deletion rule).
-      join('operator', 'StartHere.tsx'),
       join('setup', 'Welcome.tsx'),
       // alpha.28 pipgaps (beb6f071d), after the owner's "remove picture in picture from right side. only keep on top."
       // (11 Dec 2026 ~18:27): Picture in Picture's window is its panel now, so its ? is in that window's header, and
@@ -173,8 +171,8 @@ describe('motion in the interface is tokens', () => {
       // preload's own windows (checked below), so Off and reduced motion stop it there as in the operator window.
       join('pip', 'PipAsk.tsx'),
     ]);
-    // alpha.28 UI pass, P8: Start here is kept, unused; Today is simply there.
-    const ONE_AFTER_ANOTHER = new Set([join('operator', 'StartHere.tsx'), join('setup', 'Welcome.tsx')]);
+    // Start here, unused since Today (alpha.28, P8), is gone since alpha.31.
+    const ONE_AFTER_ANOTHER = new Set([join('setup', 'Welcome.tsx')]);
     // Lively (Session 40), the owner's choice beside Calm: a playlist's cards just opened arrive one after another,
     // and a folded panel's insides as it opens; never a show control, never while the show changes (ui/motion.ts).
     // alpha.24 (uimotion): a tab's panel arrives as another tab is chosen (Lively), in ui/Tabs.tsx.
