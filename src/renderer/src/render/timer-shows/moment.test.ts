@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
-import { framesAhead } from './ahead';
+import { framesAhead, showStands } from './ahead';
 import { END_MS } from './frame';
 import { showMoment } from './moment';
 
@@ -132,6 +132,27 @@ describe('the moments whose pictures are made before a timer goes up', () => {
       expect(new Set(alike.flatMap((f) => f.text.match(/\d/gu) ?? [])).size).toBe(10);
       expect(new Set(alike.map((f) => f.text.length)).size).toBe(1);
     }
+  });
+
+  it('are made only while the show stands still: not as something has just gone up, nor beside what moves', () => {
+    const page = (up: string[], videos: { paused: boolean; ended: boolean }[] = []) =>
+      ({
+        querySelector: (asked: string) => asked.split(',').find((one) => up.includes(one)) ?? null,
+        querySelectorAll: () => videos,
+      }) as unknown as Document;
+    expect(showStands(page([]), 60_000)).toBe(true);
+    expect(showStands(page([], [{ paused: true, ended: false }]), 60_000)).toBe(true);
+    // The next thing is up: a video still loads, a lower third comes in, a message slides.
+    for (const since of [0, 60, 800, 2900]) expect(showStands(page([]), since)).toBe(false);
+    for (const moving of [
+      '[data-transition]',
+      'canvas[data-timer-show]',
+      '[data-testid="lower-third"]',
+      '[data-testid="lower-third-layer"]',
+      '[data-layer="pip"]',
+    ])
+      expect(showStands(page([moving]), 60_000)).toBe(false);
+    expect(showStands(page([], [{ paused: false, ended: false }]), 60_000)).toBe(false);
   });
 
   it('end with where a timer stands that has been stopped on its way', () => {

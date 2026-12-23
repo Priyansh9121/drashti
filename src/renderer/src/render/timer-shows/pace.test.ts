@@ -43,7 +43,21 @@ describe('how often an animated timer is drawn', () => {
     // Hidden for a minute, held up for half a second, every second or so.
     let pace = FULL_PACE;
     for (const away of [60_000, 500, 400, 300, 251]) pace = paceAfter(run(pace, 900, 16.7), away, 0);
-    expect(pace).toEqual(FULL_PACE);
+    expect(pace).toEqual({ ...FULL_PACE, held: 1 });
+  });
+
+  it('gives way on a page that draws fewer than four pictures a second, which no single frame tells from one held up', () => {
+    // Three in a row are still a page held up; the fourth is not.
+    expect(run(FULL_PACE, 900, 300).every).toBe(1);
+    expect(run(FULL_PACE, 1200, 300).every).toBe(2);
+    expect(run(FULL_PACE, 2400, 300).every).toBe(0);
+    // Half as often, every other frame is quick: it is as slow all the same.
+    const half = run(FULL_PACE, 1200, 400);
+    expect(run(half, 2000, (_, n) => (n % 2 === 1 ? 16.7 : 400)).every).toBe(0);
+    // Held up now and then, with half a second and more of its usual frames between, it never does.
+    let pace = FULL_PACE;
+    for (let i = 0; i < 40; i++) pace = paceAfter(run(pace, 600, 16.7), 300, 0);
+    expect(pace.every).toBe(1);
   });
 
   it('is drawn every frame again on a screen of 30 pictures a second, where nothing is won by less, and is asked no more', () => {

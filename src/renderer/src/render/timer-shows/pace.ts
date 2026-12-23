@@ -17,16 +17,19 @@ export interface Pace {
   readonly quick: number;
   /** What our own drawing took in them (ms). */
   readonly drawing: number;
+  /** How many frames came after more than AWAY_MS, each soon after the one before. */
+  readonly held: number;
 }
 
-const AFRESH = { waited: 0, frames: 0, time: 0, quick: 0, drawing: 0 };
+const AFRESH = { waited: 0, frames: 0, time: 0, quick: 0, drawing: 0, held: 0 };
 export const FULL_PACE: Pace = { every: 1, slowScreen: false, ...AFRESH };
 
 /** The start, and each change of pace, settles this long before it is judged; then it is, over this long. */
 const SETTLE_MS = 500;
 const LOOK_MS = 1000;
-/** Longer than this between two frames is a page that was hidden or held up, not a slow one. */
+/** Longer than this between two frames is a page that was hidden or held up, not a slow one, until it is so again and again. */
 const AWAY_MS = 250;
+const HELD = 4;
 /** The page's frames this far apart on average are slow (60 a second are 16.7), or, at half the pace too, too slow. */
 const SLOW_MS = 24;
 const TOO_SLOW_MS = 45;
@@ -36,7 +39,11 @@ const DEAR_MS = 10;
 /** The pace after one more frame of the page: `gap` since the frame before, `drawing` what ours took in it (0: none). */
 export function paceAfter(pace: Pace, gap: number, drawing: number): Pace {
   if (pace.every === 0) return pace;
-  if (gap > AWAY_MS) return { ...pace, ...AFRESH };
+  if (gap > AWAY_MS) {
+    const held = (pace.waited < SETTLE_MS ? pace.held : 0) + 1;
+    if (held < HELD) return { ...pace, ...AFRESH, held };
+    return { ...pace, ...AFRESH, every: pace.every === 1 ? 2 : 0 };
+  }
   if (pace.waited < SETTLE_MS) return { ...pace, waited: pace.waited + gap };
   const looked = {
     ...pace,
