@@ -446,6 +446,68 @@ test('Copy becomes Copied: its words, its icon and its tick, in a button that is
   }
 });
 
+test('Save in Edit Video, pressed by the mouse, has its own ground, edge and shadow again after Saving…', async () => {
+  test.setTimeout(120_000);
+  const { app, win, errors } = await start();
+  try {
+    const file = await makeTestVideo(
+      win,
+      join(mkdtempSync(join(tmpdir(), 'drashti-a31-')), 'Placeholder.webm'),
+      { seconds: 3, hue: 200, tone: 440 },
+    );
+    await importAndGetIds(win, [file]);
+    const library = await openLibrary(win);
+    await motion(win);
+    await library.getByRole('tab', { name: 'Media', exact: true }).click();
+    await win.getByTestId('media-row').first().click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    const dialog = win.getByTestId('edit-video');
+    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
+    const save = dialog.locator('footer [data-variant="primary"]');
+    const ground = () => save.evaluate((node) => getComputedStyle(node).backgroundImage);
+    await dialog.getByLabel('Speed').selectOption('2');
+    await expect(save).toBeEnabled();
+    const own = await ground();
+    expect(own).toContain('gradient');
+
+    // The hand on it: it is drawn aside, its ground on a face of its own. Then pressed where it stands.
+    const at = await boxOf(save);
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await expect
+      .poll(async () => {
+        await win.mouse.move(x - 4, y);
+        await win.mouse.move(x, y);
+        return save.getAttribute('data-console-magnetic-active30');
+      })
+      .toBe('');
+    await watch(win);
+    await win.mouse.down();
+    await win.mouse.up();
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveText('Save');
+    await expect(save.locator('[data-answer-old31], [data-answer-face31]')).toHaveCount(0);
+    expect((await on(win, '[data-answer-old31]')).length, 'its words changed as an answer').toBeGreaterThan(
+      0,
+    );
+    expect(
+      await save.evaluate((node) => {
+        const { background, borderColor, boxShadow } = (node as HTMLElement).style;
+        return { background, borderColor, boxShadow };
+      }),
+      'nothing is left on it',
+    ).toEqual({ background: '', borderColor: '', boxShadow: '' });
+
+    // The next change turns it on again, as it was.
+    await win.mouse.move(x, y - 200);
+    await dialog.getByLabel('Speed').selectOption('1');
+    await expect(save).toBeEnabled();
+    await expect.poll(ground).toBe(own);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 /** How clear working words are, and the light over them, on the ground of the box they are in. */
 const contrastOn = (words: Locator, box: string) =>
   words.evaluate((node, box) => {

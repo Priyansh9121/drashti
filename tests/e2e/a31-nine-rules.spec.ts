@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
@@ -34,6 +34,31 @@ const middle = async (part: Locator) => {
   const box = await part.boundingBox();
   if (!box) throw new Error('it is not drawn');
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
+};
+
+/**
+ * One turn of a trackpad, `by` px down. Not Playwright's own wheel: whatever its px, each turn of that says it is a whole
+ * notch of a mouse's wheel (wheelDelta -120), and at a notch a list gives nothing (motion/rubber31.ts, notch31). A Mac's
+ * trackpad says three times its px.
+ */
+const trackpad = async (app: ElectronApplication, win: Page, at: { x: number; y: number }, by: number) => {
+  const native = await app.browserWindow(win);
+  await native.evaluate(
+    (w, { x, y, down }) => {
+      w.webContents.sendInputEvent({
+        type: 'mouseWheel',
+        x: Math.round(x),
+        y: Math.round(y),
+        deltaX: 0,
+        deltaY: -down,
+        wheelTicksX: 0,
+        wheelTicksY: (-down * 3) / 120,
+        hasPreciseScrollingDeltas: true,
+        canScroll: true,
+      });
+    },
+    { x: at.x, y: at.y, down: by },
+  );
 };
 
 /** From here on the page notes each movement asked for, and each press with what was moving as it came. */
@@ -441,9 +466,7 @@ test('a ring once the work is done and never before; a list, a slider and a colu
     expect(end).toBeGreaterThan(0);
     await win.mouse.move(over.x, over.y);
     await forget(win);
-    // A trackpad's turns: a whole notch of a wheel (120) gives nothing (motion/rubber31.ts, notch31). Not 50 each: on a
-    // busy computer the window hears several as one, and four of those are whole notches.
-    for (let turn = 0; turn < 4; turn++) await win.mouse.wheel(0, 47);
+    for (let turn = 0; turn < 4; turn++) await trackpad(app, win, over, 47);
     await expect.poll(async () => (await given(win)).length).toBeGreaterThan(0);
     expect(Math.max(...(await given(win)))).toBeLessThanOrEqual(24);
     expect(await list.evaluate((node) => node.scrollTop)).toBe(end);
