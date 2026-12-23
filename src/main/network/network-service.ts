@@ -222,7 +222,7 @@ export interface NetworkDeps {
    * for the day, kept with the chat, never in the library). Left out (a test of something else): no chat.
    */
   chat?: ChatService;
-  /** The operator's Chat section should read the chat again (the Chat QR, who is connected). */
+  /** The operator's Chat section should read the chat again (the Chat QR, who is connected, whether phones reach it). */
   chatChanged?(): void;
   /**
    * The chat's clock (its day, the Chat QR's 10 minutes, its limits): the schedules' clock, which only a test moves
@@ -752,7 +752,7 @@ export class NetworkService implements EngineTransport {
       this.lastFirst = first;
       if (this.pairing && this.pairing.expiresAt > this.deps.now()) this.readySecure();
     }
-    this.changed();
+    this.serverChanged();
   }
 
   /** The secure address as the Phones panel shows it (alpha.28), or null where Drashti offers none. */
@@ -894,6 +894,16 @@ export class NetworkService implements EngineTransport {
     this.deps.changed(this.status());
   }
 
+  /**
+   * The server started, stopped or was refused, or its port or this computer's address changed: the operator's Chat
+   * section hears of it as of a message (alpha.31). It says whether phones reach the chat and shows the Chat QR, and
+   * kept both as they were until the next message. Not as Drashti quits: it reads the library, closed by then.
+   */
+  private serverChanged(): void {
+    this.changed();
+    if (!this.quitGoing && !this.closed) this.deps.chatChanged?.();
+  }
+
   setOn(raw: unknown): NetworkResult {
     if (typeof raw !== 'boolean') return { ok: false, message: 'On or off?' };
     if (raw === this.on && (raw ? this.worker !== null : this.worker === null))
@@ -938,7 +948,7 @@ export class NetworkService implements EngineTransport {
         if (this.on) this.startServer();
       });
     }
-    this.changed();
+    this.serverChanged();
     return { ok: true, status: this.status() };
   }
 
@@ -975,7 +985,7 @@ export class NetworkService implements EngineTransport {
           this.restartSoon();
         }
       }
-      this.changed();
+      this.serverChanged();
     });
     // The paired devices and the show first: a device that reconnects the moment the server listens
     // (after a restart) is known, never refused as unpaired, and gets the show at once.
@@ -996,7 +1006,7 @@ export class NetworkService implements EngineTransport {
     this.seenWriter ??= setInterval(() => {
       this.saveSeen();
     }, SEEN_WRITE_MS);
-    this.changed();
+    this.serverChanged();
   }
 
   /** A worker that stopped by itself starts again RESTART_MS later, unless Drashti is quitting by then. */
@@ -1039,7 +1049,7 @@ export class NetworkService implements EngineTransport {
     this.secureClosed();
     this.stopWatchingAddresses();
     this.connected = new Set();
-    this.changed();
+    this.serverChanged();
     return this.stopping;
   }
 
@@ -1064,7 +1074,7 @@ export class NetworkService implements EngineTransport {
           this.worker = null;
           worker.kill();
         }
-        this.changed();
+        this.serverChanged();
         return;
       case 'ask':
         void this.ask(worker, m.id, m.question);

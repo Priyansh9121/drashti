@@ -2,7 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHAT_INVITE_TTL_MS, CHAT_OPERATOR_ID, CHAT_PEOPLE_MAX, CHAT_REFUSAL } from '../../shared/chat';
+import {
+  CHAT_INVITE_TTL_MS,
+  CHAT_OPERATOR_ID,
+  CHAT_PEOPLE_MAX,
+  CHAT_REFUSAL,
+  type ChatOperatorView,
+} from '../../shared/chat';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
@@ -15,7 +21,7 @@ import { openDatabase } from '../db/database';
 import { DeviceRepo } from '../db/devices';
 import { PHONE_OPS_IN_SIMPLE_MODE, type SimplePhoneScope } from '../simple-mode-phones';
 import type { NetworkWorker } from './network-worker';
-import { NetworkService, type NetworkDeps, OP_CHANNEL } from './network-service';
+import { ADDRESS_LOOK_MS, NetworkService, type NetworkDeps, OP_CHANNEL, RESTART_MS } from './network-service';
 import { hashToken } from './tokens';
 import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
 
@@ -39,6 +45,8 @@ function setup(
     simple?: boolean;
     /** The network's own clock, apart from the chat's (a test clock moves the chat's alone). */
     network?: { t: number };
+    /** This computer's addresses, which a test moves. */
+    here?: { addresses: string[] };
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-network-chat-'));
@@ -48,18 +56,23 @@ function setup(
   const settings = new Map<string, unknown>();
   const sent: ToNetworkWorker[] = [];
   let toMain: ((m: FromNetworkWorker) => void) | null = null;
+  let exited: (() => void) | null = null;
   const worker: NetworkWorker = {
     send: (m) => sent.push(m),
     onMessage: (l) => {
       toMain = l;
     },
-    onExit: () => undefined,
+    onExit: (l) => {
+      exited = l;
+    },
     kill: () => undefined,
   };
   const clock = { t: Date.UTC(2026, 10, 25, 10, 0) };
   const logs: string[] = [];
   const statuses: NetworkStatus[] = [];
   let chatChanges = 0;
+  /** What the operator's Chat section would read each time the network says that the chat changed. */
+  const views: ChatOperatorView[] = [];
   const log = (_level: 'info' | 'warn', line: string) => {
     logs.push(line);
   };
@@ -101,7 +114,7 @@ function setup(
       localName: null,
     }),
     localName: () => null,
-    interfaceAddresses: () => ['192.168.1.10'],
+    interfaceAddresses: () => options.here?.addresses ?? ['192.168.1.10'],
     engine: {
       dispatch: () => ({ ok: true, changed: true, rev: 1 }),
       snapshot: () => ({ kind: 'snapshot', version: ENGINE_STATE_VERSION, rev: 0, state, sentAt: 0 }),
@@ -113,6 +126,7 @@ function setup(
     chat,
     chatChanged: () => {
       chatChanges++;
+      views.push(service.chatView());
     },
     refused: (channel) => options.refused?.(channel) ?? false,
     // Simple Mode on (a phone does only what its window does); the chat's requests never ask its playlist.
@@ -145,7 +159,9 @@ function setup(
     lastDevices,
     ask,
     chatChanges: () => chatChanges,
+    views,
     fromWorker: (m: FromNetworkWorker) => toMain?.(m),
+    workerStops: () => exited?.(),
   };
 }
 
@@ -506,6 +522,95 @@ describe('the chat’s events and a person removed', () => {
         { id: phone.id, name: 'Person 2', kind: 'chat', connected: true },
       ],
     });
+  });
+});
+
+describe('whether phones reach the chat, told to its open section as it changes (alpha.31)', () => {
+  // The window reads the chat once and then hears of its changes. Phones turned on after that told it nothing, so
+  // "Phones cannot reach the chat now." stayed until the next message.
+  const started = { type: 'started', result: { ok: true, port: 8740 } } as const;
+
+  it('Phones on, off and on again: each is told, and nothing of it goes to the phones', () => {
+    const { service, sent, views, fromWorker } = setup();
+    for (let round = 0; round < 2; round++) {
+      service.setOn(true);
+      expect(views.at(-1)?.reachable, 'starting').toBe(false);
+      views.length = 0;
+      fromWorker(started);
+      expect(views.at(-1)?.reachable, 'listening').toBe(true);
+      views.length = 0;
+      service.setOn(false);
+      expect(views.at(-1)?.reachable, 'off').toBe(false);
+      fromWorker({ type: 'stopped' });
+      views.length = 0;
+    }
+    expect(sent.filter((m) => m.type === 'chat')).toEqual([]);
+  });
+
+  it('a start that is refused, and the one that works after it', () => {
+    const { service, views, fromWorker } = setup();
+    service.setOn(true);
+    views.length = 0;
+    fromWorker({ type: 'started', result: { ok: false, message: 'Placeholder: the port is in use.' } });
+    expect(views.map((v) => v.reachable)).toEqual([false]);
+    service.setOn(true);
+    views.length = 0;
+    fromWorker(started);
+    expect(views.map((v) => v.reachable)).toEqual([true]);
+  });
+
+  it('a network process that stops by itself, and the one started in its place', () => {
+    vi.useFakeTimers();
+    try {
+      const { views, listen, fromWorker, workerStops } = setup();
+      listen();
+      views.length = 0;
+      workerStops();
+      expect(views.map((v) => v.reachable)).toEqual([false]);
+      vi.advanceTimersByTime(RESTART_MS);
+      fromWorker(started);
+      expect(views.at(-1)?.reachable).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the port and this computer’s address: the Chat QR in the section follows both', () => {
+    vi.useFakeTimers();
+    try {
+      const here = { addresses: ['192.168.1.10'] };
+      const { service, views, listen } = setup({ here });
+      const code = invite(service);
+      views.length = 0;
+      expect(service.setPort(8750)).toMatchObject({ ok: true });
+      expect(views.at(-1)?.invite?.url).toBe(`http://192.168.1.10:8750/chat#c=${code}`);
+      listen();
+      views.length = 0;
+      vi.advanceTimersByTime(ADDRESS_LOOK_MS);
+      expect(views, 'the same address: nothing to tell').toEqual([]);
+      here.addresses = ['172.20.10.2'];
+      vi.advanceTimersByTime(ADDRESS_LOOK_MS);
+      expect(views.map((v) => v.invite?.url)).toEqual([`http://172.20.10.2:8740/chat#c=${code}`]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('as Drashti quits the section is told nothing: it would read a library that is closed by then', async () => {
+    const stoppedFirst = setup();
+    stoppedFirst.listen();
+    stoppedFirst.views.length = 0;
+    stoppedFirst.service.quitting();
+    stoppedFirst.workerStops();
+    expect(stoppedFirst.views).toEqual([]);
+
+    const closed = setup();
+    closed.listen();
+    closed.views.length = 0;
+    const closing = closed.service.close();
+    closed.fromWorker({ type: 'stopped' });
+    await closing;
+    expect(closed.views).toEqual([]);
   });
 });
 
