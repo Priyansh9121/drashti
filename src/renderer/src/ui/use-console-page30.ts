@@ -3,12 +3,14 @@ import { consoleLayout30 } from '../motion/console-pointer-bindings30';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { retargetConsole30 } from '../motion/console-transition30';
 import { leaveOperatorPaint } from '../motion/operator-owner';
-import { foldsBack31, pourIn31 } from '../motion/pour31';
+import { foldsBack31, pourIn31, wipeIn31 } from '../motion/pour31';
 import { leave } from './motion';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 const pages = new WeakMap<Document, Map<string, number>>();
-export function consolePageDirection30(before: number, after: number): number {
-  return after > before ? 18 : -18;
+/** How far a page comes from its side: enough to say which one, and less where every frame is drawn slowly. */
+export function consolePageDirection30(before: number, after: number, perf?: string): number {
+  const far = perf === 'light' || perf === 'minimal' ? 18 : 32;
+  return after > before ? far : -far;
 }
 export function enterConsolePage30(node: HTMLElement, group: string, order: number): void {
   const doc = node.ownerDocument;
@@ -35,7 +37,7 @@ export function enterConsolePage30(node: HTMLElement, group: string, order: numb
     { duration: CONSOLE_MOTION30.page, easing: CONSOLE_OUT30 },
     consolePointerMotion30(),
     {
-      transform: `translateX(${consolePageDirection30(before ?? (order === 0 ? 1 : 0), order)}px)`,
+      transform: `translateX(${consolePageDirection30(before ?? (order === 0 ? 1 : 0), order, doc.documentElement.dataset['perf'])}px)`,
       opacity: '0',
     },
   );
@@ -92,12 +94,14 @@ export function useConsoleTabPage30(ref: RefObject<HTMLElement | null>, group: s
     const before = last.current;
     last.current = { id, order };
     if (!before || before.id === id) return;
+    const from = consolePageDirection30(before.order, order, doc.documentElement.dataset['perf']);
+    if (enabled && wipeIn31(node, from)) return;
     retargetConsole30(
       node,
       { transform: 'none', opacity: '1' },
       { duration: CONSOLE_MOTION30.page, easing: CONSOLE_OUT30 },
       enabled && consolePointerMotion30(),
-      { transform: `translateX(${consolePageDirection30(before.order, order)}px)`, opacity: '0' },
+      { transform: `translateX(${from}px)`, opacity: '0' },
     );
   }, [ref, group, id, enabled]);
 }

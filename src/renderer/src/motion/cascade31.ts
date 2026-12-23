@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { useEngine } from '../engine/engine-store';
 import { MORPH31 } from './answers31';
 import { trackConsoleAnimation30 } from './console-transition30';
+import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
 import './cascade31.css';
 
@@ -25,7 +25,7 @@ export const CASCADE31 = {
 const SHOW = '[data-show-control]';
 const PRESSED = `button, a[href], input, select, textarea, summary, [role="button"], [role="switch"], [tabindex], [draggable="true"], ${SHOW}`;
 /** A playlist's own rows: a presentation's name, and each of its slides. */
-const MIDDLE = '[data-testid="playlist-item"], [data-testid="slide-thumb"]';
+export const MIDDLE31 = '[data-testid="playlist-item"], [data-testid="slide-thumb"]';
 const SOON = 'data-cascade-soon31';
 
 /** What is drawn in a row, in as few parts as hold nothing that takes a press: those may move, the rest stays. */
@@ -38,11 +38,12 @@ export const cascadeDelay31 = (row: number): number => Math.min(row, CASCADE31.r
 
 const playing = new Set<Animation>();
 let stopWatching: (() => void) | null = null;
-function run(node: Element, from: Keyframe, delay: number): void {
+/** Plays a part in, from `from` to its place. The caller has asked whether it may (motion/showpiece31.ts). */
+export function comeIn31(node: Element, from: Keyframe, delay: number, ms: number = CASCADE31.ms): void {
   // To however it is drawn at rest: a row may be dim, or a part of it set aside by its own style.
   const animation = trackConsoleAnimation30(
     node.animate([{ ...from, offset: 0 }], {
-      duration: CASCADE31.ms,
+      duration: ms,
       delay,
       easing: MORPH31,
       fill: 'backwards',
@@ -60,12 +61,20 @@ function run(node: Element, from: Keyframe, delay: number): void {
   };
   animation.addEventListener('finish', over, { once: true });
   animation.addEventListener('cancel', over, { once: true });
+  // Something went up meanwhile (a clicker, a phone): every part is where it belongs at once.
+  stopWatching ??= followShow31(() => {
+    if (!flourish31()) for (const each of [...playing]) each.cancel();
+  });
 }
 
-/** Rows in their order, each with whether it may be drawn lower than it is; `rise` below nothing falls into place. */
+/**
+ * Rows in their order, each with whether it may be drawn lower than it is; `rise` below nothing falls into place, the
+ * first of them `after` so long.
+ */
 export function cascadeRows31(
   rows: readonly { row: Element; stays?: boolean }[],
   rise: number = CASCADE31.rise,
+  after = 0,
 ): boolean {
   if (rows.length === 0 || !flourish31()) return false;
   const plan = rows.map(({ row, stays = false }, i) => ({
@@ -78,7 +87,7 @@ export function cascadeRows31(
     })),
   }));
   plan.forEach(({ row, shows, parts }, i) => {
-    const delay = cascadeDelay31(i);
+    const delay = after + cascadeDelay31(i);
     // A row of the show keeps its own ground and edge as they are: only what is drawn on it comes in.
     const from = new Map<Element, Keyframe>(shows ? [] : [[row, { opacity: 0 }]]);
     for (const { part, stays } of parts)
@@ -87,18 +96,35 @@ export function cascadeRows31(
           ...((shows || part === row) && { opacity: 0 }),
           ...(!stays && { translate: `0 ${String(rise)}px` }),
         });
-    for (const [node, frame] of from) run(node, frame, delay);
+    for (const [node, frame] of from) comeIn31(node, frame, delay);
   });
-  // Something went up meanwhile (a clicker, a phone): every row is where it belongs at once.
-  stopWatching ??= useEngine.subscribe(() => {
-    if (!flourish31()) for (const animation of [...playing]) animation.cancel();
+  return true;
+}
+
+/**
+ * Today's cards (the owner's twenty hero movements, 23 Dec, his 10th: the bento build): laid on the page one after
+ * another as it is opened, Continue first, each from a little over its place. They are the operator's own ways in and
+ * never the show's, so here the card itself moves, and takes a press wherever it is drawn. From above and not from
+ * below: drawn lower than its place, the last would give Today a scrollbar for a moment.
+ */
+export const BENTO31 = { cards: 6, step: 45, ms: 260, over: 16, turn: 1.2, near: 1.05 } as const;
+const CARDS31 = '.today-card, .today-recent > li, .today-quick > li, .today-steps > li';
+/** When a card starts: six one after another, the rest with the sixth. */
+export const bentoDelay31 = (card: number): number => Math.min(card, BENTO31.cards - 1) * BENTO31.step;
+export function layToday31(after = 0): boolean {
+  const cards = document.querySelectorAll(`[data-today] :is(${CARDS31})`);
+  if (cards.length === 0 || !flourish31()) return false;
+  cards.forEach((card, i) => {
+    const { cards: most, over, near, turn, ms } = BENTO31;
+    const transform = `translateY(-${String(over)}px) scale(${String(near)}) rotate(${String(i % 2 === 0 ? -turn : turn)}deg)`;
+    comeIn31(card, { opacity: 0, ...(i < most && { transform }) }, after + bentoDelay31(i), ms);
   });
   return true;
 }
 
 /** The rows of a list in sight, from its first. */
 export function seenRows31(list: HTMLElement): { row: Element; stays: boolean }[] {
-  const middle = list.querySelectorAll(MIDDLE);
+  const middle = list.querySelectorAll(MIDDLE31);
   const all =
     middle.length > 0 ? middle : list.querySelectorAll('li:not([aria-hidden="true"], [role="none"], li li)');
   if (all.length === 0) return [];

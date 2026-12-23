@@ -69,6 +69,28 @@
     border-left: 0;
     border-right: 5px solid #fff;
   }
+  /* A pale window is never greyed: the shade there is the metal's own dark, thin, and only by the edge. The metal's sweep
+     begins with its dark; drawn this wide, nothing but that beginning is seen. */
+  & [data-pale] > [data-part='side-comes'] {
+    background: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, var(--wc31-edge)) 0 0 / 9999% 100%;
+      mask: linear-gradient(90deg, transparent, rgb(0 0 0 / 20%) 5%, rgb(0 0 0 / 7%) 18%, transparent 42%);
+    }
+  }
+  & [data-pale][data-way='pro'] > [data-part='side-comes']::before {
+    mask-image: linear-gradient(
+      270deg,
+      transparent,
+      rgb(0 0 0 / 20%) 5%,
+      rgb(0 0 0 / 7%) 18%,
+      transparent 42%
+    );
+  }
 }
 
 /* 2. The ring of metal, drawn once and small; it only grows. Its hole is HOLE (window-change31.ts) of its radius. */
@@ -94,4 +116,30 @@
     ),
     conic-gradient(var(--wc31-edge)), var(--wc31-ground);
   mask: radial-gradient(closest-side, transparent 42%, #000 66% 98%, transparent);
+}
+
+/* 3. The light that runs along the top bar as the window builds itself (window-build31.ts), which gives it the bar's height. */
+[data-showpiece31='build'] {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+
+  & > [data-part='shine'] {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 30%;
+    will-change: transform;
+    background: linear-gradient(
+      100deg,
+      transparent,
+      rgb(255 255 255 / 18%) 30%,
+      rgb(255 255 255 / 80%) 50%,
+      rgb(255 255 255 / 18%) 70%,
+      transparent
+    );
+  }
 }

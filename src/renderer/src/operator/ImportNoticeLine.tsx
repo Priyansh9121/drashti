@@ -63,6 +63,7 @@ export function ImportNoticeLine({ item, canFindMissing }: { item: ImportNotice;
         aria-label="Dismiss import notice"
         title={item.text}
         onClick={() => dismissImportNotice(item.id)}
+        data-key31="quiet"
         className="pointer-events-auto -mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm hover:bg-panel-2"
       >
         <X size={12} aria-hidden="true" />

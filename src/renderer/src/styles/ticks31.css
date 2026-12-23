@@ -2,7 +2,7 @@
  * alpha.31's ticks and round choices, as its fields and levels: a small well let into the panel, filled with the colour's
  * accent where it is chosen, a tick cut out of it, or a ball of steel set in it. The same native inputs in the same
  * boxes: the keys, the words read out and the sizes are the browser's. Forced colours, more contrast and a colour of
- * one's own keep the browser's drawing.
+ * one's own keep the browser's drawing. The fill opens and the tick draws itself in motion/answers31.ts (drawnBox31).
  */
 @layer base {
   /* What the browser's own drawing gave them: 13 px where nobody says otherwise. */
@@ -46,7 +46,7 @@
     &:checked::before {
       clip-path: circle(75% at 50% 50%);
     }
-    /* The tick, wiped on from its short arm; the ground's own colour, as if cut through. */
+    /* The tick, drawn along its line from its short arm by its mask; the ground's own colour, as if cut through. */
     &[type='checkbox']::after {
       content: '';
       position: absolute;
@@ -71,24 +71,6 @@
     }
     &[type='radio']:checked::after {
       scale: 1;
-    }
-  }
-}
-/* Under the mouse, with movement on; a key, a screen reader or the app itself changes it at once. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
-    input:is([type='checkbox'], [type='radio']) {
-    &::before {
-      transition: clip-path var(--a30-move) var(--a30-out);
-    }
-    &::after {
-      transition:
-        mask-position var(--a30-move) var(--a30-out),
-        scale var(--a30-move) var(--a30-out);
-    }
-    &:checked::after {
-      transition-delay: calc(var(--a30-move) / 3);
     }
   }
 }

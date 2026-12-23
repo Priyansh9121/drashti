@@ -2,8 +2,6 @@
 
 This guide describes **1.0.0-alpha.29**. A phone shows the sabha and, in Pro Mode, moves a PowerPoint or a PDF. Since alpha.23 everything else is done on Drashti's computer.
 
-Live captions are **Trial** and start off. They can slow the screens while on. Ask the operator about a slowdown. The switch is on the Drashti computer.
-
 For anyone who speaks or leads from the front: you see what is on the screens, your notes and the next slide, the **Sabha flow** and the **Chat**, on your phone, your iPad or a laptop. While the Drashti computer is in Pro Mode, you can also put up a PowerPoint or a PDF from the playlist and move through it yourself: the screens follow. It costs nothing and needs no app: it is a page that Drashti itself shows on the mandir's Wi-Fi.
 
 ## What a phone does

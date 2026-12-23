@@ -5,7 +5,7 @@ import { showpiece31 } from './showpiece31';
 
 /*
  * Stage the focus (alpha.31, the sixth of the owner's nine rules, 23 Dec): while a dialog, a menu or a dragged card has
- * the hand, what is round it steps back. LIVE, Next, Back, Oops, Black out, Clear all and what warns the operator never
+ * the hand, what is round it steps back. LIVE, Next, Back, Oops, Black-out, Clear all and what warns the operator never
  * do: the dim has a hole there. It is paint alone: a dialog still takes every press outside it, and a menu's or a
  * drag's dim takes none.
  */
@@ -80,15 +80,15 @@ export function keepClear31(dim: HTMLElement, also: readonly Element[] = []): ()
 
 /** How dark it gets round a menu or a dragged card: enough to be felt, and every word is still read. */
 export const STAGE31 = { menu: 0.16, drag: 0.2, in: 160, out: 140 } as const;
-const LIGHT = 0.7;
+/** A dark window needs more of it to be seen than pale paper does. */
+const DARKER = 1.6;
 
 /** What is round a menu or a dragged card steps back, until the answer is called. Null while something is live, or in Calm. */
 export function stage31(over: Element, dark: number, light: readonly Element[]): (() => void) | null {
   if (!showpiece31()) return null;
   const doc = over.ownerDocument;
   const dim = layer31('stage', over);
-  // Dark on a dark window needs more to be seen, and pale paper less.
-  const share = doc.documentElement.dataset['base'] === 'light' ? dark * LIGHT : dark * 1.6;
+  const share = doc.documentElement.dataset['base'] === 'light' ? dark : dark * DARKER;
   Object.assign(dim.style, { inset: '0', zIndex: '39', background: `rgb(0 0 0 / ${String(share)})` });
   doc.body.append(dim);
   const free = keepClear31(dim, light);

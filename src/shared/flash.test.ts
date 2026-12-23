@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dipsAndOvershoots, frameLight, luminance, saturatedRed, swings } from './flash';
+import { dipsAndOvershoots, frameLight, lightGrid, luminance, ninths, saturatedRed, swings } from './flash';
 
 /* The design lab's flash check, ported (Session 27): the same maths on the same kind of series. */
 
@@ -77,5 +77,50 @@ describe('dips and overshoots', () => {
     expect(dipsAndOvershoots([0.5, 0.5, 0.5, 0.5])).toEqual({ dips: false, overshoots: false });
     expect(dipsAndOvershoots([0.5, 0.4, 0.5])).toEqual({ dips: true, overshoots: false });
     expect(dipsAndOvershoots([0.2, 0.7, 0.6])).toEqual({ dips: false, overshoots: true });
+  });
+});
+
+describe('a ninth of the screen, wherever it lies (WCAG’s flash area)', () => {
+  /** A frame of 48 x 36 pixels, one a cell: `inside` drawn at a ninth of it, black elsewhere. */
+  const frame = (column: number, row: number, inside: [number, number, number]) => {
+    const rgba = new Uint8Array(48 * 36 * 4);
+    for (let y = row; y < row + 12; y++)
+      for (let x = column; x < column + 16; x++) rgba.set([...inside, 255], (y * 48 + x) * 4);
+    return lightGrid(rgba, 48, 36);
+  };
+  const strobe = (column: number, row: number, colour: [number, number, number]) =>
+    Array.from({ length: 60 }, (_, i) =>
+      frame(column, row, Math.floor(i / 6) % 2 === 0 ? colour : [0, 0, 0]),
+    );
+
+  it('a grid holds each cell’s light and its share of saturated red', () => {
+    const grid = frame(0, 0, [255, 0, 0]);
+    expect(grid.light[0]).toBeCloseTo(0.2126, 5);
+    expect(grid.red[0]).toBe(1);
+    expect(grid.light[47]).toBe(0);
+    expect(grid.red[47]).toBe(0);
+  });
+
+  it('finds a small part flashing that the frame hardly shows and a fixed third would miss', () => {
+    // Across four of the nine fixed thirds, a quarter of it in each; a swing only where a ninth holds all of it.
+    const frames = strobe(8, 6, [92, 92, 92]);
+    const whole = frames.map((f) => f.light.reduce((a, b) => a + b, 0) / f.light.length);
+    expect(swings(whole, 60).worst).toBe(0);
+    const worst = ninths(frames, 60);
+    expect(worst.light.worst).toBe(9);
+    expect([worst.light.column, worst.light.row]).toEqual([8, 6]);
+    expect(worst.red.worst).toBe(0);
+  });
+
+  it('counts red coming and going, though its light moves little', () => {
+    const frames = strobe(20, 10, [160, 0, 0]);
+    expect(ninths(frames, 60).light.worst).toBe(0);
+    expect(ninths(frames, 60).red.worst).toBe(9);
+  });
+
+  it('a still picture has none', () => {
+    const none = ninths([frame(0, 0, [255, 255, 255]), frame(0, 0, [255, 255, 255])], 60);
+    expect([none.light.worst, none.red.worst]).toEqual([0, 0]);
+    expect(ninths([], 60).light.worst).toBe(0);
   });
 });

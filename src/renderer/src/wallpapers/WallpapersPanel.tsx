@@ -27,7 +27,7 @@ import {
   X,
 } from '../ui/icons';
 import { useScrolls } from '../ui/scrolls';
-import { EmptyState } from '../ui/States';
+import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { WallpaperEditor } from './WallpaperEditor';
 import {
@@ -431,7 +431,10 @@ export function WallpapersPanel({
           picker ? '[--skeleton-tile31:9rem]' : '[--skeleton-tile31:4.5rem]',
         )}
       >
-        {wallpapers.length === 0 && (view !== null || initialReadSettled) ? (
+        {view === null && !initialReadSettled ? (
+          // Not read yet is not empty: only its shapes stand there, and a screen reader hears that they are coming.
+          <Loading unseen label="Looking for wallpapers…" />
+        ) : wallpapers.length === 0 ? (
           <div
             ref={emptyBox}
             role="group"

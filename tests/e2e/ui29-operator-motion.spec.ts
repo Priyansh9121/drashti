@@ -42,6 +42,8 @@ interface Observation {
 type TraceWindow = typeof globalThis & {
   operatorPaintCalls: {
     paint: boolean;
+    /** On the face a notice opens with (motion/notice31.ts), which is no part of what is read or pressed. */
+    face: boolean;
     protected: boolean;
     notice: boolean;
     properties: string[];
@@ -115,6 +117,7 @@ async function trackPaint(win: Page) {
       const duration = typeof options === 'number' ? options : options?.duration;
       w.operatorPaintCalls.push({
         paint: this.closest('[data-operator-motion-paint]') !== null,
+        face: this.closest('[data-answer-face31]') !== null,
         protected:
           this.closest('[data-show-control], [data-a11y-picture], body.output') !== null ||
           this.querySelector('[data-show-control], [data-a11y-picture]') !== null,
@@ -474,7 +477,7 @@ test('keyboard validation keeps the native notice immediate without starting sta
   }
 });
 
-test('the native Undo line receives approved notice paint and restores the real presentation', async () => {
+test('the native Undo line opens out of its pill, its Undo held still, and restores the real presentation', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
   let evidenceWindow: Page | undefined;
   try {
@@ -508,15 +511,27 @@ test('the native Undo line receives approved notice paint and restores the real 
     await expect(allRows).toHaveCount(beforeRows - 1);
     const calls = await recordPaintCalls(win, 'native-undo-before-assertion');
     const undoCalls = calls.filter((call) => call.target.hostTestId === 'undo-removal');
-    expect(undoCalls.length, 'the actual UndoBar is an M1-09 host, not only ordinary Notice').toBeGreaterThan(
-      0,
-    );
+    // alpha.31: as every notice, out of a pill (motion/notice31.ts), in the place of M1-09's rise. A face of its own is
+    // cut open behind it; its Undo only comes into sight, and its words, which take no pointer, follow the face.
+    const opens = undoCalls.filter((call) => call.face && call.properties.includes('clipPath'));
+    expect(
+      opens.length,
+      'the actual UndoBar opens as a notice does, not only ordinary Notice',
+    ).toBeGreaterThan(0);
     for (const call of undoCalls) {
       expect(call.target.isConnected).toBe(true);
-      expect(call.paint).toBe(true);
+      expect(call.paint, 'once: never the older rise with it').toBe(false);
       expect(call.protected).toBe(false);
-      expect(call.properties.every((property) => ['transform', 'opacity'].includes(property))).toBe(true);
+      const may = call.face
+        ? ['clipPath', 'opacity']
+        : call.target.tag === 'BUTTON'
+          ? ['opacity']
+          : ['translate', 'opacity'];
+      expect(call.properties.every((property) => may.includes(property))).toBe(true);
+      expect(Number(call.options.duration)).toBeLessThanOrEqual(300);
     }
+    await expect(undo.locator('[data-answer-face31]')).toHaveCount(0);
+    expect(await undo.evaluate((node) => (node as HTMLElement).style.cssText)).toBe('');
     await undo.getByRole('button', { name: 'Undo' }).click();
     await expect(presentation).toHaveCount(1);
     await expect(presentation).toContainText(name);

@@ -153,6 +153,7 @@ function StatusChoice({ counts }: { counts: Record<StatusFilter, number> }) {
     <div
       role="radiogroup"
       aria-label="Show"
+      data-keys31=""
       className="inline-flex flex-wrap items-center gap-0.5 rounded-md border border-field bg-panel-2 p-0.5"
       onKeyDown={radioKeys(FILTERS, status, pick)}
     >
@@ -166,6 +167,7 @@ function StatusChoice({ counts }: { counts: Record<StatusFilter, number> }) {
             aria-checked={on}
             tabIndex={radioTabIndex(on, i, true)}
             data-testid={`access-show-${f}`}
+            data-key31=""
             className={cx(
               'inline-flex h-7 items-center gap-1.5 rounded-sm border px-2.5 text-xs',
               on

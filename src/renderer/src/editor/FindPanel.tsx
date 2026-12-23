@@ -172,7 +172,8 @@ export function FindPanel({ onClose }: { onClose: () => void }) {
         </p>
       )}
       <p className="flex min-h-4 items-center gap-2 text-xs text-muted" aria-live="polite">
-        <span data-testid="find-count" className="font-medium tabular-nums">
+        {/* Read out whole ("4 of 40"), though only the figure that changed is written anew (CountWords31). */}
+        <span data-testid="find-count" aria-atomic="true" className="font-medium tabular-nums">
           <CountWords31 words={count} />
         </span>
         {match && context && (

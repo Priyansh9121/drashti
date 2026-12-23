@@ -5,7 +5,7 @@ import { animate } from 'motion/mini';
 import type { AnimationPlaybackControlsWithThen } from 'motion';
 import { sinceShowChanged, onShowChanged } from '../engine/show-changed';
 import { isPillNotice31 } from './notice31';
-import { pourTool31 } from './pour31';
+import { pours31, pourTool31 } from './pour31';
 import { ownOperatorMotion } from './operator-owner';
 import { CASCADE31, comingIn31, openList31 } from './cascade31';
 import { operatorChannels, type OperatorChannel } from './operator-items';
@@ -43,8 +43,10 @@ interface PaintPlan {
   channels: readonly OperatorChannel[];
   surface?: boolean;
   previous?: { transform: string; opacity: string };
-  /** Dresses the paint as it is made; the answer, if any, is run as the paint goes. */
-  change?: (paint: HTMLElement) => void | (() => void);
+  /** Dresses the paint as it is made. */
+  change?: (paint: HTMLElement) => void;
+  /** Run once, as the paint goes. */
+  undress?: () => void;
   frame?: (paint: HTMLElement, elapsedMs: number) => void;
   frames?: (channel: OperatorChannel) => readonly (string | number)[];
   origin?: string;
@@ -282,7 +284,7 @@ export function installOperatorMotion(doc: Document): () => void {
       if (plan.exitBox) paint.node.style.inset = '0';
       const animations: AnimationPlaybackControlsWithThen[] = [];
       paintByKey.set(request.key, paint.node);
-      const undress = plan.change?.(paint.node);
+      plan.change?.(paint.node);
       let cancelled = false;
       const cancel = () => {
         if (cancelled) return;
@@ -290,7 +292,7 @@ export function installOperatorMotion(doc: Document): () => void {
         for (const animation of animations) animation.cancel();
         if (paintByKey.get(request.key) === paint.node) paintByKey.delete(request.key);
         paint.remove();
-        undress?.();
+        plan.undress?.();
         if (plan.detached) host.remove();
       };
       try {
@@ -500,22 +502,6 @@ export function installOperatorMotion(doc: Document): () => void {
       item === 'M1-07'
         ? `${String(Math.max(0, Math.min(box.width, (anchor ? anchor.left + anchor.width / 2 : pointerX) - box.left)))}px ${String(Math.max(0, Math.min(box.height, (anchor ? anchor.top + anchor.height / 2 : pointerY) - box.top)))}px`
         : undefined;
-    play(item, node, item === 'M1-07' || item === 'M1-08' ? 'open' : 'play', 'face', {
-      surface: item === 'M1-05' || item === 'M1-06',
-      state: item === 'M1-09',
-      pointer: item === 'M1-07' && node.matches('[role="tooltip"]') && node.dataset['openedBy'] === 'pointer',
-      target: item === 'M1-08' ? 'popup-face' : undefined,
-      origin,
-      frames:
-        item === 'M1-05' || item === 'M1-06'
-          ? (channel) =>
-              channel.keyframes.map((key) =>
-                typeof key.value === 'string' && edge === 1
-                  ? key.value.replace(/translateX\(-([\d.]+)px\)/gu, 'translateX($1px)')
-                  : key.value,
-              )
-          : undefined,
-    });
     // Opened by its own button, its rows come in too (alpha.31); there because a mode or a side of the window came, not.
     if (
       (item === 'M1-05' || node.matches('[data-testid="sabha-flow"]')) &&
@@ -525,6 +511,25 @@ export function installOperatorMotion(doc: Document): () => void {
     )
       openList31(node);
     if (node.matches('[data-tool-body]')) pourTool31(node);
+    // What grows out of the button pressed has its movement: the old face drawn beside it, 2% narrower, was a second one.
+    if (!pours31(node))
+      play(item, node, item === 'M1-07' || item === 'M1-08' ? 'open' : 'play', 'face', {
+        surface: item === 'M1-05' || item === 'M1-06',
+        state: item === 'M1-09',
+        pointer:
+          item === 'M1-07' && node.matches('[role="tooltip"]') && node.dataset['openedBy'] === 'pointer',
+        target: item === 'M1-08' ? 'popup-face' : undefined,
+        origin,
+        frames:
+          item === 'M1-05' || item === 'M1-06'
+            ? (channel) =>
+                channel.keyframes.map((key) =>
+                  typeof key.value === 'string' && edge === 1
+                    ? key.value.replace(/translateX\(-([\d.]+)px\)/gu, 'translateX($1px)')
+                    : key.value,
+                )
+            : undefined,
+      });
     if (item === 'M1-08' && node.getAttribute('aria-modal') === 'true' && node.parentElement) {
       const dim = node.parentElement.querySelector<HTMLElement>(':scope > [data-dim31]');
       play('M1-08', node.parentElement, 'open', 'face', {
@@ -543,9 +548,11 @@ export function installOperatorMotion(doc: Document): () => void {
                 clipPath: dim.style.clipPath,
               });
               dim.style.visibility = 'hidden';
-              return () => (dim.style.visibility = '');
             }
           : undefined,
+        undress: () => {
+          if (dim) dim.style.visibility = '';
+        },
       });
     }
   };

@@ -202,6 +202,7 @@ export function MessageLookFields({
           <div
             role="radiogroup"
             aria-labelledby="message-place-label"
+            data-keys31=""
             className="grid w-max grid-cols-3 gap-0.5"
             onKeyDown={radioKeys(keys, chosen ?? '', (key) => {
               const p = PLACES[keys.indexOf(key)];
@@ -220,6 +221,7 @@ export function MessageLookFields({
                   aria-label={name}
                   title={name}
                   tabIndex={radioTabIndex(key === chosen, i, chosen !== null)}
+                  data-key31=""
                   className={cx(
                     'grid size-6 place-items-center rounded-sm border',
                     key === chosen

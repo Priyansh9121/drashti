@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { approvedAppearance30 } from '../../../shared/appearance/approved-appearance30';
@@ -7,7 +6,11 @@ import { contrastRatio } from '../../../shared/contrast';
 import { levelStyle, Slider } from './Field';
 
 /* alpha.31: every slider is drawn as LIVE's volume (ui/level.css), and every tick and round in the colour's accent. */
-const SRC = new URL('../', import.meta.url);
+const PAGES = import.meta.glob<string>(['../**/*.tsx', '!../**/*.test.tsx', '!../{web,output}/**'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
 
 it('is the same native slider, filled as far along its own range as it stands', () => {
   const html = renderToStaticMarkup(
@@ -37,18 +40,12 @@ it('never fills past its ends, nor where there is no range', () => {
 });
 
 it('no slider, tick or round of the operator’s windows is left in another colour', () => {
-  const files = (readdirSync(SRC, { recursive: true }) as string[])
-    .map((path) => path.replaceAll('\\', '/'))
-    .filter((path) => path.endsWith('.tsx') && !path.includes('.test.') && !/^(?:web|output)\//u.test(path));
-  for (const file of files) {
-    const text = readFileSync(new URL(file, SRC), 'utf8');
+  expect(Object.keys(PAGES).length).toBeGreaterThan(200);
+  for (const [file, text] of Object.entries(PAGES)) {
     expect(text, file).not.toContain('accent-primary');
     for (const [tag] of text.matchAll(/<input\b(?:(?!\/>)[\s\S])*type="range"(?:(?!\/>)[\s\S])*\/>/gu))
       expect(tag, file).toMatch(/levelClass|'live-level /u);
   }
-  expect(readFileSync(new URL('styles/app.css', SRC), 'utf8')).toContain(
-    "body:is(.operator, .editor, [data-console-private30]) input:is([type='checkbox'], [type='radio']) {\n    accent-color: var(--color-accent);",
-  );
 });
 
 it('the accent is seen on every panel, in all 55 colours', () => {

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { approvedAppearance30, fieldEdge31 } from '../shared/appearance/approved-appearance30';
 import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
 import { contrastRatio, over } from '../shared/contrast';
-import { declarationsOf, windowStyleRules } from './testing/window-style-rules';
+import { windowStyleRules } from './testing/window-style-rules';
 
 /* alpha.31's ticks and round choices (styles/ticks31.css): the browser's own inputs, drawn as the keys' metal. */
 const rules = windowStyleRules().filter((r) => r.file === 'styles/ticks31.css');
@@ -36,19 +36,24 @@ it('the browser’s own drawing stays in forced colours, more contrast and one�
   ]);
 });
 
-it('moves under the mouse alone, and only paint', () => {
-  const moving = rules.filter((r) => r.body.includes('transition'));
-  expect(moving).toHaveLength(3);
-  for (const r of moving) {
-    expect(r.media).toEqual(['@media (prefers-reduced-motion: no-preference) and (forced-colors: none)']);
-    for (const s of r.selectors)
-      expect(s).toMatch(
-        /^html\[data-console-motion30='on'\] body:is\(.+\):not\(\[data-by-key\]\) .+::(?:before|after)$/u,
-      );
-    for (const { property, value } of declarationsOf(r.body))
-      if (property === 'transition')
-        expect(value).toMatch(/^(?:(?:clip-path|mask-position|scale) [^,]+(?:, )?)+$/u);
+it('is still by itself: the answer to a press moves it (motion/answers31.ts), and both parts end as they are drawn', () => {
+  expect(rules.filter((r) => /transition|animation/u.test(r.body))).toEqual([]);
+  const said = (part: string) =>
+    rules.filter((r) => r.selectors.some((s) => s.endsWith(part))).map((r) => r.body);
+  // The shut and the open of each part, as the movement plays them (motion/ticks31.test.ts holds its side).
+  for (const [radio, shut, open] of [
+    [false, 'transparent 50%) 100% 0 / 200% 100%', 'mask-position: 0 0;'],
+    [true, 'scale: 0;', 'scale: 1;'],
+  ] as const) {
+    const of = radio ? "[type='radio']" : "[type='checkbox']";
+    expect(said(`${of}::after`).join()).toContain(shut);
+    expect(said(`${of}:checked::after`)).toEqual([open]);
+    expect(said('::before').join()).toContain('clip-path: circle(0% at 50% 50%);');
+    expect(said(':checked::before')).toEqual(['clip-path: circle(75% at 50% 50%);']);
   }
+});
+
+it('is drawn in every window of the operator’s', () => {
   for (const sheet of ['operator/main.tsx', 'styles/windows31.css'])
     expect(readFileSync(new URL(`../renderer/src/${sheet}`, import.meta.url), 'utf8')).toContain(
       'ticks31.css',

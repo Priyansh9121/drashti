@@ -1,15 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import {
-  chooseMenuItem,
-  closeLibrary,
-  importAndGetIds,
-  letTimePass,
-  openLibrary,
-  type PageGlobals,
-} from './helpers';
+import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
 import { drawPicture, plain } from './placeholder-slides';
-import { launchMotionApp } from './ui29-operator-motion-native';
+import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -30,7 +23,17 @@ const played = (win: Page) =>
     return was;
   });
 /** The window keeps still for 0.8 s after anything changes on the screens (QUIET_MS, ui/motion.ts). */
-const quiet = (win: Page) => letTimePass(win, 900, 'the window’s own quiet after the show changed');
+const quiet = (win: Page) =>
+  expect
+    .poll(async () => (await owner(win)).sinceShow ?? 0, 'the window’s own quiet after the show changed')
+    .toBeGreaterThan(800);
+/** Nothing has played, nor plays in the next half second of frames: the page keeps count of all of them. */
+async function nonePlays(win: Page): Promise<void> {
+  await win.evaluate(async () => {
+    for (let frame = 0; frame < 30; frame++) await new Promise((drawn) => requestAnimationFrame(drawn));
+  });
+  expect(await played(win)).toEqual([]);
+}
 async function watch(win: Page): Promise<void> {
   await win.evaluate(() => {
     (globalThis as Seen).played31 = [];
@@ -141,7 +144,7 @@ test('none of it while anything is live, from the keyboard, or with movement off
     await quiet(win);
 
     await deleteRow(win, 'Placeholder one', 'keyboard');
-    expect(await played(win)).toEqual([]);
+    await nonePlays(win);
 
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
     await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
@@ -154,13 +157,18 @@ test('none of it while anything is live, from the keyboard, or with movement off
     await sheet.locator('[role="radio"][data-choice="s79"]').first().click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's79');
     await win.keyboard.press('Escape');
-    expect(await played(win)).toEqual([]);
+    await nonePlays(win);
 
     await dispatch(win, { type: 'clearAll' });
     await win.emulateMedia({ reducedMotion: 'reduce' });
     await quiet(win);
     await deleteRow(win, 'Placeholder three', 'mouse');
-    expect(await played(win)).toEqual([]);
+    await nonePlays(win);
+
+    // And it would have been seen: the same press, with nothing in its way.
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    await deleteRow(win, 'Placeholder four', 'mouse');
+    await expect.poll(() => played(win)).toEqual(['dust']);
   } finally {
     await app.close();
   }
@@ -309,7 +317,7 @@ test('every press made while the window changes lands where it belongs, once; th
     ]);
     // A Black-out is the show's: nothing goes on moving over it.
     await expect(over).toHaveCount(0);
-    await dispatch(win, { type: 'clearAll' });
+    await dispatch(win, { type: 'setBlackout', on: false });
     await expect.poll(async () => (await engine()).state.blackout).toBe(false);
     await quiet(win);
 
@@ -331,11 +339,41 @@ test('every press made while the window changes lands where it belongs, once; th
     await expect.poll(async () => (await row.boundingBox())?.y ?? -9999).toBeLessThan(before.y - 40);
     await expect(over).toHaveAttribute('data-showpiece31', 'turn');
 
+    // Next by a bare mouse in the same moment starts the show, once. Back waits, as nothing is live yet, and it is what
+    // lies under the mouse at its place.
+    const back = await middle(win, 'show-back');
+    const next = await middle(win, 'show-next');
+    expect(
+      await win.evaluate(
+        ({ x, y }) =>
+          document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-testid="show-back"]') !== null,
+        back,
+      ),
+    ).toBe(true);
+    await win.evaluate(() => ((globalThis as Held).presses31 = []));
+    await win.mouse.click(next.x, next.y);
+    await expect.poll(async () => (await engine()).state.layers.slide !== null).toBe(true);
+    expect((await engine()).state.live.slideIndex).toBe(0);
+    expect(await presses(win)).toEqual([
+      'pointerdown on show-next under turn',
+      'pointerup on show-next under turn',
+      'click on show-next under turn',
+    ]);
+    await expect(over).toHaveCount(0);
+    await dispatch(win, { type: 'clearAll' });
+    await quiet(win);
+
     // Something goes live from a phone or a schedule meanwhile: gone, though its own time stands still here.
+    await hold(win, 180);
+    await turn();
+    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
     await expect(over).toHaveCount(0);
     await dispatch(win, { type: 'clearAll' });
     await quiet(win);
+    await turn();
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+    await expect(over).toHaveCount(0);
 
     // A colour, just poured: the very next card pressed is the next colour.
     await chooseMenuItem(app, 'appearance-window');

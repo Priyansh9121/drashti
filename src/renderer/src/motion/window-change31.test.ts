@@ -14,6 +14,8 @@ interface Laid {
 }
 let laid: Laid[] = [];
 let frames: (() => void)[] = [];
+let scheme = 'dark';
+let cubes: (Part | undefined)[] = [];
 
 /** Only what the movement asks of a page: parts that can be put together, animated and taken away. */
 class Part {
@@ -22,7 +24,7 @@ class Part {
   offsetWidth = 720;
   children: Part[] = [];
   shown: Laid | null = null;
-  setAttribute(): void {}
+  setAttribute = (): void => undefined;
   append(...parts: Part[]): void {
     this.children.push(...parts);
   }
@@ -47,12 +49,17 @@ beforeEach(() => {
   vi.stubGlobal('innerHeight', 800);
   vi.stubGlobal('requestAnimationFrame', (next: () => void) => frames.push(next));
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  scheme = 'dark';
+  cubes = [];
+  vi.stubGlobal('getComputedStyle', () => ({ colorScheme: scheme }));
   vi.stubGlobal('document', {
+    documentElement: new Part(),
     createElement: () => new Part(),
     querySelector: () => new Part(),
     body: {
       append: (over: Part) => {
         over.shown = { kind: over.dataset['showpiece31'], gone: false };
+        cubes.push(over.children[0]);
         laid.push(over.shown);
       },
     },
@@ -135,5 +142,12 @@ describe('where they begin and end', () => {
 
   it('the cube turns about its own middle, half a window behind the glass', () => {
     expect(cube31(-90)).toBe('translateZ(-50vw) rotateY(-90deg)');
+  });
+
+  it('greys no pale window: its cube says so, and a dark one keeps its deep shade', async () => {
+    await turnWindow31('simple', () => Promise.resolve(true));
+    scheme = 'light';
+    await turnWindow31('pro', () => Promise.resolve(true));
+    expect(cubes.map((cube) => cube?.dataset['pale'])).toEqual([undefined, '']);
   });
 });

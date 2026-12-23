@@ -11,6 +11,7 @@ import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 import { paintBoundTransitionRework } from './transition-rework-binding';
 import { paintReworkWordEntries, restoreReworkWordEntries } from './transition-rework-word-paint';
 import { paintBoundTransitionShader } from './transition-shader-binding';
+import { WHIRLWIND_WAITS31 } from './whirlwind31';
 
 export interface CatalogueLayers {
   in: HTMLDivElement | null;
@@ -244,13 +245,16 @@ export function paintCatalogueLayers(
       paint(layers.out, { opacity: 0, transform: '', clip: '' });
     }
     if (result !== 'painted' && result !== 'settled') {
-      const fallback = catalogueFrame('dissolve', progress, size);
+      // Until Whirlwind's pictures are ready the old slide stands whole, or the next would ghost in and go back.
+      const waits = kind === 'whirlwind' && result === 'pending' ? 2 * WHIRLWIND_WAITS31 : 0;
+      const at = Math.max(0, (progress - waits) / (1 - waits));
+      const fallback = catalogueFrame('dissolve', at, size);
       if (isBigMoment30(kind)) {
         paint(layers.in, { opacity: fallback.pictures.in, transform: '', clip: '' });
         paint(layers.out, { opacity: fallback.pictures.out, transform: '', clip: '' });
       }
       const words = isBigMoment30(kind)
-        ? catalogueFrame('dissolve', frame.gpuProgress ?? progress, size).words
+        ? catalogueFrame('dissolve', waits ? at : (frame.gpuProgress ?? progress), size).words
         : fallback.words;
       paint(layers.wordsIn, words.in);
       paint(layers.wordsOut, words.out);

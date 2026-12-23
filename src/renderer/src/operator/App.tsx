@@ -433,9 +433,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
     >
       <MovingLight31 bar={practising ? 'practice' : 'show'} />
       {practising ? <Header platform={platform} onOpenScreens={openScreens} /> : null}
-      {practising ? alerts : null}
       {practising ? (
-        <PracticeShow platform={platform} run={run} />
+        <PracticeShow platform={platform} run={run} alerts={alerts} />
       ) : (
         <ArrangementLiveTools
           arrangement={arrangement}

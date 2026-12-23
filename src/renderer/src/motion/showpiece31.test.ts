@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { flourish31, showpiece31 } from './showpiece31';
+import { showUpNow31 } from '../engine/show-up31';
+import { tellShow31 } from './show-asked31';
+import { flourish31, showpiece31, useBuilding31 } from './showpiece31';
 
 const page = vi.hoisted(() => ({ live: false, mouse: true, lively: true }));
 vi.mock('../engine/engine-store', () => ({ getCurrentEngineState: () => ({ layers: {} }) }));
@@ -13,6 +15,14 @@ const computer = (perf?: string) => {
 afterEach(() => {
   Object.assign(page, { live: false, mouse: true, lively: true });
   vi.unstubAllGlobals();
+});
+
+it('plays neither in a window that never said how to ask for the show (the lock screen, the access list)', () => {
+  computer('capable');
+  expect([showpiece31(), flourish31()]).toEqual([false, false]);
+  // As every window with the engine does as it starts, and for all the tests below.
+  tellShow31(showUpNow31, () => undefined);
+  expect([showpiece31(), flourish31()]).toEqual([true, true]);
 });
 
 it('plays the big ones on a capable computer, and on one Main has said nothing of', () => {
@@ -36,4 +46,17 @@ it('plays neither while anything is live, for the keyboard, or with movement off
     Object.assign(page, { live: false, mouse: true, lively: true }, off);
     expect([showpiece31(), flourish31()], JSON.stringify(off)).toEqual([false, false]);
   }
+});
+
+it('asks for no hand while the window builds itself, and for all the rest as ever', () => {
+  computer('capable');
+  Object.assign(page, { mouse: false });
+  document.documentElement.dataset['consoleMotion30'] = 'on';
+  useBuilding31.setState({ words: 0 });
+  expect(showpiece31()).toBe(true);
+  Object.assign(page, { live: true });
+  expect(showpiece31()).toBe(false);
+  Object.assign(page, { live: false });
+  useBuilding31.setState({ words: null });
+  expect(showpiece31()).toBe(false);
 });

@@ -41,7 +41,11 @@ html[data-arrangement='console']
     z-index: -1;
   }
 }
+/* In a contrast theme Pro and Simple are plain buttons (styles/console-header30.css): no knob to stand under one. */
 @media (forced-colors: active) {
+  .console-mode-group [data-console-choice-pill] {
+    display: none !important;
+  }
   html[data-arrangement='console']
     body:is(.operator, .editor, [data-console-private30]):not(.output, .web, .program)
     [data-console-choice-pill] {

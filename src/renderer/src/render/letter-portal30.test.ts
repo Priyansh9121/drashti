@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { portalShape30, portalPose30, portalContours30, portalCoverageZoom30 } from './letter-portal30';
+import {
+  portalShape30,
+  portalPose30,
+  portalContours30,
+  portalCoverageZoom30,
+  portalMelt30,
+} from './letter-portal30';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
 const image = (solid: (x: number, y: number) => boolean) => {
@@ -113,4 +119,14 @@ it('keeps native antialias coverage around the selected inner curve instead of t
   for (let x = 3; x <= 8; x++) shaped.data[(3 * 12 + x) * 4 + 3] = 127;
   const shape = portalShape30(shaped);
   expect([...shape.data].some((v, i) => i % 4 === 3 && v > 0 && v < 255)).toBe(true);
+});
+
+it('starts from the slide exactly as it was, its words pale before they are big enough to flash past', () => {
+  expect([1, 1.3, 1.6].map(portalMelt30)).toEqual([0, 0, 0]);
+  let before = 0;
+  for (let scale = 1; scale < 60; scale *= 1.1) {
+    expect(portalMelt30(scale)).toBeGreaterThanOrEqual(before);
+    before = portalMelt30(scale);
+  }
+  for (const scale of [4, 20, 1e6]) expect(portalMelt30(scale)).toBeCloseTo(0.88, 12);
 });

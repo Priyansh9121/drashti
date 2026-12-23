@@ -81,7 +81,6 @@
         --k3-face-b: var(--console-h2);
         --k3-foot: var(--console-h3);
         --console-ic: var(--console-tx);
-        --color-muted: var(--console-tx);
         --color-faint: var(--console-tx);
         color: var(--console-tx);
       }
