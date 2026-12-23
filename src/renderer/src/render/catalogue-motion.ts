@@ -59,7 +59,8 @@ export const failedKindsAt = (
 /**
  * Whether a change plays on a Calm screen because a volunteer chose it, drawn as a Bold screen draws it (alpha.31). It
  * keeps to Curved reveal's rules: a Fade with reduced motion, on a weak computer, and where slides are drawn as a lower
- * third. The ones held for their flash, or because LIVE could not show them, are not in WORD_MOVES31. A kirtan's words never come word by word: there Word by word is Line cascade.
+ * third. The ones held for their flash, or because LIVE could not show them, are not in WORD_MOVES31. A kirtan's words
+ * never come word by word: there Word by word is Line cascade.
  */
 export function playsAsChosen31(requested: TransitionKind, policy: CatalogueMotionPolicy): boolean {
   if (policy.movement !== 'calm' || policy.prefersReducedMotion || policy.weak || policy.fullSlide === false)
