@@ -510,7 +510,7 @@ Drashti's own windows take the **appearance** chosen on this computer (Sessions 
 
 - **Buttons as keys** (`styles/buttons31.css`): enamel set in a ring of the colour's own metal. A press sends the face down inside its ring, by paint alone: the button's box never moves, so a press on its edge is never lost. Nothing moves for the keyboard, with reduced motion or in forced colours. **Next, Back, Oops, Black-out and Clear all never move**: on what changes the screens the face is down in the same frame.
 - **Metal and shine** (`styles/metal31.css`, `styles/shine31.css`): still.
-- **Moving light** (`appearance/MovingLight31.tsx`, `styles/light31.css`): in the colours that have it, soft pools of the colour's own light drift behind the panels, stepped twelve times a second by hand, never by an endless animation. What holds it is what holds a live appearance (section 43, "When a live one moves"); held, it rests where it is. Never on a screen in the hall.
+- **Moving light** (`appearance/MovingLight31.tsx`, `styles/light31.css`): in the colours that have it, soft pools of the colour's own light drift behind the panels, stepped twelve times a second by hand, never by an endless animation. What holds it is what holds a live appearance (section 43, "When a live one moves"), and a computer that draws slowly (`data-perf`); held, it rests where it is. Never on a screen in the hall.
 
 What follows describes alpha.29, then the appearances up to alpha.28.
 

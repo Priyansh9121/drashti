@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +9,7 @@ import {
   VEIL31,
 } from '../../../shared/appearance/approved-look30';
 import type * as LookMotionModule from './LookMotion';
+import { rootFacts } from './LookMotion';
 import { BLAZE, MovingLight31, poolAt31, POOLS } from './MovingLight31';
 
 /*
@@ -17,12 +20,13 @@ import { BLAZE, MovingLight31, poolAt31, POOLS } from './MovingLight31';
  * approved-colours30.json are the same sums, and the window chooses its quiet words by them.
  */
 
-const shown = vi.hoisted(() => ({ look: [] as string[], now: 'moving' }));
+const shown = vi.hoisted(() => ({ look: [] as string[], now: 'moving', weak: false }));
 vi.mock('./LookMotion', async (original) => ({
   ...(await original<typeof LookMotionModule>()),
   useLookMoving: () => shown,
 }));
 afterEach(() => {
+  vi.unstubAllGlobals();
   shown.look = [];
 });
 
@@ -158,5 +162,16 @@ describe('the moving light’s own layers', () => {
       expect(tag).toContain('aria-hidden="true"');
       expect(tag).toMatch(/\binert\b/u);
     }
+  });
+
+  it('rests on a computer that draws slowly, and learns of it as soon as the window knows', () => {
+    const weak = (perf?: string) => {
+      vi.stubGlobal('document', { documentElement: { dataset: perf === undefined ? {} : { perf } } });
+      return rootFacts().weak;
+    };
+    expect([weak('light'), weak('minimal'), weak('capable'), weak()]).toEqual([true, true, false, false]);
+    const read = (name: string) => readFileSync(join(import.meta.dirname, name), 'utf8');
+    expect(read('LookMotion.tsx')).toMatch(/attributeFilter: \[[^\]]*'data-perf',/u);
+    expect(read('MovingLight31.tsx')).toContain("const moving = now === 'moving' && !weak;");
   });
 });
