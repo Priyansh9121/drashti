@@ -250,7 +250,7 @@ describe('the outputs’ heartbeat', () => {
   it.each([3_600_000, 86_400_000, 10 * 365 * 86_400_000])(
     'the computer’s clock set back by %d ms: an output that then hangs, or stops painting, is still stuck (alpha.31)',
     (by) => {
-      for (const reporting of [{}, { hall: () => 3 }]) {
+      for (const reporting of [{}, { hall: () => 3 }] as Record<string, () => number>[]) {
         now = 2 * by;
         rev = 3;
         stuck = [];

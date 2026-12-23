@@ -199,7 +199,9 @@ describe('pings without end', () => {
         for (let i = 0; i < 1000; i++) ws.ping(Buffer.alloc(125));
         await new Promise((resolve) => setImmediate(resolve));
       }
-      await expect.poll(() => ws.readyState, 'twenty thousand pings were all taken').not.toBe(WebSocket.OPEN);
+      await expect
+        .poll(() => ws.readyState, { message: 'twenty thousand pings were all taken' })
+        .not.toBe(WebSocket.OPEN);
       await closed;
     },
   );
@@ -222,7 +224,9 @@ describe('a Wi-Fi that breaks without a word', () => {
     wifi.goAway();
     show(2);
     vi.advanceTimersByTime(20_000);
-    await expect.poll(() => node.states.at(-1), 'the node still thinks it is connected').not.toBe('online');
+    await expect
+      .poll(() => node.states.at(-1), { message: 'the node still thinks it is connected' })
+      .not.toBe('online');
     wifi.comeBack();
     await expect.poll(() => node.rev, { timeout: 5000 }).toBe(2);
     expect(node.removed).toBe(false);

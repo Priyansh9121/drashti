@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
 import type { OutputGlobals } from '../e2e/helpers';
+import { topMb } from './growth';
 import { type AllocatorSummary, summarizeTrace } from './heap';
 
 /*
@@ -285,12 +286,6 @@ const PAGES = [
   'slide-editor',
   'lower-thirds',
 ] as const;
-
-/** "1234M", "980K", "1.2G" as `top` writes them, in MB. */
-export function topMb(word: string): number {
-  const [, n = '0', unit = 'B'] = /^([\d.]+)([BKMG]?)/u.exec(word) ?? [];
-  return Number(n) * ({ B: 1 / MB, K: 1 / 1024, M: 1, G: 1024 }[unit] ?? 1);
-}
 
 /** Every process of the app by what it is: the window's page, its number where there are several. */
 export async function readProcesses(app: ElectronApplication): Promise<ProcessReading[]> {

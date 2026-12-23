@@ -7269,7 +7269,7 @@ function start(): void {
     },
     indexesDamaged: () => {
       log.warn('An index of the library is damaged: all are built again at the next start');
-      indexesAnewAtStart(db);
+      if (db) indexesAnewAtStart(db);
     },
     ...(testBackupRate ? { bytesPerSecond: testBackupRate } : {}),
   });
