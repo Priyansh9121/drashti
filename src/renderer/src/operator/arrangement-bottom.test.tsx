@@ -242,9 +242,12 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
     ] as const) {
       show.singleKeys = true;
       const on = room(bar(props), id);
-      expect(on).toContain('<kbd');
+      expect(on).toMatch(/<kbd[^>]*>B</u);
       show.singleKeys = false;
-      expect(room(bar(props), id)).toBe(on);
+      const markup = bar(props);
+      // The same room but for the letter: an empty key is as wide (its least width), and no B is left in the bar.
+      expect(room(markup, id)).toBe(on.replace(/(<kbd[^>]*>)B</u, '$1<'));
+      expect([...markup.matchAll(/<kbd[^>]*>([^<]*)</gu)].map((k) => k[1])).not.toContain('B');
     }
   });
 });
