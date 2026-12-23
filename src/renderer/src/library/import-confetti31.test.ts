@@ -56,7 +56,15 @@ vi.stubGlobal('window', {
 });
 const press = (): TakeOff31 => ({ x: 600, y: 40, on: null, at: performance.now() });
 const bring = (to: ((items: NewItem[]) => void) | null) =>
-  importPaths([file], undefined, to && ((items) => Promise.resolve(to(items))));
+  importPaths(
+    [file],
+    undefined,
+    to &&
+      ((items) => {
+        to(items);
+        return Promise.resolve();
+      }),
+  );
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout'] });
