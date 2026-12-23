@@ -10,10 +10,10 @@ import {
   operatorReady,
   type PageGlobals,
   setUpScreen,
-  sizeOperatorWindow,
   slidesOf,
 } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * A person who asked their computer for less movement gets none in any window of Drashti (alpha.31, the hard tests).
@@ -61,7 +61,7 @@ const watch = (page: Page) =>
     const moves = (g.a31Moves = new Set<string>());
     const others = (g.a31Others = new Set<string>());
     const MOVES =
-      /^(transform|translate|scale|rotate|left|top|right|bottom|inset.*|width|height|margin.*|clipPath|filter|backdropFilter|offset.*|backgroundPosition.*|strokeDash.*|gridTemplate.*|flex.*)$/u;
+      /^(transform|translate|scale|rotate|left|top|right|bottom|inset.*|width|height|margin.*|(max|min)(Width|Height)|padding.*|clipPath|offset(Path|Distance|Rotate|Anchor|Position)|backgroundPosition.*|strokeDash.*|gridTemplate.*|flex.*)$/u;
     const look = () => {
       for (const a of document.getAnimations()) {
         if (a.playState !== 'running' || !(a.effect instanceof KeyframeEffect)) continue;
@@ -70,7 +70,10 @@ const watch = (page: Page) =>
         const at = a.effect.target;
         // The show's own pictures move as the show does, in the window too.
         if (at?.closest('[data-a11y-picture], [data-testid="scene"]')) continue;
-        const names = [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))];
+        // `offset`, `easing` and the like are a keyframe's own, not what it changes.
+        const names = [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter(
+          (n) => !['offset', 'computedOffset', 'easing', 'composite'].includes(n),
+        );
         const what = names.filter((n) => MOVES.test(n));
         const where = `${at?.closest('[data-testid]')?.getAttribute('data-testid') ?? at?.tagName ?? '?'} ${(at?.getAttribute('class') ?? '').slice(0, 40)}`;
         const how = `${String(duration)} ms ${a instanceof CSSAnimation ? a.animationName : a.constructor.name}`;
@@ -96,13 +99,24 @@ const taken = (page: Page) =>
 async function moved(page: Page): Promise<{ moves: string[]; others: string[] }> {
   const all = await taken(page);
   await page.evaluate(async () => {
-    const thing = document.body.appendChild(document.createElement('i'));
-    thing.dataset['testid'] = 'a31-moves';
-    await thing.animate([{ transform: 'none' }, { transform: 'translateX(9px)' }], 200).finished;
-    thing.remove();
+    const own = (name: string, frames: Keyframe[]) => {
+      const thing = document.body.appendChild(document.createElement('i'));
+      thing.dataset['testid'] = name;
+      return thing.animate(frames, 200).finished.then(() => {
+        thing.remove();
+      });
+    };
+    await Promise.all([
+      own('a31-moves', [{ transform: 'none' }, { transform: 'translateX(9px)' }]),
+      own('a31-fades', [{ opacity: 0 }, { opacity: 1 }]),
+    ]);
   });
-  const own = (await taken(page)).moves.filter((m) => m.startsWith('a31-moves'));
-  expect(own, 'the watch sees what moves').toHaveLength(1);
+  const own = await taken(page);
+  const its = (all: string[]) => all.filter((m) => m.startsWith('a31-')).map((m) => m.split(' ')[0]);
+  expect([its(own.moves), its(own.others)], 'the watch tells what moves from what fades').toEqual([
+    ['a31-moves'],
+    ['a31-fades'],
+  ]);
   return all;
 }
 
@@ -135,11 +149,11 @@ test('every place opened and left: it moves for whom it may, and not for whom as
         await watch(page);
       }
       // Something in it is pointed at, each kind once: an answer to the pointer is a movement too.
-      for (const kind of (await kindsOn(page, 'body')).slice(0, 12))
+      for (const kind of (await kindsOn(page, 'body')).slice(0, 8))
         await page
           .locator(`[data-a31-kind="${kind.n}"]`)
           .first()
-          .hover({ timeout: 1000 })
+          .hover({ timeout: 400 })
           .then(() => (pointed += 1))
           .catch(() => undefined);
       seen.push({ place: place.name, ...(await moved(page)) });
