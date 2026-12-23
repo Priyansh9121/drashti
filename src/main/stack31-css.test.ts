@@ -28,7 +28,9 @@ describe('the sheet the cards lie by', () => {
 
   it('leaves “2 more” its whole target under the top edge of the place, which cuts what stands over it', () => {
     const px = (rule: RegExp) => Number(rule.exec(css)?.[1]);
-    expect(css).toMatch(/\[data-stack-pill31\]\) \{\s*grid-area: 1 \/ 1;\s*margin-top: var\(--over31\);/u);
+    expect(css).toMatch(
+      /\[data-stack-pill31\]\) \{\s*grid-area: var\(--row31, 1\) \/ 1;\s*margin-top: var\(--over31\);/u,
+    );
     const margin = px(/\n\[data-stack31\] \{[^}]*?--over31: (\d+)px;/u);
     const up = px(/\n\[data-stack-pill31\] \{[^}]*?\btop: -(\d+)px;/u);
     const over = px(/\[data-targets31\] > button \{\s*--compact-y-cap30: (\d+)px;/u);
@@ -52,9 +54,9 @@ describe('the sheet the cards lie by', () => {
     // Drashti's shortest window: 44px of place. Open with no wait, and first of all by the place, no pointer needed.
     expect(css).toMatch(/&:is\(\[data-low31\], :has\([^{]*:focus\)\) \{\s*--open31: 1;\s*--home31: 0;/u);
     const script = read('motion/notice-stack31.ts');
-    expect(script).toContain(
-      "toggleAttribute('data-low31', holds && wantedWhole(place) > place.clientHeight + 1)",
-    );
+    expect(script).toContain('return wantedWhole(place) > place.clientHeight + 1;');
+    expect(script).toContain("if ('inTool31' in place.dataset) return !fitInTool31(place);");
+    expect(script).toContain("toggleAttribute('data-low31', low && area.hasAttribute('data-stack31'))");
     // The room over the front card is asked by its name: its margin is another one while they are open.
     expect(read('operator/notice-place.ts')).toContain("getPropertyValue('--over31')");
   });
