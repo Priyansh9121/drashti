@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { noteShowChange } from '../engine/show-changed';
 import { CONSOLE_MOTION30 } from './console-motion30';
 import {
   asItWas31,
@@ -340,6 +341,151 @@ describe('the copy of a card', () => {
     });
     // What stands in the row finds its own place there.
     expect(wrote(words)).toEqual({});
+  });
+});
+
+describe('a tool whose rows come while it opens (Messages)', () => {
+  afterEach(() => {
+    rememberPress31(null, 0);
+    vi.unstubAllGlobals();
+  });
+  /** The tool as it opens out of its button, `at` ms on, its movement `done` of the way: 80 px tall, 300 with its rows. */
+  const opening = ({ at, done, ground }: { at: number; done: number; ground: string }) => {
+    interface Layer {
+      dataset: Record<string, string>;
+      style: Record<string, string>;
+      inert?: boolean;
+      frames?: Keyframe[];
+      time?: KeyframeAnimationOptions;
+      [does: string]: unknown;
+    }
+    let over: Layer[] = [];
+    let tall = 80;
+    let resized: () => void = () => undefined;
+    const rect = (left: number, top: number, width: number, height: number) => ({
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+    });
+    const animation = (stops: () => void = () => undefined) => ({
+      currentTime: at,
+      effect: { getComputedTiming: () => ({ progress: done }) },
+      addEventListener: () => undefined,
+      cancel: stops,
+    });
+    const layer = () => {
+      const one: Layer = {
+        style: {},
+        dataset: {},
+        setAttribute: () => undefined,
+        addEventListener: () => undefined,
+        animate: (frames: Keyframe[], time: KeyframeAnimationOptions) => {
+          Object.assign(one, { frames, time });
+          return animation();
+        },
+        remove: () => {
+          over = over.filter((other) => other !== one);
+        },
+      };
+      return one;
+    };
+    vi.stubGlobal('ResizeObserver', function (this: object, tell: () => void) {
+      resized = tell;
+      Object.assign(this, { observe: () => undefined, disconnect: () => undefined });
+    });
+    vi.stubGlobal('document', { createElement: layer, body: { append: () => undefined } });
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerHeight', 900);
+    const button = {
+      getBoundingClientRect: () => rect(1364, 340, 60, 60),
+      querySelector: () => null,
+      closest: (of: string) => (of.startsWith('button') ? button : null),
+    };
+    vi.stubGlobal('getComputedStyle', (of: unknown) => ({
+      backgroundColor: of === button ? 'rgb(120, 80, 40)' : ground,
+      backgroundImage: 'none',
+      backgroundSize: 'auto',
+      backgroundPosition: '0% 0%',
+      borderTopLeftRadius: '0',
+      position: 'static',
+    }));
+    const moves: { frames: Keyframe[]; stopped: boolean }[] = [];
+    const panel = {
+      style: {} as Record<string, string>,
+      children: [],
+      ownerDocument: document,
+      matches: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      get offsetHeight() {
+        return tall;
+      },
+      getBoundingClientRect: () => rect(988, 200, 340, tall),
+      prepend: (one: Layer) => over.unshift(one),
+      animate: (frames: Keyframe[]) => {
+        const move = { frames, stopped: false };
+        moves.push(move);
+        return animation(() => {
+          move.stopped = true;
+        });
+      },
+    };
+    rememberPress31(button as unknown as Element, performance.now());
+    expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
+    const grow = () => {
+      tall = 300;
+      resized();
+    };
+    return { panel, over: () => over, moves, grow };
+  };
+  const bare = 'rgba(0, 0, 0, 0)';
+
+  it('stands there with them at once, and is uncovered from what was seen of it, in the time it had left', () => {
+    const { panel, over, moves, grow } = opening({ at: 120, done: 0.75, ground: bare });
+    expect(over()).toHaveLength(1);
+    grow();
+    // It does not move on: the rows hold the show's own keys. Every press on it is its own.
+    expect(moves).toHaveLength(1);
+    expect(moves[0]?.stopped).toBe(true);
+    expect(panel.style['pointerEvents']).not.toBe('none');
+    // The button's face goes as it was going, where it was seen; the rest of the panel comes clear round that.
+    expect(over()).toHaveLength(2);
+    const [slab, clears] = over();
+    expect(over().map(({ dataset }) => dataset['answerLayer31'])).toEqual(['pour', 'pour']);
+    expect(over().every(({ inert }) => inert === true)).toBe(true);
+    expect(slab?.frames?.[0]?.['opacity']).toBeCloseTo(1 - 120 / (POUR31.open * 0.4), 5);
+    expect(slab?.time?.duration).toBeCloseTo(POUR31.open * 0.4 - 120, 5);
+    // 94 px past the panel's left edge, as it was drawn, and 190 px short of its new foot.
+    expect(pixels(slab?.style['inset'])).toEqual([35, -24, 190, 94]);
+    expect(clears?.time?.duration).toBe(POUR31.open - 120);
+    expect(clears?.frames?.map((frame) => frame['opacity'])).toEqual([1, 0]);
+    expect(pixels(clears?.frames?.[0]?.['maskPosition']).slice(0, 2)).toEqual([70, 35]);
+  });
+
+  it('is there with all that lies over it gone in the same moment, as something goes live', () => {
+    const { panel, over, grow } = opening({ at: 60, done: 0.4, ground: bare });
+    grow();
+    expect(over()).toHaveLength(2);
+    noteShowChange();
+    expect(over()).toEqual([]);
+    expect(panel.style['position']).toBeUndefined();
+  });
+
+  it('has nothing laid over it once it is there, nor where it has a ground of its own', () => {
+    for (const [at, ground] of [
+      [POUR31.open, bare],
+      [120, 'rgb(20, 20, 24)'],
+    ] as const) {
+      const { panel, over, moves, grow } = opening({ at, done: 1, ground });
+      grow();
+      expect(moves[0]?.stopped).toBe(true);
+      expect(over()).toEqual([]);
+      expect(panel.style['pointerEvents']).not.toBe('none');
+    }
   });
 });
 

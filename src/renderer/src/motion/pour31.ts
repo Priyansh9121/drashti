@@ -83,6 +83,11 @@ export function nearest31(from: Box31, to: Box31): Box31 {
     height,
   };
 }
+/** What of `to` is seen, `done` (0 to 1) of the way from the button. */
+const between31 = (from: Box31, to: Box31, done: number): Box31 => {
+  const at = (side: keyof Box31) => from[side] + (to[side] - from[side]) * done;
+  return { left: at('left'), top: at('top'), width: at('width'), height: at('height') };
+};
 /**
  * What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. All of it but
  * for a round place whose rim is soft, and it fades as it goes: a hard edge ran upright through the words it crossed,
@@ -129,11 +134,12 @@ function faceOver31(
   background: string,
   frames: Keyframe[],
   time: KeyframeAnimationOptions,
+  { inset = '0', gone }: { inset?: string; gone?: () => void } = {},
 ) {
   const face = layer31('pour', node);
   Object.assign(face.style, {
     position: 'absolute',
-    inset: '0',
+    inset,
     margin: '0',
     zIndex: '3',
     borderRadius: 'inherit',
@@ -147,12 +153,13 @@ function faceOver31(
   node.prepend(face);
   return play31(face, frames, { fill: 'forwards', ...time }, () => {
     face.remove();
+    gone?.();
     if (placed) node.style.position = was;
   });
 }
 /** The page's own ground over the page, cleared away by a moving edge; gone at once when something goes live. */
-function clearOver31(page: HTMLElement, frames: Keyframe[], duration: number): void {
-  const clears = faceOver31(page, backgroundOf(page), frames, { duration, easing: MORPH31 });
+function clearOver31(page: HTMLElement, frames: Keyframe[], duration: number, gone?: () => void): void {
+  const clears = faceOver31(page, backgroundOf(page), frames, { duration, easing: MORPH31 }, { gone });
   const end = () => end31(clears);
   const unhear = onShowChanged(end);
   const over = () => {
@@ -198,7 +205,7 @@ export function faceOf31({ face, fit, place, ground }: Pick<Look31, 'face' | 'fi
  * press counts. And it takes none where it is only drawn on its way: a tool that passed over Calendar took Calendar's
  * press, and once its own Countdown button had it (23 Dec). No press is ever lost.
  */
-function catchPresses31(node: HTMLElement, end: () => void): () => void {
+function catchPresses31(node: HTMLElement, end: () => void, grew: () => void): () => void {
   const doc = node.ownerDocument;
   const there = node.getBoundingClientRect();
   const cover = layer31('catch', node);
@@ -208,10 +215,10 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   node.style.pointerEvents = 'none';
   // No farther than the panel is seen: a tool longer than its room would lie over the levels and the bar under it.
   standOver31(cover, seenOf(node));
-  // Its rows came a moment later (Messages): it is there at once with them, or a press on them would fall between.
+  // Its rows came a moment later (Messages): it stands there with them, or a press on them would fall between.
   const tall = node.offsetHeight;
   const grows = new ResizeObserver(() => {
-    if (node.offsetHeight !== tall) end();
+    if (node.offsetHeight !== tall) grew();
   });
   grows.observe(node);
   let held = false;
@@ -333,7 +340,38 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
     ? pourFrames31(press.box, to, { from: press.look.round, to: corner })
     : risingFrames31(options.side ?? false);
   const end = () => end31(opens);
-  const uncatch = catchPresses31(node, end);
+  /**
+   * It got its rows, which may hold the show's own keys (Messages), and those never move: it stands in its place at once
+   * and every press on it is its own. What is drawn on its column's ground has no edge that would jump, and is only
+   * uncovered from there on, by the end it had: from what was seen of it, where the button's face goes as it was going.
+   */
+  const grew = () => {
+    const at = Number(opens.currentTime ?? ms);
+    const done = opens.effect?.getComputedTiming().progress ?? 1;
+    end();
+    if (!bare || !press || at >= ms) return;
+    const now = node.getBoundingClientRect();
+    const seen = between31(press.box, to, done);
+    let slab: Animation | null = null;
+    clearOver31(node, clearFrames31(seen, now), ms - at, () => {
+      if (slab) end31(slab);
+    });
+    if (!ground || at >= faces) return;
+    const sides = [
+      seen.top - now.top,
+      now.left + now.width - seen.left - seen.width,
+      now.top + now.height - seen.top - seen.height,
+      seen.left - now.left,
+    ];
+    slab = faceOver31(
+      node,
+      ground,
+      [{ opacity: 1 - at / faces }, { opacity: 0 }],
+      { duration: faces - at, easing: CONSOLE_LINEAR30 },
+      { inset: sides.map((side) => `${String(side)}px`).join(' ') },
+    );
+  };
+  const uncatch = catchPresses31(node, end, grew);
   // What is drawn on its column's ground brings that ground along, or its words would cross what is under it.
   const { backgroundColor, boxShadow } = node.style;
   const bare = NOTHING.test(getComputedStyle(node).backgroundColor);
@@ -342,9 +380,10 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
     node.style.boxShadow = 'var(--shadow-overlay)';
   }
   const ground = press && faceOf31(press.look);
+  const faces = ms * 0.4;
   const face = ground
     ? faceOver31(node, ground, [{ opacity: 1 }, { opacity: 0 }], {
-        duration: ms * 0.4,
+        duration: faces,
         easing: CONSOLE_LINEAR30,
       })
     : null;
