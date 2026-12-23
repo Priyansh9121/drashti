@@ -175,9 +175,10 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
     expect(Math.abs(card.picture.width / card.picture.height - 16 / 9)).toBeLessThan(0.05);
     expect(card.numberInside, `${name}: native number stays inside its card`).toBe(true);
     expect(card.pictureInside, `${name}: picture stays inside its card`).toBe(true);
-    expect(card.text.lineHeight).toBe('16px');
-    // The16px line keeps1px at each end for English and Gujarati glyph ink (E4).
-    expect(card.text.height).toBe(18);
+    // The slide's words are the card's strong line since alpha.31 (8a04a60fc): 14 px on a 20 px line, 15 px of it over
+    // the letters' foot and 5 under, where English and Gujarati glyph ink has its room (E4).
+    expect(card.text.lineHeight).toBe('20px');
+    expect(card.text.height).toBe(20);
     expect(card.text.words).toContain('જય સ્વામિનારાયણ');
     expect(card.title).toMatch(/^પરીક્ષણ સભા · compact slide strip_/u);
     expect(card.name).toContain(card.title);

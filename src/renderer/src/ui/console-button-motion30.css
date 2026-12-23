@@ -280,6 +280,6 @@ html[data-console-motion30='on']
   :is([data-console-button30], .today-tile, [role='separator'][aria-valuenow], [data-console-choice-toggle]) {
   --a30-hand: yes;
 }
-body[data-by-key] :is([data-console-work30], [data-console-choice-toggle]) {
+body[data-by-key] [data-console-work30] {
   --a30-hand: no;
 }

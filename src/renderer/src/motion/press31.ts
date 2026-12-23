@@ -18,6 +18,9 @@ export interface Pressed31 {
 export interface Look31 {
   /** Its face from top to bottom where that is a gradient, and its one colour; its edge; its words. */
   readonly face: string;
+  /** How large each part of that gradient is drawn, and from where: a metal is drawn wider than its button. */
+  readonly fit: string;
+  readonly place: string;
   readonly ground: string;
   readonly edge: string;
   readonly words: string;
@@ -39,6 +42,8 @@ export function lookOf31(control: Element): Look31 {
   const paint = worn ? getComputedStyle(worn) : style;
   return {
     face: paint.backgroundImage,
+    fit: paint.backgroundSize,
+    place: paint.backgroundPosition,
     ground: paint.backgroundColor,
     edge: paint.borderTopColor,
     words: style.color,
@@ -53,6 +58,8 @@ const OVER = "[role='menu'], [role='dialog'], [role='alertdialog']";
 let last: Pressed31 | null = null;
 /** The last thing done in the window was that press, not a key and not a press on nothing. */
 let fresh = false;
+/** When the mouse was last pressed, on anything at all. */
+let pressed = -Infinity;
 /** The press that opened a dialog, as the dialog knew it when it opened (pour31.ts); null where no press did. */
 const opened = new WeakMap<Element, Pressed31 | null>();
 
@@ -60,6 +67,7 @@ const opened = new WeakMap<Element, Pressed31 | null>();
 export function rememberPress31(target: Element | null, at: number, point?: { x: number; y: number }): void {
   const control = target?.closest<HTMLElement>(CONTROLS) ?? null;
   const over = target?.closest(OVER) ?? null;
+  pressed = at;
   fresh = control !== null;
   if (!control) {
     // On a dialog's own ground, or in a field of it: the way back to what opened it is kept.
@@ -82,6 +90,8 @@ export function keyed31(target: Element | null): void {
   if (!target?.closest(OVER)) last = null;
 }
 export const lastPress31 = (): Pressed31 | null => (fresh ? last : null);
+/** It is that press's doing: not a menu of the computer's own, nor something that ends by itself. */
+export const justPressed31 = (): boolean => performance.now() - pressed < 500;
 /** What this dialog came out of, for as long as it is open. */
 export function openedBy31(dialog: Element, press: Pressed31 | null): void {
   opened.set(dialog, press);

@@ -7,6 +7,7 @@ import {
   VEIL31,
 } from '../../../shared/appearance/approved-look30';
 import type * as LookMotionModule from './LookMotion';
+import { rootFacts } from './LookMotion';
 import { BLAZE, MovingLight31, poolAt31, POOLS } from './MovingLight31';
 
 /*
@@ -17,12 +18,13 @@ import { BLAZE, MovingLight31, poolAt31, POOLS } from './MovingLight31';
  * approved-colours30.json are the same sums, and the window chooses its quiet words by them.
  */
 
-const shown = vi.hoisted(() => ({ look: [] as string[], now: 'moving' }));
+const shown = vi.hoisted(() => ({ look: [] as string[], now: 'moving', weak: false }));
 vi.mock('./LookMotion', async (original) => ({
   ...(await original<typeof LookMotionModule>()),
   useLookMoving: () => shown,
 }));
 afterEach(() => {
+  vi.unstubAllGlobals();
   shown.look = [];
 });
 
@@ -158,5 +160,13 @@ describe('the moving light’s own layers', () => {
       expect(tag).toContain('aria-hidden="true"');
       expect(tag).toMatch(/\binert\b/u);
     }
+  });
+
+  it('knows a computer that draws slowly', () => {
+    const weak = (perf?: string) => {
+      vi.stubGlobal('document', { documentElement: { dataset: perf === undefined ? {} : { perf } } });
+      return rootFacts().weak;
+    };
+    expect([weak('light'), weak('minimal'), weak('capable'), weak()]).toEqual([true, true, false, false]);
   });
 });

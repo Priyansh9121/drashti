@@ -268,7 +268,11 @@ export function layer31(kind: string, over: Element): HTMLSpanElement {
   if (hidden !== undefined && hidden !== null) node.setAttribute('data-report-private', hidden);
   return node;
 }
-export function standOver31(node: HTMLElement, box: DOMRect, out = 0): void {
+export function standOver31(
+  node: HTMLElement,
+  box: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>,
+  out = 0,
+): void {
   Object.assign(node.style, {
     left: `${String(box.left - out)}px`,
     top: `${String(box.top - out)}px`,

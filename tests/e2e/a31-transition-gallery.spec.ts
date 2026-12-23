@@ -66,7 +66,10 @@ const fits = (page: Page) =>
     if (!box) return ['no gallery'];
     const faults = [...box.querySelectorAll('*')].filter(
       (part) =>
-        !part.closest('[data-sample]') && part.scrollWidth > part.clientWidth + 1 && part.clientWidth > 0,
+        // Words for a screen reader alone are drawn in one pixel.
+        !part.closest('[data-sample], .sr-only') &&
+        part.scrollWidth > part.clientWidth + 1 &&
+        part.clientWidth > 0,
     );
     const names = [...box.querySelectorAll('.tg31-name > :first-child')].filter((name) => {
       const own = name.getBoundingClientRect();

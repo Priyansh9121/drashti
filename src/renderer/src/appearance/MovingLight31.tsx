@@ -11,8 +11,10 @@ import '../styles/light31.css';
  * Moved twelve times a second by hand, not by an endless animation: an endless one has the window drawn again 60 (or 120)
  * times a second, which an older Mac pays for all sabha long. At this pace (a few pixels a second, no edge to see) the
  * eye cannot tell. The holds are the app's own (shared/appearance/moving.ts): Moving Off, reduced motion, no graphics
- * chip, a slow computer that streams, a hidden window. Held, the light rests where it is; so it does for as long as
- * anything is live, on air or recorded, eased to its rest and into motion again (light-pace31.ts).
+ * chip, a slow computer that streams, a hidden window; and any computer that draws slowly (Intel's own graphics, few
+ * cores or little memory), where each step had the whole window put together again. Held, the light rests where it is;
+ * so it does for as long as anything is live, on air or recorded, eased to its rest and into motion again
+ * (light-pace31.ts).
  *
  * An Ultra Pro Max colour ('blaze'; the owner, the same night: "more live colours") has five pools, a third quicker,
  * each swelling and fading in its own time so the colours together are never twice the same, and a light that runs along
@@ -77,13 +79,13 @@ function place(el: HTMLElement, at: number, pool: Pool, n: number): void {
 
 /** `bar`: which top bar stands over it now (the practice show draws its own): the run along the metal follows the new one. */
 export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
-  const { now, look } = useLookMoving();
+  const { now, look, weak } = useLookMoving();
   const host = useRef<HTMLDivElement>(null);
   const seconds = useRef(0);
   const run = useRef<HTMLSpanElement>(null);
   const lit = look.includes('light');
   const blaze = look.includes('blaze');
-  const moving = now === 'moving';
+  const moving = now === 'moving' && !weak;
   useEffect(() => {
     const pools = [...(host.current?.querySelectorAll('canvas') ?? [])];
     const paintAll = () => {

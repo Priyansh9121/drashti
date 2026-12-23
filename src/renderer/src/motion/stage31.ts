@@ -19,7 +19,7 @@ const CLEAR = [
   '[data-arrangement-alerts]',
   // Notices in a stack are one place (notice-stack31.ts): they lie over each other, and two holes that cross fill up.
   "[data-testid='notice-area'][data-stack31]",
-  "[data-testid='notice-area']:not([data-stack31]) :is([data-notice-card], [data-testid='status-cards'])",
+  "[data-testid='notice-area']:not([data-stack31]) [data-notice-card]",
 ].join(', ');
 
 /** The window but for these places, as one cut. A place inside another is left to that one: two holes would fill up. */

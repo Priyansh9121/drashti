@@ -67,14 +67,18 @@ export async function openRecent(playlistId: string): Promise<void> {
   });
 }
 
-/** The longest the slide to continue at is waited for: its deck is read, then drawn a few slides a turn (rows-drawn.ts). */
-const LOOKS_MS = 10_000;
+/**
+ * The longest the slide to continue at is waited for: its deck is read, then drawn a few slides a turn (rows-drawn.ts).
+ * No longer, or the list could move just as the operator comes to press a row.
+ */
+const LOOKS_MS = 2_000;
 
 /**
  * The row to continue at, scrolled to the middle of the open playlist once it is drawn, then its slide as soon as that
  * is (alpha.31: a slide far down a deck comes some turns after its row, and only the row was brought). The operator's
- * own wheel, press or key ends it, so the list never moves under a hand. Only scrolled: a row's click puts it up (a show
- * control), and a focused row would take Space or Enter.
+ * own wheel, press or key ends it, so the list never moves under a hand; the second press of a double click on the card
+ * does not (only mousedown counts its presses; a finger that scrolls sends none, so touchstart too). Only scrolled: a
+ * row's click puts it up (a show control), and a focused row would take Space or Enter.
  */
 function bringIntoView(itemId: string, slideIndex: number | null): void {
   const until = performance.now() + LOOKS_MS;
@@ -93,11 +97,11 @@ function bringIntoView(itemId: string, slideIndex: number | null): void {
     if (slide || (atRow && slideIndex === null) || performance.now() > until) over.abort();
     else requestAnimationFrame(look);
   };
-  for (const own of ['wheel', 'pointerdown', 'keydown'])
+  for (const own of ['wheel', 'mousedown', 'touchstart', 'keydown'] as const)
     window.addEventListener(
       own,
-      () => {
-        over.abort();
+      (event) => {
+        if (event.detail < 2) over.abort();
       },
       { capture: true, passive: true, signal: over.signal },
     );

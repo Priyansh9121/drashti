@@ -358,7 +358,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       </header>
       <Band />
       <LookMotion where="band" />
-      <SimpleFirstRun platform={platform} />
       <KeysSheet platform={platform} simple />
       <Columns
         left={
@@ -406,6 +405,8 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
             {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
             <SoundPlayerStopped />
             <VideoInputNotice platform={platform} />
+            {/* Here too (alpha.31): they go as the first slide goes live, and LIVE, Back and Next stay where they are. */}
+            <SimpleFirstRun platform={platform} />
           </>
         }
         middle={

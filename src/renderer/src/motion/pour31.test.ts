@@ -1,9 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONSOLE_MOTION30 } from './console-motion30';
-import { clearFrames31, nearest31, POUR31, pourFrames31, pourIn31, risingFrames31 } from './pour31';
+import {
+  asItWas31,
+  clearFrames31,
+  faceOf31,
+  nearest31,
+  openCard31,
+  POUR31,
+  pourFrames31,
+  pourIn31,
+  risingFrames31,
+} from './pour31';
+import { rememberPress31 } from './press31';
+import { leave } from '../ui/motion';
 import { holedCut31, STAGE31 } from './stage31';
 
 vi.mock('./showpiece31', () => ({ showpiece31: () => true }));
+vi.mock('../ui/motion', async (own) => ({ ...(await own<object>()), leave: vi.fn() }));
 
 interface Place {
   left: number;
@@ -65,12 +78,217 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
     for (const frame of clearFrames31(button, panel)) expect(Object.keys(frame)).toEqual(['clipPath']);
   });
 
+  it('covers all of a panel that gets its rows a moment after it opened, but for the place at its button', () => {
+    // Whether a cut shows the point, in a box as large as the panel is by now.
+    const shows = (cut: unknown, { width, height }: Omit<Place, 'left' | 'top'>, x: number, y: number) => {
+      const said = /^polygon\(evenodd, (.*)\)$/u.exec(String(cut))?.[1] ?? '';
+      const at = (words: string, whole: number) =>
+        [...words.matchAll(/(-\s*)?(-?[\d.]+)(px|%)/gu)].reduce(
+          (sum, [, less, n, unit]) => sum + (less ? -1 : 1) * Number(n) * (unit === '%' ? whole / 100 : 1),
+          0,
+        );
+      const points = said.split(/, /u).map((point) => {
+        const [across = '', down = ''] = point.match(/calc\([^)]*\)|\S+/gu) ?? [];
+        return { x: at(across, width), y: at(down, height) };
+      });
+      return points.reduce((inside, a, i) => {
+        const b = points[(i + 1) % points.length] ?? a;
+        const crosses = a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x;
+        return crosses ? !inside : inside;
+      }, false);
+    };
+    // Timers: its button to the right of the panel, which is one row tall as it comes and two a moment later.
+    const small: Place = { left: 988, top: 463, width: 340, height: 48 };
+    const tool: Place = { left: 1364, top: 340, width: 60, height: 60 };
+    const [first, last] = clearFrames31(tool, small).map((frame) => frame['clipPath']);
+    const grown = { width: 340, height: 92 };
+    expect(shows(first, grown, 40, 24)).toBe(true);
+    expect(shows(first, grown, 40, 80)).toBe(true);
+    expect(shows(first, grown, 310, 24)).toBe(false);
+    for (const [x, y] of [
+      [1, 1],
+      [339, 1],
+      [339, 91],
+      [1, 91],
+      [170, 46],
+    ] as const)
+      expect(shows(last, grown, x, y)).toBe(false);
+  });
+
   it('is short: a dialog in a third of a second, a card’s page in 420 ms, and away more quickly than it came', () => {
     expect(POUR31.open).toBeLessThanOrEqual(360);
     expect(POUR31.page).toBeLessThanOrEqual(420);
     expect(POUR31.fold).toBeLessThan(POUR31.open);
     expect(risingFrames31(true)[0]?.['transform']).toBe('translateX(100%)');
     expect(CONSOLE_MOTION30.page).toBeLessThan(POUR31.page);
+  });
+});
+
+describe('what grows out of a button is made of the button’s stuff', () => {
+  const metal =
+    'linear-gradient(100deg, rgb(90, 60, 20) 0%, color(srgb 1 0.9 0.6 / 0.9) 50%, rgb(90, 60, 20) 100%)';
+  const light = 'radial-gradient(72% 41% at 50% 0%, rgba(255, 255, 255, 0.24), rgba(0, 0, 0, 0) 100%)';
+  const ground = 'rgb(200, 160, 60)';
+
+  it('each part of it as wide and from where it is on the button, and none of the lights that lie on a key', () => {
+    // A light is as large as what it lies on: over a page the gloss of a key was a white arc.
+    expect(
+      faceOf31({
+        face: `${light}, ${metal}`,
+        fit: '100% 100%, 250% 100%',
+        place: '0px 0px, 12px 0px',
+        ground,
+      }),
+    ).toBe(`${metal} 12px 0px / 250% 100% ${ground}`);
+    // One size said for all of them, as the browser reads it.
+    const enamel = 'linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6))';
+    expect(
+      faceOf31({
+        face: `${light}, ${light}, ${metal}, ${enamel}`,
+        fit: '100% 100%',
+        place: '0px 0px',
+        ground,
+      }),
+    ).toBe(`${metal} 0px 0px / 100% 100%, ${enamel} 0px 0px / 100% 100% ${ground}`);
+  });
+
+  it('its one colour where it has no more than lights on it, and nothing for a button of nothing', () => {
+    const plain = { fit: 'auto', place: '0% 0%' };
+    expect(faceOf31({ ...plain, face: 'none', ground })).toBe(ground);
+    expect(faceOf31({ ...plain, face: light, ground })).toBe(ground);
+    expect(faceOf31({ ...plain, face: 'none', ground: 'rgba(0, 0, 0, 0)' })).toBeNull();
+    expect(faceOf31({ ...plain, face: light, ground: 'transparent' })).toBeNull();
+  });
+});
+
+describe('a card on Today that opens into its playlist', () => {
+  afterEach(() => {
+    rememberPress31(null, 0);
+    vi.unstubAllGlobals();
+    vi.mocked(leave).mockReset();
+  });
+  /** Today's place, its part that says its width, a card in it and the button on that. */
+  const today = () => {
+    const at = (left: number, top: number, width: number, height: number) => ({
+      getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }),
+    });
+    const place = { is: 'place', ...at(280, 60, 860, 700) };
+    const part = { is: 'part' };
+    const card = {
+      is: 'card',
+      ...at(340, 260, 740, 170),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      closest: (of: string) => (of === '[data-today-place]' ? place : of === '[data-today]' ? part : null),
+    };
+    const button = {
+      ...at(700, 380, 120, 32),
+      querySelector: () => null,
+      closest: (of: string) =>
+        of.startsWith('button') ? button : of.startsWith('.today-card') ? card : null,
+    };
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerHeight', 900);
+    vi.stubGlobal('getComputedStyle', (of: unknown) =>
+      of === part
+        ? { container: 'today / inline-size', width: '736px', padding: '32px' }
+        : { backgroundColor: 'rgb(20, 20, 24)', borderTopLeftRadius: '12px', getPropertyValue: () => '' },
+    );
+    return { card, button };
+  };
+
+  it('grows by itself, once: of the rest of Today no picture is left to lie over the playlist', async () => {
+    const { card, button } = today();
+    rememberPress31(button as unknown as Element, 0);
+    const opened = vi.fn(() => Promise.resolve());
+    await openCard31(opened);
+    expect(opened).toHaveBeenCalledOnce();
+    expect(vi.mocked(leave).mock.calls.map(([node]) => node)).toEqual([card]);
+  });
+
+  it('keeps the measures it has on Today, whose width they go by, though its copy stands outside it', async () => {
+    const { button } = today();
+    rememberPress31(button as unknown as Element, 0);
+    await openCard31(() => Promise.resolve());
+    const set: Record<string, string> = {};
+    const frame = { style: { setProperty: (name: string, to: string) => void (set[name] = to) } };
+    const closest = vi.fn(() => frame);
+    const plays: Keyframe[][] = [];
+    const copy = {
+      style: {},
+      parentElement: { closest },
+      querySelectorAll: () => [],
+      animate: (frames: Keyframe[]) => {
+        plays.push(frames);
+        return { addEventListener: () => undefined };
+      },
+    };
+    vi.mocked(leave).mock.calls[0]?.[4]?.(copy as unknown as HTMLElement, () => undefined);
+    // The frame that stands for Today round the copy (ui/motion.ts, frameLike): no class is left on it.
+    expect(closest).toHaveBeenCalledWith('[data-today]');
+    expect(frame.style).toMatchObject({
+      container: 'today / inline-size',
+      width: '736px',
+      padding: '32px',
+      boxSizing: 'border-box',
+      position: 'fixed',
+    });
+    // Drawn at all, or it would hold nothing: a copy's frame is `display: contents`.
+    expect(set).toEqual({ display: 'block' });
+    // From its own place, as large as it is and wholly there.
+    expect(plays.map(([first]) => first)).toEqual([
+      { transform: 'translate(0px, 0px) scale(1)' },
+      { opacity: 1 },
+    ]);
+  });
+});
+
+describe('the copy of a card', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  type Says = Record<string, string>;
+  /** A part that the window draws by `says`; what is written on it is kept. */
+  const part = (says: Says, inside: object[] = []) => {
+    const written: Says = {};
+    return {
+      says,
+      written,
+      querySelectorAll: () => inside,
+      style: Object.assign(written, { setProperty: (name: string, to: string) => void (written[name] = to) }),
+    };
+  };
+  const wrote = ({ written }: { written: Says }) =>
+    Object.fromEntries(Object.entries(written).filter(([, to]) => typeof to === 'string'));
+  const copied = (card: object, copy: object) => {
+    vi.stubGlobal('getComputedStyle', (of: { says: Says }) => ({
+      getPropertyValue: (name: string) => of.says[name] ?? '',
+    }));
+    asItWas31(copy as HTMLElement, card as Element);
+  };
+  const key = { 'background-image': 'linear-gradient(gold, brown)', 'box-shadow': '0 0 0 1px gold' };
+
+  it('wears the card’s metal, rim and depth from its first frame, and is not cut at its box', () => {
+    const card = part({ ...key, position: 'relative', overflow: 'visible', color: 'white' });
+    const copy = part({ 'background-image': 'none', position: 'fixed', overflow: 'hidden', color: 'white' });
+    copied(card, copy);
+    // Where it stands is its own (ui/motion.ts); it does not ease into what it wears; what is the same is left alone.
+    expect(wrote(copy)).toEqual({ ...key, transition: 'none', overflow: 'visible' });
+  });
+
+  it('has what lies over the card over it too, and never in the row with its words', () => {
+    const laid = { position: 'absolute', inset: '0px', width: '307px', opacity: '0.3', 'z-index': '0' };
+    const light = part({ position: 'static', inset: 'auto', width: '0px', opacity: '1', 'z-index': '0' });
+    const words = part({ position: 'static', width: '180px' });
+    const card = part({}, [part(laid), part({ position: 'static', width: '190px' })]);
+    copied(card, part({}, [light, words]));
+    expect(wrote(light)).toEqual({
+      position: 'absolute',
+      inset: '0px',
+      width: '307px',
+      opacity: '0.3',
+      transition: 'none',
+    });
+    // What stands in the row finds its own place there.
+    expect(wrote(words)).toEqual({});
   });
 });
 
@@ -86,6 +304,7 @@ describe('a press while a dialog opens', () => {
     closest: () => null,
     querySelector: () => null,
     setAttribute: () => undefined,
+    setPointerCapture: () => undefined,
     getBoundingClientRect: () => ({ left: 400, top: 200, width: 560, height: 420 }),
     addEventListener: (name: string, does: (event: object) => void) => void heard.set(name, does),
     animate: () => ({ addEventListener: () => undefined, cancel: () => undefined }),
@@ -93,15 +312,34 @@ describe('a press while a dialog opens', () => {
       over = over.filter((one) => one !== this);
     },
   });
-  let over: object[] = [];
+  let over: { style: { pointerEvents?: string } }[] = [];
+  const standing = {
+    contains: (one: unknown) => one === standing,
+    closest: () => null,
+    dispatchEvent: vi.fn(),
+  };
+  let stands: object = standing;
   let heard: Heard = new Map();
+  let resized: () => void = () => undefined;
   beforeEach(() => {
     heard = new Map();
+    stands = standing;
+    vi.stubGlobal(
+      'ResizeObserver',
+      vi.fn(function (this: object, tell: () => void) {
+        resized = tell;
+        Object.assign(this, { observe: vi.fn(), disconnect: vi.fn() });
+      }),
+    );
     vi.stubGlobal('document', {
       createElement: () => part(heard),
-      elementFromPoint: () => null,
-      body: { append: (one: object) => over.push(one) },
+      // The last one put there that takes a press, else what stands under them all.
+      elementFromPoint: () => over.findLast((one) => one.style.pointerEvents === 'auto') ?? stands,
+      querySelectorAll: () => over,
+      body: { append: (one: (typeof over)[number]) => over.push(one) },
     });
+    for (const kind of ['HTMLSelectElement', 'HTMLInputElement', 'MouseEvent']) vi.stubGlobal(kind, vi.fn());
+    vi.stubGlobal('window', {});
     vi.stubGlobal('getComputedStyle', () => ({
       backgroundColor: 'rgb(20, 20, 24)',
       borderTopLeftRadius: '0',
@@ -119,6 +357,71 @@ describe('a press while a dialog opens', () => {
     expect(over).toHaveLength(1);
     heard.get('click')?.({});
     expect(over).toEqual([]);
+  });
+  it('is not taken by the panel where that is only drawn on its way, and is again once it is there', () => {
+    const panel: { style: { pointerEvents?: string } } = part();
+    expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
+    expect(panel.style.pointerEvents).toBe('none');
+    heard.get('pointerdown')?.({ button: 0 });
+    expect(panel.style.pointerEvents).not.toBe('none');
+  });
+  it('finds a panel in its place as soon as its rows have come: what grew is not under the cover', () => {
+    const panel: { style: { pointerEvents?: string }; offsetHeight: number } = {
+      ...part(),
+      offsetHeight: 80,
+    };
+    expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
+    resized();
+    expect(panel.style.pointerEvents).toBe('none');
+    panel.offsetHeight = 300;
+    resized();
+    expect(panel.style.pointerEvents).not.toBe('none');
+  });
+  it('finds what stands there under what a tool closed while it opened, and opened again, left over it too', () => {
+    expect(pourIn31(part() as unknown as HTMLElement)).toBe(true);
+    expect(over).toHaveLength(2);
+    heard.get('pointerdown')?.({ button: 0 });
+    heard.get('click')?.({});
+    expect(standing.dispatchEvent).toHaveBeenCalledOnce();
+  });
+  it('is caught where the panel is seen and no farther: a tool longer than its room covers nothing under that', () => {
+    const room = {
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 390, top: 180, right: 980, bottom: 380 }),
+    };
+    vi.stubGlobal('getComputedStyle', (of: unknown) => ({
+      backgroundColor: 'rgb(20, 20, 24)',
+      borderTopLeftRadius: '0',
+      overflowY: of === room ? 'auto' : 'visible',
+    }));
+    expect(pourIn31({ ...part(), parentElement: room } as unknown as HTMLElement)).toBe(true);
+    expect(over[1]?.style).toMatchObject({ left: '400px', top: '200px', width: '560px', height: '180px' });
+  });
+  it('on a level takes it along with the hand, and says so once more as it is let go', () => {
+    const said: string[] = [];
+    class Level {
+      type = 'range';
+      disabled = false;
+      min = '0';
+      max = '100';
+      at = '';
+      get value() {
+        return this.at;
+      }
+      set value(to: string) {
+        this.at = to;
+      }
+      focus = () => void said.push('focus');
+      dispatchEvent = (event: Event) => said.push(`${event.type} ${this.at}`);
+      getBoundingClientRect = () => ({ left: 500, width: 200 });
+    }
+    vi.stubGlobal('HTMLInputElement', Level);
+    stands = new Level();
+    heard.get('pointerdown')?.({ button: 0, pointerId: 1, clientX: 550 });
+    heard.get('pointermove')?.({ clientX: 650 });
+    heard.get('pointermove')?.({ clientX: 990 });
+    heard.get('lostpointercapture')?.({});
+    expect(said).toEqual(['input 25', 'input 75', 'input 100', 'focus', 'change 100']);
   });
   it.each([1, 2])('with button %i leaves nothing over the dialog, as no click comes of it', (button) => {
     heard.get('pointerdown')?.({ button });

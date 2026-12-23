@@ -52,9 +52,11 @@ interface RootFacts {
   chip: boolean;
   opened: boolean;
   visible: boolean;
+  /** A computer that draws slowly, known once the window is idle (render/capability.ts): the lights behind it rest. */
+  weak: boolean;
 }
 
-function rootFacts(): RootFacts {
+export function rootFacts(): RootFacts {
   const d = document.documentElement.dataset;
   return {
     look: (d['lookMotion'] ?? '')
@@ -66,6 +68,7 @@ function rootFacts(): RootFacts {
     chip: d['chip'] === 'yes',
     opened: d['opened'] !== undefined,
     visible: d['windowVisible'] !== 'no',
+    weak: d['perf'] === 'light' || d['perf'] === 'minimal',
   };
 }
 
@@ -86,6 +89,7 @@ function useRootFacts(): RootFacts {
         'data-interface-motion',
         'data-chip',
         'data-slow',
+        'data-perf',
         'data-opened',
         'data-window-visible',
       ],
@@ -128,7 +132,7 @@ function useHidden(): boolean {
 }
 
 /** Moving now, or what holds the touch still (shared/appearance/moving.ts), with the shown look's motions. */
-export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[] } {
+export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[]; weak: boolean } {
   const root = useRootFacts();
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
   const forced = useMedia('(forced-colors: active)');
@@ -147,7 +151,7 @@ export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[] }
     opened: root.opened,
     hidden: hidden || !root.visible,
   });
-  return { now, look: root.look };
+  return { now, look: root.look, weak: root.weak };
 }
 
 /** The light over a shiny bar: how long it takes to cross, and from one crossing to the next. */

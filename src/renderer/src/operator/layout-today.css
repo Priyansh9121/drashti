@@ -200,6 +200,8 @@
   border-top-left-radius: inherit;
   border-bottom-left-radius: inherit;
   mask-image: linear-gradient(90deg, var(--melt31));
+  /* Or it begins again in the last part of a pixel: a hairline through the words beside it. */
+  mask-repeat: no-repeat;
   & :is(img, video, canvas):not([data-box] *) {
     object-position: 50% 15%;
   }
@@ -530,9 +532,9 @@
   }
 }
 /* Where they cannot, they keep a row of their own under it: the picture fills the card's corner over them, and melts
-   down into the ground too. */
+   down into the ground too. (The class twice and not :root before it, which a leaving copy of the card has not.) */
 @container today (width < 28.5rem) {
-  :root .today-card {
+  .today-card.today-card {
     --picture31: 36cqi;
     display: grid;
     grid-template-columns: calc(var(--picture31) - var(--room-panel, 1.25rem)) minmax(0, 1fr);
@@ -573,7 +575,7 @@
 /* Nor 12rem of words with a scrollbar's room (a 1024-wide window with Windows' 17 px scrollbar, at larger text): the
    picture goes over them, from edge to edge, and melts down. */
 @container today (width < 20.25rem) {
-  :root .today-card {
+  .today-card.today-card {
     grid-template-columns: minmax(0, 1fr);
   }
   .today-card > .today-thumb[data-today-thumb='card'] {

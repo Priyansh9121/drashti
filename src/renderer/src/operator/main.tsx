@@ -40,12 +40,12 @@ import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe
 import { connectSlowVideoNotice } from './slow-video-notice';
 import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
-import { followCapability } from '../render/capability';
+import { followCapability, KEPT_WEBGL } from '../render/capability';
 import { connectAccess, useAccess } from '../access/access-store';
 import { installCardTilt31 } from '../motion/card-tilt31';
 import { installGroupLift31 } from '../motion/group-lift31';
 import { subscribe as followConsoleMotion30 } from '../ui/use-console-motion30';
-import { readPersisted } from '../ui/persist';
+import { readPersisted, writePersisted } from '../ui/persist';
 import { preloadFirstFonts } from './first-fonts';
 import { connectMode } from './mode-store';
 import { connectSingleKeys } from './single-keys-store';
@@ -122,6 +122,8 @@ installPutBackTestIfAsked();
 // Tests only (a test switch's, never an installed Drashti's): slide rows drawn as today's or alpha.25's, to time both.
 installRowPathTestIfAsked();
 // How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/capability.ts).
+// It asks anew each time, and the windows opened after it take its answer: an earlier run's may be another chip's.
+writePersisted(KEPT_WEBGL, null);
 followCapability();
 createRoot(root, {
   onUncaughtError: reportRenderError('operator window', 'uncaught', sendError),

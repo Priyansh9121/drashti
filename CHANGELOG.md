@@ -4,12 +4,12 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 ## Unreleased
 
-- Untried on show hardware: test before going live. Not yet tried on a real older Intel Mac, a Windows PC or a projector.
+- Untried on show hardware (an older Intel Mac, a Windows PC, a projector): test before going live.
 - Update the computers of one hall together, before a sabha and not during one. Phones and web pages left open during the update load themselves again; a tab in a private window must be opened again.
 - A new look with 55 colours. Ultra Pro Max: Black Royale, Black Ember, White Royale, White Platinum and White Onyx keep plain black or white behind every word, one rich colour for each job, and red only for LIVE. Palace Sunrise has five slowly moving lights. Then 13 Extreme master, 17 Master, 17 Shiny, and Simple black and Simple white. A colour from alpha.30 opens as the nearest new one, dark if it was dark. Colours of your own are kept.
-- Moving light rests while anything is live, on air or recorded. To hold it still always, turn Moving off in View › Appearance….
-- 3D buttons that go down when you press them, and levels and switches like drops of glass. Pro and Simple is one switch that slides. The other windows match.
-- Slide changes open as a gallery: point at one to see it move. Two are new, and play only where you choose them. Curved reveal: the next slide comes up behind one large curved edge. Whirlwind, a fifth Big moment: the slide breaks into gold-edged pieces that lock together as the next one; not for a slide with a murti or a saint's photo. With reduced motion both are a Fade, and so is Whirlwind on a computer that cannot draw it smoothly.
+- Moving light rests while anything is live, on air or recorded. On a slow computer the light behind the panels never moves. To stop it all, turn Moving off in View › Appearance….
+- 3D buttons that go down when you press them, and levels and switches like drops of glass. Pro and Simple is one switch that slides.
+- Slide changes open as a gallery: point at one to see it move. Two are new, and play only where you choose them. Curved reveal: the next slide comes up behind one large curved edge. Whirlwind, a fifth Big moment: the slide breaks into gold-edged pieces that lock together as the next one; not for a slide with a murti or a saint's photo. With reduced motion, or on a computer that cannot draw them smoothly, both are a Fade.
 - A timer for the audience can be drawn in dots, like a board of lamps. Full screen, a countdown's last ten seconds stand alone and large.
 - Today has a larger greeting, and Continue shows its picture from edge to edge. In lists, a slide of words says its own first line first.
 - Several notices at once lie as a stack of cards that says how many wait: point at it, or press the count, to read and answer each one.
@@ -19,8 +19,8 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Quicker to open and to work in: the window is drawn first and the rest follows, and long playlists and presentations draw a screenful at once.
 - Simple Mode: the right column no longer shakes, and Picture in Picture is in the top bar, on from the start.
 - Pro Mode: with no tool open, what is on the screens is listed under LIVE, and Up next says which slide comes.
-- Mended: a first press while the window opens is no longer lost; a message at the top stands over the slides alone, so LIVE, Next, Back and Oops no longer move; the window is never larger than the screen it opens on; Through a letter no longer flashes; Chat's box to type in comes into sight as it opens; Drashti no longer waits for a display copy when it quits.
-- Files from phones and Share with Phones and Tablets are gone from the window: phones have not sent or opened files since alpha.23.
+- Mended: a first press while the window opens is no longer lost; a message at the top, or Simple Mode’s first steps, stands over the slides alone, so LIVE, Next, Back and Oops no longer move; the window is never larger than the screen it opens on; Through a letter no longer flashes; Chat's box to type in comes into sight as it opens; Open at slide always finds its slide; Drashti no longer waits for a display copy when it quits.
+- Files from phones and Share with Phones and Tablets are gone: phones have not sent or opened files since alpha.23.
 - Still open: rare quit crashes seen on test computers, an occasional slow Next, and sound and picture timing. Some older graphics lower thirds can pause briefly the first time they are shown: open all hall screens and take each lower third once before a show.
 
 ## 1.0.0-alpha.30 (21 Dec 2026)

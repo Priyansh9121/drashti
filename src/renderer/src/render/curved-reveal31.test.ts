@@ -67,21 +67,27 @@ describe('Curved reveal', () => {
     expect(PHASE2_PACES.map((pace) => phase2TransitionPace('curved-reveal', pace))).toEqual([540, 900, 1440]);
   });
 
-  it('plays where it was chosen, on a Calm screen too and without a graphics chip; reduced motion keeps Fade', () => {
+  it('plays where it was chosen, on a Calm screen too; reduced motion and a weak computer keep Fade', () => {
     expect(BOLD_ONLY_KINDS).not.toContain('curved-reveal');
     for (const policy of [
       { movement: 'calm', prefersReducedMotion: true },
       { movement: 'bold', prefersReducedMotion: true },
       // Slides drawn in another style than their own (a lower third's), as the Big moments.
       { movement: 'calm', fullSlide: false },
+      // No graphics chip, or a slow one: it would move and cut whole slides at every frame.
+      { movement: 'calm', weak: true },
+      { movement: 'bold', weak: true },
     ] as const) {
       const drawn = resolveTransitionKind('curved-reveal', policy);
       expect(drawn).toBe('dissolve');
       expect(resolveTransitionDuration('curved-reveal', drawn, 1440)).toBe(500);
     }
+    // LIVE in the operator window draws no GPU effect, and follows the hall all the same.
+    expect(layerSource).toContain('weak: !chip,');
     for (const movement of ['calm', 'bold'] as const) {
       const drawn = resolveTransitionKind('curved-reveal', {
         movement,
+        weak: false,
         gpuAvailable: false,
         fullSlide: true,
       });

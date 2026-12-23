@@ -8,7 +8,7 @@ import { cx } from '../ui/cx';
  * What is on the screens now, layer by layer, where the open tool goes while none is open (alpha.31, the approved
  * picture's "On screen"): always the same six rows, so nothing moves as a layer comes or goes. A timer for the audience
  * is no layer of its own there: while one is up it has a row after them, or all six would say Off under a full screen of
- * it. It only tells; the bar's clears act.
+ * it, and its own keys stand over the list (LivePreview.tsx, AudienceTimerUp). It only tells; the bar's clears act.
  */
 const ROWS: readonly { layer: LayerName; label: string }[] = [
   { layer: 'slide', label: 'Slide' },
