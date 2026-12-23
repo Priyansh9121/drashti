@@ -37,6 +37,7 @@ import { cx } from '../ui/cx';
 import { settleRow, useLivelyArrival } from '../ui/motion';
 import { newMotionNow } from '../ui/fold';
 import { useListMotion } from '../ui/structure-motion';
+import { useCascade31 } from '../motion/cascade31';
 import {
   AlertTriangle,
   ArrowDown,
@@ -1221,6 +1222,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     `${openId}:${shownFolder}`,
     'data-item-row',
   );
+  useCascade31(listRef, `${openId}:${shownFolder}`);
   const end: DropSpot = useMemo(() => {
     if (!byFolder) return { at: items.length };
     const at = folderEnd(items, view, shownFolder);

@@ -8,7 +8,7 @@ import {
   POINTER_CARD31,
   type Edges31,
 } from './console-pointer-drag30';
-import { showpiece31 } from './showpiece31';
+import { flourish31 } from './showpiece31';
 import { useEngine } from '../engine/engine-store';
 import './console-pointer30.css';
 
@@ -184,7 +184,7 @@ export function installConsolePointer30(doc: Document): () => void {
   /** The room round a button: the ones beside it, and the box it is seen in. */
   const reachOf = (host: HTMLElement) => {
     const as30 = { x: POINTER_CARD30.magnetic, y: POINTER_CARD30.magnetic };
-    if (!showpiece31()) return as30;
+    if (!flourish31()) return as30;
     const box = boxOf(host);
     const others = new Set<Element>();
     for (const off of LOOKED31)
@@ -239,7 +239,7 @@ export function installConsolePointer30(doc: Document): () => void {
   /** One light, on the edge of the card pointed at; on a card that holds its button, round the button. */
   const follow = (card: HTMLElement | null, x: number, y: number) => {
     const inner = card?.dataset['tilt31'] ? card.querySelector<HTMLElement>(card.dataset['tilt31']) : card;
-    const host = inner?.matches(':disabled, [aria-disabled="true"]') || !showpiece31() ? null : inner;
+    const host = inner?.matches(':disabled, [aria-disabled="true"]') || !flourish31() ? null : inner;
     if (host !== edgeHost) {
       dim(false);
       if (host) {
@@ -306,7 +306,7 @@ export function installConsolePointer30(doc: Document): () => void {
   const leading = (target: Element) =>
     held?.contains(target) && held.matches(leads31)
       ? held
-      : showpiece31()
+      : flourish31()
         ? target.closest<HTMLElement>(leads31)
         : null;
   const pointed = (event: Event) => {
@@ -396,7 +396,7 @@ export function installConsolePointer30(doc: Document): () => void {
   });
   // Something went up while it was drawn aside or lit (a clicker, a phone): it is as it was.
   const stopShow = useEngine.subscribe(() => {
-    if ((held || edge) && !showpiece31()) release();
+    if ((held || edge) && !flourish31()) release();
   });
   // Scrolled, or a window made larger: what was read stands somewhere else.
   doc.addEventListener('scroll', forget, { capture: true, passive: true });

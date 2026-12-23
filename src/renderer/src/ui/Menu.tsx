@@ -1,5 +1,6 @@
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import { choicePlan30, growMenu31, leaveChoiceMenu30, menuSource31 } from '../motion/console-choice-motion30';
+import { flourish31 } from '../motion/showpiece31';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
@@ -183,7 +184,7 @@ export function Menu({
     // where they are pressed, are in their final place from the first frame.
     const { animations, restore } = goo
       ? budMenu31(node, face, from)
-      : growMenu31(node, face, contents, from);
+      : growMenu31(node, face, contents, from, flourish31());
     choiceAnimations.current = animations.map(trackConsoleAnimation30);
     choiceRestore.current = restore;
     animations[0]?.addEventListener('finish', restore, { once: true });

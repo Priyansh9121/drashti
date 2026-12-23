@@ -225,9 +225,9 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     glideHighlight(list ?? null, chosenWas.current, row, rowClass({ selected: true }));
     chosenWas.current = now;
   }, [selectedNodeId]);
-  // A folder pressed open or shut: the rows under it glide to their places, and its own fade in.
+  // A folder pressed open or shut: the rows under it glide to their places, and its own drop out of it one by one.
   useLayoutEffect(() => {
-    playRows30(listRef.current, 'data-select-id');
+    playRows30(listRef.current, 'data-select-id', true);
   }, [closed]);
 
   // The rows to show: everything not inside a shut folder, with how deep it is.

@@ -1,5 +1,6 @@
 import { trackConsoleAnimation30 } from './console-transition30';
 import { ANSWERS31, MORPH31 } from './answers31';
+import { CASCADE31, cascadeDelay31 } from './cascade31';
 import { CONSOLE_MOTION30, CONSOLE_OUT30, CONSOLE_GLIDE30, CONSOLE_LINEAR30 } from './console-motion30';
 export interface ChoiceRect30 {
   left: number;
@@ -99,6 +100,8 @@ export const cutTo31 = (box: Box31, to: Box31, round: number, by = 0): string =>
     .join(' ')} round ${String(Math.max(0, Math.min(round, to.height / 2, to.width / 2) - by))}px)`;
 /** When each row of a menu follows its face, in ms: the first eight one after another, the rest with the eighth. */
 export const rowDelay31 = (row: number): number => (Math.min(row, ANSWERS31.rows - 1) + 3) * ANSWERS31.row;
+/** A menu this long is a list: while nothing is live its rows come as a list's do (motion/cascade31.ts). */
+export const longMenu31 = (rows: number, lively: boolean): boolean => lively && rows >= CASCADE31.rows;
 
 /** A menu's own ground stands aside while its face opens in its stead; the answer puts it back. */
 export function groundAside31(node: HTMLElement): () => void {
@@ -122,6 +125,7 @@ export function growMenu31(
   face: HTMLElement,
   rows: HTMLElement,
   from: Box31,
+  lively = false,
 ): { animations: Animation[]; restore: () => void } {
   const box = node.getBoundingClientRect();
   const style = getComputedStyle(node);
@@ -174,11 +178,12 @@ export function growMenu31(
     }),
   ];
   const FACE = animations.length;
+  const long = longMenu31(rows.querySelectorAll(':scope > button').length, lively);
   let row = 0;
   for (const part of rows.children) {
     const follow = {
-      duration: ANSWERS31.grow / 4,
-      delay: rowDelay31(row),
+      duration: long ? CASCADE31.ms / 2 : ANSWERS31.grow / 4,
+      delay: long ? rowDelay31(0) + cascadeDelay31(row) : rowDelay31(row),
       easing: CONSOLE_LINEAR30,
       fill: 'backwards' as const,
     };
@@ -188,7 +193,10 @@ export function growMenu31(
     if (row++ < ANSWERS31.rows)
       for (const word of part.querySelectorAll('.motionui-visual'))
         animations.push(
-          word.animate([{ translate: '0 -8px' }, { translate: '0 0' }], { ...follow, easing: CONSOLE_OUT30 }),
+          word.animate([{ translate: `0 -${String(long ? CASCADE31.rise : 8)}px` }, { translate: '0 0' }], {
+            ...follow,
+            easing: CONSOLE_OUT30,
+          }),
         );
   }
   let over = false;
