@@ -984,7 +984,7 @@ test('opened by the keyboard while Media cannot be read: no key pressed there is
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
-  const at = await slideNow(win);
+  const at = (await slideNow(win)) ?? 0;
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('library:list-media');
     ipcMain.handle('library:list-media', () => new Promise(() => undefined));
@@ -1358,7 +1358,7 @@ test('Simple Mode has it at the top alone, as Pro Mode (alpha.31): the button an
   const w = windowParts(pip);
   // The mouse opened it: nothing there has the keyboard, and the show's keys are the show's before Go live too.
   await expect(pip.locator(':focus'), 'nothing has the keyboard').toHaveCount(0);
-  const opened = await slideNow(win);
+  const opened = (await slideNow(win)) ?? 0;
   await pip.keyboard.press('Space');
   await expect.poll(() => slideNow(win), { message: 'Space as it opened is Next' }).toBe(opened + 1);
   await w.kind('The slides').click();
