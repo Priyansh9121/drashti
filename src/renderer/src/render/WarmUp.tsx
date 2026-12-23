@@ -61,10 +61,10 @@ import {
   withShapes,
   withSplits,
 } from './warm-up-deck';
+import { handsOff, handsOn } from './hands-off';
 import { WarmDrawing } from './warm-drawing';
 import {
   drawWarmGroups,
-  handsOff,
   inWarmGroup,
   WARM_GIVES_SCENES,
   warmGroups,
@@ -2001,7 +2001,7 @@ export function WarmUp({
       }
       /** Its turn, where a person may be at work: the page's clock is its own again meanwhile. */
       const itsTurn = async () => {
-        if (!gives || !navigator.userActivation.isActive) return;
+        if (!gives || !handsOn()) return;
         pauseClock(null);
         await handsOff();
         if (warming()) pauseClock(step.at);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { handsOff } from './hands-off';
 import {
   drawWarmGroups,
-  handsOff,
   inWarmGroup,
   WARM_HELD_BYTES,
   warmGroups,
@@ -194,19 +194,25 @@ describe('LIVE’s, drawn while a person may be at work in the window (alpha.31)
 
   it('waits while somebody presses or types, then for an idle moment', async () => {
     vi.useFakeTimers();
-    const userActivation = { isActive: true };
-    vi.stubGlobal('navigator', { userActivation });
+    const window = new EventTarget();
+    vi.stubGlobal('window', window);
     const idle = vi.fn((run: () => void) => {
       run();
     });
     vi.stubGlobal('requestIdleCallback', idle);
     const turn = vi.fn();
     void handsOff().then(turn);
-    await vi.advanceTimersByTimeAsync(10_000);
+    for (const used of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'dragover', 'keydown']) {
+      await vi.advanceTimersByTimeAsync(900);
+      window.dispatchEvent(new Event(used));
+    }
+    await vi.advanceTimersByTimeAsync(900);
     expect(turn).not.toHaveBeenCalled();
     expect(idle).not.toHaveBeenCalled();
-    userActivation.isActive = false;
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(200);
     expect(turn).toHaveBeenCalledTimes(1);
+    // Nobody since: the next lot's turn is at once.
+    await handsOff();
+    expect(idle).toHaveBeenCalledTimes(2);
   });
 });

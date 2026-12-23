@@ -530,13 +530,16 @@ for (const hall of [false, true])
       const gone = said('opening-shown').findLast((s) => s.state === '')?.frame ?? -1;
       expect(gone, 'the frame the opening had gone at').toBeGreaterThan(0);
       const marks = said('live-warm-up').filter((s) => s.state !== '');
-      const begun = marks.find((s) => s.state !== 'coming' && s.state !== 'waits');
+      // Nothing of it, its code neither, while the opening is there: the first frame seen is no change, so not kept.
+      const begun = marks.find((s) => s.state !== 'waits');
       // A Mac always draws with its graphics chip, so its LIVE picture warms up; CI's Windows has nothing to warm.
-      if (process.platform === 'darwin') {
-        expect(marks.map((s) => s.state)).toContain('waits');
-        expect(begun, 'the window warmed its GPU up').toBeDefined();
-      }
+      if (process.platform === 'darwin') expect(begun, 'the window warmed its GPU up').toBeDefined();
       if (begun) expect(begun.frame, `${line()}: its warm-up began after`).toBeGreaterThan(gone);
+      // A lot at a time, whichever way it came to wait: with a hall screen its turn comes after the opening too.
+      const lots = await win.evaluate(
+        () => performance.getEntriesByName('drashti-warm-up:live-lot', 'mark').length,
+      );
+      if (process.platform === 'darwin') expect(lots, 'lots it was drawn in').toBeGreaterThan(20);
     } finally {
       await app.close();
     }

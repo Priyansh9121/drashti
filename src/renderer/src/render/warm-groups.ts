@@ -54,24 +54,6 @@ export function inWarmGroup<Of>(
 
 /** How many of LIVE's are in at once where a person may be at work in the window meanwhile. */
 export const WARM_GIVES_SCENES = 3;
-/** How soon it looks again whether they are. */
-const LOOK_AGAIN_MS = 250;
-
-/** Once nobody has pressed or typed in this window lately (Chromium's own word: some five seconds) and it is idle. */
-export function handsOff(): Promise<void> {
-  return new Promise((resolve) => {
-    const look = () => {
-      // eslint-disable-next-line no-restricted-syntax -- paces the unseen warm-up's drawing: no frame waits on it
-      if (navigator.userActivation.isActive) setTimeout(look, LOOK_AGAIN_MS);
-      // eslint-disable-next-line no-restricted-syntax -- the same
-      else
-        requestIdleCallback(() => {
-          resolve();
-        });
-    };
-    look();
-  });
-}
 
 /** The moments each group is drawn at: part-way, a moment on (drawn again in part), and at rest, its changes over. */
 export type WarmMoment = 'part-way' | 'on' | 'rest';

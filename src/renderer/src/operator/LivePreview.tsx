@@ -2,6 +2,7 @@ import { PreparedTranslationStatus } from './PreparedTranslationStatus';
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../practice/practice-store';
 import { preloadFonts, preloadWholeFonts } from '../render/fonts';
+import { handsOff } from '../render/hands-off';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
@@ -89,9 +90,6 @@ export const liveDotClass = (lit: boolean): string =>
     lit ? 'bg-live-edge' : 'bg-line-strong',
   );
 
-/** How long LIVE's unseen warm-up leaves the window alone once the opening has gone: the first press is coming. */
-const FIRST_PRESS_MS = 1000;
-
 /**
  * `bars`: the time bar for what plays under the picture (Session 54), as Simple Mode has it. Pro Mode draws it under
  * Next and Back instead (operator/App.tsx), so they never move when something starts playing (Session 54's review).
@@ -169,18 +167,17 @@ export function LivePreview({
   // answered, once the hall's screens have warmed up. Asked once the window has drawn and is idle, as the warm-up itself
   // comes (LazyWarmUp.tsx): the hall's have begun theirs by then. A test that keeps the warm-up drawn still sees it.
   const [asked, setAsked] = useState(HOLD_WARM_UP);
-  // Nor before the opening has gone (opening/opening-order.ts), and a moment for the first press: from then on it gives
-  // way to whoever is at work in the window.
+  // Nor before the opening has gone (opening/opening-order.ts), nor while somebody is at work in the window: from then on
+  // it gives way to them (render/hands-off.ts).
   const [gives, setGives] = useState(false);
   useEffect(() => {
     if (HOLD_WARM_UP) return;
     let live = true;
+    // Looked for now, while it is over the window: with a hall screen's warm-up before this one, the answer comes later.
+    const gone = openingGone();
     const answered = async (counts: boolean) => {
-      if (!counts && (await openingGone())) {
-        await new Promise((moment) => {
-          // eslint-disable-next-line no-restricted-syntax -- only when the unseen warm-up may begin: no frame waits on it
-          setTimeout(moment, FIRST_PRESS_MS);
-        });
+      if (!counts && (await gone)) {
+        await handsOff();
         if (live) setGives(true);
       }
       if (!live) return;
