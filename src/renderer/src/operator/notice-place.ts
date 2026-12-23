@@ -95,6 +95,8 @@ export function inTool31({ slot, under, front, count, cards }: InTool31): {
 
 /** The messages that have stood in front in the tool slot, each brought into sight as it came there. */
 const fronted = new WeakSet<Element>();
+/** How many status cards stood at the place's end at the last look; none while a message stood there. */
+let ended = 0;
 
 /**
  * As tall as it is, up to the next whole pixel. offsetHeight rounds: a card between two lines of 1 px is a third of a
@@ -127,5 +129,10 @@ export function fitInTool31(place: HTMLElement): boolean {
     // The place scrolls from its end. One too long for it is shown from its start: its first words and its Dismiss.
     place.scrollTop = Math.min(0, height - under - front.offsetHeight);
   }
+  // One more status card stands at the end: it is brought into sight with its button. Under a long message shown from its
+  // start it came out of sight, and nothing told of it (scheduled-backups :210).
+  const atEnd = frontFirst ? 0 : cards.length;
+  if (atEnd > ended) place.scrollTop = 0;
+  ended = atEnd;
   return folds;
 }
