@@ -2,7 +2,15 @@ import { onShowChanged } from '../engine/show-changed';
 import { end31, layer31, MORPH31, play31, standOver31 } from './answers31';
 import type { Box31 } from './console-choice-motion30';
 import { CONSOLE_LINEAR30, CONSOLE_MOTION30 } from './console-motion30';
-import { lastPress31, lookOf31, openedBy31, pressStands31, whatOpened31, type Look31 } from './press31';
+import {
+  justPressed31,
+  lastPress31,
+  lookOf31,
+  openedBy31,
+  pressStands31,
+  whatOpened31,
+  type Look31,
+} from './press31';
 import { showpiece31 } from './showpiece31';
 import { holedCut31 } from './stage31';
 import { backgroundOf, clipInside, seenOf } from '../ui/fold';
@@ -322,7 +330,9 @@ export function foldsBack31(
   panel: HTMLElement,
   into: 'its own button' | 'any' = 'any',
 ): Folding31 | null {
-  if (!showpiece31() || heldIn31(panel) || panel.querySelectorAll('*').length > POUR31.most) return null;
+  // Gone with a change of mode, or once a long task is done, it is no answer to a press: nothing folds away by itself.
+  if (!showpiece31() || !justPressed31()) return null;
+  if (heldIn31(panel) || panel.querySelectorAll('*').length > POUR31.most) return null;
   const to = panel.getBoundingClientRect();
   if (to.width === 0 || to.height === 0) return null;
   const press = whatOpened31(panel);
