@@ -355,3 +355,63 @@ export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): v
   ctx.drawImage(pic, f.w * 0.04, middle - f.h * 0.27, f.w * 0.92, f.h * 0.54);
   ctx.globalAlpha = 1;
 }
+
+const sheets = new Map<string, CanvasRenderingContext2D>();
+/** A sheet to lay a part of the picture together on: always handed over empty. */
+export function bench(name: string, w: number, h: number): CanvasRenderingContext2D | null {
+  const key = `${name} ${String(w)} ${String(h)}`;
+  let ctx = sheets.get(key) ?? null;
+  if (!ctx) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    if (sheets.size > 12) sheets.clear();
+    sheets.set(key, ctx);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, w, h);
+  return ctx;
+}
+
+/** Gold as it is seen in a warm light: deeper than METALS.gold, for what is cast or poured. */
+export const RICH_GOLD: Metal = ['#fff0ae', '#fbbd2c', '#ffdf80', '#dd8d10', '#7d4306'];
+
+/** Four thin rays from one point, a flash of light on an edge: drawn small, and never for long. */
+export const sparkle = (): HTMLCanvasElement =>
+  picture('sparkle', 128, 128, (ctx) => {
+    for (const [wide, long] of [
+      [64, 5],
+      [5, 64],
+      [16, 16],
+    ] as const) {
+      ctx.setTransform(wide / 64, 0, 0, long / 64, 64, 64);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 64);
+      g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      g.addColorStop(0.3, 'rgba(255, 246, 220, 0.55)');
+      g.addColorStop(1, 'rgba(255, 240, 200, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-64, -64, 128, 128);
+    }
+  });
+
+/** Rays of light all round, uneven, gone at their ends: turned slowly behind the numbers. */
+export const rays = (metal: Metal): HTMLCanvasElement =>
+  picture(`rays ${metal[1]}`, 512, 512, (ctx) => {
+    const turn = ctx.createConicGradient(0, 256, 256);
+    for (let k = 0; k <= 34; k++)
+      turn.addColorStop(k / 34, clear(metal[1], k % 2 === 0 ? 0 : mix(0.15, 1, chance(k, 91) ** 1.5)));
+    ctx.fillStyle = turn;
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.globalCompositeOperation = 'destination-in';
+    const out = ctx.createRadialGradient(256, 256, 20, 256, 256, 256);
+    [0.2, 0.75, 0.4, 0.13, 0].forEach((a, i) => {
+      out.addColorStop(i / 4, `rgba(0, 0, 0, ${String(a)})`);
+    });
+    ctx.fillStyle = out;
+    ctx.fillRect(0, 0, 512, 512);
+  });

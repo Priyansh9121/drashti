@@ -16,8 +16,11 @@ import {
   metalFor,
   mix,
   put,
+  rays,
+  RICH_GOLD,
   settle,
   sheen,
+  bench,
   smooth,
   tone,
   unit,
@@ -84,8 +87,6 @@ const PEN: Record<string, Point[]> = {
 };
 const STEPS = 64;
 const TUBE = 0.165;
-/** Molten: deeper and warmer than cold gold. */
-const MOLTEN: Metal = ['#fff0ae', '#fbbd2c', '#ffdf80', '#dd8d10', '#7d4306'];
 /** Between two drops from the glass into the pool (ms). */
 const DRIP = 2900;
 /** How long the last number takes to go down into the pool at zero (ms). */
@@ -194,28 +195,6 @@ function glassOf(f: ShowFrame, second: number | null): Glass {
     w: Math.max(...xs) + tube / 2 - x,
     h: Math.max(...ys) + tube / 2 - y,
   };
-}
-
-const sheets = new Map<string, CanvasRenderingContext2D>();
-/** A sheet to lay a part of the picture together on: always handed over empty. */
-function sheet(name: string, w: number, h: number): CanvasRenderingContext2D | null {
-  const key = `${name} ${String(w)} ${String(h)}`;
-  let ctx = sheets.get(key) ?? null;
-  if (!ctx) {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    ctx = c.getContext('2d');
-    if (!ctx) return null;
-    ctx.lineCap = ctx.lineJoin = 'round';
-    if (sheets.size > 12) sheets.clear();
-    sheets.set(key, ctx);
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.clearRect(0, 0, w, h);
-  return ctx;
 }
 
 /** Light and dark running through molten metal: a square that meets itself on every side. */
@@ -436,23 +415,6 @@ function thrown(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, at: P
   }
 }
 
-/** Rays of light all round, uneven, gone at their ends: turned slowly behind the numbers. */
-const rays = (metal: Metal): HTMLCanvasElement =>
-  picture(`rays ${metal[1]}`, 512, 512, (ctx) => {
-    const turn = ctx.createConicGradient(0, 256, 256);
-    for (let k = 0; k <= 34; k++)
-      turn.addColorStop(k / 34, clear(metal[1], k % 2 === 0 ? 0 : mix(0.15, 1, chance(k, 91) ** 1.5)));
-    ctx.fillStyle = turn;
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.globalCompositeOperation = 'destination-in';
-    const out = ctx.createRadialGradient(256, 256, 20, 256, 256, 256);
-    [0.2, 0.75, 0.4, 0.13, 0].forEach((a, i) => {
-      out.addColorStop(i / 4, `rgba(0, 0, 0, ${String(a)})`);
-    });
-    ctx.fillStyle = out;
-    ctx.fillRect(0, 0, 512, 512);
-  });
-
 /** The light the gold gives: a warm air round the numbers, and rays turning in it. */
 function warm(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, strong: number): void {
   const [x, y] = [f.w / 2, f.numbers.y + f.numbers.h / 2];
@@ -586,8 +548,8 @@ function fill(
   const { t, w, h } = f;
   const { tube } = glass;
   const tall = tube / TUBE;
-  const back = sheet('glass', w, h);
-  const gold = sheet('gold', w, h);
+  const back = bench('glass', w, h);
+  const gold = bench('gold', w, h);
   if (!back || !gold) return null;
   // The glass: a thick wall, pale as silver, and what it holds a little lighter than the hall.
   const wall = back.createLinearGradient(glass.x, glass.y, glass.x + glass.w * 0.3, glass.y + glass.h);
@@ -694,7 +656,7 @@ function line(
 
 export const liquid: DrawShow = (ctx, f) => {
   const { w, h, t, since } = f;
-  const metal = metalFor(f, MOLTEN);
+  const metal = metalFor(f, RICH_GOLD);
   const second = lastSecond(f);
   const late = f.left === null ? 0 : between(60_000 - f.left, 0, 50_000);
   const glass = glassOf(f, second);
@@ -734,7 +696,7 @@ export const liquid: DrawShow = (ctx, f) => {
   const parts = stands ? fill(f, metal, glass, level, top) : null;
 
   // What stands on it seen in the dark floor, soft and turned over.
-  const low = parts && sheet('floor', Math.ceil(w / 4), Math.ceil(h / 4));
+  const low = parts && bench('floor', Math.ceil(w / 4), Math.ceil(h / 4));
   if (parts && low) {
     low.setTransform(0.25, 0, 0, -0.25, 0, (glass.foot + h * 0.008) / 2);
     for (const part of parts) low.drawImage(part, 0, 0);
