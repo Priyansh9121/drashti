@@ -2,7 +2,7 @@ import { constants, setPriority } from 'node:os';
 import { RateGate } from '../rate-gate';
 import { diskFreeBytes } from '../disk-free';
 import { readPages } from '../library/pages';
-import { errorCode } from '../plain-errors';
+import { driveFull, errorCode, isFull } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
 import type { FromBackupWorker, ToBackupWorker } from './protocol';
 
@@ -66,8 +66,8 @@ function failed(error: unknown): void {
   const message =
     error instanceof BackupStopped
       ? error.message
-      : code === 'ENOSPC'
-        ? 'The backup drive is full: free some space on it, or choose another drive.'
+      : isFull(error)
+        ? driveFull('or choose another drive', 'The backup drive')
         : code === 'EACCES' || code === 'EPERM'
           ? 'Drashti may not write to the backup folder: choose another folder, or ask the admin.'
           : code === 'ENOENT'

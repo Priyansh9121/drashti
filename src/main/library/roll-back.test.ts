@@ -205,7 +205,7 @@ describe('the way back from a restore (alpha.31)', () => {
       if (when === '') return false;
       expect(existsSync(join(dir, LIBRARY_FILE)), when).toBe(true);
       if (!back.ok) {
-        expect(back.message, when).toContain('the disk is full');
+        expect(back.message, when).toContain('this computer’s drive is full');
         expect(back.message, when).toContain('the restored one is still in use');
       }
       const next = start(dir, 3);

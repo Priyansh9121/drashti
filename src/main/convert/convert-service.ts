@@ -17,7 +17,7 @@ import { libraryInput } from '../media/ffmpeg-input';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { ProgressReader } from '../stream/worker/progress';
 import { letGo } from '../system/let-go';
-import { fileProblem } from '../plain-errors';
+import { fileProblem, noRoomTo } from '../plain-errors';
 import {
   chooseTarget,
   convertArgs,
@@ -1341,9 +1341,7 @@ export class ConvertService {
     const space =
       job.copy?.estimatedBytes !== undefined
         ? this.deps.freeBytes(out) - job.copy.estimatedBytes < KEEP_FREE_BYTES
-          ? job.copy.mediaKind === 'audio'
-            ? 'There is not enough free space to prepare this audio while keeping 2 GB free. Free up some space, then try again.'
-            : 'There is not enough free space to prepare this video while keeping 2 GB free. Free up some space, then try again.'
+          ? `${noRoomTo(`prepare this ${job.copy.mediaKind === 'audio' ? 'audio' : 'video'}`, KEEP_FREE_BYTES)} Free some space, then try again.`
           : null
         : job.copy
           ? this.trimSpaceProblem(job.source, out, job.info.durationMs, job.copy.lengthMs)
