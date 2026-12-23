@@ -128,7 +128,7 @@ const boxOf = async (at: Locator) => {
 };
 const places = (at: Locator) =>
   at.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top * 10) / 10));
-/** Takes a row up by its left end and holds it over another's upper half. */
+/** Takes a row up by its left end and holds it over another's upper half, until the line says it would land there. */
 async function hold(win: Page, from: Locator, over: Locator): Promise<void> {
   const [a, b] = [await boxOf(from), await boxOf(over)];
   await win.mouse.move(a.x + 60, a.y + a.height / 2);
@@ -136,6 +136,10 @@ async function hold(win: Page, from: Locator, over: Locator): Promise<void> {
   await win.mouse.move(a.x + 66, a.y + a.height / 2 - 6, { steps: 3 });
   await expect(win.locator('[data-console-drag-ghost30]')).toBeVisible();
   await win.mouse.move(b.x + 80, b.y + 6, { steps: 8 });
+  // Chromium tells a row first that a drag has entered it, and that it is over it only at the next movement: a hand is
+  // never quite still, and the system says it again and again besides.
+  for (const by of [81, 82]) await win.mouse.move(b.x + by, b.y + 6);
+  await expect(over.locator('xpath=ancestor::li[1]')).toHaveAttribute('data-drop', 'before');
 }
 
 test('a list opened by the mouse comes in row by row, once, and is pressed where it is', async () => {
@@ -146,14 +150,12 @@ test('a list opened by the mouse comes in row by row, once, and is pressed where
     await expect.poll(() => rose(win)).toEqual({ ...SIX, from: ['0 14px'] });
     await nothingLeft(win);
 
-    // Not for a letter typed in the search, nor as the mouse clears it again.
-    const sheet = win.getByTestId('library-sheet');
-    await sheet.locator('#library-search').fill('Placeholder');
+    // Not for a letter typed in the search, nor as it is emptied again. Filled and emptied without a key, so that the
+    // mouse is still the last thing used: a key alone would keep every list still, and this would prove nothing.
+    const search = win.getByTestId('library-search');
+    await search.fill('Placeholder');
     await expect(win.getByTestId('presentation-list')).toHaveCount(0);
-    await sheet
-      .getByRole('button', { name: /^Clear/u })
-      .first()
-      .click();
+    await search.fill('');
     await expect(win.getByTestId('presentation-list')).toBeVisible();
     expect(await rose(win)).toEqual(NONE);
     await closeLibrary(win);
