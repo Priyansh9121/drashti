@@ -238,8 +238,8 @@
         "kf": "#0a1f54",
         "kg": "rgba(255,255,255,.12)",
         "ems": "#7a5210 0%,#f0c45c 9%,#f9de96 18%,#f0c45c 29%,#b7c3cf 40%,#eef3f8 50%,#b7c3cf 60%,#f0c45c 71%,#f9de96 82%,#f0c45c 91%,#7a5210 100%",
-        "eds": "#5f6c7a 0%,#5f6c7a 28%,#979fa9 46%,#5f6c7a 64%,#5f6c7a 100%",
-        "ic": "#a3730f",
+        "eds": "#767f88 0%,#767f88 28%,#a6acb2 46%,#767f88 64%,#767f88 100%",
+        "ic": "#7f5414",
         "p1": "transparent",
         "p2": "transparent",
         "p3": "transparent",
@@ -253,14 +253,14 @@
         "k1": "#ffffff",
         "k2": "#fbf8f1",
         "k3": "#efe8d9",
-        "h1": "#eaf3ff",
-        "h2": "#c9dfff",
-        "h3": "#aacbfa",
+        "h1": "#e4efff",
+        "h2": "#bcd7ff",
+        "h3": "#9ac1f9",
         "tg": "#ffa23d",
         "tgi": "linear-gradient(180deg,#ffd08f 0%,#ffa23d 22%,#f08318 50%,#ff9b33 78%,#d56a08 100%)",
         "tgt": "#1a0e02",
         "tgf": "#803c02",
-        "ch": "#5f6c7a"
+        "ch": "#767f88"
       },
       "c": [
         ["Words", "16.3"],
@@ -273,9 +273,9 @@
         ["Top bar", "#e5aa3e"],
         ["Next", "#2253c0"],
         ["Buttons", "#fbf8f1"],
-        ["Pointed at", "#c9dfff"],
+        ["Pointed at", "#bcd7ff"],
         ["Toggles", "#ffa23d"],
-        ["Chosen", "#5f6c7a"],
+        ["Chosen", "#767f88"],
         ["Levels", "#a5521c"],
         ["LIVE", "#d91e2a"]
       ],
@@ -285,9 +285,9 @@
         "#e5aa3e",
         "#2253c0",
         "#fbf8f1",
-        "#c9dfff",
+        "#bcd7ff",
         "#ffa23d",
-        "#5f6c7a",
+        "#767f88",
         "#a5521c",
         "#d91e2a"
       ]
