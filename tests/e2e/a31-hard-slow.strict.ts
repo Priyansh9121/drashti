@@ -798,6 +798,122 @@ test('photos: nothing flashes, and no old slide stays under a see-through one', 
   if (words) expect(apart(words, await look('alone-6')).most, 'words alone after Clear all').toBe(0);
 });
 
+/**
+ * Every frame a running Fade shows, read as it goes to the screen: each colour of each is between the two slides' (none
+ * darker than both, none brighter), and the coming slide never goes back. The frames read are counted against those the
+ * page presented, so a film with frames missing says so.
+ */
+test('film: every frame of a running Fade lies between its two slides', async () => {
+  await start(['Main Hall']);
+  // Two photos, one made brighter and larger in Drashti, words alone, then slides of a colour, and a PNG.
+  const of = [0, 2, 1, null, null, null, 3];
+  const id = await deck(
+    of.length,
+    (i) => of[i] ?? null,
+    (i) => ['#7c2d12', '#1e3a8a'][i - 4] ?? null,
+  );
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  await setTransition(win, id, { kind: 'dissolve', durationMs: 1500 });
+  await win.getByTestId('slide-thumb').nth(2).click();
+  const up = async () => (await engineState(win)).layers.slide;
+  await expect.poll(async () => (await up())?.slideIndex).toBe(2);
+  const photo30 = (await up())?.slide.elements.find((e) => e.kind === 'image');
+  if (photo30?.kind !== 'image') throw new Error('the third slide has no photo');
+  const kept = await win.evaluate(
+    ({ id, look }) => (globalThis as PageGlobals).drashti.media.setLook(id, look),
+    {
+      id: photo30.mediaId,
+      look: { zoom: 1.4, x: 0.1, y: 0, brightness: 0.25, contrast: 0, colour: -0.5, sharpness: 0 },
+    },
+  );
+  expect(kept).toMatchObject({ ok: true });
+  await letTimePass(win, 2500, 'its look is on the screens');
+  const url = hall().url();
+  const kinds = of.map((n, i) =>
+    n === null
+      ? i > 3
+        ? 'a colour'
+        : 'words alone'
+      : n === 3
+        ? 'a PNG'
+        : n === 1
+          ? 'an edited photo'
+          : 'a photo',
+  );
+  for (let first = 0; first + 1 < of.length; first++) {
+    const said = `slide ${String(first + 1)} (${kinds[first] ?? ''}) to ${String(first + 2)} (${kinds[first + 1] ?? ''})`;
+    await win.getByTestId('slide-thumb').nth(first).click();
+    await letTimePass(win, 2200, 'the first slide stands');
+    await settled();
+    await app.evaluate(({ BrowserWindow }, url) => {
+      const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === url);
+      if (!w) throw new Error('no hall window');
+      const film: Buffer[] = [];
+      (globalThis as { a31Film?: Buffer[] }).a31Film = film;
+      w.webContents.beginFrameSubscription(false, (image) => {
+        if (!image.isEmpty()) film.push(image.resize({ width: 480 }).toBitmap());
+      });
+    }, url);
+    await letTimePass(win, 600, 'the film has the slide at rest');
+    await hall().evaluate(() => {
+      const w = globalThis as { a31Presented?: number };
+      w.a31Presented = 0;
+      const count = () => {
+        if (w.a31Presented === undefined) return;
+        if (document.querySelector('[data-layer="slide"][data-fading="true"]')) w.a31Presented += 1;
+        requestAnimationFrame(count);
+      };
+      requestAnimationFrame(count);
+    });
+    await next(1, 2600);
+    await settled();
+    await letTimePass(win, 400, 'the film has the next slide at rest');
+    const presented = await hall().evaluate(() => {
+      const w = globalThis as { a31Presented?: number };
+      const n = w.a31Presented ?? 0;
+      delete w.a31Presented;
+      return n;
+    });
+    const f = await app.evaluate(({ BrowserWindow }, url) => {
+      BrowserWindow.getAllWindows()
+        .find((b) => b.webContents.getURL() === url)
+        ?.webContents.endFrameSubscription();
+      const g = globalThis as { a31Film?: Buffer[] };
+      const film = g.a31Film ?? [];
+      delete g.a31Film;
+      const [a, b] = [film[0], film.at(-1)];
+      if (!a || !b || a.length !== b.length) throw new Error(`${String(film.length)} frames, not one size`);
+      let [darker, brighter, back, far, changed] = [0, 0, 0, 0, 0];
+      let reached = 0;
+      for (const frame of film) {
+        if (frame.length !== a.length) throw new Error('a frame of another size');
+        let [along, whole] = [0, 0];
+        for (let i = 0; i < frame.length; i++) {
+          if (i % 4 === 3) continue;
+          const [from, to, at] = [a[i] ?? 0, b[i] ?? 0, frame[i] ?? 0];
+          darker = Math.max(darker, Math.min(from, to) - at);
+          brighter = Math.max(brighter, at - Math.max(from, to));
+          along += (at - from) * (to - from);
+          whole += (to - from) ** 2;
+        }
+        const p = whole === 0 ? 0 : along / whole;
+        back = Math.max(back, reached - p);
+        far = Math.max(far, p - reached);
+        if (p > 0.01 && p < 0.99) changed += 1;
+        reached = Math.max(reached, p);
+      }
+      return { frames: film.length, changed, darker, brighter, back, far };
+    }, url);
+    console.log(
+      `${said}: ${String(f.changed)} frames of the Fade read (${String(f.frames)} in all) of ${String(presented)} the page drew; at most ${String(f.darker)} of 255 darker than both slides, ${String(f.brighter)} brighter; back ${f.back.toFixed(3)}, longest step ${f.far.toFixed(3)}`,
+    );
+    expect.soft(f.changed, `${said}: frames read between the two slides`).toBeGreaterThan(5);
+    expect.soft(f.darker, `${said}: darker than both slides (of 255)`).toBeLessThanOrEqual(4);
+    expect.soft(f.brighter, `${said}: brighter than both slides (of 255)`).toBeLessThanOrEqual(4);
+    expect.soft(f.back, `${said}: the Fade never goes back`).toBeLessThanOrEqual(0.01);
+  }
+});
+
 test('timers: Next comes before every animated timer', async () => {
   await start(['Main Hall']);
   await deck(12);
