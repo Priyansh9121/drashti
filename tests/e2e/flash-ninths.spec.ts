@@ -30,7 +30,8 @@ import { engineState, goLive, holdClock, makeSlides, setTransition } from './pla
  *   - Any ninth: at most 3 flashes in any second, WCAG's own limit. A flash is there and back: two swings.
  *   - Saturated red (red to red shows it most): the same.
  *
- * The suite runs Whirlwind, the boldest, on the pairs and lengths that failed. UI29_FLASH_IDS=<kinds> (as
+ * The suite runs Whirlwind, the boldest, on the pairs and lengths that failed, and Through a letter, whose black letters
+ * go past as tall as the hall (3.5 flashes a second on a portrait screen). UI29_FLASH_IDS=<kinds> (as
  * flash-pixels) judges those kinds, on every pair, shape and length: about 6 minutes a kind. FLASH_NINTHS_OUT=<folder>
  * keeps nine pictures of each, and the table.
  */
@@ -41,7 +42,7 @@ const KINDS: readonly TransitionKind[] = FULL
       TRANSITION_KINDS.filter((k) => k !== 'cut'),
       (k) => k,
     )
-  : ['whirlwind'];
+  : ['whirlwind', 'letter-portal'];
 const OUT = process.env['FLASH_NINTHS_OUT'];
 
 const SHAPES = [
@@ -64,9 +65,11 @@ const LENGTHS = [
   { ms: 3000, fps: 30 },
 ] as const;
 /** The suite's own part: what failed, once in each shape. */
-const inSuite = (shape: string, pair: string, ms: number): boolean =>
-  (pair === 'white to white' && (ms === 1200 || (shape === '16:9' && ms === 2000))) ||
-  (shape === '16:9' && ms === 1200 && (pair === 'photo to photo' || pair === 'red to red'));
+const inSuite = (kind: TransitionKind, shape: string, pair: string, ms: number): boolean =>
+  kind === 'letter-portal'
+    ? ms === 600 && (pair === 'white to white' || (pair === 'black to white' && shape === 'portrait'))
+    : (pair === 'white to white' && (ms === 1200 || (shape === '16:9' && ms === 2000))) ||
+      (shape === '16:9' && ms === 1200 && (pair === 'photo to photo' || pair === 'red to red'));
 
 /** A picture with a photo's lights and darks: a pale sky, dark hills, a bed of small bright flowers. Drawn here. */
 async function drawPlace(page: Page, file: string, evening: boolean): Promise<string> {
@@ -123,7 +126,15 @@ async function setShape(win: Page, screenId: string, id: string, size: { width: 
       doc.width = size.width;
       doc.height = size.height;
       for (const slide of doc.groups.flatMap((g) => g.slides))
-        for (const e of slide.elements) if (e.kind === 'image') e.frame = { x: 0, y: 0, ...size };
+        for (const e of slide.elements)
+          if (e.kind === 'image') e.frame = { x: 0, y: 0, ...size };
+          else if (e.kind === 'text')
+            e.frame = {
+              x: size.width * 0.05,
+              y: size.height * 0.35,
+              width: size.width * 0.9,
+              height: size.height * 0.3,
+            };
       const saved = await d.library.saveSlides(id, doc, opened.stamp);
       if (!saved.ok) throw new Error(saved.message);
     },
@@ -152,7 +163,7 @@ async function framesOf(
     await expect(hall.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
   };
   await settled(await go(pair.from));
-  const shownAt = await go(pair.to);
+  let shownAt = await go(pair.to);
   await expect(layer).toHaveAttribute('data-transition-ms', /^\d+$/);
   const ms = Number(await layer.getAttribute('data-transition-ms'));
   const drawn = (await layer.getAttribute('data-transition')) ?? '';
@@ -161,11 +172,15 @@ async function framesOf(
     if (t >= ms) await expect(hall.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
     else await expect(layer).toHaveAttribute('data-fade', Math.max(0, t / ms).toFixed(3));
   };
-  // A Big moment's own drawing is ready before a frame is judged, not the plain fade it stands in for until then.
-  if (isBigMoment30(drawn)) {
+  // A Big moment's own drawing is ready before a frame is judged, not the plain fade it stands in for until then; then
+  // back to the start, as it is drawn when it is ready in time.
+  const ready = async () => {
+    if (!isBigMoment30(drawn)) return;
     await at(Math.round(ms * 0.3));
     await expect(hall.locator(`[data-transition-shader="${drawn}"]`)).toBeVisible();
-  }
+    await at(0);
+  };
+  await ready();
   const clip = (await hall.getByTestId('scene').first().boundingBox()) ?? undefined;
   const frames: LightGrid[] = [];
   const count = Math.round((ms * fps) / 1000);
@@ -173,17 +188,16 @@ async function framesOf(
     await at(Math.round((i * 1000) / fps));
     frames.push(await gridOf(hall, clip));
   }
-  if (pictures)
+  if (pictures) {
+    await holdClock(app, null);
+    await settled(await go(pair.from));
+    shownAt = await go(pair.to);
+    await ready();
     for (let i = 1; i <= 9; i++) {
-      await holdClock(app, null);
-      await settled(await go(pair.from));
-      const again = await go(pair.to);
-      await holdClock(app, again + Math.round((ms * i) / 10));
-      await expect(layer).toHaveAttribute('data-fade', (Math.round((ms * i) / 10) / ms).toFixed(3));
-      if (isBigMoment30(drawn))
-        await expect(hall.locator(`[data-transition-shader="${drawn}"]`)).toBeVisible();
+      await at(Math.round((ms * i) / 10));
       await hall.screenshot({ path: `${pictures}-${String(i)}.png`, ...(clip ? { clip } : {}) });
     }
+  }
   return { frames, ms, drawn };
 }
 
@@ -226,12 +240,12 @@ for (const kind of KINDS)
       win,
       'Placeholder ninths',
       [
-        { background: '#ffffff' },
+        { background: '#ffffff', words: 'Placeholder evening', wordsColor: '#111111' },
         { background: '#ffffff', words: 'Placeholder words', wordsColor: '#111111' },
-        { background: '#000000' },
+        { background: '#000000', words: 'Placeholder evening', wordsColor: '#ffffff' },
         { picture: evening },
         { picture: garden },
-        { background: '#ff0000' },
+        { background: '#ff0000', words: 'Placeholder evening', wordsColor: '#ffffff' },
         { background: '#ff0000', words: 'Placeholder words', wordsColor: '#ffffff' },
       ],
       { kind: 'cut', durationMs: 0 },
@@ -250,7 +264,7 @@ for (const kind of KINDS)
         `${String(shape.width)}x${String(shape.height)}`,
       );
       for (const length of LENGTHS) {
-        const pairs = PAIRS.filter((pair) => FULL || inSuite(shape.name, pair.name, length.ms));
+        const pairs = PAIRS.filter((pair) => FULL || inSuite(kind, shape.name, pair.name, length.ms));
         if (pairs.length === 0) continue;
         await setTransition(win, id, { kind, durationMs: length.ms });
         for (const pair of pairs) {
