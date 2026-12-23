@@ -53,6 +53,7 @@ import { type CrossfadeClock, crossfadeClock, crossfadeOf, pictureEase } from '.
 import { type FirstFrame, quietEndOfWait, untilPresented, watchFirstFrame } from './present-wait';
 import { cueStillPending, holdsStill } from './still-copy';
 import { watchSlowVideo } from './slow-video-watch';
+import { useWasCovered } from './was-covered';
 import { useEngine } from '../engine/engine-store';
 
 function style(fit: MediaFit, visible: boolean) {
@@ -593,6 +594,8 @@ export function BackgroundMedia(props: {
    * the screen is painted (Q60-31): render/Scene.tsx keeps what was there until a new one's first frame.
    */
   onDrawn?: (key: string | null) => void;
+  /** Under Black-out's or the Wallpaper's cover: what it hid is never seen again in the change that takes it off. */
+  covered?: boolean;
 }) {
   const previews = usePreviewsOnly();
   if (!previews) return <BackgroundPlayer {...props} cue={props.cue?.error ? null : props.cue} />;
@@ -645,8 +648,10 @@ function BackgroundPlayer({
   opaqueCanvas = false,
   cueStartFirst = false,
   cueStartTeller = false,
+  covered = false,
 }: {
   opaqueCanvas?: boolean;
+  covered?: boolean;
   cue?: VideoCue | null;
   crossfade?: VideoCrossfade | null;
   layer: BackgroundLayer | null;
@@ -661,6 +666,7 @@ function BackgroundPlayer({
   const ownLayers = useContext(OwnLayers);
   // Sound and picture…'s Shape (alpha.20, x55): a video drawn in a shape of its own.
   const shapes = useVideoShapes();
+  const hidden = useWasCovered(covered);
   // Follow the engine during render, so a new background starts loading in the same commit.
   const [seen, setSeen] = useState<BackgroundLayer | null | undefined>(undefined);
   if (seen !== layer) {
@@ -668,7 +674,7 @@ function BackgroundPlayer({
     // The first time: this window has just opened, perhaps part-way through a dissolve (Session 23).
     if (seen === undefined && crossfade && layer?.kind === 'media')
       dispatch({ type: 'joinPair', layer, fade: crossfade });
-    else dispatch({ type: 'layer', layer, joined: seen === undefined });
+    else dispatch({ type: 'layer', layer, joined: seen === undefined, hidden });
   }
   const [seenCue, setSeenCue] = useState<VideoCue | null | undefined>(undefined);
   if (
