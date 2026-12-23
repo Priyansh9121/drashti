@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   choicePlan30,
   cutTo31,
   foldFrames31,
+  growMenu31,
   insetOf31,
   menuSource31,
   outsetOf31,
@@ -99,6 +100,41 @@ it('the glass edge is there while a menu opens: its face carries the lights that
   // Its shadow comes at the menu's own place, before the face is there: with no light of the edge in it.
   expect(outsetOf31([light, line, shadow].join(', '))).toBe(shadow);
   expect(outsetOf31('none')).toBe('none');
+});
+it('the light along a menu’s edge comes with its shadow, when the face is there: before, it was a second edge across it', () => {
+  const light = 'rgba(255, 255, 255, 0.58) 0px 1px 0px 0px inset';
+  const shadow = 'rgba(0, 0, 0, 0.6) 0px 24px 48px -12px';
+  const made: Paint[] = [];
+  class Paint {
+    style: Record<string, string> = {};
+    children = [];
+    played: Keyframe[][] = [];
+    ownerDocument = { createElement: () => new Paint() };
+    append = () => undefined;
+    prepend = () => undefined;
+    replaceChildren = () => undefined;
+    querySelectorAll = () => [];
+    getBoundingClientRect = () => ({ left: 100, top: 84, width: 200, height: 216 });
+    constructor() {
+      made.push(this);
+    }
+    animate(frames: Keyframe[]) {
+      this.played.push(frames);
+    }
+  }
+  vi.stubGlobal('getComputedStyle', () => ({
+    borderTopLeftRadius: '10px',
+    borderTopWidth: '1px',
+    overflowY: 'visible',
+    boxShadow: `${light}, ${shadow}`,
+  }));
+  const [menu, face, rows] = [new Paint(), new Paint(), new Paint()].map((part) => part as unknown);
+  const button = { left: 100, top: 50, width: 80, height: 30 };
+  growMenu31(menu as HTMLElement, face as HTMLElement, rows as HTMLElement, button);
+  vi.unstubAllGlobals();
+  const seen = (boxShadow: string) => made.find((part) => part.style['boxShadow'] === boxShadow)?.played;
+  expect(seen(light)).toEqual([[{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }]]);
+  expect(seen(shadow)).toEqual(seen(light));
 });
 it('its first eight rows follow one after another, and no row waits longer', () => {
   expect([0, 1, 7, 8, 30].map(rowDelay31)).toEqual([54, 72, 180, 180, 180]);
