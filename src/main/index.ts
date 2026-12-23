@@ -4642,8 +4642,9 @@ function start(): void {
   // Before every other step of will-quit: no question can refuse the quit any more, and none of them may hold it for ever.
   // It comes twice when the first waits for the stream (quit-hold.ts): one deadline for both.
   app.prependListener('will-quit', () => {
-    unwatchQuit();
+    // First, as the watch's end looks at the disk.
     lastDeadline ??= quitDeadline(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+    unwatchQuit();
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
@@ -10915,6 +10916,11 @@ function start(): void {
   const resumeAfterQuitRefused = () => {
     resumeAfterRefusal(quitResume, false);
   };
+  /** Windows close from here, and closing one can stand still for ever (a hung graphics process), before will-quit. */
+  const watchClosing = () => {
+    unwatchQuit();
+    unwatchQuit = watchQuit(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+  };
   const watchQuitRefusal = (window: BrowserWindow) => {
     window.on('close', (event) => onQuitRefused(event, resumeAfterQuitRefused));
     window.webContents.on('will-prevent-unload', (event) =>
@@ -11020,7 +11026,9 @@ function start(): void {
       moveTimer = setTimeout(guardOperator, 250);
     });
     win.on('close', (event) => {
-      if (!confirmQuit()) event.preventDefault();
+      // Its own X is a quit too, on Windows the usual one, and before-quit comes only once it has closed.
+      if (confirmQuit()) watchClosing();
+      else event.preventDefault();
     });
     win.on('closed', () => {
       if (operatorWindow === win) operatorWindow = null;
@@ -11126,9 +11134,7 @@ function start(): void {
     // quit says whether Drashti or what came after was slow.
     if (!quitStarted) log.info('Quitting');
     quitStarted = true;
-    // The windows close now, and closing one can stand still for ever (a hung graphics process), before will-quit.
-    unwatchQuit();
-    unwatchQuit = watchQuit(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+    watchClosing();
     // No output opens or is put back now (QA24-QUITRACE-1: the start's display reading, ending 16 ms after Quitting,
     // opened again the output the quit had just closed, and Drashti ran on).
     manager.quitting();
