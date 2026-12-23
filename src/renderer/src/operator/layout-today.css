@@ -619,6 +619,10 @@
     & .today-greeting .word31 > span {
       background-position-x: calc(var(--word31) * -1.8em);
     }
+    /* Then the line itself draws none: it would draw each moving word a second time, where the line begins. */
+    & .today-greeting:has(.word31) {
+      background-image: none;
+    }
   }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

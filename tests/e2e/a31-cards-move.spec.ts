@@ -199,6 +199,10 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     expect(await caught).toBeGreaterThanOrEqual(4);
     const words = win.getByTestId('today').locator('.word31');
     expect((await words.allTextContents()).slice(0, 2)).toEqual(['જય', 'સ્વામિનારાયણ']);
+    // The metal is painted once, by the words that move; the line would draw each of them again where it begins.
+    const paint = (node: Element) => getComputedStyle(node).backgroundImage;
+    expect(await win.locator('[data-today-greeting]').evaluate(paint)).toBe('none');
+    expect(await words.first().locator('> span').evaluate(paint)).toContain('gradient');
     const heights = () => win.locator('.today-head').evaluate((node) => node.getBoundingClientRect().height);
     const during = await heights();
     await letGo(win);
