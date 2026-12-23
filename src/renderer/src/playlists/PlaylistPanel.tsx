@@ -1,7 +1,7 @@
 import { RollNumber30 } from '../ui/RollNumber30';
 import { GlideDetails30 } from '../ui/GlideDetails30';
 import { importPlaylistFile, M3uReport } from './m3u-actions';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import type { PlaylistNode } from '../../../shared/playlists';
 import { Badge } from '../ui/Badge';
@@ -1039,7 +1039,13 @@ function TemplateList() {
  * with folders, as in Pro Mode, and smart playlists"): Simple Mode's, the same playlists, folders and smart playlists,
  * without what is Pro Mode's (templates and slots, Repeat Slides made, sharing, Practise, Duplicate).
  */
-export function PlaylistPanel({ platform, simple = false }: { platform: string; simple?: boolean }) {
+export const PlaylistPanel = memo(function PlaylistPanel({
+  platform,
+  simple = false,
+}: {
+  platform: string;
+  simple?: boolean;
+}) {
   const view = usePlaylists((s) => s.view);
   const problem = usePlaylists((s) => s.problem);
   return (
@@ -1067,4 +1073,4 @@ export function PlaylistPanel({ platform, simple = false }: { platform: string; 
       )}
     </div>
   );
-}
+});
