@@ -491,8 +491,9 @@ export class ImportService {
     });
     worker.onExit((code) => {
       if (settled || this.stopped) return;
-      const message =
-        'The import stopped unexpectedly: import the files again; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).';
+      // The last file told, or one soon after it (progress is told ten times a second at most).
+      const near = this.said?.runId === job.runId ? this.said.current : null;
+      const message = `The import stopped unexpectedly: import the files again${near ? ` without “${near}” (it stopped near it)` : ''}; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).`;
       this.deps.log('warn', `The import stopped unexpectedly (exit code ${code})`);
       this.recordFailure(job, message);
       settle({ ok: false, message }, null);

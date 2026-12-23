@@ -38,6 +38,7 @@ import {
   UPLOADS_DIR,
 } from './media-store';
 import { isInside } from '../media/contained';
+import { decodeText } from './decode';
 import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
 import {
   fileNameOf,
@@ -278,7 +279,15 @@ const SUPPORT_FILES: Record<string, { format: ImportFormat; message: string }> =
   'cclidata.txt': { format: 'text', message: 'CCLI reporting data, not lyrics: not imported.' },
   librarydata: { format: 'pp7', message: 'Library settings, not a presentation: not imported.' },
 };
+const PLAYLIST_FILE =
+  'This is a list of sounds or videos, not the files themselves: in Audio, choose + › Import, then this file.';
+const CAPTIONS_ALONE =
+  'Captions come in with their video: give both the same name in one folder, then import the video. For a video already here, choose Captions… in its menu.';
 const SUPPORT_EXTENSIONS: Record<string, string> = {
+  m3u: PLAYLIST_FILE,
+  m3u8: PLAYLIST_FILE,
+  srt: CAPTIONS_ALONE,
+  vtt: CAPTIONS_ALONE,
   pro6dvd: 'DVD clip lists are not imported.',
   // Session 26f: Word lyrics are read from .docx files only.
   doc: 'An old Word document (.doc) is not read: open it in Word and save it as a Word Document (.docx), then import that.',
@@ -1759,6 +1768,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const bytes = await readFile(await folderReadPath(file));
     const hash = sha256(bytes);
     t = time('read', t);
+    // Words never hold a zero: a picture, or an old Word file, named as text; or a copy filled up with nothing.
+    if (decodeText(bytes).text.includes('\0')) {
+      const message =
+        'What is inside is not words: it is damaged, or another kind of file named as text. Save its words as plain text again, then import that.';
+      failed(where, 'text', fileName, message, [{ severity: 'error', code: 'not-text', message, fix: null }]);
+      return;
+    }
     const parsed = parseLyricsText(bytes, file.path);
     time('parse', t);
     await importPresentation(file, where, 'text', hash, parsed);

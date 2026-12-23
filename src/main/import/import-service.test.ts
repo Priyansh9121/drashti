@@ -435,6 +435,21 @@ describe('ImportService', () => {
     expect(mocks.onFinished).toHaveBeenCalledWith(null, undefined);
   });
 
+  it('names the file it was near when its worker dies, so that one can be left out (alpha.31)', async () => {
+    const { service, workers } = setup();
+    const done = service.start(['/a']);
+    const w = workers[0];
+    const progress = { runId: w?.runId ?? '', phase: 'importing' as const, done: 3, total: 9 };
+    w?.emit({ type: 'progress', progress: { ...progress, current: 'Placeholder.pro6x' } });
+    w?.exit(133);
+    await expect(done).resolves.toMatchObject({
+      ok: false,
+      message: expect.stringMatching(
+        /^The import stopped unexpectedly: import the files again without “Placeholder\.pro6x” \(it stopped near it\); if it stops again, /u,
+      ) as string,
+    });
+  });
+
   it('reports a worker that cannot start', async () => {
     const { service, mocks } = setup({
       spawn: () => {
