@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, realpath, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { formatBytes } from '../../shared/format';
 import type {
@@ -104,7 +103,7 @@ import {
   picturesMediaIssues,
 } from './deck/deck-import';
 import { type Baker, movieChoice } from './deck/plan';
-import type { OfficeCopies } from './deck/leftovers';
+import { makeWorkFolder, type OfficeCopies } from './deck/leftovers';
 import { StepTimes, stepsLine } from './step-times';
 import { importKirtanBundle } from './kirtan-bundle-import';
 import { extractZip, ZipError } from './zip';
@@ -1245,7 +1244,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       told.how = 'skipped';
       return;
     }
-    const work = await mkdtemp(join(ctx.tempDir ?? tmpdir(), 'drashti-pictures-'));
+    const work = await makeWorkFolder('pictures', ctx.tempDir);
     try {
       let pdf = kept.file;
       /** The deck as PowerPoint, Keynote and Drashti read it: the file, or a phone's copy with dead links. */
@@ -2114,7 +2113,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       return;
     }
     commit();
-    const temp = await mkdtemp(join(ctx.tempDir ?? tmpdir(), 'drashti-bundle-'));
+    const temp = await makeWorkFolder('bundle', ctx.tempDir);
     try {
       let extracted;
       try {

@@ -61,8 +61,11 @@ function world(options: { ffmpeg?: boolean } = {}) {
     freeBytes: () => 1024 ** 4,
     ...(options.ffmpeg ? { readInfo: (file: string) => readInfo(ffmpeg, file) } : {}),
   });
+  const logged: string[] = [];
   return {
     stick,
+    /** The lines for Drashti's log. */
+    logged,
     put(name: string, bytes: string | Buffer): string {
       const path = join(stick, name);
       writeFileSync(path, bytes);
@@ -81,6 +84,7 @@ function world(options: { ffmpeg?: boolean } = {}) {
         tempDir: temp,
         progressEveryMs: 0,
         converters: false,
+        log: (line) => logged.push(line),
         // Drawn by the main process, in a window: not here.
         drawPdf: () => Promise.resolve({ ok: false, message: 'Try again.' }),
         quickLookPictures: () => Promise.resolve({ ok: false, message: 'Try again.' }),
@@ -222,21 +226,55 @@ describe('bundles made badly, or to do harm', () => {
     const clash = await w.bring([
       w.put('clash.probundle', makeZip([{ ...song, name: 'x' }, { ...song, name: 'x/song.txt' }, other])),
     ]);
-    expect(clash.items.at(-1)?.issues[0]?.message).toBe('x/song.txt: a folder beside it has the same name.');
+    expect(clash.items.at(-1)?.issues[0]?.message).toBe('x/song.txt: something beside it has the same name.');
     expectPlain(clash.items);
   });
 
-  it('two names alike but for their letters’ case are two songs', async () => {
+  it.each([
+    ['their letters’ case', 'Song.txt', 'song.txt'],
+    ['how an accent is written', 'śrī.txt'.normalize('NFC'), 'śrī.txt'.normalize('NFD')],
+    // 254 letters each: no room for a number after it.
+    ['nothing, and as long as a name may be', `${'a'.repeat(250)}.txt`, `${'a'.repeat(250)}.txt`],
+    ['a letter the drive folds and we do not', 'straße.txt', 'STRASSE.txt'],
+  ])('two names alike but for %s: neither is written over the other', async (_, one, two) => {
     const w = world();
     const path = w.put(
-      'case.probundle',
+      'twins.probundle',
       makeZip([
-        { ...song, name: 'Song.txt' },
-        { name: 'song.txt', data: Buffer.from('[Verse 1]\nAnother line\n') },
+        { ...song, name: one },
+        { name: two, data: Buffer.from('[Verse 1]\nAnother line\n') },
       ]),
     );
     const { items } = await w.bring([path]);
-    expect(items.map((i) => i.outcome)).toEqual(['imported', 'imported']);
+    // Both came in, or the report names the one that did not.
+    const [first, second] = items;
+    expect(first?.outcome).toBe('imported');
+    if (second?.outcome !== 'imported')
+      expect(second?.issues[0]?.message).toBe(`${two}: something beside it has the same name.`);
+    if (two !== 'STRASSE.txt') expect(second?.outcome).toBe('imported');
+  });
+
+  it('a file named as the folder itself is written nowhere, not beside it either', async () => {
+    const w = world();
+    const { items } = await w.bring([
+      w.put('dot.probundle', makeZip(['.', '.', './.'].map((name) => ({ ...song, name })))),
+    ]);
+    // world.bring looks for what is left in the temporary folder.
+    expect(items[0]?.issues.map((i) => i.message)).toEqual([
+      '.: its path would leave the archive folder.',
+      '.: its path would leave the archive folder.',
+      './.: its path would leave the archive folder.',
+    ]);
+  });
+
+  it('the log says what was wrong, never a name from inside', async () => {
+    const w = world();
+    const zip = makeZip([{ ...song, name: 'Placeholder secret.txt' }]);
+    zip.writeUInt32LE(0, 0);
+    const { items } = await w.bring([w.put('broken.probundle', zip)]);
+    expect(items[0]?.outcome).toBe('failed');
+    expect(w.logged.join('\n')).toMatch(/An entry is broken/u);
+    expect(w.logged.join('\n')).not.toMatch(/secret|stick/u);
   });
 
   it('nothing leaves its folder', async () => {

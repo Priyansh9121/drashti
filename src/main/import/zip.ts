@@ -74,6 +74,9 @@ export interface ZipReadLimits {
   maxArchiveBytes?: number;
 }
 
+/** Never with the entry's name: a ZipError's words go to the log. */
+const BROKEN_ENTRY = 'An entry is broken.';
+
 /** A ZIP too big to open, or whose parts are too big to read at once (U21): today's words, no new ones. */
 const TOO_BIG = 'The ZIP file is too big.';
 
@@ -211,6 +214,9 @@ const keepable = (name: string): string =>
     })
     .join('/');
 
+/** A path as a Mac's or Windows' drive takes it: upper and lower case, and an accent's two spellings, for the same. */
+const asDriveSees = (path: string) => path.normalize('NFC').toLowerCase();
+
 /** What the system answers where a file's name is a folder's in the same archive ("x" beside "x/song.txt"). */
 const NAME_CLASH = new Set(['EEXIST', 'EISDIR', 'ENOTDIR']);
 
@@ -248,14 +254,15 @@ export async function extractZip(
         true,
       );
     const result: ExtractResult = { files: [], skipped: [], bytes: 0 };
-    /** The names used so far, as a drive that takes upper and lower case for the same sees them. */
+    /** The names used so far, as the drive sees them. */
     const taken = new Set<string>();
     for (const entry of entries) {
       options.signal?.throwIfAborted();
       if (entry.isDirectory) continue;
       if (entry.name.startsWith('__MACOSX/') || entry.name.split('/').pop() === '.DS_Store') continue;
       let target = entryPath(dest, entry.name) && entryPath(dest, keepable(entry.name));
-      if (!target) {
+      // Outside the folder, or the folder itself (a file named ".").
+      if (!target || target === resolve(dest)) {
         result.skipped.push({ name: entry.name, reason: 'its path would leave the archive folder' });
         continue;
       }
@@ -266,17 +273,22 @@ export async function extractZip(
         });
         continue;
       }
-      // "Song.txt" beside "song.txt": both are kept, never one written over the other.
-      const { dir, name, ext } = parse(target);
-      for (let n = 2; taken.has(target.toLowerCase()); n++)
-        target = join(dir, `${name} (${String(n)})${ext}`);
-      taken.add(target.toLowerCase());
+      // "Song.txt" beside "song.txt", or an accent written in Unicode's two ways: both are kept.
+      if (taken.has(asDriveSees(target))) {
+        const { dir, base } = parse(target);
+        // Room for the number: 255 bytes at most, a Gujarati letter takes three.
+        const { name, ext } = parse(Buffer.byteLength(base) > 240 ? safeName(base, '_') : base);
+        for (let n = 2; taken.has(asDriveSees(target)); n++)
+          target = join(dir, `${name} (${String(n)})${ext}`);
+      }
+      taken.add(asDriveSees(target));
       try {
         await mkdir(dirname(target), { recursive: true });
-        await writeEntry(fh, entry, target, options);
+        // Never over one that is there, whatever else the drive takes for the same name.
+        await writeEntry(fh, entry, target, { ...options, exclusive: true });
       } catch (error) {
         if (!NAME_CLASH.has((error as NodeJS.ErrnoException).code ?? '')) throw error;
-        result.skipped.push({ name: entry.name, reason: 'a folder beside it has the same name' });
+        result.skipped.push({ name: entry.name, reason: 'something beside it has the same name' });
         continue;
       }
       result.files.push(target);
@@ -301,7 +313,7 @@ export async function writeEntry(
   if (entry.method !== 0 && entry.method !== 8)
     throw new ZipError(`Compression method ${String(entry.method)} is not supported.`);
   const local = await readAt(fh, entry.offset, 30);
-  if (local.length < 30 || local.readUInt32LE(0) !== LOCAL) throw new ZipError(`Broken entry ${entry.name}.`);
+  if (local.length < 30 || local.readUInt32LE(0) !== LOCAL) throw new ZipError(BROKEN_ENTRY);
   const dataStart = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
   const raw = Readable.from(chunks(fh, dataStart, entry.compressedSize));
   const out = createWriteStream(target, { flags: options.exclusive ? 'wx' : 'w', mode: 0o644 });
@@ -406,8 +418,7 @@ async function* entriesOf(
     let total = 0;
     for (const entry of picked) {
       const local = await readAt(fh, entry.offset, 30);
-      if (local.length < 30 || local.readUInt32LE(0) !== LOCAL)
-        throw new ZipError(`Broken entry ${entry.name}.`);
+      if (local.length < 30 || local.readUInt32LE(0) !== LOCAL) throw new ZipError(BROKEN_ENTRY);
       const dataStart = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
       const raw = await readAt(fh, dataStart, entry.compressedSize);
       const bytes = entry.method === 8 ? inflateRawSync(raw, { maxOutputLength: maxBytes }) : raw;
