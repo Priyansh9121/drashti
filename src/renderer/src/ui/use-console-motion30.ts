@@ -82,7 +82,10 @@ export const consoleKeyboardEpoch30 = (): number => keyboardEpoch;
 export function consolePointerMotion30(): boolean {
   return consoleAnswerMotion30() && showQuiet();
 }
-/** The show's own answer may play, which a change of the show brings: the ring round a Next that was done. */
+/**
+ * An answer in its place may play, right after a change of the show too, for the mouse and with motion on: the ring round
+ * a Next that was done or a button whose work is, and the icon that says what a press has changed (alpha.30).
+ */
 export function consoleAnswerMotion30(): boolean {
   return active && pointer;
 }
