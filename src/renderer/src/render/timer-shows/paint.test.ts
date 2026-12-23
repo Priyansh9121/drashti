@@ -73,7 +73,7 @@ describe('an animated timer whose drawing fails', () => {
       { canvas: { width: 640, height: 360 }, fillText: (text: string) => wrote.push(text) },
       {
         get: (own, name) =>
-          Reflect.get(own, name) ??
+          (Reflect.get(own, name) as unknown) ??
           (/^create|^measure/u.test(String(name))
             ? () => ({ addColorStop: () => undefined, width: 10 })
             : () => undefined),

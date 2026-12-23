@@ -314,7 +314,9 @@ describe('the computer’s clock set to another time while the show runs', () =>
         );
       }
       expect(quiet.engine.current.layers.messages).toEqual([]);
-      expect(formatTimer(jumped.engine.current.timers[0]!, jumped.now())).toBe('0:00');
+      const [timer] = jumped.engine.current.timers;
+      if (!timer) throw new Error('its timer has gone');
+      expect(formatTimer(timer, jumped.now())).toBe('0:00');
     },
   );
 
