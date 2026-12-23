@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { CARD_TILT31, cardTilt31 } from './card-tilt31';
+import { MAGNETIC30 } from './console-pointer-bindings30';
 
 it('leans the side pointed at nearer, flat in the middle, 7 degrees at most, and the light the other way', () => {
   const at = (x: number, y: number) => cardTilt31(x, y, 200, 120);
@@ -19,4 +20,8 @@ it('leans a wide card less, so that no edge comes nearer than 26 px', () => {
 });
 it('says nothing odd of a card with no size', () => {
   expect(cardTilt31(5, 5, 0, 0)).toEqual({ x: 0, y: 0, light: 0 });
+});
+it('is never on a card the magnet draws aside too: both put its paint aside, and it would stay without any', () => {
+  // Left out as soon as it can lean, not only while it does. Today's tiles carry both marks (operator/Today.tsx).
+  expect(MAGNETIC30).toContain('[data-console-magnetic30]:not([data-tilt31])');
 });

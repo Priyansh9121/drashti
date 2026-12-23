@@ -25,9 +25,12 @@ export const consoleLayout30 = (doc?: PointerDocument30): boolean =>
 
 const forbidden =
   '[data-show-control], [data-live-preview], [data-slide-id], [data-testid="live-preview"], [data-testid="slide-grid"]';
-/** A card that leans in 3D (motion/card-tilt31.ts) is not drawn aside as well. */
-const buttons =
-  '[data-console-magnetic30]:not([data-tilting31]), [data-testid="empty-new-playlist"], [data-testid="playlist-new"], [data-testid="import-button"], [data-testid="library-import"]';
+/**
+ * A card that can lean in 3D (motion/card-tilt31.ts) is never drawn aside as well, leaning now or not: each puts the
+ * card's own paint aside and back, and the second would keep the first one's nothing as the card's own, for good.
+ */
+export const MAGNETIC30 =
+  '[data-console-magnetic30]:not([data-tilt31]), [data-testid="empty-new-playlist"], [data-testid="playlist-new"], [data-testid="import-button"], [data-testid="library-import"]';
 /**
  * The keys a band of light crosses, besides the leaning ones: the editor's. In the operator window no other key has it
  * (motion/operator-motion.css), so that one pointed at is drawn once. Which of them now, styles/buttons31.css (12) says.
@@ -173,12 +176,12 @@ export function installConsolePointer30(doc: Document): () => void {
     const target = e.target instanceof win.Element ? e.target : null;
     const enabled = consolePointerEnabled30(doc);
     const key = enabled && e.pointerType === 'mouse' ? target?.closest(keys) : null;
-    cross(key && !key.matches(buttons) ? key : null);
+    cross(key && !key.matches(MAGNETIC30) ? key : null);
     if (!target || !pointerCardAllowed30(enabled, e.pointerType, !!target.closest(forbidden))) {
       release(true);
       return;
     }
-    const host = target.closest<HTMLElement>(buttons);
+    const host = target.closest<HTMLElement>(MAGNETIC30);
     if (host !== held) {
       release();
       held = host;
