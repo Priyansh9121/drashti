@@ -743,7 +743,7 @@ async function countCanvases(): Promise<() => Promise<number>> {
   return () => hall.evaluate(() => (globalThis as { a31Made?: number }).a31Made ?? 0);
 }
 
-test('Its pictures are made before it goes up, never while a video plays, and nothing is drawn where nobody sees it', async () => {
+test('Its pictures are made before it goes up, beside a playing video too, and nothing is drawn where nobody sees it', async () => {
   await hallSize(...ALIKE);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-shows-'));
   const video = await makeTestVideo(hall, join(dir, 'Placeholder background.mp4'), {
@@ -768,15 +768,7 @@ test('Its pictures are made before it goes up, never while a video plays, and no
   await expect.poll(plays, { timeout: 30_000 }).toBe(true);
   const atFirst = await made();
   await dress({ digits: 'sand', over: 'wallpaper', label: 'Placeholder begins in' });
-  await holdStill(
-    async () => (await made()) === atFirst,
-    // Longer than the three seconds a show stands still before any is made (render/timer-shows/ahead.ts).
-    5000,
-    'a video plays in the hall: no picture is made',
-  );
-
-  // The hall at rest: they are made, and then no more.
-  await run({ type: 'clearAll' });
+  // They are made, and then no more; the video plays on.
   await expect.poll(made, { timeout: 30_000 }).toBeGreaterThan(atFirst + 5);
   let last = -1;
   await expect
@@ -789,6 +781,7 @@ test('Its pictures are made before it goes up, never while a video plays, and no
       { intervals: [3000], timeout: 60_000 },
     )
     .toBe(true);
+  expect(await plays()).toBe(true);
   const ready = await made();
   await startAndShow();
   await expect(stage()).toHaveCount(1);

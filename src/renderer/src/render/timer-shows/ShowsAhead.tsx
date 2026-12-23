@@ -16,8 +16,8 @@ import { drawnWithin } from './store';
 /*
  * The pictures of the library's animated timers, made before one goes up (alpha.31, ahead.ts), at the very size this
  * page has them: a few of a frame's pictures at a time (store.ts drawnWithin), one show after another, while the page has
- * nothing to do, so that a press never waits long for them; and never while a video plays in it, something of the show
- * moves or has just changed, or a timer's animation is up.
+ * nothing to do, so that neither a press nor a playing video waits for them; and never while something of the show moves
+ * or has just changed, or a timer's animation is up.
  */
 
 /** The newest ones of the library, at the most: the shows keep about as many pictures. */
