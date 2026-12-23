@@ -1357,12 +1357,13 @@ function paintsItsSurface(ghost: Ghost | undefined): void {
   );
 }
 /**
- * Wears a built-in colour set of this base (Black or White where the Layout lists them) and checks that the window
+ * Wears a built-in colour set of this base (Simple black or Simple white) and checks that the window
  * is dark or light in it: its fill's relative lightness, as a canvas paints it, under 0.4 or over 0.6.
  */
 async function wearColourSet(win: Page, base: 'dark' | 'light'): Promise<{ id: string; lightness: number }> {
   const view = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.view());
-  const named = base === 'dark' ? 'black' : 'white';
+  // Simple black and Simple white: no light passes over their bar by itself, which would be counted as the close's.
+  const named = base === 'dark' ? 's01' : 's02';
   const pick =
     view.list.find((a) => a.id === named) ??
     view.list.find((a) => a.base === base && !a.id.startsWith('own-'));

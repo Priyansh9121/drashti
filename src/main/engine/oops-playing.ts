@@ -69,8 +69,9 @@ function stillStands(state: EngineState, step: PlayStep, now: number): boolean {
   if (step.press === 'music')
     return is?.music?.playlistId === left?.music?.playlistId && now < (overAt(step) ?? Infinity);
   const on = pressedOn(state, step);
-  const up = on && playingOf(state, on.was.ref);
-  if (!up || up.mediaId !== on.left.mediaId || up.track !== on.left.track) return false;
+  if (!on) return false;
+  const up = playingOf(state, on.was.ref);
+  if (up?.mediaId !== on.left.mediaId || up.track !== on.left.track) return false;
   if (up.track ? !sameData(trackOf(is), trackOf(left)) : up.clock.startedAt !== on.left.clock.startedAt)
     return false;
   if (step.press === 'play') return !up.paused;
@@ -107,8 +108,8 @@ export function soundBefore(state: EngineState, step: PlayStep, now: number): Au
   const is = state.layers.audio;
   const over = operatorSound(is) ? is?.over : is;
   const was = step.layers.audio && ranOn(step.layers.audio, step.at, now);
-  if (!operatorSound(was)) return over ?? was;
-  const { over: _then, ...alone } = was as AudioLayer;
+  if (!was || !operatorSound(was)) return over ?? was;
+  const { over: _then, ...alone } = was;
   // The loop switch is no step: the same list keeps it as it is now.
   if (alone.music && is?.music?.playlistId === alone.music.playlistId)
     alone.music = { ...alone.music, loop: is.music.loop };

@@ -74,7 +74,7 @@ export function BoxOrderButtons({ box }: { box: StageBox }) {
   ];
   return (
     <div className="space-y-1">
-      <p className="text-xs font-medium text-muted">In front or behind</p>
+      <p className="d-label">In front or behind</p>
       <div className="flex flex-wrap gap-1" data-testid="stage-box-order">
         {buttons.map(([how, label, icon]) => (
           <IconButton
