@@ -592,6 +592,8 @@ function ShowBlock({
   const labelLines = Math.ceil((wideness(label) * labelSize) / (width * 0.92));
   /** Where the sky for a message begins: under the label. */
   const messageTop = height * (label === '' ? 0.045 : 0.07) + labelLines * labelSize * 1.2;
+  /** What a message has of it: a long label on a picture that stands on end leaves none, and it is still to be read. */
+  const messageRoom = Math.max(height * 0.1, height * MESSAGE_FOOT - messageTop);
   /** Neither a label nor the mandir is there for its words to lie on: a message keeps its size. */
   const alone = label === '' && show !== 'mandir';
   const frameAt = useCallback(
@@ -661,7 +663,7 @@ function ShowBlock({
               fontSize: Math.round(
                 Math.min(
                   height * 0.13 * messageScale(message.text, width / height),
-                  alone ? Infinity : largest(message.text, width * 0.84, height * MESSAGE_FOOT - messageTop),
+                  alone ? Infinity : largest(message.text, width * 0.84, messageRoom),
                 ),
               ),
               fontWeight: 800,
