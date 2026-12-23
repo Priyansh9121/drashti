@@ -67,16 +67,20 @@ const drawnIn = (win: Page, placeId: string) =>
       if (el.classList.contains('lamp-wisp') || getComputedStyle(el).display === 'none') continue;
       const r = el.getBoundingClientRect();
       if (r.width < 1 && r.height < 1) continue;
+      // The empty room round words drawn in a metal of their own (Today's greeting) is not drawn.
+      const cs = getComputedStyle(el);
+      const room = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
+        el.matches('h2, p') ? Number.parseFloat(cs[`padding${side}`]) : 0;
       const half =
         el instanceof SVGGeometryElement
           ? (Number.parseFloat(getComputedStyle(el).strokeWidth || '0') *
               (el.ownerSVGElement?.getScreenCTM()?.a ?? 1)) /
             2
           : 0;
-      inkTop = Math.min(inkTop, r.top - half);
-      inkBottom = Math.max(inkBottom, r.bottom + half);
-      inkLeft = Math.min(inkLeft, r.left - half);
-      inkRight = Math.max(inkRight, r.right + half);
+      inkTop = Math.min(inkTop, r.top - half + room('Top'));
+      inkBottom = Math.max(inkBottom, r.bottom + half - room('Bottom'));
+      inkLeft = Math.min(inkLeft, r.left - half + room('Left'));
+      inkRight = Math.max(inkRight, r.right + half - room('Right'));
     }
     return {
       down: (inkTop + inkBottom) / 2 - (top + bottom) / 2,
