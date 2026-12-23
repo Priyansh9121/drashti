@@ -122,11 +122,14 @@ const PresentationRow = memo(function PresentationRow({
       >
         <span className="min-w-0 flex-1">
           <Truncate text={p.name} className="text-sm font-medium" />
-          <span className="flex items-center gap-1 text-xs text-muted">
+          {/* One line, in a narrow window too: "3 slides" stood on two lines there, beside three languages (alpha.31). */}
+          <span className="flex items-center gap-1 text-xs whitespace-nowrap text-muted max-[1199px]:gap-0.5">
             {p.slideCount} {p.slideCount === 1 ? 'slide' : 'slides'}
             {p.kirtanTracks &&
               LANGS.filter((l) => p.kirtanTracks?.includes(l)).map((l) => (
-                <Badge key={l}>{LANG_SHORT[l]}</Badge>
+                <Badge key={l} className="max-[1199px]:px-1">
+                  {LANG_SHORT[l]}
+                </Badge>
               ))}
           </span>
         </span>

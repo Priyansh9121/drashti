@@ -237,7 +237,8 @@ export function MotionTools() {
         const kind = step?.kind ?? 'none';
         const mixed = selected.some((el) => (el.motion?.[phase]?.kind ?? 'none') !== kind);
         return (
-          <Cluster key={phase} name={NAMES[phase]}>
+          // Room after each, so that its last "s" is not on the next one's field; a narrow window keeps its one row.
+          <Cluster key={phase} name={NAMES[phase]} className={phase === 'out' ? '' : 'min-[1200px]:mr-2'}>
             <div className="flex flex-col gap-1">
               <Select
                 className="h-7 w-32"

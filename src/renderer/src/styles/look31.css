@@ -210,6 +210,18 @@
         & > [data-testid='up-next-dot'] {
           display: none;
         }
+        /* Which slide comes, said beside "Up next": at its name's end a long name cut it off. */
+        &[data-up-next-slide31] > span:nth-of-type(2) {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          &::after {
+            content: var(--up-next-slide31);
+          }
+        }
+        & [data-up-next-number31] {
+          display: none;
+        }
         & > span:last-child {
           display: block;
           overflow: hidden;
@@ -575,6 +587,13 @@
     }
     & :is(.today-tile, .today-quick-menu[data-variant]:not(:disabled)):hover {
       background-color: var(--console-s2);
+    }
+    /* Recent: two share the row rather than leave its half empty with their names cut; one alone is as wide as a start. */
+    & .today-recent {
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      & > li:only-child {
+        max-width: calc(50% - 0.3125rem);
+      }
     }
     & .today-quick .today-icon {
       border-color: transparent;
