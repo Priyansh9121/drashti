@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
@@ -14,7 +14,7 @@ import {
   TIMER_SHOWS,
   type TimerShow,
 } from '../../src/shared/timer-look';
-import { summarizeTrace } from '../soak/heap';
+import { allocators } from '../soak/meters';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { timeMomentHall } from './big-moment-recording';
 import {
@@ -48,7 +48,7 @@ const SHOWS = TIMER_SHOWS.filter((s) => (process.env['A31_SHOWS'] ?? s).split(',
 /** Those drawn from pictures rendered beforehand (render/timer-shows/art.ts). */
 const SHOWS_AT = join('src', 'renderer', 'src', 'render', 'timer-shows');
 const CODE = readdirSync(SHOWS_AT)
-  .filter((file) => file.endsWith('.ts'))
+  .filter((file) => file.endsWith('.ts') && file !== 'art.ts')
   .map((file) => readFileSync(join(SHOWS_AT, file), 'utf8'))
   .join('\n');
 const RENDERED = SHOWS.filter((show) => new RegExp(`\\bart\\(\\s*'${show}'`, 'u').test(CODE));
@@ -889,20 +889,12 @@ test('The hall and the stream have the same rendered show at the same moment', a
 async function canvasMemory(page: Page): Promise<number> {
   const window = await app.browserWindow(page);
   const pid = await window.evaluate((w) => w.webContents.getOSProcessId());
-  const file = test.info().outputPath('memory.trace.json');
-  await app.evaluate(async ({ contentTracing }, path) => {
-    await contentTracing.startRecording({
-      included_categories: ['disabled-by-default-memory-infra'],
-      excluded_categories: ['*'],
-      memory_dump_config: { triggers: [{ mode: 'detailed', periodic_interval_ms: 1500 }] },
-    });
-    await new Promise((resolve) => setTimeout(resolve, 6000));
-    await contentTracing.stopRecording(path);
-  }, file);
-  const { allocators } = summarizeTrace(readFileSync(file, 'utf8'), pid, 'canvas', 0);
-  rmSync(file, { force: true });
-  expect(Object.keys(allocators).length, 'the page is in the account').toBeGreaterThan(0);
-  return Math.round(allocators['canvas'] ?? 0);
+  // On a busy computer an account may come without this page's part.
+  for (let time = 0; time < 3; time++) {
+    const { hall: own } = await allocators(app, test.info().outputDir, 'canvas', 0, { hall: pid });
+    if (own && Object.keys(own.allocators).length > 0) return Math.round(own.allocators['canvas'] ?? 0);
+  }
+  throw new Error('Chromium gives no account of this page’s memory');
 }
 
 test('Seven shows one after another: two minutes after the last, the hall has back the memory they took', async () => {
