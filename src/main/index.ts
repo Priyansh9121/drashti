@@ -8631,10 +8631,10 @@ function start(): void {
       log.info(warmUpEndLine(name, warmUpEnd));
       // Which path it took at its cap: the rest drawn at once (sc-warm), on a line of its own.
       if (warmUpEnd.atOnce) log.info(warmUpAtOnceLine(name));
-      // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21), and
-      // so does an output (outputs/outputs-warm.ts).
-      streamPageWarmUp.hallEnded(warmUpEnd);
-      outputsWarmed.ended(warmUpEnd, e.sender.id);
+      // One drawn whole: an output opened from now on draws without a warm-up of its own (outputs/outputs-warm.ts), and
+      // so does the stream's page (Session 60, X21), never by one begun before the GPU process stopped (alpha.31).
+      const counted = outputsWarmed.ended(warmUpEnd, e.sender.id);
+      if (counted) streamPageWarmUp.hallEnded(warmUpEnd);
       // Every pass of it drawn: none at the next start (outputs/warmed-before.ts).
       if (warmUpEnd.whole) warmedBefore.drewWhole('hall');
     }

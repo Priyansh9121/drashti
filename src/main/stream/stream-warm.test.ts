@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { OutputsWarmedHere } from '../outputs/outputs-warm';
 import { StreamPageWarmUp } from './stream-warm';
 
 /*
@@ -101,6 +102,26 @@ describe('the stream’s page’s own warm-up as it opens (X21, the owner’s A)
     warm.hallEnded({ how: 'drawn' });
     expect(warm.skips(4, PICTURE)).toBe(true);
     expect(lines).toEqual([NONE, NONE]);
+  });
+
+  it('told as Main tells it, by the outputs’ own rule: a hall screen’s warm-up begun before the GPU process stopped never counts, one begun after does', () => {
+    const { warm, lines } = made();
+    const outputs = new OutputsWarmedHere(() => undefined);
+    // As Main hears an output's report (index.ts; outputs-warm-wiring.test.ts holds its two lines).
+    const said = (page: number, end: Parameters<OutputsWarmedHere['ended']>[0]) => {
+      const counted = outputs.ended(end, page);
+      if (counted) warm.hallEnded(end);
+    };
+    warm.openingOver();
+    outputs.decide(1, 'output "Placeholder Hall"', 'audience');
+    outputs.gpuGone();
+    warm.gpuGone();
+    said(1, { how: 'drawn' });
+    expect(warm.skips(7, PICTURE), 'what it drew went with the GPU process').toBe(false);
+    outputs.decide(2, 'output "Placeholder Hall"', 'audience');
+    said(2, { how: 'cap', whole: true });
+    expect(warm.skips(8, PICTURE), 'one begun in this GPU process').toBe(true);
+    expect(lines).toEqual([NONE]);
   });
 
   it('one hall screen that drew its warm-up whole is enough, whatever another one did', () => {
