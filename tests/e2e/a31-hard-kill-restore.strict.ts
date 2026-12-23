@@ -112,14 +112,17 @@ test(`${String(ROUNDS)} kills in restores and their ways back (seed ${String(SEE
     const toItsEnd = round % LOOK_EVERY === 0 || round === ROUNDS;
     const say = (what: string) => wrong.push(`start ${String(round)}: ${what}`);
     const from = Date.now();
-    const ran = spawnSync(process.execPath, [hand, dir, backups, String(SEED), String(round)], {
+    const told = join(base, 'lines');
+    rmSync(told, { force: true });
+    const ran = spawnSync(process.execPath, [hand, dir, backups, String(SEED), String(round), told], {
       encoding: 'utf8',
       env: { ...process.env, NODE_PATH: join(process.cwd(), 'node_modules') },
       killSignal: 'SIGKILL',
       ...(toItsEnd ? {} : { timeout: Math.round(takes * (0.2 + random())) }),
     });
     if (toItsEnd && round > 0) takes = Date.now() - from;
-    const lines = ran.stdout
+    const read = existsSync(told) ? readFileSync(told, 'utf8') : '';
+    const lines = read
       .split('\n')
       .filter((line) => line.endsWith('}'))
       .map((line) => JSON.parse(line) as Line);
