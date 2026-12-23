@@ -2,6 +2,7 @@ import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
 import { closeSync, existsSync, mkdtempSync, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { flowTablePage, makeFlowPdf } from '../../src/main/documents/testing/sabha-flow-pdfs';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import { DEFAULT_TIMER_LOOK, type TimerShow } from '../../src/shared/timer-look';
 import {
@@ -55,7 +56,14 @@ export const PUTS = [
 ] as const;
 export type Put = (typeof PUTS)[number];
 /** Which window a step is for: the operator's, or one opened from it. */
-export type Where = 'main' | 'pip.html' | 'slide-editor.html' | 'lower-thirds.html' | 'tools.html';
+const OTHERS = [
+  'pip.html',
+  'slide-editor.html',
+  'lower-thirds.html',
+  'tools.html?tool=messages',
+  'tools.html?tool=timers',
+] as const;
+export type Where = 'main' | (typeof OTHERS)[number];
 
 export type Step = {
   in?: Where;
@@ -90,7 +98,7 @@ export type Step = {
   | { do: 'colour'; id: string }
   | { do: 'reload' }
   | { do: 'answers'; which: Control }
-  | { do: 'undo' }
+  | { do: 'undo'; twice?: boolean }
   | { do: 'put back' }
   | { do: 'close all' }
   | { do: 'agree' }
@@ -493,6 +501,8 @@ export interface Start {
   width: number;
   height: number;
   colour: string;
+  /** The Lower Thirds window, a new message's and a new timer's, all open from the start and after each rest. */
+  windows?: boolean;
 }
 interface Files {
   words: string;
@@ -501,6 +511,7 @@ interface Files {
   wall: string;
   sound: string;
   video: string;
+  flow: string;
 }
 let files: Files | null = null;
 /** Generated once for all the Drashtis of a run. */
@@ -511,7 +522,24 @@ async function makeFiles(win: Page): Promise<Files> {
   writeFileSync(words, 'Placeholder dropped one\n\nનમૂના બે\n\nPlaceholder dropped three\n');
   const broken = join(dir, 'Placeholder broken video.mp4');
   writeFileSync(broken, Buffer.alloc(4096, 7));
+  const flow = join(dir, 'Placeholder flow.pdf');
+  writeFileSync(
+    flow,
+    await makeFlowPdf([
+      flowTablePage({
+        title: 'Placeholder flow',
+        headers: ['No.', 'Program', 'Duration'],
+        rows: Array.from({ length: 6 }, (_, i) => [
+          String(i + 1),
+          `Placeholder item ${String(i + 1)}`,
+          '1 min',
+        ]),
+        widths: [40, 200, 100],
+      }),
+    ]),
+  );
   files = {
+    flow,
     words,
     broken,
     picture: await makeTestImage(win, join(dir, 'Placeholder dropped.png'), {
@@ -547,7 +575,14 @@ interface Ids {
   lowerThird: string;
 }
 /** What the library holds, by kind, as Undo must bring it back. */
-type Library = Record<string, string[]>;
+/** What is kept, by kind and in its order: each thing's id, with all of it that an Undo has to bring back. */
+type Library = Record<string, Record<string, string>>;
+/** What can take something out of the library. */
+const takes = (s: Step): boolean =>
+  s.do === 'drag' ||
+  (s.do === 'key' && /Delete|Backspace|Enter|Space/u.test(s.key)) ||
+  (s.do === 'press' &&
+    /remove|delete|clear|cut|split|undo|keep|discard|yes|menuitem/iu.test(`${s.on.id} ${s.on.name}`));
 
 export class Child {
   readonly faults: Fault[] = [];
@@ -564,7 +599,7 @@ export class Child {
   /** The window as the step before left it. */
   last: Look | null = null;
   private library: Library | null = null;
-  private removed: { was: Library; kinds: string[]; where: Where | undefined } | null = null;
+  private removed: { was: Library; now: Library; where: Where | undefined } | null = null;
   private logRead = 0;
   private quietReload = false;
   private readonly cdp = new Map<Page, CDPSession>();
@@ -631,7 +666,7 @@ export class Child {
       const f = await makeFiles(win);
       const [wall = '', sound = '', video = ''] = await importAndGetIds(win, [f.wall, f.sound, f.video]);
       const more = await win.evaluate(
-        async ({ wall, sound, look, words }) => {
+        async ({ wall, sound, look, words, flow }) => {
           const d = (globalThis as PageGlobals).drashti;
           const must = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => {
             if (!r.ok) throw new Error((r as unknown as { message: string }).message);
@@ -643,6 +678,7 @@ export class Child {
           must(await d.playlists.create('Placeholder Evening', null, false));
           must(await d.playlists.create('Placeholder Youth', null, false));
           const list = must(await d.music.create('Placeholder music')).id ?? '';
+          must((await d.flow.choose(flow)) ?? { ok: false, message: 'the Sabha flow was not read' });
           must(await d.videoInputs.add({ name: 'Placeholder camera', device: 'fake_device_0', fit: 'fit' }));
           must(await d.music.addTracks(list, [sound], null));
           for (const line of ['One', 'Two'])
@@ -665,6 +701,7 @@ export class Child {
         {
           wall,
           sound,
+          flow: f.flow,
           look: DEFAULT_LOWER_THIRD_LOOK,
           words: Array.from(
             { length: 24 },
@@ -693,7 +730,7 @@ export class Child {
       await child.setColour(start.colour);
       await child.setSize(start.width, start.height);
       await child.newPlaces();
-      child.library = await child.lib();
+      if (start.windows) await child.openWindows();
       return child;
     } catch (error) {
       await app.close().catch(() => undefined);
@@ -771,9 +808,7 @@ export class Child {
   }
   /** The windows opened from the operator's that are open now. */
   others(): Where[] {
-    return (['pip.html', 'slide-editor.html', 'lower-thirds.html', 'tools.html'] as const).filter(
-      (w) => this.page(w) !== null,
-    );
+    return OTHERS.filter((w) => this.page(w) !== null);
   }
   engine() {
     return this.win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state);
@@ -781,24 +816,50 @@ export class Child {
   private dispatch(command: Record<string, unknown>) {
     return this.win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
   }
+  /** Saved timers are left out: their Delete has no Undo. */
   lib(): Promise<Library> {
     return this.win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
-      const out: Record<string, string[]> = {
-        presentations: (await d.library.listPresentations()).map((p) => p.id),
-        media: (await d.library.listMedia()).map((m) => m.id),
-        messages: (await d.messages.list()).map((m) => m.id),
-        'lower thirds': (await d.lowerThirds.list()).map((l) => l.id),
-        timers: (await d.engine.snapshot()).state.timers.map((t) => t.id),
-        wallpapers: (await d.wallpapers.view()).wallpapers.map((w) => w.id),
+      const all = <T extends { id: string }>(list: readonly T[], of: (t: T) => object = (t) => t) =>
+        Object.fromEntries(list.map((t) => [t.id, JSON.stringify(of(t))]));
+      const { flow } = await d.flow.get();
+      const { playlists: music } = await d.music.view();
+      const out: Record<string, Record<string, string>> = {
+        presentations: all(await d.library.listPresentations()),
+        media: all(await d.library.listMedia(), (m) => ({ ...m, playCount: 0, lastPlayedAt: '' })),
+        messages: all(await d.messages.list()),
+        'lower thirds': all(await d.lowerThirds.list()),
+        wallpapers: all((await d.wallpapers.view()).wallpapers, (w) => ({
+          ...w,
+          pictures: w.pictures.map((p) => p.mediaId),
+        })),
+        'Sabha flow': Object.fromEntries(
+          (flow?.items ?? []).map((i) => [`${i.no} | ${i.cells.join(' | ')}`, '']),
+        ),
+        music: all(music, (m) => ({ ...m, tracks: m.tracks.length })),
       };
+      for (const m of music) out[`sounds of ${m.id}`] = all(m.tracks);
       const lists = (await d.playlists.tree()).filter((n) => n.fromFolder !== true);
-      out['playlists'] = lists.map((n) => n.id);
+      out['playlists'] = all(lists);
       for (const n of lists)
         if (!n.isFolder && n.kind !== 'smart')
-          out[`rows of ${n.id}`] = (await d.playlists.items(n.id)).map((i) => i.id);
+          out[`rows of ${n.id}`] = all(await d.playlists.items(n.id), (i) => ({
+            ...i,
+            durationMs: 0,
+            playingMs: 0,
+          }));
       return out;
     });
+  }
+  /** The windows a volunteer may leave open beside the show, all at once. */
+  private async openWindows(): Promise<void> {
+    await this.win.evaluate(async (id) => {
+      const d = (globalThis as PageGlobals).drashti;
+      await d.lowerThirds.studio({ id });
+      for (const kind of ['messages', 'timers'] as const) await d.tools.open(kind, null);
+    }, this.ids.lowerThird);
+    if (!(await this.until(() => Promise.resolve(this.others().length >= 3), 20_000)))
+      throw new Error(`only ${this.others().join(', ')} opened`);
   }
 
   private async setMode(mode: 'pro' | 'simple'): Promise<void> {
@@ -844,6 +905,7 @@ export class Child {
     this.last = null;
     if (page) {
       try {
+        if (takes(s)) this.library = await this.lib();
         const did = await within(this.act(page, s), 45_000, `the step took over 45 s: ${say(s)}`);
         if (did === 'missed') this.missed += 1;
         else await this.check(s, page, did);
@@ -969,7 +1031,7 @@ export class Child {
       case 'answers':
         return this.answers(s.which);
       case 'undo':
-        return this.undo();
+        return this.undo(s.twice === true);
       case 'put back':
         return this.putBack();
       case 'close all':
@@ -1152,13 +1214,7 @@ export class Child {
       if (failed) this.fault(`error screen: ${s.in ?? ''}`, `${s.in ?? ''} says it stopped working`);
     }
     if (this.quietReload) this.quietReload = false;
-    // What can take something away is followed at once; the rest now and then, for what was added.
-    const takes =
-      s.do === 'drag' ||
-      (s.do === 'key' && /Delete|Backspace|Enter|Space/u.test(s.key)) ||
-      (s.do === 'press' &&
-        /remove|delete|clear|cut|split|undo|keep|discard|yes|menuitem/iu.test(`${s.on.id} ${s.on.name}`));
-    if (takes || this.done % 10 === 0) await this.follow(s.in);
+    if (takes(s)) await this.follow(s.in);
   }
 
   /** No error screen, the window whole, and Next, Back, Oops, Black-out and Clear all in their places and uncovered. */
@@ -1227,13 +1283,11 @@ export class Child {
 
   /** What a press took out of the library, so that Undo can be asked for it. */
   private async follow(where: Where | undefined): Promise<void> {
+    const was = this.library;
     const now = await this.lib();
-    const was = this.library ?? now;
-    const kinds = Object.keys(was).filter(
-      (k) => k in now && was[k]?.some((id) => now[k]?.includes(id) !== true) === true,
-    );
-    this.removed = kinds.length > 0 ? { was, kinds, where } : null;
-    this.library = now;
+    this.library = null;
+    if (was && Object.keys(was).some((k) => Object.keys(was[k] ?? {}).some((id) => !(id in (now[k] ?? {})))))
+      this.removed = { was, now, where };
   }
   /** Whether a dialog was open before the step just done. */
   get under(): boolean {
@@ -1244,47 +1298,46 @@ export class Child {
     return this.removed !== null;
   }
 
-  private async undo(): Promise<'missed' | 'done'> {
+  /** Asked right after a removal, Undo makes the library what it was: all of it, in its order, and nothing else goes. */
+  private async undo(twice: boolean): Promise<'missed' | 'done'> {
     const gone = this.removed;
     const typing = this.before?.typing === true;
     this.removed = null;
+    // Something else has changed since: Undo is for that now.
+    const same = gone !== null && JSON.stringify(await this.lib()) === JSON.stringify(gone.now);
     // The Lower Thirds window takes back what was deleted there by an Undo of its own, in either mode.
     const studio = gone?.where === 'lower-thirds.html' ? this.page('lower-thirds.html') : null;
+    const line = this.win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' });
     if (gone && studio) {
       const back = studio.getByTestId('studio-undo');
       if (!(await back.isVisible())) {
-        this.fault(
-          'no Undo offered: lower-thirds.html',
-          `${gone.kinds.join(', ')} went, and no Undo is seen`,
-        );
+        if (same)
+          this.fault('no Undo offered: lower-thirds.html', 'one was deleted there, and no Undo is seen');
         return 'done';
       }
-      await back.click({ timeout: 3_000 });
+      await (twice ? back.dblclick({ timeout: 3_000 }) : back.click({ timeout: 3_000 }));
+    } else if (gone && twice && this.before?.modal == null && (await line.isVisible())) {
+      await line.dblclick({ timeout: 3_000 });
     } else {
       await chooseMenuItem(this.app, 'undo');
       // In a field Undo undoes the typing; and Simple Mode's is the show's own.
-      if (!gone || typing || this.mode === 'simple') return gone ? 'missed' : 'done';
+      if (typing || this.mode === 'simple') return gone ? 'missed' : 'done';
     }
-    let left = '';
+    if (!gone || !same) return gone ? 'missed' : 'done';
+    let left: string[] = [];
     for (let i = 0; i < 25; i++) {
       const now = await this.lib();
-      this.library = now;
-      left = gone.kinds
-        .flatMap((k) => {
-          const order = now[k]?.filter((id) => gone.was[k]?.includes(id)) ?? [];
-          return JSON.stringify(order) === JSON.stringify(gone.was[k])
-            ? []
-            : [
-                `${k}: ${String(gone.was[k]?.length ?? 0)} before, ${String(order.length)} of them after Undo${order.length === gone.was[k]?.length ? ', in another order' : ''}`,
-              ];
-        })
-        .join('; ');
-      if (left === '') return 'done';
-      await letTimePass(this.win, 120, 'Undo brings it back');
+      left = [...new Set([...Object.keys(gone.was), ...Object.keys(now)])].filter(
+        (k) => JSON.stringify(gone.was[k]) !== JSON.stringify(now[k]),
+      );
+      if (left.length === 0) return 'done';
+      if (i === 24) left = left.map((k) => `${k}: ${unlike(gone.was[k], now[k])}`);
+      else await letTimePass(this.win, 120, 'Undo brings it back');
     }
+    const kinds = [...new Set(left.map((k) => k.replace(/:.*| of .*/gsu, '')))].join(', ');
     this.fault(
-      `Undo lost: ${gone.kinds.map((k) => k.replace(/ of .*/u, '')).join(', ')}`,
-      `Undo did not bring it back: ${left}`,
+      `${twice ? 'a double click on Undo' : 'Undo'}: ${kinds} not as before`,
+      `after ${twice ? 'a double click on Undo' : 'Undo'} the library is not what it was: ${left.join('; ')}`,
     );
     return 'done';
   }
@@ -1609,11 +1662,11 @@ export class Child {
       ...(await count(this.win, 'window')),
       ...(hall ? await count(hall, 'hall') : {}),
     };
-    this.library = await this.lib();
     // Counted in one mode and at one size, so that one rest can be held against another; then on in the walk's own.
     await this.setMode(start.mode);
     await this.setSize(start.width, start.height);
     await this.newPlaces();
+    if (start.windows) await this.openWindows();
     this.last = null;
     return out;
   }
@@ -1697,8 +1750,19 @@ export function say(s: Step): string {
                     ? `to ${'nth' in s.to ? s.to.id : `${s.to.x.toFixed(2)},${s.to.y.toFixed(2)}`}, ${s.end}`
                     : s.do === 'files'
                       ? s.kind
-                      : '';
+                      : s.do === 'undo' && s.twice
+                        ? 'double'
+                        : '';
   return `${s.do}${on} ${more}${s.in && s.in !== 'main' ? ` in ${s.in}` : ''}${s.then ? ` (${String(s.then)} ms)` : ''}`;
+}
+
+/** The first thing that is not as it was, in words. */
+function unlike(was: Record<string, string> = {}, now: Record<string, string> = {}): string {
+  const lost = Object.keys(was).filter((id) => !(id in now));
+  const more = Object.keys(now).filter((id) => !(id in was));
+  if (lost.length + more.length > 0) return `${String(lost.length)} missing, ${String(more.length)} too many`;
+  const other = Object.keys(was).find((id) => was[id] !== now[id]);
+  return other === undefined ? 'in another order' : `${was[other] ?? ''} is now ${now[other] ?? ''}`;
 }
 
 // ---- done again, and made short ---------------------------------------------------------------------------------
