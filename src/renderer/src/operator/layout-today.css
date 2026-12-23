@@ -16,6 +16,9 @@
 
 [data-today-place] {
   background: var(--color-panel);
+  /* It scrolls up and down only: a card that leans, or whose words step aside for its fan (alpha.31), reaches a few
+     pixels past its place, and must not bring a bar to the foot of Today. It is cut where it was. */
+  overflow-x: hidden;
 }
 
 .today {
