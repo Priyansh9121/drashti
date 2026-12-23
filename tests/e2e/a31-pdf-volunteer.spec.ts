@@ -125,6 +125,24 @@ test('a volunteer finds, takes out, turns, cuts, marks and joins a PDF’s pages
     await expect(thumbs).toHaveCount(12);
   });
 
+  await test.step('one after another by the Delete key, and both back', async () => {
+    await button('All pages…').click();
+    const all = dialog('pdf-all');
+    await tile(5).focus();
+    await ed.keyboard.press('Delete');
+    await expect(all.getByRole('status')).toContainText('Page 5 deleted');
+    await expect(thumbs).toHaveCount(11);
+    // The keyboard is on the page shown then, the one that was the sixth.
+    await expect(all.getByRole('button', { name: 'Page 5, the page shown', exact: true })).toBeFocused();
+    await ed.keyboard.press('Delete');
+    await expect(thumbs).toHaveCount(10);
+    await all.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(thumbs).toHaveCount(11);
+    await button('Done').click();
+    await button('Undo').click();
+    await expect(thumbs).toHaveCount(12);
+  });
+
   await test.step('turned', async () => {
     counted();
     await press(button('Turn page'));
