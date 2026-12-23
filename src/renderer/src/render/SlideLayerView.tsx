@@ -65,6 +65,7 @@ import {
   type WordsMove,
   zoomSpan,
 } from './transition-frame';
+import { useWasCovered } from './was-covered';
 
 /*
  * The slide layer on a screen, with its transition (PLAN.md 5.2, Session
@@ -111,7 +112,8 @@ type Leaving = EngineState['slideOff'];
 
 /**
  * What to show for a new state of the layer (`leaving`: the slide just taken off on its own, if any; `picturesFirst`:
- * a slide cut in waits for its pictures: the stream's page, and the hall's screens since Session 59, X19).
+ * a slide cut in waits for its pictures: the stream's page, and the hall's screens since Session 59, X19; `hidden`: a
+ * cover was over what is up until this change, or still is, was-covered.ts: the new one comes in from nothing).
  */
 export function nextShowing(
   prev: Showing,
@@ -119,6 +121,7 @@ export function nextShowing(
   now: number,
   leaving: Leaving = null,
   picturesFirst = false,
+  hidden = false,
 ): Showing {
   if (!layer) {
     // A timer shown alone goes off as it came on, fading over its transition's length from when it was taken
@@ -145,7 +148,7 @@ export function nextShowing(
       if (native && takesTime(t) && now < native.shownAt + t.durationMs)
         return {
           on: layer,
-          off: prev.on,
+          off: hidden ? null : prev.on,
           fade: { kind: t.kind, ms: t.durationMs, start: native.shownAt },
         };
       if (native && prev.off && keyOf(prev.off) === keyOf(layer)) return { on: layer, off: null, fade: null };
@@ -155,13 +158,14 @@ export function nextShowing(
     // plays itself, C3's review LOW).
     return { on: layer, off: prev.off, fade: prev.fade };
   }
+  // What goes away is what is on screen: a slide still waiting for its pictures had not begun to
+  // show, and the one before it was still up, whole (Session 23).
+  const off = hidden ? null : prev.fade?.start === null ? prev.off : prev.on;
   const t = layer.transition;
   if (takesTime(t) && now < layer.shownAt + t.durationMs)
     return {
       on: layer,
-      // What goes away is what is on screen: a slide still waiting for its pictures had not begun to
-      // show, and the one before it was still up, whole (Session 23).
-      off: prev.fade?.start === null ? prev.off : prev.on,
+      off,
       fade: {
         kind: t.kind,
         ms: t.durationMs,
@@ -175,7 +179,7 @@ export function nextShowing(
   if (layer.slide.deck && prev.on && now < layer.shownAt + MEDIA_WAIT_MS)
     return {
       on: layer,
-      off: prev.fade?.start === null ? prev.off : prev.on,
+      off,
       fade: { kind: 'cut', ms: 1, start: null },
     };
   // The stream's page (Session 58, Q57-35) draws a slide cut in only once its pictures can be drawn, keeping what is
@@ -185,7 +189,7 @@ export function nextShowing(
   if (picturesFirst)
     return {
       on: layer,
-      off: prev.fade?.start === null ? prev.off : prev.on,
+      off,
       fade: { kind: 'cut', ms: 1, start: null, picturesBy: now + MEDIA_WAIT_MS },
     };
   return { on: layer, off: null, fade: null };
@@ -837,6 +841,7 @@ export function SlideLayerView({
   leaving = null,
   timers,
   picturesFirst = false,
+  covered = false,
   onDrawn,
   effectScope,
 }: {
@@ -858,6 +863,8 @@ export function SlideLayerView({
    * draws too; a slide cut in waits for them, keeping what is on screen.
    */
   picturesFirst?: boolean;
+  /** Under Black-out's or the Wallpaper's cover: a slide it hid never goes out in the change that takes the cover off. */
+  covered?: boolean;
   /** Told before each painting which slide is drawn (keyOf): one coming in counts once its pictures can be drawn. */
   onDrawn?: (key: string | null) => void;
   /** Explicit active preview opt-in. Ordinary operator scenes never construct an effect surface or GPU context. */
@@ -896,9 +903,10 @@ export function SlideLayerView({
   // once, its transitions' GPU effects and its moves without a chip (X11) following, not only at its next render.
   const chipless = useDrawsWithoutChip();
   const chip = useEffectsChip();
+  const hidden = useWasCovered(covered);
   if (seen !== layer) {
     setSeen(layer);
-    setShowing((prev) => nextShowing(prev, layer, engineNow(), leaving, picturesFirst));
+    setShowing((prev) => nextShowing(prev, layer, engineNow(), leaving, picturesFirst, hidden));
   }
   const { on, off, fade } = showing;
   const inRef = useRef<HTMLDivElement>(null);
