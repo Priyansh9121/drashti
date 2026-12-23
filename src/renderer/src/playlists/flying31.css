@@ -4,6 +4,8 @@
   top: -22.5px;
   left: -40px;
   z-index: 60;
+  /* As a row does: its picture is a span, and has its own size only as a part of a flex box. */
+  display: flex;
   width: 80px;
   height: 45px;
   border-radius: var(--radius-sm);

@@ -1,4 +1,5 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import { expect } from '@playwright/test';
 
 /**
@@ -25,7 +26,7 @@ export async function sizeAtScale(
   size: { width: number; height: number },
 ): Promise<{ width: number; height: number }> {
   const native = await app.browserWindow(page);
-  const given = await native.evaluate((w, want) => {
+  const given = await native.evaluate((w: BrowserWindow, want) => {
     w.setMinimumSize(200, 200);
     w.setContentSize(want.width, want.height);
     const [width = 0, height = 0] = w.getContentSize();

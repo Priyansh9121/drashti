@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ScreenRole, ScreensSnapshot } from '../../../shared/screens';
+import { sinceShowChanged } from '../engine/show-changed';
+import { QUIET_MS, showQuiet } from '../engine/show-quiet';
 import { byKey31 } from '../motion/answers31';
 import { CONSOLE_MOTION30 } from '../motion/console-motion30';
 import { runEdge31 } from '../motion/edge-light31';
-import { followShow31 } from '../motion/show-asked31';
+import { followShow31, showAsked31 } from '../motion/show-asked31';
 import { flourish31 } from '../motion/showpiece31';
 import { useScreens } from './screens-store';
 
@@ -14,6 +16,9 @@ import { useScreens } from './screens-store';
  * (Change…), it goes round that display. In the operator's Screens alone, never on a hall screen.
  */
 const ROUND_MS = 900;
+
+/** The window's own quiet after the show changed, asked again this often at the most: then the news is old. */
+const TRIES = 3;
 
 export interface CameOn31 {
   readonly role: ScreenRole;
@@ -58,13 +63,26 @@ export function useScreenLight31(): void {
         runEdge31(card, { out: 0, round, ms: ROUND_MS, disc: 260, lights: true }, () => running.delete(card)),
       );
     };
+    // A screen that comes on may itself be told as a change of the show, after which the window keeps still for a moment:
+    // the light waits that out, however late it is told.
+    const waits = new Set<ReturnType<typeof setTimeout>>();
+    const wait = (came: readonly CameOn31[], tries: number) => {
+      const timer = setTimeout(
+        () => {
+          waits.delete(timer);
+          if (showQuiet()) came.forEach((one) => light(placesOf31(one)));
+          else if (tries > 1) wait(came, tries - 1);
+        },
+        Math.max(CONSOLE_MOTION30.hover, QUIET_MS - sinceShowChanged() + CONSOLE_MOTION30.press),
+      );
+      waits.add(timer);
+    };
     const stop = useScreens.subscribe((now, was) => {
       const came = cameOn31(was.snapshot, now.snapshot);
-      // Once it is drawn as it is now.
-      if (came.length > 0) requestAnimationFrame(() => came.forEach((one) => light(placesOf31(one))));
+      if (came.length > 0) wait(came, TRIES);
     });
     const quiet = followShow31(() => {
-      if (!flourish31()) for (const end of [...running.values()]) end();
+      if (showAsked31()) for (const end of [...running.values()]) end();
     });
     // The panel has come in and stands at that display.
     const opened =
@@ -73,6 +91,7 @@ export function useScreenLight31(): void {
         : setTimeout(() => light([rowOf(asked)]), CONSOLE_MOTION30.ring);
     return () => {
       clearTimeout(opened);
+      for (const timer of waits) clearTimeout(timer);
       stop();
       quiet();
       for (const end of [...running.values()]) end();

@@ -64,11 +64,23 @@ function plain(value: string, vars: Vars, dark: boolean, deep = 0): string {
     ? dark
       ? rest[0]
       : first
-    : known === undefined || known === 'initial'
+    : known === undefined || !says(known, vars, dark, deep + 1)
       ? rest.join(', ')
       : known;
   if (now === undefined || now === '') throw new Error(`Nothing says ${first}`);
   return plain(value.slice(0, at.index) + now + value.slice(end), vars, dark, deep + 1);
+}
+
+/** Whether a value says anything: none does that needs one the colour does not have, and then its var()'s other holds. */
+function says(value: string, vars: Vars, dark: boolean, deep: number): boolean {
+  if (value === 'initial') return false;
+  try {
+    plain(value, vars, dark, deep);
+    return true;
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith('Nothing says')) return false;
+    throw e;
+  }
 }
 
 interface Paint {
@@ -220,6 +232,7 @@ const CALM_ROOM = said(CALM, '--calm-lit:');
 const CALM_TOOLS = said(CALM, '--k3-face-a:', /\.placed-tools$/u);
 const CALM_POINTED = said(CALM, '--k3-face-a: var(--console-h1)');
 const COPPER = said(CALM, '--k3-band:');
+const SILVER = said(CALM, '--k3-on:');
 /** The room of a colour of the black and white Ultra Pro Max, which is not the others'. */
 const calm = (id: string) =>
   CALM.some((r) => r.selectors.some((s) => s.includes(`[data-appearance='${id}']`)));
@@ -228,21 +241,28 @@ const calm = (id: string) =>
 const MIDDLE = [0.28, 0.72] as const;
 const ANYWHERE = [0.28, 0.88] as const;
 
-function every({ id, t, dark }: ApprovedColour30): Record<string, number> {
+/** Everything a key of this colour is drawn from. */
+function roomOf({ id, t, dark }: ApprovedColour30): Vars {
   const colours = approvedAppearance30({
     ...APPROVED_COLOURS_30.find((c) => c.id === id),
     t,
     dark,
   } as ApprovedColour30).colours as unknown as Vars;
-  const base: Vars = {
+  return {
     ...approvedConsoleVars30(t),
     '--console-primary-image': t.acbi,
     ...Object.fromEntries(Object.entries(colours).map(([k, v]) => [`--color-${k}`, v])),
     ...ROOM,
     ...(calm(id) ? CALM_ROOM : {}),
     ...(id === 's76' ? COPPER : {}),
+    ...(id === 's80' ? SILVER : {}),
     ...KEY,
   };
+}
+
+function every(colour: ApprovedColour30): Record<string, number> {
+  const { id, t, dark } = colour;
+  const base = roomOf(colour);
   const out: Record<string, number> = {};
   /** One kind of key in each state: `own` says what it is, `pointed` what it takes when pointed at. */
   const kind = (name: string, own: Vars, pointed: Vars, down: Vars, band: readonly [number, number]) => {
@@ -340,7 +360,33 @@ describe('the words on every key', () => {
     expect(short).toEqual([]);
   });
 
+  it('read at 7:1 or more on a chosen key in every light colour, whose fill is its own metal', () => {
+    const light = APPROVED_COLOURS_30.filter((colour) => !colour.dark);
+    expect(light.length).toBeGreaterThan(20);
+    const short = light.flatMap((colour) => {
+      const { 'a plain key, chosen': chosen = 0, 'a tool, chosen': tool = 0 } = every(colour);
+      return Math.min(chosen, tool) < 7 ? [`${colour.id}: ${chosen.toFixed(2)}, ${tool.toFixed(2)}`] : [];
+    });
+    expect(short).toEqual([]);
+  });
+
   it('are one colour on a choice card: its second line takes the first one’s, worked out above', () => {
     expect(said(KEYS, '--color-muted:')['--color-muted']).toBe('var(--k3-words)');
+  });
+});
+
+describe('a key in a light window', () => {
+  it('has an edge on all four sides, the top one too, on every panel it can stand on', () => {
+    // It was white on white, 1.0 to 1.2: the ring ran round three sides and was gone at the top.
+    const short = APPROVED_COLOURS_30.filter((colour) => !colour.dark).flatMap((colour) => {
+      const { t } = colour;
+      const vars = roomOf(colour);
+      return ['--k3-ring-top', '--k3-ring'].flatMap((side) => {
+        const { hex } = paint(plain(`var(${side})`, vars, false));
+        const least = Math.min(...[t.bg, t.s1, t.s2].map((ground) => contrastRatio(hex, ground)));
+        return least < 1.35 ? [`${colour.id} ${side}: ${least.toFixed(2)}`] : [];
+      });
+    });
+    expect(short).toEqual([]);
   });
 });

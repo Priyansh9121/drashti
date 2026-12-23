@@ -39,13 +39,19 @@ export const cascadeDelay31 = (row: number): number => Math.min(row, CASCADE31.r
 const playing = new Set<Animation>();
 let stopWatching: (() => void) | null = null;
 /** Plays a part in, from `from` to its place. The caller has asked whether it may (motion/showpiece31.ts). */
-export function comeIn31(node: Element, from: Keyframe, delay: number, ms: number = CASCADE31.ms): void {
+export function comeIn31(
+  node: Element,
+  from: Keyframe,
+  delay: number,
+  ms: number = CASCADE31.ms,
+  easing: string = MORPH31,
+): void {
   // To however it is drawn at rest: a row may be dim, or a part of it set aside by its own style.
   const animation = trackConsoleAnimation30(
     node.animate([{ ...from, offset: 0 }], {
       duration: ms,
       delay,
-      easing: MORPH31,
+      easing,
       fill: 'backwards',
     }),
   );
@@ -107,7 +113,7 @@ export function cascadeRows31(
  * never the show's, so here the card itself moves, and takes a press wherever it is drawn. From above and not from
  * below: drawn lower than its place, the last would give Today a scrollbar for a moment.
  */
-export const BENTO31 = { cards: 6, step: 45, ms: 260, over: 16, turn: 1.2, near: 1.05 } as const;
+export const BENTO31 = { cards: 6, step: 45, ms: 260, over: 16, turn: 0.9, near: 1.025 } as const;
 const CARDS31 = '.today-card, .today-recent > li, .today-quick > li, .today-steps > li';
 /** When a card starts: six one after another, the rest with the sixth. */
 export const bentoDelay31 = (card: number): number => Math.min(card, BENTO31.cards - 1) * BENTO31.step;

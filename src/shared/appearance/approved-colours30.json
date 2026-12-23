@@ -256,8 +256,8 @@
         "h1": "#e4efff",
         "h2": "#bcd7ff",
         "h3": "#9ac1f9",
-        "tg": "#ffa23d",
-        "tgi": "linear-gradient(180deg,#ffd08f 0%,#ffa23d 22%,#f08318 50%,#ff9b33 78%,#d56a08 100%)",
+        "tg": "#fb9a34",
+        "tgi": "linear-gradient(180deg,#ffd08f 0%,#fb9a34 22%,#f08318 50%,#fb952e 78%,#d56a08 100%)",
         "tgt": "#1a0e02",
         "tgf": "#803c02",
         "ch": "#767f88"
@@ -274,7 +274,7 @@
         ["Next", "#2253c0"],
         ["Buttons", "#fbf8f1"],
         ["Pointed at", "#bcd7ff"],
-        ["Toggles", "#ffa23d"],
+        ["Toggles", "#fb9a34"],
         ["Chosen", "#767f88"],
         ["Levels", "#a5521c"],
         ["LIVE", "#d91e2a"]
@@ -286,7 +286,7 @@
         "#2253c0",
         "#fbf8f1",
         "#bcd7ff",
-        "#ffa23d",
+        "#fb9a34",
         "#767f88",
         "#a5521c",
         "#d91e2a"
@@ -450,8 +450,8 @@
         "h1": "#fff8df",
         "h2": "#ffe184",
         "h3": "#f0c55c",
-        "tg": "#ffa23d",
-        "tgi": "linear-gradient(180deg,#ffd08f 0%,#ffa23d 22%,#f08318 50%,#ff9b33 78%,#d56a08 100%)",
+        "tg": "#fb9a34",
+        "tgi": "linear-gradient(180deg,#ffd08f 0%,#fb9a34 22%,#f08318 50%,#fb952e 78%,#d56a08 100%)",
         "tgt": "#1a0e02",
         "tgf": "#803c02",
         "ch": "#767f88"
@@ -468,7 +468,7 @@
         ["Next", "#29292d"],
         ["Buttons", "#fcf7f0"],
         ["Pointed at", "#ffe184"],
-        ["Toggles", "#ffa23d"],
+        ["Toggles", "#fb9a34"],
         ["Chosen", "#767f88"],
         ["Levels", "#1f4db4"],
         ["LIVE", "#d91e2a"]
@@ -480,7 +480,7 @@
         "#29292d",
         "#fcf7f0",
         "#ffe184",
-        "#ffa23d",
+        "#fb9a34",
         "#767f88",
         "#1f4db4",
         "#d91e2a"
@@ -3984,7 +3984,9 @@
         "run": "transparent,transparent",
         "pa": "100%",
         "wbg": "#050506",
-        "w1": "#0e0e10"
+        "w1": "#0e0e10",
+        "tg": "#c3c8cf",
+        "tgf": "#6f7681"
       },
       "c": [
         ["Words", "18.9"],
@@ -4068,7 +4070,9 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff"
+        "w1": "#ffffff",
+        "tg": "#2e2e34",
+        "tgf": "#17171a"
       },
       "c": [
         ["Words", "17.2"],

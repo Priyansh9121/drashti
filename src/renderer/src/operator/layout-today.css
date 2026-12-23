@@ -1,17 +1,19 @@
 /*
  * Today (alpha.28 UI pass, P8: operator/Today.tsx) in each Layout, as the art direction's Welcome row has it
- * (reports/ui29/build/ART-DIRECTION.md §2): Saral, the first choice and what draws before a Layout is said, a 46 px
- * greeting and a Continue card with a 5 px next-coloured start edge; Ek a 52 px greeting, a 3 px top edge, pills and
- * 96 px tall recent pictures; Rekha a 38 px greeting, a 3 px second-colour start edge, ruled headings and quick
- * starts as a ruled list. The section headings carry P0's data-section-title hook, which says each Layout's case,
- * face and colour; this file adds only Today's own. Pictures are the playlists' own (their first slide or still).
+ * (reports/ui29/build/ART-DIRECTION.md §2): Saral, the first choice and what draws before a Layout is said, a greeting
+ * of up to 74 px (alpha.31: big type); Ek one of up to 83 px, a 3 px next-coloured top edge on Continue, pills and 96 px
+ * tall recent pictures; Rekha one of up to 61 px, ruled headings and quick starts as a ruled list. In all of them
+ * Continue's picture fills its card's left part to the edges (alpha.31: full bleed). The section headings carry P0's
+ * data-section-title hook, which says each Layout's case, face and colour; this file adds only Today's own. Pictures are
+ * the playlists' own (their first slide or still).
  *
  * Every colour is the shown appearance's own, or one of the pass's shared mixes (styles/layouts.css: --d-hover,
  * --d-press, --d-lit, --d-heading, --d-warm, --d-side), each with today's surface as its fallback, so all 84
  * appearances draw it. Nothing in this file arrives, moves or blurs: its words and cards come in by motion/ (Today.tsx says when).
  * Hover is a fill (and Rekha's rule) at once where a pointer can hover, eased by the Sutra's --dur-hover only once the
- * window has opened under Calm or Lively, never with reduced motion; a press shows at once on pointer-down. No
- * gradient, no shadow with a blur, no layer: the GPU warm-up's check is unchanged.
+ * window has opened under Calm or Lively, never with reduced motion; a press shows at once on pointer-down.
+ * No shadow with a blur, no layer; its two gradients (the greeting's letters, and where Continue's picture melts into its
+ * card) are still, drawn as the top bar's name and the edges of the lists are.
  */
 
 [data-today-place] {
@@ -32,10 +34,15 @@
   color: var(--color-fg);
 }
 
-/* ---------- the greeting ---------- */
+/* ---------- the greeting: the date and "Good evening." small on one line, over the largest words on the page ---------- */
 .today-head {
   display: grid;
-  gap: 0.375rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.375rem 0.75rem;
+}
+.today-head > :not(.today-date, .today-line) {
+  grid-column: 1 / -1;
 }
 .today-date {
   font-size: var(--text-xs);
@@ -51,18 +58,26 @@
   text-transform: none;
 }
 .today-greeting {
+  /* It takes the line the middle has: 1.6 times what it was (2.875rem) where there is room, never more than fits. The
+     words are 7.4 letters' heights long in this face, in every size (tests/e2e/today.spec.ts). */
+  --today-big: 4.6rem;
+  justify-self: start;
+  width: max-content;
+  white-space: nowrap;
   font-family: var(--font-display, var(--font-sans));
-  font-size: 2.875rem;
-  /* Gujarati never tighter than the Latin line (a28-design-type's rule 5), never slanted. */
-  line-height: 1.3;
+  font-size: min(var(--today-big), 13.1cqi);
+  /* One line, never slanted; the tallest letter with its marks is 1.06 of its size. */
+  line-height: 1.2;
   font-style: normal;
   font-weight: 700;
   color: var(--d-heading, var(--color-heading));
 }
 .today-line {
-  font-size: var(--text-base);
-  line-height: var(--text-base--line-height);
-  color: var(--color-fg);
+  grid-row: 1;
+  grid-column: 2;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--color-muted);
 }
 .today-hall {
   display: flex;
@@ -108,21 +123,21 @@
 
 /* ---------- Continue ---------- */
 .today-card {
+  /* How far its picture reaches: also where its words begin. */
+  --picture31: 38cqi;
+  position: relative;
   display: flex;
-  /* Its words keep 12rem and a scrollbar's room beside the picture, or go under it in a narrow middle (codex-lead's
-     Windows review: a 1024-wide window with Windows' 17 px scrollbar; today.spec). */
-  flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
+  min-height: 11.5rem;
   gap: var(--room-gap, 1rem);
   padding: var(--room-panel, 1rem 1.25rem);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--d-side, var(--color-panel));
-  /* The lit edge: drawn inside its border, so nothing beside it moves. */
-  box-shadow: inset 5px 0 0 var(--color-next);
 }
+/* Its words stand on the card's own ground, clear of where the picture has melted into it. */
 .today-card > [data-today-words] {
-  flex: 1 1 14rem;
+  margin-inline-start: calc(var(--picture31) - var(--room-panel, 1.25rem));
 }
 .today-kicker {
   font-size: var(--text-2xs);
@@ -170,9 +185,41 @@
 .today-thumb:not([data-picture]) {
   background: var(--color-panel-2);
 }
+/* Continue's fills the card's left part from edge to edge (alpha.31), over the card's own line, and melts into its
+   ground on the right: no frame, no cast, no words on it. A photo keeps its upper part, where faces are; one on a slide stays as the slide has it. */
 .today-thumb[data-today-thumb='card'] {
-  width: 8rem;
-  border-radius: var(--radius-md);
+  --melt31:
+    #000 58%, rgb(0 0 0 / 94%) 65%, rgb(0 0 0 / 78%) 72%, rgb(0 0 0 / 55%) 79%, rgb(0 0 0 / 30%) 86%,
+    rgb(0 0 0 / 11%) 93%, transparent;
+  position: absolute;
+  inset: -1px auto -1px -1px;
+  width: var(--picture31);
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  border-top-left-radius: inherit;
+  border-bottom-left-radius: inherit;
+  mask-image: linear-gradient(90deg, var(--melt31));
+  & :is(img, video, canvas):not([data-box] *) {
+    object-position: 50% 15%;
+  }
+}
+/* Words on one plain colour, as a kirtan's: the slide stands whole where the picture is whole, its own ground round it. */
+.today-whole31 {
+  position: absolute;
+  inset: 0 27% 0 0;
+}
+/* None: the colour's metal, still, with the playlist's sign on a plate of the panel's. */
+.today-thumb[data-metal31] {
+  background-image: linear-gradient(115deg, var(--console-ems, var(--color-line), var(--color-line)));
+  & > svg {
+    box-sizing: content-box;
+    margin-inline-end: 27%;
+    padding: 0.75rem;
+    border-radius: 999px;
+    background: var(--color-panel);
+    color: var(--color-fg);
+  }
 }
 
 /* ---------- the quiet icon tile (the welcome audit's E0a: a field and an edge, never a gradient) ---------- */
@@ -354,11 +401,11 @@
   gap: 2rem;
 }
 :root[data-layout='ek'] .today-greeting {
-  font-size: 3.25rem;
+  --today-big: 5.2rem;
 }
 :root[data-layout='ek'] .today-card {
   border-radius: var(--radius-xl);
-  /* Its lit edge along the top. */
+  /* Its lit edge along the top, from where the picture has melted: drawn inside its border, so nothing beside it moves. */
   box-shadow: inset 0 3px 0 var(--color-next);
 }
 /* Its buttons are pills, as the bar's are (the focus ring follows the corner). */
@@ -389,7 +436,7 @@
   gap: 1.5rem;
 }
 :root[data-layout='rekha'] .today-greeting {
-  font-size: 2.375rem;
+  --today-big: 3.8rem;
 }
 :root[data-layout='rekha'] .today-title {
   padding-bottom: 0.375rem;
@@ -405,13 +452,12 @@
 }
 :root[data-layout='rekha'] .today-card {
   border-radius: var(--radius-md);
-  box-shadow: inset 3px 0 0 var(--color-second);
 }
 :root[data-layout='rekha'] .today-icon {
   border-radius: var(--radius-sm);
   background: none;
 }
-:root[data-layout='rekha'] .today-thumb {
+:root[data-layout='rekha'] .today-thumb[data-today-thumb='tile'] {
   border-radius: var(--radius-xs);
 }
 :root[data-layout='rekha'] :is(.today-tile, .today-step) {
@@ -467,45 +513,123 @@
   text-decoration-line: underline;
 }
 
-/* The compact Console keeps both Continue actions on a full-width row, without shrinking its words or picture. */
+/* A smaller window: lower cards, and tiles that stand closer. */
 @media (width < 1200px), (height < 780px) {
   :root[data-arrangement='console'] .today {
     --room-today-tile-min: 10rem;
   }
   :root[data-arrangement='console'] .today-card {
-    display: grid;
-    grid-template-columns: 8rem minmax(0, 1fr);
-    column-gap: var(--room-gap);
-    row-gap: 2px;
-  }
-  :root[data-arrangement='console'] .today-card > [data-today-words] {
-    display: contents;
-  }
-  :root[data-arrangement='console'] .today-card > .today-thumb {
-    grid-column: 1;
-    grid-row: 1 / 4;
-  }
-  :root[data-arrangement='console'] .today-card :is(.today-kicker, .today-card-name, .today-card-meta) {
-    grid-column: 2;
-    min-width: 0;
-  }
-  :root[data-arrangement='console'] .today-card .today-actions {
-    grid-column: 1 / -1;
-    margin-top: var(--room-gap);
+    min-height: 9rem;
   }
 }
 
-/* When Continue cannot hold its128px picture plus12rem of words and scrollbar clearance, words use a whole row. */
-@media (width < 1200px), (height < 780px) {
-  @container today (width < 24rem) {
-    :root[data-arrangement='console'] .today-card {
-      grid-template-columns: minmax(0, 1fr);
+/* A 1280-wide window: a narrower picture, so that "Open playlist" and "Open at its last row" stand beside it. */
+@container today (width < 33rem) {
+  .today-card {
+    --picture31: 31cqi;
+  }
+}
+/* Where they cannot, they keep a row of their own under it: the picture fills the card's corner over them, and melts
+   down into the ground too. */
+@container today (width < 28.5rem) {
+  :root .today-card {
+    --picture31: 36cqi;
+    display: grid;
+    grid-template-columns: calc(var(--picture31) - var(--room-panel, 1.25rem)) minmax(0, 1fr);
+    column-gap: 0;
+    row-gap: 2px;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .today-card > [data-today-words] {
+    display: contents;
+  }
+  .today-card > .today-thumb[data-today-thumb='card'] {
+    position: relative;
+    inset: auto;
+    grid-column: 1;
+    grid-row: 1 / 4;
+    /* From the card's corner, over its line and its room. */
+    width: calc(var(--picture31) + 2cqi);
+    min-height: 6.5rem;
+    margin: calc(-1px - var(--room-panel, 1rem)) 0 0 calc(-1px - var(--room-panel, 1.25rem));
+    border-bottom-left-radius: 0;
+    mask-image: linear-gradient(90deg, var(--melt31)), linear-gradient(180deg, var(--melt31));
+    mask-composite: intersect;
+  }
+  .today-card :is(.today-kicker, .today-card-name, .today-card-meta) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .today-card .today-kicker {
+    align-self: end;
+  }
+  .today-card .today-actions {
+    grid-column: 1 / -1;
+    margin-top: var(--room-gap, 0.75rem);
+  }
+}
+
+/* Nor 12rem of words with a scrollbar's room (a 1024-wide window with Windows' 17 px scrollbar, at larger text): the
+   picture goes over them, from edge to edge, and melts down. */
+@container today (width < 20.25rem) {
+  :root .today-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .today-card > .today-thumb[data-today-thumb='card'] {
+    grid-row: auto;
+    width: auto;
+    height: 7.5rem;
+    margin-inline-end: calc(-1px - var(--room-panel, 1.25rem));
+    border-top-right-radius: inherit;
+    mask-image: linear-gradient(180deg, var(--melt31));
+  }
+  .today-card :is(.today-kicker, .today-card-name, .today-card-meta) {
+    grid-column: 1;
+  }
+  /* No bare ground beside it for what comes next (card-fan31.css). */
+  .today-card > .card-fan31 {
+    visibility: hidden;
+  }
+}
+
+/* ---------- the greeting in the colour's own metal (alpha.31) ----------
+   A still gradient in its letters, worked out for each colour so that it reads 7 to 1 at its weakest point
+   (metalWords31, shared/appearance/approved-look30.ts); the words' own colour where the metal is red or rose, or there
+   is none.
+   While its words unfold (motion/WordReveal31.tsx) each wears its own part of the same gradient: a word there is drawn by
+   itself, and would not be seen through the line's. While the mouse is over Today's upper part, and nothing is live, the
+   metal moves along so that a light of it lies under the hand, and goes back as the mouse leaves
+   (motion/headline-light31.ts): the letters never move. What a letter has over and under the line is drawn too: the
+   paint is cut at the box, so the box has room round it. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
+    & .today-greeting,
+    & .today-greeting .word31 > span {
+      margin: -0.25em -0.1em;
+      padding: 0.25em 0.1em;
+      background-image: linear-gradient(100deg, var(--console-big, var(--color-fg), var(--color-fg)));
+      background-size: 7.6em 100%;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
-    :root[data-arrangement='console'] .today-card > .today-thumb {
-      grid-row: auto;
+    & .today-greeting {
+      background-position-x: var(--light31, 0em);
     }
-    :root[data-arrangement='console'] .today-card :is(.today-kicker, .today-card-name, .today-card-meta) {
-      grid-column: 1;
+    & .today-greeting .word31 > span {
+      background-position-x: calc(var(--word31) * -1.8em);
+    }
+    /* Then the line itself draws none: it would draw each moving word a second time, where the line begins. */
+    & .today-greeting:has(.word31) {
+      background-image: none;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] .today-greeting {
+    transition: background-position-x 400ms var(--a30-out);
+    &[data-lit31] {
+      transition-duration: 160ms;
     }
   }
 }

@@ -161,7 +161,8 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
             compact
             data-testid="music-empty"
             action={
-              <div className="flex flex-wrap justify-center gap-1.5">
+              // Two rows in LIVE's column: 8 px between, so that a key's foot is not on the key under it (alpha.31).
+              <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-2">
                 <Button size="sm" variant="strong" icon={ListPlus} onClick={() => void createAudioPlaylist()}>
                   Create playlist
                 </Button>
@@ -188,7 +189,7 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
               </div>
             }
           >
-            Make one, bring sounds in, or drop sounds here to start one.
+            Make one, or drop sounds here.
           </EmptyState>
         </AudioDrop>
       ) : (

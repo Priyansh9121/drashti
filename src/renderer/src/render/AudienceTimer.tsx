@@ -50,6 +50,8 @@ const fitting = (size: number, chars: number, width: number): number =>
 
 /** Behind a board of lamps: dark enough for its colour to be read over a white slide. */
 const PLATE = 'rgba(0, 0, 0, 0.72)';
+/** The room round a board on its plate, as a share of the time's size. */
+const PLATE_ROOM = 0.22;
 
 /** A board's lamps, whole pixels apart: as tall as the size asks, or as wide as there is room for. */
 const pitchFor = (size: number, across: number, width: number): number =>
@@ -111,6 +113,7 @@ function TimeBlock({
   shownAt,
   canvas,
   leaving = false,
+  still = leaving,
 }: {
   look: AudienceTimerLook;
   timer: TimerState;
@@ -119,6 +122,8 @@ function TimeBlock({
   canvas: Size;
   /** Drawn only as it goes (its last ten seconds have come): never the timer itself. */
   leaving?: boolean;
+  /** Its lamps as they are, whatever they were a moment ago: it comes in the place of a second that stood alone. */
+  still?: boolean;
 }) {
   const style = useContext(ClockStyleContext);
   const reduced = usePageReducedMotion();
@@ -128,7 +133,7 @@ function TimeBlock({
   // In dots, when every character has its lamps (a clock in a style of its own may not): else letters.
   const board = digitsOf(look) === 'dots' ? boardOf(text) : null;
   // The time before, while its lamps change to this one's.
-  const turned = board && !reduced && !leaving ? changedAt(timer, now) : null;
+  const turned = board && !reduced && !still ? changedAt(timer, now) : null;
   const changing = turned !== null && now - turned < LAMP_FADE_MS ? turned : null;
   const dots = (b: Board, width: number) => (
     <DotTime
@@ -142,6 +147,10 @@ function TimeBlock({
   );
   const share = look.timeLeft === 'none' ? null : timeLeftShare(timer, now, shownAt);
   const font = fontFamilyFor(look.font, null);
+  // Full screen a board stands on a plate, its label too; round a ring's disc the label has its own. (In a corner over
+  // what is up the whole timer has one already.)
+  const plated = board !== null && look.place === 'full';
+  const ring = share !== null && look.timeLeft === 'ring';
   const label =
     look.label.trim() === '' ? null : (
       <div
@@ -152,19 +161,24 @@ function TimeBlock({
           fontWeight: 500,
           lineHeight: 1.2,
           textAlign: 'center',
+          ...(plated && ring
+            ? {
+                background: PLATE,
+                padding: `${String(size * 0.05)}px ${String(size * 0.2)}px`,
+                borderRadius: size,
+              }
+            : {}),
         }}
       >
         {look.label}
       </div>
     );
   let time: ReactNode;
-  if (share !== null && look.timeLeft === 'ring') {
+  if (share !== null && ring) {
     const d = look.place === 'full' ? Math.round(canvas.height * 0.62) : Math.round(size * 2.6);
     time = (
       <div style={{ position: 'relative', width: d, height: d, display: 'grid', placeItems: 'center' }}>
-        {board && look.place === 'full' && (
-          <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: PLATE }} />
-        )}
+        {plated && <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: PLATE }} />}
         <svg
           data-time-left="ring"
           viewBox="0 0 100 100"
@@ -208,17 +222,10 @@ function TimeBlock({
     );
   } else {
     const width = look.place === 'full' ? canvas.width * 0.9 : canvas.width * 0.4;
-    // Full screen a board has its plate; in a corner over what is up the whole timer has one already.
-    const plate =
-      board && look.place === 'full'
-        ? { background: PLATE, padding: size * 0.22, borderRadius: size * 0.2 }
-        : {};
     time = (
-      <div
-        style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: size * 0.1, ...plate }}
-      >
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: size * 0.1 }}>
         {board ? (
-          dots(board, look.place === 'full' ? width - size * 0.44 : width)
+          dots(board, plated ? width - 2 * PLATE_ROOM * size : width)
         ) : (
           <span
             data-testid="audience-timer-time"
@@ -266,6 +273,9 @@ function TimeBlock({
         fontFamily: font,
         fontWeight: 700,
         textShadow: look.over === 'content' ? '0 0.03em 0.15em rgba(0, 0, 0, 0.8)' : undefined,
+        ...(plated && !ring
+          ? { background: PLATE, padding: size * PLATE_ROOM, borderRadius: size * 0.2 }
+          : {}),
       }}
     >
       {label}
@@ -562,8 +572,19 @@ function TimerUp({
   const wallpaper = look.over === 'wallpaper' || shows === 'wallpaper';
   const size = timeSize(look, canvas.height);
   let body: ReactNode = null;
+  // What it is changing from, full screen in dots: into, through or out of its last ten seconds.
+  const came = dots && full && !reduced ? launchCame(look, timer, now) : null;
   if (shows === 'time')
-    body = <TimeBlock look={look} timer={timer} now={now} shownAt={layer.shownAt} canvas={canvas} />;
+    body = (
+      <TimeBlock
+        look={look}
+        timer={timer}
+        now={now}
+        shownAt={layer.shownAt}
+        canvas={canvas}
+        still={came !== null}
+      />
+    );
   else if (shows === 'message')
     body = (
       <div
@@ -586,7 +607,7 @@ function TimerUp({
     body = (
       <InTheMiddle
         shows={second === null ? { body } : { second }}
-        came={reduced ? null : launchCame(look, timer, now)}
+        came={came}
         look={look}
         timer={timer}
         now={now}

@@ -87,7 +87,10 @@ import type { PipLayout } from '../pip-layouts';
 // The stage message's colours (alpha.22, `boxColor` and `textColor` in `stageCall`) need no new number: they are
 // optional fields an older node or page leaves out, so a node on 31 draws its own amber and black, as before.
 // 32 adds a private paused video cue and a playlist’s two crossfading showings.
-export const ENGINE_STATE_VERSION = 32;
+// 33 (alpha.31): a slide may go up with Curved reveal or Whirlwind, two changes that alpha.30 cannot draw. Its page on a
+// phone or tablet, left open through the update, went blank at the first of them; with a new number it loads itself again
+// (web/new-version.ts). A state 32 saved is read whole (33 adds no field).
+export const ENGINE_STATE_VERSION = 33;
 
 /**
  * Whether a state saved by this engine version is read whole (Session 52): this version's own, 22 (Part 16's), 16 (Session 55's
@@ -99,6 +102,7 @@ export const ENGINE_STATE_VERSION = 32;
 export function readsEngineVersion(version: unknown): boolean {
   return (
     version === ENGINE_STATE_VERSION ||
+    version === 32 ||
     version === 31 ||
     version === 30 ||
     version === 29 ||

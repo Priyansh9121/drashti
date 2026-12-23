@@ -438,7 +438,16 @@ test('keyboard validation keeps the native notice immediate without starting sta
     await make.click();
     await expect(notice).toHaveText('Give the presentation a name.');
     const pointerCalls = await recordPaintCalls(win, 'notice-pointer-positive');
-    expect(pointerCalls.some((call) => call.notice && call.paint)).toBe(true);
+    // alpha.31 (the owner's twenty small movements, no. 17): it opens from the pill round its icon, on Console's own face
+    // (motion/notice31.ts), where M1-09's face came up 6 px.
+    expect(
+      pointerCalls.some(
+        (call) =>
+          call.notice &&
+          call.target.data['data-answer-face31'] !== undefined &&
+          call.properties.includes('clipPath'),
+      ),
+    ).toBe(true);
 
     // Cancel/reopen uses the native route and gives the keyboard a newly mounted notice to reveal.
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click();

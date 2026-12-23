@@ -9,6 +9,7 @@ import {
 } from '../../../shared/phase2-transition-registry';
 import { isTransitionRework } from '../../../shared/transition-reworks-29';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
+import { curvedEdge31 } from './curved-reveal31';
 import { phase2PlainWordClock, phase2UnitFrame, transitionPhase2Frame } from './transitions-phase2';
 
 /*
@@ -50,7 +51,12 @@ function settled(kind: string, progress: number, durationMs: number): boolean {
       return unit.opacity === 1 && unit.transform === '' && unit.clip === '';
     }),
   );
-  return words && units;
+  // A slide that carries its words up with it (Curved reveal): the edge is past them, and they are within 1 % of a
+  // slide of where they stay.
+  const edge = frame.sheet
+    ? curvedEdge31(frame.sheet.rise, size.width / size.height)
+    : { side: 1, middle: 1 };
+  return words && units && edge.side >= 0.9 && edge.middle >= 0.98;
 }
 
 const readable = new Map<string, number>();
@@ -169,13 +175,12 @@ describe('Steady is the reviewed frame; Quick, Reduced motion and Calm draw as b
   it.each(PHASE2_TRANSITIONS.map((item) => [item.kind, item.tier] as const))(
     '%s (%s): Calm keeps a Standard kind at its pace and fades the rest in 500 ms',
     (kind, tier) => {
+      const plays = tier === 'standard' || isBigMoment30(kind) || kind === 'curved-reveal';
       for (const pace of PHASE2_PACES) {
         const durationMs = phase2TransitionPace(kind, pace);
         const resolved = resolveTransitionKind(kind, { movement: 'calm', gpuAvailable: true });
-        expect(resolved).toBe(tier === 'standard' || isBigMoment30(kind) ? kind : 'dissolve');
-        expect(resolveTransitionDuration(kind, resolved, durationMs)).toBe(
-          tier === 'standard' || isBigMoment30(kind) ? durationMs : 500,
-        );
+        expect(resolved).toBe(plays ? kind : 'dissolve');
+        expect(resolveTransitionDuration(kind, resolved, durationMs)).toBe(plays ? durationMs : 500);
       }
     },
   );

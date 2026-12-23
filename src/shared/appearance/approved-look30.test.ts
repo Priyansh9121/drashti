@@ -6,6 +6,7 @@ import {
   approvedConsoleVars30,
   keyTop30,
   nearestApprovedColour30,
+  trimDown31,
 } from './approved-look30';
 import { oklabMix } from './set-words';
 
@@ -53,6 +54,22 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
       ['Simple black', true],
       ['Simple white', false],
     ]);
+  });
+  it('draws the trim down the tools’ rail in its own paints, at the nine stops timed without a graphics chip', () => {
+    for (const { id, group, t } of APPROVED_COLOURS_30) {
+      const down = approvedConsoleVars30(t)['--console-ems-down'] ?? '';
+      if (group === 'Simple') {
+        expect(down, id).toBe(t.ems);
+        continue;
+      }
+      // tests/e2e/measured-ways.ts has them as the page writes them.
+      expect(down.match(/\d+%/gu), id).toEqual('0% 10% 22% 36% 52% 66% 80% 90% 100%'.split(' '));
+      const [trim, line] = [t.ems, down].map((list) => list.match(/#[0-9a-f]{6}/gu) ?? []);
+      expect(line?.slice(0, 3), `${id}: it begins as the trim does`).toEqual(trim?.slice(0, 3));
+      expect(line?.slice(-3), `${id}: and ends as it does`).toEqual(trim?.slice(-3));
+      expect(trim, id).toEqual(expect.arrayContaining(line ?? []));
+    }
+    expect(trimDown31('var(--console-ln),var(--console-ln)')).toBe('var(--console-ln),var(--console-ln)');
   });
   it('gives each part of the five black and white Ultra Pro Max a colour of its own, and every key words that read', () => {
     // The owner, 23 Dec: "use multiple colours maybe 5-6 different colours, (different for buttons, toggle, hover, etc.)".

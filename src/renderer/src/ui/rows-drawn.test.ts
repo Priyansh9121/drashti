@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { A_TURN, AT_ONCE, placesFor, rowsDrawn, type RowsDrawn } from './rows-drawn';
+import { A_TURN, AT_ONCE, placesFor, rowsAtOnce, rowsDrawn, type RowsDrawn } from './rows-drawn';
 
 /*
  * alpha.31: a long list draws more than a screenful at once and the rest a few rows a turn (useRowsDrawn). Placeholder
@@ -59,5 +61,16 @@ describe('how many of a long list’s rows are drawn', () => {
     expect(rowsDrawn(at, 'a', 300, -1)).toBe(at);
     const all = rowsDrawn({ which: 'a', drawn: 300 }, 'a', 300, -1);
     expect(rowsDrawn(all, 'a', 300, -1)).toBe(all);
+  });
+
+  it('draws at once no more of a list’s rows than its window could hold, and all thirty of its tiles', () => {
+    // An older laptop's window, a full HD one, and one taller than thirty rows.
+    expect([700, 860, 1080, 2160].map((height) => rowsAtOnce(false, height))).toEqual([15, 18, 23, AT_ONCE]);
+    expect(rowsAtOnce(true, 700)).toBe(AT_ONCE);
+    // Never a hole at the foot: a row is 48 px or more (SlideRow.tsx), and that many fill the whole window.
+    const row = readFileSync(join(__dirname, '../playlists/SlideRow.tsx'), 'utf8');
+    expect(row).toContain('group flex min-h-12 w-full items-center');
+    for (let height = 480; height <= 1440; height += 1)
+      expect(rowsAtOnce(false, height) * 48).toBeGreaterThanOrEqual(height);
   });
 });

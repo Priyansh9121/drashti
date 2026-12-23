@@ -30,8 +30,8 @@ import { sizeOperatorWindow } from './window-size';
 import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 
 /*
- * Native proof for the 22 new slide transitions that are not reworks (SC-SCOPE row 11): the 15 CSS ones and the 7
- * WebGL ones, played in the built app on a real audience screen and the stream's page, frame by frame from the shared
+ * Native proof for the 23 new slide transitions that are not reworks (SC-SCOPE row 11, and alpha.31's Curved reveal):
+ * the 16 CSS ones and the 7 WebGL ones, played in the built app on a real audience screen and the stream's page, frame by frame from the shared
  * held clock. Each must end on the incoming slide with its words and logo clear (BASICS point 12, as the review page's
  * end-state gate checks it: at the end and in the hold every incoming word is revealed, at least 95 % opaque, with
  * nothing that draws stacked above it; a GL tile's pixels settled by its end). Calm keeps only the Standard tier;
@@ -450,16 +450,16 @@ async function expectSettled(page: Page, logo: string, label: string) {
   return expectClear(page, 'settled', logo, label);
 }
 
-// Keep the original22 and all five additions as required proofs, independently runnable while repairing their renderers.
+// Keep the original22 with Curved reveal, and all five additions, as required proofs, independently runnable while repairing their renderers.
 for (const proof of [
-  { name: '22 original non-rework transitions', rows: NEW22.filter((item) => !('nativeEffect' in item)) },
+  { name: '23 non-rework transitions', rows: NEW22.filter((item) => !('nativeEffect' in item)) },
   { name: 'five native big moments', rows: NEW22.filter((item) => 'nativeEffect' in item) },
 ])
   test(`the ${proof.name} play frame by frame on audience and program and end clear`, async ({
     browserName: _browserName,
   }, info) => {
     test.setTimeout(420_000);
-    expect(NEW22).toHaveLength(27);
+    expect(NEW22).toHaveLength(28);
     expect(NEW22.filter((item) => 'nativeEffect' in item).map((item) => item.kind)).toEqual([
       'gold-dust',
       'photo-tunnel',
@@ -757,7 +757,17 @@ for (const proof of [
               .poll(async () => (await sample(page)).pictures.in, { message: `${item.kind} at ${String(p)}` })
               .toBeGreaterThan(0);
             const frame = await sample(page);
-            expect(frame.pictures.in + frame.pictures.out, item.kind).toBeCloseTo(1, 6);
+            // Pictures dissolve, their opacities one whole; Curved reveal moves both slides whole, each cut on one arc.
+            if (item.kind === 'curved-reveal') {
+              expect(frame.pictures, item.kind).toEqual({ in: 1, out: 1 });
+              for (const part of [
+                frame.motion.words.in,
+                frame.motion.words.out,
+                frame.motion.ornaments.in,
+                frame.motion.ornaments.out,
+              ])
+                expect(part?.clip, item.kind).toMatch(/^shape\(/u);
+            } else expect(frame.pictures.in + frame.pictures.out, item.kind).toBeCloseTo(1, 6);
             frames.push(frame);
           }
           expect(frames[0]?.pictures.in, item.kind).toBeCloseTo(frames[1]?.pictures.in ?? -1, 6);
@@ -909,7 +919,7 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
   }
 });
 
-test('without a graphics chip the 7 GL and 5 native transitions take the Fade and the 15 others still play', async ({
+test('without a graphics chip the 7 GL and 5 native transitions take the Fade and the 16 others still play', async ({
   browserName: _browserName,
 }, info) => {
   test.setTimeout(300_000);

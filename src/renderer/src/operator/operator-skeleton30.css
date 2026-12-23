@@ -215,7 +215,8 @@
 }
 /* A contrast theme paints every ground in the window's own colour: there the shapes are their edges. */
 @media (forced-colors: active) {
-  [data-skeleton-shape30] > i {
+  [data-skeleton-shape30] > i,
+  [data-shape31='picture'] > [data-skeleton-face31] {
     border: 1px solid GrayText;
   }
 }

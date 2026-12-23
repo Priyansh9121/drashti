@@ -27,7 +27,7 @@ export interface SpeedLineFrame {
 
 /** Shared deterministic data only. The painter owns nodes and resolves semantic CSS colour roles. */
 export interface TransitionPartsFrame {
-  /** Pictures/backgrounds are complementary opacity values, never transformed or clipped. */
+  /** Pictures/backgrounds are complementary opacity values, never transformed or clipped but by a whole slide's `sheet`. */
   pictures: { in: number; out: number };
   words: PartFrames;
   ornaments: PartFrames;
@@ -42,6 +42,8 @@ export interface TransitionPartsFrame {
   unit?: 'line' | 'word' | 'grapheme';
   outgoingAbove?: boolean;
   rework?: TransitionReworkPaint;
+  /** Curved reveal (alpha.31): both whole slides move and are cut, by how far the edge has risen (curved-reveal31.ts). */
+  sheet?: { rise: number };
   gpu?: TransitionTextureEffect;
   gpuProgress?: number;
 }

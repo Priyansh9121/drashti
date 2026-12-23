@@ -8,5 +8,6 @@ export async function pointAtNotices(win: Page): Promise<void> {
   const front = await win.locator("[data-stand31='front']").boundingBox();
   if (!front) throw new Error('No notice stands in front of others');
   await win.mouse.move(front.x + front.width / 2, front.y + front.height / 2, { steps: 3 });
-  await expect(win.locator('[data-stack31]')).toHaveAttribute('data-stack31', 'open');
+  // Open: the one behind it has a height of its own again, and can be pressed.
+  await expect(win.locator('[data-stack31]')).toHaveCSS('--open31', '1');
 }

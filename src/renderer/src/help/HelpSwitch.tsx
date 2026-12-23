@@ -1,10 +1,10 @@
 import './help.css';
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { useMode } from '../operator/mode-store';
 import { cx } from '../ui/cx';
 import { Tooltip } from '../ui/Tooltip';
-import { connectKeyHints, toggleHelp, useHelp } from './help-store';
+import { toggleHelp, useHelp } from './help-store';
 import { connectHelpMenu } from './help-menu';
 
 /*
@@ -58,8 +58,6 @@ export function HelpSwitch({
 }) {
   const on = useHelp((s) => s.on);
   const simple = useMode((s) => s.mode === 'simple');
-  // Before the window's first drawing: a key never shows and then goes as it opens.
-  useLayoutEffect(() => connectKeyHints(window), []);
   // Help › Show Help in the menu bar, ticked as this switch is, both ways (alpha.24, helpmenu).
   useEffect(() => connectHelpMenu(window.drashti.app), []);
   // The bar's ? room held inside Help's own wrapper, 4 px after it (alpha.28 UI pass, P1: audit topbar S2): until then it

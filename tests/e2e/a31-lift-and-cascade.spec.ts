@@ -1,0 +1,297 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
+import { launchMotionApp } from './ui29-operator-motion-native';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * Three movements made to be seen (alpha.31; the owner, 23 Dec 2026: "this seems that not much has been used", "could be
+ * more better in all sense, with buttons"): a list that opens comes in row by row, a dragged row is lifted and lands,
+ * and a button or a card answers the mouse. Paint alone: whatever takes a press is where it was from the first frame.
+ * None of it while anything is live, for the keyboard, or with movement off. Placeholder names only.
+ */
+interface Play {
+  /** What moved: a row's own part, or the row itself, by its words; `presses` where it is the place pressed. */
+  words: string;
+  presses: boolean;
+  from: string;
+  delay: number;
+}
+type Watched = typeof globalThis & { rose31?: Play[]; moved31?: string[] };
+/** Every part of a row that comes in from off its place, as it starts, and whether its row's own box ever moved. */
+const watch = (win: Page) =>
+  win.evaluate(() => {
+    const page = globalThis as Watched;
+    page.rose31 = [];
+    page.moved31 = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+      const [frames, options] = args;
+      const from = Array.isArray(frames) ? String(frames[0]?.['translate'] ?? '') : '';
+      const row = this.closest('li, [role="menuitem"]');
+      if (/^0(?:px)? -?14px$/u.test(from) && row && typeof options === 'object') {
+        page.rose31?.push({
+          words: row.textContent.trim().slice(0, 24),
+          presses: this.matches('button, [data-show-control]'),
+          from,
+          delay: Number(options.delay ?? 0),
+        });
+        const pressed = row.matches('button') ? row : (row.querySelector('button') ?? row);
+        const place = () => JSON.stringify(pressed.getBoundingClientRect());
+        const played = animate.apply(this, args);
+        const during = place();
+        void played.finished.then(
+          () => place() === during || page.moved31?.push(row.textContent),
+          () => undefined,
+        );
+        return played;
+      }
+      return animate.apply(this, args);
+    };
+  });
+/** The rows that came in since the last look, each with when it started, and none of them by the place it is pressed. */
+async function rose(win: Page): Promise<{ delays: number[]; from: string[]; rows: number }> {
+  const plays = await win.evaluate(() => {
+    const was = (globalThis as Watched).rose31 ?? [];
+    (globalThis as Watched).rose31 = [];
+    return was;
+  });
+  expect(plays.filter((p) => p.presses)).toEqual([]);
+  return {
+    delays: [...new Set(plays.map((p) => p.delay))].sort((a, b) => a - b),
+    from: [...new Set(plays.map((p) => p.from))],
+    rows: new Set(plays.map((p) => p.words)).size,
+  };
+}
+const SIX = { delays: [0, 40, 80, 120, 160, 200], rows: 6 };
+const NONE = { delays: [], from: [], rows: 0 };
+/** Nothing of these movements is left on the page: no part aside, no card, no hollow, no light. */
+const nothingLeft = (win: Page) =>
+  expect
+    .poll(() =>
+      win.evaluate(
+        () =>
+          document.querySelectorAll(
+            '[data-cascade31], [data-cascade-soon31], [data-lifted31], [data-roomy31], [data-console-drag-ghost30], [data-card-edge31], [data-console-magnetic-active30]',
+          ).length +
+          [...document.querySelectorAll<HTMLElement>('[data-testid="playlist-items"] *')].filter(
+            (part) => part.style.translate !== '',
+          ).length,
+      ),
+    )
+    .toBe(0);
+
+const LIST = 'Placeholder order of service';
+const ITEMS = ['Welcome', 'Dhun', 'Prarthana', 'Kirtan', 'Katha', 'Arti', 'Thal', 'Closing'];
+async function start() {
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+  await importAndGetIds(
+    win,
+    ITEMS.map((name) => {
+      const file = test.info().outputPath(`Placeholder ${name}.txt`);
+      writeFileSync(file, `Placeholder ${name} line\n`);
+      return file;
+    }),
+  );
+  await win.evaluate(
+    async ([list, items]) => {
+      const d = (globalThis as PageGlobals).drashti;
+      await d.appearance.choose('s76');
+      const folder = await d.playlists.create('Placeholder folder', null, true);
+      if (!folder.ok) throw new Error('No folder');
+      for (const name of ['One', 'Two', 'Three'])
+        await d.playlists.create(`Placeholder ${name}`, folder.ids[0] ?? null, false);
+      const made = await d.playlists.create(list, null, false);
+      if (!made.ok || !made.ids[0]) throw new Error('No playlist');
+      await d.playlists.addItems(
+        made.ids[0],
+        null,
+        items.map((label) => ({ kind: 'header' as const, label })),
+      );
+    },
+    [LIST, ITEMS] as const,
+  );
+  await expect(node(win, LIST)).toBeVisible();
+  await watch(win);
+  return { app, win };
+}
+const node = (win: Page, name: string) =>
+  win.getByTestId('playlists').getByTestId('playlist-node').filter({ hasText: name });
+const items = (win: Page) => win.getByTestId('open-playlist').getByTestId('playlist-item');
+const labels = (win: Page) => items(win).evaluateAll((rows) => rows.map((row) => row.textContent.trim()));
+const boxOf = async (at: Locator) => {
+  const box = await at.boundingBox();
+  if (!box) throw new Error('Not in sight');
+  return box;
+};
+const places = (at: Locator) =>
+  at.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top * 10) / 10));
+/** Takes a row up by its left end and holds it over another's upper half. */
+async function hold(win: Page, from: Locator, over: Locator): Promise<void> {
+  const [a, b] = [await boxOf(from), await boxOf(over)];
+  await win.mouse.move(a.x + 60, a.y + a.height / 2);
+  await win.mouse.down();
+  await win.mouse.move(a.x + 66, a.y + a.height / 2 - 6, { steps: 3 });
+  await expect(win.locator('[data-console-drag-ghost30]')).toBeVisible();
+  await win.mouse.move(b.x + 80, b.y + 6, { steps: 8 });
+}
+
+test('a list opened by the mouse comes in row by row, once, and is pressed where it is', async () => {
+  test.setTimeout(90_000);
+  const { app, win } = await start();
+  try {
+    await win.getByTestId('library-button').click();
+    await expect.poll(() => rose(win)).toEqual({ ...SIX, from: ['0 14px'] });
+    await nothingLeft(win);
+
+    // Not for a letter typed in the search, nor as the mouse clears it again.
+    const sheet = win.getByTestId('library-sheet');
+    await sheet.locator('#library-search').fill('Placeholder');
+    await expect(win.getByTestId('presentation-list')).toHaveCount(0);
+    await sheet
+      .getByRole('button', { name: /^Clear/u })
+      .first()
+      .click();
+    await expect(win.getByTestId('presentation-list')).toBeVisible();
+    expect(await rose(win)).toEqual(NONE);
+    await closeLibrary(win);
+
+    // A playlist's rows are show controls: what is drawn on them comes in, and the button never moves.
+    await node(win, LIST).click();
+    await expect.poll(() => rose(win)).toEqual({ ...SIX, from: ['0 14px'] });
+    await expect(items(win)).toHaveCount(ITEMS.length);
+    await nothingLeft(win);
+
+    // A folder's playlists drop out of it.
+    const folder = node(win, 'Placeholder folder');
+    if ((await node(win, 'Placeholder Two').count()) > 0) await folder.click();
+    await expect(node(win, 'Placeholder Two')).toHaveCount(0);
+    await rose(win);
+    await folder.click();
+    await expect.poll(() => rose(win)).toEqual({ delays: [0, 40, 80], from: ['0 -14px'], rows: 3 });
+    await nothingLeft(win);
+    expect(await win.evaluate(() => (globalThis as Watched).moved31)).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a row in the hand is a card over a hollow, the others make way, and it lands or flies back', async () => {
+  test.setTimeout(90_000);
+  const { app, win } = await start();
+  try {
+    await node(win, LIST).click();
+    await expect(items(win)).toHaveCount(ITEMS.length);
+    await nothingLeft(win);
+    const before = await places(items(win));
+
+    await hold(win, items(win).nth(5), items(win).nth(2));
+    const card = win.locator('[data-console-drag-ghost30]');
+    await expect(card).toHaveCSS('scale', '1.05');
+    expect(
+      Math.abs(await card.evaluate((node) => Number.parseFloat(node.style.rotate || '0'))),
+    ).toBeLessThanOrEqual(8);
+    await expect(card.locator('[data-drag-shadow31]')).toHaveCSS('opacity', '1');
+    const source = items(win).nth(5);
+    await expect(source.locator('> *').first()).toHaveCSS('opacity', '0');
+    // The rows beside the line are drawn aside, 10 px and less further off, and not one of them has moved.
+    const drawn = () =>
+      items(win).evaluateAll((rows) => rows.map((row) => getComputedStyle(row.children[0] ?? row).translate));
+    await expect
+      .poll(drawn)
+      .toEqual(['0px -5px', '0px -10px', '0px 10px', '0px 5px', '0px 2px', 'none', 'none', 'none']);
+    expect(await places(items(win))).toEqual(before);
+
+    await win.mouse.up();
+    const landed = ['Welcome', 'Dhun', 'Arti', 'Prarthana', 'Kirtan', 'Katha', 'Thal', 'Closing'];
+    await expect.poll(() => labels(win)).toEqual(landed);
+    await nothingLeft(win);
+
+    // Let go where nothing takes it, it flies back, and nothing has changed.
+    await hold(win, items(win).nth(4), items(win).nth(1));
+    await win.mouse.move(700, 8, { steps: 4 });
+    await win.mouse.up();
+    await nothingLeft(win);
+    expect(await labels(win)).toEqual(landed);
+    expect(
+      await items(win)
+        .nth(4)
+        .evaluate((row) => row.style.opacity),
+    ).toBe('');
+
+    // From the Library, beside the playlist: it lands as a row of its own.
+    const sheet = await openLibrary(win);
+    await hold(win, sheet.getByTestId('presentation-row').first(), items(win).nth(3));
+    await expect(card).toHaveCSS('scale', '1.05');
+    await win.mouse.up();
+    await expect(items(win)).toHaveCount(ITEMS.length + 1);
+    await nothingLeft(win);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a light runs along the edge of the card pointed at, and is gone with the mouse', async () => {
+  const { app, win } = await start();
+  try {
+    await chooseMenuItem(app, 'appearance-window');
+    const choice = win.getByTestId('appearance-dialog').getByTestId('appearance-choice').first();
+    const box = await boxOf(choice);
+    await win.mouse.move(box.x + 12, box.y + 12, { steps: 2 });
+    const light = choice.locator('[data-card-edge31] > i');
+    await expect(light).toHaveCount(1);
+    const at = () => light.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).e);
+    const left = await at();
+    await win.mouse.move(box.x + box.width - 12, box.y + 12, { steps: 4 });
+    await expect.poll(at).toBeGreaterThan(left + box.width / 2);
+    // Where it is pressed has not moved.
+    expect(await boxOf(choice)).toEqual(box);
+    await win.keyboard.press('Escape');
+    await win.mouse.move(720, 600);
+    await nothingLeft(win);
+  } finally {
+    await app.close();
+  }
+});
+
+test('none of it while something is live, from the keyboard, or with movement off', async () => {
+  test.setTimeout(90_000);
+  const { app, win } = await start();
+  try {
+    // Opened by a key, the Library is there at once.
+    await win.getByTestId('library-button').focus();
+    await win.keyboard.press('Enter');
+    await expect(win.getByTestId('presentation-row').first()).toBeVisible();
+    expect(await rose(win)).toEqual(NONE);
+    await closeLibrary(win);
+
+    await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({
+        type: 'showMessage',
+        message: { id: 'placeholder', text: 'Placeholder message' },
+      }),
+    );
+    await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
+    await node(win, LIST).click();
+    await expect(items(win)).toHaveCount(ITEMS.length);
+    expect(await rose(win)).toEqual(NONE);
+    const drawnAside = () =>
+      win.evaluate(() => document.querySelectorAll('[data-lifted31], [data-roomy31]').length);
+    await hold(win, items(win).nth(5), items(win).nth(2));
+    await expect(win.locator('[data-console-drag-ghost30]')).toHaveCSS('scale', '1.02');
+    expect(await drawnAside()).toBe(0);
+    await win.mouse.up();
+    await expect.poll(() => labels(win).then((all) => all[2])).toBe('Arti');
+    await nothingLeft(win);
+
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
+    await win.emulateMedia({ reducedMotion: 'reduce' });
+    await win.getByTestId('library-button').click();
+    await expect(win.getByTestId('presentation-row').first()).toBeVisible();
+    expect(await rose(win)).toEqual(NONE);
+    await nothingLeft(win);
+  } finally {
+    await app.close();
+  }
+});

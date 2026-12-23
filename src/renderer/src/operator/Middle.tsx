@@ -25,7 +25,7 @@ import { MoreHorizontal, Presentation, RotateCcw, SquarePen, Timer, Trash2 } fro
 import { MenuButton } from '../ui/Menu';
 import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
-import { useRowsDrawn } from '../ui/rows-drawn';
+import { rowsAtOnce, useRowsDrawn } from '../ui/rows-drawn';
 import { chooseArrangement, goLive } from './actions';
 import { setJumpRows } from './jump';
 import { Today } from './Today';
@@ -275,7 +275,13 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
     (live.arrangementId === r.arrangementId
       ? r.at.position === live.slideIndex
       : r.at.slide.id === liveSlideId);
-  const drawn = useRowsDrawn(doc.id, rows.length, Math.max(found, rows.findIndex(isLive)));
+  const drawn = useRowsDrawn(
+    doc.id,
+    rows.length,
+    Math.max(found, rows.findIndex(isLive)),
+    undefined,
+    rowsAtOnce(layout.layout === 'grid'),
+  );
   // Until the newly selected presentation arrives, the old slides cannot be clicked: a quick click must never put the
   // previous presentation's slide live.
   const stale = doc.id !== selectedId;
