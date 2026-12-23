@@ -256,7 +256,11 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   autoAdvanceMs: autoAdvanceSchema.nullable(),
   // Documents saved before macro cues have none.
   macroId: idSchema.nullable().default(null),
-  elements: z.array(slideElementSchema).max(500),
+  // A PDF page's own objects, there to be chosen, are not kept with it.
+  elements: z
+    .array(slideElementSchema)
+    .max(1000)
+    .refine((all) => all.filter((element) => element.ofPage !== 'object').length <= 500),
   ground: z.array(slideElementSchema).max(2000).refine(isGround).optional(),
   cues: z.array(cueSchema).max(100),
   // A deck's slide (Session 54, C2); documents saved before have none.
