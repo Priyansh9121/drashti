@@ -604,3 +604,59 @@ describe('a slide whose Timer ticks while a change runs', () => {
     legacy?.dispose();
   });
 });
+
+describe('Whirlwind, its pictures not ready at once', () => {
+  const late = async (ready: number) => {
+    const x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
+    const binding = bindTransitionShader(x.options, x.capture, x.factory);
+    binding?.paint(0, 0, size);
+    expect(binding?.paint(ready, ready, size)).toBe('pending');
+    await decoded();
+    const drawn = (progress: number) => {
+      binding?.paint(progress, progress, size);
+      return vi.mocked(x.backend.draw).mock.lastCall?.[1].progress;
+    };
+    return { binding, first: vi.mocked(x.backend.draw).mock.lastCall?.[1].progress, drawn };
+  };
+  it('begins at its beginning, not with the slide already in pieces, and ends when it should', async () => {
+    const x = await late(0.2);
+    expect(x.first).toBe(0);
+    expect(x.drawn(0.6)).toBeCloseTo(0.5, 12);
+    expect(x.drawn(0.999)).toBeGreaterThan(0.998);
+    // Sought back to before that: the clock's own time again.
+    expect(x.drawn(0.1)).toBe(0.1);
+    expect(x.drawn(0.6)).toBe(0.6);
+    x.binding?.dispose();
+  });
+  it('too late for that, or on a page that came in part-way, is where the clock is', async () => {
+    const x = await late(0.5);
+    expect(x.first).toBe(0.5);
+    x.binding?.dispose();
+  });
+  it('leaves the old slide whole meanwhile, then fades: the next never ghosts in and goes back', () => {
+    const x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
+    const [next, wordsIn] = x.incoming as HTMLDivElement[],
+      [old, wordsOut] = x.outgoing as HTMLDivElement[];
+    const binding = bindTransitionShader(x.options, () => new Promise<never>(() => {}), x.factory);
+    const at = (progress: number) => {
+      paintCatalogueLayers(
+        {
+          in: next ?? null,
+          out: old ?? null,
+          wordsIn: wordsIn ?? null,
+          wordsOut: wordsOut ?? null,
+          effects: x.options.host,
+        },
+        'whirlwind',
+        progress,
+        size,
+      );
+      return [next, wordsIn, old, wordsOut].map((part) => Number(part?.style.opacity));
+    };
+    for (const progress of [0, 0.1, 0.34]) expect(at(progress)).toEqual([0, 0, 1, 1]);
+    const [half = 0] = at(0.675);
+    expect(half).toBeCloseTo(0.5, 1);
+    expect(at(1)).toEqual([1, 1, 0, 0]);
+    binding?.dispose();
+  });
+});

@@ -58,7 +58,7 @@ void main() {
 layout(location = 0) in vec3 aHome;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec3 aWhich;
-uniform sampler2D uPose;
+uniform highp sampler2D uPose;
 out vec3 vHome, vWorld, vNormal;
 out float vEdge;
 flat out vec4 vState;
@@ -115,7 +115,7 @@ void main() {
   vec3 back = reflect(-eye, bent);
   float sheen = pow(max(dot(back, normalize(vec3(-.4, .5, .75))), 0.), 46.) * .42;
   sheen += (smoothstep(.0, .55, back.y) * (1. - smoothstep(.55, .95, back.y)) + smoothstep(.1, .9, -back.y) * .4) * .13;
-  float deep = smoothstep(.15, -1.25, vWorld.z);
+  float deep = 1. - smoothstep(-1.25, .15, vWorld.z);
   vec3 flying = face.rgb * lit * mix(vec3(1., .88, .74), vec3(1.), smoothstep(.45, 1., lit)) * mix(vec3(1.), vec3(.60, .47, .38), deep * (1. - pale)) + mix(GOLD, PALE, .45) * sheen * (1. - .6 * deep) * face.a;
   // A tile far brighter or darker than the ground it goes past lets some of it through: it never goes by as a flash.
   vec2 here = vWorld.xy * uView.y / (uView.y - vWorld.z) / vec2(uView.x, -1.) + .5;
