@@ -657,3 +657,38 @@ test('a window whose closing never comes back (alpha.31): Drashti goes all the s
   await operatorReady(await operatorPage(again.app));
   await again.app.close();
 });
+
+test('the operator window closed by its own X, and its closing never comes back (alpha.31): Drashti goes all the same', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp({ DRASHTI_TEST_QUIT_DEADLINE_MS: '3000' });
+  await operatorReady(await operatorPage(app));
+  const mainPid = await app.evaluate(() => process.pid);
+  // Before Drashti has heard of any quit (before-quit comes once this window has closed), the main thread stands still.
+  await app.evaluate(({ BrowserWindow }) => {
+    const operator = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('index.html'));
+    operator?.on('close', () => {
+      for (;;) if (process.uptime() < 0) return;
+    });
+    setImmediate(() => {
+      operator?.close();
+    });
+  });
+  try {
+    await expect
+      .poll(() => alive(mainPid), {
+        timeout: 20_000,
+        message: 'Drashti stands there for ever, its window gone',
+      })
+      .toBe(false);
+  } finally {
+    if (alive(mainPid)) process.kill(mainPid, 'SIGKILL');
+  }
+  const again = await relaunchApp(userData);
+  const win = await operatorPage(again.app);
+  await operatorReady(win);
+  expect(
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.recovery()),
+    'taken for a crash',
+  ).toBeNull();
+  await again.app.close();
+});
