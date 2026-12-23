@@ -1,4 +1,4 @@
-import { consoleKeyboardEpoch30, consolePointerMotion30 } from '../ui/use-console-motion30';
+import { consoleAnswerMotion30, consoleKeyboardEpoch30 } from '../ui/use-console-motion30';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { NextCaptionName30 } from './NextCaptionName30';
 import { ArrangementTransport } from './ArrangementTransport';
@@ -245,7 +245,7 @@ export function NextBack({
       data-testid="show-next"
       ref={nextNode}
       onClick={(event) => {
-        waitingForUp.current = event.detail > 0 && consolePointerMotion30() ? upKey : null;
+        waitingForUp.current = event.detail > 0 && consoleAnswerMotion30() ? upKey : null;
         nextPointerEpoch.current = consoleKeyboardEpoch30();
         run('next');
       }}

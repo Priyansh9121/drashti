@@ -1,15 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import {
-  chooseMenuItem,
-  closeLibrary,
-  importAndGetIds,
-  letTimePass,
-  openLibrary,
-  type PageGlobals,
-} from './helpers';
+import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
 import { drawPicture, plain } from './placeholder-slides';
-import { launchMotionApp } from './ui29-operator-motion-native';
+import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -30,7 +23,17 @@ const played = (win: Page) =>
     return was;
   });
 /** The window keeps still for 0.8 s after anything changes on the screens (QUIET_MS, ui/motion.ts). */
-const quiet = (win: Page) => letTimePass(win, 900, 'the window’s own quiet after the show changed');
+const quiet = (win: Page) =>
+  expect
+    .poll(async () => (await owner(win)).sinceShow ?? 0, 'the window’s own quiet after the show changed')
+    .toBeGreaterThan(800);
+/** Nothing has played, nor plays in the next half second of frames: the page keeps count of all of them. */
+async function nonePlays(win: Page): Promise<void> {
+  await win.evaluate(async () => {
+    for (let frame = 0; frame < 30; frame++) await new Promise((drawn) => requestAnimationFrame(drawn));
+  });
+  expect(await played(win)).toEqual([]);
+}
 async function watch(win: Page): Promise<void> {
   await win.evaluate(() => {
     (globalThis as Seen).played31 = [];
@@ -141,7 +144,7 @@ test('none of it while anything is live, from the keyboard, or with movement off
     await quiet(win);
 
     await deleteRow(win, 'Placeholder one', 'keyboard');
-    expect(await played(win)).toEqual([]);
+    await nonePlays(win);
 
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
     await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
@@ -154,13 +157,18 @@ test('none of it while anything is live, from the keyboard, or with movement off
     await sheet.locator('[role="radio"][data-choice="s79"]').first().click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's79');
     await win.keyboard.press('Escape');
-    expect(await played(win)).toEqual([]);
+    await nonePlays(win);
 
     await dispatch(win, { type: 'clearAll' });
     await win.emulateMedia({ reducedMotion: 'reduce' });
     await quiet(win);
     await deleteRow(win, 'Placeholder three', 'mouse');
-    expect(await played(win)).toEqual([]);
+    await nonePlays(win);
+
+    // And it would have been seen: the same press, with nothing in its way.
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    await deleteRow(win, 'Placeholder four', 'mouse');
+    await expect.poll(() => played(win)).toEqual(['dust']);
   } finally {
     await app.close();
   }

@@ -2,8 +2,9 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { neverMoves } from './every-frame';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady, slidesOf } from './helpers';
+import { importAndGetIds, launchApp, operatorPage, operatorReady, slidesOf } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { makeTestTone, makeTestVideo } from './test-media';
 import { sizeOperatorWindow } from './window-size';
@@ -53,25 +54,20 @@ test('Pause and Back 15 s are whole, with no fade over them, while a video and a
       [1280, 720],
     ] as const) {
       await sizeOperatorWindow(app, win, { width, height });
-      await letTimePass(win, 300, 'LIVE’s rows in their new room');
-      const still = () =>
-        win.evaluate(() =>
-          ['live-preview', 'show-back', 'show-next', 'show-oops', 'sound-levels'].map((id) => {
-            const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-            return `${id} ${String(box?.top)} ${String(box?.bottom)}`;
-          }),
-        );
-      const before = await still();
+      const still = ['live-preview', 'show-back', 'show-next', 'show-oops', 'sound-levels'].map(
+        (id) => `[data-testid="${id}"]`,
+      );
       const tool = win.getByTestId('tool-rail-timers');
-      for (const open of [true, false]) {
-        await tool.click();
-        await expect(win.getByTestId('on-screen-list')).toHaveCount(open ? 0 : 1);
-        await letTimePass(win, 300, open ? 'the tool open' : 'the tool shut again');
-        expect(
-          await still(),
+      for (const open of [true, false])
+        await neverMoves(
+          win,
+          still,
           `Timers ${open ? 'open' : 'shut'} at ${String(width)} × ${String(height)}`,
-        ).toEqual(before);
-      }
+          async () => {
+            await tool.click();
+            await expect(win.getByTestId('on-screen-list')).toHaveCount(open ? 0 : 1);
+          },
+        );
       const found = await rows.evaluateAll((all) =>
         all.map((row) => {
           const key = row.querySelector('button')?.getBoundingClientRect();

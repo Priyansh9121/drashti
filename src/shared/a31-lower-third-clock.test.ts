@@ -1,10 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import chosen from '../../tests/e2e/a31-lower-thirds.json';
+import type * as Clock from './lower-third-clock-30';
 import { LOWER_THIRD_DESIGNS_30, lowerThirdFrame30, type LowerThirdPhase30 } from './lower-third-clock-30';
 
 const MOVES: LowerThirdPhase30[] = ['in', 'next', 'out'];
 /** The longest name change the owner approved is 2190 ms (OB-14): the next name must not keep the hall waiting. */
 const NAME_CHANGE_MS = 2500;
+
+/** Another screen: a window of its own, with its own copy of the clock, that has drawn nothing yet. */
+let another: typeof Clock;
+beforeAll(async () => {
+  vi.resetModules();
+  another = await import('./lower-third-clock-30');
+});
 
 describe('the owner’s 94 lower thirds', () => {
   it('are the ones chosen on 20 Dec 2026, by id and name, in order', () => {
@@ -42,9 +50,18 @@ describe.each(LOWER_THIRD_DESIGNS_30.map((d) => [`${d.id} ${d.name}`, d] as cons
   });
 
   it('is the same moment on every screen, however late a screen joins', () => {
-    const ms = lowerThirdFrame30(d, 'in', 0).durationMs;
-    for (const t of [0, ms / 3, ms / 2, ms - 1])
-      expect(lowerThirdFrame30(d, 'in', t)).toEqual(lowerThirdFrame30(d, 'in', t));
+    expect(another.lowerThirdFrame30, 'a copy of its own').not.toBe(lowerThirdFrame30);
+    for (const phase of MOVES) {
+      const ms = lowerThirdFrame30(d, phase, 0).durationMs;
+      for (const t of [ms / 3, ms / 2, ms - 1]) {
+        // One screen has drawn every frame since the start; the other joins now, and this is the first it draws.
+        for (let s = 0; s < t; s += 1000 / 60) lowerThirdFrame30(d, phase, s);
+        const now = lowerThirdFrame30(d, phase, t);
+        expect(another.lowerThirdFrame30(d, phase, t), `${phase} at ${String(t)} ms`).toEqual(now);
+        expect(now.timeMs, 'the time since the start, whoever asks').toBe(t);
+        expect(now.progress).toBeCloseTo(t / ms, 9);
+      }
+    }
     expect(lowerThirdFrame30(d, 'in', 3_600_000).phase).toBe('rest');
     expect(lowerThirdFrame30(d, 'in', -5000).timeMs).toBe(0);
   });

@@ -27,7 +27,7 @@ import { acceptSuccess30, CONSOLE_MOTION30, CONSOLE_OUT30, workProgress30 } from
 import type { SuccessKey30 } from '../motion/console-motion30';
 import { pulseOwn31 } from '../motion/pulse31';
 import type { Icon } from './icons';
-import { consoleKeyboardEpoch30, consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
+import { consoleAnswerMotion30, consoleKeyboardEpoch30, useConsoleMotion30 } from './use-console-motion30';
 import './console-button-motion30.css';
 import { workPercent30 } from './work-morph30';
 
@@ -141,7 +141,7 @@ export function ConsoleIcon30({
   if (glyph.now !== Shape || glyph.enabled !== enabled)
     setGlyph({
       now: Shape,
-      old: enabled && consolePointerMotion30() && glyph.now !== Shape ? glyph.now : null,
+      old: enabled && consoleAnswerMotion30() && glyph.now !== Shape ? glyph.now : null,
       enabled,
     });
   const old = glyph.old;
@@ -155,7 +155,7 @@ export function ConsoleIcon30({
       outgoingNode = node.children[0];
     if (!(incomingNode instanceof HTMLElement) || !(outgoingNode instanceof HTMLElement)) return;
     const options = { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 };
-    const eligible = enabled && consolePointerMotion30() && node.closest('[data-show-control]') === null;
+    const eligible = enabled && consoleAnswerMotion30() && node.closest('[data-show-control]') === null;
     const incoming = retargetConsole30(
       incomingNode,
       { opacity: '1', transform: 'scale(1)', filter: 'blur(0px)' },
@@ -239,7 +239,7 @@ export function useButtonPaint30({ workState, workProgress, workId, successKey }
   });
   const capturePointer = (pointer: boolean, control: HTMLElement) => {
     request.current = {
-      pointer: pointer && consolePointerMotion30(),
+      pointer: pointer && consoleAnswerMotion30(),
       epoch: consoleKeyboardEpoch30(),
       control,
     };
@@ -249,7 +249,7 @@ export function useButtonPaint30({ workState, workProgress, workId, successKey }
     const allowed =
       request.current.pointer &&
       request.current.epoch === consoleKeyboardEpoch30() &&
-      consolePointerMotion30();
+      consoleAnswerMotion30();
     setPaint((current) => {
       const signal = acceptSuccess30(current.seen, successKey);
       if (!signal.accepted && current.enabled === enabled && current.workId === workId) return current;
@@ -342,7 +342,7 @@ export function ButtonPaint30({
 
 /** Confirmed show feedback paints one inert ring without rerendering the LIVE transport. */
 export function pulseButton30(target: HTMLButtonElement | null): void {
-  if (!target?.isConnected || !consolePointerMotion30()) return;
+  if (!target?.isConnected || !consoleAnswerMotion30()) return;
   target.querySelector(':scope > [data-console-ring30]')?.remove();
   const paint = target.ownerDocument.createElement('span');
   paint.setAttribute('aria-hidden', 'true');

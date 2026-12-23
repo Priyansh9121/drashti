@@ -1,6 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { standsStill } from './every-frame';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { practicePlaylist } from './pip-window';
 import { sizeOperatorWindow } from './window-size';
 
@@ -33,7 +34,11 @@ async function stopScreens(app: ElectronApplication, win: Page, count: number): 
     { ...now, status },
   );
   await expect(win.getByTestId('screen-stopped-notice')).toHaveCount(count);
-  await letTimePass(win, 300, 'LIVE where the alerts leave it');
+  await standsStill(
+    win,
+    ['[data-testid="live-preview"]', '[data-testid="show-next"]'],
+    'LIVE where the alerts leave it',
+  );
 }
 
 /** The show's keys, each with how many of five points of it (its middle, and 2 px in from its corners) a press meets. */

@@ -1,3 +1,4 @@
+import { showQuiet } from '../engine/show-quiet';
 import { trackConsoleAnimation30 } from './console-transition30';
 import { ANSWERS31, MORPH31 } from './answers31';
 import { CASCADE31, cascadeDelay31 } from './cascade31';
@@ -313,7 +314,8 @@ export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
   if (
     !win ||
     doc.documentElement.dataset['consoleMotion30'] !== 'on' ||
-    doc.documentElement.dataset['consolePointer30'] !== 'yes'
+    doc.documentElement.dataset['consolePointer30'] !== 'yes' ||
+    !showQuiet()
   )
     return;
   exiting.get(doc)?.cancel();
