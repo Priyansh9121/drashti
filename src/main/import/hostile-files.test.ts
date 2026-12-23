@@ -435,9 +435,7 @@ describe('a file under another kind’s name', () => {
     const { items } = await w.bring(
       ['list.m3u', 'list.m3u8', 'words.srt', 'words.vtt'].map((name) => w.put(name, 'Placeholder')),
     );
-    const how: Partial<Record<string, string | null>> = Object.fromEntries(
-      items.map((i) => [i.name, i.message]),
-    );
+    const how = Object.fromEntries(items.map((i) => [i.name, i.message] as const));
     expect(how['list.m3u']).toContain('in Audio, choose + › Import');
     expect(how['list.m3u8']).toBe(how['list.m3u']);
     expect(how['words.srt']).toContain('give both the same name');
