@@ -1190,7 +1190,7 @@
         "hd": "#161616",
         "hdt": "#f7f6f3",
         "hdd": "#dfa231",
-        "hdi": "var(--metal31-black, linear-gradient(180deg,rgba(255,255,255,0.34) 0%,rgba(255,255,255,0) 14%,rgba(0,0,0,0) 86%,rgba(0,0,0,0.4) 100%),linear-gradient(105deg,#0b0b0d 0%,#34343b 16%,#141417 32%,#3b3b43 50%,#141417 66%,#34343b 84%,#0b0b0d 100%))",
+        "hdi": "linear-gradient(100deg,rgba(204,22,34,0) 44%,rgba(204,22,34,.6) 66%,rgba(204,22,34,.6) 74%,rgba(204,22,34,0) 96%),var(--metal31-black, linear-gradient(180deg,rgba(255,255,255,0.34) 0%,rgba(255,255,255,0) 14%,rgba(0,0,0,0) 86%,rgba(0,0,0,0.4) 100%),linear-gradient(105deg,#0b0b0d 0%,#34343b 16%,#141417 32%,#3b3b43 50%,#141417 66%,#34343b 84%,#0b0b0d 100%))",
         "tl": "#dfa231",
         "tli": "linear-gradient(100deg,#dfa231 0%,#ffe9ae 16%,#dfa231 34%,#c78c27 52%,#ffe9ae 70%,#dfa231 86%,#bf8423 100%)",
         "tlt": "#121214",
