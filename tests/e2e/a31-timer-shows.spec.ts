@@ -30,6 +30,7 @@ import {
   setUpScreen,
 } from './helpers';
 import { streamWatched } from './hall-looks';
+import { logLines } from './log-lines';
 import { gridOf, PLAIN_COLOURS } from './pixels';
 import { engineState, goLive, holdClock, makeSlides } from './placeholder-slides';
 import { decodePng } from './png-decode';
@@ -64,6 +65,7 @@ function keptAt(name: string): string {
 }
 
 let app: ElectronApplication;
+let userData = '';
 let win: Page;
 let hall: Page;
 let timerId = '';
@@ -91,7 +93,7 @@ const ALIKE = [640, 360] as const;
 
 test.beforeEach(async () => {
   test.setTimeout(240_000);
-  ({ app } = await launchApp(
+  ({ app, userData } = await launchApp(
     { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' },
     undefined,
     {},
@@ -887,6 +889,51 @@ test('The hall and the stream have the same rendered show at the same moment', a
     );
   writeFileSync(keptAt('stream.png'), await stream.screenshot());
   await still('stream-hall');
+});
+
+test('A show that cannot be drawn: the hall has its time and is not loaded again, and the log says which one and why', async () => {
+  const said = () =>
+    logLines(userData)
+      .filter((line) => line.includes('Render error in '))
+      .map((line) => line.slice(line.indexOf('Render error in ')).trimEnd());
+  // Every show has a soft round light or a round form in it; the time alone has neither.
+  await hall.evaluate(() => {
+    document.documentElement.dataset['a31Same'] = 'yes';
+    const fails = () => {
+      throw new Error('Placeholder: it cannot be drawn');
+    };
+    CanvasRenderingContext2D.prototype.createRadialGradient = fails;
+    CanvasRenderingContext2D.prototype.drawImage = fails;
+  });
+  for (const digits of ['volcano', 'sand'] as const) {
+    await dress({ digits, over: 'wallpaper' });
+    await startAndShow();
+    await expect(stage()).toHaveAttribute('data-timer-show', digits);
+    await expect.poll(() => said().filter((line) => line.includes(`${digits}: `)).length).toBe(1);
+    // The time stands there, and goes on.
+    const word = await drawn(hall);
+    expect(word).not.toBe('nothing');
+    await expect.poll(() => drawn(hall)).not.toBe(word);
+    await still(`cannot-${digits}`);
+    await run({ type: 'hideAudienceTimer' });
+    await expect(stage()).toHaveCount(0);
+  }
+  // Up a second time it is not said again; the operator's own picture of the hall could be drawn, and says nothing.
+  await dress({ digits: 'volcano', over: 'wallpaper' });
+  await startAndShow();
+  await expect.poll(() => drawn(hall)).not.toBe('nothing');
+  await hall.waitForTimeout(1500);
+  expect(said()).toEqual(
+    ['volcano', 'sand'].map((show) =>
+      expect.stringMatching(
+        new RegExp(
+          `^Render error in output "[^"]+" \\(animation\\): ${show}: Error: Placeholder: it cannot be drawn$`,
+          'u',
+        ),
+      ),
+    ),
+  );
+  await expect(hall.locator('html')).toHaveAttribute('data-a31-same', 'yes');
 });
 
 /** What this page's canvases take (MB), by Chromium's own account: nothing is collected for it. */
