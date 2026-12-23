@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+import type { ScreenRole, ScreensSnapshot } from '../../../shared/screens';
+import { byKey31 } from '../motion/answers31';
+import { CONSOLE_MOTION30 } from '../motion/console-motion30';
+import { runEdge31 } from '../motion/edge-light31';
+import { followShow31 } from '../motion/show-asked31';
+import { flourish31 } from '../motion/showpiece31';
+import { useScreens } from './screens-store';
+
+/*
+ * A screen that comes on while Screens is open, a projector plugged in or a display given a job, is pointed out (alpha.31,
+ * the owner's twenty, the seventh): a light goes once round its card, and the card is lit for a moment. Nothing drawn there
+ * leads from card to card, so the light keeps to the card's own edge. Opened from the line that said a display was set up
+ * (Change…), it goes round that display. In the operator's Screens alone, never on a hall screen.
+ */
+const ROUND_MS = 900;
+
+export interface CameOn31 {
+  readonly role: ScreenRole;
+  readonly displayId: number | null;
+}
+/** The screens that show now and did not before. Nothing is news to a window that knew of none yet; nor is the stream. */
+export function cameOn31(was: ScreensSnapshot | null, now: ScreensSnapshot | null): CameOn31[] {
+  if (!was || !now || was === now) return [];
+  const showed = new Set(was.status.filter((s) => s.state === 'showing').map((s) => s.screenId));
+  return now.status.flatMap(({ screenId, state, displayId }) => {
+    const role = now.groups.find((group) => group.screens.some((screen) => screen.id === screenId))?.role;
+    if (state !== 'showing' || showed.has(screenId) || !role || role === 'stream') return [];
+    return [{ role, displayId }];
+  });
+}
+const rowOf = (displayId: number) => `[data-testid='display-row'][data-display-id='${String(displayId)}']`;
+/** Where it is shown in Screens: its card, or its display's own row where that is what is in sight. */
+export const placesOf31 = ({ role, displayId }: CameOn31): string[] => [
+  `[data-testid='screens-card-${role === 'stage' ? 'stage' : 'projector'}']`,
+  ...(displayId === null ? [] : [rowOf(displayId)]),
+];
+
+/** Whole in the panel's scroller: light over a part of a card would lie on the panel's title. */
+function inSight(node: HTMLElement): boolean {
+  const box = node.getBoundingClientRect();
+  const seen = node.closest('.overflow-y-auto')?.getBoundingClientRect();
+  return box.height > 0 && seen !== undefined && box.top >= seen.top && box.bottom <= seen.bottom;
+}
+
+export function useScreenLight31(): void {
+  const [asked] = useState(() => useScreens.getState().focusDisplayId);
+  useEffect(() => {
+    const running = new Map<HTMLElement, () => void>();
+    const light = (places: readonly string[]) => {
+      const card = places
+        .map((place) => document.querySelector<HTMLElement>(place))
+        .find((node) => node && inSight(node));
+      if (!card || running.has(card) || !flourish31()) return;
+      const round = getComputedStyle(card).borderTopLeftRadius;
+      running.set(
+        card,
+        runEdge31(card, { out: 0, round, ms: ROUND_MS, disc: 260, lights: true }, () => running.delete(card)),
+      );
+    };
+    const stop = useScreens.subscribe((now, was) => {
+      const came = cameOn31(was.snapshot, now.snapshot);
+      // Once it is drawn as it is now.
+      if (came.length > 0) requestAnimationFrame(() => came.forEach((one) => light(placesOf31(one))));
+    });
+    const quiet = followShow31(() => {
+      if (!flourish31()) for (const end of [...running.values()]) end();
+    });
+    // The panel has come in and stands at that display.
+    const opened =
+      asked === null || byKey31(document)
+        ? undefined
+        : setTimeout(() => light([rowOf(asked)]), CONSOLE_MOTION30.ring);
+    return () => {
+      clearTimeout(opened);
+      stop();
+      quiet();
+      for (const end of [...running.values()]) end();
+    };
+  }, [asked]);
+}

@@ -14,7 +14,7 @@
     pointer-events: none;
   }
   & > [data-edge-drawn31] {
-    border: 2px solid var(--edge31);
+    border: 2px solid var(--edge31, var(--metal-light31));
   }
   & > [data-card-edge31] > i {
     width: var(--disc31);

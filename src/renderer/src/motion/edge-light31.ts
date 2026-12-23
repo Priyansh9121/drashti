@@ -1,10 +1,10 @@
 import { end31, layer31, play31 } from './answers31';
-import { CONSOLE_LINEAR30 } from './console-motion30';
+import { CONSOLE_LINEAR30, CONSOLE_MOTION30 } from './console-motion30';
 import './edge-light31.css';
 
 /*
  * A light that goes once round the edge of a thing (alpha.31, the owner's twenty, the thirteenth): a search box given the
- * hand (search-light31.ts), a screen that came on (screen-beam31.ts). It is the light that already runs along the edge of
+ * hand (search-light31.ts), a screen that came on (screens/screen-light31.ts). It is the light that already runs along the edge of
  * a card pointed at (console-pointer-bindings30.ts): a disc under a frame two pixels wide, so that only its place changes.
  * Behind it the edge itself is drawn, and stays.
  *
@@ -20,6 +20,9 @@ export const EDGE31 = {
   /** The light comes and goes in these shares of its way. */
   comes: 0.06,
   goes: 0.84,
+  /** How strongly the thing itself is lit, and from which share of the way. */
+  lit: 0.22,
+  home: 0.7,
 } as const;
 /** Off gently, evenly round, and slower home. */
 const ROUND31 = 'cubic-bezier(0.4, 0, 0.3, 1)';
@@ -84,12 +87,12 @@ export interface RunEdge31 {
   readonly round: string;
   /** Where on its top edge the light sets off, from its left. */
   readonly from?: number;
-  /** The colour of the edge the light leaves behind it. */
-  readonly edge: string;
+  /** The colour of the edge the light leaves behind it: its own metal, if not said. */
+  readonly edge?: string;
   readonly disc?: number;
   readonly ms?: number;
-  /** What is laid over the thing with it, and how that comes and goes. */
-  readonly wash?: Keyframe[];
+  /** The thing itself is lit as the light comes home, and that and the edge fade: nothing of it stays. */
+  readonly lights?: boolean;
 }
 
 /** Sends the light round it once. `done` runs when it is over, however it ends. Returns what ends it now. */
@@ -111,19 +114,16 @@ export function runEdge31(node: HTMLElement, run: RunEdge31, done?: () => void):
     borderRadius: run.round,
   });
   layer.style.setProperty('position-anchor', anchor);
-  layer.style.setProperty('--edge31', run.edge);
+  if (run.edge) layer.style.setProperty('--edge31', run.edge);
   layer.style.setProperty('--disc31', `${String(disc)}px`);
   const glow = edgeSpan31(doc);
   glow.dataset['edgeGlow31'] = '';
   const drawn = doc.createElement('span');
   drawn.dataset['edgeDrawn31'] = '';
   const light = edgeSpan31(doc);
-  const wash = run.wash && doc.createElement('span');
-  if (wash) {
-    wash.dataset['edgeWash31'] = '';
-    layer.append(wash);
-  }
-  layer.append(glow, drawn, light);
+  const wash = doc.createElement('span');
+  wash.dataset['edgeWash31'] = '';
+  layer.append(...(run.lights ? [wash] : []), glow, drawn, light);
   doc.body.append(layer);
 
   const way = round31(width, height, run.from);
@@ -143,8 +143,22 @@ export function runEdge31(node: HTMLElement, run: RunEdge31, done?: () => void):
       ...(at ? [play31(at, lightFrames31(way, disc, out), plan)] : []),
     ];
   });
-  if (wash && run.wash) parts.push(play31(wash, run.wash, seen));
-  const goes = play31(drawn, drawnFrames31(way, width, height), plan, () => {
+  const after = run.lights ? CONSOLE_MOTION30.ring : 0;
+  if (run.lights) {
+    parts.push(
+      play31(wash, [{ opacity: 0 }, { opacity: EDGE31.lit, offset: 0.4 }, { opacity: 0 }], {
+        ...seen,
+        delay: ms * EDGE31.home,
+        duration: ms * (1 - EDGE31.home) + after,
+      }),
+    );
+    parts.push(play31(drawn, drawnFrames31(way, width, height), plan));
+  }
+  // The last to end: the edge as it is drawn, or as it fades.
+  const [frames, last] = run.lights
+    ? [[{ opacity: 1 }, { opacity: 0 }], { ...seen, delay: ms, duration: after, fill: 'forwards' as const }]
+    : [drawnFrames31(way, width, height), plan];
+  const goes = play31(drawn, frames, last, () => {
     for (const part of parts) end31(part);
     layer.remove();
     if (before) node.style.setProperty('anchor-name', before);

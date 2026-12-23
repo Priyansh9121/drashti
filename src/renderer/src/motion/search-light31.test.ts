@@ -65,7 +65,7 @@ describe('once round an edge', () => {
 
   it('is drawn as wide as it is reckoned', () => {
     const css = read('motion/edge-light31.css');
-    expect(css).toContain(`border: ${String(EDGE31.wide)}px solid var(--edge31)`);
+    expect(css).toContain(`border: ${String(EDGE31.wide)}px solid var(--edge31, `);
     expect(css).toContain(
       `inset: -${String(EDGE31.glow)}px;\n    padding: ${String(EDGE31.glow + EDGE31.wide)}px;`,
     );
