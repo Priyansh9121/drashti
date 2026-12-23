@@ -932,8 +932,15 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
     const copying = copyingSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
     from = copying.from;
     const p = placement(userData, copying.keptIn);
+    const whole = existsSync(join(p.keptIn, NOTE));
+    // The copying was over: only this file could not be removed then (held on Windows). Nothing to tell of.
+    if (whole && !existsSync(p.incomingDb)) {
+      removeCopying(userData);
+      return null;
+    }
     cleanUp(p);
-    if (!existsSync(join(p.keptIn, NOTE))) rmSync(p.keptIn, { recursive: true, force: true });
+    // With the library taken away since, what was kept of it may be the last of it: it stays.
+    if (!whole && existsSync(p.current)) rmSync(p.keptIn, { recursive: true, force: true });
   } catch {
     // Held (Windows) or not readable: tidying only.
   }

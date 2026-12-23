@@ -491,6 +491,37 @@ describe('a restore stopped while putting the backup in place is finished at the
     expect(quiet).toEqual(['write restore-copying.json']);
   }, 90_000);
 
+  it('the note of the copying left behind (held on Windows) is never taken for a stop, nor holds up a new restore (alpha.31)', async () => {
+    const x = await asked();
+    try {
+      fail.mode = 'once';
+      fail.at = (op, [file]) => op === 'rm' && ends(file, '/restore-copying.json');
+      expect(start(2)).toMatchObject({ restored: true });
+      restart();
+      expect(existsSync(join(x.dir, 'restore-copying.json')), 'left behind').toBe(true);
+      requestRestore(x.dir, kept(x.dir)[0] ?? '');
+      expect(start(3), 'the next restore').toMatchObject({ restored: true });
+      expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
+      expect(existsSync(join(x.dir, 'restore-copying.json'))).toBe(false);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('stopped as it copied, and the library then taken away: what was kept of it stays (alpha.31)', async () => {
+    const x = await asked();
+    try {
+      fail.at = (op, [, to]) => op === 'copy' && ends(to, `/${LIBRARY_FILE}.restoring`);
+      stopped(2);
+      restart();
+      rmSync(join(x.dir, LIBRARY_FILE));
+      expect(start(3)).toMatchObject({ restored: false, code: 'copy-failed' });
+      expect(names(join(kept(x.dir)[0] ?? '', LIBRARY_FILE))).toEqual([PREVIOUS]);
+    } finally {
+      x.close();
+    }
+  });
+
   it('control: a restore not stopped leaves no journal, and an undone one neither', async () => {
     const x = await asked();
     try {
