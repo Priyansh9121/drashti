@@ -7,7 +7,7 @@ import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { type LightGrid, ninths, swings } from '../../src/shared/flash';
 import type { Movement } from '../../src/shared/looks';
 import type { TransitionKind } from '../../src/shared/model';
-import { CATALOGUE_TRANSITIONS } from '../../src/shared/transition-registry';
+import { CATALOGUE_TRANSITIONS, WORD_MOVES31 } from '../../src/shared/transition-registry';
 import { allowTestTime, vmCapTimed, waitsFor } from './ci-virtual-mac';
 import { chosen } from './flash-29';
 import type { PageGlobals } from './helpers';
@@ -41,6 +41,8 @@ import {
  * The first test sets the time itself: the hall's clock and the stream's are held, and one picture of each is taken for
  * every sixtieth of a second, however long the taking lasts, so nothing can be missed. Crash zoom and Impact cut, let play
  * on a Bold screen, are the controls: they must be seen to flash, or the test could not see a flash at all.
+ *
+ * PRESSES31_ALL=1 takes every change that plays because it was chosen, about a minute and a half each.
  *
  * The second (only with PRESSES31_FRAMES=<file>: it times a real computer) asks whether the hall itself stood still: the
  * hall page's own requestAnimationFrame times while the four presses come, with nothing recording it.
@@ -245,7 +247,10 @@ async function pressed(u: Up, kind: TransitionKind, ms: number): Promise<{ hall:
 }
 
 test('Next pressed four times in a second, frame by frame: no chosen change flashes more than three times, and Crash zoom and Impact cut let play do', async () => {
-  const calm = chosen(WITH_GAPS, (k) => k);
+  const calm: readonly TransitionKind[] = chosen(
+    process.env['PRESSES31_ALL'] === '1' ? WORD_MOVES31 : WITH_GAPS,
+    (k) => k,
+  );
   test.setTimeout(180_000 + (calm.length + 2) * 240_000);
   const u = await up({ DRASHTI_TEST_CLOCK_HOLD: '1' });
   const results: Record<string, { hall: Flashes; stream: Flashes }> = {};
