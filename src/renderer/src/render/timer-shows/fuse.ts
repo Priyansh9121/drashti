@@ -9,6 +9,7 @@ import {
   fontOf,
   glow,
   kept,
+  labelled,
   lamp,
   land,
   light,
@@ -18,6 +19,9 @@ import {
   mix,
   numberAlone,
   put,
+  quiet,
+  quietLabel,
+  resting,
   settle,
   sheet,
   smooth,
@@ -41,8 +45,8 @@ const BURSTS = [
   { x: 0.5, y: 0.25, at: 40, r: 0.4, hex: '#ffc24a', rays: 110, droop: 1 },
   { x: 0.19, y: 0.33, at: 430, r: 0.31, hex: '#ff8f2a', rays: 84, droop: 0.9 },
   { x: 0.81, y: 0.3, at: 800, r: 0.32, hex: '#4d86ff', rays: 84, droop: 0.9 },
-  { x: 0.66, y: 0.17, at: 1180, r: 0.24, hex: '#f3f6ff', rays: 64, droop: 0.8 },
-  { x: 0.33, y: 0.18, at: 1480, r: 0.27, hex: '#ffd06a', rays: 64, droop: 1.5 },
+  { x: 0.73, y: 0.17, at: 1180, r: 0.24, hex: '#f3f6ff', rays: 64, droop: 0.8 },
+  { x: 0.27, y: 0.18, at: 1480, r: 0.27, hex: '#ffd06a', rays: 64, droop: 1.5 },
 ] as const;
 /** Where the four rockets stand beside the fountain, and their colours: one for each burst after the first. */
 const ROCKETS = [-166, 166, 98, -98] as const;
@@ -431,12 +435,21 @@ function burningEnd(
   from: (age: number) => readonly [number, number],
 ): void {
   const [x, y] = from(0);
+  // Going out at zero, its smoke and its white heart go with it.
+  const full = Math.min(1, heat * 2);
   for (let i = 0; i < 9; i++) {
     const p = (t / 3400 + i / 9) % 1;
     const n = Math.floor(t / 3400 + i / 9) * 9 + i;
     const [sx, sy] = from(p * 3400);
     const drift = Math.sin(p * 5 + chance(n, 1) * TURN) * 26 * u + (chance(n, 2) - 0.3) * 90 * u * p;
-    glow(ctx, '#8d7f78', sx + drift, sy - 230 * u * p, mix(30, 130, p) * u, 0.16 * Math.sin(Math.PI * p));
+    glow(
+      ctx,
+      '#8d7f78',
+      sx + drift,
+      sy - 230 * u * p,
+      mix(30, 130, p) * u,
+      0.16 * full * Math.sin(Math.PI * p),
+    );
   }
   ctx.globalCompositeOperation = 'lighter';
   const breath = 1 + 0.06 * Math.sin(t / 170) + 0.04 * Math.sin(t / 61);
@@ -490,7 +503,7 @@ function burningEnd(
   ctx.stroke(needles);
   ctx.globalAlpha = 1;
   glow(ctx, FIRE.gold, x, y, 100 * u * heat * breath, 0.95);
-  glow(ctx, FIRE.white, x, y, 46 * u * breath, 1);
+  glow(ctx, FIRE.white, x, y, 46 * u * breath * full, 1);
   const lens = light(FIRE.gold);
   const long = 280 * u * heat * breath;
   ctx.drawImage(lens, x - long, y - 5 * u, 2 * long, 10 * u);
@@ -531,7 +544,10 @@ interface Burst {
   rays: number;
   droop: number;
 }
-/** One chrysanthemum `since` ms after it opens: rays thrown as a ball of light, trailing gold, drooping as they fade. */
+/**
+ * One chrysanthemum `since` ms after it opens: rays thrown as a ball of light, trailing gold, drooping as they fade.
+ * `moved`: how long it has moved by then, less than that where it comes to rest.
+ */
 function burst(
   ctx: CanvasRenderingContext2D,
   b: Burst,
@@ -542,9 +558,10 @@ function burst(
   far: number,
   u: number,
   strong = 1,
+  moved = since,
 ): number {
   // Once open it hangs: its time runs slower and slower.
-  const a = since < 900 ? since : 900 + (since - 900) * 0.42;
+  const a = moved < 900 ? moved : 900 + (moved - 900) * 0.42;
   const strength = strong * settle(since / 110) * mix(1, 0.42, smooth(between(since, 900, 2600)));
   const place = (i: number, ms: number): [number, number] => {
     const z = 1 - (2 * (i + 0.5)) / b.rays;
@@ -588,28 +605,36 @@ function burst(
   return strength;
 }
 
+/** Where burst `i`'s rocket is, `q` (0 to 1) of its way up. */
+function climb(f: ShowFrame, way: Way, i: number, q: number): [number, number] {
+  const b = BURSTS[i] ?? BURSTS[0];
+  const up = 1 - (1 - unit(q)) ** 1.8;
+  const from = way.cx + (ROCKETS[i - 1] ?? 0) * way.u;
+  return [mix(from, f.w * b.x, up * up), mix(way.floor - 90 * way.u, f.h * b.y, up)];
+}
+
 /** The sky at zero: comets climb, open one after another, and hang there. */
 function sky(ctx: CanvasRenderingContext2D, f: ShowFrame, way: Way, past: number): void {
-  const { u, cx, floor } = way;
+  const { u, floor } = way;
   const reach = Math.min(f.h, f.w * 0.66);
   BURSTS.forEach((b, i) => {
     const [x, y] = [f.w * b.x, f.h * b.y];
-    const since = Math.min(past, 3200) - b.at;
+    const since = past - b.at;
     if (since >= 0) {
       const far = b.r * reach;
-      const strength = burst(ctx, b, since, f.t, x, y, far, u);
+      const strength = burst(ctx, b, since, f.t, x, y, far, u, 1, resting(past) - b.at);
       // Its light on the floor.
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.6 * strength;
       ctx.drawImage(light(b.hex), x - far * 1.1, floor - 34 * u, far * 2.2, 68 * u);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
-    } else if (since > -CLIMB_MS) {
+    }
+    // The comet: its tail still runs in, and its head goes out, while the burst opens.
+    if (since > -CLIMB_MS && since < 0.4 * CLIMB_MS) {
       const p = 1 + since / CLIMB_MS;
-      const at = (q: number): [number, number] => {
-        const up = 1 - (1 - unit(q)) ** 1.8;
-        return [mix(cx + (ROCKETS[i - 1] ?? 0) * u, x, up * up), mix(floor - 90 * u, y, up)];
-      };
+      const stays = 1 - unit(since / (0.4 * CLIMB_MS));
+      const at = (q: number): [number, number] => climb(f, way, i, q);
       const [hx, hy] = at(p);
       const [ex, ey] = at(p - 0.34);
       const tail = ctx.createLinearGradient(hx, hy, ex, ey);
@@ -636,8 +661,8 @@ function sky(ctx: CanvasRenderingContext2D, f: ShowFrame, way: Way, past: number
           sy + back * 90 * u + 13 * u,
         );
       }
-      out.draw(ctx, 3 * u);
-      glow(ctx, FIRE.gold, hx, hy, 64 * u, 1);
+      out.draw(ctx, 3 * u, stays);
+      glow(ctx, FIRE.gold, hx, hy, 64 * u, stays);
       ctx.globalCompositeOperation = 'source-over';
     }
   });
@@ -701,7 +726,7 @@ export const fuse: DrawShow = (ctx, f) => {
   const n = x.length;
   const alone = left !== null && left > 0 && left <= LAST_MS;
   const near = left === null ? 0 : 1 - between(left, LAST_MS, 60_000);
-  const heat = left === null ? 0.8 : alone ? 1.35 : mix(0.85, 1.15, near);
+  const heat = left === null ? 0.8 : mix(0.85, 1.15, near) + 0.2 * unit((LAST_MS - left) / 400);
 
   // Behind everything: lamps far off, out of focus, small fireworks beyond them, and the warmth the numbers stand in.
   ctx.globalCompositeOperation = 'lighter';
@@ -748,6 +773,10 @@ export const fuse: DrawShow = (ctx, f) => {
   ctx.globalCompositeOperation = 'source-over';
   const nearly = past ?? (left !== null && left < 700 ? -left : null);
   if (nearly !== null) sky(ctx, f, way, nearly);
+  if (past !== null) {
+    quietLabel(ctx, f, 0.65 * smooth(unit(past / 300)));
+    if (f.text === '') quiet(ctx, f, 0.5 * smooth(unit(past / 450)));
+  }
   softEdges(ctx, f.w, f.h, 70 * u);
 
   // Where the fire is: for a clock it goes round for ever and burns nothing.
@@ -763,16 +792,16 @@ export const fuse: DrawShow = (ctx, f) => {
   const alive =
     left === null ? Math.min(1, round * 40, (1 - round) * 40) : past === null ? 1 : 1 - unit(past / 260);
   // At zero the fire runs back along the burnt rope and leaves it gold.
-  const relit = past === null ? n : n * (1 - smooth(unit(past / 1500)));
+  const relit = past === null ? n : mix(n, -70, smooth(unit(past / 1600)));
 
   // The fountain waits on its tray, the rope comes down to it, the rockets stand before them.
   ctx.drawImage(way.foot, cx - 240 * u, floor - 150 * u);
-  ctx.drawImage(ropeOf(way, 0, left === null ? 0 : Math.ceil(Math.min(now, relit))), 0, 0);
+  ctx.drawImage(ropeOf(way, 0, left === null ? 0 : Math.max(0, Math.ceil(Math.min(now, relit)))), 0, 0);
   const shine = mix(n + 14, past === null && left !== null ? now - 14 : -14, (t / 5600) % 1);
   for (let i = 0; i < n; i++) {
     const [px, py] = [x[i] ?? 0, y[i] ?? 0];
     const d2 = ((px - fx) ** 2 + (py - fy) ** 2) / (150 * u) ** 2;
-    const front = past === null || relit <= 0 ? 9 : Math.abs(i - relit) / 12;
+    const front = past === null ? 9 : Math.abs(i - relit) / 12;
     if (left === null || i >= Math.min(now, relit)) {
       const a =
         (d2 < 3 ? alive * heat * Math.exp(-d2) : 0) +
@@ -794,10 +823,15 @@ export const fuse: DrawShow = (ctx, f) => {
     }
   }
   ctx.globalAlpha = 1;
-  ROCKETS.forEach((dx, i) => {
-    const gone = nearly !== null && nearly > (BURSTS[i + 1]?.at ?? 0) - CLIMB_MS;
+  ROCKETS.forEach((_, i) => {
+    // It goes up with its comet, and is soon only a light.
+    const up = nearly === null ? 0 : Math.max(0, nearly - ((BURSTS[i + 1]?.at ?? 0) - CLIMB_MS));
     const rocket = way.rockets[i];
-    if (!gone && rocket) ctx.drawImage(rocket, cx + (dx - 32) * u, floor - (i < 2 ? 168 : 182) * u);
+    if (up > 150 || !rocket) return;
+    const [toX, toY] = climb(f, way, i + 1, up / CLIMB_MS);
+    ctx.globalAlpha = 1 - smooth(up / 150);
+    ctx.drawImage(rocket, toX - 32 * u, toY + 90 * u - (i < 2 ? 168 : 182) * u);
+    ctx.globalAlpha = 1;
   });
 
   if (nearly !== null) {
@@ -810,7 +844,19 @@ export const fuse: DrawShow = (ctx, f) => {
   }
   if (alive > 0) burningEnd(ctx, t, u, heat * alive, from);
   if (f.text !== '') numbers(ctx, f, u, alone, beat, [fx, fy, alive * heat]);
+  else if (past !== null && past < 240) {
+    // The last second burns up in its own light as the message comes.
+    const width = digitWidth(ctx, f);
+    ctx.globalAlpha = 1 - smooth(past / 240);
+    for (const cell of large(f, 1, u))
+      solid(ctx, f, cell, metalFor(f), width, 1.025 + past / 900, settle(past / 140), [fx, fy, alive * heat]);
+    ctx.globalAlpha = 1;
+  }
 };
+
+/** One number alone, as large as the picture bears. */
+const bigOf = (f: ShowFrame): number => Math.min(f.numbers.h * 1.18, f.h * 0.84, f.numbers.w * 0.54);
+const large = (f: ShowFrame, n: number, u: number): Cell[] => numberAlone(f, n, bigOf(f), 12 * u);
 
 /** The numbers, in front of it all; every second of the last ten is struck anew, white hot, and cools to gold. */
 function numbers(
@@ -824,20 +870,21 @@ function numbers(
   const metal = metalFor(f);
   const box = f.numbers;
   const [cx, mid] = [box.x + box.w / 2, box.y + box.h / 2 - 12 * u];
-  const big = Math.min(box.h * 1.18, f.h * 0.84, box.w * 0.54);
-  const large = (n: number): Cell[] => numberAlone(f, n, big, 12 * u);
+  const big = bigOf(f);
   const width = digitWidth(ctx, f);
   if (beat > 0) {
     // The sparks each second is struck with.
     const out = new Streaks();
     const p = settle(f.since / 800);
+    // They stay under the label.
+    const up = labelled(f) ? Math.min(1, (mid - f.h * 0.17) / (1.15 * big)) : 1;
     for (let i = 0; i < 150; i++) {
       const a = chance(i, 60) * TURN;
       const speed = chance(i, 61);
       const far = mix(0.34, mix(0.5, 1.15, speed ** 1.5), p) * big;
       const tail = far - (1 - p) * mix(0.08, 0.26, speed) * big;
       const fall = 70 * u * (f.since / 800) ** 2;
-      const [dx, dy] = [Math.cos(a) * 1.1, Math.sin(a)];
+      const [dx, dy] = [Math.cos(a) * 1.1, Math.sin(a) * (a > Math.PI ? up : 1)];
       out.add(
         Math.floor(p * 1.6 + (1 - speed) * 1.3),
         cx + dx * tail,
@@ -855,13 +902,15 @@ function numbers(
   // From the time to one large second, from second to second, and at zero back: the whole number changes.
   const all = alone || (f.past !== null && f.past < 1000 && since < 1000);
   const said = Math.ceil((f.left ?? 0) / 1000);
-  const shown = alone ? large(said) : cells(f);
+  const shown = alone ? large(f, said, u) : cells(f);
   // The next second's number is made in the quiet half of this one, so no beat waits for it.
   if (f.left !== null && f.left <= LAST_MS + 1000 && said > 1 && since > 500 && Number.isFinite(since))
-    for (const cell of large(said - 1)) digitOf(f, cell.ch, cell.h, metal, width);
-  if (since < 100) {
-    const before = alone && said === 10 ? cells({ ...f, text: f.was }) : all ? large(said + 1) : cells(f);
-    ctx.globalAlpha = 1 - since / 100;
+    for (const cell of large(f, said - 1, u)) digitOf(f, cell.ch, cell.h, metal, width);
+  // One stands before the other has faded: two numbers over each other are none.
+  if (since < 50) {
+    const before =
+      alone && said === 10 ? cells({ ...f, text: f.was }) : all ? large(f, said + 1, u) : cells(f);
+    ctx.globalAlpha = 1 - since / 50;
     for (const cell of before)
       if (all) solid(ctx, f, cell, metal, width, 1 + since / 900, 0, fire);
       else if (cell.changed && cell.was !== '')
@@ -869,7 +918,7 @@ function numbers(
   }
   for (const cell of shown) {
     const p = (all || cell.changed) && Number.isFinite(since) ? since : 1e9;
-    ctx.globalAlpha = unit(p / 70);
+    ctx.globalAlpha = unit(p / 45);
     const size = alone
       ? mix(1.28, 1, land(p / 300)) * (1 + 0.025 * unit(p / 1000))
       : mix(1.18, 1, land(p / 280));
