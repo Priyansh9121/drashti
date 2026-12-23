@@ -54,11 +54,15 @@ describe('the colours of what was pressed', () => {
   afterEach(() => vi.unstubAllGlobals());
   const gold = {
     backgroundImage: 'linear-gradient(rgb(240, 200, 90), rgb(200, 150, 40))',
+    backgroundSize: '250% 100%',
+    backgroundPosition: '0px 0px',
     backgroundColor: 'rgb(214, 170, 60)',
     borderTopColor: 'rgb(150, 110, 20)',
   };
   const bare = {
     backgroundImage: 'none',
+    backgroundSize: 'auto',
+    backgroundPosition: '0% 0%',
     backgroundColor: 'rgba(0, 0, 0, 0)',
     borderTopColor: 'rgba(0, 0, 0, 0)',
   };
@@ -80,6 +84,8 @@ describe('the colours of what was pressed', () => {
   };
   const golden = {
     face: gold.backgroundImage,
+    fit: gold.backgroundSize,
+    place: gold.backgroundPosition,
     ground: gold.backgroundColor,
     edge: gold.borderTopColor,
     words: words.color,

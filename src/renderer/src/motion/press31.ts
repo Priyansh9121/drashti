@@ -18,6 +18,9 @@ export interface Pressed31 {
 export interface Look31 {
   /** Its face from top to bottom where that is a gradient, and its one colour; its edge; its words. */
   readonly face: string;
+  /** How large each part of that gradient is drawn, and from where: a metal is drawn wider than its button. */
+  readonly fit: string;
+  readonly place: string;
   readonly ground: string;
   readonly edge: string;
   readonly words: string;
@@ -39,6 +42,8 @@ export function lookOf31(control: Element): Look31 {
   const paint = worn ? getComputedStyle(worn) : style;
   return {
     face: paint.backgroundImage,
+    fit: paint.backgroundSize,
+    place: paint.backgroundPosition,
     ground: paint.backgroundColor,
     edge: paint.borderTopColor,
     words: style.color,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONSOLE_MOTION30 } from './console-motion30';
-import { clearFrames31, nearest31, POUR31, pourFrames31, pourIn31, risingFrames31 } from './pour31';
+import { clearFrames31, faceOf31, nearest31, POUR31, pourFrames31, pourIn31, risingFrames31 } from './pour31';
 import { holedCut31, STAGE31 } from './stage31';
 
 vi.mock('./showpiece31', () => ({ showpiece31: () => true }));
@@ -71,6 +71,43 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
     expect(POUR31.fold).toBeLessThan(POUR31.open);
     expect(risingFrames31(true)[0]?.['transform']).toBe('translateX(100%)');
     expect(CONSOLE_MOTION30.page).toBeLessThan(POUR31.page);
+  });
+});
+
+describe('what grows out of a button is made of the button’s stuff', () => {
+  const metal =
+    'linear-gradient(100deg, rgb(90, 60, 20) 0%, color(srgb 1 0.9 0.6 / 0.9) 50%, rgb(90, 60, 20) 100%)';
+  const light = 'radial-gradient(72% 41% at 50% 0%, rgba(255, 255, 255, 0.24), rgba(0, 0, 0, 0) 100%)';
+  const ground = 'rgb(200, 160, 60)';
+
+  it('each part of it as wide and from where it is on the button, and none of the lights that lie on a key', () => {
+    // A light is as large as what it lies on: over a page the gloss of a key was a white arc.
+    expect(
+      faceOf31({
+        face: `${light}, ${metal}`,
+        fit: '100% 100%, 250% 100%',
+        place: '0px 0px, 12px 0px',
+        ground,
+      }),
+    ).toBe(`${metal} 12px 0px / 250% 100% ${ground}`);
+    // One size said for all of them, as the browser reads it.
+    const enamel = 'linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6))';
+    expect(
+      faceOf31({
+        face: `${light}, ${light}, ${metal}, ${enamel}`,
+        fit: '100% 100%',
+        place: '0px 0px',
+        ground,
+      }),
+    ).toBe(`${metal} 0px 0px / 100% 100%, ${enamel} 0px 0px / 100% 100% ${ground}`);
+  });
+
+  it('its one colour where it has no more than lights on it, and nothing for a button of nothing', () => {
+    const plain = { fit: 'auto', place: '0% 0%' };
+    expect(faceOf31({ ...plain, face: 'none', ground })).toBe(ground);
+    expect(faceOf31({ ...plain, face: light, ground })).toBe(ground);
+    expect(faceOf31({ ...plain, face: 'none', ground: 'rgba(0, 0, 0, 0)' })).toBeNull();
+    expect(faceOf31({ ...plain, face: light, ground: 'transparent' })).toBeNull();
   });
 });
 
