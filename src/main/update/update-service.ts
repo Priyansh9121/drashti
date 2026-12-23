@@ -437,18 +437,27 @@ export class UpdateService {
       if (ready.cause) this.deps.log('warn', `Updates: the update was not taken (${ready.cause})`);
       return this.answer();
     }
+    try {
+      writeFileSync(
+        join(this.deps.dir, PENDING),
+        `${JSON.stringify({
+          version: m.version,
+          file,
+          sha512: want,
+          ...(this.node && this.askedFor === m.version ? { matchMain: true } : {}),
+        })}\n`,
+      );
+    } catch {
+      // A full disk: said, and nothing installs at quit while the switch shows it off (alpha.31).
+      this.message =
+        'This could not be saved on this computer’s disk. Free up some space, then choose it again.';
+      this.deps.log('warn', 'Updates: the update was not taken (its say-so could not be saved)');
+      return this.answer();
+    }
+    this.message = null;
     this.checked = checkedNow(file);
     this.checkedSha512 = want;
     this.installOnQuit = true;
-    writeFileSync(
-      join(this.deps.dir, PENDING),
-      `${JSON.stringify({
-        version: m.version,
-        file,
-        sha512: want,
-        ...(this.node && this.askedFor === m.version ? { matchMain: true } : {}),
-      })}\n`,
-    );
     this.deps.log('info', `Updates: ${m.version} installs when Drashti quits`);
     return this.answer();
   }
