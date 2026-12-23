@@ -37,7 +37,7 @@ async function start(): Promise<void> {
   const restored = outcome.restored ? outcome : outcome.code ? null : restoreNotShown(dir);
   say({
     start: outcome.restored ? 'restored' : (outcome.code ?? (restored ? 'restored before' : 'ordinary')),
-    message: outcome.message ?? null,
+    message: outcome.restored ? null : outcome.message,
     library: existsSync(file),
   });
   const db = openDatabase(file);
