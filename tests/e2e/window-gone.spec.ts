@@ -106,10 +106,10 @@ test('the process of the Messages window gone: it opens again; gone again at onc
   await ready('the Messages window opens');
   const loaded = await goes(app, 'tools.html');
   await expect.poll(loaded, { message: 'it opens again by itself', timeout: 20_000 }).toBe(true);
+  await ready('it can be used again');
   await expect(
     win.getByText('The window “New message” stopped by itself and was started again.'),
   ).toBeVisible();
-  await ready('it can be used again');
   await goes(app, 'tools.html');
   await expect.poll(async () => (await there()).windows, { message: 'it closes' }).toBe(0);
   await expect(win.getByText('so it was closed: open it again to go on.')).toBeVisible();
