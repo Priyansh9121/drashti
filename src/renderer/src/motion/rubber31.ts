@@ -142,7 +142,7 @@ export function installRubber31(doc: Document): () => void {
     free();
     const field = event.target;
     if (event.button !== 0 || !(field instanceof win.HTMLInputElement) || field.type !== 'range') return;
-    if (field.disabled || field.closest(STILL) || !handMotion31(doc)) return;
+    if (field.disabled || field.closest('[data-show-control]') || !handMotion31(doc)) return;
     const { left, right, width, height } = field.getBoundingClientRect();
     if (width > height) slider = { field, left, right };
   };
