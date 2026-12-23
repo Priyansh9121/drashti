@@ -2,9 +2,9 @@
 
 **Edit slides…** opens a presentation in a window of its own, the slide editor, while the operator window keeps the show controls. The slides are on the left and the slide you are changing is in the middle.
 
-Since alpha.31 one row of large tools stands above the slide, and it follows what you choose. Nothing chosen: **Add words**, **Add picture**, **Add shape**, **Add timer**, **Background** and **How it comes in**. Words chosen: **Smaller**, **Size**, **Bigger**, **Colour**, **Bold** and the rest for words. A picture chosen: **Fill the slide**, **Crop…**, **Turn** and the rest for pictures. The line under the slide says what you can do next, and after each change what was done, with **Undo** beside it. **Saved** or **Not saved yet** stands under the name at the top.
+Since alpha.31 one row of large tools stands above the slide, and it follows what you choose. Nothing chosen: **Add words**, **Add picture**, **Add shape**, **Add timer**, **Background** and **How it comes in**. Words chosen: **Smaller**, **Size**, **Bigger**, **Colour**, **Bold** and the rest for words. A picture chosen: **Fill the slide**, **Crop…**, **Turn** and the rest for pictures. While something is chosen, **Add**, the first in the row, puts on words, a picture, a shape or a timer; a click beside the slide brings the first row back. The line under the slide says what you can do next, and after each change what was done, with **Undo** beside it. **Saved** or **Not saved yet** stands under the name at the top. A new slide has the colour of the slide before it.
 
-Everything else is behind **All tools**, at the top: six groups, **Words**, **Insert**, **Arrange**, **Design**, **Motion** and **Slides**, and at the right the settings of what is chosen. Drashti remembers whether it is on.
+Everything else is behind **All tools**, at the top: six groups in a row of their own, **Words**, **Insert**, **Arrange**, **Design**, **Motion** and **Slides**, and at the right the settings of what is chosen. Drashti remembers whether it is on.
 
 Where the top row has no room for all its commands, as at 200% zoom, it wraps onto a second row and keeps them within reach. Use **Tab** and **Shift+Tab** between controls, and the arrow keys between the editor’s groups. In a short window the tools of a group fold under its tab: the tab shows them over the slide, **Escape** or a click elsewhere folds them, and **Keep the tools open** keeps them open. In a narrow window the **Settings of what is chosen** button (its sliders), at the slide's bottom left, opens the settings over the slide, and **Keep it open** keeps them beside it. What Drashti has to say about a PDF or a PowerPoint file is behind **About this file** (a warning sign), at the slide's top left. **Tab** out of what is open folds it too.
 
@@ -20,7 +20,7 @@ Where the top row has no room for all its commands, as at 200% zoom, it wraps on
 2. Choose a slide on the left, then click the words or the picture to change.
 3. Type. The words go in where you clicked.
 4. **New slide**, **Copy**, **Delete**, **Move up** and **Move down** are beside the slides. **Choose** ticks several slides at once.
-5. Press **Save and close**. It is one **Undo** in the operator window.
+5. Press **Save** to go on, or **Save and close**. Each is one **Undo** in the operator window.
 
 ![The slide editor with a placeholder slide](../screenshots/slide-editor-1280x720.png)
 
@@ -157,13 +157,13 @@ The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter
 
 ## Saving your changes
 
-**What it is.** **Save** keeps the presentation. Closing with changes asks first: **Save changes**, **Keep editing** or **Throw them away**. When the slide is on the screens, saving changes the screens at once.
+**What it is.** **Save** keeps the presentation and leaves the editor open, as you left it; **Save and close** closes it too. Closing with changes asks first: **Save changes**, **Keep editing** or **Throw them away**. When a slide is on the screens, the line under the slide says so: saving changes it there at once.
 
 **When you would use it.** Every time you finish editing.
 
 **How:**
 
-1. Press **Save** (Cmd+S, or Ctrl+S on Windows).
+1. Press **Save** (Cmd+S, or Ctrl+S on Windows), or **Save and close** (Cmd+Return, or Ctrl+Enter).
 2. Closing with changes asks **Keep your changes?**: choose what you mean.
 3. Press **Cmd+Z** (Ctrl+Z) in the operator window to undo a saved change.
 
