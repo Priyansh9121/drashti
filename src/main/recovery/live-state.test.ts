@@ -161,7 +161,7 @@ describe('restart recovery', () => {
     const writer = new LiveStateWriter(files, { throttleMs: 10 });
     const place = { ...DEFAULT_PIP_PLACE, corner: null, x: 0.5, y: 0.25, size: 'large' } as const;
     const box: PipLayer = {
-      source: { kind: 'media', mediaId: 'clouds', media: 'video' },
+      source: { kind: 'media', mediaId: 'clouds' },
       place,
       swapped: true,
       shownAt: 4321,
@@ -659,7 +659,7 @@ describe('restart recovery', () => {
       before.dispatch({ type: 'goLive', presentationId: 'placeholder', slideIndex: 1 });
       before.dispatch({
         type: 'showPip',
-        source: { kind: 'media', mediaId: 'clouds', media: 'video' },
+        source: { kind: 'media', mediaId: 'clouds' },
         place: DEFAULT_PIP_PLACE,
       });
       before.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } });

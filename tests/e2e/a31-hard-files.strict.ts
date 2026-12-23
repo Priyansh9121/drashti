@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import type { IntervalHistogram } from 'node:perf_hooks';
+import type { monitorEventLoopDelay } from 'node:perf_hooks';
 import { extname, join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import type { ImportReport } from '../../src/shared/import';
@@ -253,7 +253,7 @@ async function withShow(name: string, use: (show: Show) => Promise<void>): Promi
 }
 
 type Told = typeof globalThis & { a31Import?: ImportReport | { failed: string } | null; a31Longest?: number };
-type MainTold = typeof globalThis & { a31Delay?: IntervalHistogram };
+type MainTold = typeof globalThis & { a31Delay?: ReturnType<typeof monitorEventLoopDelay> };
 
 /** Bring these in, the window answering all the while; the report. Longer than `limitMs` fails. */
 async function bringIn(show: Show, paths: string[], limitMs: number, meanwhile?: () => Promise<void>) {
