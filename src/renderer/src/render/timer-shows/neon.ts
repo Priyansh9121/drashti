@@ -1,5 +1,6 @@
 import type { Box, DrawShow, ShowFrame } from './frame';
 import {
+  bench,
   between,
   cells,
   chance,
@@ -977,11 +978,8 @@ function puddle(ctx: CanvasRenderingContext2D, s: Scene, a: number): void {
   const seen = Math.min(floor, deep * 3);
   const [w, h] = [Math.round(f.w / 2), Math.round(seen / 2)];
   if (w < 2 || h < 2) return;
-  // A mirror, wiped and filled anew for every frame.
-  const mirror = picture(`neon mirror ${String(w)} ${String(h)}`, w, h, () => undefined);
-  const m = mirror.getContext('2d');
+  const m = bench('neon mirror', w, h);
   if (!m) return;
-  m.globalCompositeOperation = 'copy';
   m.drawImage(ctx.canvas, 0, floor - seen, f.w, seen, 0, 0, w, h);
   const many = 18;
   const strip = deep / many;
@@ -989,7 +987,7 @@ function puddle(ctx: CanvasRenderingContext2D, s: Scene, a: number): void {
     const shift = Math.sin(f.t / 620 + i * 1.9) * (1 + i * 0.7) * u;
     ctx.globalAlpha = a * (1 - i / many) ** 1.3;
     ctx.setTransform(1, 0, 0, -1, shift, floor + (i + 1) * strip);
-    ctx.drawImage(mirror, 0, h - ((i + 1) / many) * h, w, h / many, 0, 0, f.w, strip + 0.6);
+    ctx.drawImage(m.canvas, 0, h - ((i + 1) / many) * h, w, h / many, 0, 0, f.w, strip + 0.6);
   }
   ctx.globalAlpha = 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
