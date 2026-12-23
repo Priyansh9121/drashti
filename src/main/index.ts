@@ -1784,12 +1784,13 @@ let behind: BehindTheLock | null = null;
 /** Not let in, nor a self-test: nothing may act. */
 const accessShut = (): boolean => behind?.shut() ?? false;
 
+/** The start stopped in the middle and Drashti goes: what stops then is no quit on purpose. */
+let startStopped = false;
 /**
  * The start stopped in the middle (alpha.31): a library damaged past its first page opens, and fails at a later read.
  * Before its window is there, nobody could tell: Drashti ran on with nothing on the screen, and starting it again only
  * found that one running. So it says why, and goes. With the window there it goes on, as with any other error.
  */
-let startStopped = false;
 function startFailed(error: unknown): void {
   log.error('The start stopped in the middle', error);
   crashJournal.add(errorWords('the start stopped in the middle', error));
