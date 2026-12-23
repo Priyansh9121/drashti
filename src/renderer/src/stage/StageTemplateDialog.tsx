@@ -288,7 +288,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   <input
                     type="radio"
                     name={`${id}-use`}
-                    className="h-4 w-4 accent-primary"
+                    className="h-4 w-4 accent-accent"
                     checked={ownChosen === null}
                     data-testid="stage-template-new-timer"
                     onChange={() => {
@@ -301,7 +301,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   <input
                     type="radio"
                     name={`${id}-use`}
-                    className="h-4 w-4 accent-primary"
+                    className="h-4 w-4 accent-accent"
                     checked={ownChosen !== null}
                     disabled={own === null}
                     data-testid="stage-template-own-timer"

@@ -1,0 +1,333 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { approvedAppearance30 } from '../shared/appearance/approved-appearance30';
+import {
+  APPROVED_COLOURS_30,
+  approvedConsoleVars30,
+  type ApprovedColour30,
+} from '../shared/appearance/approved-look30';
+import { oklabMix } from '../shared/appearance/set-words';
+import { contrastRatio, over } from '../shared/contrast';
+import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
+
+/*
+ * The words on every key read, 4.5:1 or more, in every approved colour and every state (alpha.31): at rest, pointed at,
+ * while the band of light crosses it, pressed, chosen and on. Worked out from the sheets that draw the keys
+ * (styles/buttons31.css, styles/calm31.css) and the colours themselves: the face's own light, its gloss, what washes over
+ * it and the band, at every place a letter can be. "Download" had stood at 1.0 to 2.7 under the mouse in 40 of them.
+ */
+type Vars = Record<string, string>;
+const rulesOf = (name: string) =>
+  styleRulesOf(name, readFileSync(new URL(`../renderer/src/styles/${name}`, import.meta.url), 'utf8'));
+const KEYS = rulesOf('buttons31.css');
+const CALM = rulesOf('calm31.css');
+/** The one rule that says `mark` (its selectors ending as `subject` when given): its declarations. */
+function said(sheet: typeof KEYS, mark: string, subject?: RegExp): Vars {
+  const found = sheet.filter(
+    (r) => r.body.includes(mark) && (subject === undefined || r.selectors.some((s) => subject.test(s))),
+  );
+  expect(found, `${mark} ${String(subject)}`).toHaveLength(1);
+  return Object.fromEntries(declarationsOf(found[0]?.body ?? '').map((d) => [d.property, d.value]));
+}
+
+/** A comma list split at its own commas. */
+function parts(list: string, at = ','): string[] {
+  const out = [''];
+  let depth = 0;
+  for (const ch of list) {
+    if (ch === '(') depth += 1;
+    if (ch === ')') depth -= 1;
+    if (ch === at && depth === 0) out.push('');
+    else out[out.length - 1] += ch;
+  }
+  return out.map((p) => p.trim()).filter((p) => p !== '');
+}
+/** What stands between a function's brackets, where it starts at `at`. */
+function inside(text: string, at: number): { args: string; end: number } {
+  let depth = 0;
+  for (let i = text.indexOf('(', at); i < text.length; i += 1) {
+    if (text[i] === '(') depth += 1;
+    if (text[i] === ')' && (depth -= 1) === 0)
+      return { args: text.slice(text.indexOf('(', at) + 1, i), end: i + 1 };
+  }
+  throw new Error(`Not closed: ${text}`);
+}
+/** A value with its var() and light-dark() gone. */
+function plain(value: string, vars: Vars, dark: boolean, deep = 0): string {
+  if (deep > 40) throw new Error(`Goes round: ${value}`);
+  const at = /\b(?:var|light-dark)\(/u.exec(value);
+  if (!at) return value;
+  const { args, end } = inside(value, at.index);
+  const [first = '', ...rest] = parts(args);
+  const known = vars[first];
+  const now = at[0].startsWith('light')
+    ? dark
+      ? rest[0]
+      : first
+    : known === undefined || known === 'initial'
+      ? rest.join(', ')
+      : known;
+  if (now === undefined || now === '') throw new Error(`Nothing says ${first}`);
+  return plain(value.slice(0, at.index) + now + value.slice(end), vars, dark, deep + 1);
+}
+
+interface Paint {
+  hex: string;
+  a: number;
+}
+const hexOf = (channels: number[]) =>
+  `#${channels
+    .map((c) =>
+      Math.round(Math.min(255, Math.max(0, c)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+/** OKLab's lightness, from the linear light of its three cones. */
+function lightness(hex: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return (
+    0.2104542553 * Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) +
+    0.793617785 * Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) -
+    0.0040720468 * Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  );
+}
+/** The grey of an OKLab lightness. */
+function grey(l: number): string {
+  const y = Math.min(1, Math.max(0, l)) ** 3;
+  const c = 255 * (y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055);
+  return hexOf([c, c, c]);
+}
+/** A plain colour as the sheets write them. */
+function paint(value: string): Paint {
+  if (value === 'transparent') return { hex: '#000000', a: 0 };
+  if (/^#[0-9a-f]{6}$/iu.test(value)) return { hex: value.toLowerCase(), a: 1 };
+  const { args } = inside(value, 0);
+  if (value.startsWith('color-mix(in oklab')) {
+    const [, one = '', two = ''] = parts(args);
+    const [[a = '', sa], [b = '', sb]] = [one, two].map(
+      (p) => /^(.*?)(?:\s+([\d.]+)%)?$/u.exec(p)?.slice(1) ?? [],
+    ) as [[string, string?], [string, string?]];
+    const share = sa !== undefined ? Number(sa) / 100 : sb !== undefined ? 1 - Number(sb) / 100 : 0.5;
+    const [x, y] = [paint(a), paint(b)];
+    if (x.a !== 1 || y.a !== 1) throw new Error(`A see-through mix: ${value}`);
+    return { hex: oklabMix(x.hex, share, y.hex), a: 1 };
+  }
+  // A grey away from, or the other way round from, a colour's own lightness.
+  const from = /^oklch\(from (.+) calc\((.+)\) 0 0(?: \/ ([\d.]+)%)?\)$/u.exec(value);
+  if (from) {
+    const [, of = '', how = '', a = '100'] = from;
+    const l = lightness(paint(of).hex);
+    const sums: Record<string, number> = {
+      '(0.6 - l) * 100': (0.6 - l) * 100,
+      '1 - l': 1 - l,
+      '(1 - l) * 1.25': (1 - l) * 1.25,
+    };
+    const at = sums[how];
+    if (at === undefined) throw new Error(`Not known here: ${how}`);
+    return { hex: grey(at), a: Number(a) / 100 };
+  }
+  const again = /^rgb\(from (.+) r g b \/ ([\d.]+)%\)$/u.exec(value);
+  if (again) return { hex: paint(again[1] ?? '').hex, a: Number(again[2]) / 100 };
+  const [r = 0, g = 0, b = 0, a = 1] = args
+    .split(/[\s,/]+/u)
+    .filter(Boolean)
+    .map((n) => (n.endsWith('%') ? Number(n.slice(0, -1)) / 100 : Number(n)));
+  if ([r, g, b, a].some(Number.isNaN)) throw new Error(`Not a colour: ${value}`);
+  return { hex: hexOf([r, g, b]), a };
+}
+
+/** The room a letter can be in: not nearer the key's edges than this. A key is about three times as wide as high. */
+const ACROSS = Array.from({ length: 9 }, (_, i) => 0.12 + i * 0.095);
+const WIDE = 3;
+/** A gradient, read once: its paint at a place of the key, 0 to 1 across and down. */
+function gradient(value: string, size: string): (x: number, y: number) => Paint {
+  const { args } = inside(value, 0);
+  const [how = '', ...list] = parts(args);
+  const stops = (/deg|at /u.test(how) ? list : [how, ...list]).flatMap((stop) => {
+    const [, colour = '', at = ''] = /^(.+?)((?:\s+[\d.]+%?)*)$/u.exec(stop) ?? [];
+    const { hex, a } = paint(colour);
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) * a);
+    const where = at.trim().split(/\s+/u).filter(Boolean);
+    return (where.length === 0 ? [undefined] : where).map((w) => ({ rgb, a, w }));
+  });
+  const places = stops.map(({ w }, i) => (w === undefined ? (i === 0 ? 0 : 1) : parseFloat(w) / 100));
+  const radial = value.startsWith('radial');
+  const [rx = 0, ry = 0, cx = 0, cy = 0] = [...how.matchAll(/-?[\d.]+(?=%)/gu)].map(
+    (m) => Number(m[0]) / 100,
+  );
+  const turn = (parseFloat(how) * Math.PI) / 180;
+  const w = (WIDE * parseFloat(size)) / 100;
+  const length = Math.abs(w * Math.sin(turn)) + Math.abs(Math.cos(turn));
+  return (x, y) => {
+    const t = radial
+      ? Math.hypot((x - cx) / rx, (y - cy) / ry)
+      : ((x * WIDE - w / 2) * Math.sin(turn) - (0.5 - y) * Math.cos(turn)) / length + 0.5;
+    const next = places.findIndex((p) => p >= t);
+    const b = next === -1 ? stops.length - 1 : next;
+    const a = next === -1 ? b : Math.max(0, b - 1);
+    const [from, to] = [stops[a], stops[b]];
+    if (!from || !to) throw new Error(`No stops: ${value}`);
+    const run = (places[b] ?? 0) - (places[a] ?? 0);
+    const k = run === 0 ? 0 : (t - (places[a] ?? 0)) / run;
+    const alpha = from.a * (1 - k) + to.a * k;
+    if (alpha === 0) return { hex: '#000000', a: 0 };
+    return { hex: hexOf(from.rgb.map((c, i) => (c * (1 - k) + (to.rgb[i] ?? 0) * k) / alpha)), a: alpha };
+  };
+}
+/** The least contrast of a key's words on its face, from `top` to `foot` of it, under `washes`. */
+function least(
+  key: { words: string; ground: string; image: string; fit?: string; washes?: string[] },
+  [top, foot]: readonly [number, number],
+): number {
+  const fits = parts(key.fit ?? '100% 100%');
+  const layers = parts(key.image)
+    .map((layer, i) => (layer === 'none' ? null : gradient(layer, fits[i % fits.length] ?? '100% 100%')))
+    .reverse();
+  const words = paint(key.words).hex;
+  const washes = (key.washes ?? []).map(paint);
+  let worst = Infinity;
+  for (let y = top; y <= foot + 1e-9; y += 0.05)
+    for (const x of ACROSS) {
+      let under = paint(key.ground).hex;
+      for (const layer of layers) {
+        const p = layer?.(x, y);
+        if (p) under = over(p.hex, p.a, under);
+      }
+      for (const wash of washes) under = over(wash.hex, wash.a, under);
+      worst = Math.min(worst, contrastRatio(words, under));
+    }
+  return worst;
+}
+
+const ROOM = said(KEYS, '--k3-face-a:', /:not\(#k3\)$/u);
+const KEY = said(KEYS, '--k3-stand:');
+const MAIN = said(KEYS, '--k3-words: var(--console-act)');
+const MAIN_DOWN = said(KEYS, '--k3-face: linear-gradient(180deg, rgb(0 0 0 / 26%)');
+const CARE = said(KEYS, '--k3-words: var(--color-warning-fg)');
+const RED = said(KEYS, '--k3-words: #ffffff');
+const RED_ON = said(KEYS, '--k3-face: linear-gradient(180deg, rgb(0 0 0 / 24%)');
+const QUIET = said(KEYS, '--k3-words: var(--console-quiet-s2)');
+const CHOSEN = said(KEYS, 'inset 0 0 0 2px var(--console-rail-ring)');
+const POINTED = said(KEYS, '--k3-wash: var(--k3-tint)');
+const DOWN = said(KEYS, '--k3-wash: var(--k3-shade)');
+const OFF = said(KEYS, 'opacity:');
+const BAR = said(KEYS, '--k3-bar-key:');
+const CALM_ROOM = said(CALM, '--calm-lit:');
+const CALM_TOOLS = said(CALM, '--k3-face-a:', /\.placed-tools$/u);
+const CALM_POINTED = said(CALM, '--k3-face-a: var(--console-h1)');
+const COPPER = said(CALM, '--k3-band:');
+/** The room of a colour of the black and white Ultra Pro Max, which is not the others'. */
+const calm = (id: string) =>
+  CALM.some((r) => r.selectors.some((s) => s.includes(`[data-appearance='${id}']`)));
+
+/** Words in the middle of a key, and under a tool's or a choice's picture. */
+const MIDDLE = [0.28, 0.72] as const;
+const ANYWHERE = [0.28, 0.88] as const;
+
+function every({ id, t, dark }: ApprovedColour30): Record<string, number> {
+  const colours = approvedAppearance30({
+    ...APPROVED_COLOURS_30.find((c) => c.id === id),
+    t,
+    dark,
+  } as ApprovedColour30).colours as unknown as Vars;
+  const base: Vars = {
+    ...approvedConsoleVars30(t),
+    '--console-primary-image': t.acbi,
+    ...Object.fromEntries(Object.entries(colours).map(([k, v]) => [`--color-${k}`, v])),
+    ...ROOM,
+    ...(calm(id) ? CALM_ROOM : {}),
+    ...(id === 's76' ? COPPER : {}),
+    ...KEY,
+  };
+  const out: Record<string, number> = {};
+  /** One kind of key in each state: `own` says what it is, `pointed` what it takes when pointed at. */
+  const kind = (name: string, own: Vars, pointed: Vars, down: Vars, band: readonly [number, number]) => {
+    const drawn = (state: string, says: Vars, lit = false) => {
+      const vars = { ...base, ...own, ...says };
+      const now = (value: string) => plain(value, vars, dark);
+      out[`${name}, ${state}`] = least(
+        {
+          words: now('var(--k3-words)'),
+          ground: now('var(--k3-face-b)'),
+          image: now(says['background-image'] ?? 'var(--k3-face)'),
+          fit: now('var(--k3-fit)'),
+          washes: [now('var(--k3-wash)'), ...(lit ? [now('var(--k3-band)')] : [])],
+        },
+        band,
+      );
+    };
+    drawn('at rest', {});
+    drawn('pointed at', { ...pointed, ...POINTED });
+    drawn('with the light on it', { ...pointed, ...POINTED }, true);
+    drawn('pressed', { ...pointed, ...DOWN, ...down });
+    if (name === 'a plain key' || name === 'a tool') {
+      drawn('chosen', CHOSEN);
+      drawn('chosen, pointed at', { ...pointed, ...POINTED, ...CHOSEN });
+      drawn('chosen, pressed', { ...pointed, ...DOWN, ...CHOSEN });
+    }
+  };
+  const hover = calm(id) ? CALM_POINTED : {};
+  kind('a plain key', {}, hover, {}, ANYWHERE);
+  kind('a tool', calm(id) ? CALM_TOOLS : {}, hover, {}, ANYWHERE);
+  kind('the main button', MAIN, {}, MAIN_DOWN, MIDDLE);
+  kind('a key that asks for care', CARE, {}, {}, MIDDLE);
+  kind('a red key', RED, {}, {}, MIDDLE);
+  out['a red key, on'] = least(
+    { words: '#ffffff', ground: RED['--k3-face-b'] ?? '', image: RED_ON['--k3-face'] ?? '' },
+    MIDDLE,
+  );
+  {
+    const vars = { ...base, ...QUIET };
+    const now = (value: string) => plain(value, vars, dark);
+    out['a quiet key, at rest'] = least(
+      { words: now('var(--k3-words)'), ground: now('var(--k3-face-b)'), image: now('var(--k3-face)') },
+      MIDDLE,
+    );
+  }
+  // On the metal bar: over the darkest and the lightest of it.
+  const metal = [t.hd, ...(t.hdi.match(/#[0-9a-f]{6}/giu) ?? [])];
+  const barred = { ...base, ...BAR };
+  const now = (value: string) => plain(value, barred, dark);
+  for (const [state, glass] of [
+    ['at rest', '20%'],
+    ['pointed at', '44%'],
+  ] as const) {
+    const fill = paint(now((BAR['background-color'] ?? '').replace('20%', glass)));
+    if (state === 'pointed at' && calm(id)) continue;
+    out[`a key on the bar, ${state}`] = Math.min(
+      ...metal.map((ground) =>
+        least(
+          { words: t.hdt, ground: over(fill.hex, fill.a, ground), image: now(BAR['background-image'] ?? '') },
+          MIDDLE,
+        ),
+      ),
+    );
+  }
+  // Off: its words, thinned, on whatever it lies.
+  for (const ground of [t.bg, t.s1, t.s2, t.wbg, t.w1])
+    out['off'] = Math.min(
+      out['off'] ?? Infinity,
+      contrastRatio(over(t.tx, Number(OFF['opacity']), ground), ground),
+    );
+  return out;
+}
+
+describe('the words on every key', () => {
+  it('read at 4.5:1 or more in all 55 colours, in every state, under every light', () => {
+    expect(APPROVED_COLOURS_30).toHaveLength(55);
+    const short = APPROVED_COLOURS_30.flatMap((colour) =>
+      Object.entries(every(colour))
+        .filter(([, ratio]) => ratio < 4.5)
+        .map(([where, ratio]) => `${colour.id} ${where}: ${ratio.toFixed(2)}`),
+    );
+    expect(short).toEqual([]);
+  });
+
+  it('are one colour on a choice card: its second line takes the first one’s, worked out above', () => {
+    expect(said(KEYS, '--color-muted:')['--color-muted']).toBe('var(--k3-words)');
+  });
+});

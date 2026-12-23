@@ -1,12 +1,29 @@
-import { contrastRatio } from '../contrast';
+import { contrastRatio, over } from '../contrast';
 import { BLACK, WHITE, type Appearance, type Colours } from './appearances';
 import { plainZones } from './zones';
 import { APPROVED_COLOURS_30, type ApprovedColour30, quietAnywhere } from './approved-look30';
+
+/**
+ * A field's edge: the first step from the colour's key towards its quiet words that is 3:1 on every ground, and on the
+ * panels and the ground where the colour's own moving light is strongest (w1, wbg). The quiet words themselves were the
+ * edge before, 6 to 10:1: a field shouted louder than the key beside it, which has no line at all (alpha.31).
+ */
+export function fieldEdge31(t: ApprovedColour30['t']): string {
+  for (let step = 1; step < 50; step += 1) {
+    const edge = over(t.mu, step / 50, t.s3);
+    const holds = (grounds: readonly string[], least: number) =>
+      grounds.every((ground) => contrastRatio(edge, ground) >= least);
+    // A little over, so a field on a ground that shows through a little still holds 3:1.
+    if (holds([t.s3, t.s2, t.s1, t.bg], 3.2) && holds([t.w1, t.wbg], 3)) return edge;
+  }
+  return t.mu;
+}
 
 export function approvedAppearance30(entry: ApprovedColour30): Appearance {
   const t = entry.t;
   const base = entry.dark ? BLACK : WHITE;
   const quiet = quietAnywhere(t);
+  const edge = fieldEdge31(t);
   const colours: Colours = {
     ...base.colours,
     ink: t.bg,
@@ -14,8 +31,8 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
     'panel-2': t.s2,
     'panel-3': t.s3,
     line: t.ln,
-    'line-strong': t.mu,
-    field: t.mu,
+    'line-strong': edge,
+    field: edge,
     fg: t.tx,
     muted: quiet,
     faint: quiet,

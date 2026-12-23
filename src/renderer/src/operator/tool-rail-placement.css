@@ -179,6 +179,13 @@
   padding: 0;
 }
 
+/* A key's foot, tray and lip take 7 of the 8 px between two tools: where there is room, air as well (alpha.31). Asked of
+   the window alone, so nothing here moves as something goes live. */
+@media (width >= 1200px) and (height >= 820px) {
+  :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
+    --room-tool: 12px;
+  }
+}
 :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
   --room-rail-width: 100%;
   --room-rail-align: stretch;

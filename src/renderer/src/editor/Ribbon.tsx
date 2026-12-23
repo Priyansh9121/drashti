@@ -426,7 +426,7 @@ export function DesignGroup() {
           onChange={(e) => {
             set({ background: e.target.checked ? '#000000' : null });
           }}
-          className="h-4 w-4 accent-primary"
+          className="h-4 w-4 accent-accent"
         />
         <input
           type="color"
@@ -596,7 +596,7 @@ export function MotionGroup() {
           onChange={(e) => {
             set({ autoAdvanceMs: e.target.checked ? 5000 : null });
           }}
-          className="h-4 w-4 accent-primary"
+          className="h-4 w-4 accent-accent"
         />
         <NumberInput
           aria-label="Moves on after (seconds)"

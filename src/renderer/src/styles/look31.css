@@ -144,20 +144,6 @@
         background-color: var(--console-s3);
       }
     }
-    & [data-variant='ghost']:not(:disabled):not([data-header] *):not(.placed-tools *) {
-      background-color: transparent;
-      box-shadow: none;
-      &:hover {
-        background-color: var(--console-s2);
-      }
-    }
-    &
-      :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):disabled:not(
-        [data-header] *
-      ) {
-      border-color: transparent;
-      background-color: var(--console-s2);
-    }
     &
       :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
       :is([data-clear-room] > button, [data-testid='bar-lower-thirds']) {
@@ -373,20 +359,12 @@
         background-size: 3px 100%;
         box-shadow: var(--row-key-line, none);
         border-inline-start-color: transparent;
-        font-weight: 600;
+        font-weight: 700;
       }
       &[data-item-kind='header'] {
         color: var(--console-quiet-s1);
         font-size: 11px;
         font-weight: 700;
-      }
-    }
-    & :is([data-testid='sound-mute-audio'], [data-testid='sound-mute-video']) {
-      border-color: transparent;
-      background-color: var(--console-s2);
-      &[data-muted='true'] {
-        background-color: var(--console-tx);
-        color: var(--console-s1);
       }
     }
     & .sound-desk [data-testid^='sound-level-']:not(:has([data-muted='true'])) .live-level {
@@ -450,7 +428,7 @@
         color: var(--console-quiet-s1);
         &[data-up] {
           color: var(--console-tx);
-          font-weight: 600;
+          font-weight: 700;
         }
       }
       @container (height < 180px) {

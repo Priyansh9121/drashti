@@ -1,4 +1,5 @@
 import type { MediaSummary, NewItem, PlaylistNode } from '../../../shared/playlists';
+import { takeOff31 } from '../motion/fly31';
 import { addFromLibrary, addingAt, importIntoPlaylist, showsFolders, usePlaylists } from './playlist-store';
 
 /*
@@ -70,6 +71,7 @@ export function addLibraryVideos(playlistId: string, mediaIds: readonly string[]
     playlistId,
     at,
     header === null ? items : [{ kind: 'header', label: header }, ...items],
+    takeOff31(),
   );
 }
 

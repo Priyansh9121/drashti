@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { VEIL31 } from '../../src/shared/appearance/approved-look30';
 import { activePaint } from './approved-appearance-axis';
 import { cssPaint30 } from './css-paint30';
 
@@ -7,7 +8,7 @@ import { cssPaint30 } from './css-paint30';
  * The window's panels in alpha.31's colours (the owner's "rich movable colours", 23 Dec 2026). A colour with moving light
  * draws each panel in one glass over the ground the light is on, as clear as its own list says (`pa`), and never one
  * glass on another, which would hide the light and change the words' contrast; the middle is glass only over the five
- * strong lights, else the ground itself. A colour with no light has solid panels.
+ * strong lights, else a thin veil of the ground's own colour (VEIL31). A colour with no light has solid panels.
  */
 
 /** The parts read: each column, and the show bar. */
@@ -110,6 +111,7 @@ export async function panelsOf(win: Page, id: string) {
   const panel = light
     ? [await filledAs(win, `color-mix(in srgb, ${paint.s1} ${paint.pa}, transparent)`), ground]
     : [cssPaint30(paint.s1)];
-  const middle = light && looks.includes('blaze') ? panel : [ground];
+  const veil = await filledAs(win, `color-mix(in srgb, ${paint.bg} ${String(VEIL31)}%, transparent)`);
+  const middle = !light ? [ground] : looks.includes('blaze') ? panel : [veil, ground];
   return { light, panel, zones: { left: panel, middle, right: panel, bar: panel } };
 }

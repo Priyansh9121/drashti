@@ -1,0 +1,15 @@
+/* A picture on its way into its playlist (motion/fly31.ts): its middle is the place it is drawn at. */
+.flying31 {
+  position: fixed;
+  top: -22.5px;
+  left: -40px;
+  z-index: 60;
+  width: 80px;
+  height: 45px;
+  border-radius: var(--radius-sm);
+  box-shadow:
+    0 0 0 1.5px var(--color-primary),
+    0 10px 22px rgb(0 0 0 / 45%);
+  pointer-events: none;
+  opacity: 0;
+}

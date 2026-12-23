@@ -14,9 +14,6 @@ import type { Transition } from './model';
  * as before, with its videos and sounds still real media.
  */
 
-/** Which app made the deck's movie, or none (pictures, as before Session 54). */
-export type DeckBaker = 'powerpoint' | 'keynote' | 'pictures';
-
 export type DeckEffectDirection = 'left' | 'right' | 'up' | 'down';
 
 export type DeckEffectKind =
@@ -220,17 +217,6 @@ export interface DeckSlide {
    * of it (C2's show: 'instead' goes from the step before's last frame to the step's own, its clip not played).
    */
   stepTransitions?: Record<number, DeckDrashtiTransition>;
-}
-
-/** How the deck came in, for the import report and the library. */
-export interface DeckImport {
-  baker: DeckBaker;
-  /** How long the bake took, in ms (0 for pictures). */
-  bakeMs: number;
-  /** The movie's size and rate (a baked deck's). */
-  width?: number;
-  height?: number;
-  fps?: number;
 }
 
 /** How many steps a slide has: its deck's, or one for any other slide. */

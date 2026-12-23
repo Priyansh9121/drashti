@@ -62,9 +62,15 @@ function paint(el: HTMLCanvasElement): void {
   ink.fillRect(0, 0, SIDE, SIDE);
 }
 
+/** Where a pool's middle is after `at` seconds, in hundredths of the window's width and height: the colours' sums follow it. */
+export function poolAt31(pool: Pool, at: number, n: number): { x: number; y: number } {
+  return {
+    x: pool.x + pool.dx * Math.sin((at / pool.a) * 2 * Math.PI + n * 2),
+    y: pool.y + pool.dy * Math.cos((at / pool.b) * 2 * Math.PI + n),
+  };
+}
 function place(el: HTMLElement, at: number, pool: Pool, n: number): void {
-  const x = pool.x + pool.dx * Math.sin((at / pool.a) * 2 * Math.PI + n * 2);
-  const y = pool.y + pool.dy * Math.cos((at / pool.b) * 2 * Math.PI + n);
+  const { x, y } = poolAt31(pool, at, n);
   // Flat, not translate3d, which would make it a layer without a graphics chip too (light31.css).
   el.style.transform = `translate(${x.toFixed(2)}vw, ${y.toFixed(2)}vh)`;
 }

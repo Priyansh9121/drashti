@@ -101,7 +101,6 @@ const catalogue = [
   ['impact-cut', 300],
 ] as const satisfies readonly (readonly [TransitionKind, number])[];
 
-export type CatalogueTransitionKind = (typeof catalogue)[number][0] | Phase2TransitionKind;
 export const CATALOGUE_TRANSITIONS = [
   ...catalogue.map(([kind, durationMs], index) => ({
     number: index + 1,
@@ -129,6 +128,3 @@ export const BOLD_ONLY_KINDS: readonly TransitionKind[] = [
 
 export const isAddedTransition = (kind: TransitionKind): kind is AddedTransitionKind =>
   (ADDED_TRANSITION_KINDS as readonly TransitionKind[]).includes(kind) || isPhase2Transition(kind);
-
-export const isCatalogueTransition = (kind: TransitionKind): kind is CatalogueTransitionKind =>
-  CATALOGUE_TRANSITIONS.some((entry) => entry.kind === kind);

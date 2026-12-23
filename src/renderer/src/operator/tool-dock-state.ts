@@ -25,9 +25,6 @@ export type ToolId = (typeof TOOL_IDS)[number];
 export type ToolDockMode = 'pro' | 'simple';
 export type RovingToolKey = 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';
 
-export const isToolId = (id: unknown): id is ToolId =>
-  typeof id === 'string' && (TOOL_IDS as readonly string[]).includes(id);
-
 export interface ToolDockState {
   readonly mode: ToolDockMode;
   readonly chosen: readonly SimpleFeature[];

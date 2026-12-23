@@ -179,7 +179,7 @@ export function ConsoleIcon30({
       incoming.oncancel = clear;
     } else clear();
   }, [old, Shape, enabled]);
-  // A tick that takes the icon's place (Copy, then Copied) draws itself, for the keyboard too.
+  // A tick that takes the icon's place (Copy, then Copied) draws itself.
   const shown = useRef(Shape);
   useLayoutEffect(() => {
     if (shown.current === Shape) return;
@@ -280,14 +280,16 @@ export function useButtonPaint30({ workState, workProgress, workId, successKey }
     );
     return () => window.clearTimeout(timer);
   }, [paint.done]);
+  const percent = workPercent30(workState, workProgress);
+  const bar =
+    enabled && paint.workMoves && (workState === 'busy' || (workState === 'done' && returned !== successKey));
   return {
     enabled,
     capturePointer,
-    bar:
-      enabled &&
-      paint.workMoves &&
-      (workState === 'busy' || (workState === 'done' && returned !== successKey)),
-    percent: workPercent30(workState, workProgress),
+    bar,
+    /** How the work shows: the face becomes the bar; or, where nothing may move, a known count is a bar at its foot. */
+    morph: bar ? 'bar' : workState === 'busy' && percent !== null ? 'count' : undefined,
+    percent,
     done:
       workState === 'done' &&
       paint.done !== undefined &&

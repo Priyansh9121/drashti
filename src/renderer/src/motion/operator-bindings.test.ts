@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { pointerPlaces, wirePointerPlaces, type PointerPlace } from './operator-bindings';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { breathsOfLive, pointerPlaces, wirePointerPlaces, type PointerPlace } from './operator-bindings';
 
 /** A pointer event's id and place, as the still-pointer rule reads them (a mouse's pointerId is 1). */
 const at = (clientX: number, clientY: number, pointerId = 1): PointerPlace => ({
@@ -124,5 +126,69 @@ describe('wirePointerPlaces: the place kept across focus changes, forgotten when
     win.dispatchEvent(heard('pointerout', { relatedTarget: null }));
     win.dispatchEvent(heard('blur'));
     expect(places.moved(at(10, 20))).toBe(false);
+  });
+});
+
+/*
+ * LIVE's three breaths (M1-11) are for something going live, and only that (alpha.31; the owner, 23 Dec 2026: "such design
+ * can cause issues while live sabha, distraction"). Until then every press of the mouse and every Next began them again.
+ */
+describe('breathsOfLive: three breaths as something goes live, never for a press', () => {
+  const dot = (may = true) => {
+    vi.useFakeTimers();
+    const breathe = vi.fn();
+    const breaths = breathsOfLive({
+      may: () => may,
+      wait: (then) => {
+        const timer = setTimeout(then, 801);
+        return () => {
+          clearTimeout(timer);
+        };
+      },
+      breathe,
+    });
+    return { breaths, breathe };
+  };
+
+  it('breathes once the show is quiet after the dot lit up, and never again as one slide follows another', () => {
+    const { breaths, breathe } = dot();
+    breaths.lit(true);
+    expect(breaths.waiting()).toBe(true);
+    vi.advanceTimersByTime(300);
+    // Main's last word on a clip's start, a moment after it: still the same going live.
+    breaths.changed();
+    vi.advanceTimersByTime(800);
+    expect(breathe).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(breathe).toHaveBeenCalledTimes(1);
+    expect(breaths.waiting()).toBe(false);
+    for (let next = 0; next < 5; next++) {
+      breaths.changed();
+      vi.advanceTimersByTime(5000);
+    }
+    expect(breathe).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('breathes no more where the dot went out, a key came, or it may not', () => {
+    const { breaths, breathe } = dot();
+    breaths.lit(true);
+    breaths.lit(false);
+    breaths.lit(true);
+    breaths.end();
+    vi.advanceTimersByTime(5000);
+    const still = dot(false);
+    still.breaths.lit(true);
+    vi.advanceTimersByTime(5000);
+    expect(breathe).not.toHaveBeenCalled();
+    expect(still.breathe).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('is told of the dot alone: no press begins them, and no clock’s figures are moved at all', () => {
+    const code = readFileSync(join(__dirname, 'operator-bindings.ts'), 'utf8');
+    expect(code).toContain('breathe: aura,');
+    expect(code).not.toMatch(/\baura\(\)/u);
+    expect(code).not.toMatch(/elapsed"\]|'digit'|M1-10/u);
   });
 });

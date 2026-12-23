@@ -193,7 +193,9 @@ export function Menu({
 
   useEffect(() => {
     const outside = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) close.current();
+      if (ref.current?.contains(e.target as Node)) return;
+      onlyCloses(e.target, window);
+      close.current();
     };
     // Esc is the menu's alone: heard on the window before anything on the page (a dialog's own Esc,
     // the slide editor's "let go of the selection"), and taken no further.
@@ -335,6 +337,28 @@ export function Menu({
     </div>,
     document.body,
   );
+}
+
+/**
+ * A press outside closes an open menu as it goes down. On the button that opened it (it says its menu is open), that is
+ * all the press does: its click is taken, or it would open the menu again.
+ */
+export function onlyCloses(
+  target: EventTarget | null,
+  win: Pick<Window, 'addEventListener' | 'removeEventListener'>,
+): void {
+  const button =
+    target instanceof Element ? target.closest("[aria-haspopup='menu'][aria-expanded='true']") : null;
+  if (!button) return;
+  const take = (click: MouseEvent) => {
+    if (click.detail > 0 && button.contains(click.target as Node)) click.stopPropagation();
+  };
+  win.addEventListener('click', take, { capture: true, once: true });
+  // Let go of somewhere else there is no click, and the next press is its own.
+  win.addEventListener('pointerdown', () => win.removeEventListener('click', take, true), {
+    capture: true,
+    once: true,
+  });
 }
 
 /** Where a menu opened from the keyboard goes: under the element. */

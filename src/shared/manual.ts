@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { Passage } from './markdown';
 import { type Layers, nothingUp } from './engine/state';
 import type { OperatorMode } from './mode';
@@ -35,7 +34,6 @@ export const MANUAL_CHAPTER_IDS = [
   'help',
 ] as const;
 export type ManualChapterId = (typeof MANUAL_CHAPTER_IDS)[number];
-export const manualChapterIdSchema = z.enum(MANUAL_CHAPTER_IDS);
 
 export interface ManualChapter {
   id: ManualChapterId;

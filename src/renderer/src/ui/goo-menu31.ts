@@ -8,7 +8,7 @@ import './goo-menu31.css';
  * long as the opening takes; the words and icons stand over it, sharp, and each choice can be pressed where it will be
  * from the first frame.
  */
-export const GOO31 = { ms: 300, apart: 15, words: 130 } as const;
+export const GOO31 = { ms: 300, apart: 15, words: 130, line: 80 } as const;
 
 interface Box31 {
   left: number;
@@ -196,8 +196,8 @@ export function budMenu31(
   for (const line of menu.querySelectorAll('[role="separator"]'))
     moves.push(
       line.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 80,
-        delay: GOO31.ms - 80,
+        duration: GOO31.line,
+        delay: GOO31.ms - GOO31.line,
         fill: 'backwards',
       }),
     );
