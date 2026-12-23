@@ -20,7 +20,7 @@ const options = {
 };
 function fixture() {
   const children: TestCameraWorker[] = [];
-  const events = { view: vi.fn(), signal: vi.fn(), closed: vi.fn(), failed: vi.fn() };
+  const events = { view: vi.fn(), signal: vi.fn(), closed: vi.fn(), trouble: vi.fn(), failed: vi.fn() };
   const client = new CameraWorkerClient(events, () => {
     const child = new TestCameraWorker();
     children.push(child);

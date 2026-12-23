@@ -173,6 +173,24 @@ describe('original-preserving display copies', () => {
       expect(t.windows.opened).toBe(0);
     }
   });
+  it('says what to do with a picture past what is safe to open, or with no size in it (alpha.31)', async () => {
+    const large = setup(png(12_000, 9_000));
+    await expect(large.copies.prepare(large.candidate)).resolves.toEqual({
+      ok: false,
+      message:
+        'At 12,000 × 9,000 it is too large to show safely: save a smaller copy, up to 8,000 × 6,000, then import that.',
+    });
+    // What a phone's camera of 50 megapixels saves is a little more than 50 million, and is taken.
+    const phone = setup(png(8192, 6144));
+    void phone.copies.prepare(phone.candidate);
+    await vi.waitFor(() => expect(phone.windows.opened).toBe(1));
+    const words = setup(Buffer.from('Placeholder words'));
+    await expect(words.copies.prepare(words.candidate)).resolves.toEqual({
+      ok: false,
+      message: 'Its size could not be read: save it again as a JPEG or PNG, then import that.',
+    });
+  });
+
   it('refuses low disk before opening a worker or advertising a copy', async () => {
     const t = setup(png(6144, 3456), 1024);
     expect(await t.copies.prepare(t.candidate)).toMatchObject({ ok: false });

@@ -43,6 +43,7 @@ function Lines({ lines }: { lines: LowerThirdLine[] }) {
           lang={line.lang ? htmlLang(line.lang, line.translitOf ?? null) : undefined}
           style={{
             position: 'relative',
+            overflowWrap: 'anywhere',
             fontFamily: fontFamilyFor(null, line.lang),
             ...(line.preparedTranslation ? { lineHeight: 1.45, fontWeight: 400 } : {}),
           }}

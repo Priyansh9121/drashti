@@ -22,7 +22,7 @@ import type { Icon } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
 import { Toggle } from '../ui/Toggle';
-import { useNow } from '../render/useNow';
+import { useTimeOfDay } from '../render/useNow';
 import { closeNetwork, networkAction, useNetwork } from './network-store';
 import { ChatInviteSection } from '../chat/ChatInvite';
 import { QR_CARD31, QrCode } from './QrCode';
@@ -212,7 +212,7 @@ function FirstTime({ secure, trustUrl }: { secure: SecureAddressView; trustUrl: 
 }
 
 function Pairing({ status }: { status: NetworkStatus }) {
-  const now = useNow(1000);
+  const now = useTimeOfDay(1000);
   const [name, setName] = useState('');
   const offer = status.pairing;
   const secure = status.secure;
@@ -432,7 +432,7 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
 }
 
 export function Devices({ status }: { status: NetworkStatus }) {
-  const now = useNow(30_000);
+  const now = useTimeOfDay(30_000);
   // Option A: devices not used for 8 weeks are marked, and go only when the operator says so, never by themselves.
   // The question names those marked now; if none is left (one connected meanwhile), it is not asked.
   const unused = notUsedDevices(status.devices, now);

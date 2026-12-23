@@ -63,7 +63,7 @@ export async function copyZipReplacing(
           // As it is stored: from the source's local header on, its compressed bytes.
           const head = Buffer.alloc(30);
           await source.read(head, 0, 30, entry.offset);
-          if (head.readUInt32LE(0) !== LOCAL) throw new ZipError(`Broken entry ${entry.name}.`);
+          if (head.readUInt32LE(0) !== LOCAL) throw new ZipError('An entry is broken.');
           let from = entry.offset + 30 + head.readUInt16LE(26) + head.readUInt16LE(28);
           const chunk = Buffer.alloc(Math.min(compressed, 1024 * 1024));
           for (let left = compressed; left > 0;) {

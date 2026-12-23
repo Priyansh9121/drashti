@@ -538,10 +538,11 @@ export class OutputHeartbeat {
   /** Look at every judged output once (every CHECK_EVERY_MS). */
   check(): void {
     const now = this.deps.now();
-    const late = this.checkedAt !== null && now - this.checkedAt > CHECK_EVERY_MS * 2.5;
+    // Or set back (alpha.31): each grace began in what is now to come, and no output would be judged until then.
+    const late = this.checkedAt !== null && Math.abs(now - this.checkedAt) > CHECK_EVERY_MS * 2.5;
     this.checkedAt = now;
-    // The main process itself was held up (a stall, the computer asleep): what the outputs did not
-    // say meanwhile proves nothing. Every output starts its grace again.
+    // The main process itself was held up (a stall, the computer asleep), or the computer's clock was set: what the
+    // outputs did not say meanwhile proves nothing. Every output starts its grace again.
     if (late) {
       // Not whether it drew the show since its last restart (review SA1): a stall says nothing of that. Nor whether it
       // was behind its show, nor its videos (a-heartlog, measuring only). Nor its word that it warms up (sc-run3fix:

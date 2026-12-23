@@ -81,7 +81,8 @@ import {
  * its transition's length from when it was taken off.
  */
 
-const keyOf = (l: SlideLayer) => `${l.slide.id}@${l.shownAt}`;
+/** A slide put up, by what it is and when (Scene.tsx asks which one is drawn by it). */
+export const keyOf = (l: SlideLayer) => `${l.slide.id}@${l.shownAt}`;
 
 interface Showing {
   on: SlideLayer | null;
@@ -206,7 +207,7 @@ export function firstShowing(layer: SlideLayer | null, now: number, picturesFirs
 }
 
 /** The longest the fade waits for a slide's media before it starts anyway. */
-const MEDIA_WAIT_MS = 3000;
+export const MEDIA_WAIT_MS = 3000;
 
 /** How far a fade is (0 to 1) at `now`. */
 export const fadeAt = (fade: { ms: number; start: number }, now: number): number =>
@@ -836,6 +837,7 @@ export function SlideLayerView({
   leaving = null,
   timers,
   picturesFirst = false,
+  onDrawn,
   effectScope,
 }: {
   layer: SlideLayer | null;
@@ -856,6 +858,8 @@ export function SlideLayerView({
    * draws too; a slide cut in waits for them, keeping what is on screen.
    */
   picturesFirst?: boolean;
+  /** Told before each painting which slide is drawn (keyOf): one coming in counts once its pictures can be drawn. */
+  onDrawn?: (key: string | null) => void;
   /** Explicit active preview opt-in. Ordinary operator scenes never construct an effect surface or GPU context. */
   effectScope?: 'output' | 'preview' | 'operator';
 }) {
@@ -927,6 +931,11 @@ export function SlideLayerView({
   const picturesBy = fade?.picturesBy;
   const initialPictures = fade?.initial === true;
   const onKey = on ? keyOf(on) : null;
+  // The slide before while the new one waits (null: none); a screen that has just come up tells its slide at once.
+  const drawnNow = waiting && !initialPictures ? (off ? keyOf(off) : null) : onKey;
+  useLayoutEffect(() => {
+    onDrawn?.(drawnNow);
+  }, [drawnNow, onDrawn]);
   const shaderFailure = useCallback(
     (kind: Phase2TransitionKind, what: EffectFailure) =>
       setEffectFailures((old) => effectFailed(old, kind, what, onKey)),

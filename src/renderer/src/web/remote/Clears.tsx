@@ -1,7 +1,6 @@
 import type { EngineState } from '../../../../shared/engine/state';
 import { cx } from '../../ui/cx';
-import { api } from '../device';
-import { tap } from '../taps';
+import { press, tap } from '../taps';
 import type { ClearedLayer } from '../../operator/layer-clears';
 import { type RemoteClear, remoteClears } from './remote-clears';
 import { useMirror } from './mirror-store';
@@ -19,21 +18,19 @@ import { useMirror } from './mirror-store';
  * another order and with no keys.
  */
 
-const post = (path: string, body?: unknown) => () => api<{ rev?: number }>(path, { method: 'POST', body });
-
 /** What each one asks Drashti to do. */
-function request(c: RemoteClear, state: EngineState | null): ReturnType<typeof post> {
+function request(c: RemoteClear, state: EngineState | null): ReturnType<typeof press> {
   switch (c.action) {
     case 'putBack':
-      return post('/api/v1/put-back');
+      return press('/api/v1/put-back');
     case 'clearAll':
-      return post('/api/v1/clear/all');
+      return press('/api/v1/clear/all');
     case 'toggleWallpaper':
-      return post('/api/v1/wallpaper', { on: !(state?.wallpaper ?? false) });
+      return press('/api/v1/wallpaper', { on: !(state?.wallpaper ?? false) });
     case 'toggleBlackout':
-      return post('/api/v1/blackout', { on: !(state?.blackout ?? false) });
+      return press('/api/v1/blackout', { on: !(state?.blackout ?? false) });
     default:
-      return post(`/api/v1/clear/${c.layer ?? 'slide'}`);
+      return press(`/api/v1/clear/${c.layer ?? 'slide'}`);
   }
 }
 

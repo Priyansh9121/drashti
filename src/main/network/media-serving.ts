@@ -7,6 +7,7 @@ import { MEDIA_LINK_MS } from '../../shared/device-pictures';
 import { LIVE_LINK_MS } from '../../shared/live-video';
 import { contentTypeOf, parseRange } from '../media/media-protocol';
 import type { letGo } from '../system/let-go';
+import { steadyNow } from './limits';
 import type { PreviewSource } from './previews';
 import { type Rendition, RenditionMaker } from './renditions';
 
@@ -95,7 +96,7 @@ export async function sendFile(
 export class MediaLinks {
   constructor(
     private readonly key: Buffer = randomBytes(32),
-    private readonly now: () => number = () => Date.now(),
+    private readonly now: () => number = steadyNow,
     private readonly lasts = MEDIA_LINK_MS,
   ) {}
 

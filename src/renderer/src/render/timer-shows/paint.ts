@@ -1,8 +1,11 @@
 import type { TimerShow } from '../../../../shared/timer-look';
+import { reportAnimation } from '../../ui/render-errors';
 import { artHere, loadArt } from './art';
 import type { ShowFrame } from './frame';
 import { cells, fontOf, metalFill, metalFor, put } from './kit';
+import { drawnNow } from './let-go';
 import { SHOWS } from './shows';
+import { drawnBy } from './store';
 
 /** The canvas as new: cleared, and nothing left set by what drew on it before. */
 function wipe(ctx: CanvasRenderingContext2D): void {
@@ -24,6 +27,9 @@ function plain(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
   }
 }
 
+/** The shows that failed on this page. */
+const failed = new Set<TimerShow>();
+
 /** One moment of an animated timer on a canvas, whatever was on it before (alpha.31): a screen's, or a small picture. */
 export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame): void {
   wipe(ctx);
@@ -35,10 +41,18 @@ export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, frame: 
   }
   ctx.save();
   try {
-    SHOWS[show](ctx, frame);
-  } catch {
-    // A drawing that fails is the time without its picture: thrown on, it would take the whole screen to black. What it
-    // left open (its saves, a clip) goes with the rest.
+    drawnNow(show);
+    drawnBy(show, () => {
+      SHOWS[show](ctx, frame);
+    });
+  } catch (error) {
+    // A drawing that fails is the time without its picture: thrown on, it would take the whole screen to black. It is
+    // said in the log, or nobody would know that it is broken: once, for it fails in every frame. What it left open (its
+    // saves, a clip) goes with the rest.
+    if (!failed.has(show)) {
+      failed.add(show);
+      reportAnimation(show, error);
+    }
     ctx.reset();
     plain(ctx, frame);
   }

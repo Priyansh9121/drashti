@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { RenderErrorReport } from '../../../shared/render-errors';
 import type { ProgramContext } from '../../../shared/stream';
 
@@ -55,6 +55,10 @@ vi.mock('../engine/engine-store', () => ({
 vi.mock('../render/clock', () => ({ holdClock: vi.fn() }));
 vi.mock('../render/media-attempts', () => ({ watchGpuRestarts: vi.fn() }));
 
+// The page's level meter ticks for as long as the page lives: no tick may come after its test.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval'] });
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();

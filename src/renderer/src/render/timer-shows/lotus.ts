@@ -1,6 +1,6 @@
 import { drawCarved, drawQuiet } from './carved';
 import { type DrawShow, END_MS } from './frame';
-import { chance, glow, light, METALS, metalFor, mix, remembered, settle, smooth, unit } from './kit';
+import { chance, glow, light, METALS, metalFor, mix, remembered, settle, sheet, smooth, unit } from './kit';
 import { drawFlower, drawMirror, LIFT } from './lotus-flower';
 
 /*
@@ -8,14 +8,6 @@ import { drawFlower, drawMirror, LIFT } from './lotus-flower';
  * seconds, and stands open in its own light at zero, when that light goes up from its heart and out over the water to
  * every lamp. The flower itself is lotus-flower.ts's.
  */
-
-/** A canvas and its brush. */
-function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w));
-  c.height = Math.max(1, Math.ceil(h));
-  return [c, c.getContext('2d')];
-}
 
 /** A picture made once for its key. */
 const once = remembered<HTMLCanvasElement>(24);

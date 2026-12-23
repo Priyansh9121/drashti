@@ -5,7 +5,7 @@ import type { Size } from '../../../shared/scaling';
 import { templateBandAlpha29, templateBandFill29 } from '../../../shared/lower-third-band-floor-29';
 import { detectLang } from '../../../shared/text-runs';
 import { fontFamilyFor } from './fonts';
-import { textLang } from './lang';
+import { OWN_DIRECTION, textLang } from './lang';
 
 export interface TemplateReadingPlaneProps29 {
   layout: TemplateReadingLayout29;
@@ -87,6 +87,7 @@ export function TemplateReadingPlane29({
             data-lt29-follows={follows ?? undefined}
             lang={textLang(text)}
             style={{
+              ...OWN_DIRECTION,
               position: 'absolute',
               left: pixel(source.x * sx + leading),
               top: pixel(source.y * sy + shift),

@@ -11,17 +11,26 @@ export const letters = (): Intl.Segmenter | null =>
   (segmenter ??=
     typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null);
 
-/** A virama (Devanagari, Gujarati), with or without a ZWJ after it, at the end of a cluster... */
-const VIRAMA_END = /[\u094d\u0acd]\u200d?$/u;
-/** ...and a consonant (Devanagari, Gujarati) at the start of the next one. */
-const CONSONANT_START = /^[\u0915-\u0939\u0958-\u095f\u0978-\u097f\u0a95-\u0ab9\u0af9]/u;
+/** Hebrew, Arabic and the other scripts read from right to left. */
+const RIGHT_TO_LEFT =
+  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]|[\u{10800}-\u{10fff}]|[\u{1e800}-\u{1efff}]/u;
+export const readsRightToLeft = (text: string): boolean => RIGHT_TO_LEFT.test(text);
+
+/** A virama (Devanagari, Gujarati, Gurmukhi, Kannada, Sinhala), with or without a ZWJ after it, ending a cluster... */
+const VIRAMA_END = /[\u094d\u0acd\u0a4d\u0ccd\u0dca]\u200d?$/u;
+/** ...and a consonant of theirs at the start of the next one. */
+const CONSONANT_START =
+  /^[\u0915-\u0939\u0958-\u095f\u0978-\u097f\u0a95-\u0ab9\u0af9\u0a15-\u0a39\u0a59-\u0a5e\u0c95-\u0cb9\u0cde\u0d9a-\u0dc6]/u;
+/** Tamil's two written as one letter (க்ஷ, and ஸ்ரீ or ஶ்ரீ, Shri), as they come cut; its other pairs keep their dot. */
+const TAMIL_ONE = /க்\|ஷ|[ஸஶ]்\|ரீ/u;
 
 /**
  * Grapheme segments with every conjunct whole. An engine before Unicode 15.1 (GB9c; ICU 74 and older: an older
  * Safari or Android WebView on a phone or tablet showing the stage display) splits a conjunct after its virama
  * (શ્|રી, ક્|ષે); this joins a cluster that ends in a virama (or virama + ZWJ) to the consonant cluster after it.
  * A ZWNJ after a virama asks for the explicit virama, so that pair stays apart; a virama before a space stays on its
- * own cluster. On an engine that keeps conjuncts (Electron 152) it changes nothing.
+ * own cluster. On an engine that keeps conjuncts (Electron 152) it changes only the scripts GB9c leaves out: Gurmukhi,
+ * Kannada, Sinhala and Tamil.
  */
 export function joinConjuncts<S extends { readonly index: number; readonly segment: string }>(
   segments: Iterable<S>,
@@ -29,7 +38,11 @@ export function joinConjuncts<S extends { readonly index: number; readonly segme
   const out: S[] = [];
   for (const s of segments) {
     const last = out[out.length - 1];
-    if (last && VIRAMA_END.test(last.segment) && CONSONANT_START.test(s.segment))
+    if (
+      last &&
+      ((VIRAMA_END.test(last.segment) && CONSONANT_START.test(s.segment)) ||
+        TAMIL_ONE.test(`${last.segment}|${s.segment}`))
+    )
       out[out.length - 1] = { ...last, segment: last.segment + s.segment };
     else out.push(s);
   }

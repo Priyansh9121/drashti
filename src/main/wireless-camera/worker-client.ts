@@ -15,6 +15,7 @@ export interface CameraWorkerEvents {
   view(view: WirelessCameraView[]): void;
   signal(owner: string, sessionId: string, signal: CameraSignal): void;
   closed(owner: string, sessionId: string): void;
+  trouble(error: string): void;
   failed(): void;
 }
 type Request = CameraWorkerRequest extends infer T
@@ -214,6 +215,9 @@ export class CameraWorkerClient {
       }
       case 'view':
         this.events.view(message.view);
+        return;
+      case 'trouble':
+        this.events.trouble(message.error);
         return;
       case 'signal':
         this.events.signal(message.owner, message.sessionId, message.signal);

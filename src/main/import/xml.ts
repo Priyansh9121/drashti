@@ -40,9 +40,16 @@ function safeCodePoint(n: number): string | null {
 const NAME = /[A-Za-z_:][-A-Za-z0-9_:.]*/y;
 const ATTR = /\s*([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)')/y;
 
+/**
+ * The most elements and attributes one document is read to: a song of 20,000 slides has under 3 million. Each takes
+ * about 160 bytes to hold, so a small file made of empty ones would end the whole import (alpha.31).
+ */
+const MAX_XML_PARTS = 4_000_000;
+
 /** Parse an XML document into its root element. */
-export function parseXml(xml: string): XmlNode {
+export function parseXml(xml: string, maxParts = MAX_XML_PARTS): XmlNode {
   let i = 0;
+  let parts = 0;
   const n = xml.length;
   const stack: XmlNode[] = [];
   let root: XmlNode | null = null;
@@ -98,6 +105,7 @@ export function parseXml(xml: string): XmlNode {
       const m = NAME.exec(xml);
       if (!m) throw new XmlError('Bad tag', i);
       const node: XmlNode = { name: m[0], attrs: {}, children: [], text: '' };
+      parts++;
       let j = NAME.lastIndex;
       for (;;) {
         ATTR.lastIndex = j;
@@ -105,7 +113,9 @@ export function parseXml(xml: string): XmlNode {
         if (!a) break;
         node.attrs[a[1] ?? ''] = decodeEntities(a[3] ?? a[4] ?? '');
         j = ATTR.lastIndex;
+        if (++parts > maxParts) break;
       }
+      if (parts > maxParts) throw new XmlError('Too many elements', i);
       while (j < n && /\s/u.test(xml.charAt(j))) j++;
       const parent = stack.at(-1);
       if (parent) parent.children.push(node);

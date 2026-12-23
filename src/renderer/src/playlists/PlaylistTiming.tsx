@@ -2,6 +2,7 @@ import { formatDuration } from '../../../shared/format';
 import { playbackLeftMs } from '../../../shared/media';
 import { playlistLeftMs, playlistTotals, type PlaylistPlayback } from '../../../shared/playlist-playback';
 import type { PlaylistItemInfo } from '../../../shared/playlists';
+import { wallAhead } from '../../../shared/wall-clock';
 import { useEngine } from '../engine/engine-store';
 import { useNow } from '../render/useNow';
 import { plural } from '../ui/text';
@@ -51,7 +52,7 @@ export function PlaylistTiming({
           playback?.crossfadeMs ?? 0,
         )
       : null;
-  const endsAt = chain !== null && chain > 0 ? now + chain : null;
+  const endsAt = chain !== null && chain > 0 ? now + wallAhead() + chain : null;
   return (
     // Under the playlist's name, not its icon (alpha.27, ui-centre11): 12 px of the header's edge, the 16 px icon and its
     // 6 px gap; where the icon goes, --under-name says so (styles/look31.css).

@@ -11,6 +11,7 @@ import { exportPlaylistFile, importPlaylistFile } from '../playlists/m3u-actions
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDuration } from '../../../shared/format';
+import { wallAhead } from '../../../shared/wall-clock';
 import type { MusicPlaylist } from '../../../shared/music';
 import { useEngine } from '../engine/engine-store';
 import { SkipButtons } from '../markers/SkipButtons';
@@ -910,7 +911,7 @@ function MusicEndsAt({
       </p>
     );
   if (left === null || left <= 0) return null;
-  const end = now + left;
+  const end = now + wallAhead() + left;
   return (
     <p className="text-xs text-muted" data-testid="music-ends-at" data-ends-at={Math.round(end)}>
       Ends at {new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(end)}

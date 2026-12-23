@@ -97,7 +97,15 @@ export function TextInput({
 }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   const tie = useField(props);
   return (
-    <input ref={ref} type="text" {...props} {...tie} className={cx(controlClass, 'min-w-0', className)} />
+    // Hebrew and Arabic are typed from the right (alpha.31): what is written says which way it goes.
+    <input
+      ref={ref}
+      type="text"
+      dir="auto"
+      {...props}
+      {...tie}
+      className={cx(controlClass, 'min-w-0', className)}
+    />
   );
 }
 
@@ -230,6 +238,7 @@ export function Textarea({
   return (
     <textarea
       ref={ref}
+      dir="auto"
       {...props}
       {...tie}
       className={cx(

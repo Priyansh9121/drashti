@@ -828,23 +828,6 @@ function works(ctx: CanvasRenderingContext2D, s: Scene): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-/** A picture in the middle, `r` from there to its edge. */
-function middle(
-  ctx: CanvasRenderingContext2D,
-  s: Scene,
-  pic: HTMLCanvasElement,
-  r: number,
-  a: number,
-  turn = 0,
-) {
-  ctx.setTransform(1, 0, 0, 1, s.x, s.y);
-  ctx.rotate(turn);
-  ctx.globalAlpha = unit(a);
-  ctx.drawImage(pic, -r, -r, 2 * r, 2 * r);
-  ctx.globalAlpha = 1;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-}
-
 /** A picture of the whole screen's size, made once for this scene: laid down as it is, it costs next to nothing. */
 const still = (s: Scene, name: string, draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement =>
   picture(`ring ${name} ${[s.f.w, s.f.h, s.x, s.y, s.u].join()} ${s.hot} ${s.ember}`, s.f.w, s.f.h, draw);
@@ -972,7 +955,10 @@ export const ring: DrawShow = (ctx, f) => {
     laid(
       ctx,
       still(s, 'beams', (c) => {
-        middle(c, s, beams(hot), 1250 * u, 1, 0.3);
+        const r = 1250 * u;
+        c.translate(s.x, s.y);
+        c.rotate(0.3);
+        c.drawImage(beams(hot), -r, -r, 2 * r, 2 * r);
       }),
       open,
     );

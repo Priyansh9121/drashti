@@ -70,7 +70,7 @@ export function ChatList({
                 {r.name}
               </span>
             )}
-            <span className={cx('text-fg', WRAP)} data-testid="chat-text">
+            <span className={cx('text-fg', WRAP)} data-testid="chat-text" dir="auto">
               {r.text}
             </span>
             <span className="flex items-center justify-end gap-1.5">

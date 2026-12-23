@@ -91,7 +91,7 @@ describe('an item’s own order of slides', () => {
   });
 
   it('takes the slide back into its deck in one write (Undo): the deck plays what it did before, the new item gone', () => {
-    const { playlists, list, item, header, slideIds } = library();
+    const { playlists, deck, list, item, header, slideIds } = library();
     const [s1 = '', s2 = '', s3 = '', s4 = ''] = slideIds;
     const made =
       playlists.splitItem(
@@ -104,7 +104,11 @@ describe('an item’s own order of slides', () => {
     expect(playlists.undoSplit(item, { mode: 'presentation' }, made)).toBe(true);
     expect(playlists.itemsOf(list).map((i) => i.id)).toEqual([item, header]);
     expect(orderOf(playlists, list, item)).toEqual({ mode: 'presentation' });
-    expect(playlists.ownOrder(made)).toBeNull();
+    // Its order can be read still: a show may have it up, and never plays what it left out (alpha.31).
+    expect(playlists.ownOrder(made)).toEqual({
+      presentationId: deck,
+      order: { mode: 'slides', slideIds: [s2] },
+    });
     // Once only; never an item with itself, nor a header.
     expect(playlists.undoSplit(item, { mode: 'presentation' }, made)).toBe(false);
     expect(playlists.undoSplit(item, { mode: 'presentation' }, item)).toBe(false);

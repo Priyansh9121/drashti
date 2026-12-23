@@ -231,4 +231,23 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
     expect(noKeys).not.toContain('aria-keyshortcuts');
     expect(noKeys).toContain('Black-out is on');
   });
+
+  it('holds the same room for Black-out with the single-letter keys off, so that it never moves', () => {
+    // The unseen copy before the button is what the room is as wide as.
+    const room = (markup: string, id: string) =>
+      new RegExp(`data-bar-room="${id}"[^>]*>(.*?)<button`, 'su').exec(markup)?.[1] ?? '';
+    for (const [props, id] of [
+      [{ arranged: true }, 'blackout-button'],
+      [{ simple: true }, 'simple-blackout'],
+    ] as const) {
+      show.singleKeys = true;
+      const on = room(bar(props), id);
+      expect(on).toMatch(/<kbd[^>]*>B</u);
+      show.singleKeys = false;
+      const markup = bar(props);
+      // The same room but for the letter: an empty key is as wide (its least width), and no B is left in the bar.
+      expect(room(markup, id)).toBe(on.replace(/(<kbd[^>]*>)B</u, '$1<'));
+      expect([...markup.matchAll(/<kbd[^>]*>([^<]*)</gu)].map((k) => k[1])).not.toContain('B');
+    }
+  });
 });

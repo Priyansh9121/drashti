@@ -50,6 +50,8 @@ The library holds everything on this computer that can go on the screens: presen
 
 Folder imports skip file links that point outside the chosen folder and name each skipped link in the import report. Links within the folder still import; to import an outside file, choose that file itself.
 
+A file that does not come in has a notice saying why, and what to do. When a file is empty or damaged, its copy may have stopped part-way: copy it again, then import it again. A bundle inside another bundle is not opened: save it as a file of its own, then import that.
+
 ## New… from words
 
 **What it is.** A presentation made from words you paste or type. A blank line starts a new slide.

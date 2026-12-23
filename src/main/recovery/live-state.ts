@@ -1,8 +1,9 @@
 import { type SavedVideoCue, savedVideoCueSchema, savedVideoCue } from './video-cue';
 import { pipLayoutSchema } from '../../shared/pip-layouts';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { z } from 'zod';
 import {
   audioChoiceSchema,
@@ -32,6 +33,8 @@ import {
   type StageCall,
   stageColorSchema,
 } from '../../shared/stage-message';
+import { momentsMovedBy } from '../../shared/engine/moments';
+import { CLOCK_STEP_MS } from '../engine/clock-step';
 
 /*
  * Restart recovery (PLAN.md Phase 1). What is live is saved to a small file
@@ -61,6 +64,12 @@ export interface SavedLive {
   engineVersion: number;
   savedAt: string;
   /**
+   * How far the computer's clock had been set in all, the show's moments moved with it (alpha.31, protocol.ts clockSet):
+   * the next run says it on from there, so a node or a phone that stayed on knows what is put back by the same moments
+   * and loads no video again. Left out while it is none.
+   */
+  clockSet?: number;
+  /**
    * The slide on screen (not just the cursor: a cleared slide is not put back), in the order it was played in, and
    * when it went up (Session 51): put back, its videos and their sound carry on from then, and it draws settled.
    * Left out under a timer shown alone (the slide the show was at was not on the screens) and in files before.
@@ -68,6 +77,9 @@ export interface SavedLive {
   slide: {
     presentationId: string;
     slideIndex: number;
+    /** Its id, and whether it had been deleted while it was up (alpha.31); left out in files before. */
+    slideId?: string;
+    gone?: boolean;
     arrangementId: string | null;
     shownAt?: number;
     /** Where the time bar had moved or paused its videos (Session 54): put back, they carry on from there. */
@@ -198,10 +210,16 @@ const savedSchema = z.object({
   session: z.string().min(1).max(64),
   engineVersion: z.number(),
   savedAt: z.string(),
+  // One not understood never costs the show, as the slide's id below (alpha.31).
+  clockSet: z.number().int().optional().catch(undefined),
   slide: z
     .object({
       presentationId: idSchema,
       slideIndex: z.number().int().min(0),
+      // Its id, and whether it had been deleted while it was up (alpha.31); files saved before have none. A passage's id
+      // has its sections' names in it, so it is long; one not understood never costs the rest of the show.
+      slideId: z.string().min(1).max(2000).optional().catch(undefined),
+      gone: z.boolean().optional().catch(undefined),
       // Files saved before arrangements played every slide in order.
       arrangementId: idSchema.nullable().default(null),
       // Files saved before Session 51 have none: the slide comes back from the restart.
@@ -279,7 +297,11 @@ const audioLayerSchema = z.intersection(
   // A slide's own sound or a deck's own soundtrack over the music (Session 55, Part 7): it comes back over it.
   z.object({ over: z.intersection(audioChoiceSchema, soundLayerFields).optional() }),
 );
-const markSchema = z.object({ session: z.string().min(1).max(64) });
+const markSchema = z.object({
+  session: z.string().min(1).max(64),
+  /** The quit's last deadline wrote it (quit-deadline.ts): on purpose, but the library was perhaps never closed. */
+  forced: z.boolean().optional().catch(undefined),
+});
 
 /** The picture-in-picture box as it is, without what it was animating (Session 50). */
 function stillBox(box: PipLayer | null): PipLayer | null {
@@ -298,7 +320,7 @@ function ownPlaying<T extends { loop: boolean; ab?: { loop: boolean } }>(layer: 
   return { ...rest, loop: ab.loop } as T;
 }
 
-export function savedFrom(state: EngineState, session: string, now = new Date()): SavedLive {
+export function savedFrom(state: EngineState, session: string, now = new Date(), clockSet = 0): SavedLive {
   const slide = state.layers.slide;
   // A timer shown alone (Session 50): the slide the show was at under it, and the timer, put back over it.
   const alone = slide?.timer ?? null;
@@ -309,18 +331,24 @@ export function savedFrom(state: EngineState, session: string, now = new Date())
     session,
     engineVersion: ENGINE_STATE_VERSION,
     savedAt: now.toISOString(),
+    ...(clockSet === 0 ? {} : { clockSet }),
     slide: alone
       ? cursor.presentationId !== null && cursor.slideIndex !== null
         ? {
             presentationId: cursor.presentationId,
             slideIndex: cursor.slideIndex,
             arrangementId: cursor.arrangementId,
+            ...(cursor.goneAt === undefined ? {} : { gone: true }),
           }
         : null
       : slide
         ? {
             presentationId: slide.presentationId,
             slideIndex: slide.slideIndex,
+            slideId: slide.slide.id,
+            ...(cursor.goneAt === undefined || cursor.presentationId !== slide.presentationId
+              ? {}
+              : { gone: true }),
             arrangementId: state.live.arrangementId,
             shownAt: slide.shownAt,
             ...(slide.seeks ? { seeks: slide.seeks } : {}),
@@ -377,6 +405,12 @@ function readJson(file: string): unknown {
 export interface RecoveryFiles {
   /** What is live, saved as it changes. */
   state: string;
+  /**
+   * The same, at most KEPT_EVERY_MS old and surely on the disk (alpha.31). The saves are not waited for on the disk, so
+   * none holds it up during the show; but the power going then can leave `state` empty or full of zeros, and the start
+   * after it put nothing back and said nothing. Read only then.
+   */
+  kept?: string;
   /** The id of the last run that quit on purpose. */
   cleanMark: string;
 }
@@ -401,6 +435,15 @@ export interface StartupRecovery {
 }
 
 type Saved = z.infer<typeof savedSchema>;
+
+/** The show as saved last, or as kept before it where that save was torn (a power cut); null when neither can be read. */
+function readSaved(files: RecoveryFiles): Saved | null {
+  for (const file of [files.state, files.kept]) {
+    const saved = savedSchema.safeParse(file === undefined ? null : readJson(file));
+    if (saved.success) return saved.data;
+  }
+  return null;
+}
 
 /**
  * Whether the run that saved the show quit on purpose. Since Session 20 the saved file always names the
@@ -491,14 +534,18 @@ function liveIn(s: Saved): SavedLive | null {
  * clean quit.
  */
 export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = {}): StartupRecovery {
-  const saved = savedSchema.safeParse(readJson(files.state));
-  if (!saved.success || quitCleanly(files, saved.data))
+  const saved = readSaved(files);
+  if (!saved || quitCleanly(files, saved))
     return { cleanQuit: true, recentStop: false, putBack: null, tooOld: null };
   // Saved every minute while it ran, so the last save is the stop, within a minute.
-  const age = (options.now ?? new Date()).getTime() - Date.parse(saved.data.savedAt);
+  const age = (options.now ?? new Date()).getTime() - Date.parse(saved.savedAt);
   const recentStop = age < RECOVERY_MAX_AGE_MS;
-  const show = liveIn(saved.data);
-  if (!show) return { cleanQuit: false, recentStop, putBack: null, tooOld: null };
+  const was = liveIn(saved);
+  if (!was) return { cleanQuit: false, recentStop, putBack: null, tooOld: null };
+  // Saved at a time still to come: this clock was set back since (a power cut, and a computer whose battery is flat).
+  // How long ago it stopped nobody knows, so it goes on from where it was; the clock put right later moves it along.
+  const show =
+    age <= -CLOCK_STEP_MS ? { ...momentsMovedBy(age)(was), clockSet: (was.clockSet ?? 0) + age } : was;
   return recentStop
     ? { cleanQuit: false, recentStop, putBack: show, tooOld: null }
     : { cleanQuit: false, recentStop, putBack: null, tooOld: show };
@@ -513,10 +560,11 @@ export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = 
  * can be found again: its counter counts each run once. Read before this run saves anything.
  */
 export function quitOnPurpose(files: RecoveryFiles): string | null {
-  const saved = savedSchema.safeParse(readJson(files.state));
-  if (!saved.success) return null;
+  const saved = readSaved(files);
+  if (!saved) return null;
   const mark = markSchema.safeParse(readJson(files.cleanMark));
-  return mark.success && mark.data.session === saved.data.session ? saved.data.session : null;
+  // One that its last deadline ended is no clean run to count: something of this computer did not answer.
+  return mark.success && mark.data.session === saved.session && !mark.data.forced ? saved.session : null;
 }
 
 /** What to put back at startup (see startupRecovery), or null. */
@@ -536,6 +584,8 @@ export interface LiveStateWriterOptions {
   aliveMs?: number;
   /** The clock (tests). */
   now?: () => Date;
+  /** How far the computer's clock has been set in all (the engine's own count, SavedLive.clockSet). */
+  clockSet?: () => number;
   log?: (message: string) => void;
   /**
    * How a save writes its partial file and moves it over the saved one (tests: a disk that fails now and then, as
@@ -552,6 +602,8 @@ export interface LiveStateWriterOptions {
  */
 const RETRY_FIRST_MS = 250;
 const RETRY_MAX_MS = 5000;
+/** How often at most a save is kept a second time, waited for on the disk (RecoveryFiles.kept), off Main's thread. */
+const KEPT_EVERY_MS = 10_000;
 
 /**
  * Writes what is live: after a change (at most every `throttleMs`), in the
@@ -573,6 +625,10 @@ export class LiveStateWriter {
   private retry: NodeJS.Timeout | null = null;
   /** Saves that failed in a row: the first is logged, and the one that works after them. */
   private failures = 0;
+  /** The show to keep a second time (RecoveryFiles.kept), when that comes, and when it last did. */
+  private toKeep: SavedLive | null = null;
+  private keeping: NodeJS.Timeout | null = null;
+  private keptAt = Number.NEGATIVE_INFINITY;
   /** stop() was called (a crash in tests, or the clean quit), until start(): a failed save is not tried again. */
   private stopped = false;
 
@@ -593,10 +649,24 @@ export class LiveStateWriter {
     this.saved ??= state;
     this.update(state);
     if (this.alive) return;
+    this.removeHalfSaves();
     this.alive = setInterval(() => {
       if (this.latest) this.update(this.latest);
     }, this.options.aliveMs ?? 60_000);
     this.alive.unref();
+  }
+
+  /** Saves the runs before were stopped in the middle of (alpha.31): each has a name of its own, so none is ever written over. */
+  private removeHalfSaves(): void {
+    const dir = dirname(this.files.state);
+    const saves = [this.files.state, this.files.cleanMark].map((file) => `${basename(file)}.`);
+    try {
+      for (const name of readdirSync(dir))
+        if (name.endsWith('.tmp') && saves.some((save) => name.startsWith(save)))
+          rmSync(join(dir, name), { force: true });
+    } catch {
+      // Tidying only.
+    }
   }
 
   /**
@@ -632,7 +702,7 @@ export class LiveStateWriter {
 
   /** Saves this state after the saves before it: in order, so never an older show over a newer one. */
   private save(state: EngineState): void {
-    const saved = savedFrom(state, this.session, this.now());
+    const saved = savedFrom(state, this.session, this.now(), this.options.clockSet?.());
     this.writing = this.writing.then(() => this.write(saved, state));
   }
 
@@ -655,6 +725,8 @@ export class LiveStateWriter {
     this.heartbeat = null;
     if (this.alive) clearInterval(this.alive);
     this.alive = null;
+    if (this.keeping) clearTimeout(this.keeping);
+    this.keeping = null;
     this.pending = null;
   }
 
@@ -679,6 +751,28 @@ export class LiveStateWriter {
     }
     this.failures = 0;
     this.cancelRetry();
+    this.toKeep = saved;
+    const { kept } = this.files;
+    if (kept === undefined || this.stopped) return;
+    this.keeping ??= setTimeout(
+      () => {
+        this.keeping = null;
+        this.keptAt = performance.now();
+        void this.keep(kept);
+      },
+      Math.max(0, this.keptAt + KEPT_EVERY_MS - performance.now()),
+    );
+    this.keeping.unref();
+  }
+
+  /** The show saved last, kept a second time: on the disk before it takes the place of the one before; no save waits. */
+  private async keep(kept: string): Promise<void> {
+    try {
+      await writeFile(`${kept}.tmp`, JSON.stringify(this.toKeep), { flush: true });
+      await rename(`${kept}.tmp`, kept);
+    } catch {
+      // The one before it stays, and the next save is kept again.
+    }
   }
 
   /**
@@ -702,6 +796,11 @@ export class LiveStateWriter {
     this.retry = null;
   }
 
+  /** The mark of a quit on purpose that its last deadline had to end (quit-deadline.ts). */
+  get forcedMark(): { file: string; text: string } {
+    return { file: this.files.cleanMark, text: JSON.stringify({ session: this.session, forced: true }) };
+  }
+
   /**
    * Drashti is quitting on purpose: save the show as it is now and write the
    * clean-quit mark, synchronously, so both are on disk before the process
@@ -718,6 +817,8 @@ export class LiveStateWriter {
           flush: true,
         });
         renameSync(state, this.files.state);
+        // Surely on the disk itself: one kept by an earlier run is never read for it.
+        if (this.files.kept !== undefined) rmSync(this.files.kept, { force: true });
       } catch (error) {
         rmSync(state, { force: true });
         this.options.log?.(`Could not save the live state at quit: ${(error as Error).message}`);

@@ -269,7 +269,8 @@ export function stopProcess(entry: ChildEntry, platform: NodeJS.Platform = proce
   }
 }
 
-const alive = (pid: number) => {
+/** Whether a process with this number runs now. */
+export const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0);
     return true;

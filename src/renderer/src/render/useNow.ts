@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { wallAhead } from '../../../shared/wall-clock';
 import { engineNow, onClockJump } from './clock';
 
 /**
@@ -40,4 +41,9 @@ export function useNow(everyMs = 1000, shows?: (now: number) => string, moves = 
     };
   }, [everyMs, moves]);
   return now;
+}
+
+/** The time of day now, as useNow gives the show's: what a clock or a date is written from (shared/wall-clock.ts). */
+export function useTimeOfDay(everyMs = 1000, shows?: (now: number) => string): number {
+  return useNow(everyMs, shows && ((at) => shows(at + wallAhead()))) + wallAhead();
 }

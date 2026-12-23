@@ -85,7 +85,7 @@ const missingParts = new Set([
 ]);
 
 const deckWarningNotices = new Set(['deck-other-app', 'pictures-converter']);
-const warningNotices = new Set(['calendar-note', 'shastra-note', ...deckWarningNotices]);
+const warningNotices = new Set(['calendar-note', 'not-whole', 'shastra-note', ...deckWarningNotices]);
 
 const nameOf = (item: ImportItemReport): string =>
   item.name ?? item.sourcePath.split(/[\\/]/u).at(-1) ?? 'File';
@@ -195,9 +195,13 @@ export function showImportFailures(
 ): void {
   // The old fonts first, in one line: they matter to the whole library, and take one line from the files' own.
   const fonts = oldFontsNotice(report);
+  // A stick's clutter (what Drashti does not read) last: it never keeps the rest out of the four lines shown.
+  const clutterLast = [false, true].flatMap((clutter) =>
+    report.items.filter((item) => (item.outcome === 'unsupported') === clutter),
+  );
   const notices = [
     ...(fonts ? [fonts] : []),
-    ...report.items.flatMap((item) => {
+    ...clutterLast.flatMap((item) => {
       const notice = noticeFor(item, retry, findMissing);
       return notice ? [notice] : [];
     }),

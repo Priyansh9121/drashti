@@ -36,4 +36,13 @@ describe('the approved text-unit output markup', () => {
     expect(html).toMatch(/^ {2}<span[^>]*data-reveal-word=""[^>]*>Grace,<\/span> {3}/u);
     expect(html.replace(/<[^>]*>/gu, '')).toBe('  Grace,   then peace.  ');
   });
+  it('leaves Hebrew and Arabic words in the line, whole, so they stand from the right with their letters joined', () => {
+    for (const unit of ['word', 'grapheme'] as const) {
+      const html = renderToStaticMarkup(<Phase2TextUnits text="كلمات تجريبية فقط!" unit={unit} />);
+      expect(html).not.toMatch(/inline-block/u);
+      expect(html.match(/<span/gu)).toHaveLength(3);
+      expect(html.split(`data-reveal-${unit}=""`)).toHaveLength(4);
+      expect(html.replace(/<[^>]*>/gu, '')).toBe('كلمات تجريبية فقط!');
+    }
+  });
 });

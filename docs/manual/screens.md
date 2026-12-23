@@ -17,6 +17,8 @@
 
 ![Screens: the projector, the stage screen and YouTube](../screenshots/screens-cards.png)
 
+On a Mac, **⌘H** (**Hide Drashti**) no longer takes the hall's picture away (since alpha.31).
+
 ## A display plugged in
 
 **What it is.** Drashti uses a projector or screen the moment it is plugged in, asking nothing: the first extra screen shows the audience picture; the next shows the stage. A status card says **New screen set up**, with **Change…**; rest the mouse on it for the whole line. The display with these controls is never taken.

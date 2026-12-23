@@ -23,6 +23,7 @@ import {
   rememberMissingBundleMedia,
 } from './kirtan-bundle-state';
 import { BUNDLE_LIMITS, type BundleKirtan } from './kirtan-bundle-schema';
+import { SaidError } from '../plain-errors';
 
 interface NativeBundleImport extends OpenBundleOptions {
   db: Db;
@@ -99,7 +100,7 @@ function applyKirtan(
     o.db.name !== ':memory:' &&
     (o.freeBytes ?? diskFreeBytes)(dirname(o.db.name)) - databaseBytes < BUNDLE_LIMITS.reserve
   )
-    throw new Error(
+    throw new SaidError(
       'There is not enough free space on the library’s disk for this kirtan while keeping 2 GB free for the show.',
     );
   const mediaRepo = new MediaRepo(o.db);

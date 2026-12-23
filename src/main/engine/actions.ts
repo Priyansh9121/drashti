@@ -99,6 +99,8 @@ export type EngineAction =
   | {
       type: 'live/move';
       slideIndex: number;
+      /** The live slide is gone from the order (LiveCursor.goneAt). */
+      goneAt?: number;
       slideCount: number;
       arrangementId: string | null;
       playlist?: PlaylistCursor;

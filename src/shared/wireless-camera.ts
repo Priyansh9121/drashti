@@ -29,6 +29,9 @@ export type CameraSignal = z.infer<typeof cameraSignalSchema>;
 export const CAMERA_INPUTS_MAX = 8;
 export const CAMERA_RECEIVERS_MAX = 8;
 export const CAMERA_INVITATION_MS = 2 * 60 * 1000;
+/** Drashti says a word to each camera phone this often; one that hears nothing for longer than two of them has lost it. */
+export const CAMERA_HERE_MS = 20_000;
+export const CAMERA_SILENT_MS = 2 * CAMERA_HERE_MS + 5000;
 export const CAMERA_SESSION_PROTOCOL = 'drashti-camera-v1';
 const credential = z.string().regex(/^[A-Za-z0-9_-]{43}$/u);
 export const cameraPhoneMessageSchema = z.union([
@@ -39,6 +42,7 @@ export const cameraPhoneMessageSchema = z.union([
 ]);
 export type CameraPhoneMessage = z.infer<typeof cameraPhoneMessageSchema>;
 const cameraServerMessageSchema = z.union([
+  z.object({ type: z.literal('here') }).strict(),
   z.object({ type: z.literal('paired'), cameraId: sessionId, credential: credential.optional() }).strict(),
   cameraSignalSchema,
 ]);

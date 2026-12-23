@@ -193,7 +193,7 @@ const LibrarySlideRow = memo(function LibrarySlideRow({
         // One click puts it up (a double click's second does nothing more); Cmd, Ctrl, Alt and Shift never.
         if (e.detail > 1 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
         leaveItem();
-        void goLive(doc.id, r.at.position, r.arrangementId, null);
+        void goLive(doc.id, r.at.position, r.arrangementId, null, r.at.slide.id);
       }}
       onDoubleClick={editable ? () => void openSlideEditor(doc.id, doc.name, r.at.slide.id) : undefined}
       {...fileMenuProps(() =>
@@ -251,7 +251,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
                 },
                 go: () => {
                   leaveItem();
-                  void goLive(doc.id, r.at.position, r.arrangementId, null);
+                  void goLive(doc.id, r.at.position, r.arrangementId, null, r.at.slide.id);
                 },
               },
             ]
@@ -275,7 +275,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
     liveHere &&
     r.kind === 'slide' &&
     (live.arrangementId === r.arrangementId
-      ? r.at.position === live.slideIndex
+      ? r.at.position === live.slideIndex && live.goneAt === undefined
       : r.at.slide.id === liveSlideId);
   const drawn = useRowsDrawn(doc.id, rows.length, Math.max(found, rows.findIndex(isLive)));
   // Until the newly selected presentation arrives, the old slides cannot be clicked: a quick click must never put the

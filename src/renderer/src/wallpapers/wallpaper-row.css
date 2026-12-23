@@ -152,8 +152,15 @@
     color: ButtonText;
   }
 
+  /* Out of the system's colouring: it lays the theme's ground behind words, and HighlightText on that was not there. */
   .arrangement-wallpaper-row > .arrangement-wallpaper-main[data-lit='true'] {
+    forced-color-adjust: none;
     background: Highlight;
-    color: HighlightText;
+    outline-color: HighlightText;
+
+    &,
+    & :is(.arrangement-wallpaper-words, .arrangement-wallpaper-words *, kbd) {
+      color: HighlightText;
+    }
   }
 }

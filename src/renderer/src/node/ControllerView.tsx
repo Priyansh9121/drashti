@@ -150,7 +150,9 @@ export function ControllerView({ view }: { view: SharedView }) {
                       : state.wallpaper
                         ? 'Wallpaper'
                         : state.live.slideIndex !== null
-                          ? `Slide ${String(state.live.slideIndex + 1)} of ${String(state.live.slideCount)}`
+                          ? state.live.goneAt === undefined
+                            ? `Slide ${String(state.live.slideIndex + 1)} of ${String(state.live.slideCount)}`
+                            : 'A slide taken out since'
                           : 'No slide up'}
                 </p>
                 {state.layers.background?.kind === 'input' && (
