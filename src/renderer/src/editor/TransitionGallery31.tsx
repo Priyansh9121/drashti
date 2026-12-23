@@ -862,6 +862,9 @@ export function TransitionGallery31({
     e.preventDefault();
     e.stopPropagation();
     tile.focus();
+    const kind = tile.dataset['kind'] ?? value;
+    setStop(kind);
+    point(kind);
   };
   const tile = (kind: string) => ({
     type: 'button' as const,
@@ -875,8 +878,7 @@ export function TransitionGallery31({
     'data-kind': kind,
     'data-key31': '',
     onFocus: (e: FocusEvent<HTMLElement>) => {
-      setStop(kind);
-      // The keyboard's: not the focus a dialog opened with the mouse gives its first control.
+      // The keyboard's, as it opens: not the focus a dialog opened with the mouse gives its first control.
       if (e.currentTarget.matches(':focus-visible')) point(kind);
     },
     onPointerMove: (e: PointerEvent) => {
