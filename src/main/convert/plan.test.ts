@@ -8,8 +8,8 @@ import {
   hasAlpha,
   parseFfmpegInfo,
   PLAYER,
-  streamLines,
 } from './plan';
+import { streamLines } from '../media/ffmpeg-words';
 import { frameRateOf } from './proxy-plan';
 
 /* What FFmpeg 9.0.2 printed for generated files (src/main/convert/convert.test.ts makes the same kinds). */
