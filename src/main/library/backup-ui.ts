@@ -6,10 +6,20 @@ import { leftOutText } from '../../shared/backups';
 import { formatBytes } from '../../shared/format';
 import type { TaskProgress } from '../../shared/app-info';
 import { plural } from '../../shared/text';
+import { BackupStopped, LIBRARY_DAMAGED } from '../backup/pooled';
+import { searchAnewAtStart } from '../db/background-rebuild';
 import type { Db } from '../db/database';
 import { diskFreeBytes } from '../import/media-store';
 import { ORIGINALS_DIR, retainedOriginals } from '../import/originals-store';
-import { backupLibrary, checkBackup, filesIn, LIBRARY_FILE, requestRestore, sameDisk } from './backup';
+import {
+  backupLibrary,
+  checkBackup,
+  copyDamagedLibrary,
+  filesIn,
+  LIBRARY_FILE,
+  requestRestore,
+  sameDisk,
+} from './backup';
 import type { FileUse } from '../plain-errors';
 import { fileProblem } from '../plain-errors';
 
@@ -28,6 +38,8 @@ export interface BackupUi {
   schema: number;
   notice: (text: string) => void;
   progress: (progress: TaskProgress | null) => void;
+  /** The copy of the library read back (backup/check-by-hand.ts): it throws BackupStopped where that is not whole. */
+  check: (copy: string, library: string) => Promise<'whole' | 'search'>;
   /** Quit on purpose, with nothing live and without the usual question, and start again. */
   restart: () => void;
   log: { info: (message: string) => void; warn: (message: string) => void };
@@ -102,6 +114,36 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
     });
     return;
   }
+  try {
+    await backUpInto(ui, into);
+  } catch (error) {
+    if (!libraryDamaged(error)) throw error;
+    await offerDamagedCopy(ui, into);
+  }
+}
+
+/** Whether the library file itself is what is damaged: the check said so, or SQLite as it was read. */
+const libraryDamaged = (error: unknown) =>
+  errorCode(error) === 'damaged' || /^SQLITE_(?:CORRUPT|NOTADB)/u.test(errorCode(error));
+
+/** The library is damaged (alpha.31): no backup is made of it, only a copy for its repair, where the person wants one. */
+async function offerDamagedCopy(ui: BackupUi, into: string): Promise<void> {
+  ui.log.warn('The library file is damaged: no backup was made of it');
+  const answer = await messageBox(ui, {
+    type: 'warning',
+    message: 'Nothing was backed up',
+    detail: `${LIBRARY_DAMAGED}\n\nWhoever repairs the library needs a copy of it as it is now. Such a copy is not a backup, and Drashti never restores it.`,
+    buttons: ['Copy for Repair', 'Close'],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (answer.response !== 0) return;
+  ui.notice(
+    `The damaged library was copied, for its repair only, to ${await copyDamagedLibrary(ui.db, into, new Date())}`,
+  );
+}
+
+async function backUpInto(ui: BackupUi, into: string): Promise<void> {
   // The original documents (the PDF and PowerPoint files kept for editing) go with the library, even without
   // the media (alpha.15): counted with it, and not again with the media.
   const originals = retainedOriginals(ui.db);
@@ -148,6 +190,7 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
   busy = true;
   const started = Date.now();
   let shown = 0;
+  const found = { searchDamaged: false };
   try {
     const {
       folder,
@@ -158,6 +201,9 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
       app: ui.version,
       schema: ui.schema,
       now: new Date(),
+      check: async (copy) => {
+        found.searchDamaged = (await ui.check(copy, join(ui.userData, LIBRARY_FILE))) === 'search';
+      },
       // A quick backup shows no bar; a long one updates it a few times a second.
       onProgress: (done, total) => {
         const now = Date.now();
@@ -180,15 +226,22 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
       ui.notice(`Library backed up to ${folder}, but ${leftOutText(originalsLeftOut)}`);
     } else ui.notice(`Library backed up to ${folder}`);
   } catch (error) {
+    if (libraryDamaged(error)) throw error;
     ui.log.warn(`The backup did not finish (${errorCode(error)})`);
     ui.notice(
-      errorCode(error) === 'ENOSPC'
-        ? 'The backup did not finish: the drive is full. Nothing was left there.'
-        : 'The backup did not finish (see the log). Nothing was left there.',
+      error instanceof BackupStopped
+        ? error.message
+        : errorCode(error) === 'ENOSPC'
+          ? 'The backup did not finish: the drive is full. Nothing was left there.'
+          : 'The backup did not finish (see the log). Nothing was left there.',
     );
   } finally {
     busy = false;
     ui.progress(null);
+  }
+  if (found.searchDamaged) {
+    ui.log.warn('A search index of the library is damaged: both are built again at the next start');
+    searchAnewAtStart(ui.db);
   }
 }
 

@@ -290,8 +290,26 @@ export interface BackupOptions {
   app: string;
   schema: number;
   now: Date;
+  /** Reads the copy of the library back before anything else is copied: it throws where the copy is not whole. */
+  check?: (copy: string) => Promise<unknown>;
   /** Media bytes copied so far, of the total. */
   onProgress?: (done: number, total: number) => void;
+}
+
+/**
+ * A damaged library as it is, for whoever repairs it (alpha.31): with no note beside it and no backup's name, so nobody
+ * takes it for a backup and it is never restored. Always a new folder.
+ */
+export async function copyDamagedLibrary(db: Db, into: string, now: Date): Promise<string> {
+  const folder = freshFolder(into, `Drashti damaged library ${fileStamp(now)}`);
+  await mkdir(folder, { recursive: true });
+  try {
+    await db.backup(join(folder, LIBRARY_FILE));
+    return folder;
+  } catch (error) {
+    await rm(folder, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 /**
@@ -307,6 +325,7 @@ export async function backupLibrary(
   await mkdir(folder, { recursive: true });
   try {
     await db.backup(join(folder, LIBRARY_FILE));
+    await options.check?.(join(folder, LIBRARY_FILE));
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
     const originalMedia = originalRoot(db.name, options.mediaDir);
     const mediaDir = options.mediaDir !== null && existsSync(options.mediaDir) ? options.mediaDir : null;
