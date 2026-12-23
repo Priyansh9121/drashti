@@ -484,6 +484,9 @@ const SceneBody = memo(function SceneBody({
       n: back.n + 1,
       done: keep === null,
     });
+  } else if (back.until !== null && back.until !== slideKey) {
+    // Another slide in its place before it was drawn: what the background drew stays for that one.
+    setBack({ ...back, until: drawnSlide === null ? slideKey : null });
   }
   const holding =
     back.keep !== null &&
@@ -621,6 +624,8 @@ const SceneBody = memo(function SceneBody({
           height: canvas.height,
           overflow: canvasClip ? 'hidden' : undefined,
           background: '#000000',
+          // Select All with no field focused would tint LIVE's picture, and LIVE is what the hall shows (alpha.31).
+          userSelect: 'none',
         }}
       >
         <div data-matte={matte ?? undefined} data-off={off ? 'true' : undefined} style={content}>

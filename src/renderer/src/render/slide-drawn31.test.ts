@@ -50,19 +50,19 @@ class FakeNode {
   get children() {
     return this.childNodes.filter((c) => c.nodeType === 1);
   }
-  get firstChild() {
+  get firstChild(): FakeNode | null {
     return this.childNodes[0] ?? null;
   }
-  get lastChild() {
+  get lastChild(): FakeNode | null {
     return this.childNodes.at(-1) ?? null;
   }
-  get firstElementChild() {
+  get firstElementChild(): FakeNode | null {
     return this.children[0] ?? null;
   }
   get parentElement() {
     return this.parentNode;
   }
-  get nextSibling() {
+  get nextSibling(): FakeNode | null {
     const all = this.parentNode?.childNodes ?? [];
     return all[all.indexOf(this) + 1] ?? null;
   }

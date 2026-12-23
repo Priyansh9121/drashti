@@ -328,6 +328,42 @@ test('what the hall shows stays until a slide put up can draw its picture, never
   ).toBe(0);
   await clear();
 
+  // Another slide sent before that one could be drawn: the cover stays for it too.
+  await goLive(win, cut, 2);
+  await until('slide');
+  await send({ type: 'toggleWallpaper' });
+  await expect.poll(async () => (await now())?.seen).toContain('wallpaper');
+  const hurried = await hallNow(hall);
+  await goLive(win, dissolve, 0);
+  await expect.poll(async () => (await now())?.waiting).toBe(true);
+  await goLive(win, cut, 0);
+  await until('slide');
+  const waitedTwice = (await frames(hurried)).filter((f) => f.waiting);
+  expect(waitedTwice.length, 'both pictures came late').toBeGreaterThan(5);
+  expect(
+    waitedTwice.filter((f) => !f.seen.includes('wallpaper')).length,
+    `frames showing the slide the Wallpaper hid, of ${String(waitedTwice.length)}, as two slides were sent one after the other`,
+  ).toBe(0);
+  await clear();
+
+  // Oops, from a video that took the slide's place: the video goes and the slide comes back in one change.
+  await goLive(win, cut, 2);
+  await until('slide');
+  await send({
+    type: 'setBackground',
+    background: { kind: 'media', mediaId: video, media: 'video', fit: 'fill', loop: true },
+    slideOff: true,
+  });
+  await until('background');
+  const oops = await hallNow(hall);
+  await send({ type: 'oops' });
+  await until('slide');
+  expect(
+    (await frames(oops)).filter((f) => f.seen === '').length,
+    'black frames as Oops brought it back',
+  ).toBe(0);
+  await clear();
+
   // A video up, then a slide: whatever the show does with the video, the hall is never black for the wait.
   await send({
     type: 'setBackground',
