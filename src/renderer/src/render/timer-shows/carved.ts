@@ -45,8 +45,8 @@ function carved(f: ShowFrame, ch: string, h: number, metal: Metal): HTMLCanvasEl
     line(tone(metal[4], -0.1), -edge * 0.7);
     line(tone(metal[0], 0.35), edge * 0.7);
     // The dark about it, then its thickness, away from the light.
-    ctx.shadowColor = 'rgba(3, 6, 16, 0.95)';
-    ctx.fillStyle = '#04070f';
+    ctx.shadowColor = 'rgba(18, 7, 3, 0.95)';
+    ctx.fillStyle = '#120703';
     for (const soft of [0.32, 0.22, 0.1]) {
       ctx.shadowBlur = h * soft;
       put(ctx, ch, at);
