@@ -306,6 +306,78 @@ it('a slide put in just after the one cleared, that then deleted: Oops knows whi
   }
 });
 
+it('every slide replaced by fewer new ones, and put back by Undo: LIVE, Oops and Back are at their own slide again', () => {
+  const all = 'ABCDEFGH';
+  const replaced = (s: ReturnType<typeof show>, then: string = all) => {
+    s.edit('XYZ');
+    s.edit('XYZW');
+    s.edit(then);
+  };
+  const start = () => {
+    const s = show();
+    s.edit(all);
+    s.press(PRESS_ROW(5));
+    return s;
+  };
+  const live = start();
+  replaced(live);
+  expect([live.hall(), live.promised()]).toEqual(['F', 'G']);
+  // Undone one by one: at its place in each.
+  const twice = start();
+  for (const names of ['XYZ', 'MN', 'XYZ']) twice.edit(names);
+  expect(twice.engine.current.live).toMatchObject({ slideIndex: 2 });
+  twice.edit(all);
+  expect([twice.hall(), twice.promised()]).toEqual(['F', 'G']);
+  // F itself not among those put back: after E still.
+  const gone = start();
+  replaced(gone, 'ABCDEGH');
+  expect([gone.hall(), gone.promised()]).toEqual(['F', 'G']);
+  for (const back of ['oops', 'back'] as const) {
+    const s = start();
+    s.press(back === 'back' ? 'next' : PRESS_ROW(1, 'q', 'i-q'));
+    replaced(s);
+    s.press(back);
+    expect([s.hall(), s.promised()], back).toEqual(['F', 'G']);
+  }
+  // Another presentation went up in between: its own slides are what comes back, never those of the one before.
+  const other = start();
+  other.press(PRESS_ROW(1, 'q', 'i-q'));
+  for (const names of ['M', 'XYZ']) {
+    other.source.set('q', slides(names));
+    other.engine.refreshLive('q');
+  }
+  expect([other.hall(), other.promised()]).toEqual(['Y', 'Z']);
+  // One of the new ones pressed since: Undo has the show at its number, never back where it was before that press.
+  const moved = start();
+  moved.edit('XYZ');
+  moved.press(PRESS_ROW(1));
+  moved.edit(all);
+  expect(moved.engine.current.live).toMatchObject({ slideIndex: 1 });
+  expect(moved.promised()).toBe('C');
+});
+
+it('a change that names its presentation has only that one read again, however many Oops and Back can bring back', () => {
+  const s = show(Array.from({ length: 30 }, (_, i) => deck(`i-${String(i)}`, `d-${String(i)}`)));
+  for (let i = 0; i < 30; i += 1) s.source.set(`d-${String(i)}`, slides('ABC'));
+  s.press(PRESS_ROW(0, 'd-0', 'i-0'), ...Array.from({ length: 20 }, () => 'nextItem' as const));
+  const read = new Set<string>();
+  const order = s.source.order.bind(s.source);
+  s.source.order = (id, arrangementId) => {
+    read.add(id);
+    return order(id, arrangementId);
+  };
+  // Media deleted or brought back, an import or a conversion over: no presentation's slides are others now.
+  s.engine.refreshNext();
+  const [live, after] = ['d-20', 'd-21'];
+  expect([...read].filter((id) => id !== live && id !== after)).toEqual([]);
+  // One of them written anew: that one.
+  s.source.set('d-5', slides('NABC'));
+  s.engine.refreshLive('d-5');
+  expect([...read].filter((id) => id !== live && id !== after)).toEqual(['d-5']);
+  s.press(...Array.from({ length: 15 }, () => 'back' as const));
+  expect([s.hall(), s.engine.current.live.slideIndex, s.promised()]).toEqual(['A', 1, 'B']);
+});
+
 it('a row put in just after the live one, that then taken out: Oops knows which side of it that is', () => {
   const [first, live, after] = [picture('i-1'), deck('i-p', 'p'), picture('i-2')];
   const s = show([first, live]);
@@ -354,6 +426,17 @@ describe('a row that plays an order of its own', () => {
     order(indexes);
     return { ...s, order };
   };
+
+  it('deleted while something else is up, and put back by Undo: Oops and Back play it still', () => {
+    for (const back of ['oops', 'back'] as const) {
+      const s = arranged([0, 2, 4]);
+      s.press({ ...PRESS_ROW(1), arrangementId: 'x' } as EngineCommand, 'nextItem');
+      s.edit('ABCDE');
+      s.order([0, 2, 4]);
+      s.press(back);
+      expect([s.hall(), s.promised()], back).toEqual(['C', 'E']);
+    }
+  });
 
   it('taken out while it is up: the rest of it, never what it leaves out, then the next row', () => {
     const s = arranged([0, 2, 4]);
@@ -1182,6 +1265,17 @@ function night(seed: number, count: number): void {
       'a presentation replaced',
       () => {
         const pres = ['p', 'q'][upTo(2)] ?? 'p';
+        // Each of them first with every slide replaced, twice, and undone, nothing pressed meanwhile: as if never done.
+        for (const id of ['p', 'q', 'r']) {
+          for (const many of [1 + (made % 4), 1 + (made % 3)]) {
+            const others = Array.from({ length: many }, (_, i) =>
+              textSlide(`other${String(many)}-${String(i)}`, 'other'),
+            );
+            source.set(id, others, [], id === 'r' ? { arrangements: { x: others.map((_, i) => i) } } : {});
+            engine.refreshLive(id);
+          }
+          changedSlides(id);
+        }
         const old = model.pres.get(pres) ?? [];
         const now = Array.from({ length: 1 + upTo(6) }, () => newSlideOf(pres));
         // Each is the one at its number now; one gone before that is gone still, from the same place.
