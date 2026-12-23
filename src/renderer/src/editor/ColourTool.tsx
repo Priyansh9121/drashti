@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Palette } from '../ui/icons';
 import type { Icon } from '../ui/icons';
 import type { MenuEntry, MenuPlace } from '../ui/Menu';
@@ -60,11 +60,12 @@ export function ColourTool({
   const [at, setAt] = useState<MenuPlace | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const now = value?.slice(0, 7).toLowerCase();
+  const icon = useMemo(() => (now ? dotOf(now) : Palette), [now]);
   return (
     <span className="relative inline-flex shrink-0">
       <Tool
         big
-        icon={now ? dotOf(now) : Palette}
+        icon={icon}
         aria-label={label}
         title={title ?? label}
         testId={testId}
@@ -97,9 +98,9 @@ export function ColourTool({
           }}
           entries={[
             ...before,
-            ...DOTS.map(({ label: name, colour, icon }, i) => ({
+            ...DOTS.map(({ label: name, colour, icon: dot }, i) => ({
               label: name,
-              icon,
+              icon: dot,
               separatorBefore: i === 0 && before.length > 0,
               onSelect: () => {
                 onChoose(colour, false);

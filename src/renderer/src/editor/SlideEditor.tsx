@@ -634,7 +634,10 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   role="status"
                   // A chip in the corner (Session 58, PD-3): at most two lines at 1024 × 645, never a bar across the
                   // slide's top.
-                  className="pointer-events-none absolute left-3 top-3 z-10 max-w-sm rounded-sm bg-panel px-2 py-1 text-sm text-muted shadow-overlay"
+                  className={cx(
+                    'pointer-events-none absolute top-3 z-10 max-w-sm rounded-sm bg-panel px-2 py-1 text-sm text-muted shadow-overlay',
+                    notes.length > 0 ? 'left-12' : 'left-3',
+                  )}
                 >
                   <Words31>Preparing…</Words31> <span>Reading continues when {READ_WHEN}.</span>
                 </div>
@@ -647,8 +650,9 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                 />
               )}
               {notes.length > 0 && (
-                // What is said about the file is behind this button at the slide's top left, and opens over the slide. A small square, its name in its tooltip, so it covers
-                // as little of the slide as it can (a22-review-ribbonfold S4).
+                // What is said about the file is behind this button at the slide's top left, and opens over the slide. A
+                // small square, its name in its tooltip, so it covers as little of the slide as it can
+                // (a22-review-ribbonfold S4).
                 <IconButton
                   ref={notesButton}
                   variant="warning"
