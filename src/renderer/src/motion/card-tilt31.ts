@@ -139,7 +139,7 @@ export function installCardTilt31(doc: Document): () => void {
     // Its own paint is back in one frame: eased, the card would fade in under its words.
     Object.assign(host.style, card.own);
     host.removeAttribute('data-tilting31');
-    void win.getComputedStyle(host).backgroundColor;
+    host.getBoundingClientRect();
     host.style.removeProperty('transition');
   };
 
@@ -155,7 +155,7 @@ export function installCardTilt31(doc: Document): () => void {
         card.turned.add(part);
         // Flat first, so that what is new on the card turns with the rest rather than standing there turned.
         style.transform = turn(0, 0, 0);
-        void win.getComputedStyle(part).transform;
+        part.getBoundingClientRect();
         part.setAttribute('data-tilt-part31', '');
       }
       style.transform = to;
