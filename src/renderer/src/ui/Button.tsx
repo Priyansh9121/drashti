@@ -142,6 +142,7 @@ export function Button({
   const paint = useButtonPaint30({ workState, workProgress, workId, successKey });
   const workLabel = useRef<HTMLSpanElement>(null);
   useWorkWords31(workLabel, paint.done);
+  const name = props['aria-label'] ?? (workState && typeof children === 'string' ? children : undefined);
   return (
     <button
       type={type}
@@ -162,8 +163,8 @@ export function Button({
       data-console-work-morph30={paint.bar ? 'bar' : undefined}
       data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
       aria-busy={workState === 'busy' || undefined}
-      aria-label={workState && typeof children === 'string' ? children : undefined}
       {...props}
+      aria-label={paint.done && name ? `${name} — Done` : name}
       onClick={(event) => {
         paint.capturePointer(event.detail > 0);
         onClick?.(event);

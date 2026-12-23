@@ -178,7 +178,7 @@ export function ConsoleIcon30({
       incoming.oncancel = clear;
     } else clear();
   }, [old, Shape, enabled]);
-  // A tick that takes the icon's place (Copy, then Copied) draws itself, for the keyboard too.
+  // A tick that takes the icon's place (Copy, then Copied) draws itself.
   const shown = useRef(Shape);
   useLayoutEffect(() => {
     if (shown.current === Shape) return;

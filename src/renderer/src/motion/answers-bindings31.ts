@@ -1,9 +1,17 @@
-import { dissolveWords31, notePress31, shake31, stopAnswers31, tickBox31, ANSWERS31 } from './answers31';
-import { placesIn31, settlePlaces31 } from './notice31';
+import {
+  answering31,
+  ANSWERS31,
+  dissolveWords31,
+  notePress31,
+  shake31,
+  stopAnswers31,
+  tickBox31,
+} from './answers31';
 
 /*
  * What a window listens for, once, so that every field, tick box and search box in it answers (motion/answers31.ts):
- * none of them is asked to do anything itself. It only looks: no event is held up, stopped or changed.
+ * none of them is asked to do anything itself. It only looks: no event is held up, stopped or changed. Keys are not
+ * listened for: nothing moves for a press made on the keyboard.
  */
 
 /** A press that asks for something to be done: what may be refused. */
@@ -30,6 +38,14 @@ export function refusingPlace31(control: Element): HTMLElement | null {
   }
   return null;
 }
+
+/**
+ * Whether what is still said in a place answers the press just made there. Not while it is being asked, nor where the
+ * press has opened something else (a question, say): what stands there then was said before.
+ */
+export const saidOfThis31 = (place: Element, holds: Element | null): boolean =>
+  place.querySelector(BUSY) === null &&
+  (holds === null || holds === holds.ownerDocument.body || place.contains(holds));
 
 const nameOf = (button: Element) => `${button.getAttribute('aria-label') ?? ''} ${button.textContent}`;
 /** A button that empties a search box: its ✕, Clear, Clear the search, Show all, or one that closes it. */
@@ -89,8 +105,7 @@ export function installAnswers31(doc: Document): () => void {
     });
     const late = win.setTimeout(end, REFUSED_WITHIN_MS);
     const again = win.setTimeout(() => {
-      // Still being asked: what it says now is the last press's answer.
-      if (place.querySelector(BUSY)) return;
+      if (!saidOfThis31(place, doc.activeElement)) return;
       if (before && place.contains(before) && before.matches(WRONG)) refuse();
       else if (wordsBefore !== undefined && wordsBefore === place.querySelector(REFUSAL)?.textContent)
         refuse();
@@ -142,26 +157,13 @@ export function installAnswers31(doc: Document): () => void {
 
   const pointerDown = (event: Event) => {
     const target = event.target instanceof win.Element ? event.target : null;
-    settlePlaces31(placesIn31(doc));
     notePress31(target, win.performance.now());
     watching?.();
     holds(target);
   };
-  const keyDown = (event: KeyboardEvent) => {
-    const target = event.target instanceof win.Element ? event.target : null;
-    const field = target?.matches(FIELDS) ?? false;
-    if (!event.repeat) settlePlaces31(placesIn31(doc));
-    // A shortcut is no control's press. Enter in a field is its form's.
-    const enter = event.key === 'Enter' && field && !event.isComposing;
-    const from = event.metaKey || event.ctrlKey ? null : enter && target ? refusingPlace31(target) : target;
-    notePress31(from, win.performance.now());
-    if (enter && target && !target.matches('textarea')) {
-      const place = refusingPlace31(target);
-      if (place) refusalOf(place);
-    } else if (event.key === 'Escape' && target?.matches(SEARCHES)) mayEmpty([target]);
-    else if (target?.matches("input[type='checkbox'], input[type='radio']")) holds(target);
-  };
   const click = (event: Event) => {
+    // A key's press of a button, or of its form's, is a click too.
+    if (!answering31(doc)) return;
     const target = event.target instanceof win.Element ? event.target : null;
     // A search box's own ✕, drawn by the browser.
     if (target?.matches(SEARCHES)) mayEmpty([target]);
@@ -180,14 +182,12 @@ export function installAnswers31(doc: Document): () => void {
 
   const quiet = { capture: true, passive: true };
   win.addEventListener('pointerdown', pointerDown, quiet);
-  win.addEventListener('keydown', keyDown, quiet);
   win.addEventListener('click', click, quiet);
   doc.addEventListener('change', changed, quiet);
   doc.addEventListener('invalid', invalid, quiet);
   return () => {
     watching?.();
     win.removeEventListener('pointerdown', pointerDown, true);
-    win.removeEventListener('keydown', keyDown, true);
     win.removeEventListener('click', click, true);
     doc.removeEventListener('change', changed, true);
     doc.removeEventListener('invalid', invalid, true);
