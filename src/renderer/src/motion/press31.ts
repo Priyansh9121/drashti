@@ -84,7 +84,10 @@ export function rememberPress31(target: Element | null, at: number, point?: { x:
     home: over ? (opened.has(over) ? (opened.get(over) ?? null) : home) : null,
   };
 }
-/** A key was used: nothing comes out of a button for it. In a menu or a dialog, what opened that is still known. */
+/**
+ * A key was used, or what was pressed is dragged: nothing comes out of a button for it. In a menu or a dialog, what opened
+ * that is still known.
+ */
 export function keyed31(target: Element | null): void {
   fresh = false;
   if (!target?.closest(OVER)) last = null;
