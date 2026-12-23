@@ -303,3 +303,49 @@ test('the Gujarati greeting is the largest thing on Today, one whole line at eve
   );
   await app.close();
 });
+
+test('Continue’s picture fills its card to the edges, its words and buttons stand clear of it, and Today fits 1280 × 720', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await todayToContinue31(win, 'રવિવારની સભા');
+  await expect(win.locator('[data-today-thumb="card"][data-picture]')).toBeVisible();
+  await atEveryWidth31(app, win, () =>
+    win.getByTestId('today-continue').evaluate((card) => {
+      const out: string[] = [];
+      const thumb = card.querySelector('[data-today-thumb="card"]');
+      const name = card.querySelector('.today-card-name');
+      if (!thumb || !name) return ['no picture or no name'];
+      const [c, p] = [card.getBoundingClientRect(), thumb.getBoundingClientRect()];
+      const buttons = [...card.querySelectorAll('button')].map((button) => ({
+        words: button.textContent.trim(),
+        box: button.getBoundingClientRect(),
+      }));
+      const same = (a: number, b: number) => Math.abs(a - b) <= 1;
+      if (!same(p.left, c.left) || !same(p.top, c.top)) out.push('a frame at the card’s left or top');
+      // To its foot too, or, where the buttons have a row of their own, down to them.
+      const own = buttons.some(({ box }) => box.left < p.right - 1);
+      if (!own && !same(p.bottom, c.bottom)) out.push('a frame at the card’s foot');
+      for (const { words, box } of buttons) {
+        if (box.right > c.right || box.bottom > c.bottom) out.push(`“${words}” sticks out`);
+        if (own && box.top < p.bottom - 1) out.push(`“${words}” lies on the picture`);
+      }
+      // The words begin where the picture has melted into the ground: its last tenth is all but gone.
+      for (const line of card.querySelectorAll('p')) {
+        const words = document.createRange();
+        words.selectNodeContents(line);
+        const r = words.getBoundingClientRect();
+        const beside = r.top < p.bottom - 1;
+        if (beside && r.left < p.left + p.width * 0.93) out.push('its words lie on the picture');
+        if (r.right > c.right) out.push('its words stick out');
+      }
+      return out;
+    }),
+  );
+  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+  await expect
+    .poll(() => win.getByTestId('today').evaluate((place) => place.scrollHeight - place.clientHeight))
+    .toBeLessThanOrEqual(0);
+  await app.close();
+});
