@@ -1037,6 +1037,7 @@ export class StreamPipeline {
     this.recordConsumer = newConsumer();
     // A later part carries the recording on: its start, and how fast it grows, stay as they were.
     const goingOn = this.recording.state === 'recording';
+    this.followClock();
     this.recording = {
       state: 'recording',
       file,
@@ -1289,6 +1290,7 @@ export class StreamPipeline {
           w.tryProgress(c, child, p);
         });
         if ((p.totalSize ?? 0) > 0 && c.live.state !== 'live') {
+          this.followClock();
           c.onAirAt = Date.now();
           c.live = {
             ...c.live,
