@@ -259,9 +259,9 @@ if (AGAIN)
         for (const f of child.faults.slice(told)) console.log(`after the last step !! ${f.kind}: ${f.said}`);
         brought = child.faults.map((f) => f.kind);
       } finally {
-        // As it quits, the operator window's policy refuses a request for a library file (connect-src), by whom is not
-        // known: no call of Playwright's (its protocol log has none), and the page's one fetch refuses that address
-        // itself. Said here, never counted as brought back by the steps.
+        // As it quits, the operator window's policy refuses a request for a library file (connect-src). By whom is not
+        // known: neither of the app's own two fetches does it there, by their code, and no call of Playwright's shows
+        // in its log. Said here, never counted as brought back by the steps.
         const told = child.faults.length;
         await child.close();
         for (const f of child.faults.slice(told)) console.log(`as it quit !! ${f.kind}: ${f.said}`);
@@ -289,6 +289,7 @@ for (const mode of AGAIN ? [] : MODES)
     let total = 0;
     let missed = 0;
     let underMenu = 0;
+    let tabbedBack = 0;
     let slowest = 0;
     const until = Date.now() + MINUTES * 60_000;
     // Its Drashti lives as long as the walk does; one that cannot go on is taken away and another started.
@@ -354,6 +355,7 @@ for (const mode of AGAIN ? [] : MODES)
       total += steps.length;
       missed += child.missed;
       underMenu += child.underMenu;
+      tabbedBack += child.tabbedBack;
       slowest = Math.max(slowest, child.slowest);
       await child.close().catch((error: unknown) => {
         finds.set('does not quit', {
@@ -369,6 +371,7 @@ for (const mode of AGAIN ? [] : MODES)
       `${String(total)} steps, ${String(missed)} with nothing to press, the slowest ${String(slowest)} ms`,
     );
     tell(`a menu lay over a show control at ${String(underMenu)} looks`);
+    tell(`the keyboard nowhere beside an open dialog, one Tab from it: ${String(tabbedBack)}`);
     for (const r of rests) tell(`at rest: ${JSON.stringify(r)}`);
     for (const f of leftBehind(rests))
       finds.set(f.kind, {
@@ -383,11 +386,12 @@ for (const mode of AGAIN ? [] : MODES)
       tell(`shortening: ${f.kind}`);
       const by = Math.min(end, Date.now() + SHORTEN * 60_000);
       // One Drashti more takes a minute on a busy computer.
-      const short = by - Date.now() < 90_000 ? null : await shorten(f.start, f.steps, f.kind, by, tell);
+      const tried = by - Date.now() >= 90_000;
+      const short = tried ? await shorten(f.start, f.steps, f.kind, by, tell) : null;
       tell(
         short
           ? `SHORT (${String(short.length)}): ${short.map(say).join(' | ')}`
-          : `not brought back: ${f.kind}`,
+          : `${tried ? 'not brought back' : 'NOT TRIED again, no time left'}: ${f.kind}`,
       );
       writeFileSync(
         join(OUT, `${name}-${slug(f.kind)}.json`),

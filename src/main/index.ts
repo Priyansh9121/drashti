@@ -8118,6 +8118,7 @@ function start(): void {
     chatViewWaiting = true;
     setTimeout(() => {
       chatViewWaiting = false;
+      if (stops.done) return;
       sendToOperator(IPC.chat.changed, net.chatView());
     }, 500);
   };
