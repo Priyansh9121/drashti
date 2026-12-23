@@ -37,6 +37,8 @@ export async function copyFixture(
     alpha?: boolean;
     /** The save gate as the app gives it (alpha.22, shared/save-waits.ts): why a save the operator asked for waits. */
     saveBusy?: () => string | null;
+    /** The disk's free space (100 GB unless a test says). */
+    freeBytes?: () => number;
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-video-copy-'));
@@ -77,7 +79,7 @@ export async function copyFixture(
     busy: () => (activity.stream || activity.recording ? 'Waits while the stream or recording is on.' : null),
     showBusy: () => activity.show,
     ...(options.saveBusy ? { saveBusy: options.saveBusy } : {}),
-    freeBytes: () => 100 * 1024 ** 3,
+    freeBytes: options.freeBytes ?? (() => 100 * 1024 ** 3),
     changed: () => undefined,
     libraryChanged: () => undefined,
     log: () => undefined,

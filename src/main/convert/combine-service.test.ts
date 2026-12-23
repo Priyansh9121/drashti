@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState, nothingUp, type EngineState, type SlideLayer } from '../../shared/engine/state';
 import { saveWaitsFor } from '../../shared/save-waits';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sha256File } from '../import/media-store';
 import { combineRequestSchema, COMBINE_INTO_MOST, type CombineInto } from '../../shared/video-copies';
@@ -280,11 +280,16 @@ it('joins two videos of different sizes, rates and sound into one new video in M
 }, 30_000);
 
 /** One more video in Media, 4 s at 320 × 180 (all alike, so each is copied), its bytes as `spoil` leaves them. */
-async function add(id: string, spoil: (bytes: Buffer) => void = () => undefined) {
-  const tone = `sine=f=${String(400 + 40 * rows())}:r=48000:d=4`;
+async function add(
+  id: string,
+  spoil: (bytes: Buffer) => void = () => undefined,
+  size = '320x180',
+  seconds = 4,
+) {
+  const tone = `sine=f=${String(400 + 40 * rows())}:r=48000:d=${String(seconds)}`;
   const file = join(fixture.dir, `${id}.mp4`);
   copyFf([
-    ...['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25:d=4', '-f', 'lavfi', '-i', tone],
+    ...['-f', 'lavfi', '-i', `testsrc2=s=${size}:r=25:d=${String(seconds)}`, '-f', 'lavfi', '-i', tone],
     ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac', file],
   ]);
   const bytes = readFileSync(file);
@@ -293,9 +298,9 @@ async function add(id: string, spoil: (bytes: Buffer) => void = () => undefined)
   const { sha256 } = await sha256File(file);
   fixture.db
     .prepare(
-      "INSERT INTO media(id,kind,name,path,sha256,bytes,duration_ms,playable) VALUES (?,'video',?,?,?,?,4000,1)",
+      "INSERT INTO media(id,kind,name,path,sha256,bytes,duration_ms,playable) VALUES (?,'video',?,?,?,?,?,1)",
     )
-    .run(id, `Placeholder ${id}.mp4`, `${id}.mp4`, sha256, bytes.length);
+    .run(id, `Placeholder ${id}.mp4`, `${id}.mp4`, sha256, bytes.length, seconds * 1000);
 }
 
 it('goes on after a show from what is made: no piece is made twice, and its bar never goes back', async () => {
@@ -382,6 +387,35 @@ it('one that cannot be read at all is named, with what to do; Stop while pieces 
   expect(rows()).toBe(5);
   expect(stored()).toEqual([]);
 }, 40_000);
+
+it('the disk filling, or a video’s file moved away, while pieces are made: it says so, and nothing is left', async () => {
+  const disk = { free: 100 * 1024 ** 3 };
+  const { work } = await setUp({ freeBytes: () => disk.free });
+  await add('one');
+  // Half a minute of another size: encoded for longer than the disk is looked at (each second).
+  await add('long', undefined, '1280x720', 30);
+  const making = async (id: string) => {
+    await vi.waitFor(
+      () => {
+        expect(readdirSync(join(work, id)).length).toBeGreaterThan(0);
+      },
+      { timeout: 20_000, interval: 5 },
+    );
+  };
+  const full = await started(ask(['one', 'long']));
+  await making(full.id);
+  disk.free = 1024 ** 3;
+  expect((await ended(full.id, 'failed'))?.message).toMatch(/^Stopped: this disk has less than 2 GB free\./u);
+  expect([fixture.active(), readdirSync(work)]).toEqual([0, []]);
+  disk.free = 100 * 1024 ** 3;
+  const moved = await started(ask(['long', 'one']));
+  await making(moved.id);
+  renameSync(join(fixture.dir, 'one.mp4'), join(fixture.dir, 'elsewhere.mp4'));
+  expect((await ended(moved.id, 'failed'))?.message).toBe(
+    '“Placeholder one.mp4”’s file is missing. Restore it, then Combine again.',
+  );
+  expect([fixture.active(), readdirSync(work), stored(), rows()]).toEqual([0, [], [], 5]);
+}, 60_000);
 
 it('waits while on air and only then combines; Stop leaves nothing behind', async () => {
   const { work } = await setUp();
