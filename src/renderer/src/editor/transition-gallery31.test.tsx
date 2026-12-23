@@ -1,0 +1,108 @@
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
+import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/transition-registry';
+import type * as DialogModule from '../ui/Dialog';
+import { transitionNote31, TransitionSelect31 } from '../ui/TransitionOptions30';
+import { TRANSITION_GROUPS31, TransitionGallery31 } from './TransitionGallery31';
+
+// A dialog is drawn into the page's body, and there is no page here.
+vi.mock('../ui/Dialog', async (original) => ({
+  ...(await original<typeof DialogModule>()),
+  Dialog: ({ children }: { children: ReactNode }) => children,
+}));
+
+const plain = [
+  ['none', 'The presentation’s'],
+  ['cut', 'Cut (at once)'],
+] as const;
+const nothing = () => undefined;
+const draw = (value: string, choices: readonly (readonly [string, string])[] = plain) =>
+  renderToStaticMarkup(
+    createElement(TransitionGallery31, {
+      label: 'Comes on with',
+      value,
+      plain: choices,
+      onChoose: nothing,
+      onClose: nothing,
+    }),
+  );
+const tiles = (html: string) => html.match(/<button[^>]*role="option"[^>]*>/gu) ?? [];
+
+describe('the gallery of slide changes (alpha.31)', () => {
+  it('has every change once, the Big moments first', () => {
+    expect(TRANSITION_GROUPS31[0]?.name).toBe('Big moments');
+    expect(TRANSITION_GROUPS31[0]?.kinds).toEqual(BIG_MOMENTS_30.map((item) => item.kind));
+    const kinds = TRANSITION_GROUPS31.flatMap((group) => group.kinds);
+    expect([...kinds].sort()).toEqual(TRANSITION_KINDS.filter((kind) => kind !== 'cut').sort());
+    expect(TRANSITION_GROUPS31.every((group) => group.kinds.length > 0)).toBe(true);
+  });
+
+  it('is one list for the keyboard and a screen reader, the chosen one said and holding its Tab stop', () => {
+    const all = tiles(draw('whirlwind'));
+    expect(all).toHaveLength(TRANSITION_KINDS.length + 1);
+    expect(all.slice(0, 3).map((tile) => /data-kind="([^"]+)"/u.exec(tile)?.[1])).toEqual([
+      'none',
+      'cut',
+      'gold-dust',
+    ]);
+    for (const mark of ['aria-selected="true"', 'tabindex="0"', 'data-autofocus']) {
+      const marked = all.filter((tile) => tile.includes(mark));
+      expect(marked, mark).toHaveLength(1);
+      expect(marked[0]).toContain('data-kind="whirlwind"');
+    }
+    expect(all.every((tile) => / aria-label="[^"]+"/u.test(tile))).toBe(true);
+    expect(draw('whirlwind')).toMatch(/role="listbox"[^>]*aria-label="Comes on with"/u);
+  });
+
+  it('opens with every sample still to be drawn, and none of them moving', () => {
+    const html = draw('none');
+    expect(html.match(/data-sample=/gu)).toHaveLength(TRANSITION_KINDS.length - 1);
+    expect(html).not.toMatch(/<canvas|data-part=/u);
+  });
+
+  it('keeps today’s notes, at the tile and under the gallery', () => {
+    const whirlwind =
+      'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo. Reduced motion and screens that cannot draw them smoothly use Fade.';
+    expect(transitionNote31('whirlwind')).toBe(whirlwind);
+    expect(transitionNote31('gold-dust')).toMatch(/^Big moments are calm changes\./u);
+    expect(transitionNote31('wipe')).toMatch(/Look is Bold/u);
+    expect(transitionNote31('words')).toMatch(/^For titles and announcements/u);
+    for (const kind of ['none', 'cut', 'deck', 'dissolve']) expect(transitionNote31(kind)).toBeNull();
+    const html = draw('whirlwind');
+    expect(html).toContain(`aria-description="${whirlwind}"`);
+    expect(html).toMatch(
+      new RegExp(`data-testid="transition-gallery-note"><b>Whirlwind</b>.*${whirlwind}`, 'u'),
+    );
+  });
+});
+
+describe('the list that opens it', () => {
+  const list = (repeat = false) =>
+    renderToStaticMarkup(
+      createElement(TransitionSelect31, {
+        value: 'cut',
+        'data-testid': 'a-transition',
+        repeat,
+        ...(repeat ? {} : { plain }),
+        onChoose: nothing,
+      }),
+    );
+  const values = (html: string) => [...html.matchAll(/<option value="([^"]+)"/gu)].map((match) => match[1]);
+
+  it('is still the same list, with the same values in the same order', () => {
+    const html = list();
+    expect(html).toMatch(/<select[^>]*data-testid="a-transition"[^>]*aria-haspopup="dialog"/u);
+    expect(values(html).slice(0, 3)).toEqual(['none', 'cut', 'dissolve']);
+    expect(new Set(values(html))).toEqual(new Set(['none', ...TRANSITION_KINDS]));
+    expect(html).toContain(
+      `<optgroup label="Big moments"><option value="gold-dust">${TRANSITION_NAMES['gold-dust']}`,
+    );
+  });
+
+  it('a Repeat Slides playlist’s has its own Cut, once', () => {
+    expect(values(list(true)).filter((value) => value === 'cut')).toHaveLength(1);
+    expect(values(list(true))[0]).toBe('dissolve');
+  });
+});
