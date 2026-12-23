@@ -160,12 +160,15 @@ describe('small targets grown to their half of the gap (ui/hit-areas30.css)', ()
   });
   it('holds a standing key’s in what stands round it: placed in the window, each was worked out again at every layout', () => {
     const held =
-      /body\.operator :is\( (\[data-strip\]:not\(header, \[data-tool-strip\]\),.*?) \) \{ contain: layout; \}/u.exec(
+      /body\.operator \[data-strip\]:not\(header, \[data-tool-strip\]\),[^{}]*\{ contain: layout; \}/u.exec(
         sheet,
-      )?.[1];
+      )?.[0];
     expect(held).toBeDefined();
+    // Named by what it is: a :has() of its own would ask every element of the window as each is styled.
+    expect(held).not.toMatch(/(?:^|[\s,(>]):has\(/u);
     // A tool's are held round the box it scrolls in, never in it: a key scrolled away then takes its target with it.
-    expect(held).toContain(":has(> [data-targets-box31='tool'])");
+    expect(held).toContain('.arrangement-tool-stack,');
+    expect(held).toContain("[data-testid='tool-dock']:has(> [data-targets-box31='tool'])");
     expect(held).not.toMatch(/data-tool-keys31|data-empty-action/u);
     const keys = /button:is\( (.*?) \):not\(\[inert\] \*\) \{ anchor-name/u.exec(sheet)?.[1] ?? '';
     const standing = [...keys.matchAll(/\[data-testid='([\w-]+)'\]/gu)]
@@ -173,12 +176,12 @@ describe('small targets grown to their half of the gap (ui/hit-areas30.css)', ()
       // The editor's three are the only ones of its window.
       .filter((id) => !/^zoom-/u.test(id));
     expect(standing.length).toBeGreaterThanOrEqual(12);
-    for (const id of standing)
-      expect(
-        held?.includes(`[data-testid='${id}']`) === true ||
-          held?.includes(`[data-testid^='${id.replace(/[a-z]+$/u, '')}']`) === true,
-        id,
-      ).toBe(true);
+    for (const id of standing) {
+      // A sound's switch stands in its level's own row.
+      const by = id.startsWith('sound-mute-') ? id.replace('mute', 'level') : id;
+      const all = /^(?:live|flow)-zoom-/u.exec(by)?.[0];
+      expect(held, id).toContain(all ? `[data-testid^='${all}']` : `[data-testid='${by}']`);
+    }
     for (const row of [
       '.arrangement-header-calendar',
       '.arrangement-list-head',
