@@ -2,7 +2,7 @@ import { RollNumber30 } from '../ui/RollNumber30';
 import { StreamCompletionNotice30 } from '../stream/StreamCompletionNotice30';
 import { useWorkProps30 } from './operator-work30';
 import { showReport } from '../help/report-store';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useReducer, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { festivalsLine, samvatLine } from '../../../shared/calendar';
 import { useEngine } from '../engine/engine-store';
@@ -40,6 +40,14 @@ import { BackupWarning } from '../backups/BackupsDialog';
 import { UpdateStatus } from '../updates/UpdatesDialog';
 import { LinkStatus } from '../links/LinkDialog';
 import { showSave, stopSave, useSaves } from '../markers/save-store';
+import {
+  combineJobWords,
+  isGoing,
+  showInMedia,
+  stopCombine,
+  useCombines,
+  useCombineVideos,
+} from '../library/combine-videos';
 import { MutedStatus } from '../sound/SoundLevels';
 import { focusDisplay } from '../screens/screens-store';
 import { ScreensSaidNotice } from '../screens/ScreensSaid';
@@ -165,37 +173,27 @@ function ImportStatus() {
 function SaveStatus({ platform }: { platform: string }) {
   const jobs = useSaves((s) => s.jobs);
   const going = jobs.find((j) => j.state === 'saving') ?? jobs.find((j) => j.state === 'waiting');
-  if (going) {
-    const text =
-      going.state === 'waiting'
-        ? `Waiting to save “${going.name}”${going.note ? `: ${going.note}` : ''}`
-        : `Saving “${going.name}”`;
+  if (going)
     return (
-      <div data-testid="save-progress" data-state={going.state} className="flex min-w-0 items-center gap-2">
-        <Truncate text={text} />
-        {going.state === 'saving' && (
-          <Progress value={going.progress ?? 0} label="Saving as MP4" className="w-24 shrink-0" />
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6!"
-          data-testid="save-stop"
-          onClick={() => void stopSave(going.id)}
-        >
-          Stop
-        </Button>
-      </div>
+      <WorkGoing
+        name="save"
+        state={going.state}
+        text={
+          going.state === 'waiting'
+            ? `Waiting to save “${going.name}”${going.note ? `: ${going.note}` : ''}`
+            : `Saving “${going.name}”`
+        }
+        progress={going.state === 'saving' ? (going.progress ?? 0) : null}
+        label="Saving as MP4"
+        onStop={() => void stopSave(going.id)}
+      />
     );
-  }
   const last = jobs.at(-1);
-  if (!last || dismissed.has(last.id)) return null;
-  const dismiss = () => {
-    dismissed.add(last.id);
-    useSaves.setState({ jobs: [...jobs] });
-  };
-  const words = (
-    <Truncate
+  if (!last) return null;
+  return (
+    <WorkEnded
+      name="save"
+      last={last}
       text={
         last.state === 'done'
           ? `Saved “${last.name}”${last.added ? ', and added to the library' : ''}`
@@ -203,24 +201,106 @@ function SaveStatus({ platform }: { platform: string }) {
             ? `Stopped saving “${last.name}”: nothing was kept`
             : `Could not save “${last.name}”: ${last.message ?? ''}`
       }
-    />
+    >
+      <Button variant="secondary" size="sm" className="h-6!" onClick={() => void showSave(last.id)}>
+        {platform === 'darwin' ? 'Show in Finder' : 'Show in Explorer'}
+      </Button>
+    </WorkEnded>
   );
+}
+
+/** Combine videos… with its window closed (alpha.31): the one going, with Stop; then that it is ready, or why not. */
+function CombineStatus() {
+  const jobs = useCombines((s) => s.jobs) ?? [];
+  const seen = useCombines((s) => s.seen);
+  const open = useCombineVideos((s) => s.videos !== null);
+  const going = jobs.find((j) => j.state === 'preparing') ?? jobs.find(isGoing);
+  const job = going ?? jobs.at(-1);
+  if (open || !job || seen.has(job.id)) return null;
+  const text = combineJobWords(job)[0] ?? '';
+  return going ? (
+    <WorkGoing
+      name="combine"
+      state={going.state}
+      text={text}
+      progress={going.state === 'preparing' ? (going.progress ?? 0) : null}
+      label="Combining videos"
+      // Once it is in Media (its copy being saved to a file), there is nothing left to stop.
+      onStop={going.mediaId === null ? () => void stopCombine(going.id) : null}
+    />
+  ) : (
+    <WorkEnded name="combine" last={job} text={text}>
+      <Button variant="secondary" size="sm" className="h-6!" onClick={() => showInMedia(job.mediaId ?? '')}>
+        Show in Media
+      </Button>
+    </WorkEnded>
+  );
+}
+
+/** A piece of work with a video going or waiting: its words, how far it is, and Stop. */
+function WorkGoing({
+  name,
+  state,
+  text,
+  progress,
+  label,
+  onStop,
+}: {
+  name: string;
+  state: string;
+  text: string;
+  progress: number | null;
+  label: string;
+  onStop: (() => void) | null;
+}) {
   return (
-    <div data-testid="save-result" data-state={last.state} className="flex min-w-0 items-center gap-1.5">
-      {last.state === 'failed' ? <WarningWords label="Problem">{words}</WarningWords> : words}
-      {last.state === 'done' && (
-        <Button variant="secondary" size="sm" className="h-6!" onClick={() => void showSave(last.id)}>
-          {platform === 'darwin' ? 'Show in Finder' : 'Show in Explorer'}
+    <div data-testid={`${name}-progress`} data-state={state} className="flex min-w-0 items-center gap-2">
+      <Truncate text={text} />
+      {progress !== null && <Progress value={progress} label={label} className="w-24 shrink-0" />}
+      {onStop && (
+        <Button variant="ghost" size="sm" className="h-6!" data-testid={`${name}-stop`} onClick={onStop}>
+          Stop
         </Button>
       )}
-      <Button variant="ghost" size="sm" className="h-6!" onClick={dismiss}>
+    </div>
+  );
+}
+
+/** The last piece of work ended, until dismissed: its words, where to see it when it is done (`children`), Dismiss. */
+function WorkEnded({
+  name,
+  last,
+  text,
+  children,
+}: {
+  name: string;
+  last: { id: string; state: string };
+  text: string;
+  children: ReactNode;
+}) {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  if (dismissed.has(last.id)) return null;
+  const words = <Truncate text={text} />;
+  return (
+    <div data-testid={`${name}-result`} data-state={last.state} className="flex min-w-0 items-center gap-1.5">
+      {last.state === 'failed' ? <WarningWords label="Problem">{words}</WarningWords> : words}
+      {last.state === 'done' && children}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-6!"
+        onClick={() => {
+          dismissed.add(last.id);
+          redraw();
+        }}
+      >
         Dismiss
       </Button>
     </div>
   );
 }
 
-/** Saves the operator dismissed from the status bar (this window only). */
+/** What the operator dismissed of these (this window only). */
 const dismissed = new Set<string>();
 
 /** A long task such as a backup copying the media. */
@@ -383,6 +463,9 @@ function StatusCards({
         </StatusCard>
         <StatusCard>
           <SaveStatus platform={platform} />
+        </StatusCard>
+        <StatusCard>
+          <CombineStatus />
         </StatusCard>
         <StatusCard>
           <TaskStatus />

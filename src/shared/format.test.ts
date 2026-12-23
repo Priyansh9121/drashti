@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fileStamp, formatBytes, formatClock, formatDuration } from './format';
+import { fileStamp, formatBytes, formatClock, formatDuration, timeLeft } from './format';
 
 it('does not rebuild the fallback clock text for every redraw in the same clock tick', () => {
   const native = vi.spyOn(Date.prototype, 'toLocaleTimeString').mockReturnValue('placeholder clock');
@@ -68,4 +68,20 @@ describe('formatting for people', () => {
       new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
     );
   });
+});
+
+it('says about how long something still takes', () => {
+  const said = [0, 6, 41, 50, 55, 100, 3500, 3600, 4300, 9000].map((s) => timeLeft(s * 1000));
+  expect(said).toEqual([
+    'almost ready',
+    'about 10 seconds left',
+    'about 50 seconds left',
+    'about 50 seconds left',
+    'about 1 minute left',
+    'about 2 minutes left',
+    'about 58 minutes left',
+    'about 1 hour left',
+    'about 1 hour 10 minutes left',
+    'about 2 hours 30 minutes left',
+  ]);
 });

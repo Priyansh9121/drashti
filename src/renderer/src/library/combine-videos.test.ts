@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FileTarget } from '../files/file-menu';
 import { fileMenuEntries } from '../files/file-menu';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
@@ -11,8 +11,11 @@ import {
   combineDestination,
   combinePlaylistItems,
   combineRequest,
+  followCombines,
   leftWords,
+  lengthWords,
   moved,
+  useCombines,
   useCombineVideos,
   type CombinePlaylist,
   type CombineVideo,
@@ -158,8 +161,10 @@ describe('a combine’s words in its window', () => {
     transition: 'dissolve',
     transitionMs: 1000,
     short: [],
+    damaged: [],
     state: 'waiting',
     progress: null,
+    leftMs: null,
     note: null,
     message: null,
     mediaId: null,
@@ -193,6 +198,54 @@ describe('a combine’s words in its window', () => {
     expect(combineJobWords(job({ state: 'failed', message: 'Placeholder reason.' }))).toEqual([
       'Placeholder reason.',
     ]);
+  });
+  it('says about how long it still takes, and which video has a damaged part', () => {
+    expect(combineJobWords(job({ state: 'preparing', progress: 0.42, leftMs: 118_000 }))).toEqual([
+      'Combining “Placeholder a + Placeholder b.mp4”… about 2 minutes left',
+    ]);
+    expect(combineJobWords(job({ state: 'done', damaged: ['Placeholder b.mp4'] }))).toEqual([
+      'Added “Placeholder a + Placeholder b.mp4” to Media.',
+      '“Placeholder b.mp4” has a damaged part: a moment of its picture or sound may be missing there.',
+    ]);
+  });
+  it('says how long the new video will be, once every length is known', () => {
+    const videos = [
+      { id: 'a', name: 'a', durationMs: 60_000 },
+      { id: 'b', name: 'b', durationMs: 125_000 },
+    ];
+    expect(lengthWords(videos, 'cut', 1000)).toBe('The new video will be about 3:05 long.');
+    expect(lengthWords(videos, 'dissolve', 2000)).toBe('The new video will be about 3:03 long.');
+    expect(lengthWords([...videos, { id: 'c', name: 'c' }], 'cut', 1000)).toBeNull();
+  });
+});
+
+describe('the list of combines', () => {
+  it('is read again each second while one is going, its window open or not, and no more once it has ended', async () => {
+    vi.useFakeTimers();
+    const list = vi.fn<() => Promise<Partial<CombineJob>[]>>();
+    vi.stubGlobal('window', { drashti: { media: { combineList: list } } });
+    try {
+      list.mockResolvedValue([{ id: 'job', state: 'preparing' }]);
+      await followCombines();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(list).toHaveBeenCalledTimes(3);
+      // One answer that fails: said, and asked again.
+      list.mockRejectedValueOnce(new Error('Placeholder'));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(useCombines.getState()).toMatchObject({ unread: true, jobs: [{ id: 'job' }] });
+      list.mockResolvedValue([{ id: 'job', state: 'done' }]);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(list).toHaveBeenCalledTimes(5);
+      expect(useCombines.getState()).toMatchObject({ unread: false, jobs: [{ state: 'done' }] });
+      // Seen in its window: the notices say nothing of it once that is closed.
+      expect(useCombines.getState().seen.has('job')).toBe(false);
+      closeCombineVideos();
+      expect(useCombines.getState().seen.has('job')).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+      useCombines.setState({ jobs: null, unread: false, seen: new Set() });
+    }
   });
 });
 
