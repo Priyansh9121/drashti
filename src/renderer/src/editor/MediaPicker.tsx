@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Words31 } from '../ui/Answers31';
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { mediaUrl } from '../../../shared/media';
@@ -10,6 +10,7 @@ import { MissingBadge, UnplayableBadge } from '../ui/Badge';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { Image, Music } from '../ui/icons';
+import { nearing31, type Nearing31 } from '../ui/in-sight31';
 import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { InputPicture, useSmallPicture } from '../video-inputs/InputPicture';
@@ -76,6 +77,71 @@ function InputChoice({ input, onChoose }: { input: VideoInput; onChoose: (name: 
   );
 }
 
+/**
+ * One picture, video or sound to choose. Its picture, and what is seen until that has come, are drawn once it is near:
+ * with 3,000 in the Library the window stood still while every one of them was asked for at once. Its place, its name
+ * and its button are there from the first, for the search, the keyboard and a screen reader.
+ */
+const Choice = memo(function Choice({
+  media: m,
+  busy,
+  nearing,
+  onChoose,
+}: {
+  media: MediaSummary;
+  busy: boolean;
+  nearing: Nearing31;
+  onChoose: (media: MediaSummary) => void;
+}) {
+  const tile = useRef<HTMLLIElement>(null);
+  const [near, setNear] = useState(false);
+  const pictured = m.kind !== 'audio' && !m.missing;
+  useEffect(() => {
+    if (!tile.current || !pictured || near) return;
+    return nearing(tile.current, () => {
+      setNear(true);
+    });
+  }, [nearing, pictured, near]);
+  return (
+    <li ref={tile}>
+      <button
+        type="button"
+        data-testid="media-choice"
+        aria-label={`${KIND[m.kind]}: ${m.name}${m.missing ? ' (missing)' : ''}`}
+        disabled={m.missing || busy}
+        onClick={() => {
+          onChoose(m);
+        }}
+        className="w-full overflow-hidden rounded-lg border-2 border-line bg-black bg-clip-padding text-left hover:border-field disabled:opacity-50"
+      >
+        <span
+          className="pointer-events-none relative flex aspect-video w-full items-center justify-center"
+          data-a11y-picture
+        >
+          {m.kind === 'audio' ? (
+            <Music size={36} aria-hidden="true" className="text-muted" />
+          ) : (
+            pictured &&
+            near && (
+              <>
+                <MediaStill mediaId={m.id} media={m.kind} />
+                <OperatorSkeleton30 identity={`media-choice-${m.id}`} />
+              </>
+            )
+          )}
+        </span>
+        <span className="flex h-7 items-center gap-2 bg-panel-2 px-2 text-xs text-muted">
+          <Truncate text={m.name} className="min-w-0 flex-1" />
+          {m.missing ? <MissingBadge /> : m.unplayable && <UnplayableBadge />}
+        </span>
+      </button>
+    </li>
+  );
+});
+
+/** How far from sight a tile draws its picture (px): two rows and more, so the wheel finds them there. */
+const AHEAD = 400;
+
 export function MediaPicker({
   title,
   onChoose,
@@ -103,6 +169,7 @@ export function MediaPicker({
   const media = useMedia((s) => s.media);
   const loaded = useMedia((s) => s.loaded || s.initialReadSettled);
   const [query, setQuery] = useState('');
+  const [nearing] = useState(() => nearing31('ul', AHEAD));
   useEffect(() => {
     void loadMedia();
   }, []);
@@ -171,38 +238,7 @@ export function MediaPicker({
             aria-label={sounds ? 'Sounds' : 'Pictures and videos'}
           >
             {shown.map((m) => (
-              <li key={m.id}>
-                <button
-                  type="button"
-                  data-testid="media-choice"
-                  aria-label={`${KIND[m.kind]}: ${m.name}${m.missing ? ' (missing)' : ''}`}
-                  disabled={m.missing || busy}
-                  onClick={() => {
-                    onChoose(m);
-                  }}
-                  className="w-full overflow-hidden rounded-lg border-2 border-line bg-black bg-clip-padding text-left hover:border-field disabled:opacity-50"
-                >
-                  <span
-                    className="pointer-events-none relative flex aspect-video w-full items-center justify-center"
-                    data-a11y-picture
-                  >
-                    {m.kind === 'audio' ? (
-                      <Music size={36} aria-hidden="true" className="text-muted" />
-                    ) : (
-                      !m.missing && (
-                        <>
-                          <MediaStill mediaId={m.id} media={m.kind} />
-                          <OperatorSkeleton30 identity={`media-choice-${m.id}`} />
-                        </>
-                      )
-                    )}
-                  </span>
-                  <span className="flex h-7 items-center gap-2 bg-panel-2 px-2 text-xs text-muted">
-                    <Truncate text={m.name} className="min-w-0 flex-1" />
-                    {m.missing ? <MissingBadge /> : m.unplayable && <UnplayableBadge />}
-                  </span>
-                </button>
-              </li>
+              <Choice key={m.id} media={m} busy={busy} nearing={nearing} onChoose={onChoose} />
             ))}
           </ul>
         )}

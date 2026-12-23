@@ -1,8 +1,68 @@
-import { expect, it } from 'vitest';
-import { inSight31 } from './in-sight31';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { inSight31, nearing31 } from './in-sight31';
 
 it('goes by the last word of a busy page, which says in one go all that has been', () => {
   expect(inSight31([{ isIntersecting: false }, { isIntersecting: true }])).toBe(true);
   expect(inSight31([{ isIntersecting: true }, { isIntersecting: false }])).toBe(false);
   expect(inSight31([])).toBe(false);
+});
+
+describe('the tiles of a grid', () => {
+  type Say = (said: { target: object; isIntersecting: boolean }[]) => void;
+  const watchers: { say: Say; how: object; watched: Set<object>; on: boolean }[] = [];
+  const list = {};
+  const tiles = (many: number) =>
+    Array.from({ length: many }, () => ({ closest: (of: string) => (of === 'ul' ? list : null) }) as Element);
+  beforeEach(() => {
+    watchers.length = 0;
+    vi.stubGlobal('IntersectionObserver', function (this: object, say: Say, how: object) {
+      const one = { say, how, watched: new Set<object>(), on: true };
+      watchers.push(one);
+      Object.assign(this, {
+        observe: (part: object) => one.watched.add(part),
+        unobserve: (part: object) => one.watched.delete(part),
+        disconnect: () => (one.on = false),
+      });
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('have one watcher for all of them, and each is told once, as it comes near', () => {
+    const nearing = nearing31('ul', 400);
+    const all = tiles(3000);
+    const told: number[] = [];
+    all.forEach((tile, i) => nearing(tile, () => told.push(i)));
+    expect(watchers).toHaveLength(1);
+    expect(watchers[0]?.how).toEqual({ root: list, rootMargin: '400px 0px' });
+    const says = (i: number, isIntersecting: boolean) => ({ target: all[i] ?? {}, isIntersecting });
+    watchers[0]?.say([
+      says(0, true),
+      says(1, false),
+      says(2, true),
+      says(2, false),
+      says(3, false),
+      says(3, true),
+    ]);
+    expect(told).toEqual([0, 3]);
+    watchers[0]?.say([says(0, true), says(2, true)]);
+    expect(told).toEqual([0, 3, 2]);
+    expect(watchers[0]?.watched.size).toBe(2997);
+  });
+
+  it('are left alone once they are gone, and the watcher goes with the last', () => {
+    const nearing = nearing31('ul', 400);
+    const [one, other] = tiles(2) as [Element, Element];
+    const told = vi.fn();
+    const leave = [nearing(one, told), nearing(other, told)];
+    leave[0]?.();
+    watchers[0]?.say([{ target: one, isIntersecting: true }]);
+    expect(told).not.toHaveBeenCalled();
+    expect(watchers[0]?.on).toBe(true);
+    leave[1]?.();
+    expect(watchers[0]?.on).toBe(false);
+    // Another tile, as the search finds more: watched anew.
+    nearing(one, told);
+    watchers[1]?.say([{ target: one, isIntersecting: true }]);
+    expect(told).toHaveBeenCalledOnce();
+  });
 });
