@@ -36,6 +36,8 @@ export class ClockSteps {
   }
 
   take(): number {
+    // Asleep, or looked at before Drashti hears it woke: what was set meanwhile is for `wakes` to say.
+    if (this.asleep) return 0;
     const by = this.waiting();
     this.apart = this.wall() - this.steady();
     return by;
@@ -46,8 +48,33 @@ export class ClockSteps {
     this.asleep = true;
   }
 
-  wakes(): void {
-    this.take();
+  /** Awake again: how far the clock was put back meanwhile (below 0), else 0: on, it cannot be told from the sleep. */
+  wakes(): number {
+    const apart = this.wall() - this.steady();
+    const by = Math.round(apart - this.apart);
+    this.apart = apart;
     this.asleep = false;
+    return by <= -CLOCK_STEP_MS ? by : 0;
+  }
+}
+
+/**
+ * How far the clock was set in all, on above 0 and back below (access/service.ts, clockSet). Set on as the computer
+ * slept is left out: it cannot be told from the sleep, which is time gone by.
+ */
+export class ClockSetInAll {
+  private set = 0;
+
+  constructor(private readonly steps = new ClockSteps()) {}
+
+  now(): number {
+    return (this.set += this.steps.take());
+  }
+  sleeps(): void {
+    this.now();
+    this.steps.sleeps();
+  }
+  wakes(): void {
+    this.set += this.steps.wakes();
   }
 }

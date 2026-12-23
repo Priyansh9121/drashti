@@ -1,4 +1,5 @@
 import { app, type BrowserWindow, type IpcMainInvokeEvent, net, powerMonitor } from 'electron';
+import { ClockSetInAll } from '../engine/clock-step';
 import { gateChannels } from '../ipc/handle';
 import { log } from '../log';
 import { installLockedMenu } from '../menu';
@@ -119,6 +120,14 @@ export async function prepareTheLock(o: {
       log.warn('Access: the access list’s key could not be read', error);
     }
   if (target?.local) log.info('Access: asking the stand-in list on 127.0.0.1 (a test switch)');
+  // This computer's clock set while it is awake; what goes by as it sleeps is time without an answer, as before.
+  const clockSet = new ClockSetInAll();
+  powerMonitor.on('suspend', () => {
+    clockSet.sleeps();
+  });
+  powerMonitor.on('resume', () => {
+    clockSet.wakes();
+  });
   const service = new AccessService({
     calls,
     kept: store,
@@ -131,6 +140,7 @@ export async function prepareTheLock(o: {
     // The monotonic clock: the hour without an answer never follows the computer's clock.
     monotonic: () => performance.now(),
     now: () => Date.now(),
+    clockSet: () => clockSet.now(),
     setTimer: (ms, run) => {
       const t = setTimeout(run, ms);
       return () => {

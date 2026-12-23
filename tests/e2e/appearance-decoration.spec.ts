@@ -1,4 +1,4 @@
-import { barDrawn, drawnBytes, filledAs, keyFace, panelsDrawn, panelsOf, sameDrawn } from './panel-paints';
+import { barDrawn, filledAs, keyFace, panelsDrawn, panelsOf } from './panel-paints';
 import { approvedConsoleVars30, quietAnywhere } from '../../src/shared/appearance/approved-look30';
 import {
   ACTIVE_APPEARANCES,
@@ -288,10 +288,13 @@ async function fingerprint(win: Page) {
         box(header),
       ],
       name: [css(h1, 'color'), box(h1)],
-      stream: [css(stream, 'color'), box(stream, { x: moved })],
-      screens: [css(screens, 'color'), css(screens, 'border-top-color'), box(screens, { x: moved })],
-      // Those two keys' fills, compared as they are drawn (smokedGlass), not as they are written.
-      barFills: [css(stream, 'background-color'), css(screens, 'background-color')],
+      stream: [css(stream, 'color'), css(stream, 'background-color'), box(stream, { x: moved })],
+      screens: [
+        css(screens, 'color'),
+        css(screens, 'border-top-color'),
+        css(screens, 'background-color'),
+        box(screens, { x: moved }),
+      ],
       // LIVE's line: its colour; where it starts and how tall it is; and how far before the tools it ends (PLACES).
       live: [
         css(live, 'color'),
@@ -321,18 +324,20 @@ async function fingerprint(win: Page) {
 /**
  * What a colour draws where Black and White always drew everything, from the approved list's own paints (alpha.31): the
  * top bar in its own paint and words, its edge the metal trim (an image, so the border's colour is clear), its buttons
- * smoked glass so the metal shows through them (smokedGlass, below); what is live said in the bar's words while nothing
- * is; the chosen tab a key standing in its tray; the chosen row its own solid tint and no edge; a panel's heading in the
- * quiet words; each in its place (PLACES).
+ * smoked glass so the metal shows through them; what is live said in the bar's words while nothing is; the chosen tab a
+ * key standing in its tray; the chosen row its own solid tint and no edge; a panel's heading in the quiet words; each in
+ * its place (PLACES).
  */
 async function drawnFor(win: Page, a: Appearance) {
   const paint = activePaint(a.id);
   const words = rgb(paint.hdt);
+  // The other end of the grey its words are, at 20 %, written as the sheet does (buttons31.css), to the last figure.
+  const smoked = await filledAs(win, `rgb(from oklch(from ${paint.hdt} calc(1 - l) 0 0) r g b / 20%)`);
   return {
     header: [rgb(paint.hd), words, CLEAR, PLACES.header],
     name: [words, PLACES.name],
-    stream: [words, PLACES.stream],
-    screens: [words, CLEAR, PLACES.screens],
+    stream: [words, smoked, PLACES.stream],
+    screens: [words, CLEAR, smoked, PLACES.screens],
     live: [words, PLACES.live, PLACES.liveEnd],
     tab: [true, await keyFace(win)],
     row: [CLEAR, rgb(approvedConsoleVars30(paint)['--console-selected'] ?? '')],
@@ -342,33 +347,6 @@ async function drawnFor(win: Page, a: Appearance) {
     // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
     headingText: FIRST_PANEL_HEADING,
   };
-}
-
-/**
- * The bar's keys are smoked glass: the other end of the grey its words are, at 20 %. Held in the bytes drawn, for since
- * 006977a5b the sheet writes the same grey another way (`rgb(from …)`, so the page answers in `color(srgb …)`).
- */
-async function smokedGlass(win: Page, a: Appearance, fills: readonly (string | null)[]) {
-  const [glass = [], ...keys] = await drawnBytes(win, [
-    `oklch(from ${activePaint(a.id).hdt} calc(1 - l) 0 0 / 20%)`,
-    ...fills,
-  ]);
-  expect(keys, `${a.name}: Stream and Screens read`).toHaveLength(2);
-  for (const [n, key] of keys.entries())
-    expect(
-      sameDrawn(key, glass),
-      `${a.name}: ${n === 0 ? 'Stream' : 'Screens'} is drawn ${key.join(' ')} (${String(fills[n])}), its glass is ${glass.join(' ')}`,
-    ).toBe(true);
-  // And another colour is told from it: 3 of 255 off in red, green, blue or alpha alone, either way, read the same way.
-  const off = glass.flatMap((_, i) =>
-    [-3, 3].map((by) => glass.map((byte, at) => (at === i ? byte + by : byte))),
-  );
-  const others = await drawnBytes(
-    win,
-    off.map(([r = 0, g = 0, b = 0, alpha = 0]) => `rgb(${r} ${g} ${b} / ${alpha / 255})`),
-  );
-  expect(others).toEqual(off);
-  expect(others.filter((other) => sameDrawn(other, glass))).toEqual([]);
 }
 
 test('Black, the Console catalogue’s since alpha.29, draws its own colours where Black always drew them: header, chosen tab and row, headings, and where everything sits', async () => {
@@ -381,10 +359,9 @@ test('Black, the Console catalogue’s since alpha.29, draws its own colours whe
   await expect(win.locator('html')).toHaveAttribute('data-appearance', black.id);
   await inAShow(win);
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-  const { barFills, ...now } = await fingerprint(win);
-  console.info(`Black: ${JSON.stringify({ ...now, barFills })}`);
+  const now = await fingerprint(win);
+  console.info(`Black: ${JSON.stringify(now)}`);
   expect(now).toEqual(await drawnFor(win, black));
-  await smokedGlass(win, black, barFills);
   await noBand(win);
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
@@ -405,11 +382,10 @@ test('White, the Console catalogue’s since alpha.29 (the paper White gone with
   await expect(win.locator('html')).toHaveAttribute('data-appearance', white.id);
   await inAShow(win);
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-  const { barFills, ...now } = await fingerprint(win);
-  console.info(`White: ${JSON.stringify({ ...now, barFills })}`);
+  const now = await fingerprint(win);
+  console.info(`White: ${JSON.stringify(now)}`);
   const c = white.colours;
   expect(now).toEqual(await drawnFor(win, white));
-  await smokedGlass(win, white, barFills);
   await noBand(win);
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).

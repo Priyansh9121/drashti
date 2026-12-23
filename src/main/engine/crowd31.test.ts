@@ -801,11 +801,8 @@ function night(seed: number, count: number): void {
     const mine = all.slice(0, all.indexOf(slide)).filter((s) => !isGone(s)).length;
     if (mine === live.goneAt) return;
     const between = living.slice(Math.min(mine, live.goneAt), Math.max(mine, live.goneAt));
-    // Or a chorus's last place left, of several then: nobody can say whether it stood before the verse gone or after it.
-    const either = (s: Slide) =>
-      s.of && among?.some((other) => other !== s && other.of === s.of && isGone(other));
     expect(
-      between.filter((s) => among?.includes(s) && !either(s)).map((s) => s.id),
+      between.filter((s) => among?.includes(s)).map((s) => s.id),
       'only slides put in since lie between',
     ).toEqual([]);
     all.splice(all.indexOf(slide), 1);
@@ -1184,7 +1181,7 @@ function night(seed: number, count: number): void {
       1,
       'stopped unexpectedly, and started again',
       () => {
-        if (model.at.row?.gone && (model.at.pres?.includes('@') || model.at.pres === null)) return;
+        if (model.at.row?.gone && model.at.pres?.includes('@')) return;
         const saved = savedFrom(engine.current, engine.session);
         transport = new RecordingTransport();
         engine = new ShowEngine(source, transport, () => (clock += 1), playlists);

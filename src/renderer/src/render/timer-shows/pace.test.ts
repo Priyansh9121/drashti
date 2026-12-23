@@ -161,7 +161,7 @@ describe('how large an animated timer is drawn', () => {
     // One that stood moves again (above), as small as it was.
     const stands = large(9000, costs(400));
     expect(stands).toMatchObject({ every: 0, small: true });
-    expect(large(120_000, 8.3, 0, stands)).toMatchObject({ small: true });
+    expect(large(120_000, 8.3, 0, stands)).toMatchObject({ every: 1, small: true });
   });
 
   it('keeps its size and every frame on a screen of 30 pictures a second, where nothing is won', () => {
