@@ -771,7 +771,7 @@ describe('every picture type, every way in (Session 55, Part 5)', () => {
         severity: 'error',
         code: 'not-a-picture',
         message:
-          'Placeholder broken.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name).',
+          'Placeholder broken.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.',
         fix: null,
       },
     });

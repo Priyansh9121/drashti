@@ -390,6 +390,15 @@ describe('a file under another kind’s name', () => {
     expect(w.count('arrangements')).toBe(0);
   });
 
+  it('an empty text file, and a picture that is none, say what to do next', async () => {
+    const w = world({ ffmpeg: true });
+    const { items } = await w.bring([w.put('empty.txt', ''), w.put('words.png', 'placeholder words')]);
+    expect(said(items)).toEqual([
+      'failed: The file has no text to make slides from. If its words should be there, copy it again, then import it again.',
+      'failed: words.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.',
+    ]);
+  });
+
   it('a deck locked with a password, or an old one with a new name, is not called damaged', async () => {
     const w = world();
     // Office saves every locked document the same way: only what is inside it differs.
