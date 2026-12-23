@@ -144,3 +144,28 @@ export function glow(
   ctx.drawImage(light(hex), x - r, y - r, 2 * r, 2 * r);
   ctx.globalAlpha = was;
 }
+
+/** Pictures made once and kept by their name, the `most` last used: `made(name, w, h, draw)`. */
+export function keeper(most: number) {
+  const kept = new Map<string, HTMLCanvasElement>();
+  return (
+    name: string,
+    w: number,
+    h: number,
+    draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  ): HTMLCanvasElement => {
+    let c = kept.get(name);
+    if (c) kept.delete(name);
+    else {
+      c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w));
+      c.height = Math.max(1, Math.round(h));
+      const ctx = c.getContext('2d');
+      if (ctx) draw(ctx, c.width, c.height);
+    }
+    // The last used is last: the first is let go.
+    kept.set(name, c);
+    for (const old of kept.keys()) if (kept.size > most) kept.delete(old);
+    return c;
+  };
+}
