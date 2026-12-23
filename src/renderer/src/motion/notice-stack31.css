@@ -1,0 +1,87 @@
+/*
+ * Notices lie as a stack of cards while two or more stand at once (alpha.31, motion/notice-stack31.ts, which gives each
+ * its order and how many cards are in front of it). It is all in the flow: folded, the place is as high as the front card
+ * and the edges over it, so what stands above and below has its room. The front one keeps its place as the others open.
+ */
+[data-stack31] {
+  --stack-wide31: min(24rem, 100%);
+  isolation: isolate;
+
+  & [data-stand31] {
+    position: relative;
+    z-index: calc(3 - var(--behind31));
+    width: var(--stack-wide31);
+    max-width: none;
+  }
+  /* One card lies over another: the ground it had over the window, now whole. */
+  & [data-stand31]:not([data-testid='stream-completion30']) {
+    background-color: color-mix(in srgb, var(--color-panel-3) 75%, var(--color-panel));
+  }
+  & [data-stack-pill31] {
+    order: var(--front31);
+  }
+  & [data-more31] {
+    order: 0;
+  }
+  & > [data-testid='status-cards'] {
+    order: 99;
+  }
+}
+
+[data-stack31='folded'] {
+  /* Room for "2 more" and what of it can be pressed, over the front card's edge. */
+  padding-top: calc(28px - 8px * min(var(--front31) - 1, 2));
+
+  & [data-stand31='front'] {
+    margin-top: 0;
+    box-shadow: 0 -1px 5px rgb(0 0 0 / 24%);
+  }
+  & [data-stand31='behind'] {
+    width: calc(var(--stack-wide31) - 20px * var(--behind31));
+    height: 14px;
+    margin: 0 calc(10px * var(--behind31)) -6px 0;
+    overflow: clip;
+    border-color: var(--color-line-strong);
+    border-left-color: var(--color-accent);
+  }
+  /* Not drawn, and there for the keyboard, which opens the stack, and for reading out. */
+  & :is([data-stand31='under'], [data-more31]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: clip;
+    clip-path: inset(50%);
+  }
+  & :is([data-stand31='behind'], [data-stand31='under'], [data-more31]) {
+    pointer-events: none;
+    & > * {
+      opacity: 0;
+    }
+    & * {
+      pointer-events: none !important;
+    }
+  }
+}
+
+/* "2 more": over the edges it speaks of, at the front card's own edge. It has no height in the flow. */
+[data-stack-pill31] {
+  position: relative;
+  z-index: 4;
+  width: var(--stack-wide31);
+  height: 0;
+  & > button {
+    position: absolute;
+    bottom: -3px;
+    left: 12px;
+  }
+  &[data-targets31] > button {
+    --compact-y-cap30: 4px;
+  }
+}
+:not([data-stack31='folded']) > [data-stack-pill31] {
+  display: none;
+}

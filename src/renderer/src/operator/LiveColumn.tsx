@@ -187,9 +187,13 @@ export function passingHeight(place: HTMLElement, exact = false): number {
  */
 export function wantedWhole(place: HTMLElement): number {
   const area = place.firstElementChild;
-  const last = [
-    ...place.querySelectorAll('[data-testid="operator-notice"], [data-testid="import-notice"]'),
-  ].at(-1) as HTMLElement | undefined;
+  // Notices folded into one stack (motion/notice-stack31.ts): the front one whole, with the edges over it and "2 more".
+  const stack = place.querySelector<HTMLElement>("[data-stack31='folded']");
+  if (stack) return stack.offsetHeight;
+  const last =
+    place.querySelector<HTMLElement>("[data-stand31='front']") ??
+    ([...place.querySelectorAll('[data-testid="operator-notice"], [data-testid="import-notice"]')].at(-1) as
+      HTMLElement | undefined);
   const cards = place.querySelector<HTMLElement>('[data-testid="status-cards"]')?.offsetHeight ?? 0;
   const notice = last?.offsetHeight ?? 0;
   if (!area || notice + cards === 0) return 0;
@@ -279,7 +283,12 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     seen.observe(f);
     // A notice coming or going, which may not change the place's own size once it is at its most.
     const told = new MutationObserver(choose);
-    told.observe(f, { childList: true, subtree: true });
+    told.observe(f, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-stack31', 'data-stand31'],
+    });
     compact.addEventListener('change', choose);
     // The notices' place while this column is up.
     useNoticePlace.setState({ place: f });

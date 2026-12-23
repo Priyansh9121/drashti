@@ -16,6 +16,7 @@ import {
   showExtras,
 } from './helpers';
 import { importItem } from './import-details';
+import { pointAtNotices } from './notices31';
 import { expectPhoneRefuses, leftShared } from './phone-refuses';
 
 /*
@@ -153,6 +154,8 @@ test('the operator window: the Books tab, its dialogs, notices and errors, a pas
   await expect(other).toContainText('A JSON file that is not a book or a calendar Drashti knows');
   await expect(win.getByTestId('import-report')).toHaveCount(0);
   await saysBooks(win, 'the import notices');
+  // Two at once lie as a stack since alpha.31: pointed at, both can be pressed.
+  await pointAtNotices(win);
   await broken.getByRole('button', { name: 'Dismiss import notice' }).click();
   await other.getByRole('button', { name: 'Dismiss import notice' }).click();
   await library.getByTestId('library-tab-shastra').click();
