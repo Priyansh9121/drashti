@@ -276,7 +276,7 @@ In the Appearance window, **Motion** is a choice of one: the arrows choose **Bol
 
 ### The Sabha flow and Picture in Picture…
 
-The Picture in Picture window opens from the top bar, or from the **Tools** menu. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. After **Go live in Picture in Picture**, or a press there with the mouse while the box is up, the arrows and **Space** are the show’s, as in Drashti’s main window: **→** and **Space** are **Next**, **←** is **Back**. **Tab** gives the arrows back to the choices. With Help on, its **?** opens a card: Esc closes that card before closing the window.
+The Picture in Picture window opens from the top bar, or from the **Tools** menu. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. Opened with the keyboard, the window starts on the chosen source. While nothing in it has the keyboard, the show’s keys work from there as in Drashti’s main window, with a box up or not: **Space** and **→** are **Next**, **←** is **Back**. That is so when the mouse opens it, after **Go live in Picture in Picture**, and after a press there with the mouse while the box is up. **Tab** gives the keys back to the window. With Help on, its **?** opens a card: Esc closes that card before closing the window.
 
 To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn the wheel, or pinch.
 
