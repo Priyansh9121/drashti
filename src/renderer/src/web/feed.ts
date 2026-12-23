@@ -299,7 +299,8 @@ function open(): void {
 function reconnectNow(shown: boolean): void {
   if (socket) {
     ping();
-    hearWithin(SHOWN_AGAIN_MS);
+    // One still being made (no clock yet) keeps the time a slow Wi-Fi takes.
+    hearWithin(clock ? SHOWN_AGAIN_MS : WELCOME_WITHIN_MS);
     return;
   }
   if (waitingToBeShown && !shown) return;
