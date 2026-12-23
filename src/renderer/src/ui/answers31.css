@@ -53,8 +53,10 @@
   pointer-events: none;
 }
 
-/* The icon of a notice that opens from its pill is there first, and still (motion/notice31.ts). */
-body.operator [data-motion='notice'][data-pill31] > svg {
+/* The icon of a notice that opens from its pill is there first, and still; its title and its cross come into sight where
+   they stand (motion/notice31.ts). As strong as the rule they rose by (ui/transient-motion.css). */
+body.operator [data-motion='notice'][data-pill31] > svg,
+body.operator [data-motion='notice'][data-pill31]:not([data-leaving]) .motionui-visual {
   animation: none;
 }
 

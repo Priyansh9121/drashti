@@ -30,6 +30,12 @@ it('the light moves inside the words’ own box, so nothing they are in can scro
     );
 });
 
+it('nothing in a notice that opens from its pill rises as well: the rule is as strong as the one it stops', () => {
+  const still = "body.operator [data-motion='notice'][data-pill31]:not([data-leaving]) .motionui-visual";
+  expect(css('ui/answers31.css')).toContain(`${still} {\n  animation: none;`);
+  expect(css('ui/transient-motion.css')).toContain(still.replace('[data-pill31]', ''));
+});
+
 it('quiet words on a menu, a badge and the cued video’s card read 7 to 1 in every colour', () => {
   expect(css('styles/console-look30.css')).toMatch(
     /:is\(\[role='menu'\], \[data-badge\], \[data-testid='video-cue'\]\):not\(\[data-header\] \*\) \{\s*--color-muted: var\(--console-quiet-s2\);\s*--color-faint: var\(--console-quiet-s2\);/u,
