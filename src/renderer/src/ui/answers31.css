@@ -53,7 +53,10 @@
   pointer-events: none;
 }
 
-/* The icon of a notice that opens from its pill is there first, and still (motion/notice31.ts). */
+/* A notice that opens from its pill has none of the arrival it had before: its icon is there first, and still, and all
+   else comes with its face (motion/notice31.ts). Each outweighs the rule it stops (transient-motion.css). */
+body.operator [data-motion='notice'][data-pill31]:not([data-leaving]) .motionui-visual,
+body.operator [data-motion='notice'][data-pill31] > p,
 body.operator [data-motion='notice'][data-pill31] > svg {
   animation: none;
 }
