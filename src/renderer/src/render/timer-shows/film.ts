@@ -481,7 +481,10 @@ function time(
   }
 }
 
-/** One of the last ten, as tall as the circle: pulled into the gate, a little askew, and then it stands. */
+/**
+ * One of the last ten, as tall as the circle: pulled into the gate, a little askew, and then it stands. It comes from no
+ * higher than a label's foot, and the one before is gone in 80 ms: the two lie over each other for two frames at most.
+ */
 function single(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, n: number, since: number): void {
   const [face, rim] = [inkFor(f), metalFor(f)];
   const tall = Math.min(gate.r * 1.86, f.h * 0.88);
@@ -494,8 +497,9 @@ function single(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, n: numb
     ctx.globalAlpha = 1;
   };
   const at = land(since / 300);
-  if (n < 10) show(n + 1, tall * 0.7 * settle(since / 220), 1.03, 1 - between(since, 0, 120));
-  if (n > 0) show(n, -tall * 0.55 * (1 - at), 1 + 0.03 * smooth(unit(since / 1000)), between(since, 0, 90));
+  if (n < 10) show(n + 1, tall * 0.7 * settle(since / 220), 1.03, 1 - smooth(unit(since / 80)));
+  if (n > 0)
+    show(n, -tall * 0.3 * (1 - at), 1 + 0.03 * smooth(unit(since / 1000)), smooth(between(since, 10, 85)));
 }
 
 /** The way the film falls at the end, seen from above: a long wave, then a curl wound close. In shares of a height. */
@@ -521,7 +525,9 @@ function ribbon(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, p: numb
   const [x0, y0] = [f.w / 2 - size * 1.02, Math.min(f.h * 0.77, gate.y + size * 0.4)];
   const head = settle(p * 1.06) * (FALL.length - 1);
   const calm = 1 - settle(p);
+  // Its pictures run on smoothly, never from one piece to the next: `ran` whole pieces, and `part` of one.
   const ran = Math.floor(26 * settle(p));
+  const part = 26 * settle(p) - ran;
   const at = (i: number) => {
     const point = FALL[i] ?? { x: 0, z: 0, round: 0 };
     const near = 1 + 0.55 * point.z;
@@ -573,14 +579,20 @@ function ribbon(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, p: numb
     ctx.fill();
     const n = i + ran;
     ctx.fillStyle = tone('#d99f45', shine > 0.35 ? (shine - 0.35) * 0.95 : (shine - 0.35) * 1.25);
-    if (n % 6 !== 0) {
-      quad(a, b, -0.5, 0.5, -0.04, 1.04);
+    const [here, next] = [n % 6 !== 0, (n + 1) % 6 !== 0];
+    if (here || next) {
+      quad(a, b, -0.5, 0.5, here ? -0.04 : 1 - part, next ? 1.04 : 1 - part);
       ctx.fill();
     }
     ctx.fillStyle = '#ffe6ac';
-    for (const v of [-0.78, 0.78]) {
-      quad(a, b, v - 0.12, v + 0.12, 0.25, 0.78);
-      ctx.fill();
+    // A hole may lie over the join of two pieces: this one draws its own share of it.
+    for (const from of [0.25 - part, 1.25 - part]) {
+      const [s0, s1] = [Math.max(0, from), Math.min(1, from + 0.53)];
+      if (s1 <= s0) continue;
+      for (const v of [-0.78, 0.78]) {
+        quad(a, b, v - 0.12, v + 0.12, s0, s1);
+        ctx.fill();
+      }
     }
     ctx.fillStyle = metal[1];
     for (const v of [-0.98, 0.98]) {
@@ -637,7 +649,8 @@ const starOf = (r: number, metal: Metal) =>
 
 /** The end: the beam opens to a whole sun of rays, the film falls, the star comes to its place. */
 function finale(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, past: number, metal: Metal): void {
-  const top = { x: gate.x, y: f.h * (f.w > f.h ? 0.19 : 0.2) };
+  // Between a label over it and the numbers, clear of both.
+  const top = { x: gate.x, y: f.h * (f.w > f.h ? 0.285 : 0.24) };
   const open = smooth(between(past, 250, 1500));
   const size = Math.max(f.w, f.h) * 0.78;
   // First a narrow shaft, then it opens to both sides until it is a whole sun.
@@ -651,7 +664,7 @@ function finale(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, past: n
   ribbon(ctx, f, gate, between(past, 350, 2500), metal);
   const come = land(between(past, 800, 1700));
   if (come > 0) {
-    const r = Math.min(f.w, f.h) * 0.135;
+    const r = Math.min(f.w, f.h) * 0.115;
     const made = starOf(r, metal);
     const spin = Math.cos((1 - settle(between(past, 800, 2300))) * TURN * 1.5);
     glow(ctx, metal[1], top.x, top.y, r * 2.2 * come, 0.7);
@@ -696,7 +709,9 @@ export const film: DrawShow = (ctx, f) => {
   const pulls = left === null || left > 10_000 ? 0 : 10 - Math.max(0, n) + settle(since / 340);
   const ran = (left === null ? f.t : -left) * 0.0009 + 3e-8 * quick * quick + 2 * pulls + 9000;
 
-  const paper = past === null ? 1 : 1 - smooth(between(past, 150, 600));
+  // The paper's light goes, sooner where a message comes white upon it.
+  const paper =
+    past === null ? 1 : 1 - smooth(f.text === '' ? between(past, 60, 420) : between(past, 150, 600));
   if (past !== null) {
     const ember = smooth(unit(past / 300)) * (1 - smooth(between(past, 500, 2300)));
     ctx.globalAlpha = ember;
@@ -744,10 +759,17 @@ export const film: DrawShow = (ctx, f) => {
 
   const room = gate.paper.w * 0.81;
   const box = { ...f.numbers, x: gate.x - room / 2, w: room };
+  if (last && n === 10 && f.since < 80) {
+    // The time that stood there leaves as each number after it does.
+    ctx.globalAlpha = 1 - smooth(f.since / 80);
+    const low = { ...box, y: box.y + box.h * 0.7 * settle(f.since / 220) };
+    time(ctx, { ...f, text: f.was }, low, inkFor(f), metalFor(f), LACQUER);
+    ctx.globalAlpha = 1;
+  }
   if (past === null) {
     if (!last) time(ctx, f, box, inkFor(f), metalFor(f), LACQUER);
   } else if (f.text !== '') {
-    ctx.globalAlpha = smooth(between(past, 1000, 1700));
+    ctx.globalAlpha = smooth(between(past, 1000, 1400));
     const gold = metalFor(f);
     const low = { ...box, y: box.y + box.h * 0.2, h: box.h * 0.72 };
     time(ctx, { ...f, since: Infinity }, low, gold, gold);
