@@ -5,7 +5,6 @@ import { type Appearance, BUILT_IN, LAYOUTS, type Layout } from '../shared/appea
 import { APPROVED_APPEARANCES_30 } from '../shared/appearance/approved-appearance30';
 import { OWN_SAMPLES } from '../shared/appearance/own-samples.fixture';
 import { ZONES } from '../shared/appearance/zones';
-import { depthStateVars } from './appearance/appearance-service';
 
 /*
  * The Layouts' colours (alpha.28 UI pass; reports/ui29/build/P0-contract.md §2a): every --d-* fill is a mix of the shown
@@ -21,9 +20,6 @@ import { depthStateVars } from './appearance/appearance-service';
 
 /** Black, White, a person's own colours and the owner's 55 (alpha.31; the 84 built-in looks before). */
 const LOOKS: readonly Appearance[] = [...BUILT_IN, ...OWN_SAMPLES, ...APPROVED_APPEARANCES_30];
-/** The Depth paints a look has: none of the 55 has any of its own (appearance-service.ts, now), so the formulas draw theirs. */
-const depthOf = (a: Appearance): Readonly<Record<string, string>> =>
-  APPROVED_APPEARANCES_30.includes(a) ? {} : depthStateVars(a);
 const layoutsCss = readFileSync(join(__dirname, '..', 'renderer', 'src', 'styles', 'layouts.css'), 'utf8');
 
 type Rgb = readonly [number, number, number];
@@ -101,13 +97,13 @@ const groundOf = (layout: Layout, c: Appearance['colours']) =>
 /** The window and each zone, with the surfaces a control's fill is mixed from there in each Layout. */
 function places(a: Appearance) {
   const sets = [
-    { where: 'the window', scope: 'window', c: a.colours },
-    ...ZONES.map((z) => ({ where: `the ${z} zone`, scope: z, c: { ...a.colours, ...a.zones[z] } })),
+    { where: 'the window', c: a.colours },
+    ...ZONES.map((z) => ({ where: `the ${z} zone`, c: { ...a.colours, ...a.zones[z] } })),
   ];
-  return sets.map(({ where, scope, c }) => {
+  return sets.map(({ where, c }) => {
     const sides = [oklab(c.panel, SIDE, c.next), oklab(c['panel-2'], SIDE, c.next)];
     const bases = (layout: Layout) => (layout === 'saral' ? [c.panel, ...sides] : [c.panel]);
-    return { where, scope, c, bases };
+    return { where, c, bases };
   });
 }
 
@@ -216,22 +212,13 @@ describe('the Layouts’ fills keep every appearance’s words readable', () => 
   it('a resting row’s --d-rest, every Layout’s: every word at 4.5:1, the quietest too, on a dark base and a light one', () => {
     const low: string[] = [];
     for (const a of LOOKS) {
-      const depth = depthOf(a);
-      for (const { where, scope, c } of places(a)) {
-        const own = srgb(c.fg, 0.03, c.panel);
-        const depthRow = depth[`--depth-${scope}-state-row`];
-        // Dark: B · Depth's own row where it says one, its formula where it says none, and the formula in every other
-        // window look (no --state-row there). Light: a shade under the panel, in every look.
-        const rests =
-          a.base === 'dark'
-            ? [own, ...(depthRow?.startsWith('#') ? [depthRow] : [])]
-            : [oklab(c.panel, 0.94, c.fg)];
-        for (const rest of rests)
-          for (const word of ['fg', 'muted', 'faint'] as const) {
-            const r = ratio(c[word], rest);
-            if (r < 4.5)
-              low.push(`${a.id} ${a.base} ${where}: ${word} on --d-rest ${rest} ${r.toFixed(2)}:1`);
-          }
+      for (const { where, c } of places(a)) {
+        // Dark: B · Depth's formula. Light: a shade under the panel.
+        const rest = a.base === 'dark' ? srgb(c.fg, 0.03, c.panel) : oklab(c.panel, 0.94, c.fg);
+        for (const word of ['fg', 'muted', 'faint'] as const) {
+          const r = ratio(c[word], rest);
+          if (r < 4.5) low.push(`${a.id} ${a.base} ${where}: ${word} on --d-rest ${rest} ${r.toFixed(2)}:1`);
+        }
       }
     }
     expect(low).toEqual([]);
@@ -246,18 +233,11 @@ describe('the Layouts’ fills keep every appearance’s words readable', () => 
     expect(LAYOUTS).toHaveLength(3);
     const low: string[] = [];
     for (const a of LOOKS) {
-      const depth = depthOf(a);
       for (const layout of LAYOUTS)
-        for (const { where, scope, c } of places(a)) {
-          const depthRow = depth[`--depth-${scope}-state-row`];
-          const rests =
-            a.base === 'dark'
-              ? [srgb(c.fg, 0.03, c.panel), ...(depthRow?.startsWith('#') ? [depthRow] : [])]
-              : [oklab(c.panel, 0.94, c.fg)];
-          for (const rest of rests) {
-            const r = ratio(c.muted, rest);
-            if (r < 4.5) low.push(`${a.id} ${layout} ${where}: muted on --d-rest ${rest} ${r.toFixed(2)}:1`);
-          }
+        for (const { where, c } of places(a)) {
+          const rest = a.base === 'dark' ? srgb(c.fg, 0.03, c.panel) : oklab(c.panel, 0.94, c.fg);
+          const r = ratio(c.muted, rest);
+          if (r < 4.5) low.push(`${a.id} ${layout} ${where}: muted on --d-rest ${rest} ${r.toFixed(2)}:1`);
         }
     }
     expect(LOOKS.length).toBeGreaterThanOrEqual(84);

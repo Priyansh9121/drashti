@@ -12,8 +12,7 @@ import { contrastRatio } from '../shared/contrast';
  * fell under 4.5:1 in 1,016 of the 2,000 sets, at 1.00:1 where a light middle meets a dark list. Its title strip was
  * the left's band, where the middle's words would fall short in 1,024. In a set the middle's words are now its own,
  * on its own strip (styles/app.css, playlists/layout-middle.css). This measures every ground those rules draw words
- * on, as a set draws them: Depth on, with its original row formulas (appearance-service.ts: LEGACY_DEPTH_VARS for a
- * curated set), so every panel of the middle is its surface.
+ * on, as a set draws them: Depth on, with its own row formulas (styles/look-depth.css), so every panel of the middle is its surface.
  */
 
 const source = (file: string) => readFileSync(join(__dirname, '..', 'renderer', 'src', file), 'utf8');

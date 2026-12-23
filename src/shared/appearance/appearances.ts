@@ -168,7 +168,7 @@ export const familyWords = (family: string): string =>
 export const familyOf = (a: Appearance): string =>
   a.displayGroup ?? (a.family === undefined ? OWN_FAMILY : familyWords(a.family));
 
-/** Black and White: the original formulas paint their rows, hovers and presses (appearance-service.ts, depthStateVars). */
+/** Black and White: their words and surfaces are the window's own, with no decoration. */
 export const onOwnGround = (a: Appearance): boolean => a.id === 'black' || a.id === 'white';
 
 /**
@@ -420,6 +420,3 @@ export const WHITE: Appearance = {
  * window shows before its colour is set take theirs. The colours to choose are the owner's (approved-appearance30.ts).
  */
 export const BUILT_IN: readonly Appearance[] = [BLACK, WHITE];
-
-/** The plain one for this computer's setting: Black when it is set dark, else White. */
-export const followed = (dark: boolean): Appearance => (dark ? BLACK : WHITE);

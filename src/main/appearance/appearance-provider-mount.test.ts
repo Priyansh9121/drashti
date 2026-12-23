@@ -55,11 +55,7 @@ beforeAll(() => {
 const start = (arrangement: string, dark: boolean, selections: Record<string, unknown> = {}) => {
   const dir = folder();
   store(dir, seeded(arrangement, selections));
-  const service = new AppearanceService({
-    userData: dir,
-    say: () => undefined,
-    earlier: earlierColoursOf(ready),
-  });
+  const service = new AppearanceService({ userData: dir, say: () => undefined }, earlierColoursOf(ready));
   const computer = new Computer(dark);
   service.start(computer);
   return { dir, service, computer };
@@ -134,11 +130,7 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
     expect(service.choose('arrangement:video-watch')).toBe(false);
     expect(service.now().arrangement).toBe('console');
     expect(service.choose('s31')).toBe(true);
-    const restarted = new AppearanceService({
-      userData: dir,
-      say: () => undefined,
-      earlier: earlierColoursOf(ready),
-    });
+    const restarted = new AppearanceService({ userData: dir, say: () => undefined }, earlierColoursOf(ready));
     restarted.start(new Computer(true));
     expect(restarted.choice).toBe('s31');
     expect(restarted.shown().id).toBe('s31');
@@ -232,11 +224,10 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
       for (const arrangement of DRAFT_ARRANGEMENTS) {
         const dir = folder();
         store(dir, { ...seeded(arrangement), own: [custom] });
-        const service = new AppearanceService({
-          userData: dir,
-          say: () => undefined,
-          earlier: earlierColoursOf(ready),
-        });
+        const service = new AppearanceService(
+          { userData: dir, say: () => undefined },
+          earlierColoursOf(ready),
+        );
         service.start(new Computer(base === 'dark'));
         expect(service.choose(custom.id)).toBe(true);
         const now = service.now();

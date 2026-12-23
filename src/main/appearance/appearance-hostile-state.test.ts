@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ARRANGEMENT_IDS } from '../../shared/appearance/arrangements';
 import { parseArrangementChoiceCommand } from '../../shared/appearance/combination-selection';
 import { APPEARANCE_FILE, readAppearance, writeAppearance, type AppearanceSettings } from './appearance-file';
-import { AppearanceService, type ComputerTheme } from './appearance-service';
+import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
 import { readAppearance as readAppearance28 } from './alpha28-appearance-file.fixture';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'sec-ui29-'));
@@ -238,7 +238,7 @@ describe('the choose-string route (the existing IPC argument)', () => {
       arrangement: 'studio',
       colourState: { version: 1, selections: { studio: { mode: 'chosen', id: 'white' } } },
     });
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(true));
     const before = readFileSync(join(dir, APPEARANCE_FILE), 'utf8');
     for (const bad of [
@@ -253,11 +253,12 @@ describe('the choose-string route (the existing IPC argument)', () => {
     ])
       expect(service.choose(bad)).toBe(false);
     expect(readFileSync(join(dir, APPEARANCE_FILE), 'utf8')).toBe(before);
-    expect(service.view().arrangement).toBe('studio');
-    expect(service.choice).toBe('white');
+    expect(service.view().arrangement).toBe('console');
+    // White's nearest of the approved ones, worked out as the file is read: the file itself stays as it was.
+    expect(service.choice).toBe('s59');
     pristine();
   });
-  it('a deleted own appearance remembered by another arrangement falls back to the system, and is not re-chosen', () => {
+  it('a deleted own appearance another arrangement remembered is chosen by nothing any more, now or after a restart', () => {
     const dir = folder();
     store(dir, {
       ...base,
@@ -268,22 +269,25 @@ describe('the choose-string route (the existing IPC argument)', () => {
         selections: { console: { mode: 'system' }, night: { mode: 'chosen', id: 'own-abc123' } },
       },
     });
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(false));
     expect(service.remove('own-abc123')).toBe(true);
-    expect(service.choose('arrangement:night')).toBe(true);
+    expect(service.choose('arrangement:night')).toBe(false);
     expect(service.choice).toBe('follow');
-    expect(service.shown().id).toBe('white');
-    expect(raw(dir)['colourState']).toMatchObject({ selections: { night: { mode: 'system' } } });
+    expect(service.shown().base).toBe('light');
+    expect(raw(dir)['colourState']).toEqual({ version: 1, selections: { console: { mode: 'system' } } });
+    const again = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    expect(again.choice).toBe('follow');
   });
-  it('the log line for an arrangement says only the arrangement id', () => {
+  it('an arrangement asked for says nothing in the log', () => {
     const dir = folder();
     const said: string[] = [];
-    const service = new AppearanceService({ userData: dir, say: (l) => said.push(l) });
+    const service = createConsoleAppearanceService({ userData: dir, say: (l) => said.push(l) });
     service.start(new Computer(false));
     said.length = 0;
     service.choose('arrangement:big-live');
-    expect(said).toEqual(['Appearance: arrangement big-live']);
+    service.choose('arrangement:console');
+    expect(said).toEqual([]);
   });
 });
 
@@ -330,33 +334,20 @@ describe('migration: idempotent, interruption-safe', () => {
 
 describe('downgrade: the real alpha.28 reader (d516cc4d0 appearance-file.ts) on files this commit writes', () => {
   it('reads every field it knows, ignores arrangement and colourState, never sets the file aside', () => {
-    for (const [arrangement, choice] of [
-      ['console', 'follow'],
-      ['night', 'white'],
-      ['studio', 'black'],
-      ['cue-list', 'own-abc123'],
-      ['big-live', 'white'],
-    ] as const) {
+    for (const choice of ['follow', 's31', 's55', 'own'] as const) {
       const dir = folder();
-      const service = new AppearanceService({ userData: dir, say: () => undefined });
+      const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
       service.start(new Computer(true));
       service.make({ name: 'Own name', base: 'dark', accent: '#5aa2ff' });
       const own = service.own()[0];
       if (!own) throw new Error('The custom appearance must exist for the independent downgrade check.');
-      const ownId = own.id;
-      service.setFavourite('white', true);
-      service.setLayout('ek');
+      service.setFavourite('s31', true);
       service.setMotion('off');
-      service.choose(`arrangement:${arrangement}`);
-      expect(service.choose(choice === 'own-abc123' ? ownId : choice)).toBe(true);
+      const chosen = choice === 'own' ? own.id : choice;
+      expect(service.choose(chosen)).toBe(true);
       const old = readAppearance28(dir, noSay);
-      expect(old).toMatchObject({
-        choice: choice === 'own-abc123' ? ownId : choice,
-        layout: 'ek',
-        motion: 'off',
-        favourites: ['white'],
-      });
-      expect(old.own.map((o) => o.id)).toEqual([ownId]);
+      expect(old).toMatchObject({ choice: chosen, layout: 'saral', motion: 'off', favourites: ['s31'] });
+      expect(old.own.map((o) => o.id)).toEqual([own.id]);
       expect('arrangement' in old).toBe(false);
       expect('colourState' in old).toBe(false);
     }

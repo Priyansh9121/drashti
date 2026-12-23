@@ -1148,10 +1148,7 @@ body
  * doubled to win over theirs.
  */
 :root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]):is(body, [data-zone]) {
-  --state-press: var(
-    --set-press-depth-now,
-    var(--depth-current-press, color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2)))
-  );
+  --state-press: var(--set-press-depth-now, color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2)));
 }
 :root[data-layout='rekha'] :is(body, [data-zone]):is(body, [data-zone]) {
   --d-hover-strong: var(
