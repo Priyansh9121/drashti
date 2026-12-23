@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { cube, dust } from '../soak/long-evening';
+import { pageHeap } from '../soak/meters';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 
 /*
@@ -41,6 +42,9 @@ test('Pro to Simple Mode and back twice: the window that went is let go of, thou
       after.push(await nodes());
       await dust(win);
     }
+    // To see what holds them: A31_HEAP=<file>.
+    const heap = process.env['A31_HEAP'];
+    if (heap) await pageHeap(app, win, heap);
     console.log(`x3 old window: ${String(before)} nodes, after Simple Mode and back ${after.join(', ')}`);
     expect(Math.max(...after), 'nodes held after the window went and came again').toBeLessThan(1.5 * before);
   } finally {

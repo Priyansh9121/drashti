@@ -183,7 +183,11 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
   const { pace, out } = run;
   mkdirSync(out, { recursive: true });
   const list = evening(run.minutes * pace);
-  const rounds = Math.min(ROUNDS, Math.ceil((run.minutes * pace * MINUTE) / ROUND));
+  // A31_SOAK_WHOLE=1: the whole evening's songs and videos in the playlist, however short the run.
+  const rounds =
+    process.env['A31_SOAK_WHOLE'] === '1'
+      ? ROUNDS
+      : Math.min(ROUNDS, Math.ceil((run.minutes * pace * MINUTE) / ROUND));
   const media = eveningMedia(run.ffmpeg, run.media, rounds);
   const recordings = join(out, 'recordings');
   rmSync(recordings, { recursive: true, force: true });
