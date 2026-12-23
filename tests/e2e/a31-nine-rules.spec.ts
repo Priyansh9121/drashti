@@ -266,9 +266,6 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
       return at.includes(dim) ? 'dimmed' : 'in the light';
     };
     expect(await win.evaluate(overLive)).toBe('in the light');
-    // The dim lies under the dialog, for who reads it by its colours too.
-    await expect.poll(() => editor.evaluate((node) => node.getAnimations().length)).toBe(0);
-    await expectNoSeriousA11yIssues(win, 'a dialog over its dim');
 
     await forget(win);
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -319,6 +316,9 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
     await expect(editor).toBeVisible();
     expect((await moves(win, 'words-editor')).filter((m) => m.frames[0]?.['clipPath'])).toEqual([]);
     expect(await moves(win, 'pour')).toEqual([]);
+    // The dim lies under the dialog, for who reads it by its colours too.
+    await expect.poll(() => editor.evaluate((node) => node.getAnimations().length)).toBe(0);
+    await expectNoSeriousA11yIssues(win, 'a dialog over its dim');
   } finally {
     await app.close();
   }
