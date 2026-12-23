@@ -66,6 +66,24 @@ describe('fonts at a page’s start', () => {
     expect(new Set(asked.map(familyOf))).toEqual(new Set(BUNDLED_FAMILIES));
   });
 
+  it('a font that does not come keeps nothing back: the page draws once the others are in', async () => {
+    page('http:');
+    const others: string[] = [];
+    vi.stubGlobal('document', {
+      fonts: {
+        load: async (font: string) => {
+          if (font === '500 48px "Noto Sans Gujarati"') throw new Error('A network error occurred.');
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          others.push(font);
+          return [];
+        },
+      },
+    });
+    const { BUNDLED_FAMILIES, BUNDLED_WEIGHTS, preloadFonts } = await import('./fonts');
+    await preloadFonts();
+    expect(others).toHaveLength(BUNDLED_FAMILIES.length * BUNDLED_WEIGHTS.length - 1);
+  });
+
   it('the operator window’s first draw waits for fewer: Hindi only in the weight its small slides are drawn in', async () => {
     const asked = page('file:');
     const { preloadFirstFonts } = await import('../operator/first-fonts');

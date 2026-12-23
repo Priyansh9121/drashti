@@ -79,9 +79,12 @@ let loading: Promise<void> | null = null;
  * flashes a fallback font when the first slide goes live. Drashti's own Noto
  * fonts only: the Lower Thirds studio's are asked for by each page once it has
  * drawn (render/studio-fonts.ts), never with its start (Session 55, PERF-1).
+ * One that does not come (a request a tablet's Wi-Fi lost, a file another program
+ * holds) keeps nothing back (alpha.31): its words are drawn in the next font of
+ * their list. A stage tablet said "Connecting to Drashti…" for good, connected.
  */
 export function preloadFonts(): Promise<void> {
-  loading ??= Promise.all(
+  loading ??= Promise.allSettled(
     BUNDLED_FAMILIES.flatMap((family) =>
       BUNDLED_WEIGHTS.map((weight) => document.fonts.load(`${weight} 48px "${family}"`, SAMPLES[family])),
     ),
