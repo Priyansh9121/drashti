@@ -24,6 +24,8 @@ import { drawPicture, plain } from './placeholder-slides';
 const OUT = process.env['OW_OUT'] ?? join('test-results', 'ownerwalk-pictures');
 const LIMIT = Number(process.env['OW_LIMIT'] ?? 218) * 1000;
 const ONLY = process.env['OW_ONLY']?.split(',');
+/** The operator window's size, as 1280x720. */
+const [WIDE = 1440, HIGH = 900] = (process.env['OW_SIZE'] ?? '').split('x').filter(Boolean).map(Number);
 const ENV = {
   ...OWN_APPEARANCE,
   DRASHTI_TEST_MOTION_AT_START: 'lively',
@@ -408,11 +410,14 @@ test('the owner’s walk', async () => {
       );
       await letTimePass(win, 500, 'its slide is up for a moment, as at a sabha');
       await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
-      await app.evaluate(({ BrowserWindow }) => {
-        BrowserWindow.getAllWindows()
-          .find((w) => w.webContents.getURL().includes('index.html'))
-          ?.setContentSize(1440, 900);
-      });
+      await app.evaluate(
+        ({ BrowserWindow }, [wide, high]) => {
+          BrowserWindow.getAllWindows()
+            .find((w) => w.webContents.getURL().includes('index.html'))
+            ?.setContentSize(wide, high);
+        },
+        [WIDE, HIGH] as const,
+      );
       await filmsOn(win, 700);
       say(
         `made ready; window ${JSON.stringify(await win.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))}`,
@@ -1211,28 +1216,28 @@ test('the owner’s walk', async () => {
         await film(
           win,
           simple,
-          900,
+          1200,
           async (f) => {
-            f.mark();
             await press(win, mode('Simple'), { twice: true });
+            f.mark();
+            await soon('Simple Mode', () => there(win.getByTestId('simple-mode')));
           },
           { every: 2 },
         );
-        await soon('Simple Mode', () => there(win.getByTestId('simple-mode')));
-        await filmsOn(win, 400);
+        await filmsOn(win, 300);
         await shot(win, simple);
         const back = `${name}-pro-${go}`;
         await film(
           win,
           back,
-          900,
+          1200,
           async (f) => {
-            f.mark();
             await press(win, mode('Pro'), { twice: true });
+            f.mark();
+            await soon('Pro Mode', async () => !(await there(win.getByTestId('simple-mode'))));
           },
           { every: 2 },
         );
-        await soon('Pro Mode', async () => !(await there(win.getByTestId('simple-mode'))));
         await filmsOn(win, 300);
         await shot(win, back);
         if (after(simple) && after(back)) break;
@@ -1609,6 +1614,69 @@ test('the owner’s walk', async () => {
       await filmsOn(win, 400);
       say(`the mouse away, ${await under()}`);
       await shot(win, 'n-line-away');
+      await closeLib();
+    });
+    await at('n-next', 'the keyboard goes to the next row after a delete in the Library', async () => {
+      await importAndGetIds(win, songs(4, 'Placeholder next'));
+      await openLib();
+      await press(win, win.getByTestId('library-tab-presentations'));
+      const rows = win.getByTestId('presentation-row');
+      const names = () =>
+        rows.evaluateAll((all) => all.map((el) => el.querySelector('span')?.innerText ?? ''));
+      await soon('the new ones are there', async () => (await names()).some((n) => n.includes('next 004')));
+      await filmsOn(win, 500);
+      const at0 = await names();
+      const nth = (n: string) => at0.findIndex((name) => name.includes(n));
+      const has = async (what: string, name: string | undefined, ring: boolean) => {
+        const is = await win.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          const s = el ? getComputedStyle(el) : null;
+          return {
+            on: `${el?.tagName ?? ''} ${el?.dataset['testid'] ?? ''}`,
+            name:
+              el?.dataset['testid'] === 'presentation-row' ? (el.querySelector('span')?.innerText ?? '') : '',
+            visible: el?.matches(':focus-visible') ?? false,
+            ring: `${s?.outlineStyle ?? ''} ${s?.outlineWidth ?? ''}`,
+          };
+        });
+        ok(`${what}: the keyboard is on the next row`, is.name === name, JSON.stringify(is));
+        ok(`${what}: ${ring ? 'a' : 'no'} ring`, is.visible === ring);
+      };
+      const byMouse = async (name: string) => {
+        const row = rows.filter({ hasText: name });
+        await press(win, row, { button: 'right' });
+        const item = win.getByRole('menuitem', { name: 'Delete…' });
+        await soon('its menu', () => there(item));
+        await press(win, item);
+        await soon(`${name} is gone`, async () => (await row.count()) === 0);
+        await filmsOn(win, 700);
+      };
+      const second = nth('next 002');
+      await byMouse('Placeholder next 002');
+      await has('by the mouse', at0[second + 1], false);
+      await shot(win, 'n-next-mouse');
+      await win.keyboard.press('Delete');
+      await filmsOn(win, 1200);
+      ok(
+        'Delete took that row, not the first',
+        !(await names()).includes(at0[second + 1] ?? '-'),
+        (await names()).join(' | '),
+      );
+      await has('by the key', at0[second + 2], true);
+      await shot(win, 'n-next-key');
+      const last = (await names()).at(-1) ?? '';
+      const before = (await names()).at(-2);
+      await byMouse(last);
+      await has('the last one', before, false);
+      const undo = win.getByTestId('undo-removal').getByRole('button', { name: /^Undo/u });
+      for (let i = 0; i < 3; i++) {
+        const n = await rows.count();
+        await press(win, undo);
+        await soon('Undo brings one back', async () => (await rows.count()) === n + 1);
+        await filmsOn(win, 500);
+      }
+      ok('all are back, in order', JSON.stringify(await names()) === JSON.stringify(at0));
+      await shot(win, 'n-next-back');
       await closeLib();
     });
     await at('r2-simple', 'Simple Mode at 1280 x 720 in White Royale', async () => {
