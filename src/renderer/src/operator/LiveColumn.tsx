@@ -9,7 +9,7 @@ import {
   wholeNeeds,
 } from './live-stand';
 import { LiveStanding } from './live-standing';
-import { useNoticePlace } from './notice-place';
+import { useNoticePlace, wantedWhole } from './notice-place';
 // The live column in each Layout (alpha.28 UI pass, P4): saral, ek, rekha (P0-contract.md).
 import './layout-live.css';
 
@@ -177,28 +177,6 @@ export function passingHeight(place: HTMLElement, exact = false): number {
   const cards = place.querySelector<HTMLElement>('[data-testid="status-cards"]')?.offsetHeight ?? 0;
   if (cards === 0) return whole;
   return Math.min(whole, Math.max(0, place.scrollHeight - cards));
-}
-
-/**
- * What of the notices' place is wanted whole (px), with the place's own room around it: the newest notice (or an
- * import's line) and the status cards after it, at the place's end, the end kept in sight (operator/StatusBar.tsx,
- * NoticeArea). Since alpha.28.1, when the cards came there from the status bar: counted, so a long notice (a backup's
- * folder) never scrolls a warning's OK out of sight where the room allows both (scheduled-backups :210).
- */
-export function wantedWhole(place: HTMLElement): number {
-  const area = place.firstElementChild;
-  // Of notices in a stack (motion/notice-stack31.css) the front one, with the edges over it and "2 more".
-  const front = place.querySelector<HTMLElement>("[data-stack31] [data-stand31='front']");
-  const over = front ? Number.parseFloat(getComputedStyle(front).marginTop) : 0;
-  const last =
-    front ??
-    ([...place.querySelectorAll('[data-testid="operator-notice"], [data-testid="import-notice"]')].at(-1) as
-      HTMLElement | undefined);
-  const cards = place.querySelector<HTMLElement>('[data-testid="status-cards"]')?.offsetHeight ?? 0;
-  const notice = last?.offsetHeight ?? 0;
-  if (!area || notice + cards === 0) return 0;
-  const style = getComputedStyle(area);
-  return notice + over + cards + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
 }
 
 /**
