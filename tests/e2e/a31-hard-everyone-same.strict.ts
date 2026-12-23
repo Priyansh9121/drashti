@@ -174,7 +174,7 @@ async function take(style: string, animation: string, align: string, lines: stri
     },
   } as never);
   await expect(hall.locator(`${HALL} [data-lt-line]`).first()).toBeAttached({ timeout: 10_000 });
-  return (await engineState(win)).lowerThird?.shownAt ?? 0;
+  return (await engineState(win)).layers.lowerThird?.shownAt ?? 0;
 }
 
 /** The longest beginning of FULL that stands on one line in this style. */

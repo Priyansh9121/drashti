@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { EngineState } from '../../src/shared/engine/state';
+import { IPC } from '../../src/shared/ipc';
 import { TRANSITION_KINDS } from '../../src/shared/transition-registry';
 import { mulberry32, Model, type Row, type Slide } from './crowd-model31';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
@@ -12,11 +13,13 @@ import {
   holdStill,
   letTimePass,
   importAndGetIds,
+  killApp,
   launchApp,
   operatorPage,
   operatorReady,
   outputPage,
   outputReady,
+  relaunchApp,
   setUpScreen,
 } from './helpers';
 import { generatedPdf } from './pdf-tools-fixtures';
@@ -97,6 +100,29 @@ async function listen(win: Page): Promise<void> {
     addEventListener('pointerdown', pressed, true);
   });
 }
+
+/**
+ * How many of this computer's presses the main process has answered, and the last revision an answer named: a press still
+ * on its way is no press lost, and no moment is judged before the last of its presses. There is no public way to hear a
+ * handler, so this wraps the one Electron keeps (as quick-ticks.spec.ts does), and says so should it be elsewhere.
+ */
+type AnswerGlobals = typeof globalThis & { crowdAnswers: { count: number; rev: number } };
+const countAnswers = (app: ElectronApplication) =>
+  app.evaluate(({ ipcMain }, channel) => {
+    type Handler = (...args: unknown[]) => Promise<{ rev?: number }>;
+    const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })._invokeHandlers;
+    const run = handlers?.get(channel);
+    if (!handlers || !run) throw new Error('No handler of the presses to listen to');
+    const said = ((globalThis as AnswerGlobals).crowdAnswers = { count: 0, rev: 0 });
+    handlers.set(channel, async (...args: unknown[]) => {
+      const answer = await run(...args);
+      said.count += 1;
+      said.rev = Math.max(said.rev, answer.rev ?? 0);
+      return answer;
+    });
+  }, IPC.engine.command);
+const answered = (app: ElectronApplication) =>
+  app.evaluate(() => ({ ...(globalThis as AnswerGlobals).crowdAnswers }));
 
 /** What the audience sees now, by the hall's own page. */
 const hallShows = (hall: Page) =>
@@ -265,6 +291,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
   let { model } = show;
   try {
     await begin(show);
+    await countAnswers(app);
     const chance = mulberry32(SEED);
     const upTo = (n: number) => Math.floor(chance() * n);
     const places = await win.evaluate(() =>
@@ -285,7 +312,21 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
     const key = (name: string) => () => win.keyboard.press(name);
     const api = (token: string, path: string, body?: unknown) => () =>
       apiCall(port, `/api/v1/trigger/${path}`, { method: 'POST', token, body });
+    /** A slide by its place, for the words of a failure: the second presentation's third is 2.3. */
+    const place = (id: string | null) =>
+      [...model.pres.values()].flatMap((slides, p) =>
+        slides.flatMap((s, i) => (s.id === id ? [`${String(p + 1)}.${String(i + 1)}`] : [])),
+      )[0] ?? id;
+    const short = (looks: Look[]) =>
+      looks
+        .map(
+          (l) =>
+            `${String(place(l.slide))}${l.picture ? ' on a picture' : ''}${l.cover ? ` ${l.cover}` : ''}`,
+        )
+        .filter((l, i, all) => l !== all[i - 1])
+        .join(' > ');
     const late: number[] = [];
+    const story: string[] = [];
     let presses = 0;
     let refused = 0;
     for (let burst = 1; burst <= BURSTS; burst++) {
@@ -368,6 +409,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       while (all.length > 2 + upTo(4)) all.splice(upTo(all.length), 1);
       // The order they are asked in, by seed; which comes first is the computers' affair.
       const burstOf = orders(all)[upTo(orders(all).length)] ?? all;
+      const asked = (await answered(app)).count;
       const said = `seed ${String(SEED)}, moment ${String(burst)}: ${burstOf.map((p) => `${p.who} ${p.what}`).join(' + ')}`;
       const answers = await Promise.all(burstOf.map((p) => p.does()));
       const own = burstOf.filter((p) => ['keyboard', 'mouse', 'clicker'].includes(p.who)).length;
@@ -429,6 +471,7 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
           return {
             looks: crowd.looks.map((l) => l.look),
             look: crowd.look(),
+            rev: crowd.rev,
             presses: crowd.presses,
             revs: crowd.looks.map((l) => l.rev),
           };
@@ -444,14 +487,26 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
       await expect
         .poll(
           async () => {
+            const main = await answered(app);
             now = await heard();
-            return right() ? 'one order of these presses' : chain([before.look, ...now.looks]);
+            const here = burstOf.filter((p) =>
+              ['keyboard', 'mouse', 'clicker', 'second computer'].includes(p.who),
+            );
+            if (main.count - asked < here.length)
+              return `${String(main.count - asked)} of ${String(here.length)} presses answered`;
+            if (now.rev < main.rev) return `the window is at ${String(now.rev)} of ${String(main.rev)}`;
+            return right()
+              ? 'one order of these presses'
+              : `${short([before.look, ...now.looks])}, next ${String(place(now.look.next))}; they give ${[...new Set(ends.map((e) => `${short(e.looks)}, next ${String(place(lookOf(e.model).next))}`))].join(' or ')}; before: ${story.slice(-3).join('; ')}`;
           },
           { timeout: 8000, message: said, intervals: [20, 50, 100, 250] },
         )
         .toBe('one order of these presses');
       expect(now.presses.length, `${said}: every key and click reached the window`).toBe(own);
       model = right()?.model ?? model;
+      story.push(
+        `${burstOf.map((p) => `${p.who} ${p.what}`).join(' + ')}: ${short([before.look, ...now.looks])}`,
+      );
 
       // The hall is LIVE's picture.
       const want = lookOf(model);
@@ -1097,5 +1152,86 @@ test('Drashti hidden by the Mac (Hide Drashti, or Hide Others in another app): t
     await holdStill(async () => (await hallWindows(app))[0] !== true, 1000, 'no window for a display away');
   } finally {
     await app.close();
+  }
+});
+
+test('a verse shown in pieces, Drashti stopped dead: the same words are back in the hall at the next start', async () => {
+  test.setTimeout(240_000);
+  const file = join(mkdtempSync(join(tmpdir(), 'drashti-crowd-book-')), 'placeholder-book.json');
+  const lines = (what: string, many: number, by: string) =>
+    Array.from({ length: many }, (_, i) => `${what} ${String(i + 1)}.`).join(by);
+  writeFileSync(
+    file,
+    JSON.stringify({
+      format: 'drashti-shastra',
+      version: 1,
+      name: 'Placeholder Pieces',
+      abbreviation: 'PP',
+      items: [1, 2, 3].map((n) => ({
+        number: n,
+        text: {
+          sa: lines(`नमूना श्लोकः ${String(n)}`, 14, '\n'),
+          en: lines(`Placeholder sentence ${String(n)}`, 30, ' '),
+        },
+      })),
+    }),
+  );
+  let { app, userData } = await launchApp();
+  /** The words the hall shows, those of the slide that is up. */
+  const words = async () =>
+    (await outputPage(app)).evaluate(
+      () =>
+        document.querySelector('[data-layer="slide"]:not([data-fading="true"]) [data-slide]')?.textContent ??
+        document.querySelector('[data-testid="lower-third"]')?.textContent ??
+        '',
+    );
+  try {
+    let win = await operatorPage(app);
+    await operatorReady(win);
+    await importAndGetIds(win, [file]);
+    await setUpScreen(win);
+    for (const where of ['keyfill', 'audience'] as const) {
+      const id = await win.evaluate(async (where) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const group = (await d.screens.get()).groups.find((g) => g.name === 'Main Hall')?.id ?? '';
+        for (const done of [
+          await d.screens.setGroupRole(group, where),
+          await d.screens.setGroupLanguages(group, where === 'audience' ? ['en'] : null),
+        ])
+          if (!done.ok) throw new Error(done.message);
+        // The second verse, from its first piece on to its third.
+        const presentationId = 'shastra:pp#1-3';
+        for (let slideIndex = 0; slideIndex < 60; slideIndex++) {
+          const went = await d.engine.dispatch({ type: 'goLive', presentationId, slideIndex });
+          if (!went.ok) throw new Error(`no third piece of the second verse: ${went.message}`);
+          const { state } = await d.engine.snapshot();
+          if (state.layers.slide?.slide.id.endsWith('#2.3')) return state.layers.slide.slide.id;
+        }
+        throw new Error('no third piece of the second verse');
+      }, where);
+      await outputReady(await outputPage(app));
+      await expect.poll(words).toMatch(/2 \d/u);
+      await holdStill(async () => (await words()) !== '', 1200, 'saved, and the change of slide over');
+      const before = await words();
+      await killApp(app);
+      ({ app, userData } = await relaunchApp(userData));
+      win = await operatorPage(app);
+      await operatorReady(win);
+      await outputReady(await outputPage(app));
+      await expect
+        .poll(
+          () =>
+            win.evaluate(
+              async () =>
+                (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.slide?.slide.id ??
+                'nothing up',
+            ),
+          { message: `${where}: the piece of the verse that was up` },
+        )
+        .toBe(id);
+      await expect.poll(words, { message: `${where}: the words the hall showed` }).toBe(before);
+    }
+  } finally {
+    await app.close().catch(() => undefined);
   }
 });

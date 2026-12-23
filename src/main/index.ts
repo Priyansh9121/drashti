@@ -2259,6 +2259,7 @@ function start(): void {
   const shastraRepo = new ShastraRepo(db);
   /** Where passages must fit: the live Look, the screen groups and the stream (set once they are made). */
   let passageTargets: () => FitTargets = () => FIT_EVERYWHERE;
+  let streamLowerThird: () => Parameters<typeof fitTargets>[2] = () => null;
   let mediaInfo: (id: string) => { name: string; missing: boolean; unplayable: string | null } | null = () =>
     null;
   const shastra = new ShastraService({
@@ -4408,6 +4409,9 @@ function start(): void {
     },
   });
   const saved = startup.putBack;
+  // A passage fits where the live Look shows it: audience and key and fill groups, and the stream's lower third. Before
+  // the show is put back: a verse up in pieces is cut in the same pieces again, and comes back (alpha.31).
+  passageTargets = () => fitTargets(engine.snapshot().state.look, screenRepo.groupIds(), streamLowerThird());
   if (saved) {
     const put = engine.restore(saved);
     // A video input put back (Session 50; in the picture-in-picture box too, Session 51): the first screen to draw it
@@ -5073,17 +5077,12 @@ function start(): void {
   stops.add('video out', () => {
     videoOut.close();
   });
-  // A passage fits where the live Look shows it: audience and key and fill groups, and the stream's
-  // lower third while it is on air or recording in its Camera layout.
-  passageTargets = () => {
-    const look = engine.snapshot().state.look;
-    const context = streaming.context();
-    const camera = context.layout === 'camera' && context.capturing;
-    return fitTargets(
-      look,
-      screenRepo.groupIds(),
-      camera ? { languages: groupLookIn(look, context.groupId).languages } : null,
-    );
+  // The stream's lower third, while it is on air or recording in its Camera layout: a passage fits there too.
+  streamLowerThird = () => {
+    const { layout, capturing, groupId } = streaming.context();
+    return layout === 'camera' && capturing
+      ? { languages: groupLookIn(engine.snapshot().state.look, groupId).languages }
+      : null;
   };
   // After an unexpected stop while on air or recording: go again (within 5 minutes) or offer to,
   // once the operator window is up (so the operator sees it happen).
@@ -6675,7 +6674,7 @@ function start(): void {
     startNoticeTaken = true;
     // The window is there, and the operator is told: from here on the restore is over.
     try {
-      if (restoredInUse) restoreSettled(app.getPath('userData'));
+      restoreSettled(app.getPath('userData'));
     } catch (error) {
       log.warn('A restore could not be noted as over; the next start tells of it once more', error);
     }

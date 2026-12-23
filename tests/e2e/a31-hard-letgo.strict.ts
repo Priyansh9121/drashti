@@ -137,7 +137,16 @@ for (const over of ['a slide', 'a video'] as const)
       const [first = 'sand', ...others] = TIMER_SHOWS.slice(0, 7);
       await up(first);
       await dispatch(win, { type: 'hideAudienceTimer' });
-      const own = await kept();
+      // Its pictures are made ahead for the next time too, once a page has a moment for it, which may be late on a busy
+      // computer: all of them are its own. The two screens are of one size, so what one has of it the other may have.
+      const own: Record<string, number> = {};
+      for (let i = 0; i < 9; i++) {
+        await letTimePass(win, 15_000, 'its own pictures are made ahead');
+        const now = await kept();
+        console.log(`x3 letgo: the first alone ${JSON.stringify(now)}`);
+        for (const [name, mp] of Object.entries(now)) own[name] = Math.max(own[name] ?? 0, mp);
+      }
+      own['hall'] = own['stage'] = Math.max(own['hall'] ?? 0, own['stage'] ?? 0);
       for (const [i, digits] of others.entries()) {
         const timer = await up(digits);
         if (over === 'a video' && i === others.length - 1)

@@ -241,6 +241,7 @@ describe('the way back from a restore (alpha.31)', () => {
       if (back.ok && back.but) {
         expect(back.but, when).toContain(`Backups/${keptIn}`);
         expect(restoreNotShown(dir), when).toBeNull();
+        expect(readdirSync(join(dir, 'Media')), `${when}: media of one of them, never none`).toHaveLength(1);
         return true;
       }
       const putBack = !next.restored && next.code === 'put-back';
@@ -261,6 +262,36 @@ describe('the way back from a restore (alpha.31)', () => {
       }
       expect(rollBackRestore(dir, keptIn, { now: at(4) })).toMatchObject({ ok: true });
       whole(dir, 'before', 'once let go');
+    });
+  });
+
+  it('stopped on its way, then held at the next starts: each of them is still the restoring one', () => {
+    trial((dir) => {
+      const file = join(dir, LIBRARY_FILE);
+      const wal = `${file}-wal`;
+      let gone = false;
+      // Killed at its first move: noted, and the copy whole beside.
+      disk.answer = (op, paths) => ((gone ||= op === 'rename' && paths[0] === wal) ? 'EIO' : null);
+      rollBackRestore(dir, keptIn, { now: at(2) });
+      disk.answer = null;
+      expect(existsSync(`${file}.from-before`)).toBe(true);
+      // No room to note that it is given up, either.
+      disk.answer = (op, paths) =>
+        op === 'rename' && paths[0] === wal ? 'EBUSY' : /^(?:open|write)$/u.test(op) ? 'ENOSPC' : null;
+      for (const minute of [3, 4]) {
+        // Restored: true, so who may connect is taken from the library from before, and its window ends it.
+        expect(start(dir, minute)).toMatchObject({ restored: true, keptIn });
+        expect(rollBackRestore(dir, keptIn, { now: at(minute) })).toMatchObject({ ok: false });
+        expect(restoreNotShown(dir)).toMatchObject({ restored: true, keptIn });
+      }
+      disk.answer = null;
+      restoreSettled(dir);
+      expect(start(dir, 5), 'an evening’s work in it is never undone').toMatchObject({
+        restored: false,
+        code: null,
+      });
+      // The start after drops the copy beside, and nothing else.
+      whole(dir, 'restored', 'after its window');
     });
   });
 
@@ -287,6 +318,11 @@ describe('the way back from a restore (alpha.31)', () => {
       expect(restoreNotShown(dir)).toMatchObject({ restored: true, keptIn, media: true });
       restoreSettled(dir);
       expect(readdirSync(dir)).not.toContain(FROM_BEFORE);
+    });
+    // Its note held: it says nothing any more, all the same.
+    trial((dir) => {
+      disk.answer = (op, paths) => (op === 'rm' && paths[0]?.endsWith(FROM_BEFORE) ? 'EBUSY' : null);
+      restoreSettled(dir);
       expect(start(dir, 3)).toEqual({ restored: false, code: null, message: null });
       expect(restoreNotShown(dir)).toBeNull();
       whole(dir, 'restored', 'after its window');

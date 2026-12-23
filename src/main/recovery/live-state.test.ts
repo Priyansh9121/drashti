@@ -659,7 +659,7 @@ describe('restart recovery', () => {
       before.dispatch({ type: 'goLive', presentationId: 'placeholder', slideIndex: 1 });
       before.dispatch({
         type: 'showPip',
-        source: { kind: 'media', mediaId: 'clouds', media: 'video' },
+        source: { kind: 'media', mediaId: 'clouds' },
         place: DEFAULT_PIP_PLACE,
       });
       before.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } });
@@ -1038,6 +1038,9 @@ describe('restart recovery', () => {
         putBack: { slide: { slideIndex: 2 } },
       });
     }
+    // Nor for how far the computer's clock was set, not a whole number.
+    writeFileSync(files.state, JSON.stringify({ ...raw, clockSet: 0.5 }));
+    expect(startupRecovery(files)).toMatchObject({ putBack: { slide: { slideId: id } } });
     // Nor is a clean quit taken for a crash because of what is beside its mark's own run.
     writer.start(state);
     writer.markClean();
