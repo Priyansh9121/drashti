@@ -184,11 +184,6 @@
   background: var(--color-panel-2);
   color: var(--color-muted);
 }
-.today-icon-lg {
-  width: 3rem;
-  height: 3rem;
-  border-radius: var(--radius-lg);
-}
 
 /* ---------- Recent and the quick starts: tiles ---------- */
 .today-recent {
@@ -376,9 +371,6 @@
 }
 :root[data-layout='ek'] .today-icon {
   border-radius: 999px;
-}
-:root[data-layout='ek'] .today-icon-lg {
-  border-radius: var(--radius-lg);
 }
 
 /* ---------- Rekha: ruled and precise; a rule under each heading, rows instead of boxes ---------- */
