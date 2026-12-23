@@ -22,7 +22,7 @@ export function said31(file: string, mark: string): Vars {
   if (found.length !== 1) throw new Error(`${String(found.length)} rules of ${file} say ${mark}`);
   return Object.fromEntries(declarationsOf(found[0]?.body ?? '').map((d) => [d.property, d.value]));
 }
-const ROOM = said31('styles/buttons31.css', '--g31-point:');
+const ROOM = said31('styles/buttons31.css', '--g31-bright:');
 const CALM = said31('styles/calm31.css', '--console-knob:');
 const CALM_IDS = saying31('--console-knob:')
   .filter((r) => r.file === 'styles/calm31.css')

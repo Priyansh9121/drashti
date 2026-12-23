@@ -5,8 +5,11 @@ import { glass31, parts31, said31 } from './testing/glass31';
 
 /* The switches' beads and the Pro / Simple knob (styles/buttons31.css, 9 and 10): glass over the switch's colour. */
 const SHEET = 'styles/buttons31.css';
-const OFF = said31(SHEET, 'linear-gradient(180deg, var(--g31-in), var(--g31-out))');
-const ON = said31(SHEET, 'inset 0 -1px 0 var(--g31-metal), inset 0 0 0 1px var(--g31-bright), 0 0 0 1px');
+const OFF = said31(SHEET, 'light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 36%)) 45%');
+const ON = said31(
+  SHEET,
+  'inset 0 -1px 0 var(--g31-metal), inset 0 0 0 1px var(--g31-bright), var(--g31-lit)',
+);
 const KNOB = said31(SHEET, 'var(--console-knob) !important');
 const GROOVE = said31(SHEET, 'linear-gradient(180deg, #050506, #1b1b1f)');
 const OTHER = said31(SHEET, 'color: #b9b9c2 !important');
@@ -17,8 +20,12 @@ const TRACK = said31('styles/shine31.css', 'background-color: var(--console-tg, 
 const groove = GROOVE['background']?.match(/#[0-9a-f]{6}/gu) ?? [];
 
 it('a switch’s bead is found on its track, on and off, in all 55 colours: its ring or the line about it is 3:1', () => {
-  expect(OFF['box-shadow']).toContain('inset 0 0 0 1px var(--g31-metal), 0 0 0 1px var(--g31-line)');
-  expect(ON['box-shadow']).toContain('inset 0 0 0 1px var(--g31-bright), 0 0 0 1px var(--g31-line)');
+  expect(OFF['box-shadow']).toContain(
+    'inset 0 0 0 1px var(--g31-metal), var(--g31-lit), 0 0 0 1px var(--g31-line)',
+  );
+  expect(ON['box-shadow']).toContain(
+    'inset 0 0 0 1px var(--g31-bright), var(--g31-lit), 0 0 0 1px var(--g31-line)',
+  );
   for (const entry of APPROVED_COLOURS_30) {
     const glass = glass31(entry);
     const track = glass.paint(TRACK).hex;
@@ -47,14 +54,14 @@ it('a switch that is on is told from one that is off by its track, 1.6:1 or more
 });
 
 it('on and off are told by the bead too, which was the same white ball in both', () => {
+  // The glass between its point of light and its side: half way to the edge, where the switch's colour is plainest.
+  const clear = /(light-dark\(.+?\)\)) 45%/u.exec(OFF['background'] ?? '')?.[1] ?? '';
+  expect(ON['background']).toBeUndefined();
   for (const entry of APPROVED_COLOURS_30) {
     const glass = glass31(entry);
     const track = glass.paint(TRACK).hex;
-    // The middle of the bead: half way between the two ends of its light.
-    const middle = (said: Record<string, string>, ground: string) =>
-      over(glass.on(said['--g31-in'] ?? '', ground), 0.5, glass.on(said['--g31-out'] ?? '', ground));
-    const [on, off] = [middle(ON, track), middle(OFF, glass.paint('var(--color-panel-3)').hex)].map((hex) =>
-      [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+    const [on, off] = [track, glass.paint('var(--color-panel-3)').hex].map((ground) =>
+      [1, 3, 5].map((i) => parseInt(glass.on(clear, ground).slice(i, i + 2), 16)),
     );
     const apart = Math.hypot(...(on ?? []).map((c, i) => c - (off?.[i] ?? 0)));
     expect(apart, entry.id).toBeGreaterThanOrEqual(40);
@@ -66,16 +73,16 @@ const HIGH = 32;
 const WORD = [9, 24.5] as const;
 
 it('no light of the glass lies on Pro or Simple, and each reads at 4.5:1 or more in all 55 colours', () => {
-  const layers = parts31((KNOB['background'] ?? '').replace(' !important', ''));
-  expect(layers.at(-1)).toBe('var(--console-knob)');
-  const lights = layers.slice(0, -1);
-  expect(lights).toHaveLength(2);
-  for (const light of lights) {
-    const [, tall = 'NaN', at = 'NaN', unit] =
-      /^radial-gradient\(ellipse \d+% (\d+)px at 50% (\d+)(px|%),/u.exec(light) ?? [];
-    const middle = unit === '%' ? (Number(at) / 100) * HIGH : Number(at);
-    const [from, to] = [middle - Number(tall), middle + Number(tall)];
-    expect(to <= WORD[0] || from >= WORD[1], light).toBe(true);
+  expect(KNOB['background']).toBe('var(--console-knob) !important');
+  const lines = parts31(KNOB['box-shadow'] ?? '').filter((line) => line.startsWith('inset'));
+  expect(lines.length).toBeGreaterThan(5);
+  for (const line of lines) {
+    const [, down = 'NaN', spread = '0'] = /^inset 0 (-?\d+)(?:px)? 0 (?:(\d+)px )?/u.exec(line) ?? [];
+    const [foot, head] = [Math.max(0, -Number(down)), Math.max(0, Number(down))].map(
+      (by) => by + Number(spread),
+    );
+    expect(head, line).toBeLessThan(WORD[0]);
+    expect(HIGH - (foot ?? NaN), line).toBeGreaterThan(WORD[1]);
   }
   for (const entry of APPROVED_COLOURS_30) {
     const { vars, paint } = glass31(entry);
