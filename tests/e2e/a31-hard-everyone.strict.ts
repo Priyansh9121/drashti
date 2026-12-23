@@ -15,10 +15,14 @@ import {
   wrongNames,
 } from './a31-everyone';
 import { problemsNow } from './fit-sweep';
+import { dispatch } from './hall-looks';
 import {
   chooseMenuItem,
   importAndGetIds,
   launchApp,
+  LIVE_SECTIONS,
+  type LiveSection,
+  openSection,
   operatorPage,
   operatorReady,
   type PageGlobals,
@@ -34,10 +38,10 @@ import { sizeOperatorWindow } from './window-size';
  * reached, by Tab or by its group's arrows; Tab goes round and never leaves a dialog; the keyboard's place is always
  * seen, at 3 to 1; nothing is for the mouse alone; every name a screen reader says is there; nothing is cut off or lies
  * over another thing in the smallest window; and closing gives the keyboard back to what opened it.
- *   A31_FROM=pro,menus,simple,editor,studio   where it starts (all when not said)
+ *   A31_FROM=pro,tools,menus,simple,editor,studio   where it starts (all when not said)
  *   A31_DEPTH=3   A31_MINUTES=25   for each start
  */
-const FROM = (process.env['A31_FROM'] ?? 'pro,menus,simple,editor,studio').split(',');
+const FROM = (process.env['A31_FROM'] ?? 'pro,tools,menus,simple,editor,studio').split(',');
 const DEPTH = Number(process.env['A31_DEPTH'] ?? '3');
 const MINUTES = Number(process.env['A31_MINUTES'] ?? '25');
 const OUT = process.env['A31_OUT'] ?? join('test-results', 'a31-everyone');
@@ -64,6 +68,7 @@ class Crawl {
   private readonly pressed = new Set<string>();
   private readonly surfaces = new Set<string>();
   private readonly ringed = new Map<string, true>();
+  private groupsWalked: string[] = [];
   private readonly until: number;
   constructor(
     private readonly app: ElectronApplication,
@@ -71,6 +76,7 @@ class Crawl {
     minutes: number,
   ) {
     this.until = Date.now() + minutes * 60_000;
+    mkdirSync(OUT, { recursive: true });
   }
   get late(): boolean {
     return Date.now() > this.until;
@@ -127,15 +133,21 @@ class Crawl {
     await kitIn(page);
     this.met.push(`${s.trail}  =>  ${key}`);
     // The keyboard goes round it.
-    const start = await focusNow(page, root);
+    let start = await focusNow(page, root);
+    if (!s.modal && !s.menu && root !== 'body' && !start?.inRoot) {
+      const first = (await everyThing(page, root))[0];
+      if (first && (await focusOn(page, first.id))) start = await focusNow(page, root);
+    }
     if (s.modal || s.menu) {
       if (!start?.inRoot)
         this.bad(key, `the keyboard is not in it as it opens (${start ? start.name : 'nowhere'})`);
     }
     const reached = new Map<number, Thing>();
     if (start?.inRoot) reached.set(start.id, start);
+    // The arrows may choose, and what is chosen may draw other controls: each is known by its words, too.
+    const called = (t: Thing) => `${t.role} ${t.testid} “${t.name}”`;
     if (s.menu) {
-      for (const id of await arrows(page, root)) reached.set(id, start as Thing);
+      for (const id of (await arrows(page, root)).keys()) reached.set(id, start as Thing);
     } else {
       const there = await walk(page, root);
       for (const stop of there.stops) reached.set(stop.id, stop);
@@ -176,9 +188,13 @@ class Crawl {
       const groups = new Map<number, Thing>();
       for (const stop of there.stops)
         if (stop.group > 0 && !groups.has(stop.group)) groups.set(stop.group, stop);
+      this.groupsWalked = [];
       for (const first of groups.values()) {
         await focusOn(page, first.id);
-        for (const id of await arrows(page, root)) reached.set(id, first);
+        for (const [id, name] of await arrows(page, root)) {
+          reached.set(id, first);
+          this.groupsWalked.push(name);
+        }
       }
     }
     if (page.isClosed()) return;
@@ -192,9 +208,12 @@ class Crawl {
     });
     const radioName = new Map(radios.map((r) => [r.id, r.name]));
     const reachedRadios = new Set([...reached.keys()].flatMap((id) => radioName.get(id) ?? []));
+    const reachedNames = new Set([...reached.values()].map(called));
+    const reachedGroups = new Set(this.groupsWalked);
     for (const t of all) {
       if (reached.has(t.id) || (radioName.has(t.id) && reachedRadios.has(radioName.get(t.id) ?? '')))
         continue;
+      if (reachedNames.has(called(t)) || (t.group > 0 && reachedGroups.has(called(t)))) continue;
       this.bad(
         key,
         `not reached by the keyboard: ${t.role} ${t.testid} “${t.name}”${t.group ? ` in a ${t.groupRole}` : ''}`,
@@ -208,15 +227,19 @@ class Crawl {
       this.ringed.set(kind, true);
       const seen = await ringSeen(page, t);
       if (!seen) continue;
-      if (seen.share < 0.9)
+      if (seen.share < 0.9) {
+        writeFileSync(join(OUT, `ring-${String(this.problems.length)}.png`), seen.picture);
         this.bad(
           key,
-          `the keyboard on ${t.role} ${t.testid} “${t.name}” is hardly seen: ${seen.share.toFixed(2)} of a line round it at 3 to 1 (best ${seen.best.toFixed(1)}, ${String(seen.changed)} px)`,
+          `the keyboard on ${t.role} ${t.testid} “${t.name}” is hardly seen: ${seen.share.toFixed(2)} of a line round it at 3 to 1 (best ${seen.best.toFixed(1)}, ${String(seen.changed)} px; ring-${String(this.problems.length)}.png)`,
         );
+      }
     }
     for (const line of wrongNames(await told(page))) this.bad(key, line);
-    const fits = await problemsNow(page.locator(root).last(), ['access-table']);
-    for (const line of fits) this.bad(key, `does not fit: ${line}`);
+    // The main window's own floating drawers lie over its columns, rightly: fit-sweep.spec.ts opens each of those.
+    if (root !== '#root')
+      for (const line of await problemsNow(page.locator(root).last(), ['access-table']))
+        this.bad(key, `does not fit: ${line}`);
   }
 
   /** Whatever stands over the base is closed with Esc, the way a person would. */
@@ -290,7 +313,8 @@ class Crawl {
       if ((s.modal || s.menu) && !(await this.over(page)).some((o) => o.sel === root)) return;
       const next = (await everyThing(page, root)).find((t) => {
         const kind = `${key}|${t.testid || `${t.role} ${t.name}`}`;
-        const pressable = /^(button|a|summary|tab|menuitem|switch|input:checkbox)/u.test(t.role);
+        const pressable =
+          /^(button|a|summary|tab|menuitem|switch|input:checkbox)/u.test(t.role) || t.popup === 'dialog';
         return (
           pressable &&
           !t.danger &&
@@ -503,6 +527,55 @@ if (FROM.includes('pro'))
       );
     } finally {
       end('pro', crawl);
+      await app.close();
+    }
+    expect(crawl.problems).toEqual([]);
+  });
+
+if (FROM.includes('tools'))
+  test('Every tool by the keyboard alone: its panel, its small windows and its galleries', async () => {
+    limit();
+    const { app, win } = await start();
+    const crawl = new Crawl(app, win, MINUTES);
+    const words = (n: number) => `Placeholder ${String(n)}`;
+    try {
+      // One of each to stand in the lists.
+      await dispatch(win, { type: 'showMessage', message: { id: 'a31-m', text: words(1) } });
+      for (const tool of (process.env['A31_TOOLS'] ?? LIVE_SECTIONS.join(',')).split(',')) {
+        if (crawl.late) break;
+        await openSection(win, tool as LiveSection);
+        const root = `[data-testid="tool-slot-${tool}"]`;
+        await expect(win.locator(root)).toBeVisible();
+        await crawl.go(
+          { key: `tool ${tool}`, page: win, root, trail: tool, modal: false, menu: false },
+          DEPTH,
+        );
+      }
+    } finally {
+      end('tools', crawl);
+      await app.close();
+    }
+    expect(crawl.problems).toEqual([]);
+  });
+
+if (FROM.includes('studio'))
+  test('The Lower Thirds studio by the keyboard alone, everything it opens', async () => {
+    limit();
+    const { app, win } = await start();
+    const crawl = new Crawl(app, win, MINUTES);
+    try {
+      const coming = app.waitForEvent('window');
+      await win.getByTestId('bar-lower-thirds').press('Enter');
+      const studio = await coming;
+      await expect(studio.locator('button').first()).toBeVisible();
+      await studio.emulateMedia({ reducedMotion: 'reduce' });
+      await studio.addStyleTag({ content: '[role="tooltip"] { visibility: hidden !important; }' });
+      await crawl.go(
+        { key: 'Lower Thirds', page: studio, root: 'body', trail: 'Studio', modal: false, menu: false },
+        DEPTH,
+      );
+    } finally {
+      end('studio', crawl);
       await app.close();
     }
     expect(crawl.problems).toEqual([]);

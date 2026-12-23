@@ -48,16 +48,16 @@ export const DROP_REFUSED_VIEW: DropFolderView = {
   last: null,
 };
 
-const SYSTEM_FILE_NAMES = new Set(['thumbs.db', 'desktop.ini', 'icon\r']);
+const SYSTEM_FILE_NAMES = new Set(['thumbs.db', 'desktop.ini', 'icon\r', 'autorun.inf']);
 
-/** Operating-system files the Drop Folder and folder imports pass over. */
+/** Files the system, or Office beside an open document (~$), leaves: the Drop Folder and folder imports pass over them. */
 export function isSystemFileName(name: string): boolean {
-  return SYSTEM_FILE_NAMES.has(name.toLowerCase());
+  return name.startsWith('~$') || SYSTEM_FILE_NAMES.has(name.toLowerCase());
 }
 
 /** Names a browser, an editor or a copy leaves while a file is still being written: never taken. */
 export function droppedName(name: string): boolean {
-  if (name.startsWith('.') || name.startsWith('~$') || isSystemFileName(name)) return false;
+  if (name.startsWith('.') || isSystemFileName(name)) return false;
   return !/\.(part|crdownload|download|tmp|partial)$/iu.test(name);
 }
 

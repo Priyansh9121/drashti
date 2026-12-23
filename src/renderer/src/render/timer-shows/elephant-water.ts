@@ -316,9 +316,9 @@ export function fountain(
     // The column, slice by slice of streaming water: wider upwards, its edges alive, foam rolling up along them.
     const reach = settle3(between(q, 0, 210)) * high;
     const made = stream();
-    const slices = 26;
+    const slices = Math.ceil(reach * 7) + 1;
     const at = (u: number, side = 0): Point => {
-      const half = (0.26 + 1.15 * u ** 1.4 + 0.07 * Math.sin(u * 12 - t / 34)) * strong;
+      const half = (0.3 + Math.min(1.7, 0.42 * u * reach) + 0.07 * Math.sin(u * 12 - t / 34)) * strong;
       return [
         from[0] + lean * u * reach + 0.06 * Math.sin(u * 9 - t / 50) + side * half,
         from[1] - u * reach,

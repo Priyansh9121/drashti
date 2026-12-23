@@ -1,4 +1,5 @@
 import { chance, light, mix, picture, smooth, tone, unit } from './kit';
+import { ours } from './store';
 
 /*
  * What the volcano and the rocket are made of (alpha.31): rock, smoke and lava worked out pixel by pixel, once, and kept

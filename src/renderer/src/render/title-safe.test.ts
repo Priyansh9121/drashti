@@ -51,6 +51,17 @@ describe('a band across the picture keeps its words inside title-safe', () => {
     expect(vertical).toBe(Math.round(canvas.height * MESSAGE_TEXT) * 0.5);
   });
 
+  it('a word longer than the band, a web address, goes on to its next line (alpha.31: it ran out of the picture)', () => {
+    const html = renderToStaticMarkup(
+      createElement(MessageBanner, {
+        messages: [{ id: 'm1', text: `https://example.org/${'placeholder'.repeat(20)}` }],
+        timers: [],
+        canvas: { width: 1920, height: 1080 },
+      }),
+    );
+    expect(html).toMatch(/data-layer="messages"[^>]*overflow-wrap:anywhere/u);
+  });
+
   it.each(SCREENS)('a message’s own band at $width x $height, its words left, centred or right', (canvas) => {
     for (const column of ['left', 'centre', 'right'] as const) {
       const look: MessageLook = { ...DEFAULT_MESSAGE_LOOK, place: { row: 'top', column }, behind: 'band' };

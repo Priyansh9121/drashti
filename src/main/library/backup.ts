@@ -290,8 +290,26 @@ export interface BackupOptions {
   app: string;
   schema: number;
   now: Date;
+  /** Reads the copy of the library back before anything else is copied: it throws where the copy is not whole. */
+  check?: (copy: string) => Promise<unknown>;
   /** Media bytes copied so far, of the total. */
   onProgress?: (done: number, total: number) => void;
+}
+
+/**
+ * A damaged library as it is, for whoever repairs it (alpha.31): with no note beside it and no backup's name, so nobody
+ * takes it for a backup and it is never restored. Always a new folder.
+ */
+export async function copyDamagedLibrary(db: Db, into: string, now: Date): Promise<string> {
+  const folder = freshFolder(into, `Drashti damaged library ${fileStamp(now)}`);
+  await mkdir(folder, { recursive: true });
+  try {
+    await db.backup(join(folder, LIBRARY_FILE));
+    return folder;
+  } catch (error) {
+    await rm(folder, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 /**
@@ -307,6 +325,7 @@ export async function backupLibrary(
   await mkdir(folder, { recursive: true });
   try {
     await db.backup(join(folder, LIBRARY_FILE));
+    await options.check?.(join(folder, LIBRARY_FILE));
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
     const originalMedia = originalRoot(db.name, options.mediaDir);
     const mediaDir = options.mediaDir !== null && existsSync(options.mediaDir) ? options.mediaDir : null;
@@ -364,8 +383,23 @@ export type BackupCheck =
     }
   | { ok: false; code: 'no-library' | 'unfinished' | 'unreadable' | 'newer'; message: string };
 
-/** Whether a folder holds a finished backup this Drashti can restore. */
-export function checkBackup(folder: string, latestSchema: number): BackupCheck {
+const LIBRARY_DAMAGED =
+  'The library in that backup is damaged, or its copy stopped part-way: copy the backup again, or choose another one.';
+
+/**
+ * Whether every page of a library reads as it should. What else SQLite has to say (a search index out of step, an old
+ * row against a newer rule) is mended as the library opens, or harmless: never a reason to refuse somebody's backup.
+ */
+const pagesWhole = (db: Database.Database): boolean =>
+  !(db.pragma('quick_check(20)') as { quick_check: string }[]).some((row) =>
+    /^\*\*\* in database|^database disk image is malformed/u.test(row.quick_check),
+  );
+
+/**
+ * Whether a folder holds a finished backup this Drashti can restore. `whole` reads all of its library too, for one
+ * damaged on a failing stick: that takes a while, so never while the operator may still say no.
+ */
+export function checkBackup(folder: string, latestSchema: number, whole = false): BackupCheck {
   const file = join(folder, LIBRARY_FILE);
   if (!existsSync(file))
     return {
@@ -391,11 +425,12 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
       schema = db.pragma('user_version', { simple: true }) as number;
       const files = schema <= latestSchema ? retainedOriginals(db) : [];
       if (files.length) required = { version: 1, files };
+      if (whole && schema <= latestSchema && !pagesWhole(db)) throw new Error('Damaged pages');
     } finally {
       db.close();
     }
   } catch {
-    return { ok: false, code: 'unreadable', message: 'The library in that backup cannot be read.' };
+    return { ok: false, code: 'unreadable', message: LIBRARY_DAMAGED };
   }
   if (schema > latestSchema)
     return {
@@ -985,7 +1020,7 @@ export function applyPendingRestore(
       code: 'bad-request',
       message: 'The library was not restored: the request to restore could not be read.',
     };
-  const check = checkBackup(from, options.schema);
+  const check = checkBackup(from, options.schema, true);
   if (!check.ok)
     return { restored: false, code: check.code, message: `The library was not restored. ${check.message}` };
 

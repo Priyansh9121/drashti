@@ -172,6 +172,7 @@ function Bubble({
         )}
         <p
           data-testid="chat-text"
+          dir="auto"
           lang={textLang(message.text)}
           className="text-lg break-words whitespace-pre-wrap text-fg"
         >
@@ -360,6 +361,7 @@ export function Composer() {
           rows={1}
           value={text}
           maxLength={CHAT_TEXT_MAX}
+          dir="auto"
           lang={textLang(text)}
           aria-describedby="chat-mic-hint"
           placeholder="Message"
@@ -577,7 +579,7 @@ export function ChatBannerView({
           </span>
           {fromOperator(message) && <OperatorMark />}
         </span>
-        <span className="block truncate text-base text-muted" lang={textLang(message.text)}>
+        <span className="block truncate text-base text-muted" dir="auto" lang={textLang(message.text)}>
           {words}
         </span>
       </button>

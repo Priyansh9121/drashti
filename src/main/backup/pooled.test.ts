@@ -111,6 +111,41 @@ describe('scheduled backups into a shared media folder', () => {
     });
   });
 
+  it('backups made while the clock stood years ahead never push out the good ones made since (alpha.31)', async () => {
+    const w = world();
+    w.add('first');
+    const run = async (now: Date) =>
+      (
+        await pooledBackup(
+          {
+            dbFile: w.dbFile,
+            mediaDir: w.mediaDir,
+            root: w.drive,
+            keep: 3,
+            app: '1.0',
+            schema: 5,
+            now,
+            reserveBytes: 0,
+          },
+          hooks(),
+        )
+      ).folder;
+    const there = () =>
+      readdirSync(join(w.drive, SCHEDULED_FOLDER))
+        .filter((f) => f.startsWith('Drashti backup'))
+        .sort();
+    const before = [await run(at(1)), await run(at(2))];
+    const wrong = await run(new Date(Date.UTC(2036, 9, 3, 21, 0)));
+    expect(there()).toEqual([...before, wrong].sort());
+    const since = [await run(at(4)), await run(at(5)), await run(at(6))];
+    expect(there(), 'the last three, by the right clock').toEqual(since.sort());
+    // The clock years behind: the one just made, and the newest of the others.
+    const behind = await run(new Date(Date.UTC(2001, 0, 1, 21, 0)));
+    expect(there()).toEqual([behind, ...since.slice(1)].sort());
+    w.db.close();
+    rmSync(w.base, { recursive: true, force: true });
+  });
+
   it('restore like a backup made by hand, the media from the shared folder', async () => {
     const w = world();
     w.media('a1.png', 1000);

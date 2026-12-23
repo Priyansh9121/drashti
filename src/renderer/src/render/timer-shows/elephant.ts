@@ -1,6 +1,7 @@
 import { ART, MARKS, PLACES } from './elephant-art';
 import { type Face, face, onHead, part, type Point, torso, trunk } from './elephant-body';
 import { brim, curtain, drip, float, fountain, inWindow, jet, onGlass, splash } from './elephant-water';
+import { room, shade } from './elephant-room';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import {
   between,
@@ -36,11 +37,11 @@ const PEARL: Metal = ['#ffffff', '#e8f0fb', '#ffffff', '#b4c7e4', '#5f79ab'];
 
 /** His trunk from its root, five points of it: where each pose has them. */
 type Arm = readonly [Point, Point, Point, Point, Point];
-const REST: Arm = [[0, 0], [0.12, 0.72], [0.5, 1.22], [1.08, 1.2], [1.42, 0.72]]; // prettier-ignore
+const REST: Arm = [[0, 0], [0.42, 0.62], [1.02, 0.86], [1.62, 0.5], [1.78, -0.16]]; // prettier-ignore
 const UP: Arm = [[0, 0], [0.95, 0.42], [1.95, 0.0], [2.3, -1.35], [1.75, -2.6]]; // prettier-ignore
 const OVER: Arm = [[0, 0], [1.0, 0.4], [1.9, -0.45], [1.75, -1.95], [0.75, -2.45]]; // prettier-ignore
 const HIGH: Arm = [[0, 0], [1.05, 0.42], [2.05, -0.05], [2.45, -1.3], [2.42, -2.5]]; // prettier-ignore
-const DOWN: Arm = [[0, 0], [0.35, 0.9], [0.95, 1.6], [1.35, 2.2], [1.45, 2.75]]; // prettier-ignore
+const DOWN: Arm = [[0, 0], [0.22, 0.85], [0.3, 1.65], [0.1, 2.35], [-0.35, 2.8]]; // prettier-ignore
 const REACH: Arm = [[0, 0], [1.1, 0.55], [2.3, 0.5], [3.3, 0.0], [4.0, -0.75]]; // prettier-ignore
 const REACH_UP: Arm = [[0, 0], [1.1, 0.35], [2.2, -0.5], [2.4, -2.0], [2.1, -3.3]]; // prettier-ignore
 const TICKLE: Arm = [[0, 0], [0.45, 0.6], [1.05, 0.62], [1.35, 0.05], [1.0, -0.45]]; // prettier-ignore
@@ -125,7 +126,7 @@ function idle(f: ShowFrame, level: number): Act {
       cross: 0,
       wide: 1,
       lids: blink ? (into > 40 && into < 110 ? 'shut' : 'half') : 'open',
-      brow: [0.1, 0],
+      brow: [0.4, 0],
       mouth: 'wide',
     },
     arm: REST.map(([x, y], i) => [
@@ -452,7 +453,7 @@ function finale(act: Act, q: number): Act {
   };
   act.level = 0.74 * smooth(between(q, 500, 2100));
   act.wave = 0.03 + 0.1 * between(q, 400, 700) * (1 - smooth(between(q, 1500, 3000)));
-  act.foam = 0.55 * smooth(between(q, 1500, 2400));
+  act.foam = 0.62 * smooth(between(q, 1500, 2400));
   act.lather = q > 1500 ? q - 1500 : null;
   const plop = bow(between(q, 1760, 2060));
   const joy = hold(q, 2350, END_MS - 100, 100, 100);
@@ -535,8 +536,8 @@ function layout(f: ShowFrame): {
   const high = labelled(f) ? 0.78 : 0.9;
   if (w / h > 1.12) {
     const u = Math.min((w * mix(0.47, 0.425, unit((w / h - 1.3) / 0.35))) / 8, (h * high) / 9);
-    const x = w * 0.022 + 4 * u;
-    const from = x + 4.25 * u;
+    const x = w * 0.018 + 3.95 * u;
+    const from = x + 4.45 * u;
     const middle = box.y + box.h / 2;
     const tall = Math.min(h * 0.62, box.h * 1.4);
     return {
@@ -567,20 +568,6 @@ function layout(f: ShowFrame): {
     great: { ...numbers, y: h * 0.07, h: floor - 10.4 * u - h * 0.07 },
     over: true,
   };
-}
-
-/** The tub in the operator's own colour, its light and shade kept. */
-function tub(name: 'tubFront' | 'tubBack', color: string | null): CanvasImageSource {
-  if (color === null) return ART[name];
-  const from = ART[name];
-  return picture(`elephant ${name} ${color} ${String(from.width)}`, from.width, from.height, (c, w, h) => {
-    c.drawImage(from, 0, 0, w, h);
-    c.globalCompositeOperation = 'color';
-    c.fillStyle = color;
-    c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'destination-in';
-    c.drawImage(from, 0, 0, w, h);
-  });
 }
 
 /** Bubbles on their way up behind everything, or before him when `near`. */
@@ -652,8 +639,8 @@ function digits(
     ctx.globalAlpha = from * smooth(unit(p * 3));
     if (p < 1) {
       lay(ctx, make(cell), { ...cell, y: cell.y - cell.h * 0.16 * (1 - land(p)) }, mix(0.84, 1, land(p)));
-      if (cell.was !== '' && p < 0.4) {
-        ctx.globalAlpha = 1 - p / 0.4;
+      if (cell.was !== '' && p < 0.32) {
+        ctx.globalAlpha = 1 - p / 0.32;
         lay(ctx, make({ ...cell, ch: cell.was }), { ...cell, y: cell.y + cell.h * 0.3 * p }, mix(1, 0.86, p));
       }
     } else lay(ctx, make(cell), cell);
@@ -663,7 +650,9 @@ function digits(
   if (dirty && act.scrubs > 0) {
     // Foam where he scrubs: the near edge of it.
     const k = dirty.h / 5;
-    for (const [i, [x, y, r]] of (over ? BELOW : BESIDE).entries()) {
+    const edge = EDGES[dirty.ch] ?? [0.1, 0.1, 0.1];
+    for (const [i, r] of [0.95, 0.8, 1.05].entries()) {
+      const [x, y] = over ? [0.2 + 0.3 * i, 0.97] : [edge[i] ?? 0, 0.2 + 0.31 * i];
       const grown = smooth(unit(act.scrubs * 2.2 - i * 0.3)) * r * k;
       const made = i % 2 === 0 ? ART.foamA : ART.foamB;
       const high = (grown * made.height) / made.width;
@@ -671,10 +660,19 @@ function digits(
     }
   }
 }
-/** Where on the digit the foam sits (parts of it), and how large. */
-type Dab = readonly [x: number, y: number, size: number];
-const BESIDE: readonly Dab[] = [[0.1, 0.2, 0.9], [0.02, 0.5, 0.8], [0.12, 0.82, 1.0], [0.36, 0.98, 0.7]]; // prettier-ignore
-const BELOW: readonly Dab[] = [[0.2, 0.97, 0.9], [0.5, 1.0, 1.0], [0.82, 0.94, 0.8], [0.98, 0.72, 0.7]]; // prettier-ignore
+/** How far in each digit begins on its left side: a fifth, half and four fifths of the way down it. */
+const EDGES: Readonly<Record<string, readonly number[]>> = {
+  0: [0.12, 0.06, 0.12],
+  1: [0.22, 0.42, 0.42],
+  2: [0.14, 0.58, 0.18],
+  3: [0.14, 0.36, 0.1],
+  4: [0.4, 0.18, 0.52],
+  5: [0.16, 0.16, 0.1],
+  6: [0.18, 0.06, 0.12],
+  7: [0.1, 0.52, 0.34],
+  8: [0.13, 0.2, 0.08],
+  9: [0.08, 0.14, 0.34],
+};
 
 export const elephant: DrawShow = (ctx, f) => {
   const { w, h, t, past } = f;
@@ -692,11 +690,13 @@ export const elephant: DrawShow = (ctx, f) => {
       : q === null
         ? smooth(between(f.left, 11_500, 10_000))
         : 1 - smooth(between(q, 1500, 2600));
-  const size = u * (1 - 0.09 * back + 0.05 * act.face.fill) * mix(1, over ? 0.82 : 0.5, away);
+  const size = u * (1 - 0.09 * back + 0.05 * act.face.fill) * mix(1, over ? 0.76 : 0.4, away);
   const at = over ? x : mix(x, w * 0.03 + 4 * size, away);
-  ctx.globalAlpha = 0.5;
-  ctx.drawImage(pool(), at - 5.2 * size, floor - 0.75 * size, 10.4 * size, 1.6 * size);
+  // Behind a message the room steps back too.
+  ctx.globalAlpha = 1 - 0.8 * away;
+  room(ctx, x, floor, u);
   ctx.globalAlpha = 1;
+  ctx.drawImage(shade(), at - 4.4 * size, floor - 0.62 * size, 8.8 * size, 1.3 * size);
   bubbles(ctx, f, 13, false);
   // At zero the water comes down behind them (below): what stands stays clear.
   if (f.text !== '' && q === null) digits(ctx, f, numbers, great, over, n, act);
@@ -713,14 +713,15 @@ export const elephant: DrawShow = (ctx, f) => {
   ctx.save();
   whole();
   part(ctx, 'tail', 0, 0, head.lids === 'glad' ? 0.26 * Math.sin(t / 62) : 0.08 * Math.sin(t / 430));
-  part(ctx, 'tubBack', 0, 0, 0, how.wide, 1, tub('tubBack', f.color));
+  // White and blue whatever colour is chosen: in orange or yellow it would be a golden seat.
+  part(ctx, 'tubBack', 0, 0, 0, how.wide, 1);
   brim(ctx, act.level, act.wave, t);
   torso(ctx, head.fill, 0.012 * Math.sin(t / 900));
   face(ctx, head);
   if (act.beard > 0) {
     // Out of the sneeze, foam on his chin.
-    const { foamBeard, head0 } = PLACES;
-    const chin = onHead(head, 0, head0.py + 1.42);
+    const { foamBeard } = PLACES;
+    const chin = onHead(head, MARKS.chin[0], MARKS.chin[1]);
     ctx.save();
     ctx.translate(chin[0], chin[1]);
     ctx.rotate(head.turn);
@@ -751,24 +752,28 @@ export const elephant: DrawShow = (ctx, f) => {
     }
     return trunk(ctx, points, act.gulps, act.fat);
   };
+  // His hind feet stand in the water, behind the glass.
+  part(ctx, 'footL', 0, 0, 0.6 * act.feet[0]);
+  part(ctx, 'footR', 0, 0, 0.6 * act.feet[1]);
   let tip = act.inside ? reachOut() : null;
   inWindow(ctx, act.level, t, act.wave);
-  part(ctx, 'tubFront', 0, 0, 0, how.wide, 1, tub('tubFront', f.color));
+  part(ctx, 'tubFront', 0, 0, 0, how.wide, 1);
   const ride = act.duck.at !== null && act.duck.at[1] !== 0 && !act.inside && act.wave > 0.06;
   // The foam on the floor climbs, in front of the tub's feet.
-  if (act.foam > 0.3) {
+  if (act.foam > 0.4) {
     const { foamBank } = PLACES;
-    const up = smooth(between(act.foam, 0.3, 1));
+    const up = smooth(between(act.foam, 0.4, 1));
+    const tall = mix(0.45, 1.15, up);
+    ctx.globalAlpha = unit(up * 14);
     ctx.drawImage(
       ART.foamBank,
       foamBank.x - foamBank.px,
-      0.1 + (foamBank.y - foamBank.py) * up,
+      0.1 + (foamBank.y - foamBank.py) * tall,
       foamBank.w,
-      foamBank.h * up,
+      foamBank.h * tall,
     );
+    ctx.globalAlpha = 1;
   }
-  part(ctx, 'footL', -1.4 * (how.wide - 1), -0.02, act.feet[0]);
-  part(ctx, 'footR', 1.4 * (how.wide - 1), -0.02, act.feet[1]);
   suds(ctx, act.foam, t);
   part(ctx, 'pawL', 0, 0.02 * Math.sin(t / 700), 0.02 * Math.sin(t / 650));
   part(ctx, 'pawR', 0, 0.02 * Math.sin(t / 700 + 1), act.brush > 0 ? 0.12 : 0.02 * Math.sin(t / 650 + 2));
@@ -825,19 +830,6 @@ export const elephant: DrawShow = (ctx, f) => {
   }
   quietLabel(ctx, f, 0.75);
 };
-
-/** Light on the wet floor. */
-const pool = (): HTMLCanvasElement =>
-  picture('elephant pool', 512, 128, (c) => {
-    c.scale(1, 0.25);
-    const g = c.createRadialGradient(256, 256, 20, 256, 256, 256);
-    g.addColorStop(0, 'rgba(2, 5, 16, 1)');
-    g.addColorStop(0.5, 'rgba(10, 24, 74, 0.9)');
-    g.addColorStop(0.8, 'rgba(48, 92, 200, 0.42)');
-    g.addColorStop(1, 'rgba(70, 120, 230, 0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 512, 512);
-  });
 
 /** Foam along the rim, more of it as the tub fills. */
 function suds(ctx: CanvasRenderingContext2D, much: number, t: number): void {
@@ -900,9 +892,9 @@ function duckling(
 const rivet = (): HTMLCanvasElement =>
   picture('elephant rivet', 48, 48, (c) => {
     const g = c.createRadialGradient(18, 15, 2, 24, 24, 23);
-    g.addColorStop(0, '#fffbe4');
-    g.addColorStop(0.35, '#ffc64a');
-    g.addColorStop(1, '#7a4707');
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, '#c3d2ea');
+    g.addColorStop(1, '#3f5078');
     c.fillStyle = g;
     c.beginPath();
     c.arc(24, 24, 23, 0, 2 * Math.PI);

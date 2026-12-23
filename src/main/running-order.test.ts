@@ -169,6 +169,11 @@ describe('the running order on paper', () => {
     expect(hostile).toContain(`content="default-src 'none'; style-src 'unsafe-inline'"`);
   });
 
+  it('sets each Hebrew or Arabic name from the right (alpha.31), as the words sheet does', () => {
+    const page = runningOrderHtml({ name: 'שלום לכולם!', printed: '23 December', items: [] });
+    expect(page).toContain('h1, h2, td { unicode-bidi: plaintext; }');
+  });
+
   it('says an empty playlist is empty', () => {
     expect(runningOrderHtml({ name: 'Placeholder', printed: 'today', items: [] })).toContain(
       '<p>This playlist is empty.</p>',
