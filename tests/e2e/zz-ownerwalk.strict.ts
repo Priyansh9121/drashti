@@ -1,4 +1,4 @@
-import { test, type CDPSession, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
