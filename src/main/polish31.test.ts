@@ -18,7 +18,7 @@ it('the ring that goes out when work is done is seen on every ground, in all 55 
     '1px solid var(--console-divider-active, var(--color-primary))',
   ]);
   for (const { id, t } of APPROVED_COLOURS_30) {
-    const ring = approvedConsoleVars30(t)['--console-divider-active'];
+    const ring = approvedConsoleVars30(t)['--console-divider-active'] ?? '';
     for (const ground of [t.bg, t.s1, t.s2, t.s3])
       expect(contrastRatio(ring, ground), id).toBeGreaterThanOrEqual(3);
   }
