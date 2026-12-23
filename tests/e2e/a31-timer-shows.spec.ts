@@ -68,9 +68,10 @@ async function hallSize(width: number, height: number): Promise<void> {
 
 /**
  * A hall no larger than a show on a slow page is drawn (render/timer-shows/paint.ts): on a loaded computer one showing
- * would shrink and another not, and their pictures be no more alike.
+ * would shrink and another not, and their pictures be no more alike. Half of 1280, as a Mac's screen has two pixels here
+ * for each of the page's.
  */
-const ALIKE = [1280, 720] as const;
+const ALIKE = [640, 360] as const;
 
 test.beforeEach(async () => {
   test.setTimeout(240_000);
