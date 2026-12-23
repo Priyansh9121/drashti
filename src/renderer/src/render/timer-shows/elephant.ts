@@ -637,17 +637,16 @@ function digits(
     ctx.globalAlpha = 1;
     return;
   }
-  const from = f.past === null ? 1 : smooth(between(f.past, 60, 240));
   const all = cells(f, at);
   const first = all[0];
-  if (first) glow(ctx, '#4c86ff', at.x + at.w / 2, first.y + first.h / 2, at.w * 0.62, 0.13 * from);
+  if (first) glow(ctx, '#4c86ff', at.x + at.w / 2, first.y + first.h / 2, at.w * 0.62, 0.13);
   const rubbed = over ? all.length - 1 : 0;
   for (const [i, still] of all.entries()) {
     const [px, py] = act.push(i);
     const [dx, dy] = i === rubbed ? [px + act.rub[0], py + act.rub[1]] : [px, py];
     const cell = { ...still, x: still.x + dx * still.h, y: still.y + dy * still.h };
     const p = cell.changed && f.past === null ? unit(f.since / 300) : 1;
-    ctx.globalAlpha = from * smooth(unit(p * 3));
+    ctx.globalAlpha = smooth(unit(p * 3));
     if (p < 1) {
       lay(ctx, make(cell), { ...cell, y: cell.y - cell.h * 0.16 * (1 - land(p)) }, mix(0.84, 1, land(p)));
       if (cell.was !== '' && p < 0.32) {
