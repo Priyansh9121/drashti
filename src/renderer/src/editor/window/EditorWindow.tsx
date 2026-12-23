@@ -7,6 +7,7 @@ import { connectPictureLooks } from '../../render/picture-looks';
 import { connectScreens } from '../../screens/screens-store';
 import { connectInputsList } from '../../video-inputs/video-inputs-store';
 import { isTyping } from '../../operator/useKeymap';
+import { nowOpen } from '../../ui/now-open';
 import { openSlideEditor, setCloseWindow, useEditor } from '../editor-store';
 import { keepCopiesWith, setCopied } from '../clipboard';
 import { SlideEditor } from '../SlideEditor';
@@ -83,6 +84,11 @@ export function EditorWindow() {
   useEffect(() => {
     if (presentationId) void selectPresentation(presentationId);
   }, [presentationId]);
+
+  const slideId = useEditor((s) => s.slideId);
+  useEffect(() => {
+    if (presentationId) nowOpen({ presentation: presentationId, slide: slideId });
+  }, [presentationId, slideId]);
 
   // The window's name: the presentation's, once its slides are read.
   useEffect(() => {
