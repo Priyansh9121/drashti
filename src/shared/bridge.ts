@@ -353,6 +353,7 @@ export interface DrashtiBridge {
    */
   report: {
     open(): Promise<ReportOpened>;
+    picture(): Promise<string | null>;
     close(): Promise<boolean>;
     prepare(draft: ReportDraft): Promise<ReportPrepared>;
     discard(id: string): Promise<boolean>;

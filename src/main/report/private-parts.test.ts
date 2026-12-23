@@ -142,11 +142,8 @@ describe('the parts of a window kept out of Report a Problem’s picture', () =>
     expect(changed(edge)).toBe(24 * 20);
   });
 
-  it('the operator window’s small copy is encoded from pixels blanked out to whole blocks', () => {
-    const source = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
-    const start = source.indexOf('const captureOperator = async');
-    const capture = source.slice(start, source.indexOf('const notLetIn', start));
-    expect(start).toBeGreaterThan(-1);
+  it('a window’s small copy is encoded from pixels blanked out to whole blocks', () => {
+    const capture = readFileSync(join(__dirname, 'window-picture.ts'), 'utf8');
     expect(capture).toContain('blankPrivatePartsInBlocks(');
     expect(capture).toContain('.toJPEG(70)');
     expect(capture).not.toMatch(/resize\([^)]*\)\.toJPEG/);

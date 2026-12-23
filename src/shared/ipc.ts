@@ -1662,6 +1662,8 @@ export const IPC = {
    */
   report: {
     open: 'report:open',
+    /** The small copy of the window's picture, asked for once the dialog is there. */
+    picture: 'report:picture',
     close: 'report:close',
     prepare: 'report:prepare',
     discard: 'report:discard',
@@ -1732,6 +1734,7 @@ export interface InvokeContract {
   [IPC.guides.read]: { args: [id: GuideId]; result: GuideRead };
   [IPC.manual.read]: { args: []; result: ManualRead };
   [IPC.report.open]: { args: []; result: ReportOpened };
+  [IPC.report.picture]: { args: []; result: string | null };
   [IPC.report.close]: { args: []; result: boolean };
   [IPC.report.prepare]: { args: [draft: ReportDraft]; result: ReportPrepared };
   [IPC.report.discard]: { args: [id: string]; result: boolean };

@@ -28,7 +28,7 @@ export interface ChosenFeature {
 interface ReportUi {
   open: boolean;
   page: ReportPage;
-  /** What the main process said as it opened (the Gmail, the computer, the crash files, the picture). */
+  /** What the main process said as it opened (the Gmail, the computer, the crash files, the picture's size). */
   opened: Extract<ReportOpened, { ok: true }> | null;
   features: ReportFeature[];
   query: string;
@@ -42,6 +42,8 @@ interface ReportUi {
   periods: { period: LogPeriod; label: string }[];
   crashFiles: boolean;
   picture: boolean;
+  /** The picture's small copy, once it is there; its place is kept until then. */
+  thumb: string | null;
   /** Made for Review (exactly what goes), or why not. */
   prepared: Extract<ReportPrepared, { ok: true }> | null;
   busy: boolean;
@@ -60,6 +62,7 @@ const CLEAR = {
   periods: [] as { period: LogPeriod; label: string }[],
   crashFiles: false,
   picture: false,
+  thumb: null as string | null,
   prepared: null,
   busy: false,
   error: null as string | null,
@@ -87,7 +90,7 @@ async function features(): Promise<ReportFeature[]> {
 
 /**
  * Open Report a Problem: the main process takes the window's picture first (before this window draws), then the
- * window opens. From a notice (Report this…), its words go in and the feature they name is ticked.
+ * window opens, and the picture's small copy comes into its place. From a notice (Report this…), its words go in and the feature they name is ticked.
  */
 export async function showReport(from: { notice?: string; featureId?: string } = {}): Promise<void> {
   if (useReport.getState().open) return;
@@ -108,6 +111,11 @@ export async function showReport(from: { notice?: string; featureId?: string } =
     notice: from.notice ?? null,
     chosen,
   });
+  if (!opened.ok || !opened.picture) return;
+  const thumb = await window.drashti.report.picture();
+  // Closed or opened again meanwhile: another picture's.
+  if (useReport.getState().opened !== opened) return;
+  useReport.setState(thumb === null ? { opened: { ...opened, picture: null } } : { thumb });
 }
 
 export function closeReport(): void {

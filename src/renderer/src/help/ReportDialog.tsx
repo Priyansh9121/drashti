@@ -202,7 +202,14 @@ function WritePage() {
                 setTick('picture', e.target.checked);
               }}
             />
-            <img src={opened.picture.thumb} alt="" className="w-32 shrink-0 rounded-sm border border-line" />
+            {/* Its place, kept at its size: nothing moves as it comes. */}
+            <span
+              className="box-content w-[7.875rem] shrink-0 overflow-hidden rounded-sm border border-line"
+              style={{ aspectRatio: `${String(opened.picture.width)} / ${String(opened.picture.height)}` }}
+              data-testid="report-picture"
+            >
+              {s.thumb && <img src={s.thumb} alt="" className="size-full" />}
+            </span>
           </div>
         )}
       </section>
