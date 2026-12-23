@@ -1,6 +1,6 @@
 import type { ImportItemReport } from '../../shared/import';
 import type { NewItem } from '../../shared/playlists';
-import { folderOf, kindRank, partsInFolderOrder, partTitle } from '../../shared/folder-order';
+import { kindRank, partsInFolderOrder, partTitle } from '../../shared/folder-order';
 import type { PlaylistRepo } from '../db/playlists';
 
 /*

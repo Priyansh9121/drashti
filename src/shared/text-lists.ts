@@ -1,6 +1,5 @@
 import type { ListMark, NumberMark, TextElement, TextRun } from './model';
 import { isNumberMark, MAX_LIST_LEVEL } from './model';
-import { boxLines } from './tracks';
 
 /*
  * Bullets and numbering (Session 55, Part 17a), line by line as a presentation program has them. A line of a text box

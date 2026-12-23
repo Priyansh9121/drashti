@@ -18,7 +18,7 @@ import type { EditDoc, EditSlide, SlideLook } from '../../../shared/slide-edit';
 import { newGroupColor } from '../../../shared/group-colors';
 import { editingCanvas } from '../../../shared/document-page';
 import { mainLang } from '../../../shared/text-runs';
-import { boundsOf, centerOf, normalizeAngle, type Point, rotatePoint } from './geometry';
+import { centerOf, normalizeAngle, type Point, rotatePoint } from './geometry';
 import { freshGroups } from '../../../shared/element-groups';
 import { NEW_TEXT_LINE_HEIGHT } from '../../../shared/model';
 import { DEFAULT_DRAWING } from '../../../shared/shape-path';
