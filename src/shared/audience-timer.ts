@@ -12,6 +12,7 @@ import type { AudienceTimerLayer, EngineState } from './engine/state';
 import type { ClockStyle } from './format';
 import type { Size } from './scaling';
 import { durationAs, FLASH_FOR_MS, FLASH_STEP_MS } from './stage-timer';
+import { fileStartedAt } from './wall-clock';
 import {
   countsDown,
   formatTimer,
@@ -217,7 +218,7 @@ export function timerFadesAt(
   const came = [
     slide?.shownAt,
     slide?.stepAt,
-    background && background.kind !== 'color' ? background.startedAt : undefined,
+    background && background.kind !== 'color' ? fileStartedAt(background.startedAt) : undefined,
     pip?.shownAt,
     pip?.changed?.at,
     lowerThird?.shownAt,

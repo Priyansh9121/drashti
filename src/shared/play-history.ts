@@ -1,4 +1,6 @@
 import { formatDuration } from './format';
+import { playbackAtMs } from './media';
+import { fileStartedAt } from './wall-clock';
 
 /*
  * Resume where it stopped, last played and play counts (alpha.20: the owner's Q60-34 item 3 and "last played", his
@@ -19,6 +21,17 @@ export const RESUME_OFFER_MS = 30_000;
 export interface ResumePoint {
   atMs: number;
   at: string;
+}
+
+/** Whether "Resume at …" is offered at `now` for a file playing: it went up just now, and has not played there yet. */
+export function resumeOffered(
+  playing: Parameters<typeof playbackAtMs>[0],
+  durationMs: number,
+  now: number,
+  point: Pick<ResumePoint, 'atMs'>,
+): boolean {
+  const up = now - fileStartedAt(playing.startedAt);
+  return up > -1000 && up <= RESUME_OFFER_MS && playbackAtMs(playing, durationMs, now) < point.atMs - 2000;
 }
 
 /** The offer's words: "Resume at 6:00", "Resume at 1:02:10". */

@@ -17,7 +17,7 @@ import { chance } from './seeded';
  */
 const ROUNDS = Number(process.env['A31_ROUNDS'] ?? '100');
 const SEED = Number(process.env['A31_SEED'] ?? '1');
-/** The show may be this much older after a restart: the save's 250 ms, and the time it takes on a busy computer. */
+/** The show may be this much older after a restart (and as much more as the program stood still): 250 ms, and the write. */
 const SHOW_MS = 1000;
 
 interface Line {
@@ -32,7 +32,7 @@ interface Line {
   sha256?: string;
   folder?: string;
   slide?: number;
-  at?: number;
+  at: number;
   failed?: string;
 }
 
@@ -75,6 +75,8 @@ test(`${String(ROUNDS)} kills of the library, media, backups and live state (see
   let order: string[] = [];
   let shown: { slide: number; at: number }[] = [];
   let killedAt = 0;
+  /** The longest the program said nothing at all before its end: a crowded computer, not a slow save. */
+  let still = 0;
   const wrong: string[] = [];
   const count: Record<string, number> = {};
   let inFlight = 0;
@@ -108,14 +110,13 @@ test(`${String(ROUNDS)} kills of the library, media, backups and live state (see
         errors += more.toString('utf8');
       });
       const [code] = (await once(running, 'close')) as [number | null];
-      const at = Date.now();
       child = null;
       if (code !== null) say(`it ended by itself (${String(code)}): ${errors.slice(0, 600)}`);
 
       const start = lines.find((line) => line.open);
       if (start && shown.length > 0) {
         // The show as it stood within the last second before the kill, or one that was just being saved.
-        const may = shown.filter((_, i) => (shown[i + 1]?.at ?? Infinity) >= killedAt - SHOW_MS);
+        const may = shown.filter((_, i) => (shown[i + 1]?.at ?? Infinity) >= killedAt - still - SHOW_MS);
         const back = may.find((one) => one.slide === start.back);
         if (start.clean) say('the start took the kill for a quit on purpose');
         else if (!back && start.back !== (may.at(-1)?.slide ?? 0) + 1)
@@ -127,9 +128,10 @@ test(`${String(ROUNDS)} kills of the library, media, backups and live state (see
         const last = start.back ?? null;
         shown = [
           ...(last === null ? [] : [{ slide: last, at: 0 }]),
-          ...slides.map((line) => ({ slide: line.slide ?? 0, at: line.at ?? 0 })),
+          ...slides.map((line) => ({ slide: line.slide ?? 0, at: line.at })),
         ];
-        killedAt = at;
+        killedAt = lines.at(-1)?.at ?? 0;
+        still = Math.max(0, ...lines.slice(1).map((line, i) => line.at - (lines[i]?.at ?? 0)));
       }
       for (const line of lines) {
         if (line.failed) say(`refused: ${line.failed}`);
@@ -218,8 +220,11 @@ test(`${String(ROUNDS)} kills of the library, media, backups and live state (see
   const importing = readdirSync(join(dir, 'Media')).filter((name) => name.startsWith('.importing-'));
   const halfByHand = folders(join(backups, 'by hand')).filter((f) => !existsSync(join(f, 'backup.json')));
   console.log(
-    `seed ${String(SEED)}, ${String(ROUNDS)} kills: said to be done ${JSON.stringify(count)}; saved and not yet said ${String(inFlight)}; the show at most ${String(oldest)} ms older; left behind: ${String(left.length)} .tmp, ${String(importing.length)} half copies, ${String(halfByHand.length)} unfinished backups by hand of ${String(folders(join(backups, 'by hand')).length)}`,
+    `seed ${String(SEED)}, ${String(ROUNDS)} kills: said to be done ${JSON.stringify(count)}; saved and not yet said ${String(inFlight)}; the show at most ${String(oldest)} ms older, standstills counted; left behind: ${String(left.length)} .tmp, ${String(importing.length)} half copies, ${String(halfByHand.length)} unfinished backups by hand of ${String(folders(join(backups, 'by hand')).length)}`,
   );
+  for (const f of halfByHand)
+    if (!f.includes('(not finished)'))
+      wrong.push(`${f.split('/').at(-1) ?? ''} looks like a backup, and is none`);
   if (importing.length > 1) wrong.push(`${String(importing.length)} half copies stay in Media`);
   if (left.length > 2)
     wrong.push(`${String(left.length)} half files stay in the data folder: ${left.slice(0, 5).join(', ')}`);

@@ -390,6 +390,15 @@ describe('a file under another kind’s name', () => {
     expect(w.count('arrangements')).toBe(0);
   });
 
+  it('an empty text file, and a picture that is none, say what to do next', async () => {
+    const w = world({ ffmpeg: true });
+    const { items } = await w.bring([w.put('empty.txt', ''), w.put('words.png', 'placeholder words')]);
+    expect(said(items)).toEqual([
+      'failed: The file has no text to make slides from. If its words should be there, copy it again, then import it again.',
+      'failed: words.png is not a picture Drashti can read: what is inside it is not a picture (it may be damaged, or another kind of file with a picture’s name). Copy it again, or save it as a JPEG or PNG, then import that.',
+    ]);
+  });
+
   it('a deck locked with a password, or an old one with a new name, is not called damaged', async () => {
     const w = world();
     // Office saves every locked document the same way: only what is inside it differs.
@@ -400,6 +409,24 @@ describe('a file under another kind’s name', () => {
     expect(said(items)).toEqual([
       'failed: This PowerPoint file is protected with a password. Open it in PowerPoint, take the password off (File › Info › Protect Presentation), save it, and import it again.',
       'failed: This is an old PowerPoint file with a .pptx name. Open it in PowerPoint and save it as a PowerPoint Presentation (.pptx), then import that.',
+    ]);
+  });
+
+  it('a Keynote deck locked with a password says so', async () => {
+    const w = world();
+    // Keynote keeps the zip and scrambles what is in it, with these two beside: a check of the password, and its hint.
+    const { items } = await w.bring([
+      w.put(
+        'locked.key',
+        makeZip([
+          { name: '.iwpv2', data: Buffer.alloc(100, 7) },
+          { name: '.iwph', data: 'Placeholder hint' },
+          { name: 'Index/Document.iwa', data: Buffer.alloc(400, 9) },
+        ]),
+      ),
+    ]);
+    expect(said(items)).toEqual([
+      'failed: This Keynote file is protected with a password. Open it in Keynote, take the password off (File › Change Password), save it, and import it again.',
     ]);
   });
 

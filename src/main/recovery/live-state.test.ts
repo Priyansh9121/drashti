@@ -74,6 +74,21 @@ async function saved(writer: LiveStateWriter, state: EngineState) {
 }
 
 describe('restart recovery', () => {
+  it('removes the half saves a power cut left, and nothing else (alpha.31)', async () => {
+    for (const name of [
+      'live-state.json.1.tmp',
+      'live-state.clean.2.tmp',
+      'live-state.json',
+      'other.json.3.tmp',
+    ])
+      writeFileSync(join(dir, name), '{');
+    const writer = new LiveStateWriter(files, { throttleMs: 60_000 });
+    writer.start(live());
+    expect(readdirSync(dir).sort()).toEqual(['live-state.json', 'other.json.3.tmp']);
+    writer.stop();
+    await writer.settle();
+  });
+
   it('keeps the slide on screen (not just the cursor), the background and black-out', () => {
     expect(savedFrom(live({ blackout: true }), 'run-1', new Date(0))).toEqual({
       // 2 since Session 20 (saved from the run's start); 1 is still read.
