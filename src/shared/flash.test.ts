@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { dipsAndOvershoots, frameLight, lightGrid, luminance, ninths, saturatedRed, swings } from './flash';
+import {
+  chromaticity,
+  dipsAndOvershoots,
+  frameLight,
+  lightGrid,
+  luminance,
+  ninths,
+  redSwings,
+  redWatch,
+  saturatedRed,
+  saturatedRedW3c,
+  swings,
+} from './flash';
 
 /* The design lab's flash check, ported (Session 27): the same maths on the same kind of series. */
 
@@ -27,6 +39,83 @@ describe('a frame’s light', () => {
     expect(light.quad[3]).toBeCloseTo(0.2126, 6);
     expect(light.mean).toBeCloseTo((1 + 0.2126) / 2, 6);
     expect(light.red).toBe(0.5);
+  });
+});
+
+describe('W3C’s own saturated red (Understanding 2.3.1), beside the lab’s', () => {
+  type Rgb = [number, number, number];
+  const RED: Rgb = [255, 0, 0];
+  const WARM: Rgb = [255, 43, 31];
+  const EMBER: Rgb = [255, 133, 81];
+  const DARK: Rgb = [17, 17, 17];
+  /** Ten times a second, a frame of one colour and then one of the other. */
+  const strobe = (a: Rgb, b: Rgb) => {
+    const watch = redWatch();
+    return Array.from({ length: 60 }, (_, i) =>
+      frameLight([...(Math.floor(i / 6) % 2 === 0 ? a : b), 255], 1, 1, 1, watch),
+    );
+  };
+
+  it('is R / (R + G + B) of at least 0.8 in linear light', () => {
+    // 0.2462 of green in linear light leaves 0.8024; 0.2502 leaves 0.7999.
+    expect(saturatedRedW3c(255, 136, 0)).toBe(true);
+    expect(saturatedRedW3c(255, 137, 0)).toBe(false);
+    // A warm red the lab lets through, at 0.775 of the values as stored.
+    expect([saturatedRed(...WARM), saturatedRedW3c(...WARM)]).toEqual([false, true]);
+    expect(saturatedRedW3c(...EMBER)).toBe(false);
+    expect(saturatedRedW3c(0, 0, 0)).toBe(false);
+  });
+
+  it('places a colour in the CIE 1976 diagram by W3C’s own sums; black is where the greys are', () => {
+    for (const [colour, u, v] of [
+      [RED, 0.4507, 0.5229],
+      [[0, 255, 0], 0.125, 0.5625],
+      [[0, 0, 255], 0.1754, 0.1579],
+      [[255, 255, 255], 0.1978, 0.4683],
+      [[128, 128, 128], 0.1978, 0.4683],
+      [[0, 0, 0], 0.1978, 0.4683],
+    ] as const) {
+      expect(chromaticity(...(colour as Rgb))[0]).toBeCloseTo(u, 3);
+      expect(chromaticity(...(colour as Rgb))[1]).toBeCloseTo(v, 3);
+    }
+  });
+
+  it('a pixel comes to red, or leaves it, only once its colour has moved more than 0.2', () => {
+    const run = (...colours: Rgb[]) => {
+      const watch = redWatch();
+      return colours.map((colour) => watch(0, ...colour));
+    };
+    // Darker, warmer, an ember: 0.15 away at most. White, grey and black: 0.26.
+    expect(run(RED, [120, 0, 0], WARM, EMBER)).toEqual([true, true, true, true]);
+    expect(run(RED, [255, 255, 255], RED, DARK, RED, [0, 0, 0])).toEqual([
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+    ]);
+    // An ember that comes and goes on black was never red.
+    expect(run(DARK, EMBER, DARK, EMBER)).toEqual([false, false, false, false]);
+    // A slow fade counts as the whole of it does, though no one step is large.
+    const fade = Array.from({ length: 52 }, (_, i): Rgb => [255, 255 - i * 5, 255 - i * 5]);
+    expect(run(...fade).at(-1)).toBe(true);
+    expect(run(...fade.toReversed()).at(-1)).toBe(false);
+  });
+
+  it('a red swing counts when either rule says so: never fewer than the lab alone', () => {
+    const labs = (frames: { red: number }[]) =>
+      swings(
+        frames.map((f) => f.red),
+        60,
+        0.1,
+        2,
+      ).worst;
+    // The lab does not see a warm red flash on a dark ground.
+    expect([labs(strobe(WARM, DARK)), redSwings(strobe(WARM, DARK), 60)]).toEqual([0, 9]);
+    // W3C does not count a red that only warms; the lab does, and still counts.
+    expect([labs(strobe(RED, WARM)), redSwings(strobe(RED, WARM), 60)]).toEqual([9, 9]);
+    expect(redSwings(strobe(EMBER, DARK), 60)).toBe(0);
   });
 });
 
@@ -115,6 +204,19 @@ describe('a ninth of the screen, wherever it lies (WCAG’s flash area)', () => 
   it('counts red coming and going, though its light moves little', () => {
     const frames = strobe(20, 10, [160, 0, 0]);
     expect(ninths(frames, 60).light.worst).toBe(0);
+    expect(ninths(frames, 60).red.worst).toBe(9);
+  });
+
+  it('counts a red only W3C’s rule sees', () => {
+    const watch = redWatch();
+    const frames = Array.from({ length: 60 }, (_, i) => {
+      const rgba = new Uint8Array(48 * 36 * 4);
+      if (Math.floor(i / 6) % 2 === 0)
+        for (let y = 10; y < 22; y++)
+          for (let x = 20; x < 36; x++) rgba.set([255, 43, 31, 255], (y * 48 + x) * 4);
+      return lightGrid(rgba, 48, 36, 48, 36, watch);
+    });
+    expect(Math.max(...frames.flatMap((f) => [...f.red]))).toBe(0);
     expect(ninths(frames, 60).red.worst).toBe(9);
   });
 

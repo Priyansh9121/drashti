@@ -9,7 +9,7 @@ import type { FileTarget } from '../files/file-menu';
 import { fileMenuProps } from '../files/FileMenu';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { relinkMedia } from '../library/import-store';
-import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag';
+import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/drag';
 import { MediaStill } from '../render/MediaStill';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -159,12 +159,12 @@ export function WallpaperTileView({
                 'border-transparent hover:bg-panel-2 active:bg-[var(--d-press,var(--color-panel-3))]',
         )}
         onClick={() => void chooseWallpaperFromPicker(chosen ? null : wallpaper.id, onChosen)}
-        onDragOver={(e) => {
+        {...dragsOver((e) => {
           if (!takes(e)) return;
           e.preventDefault();
           e.stopPropagation();
           setOver(true);
-        }}
+        })}
         // Only on leaving the tile itself, not its picture or name (alpha.28 UI P2, left audit C4).
         onDragLeave={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
@@ -362,12 +362,12 @@ export function WallpapersPanel({
         // The column's one drop language (alpha.28 UI P2, left audit B4): its accent edge, as well as its fill.
         over && cx('bg-panel-2', DROP_AREA),
       )}
-      onDragOver={(e) => {
+      {...dragsOver((e) => {
         if (!takes(e)) return;
         e.preventDefault();
         e.stopPropagation();
         setOver(true);
-      }}
+      })}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
       }}

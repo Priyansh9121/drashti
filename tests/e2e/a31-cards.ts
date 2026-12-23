@@ -84,18 +84,21 @@ export async function holdAt(win: Page, at: number, within = 'html'): Promise<nu
 }
 /**
  * Asked before the press that starts it, and answered once a movement in `within` has begun: held at `at` ms, how many
- * animations it is made of. The page itself watches for it, so a slow computer never looks too late.
+ * animations it is made of. The page itself watches for it, so a slow computer never looks too late. `all`: what is held
+ * with it, where more moves than what it is told by (the words beside the fan).
  */
-export const catchAt = (win: Page, at: number, within: string): Promise<number> =>
+export const catchAt = (win: Page, at: number, within: string, all = within): Promise<number> =>
   win.evaluate(
-    ({ at: ms, within: where }) =>
+    ({ at: ms, within: where, all: held }) =>
       new Promise<number>((done, fail) => {
         const until = performance.now() + 15_000;
         const look = () => {
-          const mine = document
-            .getAnimations()
-            .filter((a) => (a.effect as KeyframeEffect | null)?.target?.closest(where) != null);
-          if (mine.length > 0) {
+          const of = (what: string) =>
+            document
+              .getAnimations()
+              .filter((a) => (a.effect as KeyframeEffect | null)?.target?.closest(what) != null);
+          if (of(where).length > 0) {
+            const mine = of(held);
             for (const a of mine) a.pause();
             for (const a of mine) a.currentTime = ms;
             done(mine.length);
@@ -104,7 +107,7 @@ export const catchAt = (win: Page, at: number, within: string): Promise<number> 
         };
         look();
       }),
-    { at, within },
+    { at, within, all },
   );
 /** Let what was held go on to its end. */
 export const letGo = (win: Page) =>

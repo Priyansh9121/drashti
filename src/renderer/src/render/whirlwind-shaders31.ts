@@ -10,9 +10,14 @@ uniform vec3 uView;
 uniform float uLight[7];
 const vec3 GOLD = vec3(1., .75, .32);
 const vec3 PALE = vec3(1., .93, .76);
-// In flight a pure red is a warm one: saturated red coming and going is a flash of its own kind.
-vec3 warmed(vec3 c) {
-  return c + vec3(0., .17, .12) * c.r * smoothstep(.6, .8, c.r / max(c.r + c.g + c.b, .001));
+// In flight a pure red is an ember: saturated red coming and going is a flash of its own kind (W3C's 2.3.1: 80% red or
+// more, in linear light), as light as the red it was: a brighter one would flash as it left. Only what is over 76% is
+// touched, so every other colour, and red at rest, is as it was.
+vec3 ember(vec3 c) {
+  const vec3 SEEN = vec3(.2126, .7152, .0722);
+  vec3 light = pow(max(c, 0.), vec3(2.2)), was = light;
+  light.gb += vec2(.75, .25) * max(0., .32 * light.r - light.g - light.b);
+  return pow(light * dot(was, SEEN) / max(dot(light, SEEN), 1e-5), vec3(1. / 2.2));
 }
 `;
 const PROJECT = `
@@ -43,7 +48,7 @@ void main() {
   // A dark ground needs little shade for the gold to show; a pale one more.
   float shade = uLight[5] * mix(.16, .26, max(ground.r, ground.g)) * mix(1., 1.5, smoothstep(.1, 1., length(at)));
   ground = vec4(ground.rgb * (1. - shade * vec3(.8, 1., 1.22)), ground.a + (1. - ground.a) * shade);
-  ground.rgb = warmed(ground.rgb);
+  ground.rgb = ember(ground.rgb);
   // The whirlwind's own light, seen as its tiles are, from above: a bright heart and three arms turning with them.
   vec2 lean = vec2(at.x - .09 * at.y, (at.y + .09 * at.x + .1) * 1.75);
   float reach = length(lean), open = uLight[6];
@@ -121,7 +126,7 @@ void main() {
   vec2 here = vWorld.xy * uView.y / (uView.y - vWorld.z) / vec2(uView.x, -1.) + .5;
   vec4 behind = mix(texture(uOldGround, here), texture(uNextGround, here), uLight[1]) * vec4(vec3(.85), 1.);
   float apart = abs(dot(mean * lit - behind.rgb, vec3(.3, .5, .2)));
-  flying = warmed(mix(flying, behind.rgb, .5 * smoothstep(.1, .4, apart) * behind.a));
+  flying = ember(mix(flying, behind.rgb, .5 * smoothstep(.1, .4, apart) * behind.a));
   vec3 paint = mix(face.rgb, flying, away);
   // Gold round the edge: a bevel in flight, a line of light as it cracks and as it closes.
   float line = 1. - smoothstep(px * .5, px * 1.9, vEdge), small = min(1., sqrt(uView.x / 1.78));

@@ -1,3 +1,16 @@
+/* The light under the mouse is the metal of the colour's own keys: a light colour's accent is its ink, a grey smudge.
+   On white, gold's own light is nearly white: there it is the metal in its shade (edge-light31.css). */
+[data-console-pointer-light-paint30],
+[data-card-edge31] {
+  --pointer-metal31: var(--console-set-ring, var(--color-accent));
+  :root[data-base='light'] & {
+    --pointer-metal31: color-mix(
+      in oklab,
+      var(--console-set-ring, var(--color-accent)) 62%,
+      var(--console-set-side, var(--color-accent))
+    );
+  }
+}
 /* The clipping belongs to inert light alone; text, focus rings and hit targets remain uncut. */
 html[data-arrangement='console'][data-console-motion30='on']
   body:is(.operator, .editor, [data-console-private30]):not(.output, .web, .program) {
@@ -18,7 +31,7 @@ html[data-arrangement='console'][data-console-motion30='on']
     height: 180px;
     border-radius: 50%;
     opacity: 0.34;
-    background: radial-gradient(circle, var(--color-accent), transparent 68%);
+    background: radial-gradient(circle, var(--pointer-metal31), transparent 68%);
     pointer-events: none;
   }
 }
@@ -66,8 +79,8 @@ html[data-console-motion30='on']
     height: 240px;
     background: radial-gradient(
       circle,
-      color-mix(in oklab, var(--color-accent) 60%, white) 0%,
-      var(--color-accent) 30%,
+      color-mix(in oklab, var(--pointer-metal31) 60%, white) 0%,
+      var(--pointer-metal31) 30%,
       transparent 70%
     );
     will-change: transform;

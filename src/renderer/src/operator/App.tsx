@@ -209,10 +209,11 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
       if (text) useNotice.setState({ text });
     });
     // Files dropped where nothing takes them are never opened as a page (Pro Mode imports them,
-    // below; Simple Mode into its one playlist, Session 55, Part 18).
+    // below; Simple Mode into its one playlist, Session 55, Part 18). Heard as they come, too: ui/drags-over.ts.
     const ignoreDrop = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
     };
+    window.addEventListener('dragenter', ignoreDrop);
     window.addEventListener('dragover', ignoreDrop);
     window.addEventListener('drop', ignoreDrop);
     void window.drashti.app.getInfo().then(setInfo);
@@ -227,6 +228,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
       offKeys();
       offGuides();
       offManual();
+      window.removeEventListener('dragenter', ignoreDrop);
       window.removeEventListener('dragover', ignoreDrop);
       window.removeEventListener('drop', ignoreDrop);
     };
@@ -364,9 +366,11 @@ function ProApp({ info }: { info: AppInfo | null }) {
           return undefined;
         });
     };
+    window.addEventListener('dragenter', over);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
+      window.removeEventListener('dragenter', over);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };

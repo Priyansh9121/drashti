@@ -13,7 +13,11 @@ export function useNoticeArrival31(ref: RefObject<HTMLElement | null>, arriving?
     const node = ref.current;
     takePlace31(node);
     if (arriving !== undefined) arriveNotice31(node);
-    else if (node?.dataset['motion'] === 'notice' && arriveNotice31(node)) node.dataset['pill31'] = '';
+    else if (node?.dataset['motion'] === 'notice') {
+      // Said before it is measured: the arrival it had moves its icon, and the pill is drawn round where that rests.
+      node.dataset['pill31'] = '';
+      if (!arriveNotice31(node)) delete node.dataset['pill31'];
+    }
   }, [ref, arriving]);
 }
 

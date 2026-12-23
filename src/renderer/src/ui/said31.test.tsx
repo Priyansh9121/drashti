@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { Button, IconButton } from './Button';
+import { buttonWords30 } from './ConsoleButtonPaint30';
 import type * as ButtonPaint from './ConsoleButtonPaint30';
 import { X } from './icons';
 import { Loading } from './States';
@@ -39,4 +41,15 @@ it('a button’s name says Done with its face, a worded one as an icon’s does'
   expect(names()).toEqual(['aria-label="Save"', 'aria-label="Export"']);
   work.done = true;
   expect(names()).toEqual(['aria-label="Save — Done"', 'aria-label="Export — Done"']);
+});
+
+it('words written round a name are one run in a button, with no gap at the marks (alpha.31)', () => {
+  const name = 'Black Royale';
+  const said = (words: ReactNode) => renderToStaticMarkup(<>{buttonWords30(words)}</>);
+  expect(said(<>Make a copy of “{name}”…</>).match(/data-console-label30/gu)).toHaveLength(1);
+  expect(said(['Make a copy of “', name, '”…'])).toContain('>Make a copy of “Black Royale”…<');
+  expect(said(['Open at slide ', 2])).toContain('>Open at slide 2<');
+  // What stands between two parts still parts them.
+  expect(said(['Up', <X key="x" />, 'Down']).match(/data-console-label30/gu)).toHaveLength(2);
+  expect(said('Save')).toContain('>Save<');
 });

@@ -7,6 +7,7 @@ import {
   relaunchApp,
   type PageGlobals,
 } from './helpers';
+import { holdOpeningFromItsStart } from './opening-hold';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -85,20 +86,14 @@ export async function openingHeld(
     DRASHTI_TEST_OPENING: '1',
     ...env,
   });
+  await holdOpeningFromItsStart(app);
   const win = await operatorPage(app);
+  // Its parts made, and so held.
   await expect
-    .poll(
-      () =>
-        win.getByTestId('opening').evaluate((root) => {
-          const all = root.getAnimations({ subtree: true });
-          for (const a of all) {
-            a.pause();
-            a.play = () => undefined;
-          }
-          return all.length;
-        }),
-      { intervals: [50], timeout: 15_000 },
-    )
+    .poll(() => win.getByTestId('opening').evaluate((root) => root.getAnimations({ subtree: true }).length), {
+      intervals: [50],
+      timeout: 15_000,
+    })
     .toBeGreaterThan(0);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, size);

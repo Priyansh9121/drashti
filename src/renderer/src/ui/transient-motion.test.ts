@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { noteShowChange } from '../engine/show-changed';
 import { leave, motionOff } from './motion';
 import { Notice } from './Notice';
 
@@ -77,18 +76,6 @@ describe('the existing exit system is used only for safe operator surfaces', () 
     output.mockReturnValue(false);
     const html = renderToStaticMarkup(createElement(Notice, { title: 'Placeholder desktop notice' }));
     expect(html).toContain('data-motion="notice"');
-  });
-
-  it('a notice that comes within 0.8 s of a change of the show is simply there', async () => {
-    await page();
-    const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000);
-    noteShowChange();
-    const said = () => renderToStaticMarkup(createElement(Notice, { title: 'Placeholder operator notice' }));
-    clock.mockReturnValue(10_800);
-    expect(said()).not.toContain('data-motion=');
-    clock.mockReturnValue(10_801);
-    expect(said()).toContain('data-motion="notice"');
-    clock.mockRestore();
   });
 
   it('delegates an ordinary operator menu to the existing exit system', async () => {

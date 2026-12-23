@@ -1,4 +1,4 @@
-import { useNoticePlace, wantedWhole } from '../operator/notice-place';
+import { fitInTool31, useNoticePlace, wantedWhole } from '../operator/notice-place';
 import { keepsOrder31 } from './notice-order31';
 import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
@@ -49,11 +49,17 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
     }
   };
   /** Whether the place is too low for the folded stack: the same answer open and folded, so it never flips. */
-  const fit = () => {
+  const tooLow = () => {
     const { place } = useNoticePlace.getState();
-    const holds = place !== null && place === area.parentElement && area.hasAttribute('data-stack31');
+    if (!place || place !== area.parentElement) return false;
+    // Pro Mode's place is given its height here too, by what stands in it.
+    if ('inTool31' in place.dataset) return !fitInTool31(place);
     // Both are rounded to whole pixels.
-    area.toggleAttribute('data-low31', holds && wantedWhole(place) > place.clientHeight + 1);
+    return wantedWhole(place) > place.clientHeight + 1;
+  };
+  const fit = () => {
+    const low = tooLow();
+    area.toggleAttribute('data-low31', low && area.hasAttribute('data-stack31'));
   };
   const settle = () => {
     const cards = [...area.querySelectorAll<HTMLElement>(PASSING)];
@@ -69,8 +75,12 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
       // The front one, and one alone, has nothing of this in its own style.
       else for (const name of ['--nth31', '--way31']) card.style.removeProperty(name);
     });
-    fit();
-    measure();
+    // After Simple Mode's column has given the place its new height for these (it hears of them first): asked at the old
+    // one, a notice taller than the last opened the whole stack for a third of a second.
+    queueMicrotask(() => {
+      fit();
+      measure();
+    });
     const undrawn = area.querySelector<HTMLElement>('[data-more31]')?.dataset['more31'];
     tell(Math.max(0, cards.length - 1) + Number(undrawn ?? 0));
   };
@@ -81,7 +91,7 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
   const holder = area.parentElement;
   holder?.addEventListener('pointerenter', mayMove);
   const room = new ResizeObserver(fit);
-  if (holder) room.observe(holder);
+  for (const box of [area, holder, holder?.parentElement]) if (box) room.observe(box);
   area.addEventListener('animationstart', measure);
   settle();
   return () => {

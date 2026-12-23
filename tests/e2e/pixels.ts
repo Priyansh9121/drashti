@@ -1,5 +1,11 @@
 import type { Page } from '@playwright/test';
-import { type FrameLight, frameLight, type LightGrid, lightGrid } from '../../src/shared/flash';
+import {
+  type FrameLight,
+  frameLight,
+  type LightGrid,
+  lightGrid,
+  type RedWatch,
+} from '../../src/shared/flash';
 import { decodePng } from './png-decode';
 
 /** The colour of each point (CSS pixels) in a page screenshot, decoded here, never in the page (png-decode.ts). */
@@ -42,9 +48,9 @@ export async function canvasPixels(page: Page, points: { x: number; y: number }[
 
 /**
  * A page's whole frame as the design lab's flash check measures it (src/shared/flash.ts, Session 27): every
- * second pixel each way, taken from a screenshot decoded in the page, measured here.
+ * second pixel each way, taken from a screenshot decoded in the page, measured here. `watch`: its run of frames'.
  */
-export async function lightOf(page: Page): Promise<FrameLight> {
+export async function lightOf(page: Page, watch?: RedWatch): Promise<FrameLight> {
   const { width, height, rgba } = decodePng(await page.screenshot({ scale: 'css' }));
   const w = Math.ceil(width / 2);
   const h = Math.ceil(height / 2);
@@ -58,7 +64,7 @@ export async function lightOf(page: Page): Promise<FrameLight> {
       out[to + 2] = rgba[from + 2] ?? 0;
       out[to + 3] = 255;
     }
-  return frameLight(out, w, h, 1);
+  return frameLight(out, w, h, 1, watch);
 }
 
 /**
@@ -67,13 +73,14 @@ export async function lightOf(page: Page): Promise<FrameLight> {
  */
 export const PLAIN_COLOURS = ['--force-color-profile=srgb'];
 
-/** A part of a page's frame (CSS pixels; the whole page left out) as a grid of light: what a ninth is judged on. */
+/** A part of a page's frame (CSS pixels; the whole page left out) as a grid of light: what a ninth is judged on. `watch`: its run's. */
 export async function gridOf(
   page: Page,
   clip?: { x: number; y: number; width: number; height: number },
+  watch?: RedWatch,
 ): Promise<LightGrid> {
   const { width, height, rgba } = decodePng(
     await page.screenshot({ scale: 'css', ...(clip ? { clip } : {}) }),
   );
-  return lightGrid(rgba, width, height);
+  return lightGrid(rgba, width, height, undefined, undefined, watch);
 }

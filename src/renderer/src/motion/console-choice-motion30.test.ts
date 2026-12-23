@@ -5,6 +5,7 @@ import {
   foldFrames31,
   insetOf31,
   menuSource31,
+  outsetOf31,
   rowDelay31,
   knobFrames31,
   pillFrames30,
@@ -94,6 +95,9 @@ it('the glass edge is there while a menu opens: its face carries the lights that
   expect(insetOf31([light, line, shadow].join(', '))).toBe([light, line].join(', '));
   expect(insetOf31(shadow)).toBe('none');
   expect(insetOf31('none')).toBe('none');
+  // Its shadow comes at the menu's own place, before the face is there: with no light of the edge in it.
+  expect(outsetOf31([light, line, shadow].join(', '))).toBe(shadow);
+  expect(outsetOf31('none')).toBe('none');
 });
 it('its first eight rows follow one after another, and no row waits longer', () => {
   expect([0, 1, 7, 8, 30].map(rowDelay31)).toEqual([54, 72, 180, 180, 180]);
