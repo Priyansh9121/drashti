@@ -37,7 +37,7 @@ outputs.pip-layouts = ids=["slides-big","side-by-side","speaker-big"] size=803 s
 outputs.pip-layout-default = "slides-big"
 settings.names = ids=["audioOutput","conversionsWaiting","displaysNotUsed","lastStartVersion","libraryDriveSaid","links.folder","links.maxHeight","links.playlist","midi","music.stepsAside","nodes.controller.${id.data}","nodes.controller.${nodeId}","nodes.controller.areas.${id.data}","nodes.controller.areas.${nodeId}","opening","operatorMode","osc","pictures.saveFolder","playlistTrimCopies","playlistTrimsWaiting","quickBar","setupWizard","showExtras","showSafeAreas","simpleByAccess","simpleFeatures","simpleFirstRun","simplePlaylist","singleLetterKeys","updates.autoCheck","videoOut","welcome"] size=577 sha=d0555a6434348502
 settings.operator-modes = ["pro","simple"]
-settings.simple-features = ids=["stage","messages","chat","timers","lower-thirds","video-inputs","picture-in-picture","sabha-flow"] size=1160 sha=768e1b3563dbd435
+settings.simple-features = ids=["stage","messages","chat","timers","lower-thirds","video-inputs","picture-in-picture","sabha-flow"] size=1010 sha=a97b15dd84c1aae6
 settings.simple-feature-commands = {"chat":[],"lower-thirds":[],"messages":[],"picture-in-picture":["showPip","swapPip","placePip","setPipLayout"],"sabha-flow":[],"stage":[],"timers":[],"video-inputs":["toggleInput"]}
 settings.simple-refused-commands = ["cueVideo","goVideoCue","cancelVideoCue","setTranslationHidden","showPip","swapPip","placePip","setPipLayout","showInput","toggleInput","skip","repeatAb","stepFrame"]
 settings.playback-default = {"bassDb":0,"captionDelayMs":0,"shape":"file","soundDelayMs":0,"trebleDb":0,"voice":false}

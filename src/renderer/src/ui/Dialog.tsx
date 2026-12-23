@@ -390,7 +390,7 @@ export function Dialog({
                 {title}
               </h2>
               {subtitle && (
-                <div className="mt-0.5 max-w-[70ch] text-sm text-muted">
+                <div className="mt-0.5 max-w-[70ch] text-sm text-pretty text-muted">
                   {typeof subtitle === 'string' ? <Words31>{subtitle}</Words31> : subtitle}
                 </div>
               )}
