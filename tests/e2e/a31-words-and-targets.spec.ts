@@ -26,8 +26,8 @@ import { sizeOperatorWindow } from './window-size';
  * the sources in src/main/access31.test.ts. Placeholder names only.
  */
 
-/** Ninety letters, in capitals as a camera or a downloads folder writes them: wider than its line at 1024 px. */
-const LONG = 'PLACEHOLDER PHOTO OF THE EVENING SABHA IN THE LARGE HALL WITH THE NEW LIGHTS AND THE CHOIR';
+/** Ninety letters, as a downloads folder writes them: 810 px in a line of 715 at 1024 px (with spaces they fitted, 711). */
+const LONG = 'PLACEHOLDER_MEMBERS_AND_WOMENS_COMMITTEE_WARMING_UP_IN_THE_GROUNDS_ROOM_BEHIND_MAIN_DOORWA';
 
 test('a name of 90 letters ends in "…" in the smallest window and with the text at 200%', async () => {
   const { app } = await launchApp();
@@ -167,7 +167,18 @@ const targets = (page: Page, buttons: string) =>
       const from = holder?.getBoundingClientRect();
       const x = (from?.left ?? 0) + (holder?.clientLeft ?? 0) + parseFloat(s.left);
       const y = (from?.top ?? 0) + (holder?.clientTop ?? 0) + parseFloat(s.top);
-      return { x, y, right: x + parseFloat(s.width), bottom: y + parseFloat(s.height) };
+      const box = { x, y, right: x + parseFloat(s.width), bottom: y + parseFloat(s.height) };
+      // As much of it as shows: the notices' place, which scrolls, ends where its first card does.
+      for (let p = holder; p; p = p.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(p);
+        if (overflowX === 'visible' && overflowY === 'visible') continue;
+        const r = p.getBoundingClientRect();
+        box.x = Math.max(box.x, r.left + p.clientLeft);
+        box.y = Math.max(box.y, r.top + p.clientTop);
+        box.right = Math.min(box.right, r.left + p.clientLeft + p.clientWidth);
+        box.bottom = Math.min(box.bottom, r.top + p.clientTop + p.clientHeight);
+      }
+      return box;
     };
     // All where they stand now, before any is scrolled to.
     const read = all.map((b) => {
