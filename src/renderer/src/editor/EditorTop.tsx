@@ -18,10 +18,11 @@ import { Tabs } from '../ui/Tabs';
 import { Tooltip } from '../ui/Tooltip';
 import { Truncate } from '../ui/Truncate';
 import type { EditorGroup } from './editor-store';
-import { isDirty, requestClose, revokeSourceContent, useEditor } from './editor-store';
+import { requestClose, revokeSourceContent, useEditor } from './editor-store';
 import { pdfEditorTabs } from './pdf-context';
 import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
 import type { PdfWork } from './use-pdf-work';
+import { editorHasChanges } from './window/editor-events';
 
 /** The groups along the top, in their order (Session 55, Part 17a), behind All tools (alpha.31). */
 const GROUPS: readonly TabItem<EditorGroup>[] = [
@@ -70,7 +71,7 @@ export function EditorTop({
 }) {
   const ready = useEditor((s) => s.doc !== null);
   const saving = useEditor((s) => s.saving);
-  const dirty = useEditor((s) => isDirty(s) || (s.editing !== null && s.typing.undo > 0));
+  const dirty = useEditor(editorHasChanges);
   // Undo and Redo, typing too (Session 55, Part 17a): while typing, its own steps first, then the editor's.
   const canUndo = useEditor(
     (s) => !s.outsideBusy && (s.past.length > 0 || (s.editing !== null && s.typing.undo > 0)),

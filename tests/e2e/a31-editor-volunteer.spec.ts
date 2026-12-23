@@ -220,6 +220,70 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
   await app.close();
 });
 
+test('Gujarati written with an input method loses no letter, and no way out loses the words or keeps them unasked', async () => {
+  test.setTimeout(120_000);
+  const { app, ed, editor } = await open(3);
+  const cdp = await ed.context().newCDPSession(ed);
+  /** What an input method shows underlined while a word is being made: it is not in the box for good yet. */
+  const making = (text: string) =>
+    cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  const word = async (steps: string[]) => {
+    for (const step of steps) await making(step);
+    await cdp.send('Input.insertText', { text: steps.at(-1) ?? '' });
+  };
+  const state = editor.getByTestId('editor-saved');
+  const kept = ed.getByTestId('keep-changes');
+  const shown = () => thumbs(editor).last().innerText();
+
+  await thumbs(editor).last().click();
+  await editor.getByTestId('slide-new').click();
+  await editor.getByTestId('empty-slide-write').click();
+  await word(['ક', 'કસ', 'કસો', 'કસોટી']);
+  await ed.keyboard.type(' ');
+  await word(['ન', 'નમ', 'નમૂ', 'નમૂનો']);
+  await expect(editor.getByTestId('text-editing')).toHaveText('કસોટી નમૂનો');
+  await expect(state).toHaveText('Not saved yet');
+  // Escape while a word is being made is the input method's own: the box stays open.
+  await ed.keyboard.type(' ');
+  await making('શબ');
+  await making('શબ્દ');
+  await editor.getByTestId('text-editing').dispatchEvent('keydown', { key: 'Escape', isComposing: true });
+  await expect(editor.getByTestId('text-editing')).toHaveText('કસોટી નમૂનો શબ્દ');
+  // A press beside the box with that word still underlined: it stays too.
+  const paper = await slideOf(editor).boundingBox();
+  if (!paper) throw new Error('No slide');
+  await ed.mouse.click(paper.x + paper.width - 6, paper.y + paper.height - 6);
+  await expect(editor.getByTestId('text-editing')).toHaveCount(0);
+  await expect.poll(shown).toContain('કસોટી નમૂનો શબ્દ');
+
+  // Out by Escape, by the window's own close button, and by the button: each asks, and nothing is lost or saved yet.
+  await editor.getByTestId('editor-canvas').focus();
+  await ed.keyboard.press('Escape');
+  const ways = {
+    Escape: () => ed.keyboard.press('Escape'),
+    'the window’s close button': () =>
+      app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes('slide-editor.html'))
+          ?.close();
+      }),
+    'Close without saving…': () => editor.getByTestId('editor-close').click(),
+  };
+  for (const [way, go] of Object.entries(ways)) {
+    if (!(await kept.isVisible())) await go();
+    await expect(kept, way).toBeVisible();
+    await ed.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(kept).toHaveCount(0);
+    expect(await shown(), way).toContain('કસોટી નમૂનો શબ્દ');
+    await expect(state).toHaveText('Not saved yet');
+  }
+  // Asked and answered, they are saved.
+  await editor.getByTestId('editor-close').click();
+  await ed.getByRole('button', { name: 'Save changes' }).click();
+  await slideEditorClosed(app);
+  await app.close();
+});
+
 test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, whatever is chosen', async () => {
   test.setTimeout(150_000);
   const { app, ed, editor } = await open(3);

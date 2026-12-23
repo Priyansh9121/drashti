@@ -58,6 +58,7 @@ import {
   newId,
 } from './ops';
 import { finishTextEditing, TextBoxEditor } from './TextBoxEditor';
+import { writes } from './typed-key';
 import { SafeAreas } from './SafeAreas';
 import { connectSafeAreas } from './safe-areas-store';
 import { Button } from '../ui/Button';
@@ -813,8 +814,7 @@ export function Canvas({
     // Typing with words chosen changes them, where they were clicked (at their end when chosen another way): the key
     // itself goes to the box, which has the keyboard by then. Backspace after a click takes out a letter, never the box.
     const clicked = typeAt.current?.id === single?.id ? typeAt.current : null;
-    const letters = e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey;
-    if (single?.kind === 'text' && (letters || (e.key === 'Backspace' && clicked))) {
+    if (single?.kind === 'text' && (writes(e, platform === 'darwin') || (e.key === 'Backspace' && clicked))) {
       typeAt.current = null;
       flushSync(() => {
         startEditing(single.id, clicked?.at ?? null);
