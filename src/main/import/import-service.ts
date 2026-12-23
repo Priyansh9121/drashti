@@ -19,6 +19,8 @@ import type { FromWorker, StartMessage, ToWorker } from './protocol';
 export const GIVE_WAY_WAIT_MS = 1500;
 /** The longest a cancelled import may still take over the file it is on: after it, its worker is ended (alpha.31). */
 const CANCEL_WAIT_MS = 15_000;
+/** ...and the longest its worker may take to end then: a read from a dead drive can hold even that off (alpha.31). */
+const KILL_WAIT_MS = 5000;
 
 /** The parts of a worker process the service uses (tests pass a fake). */
 export interface WorkerProcess {
@@ -138,6 +140,8 @@ export class ImportService {
     ways: Map<string, (how?: 'waiting' | 'at once' | 'limit' | 'ended') => void>;
     /** Writes waiting for the import, or let in and not done yet: while any are, it runs at normal priority. */
     boosted: number;
+    /** Its worker has gone (its exit code), or is given up. */
+    ended(code?: number): void;
   } | null = null;
 
   /** How giving way has gone (for the performance check): answers, how long they took, and limits reached. */
@@ -193,11 +197,12 @@ export class ImportService {
       return true;
     }
     if (this.active?.job.runId === runId) {
-      const { worker } = this.active;
+      const { worker, ended } = this.active;
       worker.postMessage({ type: 'cancel', runId });
       // A read from a stick that hangs hears no Cancel, and every later import would wait behind it.
       this.cancelLimit ??= setTimeout(() => {
         worker.kill();
+        this.cancelLimit = setTimeout(ended, KILL_WAIT_MS);
       }, CANCEL_WAIT_MS);
       // A PDF being drawn for it stops too.
       this.active.drawing.abort();
@@ -363,6 +368,22 @@ export class ImportService {
       drawing: new AbortController(),
       ways: new Map<string, (how?: 'waiting' | 'at once' | 'limit' | 'ended') => void>(),
       boosted: 0,
+      ended: (code?: number) => {
+        if (settled || this.stopped) return;
+        // The last file told, or one soon after it (progress is told ten times a second at most).
+        const near = this.said?.runId === job.runId ? this.said.current : null;
+        const message = this.cancelLimit
+          ? `The import was stopped${near ? `: “${near}” did not answer` : ''}. Check the drive it is on, then import what is missing again.`
+          : `The import stopped unexpectedly: import the files again${near ? ` without “${near}” (it stopped near it)` : ''}; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).`;
+        this.deps.log(
+          'warn',
+          code === undefined
+            ? 'The import did not end when it was stopped: given up'
+            : `The import stopped unexpectedly (exit code ${code})`,
+        );
+        this.recordFailure(job, message);
+        settle({ ok: false, message }, null);
+      },
     };
     this.active = active;
     this.deps.running?.(true);
@@ -393,7 +414,8 @@ export class ImportService {
       this.next();
     };
     worker.onMessage((m) => {
-      if (this.stopped) return;
+      // Nor what one given up says after all.
+      if (this.stopped || settled) return;
       switch (m.type) {
         case 'progress':
           if (m.progress.runId !== job.runId) break;
@@ -500,17 +522,7 @@ export class ImportService {
           break;
       }
     });
-    worker.onExit((code) => {
-      if (settled || this.stopped) return;
-      // The last file told, or one soon after it (progress is told ten times a second at most).
-      const near = this.said?.runId === job.runId ? this.said.current : null;
-      const message = this.cancelLimit
-        ? `The import was stopped${near ? `: “${near}” did not answer` : ''}. Check the drive it is on, then import what is missing again.`
-        : `The import stopped unexpectedly: import the files again${near ? ` without “${near}” (it stopped near it)` : ''}; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).`;
-      this.deps.log('warn', `The import stopped unexpectedly (exit code ${code})`);
-      this.recordFailure(job, message);
-      settle({ ok: false, message }, null);
-    });
+    worker.onExit(active.ended);
     const start = (playsHevc?: boolean | null) => {
       // Stopped, or ended, while it waited for the answer: never started.
       if (settled || this.active !== active) return;

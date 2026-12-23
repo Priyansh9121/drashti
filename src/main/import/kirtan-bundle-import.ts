@@ -255,7 +255,7 @@ export async function importKirtanBundle(o: NativeBundleImport): Promise<void> {
       o.signal?.throwIfAborted();
       if (o.isCancelled?.()) return;
       if (!file.path) continue;
-      const stage = await o.media.stage(file.path);
+      const stage = await o.media.stage(file.path, undefined, o.signal);
       if (!stage.ok) throw new Error(`Could not keep ${file.name}: ${stage.issue.message}`);
       if (stage.staged.sha256 !== file.sha256 || stage.staged.kind !== file.kind)
         throw new Error('The media does not match its bundle description.');

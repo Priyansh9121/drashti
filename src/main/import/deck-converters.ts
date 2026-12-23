@@ -150,7 +150,10 @@ export async function checkDeck(
     if (error instanceof Error && 'code' in error && /^E[A-Z]+$/u.test(String(error.code)))
       return { ok: false as const, message: fileProblem(error, 'read') };
     // Only words written for this are quoted: never the engine's own (a part nested too deep, a number out of range).
-    const ours = error instanceof ZipError || (error instanceof Error && error.constructor === Error);
+    // Nor the unpacker's, a plain Error with a code.
+    const ours =
+      error instanceof ZipError ||
+      (error instanceof Error && error.constructor === Error && !('code' in error));
     return damaged(ours ? error.message.replace(/\.$/u, '') : 'a part of it is not whole');
   };
   if (source === 'pptx') {
