@@ -1,0 +1,146 @@
+import type { Box, ShowFrame } from './frame';
+
+/*
+ * What the animated timers share (alpha.31): where each character stands, the metals, a soft light, chance that is the
+ * same on every screen, and the shapes of movement. Nothing here is kept from one frame to the next but pictures made
+ * once.
+ */
+
+/** 0 to 1, held to its ends. */
+export const unit = (v: number): number => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+export const mix = (a: number, b: number, p: number): number => a + (b - a) * p;
+/** How far `v` is from `a` to `b`, 0 to 1. */
+export const between = (v: number, a: number, b: number): number => unit((v - a) / (b - a));
+export const smooth = (p: number): number => p * p * (3 - 2 * p);
+/** Quick at first, then settling: for what arrives. */
+export const settle = (p: number): number => 1 - (1 - unit(p)) ** 3;
+/** A little past its place and back: for what lands. */
+export const land = (p: number): number => {
+  const q = unit(p) - 1;
+  return 1 + 2.2 * q ** 3 + 1.2 * q ** 2;
+};
+
+/** Chance, the same for the same `n` on every screen: 0 to 1. */
+export function chance(n: number, salt = 0): number {
+  let h = Math.imul(n | 0, 374761393) + Math.imul(salt | 0, 668265263) + 1274126177;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** One character's place, and what stood there before the time last changed. */
+export interface Cell extends Box {
+  ch: string;
+  was: string;
+  /** It is changing, or has just changed. */
+  changed: boolean;
+}
+
+/** How wide a character's place is, as a share of the digits' height: every digit the same, the colon narrow. */
+const WIDE = 0.62;
+const NARROW = 0.3;
+const wide = (ch: string): number => (/\d/u.test(ch) ? WIDE : NARROW);
+
+/** Each character of the time in the middle of `box`, as large as fits, `gap` (a share of the height) between them. */
+export function cells(f: ShowFrame, box: Box = f.numbers, gap = 0): Cell[] {
+  const chars = [...f.text];
+  if (chars.length === 0) return [];
+  // From the right, so the seconds stay with the seconds as 10:00 turns to 9:59.
+  const before = [...f.was];
+  const across = chars.reduce((sum, ch) => sum + wide(ch), 0) + gap * (chars.length - 1);
+  const h = Math.min(box.h, box.w / across);
+  let x = box.x + (box.w - across * h) / 2;
+  const y = box.y + (box.h - h) / 2;
+  return chars.map((ch, i) => {
+    const was = before[before.length - chars.length + i] ?? '';
+    const w = wide(ch) * h;
+    const cell = { ch, was, x, y, w, h, changed: was !== ch && Number.isFinite(f.since) };
+    x += w + gap * h;
+    return cell;
+  });
+}
+
+/** The font for a character `h` tall: digits nearly fill their place. */
+export const fontOf = (f: ShowFrame, h: number, weight = 800): string =>
+  `${String(weight)} ${String(Math.round(h * 1.12))}px ${f.font}`;
+
+/** A character in the middle of its place, in the ink set. */
+export function put(ctx: CanvasRenderingContext2D, ch: string, cell: Box): void {
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  // Digits are 0.714 em tall in the bundled fonts: their middle is that much over two above the line.
+  const size = cell.h * 1.12;
+  ctx.fillText(ch, cell.x + cell.w / 2, cell.y + cell.h / 2 + size * 0.357);
+}
+
+/** Polished metals, from the top edge down: light, body, a glint, body, foot. */
+export const METALS = {
+  gold: ['#fff3c4', '#f0c45c', '#ffe9a8', '#d9a233', '#8f5f14'],
+  silver: ['#ffffff', '#c9d2dc', '#f4f7fa', '#9aa6b3', '#5b6672'],
+  copper: ['#ffe0c2', '#e0915a', '#ffd0a6', '#b8622a', '#6b3110'],
+} as const;
+export type Metal = readonly [string, string, string, string, string];
+
+/** A metal in the operator's own colour, or the show's; the warning's while it is on. */
+export function metalFor(f: ShowFrame, own: Metal = METALS.gold): Metal {
+  const c = f.warn ?? f.color;
+  return c === null ? own : [tone(c, 0.75), c, tone(c, 0.5), tone(c, -0.25), tone(c, -0.6)];
+}
+
+/** A metal standing from `y` to `y + h`. */
+export function metalFill(ctx: CanvasRenderingContext2D, metal: Metal, y: number, h: number): CanvasGradient {
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  [0, 0.3, 0.48, 0.62, 1].forEach((at, i) => {
+    g.addColorStop(at, metal[i] ?? metal[1]);
+  });
+  return g;
+}
+
+const parts = (hex: string): [number, number, number] => [
+  parseInt(hex.slice(1, 3), 16),
+  parseInt(hex.slice(3, 5), 16),
+  parseInt(hex.slice(5, 7), 16),
+];
+/** A "#rrggbb" towards white (above 0) or black (below it), up to 1. */
+export function tone(hex: string, by: number): string {
+  const to = by > 0 ? 255 : 0;
+  const mixed = parts(hex).map((v) => Math.round(mix(v, to, Math.abs(by))));
+  return `#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+/** A "#rrggbb" that lets through: `a` 0 to 1. */
+export const clear = (hex: string, a: number): string => `rgba(${parts(hex).join(', ')}, ${String(unit(a))})`;
+
+const lights = new Map<string, HTMLCanvasElement>();
+/** A soft round light in a colour, 128 px across, made once: drawn with `drawImage`, never a blur in a frame. */
+export function light(hex: string): HTMLCanvasElement {
+  const made = lights.get(hex);
+  if (made) return made;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, clear(tone(hex, 0.6), 1));
+    g.addColorStop(0.18, clear(hex, 0.75));
+    g.addColorStop(0.5, clear(hex, 0.2));
+    g.addColorStop(1, clear(hex, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  if (lights.size > 24) lights.clear();
+  lights.set(hex, c);
+  return c;
+}
+/** A soft light, `r` from its middle to its edge, as strong as `a`. */
+export function glow(
+  ctx: CanvasRenderingContext2D,
+  hex: string,
+  x: number,
+  y: number,
+  r: number,
+  a = 1,
+): void {
+  const was = ctx.globalAlpha;
+  ctx.globalAlpha = was * unit(a);
+  ctx.drawImage(light(hex), x - r, y - r, 2 * r, 2 * r);
+  ctx.globalAlpha = was;
+}

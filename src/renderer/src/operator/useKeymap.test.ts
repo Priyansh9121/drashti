@@ -225,12 +225,14 @@ class StandInButton extends StandInElement {
     readonly name: string,
     readonly showControl = false,
     readonly spaceNext = false,
+    readonly inDialog = false,
   ) {
     super('BUTTON');
   }
   closest(selector: string): StandInButton | null {
     return (selector === '[data-show-control]' && this.showControl) ||
-      (selector === '[data-space-next]' && this.spaceNext)
+      (selector === '[data-space-next]' && this.spaceNext) ||
+      (selector === '[aria-modal="true"]' && this.inDialog)
       ? this
       : null;
   }
@@ -304,6 +306,21 @@ describe('Space on a focused button', () => {
     for (const p of presses) onKey(p);
     expect(ran).toEqual(['next', 'next']);
     expect(presses.map((p) => p.taken)).toEqual([true, true]);
+  });
+
+  it('never presses again a show button clicked beside the Manual, nor is it Next; a dialog’s own buttons keep it', () => {
+    dialogOpen = true;
+    const { ran, onKey } = listen('darwin');
+    const beside = [blackout, new StandInButton('Back', true)].map((target) => new Press(' ', { target }));
+    const own = [
+      new StandInButton('Save as PDF…', false, false, true),
+      new StandInButton('1', true, false, true),
+    ];
+    const inside = own.map((target) => new Press(' ', { target }));
+    for (const p of [...beside, ...inside]) onKey(p);
+    expect(ran).toEqual([]);
+    expect(beside.map((p) => p.taken)).toEqual([true, true]);
+    expect(inside.map((p) => p.taken)).toEqual([false, false]);
   });
 
   it('leaves the other keys as they were on a button the keyboard focused: → and Page Down are Next', () => {

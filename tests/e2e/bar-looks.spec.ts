@@ -268,8 +268,8 @@ test('in increased contrast, no button along the bar changes its look while poin
 const keyDrawn = (win: Page, pointed: boolean) =>
   win.evaluate((on) => {
     const probe = document.createElement('div');
-    // The enamel and the metal it is set in are worked out on a key; pointed at, the ring takes its brightest light, and in
-    // the black and white Ultra Pro Max the enamel the colour's own for it (styles/calm31.css).
+    // The enamel and the metal it is set in are worked out on a key; pointed at, the ring takes its brightest light, and
+    // the enamel the colour's own for it (styles/calm31.css).
     probe.dataset['variant'] = 'probe';
     if (on) {
       probe.style.setProperty('--k3-ring', 'var(--k3-ring-top)');
@@ -418,8 +418,8 @@ test('Next’s words read on the key as it is drawn, at rest, pointed at and hel
 });
 
 // alpha.31 (the owner's 3D keys, 22 Dec 2026): off, a cover is a key like its neighbours. Pointed at, only the light on
-// it and its shadow change, and in the black and white Ultra Pro Max its enamel (23 Dec: a colour of its own for what is
-// pointed at): never red, so it cannot be taken for one that is on.
+// it, its shadow and its enamel change (23 Dec: every colour has one of its own for what is pointed at): never red, so
+// it cannot be taken for one that is on.
 test('normal Console OFF covers are keys in the colour’s own paint, the same paint pointed at, in both modes', async () => {
   test.setTimeout(150_000 + 2_000 * SETS.length);
   const { app } = await launchApp();
