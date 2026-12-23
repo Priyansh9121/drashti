@@ -14,7 +14,7 @@ import { mediaMarkersSchema } from '../../shared/markers';
 import { pictureLookSchema } from '../../shared/picture-look';
 import { editorGuidesSchema } from '../../shared/editor-guides';
 import { documentPageSchema, pageSizeSchema } from '../../shared/document-page';
-import { deckSlideSchema } from '../../shared/deck-schema';
+import { deckFromJson, deckSlideSchema, deckToJson } from '../../shared/deck-schema';
 
 export const BUNDLE_LIMITS = {
   archive: 2 * 1024 ** 3,
@@ -41,6 +41,27 @@ const jsonFor = (schema: z.ZodType) =>
       return false;
     }
   }, 'Invalid nested JSON settings.');
+/**
+ * A slide change, and a deck's own: as they are, or without one that only a later Drashti has (alpha.31). One such change
+ * on one slide had every kirtan of the bundle refused as damaged.
+ */
+const later = z.object({ kind: z.string().min(1).max(40) });
+const changeJson = json
+  .transform((value) => {
+    try {
+      const change: unknown = JSON.parse(value);
+      return !transitionSchema.safeParse(change).success && later.safeParse(change).success ? null : value;
+    } catch {
+      return value;
+    }
+  })
+  .pipe(jsonFor(transitionSchema).nullable());
+const deckJson = json
+  .transform((value) => {
+    const deck = deckFromJson(value);
+    return deck && !jsonFor(deckSlideSchema).safeParse(value).success ? deckToJson(deck) : value;
+  })
+  .pipe(jsonFor(deckSlideSchema).nullable());
 const masterJson = json.refine((value) => {
   const master = masterFromJson(value);
   return master?.macroId === null;
@@ -58,7 +79,7 @@ const contentSchema: z.ZodType<ContentRows> = z
     editorMaster: masterJson.nullable().optional(),
     selectedArrangementId: idSchema.nullable(),
     themeId: z.null(),
-    transition: jsonFor(transitionSchema).nullable(),
+    transition: changeJson.nullable(),
     loop: bit,
     groups: z
       .array(z.object({ id: idSchema, name: text, color: nullableText, position: pos }).strict())
@@ -75,7 +96,7 @@ const contentSchema: z.ZodType<ContentRows> = z
             notes: z.string().max(100_000),
             background: nullableText,
             darken: jsonFor(darkenSchema).nullable(),
-            transition: jsonFor(transitionSchema).nullable(),
+            transition: changeJson.nullable(),
             auto_advance_ms: z
               .number()
               .int()
@@ -84,7 +105,7 @@ const contentSchema: z.ZodType<ContentRows> = z
               .nullable(),
             enabled: bit,
             macro_id: z.null(),
-            deck: jsonFor(deckSlideSchema).nullable().optional(),
+            deck: deckJson.nullable().optional(),
             editor_guides: jsonFor(editorGuidesSchema).nullable().optional(),
             editor_design: jsonFor(slideDesignSchema).nullable().optional(),
             document_page: jsonFor(documentPageSchema).nullable().optional(),
