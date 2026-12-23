@@ -76,7 +76,7 @@
 
   @container style(--open31: 0) {
     & :is([data-stand31], [data-more31], [data-stack-pill31]) {
-      grid-area: 1 / 1;
+      grid-area: var(--row31, 1) / 1;
       margin-top: var(--over31);
     }
     & [data-stand31='front'] {
@@ -110,6 +110,15 @@
       }
     }
   }
+}
+/* Pro Mode, where not all of it goes under the open tool: the place shows its end, so the front message stands there,
+   under the status cards (operator/notice-place.ts, inTool31). */
+[data-front31] [data-testid='status-cards'] {
+  order: -20;
+  grid-row: 1;
+}
+[data-front31] > [data-stack31] {
+  --row31: 2;
 }
 /* Where the notices float over the window's foot, their own cards are what is pointed at. */
 [data-stack31]:not([data-testid='notice-place'] > *) [data-stand31] {

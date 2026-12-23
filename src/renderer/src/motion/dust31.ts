@@ -1,6 +1,7 @@
 import { CONSOLE_GLIDE30 } from './console-motion30';
 import { trackConsoleAnimation30 } from './console-transition30';
 import { showpiece31 } from './showpiece31';
+import { slideFrames31, slides31 } from './slide-beside31';
 
 /*
  * A deleted row leaves as gold dust, and Undo gathers it back (alpha.31; the owner, 23 Dec: "add delete playlist
@@ -415,14 +416,15 @@ function goAsDust(ids: readonly string[]): void {
     dropGlides();
     // The rows under it wait for the dust to clear them, then close the gap. All are measured before any moves.
     const delay = Math.max(0, 240 - (performance.now() - began));
-    const moved = [...tops].flatMap(([id, top]) => {
+    const now = [...tops].flatMap(([id, start]) => {
       const el = document.querySelector(named(id));
-      const by = el ? top - el.getBoundingClientRect().top : 0;
-      return el && Math.abs(by) >= 1 ? [{ id, el, by }] : [];
+      const box = el?.getBoundingClientRect();
+      return el && box ? [{ id, el, start, top: box.top, height: box.height }] : [];
     });
-    for (const { id, el, by } of moved) {
+    for (const { id, el, by, foot } of slides31(now)) {
+      if (Math.abs(by) < 1) continue;
       const glide = trackConsoleAnimation30(
-        el.animate([{ translate: `0px ${String(by)}px` }, { translate: 'none' }], {
+        el.animate(slideFrames31(by, foot), {
           duration: GLIDE_MS31,
           delay,
           easing: CONSOLE_GLIDE30,

@@ -25,6 +25,7 @@ import {
 } from './operator-runtime';
 import {
   createOperatorPaint,
+  operatorEdge,
   operatorPaintStyle,
   operatorShowPress,
   operatorTargetSafe,
@@ -278,7 +279,11 @@ export function installOperatorMotion(doc: Document): () => void {
       const inputs = plan.ahead?.inputs ?? paintInputs(plan);
       const paint = plan.existingPaint
         ? ownToggleKnob(plan.existingPaint)
-        : createOperatorPaint(host, plan.kind, plan.ahead?.style);
+        : createOperatorPaint(
+            host,
+            plan.kind,
+            plan.ahead?.style ?? (plan.surface && !plan.exitBox ? operatorPaintStyle(host, true) : undefined),
+          );
       // A ghost's face fills the ghost's own box, so the edge it draws lands where the surface's edge was. A face on a
       // surface still there sits 2 px outside it (operator-paint.ts).
       if (plan.exitBox) paint.node.style.inset = '0';
@@ -425,7 +430,8 @@ export function installOperatorMotion(doc: Document): () => void {
           ? {
               safe,
               inputs: paintInputs(each),
-              style: each.exitBox || each.existingPaint ? undefined : operatorPaintStyle(each.host),
+              style:
+                each.exitBox || each.existingPaint ? undefined : operatorPaintStyle(each.host, each.surface),
             }
           : { safe };
       }
@@ -972,7 +978,7 @@ export function installOperatorMotion(doc: Document): () => void {
         exitBox: {
           rect,
           colour: style.backgroundColor,
-          edge: style.borderTopColor,
+          edge: operatorEdge(style, style.borderTopColor),
           radius: style.borderRadius,
         },
       });

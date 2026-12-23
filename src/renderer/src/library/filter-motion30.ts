@@ -4,7 +4,7 @@ import { CONSOLE_MOTION30, CONSOLE_GLIDE30 } from '../motion/console-motion30';
 import { CASCADE31, cascadeRows31 } from '../motion/cascade31';
 const captures = new WeakMap<
   Document,
-  { list: HTMLElement; at: number; top: number; rows: Map<string, number> }
+  { list: HTMLElement; at: number; top: number; rows: Map<string, { top: number; seen: boolean }> }
 >();
 const moves = new WeakMap<HTMLElement, Animation>();
 export function filterRowFrames30(previous: number | undefined, current: number): Keyframe[] | null {
@@ -30,19 +30,24 @@ export function captureKirtanFilter30(doc: Document) {
 export function captureRows30(doc: Document, list: HTMLElement | null, attribute = 'data-structure-row') {
   captures.delete(doc);
   if (!list || !consolePointerStarts30(doc)) return;
+  const seen = new Set(visibleRows30(list, attribute));
   captures.set(doc, {
     list,
     at: performance.now(),
     top: list.getBoundingClientRect().top,
     rows: new Map(
-      visibleRows30(list, attribute).map((row) => [
+      [...list.querySelectorAll<HTMLElement>(`[${attribute}]`)].map((row) => [
         row.getAttribute(attribute) ?? '',
-        row.getBoundingClientRect().top,
+        { top: row.getBoundingClientRect().top, seen: seen.has(row) },
       ]),
     ),
   });
 }
-/** Rows that were there glide to where they are now; new ones fade in or, where they `drop`, come down one by one. */
+/**
+ * Rows that were there glide to where they are now; new ones fade in or, where they `drop`, come down one by one. There,
+ * a row counts as there wherever it was drawn: one still on its way up as its folder was shut, and so under the list's
+ * end, went out and dropped in with the folder's own when that was opened again at once.
+ */
 export function playRows30(list: HTMLElement | null, attribute = 'data-structure-row', drop = false) {
   if (!list) return;
   const doc = list.ownerDocument,
@@ -61,7 +66,8 @@ export function playRows30(list: HTMLElement | null, attribute = 'data-structure
     );
   for (const row of rows) {
     if (dropped && !known(row)) continue;
-    const prior = before.rows.get(row.getAttribute(attribute) ?? '');
+    const was = before.rows.get(row.getAttribute(attribute) ?? '');
+    const prior = drop || was?.seen ? was?.top : undefined;
     const old = moves.get(row);
     old?.cancel();
     const frames = filterRowFrames30(

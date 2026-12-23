@@ -6,7 +6,7 @@
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) body:not(#k3) {
-    --sh-across: linear-gradient(90deg, var(--console-ems));
+    --sh-across: linear-gradient(90deg, var(--console-ems-across));
     --sh-down: linear-gradient(180deg, var(--console-ems-down));
 
     /* 1. The trim: 2 px across, 1 px down. */
