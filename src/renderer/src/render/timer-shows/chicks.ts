@@ -330,7 +330,8 @@ function drawPlumes(
     const way = mix(-1, 1, by(2));
     const sinks = (ms / 1000) ** 1.25 * mix(60, 170, by(3));
     const sways = Math.sin(ms / mix(260, 480, by(4)) + n) * 26;
-    lay(ctx, (['white', 'gold', 'brown'] as const)[n % 3] ?? 'white', {
+    // Mostly white: more of the others would look like leaves in autumn.
+    lay(ctx, n % 6 === 2 ? 'gold' : n % 6 === 5 ? 'brown' : 'white', {
       x: from.x + (way * wide * out + sways) * k,
       y: from.y + (sinks - mix(120, 560, by(5)) * out * (1 - 0.35 * Math.abs(way))) * k,
       u: k * mix(22, 40, by(6)),
