@@ -318,7 +318,7 @@ const freePort = () =>
   });
 
 test('the owner’s walk', async () => {
-  test.setTimeout(420_000);
+  test.setTimeout(480_000);
   mkdirSync(join(OUT, 'films'), { recursive: true });
   const files = join(OUT, 'files');
   mkdirSync(files, { recursive: true });
@@ -410,15 +410,6 @@ test('the owner’s walk', async () => {
       );
       await letTimePass(win, 500, 'its slide is up for a moment, as at a sabha');
       await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
-      await app.evaluate(
-        ({ BrowserWindow }, [wide, high]) => {
-          BrowserWindow.getAllWindows()
-            .find((w) => w.webContents.getURL().includes('index.html'))
-            ?.setContentSize(wide, high);
-        },
-        [WIDE, HIGH] as const,
-      );
-      await filmsOn(win, 700);
       say(
         `made ready; window ${JSON.stringify(await win.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))}`,
       );
@@ -434,6 +425,18 @@ test('the owner’s walk', async () => {
   app.on('window', hear);
   const win = await operatorPage(app);
   hear(win);
+  // The app keeps no size from one start to the next: it is set as the window opens, and a smaller one must be there.
+  // (1440x900 is this Mac's whole screen: under its menu bar and the window's own title, 1440x831.)
+  await app.evaluate(
+    ({ BrowserWindow }, [wide, high]) => {
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().includes('index.html'))
+        ?.setContentSize(wide, high);
+    },
+    [WIDE, HIGH] as const,
+  );
+  await expect.poll(() => win.evaluate(() => innerWidth), { timeout: 5000 }).toBe(WIDE);
+  if (HIGH < 800) await expect.poll(() => win.evaluate(() => innerHeight), { timeout: 5000 }).toBe(HIGH);
   const pages = () => app.windows().filter((p) => !p.isClosed());
   const tell = (id: string) =>
     Promise.all(
