@@ -86,7 +86,13 @@ export function finishTextEditing(): void {
  */
 export function pauseTyping(): ((name?: (id: string) => string) => void) | null {
   const typing = useEditor.getState().editing !== null ? active : null;
-  const caret = typing?.view.coordsAtPos(typing.view.state.selection.head);
+  // Where the page has it: the typing hears of an arrow a moment after it, and the Save may come between.
+  const at = getSelection();
+  const caret = typing?.view.coordsAtPos(
+    at?.focusNode && typing.view.dom.contains(at.focusNode)
+      ? typing.view.posAtDOM(at.focusNode, at.focusOffset)
+      : typing.view.state.selection.head,
+  );
   finishTextEditing();
   return typing && caret
     ? (name = (id) => id) => {

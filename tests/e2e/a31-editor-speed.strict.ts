@@ -101,6 +101,8 @@ for (const count of COUNTS)
       const took: Record<string, number[]> = { choose: [], letter: [], slide: [], undo: [], drag: [] };
       for (let round = 0; round < ROUNDS; round++) {
         for (const at of [1, 2, 3, 0]) {
+          // The list follows the slide shown: one of these may stand half under what is above the list.
+          await thumbs.nth(at).scrollIntoViewIfNeeded();
           const box = await thumbs.nth(at).boundingBox();
           if (!box) throw new Error('No slide in the list');
           took['slide']?.push(await answers(ed, () => ed.mouse.click(box.x + 40, box.y + 30)));

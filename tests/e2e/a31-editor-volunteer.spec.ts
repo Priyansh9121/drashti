@@ -160,7 +160,7 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
     took['move and size'] = 2;
   });
 
-  await test.step('slides: one out, one moved, one copied, each said with its Undo', async () => {
+  await test.step('slides: one out, one moved, one copied, each said in a line, and the one Undo', async () => {
     // Its first line: its number is written under it, and changes as it moves.
     const heading = async (at: number) => (await thumbs(editor).nth(at).innerText()).split('\n')[0];
     await press(thumbs(editor).nth(3));
@@ -319,6 +319,16 @@ test('by the keys alone: slides deleted and moved one after another, and words b
   await expect(thumbs(editor)).toHaveCount(6);
   await expect(state).toHaveText('Saved');
 
+  // Two that do not lie side by side, ticked: the arrows between them take no tick away.
+  await editor.getByTestId('slides-choose').click();
+  await thumbs(editor).nth(0).focus();
+  await ed.keyboard.press('Space');
+  await ed.keyboard.press('ArrowDown');
+  await ed.keyboard.press('ArrowDown');
+  await ed.keyboard.press('Space');
+  await expect(editor.getByTestId('slides-chosen')).toHaveText('2 slides chosen');
+  await editor.getByTestId('slides-choose').click();
+
   // Words begun and left: no empty box nobody sees, and nothing to save.
   await editor.getByTestId('quick-words').click();
   await expect(editor.getByTestId('text-editing')).toBeFocused();
@@ -370,6 +380,30 @@ test('Save leaves the window as it stood: the caret, the slide and Undo; and it 
     await expect(state).toHaveText('Not saved yet');
     await editor.getByRole('button', { name: 'Redo', exact: true }).click();
     await expect(state).toHaveText('Saved');
+  });
+
+  await test.step('an arrow and Save at once, as a slow computer hands them on: the caret is where the arrow put it', async () => {
+    await slideOf(editor).getByText('Placeholder words').dblclick();
+    await expect(typing).toBeFocused();
+    await ed.keyboard.press('End');
+    await ed.keyboard.type('!');
+    await typing.evaluate((el, mac) => {
+      getSelection()?.modify('move', 'backward', 'character');
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 's',
+          metaKey: mac,
+          ctrlKey: !mac,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }, process.platform === 'darwin');
+    await expect(state).toHaveText('Saved');
+    await expect(typing).toBeFocused();
+    await ed.keyboard.type('?');
+    await expect(typing).toHaveText('Placeholder words?!');
+    await ed.keyboard.press('Escape');
   });
 
   await test.step('the slide on the screens', async () => {
