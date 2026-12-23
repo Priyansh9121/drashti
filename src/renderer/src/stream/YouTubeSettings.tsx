@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { StreamProfile } from '../../../shared/stream';
 import {
   YOUTUBE_DESCRIPTION_MAX,
@@ -111,6 +111,7 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
     const active = s.profiles?.activeId === profile.id;
     return active && st !== null && (st.live.state !== 'off' || st.recording.state !== 'off');
   });
+  const formId = useId();
   const start = nextHour();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -131,9 +132,24 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
       onClose={onClose}
       closeLabel="Close Schedule a stream"
       testId="youtube-schedule"
-      bodyClassName="space-y-3"
+      note={title.trim() === '' ? 'Type its title first.' : undefined}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            disabled={busy || title.trim() === '' || !Number.isFinite(startsAt)}
+            data-testid="youtube-schedule-save"
+          >
+            Schedule on YouTube
+          </Button>
+        </>
+      }
     >
       <form
+        id={formId}
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -242,17 +258,6 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
           )}
         </div>
         {message && <Notice tone="danger">{message}</Notice>}
-        <div className="flex gap-2">
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={busy || title.trim() === '' || !Number.isFinite(startsAt)}
-            data-testid="youtube-schedule-save"
-          >
-            Schedule on YouTube
-          </Button>
-          <Button onClick={onClose}>Cancel</Button>
-        </div>
       </form>
     </Dialog>
   );
