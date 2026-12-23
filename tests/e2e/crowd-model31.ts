@@ -59,8 +59,10 @@ export class Model {
 
   /** The next entry (1) or the one before (-1) that is still there. */
   beside<T extends Entry>(list: readonly T[], from: T, delta: 1 | -1): T | null {
-    for (let i = list.indexOf(from) + delta; i >= 0 && i < list.length; i += delta)
-      if (list[i] && !isGone(list[i] as T)) return list[i] ?? null;
+    for (let i = list.indexOf(from) + delta; i >= 0 && i < list.length; i += delta) {
+      const entry = list[i];
+      if (entry && !isGone(entry)) return entry;
+    }
     return null;
   }
 
@@ -179,7 +181,7 @@ export class Model {
     const undone = was && !clicked ? { at: was.at, up: this.fresh(was.up) } : null;
     const came = (to: { up: Up; at: At }) => {
       // Of a chorus's places, which one.
-      const place = to.at.pres === null ? -1 : this.living(to.at.pres).indexOf(to.at.slide as Slide);
+      const place = to.at.pres === null ? -1 : this.living(to.at.pres).findIndex((s) => s === to.at.slide);
       return (
         (to.up.slide?.id ?? null) === hall?.slide &&
         to.up.picture === hall.picture &&

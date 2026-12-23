@@ -36,7 +36,9 @@ export const made = (what: string, i: number | string) =>
 // ---- each phone's own address, as in a mandir ------------------------------------------------------------
 
 const addresses = new Map<number, string>();
-const socket = Socket.prototype as unknown as { _getpeername(): { address?: string; port?: number } };
+const socket = Socket.prototype as unknown as {
+  _getpeername: () => { address?: string; port?: number };
+};
 const peerName = socket._getpeername;
 socket._getpeername = function (this: Socket) {
   const peer = peerName.call(this as never);
@@ -380,7 +382,9 @@ export function talk(
       s.destroy();
       resolve({ text: Buffer.concat(got).toString('latin1'), closed });
     };
-    const late = setTimeout(end, ms);
+    const late = setTimeout(() => {
+      end();
+    }, ms);
     options.until?.addEventListener('abort', end, { once: true });
     const over = () => {
       closed = true;

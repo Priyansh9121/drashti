@@ -468,10 +468,7 @@ test('giants: a picture of 30,000 x 30,000, one of 1 x 1, 20,000 slides of words
 
 /** A JPEG said to be turned (EXIF, 1 to 8), its pixels as they are. */
 const turnedBy = (jpg: Buffer, way: number): Buffer => {
-  const exif = Buffer.from(
-    `ffe100224578696600004949${'2a00080000000100120103000100000000000000'}00000000`,
-    'hex',
-  );
+  const exif = Buffer.from('ffe1002245786966000049492a0008000000010012010300010000000000000000000000', 'hex');
   exif[28] = way;
   return Buffer.concat([jpg.subarray(0, 2), exif, jpg.subarray(2)]);
 };

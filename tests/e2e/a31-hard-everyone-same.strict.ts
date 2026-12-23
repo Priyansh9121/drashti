@@ -67,7 +67,9 @@ test.beforeAll(async () => {
   await operatorReady(win);
   await setUpScreen(win, 'Hall', 0);
   await expect.poll(() => outputPages(app).length, { timeout: 90_000 }).toBeGreaterThan(0);
-  hall = outputPages(app)[0] as Page;
+  const [first] = outputPages(app);
+  if (!first) throw new Error('no hall is up');
+  hall = first;
   await outputReady(hall);
   await setMovement(app, 'bold');
   await letTimePass(win, 800, 'it is told to the hall');
@@ -172,7 +174,7 @@ async function take(style: string, animation: string, align: string, lines: stri
       where: 'both',
       animation,
     },
-  } as never);
+  });
   await expect(hall.locator(`${HALL} [data-lt-line]`).first()).toBeAttached({ timeout: 10_000 });
   return (await engineState(win)).layers.lowerThird?.shownAt ?? 0;
 }

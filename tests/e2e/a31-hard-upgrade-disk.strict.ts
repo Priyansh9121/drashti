@@ -110,7 +110,7 @@ test('an update on a full disk: said in plain words, nothing lost, and it opens 
       const app = await launched(userData, box);
       const child = app?.process();
       if (child) running.push(child);
-      const ended = () => !child || child.exitCode !== null || child.signalCode !== null;
+      const ended = () => child?.exitCode !== null || child.signalCode !== null;
       const open = () => app?.windows().some((w) => w.url().includes('index.html')) ?? false;
       await expect
         .poll(() => ended() || open(), {
