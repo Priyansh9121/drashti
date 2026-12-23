@@ -1,0 +1,92 @@
+import type { CSSProperties } from 'react';
+
+/** A row being dragged, faint as one: all of it at once, under two round clips that meet at a corner. */
+export const FaintRow = ({ style }: { style: CSSProperties }) => (
+  <span className="absolute block h-3.5 w-10 overflow-hidden rounded-lg" style={style}>
+    <span className="absolute top-px left-px block h-3 w-9 overflow-hidden rounded-xs">
+      <span className="block h-full bg-panel-3 text-xs leading-none" style={{ opacity: 0.45 }}>
+        Aa
+      </span>
+    </span>
+  </span>
+);
+
+/** How soft a new figure or icon is on its way, in half device pixels: each step is blurred by another drawing. */
+const STEPS = [0.6, 1.2, 1.8, 4, 6.5] as const;
+const HALF = 'var(--structure-warm-half, 0.5px)';
+const OWN = { position: 'absolute', zIndex: 1, willChange: 'transform' } as const;
+const BETWEEN = { transform: `translate(${HALF}, ${HALF})` };
+const TURNED = { transform: `translate(${HALF}, ${HALF}) rotate(1deg)` };
+const soft = (steps: number): CSSProperties => ({
+  ...OWN,
+  top: 8,
+  opacity: 0.65,
+  filter: `blur(calc(${HALF} * ${String(steps)}))`,
+  willChange: 'transform, filter, opacity',
+});
+
+/**
+ * alpha.31's small answers, each on a tile of its own, drawn with the structural warm-up (structure-warm-up.tsx) under its
+ * covers. A number's new figure and a key's new icon come out of a blur of some 4 px (RollNumber30.tsx,
+ * ConsoleButtonPaint30.tsx), and an empty playlist's words out of 6 (motion/word-reveal31.css), which passes through five
+ * ways of drawing to none, and two more where it is turned or cut; what fades and turns as one piece; a picture waited
+ * for has a light drawn into a picture first (operator/operator-skeleton30.css); a dragged row, and a round edge thicker
+ * on one side, with no curve beside them; and a shade in a box and under it, as a screen of ordinary sharpness has them.
+ * Made on the first playlist chosen, the first Library and the first drag otherwise
+ * (tests/e2e/motionpanels-warm-pipelines.spec.ts).
+ */
+export function SmallAnswers() {
+  return (
+    <>
+      {STEPS.map((steps, n) => (
+        <span key={steps} className="text-xs" style={{ ...soft(steps), left: 8 + 24 * n, ...BETWEEN }}>
+          Aa
+        </span>
+      ))}
+      <span className="text-xs" style={{ ...soft(4), ...TURNED, left: 128 }}>
+        Aa
+      </span>
+      <span className="block overflow-hidden" style={{ ...OWN, left: 144, top: 8, width: 12, height: 12 }}>
+        <span
+          className="text-xs"
+          style={{ ...soft(4), ...BETWEEN, left: -12, top: -12, width: 36, height: 36 }}
+        >
+          Aa Aa Aa
+        </span>
+      </span>
+      <span
+        className="text-xs"
+        style={{ ...OWN, ...TURNED, left: 168, top: 8, opacity: 0.65, willChange: 'transform, opacity' }}
+      >
+        Aa
+        <span style={{ ...OWN, left: 8, top: 0 }}>Aa</span>
+      </span>
+      <span
+        style={{
+          ...OWN,
+          left: 8,
+          top: 40,
+          width: 24,
+          height: 24,
+          background: 'radial-gradient(75% 110% at 32% 38%, rgba(60,74,90,0.35), transparent) 0 0 / 8px 8px',
+        }}
+      />
+      <span
+        className="rounded-lg border border-l-3 border-line/60"
+        style={{ ...OWN, left: 40, top: 40, width: 40, height: 32 }}
+      />
+      <FaintRow style={{ ...OWN, left: 88, top: 40 }} />
+      <span
+        className="rounded-md"
+        style={{
+          ...OWN,
+          left: 136,
+          top: 40,
+          width: 72,
+          height: 32,
+          boxShadow: 'inset 0 9px 4px -6px rgba(60,74,90,0.35), 0 6px 22px rgba(60,74,90,0.35)',
+        }}
+      />
+    </>
+  );
+}
