@@ -4627,7 +4627,7 @@ function start(): void {
   });
   // A hall screen that needed no warm-up at this start (warmed-before.ts) drew an earlier start's: as one drawn now.
   void warmedBefore.answer('hall').then((counts) => {
-    if (counts) streamPageWarmUp.hallEnded('drawn');
+    if (counts) streamPageWarmUp.hallEnded({ how: 'drawn' });
   });
   stream = new StreamService({
     clockStyle: mainClockStyle,
@@ -8633,7 +8633,7 @@ function start(): void {
       if (warmUpEnd.atOnce) log.info(warmUpAtOnceLine(name));
       // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21), and
       // so does an output (outputs/outputs-warm.ts).
-      streamPageWarmUp.hallEnded(warmUpEnd.how);
+      streamPageWarmUp.hallEnded(warmUpEnd);
       outputsWarmed.ended(warmUpEnd, e.sender.id);
       // Every pass of it drawn: none at the next start (outputs/warmed-before.ts).
       if (warmUpEnd.whole) warmedBefore.drewWhole('hall');
