@@ -554,7 +554,10 @@ export function snowed(ctx: Ctx, f: ShowFrame, cell: Cell, ch: string, cast: Cas
     const data = read.getImageData(0, 0, w, tall).data;
     const solid = (x: number, y: number): boolean => (data[(y * w + x) * 4 + 3] ?? 0) > 120;
     // Every edge that faces up, as runs from left to right; a steep one holds none.
-    type Run = { from: number; line: number[] };
+    interface Run {
+      from: number;
+      line: number[];
+    }
     const runs: Run[] = [];
     let open: Run[] = [];
     for (let x = 0; x < w; x++) {

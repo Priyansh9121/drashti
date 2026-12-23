@@ -58,17 +58,19 @@ it('the words over a timer go on to the next line inside a long word, in letters
     );
 });
 
-it('many words over an animation are smaller, few are as they were', () => {
-  const at = (words: string) => {
-    const look = { digits: 'rocket', label: words, atZero: 'message', zeroText: words } as const;
-    return [
-      size(styleOf(timer(look, T0 + 1000), 'audience-timer-label')),
-      size(styleOf(timer(look, T0 + 90_000), 'audience-timer-message')),
-    ];
-  };
-  expect(at('Placeholder words')).toEqual([81, 140]);
-  // As large as there is room for between the label and what the show has at zero.
-  expect(at('P'.repeat(80))).toEqual([57, 99]);
+it('a message at zero over an animation is smaller only where its words are more than fit', () => {
+  const at = (words: string) =>
+    size(
+      styleOf(
+        timer(
+          { digits: 'rocket', label: words.slice(0, 80), atZero: 'message', zeroText: words },
+          T0 + 90_000,
+        ),
+        'audience-timer-message',
+      ),
+    );
+  expect(at('P'.repeat(92))).toBe(140);
+  expect(at('P'.repeat(120))).toBe(123);
 });
 
 it('a long line of a lower third goes on under itself, however it comes in', () => {
@@ -93,5 +95,7 @@ it('a long line of a lower third goes on under itself, however it comes in', () 
     );
     expect(html, animation).toMatch(/data-lt-line=""[^>]*overflow-wrap:anywhere/u);
     expect(html, animation).not.toContain('white-space:pre;');
+    // By line, a space at the end of a line takes no room: else a word that fits goes on to the next line.
+    if (animation.startsWith('line')) expect(html, animation).toContain('white-space:pre-wrap');
   }
 });

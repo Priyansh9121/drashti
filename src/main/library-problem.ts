@@ -20,6 +20,9 @@ export function libraryEmptied(file: string): boolean {
   const size = (path: string) => statSync(path, { throwIfNoEntry: false })?.size;
   try {
     const bytes = size(file);
+    // Gone after a restore, with nothing to put back: never a new one in its place without a word.
+    if (bytes === undefined && size(join(dirname(file), 'library-from-before.json')) !== undefined)
+      return true;
     if (bytes !== 0 && (bytes !== undefined || !size(`${file}-wal`))) return false;
     return size(join(dirname(file), 'live-state.json')) !== undefined;
   } catch {
@@ -41,7 +44,7 @@ export function journalsWritable(file: string): void {
       return false;
     }
   };
-  for (const journal of [`${file}-wal`, `${file}-shm`]) {
+  for (const journal of [`${file}-wal`, `${file}-shm`, `${file}-journal`]) {
     const found = statSync(journal, { throwIfNoEntry: false });
     if (!found || may(journal) || !may(file)) continue;
     try {
@@ -77,6 +80,13 @@ function noRoom(file: string): boolean {
     return false;
   }
 }
+
+/** This computer's doing (no room, another program, no permission): the library itself may be whole. */
+export const isComputersProblem = (error: unknown, file: string): boolean =>
+  /^(?:SQLITE_(?:FULL|BUSY|LOCKED|READONLY|PERM|CANTOPEN|AUTH)|ENOSPC|EDQUOT|EBUSY|EACCES|EPERM|EROFS|EMFILE|ENFILE)$/u.test(
+    codeOf(error) ?? '',
+  ) ||
+  (codeOf(error) === 'SQLITE_IOERR' && noRoom(file));
 
 /** What a library that will not open means, and what to do next. `file`: the library, for the room on its drive. */
 export function libraryProblem(error: unknown, file?: string): string {

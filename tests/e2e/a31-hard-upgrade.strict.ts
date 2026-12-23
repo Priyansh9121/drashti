@@ -52,7 +52,7 @@ for (const [version, dir] of OLD)
       await keep(null, `a${version}-3-differences-${time}`, { page, changed, gone, log: troubles(userData) });
       expect(gone, 'files of the data folder that went').toEqual([]);
       expect(
-        changed.filter((l) => / lost /u.test(l) && !/^(app_meta|network_devices|announcements)/u.test(l)),
+        changed.filter((l) => l.includes(' lost ') && !/^(app_meta|network_devices|announcements)/u.test(l)),
         'rows the update lost',
       ).toEqual([]);
     }

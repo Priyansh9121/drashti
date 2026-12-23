@@ -442,11 +442,26 @@ describe('a start after a crash', () => {
     });
   });
 
-  it('finds the slide by itself, not by its number; all of its presentation new since, by its number', () => {
+  it('finds the slide by itself, not by its number', () => {
     const s = show();
     s.press(PRESS_ROW(1));
     expect(again(s, 'NABCDE')).toMatchObject({ hall: 'B', next: { slide: { id: 'C' } } });
-    expect(again(s, 'VWXYZ')).toMatchObject({ hall: 'W', next: { slide: { id: 'X' } } });
+  });
+
+  it('with its presentation imported again, or its arrangement written anew without it: never another at its number', () => {
+    const s = show();
+    s.press(PRESS_ROW(1));
+    s.edit('VWXYZ');
+    expect(again(s, 'VWXYZ')).toMatchObject({ put: { slide: false }, hall: null });
+    const own = show();
+    own.source.set('p', slides('ABCDE'), [], { arrangements: { x: [0, 1] } });
+    own.engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 1, arrangementId: 'x' });
+    expect(own.hall()).toBe('B');
+    const saved = savedFrom(own.engine.current, 'run');
+    own.source.set('p', slides('ABCDE'), [], { arrangements: { x: [3, 4] } });
+    const engine = new ShowEngine(own.source, new RecordingTransport(), () => 90_000, own.playlists);
+    expect(engine.restore(saved).slide).toBe(false);
+    expect(engine.current.layers.slide).toBeNull();
   });
 });
 
@@ -495,7 +510,7 @@ function night(seed: number, count: number): void {
   const playlists = new MemoryPlaylistSource();
   const read = (pres: string) => {
     const living = model.living(pres);
-    const own = model.living(`${pres}@x`).map((place) => living.indexOf(place.of as Slide));
+    const own = model.living(`${pres}@x`).map((place) => living.findIndex((s) => s === place.of));
     source.set(
       pres,
       living.map((s) => ({
@@ -602,15 +617,35 @@ function night(seed: number, count: number): void {
         (!slides.some((s) => model.at.among?.includes(s)) || (now?.of && now.of === model.at.slide.of))
       )
         model.at = { ...model.at, slide: now };
+      // Or another of its places back, and the verse beside it, that were not there when it went up: either is it.
+      const { slide, among } = model.at;
+      if (slide?.of && now !== slide && now?.of === slide.of && among && !among.includes(now))
+        model.at = { ...model.at, slide: now };
     }
     // Deleted since, and others put in just beside it meanwhile: whether before or after it nobody can say who was not
     // there. Next brings the new ones or not, but never passes one that was there.
     const { slide, pres, among } = model.at;
-    if (!slide?.gone || pres === null || live.goneAt === undefined) return;
+    if (!slide || pres === null || live.goneAt === undefined) return;
     const all = model.pres.get(pres) ?? [];
     const living = model.living(pres);
+    // A chorus's two places and the verses that told them apart, all but one of the places gone: which one stayed nobody
+    // can say either. The one up may be the one gone, just beside the other.
+    if (!isGone(slide)) {
+      const beside = [living[live.goneAt - 1], living[live.goneAt]];
+      if (!slide.of || !beside.includes(slide) || !among?.some((s) => s !== slide && s.of === slide.of))
+        return;
+      const lost: Slide = { id: slide.id, of: slide.of, gone: true, words: slide.words };
+      put(all, lost, live.goneAt);
+      model.at = { ...model.at, slide: lost };
+      return;
+    }
     // Deleted and back while the show was elsewhere, and all of it new since: none of the new ones is it.
     if (slide.now) {
+      // At the place of the new one at its number still, that one hidden or taken out meanwhile.
+      let now: Slide = slide;
+      while (now.now) now = now.now as Slide;
+      if (all.slice(0, all.indexOf(now)).filter((s) => !isGone(s)).length === live.goneAt && isGone(now))
+        return;
       const lost: Slide = { id: slide.id, gone: true, words: slide.words };
       model.at = { ...model.at, slide: lost };
       if (live.goneAt === 0) all.unshift(lost);
@@ -657,6 +692,7 @@ function night(seed: number, count: number): void {
           picture: background?.kind === 'media' ? background.mediaId : null,
           click: slide ? stepOf(slide) : 0,
           place: engine.current.live.slideIndex,
+          row: engine.current.live.playlist?.itemId ?? null,
         });
         cameBack();
       },
@@ -839,7 +875,8 @@ function night(seed: number, count: number): void {
             : (['p', 'q', 'r'][upTo(3)] ?? 'p');
         const slides = model.living(pres);
         const kind = random();
-        const live = slides.indexOf(upNow() as Slide);
+        const shown = upNow();
+        const live = slides.findIndex((s) => s === shown);
         const slide =
           slides[kind < 0.4 && live >= 0 ? live : kind < 0.7 && live >= 0 ? live + 1 : upTo(slides.length)];
         if (!slide || slides.length < 2 || stirred.has(slide)) return;
@@ -901,7 +938,7 @@ function night(seed: number, count: number): void {
         for (const slide of old)
           if (slide.gone) all.push(slide);
           else {
-            slide.now = now[Math.min(i, now.length - 1)] as Slide;
+            slide.now = now[Math.min(i, now.length - 1)];
             slide.gone = true;
             all.push(...now.slice(i, i + 1));
             i += 1;
@@ -1093,7 +1130,7 @@ function goingRound(seed: number, count: number): void {
     items: () => living().map(({ id }) => picture(id)),
     slides: new MemorySlideSource(),
   });
-  let due: (() => void) | null = null;
+  let due = null as (() => void) | null;
   let clock = 1000;
   const engine = new ShowEngine(
     { order: (id) => repeating.order(id) },
@@ -1114,7 +1151,7 @@ function goingRound(seed: number, count: number): void {
   let up = pictures[0];
   /** The one after it (1) or before it (-1), going round; null when there is no other. */
   const beside = (delta: 1 | -1): Entry | null => {
-    const at = pictures.indexOf(up as Entry);
+    const at = pictures.findIndex((e) => e === up);
     for (let i = 1; i <= pictures.length; i += 1) {
       const e = pictures[(at + delta * i + pictures.length * 2) % pictures.length];
       if (e && !e.gone) return e === up ? null : e;
@@ -1128,7 +1165,7 @@ function goingRound(seed: number, count: number): void {
     let changed = false;
     if (turn < 4) {
       log.push('its seconds are up');
-      const run = due as (() => void) | null;
+      const run = due;
       if (run) {
         up = beside(1) ?? up;
         run();

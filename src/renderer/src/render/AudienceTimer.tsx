@@ -537,24 +537,16 @@ function Calm({ color, children }: { color: string; children: string }) {
   );
 }
 
-/** How much smaller many words over an animation are: a message of 120 letters ran over the picture's top and bottom. */
-const smaller = (words: string, most: number): number => Math.min(1, Math.sqrt(most / words.length));
+/** 1, and less for more words than stand on six lines: a message of 120 letters ran over the picture's top and bottom. */
+const messageScale = (words: string, aspect: number): number =>
+  Math.min(1, Math.sqrt((52 * aspect) / words.length));
 
 /**
  * Where a message over an animation stands, in shares of its height: in the middle, and one of more lines grows up from
- * there to the label, for what a show has to show at zero stands below it (the mandir's shikhars: mandir.ts).
+ * there, for what a show has to show at zero stands below it (the mandir's shikhars: mandir.ts). Only one that would
+ * reach the label, or the picture's top, goes further down.
  */
-const [MESSAGE_HIGH, MESSAGE_FOOT, MESSAGE_LINE] = [0.24, 0.62, 1.15];
-/** How wide words are in their size, about, a capital more than another letter: for how many lines they will have. */
-const wideness = (words: string): number =>
-  words.length * 0.58 + (words.match(/\p{Lu}/gu)?.length ?? 0) * 0.14;
-/** The size at which a message's words fit into a room, in as many lines as let them be largest. */
-const largest = (words: string, wide: number, high: number): number =>
-  Math.max(
-    ...[1, 2, 3, 4, 5, 6, 7, 8].map((lines) =>
-      Math.min((lines * wide) / wideness(words), high / (lines * MESSAGE_LINE)),
-    ),
-  );
+const [MESSAGE_HIGH, MESSAGE_FOOT] = [0.24, 0.62];
 
 /** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
 function ShowBlock({
@@ -587,10 +579,9 @@ function ShowBlock({
   const size = timeSize(look, canvas.height);
   const { width, height } = showSize(look, canvas);
   const label = look.label.trim();
-  const labelSize = Math.round(height * 0.075 * smaller(label, 40));
-  const labelLines = Math.ceil((wideness(label) * labelSize) / (width * 0.92));
-  /** Where the sky for a message begins: under the label. */
-  const messageTop = height * (label === '' ? 0.045 : 0.07) + labelLines * labelSize * 1.2;
+  const labelSize = Math.round(height * 0.075);
+  // About as many lines as it has: a letter is some 0.6 of its size wide.
+  const labelLines = Math.ceil((label.length * 0.6 * labelSize) / (width * 0.92));
   const frameAt = useCallback(
     (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
     [timer, look, shownAt, style],
@@ -639,7 +630,7 @@ function ShowBlock({
             position: 'absolute',
             inset: 0,
             boxSizing: 'border-box',
-            paddingTop: messageTop,
+            paddingTop: height * (label === '' ? 0.045 : 0.07) + labelLines * labelSize * 1.2,
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'flex-end',
@@ -655,14 +646,9 @@ function ShowBlock({
               minHeight: height * MESSAGE_HIGH,
               maxWidth: '84%',
               color: look.color,
-              fontSize: Math.round(
-                Math.min(
-                  height * 0.13 * smaller(message.text, 60),
-                  largest(message.text, width * 0.84, height * MESSAGE_FOOT - messageTop),
-                ),
-              ),
+              fontSize: Math.round(height * 0.13 * messageScale(message.text, width / height)),
               fontWeight: 800,
-              lineHeight: MESSAGE_LINE,
+              lineHeight: 1.15,
               textAlign: 'center',
               // Two lines or three of one length: no last word alone.
               textWrap: 'balance',

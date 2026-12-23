@@ -12,6 +12,8 @@ import { rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EngineMirror } from '../../shared/engine/mirror';
+import { PageTime } from '../../shared/engine/moments';
 import type { EngineState, LowerThirdLayer, PipLayer, VideoClips } from '../../shared/engine/state';
 import { ENGINE_STATE_VERSION, initialEngineState, videoClip } from '../../shared/engine/state';
 import { ShowEngine } from '../engine/show-engine';
@@ -74,6 +76,21 @@ async function saved(writer: LiveStateWriter, state: EngineState) {
 }
 
 describe('restart recovery', () => {
+  it('removes the half saves a power cut left, and nothing else (alpha.31)', async () => {
+    for (const name of [
+      'live-state.json.1.tmp',
+      'live-state.clean.2.tmp',
+      'live-state.json',
+      'other.json.3.tmp',
+    ])
+      writeFileSync(join(dir, name), '{');
+    const writer = new LiveStateWriter(files, { throttleMs: 60_000 });
+    writer.start(live());
+    expect(readdirSync(dir).sort()).toEqual(['live-state.json', 'other.json.3.tmp']);
+    writer.stop();
+    await writer.settle();
+  });
+
   it('keeps the slide on screen (not just the cursor), the background and black-out', () => {
     expect(savedFrom(live({ blackout: true }), 'run-1', new Date(0))).toEqual({
       // 2 since Session 20 (saved from the run's start); 1 is still read.
@@ -619,6 +636,65 @@ describe('restart recovery', () => {
     expect(playbackPosition(heard, 90, clock.now + 10_000)).toBe(80);
   });
 
+  it('a node or a phone that stayed on knows what is put back by the same moments, the clock set before the stop, or set back since (alpha.31)', async () => {
+    const HOUR = 3_600_000;
+    for (const [set, setBackSince] of [
+      [HOUR, 0],
+      [-HOUR, 0],
+      [0, 2 * HOUR],
+      [HOUR, 2 * HOUR],
+    ] as const) {
+      let [wall, step] = [Date.UTC(2026, 11, 24, 10, 0), 0];
+      const source = makeSource();
+      source.set('placeholder', [textSlide('p1', 'Placeholder one'), textSlide('p2', 'Placeholder two')]);
+      const engine = () =>
+        new ShowEngine(source, new RecordingTransport(), () => wall, undefined, {
+          clockStep: () => {
+            const by = step;
+            step = 0;
+            return by;
+          },
+        });
+      const before = engine();
+      before.dispatch({ type: 'goLive', presentationId: 'placeholder', slideIndex: 1 });
+      before.dispatch({
+        type: 'showPip',
+        source: { kind: 'media', mediaId: 'clouds', media: 'video' },
+        place: DEFAULT_PIP_PLACE,
+      });
+      before.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } });
+      wall += 60_000 + set;
+      step = set;
+      before.lookAtClock();
+      // What the device draws, by its own time, which goes on over the restart.
+      const mirror = new EngineMirror();
+      const time = new PageTime();
+      const drawn = (from: ShowEngine) => {
+        mirror.apply(structuredClone(from.snapshot()));
+        if (!mirror.state) throw new Error('No show there');
+        const { slide, pip, messages } = time.of(mirror.state, mirror.clockSet).layers;
+        return { slide: [slide?.slide.id, slide?.shownAt], pip: pip?.shownAt, message: messages[0]?.shownAt };
+      };
+      const was = drawn(before);
+      expect(was.slide[0]).toBe('p2');
+      await saved(
+        new LiveStateWriter(files, {
+          throttleMs: 10,
+          now: () => new Date(wall),
+          clockSet: () => before.clockSetNow(),
+        }),
+        before.current,
+      );
+      // Drashti stops dead, and starts again 2 s later, or with its clock set back since.
+      wall += 2000 - setBackSince;
+      const after = engine();
+      const back = toRestore(files, new Date(wall));
+      if (!back) throw new Error('nothing to put back');
+      after.restore(back);
+      expect(drawn(after), `set by ${String(set)}, and back by ${String(setBackSince)} since`).toEqual(was);
+    }
+  });
+
   it('after an unexpected stop, a slide’s videos come back between their start and end points, where they would be by now (Session 52)', async () => {
     // Since Session 51 they came back where they would be, but over the whole file: only a background video and the
     // sound played between their points. (A prop's and the logo's did too, until they went in Session 55.)
@@ -940,6 +1016,35 @@ describe('restart recovery', () => {
     writer.markClean();
     writeFileSync(kept.state, Buffer.alloc(700));
     expect(startupRecovery(kept)).toMatchObject({ cleanQuit: true, putBack: null });
+  });
+
+  it('never loses the show for its slide’s id: a scripture passage’s is as long as its sections’ names, and one not understood is left out (alpha.31)', async () => {
+    const state = live();
+    const shown = state.layers.slide;
+    if (!shown) throw new Error('no slide up');
+    const id = `shastra:book/${'placeholder-section/'.repeat(24)}#12.3`;
+    const writer = new LiveStateWriter(files, { throttleMs: 10 });
+    await saved(writer, {
+      ...state,
+      layers: { ...state.layers, slide: { ...shown, slide: { ...shown.slide, id } } },
+    });
+    expect(id.length).toBeGreaterThan(450);
+    expect(startupRecovery(files)).toMatchObject({ cleanQuit: false, putBack: { slide: { slideId: id } } });
+    const raw = JSON.parse(readFileSync(files.state, 'utf8')) as { slide: Record<string, unknown> };
+    for (const bad of [{ slideId: 7 }, { slideId: '' }, { slideId: 'x'.repeat(9000) }, { gone: 'yes' }]) {
+      writeFileSync(files.state, JSON.stringify({ ...raw, slide: { ...raw.slide, ...bad } }));
+      expect(startupRecovery(files)).toMatchObject({
+        cleanQuit: false,
+        putBack: { slide: { slideIndex: 2 } },
+      });
+    }
+    // Nor is a clean quit taken for a crash because of what is beside its mark's own run.
+    writer.start(state);
+    writer.markClean();
+    await writer.settle();
+    const mark = JSON.parse(readFileSync(files.cleanMark, 'utf8')) as Record<string, unknown>;
+    writeFileSync(files.cleanMark, JSON.stringify({ ...mark, forced: 'yes' }));
+    expect(startupRecovery(files).cleanQuit).toBe(true);
   });
 
   it('validates an optional background origin without a new engine version', async () => {

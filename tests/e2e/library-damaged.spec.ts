@@ -4,6 +4,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -13,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
+import { applyPendingRestore, requestRestore } from '../../src/main/library/backup';
 import {
   chooseMenuItem,
   importAndGetIds,
@@ -65,7 +67,7 @@ async function saysAndGoes(
   const child = await relaunchApp(userData, {}, {}, boxesInto(said)).then(
     ({ app }) => app.process(),
     (error: unknown) => {
-      if (!/has been closed/u.test(String(error))) throw error;
+      if (!String(error).includes('has been closed')) throw error;
       return null;
     },
   );
@@ -111,6 +113,81 @@ for (const [what, spoil] of SPOILED)
     await operatorReady(await operatorPage(again.app));
     await again.app.close();
   });
+
+test('a damaged backup that was tried, and stops the start: the library from before is back at the next one', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  await operatorReady(await operatorPage(first.app));
+  await first.app.close();
+  const library = join(first.userData, 'drashti.sqlite');
+  const backup = join(mkdtempSync(join(tmpdir(), 'drashti-tried-')), 'Placeholder backup');
+  mkdirSync(backup);
+  copyFileSync(library, join(backup, 'drashti.sqlite'));
+  const db = new Database(library);
+  const schema = db.pragma('user_version', { simple: true }) as number;
+  db.exec("INSERT INTO app_meta (key, value) VALUES ('placeholder.before', '1')");
+  db.close();
+  zeroTable(join(backup, 'drashti.sqlite'), 'timers');
+  const note = { app: '1.0.0', schema, createdAt: new Date().toISOString(), media: false };
+  writeFileSync(join(backup, 'backup.json'), JSON.stringify(note));
+  requestRestore(first.userData, backup, true);
+
+  await saysAndGoes(
+    first.userData,
+    'it put back the library from before the restore',
+    'The backup could not be used',
+  );
+  const again = await relaunchApp(first.userData);
+  await operatorReady(await operatorPage(again.app));
+  await again.app.close();
+  const back = new Database(library, { readonly: true });
+  expect(back.prepare("SELECT value FROM app_meta WHERE key = 'placeholder.before'").pluck().get()).toBe('1');
+  back.close();
+});
+
+test('a restored library that another program holds: it stays, and the next start is still the restoring one', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  await operatorReady(await operatorPage(first.app));
+  await first.app.close();
+  const library = join(first.userData, 'drashti.sqlite');
+  const backup = join(mkdtempSync(join(tmpdir(), 'drashti-held-')), 'Placeholder backup');
+  mkdirSync(backup);
+  copyFileSync(library, join(backup, 'drashti.sqlite'));
+  // A phone paired when the backup was made, and removed since: never let in again.
+  const old = new Database(join(backup, 'drashti.sqlite'));
+  old.exec(
+    `INSERT INTO network_devices (id, name, kind, token_hash, poster, paired_at)
+     VALUES ('placeholder-phone', 'Placeholder phone', 'remote', 'placeholder', 0, 0)`,
+  );
+  const schema = old.pragma('user_version', { simple: true }) as number;
+  old.close();
+  const note = { app: '1.0.0', schema, createdAt: new Date().toISOString(), media: false };
+  writeFileSync(join(backup, 'backup.json'), JSON.stringify(note));
+  requestRestore(first.userData, backup);
+  expect(applyPendingRestore(first.userData, { schema, app: '1.0.0', now: new Date() })).toMatchObject({
+    restored: true,
+  });
+
+  const other = new Database(library);
+  other.exec('BEGIN EXCLUSIVE');
+  await saysAndGoes(first.userData, 'Another program is using the library file');
+  other.exec('ROLLBACK');
+  const phones = other.prepare('SELECT count(*) FROM network_devices').pluck();
+  expect(phones.get(), 'the restored library is still the one in use').toBe(1);
+  other.close();
+
+  const again = await relaunchApp(first.userData);
+  const win = await operatorPage(again.app);
+  await expect(win.getByText('Library restored from “Placeholder backup”')).toBeVisible({ timeout: 30_000 });
+  await again.app.close();
+  const after = new Database(library, { readonly: true });
+  expect(after.prepare('SELECT count(*) FROM network_devices').pluck().get(), 'removed stays removed').toBe(
+    0,
+  );
+  after.close();
+  expect(readdirSync(first.userData), 'the restore is over').not.toContain('library-from-before.json');
+});
 
 test('damaged where no start looks: Back Up Library… makes no backup of it and says so, and copies it only for its repair', async () => {
   test.setTimeout(180_000);

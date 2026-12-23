@@ -50,9 +50,11 @@ export function placeNow(
   if (head + tail === 0 && list.length > 0 && !b.some((r) => had.has(r))) return null;
   /** How many of both follow in the same order from `a[i]` and `b[j]` on. */
   const width = b.length + 1;
-  const kept = new Uint32Array((a.length + 1) * width);
+  // Two long lists with nothing alike (thousands of pictures shuffled) would hold the show up: the nearest of its places.
+  const long = a.length * b.length > 1_000_000;
+  const kept = new Uint32Array(long ? 0 : (a.length + 1) * width);
   const keptFrom = (i: number, j: number): number => kept[i * width + j] ?? 0;
-  for (let i = a.length - 1; i >= 0; i -= 1)
+  for (let i = long ? -1 : a.length - 1; i >= 0; i -= 1)
     for (let j = b.length - 1; j >= 0; j -= 1)
       kept[i * width + j] =
         a[i] === b[j] ? keptFrom(i + 1, j + 1) + 1 : Math.max(keptFrom(i + 1, j), keptFrom(i, j + 1));

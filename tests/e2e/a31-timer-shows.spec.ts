@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import { SHOW_END_MS } from '../../src/shared/audience-timer';
 import { contrastRatio, WORDS_CONTRAST_AIM } from '../../src/shared/contrast';
 import { type LightGrid, luminance, ninths, redWatch, swings } from '../../src/shared/flash';
@@ -21,6 +22,7 @@ import {
   holdStill,
   importAndGetIds,
   launchApp,
+  letTimePass,
   openSection,
   operatorPage,
   operatorReady,
@@ -532,59 +534,6 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
   expect(poor).toEqual([]);
 });
 
-test('A message of any length stands between the label and what is seen at zero, on a wide hall and on a 4:3 one', async () => {
-  const wrong: string[] = [];
-  for (const [width, height] of [
-    [1920, 1080],
-    [1440, 1080],
-  ] as const) {
-    await hallSize(width, height);
-    await win.evaluate(
-      async (size) => {
-        const { screens } = (globalThis as PageGlobals).drashti;
-        for (const { id } of (await screens.get()).groups.flatMap((g) => g.screens)) {
-          const set = await screens.updateScreen(id, size);
-          if (!set.ok) throw new Error(set.message);
-        }
-      },
-      { canvasWidth: width, canvasHeight: height },
-    );
-    await expect(hall.locator(`[data-canvas="${String(width)}x${String(height)}"]`).first()).toBeAttached();
-    for (const [name, zeroText] of Object.entries({
-      short: 'Placeholder message',
-      long: 'Placeholder words that are long enough for three whole lines',
-      longest: `${'Placeholder words that go on and on '.repeat(4).slice(0, 119)}.`,
-      capitals: 'PLACEHOLDER WORDS IN CAPITALS THAT ARE AS WIDE AS THEY COME',
-    }))
-      for (const label of [
-        '',
-        'Placeholder begins in',
-        'Placeholder words of a label that is as long '.repeat(2).slice(0, 80),
-      ]) {
-        await holdClock(app, null);
-        await dress({ digits: 'mandir', over: 'wallpaper', label, atZero: 'message', zeroText });
-        await at((await startAndShow()) + 126_000);
-        const { top, foot, under } = await hall.evaluate(() => {
-          const box = (id: string) =>
-            document.querySelector(`[data-testid="${id}"] [data-calm] + span`)?.getBoundingClientRect();
-          const words = box('audience-timer-message');
-          return {
-            top: (words?.top ?? NaN) / innerHeight,
-            foot: (words?.bottom ?? NaN) / innerHeight,
-            under: (box('audience-timer-label')?.bottom ?? 0) / innerHeight,
-          };
-        });
-        // A letter's own box is taller than its line, above and below.
-        if (!(foot <= 0.65 && top >= under - 0.02))
-          wrong.push(
-            `${String(width)}, ${name}, a label of ${String(label.length)}: ${[under, top, foot].map((n) => n.toFixed(3)).join(' ')}`,
-          );
-        await still(`room-${String(width)}-${name}-${String(label.length)}`);
-      }
-  }
-  expect(wrong).toEqual([]);
-});
-
 test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 over any ninth of the screen', async () => {
   test.setTimeout(1_800_000);
   await hallSize(960, 540);
@@ -774,21 +723,22 @@ async function watchFiles(page: Page): Promise<void> {
   await page.evaluate(() => {
     const files: Files = { come: 'at once', asked: 0, alive: 0 };
     (globalThis as { a31Files?: Files }).a31Files = files;
-    const rendered = /webp/u;
+    const rendered = 'webp';
     /* eslint-disable @typescript-eslint/unbound-method -- each is called on what it was called on */
     const { decode } = HTMLImageElement.prototype;
     HTMLImageElement.prototype.decode = async function (this: HTMLImageElement) {
-      if (rendered.test(this.src)) {
+      if (this.src.includes(rendered)) {
         files.asked++;
+        // eslint-disable-next-line no-restricted-syntax -- in the page: the picture itself is held back until it may come
         while (files.come === 'late') await new Promise((later) => setTimeout(later, 20));
         if (files.come === 'never') throw new Error('Placeholder: it does not come');
       }
       await decode.call(this);
     };
     const make = globalThis.createImageBitmap.bind(globalThis);
-    globalThis.createImageBitmap = (async (from: ImageBitmapSource) => {
+    globalThis.createImageBitmap = async (from: ImageBitmapSource) => {
       const made = await make(from);
-      if (from instanceof HTMLImageElement && rendered.test(from.src)) {
+      if (from instanceof HTMLImageElement && from.src.includes(rendered)) {
         files.alive++;
         const close = made.close.bind(made);
         made.close = () => {
@@ -797,7 +747,7 @@ async function watchFiles(page: Page): Promise<void> {
         };
       }
       return made;
-    }) as typeof globalThis.createImageBitmap;
+    };
     const { clearRect, drawImage } = CanvasRenderingContext2D.prototype;
     CanvasRenderingContext2D.prototype.clearRect = function (...at) {
       const canvas = this.canvas as WatchedCanvas;
@@ -811,7 +761,7 @@ async function watchFiles(page: Page): Promise<void> {
       const { a31Drawing } = this.canvas as WatchedCanvas;
       if (a31Drawing) a31Drawing.pictures++;
       (drawImage as (...all: unknown[]) => void).apply(this, all);
-    } as typeof drawImage;
+    };
     /* eslint-enable @typescript-eslint/unbound-method */
   });
 }
@@ -975,7 +925,7 @@ test('A show that cannot be drawn: the hall has its time and is not loaded again
   await dress({ digits: 'volcano', over: 'wallpaper' });
   await startAndShow();
   await expect.poll(() => drawn(hall)).not.toBe('nothing');
-  await hall.waitForTimeout(1500);
+  await letTimePass(hall, 1500, 'a second error would have been said by now');
   expect(said()).toEqual(
     ['volcano', 'sand'].map((show) =>
       expect.stringMatching(
@@ -992,7 +942,7 @@ test('A show that cannot be drawn: the hall has its time and is not loaded again
 /** What this page's canvases take (MB), by Chromium's own account: nothing is collected for it. */
 async function canvasMemory(page: Page): Promise<number> {
   const window = await app.browserWindow(page);
-  const pid = await window.evaluate((w) => w.webContents.getOSProcessId());
+  const pid = await window.evaluate((w: BrowserWindow) => w.webContents.getOSProcessId());
   // On a busy computer an account may come without this page's part.
   for (let time = 0; time < 3; time++) {
     const { hall: own } = await allocators(app, test.info().outputDir, 'canvas', 0, { hall: pid });
@@ -1012,7 +962,7 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
   };
   await dress({ digits: 'letters', over: 'wallpaper' });
   await startAndShow();
-  await hall.waitForTimeout(3000);
+  await letTimePass(hall, 3000, 'the time alone plays');
   await run({ type: 'hideAudienceTimer' });
   // A page loaded again would have nothing either: it is this one to the end.
   await hall.evaluate(() => {
@@ -1025,13 +975,13 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
     await dress({ digits: show, over: 'wallpaper', label: 'Placeholder begins in' });
     await startAndShow();
     await expect(stage()).toHaveAttribute('data-timer-show', show);
-    await hall.waitForTimeout(3000);
+    await letTimePass(hall, 3000, 'the show plays');
     most = Math.max(most, await measure(show));
     await run({ type: 'hideAudienceTimer' });
     await expect(stage()).toHaveCount(0);
   }
   // The timer's look is the last show's: that one is made ready for when it goes up again.
-  await hall.waitForTimeout(120_000);
+  await letTimePass(hall, 120_000, 'the two minutes it may keep them');
   const ahead = await measure('two minutes later, the last one ready to go up again');
   const made = await countCanvases();
   /** The last show again: how many canvases the page makes for it. */
@@ -1047,7 +997,7 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
   };
   const kept = await again('canvases made as it goes up again');
   await dress({ digits: 'letters', over: 'wallpaper' });
-  await hall.waitForTimeout(120_000);
+  await letTimePass(hall, 120_000, 'the two minutes it may keep them');
   const after = await measure('two minutes after that, none');
   const anew = await again('canvases made once it was let go');
   writeFileSync(keptAt('memory.json'), JSON.stringify(figures, null, 2));

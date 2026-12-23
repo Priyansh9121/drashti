@@ -37,6 +37,7 @@ import { type Playback, startPlayback } from './playback';
 import { clockHeld, engineNow, onClockJump } from './clock';
 import { dissolveCurve } from './transition-frame';
 import type { Movement } from '../../../shared/looks';
+import { fileStartedAt } from '../../../shared/wall-clock';
 import { Looked } from './picture-looks';
 import { backgroundShowing } from '../../../shared/picture-look';
 import { PreviewPicture, usePreviewsOnly } from './previews';
@@ -253,6 +254,7 @@ function VideoSlot({
           });
       },
       layer.cueId ? undefined : startedAt,
+      fileStartedAt(startedAt),
     );
     playback.current = p;
     // A cued picture starts on its Go, not 34-79 ms after it: its sound is pulled by this page's silent graph, so its
