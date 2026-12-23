@@ -42,7 +42,7 @@ async function watch(win: Page): Promise<void> {
       page.moves31.push({
         what: answerLayer31 ?? leaving ?? testid ?? copyTestid ?? this.tagName,
         frames: (Array.isArray(frames) ? frames : [frames ?? {}]).map(
-          (frame) => ({ ...frame }) as Record<string, string>,
+          (frame) => ({ ...frame }) as unknown as Record<string, string>,
         ),
         ms: typeof options === 'number' ? options : Number(options?.duration ?? 0),
         box: { left, top, width, height },
