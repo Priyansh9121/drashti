@@ -1514,6 +1514,8 @@ export class PlaylistRepo {
         return id;
       });
       const current = this.order(playlistId).filter((id) => !ids.includes(id));
+      // Looked at while it was empty, it says now whether it came from a folder (fromFolderIds).
+      if (current.length === 0) this.lookedAt.delete(playlistId);
       const where = at === null ? current.length : Math.max(0, Math.min(at, current.length));
       this.renumber([...current.slice(0, where), ...ids, ...current.slice(where)]);
       return ids;
