@@ -144,8 +144,24 @@ export function wipeIn31(page: HTMLElement, from: number): boolean {
   clearOver31(page, [{ clipPath: 'inset(0px 0px 0px 0px)' }, { clipPath: gone }], POUR31.open);
   return true;
 }
-const faceOf = ({ face, ground }: Look31): string | null =>
-  face === 'none' ? (NOTHING.test(ground) ? null : ground) : `${face} ${ground}`;
+/** The parts of a list, at its own commas. */
+const listed = (list: string): string[] =>
+  (list.match(/(?:[^,(]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))+/gu) ?? []).map((part) => part.trim());
+/**
+ * What a button is made of, as the ground of what grows out of it: its metal or enamel, as wide and from where it is drawn
+ * on the button. The lights on a key (its round gradients) stay with the key: they are as large as what they lie on, and
+ * on a page the key's gloss was a white arc across it. Null for a button of nothing.
+ */
+export function faceOf31({ face, fit, place, ground }: Pick<Look31, 'face' | 'fit' | 'place' | 'ground'>) {
+  const [fits, places] = [listed(fit), listed(place)];
+  const parts = listed(face).flatMap((part, i) =>
+    /^(?:none$|radial-gradient)/u.test(part)
+      ? []
+      : [`${part} ${places[i % places.length] ?? '0% 0%'} / ${fits[i % fits.length] ?? 'auto'}`],
+  );
+  if (parts.length === 0) return NOTHING.test(ground) ? null : ground;
+  return `${parts.join(', ')} ${ground}`;
+}
 
 /**
  * A press while something opens is a press in its place, wherever it is drawn just now: it is there at once, and the
@@ -262,7 +278,7 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
     node.style.backgroundColor = backgroundOf(node);
     node.style.boxShadow = 'var(--shadow-overlay)';
   }
-  const ground = press && faceOf(press.look);
+  const ground = press && faceOf31(press.look);
   const face = ground
     ? faceOver31(node, ground, [{ opacity: 1 }, { opacity: 0 }], {
         duration: ms * 0.4,
