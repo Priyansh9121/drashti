@@ -197,14 +197,14 @@ function SoundStep() {
         Where the sound goes, usually the mixer. Play the test tone to hear which is which.
       </p>
       {sound === 'skip' && <Notice tone="info">Skipped: the sound output stays as it is.</Notice>}
-      {/* Each output a 28 px row to press (alpha.27, ui-flows12: 20 px, under the 24 px target), its radio on the
-          words' first line when a long name wraps (the shared Checkbox's way); the rows as far apart as before. */}
-      <fieldset className="space-y-0.5">
+      {/* Each output a 32 px row to press, its radio on the words' first line when a long name wraps (the shared
+          Checkbox's way). */}
+      <fieldset>
         <legend className="sr-only">Sound output</legend>
         {options.map((d) => (
           <label
             key={d.id || 'default'}
-            className="flex min-h-7 items-start gap-2 py-1 text-sm"
+            className="flex min-h-8 items-start gap-2 py-1.5 text-sm"
             data-testid="setup-sound"
           >
             <input
