@@ -10,6 +10,7 @@ import { cx } from '../../ui/cx';
 import { Captions, Play, Plus, Trash2 } from '../../ui/icons';
 import { Notice } from '../../ui/Notice';
 import { radioKeys, radioTabIndex } from '../../ui/radio';
+import { CentredPlace, EmptyState } from '../../ui/States';
 import { Truncate } from '../../ui/Truncate';
 import {
   BACKDROP_NAMES,
@@ -77,6 +78,16 @@ function useCloseGuard(): void {
   );
 }
 
+/** New, at the top and in the list while it is empty: a blank one, and the keyboard in its first line to type it. */
+function startNew(): void {
+  makeNew(null, () => {
+    // Once the Words tab is drawn, and the question about changes, when it was asked, has given the keyboard back.
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-testid="lower-third-line"]')?.focus();
+    });
+  });
+}
+
 function StudioList({ upId }: { upId: string | null }) {
   const list = useStudio((s) => s.list);
   const id = useStudio((s) => s.id);
@@ -89,13 +100,33 @@ function StudioList({ upId }: { upId: string | null }) {
       data-window-side=""
       className="flex w-52 shrink-0 flex-col border-r border-line xl:w-64"
     >
-      <ul data-testid="studio-list" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
-        {list === null ? null : list.length === 0 ? (
-          <li className="px-2 py-1.5 text-xs text-muted">
-            None yet: New makes one, or start from one of the Templates.
-          </li>
-        ) : (
-          list.map((lt) => {
+      {list?.length === 0 ? (
+        <CentredPlace data-testid="studio-list">
+          <EmptyState
+            icon={Captions}
+            title="No lower thirds yet"
+            compact
+            first
+            data-testid="studio-empty"
+            // New's own action, named apart from it, so the window never has two buttons of one name. The one lit key
+            // while nothing is typed; then Save is the next thing to do, and this one gives it the light.
+            action={
+              <Button
+                variant={dirty ? 'secondary' : 'primary'}
+                icon={Plus}
+                data-testid="studio-empty-new"
+                onClick={startNew}
+              >
+                New lower third
+              </Button>
+            }
+          >
+            Make your first one, or start from Templates.
+          </EmptyState>
+        </CentredPlace>
+      ) : (
+        <ul data-testid="studio-list" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
+          {list?.map((lt) => {
             const open = lt.id === id;
             const rest = [WHERE_NAMES[lt.where], lt.seconds === undefined ? null : `${String(lt.seconds)} s`]
               .filter((x) => x !== null)
@@ -136,12 +167,15 @@ function StudioList({ upId }: { upId: string | null }) {
                 </button>
               </li>
             );
-          })
-        )}
-      </ul>
+          })}
+        </ul>
+      )}
     </aside>
   );
 }
+
+/** Why Save and Show cannot be pressed while no line has words. */
+const SAVE_WAITS = 'Type a first line to save it.';
 
 /** No picture looks yet (the engine's state not read). */
 const NO_LOOKS = {};
@@ -206,6 +240,7 @@ export function StudioApp() {
   const behindWords = behind.kind === 'wallpaper' ? undefined : behind.words;
   const dirty = isDirty({ draft, saved });
   const hasWords = shownLines(draft.lines).length > 0;
+  const saveWaits = hasWords ? {} : { title: SAVE_WAITS, 'aria-describedby': 'studio-save-waits' };
   const up = id !== null && id === upId;
   const tabIds = TABS.map((t) => t.id);
   return (
@@ -217,15 +252,7 @@ export function StudioApp() {
           {id === null ? 'A new lower third' : lowerThirdName(draft.lines)}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={Plus}
-            data-testid="studio-new"
-            onClick={() => {
-              makeNew();
-            }}
-          >
+          <Button variant="ghost" size="sm" icon={Plus} data-testid="studio-new" onClick={startNew}>
             New
           </Button>
           <TemplatePicker open={templatesOpen} onOpenChange={setTemplatesOpen} />
@@ -239,7 +266,7 @@ export function StudioApp() {
                 its height ran out first and it was squeezed, 2.15:1 at 1920 × 800, the lower third drawn too high).
                 The section is the size it is given; the preview with its row and words under it is as wide as the
                 section, or as wide as 16:9 allows in its height less theirs, in the middle (4.75rem: two 0.5rem
-                gaps, the 1.75rem row, two 1rem lines of words; it is three lines only where the width rules). */}
+                gaps, the 1.75rem row, two 1rem lines of words; it is one line where there is the width for it). */}
             <section aria-label="Preview" className="min-w-0 flex-1 [container-type:size]">
               <div className="mx-auto flex w-[min(100%,calc((100cqh-4.75rem)*16/9))] flex-col gap-2">
                 <StudioPreview
@@ -288,10 +315,9 @@ export function StudioApp() {
                     ))}
                   </div>
                 </div>
-                {/* text-pretty: "up." was alone on the last line at 1410 x 900 (alpha.27 A, ui-editor12). */}
+                {/* text-pretty: never one word alone on the last line (alpha.27 A, ui-editor12). */}
                 <p className="text-xs text-pretty text-muted">
-                  The preview plays it as the screens will: in, held, then out. Changes show at once; Save
-                  keeps them, and changes it on the screens at once if it is up.
+                  This is how it plays on the screens. If it is up, Save changes it there too.
                 </p>
               </div>
             </section>
@@ -383,6 +409,17 @@ export function StudioApp() {
                   <span className="block truncate">Deleted “{deleted.name}”</span>
                 </Notice>
               ) : null}
+              {/* Beside the keys it speaks for, in the room that is always there, so nothing moves as it comes and
+                  goes. Under a notice, which has that room, the keys' own tips say it. */}
+              {!hasWords && (
+                <p
+                  id="studio-save-waits"
+                  data-testid="studio-save-waits"
+                  className={problem || deleted ? 'sr-only' : 'text-right text-xs text-muted'}
+                >
+                  {SAVE_WAITS}
+                </p>
+              )}
             </div>
             <Button
               variant={up ? 'live' : 'secondary'}
@@ -390,6 +427,7 @@ export function StudioApp() {
               instant
               data-testid="studio-show"
               disabled={!hasWords || saving}
+              {...(up ? {} : saveWaits)}
               onClick={() => void showOrHide(up)}
             >
               {up ? 'Hide' : dirty || id === null ? 'Save and show' : 'Show'}
@@ -399,6 +437,7 @@ export function StudioApp() {
               size="sm"
               data-testid="lower-third-save"
               disabled={!hasWords || saving || (!dirty && id !== null)}
+              {...saveWaits}
               onClick={() => void save()}
             >
               Save
