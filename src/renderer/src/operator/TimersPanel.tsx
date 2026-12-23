@@ -4,10 +4,11 @@ import type { TimerState } from '../../../shared/timers';
 import { TIMER_KIND_NAMES } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { TimerText } from '../render/TimerText';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { CalendarDays, Monitor, Palette, Pause, Play, Plus, RotateCcw, Square, Timer } from '../ui/icons';
+import { CalendarDays, Monitor, Plus, Timer } from '../ui/icons';
 import { START_COUNTDOWN_NAME } from '../../../shared/timer-look';
+import { TimerKeys } from './TimerKeys';
 import { TimerLookDialog } from './TimerLookDialog';
 import { openCalendar } from '../calendar/calendar-store';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
@@ -22,15 +23,13 @@ import { useOperateOnly } from '../simple/simple-features-store';
 const NO_TIMERS: TimerState[] = [];
 
 /**
- * One compact row a timer (Session 26a, tidied): its name and time, then Start (or Pause, or Stop for a
+ * One card a timer, as a message has (alpha.31): its name and time, then its keys in words: Start (or Pause, or Stop for a
  * clock), Reset, Show for the audience, its look, and Edit for the rest. Show for the audience (Session 55, Part 15)
  * puts the timer up on the hall's screens in its own look (How it looks for the audience…: full screen or a corner, over the
  * wallpaper or over what is up, and the rest); pressed again (Hide), or Clear all, takes it off. Before, Show on the
  * screens put it up alone in the slide's place (the engine's showTimer still does, for the API).
  */
 function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook: () => void }) {
-  const running = t.startedAt !== null;
-  const counts = t.kind === 'countdown' || t.kind === 'countup';
   // In Simple Mode (alpha.22, Timers chosen for it): Start, Pause, Reset, Show and Hide; its look and Edit stay Pro
   // Mode's.
   const operateOnly = useOperateOnly();
@@ -38,74 +37,56 @@ function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook:
     <li
       data-testid="timer-row"
       data-timer-id={t.id}
-      data-running={running ? 'true' : undefined}
+      data-running={t.startedAt !== null ? 'true' : undefined}
       // A tool's row (ui/cards.ts), answering the pointer as its Layout draws it (operator/tools-layout.css).
       data-tool-row=""
-      data-tool-keys31=""
       // relative: its words for a screen reader (sr-only, absolute) stay inside the scrolling column.
-      className={cx(TOOL_ROW, 'relative flex items-center gap-1 py-1 pr-1 pl-2.5')}
+      className={cx(TOOL_ROW, 'relative space-y-1.5 px-2.5 py-2')}
     >
-      <span className="min-w-0 flex-1">
-        <Truncate text={t.name} className="text-sm font-medium" />
+      <div className="flex items-center gap-2">
+        <Truncate text={t.name} className="flex-1 text-sm font-medium" />
         <span className="sr-only">, {TIMER_KIND_NAMES[t.kind]}</span>
-      </span>
-      <span className="px-1 font-bold tabular-nums" data-testid="timer-value">
-        <TimerText timer={t} />
-      </span>
-      {running ? (
-        <IconButton
-          icon={counts ? Pause : Square}
-          label={counts ? 'Pause' : 'Stop'}
+        <span className="font-bold tabular-nums" data-testid="timer-value">
+          <TimerText timer={t} />
+        </span>
+      </div>
+      <div data-tool-keys31="" className="flex flex-wrap gap-1">
+        <TimerKeys timer={t} />
+        <Button
           size="sm"
-          // A show control (alpha.24): what the hall's timers show changes at once, and the button never moves.
+          icon={Monitor}
+          variant={shown ? 'live' : 'ghost'}
+          aria-label={shown ? undefined : 'Show for the audience'}
+          data-testid="timer-show"
           instant
-          onClick={() => void dispatch({ type: counts ? 'pauseTimer' : 'resetTimer', timerId: t.id })}
-        />
-      ) : (
-        <IconButton
-          icon={Play}
-          label="Start"
-          variant="secondary"
-          size="sm"
-          instant
-          onClick={() => void dispatch({ type: 'startTimer', timerId: t.id })}
-        />
-      )}
-      {counts && (
-        <IconButton
-          icon={RotateCcw}
-          label="Reset"
-          size="sm"
-          instant
-          onClick={() => void dispatch({ type: 'resetTimer', timerId: t.id })}
-        />
-      )}
-      <IconButton
-        icon={Monitor}
-        label={shown ? 'Hide' : 'Show for the audience'}
-        variant={shown ? 'live' : 'ghost'}
-        size="sm"
-        data-testid="timer-show"
-        instant
-        onClick={() =>
-          void dispatch(shown ? { type: 'hideAudienceTimer' } : { type: 'showAudienceTimer', timerId: t.id })
-        }
-      />
-      {!operateOnly && (
-        <>
-          <IconButton
-            icon={Palette}
-            label="How it looks for the audience…"
-            size="sm"
-            data-testid="timer-look-open"
-            onClick={onLook}
-          />
-          {/* Edit opens its own small window (alpha.28, P11), as a lower third's opens the studio. */}
-          <Button variant="ghost" size="sm" onClick={() => void openToolEditor('timers', t.id)}>
-            Edit
-          </Button>
-        </>
-      )}
+          onClick={() =>
+            void dispatch(
+              shown ? { type: 'hideAudienceTimer' } : { type: 'showAudienceTimer', timerId: t.id },
+            )
+          }
+        >
+          {shown ? 'Hide' : 'Show'}
+        </Button>
+        {!operateOnly && (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+              aria-label="Style: how it looks for the audience…"
+              title="How it looks for the audience…"
+              data-testid="timer-look-open"
+              onClick={onLook}
+            >
+              Style…
+            </Button>
+            {/* Edit opens its own small window (alpha.28, P11), as a lower third's opens the studio. */}
+            <Button variant="ghost" size="sm" onClick={() => void openToolEditor('timers', t.id)}>
+              Edit
+            </Button>
+          </>
+        )}
+      </div>
     </li>
   );
 }

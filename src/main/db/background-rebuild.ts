@@ -96,9 +96,13 @@ export function indexesAnewAtStart(db: Db): void {
   db.prepare('INSERT INTO app_meta (key, value) VALUES (?, 1) ON CONFLICT (key) DO NOTHING').run(ANEW);
 }
 
+/** Whether a check asked for it. */
+export const indexesAnewAsked = (db: Db): boolean =>
+  db.prepare('SELECT 1 FROM app_meta WHERE key = ?').get(ANEW) !== undefined;
+
 /** At a start, before anything reads the library: what a check asked for, by `mend` (library/pages.ts's mendLibrary). */
 export function indexesAnew(db: Db, mend: (db: Db) => void): boolean {
-  if (db.prepare('SELECT 1 FROM app_meta WHERE key = ?').get(ANEW) === undefined) return false;
+  if (!indexesAnewAsked(db)) return false;
   const done = () => db.prepare('DELETE FROM app_meta WHERE key = ?').run(ANEW);
   try {
     mend(db);

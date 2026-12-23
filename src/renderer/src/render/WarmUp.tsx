@@ -61,8 +61,18 @@ import {
   withShapes,
   withSplits,
 } from './warm-up-deck';
+import { handsOff } from './hands-off';
 import { WarmDrawing } from './warm-drawing';
-import { drawWarmGroups, inWarmGroup, warmGroups, warmGroupSize, type WarmGroup } from './warm-groups';
+import {
+  drawWarmGroups,
+  drawWarmLots,
+  inWarmGroup,
+  WARM_GIVES_SCENES,
+  warmGroups,
+  warmGroupSize,
+  type WarmGroup,
+  type WarmLot,
+} from './warm-groups';
 import { WARM_UP_FAILS } from './warm-up-mode';
 import { WarmUpBoundary } from './WarmUpBoundary';
 import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
@@ -1569,6 +1579,7 @@ export function WarmUp({
   hold = false,
   stop = false,
   chipless = false,
+  gives = false,
   onDone,
   onEnded,
   onStopped,
@@ -1582,6 +1593,11 @@ export function WarmUp({
   stop?: boolean;
   /** Main told the LIVE page it draws without a graphics chip: its structural drawing is left out (nothing to warm). */
   chipless?: boolean;
+  /**
+   * The LIVE picture's, begun once the opening has gone: a person may be at work in the window. So it is drawn a few
+   * scenes at a time, each lot only once nobody has pressed or typed lately (warm-groups.ts), for as long as it takes.
+   */
+  gives?: boolean;
   onDone: () => void;
   onEnded?: (how: WarmUpEnd, ms: number, atOnce?: boolean, whole?: boolean) => void;
   onStopped?: () => void;
@@ -1606,7 +1622,7 @@ export function WarmUp({
   const [turnedAll, setTurnedAll] = useState(false);
   // The LIVE picture's turning part-way, a few scenes at a time, before its frames (a hall screen's and the stream
   // page's turn all at once, in that step's first commit).
-  const turning = page === 'live' && step.phase === 'during' && !turnedAll;
+  const turning = page === 'live' && !gives && step.phase === 'during' && !turnedAll;
   const done = useRef(onDone);
   const ended = useRef(onEnded);
   const stopped = useRef(onStopped);
@@ -1647,6 +1663,8 @@ export function WarmUp({
     (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', short = false) => {
       // A test's held warm-up ends only when stopped (DRASHTI_TEST_GPU_SAID=late: until told).
       if (finished.current || (hold && how !== 'cut')) return;
+      // Nothing waits for the LIVE picture's that gives way: it has no cap.
+      if (gives && how === 'cap') return;
       if (how === 'cap' && !short && !drewPartWay.current) {
         hurried.current = true;
         setHurry(true);
@@ -1687,7 +1705,7 @@ export function WarmUp({
         },
       });
     },
-    [hold, mark, page],
+    [gives, hold, mark, page],
   );
   // Told the page draws without a graphics chip (Session 58, h-black2): it ends here.
   useEffect(() => {
@@ -1706,7 +1724,12 @@ export function WarmUp({
     () => (groupSize === null ? null : warmGroups(scenes, groupSize)),
     [scenes, groupSize],
   );
-  const grouped = groups && inWarmGroup(groups, group);
+  // Where it gives way: which lot is in, if any.
+  const [lot, setLot] = useState<WarmLot | null>(null);
+  const lotIn = (lot && groups?.[lot.n]) ?? [];
+  const grouped = gives
+    ? { list: lotIn, turned: lot?.turned ? lotIn.length : 0 }
+    : groups && inWarmGroup(groups, group);
   const uiDrawing = useRef<HTMLDivElement | null>(null);
   const uiPainted = useRef<HTMLDivElement | null>(null);
   const uiStructure = useRef<HTMLDivElement | null>(null);
@@ -1755,7 +1778,8 @@ export function WarmUp({
       ...images.map((img) => img.decode().catch(() => undefined)),
       page === 'live' ? warmTemplateDesignsOnceDrawn29() : warmTemplateDesigns29(),
       warmLowerThirdDrawing(page),
-    ]).then(() => {
+    ]).then(async () => {
+      if (gives) await handsOff();
       if (!live || finished.current) return;
       // For a trace (the Performance check's): what the GPU made while it warmed up.
       performance.mark(mark);
@@ -1768,13 +1792,14 @@ export function WarmUp({
         const size = warmGroupSize(box.width * box.height * window.devicePixelRatio ** 2);
         if (size < scenes.length) setGroupSize(size);
       }
+      if (gives) setGroupSize(WARM_GIVES_SCENES);
       setBefore(moment);
-      setStep({ phase: page === 'live' ? 'mounting' : 'before', at: moment });
+      setStep({ phase: page === 'live' && !gives ? 'mounting' : 'before', at: moment });
     });
     return () => {
       live = false;
     };
-  }, [pictures, mark, page, hold, scenes.length]);
+  }, [pictures, mark, page, hold, gives, scenes.length]);
   // The LIVE picture's drawing in, at idle moments, a few scenes at a time (E188): each slice put in at once
   // (flushSync), unpainted (its drawing hidden meanwhile: see below); then its frames, as before.
   useEffect(() => {
@@ -1901,6 +1926,8 @@ export function WarmUp({
     const keep = (request: number) => {
       frame = request;
     };
+    // The window's own parts wait for the lots to be over, where it gives way.
+    let lotsLeft = gives;
     /** Each frame a new one for the GPU (a speck moves), which waits for the one before it to be drawn. */
     const each = (n: number) => {
       drewFrame.current = true;
@@ -1910,7 +1937,7 @@ export function WarmUp({
       const drawing = uiDrawing.current;
       const painted = uiPainted.current;
       const host = canvasHost.current;
-      if (page === 'live' && step.phase === 'during' && tree && drawing && painted && host) {
+      if (page === 'live' && step.phase === 'during' && !lotsLeft && tree && drawing && painted && host) {
         try {
           const turn = turns.next();
           uiCopies.current = primeNativeCovers(tree, host, drawing, painted, uiCopies.current, turn);
@@ -1965,17 +1992,26 @@ export function WarmUp({
           : {}),
       });
     } else {
-      const boundedFrames = (count: number) =>
+      const framesFrom = (first: number, count: number) =>
         new Promise<void>((ready) => {
-          let n = 0;
+          let n = first;
           drawBeforeFrames({ count, each: () => each(n++), live: warming, keep, ready });
         });
+      let given = 0;
+      /** One by one where it gives way, each at its turn: frames that come late there are a person's, and say nothing. */
+      const boundedFrames = async (count: number) => {
+        if (!gives) return framesFrom(0, count);
+        for (let n = 0; n < count && warming(); n += 1) {
+          await handsOff();
+          if (warming()) await framesFrom(given++, 1);
+        }
+      };
       /**
        * Frames until they come on time (or MAX_MS): on time, all of it has been drawn (frames-on-time.ts). Hurried at its
        * cap, drawn once: two frames, the second once the first has been drawn; its cap come as they are drawn, the same.
        */
       const atCap = () => lastPasses.current;
-      if (!hurry) {
+      if (!hurry && !gives) {
         const left = began.current + CAP_MS + LAST_PASSES_MS - lengthClock();
         // eslint-disable-next-line no-restricted-syntax -- the limit of its last passes: never a frame of the show
         stepCap = setTimeout(() => {
@@ -1983,7 +2019,9 @@ export function WarmUp({
         }, left);
       }
       const steadyFrames = () =>
-        hurry ? boundedFrames(2) : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep, enough: atCap });
+        gives || hurry
+          ? boundedFrames(gives ? STEADY_FRAMES + 1 : 2)
+          : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep, enough: atCap });
       const inGroups = async (count: number) => {
         groupsLeft.current = true;
         // Its pictures decoded first: the compositor draws none before. Hurried, none is waited for: they may be what is
@@ -2020,11 +2058,44 @@ export function WarmUp({
         await steadyFrames();
         if (warming()) finish(hurry || atCap() ? 'cap' : 'drawn', drawn === 'once');
       };
+      /** A lot just put in: its pictures are decoded first, for the compositor draws none before. */
+      let fresh = false;
+      const inLots = (count: number) =>
+        drawWarmLots({
+          groups: count,
+          turn: handsOff,
+          now: engineNow,
+          pause: pauseClock,
+          put: (next) => {
+            flushSync(() => {
+              setLot(next);
+            });
+            fresh = next?.turned === false;
+            // Drawn, for a trace.
+            if (!next) performance.mark(`${mark}-lot`);
+          },
+          frame: async () => {
+            if (fresh) {
+              const images = [...(tree?.querySelectorAll('img') ?? [])];
+              await Promise.all(images.map((img) => img.decode().catch(() => undefined)));
+              if (!warming()) return;
+            }
+            await framesFrom(given++, 1);
+          },
+          warming,
+          rest: AT_REST_MS,
+        });
       void (async () => {
-        pauseClock(step.at);
-        if (groups) {
-          await inGroups(groups.length);
-          return;
+        if (gives) {
+          pauseClock(null);
+          if (!(await inLots(groups?.length ?? 0))) return;
+          lotsLeft = false;
+        } else {
+          pauseClock(step.at);
+          if (groups) {
+            await inGroups(groups.length);
+            return;
+          }
         }
         // The native image needs its upload and a resumed draw, not two compositor cache hits.
         // Two bounded frames in the existing source complete its four-frame turn; caps stay the same.
@@ -2055,7 +2126,7 @@ export function WarmUp({
         await steadyFrames();
         if (!warming()) return;
         // A moment on: every change drawn again in part, as a show's next frame is.
-        pauseClock(step.at + 50);
+        if (!gives) pauseClock(step.at + 50);
         await steadyFrames();
         // At its cap those were two frames each: the native turns they lacked, within the last passes' time.
         const native = page === 'live' && uiParent !== null;
@@ -2073,7 +2144,7 @@ export function WarmUp({
       clearTimeout(stepCap);
       // The next phase may not commit for seconds: the warm-up owns the pause until finish/unmount.
     };
-  }, [step, turning, tree, finish, page, uiParent, hold, hurry, groups]);
+  }, [step, turning, tree, finish, page, uiParent, hold, hurry, groups, gives, mark]);
   const urlOf = useCallback(
     (id: string, attempt?: number) => pictures[id] ?? mediaUrl(id, attempt),
     [pictures],
@@ -2159,7 +2230,7 @@ export function WarmUp({
                         turned={
                           turning ? turned : step.phase === 'during' ? (grouped?.turned ?? scenes.length) : 0
                         }
-                        at={step.at}
+                        at={lot?.at ?? step.at}
                         before={before}
                         canvas={canvas}
                         scaling={scaling}

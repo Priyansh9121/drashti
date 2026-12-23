@@ -26,6 +26,7 @@ import { showSave, stopSave, useSaves } from './save-store';
 import { SkipButtons } from './SkipButtons';
 import { type SkipsShown, skipsOf } from './skips';
 import { Timeline } from './Timeline';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /*
  * Playback markers (Session 14, shared/markers.ts): a video's or sound's
@@ -444,15 +445,33 @@ function MarkersForm({
             <span className="text-xs text-muted">I and O: the start or the end at the play head</span>
           </div>
         )}
-        <p className="text-xs text-muted">
-          {trim
-            ? isVideo
-              ? `Save trimmed video makes the part from Start to End a new video in Media, “${trimmedTitle(media.name)}” (a number after it if that name is taken), and this row plays it; the original stays as it is. It waits only while a video or a sound plays, or the stream is on air or recording (the row says which), and the current video plays until it’s ready. The preview is silent.`
-              : `Save trimmed audio makes an AAC audio copy in M4A from Start to End in Media, “${trimmedTitle(media.name, 'audio')}” (a number after it if that name is taken), and only this row plays it. The original and its other uses stay as they are. It waits while a video or a sound plays, or the stream is on air or recording. The preview is silent.`
-            : copies
-              ? 'It plays between its start and end points wherever it is used (a background video loops between them), and the markers can be jumped to while it plays, from under the live picture or a phone. The preview is silent: only the audio player makes sound.'
-              : 'It plays between its start and end points wherever it is used (a background video loops between them), and its markers show on its time bar under the live picture. Its file is never cut or copied. The preview is silent: only the audio player makes sound.'}
-        </p>
+        <div className="space-y-1">
+          <p className="text-sm text-muted">
+            {trim
+              ? `Only this row plays the trimmed ${isVideo ? 'video' : 'sound'}. The original stays as it is.`
+              : 'It plays from Start to End wherever it is used. The file itself is never cut.'}
+          </p>
+          <MoreAbout>
+            {trim ? (
+              <>
+                <p>
+                  {`Save makes a new ${isVideo ? 'video' : 'sound (M4A)'} in Media, “${trimmedTitle(media.name, isVideo ? undefined : 'audio')}”, with a number after it if that name is taken.`}
+                </p>
+                <p>
+                  It waits while a video or a sound plays, or the stream is on air or recording; the row says
+                  so.
+                </p>
+              </>
+            ) : (
+              <p>
+                {copies
+                  ? 'While it plays, jump to a marker from under the live picture, or from a phone. A background video loops between Start and End.'
+                  : 'Its markers show on its time bar under the live picture. A background video loops between Start and End.'}
+              </p>
+            )}
+            <p>The preview here is silent.</p>
+          </MoreAbout>
+        </div>
         <div className="flex flex-wrap gap-4">
           <Field label="Start (empty: the beginning)">
             <div className="flex gap-1.5">
@@ -464,7 +483,7 @@ function MarkersForm({
                 onChange={(e) => setStartText(e.target.value)}
               />
               <Button type="button" size="sm" onClick={() => setStartText(pointTime(shownStart()))}>
-                Here
+                Start here
               </Button>
             </div>
           </Field>
@@ -478,7 +497,7 @@ function MarkersForm({
                 onChange={(e) => setEndText(e.target.value)}
               />
               <Button type="button" size="sm" onClick={() => setEndText(pointTime(shown()))}>
-                Here
+                End here
               </Button>
             </div>
           </Field>

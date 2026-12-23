@@ -26,6 +26,7 @@ import {
 } from '../../../shared/clip-parts';
 import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
+import { X } from '../ui/icons';
 import { saveWaitEndsAt, saveWaitsFor } from '../../../shared/save-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
@@ -35,6 +36,7 @@ import { engineNow } from '../render/clock';
 import { pulsePressed31 } from '../motion/pulse31';
 import { refreshStill } from '../render/stills';
 import { addEditVideoToMenu, closeEditVideo, useEditVideo } from './edit-video';
+import { MoreAbout } from '../ui/MoreAbout';
 
 export function EditVideoDialog() {
   const file = useEditVideo((s) => s.file);
@@ -421,8 +423,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
       >
         <div className="space-y-3">
           <p className="text-sm text-muted">
-            Edits are kept with this library video for its next showing. A video already on the screens keeps
-            playing as it was. Your original stays untouched.
+            Your edits show the next time this video goes up. The original file is never changed.
           </p>
           <p className="text-sm font-medium" role="status" data-testid="edit-video-status">
             {kept.state === 'preparing'
@@ -615,13 +616,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       }}
                     />
                   </div>
-                  <p className="text-xs text-muted">
-                    These times are in the source video. Existing playlist row trims stay with their row.
-                  </p>
-                  <p className="text-xs text-muted">
-                    Type a time as seconds, such as 600, or as minutes and seconds, such as 10:00 (with hours,
-                    1:20:00).
-                  </p>
+                  <p className="text-xs text-muted">Type a time as 10:00, or as seconds, such as 600.</p>
                   <div ref={partsBox} className="space-y-3">
                     {parts.map((part, at) => {
                       const n = String(at + 2);
@@ -645,13 +640,14 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                             onTime={(ms) => setPart(part.key, { endMs: ms })}
                           />
                           <Button
+                            icon={X}
                             aria-label={`Remove part ${n}`}
                             onClick={() => {
                               focusAfter.current = 'add-part';
                               setParts((all) => all.filter((p) => p.key !== part.key));
                             }}
                           >
-                            ×
+                            Remove
                           </Button>
                         </div>
                       );
@@ -664,11 +660,13 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       Add a part
                     </Button>
                   </div>
-                  <p className="text-xs text-muted">
-                    Add a part to keep more of this video in one new clip: Export clip… joins the parts in
-                    time order, with a cut at each join, from the original picture and sound. Part 1 is Start
-                    and End. Added parts last while this window is open; Save keeps Start and End.
-                  </p>
+                  <MoreAbout label="What parts are for">
+                    <p>
+                      Export clip… joins the parts into one new video, in time order. Part 1 is Start and End.
+                    </p>
+                    <p>Save keeps Start and End only; the other parts go when this window closes.</p>
+                    <p>A row of a playlist that has its own start and end keeps them.</p>
+                  </MoreAbout>
                   {partsCheck && (
                     <p
                       role="status"
@@ -817,7 +815,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     Blurred fill behind the video
                   </label>
                   <p className="text-xs text-muted">
-                    Picture edits appear in the prepared copy. The source preview stays as it was taken.
+                    The picture here stays as it was filmed; your changes show on the screens.
                   </p>
                 </>
               )}

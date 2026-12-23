@@ -15,7 +15,7 @@ import { listCard } from '../ui/cards';
 import { ChosenMark, choiceCard } from '../ui/choice';
 import { cx } from '../ui/cx';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { SectionTitle } from '../ui/SectionTitle';
 import { TextInput } from '../ui/Field';
 import { Copy, Search } from '../ui/icons';
 import { Notice } from '../ui/Notice';
@@ -92,7 +92,7 @@ function MovingChoice({ on, shown }: { on: boolean; shown: Appearance | null }) 
   const name = shown?.name ?? 'This appearance';
   return (
     <section aria-labelledby={titleId} className="space-y-2" data-testid="appearance-moving-section">
-      <DialogSectionTitle id={titleId}>Moving</DialogSectionTitle>
+      <SectionTitle id={titleId}>Moving</SectionTitle>
       <Toggle
         checked={on}
         onChange={(next) => void chooseMoving(next)}
@@ -136,7 +136,7 @@ export function MotionChoice({ motion }: { motion: InterfaceMotion }) {
   };
   return (
     <section aria-labelledby={titleId} className="space-y-2" data-testid="appearance-motion">
-      <DialogSectionTitle id={titleId}>Motion</DialogSectionTitle>
+      <SectionTitle id={titleId}>Motion</SectionTitle>
       <div
         role="radiogroup"
         aria-labelledby={titleId}
@@ -352,7 +352,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         {/* The short settings first (AP2): they sat under all 84 cards. */}
         <MotionChoice motion={view?.motion ?? 'calm'} />
         <MovingChoice on={view?.moving ?? true} shown={shown} />
-        <DialogSectionTitle id="appearance-choose">Colours</DialogSectionTitle>
+        <SectionTitle id="appearance-choose">Colours</SectionTitle>
         {/* The favourite heart beside the search, naming the one shown (AP2): it sat far below the card it stars. */}
         <div className="flex items-center gap-2">
           <span className="relative flex min-w-0 flex-1 items-center">
@@ -398,7 +398,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
           )}
           {groups.map((g) => (
             <div key={g.key} className="space-y-2" data-testid="appearance-family" data-family={g.name}>
-              <DialogSectionTitle level={4}>{g.name}</DialogSectionTitle>
+              <SectionTitle level={4}>{g.name}</SectionTitle>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
                 {g.choices.map((c) => card(c, ids.indexOf(c.id)))}
               </div>
@@ -437,7 +437,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         )}
         {view && view.own.length > 0 && (
           <section aria-labelledby="appearance-own" className="space-y-2" data-testid="appearance-own">
-            <DialogSectionTitle id="appearance-own">Your own</DialogSectionTitle>
+            <SectionTitle id="appearance-own">Your own</SectionTitle>
             <ul {...listCard()}>
               {view.own.map((o) => (
                 <li key={o.id} className="flex items-center gap-2 px-2 py-1">

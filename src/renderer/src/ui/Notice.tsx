@@ -95,7 +95,7 @@ export function Notice({
       <div className="min-w-0 flex-1 space-y-1">
         {title && <p className="motionui-visual pointer-events-none font-bold">{title}</p>}
         {children && (
-          <div className="break-words">
+          <div className="text-pretty break-words">
             {typeof children === 'string' && workingWords31(children) ? (
               <Words31>{children}</Words31>
             ) : (
