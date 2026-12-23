@@ -50,7 +50,6 @@ const MOTION_KEYS = [
   'data-interface-motion',
   'data-chip',
   'data-opened',
-  'data-live-surfaces',
   'data-window-visible',
   'data-moving',
   'data-operator-motion-layer',
