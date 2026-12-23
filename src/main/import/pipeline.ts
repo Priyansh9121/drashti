@@ -67,7 +67,7 @@ import { extOf, formatOf, type ScannedFile, scanPaths } from './scan';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 import type { DrawPdf, PicturesResult } from '../../shared/pictures';
 import { pictureSourceOf } from '../../shared/pictures';
-import { fileProblem, SaidError } from '../plain-errors';
+import { errorCode, fileProblem, SaidError } from '../plain-errors';
 import {
   checkDeck,
   type Converter,
@@ -585,8 +585,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   const unread = (file: ScannedFile, error: unknown): string => {
     ctx.log?.(`Import: a .${extOf(file.path)} file was not read: ${forLog(error)}`);
     if (error instanceof ZipError && error.said) return error.message;
-    const code = String((error as { code?: unknown } | null)?.code);
-    if (error instanceof SaidError || /^(?:E[A-Z]+|SQLITE_\w+)$/u.test(code))
+    if (error instanceof SaidError || /^(?:E[A-Z]+|SQLITE_\w+)$/u.test(errorCode(error) ?? ''))
       return fileProblem(error, 'read');
     return file.format === 'kirtan-bundle' ? NOT_READABLE + FROM_NEWER : NOT_READABLE;
   };

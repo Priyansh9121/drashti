@@ -1,3 +1,9 @@
+/**
+ * A hello over a slow or broken network takes seconds; until it comes, a feed of either server holds only a waiting place
+ * (PairedSeats).
+ */
+export const HELLO_WITHIN_MS = 15_000;
+
 /** Admission accounting shared by the two local device servers. */
 export interface SeatLimits {
   total: number;

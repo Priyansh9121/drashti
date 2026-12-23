@@ -72,6 +72,7 @@ import {
 } from './trust-page';
 import {
   connectionSeats,
+  HELLO_WITHIN_MS,
   PairedSeats,
   PAIRED_SEATS_BUSY,
   PAIRED_SEATS_NOTICE,
@@ -179,8 +180,6 @@ const NAMES_AGAIN_MS = 100;
 const askedHost = (header: string | undefined): string | undefined =>
   header === undefined ? undefined : parseAuthority(header)?.host;
 const MAX_BUFFERED = 1024 * 1024;
-/** A hello over a slow or broken Wi-Fi takes seconds; until it comes, a feed holds only a waiting place (PairedSeats). */
-const HELLO_WITHIN_MS = 15_000;
 const HEARTBEAT_MS = 20_000;
 const ID = /^[A-Za-z0-9_-]{1,128}$/u;
 
