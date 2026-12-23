@@ -28,6 +28,12 @@ it("draws the keyboard's ring inside a main key in its words' colour, in the Con
   expect(look.indexOf(`${console} ${INSIDE} ${MAIN}`), 'after it, that of a main key').toBeGreaterThan(all);
 });
 
+it("draws it in the header's own ring colour on the header's states too, which have no panel there", () => {
+  expect(flat('console-look30.css')).toContain(
+    '[data-header] :is([data-variant], [data-header-states] *):focus-visible { outline-color: var(--color-header-ring); }',
+  );
+});
+
 it("stands 3:1 or more on every part of a main key's fill, in all 55 colours", () => {
   expect(APPROVED_COLOURS_30).toHaveLength(55);
   const faint = APPROVED_COLOURS_30.flatMap(({ id, t }) => {

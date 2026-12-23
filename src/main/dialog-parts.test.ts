@@ -330,6 +330,16 @@ describe('what a dialog leaves still or unfocused (a28-review-ui #2, #7)', () =>
     expect(field).not.toMatch(/(?:^|[\s'"`])transition(?:-[a-z]+|-\[[^\]]*\])?(?=[\s'"`])/u);
   });
 
+  it('in the slide editor’s window a dialog hears where the keyboard came from before its own field takes it', () => {
+    // autoFocus takes it first, and only the operator window remembers it then (ui/focus-keeper.ts): closed, the
+    // keyboard was nowhere (alpha.31, the hard tests: Notes…, and the pictures and sounds to choose from).
+    const found = sources(join(renderer, 'editor'))
+      .filter(inScope)
+      .filter((path) => /\sautoFocus\b/u.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(renderer, path));
+    expect(found).toEqual([]);
+  });
+
   it('no dialog gives its first focus to a switch (a habitual Space would flip it)', () => {
     const found = sources(renderer)
       .filter(inScope)
