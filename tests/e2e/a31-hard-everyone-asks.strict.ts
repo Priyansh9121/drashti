@@ -61,103 +61,111 @@ const closeWindow = (app: ElectronApplication, page: string) =>
       ?.close();
   }, page);
 
-test('“Save over the other change?”: whatever is answered, neither person’s work is lost without being asked for', async () => {
-  test.setTimeout(240_000);
+/**
+ * A presentation open in the slide editor with a note of mine on its first slide, and someone else's on its second
+ * since: the question “Save over the other change?” waits for the next save.
+ */
+async function bothChanged() {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-asks-'));
   const { notes, changeElsewhere } = drashti(win);
-  let n = 0;
-  /** A presentation open in the editor with a note of mine on its first slide, someone else's on its second since. */
-  const both = async () => {
-    n += 1;
-    const file = join(dir, `Placeholder both ${String(n)}.txt`);
-    writeFileSync(file, '[Verse]\nPlaceholder one\n\nPlaceholder two\n');
-    const [id = ''] = await importAndGetIds(win, [file]);
-    const opened = await win.evaluate(
-      (id) => (globalThis as PageGlobals).drashti.slideEditor.open(id, null),
-      id,
-    );
-    if (!opened.ok) throw new Error(opened.message);
-    const { ed, editor } = await slideEditorWindow(app);
-    const mine = editor.getByTestId('slide-notes');
-    await mine.fill('Mine');
-    await changeElsewhere(id, 'Theirs');
-    return { id, ed, mine, ask: ed.getByTestId('conflict-confirm'), keep: ed.getByTestId('keep-changes') };
+  const file = join(dir, 'Placeholder both.txt');
+  writeFileSync(file, '[Verse]\nPlaceholder one\n\nPlaceholder two\n');
+  const [id = ''] = await importAndGetIds(win, [file]);
+  const opened = await win.evaluate(
+    (id) => (globalThis as PageGlobals).drashti.slideEditor.open(id, null),
+    id,
+  );
+  if (!opened.ok) throw new Error(opened.message);
+  const { ed, editor } = await slideEditorWindow(app);
+  const mine = editor.getByTestId('slide-notes');
+  await mine.fill('Mine');
+  await changeElsewhere(id, 'Theirs');
+  return {
+    app,
+    win,
+    ed,
+    mine,
+    notes: () => notes(id),
+    ask: ed.getByTestId('conflict-confirm'),
+    keep: ed.getByTestId('keep-changes'),
   };
-  const button = (where: ReturnType<Page['getByTestId']>, name: string) =>
-    where.getByRole('button', { name, exact: true });
+}
+const button = (where: ReturnType<Page['getByTestId']>, name: string) =>
+  where.getByRole('button', { name, exact: true });
 
-  await test.step('Escape, Keep editing and the window’s X: mine stays in the editor, theirs in the library', async () => {
-    const { id, ed, mine, ask, keep } = await both();
-    await ed.keyboard.press(`${MOD}+s`);
-    await expect(ask).toBeVisible();
-    await expect(button(ask, 'Keep editing'), 'Enter by accident changes nothing').toBeFocused();
-    await ed.keyboard.press('Escape');
-    await expect(ask).toHaveCount(0);
-    await expect(mine).toHaveValue('Mine');
-    expect(await notes(id)).toEqual(['', 'Theirs']);
-    // Asked again each time, not only the first.
-    await ed.keyboard.press(`${MOD}+s`);
-    await button(ask, 'Keep editing').click();
-    await expect(ask).toHaveCount(0);
-    await expect(mine).toHaveValue('Mine');
-    expect(await notes(id)).toEqual(['', 'Theirs']);
-    // The window's X while the question stands.
-    await ed.keyboard.press(`${MOD}+s`);
-    await expect(ask).toBeVisible();
-    await closeWindow(app, 'slide-editor.html');
-    await expect(keep.or(ask).first()).toBeVisible();
-    await ed.keyboard.press('Escape');
-    if ((await ask.count()) + (await keep.count()) > 0) await ed.keyboard.press('Escape');
-    await expect(keep).toHaveCount(0);
-    await expect(ask).toHaveCount(0);
-    await expect(mine).toHaveValue('Mine');
-    expect(await notes(id)).toEqual(['', 'Theirs']);
-    // Theirs is taken: mine is thrown away only where the window asks that very thing.
-    await closeWindow(app, 'slide-editor.html');
-    await button(keep, 'Throw them away').click();
-    await slideEditorClosed(app);
-    expect(await notes(id)).toEqual(['', 'Theirs']);
-  });
+test('“Save over the other change?” Escape, Keep editing and the window’s X: mine stays in the editor, theirs in the library', async () => {
+  const { app, notes, ed, mine, ask, keep } = await bothChanged();
+  await ed.keyboard.press(`${MOD}+s`);
+  await expect(ask).toBeVisible();
+  await expect(button(ask, 'Keep editing'), 'Enter by accident changes nothing').toBeFocused();
+  await ed.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expect(mine).toHaveValue('Mine');
+  expect(await notes()).toEqual(['', 'Theirs']);
+  // Asked again each time, not only the first.
+  await ed.keyboard.press(`${MOD}+s`);
+  await button(ask, 'Keep editing').click();
+  await expect(ask).toHaveCount(0);
+  await expect(mine).toHaveValue('Mine');
+  expect(await notes()).toEqual(['', 'Theirs']);
+  // The window's X while the question stands.
+  await ed.keyboard.press(`${MOD}+s`);
+  await expect(ask).toBeVisible();
+  await closeWindow(app, 'slide-editor.html');
+  await expect(keep.or(ask).first()).toBeVisible();
+  await ed.keyboard.press('Escape');
+  if ((await ask.count()) + (await keep.count()) > 0) await ed.keyboard.press('Escape');
+  await expect(keep).toHaveCount(0);
+  await expect(ask).toHaveCount(0);
+  await expect(mine).toHaveValue('Mine');
+  expect(await notes()).toEqual(['', 'Theirs']);
+  // Theirs is taken: mine is thrown away only where the window asks that very thing.
+  await closeWindow(app, 'slide-editor.html');
+  await button(keep, 'Throw them away').click();
+  await slideEditorClosed(app);
+  expect(await notes()).toEqual(['', 'Theirs']);
+  await app.close();
+});
 
-  await test.step('Save mine, twice in one breath: mine in the library, the editor goes on, one Undo brings theirs back', async () => {
-    const { id, ed, mine, ask } = await both();
-    await ed.keyboard.press(`${MOD}+s`);
-    await button(ask, 'Save mine').dblclick();
-    await expect(ask).toHaveCount(0);
-    await expect.poll(() => notes(id)).toEqual(['Mine', '']);
-    await expect(mine).toHaveValue('Mine');
-    // What is written next is saved without a question.
-    await mine.fill('Mine again');
-    await ed.keyboard.press(`${MOD}+s`);
-    await expect.poll(() => notes(id)).toEqual(['Mine again', '']);
-    await expect(ask).toHaveCount(0);
-    await closeWindow(app, 'slide-editor.html');
-    await slideEditorClosed(app);
-    await win.bringToFront();
-    await chooseMenuItem(app, 'undo');
-    await expect.poll(() => notes(id)).toEqual(['Mine', '']);
-    await chooseMenuItem(app, 'undo');
-    await expect.poll(() => notes(id), 'as the question promises').toEqual(['', 'Theirs']);
-  });
+test('“Save over the other change?” Save mine, twice in one breath: mine in the library, the editor goes on, one Undo brings theirs back', async () => {
+  const { app, win, notes, ed, mine, ask } = await bothChanged();
+  await ed.keyboard.press(`${MOD}+s`);
+  await button(ask, 'Save mine').dblclick();
+  await expect(ask).toHaveCount(0);
+  await expect.poll(() => notes()).toEqual(['Mine', '']);
+  await expect(mine).toHaveValue('Mine');
+  // What is written next is saved without a question.
+  await mine.fill('Mine again');
+  await ed.keyboard.press(`${MOD}+s`);
+  await expect.poll(() => notes()).toEqual(['Mine again', '']);
+  await expect(ask).toHaveCount(0);
+  await closeWindow(app, 'slide-editor.html');
+  await slideEditorClosed(app);
+  await win.bringToFront();
+  await chooseMenuItem(app, 'undo');
+  await expect.poll(() => notes()).toEqual(['Mine', '']);
+  await chooseMenuItem(app, 'undo');
+  await expect.poll(() => notes(), 'as the question promises').toEqual(['', 'Theirs']);
+  await app.close();
+});
 
-  await test.step('Closing, Save changes, and the question then: Keep editing keeps the window, Save mine saves and closes', async () => {
-    const { id, mine, ask, keep } = await both();
-    await closeWindow(app, 'slide-editor.html');
-    await button(keep, 'Save changes').click();
-    await expect(ask).toBeVisible();
-    await button(ask, 'Keep editing').click();
-    await expect(ask).toHaveCount(0);
-    await expect(mine).toHaveValue('Mine');
-    expect(await notes(id)).toEqual(['', 'Theirs']);
-    await closeWindow(app, 'slide-editor.html');
-    await button(keep, 'Save changes').click();
-    await button(ask, 'Save mine').click();
-    await slideEditorClosed(app);
-    expect(await notes(id)).toEqual(['Mine', '']);
-  });
+test('“Save over the other change?” Closing, Save changes, and the question then: Keep editing keeps the window, Save mine saves and closes', async () => {
+  const { app, notes, mine, ask, keep } = await bothChanged();
+  await closeWindow(app, 'slide-editor.html');
+  await button(keep, 'Save changes').click();
+  await expect(ask).toBeVisible();
+  await button(ask, 'Keep editing').click();
+  await expect(ask).toHaveCount(0);
+  await expect(mine).toHaveValue('Mine');
+  expect(await notes()).toEqual(['', 'Theirs']);
+  await closeWindow(app, 'slide-editor.html');
+  await button(keep, 'Save changes').click();
+  await button(ask, 'Save mine').click();
+  await slideEditorClosed(app);
+  expect(await notes()).toEqual(['Mine', '']);
   await app.close();
 });
 

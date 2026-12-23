@@ -305,6 +305,12 @@ const light = (rgba: Uint8Array, at: number) =>
   0.2126 * linear(rgba[at] ?? 0) + 0.7152 * linear(rgba[at + 1] ?? 0) + 0.0722 * linear(rgba[at + 2] ?? 0);
 
 /**
+ * As much of a line round it as is plain to see. A ring that lies partly on an edge of its own (a contrast theme), or
+ * under a row's own two buttons, gives 0.7 to 0.9; one that nobody saw gave 0.3 and less (each looked at by eye).
+ */
+export const RING_ENOUGH = 0.6;
+
+/**
  * How well the keyboard's place is seen on this thing (WCAG 2.4.13's measure): the pixels that are different with the
  * keyboard on it and with it off it, by 3 to 1 or more, as a share of a line of one pixel round it. 1 or more is a
  * whole line; a ring of two pixels all round it gives 2 and more. `best`: the 90th hundredth of all that differs.
