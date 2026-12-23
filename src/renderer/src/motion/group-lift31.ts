@@ -67,7 +67,7 @@ export function installGroupLift31(doc: Document): () => void {
 
   const rest = (node: HTMLElement) => {
     node.style.removeProperty('translate');
-    node.removeAttribute('data-lifted31');
+    node.removeAttribute('data-aside31');
     moved.delete(node);
   };
   const letGo = (now = false) => {
@@ -133,7 +133,7 @@ export function installGroupLift31(doc: Document): () => void {
           if (left === 0 && up === 0) continue;
           node.style.translate = '0px';
           node.getBoundingClientRect();
-          node.setAttribute('data-lifted31', '');
+          node.setAttribute('data-aside31', '');
           moved.add(node);
         }
         node.style.translate = `${String(left)}px ${String(up)}px`;

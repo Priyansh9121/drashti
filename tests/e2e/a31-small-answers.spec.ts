@@ -594,6 +594,14 @@ test('the Undo line opens out of a pill as any notice, once for each change; its
       }),
       'its Undo takes a press from the first frame',
     ).toBe(true);
+    expect(
+      await line.evaluate((node) =>
+        [...node.children]
+          .filter((part) => part.ariaHidden !== 'true')
+          .map((part) => getComputedStyle(part).opacity),
+      ),
+      'its words and its Undo are solid from the first frame',
+    ).toEqual(['1', '1']);
     await letGo(win);
     await nothingLeft(win);
     expect([await boxOf(line), await boxOf(undo)]).toEqual([frame, at]);

@@ -19,6 +19,7 @@ const TRACES = [
   '[data-rolling31]',
   'span[data-goo31]',
   '[data-lifted31]',
+  '[data-aside31]',
   '.card-fan31 > *',
   '[data-word-reveal31]',
   '[data-skeleton-wipe31]',
@@ -381,7 +382,7 @@ test('with reduced motion none of them plays; while a slide is live the showpiec
     expect(answers).toContain('data-roll-figures31');
     expect(answers).toContain('data-goo31');
     // People and screens that stand together keep still too, in a sabha (the lead, 23 Dec).
-    expect(answers).not.toContain('data-lifted31');
+    expect(answers).not.toContain('data-aside31');
     await nothingLeft(win, 'nothing left while live either');
     await clearAll(win);
   } finally {
