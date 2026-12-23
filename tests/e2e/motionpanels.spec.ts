@@ -125,7 +125,7 @@ async function watch(win: Page) {
         from.opacity === 0 &&
         [undefined, '0 14px'].includes(from.translate) &&
         time.fill === 'backwards' &&
-        Number(time.delay ?? 0) + Number(time.duration) <= 480
+        (time.delay ?? 0) + Number(time.duration) <= 480
       );
     };
     /**

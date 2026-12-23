@@ -736,7 +736,7 @@ async function watchFiles(page: Page): Promise<void> {
       await decode.call(this);
     };
     const make = globalThis.createImageBitmap.bind(globalThis);
-    globalThis.createImageBitmap = (async (from: ImageBitmapSource) => {
+    globalThis.createImageBitmap = async (from: ImageBitmapSource) => {
       const made = await make(from);
       if (from instanceof HTMLImageElement && from.src.includes(rendered)) {
         files.alive++;
@@ -747,7 +747,7 @@ async function watchFiles(page: Page): Promise<void> {
         };
       }
       return made;
-    }) as typeof globalThis.createImageBitmap;
+    };
     const { clearRect, drawImage } = CanvasRenderingContext2D.prototype;
     CanvasRenderingContext2D.prototype.clearRect = function (...at) {
       const canvas = this.canvas as WatchedCanvas;
@@ -761,7 +761,7 @@ async function watchFiles(page: Page): Promise<void> {
       const { a31Drawing } = this.canvas as WatchedCanvas;
       if (a31Drawing) a31Drawing.pictures++;
       (drawImage as (...all: unknown[]) => void).apply(this, all);
-    } as typeof drawImage;
+    };
     /* eslint-enable @typescript-eslint/unbound-method */
   });
 }

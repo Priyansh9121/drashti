@@ -88,7 +88,7 @@ export function installMeter(): void {
       },
     });
   const draw = g.createImageBitmap.bind(g) as (...a: unknown[]) => Promise<ImageBitmap>;
-  g.createImageBitmap = ((...a: unknown[]) => draw(...a).then(bitmap)) as typeof createImageBitmap;
+  g.createImageBitmap = (...a: unknown[]) => draw(...a).then(bitmap);
   if (typeof OffscreenCanvas === 'function') {
     const own = OffscreenCanvas.prototype;
     // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its canvas below
@@ -385,7 +385,7 @@ async function openFiles(pids: number[]): Promise<Map<number, number>> {
     maxBuffer: 32 * MB,
   }).then(
     (r) => r.stdout,
-    (e: unknown) => String((e as { stdout?: string }).stdout ?? ''),
+    (e: unknown) => (e as { stdout?: string }).stdout ?? '',
   );
   let pid = 0;
   for (const line of stdout.split('\n')) {
@@ -478,8 +478,12 @@ export async function pageHeap(app: ElectronApplication, page: Page, file: strin
  * Playwright has another shape: the verdict says then that the pages carry it.
  */
 export async function forgetLoads(page: Page): Promise<boolean> {
-  type Line = { send: (method: string) => Promise<unknown> };
-  type Inside = { delegate?: { _mainFrameSession?: { _client?: Line } } };
+  interface Line {
+    send: (method: string) => Promise<unknown>;
+  }
+  interface Inside {
+    delegate?: { _mainFrameSession?: { _client?: Line } };
+  }
   const { _connection } = page as unknown as { _connection?: { toImpl?: (page: Page) => Inside } };
   const line = _connection?.toImpl?.(page).delegate?._mainFrameSession?._client;
   await line?.send('Network.disable');

@@ -293,7 +293,7 @@ describe('the node link', () => {
       kind: 'patch',
       version: ENGINE_STATE_VERSION,
       baseRev: rev,
-      rev: ++rev,
+      rev: rev + 1,
       ops: [],
       sentAt: Date.now(),
       clockSet: 5 * HOUR,
