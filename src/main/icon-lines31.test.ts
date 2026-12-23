@@ -16,10 +16,10 @@ it('an icon’s line is 1.4 to 1.7 px in the window from 12 px to 20, whatever i
       drawn.set(Number(size), (line(r.body) * Number(size)) / 24);
   expect([...drawn.keys()].sort((a, b) => a - b)).toEqual([10, 11, 12, 13, 14, 15, 16, 18, 20]);
   for (const [size, px] of drawn) {
-    expect(px, `${size} px`).toBeLessThanOrEqual(1.75);
-    if (size >= 12) expect(px, `${size} px`).toBeGreaterThanOrEqual(1.37);
+    expect(px, `${String(size)} px`).toBeLessThanOrEqual(1.75);
+    if (size >= 12) expect(px, `${String(size)} px`).toBeGreaterThanOrEqual(1.37);
     // It was thinner before, at every size it changes.
-    if (size < 20) expect(px, `${size} px`).toBeGreaterThan((2 * size) / 24);
+    if (size < 20) expect(px, `${String(size)} px`).toBeGreaterThan((2 * size) / 24);
   }
   const next = rules.find((r) => r.selectors.some((s) => s.startsWith('.arrangement-live-actions ')));
   expect((line(next?.body ?? '') * 14) / 24).toBeCloseTo(1.6, 1);

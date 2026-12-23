@@ -370,6 +370,38 @@ export function dissolveWords31(field: HTMLInputElement, words: string, scrolled
 
 const TICK31 = 'M2 5 L4 7 L8 2';
 const boxes = new WeakMap<HTMLInputElement, () => void>();
+const FILL31 = [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)' }];
+/** A drawn box's own two parts (styles/ticks31.css), shut and open: its fill, and its tick or its ball. */
+export const drawnParts31 = (radio: boolean): Record<'::before' | '::after', Keyframe[]> => ({
+  '::before': FILL31,
+  '::after': radio ? [{ scale: '0' }, { scale: '1' }] : [{ maskPosition: '100% 0' }, { maskPosition: '0 0' }],
+});
+/** When each part of a drawn box moves: the fill, then the tick along its line; back, the tick first. */
+export const drawnPlan31 = (on: boolean): Record<'::before' | '::after', KeyframeAnimationOptions> => {
+  const share = ANSWERS31.box;
+  const fill = { duration: share * 0.6, delay: on ? 0 : share * 0.25 };
+  const mark = on ? { duration: share * 0.55, delay: share * 0.45 } : { duration: share * 0.4, delay: 0 };
+  return {
+    '::before': { ...fill, easing: on ? SWAY31 : CONSOLE_GLIDE30, fill: 'backwards' },
+    // At an even pace, or a tick this small is there before its line is seen.
+    '::after': { ...mark, easing: on ? CONSOLE_LINEAR30 : CONSOLE_GLIDE30, fill: 'backwards' },
+  };
+};
+/** The same answer of a box that a sheet of ours draws: its own parts move, with nothing laid over it. */
+function drawnBox31(field: HTMLInputElement, on: boolean, radio: boolean): void {
+  const parts = drawnParts31(radio);
+  const plan = drawnPlan31(on);
+  const played: Animation[] = [];
+  const end = () => {
+    boxes.delete(field);
+    for (const one of played) end31(one);
+  };
+  for (const part of ['::before', '::after'] as const) {
+    const frames = on ? parts[part] : [...parts[part]].reverse();
+    played.push(play31(field, frames, { ...plan[part], pseudoElement: part }));
+  }
+  boxes.set(field, end);
+}
 /**
  * A tick box fills from its middle in its own colour, then its tick draws itself; unticked, the tick is wiped back and
  * the colour goes in to the middle. A radio's dot grows and shrinks. The box itself is changed already: this is drawn
@@ -381,9 +413,13 @@ export function tickBox31(field: HTMLInputElement): void {
   if (!answering31(doc) || field.closest('[data-show-control]')) return;
   const style = getComputedStyle(field);
   const box = field.getBoundingClientRect();
-  if (box.width < 8 || style.appearance === 'none' || !field.checkVisibility({ checkOpacity: true })) return;
+  if (box.width < 8 || !field.checkVisibility({ checkOpacity: true })) return;
   const on = field.checked;
   const radio = field.type === 'radio';
+  if (style.appearance === 'none') {
+    drawnBox31(field, on, radio);
+    return;
+  }
   const layer = layer31(radio ? 'dot' : 'tick', field);
   // Its parts are in a closed root of their own, as a leaving copy's (ui/motion.ts): no page looking for its tick boxes
   // finds one more.
