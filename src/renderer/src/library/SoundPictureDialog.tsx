@@ -9,7 +9,8 @@ import {
 import { SHAPE_WORDS, VIDEO_SHAPES } from '../../../shared/video-shape';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
-import { Field, Select } from '../ui/Field';
+import { cx } from '../ui/cx';
+import { Field, levelClass, levelStyle, Select } from '../ui/Field';
 import { RotateCcw } from '../ui/icons';
 import { addSoundPictureToMenu, closeSoundPicture, playbackKeeper, useSoundPicture } from './sound-picture';
 
@@ -76,7 +77,8 @@ export function SoundPictureWindow({ id, name, video }: { id: string; name: stri
       <input
         id={`sound-picture-${key}`}
         type="range"
-        className="w-full"
+        className={cx(levelClass, 'h-4 w-full')}
+        style={levelStyle(s[key], range.min, range.max)}
         min={range.min}
         max={range.max}
         step={range.step}

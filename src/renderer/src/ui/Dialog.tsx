@@ -338,10 +338,12 @@ export function Dialog({
         tabIndex={-1}
         data-testid={testId}
         className={cx(
-          'flex flex-col border-line-strong bg-panel text-fg shadow-overlay focus:outline-none',
+          'flex flex-col border-line-strong bg-panel text-fg focus:outline-none',
           // The thread it arrives with (layout-dialogs.css) keeps clear of its corners; Rekha's, a hair, runs along
           // the rule under the title.
-          right ? 'h-full border-l' : 'max-h-full rounded-xl border [--thread-inset:var(--radius-xl)]',
+          right
+            ? 'h-full border-l shadow-drawer'
+            : 'max-h-full rounded-xl border shadow-overlay [--thread-inset:var(--radius-xl)]',
           'rekha:[--thread-size:calc(var(--thread)/2)] rekha:[--thread-inset:0px] rekha:[--thread-start:auto] rekha:[--thread-end:calc(var(--thread-size)*-1)]',
           widths[size],
           className,

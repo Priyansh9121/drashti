@@ -22,7 +22,7 @@ body:is(.operator, .editor, [data-console-private30])
 [data-console-ring30] {
   position: absolute;
   inset: 0;
-  border: 1px solid var(--color-primary);
+  border: 1px solid var(--console-divider-active, var(--color-primary));
   border-radius: inherit;
   pointer-events: none;
 }

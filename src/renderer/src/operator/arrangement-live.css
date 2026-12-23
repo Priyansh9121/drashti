@@ -117,7 +117,8 @@
 .arrangement-transport [data-testid='up-next-words'] > span:last-child {
   color: var(--color-fg);
 }
-.arrangement-transport [data-testid='next-up'] {
+/* Its frame once something is next; an empty one keeps its own quiet dashes (alpha.31: they were as black as words). */
+.arrangement-transport [data-testid='next-up']:not([data-kind='none']) {
   border-color: var(--color-next-fg);
 }
 .arrangement-transport [data-testid='up-next-dot'] {
