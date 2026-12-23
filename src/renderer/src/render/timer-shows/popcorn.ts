@@ -349,7 +349,7 @@ const BATH = [
   { x: -0.02, back: false },
   { x: 1.1, back: false },
 ] as const;
-const COOL: readonly Pose[] = ['smile', 'talk', 'laugh', 'smile', 'talk'];
+const COOL: readonly Pose[] = ['smile', 'talk', 'laugh', 'smile', 'sun'];
 const HOT: readonly Pose[] = ['sweat', 'fan', 'look', 'sweat', 'fan'];
 const WILD: readonly Pose[] = ['dance', 'look', 'dance', 'laugh', 'dance'];
 
@@ -361,7 +361,8 @@ function mood(i: number, t: number, heat: number): { pose: Pose; squash: number;
   const ms = at - n * long;
   const list = heat > 0.86 ? WILD : chance(n, 40 + i) < heat * 1.25 - 0.12 ? HOT : COOL;
   let pose = list[Math.floor(chance(n, 50 + i) * list.length)] ?? 'smile';
-  // A smile blinks.
+  // Only those outside lie in the sun, and a smile blinks.
+  if (pose === 'sun') pose = 'talk';
   if (pose === 'smile' && (at % 2300 < 130 || (n % 2 === 0 && at % 2300 > 250 && at % 2300 < 360)))
     pose = 'blink';
   const talking =
