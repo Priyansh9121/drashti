@@ -39,7 +39,6 @@ function trimCopyArgs(input: TrimCopyInput, target: VideoTarget, output: string,
   // VP8 and VP9's native decoders omit the separate WebM alpha plane.
   const alphaDecoder = target === 'webm-alpha' && decoder ? ['-c:V:0', decoder] : [];
   const encoding = args.slice(inputAt + 2, -1);
-  encoding[encoding.indexOf('0:v:0')] = '0:V:0';
   if (target === 'mp4') encoding[encoding.indexOf('+faststart')] = '+faststart+use_metadata_tags';
   return [
     ...args.slice(0, inputAt),

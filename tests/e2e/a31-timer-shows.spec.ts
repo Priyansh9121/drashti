@@ -556,10 +556,9 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
   expect(poor).toEqual([]);
 });
 
-test('A message of any length stands between the label and what is seen at zero, whatever the hall’s shape', async () => {
-  test.setTimeout(600_000);
-  const wrong: string[] = [];
-  for (const [width, height] of SHAPES) {
+for (const [width, height] of SHAPES)
+  test(`A message of any length stands between the label and what is seen at zero, on a hall of ${String(width)} x ${String(height)}`, async () => {
+    const wrong: string[] = [];
     await hallShape(width, height);
     for (const [name, zeroText] of Object.entries({
       short: 'Placeholder message',
@@ -592,9 +591,8 @@ test('A message of any length stands between the label and what is seen at zero,
           );
         await still(`room-${String(width)}-${name}-${String(label.length)}`);
       }
-  }
-  expect(wrong).toEqual([]);
-});
+    expect(wrong).toEqual([]);
+  });
 
 test('A label of any length ends above the digits of every show, whatever the hall’s shape', async () => {
   test.setTimeout(1_800_000);
@@ -1079,6 +1077,29 @@ test('The gallery has every rendered picture drawn, and lets go of what it does 
     keptAt('gallery-files.json'),
     JSON.stringify({ asked, alive, after: await files(win), shows: RENDERED }, null, 2),
   );
+});
+
+test('A gallery’s picture whose files do not come has the time until then, and is drawn by itself once they do', async () => {
+  test.skip(RENDERED.length === 0, 'no show is drawn from rendered pictures');
+  await openSection(win, 'timers');
+  await watchFiles(win);
+  await filesCome(win, 'never');
+  const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
+  await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
+  await expect(win.getByTestId('timer-look').locator('[data-first-look]')).toHaveCount(0, {
+    timeout: 60_000,
+  });
+  const drawn = () =>
+    Promise.all(
+      RENDERED.map(async (show) => (await drawing(win, `[data-show-picture="${show}"]`)).pictures > 0),
+    );
+  expect(new Set(await drawn())).toEqual(new Set([false]));
+  await still('gallery-files-never');
+  await filesCome(win, 'at once');
+  // Nothing is pointed at or pressed meanwhile.
+  await expect.poll(async () => new Set(await drawn()), { timeout: 60_000 }).toEqual(new Set([true]));
+  // One after another, as they were at first: no more kept than ever.
+  if (RENDERED.length > KEPT) expect((await files(win)).alive).toBeLessThan(FILES);
 });
 
 test('The hall and the stream have the same rendered show at the same moment', async () => {

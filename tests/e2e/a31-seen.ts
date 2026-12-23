@@ -26,6 +26,8 @@ interface Run {
   h: number;
   needs: number;
   off: boolean;
+  /** How it is set and on what: two lines alike in this look alike in every colour. */
+  kind: string;
 }
 
 /** Every line of words in sight, and where it is. */
@@ -78,6 +80,14 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         off:
           el.closest(':disabled, [aria-disabled="true"], fieldset:disabled') !== null ||
           (el.closest('label')?.control as HTMLInputElement | null)?.disabled === true,
+        kind: (() => {
+          const on: string[] = [];
+          for (let a: Element | null = el; a && a !== document.body && on.length < 9; a = a.parentElement)
+            on.push(
+              `${a.tagName} ${a.getAttribute('data-testid') ?? ''} ${a.getAttribute('data-variant') ?? ''} ${a.getAttribute('aria-pressed') ?? a.getAttribute('aria-selected') ?? ''} ${(a.getAttribute('class') ?? '').split(/\s+/u).sort().join(' ')}`,
+            );
+          return on.join(' < ');
+        })(),
       });
     }
     return { runs, width: innerWidth };
@@ -122,10 +132,19 @@ export async function windowPicture(page: Page): Promise<Buffer> {
   }
 }
 
-/** The words that are too faint, as the page is drawn now. */
-export async function faintWords(page: Page, root: string): Promise<{ faint: string[]; words: number }> {
+/** The kinds of words in sight. */
+export const wordKinds = async (page: Page, root: string): Promise<string[]> => [
+  ...new Set((await runsOn(page, root)).runs.filter((r) => !r.off).map((r) => r.kind)),
+];
+
+/** The words that are too faint, as the page is drawn now, or as this picture of it shows them. */
+export async function faintWords(
+  page: Page,
+  root: string,
+  shown?: Decoded,
+): Promise<{ faint: string[]; words: number }> {
   const { runs, width } = await runsOn(page, root);
-  const png = decodePng(await windowPicture(page));
+  const png = shown ?? decodePng(await windowPicture(page));
   const scale = png.width / width;
   const faint: string[] = [];
   let words = 0;
@@ -319,6 +338,88 @@ export async function statesOf(
     words = [on.ratio, dim.ratio];
   }
   return { press: apart(hover, down, 1.1), off, wordsOn: words[0] ?? 9, wordsOff: words[1] ?? 1 };
+}
+
+/**
+ * The keyboard's ring on many controls, from few pictures: those with room between them have it together, told to
+ * Chromium. The measure is ringSeen's (a31-everyone.ts): what changes by 3 to 1 or more, as a share of a line round it.
+ */
+export async function ringsAtOnce(
+  page: Page,
+  cdp: CDPSession,
+  kinds: readonly { n: string; name: string }[],
+  rest: Decoded,
+): Promise<{ n: string; name: string; share: number; best: number; picture: Buffer }[]> {
+  const boxes = await page.evaluate(
+    (ns) =>
+      ns.map((n) => {
+        const r = document.querySelector(`[data-a31-kind="${n}"]`)?.getBoundingClientRect();
+        return r && r.width > 0 ? { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth } : null;
+      }),
+    kinds.map((k) => k.n),
+  );
+  const groups: { name: string; n: string; box: NonNullable<(typeof boxes)[number]> }[][] = [];
+  kinds.forEach((kind, i) => {
+    const box = boxes[i];
+    if (!box) return;
+    const near = (o: typeof box) =>
+      box.x - 14 < o.x + o.w &&
+      o.x < box.x + box.w + 14 &&
+      box.y - 14 < o.y + o.h &&
+      o.y < box.y + box.h + 14;
+    const room = groups.find((g) => !g.some((other) => near(other.box)));
+    const it = { ...kind, box };
+    if (room) room.push(it);
+    else groups.push([it]);
+  });
+  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+  const out: { n: string; name: string; share: number; best: number; picture: Buffer }[] = [];
+  for (const group of groups) {
+    const nodes: number[] = [];
+    for (const { n } of group) {
+      const { nodeId } = await cdp.send('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector: `[data-a31-kind="${n}"]`,
+      });
+      if (nodeId) nodes.push(nodeId);
+    }
+    const hold = (forcedPseudoClasses: string[]) =>
+      Promise.all(nodes.map((nodeId) => cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses })));
+    await hold(['focus', 'focus-visible', 'focus-within']);
+    await frames(page);
+    const picture = await windowPicture(page);
+    await hold([]);
+    const on = decodePng(picture);
+    if (on.width !== rest.width || on.height !== rest.height) continue;
+    for (const { n, name, box } of group) {
+      const scale = on.width / box.vw;
+      const x0 = Math.max(0, Math.floor((box.x - 6) * scale));
+      const y0 = Math.max(0, Math.floor((box.y - 6) * scale));
+      const x1 = Math.min(on.width, Math.ceil((box.x + box.w + 6) * scale));
+      const y1 = Math.min(on.height, Math.ceil((box.y + box.h + 6) * scale));
+      const ratios: number[] = [];
+      let strong = 0;
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const at = (y * on.width + x) * 4;
+          const [r, g, b] = [on.rgba[at] ?? 0, on.rgba[at + 1] ?? 0, on.rgba[at + 2] ?? 0];
+          const [r0, g0, b0] = [rest.rgba[at] ?? 0, rest.rgba[at + 1] ?? 0, rest.rgba[at + 2] ?? 0];
+          if (Math.abs(r - r0) + Math.abs(g - g0) + Math.abs(b - b0) < 12) continue;
+          const ratio = between(lightOf(r, g, b), lightOf(r0, g0, b0));
+          ratios.push(ratio);
+          if (ratio >= 3) strong += 1;
+        }
+      ratios.sort((a, b) => a - b);
+      out.push({
+        n,
+        name,
+        share: strong / (scale * scale) / (2 * (box.w + box.h)),
+        best: ratios[Math.floor(ratios.length * 0.9)] ?? 1,
+        picture,
+      });
+    }
+  }
+  return out;
 }
 
 /** What of a place cannot be come to: each control brought into sight as the keyboard does, and then looked for. */

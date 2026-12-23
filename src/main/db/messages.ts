@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { MessageField, MessageTemplate, MessageTemplateFields } from '../../shared/messages';
 import { keptLook, readLook, readSeconds } from '../../shared/message-look';
 import type { Db } from './database';
+import { Places } from './places';
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
@@ -52,7 +53,11 @@ function definition(t: MessageTemplateFields): string {
 
 /** Message templates ("Car {plate} please move"), kept in the library. */
 export class MessageRepo {
-  constructor(private readonly db: Db) {}
+  private readonly places: Places;
+
+  constructor(private readonly db: Db) {
+    this.places = new Places(db, 'messages');
+  }
 
   list(): MessageTemplate[] {
     return (
@@ -69,11 +74,10 @@ export class MessageRepo {
     return row ? toTemplate(row) : null;
   }
 
-  create(t: MessageTemplateFields): string {
-    const id = randomUUID();
+  create(t: MessageTemplateFields, id: string = randomUUID()): string {
     this.db
-      .prepare('INSERT INTO messages (id, name, template, definition) VALUES (?, ?, ?, ?)')
-      .run(id, t.name, t.template, definition(t));
+      .prepare('INSERT INTO messages (rowid, id, name, template, definition) VALUES (?, ?, ?, ?, ?)')
+      .run(this.places.of(id), id, t.name, t.template, definition(t));
     return id;
   }
 
@@ -89,16 +93,13 @@ export class MessageRepo {
 
   /**
    * A template as it was, by its id (Session 55: Undo of a change or a removal): changed back, or made again with
-   * that id when it was removed.
+   * that id, where it was in the list, when it was removed.
    */
   put(t: MessageTemplate): void {
-    if (this.update(t.id, t)) return;
-    this.db
-      .prepare('INSERT INTO messages (id, name, template, definition) VALUES (?, ?, ?, ?)')
-      .run(t.id, t.name, t.template, definition(t));
+    if (!this.update(t.id, t)) this.create(t, t.id);
   }
 
   remove(id: string): boolean {
-    return this.db.prepare('DELETE FROM messages WHERE id = ?').run(id).changes === 1;
+    return this.places.remove(id);
   }
 }

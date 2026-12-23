@@ -37,7 +37,7 @@ import { SHAPE_KINDS, SHAPE_NAMES, TIMER_FORMATS, type TimerFormat } from '../..
 import { wordsContrast, WORDS_CONTRAST_AIM, WORDS_CONTRAST_MIN } from '../../../shared/contrast';
 import { LANG_NAMES } from '../../../shared/themes';
 import { boxLines } from '../../../shared/tracks';
-import { Button, IconButton } from '../ui/Button';
+import { IconButton } from '../ui/Button';
 import { SectionTitle } from '../ui/SectionTitle';
 import { cx } from '../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../ui/Field';
@@ -56,6 +56,7 @@ import {
   mapElements,
   setShapeFill,
   styleBox,
+  withSameAlpha,
 } from './ops';
 import { restyle, restyleAll, selectedLook } from './runs-doc';
 import { crowdedIndicSpacing } from './line-spacing';
@@ -163,12 +164,6 @@ function Choice<T extends string>({
       ))}
     </div>
   );
-}
-
-/** A colour that may see through (#rrggbbaa): the picker changes the colour, and keeps how much it sees through. */
-function withSameAlpha(next: string, was: string | null | undefined): string {
-  const alpha = was?.length === 9 ? was.slice(7) : '';
-  return `${next}${alpha}`;
 }
 
 /** `className`: more for its box (where the window's size takes it out of the slide's row: a22-ribbonfold). */
@@ -1267,24 +1262,5 @@ function TimerSection({ el, change }: { el: TimerElement; change: Change }) {
         )}
       </div>
     </Section>
-  );
-}
-
-/** For the editor's toolbar: a button that adds something. */
-export function AddButton({
-  icon,
-  label,
-  onClick,
-  testId,
-}: {
-  icon: Icon;
-  label: string;
-  onClick: () => void;
-  testId?: string;
-}) {
-  return (
-    <Button size="sm" icon={icon} onClick={onClick} data-testid={testId}>
-      {label}
-    </Button>
   );
 }

@@ -32,7 +32,7 @@ import type { SimpleFeature } from '../shared/simple-features';
  */
 
 /** The Access List's edits (Session 54, E4). */
-const ACCESS_LIST_EDITS: readonly InvokeChannel[] = [
+export const ACCESS_LIST_EDITS: readonly InvokeChannel[] = [
   IPC.accessList.add,
   IPC.accessList.approve,
   IPC.accessList.reject,
@@ -125,6 +125,7 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.timers.create,
   IPC.timers.update,
   IPC.timers.remove,
+  IPC.timers.restore,
   IPC.timers.startCountdown,
   IPC.stageLayouts.save,
   IPC.playlists.editSlot,

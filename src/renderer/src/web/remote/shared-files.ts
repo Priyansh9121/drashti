@@ -52,7 +52,7 @@ function itemSlides(item: PlaylistItemInfo, doc: PresentationDoc): OrderedSlide[
     : playOrder(doc, null).slides;
 }
 
-/** What makes each kind of page: D1's viewer pages (shared-pages.tsx), plain words in the tests. */
+/** What makes each kind of page: D1's viewer pages, plain words in the tests. */
 export interface PageMakers<P> {
   picture: (mediaId: string, name: string) => P;
   video: (mediaId: string, name: string) => P;

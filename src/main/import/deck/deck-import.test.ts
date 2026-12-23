@@ -409,6 +409,60 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
       ]);
     }, 240_000);
 
+    it.each([
+      ['changed', 'UPDATE presentations SET content_rev = content_rev + 1', 'imported'],
+      ['deleted', "UPDATE presentations SET deleted_at = '2026-12-24T00:00:00.000Z'", 'skipped'],
+    ])(
+      'its slides %s in the last moment, while the deck’s media is put away, are left as they are too (alpha.31)',
+      async (_how, change, outcome) => {
+        const t = setup();
+        const deckFile = join(dir, `Placeholder last moment ${outcome}.pptx`);
+        writeFileSync(deckFile, makeTestDeck(placeholderSlides(6), makeDeckMedia(ffmpeg, join(dir, 'made'))));
+        let shown: string | null = null;
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own store below, with apply()
+        const { stage } = MediaStore.prototype;
+        const spy = vi.spyOn(MediaStore.prototype, 'stage').mockImplementation(function (
+          this: MediaStore,
+          ...args
+        ) {
+          if (shown !== null) t.db.prepare(`${change} WHERE id = ?`).run(shown);
+          shown = null;
+          return stage.apply(this, args);
+        });
+        const summary = await t
+          .run(
+            {
+              baker: 'stand-in',
+              converters: 'stand-in',
+              pages: 6,
+              onWrote: (w) => {
+                shown ??= w.presentationId;
+              },
+            },
+            [deckFile],
+          )
+          .finally(() => {
+            spy.mockRestore();
+          });
+        const items = t.report(summary.id)?.items;
+        expect(items).toHaveLength(1);
+        expect(items?.[0]).toMatchObject({
+          outcome,
+          message: expect.stringMatching(/while its animations were being made/u) as string,
+        });
+        if (outcome === 'imported')
+          expect(decksNow(t, items?.[0]?.target?.id ?? '')).toEqual([
+            'picture',
+            'picture',
+            '1 steps',
+            'picture',
+            'picture',
+            'picture',
+          ]);
+      },
+      240_000,
+    );
+
     it('an edit wins but its marks cannot be cleared: the log says so by the presentation’s id, never a path (S31’s NIT-1)', async () => {
       const t = setup();
       const deckFile = join(dir, 'Placeholder edited, not cleared.pptx');

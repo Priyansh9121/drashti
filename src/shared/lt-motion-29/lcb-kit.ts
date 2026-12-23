@@ -22,9 +22,6 @@ import {
   type LtRect29,
 } from './contract';
 
-/** LT-ANIMATION-LIFECYCLES-29.json sha256 for the whole file (item hashes are on each item). */
-export const LCB_JSON_SHA256 = '4814054aa40c917cbd6bb4fafea5f66968ea94febef63633b7781ca3e64f2f7e';
-
 /** JSON wordCrossfade (identical in all four items): the outgoing and incoming word runs, opacity only. */
 export const LCB_WORDS_FROM: readonly LtKey29[] = [
   { atMs: 0, value: 1 },

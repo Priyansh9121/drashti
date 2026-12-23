@@ -1,4 +1,12 @@
-import { existsSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type CDPSession, type ElectronApplication, expect, type Page, test } from '@playwright/test';
@@ -124,6 +132,34 @@ async function start(share: number): Promise<number> {
   return ready;
 }
 const elements = () => win.evaluate(() => document.querySelectorAll('*').length);
+/**
+ * The open playlist (named `name`) has `count` rows and shows them: the first at least, or (`whole`) every one with
+ * every slide under it, which come after the rows, some at a time. Never an expect() in what is measured: at each look
+ * that finds it not yet so, Playwright reads the whole window through as a screen reader would, a second and more of
+ * the page's own time with a list of 100,000 elements.
+ */
+const shows = (count: number, whole: boolean, name = '') =>
+  win.waitForFunction(
+    ({ count, whole, name }) => {
+      const list = document.querySelector<HTMLElement>('[data-testid="playlist-items"]');
+      if (list?.dataset['count'] !== String(count)) return false;
+      if (!(document.querySelector('[data-testid="open-playlist"]')?.textContent ?? '').includes(name))
+        return false;
+      const rows = list.querySelectorAll('[data-item-row]');
+      if (!whole) return rows.length > 0;
+      return (
+        rows.length === count &&
+        [...rows].every((row) => {
+          const said = /(\d+) slides?/u.exec(
+            row.querySelector('[data-testid="item-what"]')?.textContent ?? '',
+          );
+          return row.querySelectorAll('[data-testid="slide-thumb"]').length >= Number(said?.[1] ?? 0);
+        })
+      );
+    },
+    { count, whole, name },
+    { polling: 100, timeout: 120_000 },
+  );
 
 const figures = new Map<number, Record<string, Cost>>();
 const held = new Map<number, Record<string, number>>();
@@ -193,11 +229,10 @@ for (const share of SHARES)
         const node = nodes.nth(n);
         const name = (await node.getByTestId('playlist-node-name').textContent()) ?? '';
         await node.click();
-        await expect(win.getByTestId('open-playlist')).toContainText(name.trim());
-        await expect(items).toHaveAttribute('data-count', String(ROWS_EACH));
-        await expect(items.getByTestId('playlist-item').first()).toBeVisible();
+        await shows(ROWS_EACH, false, name.trim());
       };
       took['a playlist opens'] = await cost(4, (n) => open(n % 2 ? 2 : 3));
+      await shows(ROWS_EACH, true);
       took['a playlist scrolled, a turn of the wheel'] = await turn('playlist-items');
       drawn['a playlist open'] = await elements();
       await items.evaluate((el) => {
@@ -249,7 +284,7 @@ for (const share of SHARES)
           },
           { what, some },
         );
-        await expect(items).toHaveAttribute('data-count', String(count));
+        await shows(count, true);
       };
       const out = change('removeItems', ROWS_EACH - 100);
       const back = change('restoreItems', ROWS_EACH);
@@ -410,33 +445,61 @@ async function profiled(name: string, action: () => Promise<void>): Promise<stri
   return `${name}\n their own:\n${top(self)}\n with all they call:\n${top(whole)}\n`;
 }
 
+/** The page's standstills of 50 ms and more in `action` (ms), the longest first: how long a press may wait for it. */
+async function standstills(action: () => Promise<void>): Promise<number[]> {
+  await painted();
+  await win.evaluate(() => {
+    const kept = globalThis as unknown as { long31?: number[]; longs31?: PerformanceObserver };
+    kept.longs31?.disconnect();
+    const long = (kept.long31 = [] as number[]);
+    kept.longs31 = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) long.push(entry.duration);
+    });
+    kept.longs31.observe({ type: 'longtask' });
+  });
+  await action();
+  await painted();
+  // Told of in a task of its own, after the last of them.
+  await painted();
+  const all = await win.evaluate(() => (globalThis as unknown as { long31?: number[] }).long31 ?? []);
+  return all.sort((a, b) => b - a);
+}
+
+/** How often the page worked out styles and laid itself out in `action`, and how long that and its scripts took (ms). */
+async function drawnAgain(action: () => Promise<void>): Promise<string> {
+  const read = async () => {
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    return (name: string) => metrics.find((m) => m.name === name)?.value ?? 0;
+  };
+  await painted();
+  const before = await read();
+  const long = await standstills(action);
+  const after = await read();
+  const more = (name: string) => after(name) - before(name);
+  const ms = (name: string) => `${(more(name) * 1000).toFixed(0)} ms`;
+  return (
+    `layouts ${String(more('LayoutCount'))} (${ms('LayoutDuration')}), ` +
+    `styles ${String(more('RecalcStyleCount'))} (${ms('RecalcStyleDuration')}), ` +
+    `scripts ${ms('ScriptDuration')}, all ${ms('TaskDuration')}; ` +
+    `standstills over 100 ms: ${String(long.filter((t) => t > 100).length)}, the longest ${long
+      .slice(0, 4)
+      .map((t) => t.toFixed(0))
+      .join(', ')} ms`
+  );
+}
+
 /*
  * What a playlist costs by its own length: 30, 100 and 300 rows, most of them presentations of 20 slides, all shown.
  * A31_PROFILE=1 also writes what the page's time went into.
  */
-test('a playlist of 30, 100 and 300 rows: opened, a row moved, ten taken out and put back', async () => {
+test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out and put back', async () => {
   test.setTimeout(1_800_000);
   try {
     await start(Math.min(...SHARES));
     const nodes = win.getByTestId('playlist-tree').getByTestId('playlist-node');
     const items = win.getByTestId('playlist-items');
     const told: string[] = [`yardstick ${(await yardstick()).toFixed(0)} ms`];
-    const LENGTHS = [10, 30, 100, 300];
-    /** Every presentation's slides are there: they come after the rows, some at a time. */
-    const whole = () =>
-      win.waitForFunction(
-        () => {
-          const list = document.querySelector('[data-testid="playlist-items"]');
-          const rows = [...(list?.querySelectorAll('[data-item-row]') ?? [])];
-          return rows.every(
-            (row) =>
-              row.querySelector('[data-testid="slide-thumb"]') !== null ||
-              row.querySelector('[data-kind="presentation"]') === null,
-          );
-        },
-        undefined,
-        { polling: 100, timeout: 120_000 },
-      );
+    const LENGTHS = [3, ...(process.env['A31_LENGTHS'] ?? '30,100,300').split(',').map(Number)];
     const lists = await win.evaluate(async (lengths) => {
       const { playlists } = (globalThis as PageGlobals).drashti;
       const tree = (await playlists.tree()) as unknown as { id: string; name: string }[];
@@ -454,10 +517,7 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, ten taken out and
     }, LENGTHS);
     const open = async (i: number) => {
       await nodes.filter({ hasText: lists[i]?.name ?? '' }).click();
-      await expect(win.getByTestId('open-playlist')).toContainText(lists[i]?.name ?? '');
-      await expect(items).toHaveAttribute('data-count', String(LENGTHS[i]));
-      await expect(items.getByTestId('playlist-item').first()).toBeVisible();
-      await whole();
+      await shows(LENGTHS[i] ?? 0, true, lists[i]?.name ?? '');
     };
     const ask = (what: 'moveItems' | 'removeItems' | 'restoreItems', id: string, rows: string[]) =>
       win.evaluate(
@@ -471,7 +531,8 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, ten taken out and
         { what, id, rows },
       );
     const costs: Record<string, number[]> = {};
-    for (const i of [1, 2, 3]) {
+    for (const i of LENGTHS.keys()) {
+      if (i === 0) continue;
       const { id = '', rows = [] } = lists[i] ?? {};
       const length = rows.length;
       const note = (what: string, c: Cost) => {
@@ -484,14 +545,22 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, ten taken out and
       note(
         'opened',
         await cost(
-          3,
+          2,
           () => open(i),
           () => open(0),
         ),
       );
-      if (process.env['A31_PROFILE']) told.push(await profiled(`opened ${String(length)}`, () => open(i)));
-      else await open(i);
-      told.push(`${String(length)} rows: ${String(await elements())} elements`);
+      const say = async (what: string, action: () => Promise<void>) =>
+        told.push(`  ${what}, ${String(length)} rows: ${await drawnAgain(action)}`);
+      await say('opened', () => open(i));
+      if (process.env['A31_PROFILE'] && length > 30) {
+        await open(0);
+        told.push(await profiled(`opened ${String(length)}`, () => open(i)));
+      }
+      const there = await elements();
+      told.push(`${String(length)} rows: ${String(there)} elements`);
+      // Every slide is there, or these figures are of a list half drawn.
+      expect(there).toBeGreaterThan(length * 200);
       let last = length - 1;
       const move = async () => {
         const moved = rows[last--] ?? '';
@@ -499,34 +568,182 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, ten taken out and
         await expect
           .poll(() => items.locator('[data-item-row]').first().getAttribute('data-item-row'))
           .toBe(moved);
-        await whole();
+        await shows(length, true);
       };
-      note('a row moved', await cost(3, move));
-      if (process.env['A31_PROFILE']) told.push(await profiled(`moved ${String(length)}`, move));
-      const ten = rows.slice(5, 15);
+      note('a row moved', await cost(2, move));
+      await say('a row moved', move);
+      if (process.env['A31_PROFILE'] && length > 30)
+        told.push(await profiled(`moved ${String(length)}`, move));
+      const third = rows.slice(5, 5 + Math.round(length / 3));
       const out = async () => {
-        await ask('removeItems', id, ten);
-        await expect(items).toHaveAttribute('data-count', String(length - 10));
-        await whole();
+        await ask('removeItems', id, third);
+        await shows(length - third.length, true);
       };
       const back = async () => {
-        await ask('restoreItems', id, ten);
-        await expect(items).toHaveAttribute('data-count', String(length));
-        await whole();
+        await ask('restoreItems', id, third);
+        await shows(length, true);
       };
-      note('ten rows taken out', await cost(3, out, back));
-      await out();
-      note('ten rows put back', await cost(3, back, out));
-      if (process.env['A31_PROFILE']) told.push(await profiled(`put back ${String(length)}`, back));
-      else await back();
+      note('a third taken out', await cost(1, out));
+      note('a third put back', await cost(1, back));
+      await say('a third taken out', out);
+      await say('a third put back', back);
+      if (process.env['A31_PROFILE'] && length > 30) {
+        await out();
+        told.push(await profiled(`put back ${String(length)}`, back));
+      }
+      // Written as it goes: what is known by then is kept if a later step fails.
+      writeFileSync(join(OUT, 'playlist-lengths.txt'), `${told.join('\n')}\n`);
     }
     told.push(`yardstick ${(await yardstick()).toFixed(0)} ms`);
     writeFileSync(join(OUT, 'playlist-lengths.txt'), `${told.join('\n')}\n`);
     // From 100 rows to 300: three times the work, and never nine.
+    const at = (length: number) => LENGTHS.indexOf(length) - 1;
     const grown = Object.entries(costs).filter(
-      ([, [, hundred = 0, whole = 0]]) => whole > 40 && whole > Math.max(15, hundred) * 5,
+      ([, all]) => (all[at(300)] ?? 0) > 40 && (all[at(300)] ?? 0) > Math.max(15, all[at(100)] ?? 0) * 5,
     );
     expect(grown, 'grows with the square of the playlist').toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+interface Traced {
+  name: string;
+  args: {
+    elementCount?: number;
+    data?: Record<string, unknown>;
+  };
+}
+/**
+ * How many elements the page worked out the style of in `action`, all told and at each time, and the rules that asked
+ * for it (Chromium's own account of what it threw away, and for which part of which selector).
+ */
+async function restyled(
+  action: () => Promise<void>,
+): Promise<{ all: number; each: number[]; why: string[] }> {
+  await painted();
+  await app.evaluate(({ contentTracing }) =>
+    contentTracing.startRecording({
+      included_categories: [
+        'devtools.timeline',
+        'disabled-by-default-devtools.timeline',
+        'disabled-by-default-devtools.timeline.invalidationTracking',
+      ],
+      excluded_categories: ['*'],
+    }),
+  );
+  await action();
+  await painted();
+  const file = await app.evaluate(({ contentTracing }) => contentTracing.stopRecording());
+  const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as { traceEvents: Traced[] };
+  rmSync(file, { force: true });
+  const each = traceEvents
+    .filter((e) => e.name === 'UpdateLayoutTree' && (e.args.elementCount ?? 0) > 0)
+    .map((e) => e.args.elementCount ?? 0);
+  const asked = new Map<string, number>();
+  for (const e of traceEvents) {
+    if (!e.name.endsWith('InvalidationTracking') || e.name.startsWith('Layout')) continue;
+    const {
+      reason,
+      extraData,
+      selectorPart,
+      changedAttribute,
+      changedClass,
+      subtree,
+      nodeName,
+      invalidationList,
+    } = e.args.data ?? {};
+    const lists = Array.isArray(invalidationList)
+      ? (invalidationList as { classes?: string[]; attributes?: string[]; tagNames?: string[] }[])
+          .map((s) => JSON.stringify(s))
+          .join(' ')
+          .slice(0, 200)
+      : '';
+    const said = [
+      reason,
+      extraData,
+      selectorPart,
+      changedAttribute,
+      changedClass,
+      subtree && 'its whole subtree',
+      lists,
+    ]
+      .filter((x) => x !== undefined && x !== '' && x !== false && x !== null)
+      .map(String)
+      .join(' | ');
+    const key = `${e.name.replace('InvalidationTracking', '')}: ${said} on ${String(nodeName)
+      .replace(/id='[^']*'/u, '')
+      .slice(0, 60)}`;
+    asked.set(key, (asked.get(key) ?? 0) + 1);
+  }
+  const why = [...asked]
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 40)
+    .map(([key, n]) => `    ${String(n)} ${key}`);
+  return { all: each.reduce((sum, n) => sum + n, 0), each, why };
+}
+
+/*
+ * What a playlist's row, moved, asks the page to style: the slides whose number changed with it, and never all there is
+ * in the list. By count, so the same on any computer.
+ */
+test('a row moved in a playlist of 30 styles the numbers under it, not the whole list', async () => {
+  test.setTimeout(600_000);
+  try {
+    await start(Math.min(...SHARES));
+    const { id, name, rows } = await win.evaluate(async () => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const [first] = (await playlists.tree()) as unknown as { id: string; name: string }[];
+      if (!first) throw new Error('no playlist');
+      const all = (await playlists.items(first.id)).map((item) => item.id);
+      const done = await playlists.removeItems(all.slice(30));
+      if (!done.ok) throw new Error(done.message);
+      return { id: first.id, name: first.name, rows: all.slice(0, 30) };
+    });
+    const ask = (what: 'moveItems' | 'removeItems' | 'restoreItems', asked: string[]) =>
+      win.evaluate(
+        async ({ what, id, asked }) => {
+          const { playlists } = (globalThis as PageGlobals).drashti;
+          const done = await (what === 'moveItems'
+            ? playlists.moveItems(id, asked, 0)
+            : playlists[what](asked));
+          if (!done.ok) throw new Error(done.message);
+        },
+        { what, id, asked },
+      );
+    const told: string[] = [];
+    const tell = async (what: string, action: () => Promise<void>) => {
+      const { all, each, why } = await restyled(action);
+      told.push(`${what}: ${String(all)} styled, ${each.join(' ')}`, ...why);
+      writeFileSync(join(OUT, 'restyled.txt'), `${told.join('\n')}\n`);
+      return all;
+    };
+    const nodes = win.getByTestId('playlist-tree').getByTestId('playlist-node');
+    await tell('opened', async () => {
+      await nodes.filter({ hasText: name }).click();
+      await shows(30, true, name);
+    });
+    const [there, slides] = [await elements(), await win.getByTestId('slide-thumb').count()];
+    told.push(`${String(there)} elements, ${String(slides)} slides`);
+    const last = rows.at(-1) ?? '';
+    const moved = await tell('a row moved from the end to the start', async () => {
+      await ask('moveItems', [last]);
+      await win.waitForFunction(
+        (last) => document.querySelector('[data-item-row]')?.getAttribute('data-item-row') === last,
+        last,
+      );
+    });
+    const ten = rows.slice(5, 15);
+    await tell('ten rows taken out', async () => {
+      await ask('removeItems', ten);
+      await shows(20, true);
+    });
+    await tell('ten rows put back', async () => {
+      await ask('restoreItems', ten);
+      await shows(30, true);
+    });
+    expect(slides).toBeGreaterThan(400);
+    expect(moved, `styled as a row moved over ${String(slides)} slides`).toBeLessThan(slides * 3);
   } finally {
     await app.close();
   }

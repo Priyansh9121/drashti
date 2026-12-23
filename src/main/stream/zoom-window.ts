@@ -5,7 +5,7 @@ import { isShownMenuKey } from '../shown-keys';
 import type { RendererWatchdog } from '../watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
-import { pageAlive } from '../windows/send';
+import { pageAlive, stillOpen } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 import { type Place, placeFor, readPlace, writePlace } from './zoom-place';
 
@@ -44,7 +44,7 @@ export class ZoomWindow {
   /** Open it, or bring it forward when it is open. */
   open(): void {
     const open = this.win;
-    if (open && !open.isDestroyed()) {
+    if (stillOpen(open)) {
       if (open.isMinimized()) open.restore();
       open.focus();
       return;

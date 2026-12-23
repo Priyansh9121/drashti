@@ -17,7 +17,7 @@ import {
 import { makeTestTone } from './test-media';
 
 /*
- * Choosing many, deleting many (Session 44; Priyansh: "i should be able to select via arrow drag and scroll via
+ * Choosing many, deleting many (Session 44; the owner: "i should be able to select via arrow drag and scroll via
  * select drag arrow and delete multiple stuff at once"): a box dragged with the mouse from an empty place in a
  * list (scrolling it by itself at its edge), Shift-click and Cmd-click (Ctrl-click), Cmd-A (Ctrl-A); then
  * Delete, Backspace or the Delete button takes them all, and one Undo brings them all back. A box never starts

@@ -477,7 +477,7 @@ export class NetworkServer {
    * Every file being sent (a page, a phone's preview, a media file sendFile sends), each with its close: an answer can
    * finish before its file is shut, especially on Windows, and stop() waits for each (GA28, 49011650011).
    */
-  private readonly sentFiles = new Map<ReadStream, Promise<void>>();
+  private readonly sentFiles = new Map<ReadStream, { to: string; shut: Promise<void> }>();
   /** From stop() to the next start(): a file opened now (its request was past its look at the file) is shut at once. */
   private stopping = false;
   /** The pages' text gzipped for phones that take it (alpha.28, perf28 item 3), made again for each start's files. */
@@ -489,6 +489,11 @@ export class NetworkServer {
   private allowed: { names: Set<string>; at: number } | null = null;
   private readonly perDevice = new RateLimiter(20, 40);
   private readonly perAddress = new RateLimiter(50, 200);
+  /**
+   * The pages' own files, apart (alpha.31): a page asks for over a hundred as it opens, and one refused leaves it blank.
+   * Room for as many tablets at once as one address may have feeds; what is not there counts above.
+   */
+  private readonly pageFiles = new RateLimiter(50, MAX_CLIENTS_PER_ADDRESS * 150);
   private readonly feedMessages = new RateLimiter(10, 30);
   private readonly wrongCodes = new WrongCodeLimiter();
   private previews: PreviewMaker | null = null;
@@ -759,7 +764,7 @@ export class NetworkServer {
    * when it was called (GA28, 49011650011). No time limit of its own: main's own limit on stop() stands.
    */
   private async allSentShut(): Promise<void> {
-    while (this.sentFiles.size > 0) await Promise.all(this.sentFiles.values());
+    while (this.sentFiles.size > 0) await Promise.all([...this.sentFiles.values()].map(({ shut }) => shut));
   }
 
   /** The paired devices (replacing the list): one no longer there is cut off at once. */
@@ -847,7 +852,7 @@ export class NetworkServer {
       }
       this.sendText(client, projected);
     }
-    this.clockAnswers.engineSaid();
+    this.clockAnswers.engineSaid(message);
   }
 
   /**
@@ -968,7 +973,7 @@ export class NetworkServer {
       this.json(res, 400, { ok: false, message: 'Drashti does not serve that path.' });
       return;
     }
-    if (!this.perAddress.take(address)) {
+    if (!(this.files.has(path) ? this.pageFiles : this.perAddress).take(address)) {
       this.json(res, 429, { ok: false, message: 'Too many requests: wait a moment.' });
       return;
     }
@@ -1124,13 +1129,21 @@ export class NetworkServer {
     file: WebFile,
     headers: Record<string, string | number>,
   ): void {
+    // As many files open as connections, in all and for one address: a browser asks for one at a time on each. Somebody
+    // asking for hundreds on one and reading none could else have the process hold as many open (alpha.31).
+    const to = req.socket.remoteAddress ?? '';
+    const its = [...this.sentFiles.values()].filter((f) => f.to === to).length;
+    if (its >= SOCKET_LIMITS.perAddress || this.sentFiles.size >= SOCKET_LIMITS.total) {
+      this.json(res, 503, { ok: false, message: 'Too many files at once: try again in a moment.' });
+      return;
+    }
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();
       return;
     }
     const stream = createReadStream(file.file);
-    this.keepSent(stream);
+    this.keepSent(stream, to);
     res.once('close', () => stream.destroy());
     stream.on('error', () => res.destroy());
     stream.pipe(res);
@@ -1140,16 +1153,16 @@ export class NetworkServer {
    * A file opened to be sent, kept until it is shut: stop() destroys it and waits for its close. One opened once stop()
    * has begun is shut at once, and waited for all the same.
    */
-  private keepSent(stream: ReadStream): void {
-    this.sentFiles.set(
-      stream,
-      new Promise<void>((resolve) => {
+  private keepSent(stream: ReadStream, to = ''): void {
+    this.sentFiles.set(stream, {
+      to,
+      shut: new Promise<void>((resolve) => {
         stream.once('close', () => {
           this.sentFiles.delete(stream);
           resolve();
         });
       }),
-    );
+    });
     if (this.stopping) stream.destroy();
   }
 
@@ -1644,7 +1657,12 @@ export class NetworkServer {
       const { t0 } = message;
       this.clockAnswers.ask(() => {
         const { clockSet } = this.mirror;
-        this.send(client, { type: 'clock', t0, server: Date.now(), ...(clockSet && { clockSet }) });
+        this.send(client, {
+          type: 'clock',
+          t0,
+          server: this.clockAnswers.now(),
+          ...(clockSet && { clockSet }),
+        });
       });
       return;
     }
@@ -1659,7 +1677,7 @@ export class NetworkServer {
       version: ENGINE_STATE_VERSION,
       rev: this.mirror.rev,
       state,
-      sentAt: Date.now(),
+      sentAt: this.clockAnswers.now(),
       // The run it is from (Session 53), as the engine's own pages and a node's link have it: a page left open
       // while Drashti restarted takes the new run's state at once, though its revisions started again from 0.
       session: this.mirror.session,

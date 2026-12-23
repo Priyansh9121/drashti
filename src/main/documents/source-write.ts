@@ -1,5 +1,4 @@
-import type { Db } from '../db/database';
-import { LIBRARY_BUSY_TIMEOUT_MS } from '../db/database';
+import { type Db, withoutWaiting } from '../db/database';
 import { isBusy } from '../db/later-writes';
 
 export interface SourceCommitGuard {
@@ -22,19 +21,18 @@ export function sourceWrite(db: Db, giveWay?: () => GiveWay, timeoutMs = 1_500):
       for (;;) {
         if (guard.signal.aborted || !guard.allowed())
           throw new Error('Source preparation is no longer allowed.');
-        db.pragma('busy_timeout = 0');
         try {
-          return db
-            .transaction(() => {
-              if (guard.signal.aborted || !guard.allowed())
-                throw new Error('Source preparation is no longer allowed.');
-              return write();
-            })
-            .immediate();
+          return withoutWaiting(db, () =>
+            db
+              .transaction(() => {
+                if (guard.signal.aborted || !guard.allowed())
+                  throw new Error('Source preparation is no longer allowed.');
+                return write();
+              })
+              .immediate(),
+          );
         } catch (error) {
           if (!isBusy(error)) throw error;
-        } finally {
-          db.pragma(`busy_timeout = ${String(LIBRARY_BUSY_TIMEOUT_MS)}`);
         }
         if (performance.now() >= until)
           throw new Error('The library is busy. Saved playback is unchanged; retry source preparation.');

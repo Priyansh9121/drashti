@@ -10,7 +10,7 @@ import {
   TIMER_DIGITS,
   withDigits,
 } from '../../shared/timer-look';
-import { timerFieldsSchema } from '../../shared/timers';
+import { keptTimerSchema, timerFieldsSchema } from '../../shared/timers';
 
 describe('timers in the library', () => {
   it('keeps the timers the operator makes, in order, and edits and removes them', () => {
@@ -46,6 +46,27 @@ describe('timers in the library', () => {
     expect(repo.remove(b)).toBe(true);
     expect(repo.remove(b)).toBe(false);
     expect(repo.list()).toHaveLength(1);
+  });
+
+  it('puts a removed timer back under its own id with its look, for rows and messages name it by that id', () => {
+    const repo = new TimerRepo(openDatabase(':memory:'));
+    const look = withDigits({ ...DEFAULT_TIMER_LOOK, label: 'Placeholder ends in' }, 'dots');
+    const id = repo.create({
+      name: 'Placeholder countdown',
+      kind: 'countdown',
+      durationMs: 300_000,
+      targetTime: null,
+      allowsOverrun: true,
+      look,
+    });
+    const [before] = repo.list();
+    expect(repo.remove(id)).toBe(true);
+    const kept = keptTimerSchema.parse(JSON.parse(JSON.stringify(before)));
+    repo.put(kept);
+    expect(repo.list()).toEqual([before]);
+    // Pressed again, it is still that one timer.
+    repo.put(kept);
+    expect(repo.list()).toEqual([before]);
   });
 
   it('reads no length that never ends, whatever a restored library holds', () => {
@@ -233,5 +254,25 @@ describe('timers in the library', () => {
     expect(now()?.look).toEqual(START_COUNTDOWN_LOOK);
     repo.update(id, startCountdownFields('19:45'));
     expect(now()?.look).toEqual(START_COUNTDOWN_LOOK);
+  });
+
+  it('a removed timer comes back where it stood in the list; its place taken since, at the end (alpha.31)', () => {
+    const repo = new TimerRepo(openDatabase(':memory:'));
+    const names = () => repo.list().map((t) => t.name);
+    const make = (name: string) => repo.create({ ...startCountdownFields('19:30'), name });
+    const back = (id: string, meanwhile: () => void = () => undefined) => {
+      const was = repo.list().find((t) => t.id === id);
+      repo.remove(id);
+      meanwhile();
+      if (was) repo.put(was);
+    };
+    const [, b = '', c = ''] = ['A', 'B', 'C'].map(make);
+    back(b);
+    expect(names()).toEqual(['A', 'B', 'C']);
+    back(c);
+    expect(names()).toEqual(['A', 'B', 'C']);
+    // The last one's place goes to the next one made: neither is lost.
+    back(c, () => make('D'));
+    expect(names()).toEqual(['A', 'B', 'D', 'C']);
   });
 });

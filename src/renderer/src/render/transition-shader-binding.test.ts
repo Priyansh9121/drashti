@@ -651,3 +651,28 @@ describe('Whirlwind, its pictures not ready at once', () => {
     binding?.dispose();
   });
 });
+
+describe('a preview that rolls in and out of sight', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('goes by the last word of a busy page, which says in one go all that has been', async () => {
+    let say: (said: { target: unknown; isIntersecting: boolean }[]) => void = () => undefined;
+    vi.stubGlobal('IntersectionObserver', function (this: object, told: typeof say) {
+      say = told;
+      Object.assign(this, { observe: vi.fn(), disconnect: vi.fn() });
+    });
+    const x = fixture({ scope: 'preview' });
+    const said = (...inSight: boolean[]) =>
+      say(inSight.map((isIntersecting) => ({ target: x.options.host, isIntersecting })));
+    const binding = bindTransitionShader(x.options, x.capture, x.factory);
+    expect(binding?.paint(0.3, 0.5, size)).toBe('inactive');
+    said(false, true);
+    expect(binding?.paint(0.3, 0.5, size)).toBe('pending');
+    await decoded();
+    expect(binding?.paint(0.3, 0.5, size)).toBe('painted');
+    said(true, false);
+    expect(x.backend.dispose).toHaveBeenCalledTimes(1);
+    expect(binding?.paint(0.4, 0.6, size)).toBe('inactive');
+    binding?.dispose();
+  });
+});

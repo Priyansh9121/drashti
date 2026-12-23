@@ -7,7 +7,7 @@ import { useConvert } from '../library/convert-store';
 import { copyFor } from '../library/converting';
 import { importPaths } from '../library/import-store';
 import { showImportNotice } from '../library/import-notices';
-import { pushRemoval } from '../library/undo';
+import { inParts, pushRemoval } from '../library/undo';
 import { useNotice } from '../operator/actions';
 import { drawQuotes } from './quote-pictures';
 
@@ -76,9 +76,7 @@ export async function addWallpapers(
     const name = wallpaperOf(into)?.name ?? 'the wallpaper';
     pushRemoval({
       text: `Added ${String(mediaIds.length)} picture${mediaIds.length === 1 ? '' : 's'} to “${name}”`,
-      restore: async () => {
-        await api().setPictures(into, before);
-      },
+      restore: () => api().setPictures(into, before),
     });
     return true;
   }
@@ -88,9 +86,7 @@ export async function addWallpapers(
       result.ids.length === 1
         ? `Added the wallpaper “${names[0] ?? ''}”`
         : `Added ${String(result.ids.length)} wallpapers`,
-    restore: async () => {
-      for (const id of result.ids) await api().remove(id);
-    },
+    restore: inParts(result.ids.map((id) => () => api().remove(id))),
   });
   return true;
 }
@@ -154,9 +150,7 @@ export async function deleteWallpaper(id: string, name: string): Promise<void> {
   if (!settled(await api().remove(id))) return;
   pushRemoval({
     text: `Deleted the wallpaper “${name}”`,
-    restore: async () => {
-      await api().restore(id);
-    },
+    restore: () => api().restore(id),
   });
 }
 
@@ -176,10 +170,12 @@ export async function saveWallpaper(
   if (!sameTiming && !settled(await api().setTiming(id, timing))) return false;
   pushRemoval({
     text: `Changed the wallpaper “${was.name}”`,
-    restore: async () => {
-      if (!samePictures) await api().setPictures(id, before);
-      if (!sameTiming) await api().setTiming(id, { secondsEach: was.secondsEach, fadeMs: was.fadeMs });
-    },
+    restore: inParts([
+      ...(samePictures ? [] : [() => api().setPictures(id, before)]),
+      ...(sameTiming
+        ? []
+        : [() => api().setTiming(id, { secondsEach: was.secondsEach, fadeMs: was.fadeMs })]),
+    ]),
   });
   return true;
 }

@@ -228,6 +228,9 @@ export function installFocusKeeper(): void {
         held = el;
       }
       rememberPlace(el);
+      // Only one in no place of its own goes back to the one before it. Kept for the others, it kept the whole Pro
+      // window that had gone to Simple Mode.
+      if ((trails.get(el)?.places.length ?? 0) > 0) prior = null;
     },
     true,
   );

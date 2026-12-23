@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import {
   chromiumFirstBaseline,
   deckFirstLineShift,
@@ -57,6 +57,26 @@ export function layoutDensity(): number {
   const density = (chromium ? page.devicePixelRatio : undefined) ?? 0;
   return density > 0 ? density : 1;
 }
+
+/** The deck's boxes to draw again when the density changes: Windows' scaling, or a screen of another one. */
+const boxes = new Set<() => void>();
+let asked = false;
+/** One question for all of them, asked anew of each density: a page is only told that it no longer is the one asked of. */
+function askDensity(): void {
+  asked = true;
+  const is = matchMedia(`(resolution: ${String(devicePixelRatio)}dppx)`);
+  const changed = () => {
+    askDensity();
+    for (const draw of boxes) draw();
+  };
+  is.addEventListener('change', changed, { once: true });
+}
+function hearDensity(draw: () => void): () => void {
+  if (!asked) askDensity();
+  boxes.add(draw);
+  return () => boxes.delete(draw);
+}
+const hearNothing = () => () => undefined;
 
 /**
  * How far a deck box's words move down from where CSS lays them out (unfitted slide px; up when negative), or
@@ -127,7 +147,7 @@ export function useDeckWordsShift(el: TextElement): number | undefined {
   // Only a face of one of the box's own fonts (R03, render/font-arrivals.ts): not each of the Lower Thirds studio's
   // faces, which load in every window once it has drawn and drew every deck box again.
   const fonts = useFontArrivals(boxArrivals(el), deck);
-  const density = layoutDensity();
+  const density = useSyncExternalStore(deck ? hearDensity : hearNothing, layoutDensity, layoutDensity);
   // Again whenever such a font has arrived (`fonts` counts them), as one still on its way measures as its fallback.
   return useMemo(
     () => (deck && fonts >= 0 ? deckWordsShift(el, fontHeightsOf, density) : undefined),

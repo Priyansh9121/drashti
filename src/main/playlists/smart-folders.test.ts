@@ -63,7 +63,12 @@ function exportedMp4(cut?: number): Buffer {
   return cut === undefined ? whole : whole.subarray(0, cut);
 }
 
-function setup(db: Db = openDatabase(':memory:'), maxFiles?: number, air = { on: false }) {
+function setup(
+  db: Db = openDatabase(':memory:'),
+  maxFiles?: number,
+  air = { on: false },
+  turn?: () => Promise<void> | null,
+) {
   const playlists = new PlaylistRepo(db);
   const presentations = new PresentationRepo(db);
   const lib = presentations.ensureLibrary('Default');
@@ -157,6 +162,7 @@ function setup(db: Db = openDatabase(':memory:'), maxFiles?: number, air = { on:
     schedule: () => () => undefined,
     ...(maxFiles === undefined ? {} : { maxFiles }),
     onAir: () => air.on,
+    ...(turn ? { turn } : {}),
   });
   services.push(service);
   /** One look at the folder now, and one once what it found has settled. */
@@ -222,6 +228,27 @@ describe('a smart playlist following a folder', () => {
       'Talk.mp3',
     ]);
     expect(view(id)).toMatchObject({ adding: 0 });
+  });
+
+  it('is made at its turn, the folder read before it: never while another program holds the library (alpha.31)', async () => {
+    await put('Opening.mp4', 'video one');
+    let free: () => void = () => undefined;
+    const turn = new Promise<void>((resolve) => {
+      free = resolve;
+    });
+    let asked = false;
+    const { service, playlists } = setup(undefined, undefined, undefined, () => {
+      asked = true;
+      return turn;
+    });
+    const made = service.create(folder());
+    await vi.waitFor(() => {
+      expect(asked).toBe(true);
+    });
+    expect(playlists.tree()).toEqual([]);
+    free();
+    expect(await made).toMatchObject({ ok: true });
+    expect(playlists.tree()).toHaveLength(1);
   });
 
   it('takes a video only once it is whole: one still being copied (its own boxes run past its end) waits, named as still being copied, then joins (Q60-31)', async () => {
