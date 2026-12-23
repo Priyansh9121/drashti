@@ -37,7 +37,9 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       // One pointed at stands higher.
       'a blur round a 11 px corner (C 0px 20px 20px -8px)',
       // The top bar's buttons, and the brand's tile beside them.
-      'linear-gradient(C, C 48%, C)',
+      'linear-gradient(C 0%, C 48%, C 100%)',
+      // One pointed at there, in the black and white Ultra Pro Max (calm31.css; timed with the keys before these).
+      'linear-gradient(C, C 46%, C)',
       'a blur round a 10 px corner (C 0px 9px 9px -5px)',
       'a blur round a 8 px corner (C 0px 8px 10px -5px)',
       // A switch's ball of steel.
@@ -55,6 +57,8 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       // The chosen playlist's row: its metal edge over the light on its plate, and that light alone at the row's end.
       'linear-gradient(C 0%, C 28%, C 46%, C 64%, C 100%), linear-gradient(C, C 55%)',
       'linear-gradient(C, C), linear-gradient(C, C 55%)',
+      // That light under what stands over the end of a row (first timed on the top bar's buttons: 19 to 27 / 19).
+      'linear-gradient(C, C 55%)',
       'a blur round a 11 px corner (C 0px 6px 10px -6px)',
       // The show bar, Up next, and LIVE in the top bar.
       'linear-gradient(C, C 70%)',
