@@ -1,4 +1,4 @@
-import { barMetal, filledAs, keyFace, panelsDrawn, panelsOf } from './panel-paints';
+import { barDrawn, filledAs, keyFace, panelsDrawn, panelsOf } from './panel-paints';
 import { approvedConsoleVars30, quietAnywhere } from '../../src/shared/appearance/approved-look30';
 import {
   ACTIVE_APPEARANCES,
@@ -479,8 +479,8 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
       return [getComputedStyle(frame, '::before').boxShadow, getComputedStyle(dot).boxShadow];
     });
     if (light) expect(edges).toEqual(Array(2).fill(`${rgb(paint.bg)} 0px 0px 0px 1px`));
-    // The top bar in the colour's own metal, a picture of a brushed strip.
-    expect(header).toContain(`/bar-${String(barMetal(id))}-`);
+    // The top bar in the colour's own metal or shade.
+    expect(header).toMatch(barDrawn(id));
     expect(zones).toEqual({
       // The open playlist's title has no band of its own: the picture's calm middle.
       strip: 'none',

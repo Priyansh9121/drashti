@@ -353,7 +353,7 @@ test('the chosen playlist’s backing under Rename and Delete is the row’s own
           light: [getComputedStyle(r).backgroundImage, getComputedStyle(b).backgroundImage],
         };
       }, id);
-    for (const look of ['s75', 's76', 's58', 's47']) {
+    for (const look of ['s75', 's76', 's81', 's58', 's47']) {
       await chooseMenuItem(app, `appearance-${look}`);
       await expect(win.locator('html')).toHaveAttribute('data-appearance', look);
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');

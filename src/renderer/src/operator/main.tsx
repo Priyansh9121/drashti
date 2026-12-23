@@ -17,6 +17,7 @@ import '../styles/metal31.css';
 import '../styles/look31.css';
 import '../styles/buttons31.css';
 import '../styles/shine31.css';
+import '../styles/calm31.css';
 import { App } from './App';
 import { AccessGate } from '../access/AccessGate';
 import { OpeningAtStart } from '../opening/OpeningAtStart';

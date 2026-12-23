@@ -16,6 +16,7 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
 const SAMPLES = [
   { arrangement: 'console', id: 's76' },
+  { arrangement: 'console', id: 's79' },
   { arrangement: 'console', id: 's52' },
   { arrangement: 'console', id: 's75' },
   { arrangement: 'console', id: 's37' },

@@ -43,13 +43,13 @@ The tool buttons are in the top bar in A, D, E, G, H, K, L, Q and S; in a rail d
 
 **What it is.** **View › Appearance**: Drashti's own colours on this computer. Since alpha.31 there are 56, in five families:
 
-- **Ultra Pro Max**: seven. **Midnight Diamond**, **Midnight Silk**, **Midnight Marble**, **White Marble**, **White Diamond** and **White Silk** are black and white, with polished stone or silk behind the panels and light that is always changing on it; **Palace Sunrise** has five lights that drift.
+- **Ultra Pro Max**: seven. **Black and Platinum**, **Black and White**, **Black and Gold**, **White and Black**, **White and Platinum** and **White and Gold** are made for a live sabha: plain panels, one metal, red only for LIVE, and nothing that moves by itself; **Palace Sunrise** has five lights that drift.
 - **Extreme master**: thirteen with a softer moving light.
 - **Master**: seventeen with a metal top bar in a colour of its own.
 - **Shiny**: seventeen in one shiny colour each, on black or on white.
 - **Simple**: **Simple black** and **Simple white**, with no shine and nothing that moves.
 
-**Follow the computer**, the first choice, is **Midnight Diamond** when the computer is set to dark and **Palace Sunrise** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
+**Follow the computer**, the first choice, is **Black and Platinum** when the computer is set to dark and **White and Black** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
 
 The 51 colours of alpha.30 are gone. A computer that had one of them opens in the new colour nearest to it, dark if it was dark and light if it was light. Colours of your own are kept.
 

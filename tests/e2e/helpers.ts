@@ -474,6 +474,9 @@ export async function windowShowing(
 export async function operatorPage(app: ElectronApplication): Promise<Page> {
   const page = await windowShowing(app, (p) => p.url().includes('index.html'), 'operator');
   const folder = dataFolderOf.get(app);
+  // A quiet window lets the real mouse's clicks through, but the page still draws what lies under it as pointed at: the
+  // test's own pointer rests in the corner first, so where a person at this computer left theirs changes nothing.
+  if (QUIET && !pageDataFolder.has(page)) await page.mouse.move(0, 0);
   if (folder !== undefined) pageDataFolder.set(page, folder);
   return page;
 }

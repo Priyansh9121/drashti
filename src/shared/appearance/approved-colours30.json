@@ -2,6 +2,510 @@
   "source": "owner marks, round 1, 19 Dec 2026, declared final",
   "keep": [
     {
+      "id": "s76",
+      "name": "Black and Platinum",
+      "group": "Ultra Pro Max",
+      "dark": true,
+      "t": {
+        "bg": "#0a0c0f",
+        "s1": "#13161b",
+        "s2": "#1d2127",
+        "s3": "#292e36",
+        "tx": "#f3f6f9",
+        "mu": "#b7bec8",
+        "ln": "rgba(255,255,255,.09)",
+        "ac": "#dde2e8",
+        "acs": "rgba(255,255,255,0.1)",
+        "acg": "rgba(221,226,232,0.3)",
+        "acb": "#dde2e8",
+        "acbi": "linear-gradient(180deg,#f8fafb 0%,#dde2e8 22%,#ccd3db 50%,#dbe1e7 78%,#bcc5cf 100%)",
+        "act": "#12161b",
+        "ach": "#e2e6eb",
+        "acp": "#d2d7dc",
+        "fr": "#dde2e8",
+        "live": "#ff453a",
+        "lvs": "rgba(255,69,58,0.18)",
+        "nx": "#dde2e8",
+        "nxt": "#dde2e8",
+        "hdc": "#393e45",
+        "ned": "transparent",
+        "sl": "#b7bec8",
+        "hd": "#20252c",
+        "hdt": "#f3f6f9",
+        "hdd": "#f3f6f9",
+        "hdi": "linear-gradient(180deg,#2b3139 0%,#20252c 46%,#181c22 100%)",
+        "tl": "#f3f6f9",
+        "tli": "none",
+        "tlt": "#20252c",
+        "lvp": "#d91e2a",
+        "lvpt": "#ffffff",
+        "shn": "0",
+        "ks": "100% 100%",
+        "kf": "#828d99",
+        "kg": "rgba(255,255,255,.3)",
+        "ems": "#74777c 0%,#74777c 10%,#74777c 22%,#9c9ea2 36%,#9c9ea2 52%,#9c9ea2 66%,#74777c 80%,#74777c 90%,#74777c 100%",
+        "eds": "#dde2e8 0%,#dde2e8 28%,#e6eaef 46%,#dde2e8 64%,#dde2e8 100%",
+        "ic": "currentcolor",
+        "p1": "transparent",
+        "p2": "transparent",
+        "p3": "transparent",
+        "p4": "transparent",
+        "p5": "transparent",
+        "pa": "100%",
+        "w1": "#13161b",
+        "wbg": "#0a0c0f",
+        "run": "transparent,transparent",
+        "wms": "var(--console-hdt),var(--console-hdt)"
+      },
+      "c": [
+        ["Words", "18.1"],
+        ["Quiet words", "9.7"],
+        ["Button", "13.9"]
+      ],
+      "sw": [
+        ["Ground", "#0a0c0f"],
+        ["Panels", "#13161b"],
+        ["Top bar", "#20252c"],
+        ["Words", "#f3f6f9"],
+        ["Chosen", "#dde2e8"],
+        ["Main button", "#dde2e8"],
+        ["On hover", "#e2e6eb"],
+        ["Pressed", "#d2d7dc"],
+        ["On air", "#ff453a"]
+      ],
+      "swc": [
+        "#0a0c0f",
+        "#13161b",
+        "#20252c",
+        "#f3f6f9",
+        "#dde2e8",
+        "#dde2e8",
+        "#e2e6eb",
+        "#d2d7dc",
+        "#ff453a"
+      ]
+    },
+    {
+      "id": "s77",
+      "name": "Black and White",
+      "group": "Ultra Pro Max",
+      "dark": true,
+      "t": {
+        "bg": "#0b0b0c",
+        "s1": "#151517",
+        "s2": "#1f1f22",
+        "s3": "#2b2b2f",
+        "tx": "#f4f4f2",
+        "mu": "#bdbdc1",
+        "ln": "rgba(255,255,255,.09)",
+        "ac": "#f3f3f1",
+        "acs": "rgba(255,255,255,0.1)",
+        "acg": "rgba(243,243,241,0.3)",
+        "acb": "#f3f3f1",
+        "acbi": "linear-gradient(180deg,#ffffff 0%,#f3f3f1 22%,#eaeae7 50%,#f1f1ef 78%,#dcdcd8 100%)",
+        "act": "#121213",
+        "ach": "#f5f5f3",
+        "acp": "#e7e7e5",
+        "fr": "#f3f3f1",
+        "live": "#ff453a",
+        "lvs": "rgba(255,69,58,0.18)",
+        "nx": "#f3f3f1",
+        "nxt": "#f3f3f1",
+        "hdc": "#333335",
+        "ned": "transparent",
+        "sl": "#bdbdc1",
+        "hd": "#19191b",
+        "hdt": "#f4f4f2",
+        "hdd": "#f4f4f2",
+        "hdi": "linear-gradient(180deg,#232326 0%,#19191b 46%,#131315 100%)",
+        "tl": "#f4f4f2",
+        "tli": "none",
+        "tlt": "#19191b",
+        "lvp": "#d91e2a",
+        "lvpt": "#ffffff",
+        "shn": "0",
+        "ks": "100% 100%",
+        "kf": "#a7a7a3",
+        "kg": "rgba(255,255,255,.3)",
+        "ems": "#7f7f7e 0%,#7f7f7e 10%,#7f7f7e 22%,#a5a5a5 36%,#a5a5a5 52%,#a5a5a5 66%,#7f7f7e 80%,#7f7f7e 90%,#7f7f7e 100%",
+        "eds": "#f3f3f1 0%,#f3f3f1 28%,#f7f7f6 46%,#f3f3f1 64%,#f3f3f1 100%",
+        "ic": "currentcolor",
+        "p1": "transparent",
+        "p2": "transparent",
+        "p3": "transparent",
+        "p4": "transparent",
+        "p5": "transparent",
+        "pa": "100%",
+        "w1": "#151517",
+        "wbg": "#0b0b0c",
+        "run": "transparent,transparent",
+        "wms": "var(--console-hdt),var(--console-hdt)"
+      },
+      "c": [
+        ["Words", "17.9"],
+        ["Quiet words", "9.7"],
+        ["Button", "16.9"]
+      ],
+      "sw": [
+        ["Ground", "#0b0b0c"],
+        ["Panels", "#151517"],
+        ["Top bar", "#19191b"],
+        ["Words", "#f4f4f2"],
+        ["Chosen", "#f3f3f1"],
+        ["Main button", "#f3f3f1"],
+        ["On hover", "#f5f5f3"],
+        ["Pressed", "#e7e7e5"],
+        ["On air", "#ff453a"]
+      ],
+      "swc": [
+        "#0b0b0c",
+        "#151517",
+        "#19191b",
+        "#f4f4f2",
+        "#f3f3f1",
+        "#f3f3f1",
+        "#f5f5f3",
+        "#e7e7e5",
+        "#ff453a"
+      ]
+    },
+    {
+      "id": "s78",
+      "name": "Black and Gold",
+      "group": "Ultra Pro Max",
+      "dark": true,
+      "t": {
+        "bg": "#0c0b0a",
+        "s1": "#161513",
+        "s2": "#21201c",
+        "s3": "#2e2c27",
+        "tx": "#f7f4ee",
+        "mu": "#c1bbb0",
+        "ln": "rgba(255,255,255,.09)",
+        "ac": "#e4c078",
+        "acs": "rgba(255,255,255,0.1)",
+        "acg": "rgba(228,192,120,0.3)",
+        "acb": "#e4c078",
+        "acbi": "linear-gradient(180deg,#f6e3b4 0%,#e4c078 22%,#d8ad5c 50%,#e3be74 78%,#c79a45 100%)",
+        "act": "#17130a",
+        "ach": "#e8c98b",
+        "acp": "#d9b672",
+        "fr": "#e4c078",
+        "live": "#ff453a",
+        "lvs": "rgba(255,69,58,0.18)",
+        "nx": "#e4c078",
+        "nxt": "#e4c078",
+        "hdc": "#353431",
+        "ned": "transparent",
+        "sl": "#c1bbb0",
+        "hd": "#1b1a17",
+        "hdt": "#f7f4ee",
+        "hdd": "#f7f4ee",
+        "hdi": "linear-gradient(180deg,#262420 0%,#1b1a17 46%,#141311 100%)",
+        "tl": "#f7f4ee",
+        "tli": "none",
+        "tlt": "#1b1a17",
+        "lvp": "#d91e2a",
+        "lvpt": "#ffffff",
+        "shn": "0",
+        "ks": "100% 100%",
+        "kf": "#8a6420",
+        "kg": "rgba(255,255,255,.3)",
+        "ems": "#786641 0%,#786641 10%,#786641 22%,#9e8c64 36%,#9e8c64 52%,#9e8c64 66%,#786641 80%,#786641 90%,#786641 100%",
+        "eds": "#e4c078 0%,#e4c078 28%,#eacc8d 46%,#e4c078 64%,#e4c078 100%",
+        "ic": "currentcolor",
+        "p1": "transparent",
+        "p2": "transparent",
+        "p3": "transparent",
+        "p4": "transparent",
+        "p5": "transparent",
+        "pa": "100%",
+        "w1": "#161513",
+        "wbg": "#0c0b0a",
+        "run": "transparent,transparent",
+        "wms": "var(--console-hdt),var(--console-hdt)"
+      },
+      "c": [
+        ["Words", "17.9"],
+        ["Quiet words", "9.6"],
+        ["Button", "10.7"]
+      ],
+      "sw": [
+        ["Ground", "#0c0b0a"],
+        ["Panels", "#161513"],
+        ["Top bar", "#1b1a17"],
+        ["Words", "#f7f4ee"],
+        ["Chosen", "#e4c078"],
+        ["Main button", "#e4c078"],
+        ["On hover", "#e8c98b"],
+        ["Pressed", "#d9b672"],
+        ["On air", "#ff453a"]
+      ],
+      "swc": [
+        "#0c0b0a",
+        "#161513",
+        "#1b1a17",
+        "#f7f4ee",
+        "#e4c078",
+        "#e4c078",
+        "#e8c98b",
+        "#d9b672",
+        "#ff453a"
+      ]
+    },
+    {
+      "id": "s79",
+      "name": "White and Black",
+      "group": "Ultra Pro Max",
+      "dark": false,
+      "t": {
+        "bg": "#efefee",
+        "s1": "#fdfdfc",
+        "s2": "#f4f4f3",
+        "s3": "#e3e3e2",
+        "tx": "#121213",
+        "mu": "#47474b",
+        "ln": "rgba(0,0,0,.1)",
+        "ac": "#26262a",
+        "acs": "rgba(18,18,19,0.08)",
+        "acg": "rgba(38,38,42,0.26)",
+        "acb": "#26262a",
+        "acbi": "linear-gradient(180deg,#46464b 0%,#26262a 22%,#1b1b1e 50%,#242428 78%,#141416 100%)",
+        "act": "#ffffff",
+        "ach": "#222226",
+        "acp": "#1e1e22",
+        "fr": "#26262a",
+        "live": "#d91e2a",
+        "lvs": "rgba(217,30,42,0.18)",
+        "nx": "#26262a",
+        "nxt": "#26262a",
+        "hdc": "#333335",
+        "ned": "transparent",
+        "sl": "#47474b",
+        "hd": "#19191b",
+        "hdt": "#f4f4f2",
+        "hdd": "#f4f4f2",
+        "hdi": "linear-gradient(180deg,#232326 0%,#19191b 46%,#131315 100%)",
+        "tl": "#f4f4f2",
+        "tli": "none",
+        "tlt": "#19191b",
+        "lvp": "#d91e2a",
+        "lvpt": "#ffffff",
+        "shn": "0",
+        "ks": "100% 100%",
+        "kf": "#08080a",
+        "kg": "rgba(255,255,255,.08)",
+        "ems": "#26262a 0%,#26262a 10%,#26262a 22%,#404044 36%,#404044 52%,#404044 66%,#26262a 80%,#26262a 90%,#26262a 100%",
+        "eds": "#26262a 0%,#26262a 28%,#404044 46%,#26262a 64%,#26262a 100%",
+        "ic": "currentcolor",
+        "p1": "transparent",
+        "p2": "transparent",
+        "p3": "transparent",
+        "p4": "transparent",
+        "p5": "transparent",
+        "pa": "100%",
+        "w1": "#fdfdfc",
+        "wbg": "#efefee",
+        "run": "transparent,transparent",
+        "wms": "var(--console-hdt),var(--console-hdt)"
+      },
+      "c": [
+        ["Words", "16.3"],
+        ["Quiet words", "9.1"],
+        ["Button", "15.1"]
+      ],
+      "sw": [
+        ["Ground", "#efefee"],
+        ["Panels", "#fdfdfc"],
+        ["Top bar", "#19191b"],
+        ["Words", "#121213"],
+        ["Chosen", "#26262a"],
+        ["Main button", "#26262a"],
+        ["On hover", "#222226"],
+        ["Pressed", "#1e1e22"],
+        ["On air", "#d91e2a"]
+      ],
+      "swc": [
+        "#efefee",
+        "#fdfdfc",
+        "#19191b",
+        "#121213",
+        "#26262a",
+        "#26262a",
+        "#222226",
+        "#1e1e22",
+        "#d91e2a"
+      ]
+    },
+    {
+      "id": "s80",
+      "name": "White and Platinum",
+      "group": "Ultra Pro Max",
+      "dark": false,
+      "t": {
+        "bg": "#ebeef2",
+        "s1": "#fcfdfe",
+        "s2": "#f1f4f7",
+        "s3": "#dee3e9",
+        "tx": "#12161b",
+        "mu": "#404853",
+        "ln": "rgba(0,0,0,.1)",
+        "ac": "#39414b",
+        "acs": "rgba(18,22,27,0.08)",
+        "acg": "rgba(57,65,75,0.26)",
+        "acb": "#39414b",
+        "acbi": "linear-gradient(180deg,#4c5560 0%,#39414b 22%,#2c333c 50%,#373f49 78%,#20262d 100%)",
+        "act": "#ffffff",
+        "ach": "#333a44",
+        "acp": "#2e343c",
+        "fr": "#39414b",
+        "live": "#d91e2a",
+        "lvs": "rgba(217,30,42,0.18)",
+        "nx": "#39414b",
+        "nxt": "#39414b",
+        "hdc": "#c6cbd0",
+        "ned": "transparent",
+        "sl": "#404853",
+        "hd": "#dfe4e9",
+        "hdt": "#12161b",
+        "hdd": "#12161b",
+        "hdi": "linear-gradient(180deg,#f3f5f8 0%,#dfe4e9 46%,#cfd6dd 100%)",
+        "tl": "#12161b",
+        "tli": "none",
+        "tlt": "#dfe4e9",
+        "lvp": "#d91e2a",
+        "lvpt": "#ffffff",
+        "shn": "0",
+        "ks": "100% 100%",
+        "kf": "#12161b",
+        "kg": "rgba(255,255,255,.08)",
+        "ems": "#39414b 0%,#39414b 10%,#39414b 22%,#515861 36%,#515861 52%,#515861 66%,#39414b 80%,#39414b 90%,#39414b 100%",
+        "eds": "#39414b 0%,#39414b 28%,#515861 46%,#39414b 64%,#39414b 100%",
+        "ic": "currentcolor",
+        "p1": "transparent",
+        "p2": "transparent",
+        "p3": "transparent",
+        "p4": "transparent",
+        "p5": "transparent",
+        "pa": "100%",
+        "w1": "#fcfdfe",
+        "wbg": "#ebeef2",
+        "run": "transparent,transparent",
+        "wms": "var(--console-hdt),var(--console-hdt)"
+      },
+      "c": [
+        ["Words", "15.6"],
+        ["Quiet words", "9.1"],
+        ["Button", "10.3"]
+      ],
+      "sw": [
+        ["Ground", "#ebeef2"],
+        ["Panels", "#fcfdfe"],
+        ["Top bar", "#dfe4e9"],
+        ["Words", "#12161b"],
+        ["Chosen", "#39414b"],
+        ["Main button", "#39414b"],
+        ["On hover", "#333a44"],
+        ["Pressed", "#2e343c"],
+        ["On air", "#d91e2a"]
+      ],
+      "swc": [
+        "#ebeef2",
+        "#fcfdfe",
+        "#dfe4e9",
+        "#12161b",
+        "#39414b",
+        "#39414b",
+        "#333a44",
+        "#2e343c",
+        "#d91e2a"
+      ]
+    },
+    {
+      "id": "s81",
+      "name": "White and Gold",
+      "group": "Ultra Pro Max",
+      "dark": false,
+      "t": {
+        "bg": "#f0efec",
+        "s1": "#fefefd",
+        "s2": "#f5f4f1",
+        "s3": "#e5e3df",
+        "tx": "#15130f",
+        "mu": "#4a463f",
+        "ln": "rgba(0,0,0,.1)",
+        "ac": "#aa7718",
+        "acs": "rgba(21,19,15,0.08)",
+        "acg": "rgba(170,119,24,0.26)",
+        "acb": "#e4c078",
+        "acbi": "linear-gradient(180deg,#f6e3b4 0%,#e4c078 22%,#d8ad5c 50%,#e3be74 78%,#c79a45 100%)",
+        "act": "#17130a",
+        "ach": "#e8c98b",
+        "acp": "#d9b672",
+        "fr": "#aa7718",
+        "live": "#d91e2a",
+        "lvs": "rgba(217,30,42,0.18)",
+        "nx": "#aa7718",
+        "nxt": "#704c0a",
+        "hdc": "#dddcd9",
+        "ned": "rgba(138,100,32,0.75)",
+        "sl": "#4a463f",
+        "hd": "#f8f7f5",
+        "hdt": "#15130f",
+        "hdd": "#15130f",
+        "hdi": "linear-gradient(180deg,#ffffff 0%,#f8f7f5 46%,#efede9 100%)",
+        "tl": "#15130f",
+        "tli": "none",
+        "tlt": "#f8f7f5",
+        "lvp": "#d91e2a",
+        "lvpt": "#ffffff",
+        "shn": "0",
+        "ks": "100% 100%",
+        "kf": "#8a6420",
+        "kg": "rgba(255,255,255,.3)",
+        "ems": "#aa7718 0%,#aa7718 10%,#aa7718 22%,#b48734 36%,#b48734 52%,#b48734 66%,#aa7718 80%,#aa7718 90%,#aa7718 100%",
+        "eds": "#aa7718 0%,#aa7718 28%,#b48734 46%,#aa7718 64%,#aa7718 100%",
+        "ic": "currentcolor",
+        "p1": "transparent",
+        "p2": "transparent",
+        "p3": "transparent",
+        "p4": "transparent",
+        "p5": "transparent",
+        "pa": "100%",
+        "w1": "#fefefd",
+        "wbg": "#f0efec",
+        "run": "transparent,transparent",
+        "wms": "var(--console-hdt),var(--console-hdt)"
+      },
+      "c": [
+        ["Words", "16.1"],
+        ["Quiet words", "9.3"],
+        ["Button", "10.7"]
+      ],
+      "sw": [
+        ["Ground", "#f0efec"],
+        ["Panels", "#fefefd"],
+        ["Top bar", "#f8f7f5"],
+        ["Words", "#15130f"],
+        ["Chosen", "#aa7718"],
+        ["Main button", "#e4c078"],
+        ["On hover", "#e8c98b"],
+        ["Pressed", "#d9b672"],
+        ["On air", "#d91e2a"]
+      ],
+      "swc": [
+        "#f0efec",
+        "#fefefd",
+        "#f8f7f5",
+        "#15130f",
+        "#aa7718",
+        "#e4c078",
+        "#e8c98b",
+        "#d9b672",
+        "#d91e2a"
+      ]
+    },
+    {
       "id": "s75",
       "name": "Palace Sunrise",
       "group": "Ultra Pro Max",
@@ -55,9 +559,7 @@
         "w1": "#ffb077",
         "wbg": "#ffb077",
         "run": "transparent 0%,#ff8a2e 30%,#ffffff 50%,#ff8a2e 70%,transparent 100%",
-        "wms": "var(--console-hdt),var(--console-hdt)",
-        "rm": "none",
-        "rmx": "#f6f1e7"
+        "wms": "var(--console-hdt),var(--console-hdt)"
       },
       "c": [
         ["Words", "15.8"],
@@ -84,522 +586,6 @@
         "#c41420",
         "#b0121d",
         "#9d101a",
-        "#d91e2a"
-      ]
-    },
-    {
-      "id": "s76",
-      "name": "Midnight Diamond",
-      "group": "Ultra Pro Max",
-      "dark": true,
-      "t": {
-        "bg": "#040405",
-        "s1": "#0c0c0e",
-        "s2": "#18181b",
-        "s3": "#29292e",
-        "tx": "#ffffff",
-        "mu": "#c0c1c8",
-        "ln": "rgba(255,255,255,.09)",
-        "ac": "#eef0f3",
-        "acs": "rgba(255,255,255,0.14)",
-        "acg": "rgba(238,240,243,0.32)",
-        "acb": "#eef0f3",
-        "acbi": "linear-gradient(100deg,#eef0f3 0%,#ffffff 16%,#eef0f3 34%,#cfd3d9 52%,#ffffff 70%,#eef0f3 86%,#c5c9d0 100%)",
-        "act": "#121214",
-        "ach": "#f0f2f5",
-        "acp": "#e2e4e7",
-        "fr": "#eef0f3",
-        "live": "#ff453a",
-        "lvs": "rgba(255,69,58,0.18)",
-        "nx": "#eef0f3",
-        "nxt": "#eef0f3",
-        "hdc": "#e4e7ea",
-        "ned": "transparent",
-        "sl": "#eef0f3",
-        "hd": "#d4d8dd",
-        "hdt": "#121214",
-        "hdd": "#121214",
-        "hdi": "var(--metal31-platinum, linear-gradient(180deg,rgba(255,255,255,0.9) 0%,rgba(255,255,255,0) 14%,rgba(0,0,0,0) 86%,rgba(0,0,0,0.12) 100%),linear-gradient(105deg,#c3c9d1 0%,#f8fafc 14%,#d3d8de 30%,#f8fafc 48%,#d3d8de 64%,#f8fafc 82%,#c3c9d1 100%))",
-        "tl": "#121214",
-        "tli": "none",
-        "tlt": "#d3d8de",
-        "lvp": "#d91e2a",
-        "lvpt": "#ffffff",
-        "shn": ".5",
-        "ks": "100% 100%",
-        "kf": "#a9afb9",
-        "kg": "rgba(255,255,255,.5)",
-        "ems": "#a9afb9 0%,#eef0f3 10%,#ffffff 22%,#eef0f3 36%,#a9afb9 52%,#eef0f3 66%,#ffffff 80%,#eef0f3 90%,#a9afb9 100%",
-        "eds": "#a9afb9 0%,#eef0f3 28%,#ffffff 46%,#eef0f3 64%,#a9afb9 100%",
-        "ic": "#eef0f3",
-        "p1": "rgba(0,0,0,0.46)",
-        "p2": "rgba(0,0,0,0.2)",
-        "p3": "rgba(255,255,255,0.06)",
-        "p4": "rgba(0,0,0,0.4)",
-        "p5": "rgba(0,0,0,0.3)",
-        "pa": "40%",
-        "rm": "midnight-diamond",
-        "rmx": "#848484",
-        "w1": "#585859",
-        "wbg": "#585859",
-        "run": "transparent 0%,#9aa3b2 30%,#ffffff 50%,#9aa3b2 70%,transparent 100%",
-        "wms": "var(--console-hdt),var(--console-hdt)"
-      },
-      "c": [
-        ["Words", "20.5"],
-        ["Quiet words", "10.9"],
-        ["Button", "16.4"]
-      ],
-      "sw": [
-        ["Ground", "#040405"],
-        ["Panels", "#0c0c0e"],
-        ["Top bar", "#d3d8de"],
-        ["Words", "#ffffff"],
-        ["Chosen", "#eef0f3"],
-        ["Main button", "#eef0f3"],
-        ["On hover", "#f0f2f5"],
-        ["Pressed", "#e2e4e7"],
-        ["On air", "#ff453a"]
-      ],
-      "swc": [
-        "#040405",
-        "#0c0c0e",
-        "#d3d8de",
-        "#ffffff",
-        "#eef0f3",
-        "#eef0f3",
-        "#f0f2f5",
-        "#e2e4e7",
-        "#ff453a"
-      ]
-    },
-    {
-      "id": "s77",
-      "name": "Midnight Silk",
-      "group": "Ultra Pro Max",
-      "dark": true,
-      "t": {
-        "bg": "#040405",
-        "s1": "#0c0c0e",
-        "s2": "#18181b",
-        "s3": "#29292e",
-        "tx": "#ffffff",
-        "mu": "#c0c1c8",
-        "ln": "rgba(255,255,255,.09)",
-        "ac": "#eef0f3",
-        "acs": "rgba(255,255,255,0.14)",
-        "acg": "rgba(238,240,243,0.32)",
-        "acb": "#eef0f3",
-        "acbi": "linear-gradient(100deg,#eef0f3 0%,#ffffff 16%,#eef0f3 34%,#cfd3d9 52%,#ffffff 70%,#eef0f3 86%,#c5c9d0 100%)",
-        "act": "#121214",
-        "ach": "#f0f2f5",
-        "acp": "#e2e4e7",
-        "fr": "#eef0f3",
-        "live": "#ff453a",
-        "lvs": "rgba(255,69,58,0.18)",
-        "nx": "#eef0f3",
-        "nxt": "#eef0f3",
-        "hdc": "#4c4c4d",
-        "ned": "transparent",
-        "sl": "#eef0f3",
-        "hd": "#161616",
-        "hdt": "#f7f6f3",
-        "hdd": "#eef0f3",
-        "hdi": "var(--metal31-black, linear-gradient(180deg,rgba(255,255,255,0.34) 0%,rgba(255,255,255,0) 14%,rgba(0,0,0,0) 86%,rgba(0,0,0,0.4) 100%),linear-gradient(105deg,#0b0b0d 0%,#34343b 16%,#141417 32%,#3b3b43 50%,#141417 66%,#34343b 84%,#0b0b0d 100%))",
-        "tl": "#eef0f3",
-        "tli": "linear-gradient(100deg,#eef0f3 0%,#ffffff 16%,#eef0f3 34%,#cfd3d9 52%,#ffffff 70%,#eef0f3 86%,#c5c9d0 100%)",
-        "tlt": "#121214",
-        "lvp": "#d91e2a",
-        "lvpt": "#ffffff",
-        "shn": "0.06",
-        "ks": "100% 100%",
-        "kf": "#a9afb9",
-        "kg": "rgba(255,255,255,.5)",
-        "ems": "#a9afb9 0%,#eef0f3 10%,#ffffff 22%,#eef0f3 36%,#a9afb9 52%,#eef0f3 66%,#ffffff 80%,#eef0f3 90%,#a9afb9 100%",
-        "eds": "#a9afb9 0%,#eef0f3 28%,#ffffff 46%,#eef0f3 64%,#a9afb9 100%",
-        "ic": "#eef0f3",
-        "wms": "#ffffff 0%,#eef0f3 45%,#ffffff 62%,#eef0f3 100%",
-        "p1": "rgba(0,0,0,0.46)",
-        "p2": "rgba(0,0,0,0.2)",
-        "p3": "rgba(255,255,255,0.06)",
-        "p4": "rgba(0,0,0,0.4)",
-        "p5": "rgba(0,0,0,0.3)",
-        "pa": "40%",
-        "rm": "midnight-silk",
-        "rmx": "#848484",
-        "w1": "#585859",
-        "wbg": "#585859",
-        "run": "transparent 0%,#9aa3b2 30%,#ffffff 50%,#9aa3b2 70%,transparent 100%"
-      },
-      "c": [
-        ["Words", "20.5"],
-        ["Quiet words", "10.9"],
-        ["Button", "16.4"]
-      ],
-      "sw": [
-        ["Ground", "#040405"],
-        ["Panels", "#0c0c0e"],
-        ["Top bar", "#151518"],
-        ["Words", "#ffffff"],
-        ["Chosen", "#eef0f3"],
-        ["Main button", "#eef0f3"],
-        ["On hover", "#f0f2f5"],
-        ["Pressed", "#e2e4e7"],
-        ["On air", "#ff453a"]
-      ],
-      "swc": [
-        "#040405",
-        "#0c0c0e",
-        "#151518",
-        "#ffffff",
-        "#eef0f3",
-        "#eef0f3",
-        "#f0f2f5",
-        "#e2e4e7",
-        "#ff453a"
-      ]
-    },
-    {
-      "id": "s78",
-      "name": "Midnight Marble",
-      "group": "Ultra Pro Max",
-      "dark": true,
-      "t": {
-        "bg": "#040405",
-        "s1": "#0c0c0e",
-        "s2": "#18181b",
-        "s3": "#29292e",
-        "tx": "#ffffff",
-        "mu": "#c0c1c8",
-        "ln": "rgba(255,255,255,.09)",
-        "ac": "#eef0f3",
-        "acs": "rgba(255,255,255,0.14)",
-        "acg": "rgba(238,240,243,0.32)",
-        "acb": "#eef0f3",
-        "acbi": "linear-gradient(100deg,#eef0f3 0%,#ffffff 16%,#eef0f3 34%,#cfd3d9 52%,#ffffff 70%,#eef0f3 86%,#c5c9d0 100%)",
-        "act": "#121214",
-        "ach": "#f0f2f5",
-        "acp": "#e2e4e7",
-        "fr": "#eef0f3",
-        "live": "#ff453a",
-        "lvs": "rgba(255,69,58,0.18)",
-        "nx": "#eef0f3",
-        "nxt": "#eef0f3",
-        "hdc": "#f1f0ee",
-        "ned": "transparent",
-        "sl": "#eef0f3",
-        "hd": "#e9e7e4",
-        "hdt": "#121214",
-        "hdd": "#121214",
-        "hdi": "var(--metal31-white, linear-gradient(180deg,rgba(255,255,255,1) 0%,rgba(255,255,255,0) 14%,rgba(0,0,0,0) 86%,rgba(0,0,0,0.08) 100%),linear-gradient(105deg,#eeede9 0%,#ffffff 18%,#e9e7e1 36%,#ffffff 54%,#ece9e3 72%,#ffffff 90%,#eeede9 100%))",
-        "tl": "#121214",
-        "tli": "none",
-        "tlt": "#ffffff",
-        "lvp": "#d91e2a",
-        "lvpt": "#ffffff",
-        "shn": ".5",
-        "ks": "100% 100%",
-        "kf": "#a9afb9",
-        "kg": "rgba(255,255,255,.5)",
-        "ems": "#a9afb9 0%,#eef0f3 10%,#ffffff 22%,#eef0f3 36%,#a9afb9 52%,#eef0f3 66%,#ffffff 80%,#eef0f3 90%,#a9afb9 100%",
-        "eds": "#a9afb9 0%,#eef0f3 28%,#ffffff 46%,#eef0f3 64%,#a9afb9 100%",
-        "ic": "#eef0f3",
-        "p1": "rgba(0,0,0,0.46)",
-        "p2": "rgba(0,0,0,0.2)",
-        "p3": "rgba(255,255,255,0.06)",
-        "p4": "rgba(0,0,0,0.4)",
-        "p5": "rgba(0,0,0,0.3)",
-        "pa": "40%",
-        "rm": "midnight-marble",
-        "rmx": "#848484",
-        "w1": "#585859",
-        "wbg": "#585859",
-        "run": "transparent 0%,#9aa3b2 30%,#ffffff 50%,#9aa3b2 70%,transparent 100%",
-        "wms": "var(--console-hdt),var(--console-hdt)"
-      },
-      "c": [
-        ["Words", "20.5"],
-        ["Quiet words", "10.9"],
-        ["Button", "16.4"]
-      ],
-      "sw": [
-        ["Ground", "#040405"],
-        ["Panels", "#0c0c0e"],
-        ["Top bar", "#f6f5f2"],
-        ["Words", "#ffffff"],
-        ["Chosen", "#eef0f3"],
-        ["Main button", "#eef0f3"],
-        ["On hover", "#f0f2f5"],
-        ["Pressed", "#e2e4e7"],
-        ["On air", "#ff453a"]
-      ],
-      "swc": [
-        "#040405",
-        "#0c0c0e",
-        "#f6f5f2",
-        "#ffffff",
-        "#eef0f3",
-        "#eef0f3",
-        "#f0f2f5",
-        "#e2e4e7",
-        "#ff453a"
-      ]
-    },
-    {
-      "id": "s79",
-      "name": "White Marble",
-      "group": "Ultra Pro Max",
-      "dark": false,
-      "t": {
-        "bg": "#eceef1",
-        "s1": "#ffffff",
-        "s2": "#f1f2f5",
-        "s3": "#dfe2e7",
-        "tx": "#0b0b0d",
-        "mu": "#484a52",
-        "ln": "rgba(0,0,0,.11)",
-        "ac": "#1b1b1f",
-        "acs": "rgba(11,11,13,0.09)",
-        "acg": "rgba(27,27,31,0.26)",
-        "acb": "#1b1b1f",
-        "acbi": "linear-gradient(100deg,#1b1b1f 0%,#666672 16%,#1b1b1f 34%,#111114 52%,#666672 70%,#1b1b1f 86%,#0e0e10 100%)",
-        "act": "#ffffff",
-        "ach": "#18181c",
-        "acp": "#161619",
-        "fr": "#1b1b1f",
-        "live": "#d91e2a",
-        "lvs": "rgba(217,30,42,0.18)",
-        "nx": "#1b1b1f",
-        "nxt": "#1b1b1f",
-        "hdc": "#4e4e4d",
-        "ned": "transparent",
-        "sl": "#1b1b1f",
-        "hd": "#161616",
-        "hdt": "#f7f6f3",
-        "hdd": "#f7f6f3",
-        "hdi": "var(--metal31-black, linear-gradient(180deg,rgba(255,255,255,0.34) 0%,rgba(255,255,255,0) 14%,rgba(0,0,0,0) 86%,rgba(0,0,0,0.4) 100%),linear-gradient(105deg,#0b0b0d 0%,#34343b 16%,#141417 32%,#3b3b43 50%,#141417 66%,#34343b 84%,#0b0b0d 100%))",
-        "tl": "#f7f6f3",
-        "tli": "none",
-        "tlt": "#17171a",
-        "lvp": "#d91e2a",
-        "lvpt": "#ffffff",
-        "shn": "0.06",
-        "ks": "100% 100%",
-        "kf": "#050506",
-        "kg": "rgba(255,255,255,.16)",
-        "ems": "#050506 0%,#1b1b1f 10%,#666672 22%,#1b1b1f 36%,#050506 52%,#1b1b1f 66%,#666672 80%,#1b1b1f 90%,#050506 100%",
-        "eds": "#050506 0%,#1b1b1f 28%,#35353c 46%,#1b1b1f 64%,#050506 100%",
-        "ic": "#1b1b1f",
-        "p1": "rgba(255,255,255,0.8)",
-        "p2": "rgba(255,255,255,0.62)",
-        "p3": "rgba(124,132,146,0.2)",
-        "p4": "rgba(255,255,255,0.75)",
-        "p5": "rgba(141,149,163,0.18)",
-        "pa": "42%",
-        "rm": "white-marble",
-        "rmx": "#545454",
-        "w1": "#9c9c9c",
-        "wbg": "#9c9c9c",
-        "run": "transparent 0%,#9aa3b2 30%,#ffffff 50%,#9aa3b2 70%,transparent 100%",
-        "wms": "var(--console-hdt),var(--console-hdt)"
-      },
-      "c": [
-        ["Words", "16.9"],
-        ["Quiet words", "8.8"],
-        ["Button", "17.2"]
-      ],
-      "sw": [
-        ["Ground", "#eceef1"],
-        ["Panels", "#ffffff"],
-        ["Top bar", "#151518"],
-        ["Words", "#0b0b0d"],
-        ["Chosen", "#1b1b1f"],
-        ["Main button", "#1b1b1f"],
-        ["On hover", "#18181c"],
-        ["Pressed", "#161619"],
-        ["On air", "#d91e2a"]
-      ],
-      "swc": [
-        "#eceef1",
-        "#ffffff",
-        "#151518",
-        "#0b0b0d",
-        "#1b1b1f",
-        "#1b1b1f",
-        "#18181c",
-        "#161619",
-        "#d91e2a"
-      ]
-    },
-    {
-      "id": "s80",
-      "name": "White Diamond",
-      "group": "Ultra Pro Max",
-      "dark": false,
-      "t": {
-        "bg": "#eceef1",
-        "s1": "#ffffff",
-        "s2": "#f1f2f5",
-        "s3": "#dfe2e7",
-        "tx": "#0b0b0d",
-        "mu": "#484a52",
-        "ln": "rgba(0,0,0,.11)",
-        "ac": "#1b1b1f",
-        "acs": "rgba(11,11,13,0.09)",
-        "acg": "rgba(27,27,31,0.26)",
-        "acb": "#1b1b1f",
-        "acbi": "linear-gradient(100deg,#1b1b1f 0%,#666672 16%,#1b1b1f 34%,#111114 52%,#666672 70%,#1b1b1f 86%,#0e0e10 100%)",
-        "act": "#ffffff",
-        "ach": "#18181c",
-        "acp": "#161619",
-        "fr": "#1b1b1f",
-        "live": "#d91e2a",
-        "lvs": "rgba(217,30,42,0.18)",
-        "nx": "#1b1b1f",
-        "nxt": "#1b1b1f",
-        "hdc": "#e4e7ea",
-        "ned": "transparent",
-        "sl": "#1b1b1f",
-        "hd": "#d4d8dd",
-        "hdt": "#121214",
-        "hdd": "#121214",
-        "hdi": "var(--metal31-platinum, linear-gradient(180deg,rgba(255,255,255,0.9) 0%,rgba(255,255,255,0) 14%,rgba(0,0,0,0) 86%,rgba(0,0,0,0.12) 100%),linear-gradient(105deg,#c3c9d1 0%,#f8fafc 14%,#d3d8de 30%,#f8fafc 48%,#d3d8de 64%,#f8fafc 82%,#c3c9d1 100%))",
-        "tl": "#1b1b1f",
-        "tli": "linear-gradient(100deg,#1b1b1f 0%,#666672 16%,#1b1b1f 34%,#111114 52%,#666672 70%,#1b1b1f 86%,#0e0e10 100%)",
-        "tlt": "#ffffff",
-        "lvp": "#d91e2a",
-        "lvpt": "#ffffff",
-        "shn": ".5",
-        "ks": "100% 100%",
-        "kf": "#050506",
-        "kg": "rgba(255,255,255,.16)",
-        "ems": "#050506 0%,#1b1b1f 10%,#666672 22%,#1b1b1f 36%,#050506 52%,#1b1b1f 66%,#666672 80%,#1b1b1f 90%,#050506 100%",
-        "eds": "#050506 0%,#1b1b1f 28%,#35353c 46%,#1b1b1f 64%,#050506 100%",
-        "ic": "#1b1b1f",
-        "p1": "rgba(255,255,255,0.8)",
-        "p2": "rgba(255,255,255,0.62)",
-        "p3": "rgba(124,132,146,0.2)",
-        "p4": "rgba(255,255,255,0.75)",
-        "p5": "rgba(141,149,163,0.18)",
-        "pa": "42%",
-        "rm": "white-diamond",
-        "rmx": "#545454",
-        "w1": "#9c9c9c",
-        "wbg": "#9c9c9c",
-        "run": "transparent 0%,#5b616c 30%,#ffffff 50%,#5b616c 70%,transparent 100%",
-        "wms": "var(--console-hdt),var(--console-hdt)"
-      },
-      "c": [
-        ["Words", "16.9"],
-        ["Quiet words", "8.8"],
-        ["Button", "17.2"]
-      ],
-      "sw": [
-        ["Ground", "#eceef1"],
-        ["Panels", "#ffffff"],
-        ["Top bar", "#d3d8de"],
-        ["Words", "#0b0b0d"],
-        ["Chosen", "#1b1b1f"],
-        ["Main button", "#1b1b1f"],
-        ["On hover", "#18181c"],
-        ["Pressed", "#161619"],
-        ["On air", "#d91e2a"]
-      ],
-      "swc": [
-        "#eceef1",
-        "#ffffff",
-        "#d3d8de",
-        "#0b0b0d",
-        "#1b1b1f",
-        "#1b1b1f",
-        "#18181c",
-        "#161619",
-        "#d91e2a"
-      ]
-    },
-    {
-      "id": "s81",
-      "name": "White Silk",
-      "group": "Ultra Pro Max",
-      "dark": false,
-      "t": {
-        "bg": "#eceef1",
-        "s1": "#ffffff",
-        "s2": "#f1f2f5",
-        "s3": "#dfe2e7",
-        "tx": "#0b0b0d",
-        "mu": "#484a52",
-        "ln": "rgba(0,0,0,.11)",
-        "ac": "#1b1b1f",
-        "acs": "rgba(11,11,13,0.09)",
-        "acg": "rgba(27,27,31,0.26)",
-        "acb": "#1b1b1f",
-        "acbi": "linear-gradient(100deg,#1b1b1f 0%,#666672 16%,#1b1b1f 34%,#111114 52%,#666672 70%,#1b1b1f 86%,#0e0e10 100%)",
-        "act": "#ffffff",
-        "ach": "#18181c",
-        "acp": "#161619",
-        "fr": "#1b1b1f",
-        "live": "#d91e2a",
-        "lvs": "rgba(217,30,42,0.18)",
-        "nx": "#1b1b1f",
-        "nxt": "#1b1b1f",
-        "hdc": "#4e4e4d",
-        "ned": "transparent",
-        "sl": "#1b1b1f",
-        "hd": "#161616",
-        "hdt": "#f7f6f3",
-        "hdd": "#f7f6f3",
-        "hdi": "var(--metal31-black, linear-gradient(180deg,rgba(255,255,255,0.34) 0%,rgba(255,255,255,0) 14%,rgba(0,0,0,0) 86%,rgba(0,0,0,0.4) 100%),linear-gradient(105deg,#0b0b0d 0%,#34343b 16%,#141417 32%,#3b3b43 50%,#141417 66%,#34343b 84%,#0b0b0d 100%))",
-        "tl": "#f7f6f3",
-        "tli": "none",
-        "tlt": "#17171a",
-        "lvp": "#d91e2a",
-        "lvpt": "#ffffff",
-        "shn": "0.06",
-        "ks": "100% 100%",
-        "kf": "#050506",
-        "kg": "rgba(255,255,255,.16)",
-        "ems": "#050506 0%,#1b1b1f 10%,#666672 22%,#1b1b1f 36%,#050506 52%,#1b1b1f 66%,#666672 80%,#1b1b1f 90%,#050506 100%",
-        "eds": "#050506 0%,#1b1b1f 28%,#35353c 46%,#1b1b1f 64%,#050506 100%",
-        "ic": "#1b1b1f",
-        "p1": "rgba(255,255,255,0.8)",
-        "p2": "rgba(255,255,255,0.62)",
-        "p3": "rgba(124,132,146,0.2)",
-        "p4": "rgba(255,255,255,0.75)",
-        "p5": "rgba(141,149,163,0.18)",
-        "pa": "42%",
-        "rm": "white-silk",
-        "rmx": "#545454",
-        "w1": "#9c9c9c",
-        "wbg": "#9c9c9c",
-        "run": "transparent 0%,#9aa3b2 30%,#ffffff 50%,#9aa3b2 70%,transparent 100%",
-        "wms": "var(--console-hdt),var(--console-hdt)"
-      },
-      "c": [
-        ["Words", "16.9"],
-        ["Quiet words", "8.8"],
-        ["Button", "17.2"]
-      ],
-      "sw": [
-        ["Ground", "#eceef1"],
-        ["Panels", "#ffffff"],
-        ["Top bar", "#151518"],
-        ["Words", "#0b0b0d"],
-        ["Chosen", "#1b1b1f"],
-        ["Main button", "#1b1b1f"],
-        ["On hover", "#18181c"],
-        ["Pressed", "#161619"],
-        ["On air", "#d91e2a"]
-      ],
-      "swc": [
-        "#eceef1",
-        "#ffffff",
-        "#151518",
-        "#0b0b0d",
-        "#1b1b1f",
-        "#1b1b1f",
-        "#18181c",
-        "#161619",
         "#d91e2a"
       ]
     },
@@ -657,9 +643,7 @@
         "p4": "transparent",
         "p5": "transparent",
         "run": "transparent,transparent",
-        "wms": "var(--console-hdt),var(--console-hdt)",
-        "rm": "none",
-        "rmx": "#0b0a0d"
+        "wms": "var(--console-hdt),var(--console-hdt)"
       },
       "c": [
         ["Words", "17.9"],
@@ -743,9 +727,7 @@
         "wbg": "#5e3f3c",
         "p4": "transparent",
         "p5": "transparent",
-        "run": "transparent,transparent",
-        "rm": "none",
-        "rmx": "#120d0f"
+        "run": "transparent,transparent"
       },
       "c": [
         ["Words", "16.9"],
@@ -829,9 +811,7 @@
         "wbg": "#4d4046",
         "p4": "transparent",
         "p5": "transparent",
-        "run": "transparent,transparent",
-        "rm": "none",
-        "rmx": "#090d1b"
+        "run": "transparent,transparent"
       },
       "c": [
         ["Words", "16.4"],
@@ -915,9 +895,7 @@
         "wbg": "#47413b",
         "p4": "transparent",
         "p5": "transparent",
-        "run": "transparent,transparent",
-        "rm": "none",
-        "rmx": "#0d120e"
+        "run": "transparent,transparent"
       },
       "c": [
         ["Words", "15.5"],
@@ -1001,9 +979,7 @@
         "wbg": "#4e474a",
         "p4": "transparent",
         "p5": "transparent",
-        "run": "transparent,transparent",
-        "rm": "none",
-        "rmx": "#071232"
+        "run": "transparent,transparent"
       },
       "c": [
         ["Words", "16.9"],
@@ -1087,9 +1063,7 @@
         "wbg": "#3f4a64",
         "p4": "transparent",
         "p5": "transparent",
-        "run": "transparent,transparent",
-        "rm": "none",
-        "rmx": "#060b1c"
+        "run": "transparent,transparent"
       },
       "c": [
         ["Words", "18.1"],
@@ -1173,9 +1147,7 @@
         "p4": "transparent",
         "p5": "transparent",
         "run": "transparent,transparent",
-        "wms": "var(--console-hdt),var(--console-hdt)",
-        "rm": "none",
-        "rmx": "#130a05"
+        "wms": "var(--console-hdt),var(--console-hdt)"
       },
       "c": [
         ["Words", "17.6"],
@@ -1259,9 +1231,7 @@
         "wbg": "#6a4025",
         "p4": "transparent",
         "p5": "transparent",
-        "run": "transparent,transparent",
-        "rm": "none",
-        "rmx": "#050506"
+        "run": "transparent,transparent"
       },
       "c": [
         ["Words", "18.9"],
@@ -1345,9 +1315,7 @@
         "p4": "transparent",
         "p5": "transparent",
         "run": "transparent,transparent",
-        "wms": "var(--console-hdt),var(--console-hdt)",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "wms": "var(--console-hdt),var(--console-hdt)"
       },
       "c": [
         ["Words", "17.2"],
@@ -1431,9 +1399,7 @@
         "p4": "transparent",
         "p5": "transparent",
         "run": "transparent,transparent",
-        "wms": "var(--console-hdt),var(--console-hdt)",
-        "rm": "none",
-        "rmx": "#050506"
+        "wms": "var(--console-hdt),var(--console-hdt)"
       },
       "c": [
         ["Words", "18.9"],
@@ -1517,9 +1483,7 @@
         "wbg": "#454a53",
         "p4": "transparent",
         "p5": "transparent",
-        "run": "transparent,transparent",
-        "rm": "none",
-        "rmx": "#0a0a0c"
+        "run": "transparent,transparent"
       },
       "c": [
         ["Words", "18.6"],
@@ -1603,9 +1567,7 @@
         "p4": "transparent",
         "p5": "transparent",
         "run": "transparent,transparent",
-        "wms": "var(--console-hdt),var(--console-hdt)",
-        "rm": "none",
-        "rmx": "#060b1c"
+        "wms": "var(--console-hdt),var(--console-hdt)"
       },
       "c": [
         ["Words", "18.1"],
@@ -1689,9 +1651,7 @@
         "p4": "transparent",
         "p5": "transparent",
         "run": "transparent,transparent",
-        "wms": "var(--console-hdt),var(--console-hdt)",
-        "rm": "none",
-        "rmx": "#0a0a0c"
+        "wms": "var(--console-hdt),var(--console-hdt)"
       },
       "c": [
         ["Words", "18.6"],
@@ -1775,9 +1735,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -1861,9 +1819,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -1947,9 +1903,7 @@
         "run": "transparent,transparent",
         "pa": "100%",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -2033,9 +1987,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#060b1c",
-        "w1": "#0b132c",
-        "rm": "none",
-        "rmx": "#060b1c"
+        "w1": "#0b132c"
       },
       "c": [
         ["Words", "18.1"],
@@ -2119,9 +2071,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#060b1c",
-        "w1": "#0b132c",
-        "rm": "none",
-        "rmx": "#060b1c"
+        "w1": "#0b132c"
       },
       "c": [
         ["Words", "18.1"],
@@ -2205,9 +2155,7 @@
         "run": "transparent,transparent",
         "pa": "100%",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -2291,9 +2239,7 @@
         "run": "transparent,transparent",
         "pa": "100%",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -2377,9 +2323,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#e8eaed",
-        "w1": "#f8f9fa",
-        "rm": "none",
-        "rmx": "#e8eaed"
+        "w1": "#f8f9fa"
       },
       "c": [
         ["Words", "15.4"],
@@ -2463,9 +2407,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -2549,9 +2491,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -2635,9 +2575,7 @@
         "run": "transparent,transparent",
         "pa": "100%",
         "wbg": "#0a0a0c",
-        "w1": "#151518",
-        "rm": "none",
-        "rmx": "#0a0a0c"
+        "w1": "#151518"
       },
       "c": [
         ["Words", "18.6"],
@@ -2721,9 +2659,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#060b1c",
-        "w1": "#0b132c",
-        "rm": "none",
-        "rmx": "#060b1c"
+        "w1": "#0b132c"
       },
       "c": [
         ["Words", "18.1"],
@@ -2807,9 +2743,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#071232",
-        "w1": "#0c1a45",
-        "rm": "none",
-        "rmx": "#071232"
+        "w1": "#0c1a45"
       },
       "c": [
         ["Words", "16.9"],
@@ -2893,9 +2827,7 @@
         "run": "transparent,transparent",
         "pa": "100%",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -2979,9 +2911,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -3065,9 +2995,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -3151,9 +3079,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f6f1e7",
-        "w1": "#fffcf6",
-        "rm": "none",
-        "rmx": "#f6f1e7"
+        "w1": "#fffcf6"
       },
       "c": [
         ["Words", "15.8"],
@@ -3237,9 +3163,7 @@
         "run": "transparent,transparent",
         "pa": "100%",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -3323,9 +3247,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f6f1e7",
-        "w1": "#fffcf6",
-        "rm": "none",
-        "rmx": "#f6f1e7"
+        "w1": "#fffcf6"
       },
       "c": [
         ["Words", "15.8"],
@@ -3409,9 +3331,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -3495,9 +3415,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -3581,9 +3499,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -3667,9 +3583,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#e8eaed",
-        "w1": "#f8f9fa",
-        "rm": "none",
-        "rmx": "#e8eaed"
+        "w1": "#f8f9fa"
       },
       "c": [
         ["Words", "15.4"],
@@ -3753,9 +3667,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -3839,9 +3751,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -3925,9 +3835,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -4011,9 +3919,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -4097,9 +4003,7 @@
         "run": "transparent,transparent",
         "pa": "100%",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -4183,9 +4087,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -4269,9 +4171,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -4355,9 +4255,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f6f1e7",
-        "w1": "#fffcf6",
-        "rm": "none",
-        "rmx": "#f6f1e7"
+        "w1": "#fffcf6"
       },
       "c": [
         ["Words", "15.8"],
@@ -4441,9 +4339,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -4527,9 +4423,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -4613,9 +4507,7 @@
         "pa": "100%",
         "wms": "var(--console-hdt),var(--console-hdt)",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],
@@ -4699,9 +4591,7 @@
         "wms": "var(--console-hdt),var(--console-hdt)",
         "ic": "currentcolor",
         "wbg": "#050506",
-        "w1": "#0e0e10",
-        "rm": "none",
-        "rmx": "#050506"
+        "w1": "#0e0e10"
       },
       "c": [
         ["Words", "18.9"],
@@ -4785,9 +4675,7 @@
         "wms": "var(--console-hdt),var(--console-hdt)",
         "ic": "currentcolor",
         "wbg": "#f5f5f4",
-        "w1": "#ffffff",
-        "rm": "none",
-        "rmx": "#f5f5f4"
+        "w1": "#ffffff"
       },
       "c": [
         ["Words", "17.2"],

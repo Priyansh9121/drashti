@@ -2,7 +2,7 @@
  * The ways of drawing that came with alpha.30's and alpha.31's look, each measured before it was allowed. A new way can
  * hold a computer that draws without a graphics chip the first time it is used (100 to 600 ms on GitHub's Mac), so they
  * were timed with no chip (--disable-gpu), today's look against the same build without it, on 23 Dec 2026: the first
- * three one by one, the rest by their group, in s71 (since replaced) and s75, two turns each. None pauses longer than 50 ms at its first
+ * three one by one, the rest by their group, in s71 (gone since) and s75, two turns each. None pauses longer than 50 ms at its first
  * use. The lead allowed them on that; they are on the owner's list as the look's own change.
  *
  * Each is its exact angle, stops and shadow as the page reports them; `C` stands for a colour, which is the shown
@@ -79,6 +79,17 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
     'a quiet button pointed at: first 19, 22, 19 / 19, 22, 25, second 19, 18, 19 / 18, 19, 19',
     ['linear-gradient(C, C 60%, C)', 'a blur round a 11 px corner (C 0px 7px 9px -5px)'],
   ],
+  [
+    // All at once with a song open, in s76, s79 and s81: the colour first shown, a slide first live, then Simple and Pro.
+    'the black and white Ultra Pro Max (calm31.css): the colour 33, 33, 18 / 34, 33, 33, live 19, 19, 19 / 19, 18, 18, Simple 32, 35, 35 / 34, 33, 33, Pro 50, 33, 31 / 32, 34, 50',
+    [
+      // Next's satin face, and the knob's.
+      'linear-gradient(C 0%, C 22%, C 50%, C 78%, C 100%)',
+      // LIVE's tray, and the edge of a slide's picture.
+      'a blur round a 16 px corner (C 0px 10px 18px -10px)',
+      'a blur round a 7 px corner (C 0px 6px 12px -6px)',
+    ],
+  ],
 ];
 /** Ways allowed in one place alone, by where the readers say it is. */
 const PLACED: readonly RegExp[] = [
@@ -88,10 +99,6 @@ const PLACED: readonly RegExp[] = [
   // The moving light (light31.css). Its layers are the graphics chip's to move, so only where the page says it has one:
   // the readers say "without a chip" otherwise, and there they fail.
   /^the moving light(?:, without a chip)?: span: linear-gradient\(90deg, C 0%, C 30%, C 50%, C 70%, C 100%\)$/u,
-  // The black and white rooms: two pictures, and the run along the metal as a spark. The first use with no chip s76 50,
-  // s77 50, s79 33 ms, the second 33, 18, 18; without rooms (s75) 33 and 33, and on the build before them 50 and 33.
-  /^the moving light(?:, without a chip)?: span: radial-gradient\(closest-side, C, C 18%, C\), radial-gradient\(closest-side, C, C\), linear-gradient\(90deg, C 0%, C 30%, C 50%, C 70%, C 100%\)$/u,
-  /^the moving light: img: a layer of its own \(transform, opacity\)$/u,
   /^the moving light: canvas: a layer of its own \(transform, opacity\)$/u,
   /^the moving light: span: a layer of its own \(transform\)$/u,
 ];

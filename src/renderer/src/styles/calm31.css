@@ -1,0 +1,83 @@
+/*
+ * The black and white Ultra Pro Max (the owner, 23 Dec 2026: "such design can cause issues while live sabha, distraction
+ * … white and black … even better non distracting, refer to my skills"). Nothing here moves, and no word stands on a
+ * picture or a gradient: they are fine by what they are made of. Black ones rise in lighter steps with a lit upper edge,
+ * white ones on soft shadows; LIVE lies in a machined tray, the one thing on the desk that is framed twice.
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:is(
+      [data-appearance='s76'],
+      [data-appearance='s77'],
+      [data-appearance='s78'],
+      [data-appearance='s79'],
+      [data-appearance='s80'],
+      [data-appearance='s81']
+    )
+    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+    --calm-lit: light-dark(#ffffff, rgb(255 255 255 / 10%));
+    --calm-line: light-dark(rgb(20 24 30 / 10%), rgb(255 255 255 / 9%));
+    --calm-cast: light-dark(rgb(28 32 40 / 16%), rgb(0 0 0 / 62%));
+
+    /* Its keys as the panels: satin, with less light on their upper half than a shiny colour's. */
+    --k3-face-a: light-dark(#ffffff, color-mix(in oklab, var(--console-s3), #ffffff 7%));
+    --k3-face-b: light-dark(color-mix(in oklab, var(--console-s2), #ffffff 45%), var(--console-s3));
+    --k3-foot: light-dark(var(--console-s2), color-mix(in oklab, var(--console-s2), var(--console-s3) 45%));
+
+    /* One line of metal, under the top bar; the others are the panels' own. */
+    & :is([data-testid='layer-bar'], [data-testid='simple-buttons']) {
+      border-top: 1px solid var(--calm-line);
+      border-image: none;
+    }
+    & [data-arrangement-slot='rail'] {
+      background-image: none;
+      box-shadow: inset 1px 0 0 var(--calm-line);
+    }
+
+    /* 1. The side panels stand over the slides: a lit edge, and the soft shadow they cast on them. */
+    & [data-arrangement-slot='middle'] {
+      box-shadow:
+        inset 1px 0 0 var(--calm-line),
+        inset -1px 0 0 var(--calm-line),
+        inset 14px 0 14px -14px var(--calm-cast),
+        inset -14px 0 14px -14px var(--calm-cast);
+    }
+
+    /* 2. LIVE in its tray: the inner corner is the outer one less the rim between them. */
+    & [data-testid='live-corners']::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 16px;
+      box-shadow:
+        inset 0 0 0 1px var(--calm-line),
+        inset 0 0 0 4px var(--console-s2),
+        0 1px 0 var(--calm-lit),
+        0 10px 18px -10px var(--calm-cast);
+      pointer-events: none;
+    }
+
+    /* 3. The live slide is a plate lifted off the ground, as every raised thing here: whiter on white, lighter on black. */
+    & [data-testid='slide-thumb'][aria-current='true'] {
+      background-color: light-dark(var(--console-s1), var(--console-s2));
+      box-shadow:
+        inset 0 0 0 1px var(--calm-line),
+        0 8px 16px -10px var(--calm-cast);
+    }
+
+    /* 4. The slides' pictures lie on the ground, each with one fine edge. */
+    & [data-testid='slide-thumb'] [data-slide-preview] {
+      box-shadow:
+        0 0 0 1px var(--calm-line),
+        0 6px 12px -6px var(--calm-cast);
+    }
+  }
+
+  /* Their black Next would be lost in the knob's dark groove, so the knob is steel: satin here, lit from above as the rest. */
+  html[data-arrangement='console'][data-window-look='depth']:is(
+      [data-appearance='s79'],
+      [data-appearance='s80']
+    )
+    body {
+    --console-knob: linear-gradient(180deg, #ffffff 0%, #e9ebee 22%, #d9dce1 50%, #e6e8ec 78%, #c8ccd2 100%);
+  }
+}

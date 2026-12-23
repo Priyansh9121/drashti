@@ -91,7 +91,7 @@ async function look(app: ElectronApplication, win: Page, id: string, source: 'li
   if (source) await app.evaluate(({ nativeTheme }, value) => (nativeTheme.themeSource = value), source);
   await expect(win.locator('html')).toHaveAttribute(
     'data-appearance',
-    source === 'light' ? 's75' : source === 'dark' ? 's76' : id,
+    source === 'light' ? 's79' : source === 'dark' ? 's76' : id,
   );
 }
 

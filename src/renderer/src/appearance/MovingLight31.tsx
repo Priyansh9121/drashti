@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { useLookMoving } from './LookMotion';
-import { room31 } from './rooms31';
 import '../styles/light31.css';
 
 /*
@@ -16,10 +15,6 @@ import '../styles/light31.css';
  * An Ultra Pro Max colour ('blaze'; the owner, the same night: "more live colours") has five pools, a third quicker,
  * each swelling and fading in its own time so the colours together are never twice the same, and a light that runs along
  * the metal under the top bar. All in the same twelve steps a second, so it costs what the others do.
- *
- * The black and white ones ("ultra pro max with white and black, extreme"; the owner, 23 Dec 2026) stand in a room of
- * polished stone or silk: one picture in two lights, the second coming and going over the first, so that the facets, the
- * veins or the folds light up and dim; it drifts a little, and their pools are shadow and light over it.
  *
  * A pool is a picture of 128 × 128 drawn once in its colour and stretched by the graphics chip, not a gradient the size
  * of the window: five of those took some 120 MB of its memory on a sharp screen, this a third of one.
@@ -45,9 +40,6 @@ export const BLAZE = [
 const FAINTEST = 0.6;
 const SWELL_S = [19, 23, 13, 29, 17] as const;
 const RUN_S = 13;
-/** The room's second light, once there and back; and its slow drift, in hundredths of the window (light31.css has the room for it). */
-const GLINT_S = 11;
-const DRIFT = { x: 2.4, y: 2.4, a: 83, b: 67 } as const;
 
 type Pool = Readonly<Record<'x' | 'y' | 'dx' | 'dy' | 'a' | 'b' | 'r', number>>;
 
@@ -68,15 +60,6 @@ function paint(el: HTMLCanvasElement): void {
   ink.fillRect(0, 0, SIDE, SIDE);
 }
 
-/** The room of the colour it has now, in its light (1 or 2); no picture, and no layer, in a colour without one. */
-function furnish(el: HTMLImageElement, light: 1 | 2): void {
-  const url = room31(getComputedStyle(el).getPropertyValue('--console-rm').trim(), light);
-  if (el.getAttribute('src') === (url ?? null)) return;
-  el.hidden = !url;
-  if (url) el.src = url;
-  else el.removeAttribute('src');
-}
-
 function place(el: HTMLElement, at: number, pool: Pool, n: number): void {
   const x = pool.x + pool.dx * Math.sin((at / pool.a) * 2 * Math.PI + n * 2);
   const y = pool.y + pool.dy * Math.cos((at / pool.b) * 2 * Math.PI + n);
@@ -95,14 +78,8 @@ export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
   const moving = now === 'moving';
   useEffect(() => {
     const pools = [...(host.current?.querySelectorAll('canvas') ?? [])];
-    const rooms = [...(host.current?.querySelectorAll('img') ?? [])];
     const paintAll = () => {
       pools.forEach(paint);
-      rooms.forEach((el, n) => {
-        furnish(el, n === 0 ? 1 : 2);
-      });
-      const room = rooms.some((el) => !el.hidden);
-      for (const el of [host.current, run.current?.parentElement]) el?.toggleAttribute('data-room', room);
     };
     const draw = () => {
       const at = seconds.current;
@@ -111,12 +88,6 @@ export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
         if (pool) place(el, at, pool, n);
         const swell = Math.sin((at / (SWELL_S[n] ?? 1)) * 2 * Math.PI + n * 1.7);
         el.style.opacity = blaze ? (FAINTEST + (1 - FAINTEST) * (0.5 + swell / 2)).toFixed(3) : '';
-      });
-      const x = DRIFT.x * Math.sin((at / DRIFT.a) * 2 * Math.PI);
-      const y = DRIFT.y * Math.cos((at / DRIFT.b) * 2 * Math.PI);
-      rooms.forEach((el, n) => {
-        el.style.transform = `translate(${x.toFixed(3)}vw, ${y.toFixed(3)}vh)`;
-        if (n === 1) el.style.opacity = (0.5 - Math.cos((at / GLINT_S) * 2 * Math.PI) / 2).toFixed(3);
       });
       if (run.current)
         run.current.style.transform = `translate(${(((at / RUN_S) % 1) * 140 - 40).toFixed(2)}vw, 0)`;
@@ -162,7 +133,6 @@ export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
   return (
     <>
       <div ref={host} aria-hidden="true" inert className="light31" data-testid="moving-light">
-        {blaze && [1, 2].map((n) => <img key={n} alt="" data-room31={n} decoding="async" hidden />)}
         {/* Under the pools: over them it would be a layer of its own, the size of the window, for one thin line. */}
         <span data-arc31="" />
         {(blaze ? BLAZE : POOLS).map(({ r }, n) => (

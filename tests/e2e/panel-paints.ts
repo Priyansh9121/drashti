@@ -76,13 +76,19 @@ export const keyFace = (win: Page) =>
     return face;
   });
 
-/** The picture of brushed metal a colour's top bar has (`bar-gold-….webp`), or null: the two simple ones are plain. */
-export function barMetal(id: string): string | null {
+/**
+ * A colour's top bar as the page says it: plain (the two simple ones), one picture of brushed metal
+ * (`bar-gold-….webp`), or a still colour's own three shades, exactly.
+ */
+export function barDrawn(id: string): RegExp {
   const { hdi } = activePaint(id);
-  if (hdi === 'none') return null;
+  if (hdi === 'none') return /^none$/u;
   const metal = /--metal31-([a-z]+)/u.exec(hdi)?.[1];
-  if (metal === undefined) throw new Error(`${id}: a top bar of no known metal: ${hdi}`);
-  return metal;
+  if (metal !== undefined) return new RegExp(`^url\\("[^"]*/bar-${metal}-[^"]+\\.webp"\\)$`, 'u');
+  const shades = /^linear-gradient\(180deg,(#\w{6}) 0%,(#\w{6}) 46%,(#\w{6}) 100%\)$/u.exec(hdi)?.slice(1);
+  if (!shades) throw new Error(`${id}: a top bar of no known kind: ${hdi}`);
+  const [top, middle, foot] = shades.map((shade) => cssPaint30(shade).replace(/[()]/gu, '\\$&'));
+  return new RegExp(`^linear-gradient\\(${top ?? ''} 0%, ${middle ?? ''} 46%, ${foot ?? ''} 100%\\)$`, 'u');
 }
 
 /** Every panel's paints, as paintsBehind reads them. */

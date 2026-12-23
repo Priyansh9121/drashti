@@ -7,6 +7,7 @@
 @import './look31.css';
 @import './buttons31.css';
 @import './shine31.css';
+@import './calm31.css';
 
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])

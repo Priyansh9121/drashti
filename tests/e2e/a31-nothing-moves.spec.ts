@@ -26,8 +26,8 @@ async function inMovingLight(
     const win = await operatorPage(app);
     await operatorReady(win);
     const show = await setUpPlaceholderShow(win);
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s76'));
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's76');
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s75'));
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's75');
     await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
     await run(app, win, mkdtempSync(join(tmpdir(), 'drashti-nothing-moves-')), show);
   } finally {

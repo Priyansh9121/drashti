@@ -7,7 +7,7 @@ import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { settled } from './a11y';
 import { unmeasuredWays } from './measured-ways';
-import { barMetal } from './panel-paints';
+import { barDrawn } from './panel-paints';
 
 /*
  * What Drashti's own windows draw, in every appearance (Sessions 39–40; Session 26g's checks): the mark beside the
@@ -65,16 +65,10 @@ async function plainHeader(header: Locator, name: string, a: Appearance) {
   await expect(heading.locator(PICTURES)).toHaveCount(0);
   await expect(header.locator('[data-art]')).toHaveCount(0);
   // No light across the header and no hairline, nothing drawn before it: the colour's own top bar, and since alpha.31
-  // (the owner's shiny colours, 23 Dec 2026) its still picture of brushed metal, one file for each metal; the two simple
-  // colours are plain.
+  // (the owner's shiny colours, 23 Dec 2026) its still picture of brushed metal, one file for each metal, or a black and
+  // white Ultra Pro Max's soft shade; the two simple colours are plain.
   expect(await style(header, 'background-color')).toBe(rgb(a.decoration.header));
-  const metal = barMetal(a.id);
-  const picture = await style(header, 'background-image');
-  if (metal === null) expect(picture).toBe('none');
-  else {
-    expect(picture, `${a.name}: its bar of ${metal}`).toContain(`/bar-${metal}-`);
-    expect(picture, `${a.name}: one picture and no more`).toMatch(/^url\("[^"]+\.webp"\)$/u);
-  }
+  expect(await style(header, 'background-image'), a.name).toMatch(barDrawn(a.id));
   expect(await style(header, 'content', '::before')).toBe('none');
   // No light behind the name either.
   expect(await style(heading, 'content', '::before')).toBe('none');
