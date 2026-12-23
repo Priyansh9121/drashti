@@ -4818,10 +4818,10 @@
         "h1": "#fff6e2",
         "h2": "#f5deab",
         "h3": "#e7c987",
-        "tg": "#f0c45c",
-        "tgi": "linear-gradient(180deg,#fff0bd 0%,#f0c45c 22%,#d9a233 50%,#efc057 78%,#bf8622 100%)",
-        "tgt": "#17120a",
-        "tgf": "#7a5210",
+        "tg": "#2253c0",
+        "tgi": "linear-gradient(180deg,#3c6cd8 0%,#2253c0 22%,#17409f 50%,#1f4db4 78%,#11327f 100%)",
+        "tgt": "#ffffff",
+        "tgf": "#0a1f54",
         "ch": "#787e86"
       },
       "c": [
@@ -4836,7 +4836,7 @@
         ["Next", "#17171a"],
         ["Buttons", "#fbf8f1"],
         ["Pointed at", "#f5deab"],
-        ["Toggles", "#f0c45c"],
+        ["Toggles", "#2253c0"],
         ["Chosen", "#787e86"],
         ["Levels", "#a5521c"],
         ["LIVE", "#d91e2a"]
@@ -4848,7 +4848,7 @@
         "#17171a",
         "#fbf8f1",
         "#f5deab",
-        "#f0c45c",
+        "#2253c0",
         "#787e86",
         "#a5521c",
         "#d91e2a"
@@ -5110,10 +5110,10 @@
         "h1": "#fff6e2",
         "h2": "#f5deab",
         "h3": "#e7c987",
-        "tg": "#f0c45c",
-        "tgi": "linear-gradient(180deg,#fff0bd 0%,#f0c45c 22%,#d9a233 50%,#efc057 78%,#bf8622 100%)",
-        "tgt": "#17120a",
-        "tgf": "#7a5210",
+        "tg": "#2253c0",
+        "tgi": "linear-gradient(180deg,#3c6cd8 0%,#2253c0 22%,#17409f 50%,#1f4db4 78%,#11327f 100%)",
+        "tgt": "#ffffff",
+        "tgf": "#0a1f54",
         "ch": "#7b818b"
       },
       "c": [
@@ -5128,7 +5128,7 @@
         ["Next", "#3d4a58"],
         ["Buttons", "#f5f8fd"],
         ["Pointed at", "#f5deab"],
-        ["Toggles", "#f0c45c"],
+        ["Toggles", "#2253c0"],
         ["Chosen", "#7b818b"],
         ["Levels", "#a5521c"],
         ["LIVE", "#d91e2a"]
@@ -5140,7 +5140,7 @@
         "#3d4a58",
         "#f5f8fd",
         "#f5deab",
-        "#f0c45c",
+        "#2253c0",
         "#7b818b",
         "#a5521c",
         "#d91e2a"

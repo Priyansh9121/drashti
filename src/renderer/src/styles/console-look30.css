@@ -579,7 +579,7 @@
 /* What an empty field says is quieter than the quiet words, so that it never looks typed: a new lower third's first line
    read "Placeholder name" as dark as a name (alpha.31, shared/appearance/approved-look30.ts, emptyFieldWords31). */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console']:not([data-appearance^='own-'])
+  html[data-arrangement='console'][data-appearance]
     :is(input, textarea):not([data-dissolving31], [data-header] *)::placeholder {
     color: var(--console-empty-field, var(--color-faint));
   }
