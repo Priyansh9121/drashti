@@ -10,7 +10,7 @@ import {
   greatBox,
   land,
   lastSecond,
-  madeOnce,
+  picture,
   type Metal,
   metalFill,
   metalFor,
@@ -220,7 +220,7 @@ function sheet(name: string, w: number, h: number): CanvasRenderingContext2D | n
 
 /** Light and dark running through molten metal: a square that meets itself on every side. */
 const molten = (metal: Metal): HTMLCanvasElement =>
-  madeOnce(`molten ${metal[1]}`, 256, 256, (ctx) => {
+  picture(`molten ${metal[1]}`, 256, 256, (ctx) => {
     const size = 256;
     const noise = (x: number, y: number, n: number, salt: number): number => {
       const [i, j] = [Math.floor(x * n), Math.floor(y * n)];
@@ -246,7 +246,7 @@ const molten = (metal: Metal): HTMLCanvasElement =>
 
 /** A round drop of the metal, lit from the upper left. */
 const bead = (metal: Metal): HTMLCanvasElement =>
-  madeOnce(`bead ${metal[1]}`, 64, 64, (ctx) => {
+  picture(`bead ${metal[1]}`, 64, 64, (ctx) => {
     const g = ctx.createRadialGradient(24, 21, 1, 32, 32, 30);
     [0.98, 0.86, 0.62, 0.36, 0.16, 0.42].forEach((v, i) => {
       g.addColorStop([0, 0.16, 0.42, 0.72, 0.92, 1][i] ?? 1, sheen(metal, v));
@@ -438,7 +438,7 @@ function thrown(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, at: P
 
 /** Rays of light all round, uneven, gone at their ends: turned slowly behind the numbers. */
 const rays = (metal: Metal): HTMLCanvasElement =>
-  madeOnce(`rays ${metal[1]}`, 512, 512, (ctx) => {
+  picture(`rays ${metal[1]}`, 512, 512, (ctx) => {
     const turn = ctx.createConicGradient(0, 256, 256);
     for (let k = 0; k <= 34; k++)
       turn.addColorStop(k / 34, clear(metal[1], k % 2 === 0 ? 0 : mix(0.15, 1, chance(k, 91) ** 1.5)));

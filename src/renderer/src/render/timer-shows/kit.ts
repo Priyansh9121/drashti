@@ -175,22 +175,112 @@ export function sheen(metal: Metal, v: number): string {
   return ramp[Math.round(unit(v) * 40)] ?? metal[1];
 }
 
+/** Canvas pixels kept at the most, all pictures together: about twenty of a full HD screen, or hundreds of small ones. */
+const KEPT = 40e6;
 const pictures = new Map<string, HTMLCanvasElement>();
-/** A picture made once and kept by its name (say in it what it was made from), `w` by `h` pixels. */
-export function madeOnce(
+let kept = 0;
+/**
+ * A picture made once and kept by its name (what it was made from, its size too); the ones used last stay. One page draws
+ * a timer at several sizes at once (LIVE, the small screens), so they are counted by their pixels, never by their number.
+ */
+export function picture(
   name: string,
   w: number,
   h: number,
-  paint: (ctx: CanvasRenderingContext2D) => void,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
 ): HTMLCanvasElement {
-  const made = pictures.get(name);
-  if (made) return made;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  if (ctx) paint(ctx);
-  if (pictures.size > 24) pictures.clear();
-  pictures.set(name, c);
-  return c;
+  const known = pictures.get(name);
+  if (known) {
+    pictures.delete(name);
+    pictures.set(name, known);
+    return known;
+  }
+  const made = document.createElement('canvas');
+  made.width = Math.max(1, Math.round(w));
+  made.height = Math.max(1, Math.round(h));
+  const ctx = made.getContext('2d');
+  if (ctx) draw(ctx, made.width, made.height);
+  kept += made.width * made.height;
+  for (const [old, canvas] of pictures) {
+    if (kept <= KEPT) break;
+    kept -= canvas.width * canvas.height;
+    pictures.delete(old);
+  }
+  pictures.set(name, made);
+  return made;
+}
+
+/** The room round a struck character, as a share of its height. */
+const ROOM = 0.12;
+/**
+ * A character struck in metal, made once: deep, with a polished rim, and a fine line engraved inside its edge. `touch`
+ * may work on its face alone (`kind` names what it does). Laid down with `lay`.
+ */
+export function struck(
+  f: ShowFrame,
+  cell: Cell,
+  face: Metal,
+  rim: Metal,
+  kind = '',
+  touch?: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+): HTMLCanvasElement {
+  const h = Math.round(cell.h);
+  const room = h * ROOM;
+  const at: Box = { x: room, y: room, w: cell.w, h };
+  const name = `struck|${f.font}|${cell.ch}|${String(h)}|${face.join()}|${rim.join()}|${kind}`;
+  return picture(name, cell.w + 2 * room, h + 2 * room, (ctx, w, tall) => {
+    const top = document.createElement('canvas');
+    top.width = w;
+    top.height = tall;
+    const on = top.getContext('2d');
+    if (!on) return;
+    for (const c of [ctx, on]) {
+      c.font = fontOf(f, h);
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.lineJoin = 'round';
+    }
+    const line = at.y + h / 2 + h * 1.12 * 0.357;
+    const edge = (c: CanvasRenderingContext2D, wide: number, ink: string | CanvasGradient, by = 0) => {
+      c.lineWidth = wide * h;
+      c.strokeStyle = ink;
+      c.strokeText(cell.ch, at.x + at.w / 2 + by * h, line + by * h);
+    };
+    // Its shade on what is behind it, then its depth, down and to the right: the light is at the upper left.
+    for (let wide = 0.18; wide > 0.05; wide -= 0.01) edge(ctx, wide, 'rgba(8, 4, 0, 0.05)', 0.012);
+    const deep = Math.max(2, Math.round(h * 0.04));
+    for (let i = deep; i > 0; i--) {
+      const ink = tone(rim[4], -0.75 + 0.45 * (1 - i / deep));
+      edge(ctx, 0.034, ink, (i / h) * 0.8);
+    }
+    const lit = ctx.createLinearGradient(at.x, at.y, at.x + at.w * 0.7, at.y + h);
+    [rim[0], rim[1], rim[0], rim[3], rim[4], rim[1]].forEach((ink, i) => {
+      lit.addColorStop(i / 5, ink);
+    });
+    edge(ctx, 0.034, lit);
+    // The face by itself, so the engraved line stays inside it.
+    const body = metalFill(on, face, at.y + h * 0.1, h * 0.8);
+    on.fillStyle = body;
+    on.fillText(cell.ch, at.x + at.w / 2, line);
+    on.globalCompositeOperation = 'source-atop';
+    touch?.(on, w, tall);
+    if (h > 60) {
+      edge(on, 0.058, clear(face[0], 0.9), 0.004);
+      edge(on, 0.058, clear(tone(face[4], -0.2), 0.75));
+      edge(on, 0.047, body);
+      edge(on, 0.01, clear(tone(face[4], -0.3), 0.45));
+    }
+    ctx.drawImage(top, 0, 0);
+  });
+}
+/** Lays a struck character in its place, `size` times as large about its middle; as it was made where it can be. */
+export function lay(ctx: CanvasRenderingContext2D, made: HTMLCanvasElement, cell: Box, size = 1): void {
+  if (size === 1) {
+    const room = Math.round(cell.h) * ROOM;
+    ctx.drawImage(made, Math.round(cell.x - room), Math.round(cell.y - room));
+    return;
+  }
+  const w = (cell.w + 2 * ROOM * cell.h) * size;
+  const h = cell.h * (1 + 2 * ROOM) * size;
+  ctx.drawImage(made, cell.x + (cell.w - w) / 2, cell.y + (cell.h - h) / 2, w, h);
 }
