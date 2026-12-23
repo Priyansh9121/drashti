@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { BackupSchedule, ScheduledBackupsView } from '../../../shared/backups';
 import { BACKUP_KEEP_MAX, SCHEDULED_FOLDER } from '../../../shared/backups';
 import { formatBytes } from '../../../shared/format';
-import { useNow } from '../render/useNow';
+import { useTimeOfDay } from '../render/useNow';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { DaysPicker } from '../ui/DaysPicker';
@@ -79,7 +79,7 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
   const [f, setF] = useState<BackupSchedule>(view.schedule);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const now = useNow(30_000) + view.offsetMs;
+  const now = useTimeOfDay(30_000) + view.offsetMs;
   const set = (patch: Partial<BackupSchedule>) => {
     setF((was) => ({ ...was, ...patch }));
     setProblem(null);

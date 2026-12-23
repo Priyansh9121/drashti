@@ -288,6 +288,17 @@ describe('the node link', () => {
         })
         .toBe(true);
     }
+    // Main's own clock set, as it says: the node goes by the show's time, which that never moves (shared/engine/moments.ts).
+    s.engine({
+      kind: 'patch',
+      version: ENGINE_STATE_VERSION,
+      baseRev: rev,
+      rev: ++rev,
+      ops: [],
+      sentAt: Date.now(),
+      clockSet: 5 * HOUR,
+    });
+    await expect.poll(() => Math.abs((offset ?? NaN) + set + 5 * HOUR) < 500, { timeout: 2000 }).toBe(true);
     expect(states.at(-1), 'a clock set is no dead link').toBe('online');
     client.stop();
   });

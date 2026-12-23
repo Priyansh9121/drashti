@@ -444,7 +444,7 @@ export class LinkClient {
   private clockTimer: NodeJS.Timeout | null = null;
   private listening: NodeJS.Timeout | null = null;
   private samples: { t0: number; t1: number; server: number }[] = [];
-  /** Main's clock less this one's, as last learned; and whether it was asked again out of turn, not answered yet. */
+  /** The show's time less this computer's clock, as last learned; and whether it was asked again out of turn, not answered yet. */
   private offset = 0;
   private asked = false;
   private stopped = false;
@@ -621,7 +621,12 @@ export class LinkClient {
         this.startClock();
         return;
       case 'clock': {
-        this.samples.push({ t0: message.t0, t1: this.localNow(), server: message.server });
+        // By the show's own time, which Main's clock being set never moves (shared/engine/moments.ts, PageTime).
+        this.samples.push({
+          t0: message.t0,
+          t1: this.localNow(),
+          server: message.server - (message.clockSet ?? 0),
+        });
         if (this.samples.length > 12) this.samples.shift();
         const best = this.samples.reduce<{ rtt: number } | null>((b, s) => {
           const rtt = s.t1 - s.t0;
@@ -638,7 +643,7 @@ export class LinkClient {
         this.lastBye = { reason: message.reason, mainVersion: message.mainVersion };
         return;
       case 'engine':
-        this.doubt(message.message.sentAt);
+        this.doubt(message.message.sentAt - (message.message.clockSet ?? 0));
         this.events.message(message);
         return;
       default:
@@ -646,7 +651,7 @@ export class LinkClient {
     }
   }
 
-  /** Main's clock or this one was set to another time (CLOCK_DOUBT_MS): asked now, not in 5 s. */
+  /** This computer's clock was set to another time (CLOCK_DOUBT_MS): asked now, not in 5 s. */
   private doubt(sentAt: number): void {
     if (this.asked || Math.abs(sentAt - this.localNow() - this.offset) < CLOCK_DOUBT_MS) return;
     this.asked = true;

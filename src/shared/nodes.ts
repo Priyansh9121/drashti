@@ -211,7 +211,7 @@ export type ToNode =
   /** Main's explicit shared-view permission. Null removes it; no node action is enabled. */
   | { type: 'controller'; context: NodeControllerContext | null }
   | { type: 'controller-answer'; answer: ControllerReply }
-  | { type: 'clock'; t0: number; server: number }
+  | { type: 'clock'; t0: number; server: number; clockSet?: number }
   /** The screens the node shows on its displays (all of them, replacing the last). */
   | { type: 'screens'; screens: NodeScreen[] }
   /** The media to have copies of, in order. */

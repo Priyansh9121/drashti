@@ -189,8 +189,12 @@ function receive(message: ToDevice): void {
     case 'engine':
       // One this page cannot read means Drashti was updated: its copy would stay the old picture for good.
       if (message.message.version !== ENGINE_STATE_VERSION) reloadForNewVersion(message.message.version);
-      // Drashti's clock or this device's was set to another time: asked now, not in half a minute (CLOCK_DOUBT_MS).
-      if (!asked && Math.abs(message.message.sentAt - engineNow()) >= CLOCK_DOUBT_MS) {
+      // This device's clock was set to another time: asked now, not in half a minute (CLOCK_DOUBT_MS). Drashti's own
+      // moves nothing here: the show's time goes on (shared/engine/moments.ts, PageTime).
+      if (
+        !asked &&
+        Math.abs(message.message.sentAt - (message.message.clockSet ?? 0) - engineNow()) >= CLOCK_DOUBT_MS
+      ) {
         asked = true;
         ping();
       }
@@ -198,7 +202,7 @@ function receive(message: ToDevice): void {
       return;
     case 'clock': {
       asked = false;
-      samples.push({ t0: message.t0, t1: Date.now(), server: message.server });
+      samples.push({ t0: message.t0, t1: Date.now(), server: message.server - (message.clockSet ?? 0) });
       if (samples.length > 8) samples.shift();
       const offset = clockOffset(samples);
       if (offset !== null) setClockOffset(offset);
