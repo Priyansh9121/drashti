@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { said31, saying31 } from './testing/glass31';
 import { windowStyleRules } from './testing/window-style-rules';
@@ -33,11 +34,11 @@ it('is not worn in forced colours, in more contrast, or in a colour of one’s o
 
 it('nothing in a window blurs what is behind it: an old computer would draw it again at every frame of a video', () => {
   for (const { file, body } of windowStyleRules()) expect(body, file).not.toContain('backdrop-filter');
-  const root = new URL('../renderer/src/', import.meta.url);
+  const root = join(import.meta.dirname, '../renderer/src');
   for (const file of (readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.tsx?$/u.test(f)))
     if (!/\.test\.tsx?$/u.test(file))
       expect(
-        /backdrop-(?:blur|filter)|backdropFilter/u.test(readFileSync(new URL(file, root), 'utf8')),
+        /backdrop-(?:blur|filter)|backdropFilter/u.test(readFileSync(join(root, file), 'utf8')),
         file,
       ).toBe(false);
 });

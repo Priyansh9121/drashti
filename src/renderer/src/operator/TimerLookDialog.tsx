@@ -97,7 +97,7 @@ function DigitsChoice({
             <span
               data-a11y-picture
               aria-hidden="true"
-              className="grid h-9 w-20 shrink-0 place-items-center rounded bg-black"
+              className="grid h-9 w-20 shrink-0 place-items-center rounded-control bg-black"
             >
               {d === 'dots' ? (
                 <DotTime text="4:59" was={null} at={null} pitch={3.5} color={look.color} testId={undefined} />
