@@ -17,7 +17,7 @@ const TYPES = {
   passages: 'application/x-drashti-passages',
   /** This computer's video inputs (Session 51), by their names, from Media's Video inputs. */
   inputs: 'application/x-drashti-inputs',
-  /** A slide's row in a playlist (Session 55, Part 4b): its item's id and its place in the item's order. */
+  /** A slide's row in a playlist (Session 55, Part 4b): its item's id, its slide's, and which time that slide comes. */
   slide: 'application/x-drashti-slide-row',
 } as const;
 
@@ -62,11 +62,11 @@ export const droppedPaths = (e: DragEvent): string[] =>
     .map((f) => window.drashti.files.pathFor(f))
     .filter((p) => p !== '');
 
-/** The slide's row being dragged (Session 55, Part 4b): its item and its place there; null when none is. */
-let slideRow: { itemId: string; position: number } | null = null;
+/** The slide's row being dragged (Session 55, Part 4b): its item; null when none is. */
+let slideRow: { itemId: string } | null = null;
 
 /** The slide's row being dragged, read while the drag is under way (where its drop would land). */
-export const draggedSlide = (): { itemId: string; position: number } | null => slideRow;
+export const draggedSlide = (): { itemId: string } | null => slideRow;
 
 /** Call first in a dragstart handler, before anything that changes what the rows show. */
 export function startDrag(e: DragEvent, kind: DragKind, ids: readonly string[]): void {
@@ -74,11 +74,8 @@ export function startDrag(e: DragEvent, kind: DragKind, ids: readonly string[]):
   // Within the playlist: a move. From the library: a copy.
   const within = kind === 'items' || kind === 'slide';
   e.dataTransfer.effectAllowed = within ? 'move' : 'copy';
-  const [itemId, position] = ids;
-  slideRow =
-    kind === 'slide' && itemId !== undefined && position !== undefined
-      ? { itemId, position: Number(position) }
-      : null;
+  const [itemId] = ids;
+  slideRow = kind === 'slide' && itemId !== undefined ? { itemId } : null;
   const stopFeedback = beginDragFeedback(e.currentTarget as HTMLElement, e);
   useDragging.setState({ on: true });
   // From the library: its sheet stands aside once the drag has started (see `aside`).
