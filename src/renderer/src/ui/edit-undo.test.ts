@@ -88,7 +88,8 @@ describe('Undo belongs to where the keyboard is', () => {
   it('a key held down in a field takes back its typing and stops there; pressed again, or held elsewhere, it goes on', () => {
     answerUndo({ undo: () => own.push('undo') });
     const press = (repeat: boolean) => {
-      heard.get('keydown')?.({ repeat, timeStamp: performance.now() });
+      // Heard late, as by a page busy for a moment: its time is long past.
+      heard.get('keydown')?.({ repeat, timeStamp: performance.now() - 2000 });
       menu.get('undo')?.();
     };
     const search = field('word');

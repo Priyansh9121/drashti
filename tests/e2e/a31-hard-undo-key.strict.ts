@@ -169,7 +169,13 @@ test('from a field Undo never puts the show back in the hall after Clear all', a
   const child = await Child.start({ mode: 'simple', width: 1440, height: 900, colour: 's76' });
   const { app, win } = child;
   const up = async () => (await child.engine()).layers.slide?.presentationId ?? null;
+  const rows = win.getByTestId('open-playlist').getByTestId('playlist-item');
   try {
+    // A change of Drashti's own, made before: a key held down in the field must not come to it either.
+    const all = await rows.count();
+    await rows.last().click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Remove from playlist' }).click();
+    await expect(rows).toHaveCount(all - 1);
     await win.evaluate(
       (id) =>
         (globalThis as PageGlobals).drashti.engine.dispatch({
@@ -180,16 +186,33 @@ test('from a field Undo never puts the show back in the hall after Clear all', a
       child.ids.long,
     );
     await expect.poll(up).toBe(child.ids.long);
-    const row = win.getByTestId('open-playlist').getByTestId('playlist-item').first();
     await win.keyboard.press('F1');
     await expect(win.getByTestId('simple-put-back')).toBeVisible();
-    await row.click({ button: 'right' });
+    await rows.first().click({ button: 'right' });
     await win.getByRole('menuitem', { name: 'Rename…' }).click();
     // All of it within the ten seconds Put it back is offered.
-    await expect(win.getByTestId('rename-field')).toBeFocused();
-    await chooseMenuItem(app, 'undo');
+    const field = win.getByTestId('rename-field');
+    await expect(field).toBeFocused();
+    const said = await field.inputValue();
+    await win.keyboard.type('x');
+    await expect(field).toHaveValue('x');
+    // Held down: the page hears each repeat, and the Edit menu answers it.
+    const cdp = await win.context().newCDPSession(win);
+    for (let n = 0; n < 8; n++) {
+      await cdp.send('Input.dispatchKeyEvent', {
+        type: 'rawKeyDown',
+        key: 'z',
+        code: 'KeyZ',
+        windowsVirtualKeyCode: 90,
+        modifiers: process.platform === 'darwin' ? 4 : 2,
+        autoRepeat: n > 0,
+      });
+      await chooseMenuItem(app, 'undo');
+    }
+    await expect(field, 'the typing goes').toHaveValue(said);
     await holdStill(async () => (await up()) === null, 700, 'the hall stays cleared');
     await expect(win.getByTestId('simple-put-back'), 'it was still offered').toBeVisible();
+    await expect(rows, 'and the change before it stays').toHaveCount(all - 1);
   } finally {
     await child.close();
   }

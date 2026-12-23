@@ -25,10 +25,11 @@ const HELD_MS = 500;
 
 /** Answer Undo and Redo in this window, `own` its last change. Gives back how to stop. */
 export function answerUndo(own: Partial<Record<How, () => void>>): () => void {
-  // A key held in a field takes back its typing and stops there: never an evening's changes after it.
+  // A key held in a field takes back its typing and stops there: never an evening's changes after it. On a Mac too the
+  // page hears a key before the menu does, which gets only what the page left (Chromium's performKeyEquivalent:).
   let held = -Infinity;
   const press = (e: KeyboardEvent) => {
-    held = e.repeat ? e.timeStamp : -Infinity;
+    held = e.repeat ? performance.now() : -Infinity;
   };
   const ownLast = (how: How) => {
     if (!isTyping(document.activeElement) || performance.now() - held > HELD_MS) own[how]?.();
