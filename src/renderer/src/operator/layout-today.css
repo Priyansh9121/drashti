@@ -1,17 +1,18 @@
 /*
  * Today (alpha.28 UI pass, P8: operator/Today.tsx) in each Layout, as the art direction's Welcome row has it
- * (reports/ui29/build/ART-DIRECTION.md §2): Saral, the first choice and what draws before a Layout is said, a 46 px
- * greeting and a Continue card with a 5 px next-coloured start edge; Ek a 52 px greeting, a 3 px top edge, pills and
- * 96 px tall recent pictures; Rekha a 38 px greeting, a 3 px second-colour start edge, ruled headings and quick
- * starts as a ruled list. The section headings carry P0's data-section-title hook, which says each Layout's case,
- * face and colour; this file adds only Today's own. Pictures are the playlists' own (their first slide or still).
+ * (reports/ui29/build/ART-DIRECTION.md §2): Saral, the first choice and what draws before a Layout is said, a greeting
+ * of up to 74 px (alpha.31: big type) and a Continue card with a 5 px next-coloured start edge; Ek one of up to 83 px, a
+ * 3 px top edge, pills and 96 px tall recent pictures; Rekha one of up to 61 px, a 3 px second-colour start edge, ruled
+ * headings and quick starts as a ruled list. The section headings carry P0's data-section-title hook, which says each
+ * Layout's case, face and colour; this file adds only Today's own. Pictures are the playlists' own (their first slide or
+ * still).
  *
  * Every colour is the shown appearance's own, or one of the pass's shared mixes (styles/layouts.css: --d-hover,
  * --d-press, --d-lit, --d-heading, --d-warm, --d-side), each with today's surface as its fallback, so all 84
  * appearances draw it. Nothing in this file arrives, moves or blurs: its words and cards come in by motion/ (Today.tsx says when).
  * Hover is a fill (and Rekha's rule) at once where a pointer can hover, eased by the Sutra's --dur-hover only once the
- * window has opened under Calm or Lively, never with reduced motion; a press shows at once on pointer-down. No
- * gradient, no shadow with a blur, no layer: the GPU warm-up's check is unchanged.
+ * window has opened under Calm or Lively, never with reduced motion; a press shows at once on pointer-down.
+ * No shadow with a blur, no layer; its one gradient (the greeting's letters) is still, drawn as the top bar's name is.
  */
 
 [data-today-place] {
@@ -32,10 +33,15 @@
   color: var(--color-fg);
 }
 
-/* ---------- the greeting ---------- */
+/* ---------- the greeting: the date and "Good evening." small on one line, over the largest words on the page ---------- */
 .today-head {
   display: grid;
-  gap: 0.375rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.375rem 0.75rem;
+}
+.today-head > :not(.today-date, .today-line) {
+  grid-column: 1 / -1;
 }
 .today-date {
   font-size: var(--text-xs);
@@ -51,18 +57,26 @@
   text-transform: none;
 }
 .today-greeting {
+  /* It takes the line the middle has: 1.6 times what it was (2.875rem) where there is room, never more than fits. The
+     words are 7.4 letters' heights long in this face, in every size (tests/e2e/today.spec.ts). */
+  --today-big: 4.6rem;
+  justify-self: start;
+  width: max-content;
+  white-space: nowrap;
   font-family: var(--font-display, var(--font-sans));
-  font-size: 2.875rem;
-  /* Gujarati never tighter than the Latin line (a28-design-type's rule 5), never slanted. */
-  line-height: 1.3;
+  font-size: min(var(--today-big), 13.1cqi);
+  /* One line, never slanted; the tallest letter with its marks is 1.06 of its size. */
+  line-height: 1.2;
   font-style: normal;
   font-weight: 700;
   color: var(--d-heading, var(--color-heading));
 }
 .today-line {
-  font-size: var(--text-base);
-  line-height: var(--text-base--line-height);
-  color: var(--color-fg);
+  grid-row: 1;
+  grid-column: 2;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--color-muted);
 }
 .today-hall {
   display: flex;
@@ -354,7 +368,7 @@
   gap: 2rem;
 }
 :root[data-layout='ek'] .today-greeting {
-  font-size: 3.25rem;
+  --today-big: 5.2rem;
 }
 :root[data-layout='ek'] .today-card {
   border-radius: var(--radius-xl);
@@ -389,7 +403,7 @@
   gap: 1.5rem;
 }
 :root[data-layout='rekha'] .today-greeting {
-  font-size: 2.375rem;
+  --today-big: 3.8rem;
 }
 :root[data-layout='rekha'] .today-title {
   padding-bottom: 0.375rem;
@@ -506,6 +520,30 @@
     }
     :root[data-arrangement='console'] .today-card :is(.today-kicker, .today-card-name, .today-card-meta) {
       grid-column: 1;
+    }
+  }
+}
+
+/* ---------- the greeting in the colour's own metal (alpha.31) ----------
+   A still gradient in its letters, worked out for each colour so that it reads 7 to 1 at its weakest point
+   (metalWords31, shared/appearance/approved-look30.ts); the words' own colour where the metal is red or rose, or there
+   is none.
+   While its words unfold (motion/WordReveal31.tsx) each wears its own part of the same gradient: a word there is drawn by
+   itself, and would not be seen through the line's. What a letter has over and under the line is drawn too: the paint is
+   cut at the box, so the box has room round it. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
+    & .today-greeting,
+    & .today-greeting .word31 > span {
+      margin: -0.25em -0.1em;
+      padding: 0.25em 0.1em;
+      background-image: linear-gradient(100deg, var(--console-big, var(--color-fg), var(--color-fg)));
+      background-size: 7.6em 100%;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    & .today-greeting .word31 > span {
+      background-position-x: calc(var(--word31) * -1.8em);
     }
   }
 }
