@@ -78,6 +78,43 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
     for (const frame of clearFrames31(button, panel)) expect(Object.keys(frame)).toEqual(['clipPath']);
   });
 
+  it('covers all of a panel that gets its rows a moment after it opened, but for the place at its button', () => {
+    // Whether a cut shows the point, in a box as large as the panel is by now.
+    const shows = (cut: unknown, { width, height }: Omit<Place, 'left' | 'top'>, x: number, y: number) => {
+      const said = /^polygon\(evenodd, (.*)\)$/u.exec(String(cut))?.[1] ?? '';
+      const at = (words: string, whole: number) =>
+        [...words.matchAll(/(-\s*)?(-?[\d.]+)(px|%)/gu)].reduce(
+          (sum, [, less, n, unit]) => sum + (less ? -1 : 1) * Number(n) * (unit === '%' ? whole / 100 : 1),
+          0,
+        );
+      const points = said.split(/, /u).map((point) => {
+        const [across = '', down = ''] = point.match(/calc\([^)]*\)|\S+/gu) ?? [];
+        return { x: at(across, width), y: at(down, height) };
+      });
+      return points.reduce((inside, a, i) => {
+        const b = points[(i + 1) % points.length] ?? a;
+        const crosses = a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x;
+        return crosses ? !inside : inside;
+      }, false);
+    };
+    // Timers: its button to the right of the panel, which is one row tall as it comes and two a moment later.
+    const small: Place = { left: 988, top: 463, width: 340, height: 48 };
+    const tool: Place = { left: 1364, top: 340, width: 60, height: 60 };
+    const [first, last] = clearFrames31(tool, small).map((frame) => frame['clipPath']);
+    const grown = { width: 340, height: 92 };
+    expect(shows(first, grown, 40, 24)).toBe(true);
+    expect(shows(first, grown, 40, 80)).toBe(true);
+    expect(shows(first, grown, 310, 24)).toBe(false);
+    for (const [x, y] of [
+      [1, 1],
+      [339, 1],
+      [339, 91],
+      [1, 91],
+      [170, 46],
+    ] as const)
+      expect(shows(last, grown, x, y)).toBe(false);
+  });
+
   it('is short: a dialog in a third of a second, a card’s page in 420 ms, and away more quickly than it came', () => {
     expect(POUR31.open).toBeLessThanOrEqual(360);
     expect(POUR31.page).toBeLessThanOrEqual(420);
@@ -312,6 +349,13 @@ describe('a press while a dialog opens', () => {
     expect(over).toHaveLength(1);
     heard.get('click')?.({});
     expect(over).toEqual([]);
+  });
+  it('is not taken by the panel where that is only drawn on its way, and is again once it is there', () => {
+    const panel: { style: { pointerEvents?: string } } = part();
+    expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
+    expect(panel.style.pointerEvents).toBe('none');
+    heard.get('pointerdown')?.({ button: 0 });
+    expect(panel.style.pointerEvents).not.toBe('none');
   });
   it('finds what stands there under what a tool closed while it opened, and opened again, left over it too', () => {
     expect(pourIn31(part() as unknown as HTMLElement)).toBe(true);
