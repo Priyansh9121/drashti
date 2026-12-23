@@ -304,6 +304,24 @@ describe('camera-only trusted TLS and WebSocket transport', () => {
     }
   });
 
+  it('says a word to each paired camera at every beat, and nothing to one that waits (alpha.31)', async () => {
+    const f = await fixture();
+    const invitation = f.hub.invite('Placeholder phone');
+    if (!invitation) throw new Error('Expected an invitation');
+    const [camera, waiting] = [await f.open(), await f.open()];
+    await exchange(camera, { type: 'join', invitation: invitation.secret });
+    const told = vi.fn();
+    waiting.on('message', told);
+    const word = once(camera, 'message');
+    (f.server as unknown as { beat(): void }).beat();
+    const [data] = (await word) as [Buffer];
+    expect(readCameraServerMessage(data.toString('utf8'))).toEqual({ type: 'here' });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    expect(told).not.toHaveBeenCalled();
+  });
+
   it('a camera’s hello that takes six seconds over a slow Wi-Fi is let in (alpha.31)', async () => {
     const f = await fixture();
     const invitation = f.hub.invite('Placeholder phone');
