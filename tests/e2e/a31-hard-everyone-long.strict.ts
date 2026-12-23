@@ -214,9 +214,12 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
 
     const one = words.replace(/\n/gu, ' ');
     const line = upTo(one, LOWER_THIRD_LINE_MAX);
-    for (const [name, style] of [
-      ['plain', 'band'],
-      ['drawn', 'lt30-ST-01'],
+    for (const [name, style, animation] of [
+      ['plain', 'band', 'fade-steady'],
+      ['by line', 'band', 'line-rise-band-fade-quick'],
+      ['by word', 'band', 'word-fade-band-fade-quick'],
+      ['by letter', 'band', 'letter-type-band-fade-quick'],
+      ['drawn', 'lt30-ST-01', 'fade-steady'],
     ] as const) {
       await dispatch(win, {
         type: 'showLowerThird',
@@ -225,7 +228,7 @@ test('a name, a slide, a message, a lower third and a stage message of any lengt
           lines: [line, line, ''],
           look: { ...THIRD, style },
           where: 'both',
-          animation: 'fade-steady',
+          animation,
         },
       });
       await letTimePass(win, 3200, 'it rests');
