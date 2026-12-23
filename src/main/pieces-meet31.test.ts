@@ -13,7 +13,8 @@ const saying = (file: string, mark: RegExp, body: RegExp) =>
 
 it('the window’s name wears its metal on the very words a press moves: on what is round them, they would leave it', () => {
   const name = RULES.filter(
-    (r) => r.selectors.some((s) => s.includes('[data-header] h1')) && /background-clip: text/u.test(r.body),
+    (r) =>
+      r.selectors.some((s) => s.includes('[data-header] h1')) && r.body.includes('background-clip: text'),
   );
   expect(name.map((r) => r.selectors.map((s) => s.slice(s.indexOf('[data-header]'))))).toEqual([
     // A name with nothing in it that moves (Simple Mode's), and the words that do (operator/Header.tsx).
@@ -63,7 +64,7 @@ it('a switch’s knob widens under the finger in its own time: no rule that hold
   const [wide] = saying('ui/smooth31.css', knob, /scale: var\(--a31-knob-pressed\) 1;/u);
   expect(wide?.body).toMatch(/transition: scale [^;]+ !important;/u);
   const own = weight(wide?.selectors[0] ?? '');
-  const still = RULES.filter((r) => /transition: none !important;/u.test(r.body)).flatMap((r) =>
+  const still = RULES.filter((r) => r.body.includes('transition: none !important;')).flatMap((r) =>
     r.selectors.filter((s) => knob.test(s)),
   );
   // The console's own and the older operator movement's (motion/operator-motion.css).

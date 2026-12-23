@@ -1,5 +1,5 @@
-import { useEngine } from '../engine/engine-store';
 import { consolePointerEnabled30 } from './console-pointer-bindings30';
+import { followShow31 } from './show-asked31';
 import { flourish31 } from './showpiece31';
 import './card-tilt31.css';
 
@@ -352,7 +352,7 @@ export function installCardTilt31(doc: Document): () => void {
     ],
   });
   // Something went up while a card leant (a clicker, a phone): it lies down.
-  const stopShow = useEngine.subscribe(() => {
+  const stopShow = followShow31(() => {
     if (held && !flourish31()) flatten(CARD_TILT31.flatMs);
   });
   const passive = { capture: true, passive: true } as const;
