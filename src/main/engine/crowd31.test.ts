@@ -610,11 +610,27 @@ function night(seed: number, count: number): void {
     // Deleted since, and others put in just beside it meanwhile: whether before or after it nobody can say who was not
     // there. Next brings the new ones or not, but never passes one that was there.
     const { slide, pres, among } = model.at;
-    if (!slide?.gone || pres === null || live.goneAt === undefined) return;
+    if (!slide || pres === null || live.goneAt === undefined) return;
     const all = model.pres.get(pres) ?? [];
     const living = model.living(pres);
+    // A chorus's two places and the verses that told them apart, all but one of the places gone: which one stayed nobody
+    // can say either. The one up may be the one gone, just beside the other.
+    if (!isGone(slide)) {
+      const beside = [living[live.goneAt - 1], living[live.goneAt]];
+      if (!slide.of || !beside.includes(slide) || !among?.some((s) => s !== slide && s.of === slide.of))
+        return;
+      const lost: Slide = { id: slide.id, of: slide.of, gone: true, words: slide.words };
+      put(all, lost, live.goneAt);
+      model.at = { ...model.at, slide: lost };
+      return;
+    }
     // Deleted and back while the show was elsewhere, and all of it new since: none of the new ones is it.
     if (slide.now) {
+      // At the place of the new one at its number still, that one hidden or taken out meanwhile.
+      let now: Slide = slide;
+      while (now.now) now = now.now as Slide;
+      if (all.slice(0, all.indexOf(now)).filter((s) => !isGone(s)).length === live.goneAt && isGone(now))
+        return;
       const lost: Slide = { id: slide.id, gone: true, words: slide.words };
       model.at = { ...model.at, slide: lost };
       if (live.goneAt === 0) all.unshift(lost);
