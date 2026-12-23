@@ -177,7 +177,13 @@ import { musicPlaySchema } from '../shared/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
 import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
-import { QUIT_DEADLINE_MS, type QuitDeadline, quitDeadline, UPDATE_DEADLINE_MS } from './quit-deadline';
+import {
+  QUIT_DEADLINE_MS,
+  type QuitDeadline,
+  quitDeadline,
+  UPDATE_DEADLINE_MS,
+  watchQuit,
+} from './quit-deadline';
 import { UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
@@ -752,6 +758,8 @@ stops.addLast('children let go', () => {
 });
 /** The last deadline of the quit under way (quit-deadline.ts). */
 let lastDeadline: QuitDeadline | null = null;
+/** Ends the watch over a quit's first part, while its windows close (watchQuit, quit-deadline.ts). */
+let unwatchQuit: () => void = () => undefined;
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {
   quitting = true;
@@ -4627,16 +4635,14 @@ function start(): void {
       return { ok: false as const, message: 'Only the operator window can show a file.' };
     return revealed(fileActions.presentationFile(id.data), 'that presentation: it was made in Drashti');
   });
-  // From the quit's first step (before-quit, below), as the windows' closing can stand still too: with the graphics
-  // process hung, will-quit never came. A quit refused stops it.
-  const quitWithin = () => {
-    const mark = startStopped ? null : liveWriter.forcedMark;
-    const ms = testQuitDeadline ?? QUIT_DEADLINE_MS;
-    if (lastDeadline) lastDeadline.later(ms, mark);
-    else lastDeadline = quitDeadline(mark, ms);
-  };
+  /** What says at the next start that this was a quit on purpose, when a deadline ends it. */
+  const quitMark = () => (startStopped ? null : liveWriter.forcedMark);
   // Before every other step of will-quit: no question can refuse the quit any more, and none of them may hold it for ever.
-  app.prependOnceListener('will-quit', () => quitWithin());
+  // It comes twice when the first waits for the stream (quit-hold.ts): one deadline for both.
+  app.prependListener('will-quit', () => {
+    unwatchQuit();
+    lastDeadline ??= quitDeadline(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+  });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
     if (!startStopped) liveWriter.markClean();
@@ -10854,6 +10860,8 @@ function start(): void {
     // Stopped (Session 54): the screens are black and the stream has ended; Quit is the one thing that works.
     if (accessState().phase === 'stopped') return true;
     if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse())) return true;
+    // The question holds the main thread up for as long as it is open: no quit from before watches it.
+    unwatchQuit();
     const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;
     const options = {
       type: 'warning' as const,
@@ -10876,6 +10884,7 @@ function start(): void {
       quitStarted = false;
       quitting = false;
       quitConfirmed = false;
+      unwatchQuit();
       lastDeadline?.stop();
       lastDeadline = null;
     },
@@ -11110,7 +11119,9 @@ function start(): void {
     // quit says whether Drashti or what came after was slow.
     if (!quitStarted) log.info('Quitting');
     quitStarted = true;
-    quitWithin();
+    // The windows close now, and closing one can stand still for ever (a hung graphics process), before will-quit.
+    unwatchQuit();
+    unwatchQuit = watchQuit(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
     // No output opens or is put back now (QA24-QUITRACE-1: the start's display reading, ending 16 ms after Quitting,
     // opened again the output the quit had just closed, and Drashti ran on).
     manager.quitting();
@@ -11255,6 +11266,7 @@ function start(): void {
 
   /** File > Use This Computer as a Node…: asks, then restarts as a node (Pro Mode). */
   const useAsNode = () => {
+    unwatchQuit();
     const box = {
       type: 'question' as const,
       buttons: ['Cancel', 'Use as a node'],
