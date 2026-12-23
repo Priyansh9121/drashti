@@ -377,7 +377,7 @@
         0 1px 0 var(--k3-lip);
     }
     &
-      :is([data-variant], [data-key31]):not(
+      :is([data-variant], [data-key31], [data-console-choice-toggle]):not(
         [data-console-work-state30='busy'],
         [data-console-work-state30='done']
       ):disabled {
