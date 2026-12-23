@@ -139,6 +139,9 @@
     inset 0 1px 0 var(--depth-light), 0 12px 28px calc(-18px - var(--d-corner-grow, 0px)) var(--depth-card);
   --shadow-overlay:
     0 0 0 1px var(--depth-ring), 0 24px 52px calc(-18px - var(--d-corner-grow, 0px)) var(--depth-overlay);
+  /* A drawer stands the window's full height: its shadow falls to its open side, in the same blur and spread. */
+  --shadow-drawer:
+    0 0 0 1px var(--depth-ring), -18px 0 52px calc(-18px - var(--d-corner-grow, 0px)) var(--depth-overlay);
   --shadow-live:
     inset 0 1px 0 var(--depth-light), 0 18px 44px calc(-14px - var(--d-corner-grow, 0px)) var(--depth-live);
   /* A slide's thumbnail is redrawn as the live slide moves: a crisp edge, no blur. */
@@ -550,6 +553,12 @@ body.web {
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  /* A tick or a round choice in the colour's own accent, never the computer's (alpha.31): 4.5:1 or more on its panel in
+     all 55 colours, where the main button's colour is as little as 1.2. In the operator's windows alone. */
+  body:is(.operator, .editor, [data-console-private30]) input:is([type='checkbox'], [type='radio']) {
+    accent-color: var(--color-accent);
   }
 
   kbd {
@@ -1666,6 +1675,11 @@ body.web [data-notice] {
   :is([data-slide-preview], [data-item-row]:not([data-item-group]) [data-item-preview]) {
   width: 100%;
   flex-basis: 100%;
+}
+/* A list's numbers end in one column 33 px wide; over a picture a number starts where its picture does. */
+[data-playlist-layout='grid'] [data-testid='slide-thumb'] > [data-testid='row-number'] {
+  width: auto;
+  text-align: start;
 }
 [data-playlist-layout='cards'] :is([data-slide-preview], [data-item-preview]) {
   width: min(var(--playlist-preview-width), 40%);

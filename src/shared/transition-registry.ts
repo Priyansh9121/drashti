@@ -101,7 +101,6 @@ const catalogue = [
   ['impact-cut', 300],
 ] as const satisfies readonly (readonly [TransitionKind, number])[];
 
-export type CatalogueTransitionKind = (typeof catalogue)[number][0] | Phase2TransitionKind;
 export const CATALOGUE_TRANSITIONS = [
   ...catalogue.map(([kind, durationMs], index) => ({
     number: index + 1,

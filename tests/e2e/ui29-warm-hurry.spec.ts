@@ -272,6 +272,12 @@ test('a hall screen whose warm-up’s pictures load only after its cap still pai
       .poll(() => hallEnds(userData, /stopped at its longest, \d+\.\d s/u), { timeout: 15_000 })
       .toHaveLength(1);
     expect(hurriedLines(userData), 'Main’s log: the rest of it drawn at once').toHaveLength(1);
+    // Every scene drawn, so the stream's page opened now draws at once: its own would hold the hall's picture.
+    await win.getByTestId('open-stream').click();
+    const isStream = (p: Page) => p.url().includes('stream.html');
+    const program =
+      app.windows().find(isStream) ?? (await app.waitForEvent('window', { predicate: isStream }));
+    await expect(program.locator(STREAM)).toHaveAttribute('data-warm-up', 'not-needed', { timeout: 60_000 });
   } finally {
     await app.close().catch(() => undefined);
   }
