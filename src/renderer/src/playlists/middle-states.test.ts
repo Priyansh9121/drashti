@@ -5,8 +5,8 @@ import { rowClass } from '../ui/ListRow';
 import { CARD_UNDER_MOUSE, RowAction } from '../ui/RowDelete';
 
 /*
- * The middle column's states in every look (alpha.28 UI pass, P3; audit middle M1, M2, J2). White and its eight colour
- * combos draw panel, panel-2 and panel-3 in one colour, so a state drawn in panel-2 or panel-3 alone did not show
+ * The middle column's states in every look (alpha.28 UI pass, P3; audit middle M1, M2, J2). White draws
+ * panel, panel-2 and panel-3 in one colour, so a state drawn in panel-2 or panel-3 alone did not show
  * there: a pointed-at row, a marked one, a chosen one. Each state now takes the look's state colours (Depth's
  * --state-*, a mix of the look's own colours), panel-2 or panel-3 only where a window draws no Depth. The slide rows,
  * the slide grid and the editor's canvas are read from their source in src/main/middle-look.test.ts; tests/e2e reads

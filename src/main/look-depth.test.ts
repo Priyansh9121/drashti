@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio, luminance, over } from '../shared/contrast';
 import type { Appearance } from '../shared/appearance/appearances';
 import { BLACK, BUILT_IN, onOwnGround, WHITE } from '../shared/appearance/appearances';
+import { OWN_SAMPLES } from '../shared/appearance/own-samples.fixture';
 import { deriveAppearance } from '../shared/appearance/derive';
 import { oklchToHex } from '../shared/appearance/oklch';
 import { appearanceProblems, gradientPoints } from '../shared/appearance/rules';
@@ -141,7 +142,8 @@ const CUSTOM_CANDIDATES = (['dark', 'light'] as const).flatMap((base) =>
 // These are the same appearance-rule failures that make checkAccent refuse an accent.
 const CUSTOM_SWEEP = CUSTOM_CANDIDATES.filter((custom) => appearanceProblems(custom).length === 0);
 const CUSTOM = [...CUSTOM_WITH_SECOND, ...CUSTOM_SWEEP];
-const PALETTES: readonly Appearance[] = [...BUILT_IN, ...CUSTOM];
+// Black, White and a person's own: the 84 built-in looks' place is taken by at least as many samples (alpha.31).
+const PALETTES: readonly Appearance[] = [...BUILT_IN, ...CUSTOM, ...OWN_SAMPLES];
 const COLUMNS = `${SCOPE} :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
 const LIGHT_COLUMNS = `${SCOPE}[data-base='light'] :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
 const VIEWPORTS = `${SCOPE} :is([data-depth-column-content], [data-testid='column-middle'] > :is(main, section))`;
@@ -675,9 +677,8 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(rules.find((rule) => rule.decls['--depth-gap'] !== undefined)?.decls['--depth-gap']).toBe('0px');
   });
 
-  it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
-    // 68, and the sixteen colour combos: White's eight and Black's eight (alpha.28).
-    expect(BUILT_IN).toHaveLength(84);
+  it('covers Black, White and derived dark/light custom palettes, without fixed header or bar repainting', () => {
+    expect(PALETTES.length).toBeGreaterThanOrEqual(84);
     expect(CUSTOM_WITH_SECOND.map((a) => a.base)).toEqual(['dark', 'light']);
     expect(CUSTOM_CANDIDATES).toHaveLength(24);
     for (const base of ['dark', 'light'] as const)
@@ -750,7 +751,7 @@ describe('B · Depth: styles/look-depth.css', () => {
             `${zone} ${surface}: control edge`,
           ).toBeGreaterThanOrEqual(3);
         if (onOwnGround(a) && a.base === 'light') {
-          // White and its colour combos (alpha.28): one exact ground: a light cream since alpha.28 (12 Dec, the owner: “this is tooo white”; his cream #e8e0cc
+          // White: one exact ground: a light cream since alpha.28 (12 Dec, the owner: “this is tooo white”; his cream #e8e0cc
           // and the rose-ivory #fdf9f9 before it, pure #FFFFFF before them).
           expect(ground).toBe('#f3eee3');
           expect(luminance(ground)).toBe(luminance('#f3eee3'));

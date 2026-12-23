@@ -98,7 +98,6 @@ describe('a leaving copy’s host carries what the window’s looks key on', () 
     const depth = rules(SHEETS['styles/look-depth.css'] ?? '').flatMap((r) => r.selectors.flatMap(rootKeys));
     expect(depth.length).toBeGreaterThan(30);
     expect([...new Set(depth)].filter((k) => !LOOK_KEYS.includes(k))).toEqual([]);
-    // The colour combos' details key on the appearance itself (alpha.28, styles/looks-combos.css).
     expect([...LOOK_KEYS].sort()).toEqual([
       'data-appearance',
       'data-arrangement',

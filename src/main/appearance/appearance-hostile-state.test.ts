@@ -335,7 +335,7 @@ describe('downgrade: the real alpha.28 reader (d516cc4d0 appearance-file.ts) on 
       ['night', 'white'],
       ['studio', 'black'],
       ['cue-list', 'own-abc123'],
-      ['big-live', 'saffron'],
+      ['big-live', 'white'],
     ] as const) {
       const dir = folder();
       const service = new AppearanceService({ userData: dir, say: () => undefined });

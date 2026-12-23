@@ -152,7 +152,7 @@ const ratioOfLuminances = (left: number, right: number) =>
  * previous palette's inline values, since drawing an appearance writes the variables present in its payload.
  */
 export function depthStateVars(a: Appearance): Readonly<Record<string, string>> {
-  // Black, White and their colour combos: their base's own ground, painted by the original formulas.
+  // Black and White: painted by the original formulas.
   if (onOwnGround(a)) return LEGACY_DEPTH_VARS;
   const inputs = [
     { scope: 'window', palette: a.colours, column: a.colours.panel },
@@ -343,7 +343,7 @@ export function depthStateVars(a: Appearance): Readonly<Record<string, string>> 
 
 /**
  * Depth for one appearance: its measured state paints, or the flat look when no measured readable set exists. The
- * tests measure all 68 built-ins and sampled derived custom palettes, not every accent a person may choose; a
+ * tests measure Black, White and sampled derived custom palettes, not every accent a person may choose; a
  * palette outside them still draws (flat, as named and custom appearances did before Depth-all) instead of throwing
  * inside a page's synchronous appearance request. The legacy resets still clear a previous palette's inline paints.
  */

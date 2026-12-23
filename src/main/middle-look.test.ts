@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 /*
  * The middle column's slide rows and the slide editor's canvas in every look (alpha.28 UI pass, P3; audit middle
  * M3–M9, J2, J5, E1, E2), read from the source as forced-colors.test.ts reads it: a state drawn in panel-2 or panel-3
- * alone does not show in White and its eight colour combos (one colour for all three), so each takes the look's state
+ * alone does not show in White (one colour for all three), so each takes the look's state
  * colours. src/renderer/src/playlists/middle-states.test.ts reads rowClass and a row's trash; tests/e2e reads what the
  * window draws.
  */
@@ -47,7 +47,7 @@ describe('a slide row in an open playlist (audit middle M3–M8)', () => {
     );
   });
 
-  // The art director (a28-design-type, ART-DIRECTION.md §7, from Codex's baseline): on White and its 8 combos panel-3 is
+  // The art director (a28-design-type, ART-DIRECTION.md §7, from Codex's baseline): on White panel-3 is
   // the panel, so the chip showed only its faint edge. Its ground is a resting row's --d-rest in every look and Layout;
   // its edge, corner, words and width as they were.
   it('grounds a slide’s group chip on a resting row’s --d-rest, never a bare panel-3', () => {

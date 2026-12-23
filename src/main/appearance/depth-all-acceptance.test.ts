@@ -2,22 +2,30 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { BUILT_IN, FOLLOW, onOwnGround } from '../../shared/appearance/appearances';
+import { BUILT_IN, FOLLOW } from '../../shared/appearance/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
 import { drawAppearance, type AppearanceRoot } from '../../shared/appearance/draw';
-import { AppearanceService } from './appearance-service';
+import { type AppearanceDeps, AppearanceService, createConsoleAppearanceService } from './appearance-service';
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'drashti-depth-all-'));
 
-it.each(BUILT_IN)('alpha.25 item2/49: named $id uses Depth while retaining its own palette', (appearance) => {
-  const service = new AppearanceService({ userData: fresh(), say: () => undefined, startIn: appearance.id });
-  const now = service.now();
-  expect(now.id).toBe(appearance.id);
-  expect(now.base).toBe(appearance.base);
-  expect(now.vars['--color-ink']).toBe(appearance.colours.ink);
-  expect(now.vars['--color-live-edge']).toBe(appearance.colours['live-edge']);
-  expect(now.look).toEqual(appearance.moving?.kinds ?? []);
-  expect(now.depth).toBe(true);
-});
+it.each([...BUILT_IN, ...APPROVED_APPEARANCES_30])(
+  'alpha.25 item2/49: named $id uses Depth while retaining its own palette',
+  (appearance) => {
+    // Black and White as they are; the owner's 55 as Main starts the service (alpha.31).
+    const start = BUILT_IN.includes(appearance)
+      ? (deps: AppearanceDeps) => new AppearanceService(deps)
+      : createConsoleAppearanceService;
+    const service = start({ userData: fresh(), say: () => undefined, startIn: appearance.id });
+    const now = service.now();
+    expect(now.id).toBe(appearance.id);
+    expect(now.base).toBe(appearance.base);
+    expect(now.vars['--color-ink']).toBe(appearance.colours.ink);
+    expect(now.vars['--color-live-edge']).toBe(appearance.colours['live-edge']);
+    expect(now.look).toEqual(appearance.moving?.kinds ?? []);
+    expect(now.depth).toBe(true);
+  },
+);
 
 it.each(['dark', 'light'] as const)(
   'a genuinely created %s custom keeps its palette and Depth through restart',
@@ -48,17 +56,16 @@ it.each([
 ])(
   'switching a coloured palette to $choice ($shown) resets the same real page to legacy states',
   ({ choice, dark, shown }) => {
-    // A coloured one: not Black, White or one of their colour combos (alpha.28), which keep their legacy paints.
-    const named = BUILT_IN.find((a) => !onOwnGround(a));
-    if (!named) throw new Error('Missing named coloured appearance');
-    for (const from of ['named', 'custom'] as const) {
-      const service = new AppearanceService({ userData: fresh(), say: () => undefined, startIn: named.id });
+    // A coloured one, dark and light: not Black or White, which keep their legacy paints.
+    for (const [from, accent] of [
+      ['dark', '#16a3a0'],
+      ['light', '#0b5c7a'],
+    ] as const) {
+      const service = new AppearanceService({ userData: fresh(), say: () => undefined });
       service.start({ themeSource: 'system', shouldUseDarkColors: dark, on: () => undefined });
-      if (from === 'custom') {
-        const made = service.make({ name: 'Placeholder switching custom', base: 'dark', accent: '#16a3a0' });
-        expect(made.ok).toBe(true);
-        if (!made.ok) throw new Error(made.message);
-      }
+      const made = service.make({ name: 'Placeholder switching custom', base: from, accent });
+      expect(made.ok).toBe(true);
+      if (!made.ok) throw new Error(made.message);
       const props: Record<string, string> = {};
       const root: AppearanceRoot = {
         dataset: {},

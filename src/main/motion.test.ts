@@ -70,18 +70,8 @@ const TABLE: Record<string, string> = {
   'rail-hover': '2px',
   'dur-thread': '180ms',
   thread: '2px',
-  // Live appearances (Session 60, the owner's Q60-36 (3)): slow loops in the header, on a sine curve.
-  'dur-look-fade': '1200ms',
-  'dur-look-drift': '40000ms',
-  'dur-look-glow': '4800ms',
-  'dur-look-petal': '12000ms',
-  'dur-look-puff': '16000ms',
-  'dur-look-rain': '1600ms',
-  'dur-look-kite': '30000ms',
-  'dur-look-cloud': '72000ms',
-  'stagger-look': '2400ms',
+  // The light over a shiny top bar (Session 60), on a sine curve.
   'ease-look': 'cubic-bezier(0.37, 0, 0.63, 1)',
-  'ease-look-steady': 'linear',
 };
 
 /** The window's own code: every .ts and .tsx under src/renderer/src but the audience screens'. */
