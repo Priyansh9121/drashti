@@ -34,6 +34,7 @@ import {
   ENGINE_STATE_VERSION,
   type EngineState,
   initialEngineState,
+  isLayerEmpty,
   type InputBackground,
   type Layers,
   type LiveCursor,
@@ -1209,7 +1210,7 @@ export class ShowEngine {
       return command.type === 'previous' ||
         command.type === 'back' ||
         // Taken off already, by the operator in the same moment: as asked.
-        (command.type === 'clearLayer' && !this.state.layers[command.layer])
+        (command.type === 'clearLayer' && isLayerEmpty(this.state.layers, command.layer))
         ? this.unchanged()
         : {
             ok: false,
