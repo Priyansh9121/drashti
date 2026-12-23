@@ -73,45 +73,56 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
   it('only clears away what lies over a page that may not move, from the part of it nearest the button', () => {
     expect(nearest31(button, panel)).toEqual({ left: 400, top: 200, width: 120, height: 32 });
     expect(nearest31({ ...button, left: 500, top: 300 }, panel)).toEqual({ ...button, left: 500, top: 300 });
-    const [first, last] = clearFrames31(button, panel).map((frame) => String(frame['clipPath']));
+    const frames = clearFrames31(button, panel);
+    const MASK = ['maskImage', 'maskRepeat', 'maskComposite', 'maskPosition', 'maskSize'];
+    for (const frame of frames) expect(Object.keys(frame)).toEqual([...MASK, 'opacity']);
+    const [first, last] = frames.map((frame) => MASK.map((name) => String(frame[name])).join(' | '));
     // The same drawing with other numbers, or the browser would jump from the one to the other.
     const shape = (cut: string | undefined) => cut?.replace(/-?[\d.]+/gu, '#');
     expect(shape(first)).toBe(shape(last));
-    expect(first).toContain('evenodd');
+    expect(first).toContain('exclude');
     expect(first).not.toContain('NaN');
-    // It fades as it goes: no edge cuts hard through a word.
-    const frames = clearFrames31(button, panel);
-    for (const frame of frames) expect(Object.keys(frame)).toEqual(['clipPath', 'opacity']);
+    // It fades as it goes.
     expect(frames.map((frame) => frame['opacity'])).toEqual([1, 0]);
   });
 
+  /** How much of what lies over the page is drawn at a point, in a box as large as the page is by now: 1 all, 0 none. */
+  const covered = (
+    frame: Keyframe | undefined,
+    { width, height }: Omit<Place, 'left' | 'top'>,
+    x: number,
+    y: number,
+  ) => {
+    const [left = 0, top = 0] = pixels(frame?.['maskPosition']);
+    const [across = 0, down = 0] = [
+      ...String(frame?.['maskSize']).matchAll(/calc\((-?[\d.]+)% \+ (-?[\d.]+)px\)/gu),
+    ].map(([, share, px], i) => (Number(share) / 100) * (i === 0 ? width : height) + Number(px));
+    const solid = Number(/#000 (\d+)%, transparent/u.exec(String(frame?.['maskImage']))?.[1]) / 100;
+    const far = Math.hypot((x - left - across / 2) / (across / 2), (y - top - down / 2) / (down / 2));
+    return Math.min(1, Math.max(0, (far - solid) / (1 - solid)));
+  };
+
+  it('has no edge that runs through a word while it clears: from covered to clear over some way, on every side', () => {
+    // Timers under its button: the edge ran upright through its words for its first 60 ms.
+    const small: Place = { left: 988, top: 463, width: 340, height: 92 };
+    const [first] = clearFrames31({ left: 1364, top: 480, width: 60, height: 60 }, small);
+    const steps = Array.from({ length: small.width }, (_, x) => covered(first, small, x, 47));
+    expect(steps[0]).toBe(1);
+    expect(Math.min(...steps)).toBe(0);
+    const most = Math.max(...steps.slice(1).map((now, i) => Math.abs(now - (steps[i] ?? 0))));
+    expect(most).toBeLessThan(0.2);
+    expect(steps.filter((step) => step > 0 && step < 1).length).toBeGreaterThanOrEqual(8);
+  });
+
   it('covers all of a panel that gets its rows a moment after it opened, but for the place at its button', () => {
-    // Whether a cut shows the point, in a box as large as the panel is by now.
-    const shows = (cut: unknown, { width, height }: Omit<Place, 'left' | 'top'>, x: number, y: number) => {
-      const said = /^polygon\(evenodd, (.*)\)$/u.exec(String(cut))?.[1] ?? '';
-      const at = (words: string, whole: number) =>
-        [...words.matchAll(/(-\s*)?(-?[\d.]+)(px|%)/gu)].reduce(
-          (sum, [, less, n, unit]) => sum + (less ? -1 : 1) * Number(n) * (unit === '%' ? whole / 100 : 1),
-          0,
-        );
-      const points = said.split(/, /u).map((point) => {
-        const [across = '', down = ''] = point.match(/calc\([^)]*\)|\S+/gu) ?? [];
-        return { x: at(across, width), y: at(down, height) };
-      });
-      return points.reduce((inside, a, i) => {
-        const b = points[(i + 1) % points.length] ?? a;
-        const crosses = a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x;
-        return crosses ? !inside : inside;
-      }, false);
-    };
     // Timers: its button to the right of the panel, which is one row tall as it comes and two a moment later.
     const small: Place = { left: 988, top: 463, width: 340, height: 48 };
     const tool: Place = { left: 1364, top: 340, width: 60, height: 60 };
-    const [first, last] = clearFrames31(tool, small).map((frame) => frame['clipPath']);
+    const [first, last] = clearFrames31(tool, small);
     const grown = { width: 340, height: 92 };
-    expect(shows(first, grown, 40, 24)).toBe(true);
-    expect(shows(first, grown, 40, 80)).toBe(true);
-    expect(shows(first, grown, 310, 24)).toBe(false);
+    expect(covered(first, grown, 40, 24)).toBe(1);
+    expect(covered(first, grown, 40, 80)).toBe(1);
+    expect(covered(first, grown, 310, 24)).toBe(0);
     for (const [x, y] of [
       [1, 1],
       [339, 1],
@@ -119,7 +130,7 @@ describe('what a press opens grows out of what was pressed (the owner’s nine r
       [1, 91],
       [170, 46],
     ] as const)
-      expect(shows(last, grown, x, y)).toBe(false);
+      expect(covered(last, grown, x, y)).toBe(0);
   });
 
   it('is short: a dialog in a third of a second, a card’s page in 420 ms, and away more quickly than it came', () => {

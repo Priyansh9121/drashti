@@ -71,6 +71,7 @@ export function pourFrames31(from: Box31, to: Box31, corner: { from: number; to:
     },
   ];
 }
+type Pair31 = readonly [across: number, down: number];
 /** The part of `to` nearest to `from`, as large as that is: where a page starts to be uncovered. */
 export function nearest31(from: Box31, to: Box31): Box31 {
   const width = Math.min(from.width, to.width);
@@ -83,44 +84,29 @@ export function nearest31(from: Box31, to: Box31): Box31 {
   };
 }
 /**
- * All of a page but for one place, each edge of that so far inside the page's own (less than 0: past it). In shares of
- * the page: what lies over a panel still covers all of it when the panel gets its rows a moment after it opened.
- */
-function allBut31(inside: { left: number; top: number; right: number; bottom: number }): string {
-  const round = 10;
-  const corner = (across: 'left' | 'right', down: 'top' | 'bottom', angles: readonly number[]) =>
-    angles.map((angle) => {
-      const [x, y] = [Math.cos, Math.sin].map((of) => round * (1 - of((angle * Math.PI) / 180)));
-      const at = (side: keyof typeof inside, more = 0) => {
-        const far = `${(inside[side] + more).toFixed(2)}px`;
-        return side === 'left' || side === 'top' ? far : `calc(100% - ${far})`;
-      };
-      return `${at(across, x)} ${at(down, y)}`;
-    });
-  const out = [0, 30, 60, 90];
-  const back = [90, 60, 30, 0];
-  const hole = [
-    ...corner('left', 'top', out),
-    ...corner('right', 'top', back),
-    ...corner('right', 'bottom', out),
-    ...corner('left', 'bottom', back),
-  ];
-  return `polygon(evenodd, ${['0px 0px', '100% 0px', '100% 100%', '0px 100%', '0px 0px', ...hole, hole[0]].join(', ')})`;
-}
-/**
- * What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. It fades as it
- * goes, or its edge would cut hard through the words it crosses: in the same frames, so that px are painted right
- * (motion/cut31.ts).
+ * What lies over a page, cleared away from the part nearest the button outwards: the picture's own frames. All of it but
+ * for a round place whose rim is soft, and it fades as it goes: a hard edge ran upright through the words it crossed,
+ * however faint (Timers, 23 Dec). Its size is said in shares of the page too: a panel that gets its rows a moment after it
+ * opened is covered whole.
  */
 export function clearFrames31(from: Box31, to: Box31): Keyframe[] {
   const start = nearest31(from, to);
-  const [left, top] = [start.left - to.left, start.top - to.top];
-  const right = to.width - left - start.width;
-  const bottom = to.height - top - start.height;
+  /** Where the round place is, in px, and how large: a share of the page and px. */
+  const place = ([x, y]: Pair31, share: number, [across, down]: Pair31, opacity: number): Keyframe => {
+    const long = (px: number) => `calc(${String(share)}% + ${px.toFixed(2)}px)`;
+    return {
+      maskImage: 'radial-gradient(closest-side, #000 70%, transparent), linear-gradient(#000, #000)',
+      maskRepeat: 'no-repeat',
+      maskComposite: 'exclude',
+      maskPosition: `${x.toFixed(2)}px ${y.toFixed(2)}px, 0px 0px`,
+      maskSize: `${long(across)} ${long(down)}, 100% 100%`,
+      opacity,
+    };
+  };
   return [
-    { clipPath: allBut31({ left, top, right, bottom }), opacity: 1 },
-    // A little farther than its edges, or its round corners would stay.
-    { clipPath: allBut31({ left: -20, top: -20, right: -20, bottom: -20 }), opacity: 0 },
+    place([start.left - to.left, start.top - to.top], 0, [start.width, start.height], 1),
+    // Five times the page, round its middle: its rim too is past the corners.
+    place([-2 * to.width, -2 * to.height], 500, [0, 0], 0),
   ];
 }
 /** Nothing it came out of is known (the menu bar's choice): a dialog rises to its size, a sheet comes in from its side. */
