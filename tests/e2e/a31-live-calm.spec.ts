@@ -30,13 +30,6 @@ async function movingAgain(win: Page): Promise<void> {
   }
 }
 
-/** The window as it starts, with nothing live yet: the lights move. */
-async function started(win: Page): Promise<void> {
-  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
-  await expect(html(win)).toHaveAttribute('data-opened', '');
-  await expect(html(win)).toHaveAttribute('data-chip', 'yes');
-}
-
 async function shown(run: (win: Page) => Promise<void>): Promise<void> {
   const { app } = await launchApp({
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
@@ -47,7 +40,9 @@ async function shown(run: (win: Page) => Promise<void>): Promise<void> {
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     await operatorReady(win);
     await setUpPlaceholderShow(win);
-    await started(win);
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    await expect(html(win)).toHaveAttribute('data-opened', '');
+    await expect(html(win)).toHaveAttribute('data-chip', 'yes');
     await run(win);
   } finally {
     await app.close();
@@ -97,10 +92,11 @@ function changed(
   return count === 0 ? 'none' : `${String(count)} px, ${first}`;
 }
 
-test('with a slide live not one pixel of the window changes in three seconds, outside LIVE’s own picture', async () => {
-  test.setTimeout(180_000);
-  await shown(async (win) => {
-    for (const id of ['s51', 's63', 's75', 's31']) {
+// Each colour in a window of its own: in one that has shown something its lights rest for five minutes.
+for (const id of ['s51', 's63', 's75', 's31'])
+  test(`${id}: with a slide live not one pixel of the window changes in three seconds, outside LIVE’s own picture`, async () => {
+    test.setTimeout(60_000);
+    await shown(async (win) => {
       await choose(win, id);
       await movingAgain(win);
       // The light over the bar is on its way as the slide goes up, so it too has to come to rest.
@@ -134,15 +130,8 @@ test('with a slide live not one pixel of the window changes in three seconds, ou
         later.map((picture) => differs(first, picture)),
         `${id}: after 1, 2 and 3 s`,
       ).toEqual(['none', 'none', 'none']);
-      await dispatch(win, { type: 'clearAll' });
-      await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'false');
-      // The next colour in a window that has shown nothing yet: in this one the lights rest for five minutes.
-      await win.reload();
-      await operatorReady(win);
-      await started(win);
-    }
+    });
   });
-});
 
 test('a light slows down where it is and stays there with the screens cleared: no jump, and nothing at all in the first half second after a slide goes up', async () => {
   test.setTimeout(120_000);
