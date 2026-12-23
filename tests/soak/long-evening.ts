@@ -121,6 +121,11 @@ const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, Math.
 const HAND_MS = 15_000;
 /** A timer that is never shown nor deleted: its look is opened again and again while the others come and go. */
 const STANDING = 'Placeholder tea break';
+/**
+ * Only what alpha.30 has too (A31_SOAK_PLAIN=1): its timers in letters, as it knows no others. The same evening on both,
+ * to see which of the memory is new.
+ */
+const PLAIN = process.env['A31_SOAK_PLAIN'] === '1';
 
 /** In a real mandir: what may never be passed, the evening's whole length and longer. */
 const LIMITS = {
@@ -606,7 +611,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
           });
           break;
         case 'timer': {
-          const digits = TIMER_SHOWS[h.n % TIMER_SHOWS.length] ?? 'sand';
+          const shown = PLAIN ? {} : { digits: TIMER_SHOWS[h.n % TIMER_SHOWS.length] ?? 'sand' };
           const id = await win.evaluate(
             async ({ look, n, timerMs }) => {
               const d = (globalThis as PageGlobals).drashti;
@@ -626,7 +631,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
               timerMs,
               look: {
                 ...DEFAULT_TIMER_LOOK,
-                digits,
+                ...shown,
                 label: 'Placeholder begins in',
                 place: h.n % 4 === 3 ? ('top-right' as const) : ('full' as const),
                 atZero: (['stay', 'message', 'gone', 'wallpaper'] as const)[h.n % 4] ?? 'stay',
@@ -890,7 +895,7 @@ async function setUp(
       });
       if (!made.ok) throw new Error(made.message);
     },
-    { name: STANDING, look: { ...DEFAULT_TIMER_LOOK, digits: 'flaps' as const } },
+    { name: STANDING, look: { ...DEFAULT_TIMER_LOOK, ...(PLAIN ? {} : { digits: 'flaps' as const }) } },
   );
 
   const ids = await importAndGetIds(win, [...media.videos, ...media.songs, ...media.pictures, media.flash]);
@@ -1021,7 +1026,7 @@ function hands(win: Page): { what: string; act: () => Promise<unknown> }[] {
         const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: STANDING });
         await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
         const look = win.getByTestId('timer-look');
-        for (const show of ['volcano', 'lotus', 'liquid'])
+        for (const show of PLAIN ? [] : ['volcano', 'lotus', 'liquid'])
           await look.getByTestId(`timer-digits-${show}`).hover();
         await win.keyboard.press('Escape');
         await look.waitFor({ state: 'detached' });
