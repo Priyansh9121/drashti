@@ -9,7 +9,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-console-motion30='on'] .word31 > span {
-    animation: word-reveal31 420ms var(--a30-out) calc(var(--word31) * 70ms) backwards;
+    animation: word-reveal31 500ms var(--a30-out) calc(var(--word31) * 100ms) backwards;
   }
 }
 @keyframes word-reveal31 {

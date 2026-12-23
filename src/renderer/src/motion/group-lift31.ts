@@ -11,7 +11,7 @@ import './group-lift31.css';
  * Which one is pointed at is read from where they stand at rest, so one that has risen from under the pointer does not
  * fall and rise again. While something is live they all stand still, as every showpiece does (motion/showpiece31.ts).
  */
-export const GROUP_LIFT31 = { rise: 6, aside: [0, 7, 3, 1], ms: 200 } as const;
+export const GROUP_LIFT31 = { rise: 9, aside: [0, 12, 6, 2], ms: 200 } as const;
 
 export interface Stood31 {
   left: number;

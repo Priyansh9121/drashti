@@ -162,8 +162,8 @@ for (const colour of ['s58', 's37']) {
       // Null: two icons never stood there together.
       const iconPlan = (await win.evaluate(() => (globalThis as Seen).swap31)) ?? [];
       expect(iconPlan).toHaveLength(1);
-      expect(iconPlan[0]?.duration).toBe(180);
-      expect(iconPlan[0]?.frames[0]?.['filter']).toBe('blur(4px)');
+      expect(iconPlan[0]?.duration).toBe(240);
+      expect(iconPlan[0]?.frames[0]).toMatchObject({ filter: 'blur(4px)', transform: 'scale(0.25)' });
       await expect(glyph.locator('svg')).toHaveCount(1);
       // A preference change cannot replay an already consumed completion.
       await win.emulateMedia({ reducedMotion: 'reduce' });

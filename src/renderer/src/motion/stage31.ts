@@ -80,14 +80,15 @@ export function keepClear31(dim: HTMLElement, also: readonly Element[] = []): ()
 
 /** How dark it gets round a menu or a dragged card: enough to be felt, and every word is still read. */
 export const STAGE31 = { menu: 0.16, drag: 0.2, in: 160, out: 140 } as const;
+/** A dark window needs more of it to be seen than pale paper does. */
+const DARKER = 1.6;
 
 /** What is round a menu or a dragged card steps back, until the answer is called. Null while something is live, or in Calm. */
 export function stage31(over: Element, dark: number, light: readonly Element[]): (() => void) | null {
   if (!showpiece31()) return null;
   const doc = over.ownerDocument;
   const dim = layer31('stage', over);
-  // Dark on a dark window needs more to be seen.
-  const share = doc.documentElement.dataset['base'] === 'light' ? dark : dark * 1.6;
+  const share = doc.documentElement.dataset['base'] === 'light' ? dark : dark * DARKER;
   Object.assign(dim.style, { inset: '0', zIndex: '39', background: `rgb(0 0 0 / ${String(share)})` });
   doc.body.append(dim);
   const free = keepClear31(dim, light);

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { shortcutText } from '../../../shared/keymap';
 import { useEngine } from '../engine/engine-store';
+import { arriveNotice31 } from '../motion/notice31';
 import { useMode } from '../operator/mode-store';
 import { useDragging } from '../playlists/drag';
 import { Button } from '../ui/Button';
@@ -30,7 +31,12 @@ export function UndoBar({ platform }: { platform: string }) {
         <div role="status">{said.count % 2 === 0 ? spoken : ''}</div>
         <div role="status">{said.count % 2 === 1 ? spoken : ''}</div>
       </div>
-      <UndoLine text={last && !puttingBack ? last.text : null} timed={timed} platform={platform} />
+      <UndoLine
+        text={last && !puttingBack ? last.text : null}
+        change={said.count}
+        timed={timed}
+        platform={platform}
+      />
     </>
   );
 }
@@ -45,6 +51,9 @@ const watchRoom = (changed: () => void) => watchPointer(leftColumn(), document, 
 
 /** Whether the pointer is over the left column, as the window's own :hover has it. */
 const overLeftColumn = (): boolean => leftColumn()?.matches(':hover') ?? false;
+
+/** The last change a line has come for: Pro and Simple Mode each draw their own, and the other's is no news. */
+let told = 0;
 
 /**
  * The line (`text`, the last change this mode can undo), while its time is on (`timed`, 10 s). Its time stands still
@@ -63,20 +72,34 @@ const overLeftColumn = (): boolean => leftColumn()?.matches(':hover') ?? false;
  * still go on time. With the pointer elsewhere it goes at once, as before, and the column moves away
  * from the pointer.
  */
-function UndoLine({ text, timed, platform }: { text: string | null; timed: boolean; platform: string }) {
+function UndoLine({
+  text,
+  change,
+  timed,
+  platform,
+}: {
+  text: string | null;
+  /** Which change it is, by its number. */
+  change: number;
+  timed: boolean;
+  platform: string;
+}) {
   const [focused, setFocused] = useState(false);
   // The line's height (its room), and whether the line is there or its room is kept.
   const [height, setHeight] = useState(0);
   const [kept, setKept] = useState(false);
   const dragging = useDragging((s) => s.on);
-  const measure = useCallback((line: HTMLDivElement | null) => {
-    if (!line) return;
+  const line = useRef<HTMLDivElement>(null);
+  const measure = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    line.current = node;
     const sizes = new ResizeObserver(([entry]) => {
       const box = entry?.borderBoxSize[0]?.blockSize;
       if (box !== undefined) setHeight(box);
     });
-    sizes.observe(line);
+    sizes.observe(node);
     return () => {
+      line.current = null;
       sizes.disconnect();
     };
   }, []);
@@ -87,6 +110,14 @@ function UndoLine({ text, timed, platform }: { text: string | null; timed: boole
   const shown = text !== null && (timed || focused);
   // Gone, it is no longer under the pointer: a line that comes later is held only once the pointer comes onto it.
   if (!shown && pointed) setPointed(false);
+  // It opens out of a pill, as every notice (alpha.31), before it is drawn: its height, its time and its Undo are as they
+  // will be from the first frame. A change made while it stands only changes its words.
+  const stood = useRef(false);
+  useLayoutEffect(() => {
+    if (shown && !stood.current && change !== told) arriveNotice31(line.current);
+    stood.current = shown;
+    if (shown) told = change;
+  }, [shown, change]);
   // The line's time held while the pointer or the keyboard is on it; let go as either leaves, or as the line goes.
   useEffect(() => {
     holdLine('pointer', shown && pointed);
@@ -135,7 +166,7 @@ function UndoLine({ text, timed, platform }: { text: string | null; timed: boole
         }, 0);
       }}
     >
-      <span className="min-w-0 flex-1 break-words text-muted">{text}</span>
+      <span className="pointer-events-none min-w-0 flex-1 break-words text-muted">{text}</span>
       <Button
         className="ml-auto"
         size="sm"
