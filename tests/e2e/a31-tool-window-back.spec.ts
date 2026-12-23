@@ -82,15 +82,22 @@ async function open(app: ElectronApplication, win: Page, kind: Kind) {
     const d = (globalThis as PageGlobals).drashti;
     await (tool === 'zoom' ? d.zoom.open() : d.tools.open(tool, null));
   }, kind);
-  // All of it: the same at two looks, half a second apart.
+  return whole(app, kind);
+}
+
+/**
+ * All of the window is there: the same at two looks, half a second apart. Never ended before: Playwright still asks a
+ * new page things of its own, and an answer that comes after its process ended stops the test ("Assertion error").
+ */
+async function whole(app: ElectronApplication, kind: keyof typeof PAGE) {
   let last = '';
   await expect
     .poll(
       async () => {
         const { shows } = await windowOf(app, kind);
-        const whole = shows !== '' && shows === last;
+        const same = shows !== '' && shows === last;
         last = shows;
-        return whole;
+        return same;
       },
       { message: `${kind} opens`, timeout: 30_000, intervals: [500] },
     )
@@ -298,7 +305,7 @@ test('the owner’s Access List whose process dies is back by itself with its li
   await chooseMenuItem(app, 'access-list');
   const list = async () => (await windowOf(app, 'accessList')).shows;
   await expect.poll(list, { message: 'its list is there', timeout: 30_000 }).toMatch(/Gmail/u);
-  const { pid } = await windowOf(app, 'accessList');
+  const { pid } = await whole(app, 'accessList');
   process.kill(pid, 'SIGKILL');
   await expect(
     win.getByText('The Access List window stopped by itself. Drashti opens it again;'),
