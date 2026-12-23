@@ -166,6 +166,18 @@ describe('ShowEngine', () => {
         });
         expect(engine.current.layers.lowerThird).not.toBeNull();
       });
+
+      it('Clear of a slide the operator took off in the same moment: nothing to do, and no word of the show moving on', () => {
+        const { engine } = setup();
+        engine.dispatch(goLive('p1', 0));
+        const seen = { rev: engine.rev, session: engine.session };
+        engine.dispatch({ type: 'clearLayer', layer: 'slide' });
+        expect(engine.dispatch({ type: 'clearLayer', layer: 'slide', ...seen })).toEqual({
+          ok: true,
+          changed: false,
+          rev: engine.rev,
+        });
+      });
     });
 
     // Session 53: a page left open while Drashti restarted can press Next before its copy has the new run (its feed
