@@ -123,11 +123,9 @@ const still = (node: HTMLElement): boolean =>
   node.closest('[data-show-control]') !== null ||
   node.querySelector('[data-show-control]') !== null;
 
-/** Folded into the stack behind a newer one (notice-stack31.ts): only its edge shows, and nothing opens or folds there. */
+/** Folded into the stack behind a newer one (notice-stack31.css): only its edge shows, and nothing opens or folds there. */
 const inTheBack31 = (node: HTMLElement): boolean =>
-  node.dataset['stand31'] !== undefined &&
-  node.dataset['stand31'] !== 'front' &&
-  node.closest("[data-stack31='folded']") !== null;
+  node.dataset['stand31'] === 'behind' && getComputedStyle(node).contain.includes('size');
 
 /** Into sight, to however solid it is: what cannot be pressed now is dim. */
 const COMES: Keyframe[] = [{ opacity: 0, offset: 0 }];

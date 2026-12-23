@@ -187,18 +187,18 @@ export function passingHeight(place: HTMLElement, exact = false): number {
  */
 export function wantedWhole(place: HTMLElement): number {
   const area = place.firstElementChild;
-  // Notices folded into one stack (motion/notice-stack31.ts): the front one whole, with the edges over it and "2 more".
-  const stack = place.querySelector<HTMLElement>("[data-stack31='folded']");
-  if (stack) return stack.offsetHeight;
+  // Of notices in a stack (motion/notice-stack31.css) the front one, with the edges over it and "2 more".
+  const front = place.querySelector<HTMLElement>("[data-stack31] [data-stand31='front']");
+  const over = front ? Number.parseFloat(getComputedStyle(front).marginTop) : 0;
   const last =
-    place.querySelector<HTMLElement>("[data-stand31='front']") ??
+    front ??
     ([...place.querySelectorAll('[data-testid="operator-notice"], [data-testid="import-notice"]')].at(-1) as
       HTMLElement | undefined);
   const cards = place.querySelector<HTMLElement>('[data-testid="status-cards"]')?.offsetHeight ?? 0;
   const notice = last?.offsetHeight ?? 0;
   if (!area || notice + cards === 0) return 0;
   const style = getComputedStyle(area);
-  return notice + cards + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+  return notice + over + cards + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
 }
 
 /**
@@ -287,7 +287,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-stack31', 'data-stand31'],
+      attributeFilter: ['data-stand31'],
     });
     compact.addEventListener('change', choose);
     // The notices' place while this column is up.
