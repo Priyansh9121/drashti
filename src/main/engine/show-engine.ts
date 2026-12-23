@@ -420,6 +420,8 @@ export interface EngineOptions {
 
 /** What restart recovery puts back (see recovery/live-state.ts). */
 export interface RestoreRequest {
+  /** How far the clock had been set in all when it was saved (alpha.31, recovery/live-state.ts): said on from there. */
+  clockSet?: number;
   videoCue?: SavedVideoCue | null;
   /**
    * The slide, and when it went up (Session 51; left out by files saved before): it keeps that time, so its videos
@@ -727,6 +729,12 @@ export class ShowEngine {
    */
   get drawn(): EngineState {
     return this.pageTime.of(this.state, this.clockSet);
+  }
+
+  /** How far the computer's clock has been set in all, looked at now: the one count of it, said with every message. */
+  clockSetNow(): number {
+    if (this.at === null) this.lookAtClock();
+    return this.clockSet;
   }
 
   /** The engine's time as `drawn` has it: the show's, whatever the clock was set by. */
@@ -1356,6 +1364,8 @@ export class ShowEngine {
    */
   restore(request: RestoreRequest): Restored {
     for (const layer of Object.values(this.heldPoints)) layer.clear();
+    this.lookAtClock();
+    this.clockSet += request.clockSet ?? 0;
     return this.atOnce(() => this.restoreAt(request));
   }
 

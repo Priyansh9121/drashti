@@ -106,7 +106,7 @@ const processes = (app: ElectronApplication) =>
       if (m.type === 'Browser') continue;
       const page = pages.get(m.pid);
       let name = page
-        ? /output\.html/u.test(page.url)
+        ? page.url.includes('output.html')
           ? `output ${String(page.id)}`
           : (/([\w-]+)\.html/u.exec(page.url)?.[1] ?? 'page')
         : m.type === 'GPU'
@@ -269,12 +269,15 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
       const stageMay = name === 'stage' ? OWN_MS : name === 'gpu' ? GPU_MS : OTHER_MS;
       const seen: Sample[] = [];
       const until = killedAt + Math.max(6000, hallMay + 2000);
-      while (Date.now() < until) {
-        await app.evaluate(
-          () => new Promise<void>((resolve) => setImmediate(() => setTimeout(resolve, 500))),
-        );
-        seen.push(...(await samples(app)));
-      }
+      await expect
+        .poll(
+          async () => {
+            seen.push(...(await samples(app)));
+            return Date.now() >= until;
+          },
+          { intervals: [500], timeout: 0 },
+        )
+        .toBe(true);
       const hall = away(seen, 'hall', before.hall, killedAt);
       const stage = away(seen, 'stage', before.stage, killedAt);
       const back = (await processes(app))[raw];

@@ -122,7 +122,7 @@ async function rejected(client: WebSocket): Promise<number> {
 
 /** Every connection from here on comes from one address on the local network, as one phone's do. */
 function oneAddress(): void {
-  const peer = Socket.prototype as unknown as { _getpeername(): object };
+  const peer = Socket.prototype as unknown as { _getpeername: () => object };
   const own = peer._getpeername;
   vi.spyOn(peer, '_getpeername').mockImplementation(function (this: Socket) {
     return { ...own.call(this as never), address: '192.168.1.50' };

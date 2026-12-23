@@ -64,6 +64,12 @@ export interface SavedLive {
   engineVersion: number;
   savedAt: string;
   /**
+   * How far the computer's clock had been set in all, the show's moments moved with it (alpha.31, protocol.ts clockSet):
+   * the next run says it on from there, so a node or a phone that stayed on knows what is put back by the same moments
+   * and loads no video again. Left out while it is none.
+   */
+  clockSet?: number;
+  /**
    * The slide on screen (not just the cursor: a cleared slide is not put back), in the order it was played in, and
    * when it went up (Session 51): put back, its videos and their sound carry on from then, and it draws settled.
    * Left out under a timer shown alone (the slide the show was at was not on the screens) and in files before.
@@ -204,6 +210,7 @@ const savedSchema = z.object({
   session: z.string().min(1).max(64),
   engineVersion: z.number(),
   savedAt: z.string(),
+  clockSet: z.number().int().optional(),
   slide: z
     .object({
       presentationId: idSchema,
@@ -312,7 +319,7 @@ function ownPlaying<T extends { loop: boolean; ab?: { loop: boolean } }>(layer: 
   return { ...rest, loop: ab.loop } as T;
 }
 
-export function savedFrom(state: EngineState, session: string, now = new Date()): SavedLive {
+export function savedFrom(state: EngineState, session: string, now = new Date(), clockSet = 0): SavedLive {
   const slide = state.layers.slide;
   // A timer shown alone (Session 50): the slide the show was at under it, and the timer, put back over it.
   const alone = slide?.timer ?? null;
@@ -323,6 +330,7 @@ export function savedFrom(state: EngineState, session: string, now = new Date())
     session,
     engineVersion: ENGINE_STATE_VERSION,
     savedAt: now.toISOString(),
+    ...(clockSet === 0 ? {} : { clockSet }),
     slide: alone
       ? cursor.presentationId !== null && cursor.slideIndex !== null
         ? {
@@ -535,7 +543,8 @@ export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = 
   if (!was) return { cleanQuit: false, recentStop, putBack: null, tooOld: null };
   // Saved at a time still to come: this clock was set back since (a power cut, and a computer whose battery is flat).
   // How long ago it stopped nobody knows, so it goes on from where it was; the clock put right later moves it along.
-  const show = age <= -CLOCK_STEP_MS ? momentsMovedBy(age)(was) : was;
+  const show =
+    age <= -CLOCK_STEP_MS ? { ...momentsMovedBy(age)(was), clockSet: (was.clockSet ?? 0) + age } : was;
   return recentStop
     ? { cleanQuit: false, recentStop, putBack: show, tooOld: null }
     : { cleanQuit: false, recentStop, putBack: null, tooOld: show };
@@ -574,6 +583,8 @@ export interface LiveStateWriterOptions {
   aliveMs?: number;
   /** The clock (tests). */
   now?: () => Date;
+  /** How far the computer's clock has been set in all (the engine's own count, SavedLive.clockSet). */
+  clockSet?: () => number;
   log?: (message: string) => void;
   /**
    * How a save writes its partial file and moves it over the saved one (tests: a disk that fails now and then, as
@@ -690,7 +701,7 @@ export class LiveStateWriter {
 
   /** Saves this state after the saves before it: in order, so never an older show over a newer one. */
   private save(state: EngineState): void {
-    const saved = savedFrom(state, this.session, this.now());
+    const saved = savedFrom(state, this.session, this.now(), this.options.clockSet?.());
     this.writing = this.writing.then(() => this.write(saved, state));
   }
 

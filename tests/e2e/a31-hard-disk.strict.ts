@@ -204,7 +204,7 @@ const saveEverything = (win: Page, tag: string, files: string[], third: unknown)
           const got = await d.library.importPaths([file]);
           if (!got.ok) return got;
           const report = JSON.stringify(got);
-          return /"outcome":"failed"/u.test(report) ? { ok: false, message: report } : got;
+          return report.includes('"outcome":"failed"') ? { ok: false, message: report } : got;
         });
       return did;
     },
@@ -295,7 +295,7 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       await expect(hall.locator('[data-layer="slide"]').last()).toContainText('Placeholder');
       const seen = await win.evaluate(() =>
         [...document.querySelectorAll('[role="alert"],[role="status"],[role="alertdialog"]')]
-          .map((e) => (e.textContent ?? '').trim().slice(0, 300))
+          .map((e) => e.textContent.trim().slice(0, 300))
           .filter(Boolean),
       );
       console.log(`  the window says: ${JSON.stringify(seen)}`);
@@ -318,7 +318,7 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       for (const one of did)
         if (one.how === 'done' && one.has && !now.includes(one.has))
           wrong.push(`${one.what}: said to be saved, and gone after the next start`);
-      const errors = instanceLines(d.dir).filter((l) => /\[error\]/u.test(l));
+      const errors = instanceLines(d.dir).filter((l) => l.includes('[error]'));
       if (errors.length > 0) wrong.push(`the next start: ${errors.map((l) => l.slice(0, 200)).join(' | ')}`);
       await app.close();
       app = null;

@@ -349,7 +349,7 @@ describe('LIVE’s lines when the computer’s clock is set while they stand (al
       else if (where === 'pip')
         engine.dispatch({
           type: 'showPip',
-          source: { kind: 'media', mediaId: 'onslide', media: 'video' },
+          source: { kind: 'media', mediaId: 'onslide' },
           place: DEFAULT_PIP_PLACE,
         });
       else

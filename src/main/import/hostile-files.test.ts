@@ -435,11 +435,11 @@ describe('a file under another kind’s name', () => {
     const { items } = await w.bring(
       ['list.m3u', 'list.m3u8', 'words.srt', 'words.vtt'].map((name) => w.put(name, 'Placeholder')),
     );
-    const how = Object.fromEntries(items.map((i) => [i.name, i.message]));
-    expect(how['list.m3u']).toContain('in Audio, choose + › Import');
-    expect(how['list.m3u8']).toBe(how['list.m3u']);
-    expect(how['words.srt']).toContain('give both the same name');
-    expect(how['words.vtt']).toBe(how['words.srt']);
+    const how = (name: string) => items.find((i) => i.name === name)?.message;
+    expect(how('list.m3u')).toContain('in Audio, choose + › Import');
+    expect(how('list.m3u8')).toBe(how('list.m3u'));
+    expect(how('words.srt')).toContain('give both the same name');
+    expect(how('words.vtt')).toBe(how('words.srt'));
   });
 
   it.each([
