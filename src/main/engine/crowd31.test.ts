@@ -1184,7 +1184,7 @@ function night(seed: number, count: number): void {
       1,
       'stopped unexpectedly, and started again',
       () => {
-        if (model.at.row?.gone && (model.at.pres?.includes('@') || model.at.pres === null)) return;
+        if (model.at.row?.gone && model.at.pres?.includes('@')) return;
         const saved = savedFrom(engine.current, engine.session);
         transport = new RecordingTransport();
         engine = new ShowEngine(source, transport, () => (clock += 1), playlists);
