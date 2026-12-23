@@ -12,18 +12,21 @@ export function ArrangementNotices() {
       if (useNoticePlace.getState().place === place) useNoticePlace.setState({ place: null });
     };
   }, []);
-  // At most max(72px, 40%) of the tool slot, as before, but never over the open tool's header: the slot's least keeps
-  // that header and one notice with its Dismiss (the lead's ruling 2, 16 Dec; live-tool-split.ts TOOL_HEAD_PX 32 and
-  // NOTICE_LEAST_PX 44), so in a slot that short the notices scroll in 44 px under the header. On whole pixels (BASICS
-  // point 10): 40% of a 231 px slot (1410 × 900) was 92.4, which stood the place's top on a fraction, and whole-pixel
-  // scrolling could never bring a long notice's first words whole to it (a25-ui3-followups' stacked notices).
+  // Its height is given by what stands in it (notice-place.ts, inTool31; motion/notice-stack31.ts asks as anything in
+  // it or the slot changes): max(72px, 40%) of the tool slot as before, or what the front message and the status cards
+  // want, but never over the open tool's header: the slot's least keeps that header and one notice with its Dismiss
+  // (the lead's ruling 2, 16 Dec; live-tool-split.ts TOOL_HEAD_PX 32 and NOTICE_LEAST_PX 44), so in a slot that short
+  // the notices scroll in 44 px under the header. On whole pixels (BASICS point 10): 40% of a 231 px slot (1410 × 900)
+  // was 92.4, which stood the place's top on a fraction, and whole-pixel scrolling could never bring a long notice's
+  // first words whole to it (a25-ui3-followups' stacked notices).
   return (
     // A container (`notices`) by its width, the LIVE column's (300 to 620 px), so what it holds can give way to it: the
     // screens' line's Set up Stage screen… (ScreensSaid.tsx SET_UP_STAGE_PARTS).
     <div
       ref={foot}
       data-testid="notice-place"
-      className="relative flex max-h-[round(down,max(44px,min(max(72px,40%),100%_-_32px)),1px)] shrink-0 flex-col-reverse overflow-x-hidden overflow-y-auto @container/notices"
+      data-in-tool31=""
+      className="relative flex shrink-0 flex-col-reverse overflow-x-hidden overflow-y-auto @container/notices"
     />
   );
 }
