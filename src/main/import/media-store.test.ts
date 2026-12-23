@@ -673,7 +673,8 @@ describe('every video and sound read with FFmpeg at import (Session 50)', () => 
       issue: {
         severity: 'error',
         code: 'not-media',
-        message: 'Placeholder notes.ts is not a video Drashti can read.',
+        message:
+          'Placeholder notes.ts is not a video Drashti can read. Copy it again, or save it as an MP4, then import that.',
         fix: null,
       },
     });
