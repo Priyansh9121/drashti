@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { CONSOLE_OUT30 } from '../../motion/console-motion30';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../../motion/console-motion30';
 import { showpiece31 } from '../../motion/showpiece31';
 import { grownFrom31 } from '../../motion/window-change31';
 import { Button } from '../../ui/Button';
@@ -41,7 +41,7 @@ function growFrom31(card: DOMRect): void {
     watch();
   });
 }
-const GROW_MS = 420;
+const GROW_MS = CONSOLE_MOTION30.ring;
 
 const isIdList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((id: unknown) => typeof id === 'string');
