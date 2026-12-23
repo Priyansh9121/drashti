@@ -273,25 +273,6 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
   const before = await steady();
   console.log(`The hall: ${before.hall}\nThe stage: ${before.stage}`);
 
-  // A page gone twice within a minute with a video up: Drashti takes the video off and says so (keeps-failing.ts). What
-  // else is up stays. The test puts it back, for the next process.
-  const videosOff = () =>
-    instanceLines(userData).filter((l) => /within a minute: .*(?:taken off|cleared)/u.test(l)).length;
-  let off = 0;
-  const videoBack = async () => {
-    await app.evaluate(async ({ BrowserWindow }, mediaId) => {
-      const operator = BrowserWindow.getAllWindows().find((w) =>
-        w.webContents.getURL().includes('index.html'),
-      );
-      await operator?.webContents.executeJavaScript(
-        `drashti.engine.dispatch({ type: 'setBackground', background: { kind: 'media', mediaId: ${JSON.stringify(mediaId)}, media: 'video', fit: 'fill', loop: true } })`,
-      );
-    }, mediaId);
-    await expect
-      .poll(async () => (await samples(app)).at(-1)?.hall, { message: 'the video is back', timeout: 20_000 })
-      .toBe(before.hall);
-  };
-
   const wrong: string[] = [];
   const all = Object.keys(await processes(app));
   console.log(`Its processes: ${all.join(', ')}`);
@@ -331,13 +312,8 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
           { intervals: [500], timeout: 0 },
         )
         .toBe(true);
-      const videoOff = videosOff() > off;
-      off = videosOff();
-      const look = (drawn: string) =>
-        videoOff ? drawn.replace(/"video":"[^"]*"/u, '"video":"taken off"') : drawn;
-      const drawn = seen.map((s) => ({ ...s, hall: look(s.hall), stage: look(s.stage) }));
-      const hall = away(drawn, 'hall', look(before.hall), killedAt);
-      const stage = away(drawn, 'stage', look(before.stage), killedAt);
+      const hall = away(seen, 'hall', before.hall, killedAt);
+      const stage = away(seen, 'stage', before.stage, killedAt);
       const back = (await processes(app))[raw];
       if (ffmpeg) {
         const was = recorded();
@@ -351,7 +327,7 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
         if (!goesOn) wrong.push(`${name} killed: 20 s later nothing is being recorded any more`);
       }
       console.log(
-        `${name} killed (${String(time)})${videoOff ? ', its video taken off' : ''}: hall away ${String(hall.ms)} ms${hall.seen.length ? ` (${hall.seen.join(' > ')})` : ''}; stage away ${String(stage.ms)} ms${stage.seen.length ? ` (${stage.seen.join(' > ')})` : ''}; runs again: ${String(back !== undefined)}`,
+        `${name} killed (${String(time)}): hall away ${String(hall.ms)} ms${hall.seen.length ? ` (${hall.seen.join(' > ')})` : ''}; stage away ${String(stage.ms)} ms${stage.seen.length ? ` (${stage.seen.join(' > ')})` : ''}; runs again: ${String(back !== undefined)}`,
       );
       if (!hall.back || hall.ms > hallMay)
         wrong.push(
@@ -361,7 +337,6 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
         wrong.push(
           `${name} killed: the stage screen was not as it was for ${String(stage.ms)} ms${stage.back ? '' : ' and never came back'} (${stage.seen.join(' > ')})`,
         );
-      if (videoOff) await videoBack();
     }
   }
   if (ffmpeg) {
