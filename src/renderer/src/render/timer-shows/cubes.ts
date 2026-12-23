@@ -808,7 +808,11 @@ export const cubes: DrawShow = (ctx, f) => {
         half,
         yaw: swing + (turnsUp ? 0 : go),
         tip: turnsUp ? go : 0,
-        says: { [FRONT]: String(second), [turnsUp ? UNDER : LEFT]: String(second + 1) },
+        says: {
+          [FRONT]: String(second),
+          // One that stands has no number before it on its side.
+          ...(Number.isFinite(since) && { [turnsUp ? UNDER : LEFT]: String(second + 1) }),
+        },
         n: 3,
         sharp: side,
         breaks: second > 3 ? 0 : (3 - second + settle(since / 700)) / 3,
