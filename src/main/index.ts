@@ -4659,7 +4659,12 @@ function start(): void {
     unwatchQuit();
     const restart = restarting;
     restarting = null;
-    restart?.sure();
+    // Never thrown on: the library still closes after it.
+    try {
+      restart?.sure();
+    } catch (error) {
+      log.error('Drashti could not write what its restart is for', error);
+    }
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
@@ -10915,6 +10920,22 @@ function start(): void {
 
   // ---- windows --------------------------------------------------------------
   const showingCount = () => manager.status().filter((st) => st.state === 'showing').length;
+  /** The windows that have changes not saved. */
+  const unsavedWindows = () =>
+    [
+      { name: 'slide editor', win: slideEditor?.unsaved() },
+      { name: 'Lower Thirds studio', win: studio.unsaved() },
+    ].flatMap(({ name, win }) => (win ? [{ name, win }] : []));
+  /** Before a restart is asked about: gone to and said, when one has changes that the restart would throw away. */
+  const unsavedFirst = (): boolean => {
+    const [first] = unsavedWindows();
+    if (!first) return false;
+    sendToOperator(IPC.app.notice, {
+      text: `The ${first.name} has changes that are not saved. Save them or close it, then try again.`,
+    });
+    bringForward(first.win);
+    return true;
+  };
   /** Ask before anything that would black out the screens or end the stream. Returns true when it is fine to quit. */
   const confirmQuit = (): boolean => {
     // Stopped (Session 54): the screens are black and the stream has ended; Quit is the one thing that works.
@@ -10927,10 +10948,7 @@ function start(): void {
     // The question holds the main thread up for as long as it is open: no quit from before watches it.
     unwatchQuit();
     const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;
-    const unsaved = [
-      { name: 'slide editor', win: slideEditor?.unsaved() },
-      { name: 'Lower Thirds studio', win: studio.unsaved() },
-    ].flatMap(({ name, win }) => (win ? [{ name, win }] : []));
+    const unsaved = unsavedWindows();
     const options = {
       type: 'warning' as const,
       buttons: ['Keep showing', 'Quit Drashti', ...unsaved.map(({ name }) => `Go to the ${name}`)],
@@ -10963,7 +10981,12 @@ function start(): void {
       lastDeadline = null;
       const restart = restarting;
       restarting = null;
-      restart?.refused();
+      // Never thrown on: the screens still come back after it.
+      try {
+        restart?.refused();
+      } catch (error) {
+        log.error('Drashti could not take back what its restart was for', error);
+      }
     },
     // Told as the quit went ahead (before-quit, below), before the source stop's gate refused it (bughunt S3-2).
     partsBack: () => {
@@ -11370,6 +11393,7 @@ function start(): void {
 
   /** File > Use This Computer as a Node…: asks, then restarts as a node (Pro Mode). */
   const useAsNode = () => {
+    if (unsavedFirst()) return;
     unwatchQuit();
     const box = {
       type: 'question' as const,
@@ -11821,7 +11845,7 @@ function start(): void {
       if (mode === 'pro') void backUp(backupUi);
     },
     restoreLibrary: () => {
-      if (mode === 'pro') void restore(backupUi);
+      if (mode === 'pro' && !unsavedFirst()) void restore(backupUi);
     },
     importFromLink: () => {
       if (mode === 'pro') sendToOperator(IPC.links.open, { at: Date.now() });

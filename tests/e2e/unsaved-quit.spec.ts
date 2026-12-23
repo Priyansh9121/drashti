@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  chooseMenuItem,
   editorGroup,
   holdStill,
   importAndGetIds,
@@ -92,6 +93,33 @@ function notesSaved(library: string): unknown {
     db.close();
   }
 }
+
+test('Use This Computer as a Node… and Restore Library… with slides not saved: said and gone to, nothing asked or thrown away', async () => {
+  const d = await open();
+  try {
+    const ed = await typed(d);
+    const asked = join(mkdtempSync(join(tmpdir(), 'drashti-unsaved-')), 'asked.txt');
+    await d.app.evaluate(({ dialog }, asked) => {
+      const { appendFileSync } = process.getBuiltinModule('node:fs');
+      dialog.showMessageBoxSync = () => {
+        appendFileSync(asked, 'asked\n');
+        return 0;
+      };
+      dialog.showOpenDialog = () => {
+        appendFileSync(asked, 'asked\n');
+        return Promise.resolve({ canceled: true, filePaths: [] });
+      };
+    }, asked);
+    for (const item of ['use-as-node', 'restore-library']) {
+      await chooseMenuItem(d.app, item);
+      await expect(d.win.getByText('The slide editor has changes that are not saved.'), item).toBeVisible();
+      expect(existsSync(asked), `${item} asks nothing yet`).toBe(false);
+    }
+    await expect(ed.getByTestId('slides-notes-text')).toHaveValue(NOTES);
+  } finally {
+    if (alive(d.pid)) await killApp(d.app);
+  }
+});
 
 test('nothing on the screens, slides changed and not saved: a quit asks, and nothing is thrown away without a word', async () => {
   const d = await open();
