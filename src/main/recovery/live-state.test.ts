@@ -1062,6 +1062,36 @@ describe('how the last run ended', () => {
     expect(RECOVERY_MAX_AGE_MS).toBe(3 * HOUR);
   });
 
+  it('a start whose clock stands before the show was saved (a power cut, its battery flat) puts it back as it was then', async () => {
+    const up = Date.parse('2026-12-20T18:00:00.000Z');
+    clock = up + 2 * 60_000;
+    const first = await begin();
+    const state = live();
+    if (state.layers.slide) state.layers.slide.shownAt = up;
+    state.timers = [
+      {
+        id: 't1',
+        name: 'Placeholder timer',
+        kind: 'countdown',
+        durationMs: 300_000,
+        targetTime: null,
+        allowsOverrun: false,
+        startedAt: up,
+        elapsedMs: 0,
+      },
+    ];
+    await saved(first, state);
+    first.stop();
+    const flat = Date.parse('2001-01-01T00:00:30.000Z');
+    const back = startupRecovery(files, { now: new Date(flat) }).putBack;
+    expect(back?.timers[0]?.startedAt, 'two minutes into its five').toBe(flat - 2 * 60_000);
+    expect(back?.slide?.shownAt).toBe(flat - 2 * 60_000);
+    expect(back?.savedAt, 'when it stopped is said as it was').toBe('2026-12-20T18:02:00.000Z');
+    // The clock right, five minutes later: by its own time, as ever.
+    const later = startupRecovery(files, { now: new Date(clock + 5 * 60_000) }).putBack;
+    expect(later?.timers[0]?.startedAt).toBe(up);
+  });
+
   it('saves the show again every minute while it runs, so a slide up for hours still comes back after a crash', async () => {
     vi.useFakeTimers();
     const writer = new LiveStateWriter(files, { throttleMs: 10, aliveMs: 20, now });

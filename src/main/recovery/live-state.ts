@@ -32,6 +32,7 @@ import {
   type StageCall,
   stageColorSchema,
 } from '../../shared/stage-message';
+import { CLOCK_STEP_MS, momentsMovedBy } from '../engine/clock-step';
 
 /*
  * Restart recovery (PLAN.md Phase 1). What is live is saved to a small file
@@ -512,8 +513,11 @@ export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = 
   // Saved every minute while it ran, so the last save is the stop, within a minute.
   const age = (options.now ?? new Date()).getTime() - Date.parse(saved.savedAt);
   const recentStop = age < RECOVERY_MAX_AGE_MS;
-  const show = liveIn(saved);
-  if (!show) return { cleanQuit: false, recentStop, putBack: null, tooOld: null };
+  const was = liveIn(saved);
+  if (!was) return { cleanQuit: false, recentStop, putBack: null, tooOld: null };
+  // Saved at a time still to come: this clock was set back since (a power cut, and a computer whose battery is flat).
+  // How long ago it stopped nobody knows, so it goes on from where it was; the clock put right later moves it along.
+  const show = age <= -CLOCK_STEP_MS ? momentsMovedBy(age)(was) : was;
   return recentStop
     ? { cleanQuit: false, recentStop, putBack: show, tooOld: null }
     : { cleanQuit: false, recentStop, putBack: null, tooOld: show };
