@@ -37,9 +37,11 @@ import { type PlaceholderShow, setUpPlaceholderShow } from './placeholder-show';
  * or backup is taken for a whole one; and the next start opens, says nothing alarming, has every single thing Drashti
  * had said was done, and has the show back as it was up to a second before. One start in four is itself killed.
  *   A31_ROUNDS=100     how many kills        A31_SEED=1     when and what (printed)
+ *   A31_MINUTES=8      no new kill after so long: on a busy Mac it ends by itself, and says how many it did
  */
 const ROUNDS = Number(process.env['A31_ROUNDS'] ?? '12');
 const SEED = Number(process.env['A31_SEED'] ?? '1');
+const MINUTES = Number(process.env['A31_MINUTES'] ?? 'Infinity');
 /** What of the show a kill may lose: a save comes at most 250 ms after a change, and takes its time to write. */
 const SHOW_LOST_MS = 1000;
 
@@ -381,7 +383,9 @@ test(`${String(ROUNDS)} kills at moments by chance (seed ${String(SEED)}): nothi
   const saidAtStart = new Map<string, number>();
   let lostMost = 0;
   let slowest = 0;
-  for (let round = 1; round <= ROUNDS; round++) {
+  let kills = 0;
+  const begun = Date.now();
+  for (let round = 1; round <= ROUNDS && Date.now() - begun < MINUTES * 60_000; round++) {
     const say = (what: string) => {
       wrong.push(`round ${String(round)}: ${what}`);
       console.log(`round ${String(round)}: WRONG: ${what}`);
@@ -483,9 +487,10 @@ test(`${String(ROUNDS)} kills at moments by chance (seed ${String(SEED)}): nothi
     console.log(
       `round ${String(round)}: ${alone ? 'main alone' : 'all of it'} killed after ${String(did.length)} things (${String(did.filter((d) => d.startsWith('files')).length)} of files), ${String(startsKilled)} starts killed, open again in ${String(took)} ms`,
     );
+    kills++;
   }
   console.log(
-    `seed ${String(SEED)}: slowest start ${String(slowest)} ms, most of the show lost ${String(lostMost)} ms`,
+    `seed ${String(SEED)}: ${String(kills)} kills, ${String(wrong.length)} things wrong, slowest start ${String(slowest)} ms, most of the show lost ${String(lostMost)} ms`,
   );
   for (const [text, times] of saidAtStart) console.log(`said ${String(times)} times: ${text}`);
   await closeQuietly(app);
