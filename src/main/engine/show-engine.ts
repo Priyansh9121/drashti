@@ -553,6 +553,8 @@ export class ShowEngine {
    * measurement/length metadata alone do not make a press from an older copy stale.
    */
   private showRevision = 0;
+  /** The revision each layer, and the live cursor, last changed at: what a phone's press acts on (movedOn). */
+  private readonly changedAt = new Map<string, number>();
   /** This run of the engine: its revisions start from 0 (snapshots say which run they are from). */
   readonly session = randomUUID();
   private readonly listeners = new Set<(state: EngineState) => void>();
@@ -1159,6 +1161,20 @@ export class ShowEngine {
     return session === this.session && rev >= this.showRevision && rev <= this.revision;
   }
 
+  /**
+   * Whether what a phone's press acts on is no longer what the phone saw: Clear's own layer, or the slide. Anything else
+   * that went up or came off meanwhile (a timer, a message, a lower third) never costs a press. Next keeps its stricter
+   * rule (acceptsPress): it also acts on a cue.
+   */
+  private movedOn(
+    { rev, session }: { rev?: number | undefined; session?: string | undefined },
+    acted: readonly string[],
+  ): boolean {
+    if (session !== undefined && session !== this.session) return true;
+    if (rev === undefined) return false;
+    return rev > this.revision || acted.some((part) => (this.changedAt.get(part) ?? 0) > rev);
+  }
+
   snapshot(): EngineSnapshotMessage {
     return {
       kind: 'snapshot',
@@ -1177,14 +1193,20 @@ export class ShowEngine {
     if (refused !== null) return { ok: false, error: 'forbidden', message: refused };
     // A Next sent with the revision it saw, the show having moved since (Sessions 31–36, TST-11), or seen in another
     // run of the engine (Session 53: a page's copy from before Drashti restarted, whatever the number): nothing.
-    // So every other press of a phone's (alpha.31): one that comes late over a broken Wi-Fi never undoes what the
-    // operator did meanwhile. A tapped slide, an item and Clear say so; Next and Back do nothing, as two at once.
     if (
-      'rev' in command &&
+      command.type === 'next' &&
       ((command.rev !== undefined && !this.acceptsPress(command.rev, command.session)) ||
         (command.session !== undefined && command.session !== this.session))
     )
-      return command.type === 'next' || command.type === 'previous' || command.type === 'back'
+      return this.unchanged();
+    // A phone's other presses (alpha.31): one that comes late over a broken Wi-Fi never undoes what the operator did
+    // meanwhile. A tapped slide, an item and Clear say so; Back does nothing, as Next.
+    if (
+      command.type !== 'next' &&
+      'rev' in command &&
+      this.movedOn(command, command.type === 'clearLayer' ? [command.layer] : ['live', 'slide'])
+    )
+      return command.type === 'previous' || command.type === 'back'
         ? this.unchanged()
         : {
             ok: false,
@@ -4024,7 +4046,10 @@ export class ShowEngine {
     // Bookkeeping also preserves undo history for real changes (a failed video removed, the next music track).
     // Exempt only metadata; any real change produced during this same apply still invalidates an older press.
     const metadataOnly = this.bookkeeping && cause === null && pressMetadataOnly(prev, next);
-    if (!captionsOnly && !metadataOnly) this.showRevision = this.revision;
+    if (!captionsOnly && !metadataOnly) {
+      this.showRevision = this.revision;
+      for (const { path } of ops) this.changedAt.set(path.at(-1) ?? '', this.revision);
+    }
     this.transport.broadcast({
       kind: 'patch',
       version: ENGINE_STATE_VERSION,

@@ -96,9 +96,10 @@ export const musicStartSchema = z.object({
 });
 
 /**
- * What a phone had seen when it was pressed: the revision, and the run of the engine it is from. Once the show has moved
- * since, the press is not done (ShowEngine.dispatch): over a Wi-Fi that broke it can come many seconds late, after the
- * operator has gone on (alpha.31). Left out (the operator's own, Companion, an older phone), it always acts.
+ * What a phone had seen when it was pressed: the revision, and the run of the engine it is from. Once what it acts on (the
+ * slide, or a Clear's own layer) is another, the press is not done (ShowEngine.movedOn): over a Wi-Fi that broke it can
+ * come many seconds late, after the operator has gone on (alpha.31). Left out (the operator's own, Companion, an older
+ * phone), it always acts.
  */
 const pressSeen = {
   rev: z.number().int().nonnegative().optional(),
