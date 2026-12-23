@@ -484,9 +484,6 @@ const SceneBody = memo(function SceneBody({
       n: back.n + 1,
       done: keep === null,
     });
-  } else if (back.until !== null && back.until !== slideKey) {
-    // Another slide in its place before it was drawn: what the background drew stays for that one.
-    setBack({ ...back, until: drawnSlide === null ? slideKey : null });
   }
   const holding =
     back.keep !== null &&
