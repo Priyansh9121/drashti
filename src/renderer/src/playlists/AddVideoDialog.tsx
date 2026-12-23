@@ -8,6 +8,7 @@ import { loadMedia, useMedia } from '../library/library-store';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
+import { useRowsDrawn } from '../ui/rows-drawn';
 import {
   addLibraryVideos,
   importNewVideos,
@@ -49,6 +50,7 @@ export function AddVideoChoices({
   onImport: () => void;
 }) {
   const id = useId();
+  const drawn = useRowsDrawn(query, videos.length);
   return (
     <div className="flex min-h-0 flex-col gap-4">
       {kind === 'smart' && (
@@ -95,7 +97,7 @@ export function AddVideoChoices({
               aria-label="The Library’s videos"
               className="max-h-[40vh] min-h-0 space-y-0.5 overflow-y-auto"
             >
-              {videos.map((v) => (
+              {videos.slice(0, drawn).map((v) => (
                 <li key={v.id}>
                   <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-panel-2">
                     <input

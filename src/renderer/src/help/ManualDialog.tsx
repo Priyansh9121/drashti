@@ -285,7 +285,13 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
             ) : doc === null ? (
               <Loading label="Opening the manual…" />
             ) : (
-              <GuideText blocks={blocks} current={passage} sizes={doc.sizes} pictureOf={manualPicture} />
+              <GuideText
+                of={chapter}
+                blocks={blocks}
+                current={passage}
+                sizes={doc.sizes}
+                pictureOf={manualPicture}
+              />
             )}
           </div>
         </div>
