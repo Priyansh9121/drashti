@@ -82,9 +82,19 @@ const STEP_BUDGET_MS = 8;
 /** Rows read at a time by a step. */
 const PAGE = 64;
 
-/** A check found a search index damaged (alpha.31): the library's and the books' are both built again at the next start. */
-export function searchAnewAtStart(db: Db): void {
+const ANEW = 'indexes.anew';
+
+/** A check found an index damaged (alpha.31): all of them, search's too, are built again at the next start. */
+export function indexesAnewAtStart(db: Db): void {
   db.prepare("DELETE FROM app_meta WHERE key IN ('search.version', 'shastra.search.version')").run();
+  db.prepare('INSERT INTO app_meta (key, value) VALUES (?, 1) ON CONFLICT (key) DO NOTHING').run(ANEW);
+}
+
+/** At a start, before anything reads the library: SQLite's own indexes built again if a check asked for it, once. */
+export function indexesAnew(db: Db): boolean {
+  if (db.prepare('DELETE FROM app_meta WHERE key = ?').run(ANEW).changes === 0) return false;
+  db.exec('REINDEX');
+  return true;
 }
 
 /** The rebuilds under way, by library and index: a second start, and an index's rebuild at once, stop it first. */
