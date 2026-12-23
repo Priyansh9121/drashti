@@ -159,7 +159,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
       // later in the sheet than p-0 and won until then (everything in it 20 px in from the title).
       bodyClassName="flex min-h-0 flex-col gap-3 p-0!"
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-3">
+      <div className="@container/manual-bar flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-3">
         <TextInput
           type="search"
           aria-label="Search the manual"
@@ -179,36 +179,42 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
           {said && <Words31>{said.text}</Words31>}
         </p>
         {allowExport && (
-          // Beside the show in a small window the line goes over the two buttons, never past the edge.
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          // Beside the show in a small window the two buttons stay by the search, and the line goes under them.
+          <>
             {waits && (
-              <p data-testid="manual-waits" id="manual-waits" className="min-w-0 text-sm text-muted">
+              <p
+                data-testid="manual-waits"
+                id="manual-waits"
+                className="min-w-0 text-sm text-muted @max-[57.75rem]/manual-bar:order-last @max-[57.75rem]/manual-bar:basis-full"
+              >
                 {MANUAL_PRINT_WAITS}
               </p>
             )}
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={waits || busy !== null || doc === null}
-              aria-describedby={waits ? 'manual-waits' : undefined}
-              onClick={() => {
-                run('print');
-              }}
-            >
-              Print…
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={waits || busy !== null || doc === null}
-              aria-describedby={waits ? 'manual-waits' : undefined}
-              onClick={() => {
-                run('pdf');
-              }}
-            >
-              Save as PDF…
-            </Button>
-          </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={waits || busy !== null || doc === null}
+                aria-describedby={waits ? 'manual-waits' : undefined}
+                onClick={() => {
+                  run('print');
+                }}
+              >
+                Print…
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={waits || busy !== null || doc === null}
+                aria-describedby={waits ? 'manual-waits' : undefined}
+                onClick={() => {
+                  run('pdf');
+                }}
+              >
+                Save as PDF…
+              </Button>
+            </div>
+          </>
         )}
       </div>
       <div className="flex min-h-0 flex-1">

@@ -280,7 +280,8 @@ function LayerClear({
               {simple && (
                 <ClearIcon
                   layer={layer}
-                  className={keyText === '' ? undefined : '[:root:not([data-keys-hidden])_&]:hidden'}
+                  // A pixel less each side than its box: with the key's even padding it stays inside the room.
+                  className={cx('-mx-px', keyText !== '' && '[:root:not([data-keys-hidden])_&]:hidden')}
                 />
               )}
               <WordsAndKey words={label} keyText={keyText} />
