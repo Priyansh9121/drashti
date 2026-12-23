@@ -33,6 +33,7 @@ import { conversionLabel, convertingWords, jobBusy } from './converting';
 import { EmptyState, Loading } from '../ui/States';
 import { importWithDialog } from './import-store';
 import { deleteKey, useRowPlace } from './row-place';
+import { cx } from '../ui/cx';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, showScrolledRows, visibleRows } from '../ui/virtual';
 import {
@@ -212,6 +213,9 @@ const MediaRow = memo(function MediaRow({
   const remove = () => void requestMediaRemoval(m.id);
   // A picture's zoom and enhancements (Session 26e).
   const pictureTool = m.kind === 'image' && !m.missing && m.unplayable === null;
+  // A video's frames say that it is one, with no second sign beside them: its name had room for one letter in the least
+  // window, and for four at 1280 px (alpha.31).
+  const frames = m.kind === 'video' && !m.missing && m.unplayable === null;
   return (
     <div
       className={`${rowClass({ marked })} group relative flex h-full flex-col`}
@@ -224,9 +228,7 @@ const MediaRow = memo(function MediaRow({
           icon and the markers and Convert buttons are (alpha.27, ui-centre11 a-library: 8 px down, they were 1 px
           lower than the markers button beside them). */}
       <div className={`flex min-h-0 flex-1 items-center gap-1.5 ${pictureTool ? 'pr-[4.5rem]' : 'pr-10'}`}>
-        {m.kind === 'video' && !m.missing && m.unplayable === null && (
-          <VideoHover mediaId={m.id} name={m.name} active={hovered} />
-        )}
+        {frames && <VideoHover mediaId={m.id} name={m.name} active={hovered} />}
         <button
           type="button"
           draggable
@@ -250,9 +252,12 @@ const MediaRow = memo(function MediaRow({
                 clickMedia(m.id, { toggle: false, range: false });
               });
           }}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2.5 text-left"
+          className={cx(
+            'flex h-full min-w-0 flex-1 items-center gap-2 text-left',
+            frames ? 'pl-1' : 'pl-2.5',
+          )}
         >
-          <KindIcon size={16} aria-hidden="true" className="shrink-0 text-muted" />
+          {!frames && <KindIcon size={16} aria-hidden="true" className="shrink-0 text-muted" />}
           <span className="min-w-0 flex-1">
             <Truncate text={m.name} className="text-sm" />
             <MediaNote m={m} job={job} />
@@ -472,6 +477,7 @@ function MediaFiles({ platform }: { platform: string }) {
         <ul
           ref={listRef}
           tabIndex={-1}
+          aria-label="Media"
           className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
           data-testid="media-list"
           data-count={media.length}
