@@ -39,8 +39,8 @@ import {
  * with no frame of them.
  *
  * The first test sets the time itself: the hall's clock and the stream's are held, and one picture of each is taken for
- * every sixtieth of a second, however long the taking lasts, so nothing can be missed. Crash zoom, let play on a Bold
- * screen, is the control: it must be seen to flash, or the test could not see a flash at all.
+ * every sixtieth of a second, however long the taking lasts, so nothing can be missed. Crash zoom and Impact cut, let play
+ * on a Bold screen, are the controls: they must be seen to flash, or the test could not see a flash at all.
  *
  * The second (only with PRESSES31_FRAMES=<file>: it times a real computer) asks whether the hall itself stood still: the
  * hall page's own requestAnimationFrame times while the four presses come, with nothing recording it.
@@ -73,6 +73,8 @@ const WITH_GAPS = [
   'diagonal-wipe',
   'circle-corner',
 ] as const satisfies readonly TransitionKind[];
+/** Held to the Fade in the hall for their white pulse (FLASH_FADES31). */
+const CONTROLS = ['crash-zoom', 'impact-cut'] as const satisfies readonly TransitionKind[];
 /** The slides are no kirtan's, so no refrain is held. */
 const drawnAs = (kind: TransitionKind): TransitionKind => (kind === 'refrain-hold' ? 'focus-pull' : kind);
 
@@ -242,7 +244,7 @@ async function pressed(u: Up, kind: TransitionKind, ms: number): Promise<{ hall:
   return { hall: measured(taken[0]), stream: measured(taken[1]) };
 }
 
-test('Next pressed four times in a second, frame by frame: no chosen change flashes more than three times, and Crash zoom let play does', async () => {
+test('Next pressed four times in a second, frame by frame: no chosen change flashes more than three times, and Crash zoom and Impact cut let play do', async () => {
   const calm = chosen(WITH_GAPS, (k) => k);
   test.setTimeout(180_000 + (calm.length + 2) * 240_000);
   const u = await up({ DRASHTI_TEST_CLOCK_HOLD: '1' });
@@ -250,13 +252,13 @@ test('Next pressed four times in a second, frame by frame: no chosen change flas
   const over: string[] = [];
   try {
     for (const [movement, kinds] of [
-      // First the control and Impact cut, which only a Bold screen draws as themselves.
-      ['bold', ['crash-zoom', 'impact-cut']],
+      // First the controls, which only a Bold screen draws as themselves.
+      ['bold', CONTROLS],
       ['calm', calm],
     ] as const) {
       await move(u, movement);
       for (const kind of kinds)
-        for (const ms of [SHORTEST, usual(kind)]) {
+        for (const ms of new Set([SHORTEST, usual(kind)])) {
           const by = await pressed(u, kind, ms);
           const label = `${movement} ${kind}, ${String(ms)} ms`;
           results[label] = by;
@@ -272,9 +274,13 @@ test('Next pressed four times in a second, frame by frame: no chosen change flas
     if (file) writeFileSync(file, JSON.stringify(results, null, 1));
     await u.app.close();
   }
-  const control = results[`bold crash-zoom, ${String(SHORTEST)} ms`];
-  expect(control && worst(control.hall), 'the control on the hall').toBeGreaterThan(THREE_FLASHES);
-  expect(control && worst(control.stream), 'the control on the stream').toBeGreaterThan(THREE_FLASHES);
+  for (const kind of CONTROLS) {
+    const control = results[`bold ${kind}, ${String(SHORTEST)} ms`];
+    expect(control && worst(control.hall), `${kind} let play, on the hall`).toBeGreaterThan(THREE_FLASHES);
+    expect(control && worst(control.stream), `${kind} let play, on the stream`).toBeGreaterThan(
+      THREE_FLASHES,
+    );
+  }
   expect(over).toEqual([]);
 });
 
