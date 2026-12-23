@@ -12087,6 +12087,16 @@ function start(): void {
 }
 
 if (!app.requestSingleInstanceLock()) {
+  // No lock comes either where the data folder cannot be written (copied there by another user of the computer, say): no
+  // other Drashti runs then, and this one went without a word (alpha.31).
+  try {
+    const probe = join(app.getPath('userData'), 'drashti-may-write');
+    writeFileSync(probe, '');
+    rmSync(probe, { force: true });
+  } catch (error) {
+    log.error('The data folder cannot be written', error);
+    cannotOpenLibrary(error);
+  }
   app.quit();
 } else {
   app.on('second-instance', () => {
