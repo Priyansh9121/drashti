@@ -68,13 +68,17 @@ async function saveTheOthers(doc: EditDoc, opened: EditDoc | null, force: boolea
   });
   await saveSlides({ force, stay: true });
   const s = useEditor.getState();
-  if (!s.doc || s.problem !== null || s.conflict) return true;
+  if (!s.doc || s.problem !== null) return true;
   const [its, it] = refused.length === 1 ? ['its', 'it is as it was'] : ['their', 'they are as they were'];
-  useEditor.setState({
-    problem: `${which.charAt(0).toUpperCase()}${which.slice(1)} could not be saved with ${its} last changes, so ${it} before. Undo brings them back.`,
-    // A file's pages come back without their steps: this one is kept.
-    past: s.past.length > 0 ? s.past : [withSlides(s.doc, refused)],
-  });
+  const words = `${which.charAt(0).toUpperCase()}${which.slice(1)} could not be saved with ${its} last changes, so ${it} before. Undo brings them back.`;
+  // Not saved after all: asked with that question, for Save anyway saves without them.
+  if (s.conflict) useEditor.setState({ conflict: { ...s.conflict, words: `${words} ${s.conflict.words}` } });
+  else
+    useEditor.setState({
+      problem: words,
+      // A file's pages come back without their steps: this one is kept.
+      past: s.past.length > 0 ? s.past : [withSlides(s.doc, refused)],
+    });
   return true;
 }
 

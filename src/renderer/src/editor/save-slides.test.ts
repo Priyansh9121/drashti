@@ -207,6 +207,18 @@ describe('Save, and go on', () => {
     expect(useEditor.getState().problem).toBeNull();
   });
 
+  it('names it in the question too when the slides were changed somewhere else meanwhile', async () => {
+    refusing();
+    commit(changeSlide(first, 'two', broken as Partial<EditSlide>), {});
+    useEditor.setState({ stamp: 'another' });
+    await saveSlides();
+    const s = useEditor.getState();
+    expect(s.conflict?.words).toBe(
+      'Slide 2 could not be saved with its last changes, so it is as it was before. Undo brings them back. Changed',
+    );
+    expect([saves.length, s.past.length]).toEqual([0, 2]);
+  });
+
   it('says which new slide to delete when that one is refused, and saves once it is gone', async () => {
     refusing();
     commit(changeSlide(withMade(first), 'made-here', broken as Partial<EditSlide>), {});
