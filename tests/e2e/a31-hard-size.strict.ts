@@ -147,6 +147,11 @@ const shows = (count: number, whole: boolean, name = '') =>
         return false;
       const rows = list.querySelectorAll('[data-item-row]');
       if (!whole) return rows.length > 0;
+      // Read through only once nothing more came since the look before: 300 rows of slides are work for the page too.
+      const kept = globalThis as unknown as { held31?: number };
+      const before = kept.held31;
+      kept.held31 = list.getElementsByTagName('*').length;
+      if (kept.held31 !== before) return false;
       return (
         rows.length === count &&
         [...rows].every((row) => {
@@ -662,6 +667,8 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
         told.push(await timeline(`taken out ${String(length)}`, out));
         told.push(await timeline(`put back ${String(length)}`, back));
         told.push(await timeline(`moved ${String(length)}`, move));
+        await open(0);
+        told.push(await timeline(`opened ${String(length)}`, () => open(i)));
       }
       for (let n = 0; n < TIMES; n++) {
         await say('a third taken out', out);
