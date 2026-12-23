@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import Database from 'better-sqlite3';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
@@ -45,20 +53,27 @@ function zeroTable(library: string, table: string): void {
 }
 
 /** Starts Drashti with that library: it says what is wrong, in plain words, and goes. */
-async function saysAndGoes(userData: string): Promise<void> {
+async function saysAndGoes(userData: string, why = 'The library file is damaged'): Promise<void> {
   const said = join(mkdtempSync(join(tmpdir(), 'drashti-said-')), 'said.txt');
-  const { app } = await relaunchApp(userData, {}, {}, boxesInto(said));
-  const child = app.process();
-  await expect
-    .poll(() => child.exitCode !== null || child.signalCode !== null, {
-      timeout: 30_000,
-      message: 'Drashti runs on with a library it cannot read',
-    })
-    .toBe(true);
+  // One that goes at once may be gone before Playwright has it.
+  const child = await relaunchApp(userData, {}, {}, boxesInto(said)).then(
+    ({ app }) => app.process(),
+    (error: unknown) => {
+      if (!/has been closed/u.test(String(error))) throw error;
+      return null;
+    },
+  );
+  if (child)
+    await expect
+      .poll(() => child.exitCode !== null || child.signalCode !== null, {
+        timeout: 30_000,
+        message: 'Drashti runs on with a library it cannot read',
+      })
+      .toBe(true);
   const words = existsSync(said) ? readFileSync(said, 'utf8') : '';
   expect(words, 'what it said before it went').toContain('Drashti cannot open its library');
-  expect(words).toContain('The library file is damaged');
-  expect(words).not.toMatch(/SQLITE|malformed/u);
+  expect(words).toContain(why);
+  expect(words).not.toMatch(/SQLITE|EACCES|malformed/u);
 }
 
 /** The good library put back in the damaged one's place, as an admin would. */
@@ -86,6 +101,29 @@ for (const [what, spoil] of SPOILED)
 
     await saysAndGoes(first.userData);
     putBack(good, library);
+    const again = await relaunchApp(first.userData);
+    await operatorReady(await operatorPage(again.app));
+    await again.app.close();
+  });
+
+const LOCKED: [string, (dir: string, to: 'locked' | 'open') => void][] = [
+  ['library', (dir, to) => chmodSync(join(dir, 'drashti.sqlite'), to === 'locked' ? 0o444 : 0o644)],
+  ['data folder', (dir, to) => chmodSync(dir, to === 'locked' ? 0o555 : 0o755)],
+];
+
+for (const [what, set] of LOCKED)
+  test(`a ${what} that Drashti may not write to: it says so and goes, and opens once it may`, async () => {
+    test.skip(process.platform === 'win32', 'Windows keeps no such modes');
+    test.setTimeout(180_000);
+    const first = await launchApp();
+    await operatorReady(await operatorPage(first.app));
+    await first.app.close();
+    set(first.userData, 'locked');
+    try {
+      await saysAndGoes(first.userData, 'does not let Drashti open its own library file');
+    } finally {
+      set(first.userData, 'open');
+    }
     const again = await relaunchApp(first.userData);
     await operatorReady(await operatorPage(again.app));
     await again.app.close();
