@@ -136,6 +136,8 @@ export interface NativeCall {
   protected: boolean;
   properties: string[];
   finals: Record<string, string>;
+  /** The width and height (px) it had as the call was made: a cut is written in shares of them (motion/cut31.ts). */
+  box?: readonly [number, number];
   durationMs: number | null;
   delayMs: number;
   easing: string | null;
@@ -376,6 +378,7 @@ export async function beginEvidence(
         const watchedHost = (w.opmoWatch ?? []).some(
           (node) => host !== null && (node === host || node.contains(host) || host.contains(node)),
         );
+        const size = this.getBoundingClientRect();
         const call: NativeCall = {
           paintKind: paint?.getAttribute('data-operator-motion-paint') ?? null,
           beside: paint ? null : (besides.find(([, at]) => this.matches(at))?.[0] ?? null),
@@ -384,6 +387,7 @@ export async function beginEvidence(
             this.querySelector('[data-show-control], [data-a11y-picture]') !== null,
           properties,
           finals,
+          box: [size.width, size.height],
           durationMs: typeof timing.duration === 'number' ? timing.duration : null,
           delayMs: typeof timing.delay === 'number' ? timing.delay : 0,
           easing: typeof timing.easing === 'string' ? timing.easing : null,

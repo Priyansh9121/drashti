@@ -40,6 +40,29 @@ async function undoLine() {
 }
 
 describe('the Undo line', () => {
+  // The count is the window's own (`detail`): 2 and more only within the system's double-click time, 1 for a new press.
+  it('a double click on its Undo takes back the last change only; every press of its own takes back one more', async () => {
+    const { line, remove, brought, pressLineUndo } = await undoLine();
+    const press = async (...counts: number[]) => {
+      for (const detail of counts) pressLineUndo({ detail });
+      await vi.advanceTimersByTimeAsync(0);
+      return [...brought];
+    };
+    for (const name of ['first', 'second', 'third', 'fourth']) remove(`Placeholder ${name}`);
+    expect(await press(1, 2, 3), 'a double click, and one more in the same run').toEqual([
+      'Placeholder fourth',
+    ]);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder third”');
+    expect(await press(1), 'a separate press').toHaveLength(2);
+    expect(await press(1), 'and another, however soon').toHaveLength(3);
+    expect(await press(0), 'Enter or Space, a click with no count').toEqual([
+      'Placeholder fourth',
+      'Placeholder third',
+      'Placeholder second',
+      'Placeholder first',
+    ]);
+  });
+
   it('lasts 10 s: there at 9 s and gone by 10 s; Edit > Undo still brings the change back after it has gone', async () => {
     const { line, remove, brought, undoRemoval, useUndo, LINE_MS } = await undoLine();
     expect(LINE_MS).toBe(10_000);

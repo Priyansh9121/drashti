@@ -4743,6 +4743,12 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
+  /** A window went down with changes not saved: the watchdog loads it again, or it closes. */
+  const lostIn = (name: string, closes = false) => {
+    sendToOperator(IPC.app.notice, {
+      text: `${name} stopped by itself and ${closes ? 'closed' : 'opens again'}. What was not saved in it is gone.`,
+    });
+  };
   // A change the library file or its drive refused: said once, not for every step of a slider.
   let unsavedSaid = { words: '', at: -Infinity };
   sayUnsaved({
@@ -5038,6 +5044,7 @@ function start(): void {
 
   // ---- the window for Zoom (Session 48) -------------------------------------------
   const zoom = new ZoomWindow({
+    watchdog,
     program: () => streaming.programFrame(),
     holdProgram: (on) => {
       streaming.hold('window for Zoom', on);
@@ -6847,6 +6854,10 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     closed: () => cancelSourceEdits(),
+    watchdog,
+    lost: () => {
+      lostIn('The slide editor');
+    },
     track: (win) => {
       appearance.track(win);
     },
@@ -7843,6 +7854,10 @@ function start(): void {
     },
     minimized: (on) => {
       studioLive.pause(on);
+    },
+    watchdog,
+    lost: (closes) => {
+      lostIn('The Lower Thirds studio', closes);
     },
     log: (line) => {
       log.info(line);

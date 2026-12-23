@@ -511,7 +511,13 @@ describe('the computer’s clock set to another time while the show runs', () =>
     steps.sleeps();
     wall += HOUR;
     expect(steps.take()).toBe(0);
-    steps.wakes();
+    expect(steps.wakes()).toBe(0);
+    expect(steps.take()).toBe(0);
+    // Asleep, and put back by the network meanwhile: said once, as it wakes, and to the show no step at all.
+    steps.sleeps();
+    wall -= DAY;
+    expect(steps.take()).toBe(0);
+    expect(steps.wakes()).toBe(-DAY);
     expect(steps.take()).toBe(0);
     // Then set right by the network.
     wall -= DAY;

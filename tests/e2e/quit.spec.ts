@@ -8,7 +8,6 @@ import { networkOn } from './devices';
 import { dropboxStandIn, fileLink } from './dropbox-stand-in';
 import {
   importAndGetIds,
-  killApp,
   killMainOnly,
   launchApp,
   operatorPage,
@@ -20,6 +19,7 @@ import {
 import { logText } from './log-lines';
 import { launchMain, launchNode, pairNode } from './nodes';
 import { releaseServer } from './release-server';
+import { startAlone } from './started-alone';
 import { alive, type Proc, stillRunning, under } from './processes';
 import { freePort, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
 
@@ -527,51 +527,52 @@ test('quitting while the HEVC question still holds its own page (question 36): a
 
 test('whoever started Drashti has gone (alpha.31): its log stays small, and it goes on and quits as ever', async () => {
   test.setTimeout(120_000);
-  const { app, userData } = await launchApp();
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  const mainPid = await app.evaluate(() => process.pid);
+  const [asked, said] = [test.info().outputPath('asked'), test.info().outputPath('said')];
   // A terminal closed, or a helper that ended: nobody reads what Drashti writes there any more.
-  const child = app.process();
-  child.stdout?.destroy();
-  child.stderr?.destroy();
-  await app.evaluate(() => {
-    for (let line = 1; line <= 5; line++) {
-      console.log(`Placeholder line ${String(line)}`);
-      console.error(`Placeholder error line ${String(line)}`);
-    }
-  });
-  // It goes on: the main process still answers its operator window.
-  const id = await setUpScreen(win);
-  expect(id).not.toBe('');
-  const before = logText(userData);
-  expect(
-    before.split('Uncaught exception').length - 1,
-    'the lines nobody read each failed in the main process',
-  ).toBe(0);
-  // Quit as a person does, never through Playwright's close alone, which would wait as long as Drashti does. Its last
-  // moment is the process's own `exit`: after that, only under a test, Node waits for its debugger, and Playwright lets go
-  // when it reads so on the very pipe that is closed here.
-  const ended = join(userData, 'placeholder-exit');
-  await app.evaluate(({ app: drashti }, file) => {
-    process.on('exit', () => {
-      process.getBuiltinModule('node:fs').writeFileSync(file, '');
-    });
-    setImmediate(() => {
-      drashti.quit();
-    });
-  }, ended);
+  const { pid, userData } = await startAlone(
+    ({ app, BrowserWindow, screen }, { existsSync, writeFileSync }, [asked = '', said = '']) => {
+      const look = setInterval(() => {
+        if (!existsSync(asked)) return;
+        clearInterval(look);
+        for (let line = 1; line <= 5; line++) {
+          console.log(`Placeholder line ${String(line)}`);
+          console.error(`Placeholder error line ${String(line)}`);
+        }
+        const operator = BrowserWindow.getAllWindows().find((w) =>
+          w.webContents.getURL().includes('index.html'),
+        );
+        const setUp = `(async () => {
+          const { groups } = (await drashti.screens.createGroup('Main Hall')).snapshot;
+          const set = await drashti.screens.assignDisplay(groups[0].id, ${String(screen.getPrimaryDisplay().id)}, { coverOperator: true });
+          return set.ok ? set.snapshot.groups[0].screens.length + ' screen' : set.message;
+        })()`;
+        void operator?.webContents
+          .executeJavaScript(setUp)
+          .catch(String)
+          .then((words: string) => {
+            writeFileSync(said, words);
+            app.quit();
+          });
+      }, 50);
+    },
+    [asked, said],
+  );
   try {
+    writeFileSync(asked, '');
+    // It goes on: the main process still answers its operator window. Then it quits, as a person asks it to.
     await expect
-      .poll(() => existsSync(ended), { timeout: 20_000, message: 'Drashti said Quitting and never quit' })
-      .toBe(true);
+      .poll(() => existsSync(said) && readFileSync(said, 'utf8'), 'what its operator window was answered')
+      .toBe('1 screen');
+    await expect
+      .poll(() => alive(pid), { timeout: 20_000, message: 'Drashti said Quitting and never quit' })
+      .toBe(false);
   } finally {
-    if (alive(mainPid)) await killApp(app);
+    if (alive(pid)) process.kill(pid, 'SIGKILL');
   }
   const log = logText(userData);
   expect(log).toContain("Quit: Drashti's own stops took");
   expect(log).not.toContain('Uncaught exception');
-  expect(log.length, 'the log of one short run, in letters').toBeLessThan(200_000);
+  expect(log.length, 'the log of two short runs, in letters').toBeLessThan(200_000);
 });
 
 test('a step of the quit that never comes back (alpha.31): Drashti goes all the same, and it was a quit on purpose', async () => {
