@@ -17,14 +17,23 @@ const mouse = (type: string, over: object, buttons = 0, more: object = {}) => {
   page.dispatchEvent(event);
 };
 const scrollIntoView = vi.fn();
+const inRow = {};
+/** What is drawn where the middle of the row is: its own words, or, the row out of sight, what lies over that place. */
+let drawnThere: object | null = null;
 const row = {
-  closest: () => ({ contains: (one: object) => one === inList }),
+  closest: () => ({ contains: (one: object) => one === inList || one === inRow }),
+  contains: (one: object | null) => one === inRow,
+  getBoundingClientRect: () => ({ left: 10, top: 20, width: 100, height: 40 }),
+  ownerDocument: {
+    elementFromPoint: (across: number, down: number) => (across === 60 && down === 40 ? drawnThere : null),
+  },
   scrollIntoView,
 } as unknown as Element;
 
 beforeEach(() => {
   vi.useFakeTimers();
   scrollIntoView.mockClear();
+  drawnThere = null;
   watchHand(page);
   mouse('pointermove', nextButton);
 });
@@ -95,6 +104,19 @@ it('at once again and again under a mouse that rests, though the list moves unde
     expect(scrollIntoView).toHaveBeenCalledTimes(time);
     mouse('pointermove', inList, 0, rests);
   }
+});
+
+it('never back to a slide that was in sight as it went live: the hand that pressed it has rolled on to look ahead', () => {
+  drawnThere = inRow;
+  mouse('pointerdown', inRow, 1);
+  mouse('pointerup', inRow);
+  liveInView(row);
+  // Rolled on to the next song, LIVE out of sight by now, and at rest there to read it.
+  vi.advanceTimersByTime(300);
+  mouse('wheel', inList);
+  drawnThere = nextButton;
+  vi.advanceTimersByTime(5000);
+  expect(scrollIntoView).not.toHaveBeenCalled();
 });
 
 it('not at all once it is live no more', () => {

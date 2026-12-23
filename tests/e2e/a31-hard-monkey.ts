@@ -1391,7 +1391,7 @@ export class Child {
           buttons.find((b) => what.test(`${b.getAttribute('aria-label') ?? ''} ${b.textContent}`));
         // Asked about changes not kept, the way out is to let them go: "Keep editing" only leads back.
         const way =
-          says(/discard|don.t save|throw away|without saving/iu) ??
+          says(/discard|don.t save|throw (?:them |it )?away|without saving/iu) ??
           says(/close|cancel|done|not now|no,|^ ?no$|keep|got it|ok|leave/iu);
         way?.click();
         return way !== undefined;
