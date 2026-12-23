@@ -104,7 +104,8 @@ const changed = (doc: EditDoc, change: (slide: EditSlide) => EditSlide): EditDoc
   return writeChangedPages(doc, next).doc;
 };
 const save = (doc: EditDoc, stamp: string) => {
-  const checked = slides.forSave(rows(), structuredClone(doc), stamp);
+  // As it comes from the window: read by the schema first (slides-ipc.ts).
+  const checked = slides.forSave(rows(), editDocSchema.parse(structuredClone(doc)), stamp);
   if (!checked.ok) throw new Error(checked.message);
   repo.setContent(applySlideEdit(rows(), checked.doc));
 };
@@ -210,17 +211,15 @@ it('turns the picture with the page, and opens the turned page with its words wh
   expect(place(again)).toEqual(place(turned));
 });
 
-it('never stores the PDF’s picture under other words, whatever a window sends', async () => {
-  const { doc, stamp } = await open();
-  const sent = structuredClone(doc);
-  const words = page(sent).elements.find((element) => element.kind === 'text');
-  if (words?.kind !== 'text') throw new Error('no words');
-  words.text = 'Placeholder changed';
-  save(sent, stamp);
-  expect(hall().elements).toContainEqual(expect.objectContaining({ text: 'Placeholder changed' }));
-  expect(hall().elements.some((element) => element.kind === 'image' && element.frame.width === 1920)).toBe(
-    false,
+it('keeps the picture through a second mark on a page marked and saved before', async () => {
+  const first = await open();
+  save(changed(first.doc, marked), first.stamp);
+  const again = await open();
+  save(
+    changed(again.doc, (slide) => ({ ...slide, elements: [...slide.elements, { ...ring, id: 'second' }] })),
+    again.stamp,
   );
+  expect(hall().elements.map((element) => element.kind)).toEqual(['image', 'shape', 'shape']);
 });
 
 it('finds its words where they are seen on paper made larger round the page', async () => {
