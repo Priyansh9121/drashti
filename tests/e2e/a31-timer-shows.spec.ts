@@ -294,6 +294,16 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
       expect(await strength(), `${atZero}, ${String(past)} ms past zero`).toBe(1);
     }
     expect(seen.size, `${atZero}: it moves`).toBe(4);
+    if (atZero === 'stay') {
+      // 0:00 stands only where the timer stays: the same end, its look changed there and then, is the finished scene
+      // alone. (Two runs are never the same to the pixel: what always moves counts from when a timer went up.)
+      await at(zero + 2000);
+      const stays = await drawn(hall);
+      await dress({ digits: 'ring', over: 'wallpaper', atZero: 'wallpaper' }, 2500);
+      await expect.poll(() => drawn(hall)).not.toBe(stays);
+      await dress({ digits: 'ring', over: 'wallpaper', atZero }, 2500);
+      await expect.poll(() => drawn(hall)).toBe(stays);
+    }
     // Then it goes in its last 400 ms, where the timer goes or the wallpaper comes.
     await at(zero + 2860);
     if (atZero === 'wallpaper' || atZero === 'gone') {
@@ -310,7 +320,6 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
     else await expect(stage()).toHaveCount(0);
     await expect(hall.locator('[data-wallpaper-backdrop]')).toHaveCount(atZero === 'gone' ? 0 : 1);
   }
-<<<<<<< HEAD
   // The engine took it off at zero: a page that opens only then draws the same frame of its end as one up all along.
   let zero = await toZero({ atZero: 'gone' });
   await at(zero + 900);
@@ -327,25 +336,10 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
       { timeout: 30_000 },
     )
     .toBe(early);
-=======
-  // The engine took one off at zero, and its end was the same all the same: the finished scene alone, without the 0:00
-  // of one that stays.
-  expect(seen['gone']).toEqual(seen['wallpaper']);
-  for (const i of [2, 3]) expect(seen['gone']?.[i]).not.toBe(seen['stay']?.[i]);
-
-  // A page that has just opened draws the same frame as one that has been up all along.
-  let zero = await toZero({ atZero: 'gone' });
-  await at(zero + 900);
-  expect(await drawn(hall)).toBe(seen['gone']?.[1]);
-  await hall.reload();
-  await outputReady(hall);
-  await expect.poll(() => drawn(hall), { timeout: 30_000 }).toBe(seen['gone']?.[1]);
->>>>>>> s66-a31-join
 
   // Reset for the next time while its end plays: the hall still has the end, the same.
   zero = await toZero({ atZero: 'gone' });
   await at(zero + 2000);
-<<<<<<< HEAD
   const late = await drawn(hall);
   await at(zero + 900);
   await run({ type: 'resetTimer', timerId });
@@ -354,9 +348,6 @@ test('Its end plays whole whatever the timer does at zero; Black-out covers it, 
     .toBeNull();
   await at(zero + 2000);
   expect(await drawn(hall)).toBe(late);
-=======
-  expect(await drawn(hall)).toBe(seen['gone']?.[2]);
->>>>>>> s66-a31-join
 
   // Black-out: black at once, and nothing is drawn under it.
   zero = await toZero({ atZero: 'gone' });
