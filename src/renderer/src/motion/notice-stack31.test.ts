@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { comeInOrder31, moreWords31 } from './notice-stack31';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noticesMaxHeight } from '../operator/LiveColumn';
+import { useNoticePlace, wantedWhole } from '../operator/notice-place';
+import { comeInOrder31, moreWords31, stackNotices31 } from './notice-stack31';
 
 /** The deciding parts of the notices' stack. Its sheet: main/stack31-css.test.ts; the app: tests/e2e/a31-stack.spec.ts. */
 describe('which notice stands in front', () => {
@@ -24,5 +26,82 @@ describe('which notice stands in front', () => {
     expect(moreWords31(1)).toBe('1 more');
     expect(moreWords31(2)).toBe('2 more');
     expect(moreWords31(1204)).toBe('1,204 more');
+  });
+});
+
+describe('a place too low for the front one and "2 more"', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    useNoticePlace.setState({ place: null });
+  });
+
+  /** A notice of 60 px stood there; one of 100 comes over it, with 120 px of status cards. What the stack was marked. */
+  const comes = async (column: number, block: number): Promise<{ ever: boolean; low: boolean }> => {
+    const nothing = vi.fn(function (this: object) {
+      Object.assign(this, { observe: vi.fn(), disconnect: vi.fn() });
+    });
+    vi.stubGlobal('MutationObserver', nothing);
+    vi.stubGlobal('ResizeObserver', nothing);
+    vi.stubGlobal('getComputedStyle', () => ({
+      paddingTop: '8px',
+      paddingBottom: '8px',
+      getPropertyValue: () => '28px',
+    }));
+    const marks = new Set<string>();
+    let ever = false;
+    let most = noticesMaxHeight(column, block, 60 + 120 + 16);
+    // The live column's own observer hears which is in front, and gives the place its height for that (LiveColumn.tsx).
+    const heard = {
+      set: (data: Record<string, string>, name: string, value: string) => {
+        data[name] = value;
+        queueMicrotask(() => {
+          most = noticesMaxHeight(column, block, wantedWhole(place));
+        });
+        return true;
+      },
+    };
+    const card = (offsetHeight: number) => ({
+      offsetHeight,
+      offsetTop: 0,
+      dataset: new Proxy<Record<string, string>>({ testid: 'operator-notice' }, heard),
+      style: { setProperty: vi.fn(), removeProperty: vi.fn() },
+      previousElementSibling: null,
+      getAttribute: () => 'operator-notice',
+    });
+    const cards = [card(100), card(60)];
+    const front = () => cards.find((one) => one.dataset['stand31'] === 'front') ?? null;
+    const place: HTMLElement = {
+      dataset: {},
+      get clientHeight() {
+        return Math.min(marks.has('data-low31') ? Infinity : wantedWhole(place), most);
+      },
+      querySelector: (what: string) => (what.includes('status-cards') ? { offsetHeight: 120 } : front()),
+      querySelectorAll: () => cards,
+      addEventListener: vi.fn(),
+      get firstElementChild() {
+        return area;
+      },
+    } as unknown as HTMLElement;
+    const area: HTMLElement = {
+      parentElement: place,
+      querySelector: (what: string) => (what.includes('front') ? front() : null),
+      querySelectorAll: (what: string) => (what.includes('behind') ? cards.slice(1) : cards),
+      hasAttribute: (name: string) => marks.has(name),
+      toggleAttribute: (name: string, on: boolean) => {
+        marks[on ? 'add' : 'delete'](name);
+        ever ||= marks.has('data-low31');
+      },
+      addEventListener: vi.fn(),
+    } as unknown as HTMLElement;
+    useNoticePlace.setState({ place });
+    stackNotices31(area, () => undefined);
+    await Promise.resolve();
+    return { ever, low: marks.has('data-low31') };
+  };
+
+  it('is asked at the height the live column gives it for these, not at the last one’s', async () => {
+    // 240 px for the last, 264 wanted now and 300 free under LIVE: folded from its first frame.
+    expect(await comes(600, 300)).toEqual({ ever: false, low: false });
+    expect((await comes(600, 400)).low, '200 free: never folded').toBe(true);
   });
 });
