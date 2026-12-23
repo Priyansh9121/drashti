@@ -285,3 +285,80 @@ describe('Next while a playlist’s crossfade is sent but not begun (nextskip27;
     expect(x.shown()).toEqual(['first', 'second', 'third']);
   });
 });
+
+describe('Oops of a Pause and of a Play in the middle of a crossfade (alpha.31)', () => {
+  const VIDEO = { layer: 'background' } as const;
+  const middle = () => {
+    const x = setup();
+    x.advance(16_500);
+    const fade = x.engine.current.videoCrossfade;
+    expect(fade, 'half way').toMatchObject({ at: AT, durationMs: 2000 });
+    const press = (type: 'pausePlaying' | 'resumePlaying' | 'oops') => {
+      const command = type === 'oops' ? { type } : { type, playing: VIDEO };
+      expect(x.engine.dispatch(command), type).toMatchObject({ ok: true, changed: true });
+    };
+    return { ...x, press, id: fade?.id };
+  };
+
+  it('a Pause taken back: both videos run on from where they waited, and the crossfade ends', () => {
+    const x = middle();
+    x.press('pausePlaying');
+    x.advance(20_000);
+    expect(x.engine.current.videoCrossfade).toMatchObject({ pausedAt: 16_500 });
+    x.press('oops');
+    // Held for 3.5 s: its middle is now.
+    expect(x.engine.current.videoCrossfade).toMatchObject({ id: x.id, at: AT + 3_500 });
+    expect(x.engine.current.videoCrossfade).not.toHaveProperty('pausedAt');
+    x.advance(21_100);
+    expect(x.engine.current.videoCrossfade).toBeNull();
+    expect(x.background()).toBe('second');
+    expect(x.fades(), 'one crossfade').toEqual([x.id]);
+    expect(x.shown()).toEqual(['first', 'second']);
+  });
+
+  it('a Play taken back: both wait again, and the next Play lets the crossfade end', () => {
+    const x = middle();
+    x.press('pausePlaying');
+    x.advance(20_000);
+    x.press('resumePlaying');
+    x.advance(20_400);
+    x.press('oops');
+    expect(x.engine.current.videoCrossfade).toMatchObject({ id: x.id, pausedAt: 20_400 });
+    x.advance(30_000);
+    expect(x.engine.current.videoCrossfade, 'it waits').toMatchObject({ pausedAt: 20_400 });
+    x.press('resumePlaying');
+    x.advance(31_000);
+    expect(x.engine.current.videoCrossfade).toBeNull();
+    expect(x.background()).toBe('second');
+    expect(x.fades()).toEqual([x.id]);
+  });
+
+  it('a Play taken back when the crossfade is over: the video that came in waits, no crossfade comes back', () => {
+    const x = middle();
+    x.press('pausePlaying');
+    x.press('resumePlaying');
+    x.advance(18_000);
+    expect(x.engine.current.videoCrossfade).toBeNull();
+    x.press('oops');
+    const bg = x.engine.current.layers.background;
+    expect(bg?.kind === 'media' && bg.seek?.paused).toBe(true);
+    expect(x.background()).toBe('second');
+    expect(x.engine.current.videoCrossfade).toBeNull();
+  });
+
+  it('a Pause of the video before the crossfade is passed over once the next one is up', () => {
+    const x = setup();
+    x.advance(12_000);
+    for (const type of ['pausePlaying', 'resumePlaying'] as const)
+      expect(x.engine.dispatch({ type, playing: VIDEO })).toMatchObject({ changed: true });
+    x.advance(40_000);
+    expect(x.background()).toBe('second');
+    expect(x.engine.current.videoCrossfade).toBeNull();
+    const { layers } = x.engine.current;
+    x.engine.dispatch({ type: 'oops' });
+    expect(x.engine.current.layers.background, 'never the first one, asked for by nobody').not.toMatchObject({
+      mediaId: 'first',
+    });
+    expect(x.engine.current.layers.audio).toBe(layers.audio);
+  });
+});

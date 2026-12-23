@@ -9,7 +9,7 @@ import { fileMenuProps } from '../files/FileMenu';
 import { folderTarget } from '../files/targets';
 
 /*
- * The open folder playlist's folders, in the bottom left (Session 44; Priyansh: "the folders inside the main
+ * The open folder playlist's folders, in the bottom left (Session 44; the owner: "the folders inside the main
  * folder should show up at the bottom left … if i click sub folders, their material pops up in middle
  * screen, i can go back to the main folder via clicking the playlist itself"). It lists the folders inside
  * the one the middle shows, named as on disk, in the folder's order, and the way back up. The playlist itself

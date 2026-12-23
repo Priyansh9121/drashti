@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { test, type ElectronApplication, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -7,7 +7,6 @@ import {
   focusNow,
   focusOn,
   forTheMouseAlone,
-  kitIn,
   RING_ENOUGH,
   ringSeen,
   type Thing,

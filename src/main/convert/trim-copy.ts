@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { trimmedTitle, type TrimMediaKind } from '../../shared/trim';
 import { safeName } from '../links/names';
+import { alphaTold } from '../media/ffmpeg-words';
 import type { ConvertService, CopyOptions } from './convert-service';
 import { convertArgs, hasAlpha, TARGET_EXT } from './plan';
 import type { MediaInfo } from './plan';
@@ -39,7 +40,6 @@ function trimCopyArgs(input: TrimCopyInput, target: VideoTarget, output: string,
   // VP8 and VP9's native decoders omit the separate WebM alpha plane.
   const alphaDecoder = target === 'webm-alpha' && decoder ? ['-c:V:0', decoder] : [];
   const encoding = args.slice(inputAt + 2, -1);
-  encoding[encoding.indexOf('0:v:0')] = '0:V:0';
   if (target === 'mp4') encoding[encoding.indexOf('+faststart')] = '+faststart+use_metadata_tags';
   return [
     ...args.slice(0, inputAt),
@@ -142,7 +142,7 @@ export async function readTrimInfo(ffmpeg: string, file: string): Promise<MediaI
       child.stderr?.on('data', (chunk: Buffer) => {
         if (alpha.detected) return;
         const text = tail + chunk.toString();
-        alpha.detected = /^\s*alpha_mode[ \t]*:[ \t]*1\s*$/imu.test(text);
+        alpha.detected = alphaTold(text);
         tail = text.slice(-100);
       });
     },

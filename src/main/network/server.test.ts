@@ -564,21 +564,27 @@ describe('the network server', () => {
       expect((await call(port, '/api/v1/me', { headers: bearer(STAGE_TOKEN) })).status).toBe(200);
     });
 
-    it('somebody who asks for hundreds and reads none holds at most 256 open, and gives them back', async () => {
+    it('somebody who asks for hundreds and reads none holds no more than its own connections may, and gives them back', async () => {
       const port = await withFiles('x'.repeat(4 * 1024 ** 2));
       const big = '/assets/placeholder-big.js';
       const open = Reflect.get(server ?? {}, 'sentFiles') as Map<unknown, unknown>;
       const asked = vi.spyOn(Reflect.get(server ?? {}, 'pageFiles') as RateLimiter, 'take');
       const socket = connect(port, '127.0.0.1').pause();
+      const agent = browser();
       try {
         socket.write(`GET ${big} HTTP/1.1\r\nHost: 127.0.0.1:${String(port)}\r\n\r\n`.repeat(400));
         await vi.waitFor(() => {
           expect(asked).toHaveBeenCalledTimes(400);
         });
-        expect(open.size, 'files held open').toBe(256);
-        expect((await call(port, '/assets/placeholder-1.js')).status).toBe(503);
-        expect((await call(port, '/api/v1/me', { headers: bearer(STAGE_TOKEN) })).status).toBe(200);
+        expect(open.size, 'files held open').toBe(SOCKET_LIMITS.perAddress);
+        expect((await call(port, '/assets/placeholder-1.js')).status, 'one more from its address').toBe(503);
+        // Every other phone's files come: this one is as if from another address in the hall.
+        (Reflect.get(server ?? {}, 'server') as Server).once('connection', (other: Socket) => {
+          Object.defineProperty(other, 'remoteAddress', { value: '192.168.7.7' });
+        });
+        expect((await call(port, '/assets/placeholder-1.js', { agent })).status, 'another phone').toBe(200);
       } finally {
+        agent.destroy();
         socket.destroy();
       }
       await vi.waitFor(() => {
@@ -829,6 +835,18 @@ describe('the network server', () => {
     });
     await until(() => messages.length === 3);
     expect(messages[2]).toMatchObject({ type: 'engine', message: { kind: 'patch', rev: 6 } });
+    // The engine's word of the time alone, at no new revision: sent on too, and not taken for one missed.
+    s.engine({
+      kind: 'patch',
+      version: ENGINE_STATE_VERSION,
+      baseRev: 6,
+      rev: 6,
+      ops: [],
+      sentAt: Date.now(),
+    });
+    await until(() => messages.length === 4);
+    expect(messages[3]).toMatchObject({ type: 'engine', message: { kind: 'patch', rev: 6, ops: [] } });
+    expect(host.resyncs).toBe(0);
     // A patch that does not follow on asks the main process for a fresh snapshot.
     s.engine({
       kind: 'patch',

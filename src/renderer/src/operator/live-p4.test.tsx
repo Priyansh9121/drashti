@@ -188,7 +188,7 @@ describe('Disabled show controls say why (L12)', () => {
     useEngine.setState({ state: show({ live: true, canOops: true }) });
     expect(titleOf(tagOf(nextBack(), 'show-back'))).toBeUndefined();
     const oops = renderToStaticMarkup(createElement(Oops, { platform: 'darwin', run: () => undefined }));
-    expect(titleOf(tagOf(oops, 'show-oops'))).toBe('Put back what was on the screens before the last change');
+    expect(titleOf(tagOf(oops, 'show-oops'))).toBe('Put back what was up or playing before the last change');
   });
 });
 

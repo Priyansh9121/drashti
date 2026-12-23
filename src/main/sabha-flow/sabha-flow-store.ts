@@ -354,7 +354,7 @@ export class SabhaFlowStore {
         await this.write(next);
       } catch {
         // Nothing changed: the list and Now stay as the record has them.
-        return { ok: false, message: EDIT_NOT_KEPT };
+        return { ok: false, message: EDIT_NOT_KEPT, again: true };
       }
       this.current = next;
       this.deps.log(

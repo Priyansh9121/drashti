@@ -70,7 +70,7 @@ const CHOSEN = ['[data-testid="pip-window-kind"] [tabindex="0"]'];
 
 beforeEach(() => {
   lists.state = null;
-  Object.assign(lists.view, { inputs: null, media: null });
+  Object.assign(lists.view, { inputs: null, media: null, askedAgain: 0 });
   page.activeElement = page.body;
   vi.stubGlobal('document', page);
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 1));
@@ -104,6 +104,17 @@ it('the keyboard opened it: on the chosen kind, once, as soon as what chooses it
   expect(draw(), 'the cameras not read yet').toEqual([]);
   read();
   expect(draw()).toEqual(CHOSEN);
+  expect(draw()).toEqual([]);
+});
+it('open already, the keyboard brings it forward: on the chosen kind again, unless it is on something there', () => {
+  open('');
+  read();
+  expect(draw()).toEqual([]);
+  lists.view['askedAgain'] = 1;
+  expect(draw()).toEqual(CHOSEN);
+  expect(draw()).toEqual([]);
+  page.activeElement = {};
+  lists.view['askedAgain'] = 2;
   expect(draw()).toEqual([]);
 });
 it('the keyboard already on something there stays on it', () => {
