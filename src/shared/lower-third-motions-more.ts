@@ -464,6 +464,3 @@ export const MORE_MOTIONS = {
       }),
   },
 } satisfies Record<string, MotionDef>;
-
-/** C12's eleven backgrounds' keys, in the studio's order (calm first). */
-export type MoreMotion = keyof typeof MORE_MOTIONS;

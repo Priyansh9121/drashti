@@ -34,9 +34,11 @@ import { SlideView } from '../render/SlideView';
 import { Badge, LiveDot, LiveEdge, MissingBadge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { takeOff31 } from '../motion/fly31';
 import { settleRow, useLivelyArrival } from '../ui/motion';
 import { newMotionNow } from '../ui/fold';
 import { useListMotion } from '../ui/structure-motion';
+import { useCascade31 } from '../motion/cascade31';
 import {
   AlertTriangle,
   ArrowDown,
@@ -213,7 +215,7 @@ const PICTURE_BOX =
  * The picture on an item's card: a presentation's first slide (with this playlist's own order of its slides, Part 4b,
  * the first of those, once they are read), a picture or a video's still, or an icon.
  */
-function ItemPicture({ item }: { item: PlaylistItemInfo }) {
+export function ItemPicture({ item }: { item: PlaylistItemInfo }) {
   const first = useCardSlides((s) =>
     item.kind === 'presentation' ? s.slides[item.presentationId] : undefined,
   );
@@ -1221,6 +1223,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     `${openId}:${shownFolder}`,
     'data-item-row',
   );
+  useCascade31(listRef, `${openId}:${shownFolder}`);
   const end: DropSpot = useMemo(() => {
     if (!byFolder) return { at: items.length };
     const at = folderEnd(items, view, shownFolder);
@@ -2037,8 +2040,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
 
 /** Add files…: import files chosen in the system's dialog, then add what they made at the end. */
 async function addFilesTo(playlistId: string): Promise<void> {
+  const from = takeOff31();
   const paths = await window.drashti.library.pickImportPaths('files');
-  await importIntoPlaylist(playlistId, null, paths);
+  await importIntoPlaylist(playlistId, null, paths, null, undefined, from);
 }
 
 /**

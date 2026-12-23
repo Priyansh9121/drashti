@@ -15,6 +15,8 @@ import { showpiece31 } from './showpiece31';
 
 export const DUST_MS31 = 980;
 export const GATHER_MS31 = 760;
+/** The rows below glide up into the place of the one that went. */
+const GLIDE_MS31 = 360;
 /** How long the glow takes to run along the row, as a share of the whole, and how long one grain lives. */
 const FRONT = 0.5;
 const LIFE = 0.46;
@@ -22,6 +24,10 @@ const LIFE = 0.46;
 const ROOM = { left: 24, top: 84, right: 190, bottom: 46 } as const;
 const MOST_ROWS = 6;
 const MOST_GRAINS = 12_000;
+/** The most picture points all of it may take, so rows far apart on a large screen are drawn as quickly as one. */
+const MOST_POINTS = 1_600_000;
+/** Reading the rows' pictures may keep the window this long, and no longer: the rest go without theirs. */
+const MOST_MS = 8;
 
 const clamp = (n: number): number => Math.max(0, Math.min(1, n));
 const smooth = (n: number): number => {
@@ -66,13 +72,12 @@ const GOLD: Record<'dark' | 'light', readonly [metal: Rgb, light: Rgb]> = {
 /** A row as it stands, drawn again: its plate, its icons, its pictures and its words, in their places. */
 function pictureOf(row: HTMLElement, box: DOMRect, scale: number): ImageData | null {
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(box.width * scale);
-  canvas.height = Math.round(box.height * scale);
   const pen = canvas.getContext('2d', { willReadFrequently: true });
-  if (!pen || canvas.width === 0 || canvas.height === 0) return null;
+  if (!pen) return null;
   const draw = (pictures: boolean): void => {
-    pen.setTransform(1, 0, 0, 1, 0, 0);
-    pen.clearRect(0, 0, canvas.width, canvas.height);
+    // A new canvas each time: one that has taken a picture from elsewhere is not to be read back until its size is set.
+    canvas.width = Math.round(box.width * scale);
+    canvas.height = Math.round(box.height * scale);
     pen.setTransform(scale, 0, 0, scale, -box.left * scale, -box.top * scale);
     const walk = (node: Element): void => {
       const style = getComputedStyle(node);
@@ -127,6 +132,7 @@ function pictureOf(row: HTMLElement, box: DOMRect, scale: number): ImageData | n
   // A picture from elsewhere may not be read back: the row is then drawn without it.
   for (const pictures of [true, false]) {
     draw(pictures);
+    if (canvas.width === 0 || canvas.height === 0) return null;
     try {
       return pen.getImageData(0, 0, canvas.width, canvas.height);
     } catch {
@@ -145,7 +151,7 @@ interface Leaving {
 
 /**
  * Draw the rows at `at` (0 whole, 1 gone) into `out`. What has not let go is the row's own pixel; what has is a grain.
- * Nothing is made anew for a frame, and any moment can be asked for.
+ * Nothing is made anew for a frame, and any moment can be asked for. On a pale window every grain is at full strength.
  */
 export function drawDust31(
   out: ImageData,
@@ -154,6 +160,7 @@ export function drawDust31(
   scale: number,
   metal: Rgb,
   light: Rgb,
+  pale = false,
 ): void {
   const to = out.data;
   const { width: outWidth, height: outHeight } = out;
@@ -193,7 +200,8 @@ export function drawDust31(
         const spark = chance(grain, 6) > 0.89;
         const into = spark ? light : metal;
         const turned = bare ? 1 : smooth(t / 0.22) * 0.92;
-        const seen = Math.max(solid, 150) * fly.seen * (spark ? 1 : 0.82) * (bare ? smooth(t / 0.3) : 1);
+        const seen =
+          Math.max(solid, 150) * fly.seen * (spark || pale ? 1 : 0.82) * (bare ? smooth(t / 0.3) : 1);
         for (let v = py; v < py + size; v++)
           for (let u = px; u < px + size; u++) {
             const d = (v * outWidth + u) * 4;
@@ -206,19 +214,38 @@ export function drawDust31(
   }
 }
 
-/** The rows' pictures over the window, played from whole to gone, or from gone to whole. */
-function play(rows: readonly { picture: ImageData; box: DOMRect }[], back: boolean, done?: () => void): void {
+/** What lies between the lists and the window's foot: the grains stay above it. */
+const SHOW_BAR = ':is([data-testid="layer-bar"], [data-testid="simple-buttons"])';
+
+/** Where the grains may fly round these rows. */
+function roomRound(boxes: readonly DOMRect[]): { left: number; top: number; right: number; bottom: number } {
+  const floor = document.querySelector(SHOW_BAR)?.getBoundingClientRect().top ?? innerHeight;
+  return {
+    left: Math.max(0, Math.min(...boxes.map((b) => b.left)) - ROOM.left),
+    top: Math.max(0, Math.min(...boxes.map((b) => b.top)) - ROOM.top),
+    right: Math.min(innerWidth, Math.max(...boxes.map((b) => b.right)) + ROOM.right),
+    bottom: Math.min(innerHeight, floor, Math.max(...boxes.map((b) => b.bottom)) + ROOM.bottom),
+  };
+}
+
+/** How finely it is drawn: one row as sharp as the screen, several at one point to a point, never more points than MOST_POINTS. */
+export const dustScale31 = (rows: number, width: number, height: number, screen: number): number =>
+  Math.min(rows > 1 ? 1 : 2, screen, Math.sqrt(MOST_POINTS / Math.max(1, width * height)));
+
+/** The rows' pictures over the window, played from whole to gone, or from gone to whole. Gives how to end it at once. */
+function play(
+  rows: readonly { picture: ImageData; box: DOMRect }[],
+  back: boolean,
+  done?: () => void,
+): (() => void) | null {
   const [first] = rows;
   const pen = document.createElement('canvas').getContext('2d');
   if (!first || !pen) {
     done?.();
-    return;
+    return null;
   }
   const scale = first.picture.width / first.box.width;
-  const left = Math.max(0, Math.min(...rows.map((r) => r.box.left)) - ROOM.left);
-  const top = Math.max(0, Math.min(...rows.map((r) => r.box.top)) - ROOM.top);
-  const right = Math.min(innerWidth, Math.max(...rows.map((r) => r.box.right)) + ROOM.right);
-  const bottom = Math.min(innerHeight, Math.max(...rows.map((r) => r.box.bottom)) + ROOM.bottom);
+  const { left, top, right, bottom } = roomRound(rows.map((r) => r.box));
   const { canvas } = pen;
   canvas.width = Math.ceil((right - left) * scale);
   canvas.height = Math.ceil((bottom - top) * scale);
@@ -231,32 +258,50 @@ function play(rows: readonly { picture: ImageData; box: DOMRect }[], back: boole
     y: Math.round((box.top - top) * scale),
   }));
   const out = pen.createImageData(canvas.width, canvas.height);
-  const [metal, light] =
-    GOLD[getComputedStyle(document.documentElement).colorScheme === 'light' ? 'light' : 'dark'];
+  const pale = getComputedStyle(document.documentElement).colorScheme === 'light';
+  const [metal, light] = GOLD[pale ? 'light' : 'dark'];
   const length = back ? GATHER_MS31 : DUST_MS31;
   let start = 0;
+  let next = 0;
+  const end = (): void => {
+    cancelAnimationFrame(next);
+    canvas.remove();
+    done?.();
+  };
   const frame = (now: number): void => {
     start ||= now;
     const at = Math.min(1, (now - start) / length);
     // The show moved on: the operator's eye belongs to it.
     if (at >= 1 || !showpiece31()) {
-      canvas.remove();
-      done?.();
+      end();
       return;
     }
-    drawDust31(out, placed, back ? 1 - smooth(at) : at, scale, metal, light);
+    drawDust31(out, placed, back ? 1 - smooth(at) : at, scale, metal, light, pale);
     pen.putImageData(out, 0, 0);
-    requestAnimationFrame(frame);
+    next = requestAnimationFrame(frame);
   };
-  drawDust31(out, placed, back ? 1 : 0, scale, metal, light);
+  drawDust31(out, placed, back ? 1 : 0, scale, metal, light, pale);
   pen.putImageData(out, 0, 0);
   document.body.append(canvas);
-  requestAnimationFrame(frame);
+  next = requestAnimationFrame(frame);
+  return end;
 }
 
 const named = (id: string): string =>
   `:is([data-select-id="${CSS.escape(id)}"],[data-structure-row="${CSS.escape(id)}"])`;
 const ROW = ':is([data-select-id],[data-structure-row])';
+
+/** The part of the window a row's list shows of itself: a list that scrolls hides the rows above and below. */
+function shownIn(row: HTMLElement): { top: number; bottom: number } {
+  const shown = { top: 0, bottom: innerHeight };
+  for (let el = row.parentElement; el && el !== document.body; el = el.parentElement) {
+    if (getComputedStyle(el).overflowY === 'visible') continue;
+    const { top, bottom } = el.getBoundingClientRect();
+    shown.top = Math.max(shown.top, top - 1);
+    shown.bottom = Math.min(shown.bottom, bottom + 1);
+  }
+  return shown;
+}
 
 /** The rows of these ids that can be seen now, a card by its own line, never the slides under it. */
 function seen(ids: readonly string[]): { id: string; row: HTMLElement; line: HTMLElement; box: DOMRect }[] {
@@ -266,44 +311,72 @@ function seen(ids: readonly string[]): { id: string; row: HTMLElement; line: HTM
     const line = row?.querySelector<HTMLElement>('[data-testid="playlist-item"]') ?? row;
     if (!row || !line) continue;
     const box = line.getBoundingClientRect();
-    const list = row.parentElement?.getBoundingClientRect();
-    if (
-      !list ||
-      box.width < 1 ||
-      box.height > 160 ||
-      box.bottom > innerHeight ||
-      box.top < Math.max(0, list.top - 1)
-    )
-      continue;
+    if (box.width < 1 || box.height > 160 || box.bottom > innerHeight || box.top < 0) continue;
+    const shown = shownIn(row);
+    if (box.top < shown.top || box.bottom > shown.bottom) continue;
     found.push({ id, row, line, box });
     if (found.length === MOST_ROWS) break;
   }
   return found;
 }
-const picturesOf = (rows: ReturnType<typeof seen>): { picture: ImageData; box: DOMRect }[] =>
-  rows.flatMap(({ line, box }) => {
-    const picture = pictureOf(line, box, Math.min(2, devicePixelRatio || 1));
-    return picture ? [{ picture, box }] : [];
-  });
+function picturesOf(rows: ReturnType<typeof seen>): { picture: ImageData; box: DOMRect }[] {
+  if (rows.length === 0) return [];
+  const room = roomRound(rows.map(({ box }) => box));
+  const scale = dustScale31(
+    rows.length,
+    room.right - room.left,
+    room.bottom - room.top,
+    devicePixelRatio || 1,
+  );
+  const began = performance.now();
+  const pictures = [];
+  for (const { line, box } of rows) {
+    const picture = pictureOf(line, box, scale);
+    if (picture) pictures.push({ picture, box });
+    if (performance.now() - began > MOST_MS) break;
+  }
+  return pictures;
+}
 
-/** Run `then` in the same turn as the page changes so that `ready`, before it is drawn; give up after a moment. */
-function whenChanged(ready: () => boolean, then: () => void): void {
+/** Whenever the page changes, in the same turn and before it is drawn, until `now` says it is done; at most a moment. */
+function asChanged(now: () => boolean): void {
   const stop = (): void => {
     watch.disconnect();
     clearTimeout(late);
   };
   const watch = new MutationObserver(() => {
-    if (!ready()) return;
-    stop();
-    then();
+    try {
+      if (now()) stop();
+    } catch {
+      stop();
+    }
   });
   const late = setTimeout(stop, 1500);
   watch.observe(document.body, { childList: true, subtree: true });
 }
 
-/** Call it just before the rows of these ids are deleted: as they leave the page they go as dust. */
+/** What the rows under the dust are doing: one glide a row, so that a second delete takes each up from where it is. */
+const glides = new Map<string, Animation>();
+function dropGlides(): void {
+  for (const glide of glides.values()) glide.cancel();
+  glides.clear();
+}
+let endGathering: (() => void) | null = null;
+
+/**
+ * Call it as the rows of these ids are deleted, in the same turn: as they leave the page they go as dust. It is only
+ * their picture, so nothing that goes wrong in it is any matter of the delete's.
+ */
 export function dustAway31(ids: readonly string[]): void {
-  if (typeof document === 'undefined' || !showpiece31()) return;
+  try {
+    if (typeof document !== 'undefined' && showpiece31()) goAsDust(ids);
+  } catch {
+    // The rows go, as they were asked to.
+  }
+}
+function goAsDust(ids: readonly string[]): void {
+  // Deleted while Undo still gathers them: they are the rows again, and go from there.
+  endGathering?.();
   const rows = seen(ids);
   const pictures = picturesOf(rows);
   if (pictures.length === 0) return;
@@ -315,46 +388,66 @@ export function dustAway31(ids: readonly string[]): void {
       .filter((el) => !ids.includes(idOf(el)))
       .map((el) => [idOf(el), el.getBoundingClientRect().top]),
   );
-  whenChanged(
-    () => rows.every(({ id }) => document.querySelector(named(id)) === null),
-    () => {
-      if (!showpiece31()) return;
-      play(pictures, false);
-      // The rows under it wait for the dust to clear them, then close the gap.
-      for (const [id, top] of tops) {
-        const el = document.querySelector(named(id));
-        const by = el ? top - el.getBoundingClientRect().top : 0;
-        if (!el || Math.abs(by) < 1) continue;
-        trackConsoleAnimation30(
-          el.animate([{ translate: `0px ${String(by)}px` }, { translate: 'none' }], {
-            duration: 360,
-            delay: 240,
-            easing: CONSOLE_GLIDE30,
-            fill: 'backwards',
-          }),
-        );
-      }
-    },
-  );
+  let left = rows.length;
+  let began = 0;
+  asChanged(() => {
+    const still = rows.filter(({ id }) => document.querySelector(named(id)) !== null).length;
+    if (still === left) return false;
+    left = still;
+    if (!showpiece31()) return true;
+    // Several may go one by one: all of them are dust from the first, and the rows under them wait for the last.
+    if (began === 0) {
+      began = performance.now();
+      play(pictures, false, () => {
+        // Something is live now: nothing goes on gliding under it.
+        if (!showpiece31()) dropGlides();
+      });
+    }
+    dropGlides();
+    // The rows under it wait for the dust to clear them, then close the gap. All are measured before any moves.
+    const delay = Math.max(0, 240 - (performance.now() - began));
+    const moved = [...tops].flatMap(([id, top]) => {
+      const el = document.querySelector(named(id));
+      const by = el ? top - el.getBoundingClientRect().top : 0;
+      return el && Math.abs(by) >= 1 ? [{ id, el, by }] : [];
+    });
+    for (const { id, el, by } of moved) {
+      const glide = trackConsoleAnimation30(
+        el.animate([{ translate: `0px ${String(by)}px` }, { translate: 'none' }], {
+          duration: GLIDE_MS31,
+          delay,
+          easing: CONSOLE_GLIDE30,
+          fill: 'backwards',
+        }),
+      );
+      glides.set(id, glide);
+    }
+    return left === 0;
+  });
 }
 
 /** Call it just before Undo brings the rows of these ids back: their dust flies in and is the rows again. */
 export function gatherBack31(ids: readonly string[]): void {
-  if (typeof document === 'undefined' || !showpiece31()) return;
-  whenChanged(
-    () => document.querySelector(named(ids[0] ?? '')) !== null,
-    () => {
-      if (!showpiece31()) return;
-      const rows = seen(ids);
-      const pictures = picturesOf(rows);
-      if (pictures.length === 0) return;
-      // Pressable from the first frame; only its paint waits for the grains.
-      const waits = rows.map(({ line }) =>
-        line.animate({ opacity: [0, 0] }, { duration: GATHER_MS31 + 400 }),
-      );
-      play(pictures, true, () => {
-        for (const wait of waits) wait.cancel();
-      });
-    },
-  );
+  try {
+    if (typeof document !== 'undefined' && showpiece31()) gather(ids);
+  } catch {
+    // The rows come back, as they were asked to.
+  }
+}
+function gather(ids: readonly string[]): void {
+  asChanged(() => {
+    if (document.querySelector(named(ids[0] ?? '')) === null) return false;
+    if (!showpiece31()) return true;
+    endGathering?.();
+    const rows = seen(ids);
+    const pictures = picturesOf(rows);
+    if (pictures.length === 0) return true;
+    // Pressable from the first frame; only its paint waits for the grains.
+    const waits = rows.map(({ line }) => line.animate({ opacity: [0, 0] }, { duration: GATHER_MS31 + 400 }));
+    endGathering = play(pictures, true, () => {
+      endGathering = null;
+      for (const wait of waits) wait.cancel();
+    });
+    return true;
+  });
 }

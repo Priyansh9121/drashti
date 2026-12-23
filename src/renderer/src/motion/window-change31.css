@@ -1,12 +1,108 @@
-/* The window's old and new pictures, neither of them fading of itself (window-change31.ts); every press goes through to
-   the page. Behind the cube it is dark. */
-::view-transition {
+/* What lies over the window as it changes (window-change31.ts): light only. It takes no press and moves by transform and
+   opacity alone, so an old computer's graphics carry it without drawing anything again. */
+:is([data-showpiece31='turn'], [data-showpiece31='colour'], [data-showpiece31='open']) {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  contain: strict;
   pointer-events: none;
-  background: #000;
+  /* The colour's own bar, as in the header (look31.css); a colour without a picture gives its plain bar. */
+  --wc31-metal: var(--console-hdi, none);
+  --wc31-ground: var(--console-hd, #e5aa3e);
+  --wc31-edge: var(--console-ems, #7a5210, #f0c45c, #fff0bd, #f0c45c, #7a5210);
+
+  & > *,
+  & > [data-part='cube'] > * {
+    position: absolute;
+    will-change: transform, opacity;
+  }
 }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-  backface-visibility: hidden;
+
+/* 1. The cube. */
+[data-showpiece31='turn'] {
+  perspective: max(1400px, 96vw);
+  perspective-origin: 50% 44%;
+
+  & > [data-part='cube'],
+  & > [data-part='cube'] > * {
+    inset: 0;
+  }
+  & > [data-part='cube'] {
+    transform-style: preserve-3d;
+    /* Never its opacity: that alone would press the cube flat. */
+    will-change: transform;
+  }
+  & [data-part^='side'] {
+    backface-visibility: hidden;
+  }
+  /* Polished metal with a light of its own, darker towards its edges as a face that curves away from the lamp. */
+  & [data-part='side-goes'] {
+    transform: translateZ(50vw);
+    background:
+      radial-gradient(120% 90% at 50% 40%, transparent 45%, rgb(0 0 0 / 34%) 100%),
+      linear-gradient(180deg, rgb(255 255 255 / 30%), transparent 16% 84%, rgb(0 0 0 / 26%)),
+      linear-gradient(
+        105deg,
+        transparent 50%,
+        rgb(0 0 0 / 9%) 62%,
+        rgb(255 255 255 / 30%) 74%,
+        transparent 86%
+      ),
+      var(--wc31-metal), var(--wc31-ground);
+    background-size: 100% 100%;
+    box-shadow:
+      inset 0 0 0 2px rgb(255 255 255 / 70%),
+      inset 0 0 0 7px rgb(0 0 0 / 16%),
+      inset 0 0 60px rgb(0 0 0 / 30%);
+  }
+  /* Shade that thins out from the edge between the two, and the edge itself, bright. */
+  & [data-part='side-comes'] {
+    transform: rotateY(90deg) translateZ(50vw);
+    background: linear-gradient(90deg, rgb(255 255 255 / 34%), rgb(0 0 0 / 46%) 7%, rgb(0 0 0 / 12%));
+    border-left: 5px solid #fff;
+    border-image: linear-gradient(180deg, var(--wc31-edge)) 1;
+  }
+  & [data-way='pro'] > [data-part='side-comes'] {
+    transform: rotateY(-90deg) translateZ(50vw);
+    background: linear-gradient(270deg, rgb(255 255 255 / 34%), rgb(0 0 0 / 46%) 7%, rgb(0 0 0 / 12%));
+    border-left: 0;
+    border-right: 5px solid #fff;
+  }
+}
+
+/* 2. The ring of metal, drawn once and small; it only grows. Its hole is HOLE (window-change31.ts) of its radius. */
+[data-showpiece31='colour'] > [data-part='pour'] {
+  width: 720px;
+  height: 720px;
+  margin: -360px 0 0 -360px;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      closest-side,
+      transparent 86%,
+      rgb(255 255 255 / 95%) 94%,
+      rgb(0 0 0 / 40%) 98%,
+      transparent 100%
+    ),
+    radial-gradient(
+      closest-side,
+      rgb(0 0 0 / 45%) 42%,
+      transparent 62%,
+      rgb(255 255 255 / 45%) 76%,
+      transparent 88%
+    ),
+    conic-gradient(var(--wc31-edge)), var(--wc31-ground);
+  mask: radial-gradient(closest-side, transparent 42%, #000 66% 98%, transparent);
+}
+
+/* 3. The plate a card grows into. */
+[data-showpiece31='open'] > [data-part='plate'] {
+  box-sizing: border-box;
+  transform-origin: 0 0;
+  border: 2px solid var(--wc31-ground);
+  border-image: linear-gradient(135deg, var(--wc31-edge)) 1;
+  background:
+    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 22%) 48%, transparent 62%),
+    var(--color-panel-2, #1b1b1e);
 }

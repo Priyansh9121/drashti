@@ -47,6 +47,10 @@ function stateWords(paints: ApprovedColour30['t'] | undefined, ground: 'live' | 
   );
 }
 
+/** How much of the ground's own colour, in hundredths, lies between the moving light and the middle's words (--l31-veil in
+    styles/light31.css says the same): `wbg` in the colours is the ground through it. */
+export const VEIL31 = 34;
+
 /** Words of a colour's own on its grounds: as authored where they read (7 or more on each), else the nearest hundredth
     towards the full words that does. */
 function inkOn(
@@ -65,12 +69,16 @@ function inkOn(
   }
   return paints.tx;
 }
-/** Quiet words: 7 or more on their ground, and 4.5 where light is strongest on it. 7 there too made them the full words
-    in the colours with five lights; so the full ones stay 1.5 or more from them, in every colour. */
+/** Quiet words: 7 or more on their ground, and where the colour's own moving light is strongest behind it. The light under
+    the words is weak enough (styles/light31.css) that the full ones still stay 1.5 or more from them, in every colour. */
 const quietOn = (paints: ApprovedColour30['t'], ground: string, lit: string): string =>
-  inkOn(paints, paints.mu, [ground], [lit]);
+  inkOn(paints, paints.mu, [ground, lit]);
 /** A plate's ground where the light along its top edge falls (styles/shine31.css: 6 and 7 in a hundred of white). */
 const plate = (ground: string): string => over('#ffffff', 0.07, ground);
+/** Quiet words on what is chosen: 7 or more on it, and 4.5 in the still, thin light along its top edge. 7 there too left
+    21 dark colours' quiet words less than 1.5 from the full ones (1.21 in the worst). */
+const quietChosen = (paints: ApprovedColour30['t'], chosen: string): string =>
+  inkOn(paints, paints.mu, [chosen], [plate(chosen)]);
 /** What is chosen: the colour's own tint laid on its panel, solid. Over a panel of glass the moving light would show
     through it, under its words. */
 function chosenOn(paints: ApprovedColour30['t']): string {
@@ -84,8 +92,8 @@ export const quietAnywhere = (paints: ApprovedColour30['t']): string =>
   inkOn(
     paints,
     paints.mu,
-    [paints.bg, paints.s1, paints.s2, paints.s3, chosenOn(paints)],
-    [paints.wbg, paints.w1, plate(chosenOn(paints))],
+    [paints.bg, paints.s1, paints.s2, paints.s3, paints.wbg, paints.w1, chosenOn(paints)],
+    [plate(chosenOn(paints))],
   );
 
 /** The Pro / Simple knob (alpha.31): the colour's own metal where it stands out of the dark groove, else polished steel. */
@@ -150,7 +158,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
         ) ?? paints.tx)
       : 'initial',
     '--console-selected': chosen ?? 'initial',
-    '--console-quiet-selected': paints && chosen ? quietOn(paints, chosen, plate(chosen)) : 'initial',
+    '--console-quiet-selected': paints && chosen ? quietChosen(paints, chosen) : 'initial',
     // "Up next", in the main button's metal as far as that reads: on its own plate, and on Simple Mode's panel.
     '--console-next-s2': paints ? inkOn(paints, paints.nxt, [paints.s2, plate(paints.s2)]) : 'initial',
     '--console-next-s1': paints ? inkOn(paints, paints.nxt, [paints.w1]) : 'initial',

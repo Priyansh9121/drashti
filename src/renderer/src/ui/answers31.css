@@ -18,6 +18,11 @@
   overflow: hidden;
   white-space: pre;
 }
+/* The ring of work just done (motion/pulse31.ts): its colour and its corners are the button's own. */
+[data-answer-layer31='ring'] {
+  box-sizing: border-box;
+  border-style: solid;
+}
 [data-dissolving31]::placeholder {
   color: transparent;
 }
@@ -48,6 +53,11 @@
   pointer-events: none;
 }
 
+/* The icon of a notice that opens from its pill is there first, and still (motion/notice31.ts). */
+body.operator [data-motion='notice'][data-pill31] > svg {
+  animation: none;
+}
+
 /* A menu folding back into its button: its line's colour, and its own ground cut inside that (leaveChoiceMenu30). */
 [data-console-choice-exit]::before,
 [data-console-choice-exit]::after {
@@ -70,7 +80,8 @@
 /*
  * A band of light crosses words that say work is running. It is the same words in the band's colour, seen through a
  * window that crosses them: the window goes one way and the words in it the other, so they stand still, and the graphics
- * chip does it all without drawing them again. Both colours are measured against their ground (workColours31).
+ * chip does it all without drawing them again. Both colours are measured against their ground (workColours31). Three
+ * times, then it rests off the words: work may wait its turn for as long as a sabha.
  */
 [data-working31] {
   position: relative;
@@ -84,14 +95,14 @@
   overflow: hidden;
   pointer-events: none;
   mask-image: linear-gradient(100deg, transparent 28%, #000 46% 54%, transparent 72%);
-  animation: work-light31 var(--a30-sheen) linear infinite;
+  animation: work-light31 var(--a30-sheen) linear 3 both;
 }
 [data-work-light31] > i {
   position: absolute;
   inset: 0;
   color: var(--work-band31, inherit);
   font-style: inherit;
-  animation: work-words31 var(--a30-sheen) linear infinite;
+  animation: work-words31 var(--a30-sheen) linear 3 both;
 }
 @keyframes work-light31 {
   from {
@@ -112,31 +123,17 @@
 html:not([data-console-motion30='on']) [data-work-light31] {
   display: none;
 }
+/* Nothing moves for a press made on the keyboard. Its length alone goes, as in transient-motion.css. */
+body[data-by-key] :is([data-work-light31], [data-work-light31] > i) {
+  animation-duration: 0s;
+}
+/* A button that turns itself off for its work says so in words: as clear as any, not faded with what cannot be pressed. */
+[data-variant]:disabled:has([data-working31]) {
+  opacity: 1 !important;
+}
 @media (prefers-reduced-motion: reduce) {
   [data-work-light31] {
     display: none;
-  }
-}
-
-/* The ring of work just done goes out from the button's new edge, once its face has got there. */
-html[data-console-motion30='on']
-  body:is(.operator, .editor, [data-console-private30])
-  [data-console-ring30][data-answer-ring31] {
-  animation-name: answer-ring31;
-}
-@keyframes answer-ring31 {
-  from,
-  30% {
-    opacity: 0;
-    transform: scale(1);
-  }
-  40% {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(var(--a30-ring-x), var(--a30-ring-y));
   }
 }
 

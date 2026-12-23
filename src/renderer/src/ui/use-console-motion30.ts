@@ -63,9 +63,20 @@ function give(button: Element): void {
     if (button.getAttribute('data-hand31') === 'down') button.setAttribute('data-hand31', 'yes');
   }, GIVE_MS);
 }
+/** Where the mouse last pressed, and on what: what that press adds to a playlist leaves from there (motion/fly31.ts). */
+let press: { x: number; y: number; on: Element } | null = null;
+export const consolePress31 = () => press;
 export const consoleKeyboardEpoch30 = (): number => keyboardEpoch;
 export function consolePointerMotion30(): boolean {
   return active && pointer;
+}
+/**
+ * The movements the owner's nine rules ask for (alpha.31: a ring once work is done, a list that gives at its end): for
+ * the mouse, in Lively alone. Calm and reduced motion keep still. There while something is live too: they are small, and
+ * answer the hand that made them.
+ */
+export function handMotion31(doc: Document = document): boolean {
+  return consolePointerMotion30() && doc.documentElement.dataset['interfaceMotion'] === 'lively';
 }
 
 function compute(): boolean {
@@ -152,6 +163,10 @@ export function subscribe(listener: () => void): () => void {
       // Dragged off with the button still down, it stays given until it is let go.
       else if (event.type === 'pointerdown' || (event as PointerEvent).buttons === 0)
         handOn(next ? event.target : null);
+      if (event.type === 'pointerdown' && event.target instanceof Element) {
+        const { clientX, clientY } = event as PointerEvent;
+        press = { x: clientX, y: clientY, on: event.target };
+      }
       if (event.type === 'pointerdown' && (event as PointerEvent).button === 0 && hand) give(hand);
       if (pointer === next && root.dataset['consolePointer30'] !== undefined) return;
       pointer = next;
@@ -183,6 +198,7 @@ export function subscribe(listener: () => void): () => void {
       document.removeEventListener('pointermove', input, true);
       window.removeEventListener('keydown', input, true);
       pointer = false;
+      press = null;
       handOn(null);
       delete root.dataset['consolePointer30'];
       document.body.removeAttribute('data-by-key');

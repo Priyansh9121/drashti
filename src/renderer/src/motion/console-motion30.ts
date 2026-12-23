@@ -1,7 +1,6 @@
 /** Owner-approved operator samples. The established panel/row spring remains separate. */
 export const CONSOLE_MOTION30 = {
   off: 0,
-  menuExit: 120,
   page: 200,
   press: 90,
   hover: 160,

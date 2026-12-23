@@ -59,6 +59,3 @@ export const TOOLS_MENU: readonly { id: ToolsMenuItem; label: string }[] = [
   { id: 'osc', label: 'OSC Control…' },
   { id: 'ready', label: 'Ready? Check Before the Sabha…' },
 ];
-
-/** Whether a message from the main process names one of the Tools menu's items. */
-export const isToolsMenuItem = (x: unknown): x is ToolsMenuItem => TOOLS_MENU.some((t) => t.id === x);

@@ -87,8 +87,9 @@ export async function musicAction(run: () => Promise<MusicResult>): Promise<Musi
 
 /** Delete an audio playlist (its trash button, after asking); Undo brings it back (Session 26a). */
 export async function deleteMusic(id: string, name: string): Promise<void> {
+  const asked = musicAction(() => window.drashti.music.remove(id));
   dustAway31([id]);
-  const result = await musicAction(() => window.drashti.music.remove(id));
+  const result = await asked;
   if (!result.ok) return;
   pushRemoval({
     text: `Deleted music “${name}”`,
@@ -144,8 +145,9 @@ export async function takeOutTracks(
 
 /** Take a sound out of an audio playlist (the library keeps it); Undo puts it back at its place. */
 export async function takeOutTrack(trackId: string, at: number, name: string, list: string): Promise<void> {
+  const asked = musicAction(() => window.drashti.music.removeTrack(trackId));
   dustAway31([trackId]);
-  const result = await musicAction(() => window.drashti.music.removeTrack(trackId));
+  const result = await asked;
   if (!result.ok) return;
   pushRemoval({
     text: `Removed “${name}” from “${list}”`,

@@ -91,21 +91,9 @@ export async function browse(textId: string | null): Promise<void> {
   useShastra.setState({ browsing: textId ? await window.drashti.shastra.tree(textId) : null });
 }
 
-/** An item clicked in the browser: it is the passage shown. */
-export async function openItem(itemId: string): Promise<void> {
-  const passage = await window.drashti.shastra.itemPassage(itemId);
-  if (passage) await showPassage(passage.passageId);
-}
-
 export function openTexts(open: boolean): void {
   useShastra.setState({ textsOpen: open });
   if (open) void loadTexts();
-}
-
-/** The Books tab with the Texts dialog open (from the import report, for example). */
-export function showTexts(): void {
-  setLibraryTab('shastra');
-  openTexts(true);
 }
 
 let watching = false;

@@ -29,15 +29,14 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 const section = (win: Page) => chatSection(win);
 
 /**
- * A colour's own quiet words in the LIVE side (its surface s1), held to alpha.31's numbers (23 Dec 2026): 7:1 there, 4.5:1
- * with the colour's moving light at its strongest behind them (w1), and 1.5:1 at least from the full words, or a quiet
- * word would not look quieter.
+ * A colour's own quiet words in the LIVE side (its surface s1): 7:1 there, with the colour's moving light at its strongest
+ * behind them too (w1), and 1.5:1 at least from the full words, or a quiet word would not look quieter.
  */
 const quietOnLiveSide = (id: string): string => {
   const paint = activePaint(id);
   const quiet = (approvedConsoleVars30(paint)['--console-quiet-s1'] ?? '').toLowerCase();
   expect(contrastRatio(quiet, paint.s1), `${id}: quiet words on the LIVE side`).toBeGreaterThanOrEqual(7);
-  expect(contrastRatio(quiet, paint.w1), `${id}: and over its light`).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(quiet, paint.w1), `${id}: and over its light`).toBeGreaterThanOrEqual(7);
   expect(contrastRatio(paint.tx, quiet), `${id}: quieter than the full words`).toBeGreaterThanOrEqual(1.5);
   return quiet;
 };

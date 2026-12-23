@@ -41,7 +41,6 @@ export interface IdleSettings {
 export const IDLE_SECONDS_MIN = 3;
 export const IDLE_SECONDS_MAX = 600;
 export const IDLE_PICTURES_MAX = 200;
-export const QUOTES_MAX = 2000;
 
 export const DEFAULT_IDLE_SETTINGS: IdleSettings = { pictures: [], secondsEach: 10, quoteOfTheDay: true };
 
@@ -77,5 +76,3 @@ export function quoteOfTheDay<T>(quotes: readonly T[], date: string): T | null {
   const n = dayNumber(date);
   return quotes[((n % quotes.length) + quotes.length) % quotes.length] ?? null;
 }
-
-export const quoteIdSchema = idSchema;
