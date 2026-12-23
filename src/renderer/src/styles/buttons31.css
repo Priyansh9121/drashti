@@ -598,6 +598,18 @@
         0 0 0 1px var(--g31-line),
         0 2px 4px rgb(0 0 0 / 50%);
     }
+
+    /* A menu and a tip: a pane of its own ground, solid, with the edge of thick glass: the light along its top, paler
+       inside, a faint one round it and a thin dark line at its foot. */
+    & :is([data-console-choice-menu], [role='tooltip'], [data-testid='words-effects-panel']) {
+      box-shadow:
+        inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 58%)),
+        inset 0 2px 0 light-dark(#ffffff, rgb(255 255 255 / 13%)),
+        inset 0 3px 0 light-dark(#ffffff, rgb(255 255 255 / 6%)),
+        inset 0 -1px 0 light-dark(rgb(30 30 40 / 24%), rgb(0 0 0 / 70%)),
+        inset 0 0 0 1px light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 9%)),
+        var(--shadow-overlay);
+    }
   }
 }
 
