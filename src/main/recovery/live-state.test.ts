@@ -161,7 +161,7 @@ describe('restart recovery', () => {
     const writer = new LiveStateWriter(files, { throttleMs: 10 });
     const place = { ...DEFAULT_PIP_PLACE, corner: null, x: 0.5, y: 0.25, size: 'large' } as const;
     const box: PipLayer = {
-      source: { kind: 'media', mediaId: 'clouds' },
+      source: { kind: 'media', mediaId: 'clouds', media: 'video' },
       place,
       swapped: true,
       shownAt: 4321,
