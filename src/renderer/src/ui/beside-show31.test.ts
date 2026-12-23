@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BESIDE_GAP31, besideShow31, type Edges31, keepBeside31 } from './beside-show31';
 import dialog from './Dialog.tsx?raw';
 import dim from './Dim31.tsx?raw';
+import showOn from '../engine/show-on31.ts?raw';
 import manual from '../help/ManualDialog.tsx?raw';
 
 const box = (left: number, top: number, right: number, bottom: number): Edges31 => ({
@@ -101,7 +102,8 @@ describe('a long read beside the show', () => {
 
   it('is the Manual’s while the show is on, whose hall controls can then be pressed through what the dim leaves lit', () => {
     expect(manual).toContain('besideShow={beside}');
-    expect(manual).toContain('useSyncExternalStore(onShow31, showOn31)');
+    expect(manual).toContain('useBesideShow31()');
+    expect(showOn).toContain('useSyncExternalStore(onShow31, showOn31)');
     // The place over the window takes no press; the dim, cut open over the hall's controls, and the paper do.
     expect(dialog).toContain("besideShow && 'pointer-events-none *:pointer-events-auto'");
     expect(dialog).toContain('besideShow && backdrop.current ? keepBeside31(backdrop.current) : undefined');

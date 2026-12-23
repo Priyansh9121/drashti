@@ -12,6 +12,7 @@ import { Notice } from '../ui/Notice';
 import { Checkbox } from '../ui/Toggle';
 import { SectionTitle } from '../ui/Panel';
 import { DisplayRow } from './DisplayRow';
+import { DarkAsk } from './RemoveAsk';
 import { screensAction, useScreens } from './screens-store';
 
 /*
@@ -196,9 +197,11 @@ function NodeCard({
         </ul>
       )}
       {removing && (
-        <ConfirmDialog
+        <DarkAsk
           title={`Remove “${node.name}”?`}
           confirmLabel="Remove"
+          goes={(screen) => screen.nodeId === node.id}
+          back="To use it again, pair it again with a new code."
           onCancel={() => {
             setRemoving(false);
           }}
@@ -207,12 +210,7 @@ function NodeCard({
             void nodesAction(() => window.drashti.nodes.remove(node.id));
           }}
           testId="node-remove-confirm"
-        >
-          <p>
-            It is cut off at once: its screens go black and its screens here are removed. To use it again,
-            pair it again with a new code.
-          </p>
-        </ConfirmDialog>
+        />
       )}
     </li>
   );

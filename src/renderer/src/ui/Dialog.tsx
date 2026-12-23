@@ -449,6 +449,7 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = 'danger',
   cancelLabel = 'Cancel',
+  besideShow,
   onConfirm,
   onCancel,
   testId,
@@ -458,6 +459,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   confirmVariant?: ButtonVariant;
   cancelLabel?: string;
+  /** While the show is on: beside LIVE, never over it (as the Manual). */
+  besideShow?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   testId?: string;
@@ -472,6 +475,7 @@ export function ConfirmDialog({
       closeButton={false}
       describedBy={textId}
       testId={testId}
+      besideShow={besideShow}
       footer={
         <>
           <Button data-autofocus onClick={onCancel}>

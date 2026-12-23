@@ -151,7 +151,7 @@ test('a screen, and a group with one, ask before the hall goes dark; an empty gr
     await groups.first().getByRole('button', { name: 'Delete group' }).click();
     const ask = win.getByTestId('group-delete-confirm');
     await expect(ask).toContainText('Delete “Placeholder Hall”?');
-    await expect(ask).toContainText('Its screen goes dark');
+    await expect(ask).toContainText(/“[^”]+” goes dark at once\./u);
     await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await win.keyboard.press('Enter');
     await expect(ask).toHaveCount(0);

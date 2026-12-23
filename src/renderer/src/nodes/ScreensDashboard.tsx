@@ -12,11 +12,11 @@ import { pictureWhile, SWITCH_NAMES, switchFor, SWITCHED_OFF_PICTURE } from '../
 import { RESTARTING_WORDS } from '../../../shared/screens-summary';
 import { useTimeOfDay } from '../render/useNow';
 import { useEngine } from '../engine/engine-store';
-import { RemoveScreen } from '../screens/RemoveAsk';
+import { DarkAsk, RemoveScreen } from '../screens/RemoveAsk';
 import { connectScreens, screensAction, useScreens } from '../screens/screens-store';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { Button } from '../ui/Button';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
+import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { Monitor, RotateCw, ScanEye, Settings, Trash2 } from '../ui/icons';
 import { Notice } from '../ui/Notice';
@@ -382,9 +382,11 @@ function NodeSection({ node, simple }: { node: NodeInfo; simple: boolean }) {
         simple={simple}
       />
       {removing && (
-        <ConfirmDialog
+        <DarkAsk
           title={`Remove “${node.name}”?`}
           confirmLabel="Remove"
+          goes={(screen) => screen.nodeId === node.id}
+          back="To use it again, pair it again with a new code."
           onCancel={() => {
             setRemoving(false);
           }}
@@ -393,12 +395,7 @@ function NodeSection({ node, simple }: { node: NodeInfo; simple: boolean }) {
             void nodesAction(() => window.drashti.nodes.remove(node.id));
           }}
           testId="dashboard-remove-node"
-        >
-          <p>
-            It is cut off at once: its screens go black and its screens here are removed. To use it again,
-            pair it again with a new code.
-          </p>
-        </ConfirmDialog>
+        />
       )}
     </section>
   );
