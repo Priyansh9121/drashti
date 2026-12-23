@@ -74,6 +74,8 @@ export function TimerShowStage({
       // eslint-disable-next-line no-restricted-properties -- how long the drawing took: a length of time, not the time
       const from = performance.now();
       drawShow(ctx, show, rests ? standing(frame) : frame);
+      // While the clock is held (tests alone): which moment this is.
+      if (clockHeld()) canvas.dataset['moment'] = String(now);
       // eslint-disable-next-line no-restricted-properties -- as above
       return performance.now() - from;
     },
