@@ -406,15 +406,15 @@ const SceneBody = memo(function SceneBody({
   // A swap held for its new pictures on this screen (pip10): the box and the main picture's dissolve wait together.
   const [run, refreshRun, holder] = usePipRun(layers.pip, state.pipOff, look.movement, canvas);
   const up = boxHere(layers.pip) ? layers.pip : null;
-  // With a box up the slide may be in it, or its place taken by it: as before.
-  const slideComing = slideKey !== null && up === null && drawnSlide !== slideKey;
+  // A box of the slides has a slide layer of its own, which tells nothing here; any other lies over the main picture's.
+  const slideComing = slideKey !== null && up?.source.kind !== 'slides' && drawnSlide !== slideKey;
   const heldUntil = covers.held?.until;
   const heldCover =
     covers.held !== null &&
     ((heldUntil === wantedKey && drawnKey !== wantedKey) || (heldUntil === slideKey && slideComing))
       ? covers.held.cover
       : null;
-  // Over once what it waited for is drawn (or a box is up): it never comes back by itself.
+  // Over once what it waited for is drawn (or a box has the slides): it never comes back by itself.
   if (
     covers.held !== null &&
     heldCover === null &&
