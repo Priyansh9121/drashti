@@ -17,7 +17,7 @@ const CANVAS = { width: 1920, height: 1080 };
 const T0 = 1_800_000_000_000;
 const ADDRESS = `example.org/${'placeholder'.repeat(6)}`;
 
-const timer = (look: Partial<AudienceTimerLook>, at: number): string => {
+const timer = (look: Partial<AudienceTimerLook>, at: number, canvas = CANVAS): string => {
   holdClock(at);
   return renderToStaticMarkup(
     createElement(AudienceTimerView, {
@@ -36,7 +36,7 @@ const timer = (look: Partial<AudienceTimerLook>, at: number): string => {
           look: { ...DEFAULT_TIMER_LOOK, ...look },
         },
       ],
-      canvas: CANVAS,
+      canvas,
     }),
   );
 };
@@ -78,6 +78,24 @@ it('a message at zero over an animation is smaller only where its words are more
   for (const digits of ['rocket', 'mandir'] as const)
     for (const label of ['', 'Placeholder begins in'])
       expect(at('Placeholder message', label, digits)).toBe(140);
+});
+
+it('a message at zero under a long label can be read on a screen that stands on end too', () => {
+  for (const canvas of [
+    { width: 1080, height: 1920 },
+    { width: 810, height: 1080 },
+  ])
+    for (const label of ['P'.repeat(80), 'Placeholder words '.repeat(4).trim()]) {
+      const html = timer(
+        { digits: 'rocket', label, atZero: 'message', zeroText: 'Placeholder message' },
+        T0 + 90_000,
+        canvas,
+      );
+      expect(
+        size(styleOf(html, 'audience-timer-message')),
+        `${label} ${String(canvas.height)}`,
+      ).toBeGreaterThan(canvas.height * 0.035);
+    }
 });
 
 it('a long line of a lower third goes on under itself, however it comes in', () => {
