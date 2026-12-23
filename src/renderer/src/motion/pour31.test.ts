@@ -693,6 +693,12 @@ describe('a press while a dialog opens', () => {
     heard.get('pointerdown')?.({ button });
     expect(over).toEqual([]);
   });
+  it('has the keys that were held with it: with Shift or Cmd it chooses more than one', () => {
+    const keys = { shiftKey: true, metaKey: true, ctrlKey: false, altKey: true };
+    heard.get('pointerdown')?.({ button: 0 });
+    heard.get('click')?.({ clientX: 420, clientY: 230, detail: 1, ...keys });
+    expect(MouseEvent).toHaveBeenCalledExactlyOnceWith('click', expect.objectContaining(keys));
+  });
   it('that asks for a menu with Control, on a Mac, leaves nothing over it either', () => {
     heard.get('pointerdown')?.({ button: 0 });
     heard.get('contextmenu')?.({});

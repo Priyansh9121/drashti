@@ -291,14 +291,24 @@ function catchPresses31(node: HTMLElement, end: () => void, grew: () => void): (
     const now = under(event);
     cover.remove();
     if (!meant || !now || !(now === meant || now.contains(meant) || meant.contains(now))) return;
-    const { clientX, clientY, detail } = event;
+    // The keys held with it too: with Shift or Cmd a row is chosen beside the others.
+    const { clientX, clientY, detail, shiftKey, metaKey, ctrlKey, altKey } = event;
+    const keys = { shiftKey, metaKey, ctrlKey, altKey };
     now
       .closest<HTMLElement>('input, textarea, select, button, a[href], [tabindex]')
       ?.focus({ preventScroll: true });
     // It answers to the press itself, and not to its click.
     if (now instanceof HTMLSelectElement && !now.disabled) now.showPicker();
     now.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX, clientY, detail }),
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+        clientX,
+        clientY,
+        detail,
+        ...keys,
+      }),
     );
   });
   for (const gone of ['contextmenu', 'pointercancel', 'pointerleave'])
