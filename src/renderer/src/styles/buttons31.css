@@ -21,10 +21,17 @@
       color-mix(in oklab, var(--console-s3), #ffffff 3%)
     );
     --k3-foot: light-dark(var(--console-s3), var(--console-s2));
-    /* The metal it is set in: its light, its ring and the side it stands on (approved-look30.ts, keyMetal30). */
-    --k3-ring-top: var(--console-set-top, light-dark(#d9d9dd, #85858d));
+    /* The metal it is set in: its light, its ring and the side it stands on (approved-look30.ts, keyMetal30). On a light
+       panel that light is white on white: there the ring goes round all four sides. */
+    --k3-ring-top: light-dark(var(--console-set-ring, #b4b4ba), var(--console-set-top, #85858d));
     --k3-ring: var(--console-set-ring, light-dark(#b4b4ba, #5a5a62));
     --k3-wall: var(--console-set-side, light-dark(#85858c, #38383e));
+    /* What fills a chosen one. In a light window its own metal, thinned: a grey looked switched off. (A colour with no
+       metal has no such paint, and keeps its tint.) */
+    --k3-on: light-dark(
+      color-mix(in oklab, var(--console-set-ring) 40%, var(--console-s1)),
+      var(--console-acs)
+    );
     --k3-gloss: light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 9%));
     --k3-glow: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 9%));
     --k3-top: light-dark(#ffffff, rgb(255 255 255 / 24%));
@@ -342,7 +349,7 @@
       )[aria-pressed='true'] {
       border-color: transparent;
       background-color: var(--k3-face-b);
-      background-image: linear-gradient(var(--console-acs), var(--console-acs));
+      background-image: linear-gradient(var(--k3-on, var(--console-acs)), var(--k3-on, var(--console-acs)));
       box-shadow:
         inset 0 0 0 2px var(--console-rail-ring),
         inset 0 3px 0 2px var(--k3-gap),
