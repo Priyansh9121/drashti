@@ -5,7 +5,7 @@ import { CONSOLE_LINEAR30, CONSOLE_MOTION30 } from './console-motion30';
 import { lastPress31, lookOf31, openedBy31, pressStands31, whatOpened31, type Look31 } from './press31';
 import { showpiece31 } from './showpiece31';
 import { holedCut31 } from './stage31';
-import { backgroundOf, clipInside } from '../ui/fold';
+import { backgroundOf, clipInside, seenOf } from '../ui/fold';
 import { leave } from '../ui/motion';
 
 /*
@@ -156,7 +156,8 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   const cover = layer31('catch', node);
   cover.inert = false;
   cover.style.pointerEvents = 'auto';
-  standOver31(cover, node.getBoundingClientRect());
+  // No farther than the panel is seen: a tool longer than its room would lie over the levels and the bar under it.
+  standOver31(cover, seenOf(node));
   let held = false;
   let meant: Element | null = null;
   const under = (event: MouseEvent) => {
@@ -172,6 +173,19 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     held = event.button === 0;
     end();
     meant = under(event);
+    if (!held || !slides(meant)) return;
+    // A level goes with the hand from the press on, as it does when nothing lies over it.
+    cover.setPointerCapture(event.pointerId);
+    slideTo31(meant, event.clientX);
+  });
+  cover.addEventListener('pointermove', (event) => {
+    if (held && slides(meant)) slideTo31(meant, event.clientX);
+  });
+  cover.addEventListener('lostpointercapture', () => {
+    cover.remove();
+    if (!slides(meant)) return;
+    meant.focus({ preventScroll: true });
+    meant.dispatchEvent(new Event('change', { bubbles: true }));
   });
   // What has the keyboard keeps it until the press has found its own place.
   cover.addEventListener('mousedown', (event) => event.preventDefault());
@@ -183,10 +197,8 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     now
       .closest<HTMLElement>('input, textarea, select, button, a[href], [tabindex]')
       ?.focus({ preventScroll: true });
-    // Two that answer to the press itself, and not to its click.
+    // It answers to the press itself, and not to its click.
     if (now instanceof HTMLSelectElement && !now.disabled) now.showPicker();
-    else if (now instanceof HTMLInputElement && now.type === 'range' && !now.disabled)
-      slideTo31(now, clientX);
     now.dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX, clientY, detail }),
     );
@@ -199,7 +211,9 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   };
 }
 
-/** A slider pressed at `x`: set there, and said as the browser says it. */
+const slides = (part: Element | null): part is HTMLInputElement =>
+  part instanceof HTMLInputElement && part.type === 'range' && !part.disabled;
+/** A slider with the hand at `x`: set there, and said as the browser says it. */
 function slideTo31(field: HTMLInputElement, x: number): void {
   const box = field.getBoundingClientRect();
   const [least, most] = [Number(field.min || 0), Number(field.max || 100)];
@@ -209,7 +223,7 @@ function slideTo31(field: HTMLInputElement, x: number): void {
     field,
     String(least + (most - least) * part),
   );
-  for (const said of ['input', 'change']) field.dispatchEvent(new Event(said, { bubbles: true }));
+  field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 export interface PourOptions31 {

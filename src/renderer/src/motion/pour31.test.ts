@@ -86,6 +86,7 @@ describe('a press while a dialog opens', () => {
     closest: () => null,
     querySelector: () => null,
     setAttribute: () => undefined,
+    setPointerCapture: () => undefined,
     getBoundingClientRect: () => ({ left: 400, top: 200, width: 560, height: 420 }),
     addEventListener: (name: string, does: (event: object) => void) => void heard.set(name, does),
     animate: () => ({ addEventListener: () => undefined, cancel: () => undefined }),
@@ -99,13 +100,15 @@ describe('a press while a dialog opens', () => {
     closest: () => null,
     dispatchEvent: vi.fn(),
   };
+  let stands: object = standing;
   let heard: Heard = new Map();
   beforeEach(() => {
     heard = new Map();
+    stands = standing;
     vi.stubGlobal('document', {
       createElement: () => part(heard),
       // The last one put there that takes a press, else what stands under them all.
-      elementFromPoint: () => over.findLast((one) => one.style.pointerEvents === 'auto') ?? standing,
+      elementFromPoint: () => over.findLast((one) => one.style.pointerEvents === 'auto') ?? stands,
       querySelectorAll: () => over,
       body: { append: (one: (typeof over)[number]) => over.push(one) },
     });
@@ -135,6 +138,45 @@ describe('a press while a dialog opens', () => {
     heard.get('pointerdown')?.({ button: 0 });
     heard.get('click')?.({});
     expect(standing.dispatchEvent).toHaveBeenCalledOnce();
+  });
+  it('is caught where the panel is seen and no farther: a tool longer than its room covers nothing under that', () => {
+    const room = {
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 390, top: 180, right: 980, bottom: 380 }),
+    };
+    vi.stubGlobal('getComputedStyle', (of: unknown) => ({
+      backgroundColor: 'rgb(20, 20, 24)',
+      borderTopLeftRadius: '0',
+      overflowY: of === room ? 'auto' : 'visible',
+    }));
+    expect(pourIn31({ ...part(), parentElement: room } as unknown as HTMLElement)).toBe(true);
+    expect(over[1]?.style).toMatchObject({ left: '400px', top: '200px', width: '560px', height: '180px' });
+  });
+  it('on a level takes it along with the hand, and says so once more as it is let go', () => {
+    const said: string[] = [];
+    class Level {
+      type = 'range';
+      disabled = false;
+      min = '0';
+      max = '100';
+      at = '';
+      get value() {
+        return this.at;
+      }
+      set value(to: string) {
+        this.at = to;
+      }
+      focus = () => void said.push('focus');
+      dispatchEvent = (event: Event) => said.push(`${event.type} ${this.at}`);
+      getBoundingClientRect = () => ({ left: 500, width: 200 });
+    }
+    vi.stubGlobal('HTMLInputElement', Level);
+    stands = new Level();
+    heard.get('pointerdown')?.({ button: 0, pointerId: 1, clientX: 550 });
+    heard.get('pointermove')?.({ clientX: 650 });
+    heard.get('pointermove')?.({ clientX: 990 });
+    heard.get('lostpointercapture')?.({});
+    expect(said).toEqual(['input 25', 'input 75', 'input 100', 'focus', 'change 100']);
   });
   it.each([1, 2])('with button %i leaves nothing over the dialog, as no click comes of it', (button) => {
     heard.get('pointerdown')?.({ button });
