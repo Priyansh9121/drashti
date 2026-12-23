@@ -15,6 +15,8 @@ const TRACES = [
   '[data-tilt-sheet31]',
   '[data-tilt-light31]',
   '[data-tilt-part31]',
+  // Its pace too, which it writes on the card itself.
+  '[style*="--tilt-"]',
   '[data-roll-figures31]',
   '[data-rolling31]',
   'span[data-goo31]',
