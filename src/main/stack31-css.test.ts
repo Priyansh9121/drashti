@@ -36,6 +36,17 @@ describe('the sheet the cards lie by', () => {
     expect(margin - up).toBeGreaterThanOrEqual(over);
   });
 
+  it('keeps a scroll bar’s room where the notices and the alerts scroll, so none slides aside as one comes (Windows)', () => {
+    expect(css).toMatch(/\n\[data-testid='notice-place'\] \{\s*scrollbar-gutter: stable;\s*\}/u);
+    for (const path of ['operator/ArrangementNotices.tsx', 'operator/LiveColumn.tsx'])
+      expect(read(path), path).toMatch(
+        /"notice-place"[^>]*overflow-y-auto|overflow-y-auto[^>]*"notice-place"/u,
+      );
+    expect(read('ui/scroll-edges30.css')).toMatch(
+      /\n\[data-arrangement-alerts\]:has\([^{]*\{[^}]*overflow: hidden auto;\s*scrollbar-gutter: stable;/u,
+    );
+  });
+
   it('lies right with no number on the front card, whose own style stays clean', () => {
     expect(css).toContain('var(--nth31, 0)');
     expect(css).not.toContain('var(--nth31)');
