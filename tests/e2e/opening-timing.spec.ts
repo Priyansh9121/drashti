@@ -560,7 +560,7 @@ for (const weak of [false, true])
     // computer that is seconds, and the opening held over the controls for all of it, up to its 15 s limit; with no hall
     // screen too, on the owner's very old Intel Mac.
     test.setTimeout(120_000);
-    const screens = weak
+    const screens: Record<string, string> = weak
       ? { DRASHTI_TEST_PERFORMANCE: 'light' }
       : { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' };
     const first = await launchApp(screens);

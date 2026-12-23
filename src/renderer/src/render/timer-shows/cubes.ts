@@ -17,7 +17,6 @@ import {
   mix,
   rays,
   RICH_GOLD,
-  rises,
   settle,
   sheen,
   bench,
@@ -220,24 +219,37 @@ const glassFace = (metal: Metal): HTMLCanvasElement =>
     }
   });
 
+/** The size of the font on a face 1 high, and how tall most fonts' digits are there, or a little more. */
+const [WRITTEN, TALL] = [1.17, 0.84];
+/**
+ * How far below the middle of a face its digits have their foot, how tall they are, and how much of that they have: as
+ * most fonts' stand, or, where they are taller (Libre Baskerville, Oswald), in the middle and as tall as most, whole
+ * within the glass's gold line.
+ */
+function digitsOn(ctx: CanvasRenderingContext2D, font: string): { foot: number; fit: number; tall: number } {
+  ctx.font = `800 100px ${font}`;
+  const tall = (ctx.measureText('0123456789').actualBoundingBoxAscent / 100) * WRITTEN;
+  return tall < TALL + 0.02
+    ? { foot: 0.357 * WRITTEN, fit: 1, tall }
+    : { foot: tall / 2, fit: TALL / tall, tall };
+}
 /** A character in raised gold, on nothing: `wide` by `tall` pixels of a face. */
 function goldOn(f: ShowFrame, metal: Metal, ch: string, wide: number, tall: number): HTMLCanvasElement {
   const [w, h] = [Math.round(wide), Math.round(tall)];
-  const font = `800 ${String(Math.round(h * 1.17))}px ${f.font}`;
+  const font = `800 ${String(Math.round(h * WRITTEN))}px ${f.font}`;
   // Drawn again once its font has come.
   const name = `gold ${ch} ${String(w)} ${String(h)} ${metal[1]} ${font} ${String(document.fonts.check(font, ch))}`;
   return picture(name, w, h, (ctx) => {
+    const { foot, fit } = /[\d:]/u.test(ch) ? digitsOn(ctx, f.font) : { foot: 0.36, fit: 1 };
     ctx.font = font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    const size = Math.min(1, (w * 0.9) / Math.max(1, ctx.measureText(ch).width));
+    const size = Math.min(fit, (w * 0.9) / Math.max(1, ctx.measureText(ch).width));
+    const high = Math.min(fit, Math.max(size, 0.72));
     const put = (off: number) => {
       ctx.save();
-      ctx.translate(
-        w / 2 + off,
-        h / 2 + off + (/[\d:]/u.test(ch) ? h * 1.17 * 0.357 : h * 0.36) * Math.max(size, 0.72),
-      );
-      ctx.scale(size, Math.max(size, 0.72));
+      ctx.translate(w / 2 + off, h / 2 + off + h * foot * high);
+      ctx.scale(size, high);
       ctx.fillText(ch, 0, 0);
       ctx.restore();
     };
@@ -262,8 +274,8 @@ function goldOn(f: ShowFrame, metal: Metal, ch: string, wide: number, tall: numb
     over.font = font;
     over.textAlign = 'center';
     over.save();
-    over.translate(w / 2, h / 2 + (/[\d:]/u.test(ch) ? h * 1.17 * 0.357 : h * 0.36) * Math.max(size, 0.72));
-    over.scale(size, Math.max(size, 0.72));
+    over.translate(w / 2, h / 2 + h * foot * high);
+    over.scale(size, high);
     // Its foot stays gold; a colon's dots each stand alone, so no dot is all foot.
     over.fillStyle = metalFill(over, metal, -h * 0.85, h * (ch === ':' ? 1.5 : 1.04));
     over.fillText(ch, 0, 0);
@@ -683,8 +695,8 @@ function clearOf(
   placed: (size: number) => Pick<Block, 'at' | 'half' | 'yaw' | 'tip'>,
 ): number {
   if (!labelled(f)) return size;
-  // On a face the number is written larger than in its place in a row (`goldOn`).
-  const up = (rises(ctx, f) * 1.17) / 1.12;
+  const digits = digitsOn(ctx, f.font);
+  const up = (digits.tall - digits.foot) * digits.fit;
   const foot = f.h * LABEL_FOOT;
   const top = (of: number): number => {
     const { at, half, yaw, tip } = placed(of);

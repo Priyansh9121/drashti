@@ -213,6 +213,13 @@ export const focusNow = (page: Page, root = 'body') => kitCall<Thing | null>(pag
 export const everyThing = (page: Page, root = 'body') => kitCall<Thing[]>(page, 'all', root);
 export const forTheMouseAlone = (page: Page, root = 'body') => kitCall<string[]>(page, 'mouseOnly', root);
 
+/** One marked by kindsOn (a31-seen.ts), as the kit knows it. */
+export const thingOf = (page: Page, kind: string): Promise<{ id: number }> =>
+  page.evaluate((kind) => {
+    const el = document.querySelector(`[data-a31-kind="${kind}"]`);
+    return { id: el ? ((globalThis as KitWindow).a31Kit?.id(el) ?? 0) : 0 };
+  }, kind);
+
 /** Give the keyboard to this thing, as a key would (its ring drawn). False when it is no longer there. */
 export const focusOn = (page: Page, id: number): Promise<boolean> =>
   page.evaluate((id) => {
@@ -304,7 +311,7 @@ const light = (rgba: Uint8Array, at: number) =>
  */
 export async function ringSeen(
   page: Page,
-  thing: Thing,
+  thing: Pick<Thing, 'id'>,
 ): Promise<{ share: number; best: number; changed: number; picture: Buffer } | null> {
   if (!(await focusOn(page, thing.id))) return null;
   const frames = () =>
