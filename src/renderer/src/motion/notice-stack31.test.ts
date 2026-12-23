@@ -71,6 +71,7 @@ describe('a place too low for the front one and "2 more"', () => {
     const cards = [card(100), card(60)];
     const front = () => cards.find((one) => one.dataset['stand31'] === 'front') ?? null;
     const place: HTMLElement = {
+      dataset: {},
       get clientHeight() {
         return Math.min(marks.has('data-low31') ? Infinity : wantedWhole(place), most);
       },
