@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEDIA_LINK_MS } from '../../shared/device-pictures';
-import { MediaLinks, sendFile } from './media-serving';
+import { MediaLinks, MediaServing, sendFile } from './media-serving';
 
 // The files sendFile opens, seen by the test (a device gone before its file is sent, each one shut when its answer
 // ends); otherwise as they are.
@@ -254,6 +254,27 @@ describe('a file sent is shut when its answer ends (alpha.27 mediaserve11)', () 
       { timeout: 10_000 },
     );
   });
+});
+
+it('asks again for a file’s place after half a minute, the computer’s clock set back or not (alpha.31)', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+  try {
+    let asked = 0;
+    const media = new MediaServing('placeholder-folder', null, () => {
+      asked++;
+      return Promise.resolve({ path: `Placeholder ${String(asked)}.png`, kind: 'image' });
+    });
+    await media.source('m');
+    vi.setSystemTime(Date.now() - 3_600_000);
+    vi.advanceTimersByTime(20_000);
+    expect(await media.source('m')).toMatchObject({ path: 'Placeholder 1.png' });
+    vi.advanceTimersByTime(11_000);
+    expect(await media.source('m'), 'a file put right in Drashti is still the old one').toMatchObject({
+      path: 'Placeholder 2.png',
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 describe('a link to a file’s original, for a <video> (Session 54, D1)', () => {

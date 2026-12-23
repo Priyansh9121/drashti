@@ -477,8 +477,12 @@ describe('a restore stopped while putting the backup in place is finished at the
         if (!ended && !next.restored && next.message === null) quiet.push(at);
         const left = readdirSync(d).filter((name) => name.includes('restor'));
         expect(left, stoppedAt).toEqual([]);
-        for (const folder of kept(d))
+        for (const folder of kept(d)) {
           expect(checkBackup(folder, LATEST_VERSION), stoppedAt).toMatchObject({ ok: true });
+          // Its note says what is in it: with originals in the library, one that claims more is refused.
+          const media = existsSync(join(folder, 'Media'));
+          expect(JSON.parse(text(join(folder, 'backup.json')) ?? ''), stoppedAt).toMatchObject({ media });
+        }
         if (!ended) stops = stop;
       } finally {
         restart();
@@ -490,6 +494,106 @@ describe('a restore stopped while putting the backup in place is finished at the
     // Only the moment between the request read and the copying noted has nothing to tell of.
     expect(quiet).toEqual(['write restore-copying.json']);
   }, 90_000);
+
+  /** The library from before keeps a PDF for editing, there or lost; the names say which. */
+  function keepsOriginal(d: string): OriginalDescriptor {
+    const bytes = Buffer.from('placeholder original of the library from before');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const original: OriginalDescriptor = { sha256, ext: 'pdf', bytes: bytes.length };
+    const file = join(d, 'Media', originalRelative(original));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+    const db = openDatabase(join(d, LIBRARY_FILE));
+    db.prepare("INSERT INTO document_originals (sha256, ext, bytes) VALUES (?, 'pdf', ?)").run(
+      sha256,
+      bytes.length,
+    );
+    db.close();
+    return original;
+  }
+  /** What the kept copy is then: a backup without media, which says which original it lacks, and can be restored. */
+  const lacksIt = (original: OriginalDescriptor) => ({
+    ok: true,
+    media: false,
+    note: { media: false, originalsLeftOut: [original] },
+  });
+
+  it.each([
+    ['killed before its journal is written', false],
+    ['killed there, and the drive full as the next start tidies up', true],
+  ])('a restore %s: the kept library with original documents can be restored (alpha.31)', async (_, full) => {
+    const x = await asked();
+    try {
+      const original = keepsOriginal(x.dir);
+      fail.at = (op, [file]) => op === 'open' && ends(file, `/${JOURNAL}.tmp`);
+      stopped(2);
+      restart();
+      if (full) {
+        fail.mode = 'once';
+        // Until something is cleared away, nothing more can be written.
+        let cleared = false;
+        fail.at = (op, [file]) => {
+          cleared ||= op === 'rm' && ends(file, '/Media.restoring');
+          return !cleared && op === 'write' && (file ?? '').includes('/Backups/');
+        };
+      }
+      expect(start(3)).toMatchObject({ restored: false, code: 'copy-failed' });
+      restart();
+      const [copy = '', ...more] = kept(x.dir);
+      expect(more).toEqual([]);
+      expect(checkBackup(copy, LATEST_VERSION)).toMatchObject(lacksIt(original));
+      requestRestore(x.dir, copy);
+      expect(start(4)).toMatchObject({ restored: true });
+      expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
+      expect(existsSync(join(x.dir, 'Media', originalRelative(original)))).toBe(true);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('a restore put back whole, killed as it notes that: the kept library with original documents can be restored (alpha.31)', async () => {
+    for (const killed of [false, true]) {
+      const x = await asked();
+      try {
+        const original = keepsOriginal(x.dir);
+        fail.mode = 'once';
+        let refused = false;
+        fail.at = (op, [file]) => {
+          if (op === 'rename' && ends(file, `/${LIBRARY_FILE}.restoring`)) return (refused = true);
+          if (!killed || !refused || op !== 'write' || !(file ?? '').includes('/Backups/')) return false;
+          // The kill comes with the file open and nothing in it yet.
+          process.getBuiltinModule('node:fs').writeFileSync(file ?? '', '');
+          fail.mode = 'crash';
+          return true;
+        };
+        if (killed) stopped(2);
+        else expect(start(2)).toMatchObject({ restored: false, code: 'swap-failed' });
+        restart();
+        const [copy = ''] = kept(x.dir);
+        expect(readNote(copy), 'its note is there, whole').not.toBeNull();
+        if (!killed) expect(checkBackup(copy, LATEST_VERSION)).toMatchObject(lacksIt(original));
+      } finally {
+        x.close();
+      }
+    }
+  });
+
+  it('a request for a restore that cannot be taken away: never done unasked at a later start (alpha.31)', async () => {
+    const x = await asked();
+    try {
+      // Held by another program: read, and written to, but not taken away.
+      fail.mode = 'once';
+      fail.at = (op, [file]) => op === 'rm' && ends(file, '/restore-request.json');
+      const first = start(2);
+      expect(start(3), 'still held, and done with').toMatchObject({ restored: false, code: null });
+      restart();
+      expect(start(4)).toMatchObject({ restored: false, code: null });
+      expect(names(join(x.dir, LIBRARY_FILE))).toEqual([first.restored ? INCOMING : PREVIOUS]);
+      expect(readdirSync(x.dir).filter((n) => n.startsWith('restore-'))).toEqual([]);
+    } finally {
+      x.close();
+    }
+  });
 
   it('the note of the copying left behind (held on Windows) is never taken for a stop, nor holds up a new restore (alpha.31)', async () => {
     const x = await asked();

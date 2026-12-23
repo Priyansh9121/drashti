@@ -349,7 +349,7 @@ function sceneOf(f: ShowFrame): Scene {
     floor: y + Math.min(up * 0.76, cap * 0.45 + 172 * u),
     reach: 0.96 * Math.min(up, 0.97 * across),
     hue: f.warn ?? f.color ?? SAFFRON,
-    beat: f.left === null ? f.t / 1000 : -Math.max(0, f.left) / 1000,
+    beat: f.left === null ? (f.counted ?? f.t) / 1000 : -Math.max(0, f.left) / 1000,
   };
 }
 
@@ -724,7 +724,25 @@ function tunnel(ctx: CanvasRenderingContext2D, s: Scene, e: number, past: number
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-/** One character, its old gas dying as the new runs in: `since` its change (Infinity: it stands). */
+/** Lays a numeral's picture with its upper left at `x`, `y`, `large` times the `size` it was made at. */
+function hang(
+  ctx: CanvasRenderingContext2D,
+  made: HTMLCanvasElement,
+  x: number,
+  y: number,
+  size: number,
+  large: number,
+): void {
+  const room = ROOM * Math.round(size) * large;
+  // As it was made, pixel for pixel, where it stands.
+  if (large === 1) ctx.drawImage(made, x - room, y - room);
+  else ctx.drawImage(made, x - room, y - room, made.width * large, made.height * large);
+}
+
+/**
+ * One character, its old gas dying as the new runs in: `since` its change (Infinity: it stands). `stands`: the height its
+ * place settles to; its pictures are made once, for that, and scaled until then, since a new one in each frame is dear.
+ */
 function tubes(
   ctx: CanvasRenderingContext2D,
   s: Scene,
@@ -733,15 +751,16 @@ function tubes(
   was: string,
   side: Side,
   since: number,
+  stands = cell.h,
 ) {
   const { f, hue } = s;
-  const size = cell.h * 0.9;
+  const [size, made] = [cell.h * 0.9, stands * 0.9];
   const [x, y] = [cell.x + cell.w / 2 - 0.28 * size, cell.y + (cell.h - size) / 2];
   const lay = (of: string, kind: Side, a: number) => {
     if (a <= 0 || of === '') return;
     ctx.globalAlpha = a;
     ctx.globalCompositeOperation = kind === 'air' ? 'lighter' : 'source-over';
-    ctx.drawImage(numeral(f, of, size, kind, hue), x - ROOM * Math.round(size), y - ROOM * Math.round(size));
+    hang(ctx, numeral(f, of, made, kind, hue), x, y, made, size / made);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   };
@@ -793,15 +812,15 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
     list.forEach((c, i) => {
       // The nine comes where the ten stood, not in the place of its nought.
       const old = second === 9 ? '' : i === 0 ? was : '';
-      tubes(ctx, s, c, c.ch, old, 'ringed', f.since);
+      tubes(ctx, s, c, c.ch, old, 'ringed', f.since, h);
     });
     if (second === 9 && f.since < DIM_MS)
       for (const c of cells({ ...f, text: '10' }, middle(alone(10)), 0.12)) {
         const dim = 0.8 * (1 - f.since / DIM_MS) ** 2;
         const size = Math.round(c.h * 0.9);
         ctx.globalAlpha = dim;
-        const pic = numeral(f, c.ch, size, 'ringed', s.hue);
-        ctx.drawImage(pic, c.x + c.w / 2 - (0.28 + ROOM) * size, c.y + (c.h - size) / 2 - ROOM * size);
+        const [x, y] = [c.x + c.w / 2 - 0.28 * size, c.y + (c.h - size) / 2];
+        hang(ctx, numeral(f, c.ch, size, 'ringed', s.hue), x, y, size, 1);
         ctx.globalAlpha = 1;
       }
     return;

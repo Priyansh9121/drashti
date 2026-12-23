@@ -1279,13 +1279,17 @@ export class StreamService {
         !Number.isFinite(data.startAt) ||
         data.startAt < 0 ||
         typeof data.endAt !== 'number' ||
-        !Number.isFinite(data.endAt) ||
-        data.startAt > data.endAt ||
-        data.endAt > Date.now() + 250
+        !Number.isFinite(data.endAt)
       )
         return;
-      // Renderer queuing is real capture age. Never replace it with this port's delivery time.
-      for (const listener of this.soundListeners) listener(samples, data.endAt, data.startAt);
+      // Renderer queuing is real capture age. Never replace it with this port's delivery time, but where the computer's
+      // clock was set back as the batch was gathered or on its way (alpha.31): it ends before it began, or is yet to
+      // come. Dropped, it was a hole in the recording.
+      let { startAt, endAt } = data;
+      const now = Date.now();
+      if (startAt > endAt || endAt > now + 250)
+        [startAt, endAt] = [now - (samples.length * 1000) / SPEECH_RATE, now];
+      for (const listener of this.soundListeners) listener(samples, endAt, startAt);
     });
     port1.start();
     this.recordingPort = port1;

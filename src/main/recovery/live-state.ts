@@ -77,9 +77,9 @@ export interface SavedLive {
   slide: {
     presentationId: string;
     slideIndex: number;
-    /** Its id, and whether it had been deleted while it was up (alpha.31); left out in files before. */
+    /** Its id, and, deleted while it was up, the place it left (alpha.31); left out in files before. */
     slideId?: string;
-    gone?: boolean;
+    goneAt?: number;
     arrangementId: string | null;
     shownAt?: number;
     /** Where the time bar had moved or paused its videos (Session 54): put back, they carry on from there. */
@@ -216,10 +216,10 @@ const savedSchema = z.object({
     .object({
       presentationId: idSchema,
       slideIndex: z.number().int().min(0),
-      // Its id, and whether it had been deleted while it was up (alpha.31); files saved before have none. A passage's id
+      // Its id, and, deleted while it was up, the place it left (alpha.31); files saved before have none. A passage's id
       // has its sections' names in it, so it is long; one not understood never costs the rest of the show.
       slideId: z.string().min(1).max(2000).optional().catch(undefined),
-      gone: z.boolean().optional().catch(undefined),
+      goneAt: z.number().int().min(0).optional().catch(undefined),
       // Files saved before arrangements played every slide in order.
       arrangementId: idSchema.nullable().default(null),
       // Files saved before Session 51 have none: the slide comes back from the restart.
@@ -338,7 +338,7 @@ export function savedFrom(state: EngineState, session: string, now = new Date(),
             presentationId: cursor.presentationId,
             slideIndex: cursor.slideIndex,
             arrangementId: cursor.arrangementId,
-            ...(cursor.goneAt === undefined ? {} : { gone: true }),
+            ...(cursor.goneAt === undefined ? {} : { goneAt: cursor.goneAt }),
           }
         : null
       : slide
@@ -348,7 +348,7 @@ export function savedFrom(state: EngineState, session: string, now = new Date(),
             slideId: slide.slide.id,
             ...(cursor.goneAt === undefined || cursor.presentationId !== slide.presentationId
               ? {}
-              : { gone: true }),
+              : { goneAt: cursor.goneAt }),
             arrangementId: state.live.arrangementId,
             shownAt: slide.shownAt,
             ...(slide.seeks ? { seeks: slide.seeks } : {}),

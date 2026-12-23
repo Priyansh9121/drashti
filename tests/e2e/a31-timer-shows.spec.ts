@@ -44,7 +44,7 @@ import { makeTestVideo } from './test-media';
  * Black-out, taken away by Clear all, giving way to a new slide; their words readable at the shows' brightest moments;
  * no flash by WCAG 2.3.1; their pictures made before they go up; and smooth over a playing video. Placeholder words and
  * generated pictures only. A31_OUT=<folder> keeps stills and figures; A31_SHOWS=<names> takes those shows alone;
- * A31_SLOW=<times> measures over the video on a processor slowed so much as well.
+ * A31_SLOW=<times> measures over the video on a processor slowed so much as well, A31_ROUNDS=<n> so many times over.
  */
 
 const SHOWS = TIMER_SHOWS.filter((s) => (process.env['A31_SHOWS'] ?? s).split(',').includes(s));
@@ -85,6 +85,28 @@ async function hallSize(width: number, height: number): Promise<void> {
     mobile: false,
   });
 }
+
+/** Every screen's picture in this shape, and the hall's page a share of it. */
+async function hallShape(width: number, height: number, share = 1): Promise<void> {
+  await hallSize(width * share, height * share);
+  await win.evaluate(
+    async (size) => {
+      const { screens } = (globalThis as PageGlobals).drashti;
+      for (const { id } of (await screens.get()).groups.flatMap((g) => g.screens)) {
+        const set = await screens.updateScreen(id, size);
+        if (!set.ok) throw new Error(set.message);
+      }
+    },
+    { canvasWidth: width, canvasHeight: height },
+  );
+  await expect(hall.locator(`[data-canvas="${String(width)}x${String(height)}"]`).first()).toBeAttached();
+}
+/** A hall, one with an older projector, and a screen that stands on end. */
+const SHAPES = [
+  [1920, 1080],
+  [1440, 1080],
+  [1080, 1920],
+] as const;
 
 /**
  * A hall no larger than a show on a slow page is drawn (render/timer-shows/paint.ts): on a loaded computer one showing
@@ -534,24 +556,11 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
   expect(poor).toEqual([]);
 });
 
-test('A message of any length stands between the label and what is seen at zero, on a wide hall and on a 4:3 one', async () => {
+test('A message of any length stands between the label and what is seen at zero, whatever the hall’s shape', async () => {
+  test.setTimeout(600_000);
   const wrong: string[] = [];
-  for (const [width, height] of [
-    [1920, 1080],
-    [1440, 1080],
-  ] as const) {
-    await hallSize(width, height);
-    await win.evaluate(
-      async (size) => {
-        const { screens } = (globalThis as PageGlobals).drashti;
-        for (const { id } of (await screens.get()).groups.flatMap((g) => g.screens)) {
-          const set = await screens.updateScreen(id, size);
-          if (!set.ok) throw new Error(set.message);
-        }
-      },
-      { canvasWidth: width, canvasHeight: height },
-    );
-    await expect(hall.locator(`[data-canvas="${String(width)}x${String(height)}"]`).first()).toBeAttached();
+  for (const [width, height] of SHAPES) {
+    await hallShape(width, height);
     for (const [name, zeroText] of Object.entries({
       short: 'Placeholder message',
       long: 'Placeholder words that are long enough for three whole lines',
@@ -583,6 +592,96 @@ test('A message of any length stands between the label and what is seen at zero,
           );
         await still(`room-${String(width)}-${name}-${String(label.length)}`);
       }
+  }
+  expect(wrong).toEqual([]);
+});
+
+test('A label of any length ends above the digits of every show, whatever the hall’s shape', async () => {
+  test.setTimeout(1_800_000);
+  const table: string[] = [];
+  const wrong: string[] = [];
+  for (const [width, height] of SHAPES) {
+    const shape = `${String(width)} x ${String(height)}`;
+    await hallShape(width, height, 1 / 3);
+    // How far down a label goes, in a font with wide letters too. It is the same over every show.
+    await holdClock(app, null);
+    await dress({ digits: 'sand', over: 'wallpaper', label: 'Placeholder' });
+    await at((await startAndShow()) + 45_600);
+    let lowest = 0;
+    for (const font of ['Noto Sans', 'Libre Baskerville'] as const)
+      for (const said of ['Placeholder words go on ', 'PLACEHOLDER WORDS GO ON ', 'Placeholderwords'])
+        for (const letters of [10, 40, 80]) {
+          const label = said.repeat(8).slice(0, letters).trim();
+          await dress({ digits: 'sand', over: 'wallpaper', label, font });
+          const box = hall.getByTestId('audience-timer-label');
+          await expect(box).toHaveText(label);
+          await hall.evaluate(async (font) => {
+            await document.fonts.load(`600 48px "${font}"`);
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          }, font);
+          const { foot, size, lines } = await box.evaluate((e) => ({
+            foot: e.getBoundingClientRect().bottom / innerHeight,
+            size: parseFloat(getComputedStyle(e).fontSize),
+            lines: e.querySelector('[data-calm] + span')?.getClientRects().length ?? 0,
+          }));
+          lowest = Math.max(lowest, foot);
+          const line = `${shape}, a label of ${String(label.length)} in ${font}${label === label.toUpperCase() ? ', capitals' : ''}: ${String(size)} px, lines ${String(lines)}, down to ${foot.toFixed(3)}`;
+          table.push(line);
+          if (foot > 0.245 || size < height * 0.025) wrong.push(line);
+        }
+    // How high the digits go. Two pictures of one moment that differ in the digits' colour alone: what differs is them.
+    for (const show of SHOWS) {
+      let highest = { top: 1, left: 0 };
+      await holdClock(app, null);
+      const look = { digits: show, over: 'wallpaper', label: 'Placeholder', warn: null } as const;
+      await dress({ ...look, color: '#ff4a3a' });
+      const zero = (await startAndShow()) + 120_000;
+      for (const left of [74_400, 10_400, 9900, 9650, 9300, 4900, 4650, 4300, 900]) {
+        const tops: number[] = [];
+        for (const color of ['#ff4a3a', '#3ab0ff']) {
+          await dress({ ...look, color });
+          await expect(hall.locator('[data-layer="timer"] canvas[data-timer-show]')).toHaveCount(1);
+          // The colour comes with the next frame drawn: another moment first, then this one.
+          await at(zero - left - 1);
+          await at(zero - left);
+          tops.push(
+            await hall.evaluate((where) => {
+              const page = globalThis as { before?: ImageData };
+              const canvas = document.querySelector<HTMLCanvasElement>(where);
+              const now = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height);
+              const { before } = page;
+              page.before = now;
+              if (!now || before?.width !== now.width || before.height !== now.height) return NaN;
+              for (let y = 0; y < now.height; y++) {
+                let there = 0;
+                for (let i = y * now.width * 4; i < (y + 1) * now.width * 4; i += 4)
+                  if (
+                    Math.abs(
+                      ((now.data[i] ?? 0) * (now.data[i + 3] ?? 0)) / 255 -
+                        ((before.data[i] ?? 0) * (before.data[i + 3] ?? 0)) / 255,
+                    ) > 70
+                  )
+                    there++;
+                if (there > now.width * 0.006) return y / now.height;
+              }
+              return 1;
+            }, ON_HALL),
+          );
+        }
+        const top = tops[1] ?? NaN;
+        if (!(top > lowest)) {
+          wrong.push(
+            `${shape}, ${show}, ${String(left)} ms left: its digits begin at ${top.toFixed(3)}, a label ends at ${lowest.toFixed(3)}`,
+          );
+          await still(`label-${shape.replaceAll(' ', '')}-${show}-${String(left)}`);
+        }
+        if (top < highest.top) highest = { top, left };
+      }
+      table.push(
+        `${shape}, ${show}: its digits begin at ${highest.top.toFixed(3)} at the highest, ${String(highest.left)} ms left`,
+      );
+      writeFileSync(keptAt('labels.txt'), `${table.join('\n')}\n`);
+    }
   }
   expect(wrong).toEqual([]);
 });
@@ -1089,10 +1188,29 @@ test('Over a playing video the hall’s frames stay as smooth with the dearest t
   const cdp = await hall.context().newCDPSession(hall);
   const results: Record<
     string,
-    { count: number; p50: number; p95: number; max: number; over50: number; dropped: number }
+    {
+      count: number;
+      p50: number;
+      p95: number;
+      max: number;
+      over50: number;
+      dropped: number;
+      /** Each frame over 40 ms: when, from zero, and how much of it the page itself was busy. */
+      late: string[];
+    }
   > = {};
   const slow = Number(process.env['A31_SLOW'] ?? 1);
-  for (const rate of slow > 1 ? [1, slow] : [1]) {
+  const rounds = Number(process.env['A31_ROUNDS'] ?? 1);
+  await hall.evaluate(() => {
+    const page = globalThis as { tasks?: [number, number][] };
+    const tasks: [number, number][] = (page.tasks = []);
+    new PerformanceObserver((seen) => {
+      for (const { startTime, duration } of seen.getEntries()) tasks.push([startTime, duration]);
+    }).observe({ type: 'longtask' });
+  });
+  for (const [rate, round] of (slow > 1 ? [1, slow] : [1]).flatMap((rate) =>
+    Array.from({ length: rounds }, (_, i) => [rate, i] as const),
+  )) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate });
     for (const digits of ['letters', 'lotus', 'volcano'] as const) {
       await run({ type: 'hideAudienceTimer' });
@@ -1105,12 +1223,31 @@ test('Over a playing video the hall’s frames stay as smooth with the dearest t
         });
       const before = await dropped();
       const stop = await timeMomentHall(hall);
+      const began = await hall.evaluate(() => performance.now());
       const zero = (await startAndShow()) + 12_000;
       await expect
         .poll(() => hall.evaluate(() => Date.now()), { timeout: 60_000 })
         .toBeGreaterThan(zero + SHOW_END_MS);
-      const { count, p50, p95, max, over50 } = await stop();
-      results[`${digits} x${String(rate)}`] = {
+      const { count, p50, p95, max, over50, raw } = await stop();
+      const late = await hall.evaluate(
+        ({ raw, began, zero }) => {
+          const { tasks = [] } = globalThis as { tasks?: [number, number][] };
+          let end = began;
+          return raw.flatMap((ms) => {
+            end += ms;
+            if (ms <= 40) return [];
+            const busy = tasks.reduce(
+              (sum, [at, long]) => sum + Math.max(0, Math.min(at + long, end) - Math.max(at, end - ms)),
+              0,
+            );
+            const when = Math.round(performance.timeOrigin + end - zero);
+            return [`${String(when)} ms: ${String(Math.round(ms))} ms, busy ${String(Math.round(busy))}`];
+          });
+        },
+        { raw, began, zero },
+      );
+      results[`${digits} x${String(rate)}${round ? `, round ${String(round + 1)}` : ''}`] = {
+        late,
         count,
         p50,
         p95,
