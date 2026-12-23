@@ -25,8 +25,10 @@ import { testFfmpeg } from './stream-helpers';
  * along the metal under the top bar, and one that passes over a shiny top bar. Behind every word and every control,
  * never on LIVE or the show's controls, by transform and opacity alone; never without a graphics chip (CI's Windows
  * draws without one: there it must never move), and Moving: Off, interface motion Off and Reduce motion hold it still,
- * as does streaming or recording on a slow computer (four logical cores or fewer); it comes back by itself. A still
- * colour never draws it. Placeholder content only; recording into a folder of the test's own, never to the internet.
+ * as does streaming or recording on a slow computer (four logical cores or fewer); it comes back by itself. While
+ * anything is live, on air or recorded, every light rests where it is, on every computer (a31-live-calm.spec.ts has the
+ * window's pixels). A still colour never draws it. Placeholder content only; recording into a folder of the test's own,
+ * never to the internet.
  *
  * alpha.29 had no moving colour set, so its tests of what moves were retired (16 Dec); alpha.31's shiny colours bring
  * them back here, in the new lights' own terms. A saved alpha.28 choice other than Black or White is still read as
@@ -85,6 +87,38 @@ async function expectHeld(win: Page, count: number, why: string): Promise<void> 
     1500,
     why,
   );
+}
+
+/**
+ * The show is on: every light rests where it is, and so does the bar's own, whose layer stays (light-pace31.ts). It has
+ * half a second untouched and a second and a half to slow down in; then nothing of it moves at all.
+ */
+async function expectResting(win: Page, count: number, why: string): Promise<void> {
+  const facts = async () =>
+    JSON.stringify([
+      await lights(win),
+      await win.evaluate(() =>
+        document.getAnimations().flatMap((a) => {
+          const target = (a.effect as KeyframeEffect | null)?.target ?? null;
+          return target?.closest('[data-touch-layer], .light31') && a.playState !== 'finished'
+            ? [`${a.playState} ${String(a.currentTime)}`]
+            : [];
+        }),
+      ),
+    ]);
+  let before = '';
+  await expect
+    .poll(
+      async () => {
+        const earlier = before;
+        before = await facts();
+        return before === earlier && !before.includes('running');
+      },
+      { message: `${why}: every light slows down to rest`, intervals: [500] },
+    )
+    .toBe(true);
+  expect(await lights(win), why).toHaveLength(count);
+  await holdStill(async () => (await facts()) === before, 1500, why);
 }
 
 /** An Ultra Pro Max: five pools and the run; an Extreme master: three pools; every other shiny one: only the bar's. */
@@ -380,9 +414,10 @@ test('without a graphics chip no light moves, and none of it is a layer of its o
 /*
  * At most 3 swings of light a second, over the window and each quarter, and of saturated red (flash-29.ts's judge, WCAG
  * 2.3.1): the flash specs hold Moving Off, as each Take there waits for every window to rest, so the light is judged
- * here alone, with a slide live and nothing taken. The two Ultra Pro Max defaults (dark, and light, where the pools are
- * strongest), an Extreme master's three pools, and a shiny colour with only the light over its bar. 14 s each: one whole
- * run along the metal is 13.
+ * here alone, with nothing live: since the owner's words of 23 Dec 2026 ("such design can cause issues while live sabha,
+ * distraction") no light moves while a slide is up (a31-live-calm.spec.ts), and this one has to see them move. The Ultra
+ * Pro Max whose light moves, two Extreme masters' three pools, and a shiny colour with only the light over its bar. 14 s
+ * each: one whole run along the metal is 13.
  */
 test('flash safety: a moving colour’s light, the whole window, at most 3 swings a second, red too', async () => {
   test.setTimeout(150_000);
@@ -393,11 +428,6 @@ test('flash safety: a moving colour’s light, the whole window, at most 3 swing
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     await operatorReady(win);
     await opened(win);
-    await win.evaluate(async () => {
-      const d = (globalThis as PageGlobals).drashti;
-      const [p] = await d.library.listPresentations();
-      await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
-    });
     const moving = async (on: boolean) => {
       expect(
         await win.evaluate((to) => (globalThis as PageGlobals).drashti.appearance.setMoving(to), on),
@@ -444,7 +474,9 @@ async function record(app: ElectronApplication, win: Page): Promise<void> {
   expect(began, 'recording begun').toBe('ok');
 }
 
-test('recording holds the light still on a slow computer (four logical cores or fewer), and not on a faster one', async () => {
+// The owner, 23 Dec 2026: "such design can cause issues while live sabha, distraction". A recording is a show, on a fast
+// computer too, where until then it let every light move on.
+test('recording holds the light still on every computer: at once on a slow one (four logical cores or fewer), slowed down to rest on a faster one', async () => {
   // CI fetches FFmpeg first (scripts/fetch-ffmpeg.mjs): there, a missing one is a failure, not a skip.
   test.skip(
     !testFfmpeg() && !process.env['CI'],
@@ -468,7 +500,7 @@ test('recording holds the light still on a slow computer (four logical cores or 
       await expectMoving(win, ULTRA, `${cores} cores`);
       await record(app, win);
       if (cores === '4') await expectHeld(win, ULTRA, 'recording on four cores');
-      else await expectMoving(win, ULTRA, 'recording on eight cores');
+      else await expectResting(win, ULTRA, 'recording on eight cores');
       await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.stopRecording());
       await expectMoving(win, ULTRA, `${cores} cores, the recording ended`);
     } finally {
