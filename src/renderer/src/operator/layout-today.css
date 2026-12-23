@@ -184,7 +184,7 @@
   background: var(--color-panel-2);
 }
 /* Continue's fills the card's left part from edge to edge (alpha.31), over the card's own line, and melts into its
-   ground on the right: no frame, no cast, no words on it. A photo keeps its upper part, where faces are. */
+   ground on the right: no frame, no cast, no words on it. A photo keeps its upper part, where faces are; one on a slide stays as the slide has it. */
 .today-thumb[data-today-thumb='card'] {
   --melt31:
     #000 58%, rgb(0 0 0 / 94%) 65%, rgb(0 0 0 / 78%) 72%, rgb(0 0 0 / 55%) 79%, rgb(0 0 0 / 30%) 86%,
@@ -198,7 +198,7 @@
   border-top-left-radius: inherit;
   border-bottom-left-radius: inherit;
   mask-image: linear-gradient(90deg, var(--melt31));
-  & :is(img, video, canvas) {
+  & :is(img, video, canvas):not([data-box] *) {
     object-position: 50% 15%;
   }
 }
@@ -591,8 +591,8 @@
    While its words unfold (motion/WordReveal31.tsx) each wears its own part of the same gradient: a word there is drawn by
    itself, and would not be seen through the line's. While the mouse is over Today's upper part, and nothing is live, the
    metal moves along so that a light of it lies under the hand, and goes back as the mouse leaves
-   (motion/headline-light31.ts): the letters never move. What a letter has over and under the line is drawn too: the paint is
-   cut at the box, so the box has room round it. */
+   (motion/headline-light31.ts): the letters never move. What a letter has over and under the line is drawn too: the
+   paint is cut at the box, so the box has room round it. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
     & .today-greeting,
