@@ -65,7 +65,7 @@ import {
 import { release as osRelease, tmpdir } from 'node:os';
 import { type ELDHistogram, monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
-import type { AppInfo } from '../shared/app-info';
+import type { AppInfo, TaskProgress } from '../shared/app-info';
 
 import { formatBytes, formatClock } from '../shared/format';
 import type { ImportOptions, ImportResult } from '../shared/import';
@@ -2360,10 +2360,15 @@ function start(): void {
       log.warn(message);
     },
   });
+  // One line for both: a backup read meanwhile never takes away that a change waits to be saved.
+  const tasks: Record<'saving' | 'backup', TaskProgress | null> = { saving: null, backup: null };
+  const sayTask = (task: keyof typeof tasks, progress: TaskProgress | null) => {
+    tasks[task] = progress;
+    sendToOperator(IPC.app.progress, { progress: tasks.saving ?? tasks.backup });
+  };
   const libraryTurns = new LibraryTurns(db, (on) => {
     const why = importer?.activeRunId ? '' : ' (another program is using the library file)';
-    const progress = on ? { label: `Saving…${why}` } : null;
-    sendToOperator(IPC.app.progress, { progress });
+    sayTask('saving', on ? { label: `Saving…${why}` } : null);
   });
   // Last as Drashti quits, in this order (lifecycle.ts): every service has stopped using the library.
   stops.addLast('later writes', () => {
@@ -11454,7 +11459,7 @@ function start(): void {
       sendToOperator(IPC.app.notice, { text });
     },
     progress: (progress) => {
-      sendToOperator(IPC.app.progress, { progress });
+      sayTask('backup', progress);
       if (operatorWindow && !operatorWindow.isDestroyed())
         operatorWindow.setProgressBar(progress?.fraction ?? -1);
     },
