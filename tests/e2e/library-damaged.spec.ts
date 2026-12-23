@@ -161,7 +161,7 @@ test('after a crash, with a library to be put in order first: a small window say
 
   const inOrder = async (app: ElectronApplication) => {
     const page = await windowShowing(app, (p) => p.url().includes('lock.html'), 'small');
-    await expect(page.getByTestId('in-order')).toContainText('Putting your library in order.');
+    await expect(page.getByTestId('opening')).toContainText('Putting your library in order.');
     expect(app.windows(), 'nothing else is open yet').toHaveLength(1);
     return page;
   };

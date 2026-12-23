@@ -1,4 +1,5 @@
 import { BrowserWindow, type BrowserWindowConstructorOptions } from 'electron';
+import type { OpeningWork } from '../../shared/access';
 import { IPC } from '../../shared/ipc';
 import { cutText } from '../../shared/text';
 import { handle } from '../ipc/handle';
@@ -50,9 +51,9 @@ export function createLockWindow(background: string): BrowserWindow {
   return beforeDrashti(background, { width: 760, height: 600, minWidth: 480, minHeight: 420 });
 }
 
-/** The same page, small, with one line: the library is put in order before Drashti opens (library/in-order.ts). */
-export function createInOrderWindow(background: string): BrowserWindow {
-  return beforeDrashti(background, { width: 480, height: 200, resizable: false }, { doing: 'in-order' });
+/** The same page, small, with one line: what is done to the library before Drashti opens (library/in-order.ts). */
+export function createOpeningWindow(background: string, doing: OpeningWork): BrowserWindow {
+  return beforeDrashti(background, { width: 480, height: 200, resizable: false }, { doing });
 }
 
 function beforeDrashti(

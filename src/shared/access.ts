@@ -218,6 +218,9 @@ export function offlineShortLeft(ms: number): string {
 export const OFFLINE_SHORT_ROOM = [OFFLINE_DAYS_TEXT, '23 hours', '59 minutes'] as const;
 
 /** What the lock screen says for each reason Drashti is not let in. */
+/** What the lock's page says instead, small, as the library is worked on before Drashti opens (alpha.31). */
+export type OpeningWork = 'in-order' | 'restore';
+
 export const LOCK_REASON_TEXT: Record<AccessReason, string> = {
   revoked:
     'Your access to Drashti has been removed. To use it again, ask for access, or ask the person who approves access to give it again.',

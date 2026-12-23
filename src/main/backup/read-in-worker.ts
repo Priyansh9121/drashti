@@ -1,3 +1,4 @@
+import type { RestoreOutcome } from '../library/backup';
 import type { Pages } from '../library/pages';
 import { BackupStopped } from './pooled';
 import type { FromBackupWorker, ToBackupWorker } from './protocol';
@@ -6,17 +7,25 @@ import type { BackupWorker } from './spawn-backup-worker';
 /** A drive that hangs answers never: no backup and no restore could begin until Drashti was started again. */
 const DEADLINE_MS = 10 * 60_000;
 
-/** What a backup worker of its own says to one thing asked, and its end with that. */
-function answerOf(worker: BackupWorker, ask: ToBackupWorker, ms: number): Promise<FromBackupWorker> {
+/** What a backup worker of its own says to one thing asked, and its end with that; in `ms`, when given. */
+function answerOf<T extends FromBackupWorker['type']>(
+  worker: BackupWorker,
+  ask: ToBackupWorker,
+  type: T,
+  ms?: number,
+): Promise<Extract<FromBackupWorker, { type: T }>> {
   return new Promise((resolve, reject) => {
-    const deadline = setTimeout(() => {
-      reject(new Error('The library was not read in time.'));
-      worker.kill();
-    }, ms);
+    const deadline =
+      ms === undefined
+        ? undefined
+        : setTimeout(() => {
+            reject(new Error('The library was not read in time.'));
+            worker.kill();
+          }, ms);
     worker.onMessage((message) => {
       clearTimeout(deadline);
-      if (message.type === 'failed') reject(new BackupStopped(message.code, message.message));
-      else resolve(message);
+      if (message.type === type) resolve(message as Extract<FromBackupWorker, { type: T }>);
+      else if (message.type === 'failed') reject(new BackupStopped(message.code, message.message));
       worker.kill();
     });
     // After an answer this changes nothing.
@@ -38,12 +47,18 @@ export async function readInWorker(
   readonly: boolean,
   ms = DEADLINE_MS,
 ): Promise<Pages> {
-  const answer = await answerOf(worker, { type: 'read', file, readonly }, ms);
-  if (answer.type !== 'read') throw new Error('The backup process answered something else.');
-  return answer.pages;
+  return (await answerOf(worker, { type: 'read', file, readonly }, 'read', ms)).pages;
 }
 
 /** The library put in order (library/in-order.ts) in a backup worker of its own. */
 export async function mendInWorker(worker: BackupWorker, file: string): Promise<void> {
-  await answerOf(worker, { type: 'mend', file }, DEADLINE_MS);
+  await answerOf(worker, { type: 'mend', file }, 'mended');
+}
+
+/** The restore a start has to do, in a backup worker of its own: gigabytes from a slow stick at times, so no deadline. */
+export async function restoreInWorker(
+  worker: BackupWorker,
+  ask: Omit<Extract<ToBackupWorker, { type: 'restore' }>, 'type'>,
+): Promise<RestoreOutcome> {
+  return (await answerOf(worker, { type: 'restore', ...ask }, 'restore-done')).outcome;
 }

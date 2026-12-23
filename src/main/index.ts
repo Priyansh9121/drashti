@@ -357,6 +357,7 @@ import {
   backupLibrary,
   LIBRARY_FILE,
   requestRestore,
+  type RestoreOutcome,
   restoreNotShown,
   restoreSettled,
   rollBackRestore,
@@ -649,7 +650,7 @@ import { hostname } from 'node:os';
 import { cutText } from '../shared/text';
 import { mainClockStyle } from './clock-style';
 import { STOPPED_REFUSAL } from '../shared/access';
-import { createInOrderWindow } from './access/access-ipc';
+import { createOpeningWindow } from './access/access-ipc';
 import { askThisComputer, type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
 import { accessState, isLetIn, onAccessChange, simpleAccess } from './access/gate';
@@ -1580,13 +1581,18 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
 }
 
 /** Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). */
-function pendingRestore(): ReturnType<typeof applyPendingRestore> {
+/** The small window that says what is done to the library before Drashti opens (library/in-order.ts). */
+let openingWindow: BrowserWindow | null = null;
+/** What came of it `beforehand`, in a process of its own (library/in-order.ts); without that, done here. */
+function pendingRestore(beforehand?: () => RestoreOutcome): RestoreOutcome {
   try {
-    const outcome = applyPendingRestore(app.getPath('userData'), {
-      schema: LATEST_VERSION,
-      app: app.getVersion(),
-      now: new Date(),
-    });
+    const outcome =
+      beforehand?.() ??
+      applyPendingRestore(app.getPath('userData'), {
+        schema: LATEST_VERSION,
+        app: app.getVersion(),
+        now: new Date(),
+      });
     if (outcome.restored) {
       log.info(`Library restored from a backup (${outcome.media ? 'with' : 'without'} media)`);
       if (outcome.originalsNotKept)
@@ -1901,10 +1907,12 @@ async function startMain(selfTest: boolean): Promise<void> {
       open: () => {
         openInOrder({
           file: libraryFile(),
+          schema: LATEST_VERSION,
+          app: app.getVersion(),
           worker: () => spawnBackupWorker(true),
-          window: () => createInOrderWindow(appearance.background()),
-          start: () => {
-            start();
+          window: (work) => (openingWindow = createOpeningWindow(appearance.background(), work)),
+          start: (restored) => {
+            start(restored);
             return operatorWindow;
           },
           startFailed,
@@ -2069,7 +2077,7 @@ function startNodeMode(): void {
     });
 }
 
-function start(): void {
+function start(restoredBefore?: () => RestoreOutcome): void {
   if (ffmpegCheck) {
     const path = findFfmpeg({
       packaged: packaged(),
@@ -2182,7 +2190,7 @@ function start(): void {
     afterFirstWindow.drop();
   });
   // A restore asked for before a restart is done first, before the library opens.
-  const restored = pendingRestore();
+  const restored = pendingRestore(restoredBefore);
   /** The operator window has read the start notice: later news goes as an ordinary notice. */
   let startNoticeTaken = false;
   /**
@@ -12468,9 +12476,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!operatorWindow) return;
-    if (operatorWindow.isMinimized()) operatorWindow.restore();
-    operatorWindow.focus();
+    const window = operatorWindow ?? openingWindow;
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
   });
 
   installElectronHardening(app);
