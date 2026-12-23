@@ -7,6 +7,7 @@ import {
   portalMelt30,
   portalPale30,
 } from './letter-portal30';
+import { luminance } from '../../../shared/flash';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
 import effects from './TransitionShaderEffects.tsx?raw';
@@ -128,8 +129,8 @@ it('starts from the slide exactly as it was, its words pale before they are big 
   for (const [light, most] of [
     [255, 0.88],
     [120, 0.88],
-    [46, 0.74],
-    [0, 0.74],
+    [46, 0.781],
+    [0, 0.77],
   ] as const) {
     const pale = portalPale30(light);
     expect(pale).toBeCloseTo(most, 12);
@@ -141,6 +142,14 @@ it('starts from the slide exactly as it was, its words pale before they are big 
     }
     for (const scale of [3, 20, 1e6]) expect(portalMelt30(scale, pale)).toBeCloseTo(most, 12);
   }
+  // White words on any grey up to 140: never a tenth of full light from their ground, which is what a flash is.
+  for (let grey = 0; grey <= 140; grey++) {
+    const pale = portalPale30(grey),
+      letter = 255 * (1 - pale) + grey * pale;
+    expect(luminance(letter, letter, letter) - luminance(grey, grey, grey)).toBeLessThan(0.085);
+  }
+  // Cream words on navy: still seen there.
+  expect(212 * (1 - portalPale30(46)) + 46 * portalPale30(46)).toBeGreaterThan(80);
   // They pale into their slide's own ground, so it is taken too.
   expect(effects).toMatch(
     /shader === 'letter-portal'\s*\? \{[^}]*outgoingBackground: \(\) => roots\(\[outgoingPictures\]\)/u,

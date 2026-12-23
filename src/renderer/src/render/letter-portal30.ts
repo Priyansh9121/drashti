@@ -276,7 +276,7 @@ export function portalMelt30(scale: number, most: number): number {
   return most * t * t * (3 - 2 * t);
 }
 /** How pale they go, by the light of that ground (0 to 255): on a dark one a little less, or there is nothing left to see. */
-export const portalPale30 = (light: number) => 0.74 + 0.14 * Math.min(1, Math.max(0, (light - 60) / 60));
+export const portalPale30 = (light: number) => 0.77 + 0.11 * Math.min(1, Math.max(0, (light - 40) / 60));
 
 /** Capture-time contour loops. Quadratic joins keep enlarged native glyph edges smooth. */
 export function portalContours30(shape: PortalShape30): Float32Array[] {
