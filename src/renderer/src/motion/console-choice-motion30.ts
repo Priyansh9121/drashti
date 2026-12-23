@@ -171,8 +171,7 @@ export function growMenu31(
     // Outside it alone: the lights within would be seen as a second edge where the face has not come yet.
     boxShadow: outsetOf31(style.boxShadow),
   });
-  // The light along the menu's edge (styles/buttons31.css) lies on its ground: here on the fill, at the menu's own place,
-  // so that it comes in sight as the face gets there and does not appear all at once when the ground is back.
+  // The light along the menu's edge (styles/buttons31.css) lies on its ground: here on the fill, at the menu's own place.
   const edge = doc.createElement('span');
   Object.assign(edge.style, {
     position: 'absolute',
@@ -200,11 +199,14 @@ export function growMenu31(
       ...grow,
       easing: CONSOLE_LINEAR30,
     }),
-    // Its shadow is the whole menu's: it comes as the face gets there.
-    shadow.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], {
-      ...grow,
-      easing: CONSOLE_LINEAR30,
-    }),
+    // Its shadow and the light along its edge are the whole menu's: they come as the face gets there. Seen before, the
+    // light was a second edge across the face, which begins as high as the button.
+    ...[shadow, edge].map((part) =>
+      part.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], {
+        ...grow,
+        easing: CONSOLE_LINEAR30,
+      }),
+    ),
   ];
   const FACE = animations.length;
   const long = longMenu31(rows.querySelectorAll(':scope > button').length, lively);

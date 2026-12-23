@@ -286,7 +286,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
         <span className="ml-auto inline-flex shrink-0">
           <MenuButton
             label="New"
-            className="@max-[250px]/playlist-head:px-1"
+            className="@max-[250px]/playlist-head:pr-[5px] @max-[250px]/playlist-head:pl-[3px]"
             magnetic
             title="New playlist or folder"
             icon={Plus}

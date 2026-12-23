@@ -126,8 +126,8 @@ export function reviewedPickNote29(id: string, facts: PreviewFacts29): readonly 
   if (!item || item.tier === 'standard') return null;
   const tier =
     item.tier === 'max'
-      ? 'Max: drawn in 3D on a computer with a graphics chip; without one, it plays its flat Pro version.'
-      : 'Pro: it plays its own way in, its own life while up, and its own way out.';
+      ? 'Max: drawn in 3D here with a graphics chip; without one, the preview shows its flat Pro version.'
+      : 'Pro: it has its own way in, its own life while up, and its own way out.';
   const preview =
     facts.motion === 'off'
       ? 'This preview holds it still: Motion is Reduced in Appearance.'

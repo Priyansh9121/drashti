@@ -6,6 +6,7 @@ import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip-layouts';
 import { useEngine } from '../engine/engine-store';
 import { showQuiet } from '../engine/show-quiet';
+import { giveKeysBack31 } from '../operator/handed-keys31';
 import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip-panel';
 import { pipRect } from '../render/pip';
 import { pipShowTransform } from '../render/pip-layout';
@@ -269,6 +270,8 @@ export function PipWindow() {
     if (await send(showCommand(choice, place, layouts.chosenId))) {
       setDraft({});
       setHintDone(true);
+      // The next key is the show's, as it was when this was a dialog that shut here.
+      giveKeysBack31(top.current?.querySelector('[data-testid="pip-window-go-live"]'));
     }
   };
 

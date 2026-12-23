@@ -1305,6 +1305,16 @@ test('Simple Mode has it at the top alone, as Pro Mode (alpha.31): the button an
   await w.goLive.click();
   await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'slides' });
   await expect(w.goLive).toHaveText(WINDOW.isLive);
+  // The window stays and has the keyboard: the next key is the show's all the same, and after a corner clicked there too.
+  const slide = await slideNow(win);
+  if (slide === null) throw new Error('no slide is up');
+  await pip.keyboard.press('Space');
+  await expect.poll(() => slideNow(win), { message: 'Space after Go live is Next' }).toBe(slide + 1);
+  await w.corner('top-left').click();
+  await expect.poll(async () => (await pipNow(win))?.place.corner ?? null).toBe('top-left');
+  await pip.keyboard.press('ArrowLeft');
+  await expect.poll(() => slideNow(win), { message: '← after a corner was clicked is Back' }).toBe(slide);
+  expect((await pipNow(win))?.place.corner, 'and the box stays').toBe('top-left');
   await closeWindow(app);
   await nowhereElse('a box up');
   // LIVE's line has Change… here too (its gear, which opened the dialog, went with it), and it opens the window.
