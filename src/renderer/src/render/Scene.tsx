@@ -26,6 +26,7 @@ import { textLang } from './lang';
 import { SlideLayerView } from './SlideLayerView';
 import { SlideLowerThird } from './LowerThird';
 import { LowerThirdView } from './LowerThirdView';
+import { knownPictures } from './known-pictures';
 import { BackgroundBox, ScreenPictures } from './picture-looks';
 import { TimerText } from './TimerText';
 import { useLiveHere } from './live-here';
@@ -479,15 +480,19 @@ const SceneBody = memo(function SceneBody({
   const content: CSSProperties = matte === 'key' ? { ...FULL, filter: 'brightness(0) invert(1)' } : FULL;
   // The pictures' looks and the live zoom, as the state carries them (Session 26e): every screen alike.
   // Which can draw no see-through pixel too (X11): a deck's moving slide over one is backed without a chip.
+  // One just gone from the state is still drawn while it fades out: it stays as it was (alpha.31, known-pictures.ts).
+  const [keptPictures, setKeptPictures] = useState(() => knownPictures(null, state));
+  const known = knownPictures(keptPictures, state);
+  if (known !== keptPictures) setKeptPictures(known);
   const pictures = useMemo(
     () => ({
-      pictures: state.pictures,
+      pictures: known.pictures,
       liveZoom: state.liveZoom,
-      ...(state.opaquePictures ? { opaque: state.opaquePictures } : {}),
+      ...(known.opaque.length > 0 ? { opaque: known.opaque } : {}),
       // Sound and picture…'s Shape (alpha.20, x55): the videos drawn in a shape of their own.
       ...(state.videoShapes ? { videoShapes: state.videoShapes } : {}),
     }),
-    [state.pictures, state.liveZoom, state.opaquePictures, state.videoShapes],
+    [known, state.liveZoom, state.videoShapes],
   );
   // The box as drawn: the one up, or the one going out (Take off) over the main picture, already whole again.
   const boxRun = run.layer !== null && boxHere(run.layer) ? run : null;
