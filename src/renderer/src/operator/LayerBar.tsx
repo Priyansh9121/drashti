@@ -190,12 +190,23 @@ function BarIcon({ shape }: { shape: Icon }) {
   );
 }
 
-/** A dimmed clear's insides (alpha.27, the owner's "full name rather than just symbols"): its icon and its word. */
-function DimmedClearLook({ layer, label }: { layer: ClearedLayer; label: string }) {
+function ClearIcon({ layer, className }: { layer: ClearedLayer; className?: string }) {
   const IconShape = icons[layer];
   return (
+    <IconShape
+      data-console-motion-paint30=""
+      size={15}
+      aria-hidden="true"
+      className={cx('shrink-0', className)}
+    />
+  );
+}
+
+/** A dimmed clear's insides (alpha.27, the owner's "full name rather than just symbols"): its icon and its word. */
+function DimmedClearLook({ layer, label }: { layer: ClearedLayer; label: string }) {
+  return (
     <>
-      <IconShape data-console-motion-paint30="" size={15} aria-hidden="true" className="shrink-0" />
+      <ClearIcon layer={layer} />
       <span data-console-label30="" data-console-motion-paint30="">
         {label}
       </span>
@@ -209,6 +220,8 @@ function DimmedClearLook({ layer, label }: { layer: ClearedLayer; label: string 
  * takes the hidden key out of the flow and evens the padding); with Help on or Alt held the key is back in the flow
  * and the words make room for it inside the button, whose box stays the room's. The button fills the held room in both states. Omitting decorative lit icons saves 21 px per room from
  * 1280 px (approved B), while the unseen words/key copy holds its width and every actual button box stays fixed.
+ * In Simple Mode it keeps its icon as it lights (alpha.31: Slide alone of the three lost it), in the room its hidden key
+ * leaves; with Help on or Alt held the key has that room, and the icon goes.
  */
 function LayerClear({
   layer,
@@ -264,6 +277,12 @@ function LayerClear({
           <span aria-hidden="true" data-clear-identity-dot="" />
           {on ? (
             <>
+              {simple && (
+                <ClearIcon
+                  layer={layer}
+                  className={keyText === '' ? undefined : '[:root:not([data-keys-hidden])_&]:hidden'}
+                />
+              )}
               <WordsAndKey words={label} keyText={keyText} />
               {/* In the corner beside its key. */}
               <span
@@ -661,7 +680,10 @@ export function LayerBar({
         {/* BUILD-SPEC 0a / PARITY-PHOTOS: ?, Help, then Black-out in the end cell. Legacy and Simple retain
             Wallpaper before Help. The existing keepRoom API holds Pro's ? space while Help is off, so these
             steady controls keep their boxes as it comes and goes (status-bar-still.spec.ts). */}
-        <span className="ml-auto flex items-center gap-1" data-bar-end="">
+        <span
+          className={cx('ml-auto flex items-center gap-1', simple && 'min-[1281px]:gap-2')}
+          data-bar-end=""
+        >
           {!inArrangement && (
             <CoverButton
               on={wallpaper}
@@ -676,13 +698,10 @@ export function LayerBar({
               }}
             />
           )}
-          {/* 8 px before Black-out, which empties every screen (4 until alpha.31). Help alone gives them: it moves over
-              where the bar has room to spare, and in Simple Mode, beside the Wallpaper, it is 4 px narrower. */}
+          {/* 8 px before Black-out, which empties every screen (4 until alpha.31), where the bar has room to spare; in
+              Simple Mode as much after the Wallpaper, so that the three stand evenly (beside it Help stood 4 px off). */}
           <span
-            className={cx(
-              'flex items-center gap-1',
-              simple ? 'min-[1281px]:mr-1' : inArrangement && 'min-[1100px]:mr-1',
-            )}
+            className={cx('flex items-center gap-1', !simple && inArrangement && 'min-[1100px]:mr-1')}
             data-bar-help=""
           >
             {help.button}

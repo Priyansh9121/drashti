@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Words31 } from '../ui/Answers31';
 import {
   indexChapter,
@@ -17,6 +17,7 @@ import {
 import { type Block, parseMarkdown, passagesOf } from '../../../shared/markdown';
 import { cutText } from '../../../shared/text';
 import { useEngine } from '../engine/engine-store';
+import { showOn31 } from '../engine/show-on31';
 import { useStream } from '../stream/stream-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -33,7 +34,8 @@ import { closeManual, useManual } from './manual-store';
  * anything. The chapters down the left, one shown; a search finds the passages holding every word typed, by chapter
  * and feature, and a result opens its chapter there, marked. Print… and Save as PDF… print the whole manual from a
  * hidden window of the main process's. It is a dialog like the guides: Esc closes it, and the show's keys wait while
- * it is open. Nothing in it touches the show.
+ * it is open. Nothing in it touches the show. While the show is on it stands beside it (alpha.31): never over the show
+ * controls, Next or LIVE, which can all be pressed.
  */
 
 interface Loaded {
@@ -66,6 +68,22 @@ function outcome(kind: 'print' | 'pdf', result: ManualPrinted): { text: string; 
   return result.cancelled ? null : { text: result.message, problem: true };
 }
 
+/** The show is on, or was since the Manual opened: it moves beside the show at once, and never back under its reader. */
+function useBesideShow31(): boolean {
+  const on = useSyncExternalStore(onShow31, showOn31);
+  const [was, setWas] = useState(on);
+  if (on && !was) setWas(true);
+  return on || was;
+}
+
+/** Told as the show, the stream or a recording changes. */
+function onShow31(changed: () => void): () => void {
+  const forget = [useEngine.subscribe(changed), useStream.subscribe(changed)];
+  return () => {
+    for (const one of forget) one();
+  };
+}
+
 function ManualWindow({ allowExport }: { allowExport: boolean }) {
   const chapter = useManual((s) => s.chapter);
   const passage = useManual((s) => s.passage);
@@ -79,6 +97,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
   const layers = useEngine((st) => st.state?.layers ?? null);
   const stream = useStream((st) => st.status);
   const waits = manualPrintWaits(layers, stream);
+  const beside = useBesideShow31();
   // Every chapter, read once as the window opens (they are small, and the search looks in them all).
   useEffect(() => {
     let live = true;
@@ -134,6 +153,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
       onClose={closeManual}
       closeLabel="Close the manual"
       testId="manual"
+      besideShow={beside}
       className="h-[min(48rem,100%)]"
       // No padding of its own, its toolbar edge to edge (alpha.27, ui-dialogs11): marked ! to win, as px-5 and py-4 come
       // later in the sheet than p-0 and won until then (everything in it 20 px in from the title).
@@ -159,9 +179,10 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
           {said && <Words31>{said.text}</Words31>}
         </p>
         {allowExport && (
-          <div className="flex shrink-0 items-center gap-2">
+          // Beside the show in a small window the line goes over the two buttons, never past the edge.
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             {waits && (
-              <p data-testid="manual-waits" id="manual-waits" className="text-sm text-muted">
+              <p data-testid="manual-waits" id="manual-waits" className="min-w-0 text-sm text-muted">
                 {MANUAL_PRINT_WAITS}
               </p>
             )}
@@ -194,7 +215,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
         {/* 4 px above the first chapter: its focus ring whole, where the scroller cut its top (alpha.27, ui-dialogs11). */}
         <nav
           aria-label="Chapters"
-          className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
+          className="w-[min(14rem,35%)] shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
         >
           <ul className="space-y-0.5 text-sm">
             {MANUAL_CHAPTERS.map((c) => (

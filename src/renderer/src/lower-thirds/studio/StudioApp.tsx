@@ -321,13 +321,15 @@ export function StudioApp() {
                 </p>
               </div>
             </section>
-            <section aria-label="Its settings" className="flex w-84 shrink-0 flex-col">
+            {/* 16 px wider than until alpha.31: its five tabs are keys now, and stand 4 px apart in one row, as the
+                choices of this window do (at 2 px their edges met). */}
+            <section aria-label="Its settings" className="flex w-88 shrink-0 flex-col">
               <div
                 role="tablist"
                 data-console-choice-group=""
-                data-targets31="close"
+                data-targets31=""
                 aria-label="Settings"
-                className="flex shrink-0 flex-wrap gap-0.5 border-b border-line pb-2"
+                className="flex shrink-0 flex-wrap gap-1 border-b border-line pb-2"
                 onKeyDown={radioKeys(tabIds, tab, (next) => {
                   useStudio.setState({ tab: next });
                   requestAnimationFrame(() => {

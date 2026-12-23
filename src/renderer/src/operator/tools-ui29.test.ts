@@ -353,6 +353,10 @@ describe('TL6: the tools’ empty states are one pattern, with the way to fill t
     expect(empty).toContain('<EmptyState');
     expect(empty).toMatch(/variant="strong"[^>]*icon=\{ListPlus\}|icon=\{ListPlus\}[^>]*variant="strong"/su);
     expect((empty.match(/variant="ghost"/gu) ?? []).length).toBe(2);
+    // Where one row is too short for the three, those two go under it together: From a Link… never alone (alpha.31).
+    const both =
+      /Create playlist\s*<\/Button>\s*<div className="flex flex-wrap[^"]*">([\s\S]*?)<\/div>/u.exec(empty);
+    expect((both?.[1]?.match(/variant="ghost"/gu) ?? []).length).toBe(2);
   });
   it('Simple Mode’s Video inputs with none: an EmptyState, not a bare line', () => {
     const setup = source('operator/SetupTools.tsx');
