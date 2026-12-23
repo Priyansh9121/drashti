@@ -37,7 +37,7 @@ import { SHAPE_KINDS, SHAPE_NAMES, TIMER_FORMATS, type TimerFormat } from '../..
 import { wordsContrast, WORDS_CONTRAST_AIM, WORDS_CONTRAST_MIN } from '../../../shared/contrast';
 import { LANG_NAMES } from '../../../shared/themes';
 import { boxLines } from '../../../shared/tracks';
-import { Button, IconButton } from '../ui/Button';
+import { IconButton } from '../ui/Button';
 import { SectionTitle } from '../ui/SectionTitle';
 import { cx } from '../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../ui/Field';
@@ -48,17 +48,10 @@ import { LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
 import { commit, noteOutside, startEditing, useEditor } from './editor-store';
 import { MissingFontNote } from './FontOptions';
 import type { BoxPatch, TextPatch } from './ops';
-import {
-  boxSettings,
-  deleteElements,
-  duplicateElements,
-  findSlide,
-  mapElements,
-  setShapeFill,
-  styleBox,
-} from './ops';
+import { boxSettings, findSlide, mapElements, setShapeFill, styleBox } from './ops';
 import { restyle, restyleAll, selectedLook } from './runs-doc';
 import { crowdedIndicSpacing } from './line-spacing';
+import { deleteSelectedObjects, duplicateSelectedObjects } from './object-actions';
 import { SlidePanel } from './SlidePanel';
 import { withShapeKind } from './shape-kind';
 import { SourceObjectFormat, TableEditor } from './SourceObjectTools';
@@ -235,26 +228,13 @@ export function Inspector({ className }: { className?: string } = {}) {
           <Section title={single ? 'Selected' : `${selected.length} selected`} testId="inspector-arrange">
             {/* Lining up, spacing out, front and back: the Arrange group along the top (Session 55, Part 17a). */}
             <div className="flex flex-wrap gap-1">
-              <IconButton
-                icon={CopyPlus}
-                size="sm"
-                label="Duplicate"
-                onClick={() => {
-                  const now = useEditor.getState().doc;
-                  if (!now) return;
-                  const copied = duplicateElements(now, slide.id, selection);
-                  commit(copied.doc, { select: copied.ids });
-                }}
-              />
+              <IconButton icon={CopyPlus} size="sm" label="Duplicate" onClick={duplicateSelectedObjects} />
               <IconButton
                 icon={Trash2}
                 size="sm"
                 variant="danger"
                 label="Delete"
-                onClick={() => {
-                  const now = useEditor.getState().doc;
-                  if (now) commit(deleteElements(now, slide.id, selection), { select: [] });
-                }}
+                onClick={deleteSelectedObjects}
               />
             </div>
           </Section>
@@ -1267,24 +1247,5 @@ function TimerSection({ el, change }: { el: TimerElement; change: Change }) {
         )}
       </div>
     </Section>
-  );
-}
-
-/** For the editor's toolbar: a button that adds something. */
-export function AddButton({
-  icon,
-  label,
-  onClick,
-  testId,
-}: {
-  icon: Icon;
-  label: string;
-  onClick: () => void;
-  testId?: string;
-}) {
-  return (
-    <Button size="sm" icon={icon} onClick={onClick} data-testid={testId}>
-      {label}
-    </Button>
   );
 }

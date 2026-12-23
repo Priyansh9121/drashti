@@ -1,17 +1,15 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import type { RenderSlide } from '../../../shared/model';
-import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
+import type { EditSlide } from '../../../shared/slide-edit';
 import { slidesOf } from '../../../shared/slide-edit';
-import { renderEditedSlide } from '../../../shared/slide-design';
-import { PlacedInParent } from '../render/Placed';
-import { OversetMark, OversetWatch } from '../render/measure';
-import { SlideView } from '../render/SlideView';
+import { OversetMark } from '../render/measure';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { dragsOver } from '../ui/drags-over';
 import '../ui/drop-line.css';
 import { ArrowDown, ArrowUp, Check, CopyPlus, EyeOff, Plus, SquareCheck, Trash2 } from '../ui/icons';
+import { nearing31, type Nearing31 } from '../ui/in-sight31';
 import type { MenuEntry, MenuPlace } from '../ui/Menu';
 import { isMenuKey, Menu, menuBelow, menuPlace } from '../ui/Menu';
 import { isSelectAll } from '../ui/select-many';
@@ -19,6 +17,7 @@ import { plural } from '../ui/text';
 import { Truncate } from '../ui/Truncate';
 import { chooseSlide, chooseSlides, setChosenSlides } from './chosen-slides';
 import { useEditor } from './editor-store';
+import { pictureOf, SmallSlide } from './SmallSlide';
 import { findSlide, moveSlidesTo } from './ops';
 import {
   actOnSlides,
@@ -30,22 +29,6 @@ import {
   moveChosenSlides,
 } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
-
-/** A slide as it is drawn small, made again only when the slide, what is behind every slide or the size is another. */
-const pictures = new WeakMap<EditSlide, { doc: EditDoc; at: number; picture: RenderSlide }>();
-function pictureOf(doc: EditDoc, slide: EditSlide, at: number): RenderSlide {
-  const kept = pictures.get(slide);
-  if (
-    kept?.at === at &&
-    kept.doc.master === doc.master &&
-    kept.doc.width === doc.width &&
-    kept.doc.height === doc.height
-  )
-    return kept.picture;
-  const picture = renderEditedSlide(doc, slide);
-  pictures.set(slide, { doc, at, picture });
-  return picture;
-}
 
 /** How far outside the list in view a slide's picture is drawn already, so scrolling finds it there. */
 const DRAWN_AHEAD_PX = 900;
@@ -72,7 +55,8 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
   const [carrying, setCarrying] = useState<readonly string[]>([]);
   const [dropAt, setDropAt] = useState<Place | null>(null);
   const [menu, setMenu] = useState<MenuPlace | null>(null);
-  const [hands] = useState(() => ({
+  const [hands] = useState<Hands>(() => ({
+    nearing: nearing31('[data-slides-in-view]', DRAWN_AHEAD_PX),
     drag: (id: string) => {
       finishTextEditing();
       const { chosenSlides } = useEditor.getState();
@@ -354,6 +338,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
 }
 
 interface Hands {
+  nearing: Nearing31;
   drag: (id: string) => void;
   over: (place: Place) => boolean;
   end: () => void;
@@ -394,23 +379,8 @@ const SlideTile = memo(function SlideTile({
   hands: Hands;
 }) {
   const box = useRef<HTMLLIElement>(null);
-  const [near, setNear] = useState(drawnAtOnce);
   // Words past a box (Sessions 31–36, SLD-1), marked on its picture.
   const [over, setOver] = useState(false);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const watch = new IntersectionObserver(
-      (seen) => {
-        setNear(seen.at(-1)?.isIntersecting ?? true);
-      },
-      { root: el.closest('[data-slides-in-view]'), rootMargin: `${String(DRAWN_AHEAD_PX)}px` },
-    );
-    watch.observe(el);
-    return () => {
-      watch.disconnect();
-    };
-  }, []);
   // The slide shown is in sight in the list too: a new one, or one an Undo went back to.
   useEffect(() => {
     if (here) box.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -469,16 +439,8 @@ const SlideTile = memo(function SlideTile({
           carried && 'opacity-40',
         )}
       >
-        <span className="pointer-events-none relative block aspect-video w-full bg-black" data-a11y-picture>
-          {near && (
-            <PlacedInParent fractional content={picture} mode="fit" className="absolute inset-0">
-              <OversetWatch onChange={setOver}>
-                <SlideView slide={picture} media="still" />
-              </OversetWatch>
-            </PlacedInParent>
-          )}
-          {over && <OversetMark />}
-        </span>
+        <SmallSlide picture={picture} nearing={hands.nearing} atOnce={drawnAtOnce} onOver={setOver} />
+        {over && <OversetMark />}
         {choosing && (
           <span
             aria-hidden="true"

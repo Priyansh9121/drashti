@@ -2,9 +2,9 @@ import { transitionNote31, TransitionSelect31 } from '../ui/TransitionOptions30'
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
-import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { PaceField } from './TransitionPace';
-import { CUT, TRANSITION_NAMES, type Transition, type TransitionKind } from '../../../shared/model';
+import { chosenTransition } from './SlideTransition';
+import { CUT, TRANSITION_NAMES, type Transition } from '../../../shared/model';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { DARKEN_STRENGTHS } from '../../../shared/model';
 import { cueInputName, slidesOf } from '../../../shared/slide-edit';
@@ -108,8 +108,6 @@ function Seconds({
   );
 }
 
-const DISSOLVE: Transition = { kind: 'dissolve', durationMs: 800 };
-
 /**
  * A transition: one of the choices, with a length for any but a cut (Session 26d added fade through
  * black, slide and slow zoom; Session 27 the design lab's wipe, push, zoom, line by line and word by
@@ -139,17 +137,7 @@ function TransitionField({
           value={choice}
           plain={[...(noneLabel === null ? [] : [['none', noneLabel] as const]), ['cut', 'Cut (at once)']]}
           onChoose={(v) => {
-            if (v === 'none') onChange(null);
-            else if (v === 'cut') onChange(CUT);
-            else
-              onChange({
-                kind: v as TransitionKind,
-                durationMs: phase2DurationOnSelection(
-                  v,
-                  value,
-                  value && value.kind !== 'cut' ? value.durationMs : DISSOLVE.durationMs,
-                ),
-              });
+            onChange(chosenTransition(v, value));
           }}
         />
       </Field>

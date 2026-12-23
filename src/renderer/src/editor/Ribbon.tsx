@@ -1,12 +1,6 @@
-import { TransitionSelect31 } from '../ui/TransitionOptions30';
-import { slideCanvas } from '../../../shared/document-page';
-import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
-import { DARKEN_STRENGTHS, MAX_TRANSITION_MS, type TransitionKind } from '../../../shared/model';
+import { DARKEN_STRENGTHS, MAX_TRANSITION_MS } from '../../../shared/model';
 import { slidesOf } from '../../../shared/slide-edit';
-import { TIMER_KIND_NAMES } from '../../../shared/timers';
-import { useEngine } from '../engine/engine-store';
 import { Button, IconButton } from '../ui/Button';
 import { NumberInput, Select } from '../ui/Field';
 import {
@@ -21,48 +15,29 @@ import {
   ArrowDown,
   ArrowUp,
   BringToFront,
-  Circle,
   EyeOff,
   ImagePlus,
   ListPlus,
-  Minus,
-  Plus,
-  RectangleHorizontal,
   SendToBack,
-  Shapes,
-  Square,
   Timer,
   Type,
 } from '../ui/icons';
-import type { Icon } from '../ui/icons';
-import type { MenuPlace } from '../ui/Menu';
-import { Menu } from '../ui/Menu';
-import { commit, currentLook, noteMade, startEditing, useEditor, useEditorLook } from './editor-store';
-import type { Alignment } from './geometry';
-import { arrangementUnits, lineUpElements, spaceElements } from './arrange-ops';
-import type { Arrange, ShapeChoice } from './ops';
-import {
-  addElement,
-  addGroup,
-  addSlideAfter,
-  arrange,
-  changeSlide,
-  findSlide,
-  newShape,
-  newTextBox,
-  newTimerElement,
-} from './ops';
+import { commit, currentLook, useEditor, useEditorLook } from './editor-store';
+import { arrangementUnits } from './arrange-ops';
+import type { Arrange } from './ops';
+import { addGroup, addSlideAfter, arrange, changeSlide, findSlide } from './ops';
 import { NewTimerSlideDialog } from './NewTimerSlide';
 import { finishTextEditing } from './TextBoxEditor';
-import { Cluster, Divider, GROUP_ROW } from './RibbonParts';
+import { Cluster, Divider, GROUP_ROW, Tool } from './RibbonParts';
 import { offersPace, PaceSelect } from './TransitionPace';
 import { InsertTools } from './InsertTools';
 import { ArrangeTools } from './ArrangeTools';
-import { TimerForm } from '../operator/TimerForm';
-import { Dialog } from '../ui/Dialog';
 import { DesignTools } from './DesignTools';
 import { MotionTools } from './MotionTools';
+import { addShape, addTextBox, type Pictures, shownSlide, ShapeTool, TimerTool } from './AddTools';
+import { SlideTransition } from './SlideTransition';
 import { SlidesTools } from './SlidesTools';
+import { alignSelected, orderSelected, spaceSelected } from './object-actions';
 import { actOnSlides, hideChosenSlides } from './slide-actions';
 
 /*
@@ -77,215 +52,37 @@ import { actOnSlides, hideChosenSlides } from './slide-actions';
  * animations and their timing), and Slides (the strip to drag about, notes).
  */
 
-/** A tool with its words (the Insert group's: what it adds). */
-function Tool({
-  icon,
-  children,
-  onClick,
-  disabled,
-  testId,
-  menu = false,
-  title,
-}: {
-  icon: Icon;
-  children: ReactNode;
-  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  disabled?: boolean;
-  testId: string;
-  menu?: boolean;
-  title?: string;
-}) {
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      icon={icon}
-      disabled={disabled}
-      data-testid={testId}
-      aria-haspopup={menu ? 'menu' : undefined}
-      title={title}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  );
-}
-
-/** The slide shown, in the document as it is now. */
-const shownSlide = () => {
-  const s = useEditor.getState();
-  return s.doc ? findSlide(s.doc, s.slideId) : undefined;
-};
-
-/**
- * Insert's Text box: a new text box on the slide shown, chosen, with the Words group open to type in it. The Objects
- * list's empty place offers the same (audit middle C3).
- */
-export function addTextBox(): void {
-  finishTextEditing();
-  const s = useEditor.getState();
-  const at = shownSlide();
-  const look = currentLook();
-  if (!s.doc || !look || !at) return;
-  const box = newTextBox(look);
-  noteMade(box.id);
-  commit(addElement(s.doc, at.id, box), { select: [box.id] });
-  useEditor.setState({ group: 'words' });
-  startEditing(box.id);
-}
-
-/** Insert: what goes on the slide. A text box goes straight into typing, the Words group chosen. */
-export function InsertGroup({
-  onPicture,
-  onPictureFile,
-  pictureBusy,
-  onSound,
-}: {
-  onPicture: () => void;
-  onPictureFile: () => void;
-  pictureBusy: boolean;
-  onSound: () => void;
-}) {
+/** Insert: what goes on the slide. A text box goes straight into typing. */
+export function InsertGroup({ pictures, onSound }: { pictures: Pictures; onSound: () => void }) {
   const slide = useEditor((s) => (s.doc ? findSlide(s.doc, s.slideId) : undefined));
-  const [shapeMenu, setShapeMenu] = useState<MenuPlace | null>(null);
-  const [timerMenu, setTimerMenu] = useState<MenuPlace | null>(null);
-  const [newTimer, setNewTimer] = useState(false);
-  const timers = useEngine((e) => e.state?.timers);
-  const add = (fn: () => void) => {
-    finishTextEditing();
-    fn();
-  };
-  const addText = addTextBox;
-  const addShape = (choice: ShapeChoice) => {
-    add(() => {
-      const s = useEditor.getState();
-      const at = shownSlide();
-      const look = currentLook();
-      if (!s.doc || !look || !at) return;
-      const shape = newShape(choice, look, slideCanvas(at, s.doc));
-      commit(addElement(s.doc, at.id, shape), { select: [shape.id] });
-    });
-  };
-  const addTimer = (timerId: string) => {
-    add(() => {
-      const s = useEditor.getState();
-      const at = shownSlide();
-      if (!s.doc || !at) return;
-      const el = newTimerElement(timerId, currentLook(), slideCanvas(at, s.doc));
-      commit(addElement(s.doc, at.id, el), { select: [el.id] });
-    });
-  };
-  const below = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: r.left, y: r.bottom + 4 };
-  };
   return (
     <div className={GROUP_ROW} data-testid="insert-group">
       <Cluster name="On the slide">
-        <Tool icon={Type} testId="add-text" disabled={!slide} onClick={addText}>
+        <Tool icon={Type} testId="add-text" disabled={!slide} onClick={addTextBox}>
           Text box
         </Tool>
-        <Tool
-          icon={Shapes}
-          testId="add-shape"
-          disabled={!slide}
-          menu
-          onClick={(e) => {
-            setShapeMenu(below(e));
-          }}
-        >
-          Shape
-        </Tool>
+        <ShapeTool />
         <Tool
           icon={ImagePlus}
           testId="add-media"
-          disabled={!slide || pictureBusy}
-          onClick={() => {
-            finishTextEditing();
-            onPicture();
-          }}
+          disabled={!slide || pictures.busy}
+          onClick={pictures.fromLibrary}
         >
           Picture or video
         </Tool>
         <Tool
           icon={ImagePlus}
           testId="add-picture-file"
-          disabled={!slide || pictureBusy}
+          disabled={!slide || pictures.busy}
           title="Choose a picture file from this computer"
-          onClick={onPictureFile}
+          onClick={pictures.fromComputer}
         >
           Picture from computer…
         </Tool>
-        <Tool
-          icon={Timer}
-          testId="add-timer"
-          disabled={!slide}
-          menu
-          onClick={(e) => {
-            finishTextEditing();
-            setTimerMenu(below(e));
-          }}
-        >
-          Timer
-        </Tool>
+        <TimerTool />
       </Cluster>
       <Divider />
       <InsertTools key={slide?.id} addShape={addShape} onSound={onSound} />
-      {shapeMenu && (
-        <Menu
-          at={shapeMenu}
-          label="Add a shape"
-          onClose={() => {
-            setShapeMenu(null);
-          }}
-          entries={(
-            [
-              ['rectangle', 'Rectangle', Square],
-              ['rounded', 'Rounded rectangle', RectangleHorizontal],
-              ['ellipse', 'Ellipse', Circle],
-              ['line', 'Line', Minus],
-              ['arrow', 'Arrow', ArrowUp],
-              ['triangle', 'Triangle', Shapes],
-              ['diamond', 'Diamond', Shapes],
-            ] as const
-          ).map(([choice, label, icon]) => ({
-            label,
-            icon,
-            onSelect: () => {
-              addShape(choice);
-            },
-          }))}
-        />
-      )}
-      {timerMenu && (
-        <Menu
-          at={timerMenu}
-          label="Add a timer"
-          onClose={() => {
-            setTimerMenu(null);
-          }}
-          entries={[
-            ...(timers ?? []).map((t) => ({
-              label: `${t.name} (${TIMER_KIND_NAMES[t.kind]})`,
-              icon: Timer,
-              onSelect: () => {
-                addTimer(t.id);
-              },
-            })),
-            { label: 'New timer…', icon: Plus, onSelect: () => setNewTimer(true) },
-          ]}
-        />
-      )}
-      {newTimer && (
-        <Dialog
-          title="New timer for this slide"
-          size="sm"
-          testId="new-editor-timer"
-          onClose={() => setNewTimer(false)}
-        >
-          <TimerForm initial={null} onCreated={addTimer} onDone={() => setNewTimer(false)} />
-        </Dialog>
-      )}
     </div>
   );
 }
@@ -300,21 +97,6 @@ export function ArrangeGroup() {
   const units = arrangementUnits(slide?.elements ?? [], selection);
   const none = selected.length === 0 || !slide;
   const single = units.length === 1;
-  const align = (how: Alignment) => {
-    finishTextEditing();
-    const s = useEditor.getState();
-    if (s.doc && s.slideId) commit(lineUpElements(s.doc, s.slideId, s.selection, how));
-  };
-  const distribute = (axis: 'x' | 'y') => {
-    finishTextEditing();
-    const s = useEditor.getState();
-    if (s.doc && s.slideId) commit(spaceElements(s.doc, s.slideId, s.selection, axis));
-  };
-  const order = (how: Arrange) => {
-    finishTextEditing();
-    const s = useEditor.getState();
-    if (s.doc && s.slideId) commit(arrange(s.doc, s.slideId, s.selection, how));
-  };
   return (
     <div className={GROUP_ROW} data-testid="arrange-group">
       <Cluster name={single ? 'Line up with the slide' : 'Line up'}>
@@ -336,7 +118,7 @@ export function ArrangeGroup() {
             disabled={none}
             data-testid={`arrange-${how}`}
             onClick={() => {
-              align(how);
+              alignSelected(how);
             }}
           />
         ))}
@@ -350,7 +132,7 @@ export function ArrangeGroup() {
           disabled={units.length < 3}
           data-testid="arrange-across"
           onClick={() => {
-            distribute('x');
+            spaceSelected('x');
           }}
         />
         <IconButton
@@ -360,7 +142,7 @@ export function ArrangeGroup() {
           disabled={units.length < 3}
           data-testid="arrange-down"
           onClick={() => {
-            distribute('y');
+            spaceSelected('y');
           }}
         />
       </Cluster>
@@ -382,7 +164,7 @@ export function ArrangeGroup() {
             disabled={none}
             data-testid={`arrange-${how}`}
             onClick={() => {
-              order(how);
+              orderSelected(how);
             }}
           />
         ))}
@@ -493,38 +275,7 @@ export function MotionGroup() {
             (w-46, 176 before), the pace the rest of its line: "Steady" whole there, and the group as wide with the pace
             as without it, still on one row at 1024 × 645. NumberInput stays 80 px (its w-20 wins over a narrower one). */}
         <div className="flex flex-col gap-1">
-          <TransitionSelect31
-            aria-label="Comes on with"
-            data-testid="motion-transition"
-            className="w-46"
-            disabled={!slide || deck || master}
-            title={deck ? 'A deck’s slide: its transitions are in the side panel.' : undefined}
-            value={transition?.kind ?? 'none'}
-            plain={[
-              ['none', 'The presentation’s'],
-              ['cut', 'Cut (at once)'],
-            ]}
-            onChoose={(v) => {
-              set(
-                {
-                  transition:
-                    v === 'none'
-                      ? null
-                      : v === 'cut'
-                        ? { kind: 'cut', durationMs: 0 }
-                        : {
-                            kind: v as TransitionKind,
-                            durationMs: phase2DurationOnSelection(
-                              v,
-                              transition,
-                              transition && transition.kind !== 'cut' ? transition.durationMs : 800,
-                            ),
-                          },
-                },
-                `transition:${slide?.id ?? ''}`,
-              );
-            }}
-          />
+          <SlideTransition className="w-46" />
           <div className="flex items-center gap-1">
             <NumberInput
               aria-label="Transition takes (seconds)"

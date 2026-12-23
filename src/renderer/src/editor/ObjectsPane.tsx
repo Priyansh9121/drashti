@@ -6,7 +6,7 @@ import { SectionTitle } from '../ui/SectionTitle';
 import { commit, select, startEditing, useEditor } from './editor-store';
 import { elementName } from './objects';
 import { arrange, canMoveInOrder, mapElements } from './ops';
-import { addTextBox } from './Ribbon';
+import { addTextBox } from './AddTools';
 import { finishTextEditing } from './TextBoxEditor';
 
 export function ObjectsPane({ slide }: { slide: EditSlide }) {

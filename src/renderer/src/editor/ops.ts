@@ -209,12 +209,37 @@ export function arrange(doc: EditDoc, slideId: string, ids: readonly string[], h
 
 // ---- new elements in the presentation's look ------------------------------------------
 
-/** A new, empty text box in the theme's place and style. */
-export function newTextBox(look: SlideLook): TextElement {
+/**
+ * Where new words go: the theme's own place while nothing is there, else the tallest free band across the slide, so they
+ * never land on words already there (alpha.31). A slide with no room for a line: the theme's place after all.
+ */
+function placeForWords(theme: Rect, others: readonly SlideElement[], size: { height: number }): Rect {
+  const lines = others
+    .filter((el) => !el.hidden && el.frame.height < size.height * 0.9)
+    .map(({ frame }) => ({ from: frame.y, to: frame.y + frame.height }))
+    .sort((a, b) => a.from - b.from);
+  if (!lines.some((l) => l.from < theme.y + theme.height && l.to > theme.y)) return { ...theme };
+  let [from, best] = [0, { y: 0, height: 0 }];
+  for (const line of [...lines, { from: size.height, to: size.height }]) {
+    if (line.from - from > best.height) best = { y: from, height: line.from - from };
+    from = Math.max(from, line.to);
+  }
+  const [room, edge] = [best.height, size.height * 0.03];
+  if (room < size.height * 0.15) return { ...theme };
+  const height = Math.min(room - 2 * edge, size.height * 0.3);
+  return { ...theme, y: Math.round(best.y + (room - height) / 2), height: Math.round(height) };
+}
+
+/** A new, empty text box in the theme's style, and in its place where the slide has nothing there. */
+export function newTextBox(
+  look: SlideLook,
+  others: readonly SlideElement[] = [],
+  size: { height: number } = { height: 0 },
+): TextElement {
   return {
     id: newId(),
     kind: 'text',
-    frame: { ...look.frame },
+    frame: placeForWords(look.frame, others, size),
     text: '',
     lang: null,
     // New text gets room for Gujarati and Hindi marks (Sessions 31–36, I18N-2), whatever the theme had.
