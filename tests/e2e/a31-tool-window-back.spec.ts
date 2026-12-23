@@ -32,32 +32,46 @@ const PAGE: Readonly<Record<Kind, string>> = {
 };
 const NONE = { windows: 0, pid: 0, shows: '' };
 
+/** In the page: its words; in the window for Zoom 'a picture' once a frame of it is there that is not black. */
+const LOOK = `(() => {
+  const v = document.querySelector('[data-testid="zoom-picture"]');
+  if (!v) return document.body.innerText.trim();
+  if (v.videoWidth === 0) return '';
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 18;
+  const g = c.getContext('2d');
+  g.drawImage(v, 0, 0, 32, 18);
+  return g.getImageData(0, 0, 32, 18).data.some((n, i) => i % 4 < 3 && n > 40) ? 'a picture' : '';
+})()`;
+
 /** The kind's one window as Main has it: its process, and what its page shows, once it is there: words, or a picture. */
 const windowOf = (app: ElectronApplication, kind: Kind) =>
-  app.evaluate(async ({ BrowserWindow }, page) => {
-    const found = BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes(page));
-    const [win] = found;
-    if (!win || found.length > 1 || win.webContents.isCrashed() || win.webContents.isLoading())
-      return { windows: found.length, pid: 0, shows: '' };
-    const pid = win.webContents.getOSProcessId();
-    // A page that dies as it is asked never answers: its death does.
-    const shows = await new Promise<string | null>((resolve) => {
-      const gone = () => {
-        resolve(null);
-      };
-      win.webContents.once('render-process-gone', gone);
-      void win.webContents
-        .executeJavaScript(
-          `(() => { const v = document.querySelector('[data-testid="zoom-picture"]'); return v ? (v.videoWidth > 0 && v.currentTime > 0 ? 'a picture' : '') : document.body.innerText.trim(); })()`,
-        )
-        .then(String, () => null)
-        .then((said) => {
-          win.webContents.off('render-process-gone', gone);
-          resolve(said);
-        });
-    });
-    return shows === null ? { windows: 1, pid: 0, shows: '' } : { windows: 1, pid, shows };
-  }, PAGE[kind]);
+  app.evaluate(
+    async ({ BrowserWindow }, [page, look]) => {
+      const found = BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes(page));
+      const [win] = found;
+      if (!win || found.length > 1 || win.webContents.isCrashed() || win.webContents.isLoading())
+        return { windows: found.length, pid: 0, shows: '' };
+      const pid = win.webContents.getOSProcessId();
+      // A page that dies as it is asked never answers: its death does.
+      const shows = await new Promise<string | null>((resolve) => {
+        const gone = () => {
+          resolve(null);
+        };
+        win.webContents.once('render-process-gone', gone);
+        void win.webContents
+          .executeJavaScript(look)
+          .then(String, () => null)
+          .then((said) => {
+            win.webContents.off('render-process-gone', gone);
+            resolve(said);
+          });
+      });
+      return shows === null ? { windows: 1, pid: 0, shows: '' } : { windows: 1, pid, shows };
+    },
+    [PAGE[kind], LOOK] as const,
+  );
 
 async function open(app: ElectronApplication, win: Page, kind: Kind) {
   await win.evaluate(async (tool) => {
@@ -132,6 +146,46 @@ for (const kind of KINDS)
     expect(await slideUp(), 'the hall').toBe(up);
     await app.close();
   });
+
+// A capture gives a frame only when its page paints, and a still picture is not painted again: one just begun on it had no
+// frame at all (the stream's own, October: program/capture.ts, wantFrame). The fake camera above always moves.
+test('the window for Zoom is back with its picture though the picture stands still: a slide over a colour, no camera', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await sabha();
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    await d.stream.setLayout('slides');
+    await d.engine.dispatch({ type: 'setBackground', background: { kind: 'color', color: '#2e8b57' } });
+  });
+  const was = await open(app, win, 'zoom');
+  /** The frames its picture has had. */
+  const frames = () =>
+    app.evaluate(
+      async ({ BrowserWindow }, page) =>
+        Number(
+          await BrowserWindow.getAllWindows()
+            .find((w) => w.webContents.getURL().includes(page))
+            ?.webContents.executeJavaScript(
+              `document.querySelector('[data-testid="zoom-picture"]').getVideoPlaybackQuality().totalVideoFrames`,
+            ),
+        ),
+      PAGE.zoom,
+    );
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const now = await frames();
+        const still = now === last;
+        last = now;
+        return still;
+      },
+      { message: 'the picture stands still for 3 s', timeout: 40_000, intervals: [3000] },
+    )
+    .toBe(true);
+  await diesAndIsBack(app, 'zoom', was);
+  await app.close();
+});
 
 // Only where Drashti is really in front: a quiet run's windows are never it, so there this would pass whatever happens.
 test('each comes back behind the operator window, which keeps the keyboard: Space stays Next', async () => {
