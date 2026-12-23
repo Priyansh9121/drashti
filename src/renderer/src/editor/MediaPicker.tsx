@@ -79,8 +79,8 @@ function InputChoice({ input, onChoose }: { input: VideoInput; onChoose: (name: 
 
 /**
  * One picture, video or sound to choose. Its picture, and what is seen until that has come, are drawn once it is near:
- * with 3,000 in the Library the window stood still while every one of them was asked for at once. Its place, its name
- * and its button are there from the first, for the search, the keyboard and a screen reader.
+ * with 3,000 in the Library, all asked for at once, those in sight came 4.5 s after the press, and half a second after it
+ * so. Its place, its name and its button are there from the first, for the search, the keyboard and a screen reader.
  */
 const Choice = memo(function Choice({
   media: m,
