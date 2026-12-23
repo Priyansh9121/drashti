@@ -2,7 +2,9 @@ import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { keptBackupSchedule } from '../../shared/backups';
 import { deckFromJson } from '../../shared/deck-schema';
+import { midiSettingsNow, NO_MIDI } from '../../shared/midi';
 import { DEFAULT_REPEAT, repeatSettingsOf } from '../../shared/repeat';
 import { DEFAULT_TIMER_LOOK } from '../../shared/timer-look';
 import { APPEARANCE_FILE, readAppearance } from '../appearance/appearance-file';
@@ -57,6 +59,40 @@ describe('a value only a later Drashti knows takes nothing else with it', () => 
       JSON.stringify({ ...deck, drashti: { ...known, transition: { kind: 'dissolve', durationMs: -1 } } }),
     ])
       expect(deckFromJson(damaged)).toBeNull();
+  });
+
+  it('scheduled backups go on, and no older one is deleted for a number not understood', () => {
+    const kept = {
+      enabled: true,
+      folder: '/Placeholder drive',
+      days: [0, 3],
+      time: '22:15',
+      keep: 30,
+      media: true,
+    };
+    expect(keptBackupSchedule(kept)).toEqual(kept);
+    expect(keptBackupSchedule({ ...kept, later: { times: 2 } })).toEqual(kept);
+    expect(keptBackupSchedule({ ...kept, days: 'placeholder-weekly', keep: 'all' })).toEqual({
+      ...kept,
+      days: [0, 1, 2, 3, 4, 5, 6],
+      keep: 60,
+    });
+    for (const none of [undefined, null, 3, [], {}, { ...kept, folder: null }, { ...kept, enabled: 'often' }])
+      expect(keptBackupSchedule(none).enabled).toBe(false);
+  });
+
+  it('the other pads of a MIDI controller still work', () => {
+    const pad = (number: number, kind: string) => ({
+      input: { type: 'note', channel: 0, number },
+      action: { kind },
+    });
+    const kept = {
+      deviceName: 'Placeholder pads',
+      mappings: [pad(36, 'next'), pad(37, 'placeholder-later')],
+    };
+    expect(midiSettingsNow(kept)).toEqual({ ...kept, mappings: [pad(36, 'next')] });
+    for (const none of [undefined, null, 3, [], {}, { deviceName: 4, mappings: 'none' }])
+      expect(midiSettingsNow(none)).toEqual(NO_MIDI);
   });
 
   it('a timer saved here leaves the looks of the others as the later Drashti kept them', () => {
