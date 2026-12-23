@@ -441,6 +441,31 @@ describe('Back and Put it back, as they were before', () => {
 });
 
 describe('the last changes Oops keeps', () => {
+  it('the last thing done comes first: a wrong slide after six times Pause and Play goes with one press', () => {
+    for (const what of [VIDEO, SOUND]) {
+      const { press, oops, words, at, elapse } = setup();
+      press(playItem('i-long'), play(0), slide(0));
+      for (let i = 0; i < 6; i++) press(pause(what), resume(what));
+      press(slide(1));
+      elapse(2_000);
+      const playing = [at(VIDEO), at(SOUND)];
+      oops();
+      expect(words()).toBe('Placeholder one');
+      expect([at(VIDEO), at(SOUND)]).toEqual(playing);
+      expect(playing.join()).not.toContain('paused');
+    }
+  });
+
+  it('a wrong slide first, then a Pause and a Play: three presses, the slide with the third', () => {
+    const { press, oops, words } = setup();
+    press(playItem('i-long'), slide(0), slide(1), pause(VIDEO), resume(VIDEO));
+    const seen = [1, 2, 3].map(() => {
+      oops();
+      return words();
+    });
+    expect(seen).toEqual(['Placeholder two', 'Placeholder two', 'Placeholder one']);
+  });
+
   it('a slide change is never pushed out by Pause and Play, however often: each is its own step', () => {
     const { press, oops, words, at, lit } = setup();
     press(playItem('i-long'), slide(0), slide(1));
