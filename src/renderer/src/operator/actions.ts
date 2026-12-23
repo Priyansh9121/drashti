@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { TaskProgress } from '../../../shared/app-info';
 import type { CommandResult, EngineCommand } from '../../../shared/engine/commands';
-import type { PlaylistCursor } from '../../../shared/engine/state';
+import type { LiveCursor, PlaylistCursor } from '../../../shared/engine/state';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
 import { requestRemoval } from '../library/import-store';
 import { undoRemoval } from '../library/undo';
@@ -69,17 +69,52 @@ export function setToolCommandSender(sender: (command: EngineCommand) => Promise
   toolCommandSender = sender;
 }
 
+type OpenView = Pick<ReturnType<typeof useLibrary.getState>, 'selectedId' | 'doc' | 'item'>;
+/** Something asked to go live: a playlist's row, or a presentation. */
+type Asked = Pick<LiveCursor, 'presentationId' | 'playlist'>;
+
+/**
+ * The last go this window sent, until it is answered: what it asked for, and what the middle showed as it was sent. A
+ * click on another row opens it at once, before the engine has it live, and for that moment Up next holds what it
+ * showed (next-puts31.ts), never flashing the row's first slide.
+ */
+export const useGoing31 = create<{ going: { asked: Asked; open: OpenView } | null }>(() => ({ going: null }));
+
+function askedOf(command: EngineCommand): Asked | null {
+  if (command.type === 'goLive')
+    return { presentationId: command.presentationId, playlist: command.playlist ?? null };
+  if (command.type === 'playItem')
+    return { presentationId: null, playlist: { playlistId: command.playlistId, itemId: command.itemId } };
+  return null;
+}
+
+/** Is this what is live: the playlist's row, or with none the presentation, whatever it plays from? */
+export function isUp31(live: LiveCursor | null | undefined, asked: Asked): boolean {
+  return asked.playlist
+    ? live?.playlist?.playlistId === asked.playlist.playlistId &&
+        live.playlist.itemId === asked.playlist.itemId
+    : asked.presentationId !== null && live?.presentationId === asked.presentationId;
+}
+
 export function dispatch(command: EngineCommand): Promise<void> {
   // The strip's pointer/Enter handlers use this path too. Even a retained control cannot change the hall's cue
   // during practice; ordinary and automatic cue controls outside practice keep the engine's existing rules.
   if (usePractice.getState().on && (command.type === 'goVideoCue' || command.type === 'cancelVideoCue'))
     return Promise.resolve();
+  const asked = askedOf(command);
+  const { selectedId, doc, item } = useLibrary.getState();
+  const going = asked && { asked, open: { selectedId, doc, item } };
+  if (going) useGoing31.setState({ going });
   const done = (async () => {
-    const result = await (toolCommandSender
-      ? toolCommandSender(command)
-      : window.drashti.engine.dispatch(command));
-    useNotice.setState({ text: result.ok ? null : result.message });
-    if (result.ok) await seen(result.rev);
+    try {
+      const result = await (toolCommandSender
+        ? toolCommandSender(command)
+        : window.drashti.engine.dispatch(command));
+      useNotice.setState({ text: result.ok ? null : result.message });
+      if (result.ok) await seen(result.rev);
+    } finally {
+      if (going && useGoing31.getState().going === going) useGoing31.setState({ going: null });
+    }
   })();
   sent = Promise.allSettled([sent, done]).then(() => undefined);
   return done;
@@ -149,12 +184,7 @@ export async function chooseArrangement(presentationId: string, arrangementId: s
  * heading, a placeholder, a passage, an empty presentation). Up next says "Next starts what is open" only then
  * (NextBack.tsx: the LIVE column audit's L7, the UI pass review's #10).
  */
-export function nextStarts({
-  selectedId,
-  doc,
-  item,
-}: Pick<ReturnType<typeof useLibrary.getState>, 'selectedId' | 'doc' | 'item'>):
-  'item' | 'presentation' | null {
+export function nextStarts({ selectedId, doc, item }: OpenView): 'item' | 'presentation' | null {
   if (item)
     return item.kind === 'media' ||
       item.kind === 'input' ||
@@ -164,6 +194,20 @@ export function nextStarts({
   return selectedId !== null && doc?.id === selectedId && doc.groups.some((g) => g.slides.length > 0)
     ? 'presentation'
     : null;
+}
+
+/**
+ * What Next starts now: what is open in the middle (nextStarts), unless that is what is live, which Next goes along; null
+ * where it goes on from what is live, or does nothing. Up next asks the same (next-puts31.ts), so that what it shows is
+ * what Next puts up.
+ */
+export function nextOpens(
+  live: LiveCursor | null | undefined,
+  open: OpenView,
+): ReturnType<typeof nextStarts> {
+  const { item, selectedId } = open;
+  const playlist = item && { playlistId: item.playlistId, itemId: item.id };
+  return isUp31(live, { presentationId: selectedId, playlist }) ? null : nextStarts(open);
 }
 
 /** What a key opens in the operator window: Screens, and the keys sheet. */
@@ -194,8 +238,7 @@ async function perform(action: OperatorAction, ui: OperatorUi): Promise<void> {
   const selectedIsLive = item === null && live?.presentationId != null && live.presentationId === selectedId;
   switch (action) {
     case 'next': {
-      if (itemIsLive || selectedIsLive) return dispatch({ type: 'next' });
-      const starts = nextStarts({ selectedId, doc, item });
+      const starts = nextOpens(live, { selectedId, doc, item });
       if (starts === 'item' && item) return playItem(item.playlistId, item.id);
       if (starts === 'presentation' && doc)
         return goLive(doc.id, 0, playOrder(doc, doc.selectedArrangementId).arrangementId);

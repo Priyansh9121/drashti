@@ -4,6 +4,7 @@ import type { OperatorAction } from '../../../shared/keymap';
 import { useShowState } from '../practice/practice-store';
 import { NextBack } from './NextBack';
 import { NextPicture, useNextCaption } from './NextPreview';
+import { useNextPuts31 } from './next-puts31';
 import './arrangement-live.css';
 
 /** Presentation inside the live slot; the arrangement grid owns window placement. */
@@ -63,7 +64,7 @@ export function LiveMonitor({
   accessory,
   details,
 }: LiveMonitorProps) {
-  const next = useShowState()?.next ?? null;
+  const { next } = useNextPuts31(useShowState());
   const caption = useNextCaption(next);
   return (
     <ArrangementLive
