@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { Socket } from 'node:net';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { API_ROUTES } from '../../src/main/network/server';
 import { hashToken } from '../../src/main/network/tokens';
 import { ENGINE_STATE_VERSION } from '../../src/shared/engine/state';
@@ -26,10 +28,12 @@ import {
  * The clever teenager on the mandir's Wi-Fi (alpha.31's hard tests), by hand, only ever against servers of this
  * process on this computer's loopback: every request without a key and with a wrong one, paths that climb out, every
  * kind of broken feed message, and connections without end. Nothing answers that should not, nothing crashes, and a
- * paired phone is served all the while. A31_SEED=<n> repeats a run's chance.
+ * paired phone is served all the while. A31_SEED=<n> repeats a run's chance, A31_ROUNDS=<n> sends
+ * a paired phone's and node's rubbish that many times over.
  */
 
 const SEED = Number(process.env['A31_SEED'] ?? 31);
+const ROUNDS = Number(process.env['A31_ROUNDS'] ?? 3);
 const KEYS = {
   remote: made('remote', 1),
   stage: made('stage', 1),
@@ -305,6 +309,15 @@ function broken(): Buffer[] {
       return Array.from({ length: 1 + Math.floor(roll() * 5) }, () => frame(1, json(rubbish())));
   }
 }
+/** What this process still holds once its rubbish is collected, in MB: the whole of it swings by 100 MB and more. */
+function heldMB(): number {
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc') as () => void;
+  collect();
+  collect();
+  const { heapUsed, external } = process.memoryUsage();
+  return Math.round((heapUsed + external) / 1e6);
+}
 const letIn = (said: Said) => said.text.includes('"welcome"') || said.text.includes('"engine"');
 
 for (const [who, path, secure, key] of [
@@ -337,9 +350,8 @@ for (const [who, path, secure, key] of [
     ])
       if (letIn(await feed([hello(token)]))) wrong.push(`the key ${json(token).slice(0, 40)}`);
     expect(wrong, 'let in with').toEqual([]);
-    const before = process.memoryUsage().rss;
     let paired = 0;
-    await inTurns(all, 5, async (then) => {
+    const pairedFeed = async (then: Buffer[]) => {
       const orders = ['health', 'thumb', 'video-cue', 'cannot-play', 'controller-action', 'resync', 'clock'];
       const odd = frame(
         1,
@@ -354,13 +366,21 @@ for (const [who, path, secure, key] of [
         }),
       );
       if (letIn(await feed([hello(key), odd, ...then]))) paired += 1;
-    });
-    const grown = Math.round((process.memoryUsage().rss - before) / 1e6);
+    };
+    const held = [heldMB()];
+    for (let round = 0; round < ROUNDS; round++) {
+      await inTurns(all, 5, pairedFeed);
+      held.push(heldMB());
+    }
     console.log(
-      `ATTACK ${who}: ${all.length} broken feeds unpaired, ${paired} paired; memory grew ${grown} MB`,
+      `ATTACK ${who}: ${all.length} broken feeds unpaired, ${ROUNDS} times ${all.length} paired, ${paired} of them let in first; MB held before and after each round: ${held.join(' ')}`,
     );
-    expect(paired, 'paired feeds that were let in first').toBeGreaterThan(all.length * 0.9);
-    expect(grown, 'MB the servers’ memory grew').toBeLessThan(300);
+    expect(paired, 'paired feeds that were let in first').toBeGreaterThan(ROUNDS * all.length * 0.9);
+    expect((held.at(-1) ?? 0) - (held[0] ?? 0), 'MB more held after all of it').toBeLessThan(100);
+    expect(
+      (held.at(-1) ?? 0) - (held[1] ?? 0),
+      'MB more held after the last round than the first',
+    ).toBeLessThan(20);
     expect(at.asked, 'what reached the main process').toEqual([]);
     // Another site's page in a paired phone's browser.
     if (!secure) expect(statusOf(await feed([hello(key)], ['Origin: http://placeholder.example']))).toBe(403);

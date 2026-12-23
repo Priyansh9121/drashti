@@ -61,7 +61,8 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         const s = getComputedStyle(a);
         const b = a.getBoundingClientRect();
         if (s.overflowY !== 'visible' && (r.top < b.top - 1 || r.bottom > b.bottom + 1)) cut = true;
-        if (s.maskImage.includes('gradient')) cut = true;
+        // Its words fade at such a scroller's ends alone.
+        if (s.maskImage.includes('gradient') && (r.top < b.top + 40 || r.bottom > b.bottom - 40)) cut = true;
       }
       if (cut) continue;
       const s = getComputedStyle(el);

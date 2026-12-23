@@ -1664,12 +1664,27 @@ test('a slide’s menu open, or a slide being dragged, as another helper deletes
     }
 
     // The ninth picked up, to be the second; the fourth deleted by another helper while it is in the air.
+    await rowOf(ids[8]).evaluate((el) => {
+      el.scrollIntoView({ block: 'center' });
+    });
+    await win.evaluate(() => {
+      const note = (e: Event) => {
+        const row = (e.target as Element | null)?.closest('[data-slide-id]');
+        (globalThis as typeof globalThis & { inAir?: string }).inAir =
+          row?.getAttribute('data-slide-id') ?? 'something else';
+      };
+      window.addEventListener('dragstart', note, { capture: true, once: true });
+    });
     const from = await rowOf(ids[8]).boundingBox();
     if (!from) throw new Error('no row to drag');
     await win.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await win.mouse.down();
     await win.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 - 8);
     await win.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 - 12);
+    expect(
+      await win.evaluate(() => (globalThis as typeof globalThis & { inAir?: string }).inAir),
+      'the slide in the air is the one picked up',
+    ).toBe(ids[8]);
     await deletedAbove(ids[3]);
     const left = (await drawn(item)).filter((w) => w !== word(ids[8]));
     await rowOf(ids[1]).evaluate((el) => {
