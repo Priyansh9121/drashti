@@ -37,6 +37,36 @@ describe('background slots', () => {
     expect(onScreen(slotsReducer(s, { type: 'ready', key: slotKey(a) }))).toBe(slotKey(a));
   });
 
+  it('one that a cover hid is never seen again, while the new one loads, as it comes in, or if it cannot come (alpha.31)', () => {
+    const faded = video('B', 2, { fade: { at: 10, durationMs: 500 } });
+    const up = run({ type: 'layer', layer: a }, { type: 'ready', key: slotKey(a) });
+    for (const seen of [
+      after(up, { type: 'layer', layer: faded, hidden: true }),
+      // Cued before: the same.
+      after(
+        { ...up, incoming: { key: slotKey(faded), layer: faded, state: 'loading', cued: true } },
+        { type: 'layer', layer: faded, hidden: true },
+      ),
+    ]) {
+      expect(seen).toMatchObject({
+        shown: null,
+        leaving: null,
+        fade: null,
+        incoming: { key: slotKey(faded) },
+      });
+      expect(after(seen, { type: 'ready', key: slotKey(faded), at: 20 })).toMatchObject({
+        shown: { key: slotKey(faded) },
+        leaving: null,
+        fade: { start: 20, ms: 500 },
+      });
+      expect(drawnKeyOf(after(seen, { type: 'failed', key: slotKey(faded) }))).toBeNull();
+    }
+    // The same one carrying on under the cover stays.
+    expect(after(up, { type: 'layer', layer: { ...a, loop: false }, hidden: true }).shown?.key).toBe(
+      slotKey(a),
+    );
+  });
+
   it('keeps the old background on screen until the new one is ready', () => {
     let s = run({ type: 'layer', layer: a }, { type: 'ready', key: slotKey(a) }, { type: 'layer', layer: b });
     expect(onScreen(s)).toBe(slotKey(a));

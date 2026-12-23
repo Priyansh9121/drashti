@@ -285,6 +285,7 @@ export class Model {
     // Imported again while it was up, the one at its place now is another.
     let slide = this.up.slide?.id === this.at.slide?.id ? this.at.slide : null;
     const { pres } = this.at;
+    const was = this.slideNow(this.at);
     if (slide?.of && slide.gone && pres !== null) {
       const all = this.pres.get(pres) ?? [];
       const at = Math.min(
@@ -305,6 +306,14 @@ export class Model {
       ({ up: this.up, at: this.at } = this.to(row, pres, slide, Math.min(step ?? 0, slide.clicks ?? 0)));
     else {
       if (this.up.slide === null && row?.item?.kind === 'media') this.at = { row, pres: null, slide: null };
+      // Not there any more: nothing goes up by itself, and Next goes on from the place it left, with the slide of a new
+      // version that has its number now, which nobody has seen.
+      const left = was && this.up.slide ? this.pres.get(pres ?? '') : undefined;
+      if (left && was && pres !== null) {
+        let place = was;
+        if (!isGone(was)) left.splice(left.indexOf(was), 0, (place = { id: 'left', words: '', gone: true }));
+        this.at = { row, pres, slide: place, among: this.living(pres) };
+      }
       this.up = { ...this.up, slide: null };
     }
     this.oops = [];

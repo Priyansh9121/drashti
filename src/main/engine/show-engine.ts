@@ -431,9 +431,9 @@ export interface RestoreRequest {
   slide: {
     presentationId: string;
     slideIndex: number;
-    /** Its id, and whether it had been deleted while it was up (alpha.31); left out by files saved before. */
+    /** Its id, and, deleted while it was up, the place it left (alpha.31); left out by files saved before. */
     slideId?: string;
-    gone?: boolean;
+    goneAt?: number;
     arrangementId?: string | null;
     shownAt?: number;
     /** Where the time bar had moved or paused its videos (Session 54): they carry on from there. */
@@ -519,7 +519,7 @@ interface Step {
 
 /** What is live in the lists it plays from, each as last seen with it there. */
 interface Seen {
-  slide: Place<PlayedSlide> | null;
+  slide: Place<Pick<PlayedSlide, 'id' | 'autoAdvanceMs'>> | null;
   row: Place | null;
 }
 
@@ -1380,16 +1380,15 @@ export class ShowEngine {
       const order = this.source.order(presentationId, arrangementId);
       // By its id (alpha.31), by its number only in a file saved before. No longer in the order (deleted, imported again
       // or left out while it was up), none goes up: the one at its number is one nobody chose.
-      const { slideId, gone } = request.slide;
+      const { slideId, goneAt } = request.slide;
       const placeOf = (id: string) => nearestSlide(order?.slides ?? [], id, savedIndex);
-      let slideIndex = slideId !== undefined ? placeOf(slideId) : gone === true ? -1 : savedIndex;
+      let slideIndex = slideId !== undefined ? placeOf(slideId) : goneAt === undefined ? savedIndex : -1;
       // A verse's piece ("#2.3"), and its verse in fewer pieces now (the stream off since, another Look): its first.
       if (slideIndex < 0 && slideId !== undefined && isPassageId(presentationId))
         slideIndex = placeOf(slideId.replace(/\.\d+$/u, '.1'));
       const found = order?.slides[slideIndex];
+      const from = playlist?.item.kind === 'presentation' && playlist.item.presentationId === presentationId;
       if (order && found) {
-        const from =
-          playlist?.item.kind === 'presentation' && playlist.item.presentationId === presentationId;
         // From when it went up (Session 51), as a message is (Session 27): its videos and their sound carry
         // on where they would be, and what draws from that time (a lower third's in) is long over. Since Session 3 it
         // went up again at the restart. Never from a time to come (a clock set back since).
@@ -1424,7 +1423,22 @@ export class ShowEngine {
           }),
         );
         slide = true;
-      }
+      } else if (order && repeatPlaylistOf(presentationId) === null) {
+        // The show is at the place it left all the same: Next and Back go on from there, as with no stop.
+        const { arrangementId, slides } = order;
+        const at = Math.min(goneAt ?? savedIndex, slides.length);
+        const live: LiveCursor = {
+          presentationId,
+          slideIndex: Math.max(0, Math.min(at, slides.length - 1)),
+          goneAt: at,
+          slideCount: slides.length,
+          arrangementId,
+          playlist: from ? playlist.cursor : null,
+        };
+        const was = slideId === undefined ? null : { in: [{ id: slideId }], at: 0 };
+        this.seen.set(live, this.seeing(live, { slide: was, row: null }));
+        actions.push({ type: 'show/put', live, layers: this.state.layers });
+      } else if (playlist) actions.push({ type: 'live/item', playlist: playlist.cursor });
     } else if (
       playlist?.item.kind === 'media' ||
       playlist?.item.kind === 'input' ||
@@ -3610,7 +3624,8 @@ export class ShowEngine {
       case 'goVideoCue':
         return this.pressGo(command.cueId);
       case 'cancelVideoCue':
-        this.canceledAutoFrom = this.state.videoCue?.automatic?.from ?? null;
+        // Pressed again with its cue gone already (alpha.31): cancelled still, or the row went on by itself after all.
+        this.canceledAutoFrom = this.state.videoCue?.automatic?.from ?? this.canceledAutoFrom;
         return { ok: true, actions: [{ type: 'videoCue/set', cue: null }] };
       case 'goLive': {
         // One of a Repeat Slides playlist's slides put up: it goes round from there (Session 26d).

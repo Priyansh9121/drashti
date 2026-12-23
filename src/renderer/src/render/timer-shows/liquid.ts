@@ -448,7 +448,8 @@ function warm(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, strong:
   soft.globalAlpha = 0.34 * unit(strong);
   for (const turn of [0.00005, -0.00008]) {
     soft.setTransform(0.25, 0, 0, 0.25, x / 4, y / 4);
-    soft.rotate(f.t * turn + 1);
+    // Within one turn: an angle is kept in degrees with few digits, and after days it would go on in hops.
+    soft.rotate((f.t * turn + 1) % (2 * Math.PI));
     soft.drawImage(rays(metal), -r, -r, 2 * r, 2 * r);
   }
   soft.setTransform(0.25, 0, 0, 0.25, 0, 0);

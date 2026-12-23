@@ -355,7 +355,7 @@ describe('a restore stopped at any step keeps the library from before recoverabl
           swapRefused = true;
           return true;
         }
-        return swapRefused && op === 'write' && ends(from, `/${NOTE}`);
+        return swapRefused && op === 'write' && ends(from, `/${NOTE}.tmp`);
       };
       expect(x.restore(new Date(2026, 9, 2, 8, 0)), 'answered, never thrown').toMatchObject({
         restored: false,
