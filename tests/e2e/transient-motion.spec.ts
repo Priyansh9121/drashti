@@ -139,7 +139,9 @@ async function watchFaces(win: Page): Promise<void> {
     Element.prototype.animate = function (this: Element, frames, options) {
       const paint = this.closest('[data-operator-motion-paint]');
       const choice = this.closest('[role="menu"][data-console-choice-menu]');
-      const host = choice ?? paint?.parentElement;
+      // alpha.31: a notice opens from the pill round its icon, on a face of Console's own (motion/notice31.ts).
+      const pill = this.matches('[data-answer-face31]') ? this.parentElement : null;
+      const host = choice ?? pill ?? paint?.parentElement;
       if (host) {
         const timing = typeof options === 'number' ? { duration: options } : (options ?? {});
         const keys = Array.isArray(frames)
@@ -159,7 +161,8 @@ async function watchFaces(win: Page): Promise<void> {
 
 /**
  * A tooltip or dialog as alpha.29 brings it in: no CSS entrance on the surface itself (its words and hit box still),
- * and the owner's face for it (drawn in it, or in its dim) started, in transform or opacity, done within `max` ms.
+ * and the owner's face for it (drawn in it, or in its dim) started, in transform or opacity, done within `max` ms. A menu
+ * (alpha.31, the owner's twenty small movements) grows out of its button as a cut of its face, its rows after it.
  */
 async function paints(el: Locator, max: number): Promise<void> {
   expect((await style(el)).name, 'the surface’s own words do not move').toBe('none');
@@ -175,9 +178,11 @@ async function paints(el: Locator, max: number): Promise<void> {
   for (const face of await faces()) {
     expect(face.ms).toBeGreaterThan(0);
     expect(face.ms + face.delay).toBeLessThanOrEqual(max);
-    expect(face.properties.every((property) => property === 'transform' || property === 'opacity')).toBe(
-      true,
-    );
+    expect(
+      face.properties.filter(
+        (property) => !['transform', 'opacity', 'clipPath', 'translate'].includes(property),
+      ),
+    ).toEqual([]);
   }
 }
 
@@ -235,7 +240,8 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await openLibrary(win);
     await row.focus();
     await row.click({ button: 'right' });
-    // E9: the owner's Console menu grows from its origin in240ms; the old180ms CSS surface-in is retired.
+    // The owner's Console menu grows out of what opened it, its last row there in 240 ms; the old 180 ms CSS surface-in
+    // is retired.
     await paints(win.getByRole('menu'), 240);
     await win.keyboard.press('Escape');
     await expect(row).toBeFocused();
@@ -259,7 +265,9 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     });
     const notice = win.getByTestId('operator-notice');
     await expect(notice).toBeVisible();
-    await paints(notice, 180);
+    // From its pill to its full width in 300 ms (alpha.31, no. 17), where its face came up 6 px within 180: that was not
+    // seen. Its frame and what is pressed in it still hold still from the first frame.
+    await paints(notice, 300);
     expect(await show.boundingBox()).toEqual(before);
     await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
     await expect(notice).toHaveCount(0);

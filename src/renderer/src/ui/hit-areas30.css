@@ -19,6 +19,7 @@ body:is(.operator, .editor, [data-console-private30])
     [data-targets31] > button,
     [data-testid='drashti-home'],
     .arrangement-header-calendar,
+    [data-testid='screens-summary'],
     [data-testid='help-toggle'],
     [data-testid='zoom-out'],
     [data-testid='zoom-fit'],

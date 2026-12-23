@@ -21,10 +21,17 @@
       color-mix(in oklab, var(--console-s3), #ffffff 3%)
     );
     --k3-foot: light-dark(var(--console-s3), var(--console-s2));
-    /* The metal it is set in: its light, its ring and the side it stands on (approved-look30.ts, keyMetal30). */
-    --k3-ring-top: var(--console-set-top, light-dark(#d9d9dd, #85858d));
+    /* The metal it is set in: its light, its ring and the side it stands on (approved-look30.ts, keyMetal30). On a light
+       panel that light is white on white: there the ring goes round all four sides. */
+    --k3-ring-top: light-dark(var(--console-set-ring, #b4b4ba), var(--console-set-top, #85858d));
     --k3-ring: var(--console-set-ring, light-dark(#b4b4ba, #5a5a62));
     --k3-wall: var(--console-set-side, light-dark(#85858c, #38383e));
+    /* What fills a chosen one. In a light window its own metal, thinned: a grey looked switched off. (A colour with no
+       metal has no such paint, and keeps its tint.) */
+    --k3-on: light-dark(
+      color-mix(in oklab, var(--console-set-ring) 40%, var(--console-s1)),
+      var(--console-acs)
+    );
     --k3-gloss: light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 9%));
     --k3-glow: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 9%));
     --k3-top: light-dark(#ffffff, rgb(255 255 255 / 24%));
@@ -40,27 +47,20 @@
     --k3-shade: light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%));
     --k3-ball: radial-gradient(62% 62% at 38% 26%, #ffffff, #ececef 45%, #a4a6ad 100%);
 
-    /* Glass, for what is small and slides (9 and 10), drawn by gradients alone. The one light, from above, stands on it
+    /* Glass, for what is small and slides (9 and 10): one gradient, the steel ball's, as it was timed without a
+       graphics chip (tests/e2e/measured-ways.ts), and lines without a blur. The one light, from above, stands on it
        as a point, goes through it and gathers at its foot; round its side the glass is thick, and dark. It is held in a
        ring of the colour's own metal, bright where the light meets it, with a fine dark line about it: one of the two
        is 3:1 on whatever it lies on (src/main/glass31.test.ts). */
-    --g31-point: radial-gradient(ellipse 30% 17% at 50% 21%, #ffffff 45%, rgb(255 255 255 / 0%) 100%);
-    --g31-gather: radial-gradient(
-      ellipse 50% 28% at 50% 94%,
-      rgb(255 255 255 / 75%),
-      rgb(255 255 255 / 0%) 100%
-    );
-    --g31-thick: radial-gradient(
-      circle closest-side,
-      rgb(0 0 0 / 0%) 50%,
-      light-dark(rgb(20 24 34 / 42%), rgb(0 0 0 / 54%)) 100%
-    );
     --g31-bright: color-mix(in srgb, var(--console-set-top, #ffffff), #ffffff 50%);
     --g31-metal: light-dark(
       var(--console-set-ring, #a2a2aa),
       color-mix(in srgb, var(--console-set-ring, #a2a2aa), #ffffff 14%)
     );
     --g31-line: light-dark(color-mix(in srgb, var(--k3-wall), #000000 40%), rgb(0 0 0 / 70%));
+    --g31-lit:
+      inset 0 -2px 0 rgb(255 255 255 / 62%), inset 0 -3px 0 rgb(255 255 255 / 30%),
+      inset 0 0 0 2px light-dark(rgb(20 24 34 / 18%), rgb(0 0 0 / 30%));
 
     /* What a key is made of, worked out on the key so that each takes its own colours. A state changes these alone: the key
        is drawn once, in 1. Up, it has a light along its top edge, shade at its foot and a long shadow. */
@@ -78,7 +78,7 @@
         0 -1px 0 var(--k3-ring-top), 0 0 0 1px var(--k3-ring),
         0 calc(var(--k3-down) - 2px) 0 1px color-mix(in oklab, var(--k3-wall), var(--k3-ring) 45%),
         0 var(--k3-down) 0 1px var(--k3-wall), 0 calc(var(--k3-down) + 1px) 0 1px var(--k3-tray),
-        0 calc(var(--k3-down) + 2px) 2px 0 var(--k3-contact);
+        0 calc(var(--k3-down) + 2px) 0 1px var(--k3-contact);
       --k3-in: 1px;
       --k3-edge: var(--k3-top);
       --k3-bow: -7px 8px -6px;
@@ -88,8 +88,8 @@
     }
     /* LIVE's column ends 14 px under these: a shorter shadow, or it is cut off in a straight line. */
     & :where(.arrangement-live-actions > button) {
-      --k3-fall: 6px 8px -4px;
-      --k3-fall-on: 9px 10px -6px;
+      --k3-fall: 7px 9px -5px;
+      --k3-fall-on: 7px 9px -5px;
     }
     /* The quiet ones: low keys of the panel's own stuff, without metal until they are pointed at or chosen. */
     & :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more), [data-key31='quiet']) {
@@ -124,6 +124,10 @@
       & [data-chosen-mark] {
         color: inherit;
       }
+    }
+    /* Help in the bar stands on the same foot as Black-out beside it, 8 px off. */
+    & :is([data-testid='layer-bar'], [data-testid='simple-buttons']) [data-testid='help-toggle'] {
+      --k3-down: 4px;
     }
     /* Whose words stood on the column's edge, before it had an edge of its own to stand there. */
     & [data-variant='ghost']:is(.-ml-2, .-mr-2) {
@@ -308,7 +312,7 @@
       --k3-edge: var(--k3-gap);
       --k3-bow: 10px 9px -6px;
       --k3-wash: var(--k3-shade);
-      --k3-fall: 8px 6px -5px;
+      --k3-fall: 7px 9px -5px;
     }
     /* What is on the screens stays down and red however it is pointed at or pressed: never like a key at rest. */
     & [data-variant='live']:not(:disabled)[aria-pressed='true'],
@@ -324,7 +328,7 @@
       --k3-edge: var(--k3-gap);
       --k3-bow: 10px 9px -6px;
       --k3-wash: transparent;
-      --k3-fall: 8px 6px -5px;
+      --k3-fall: 7px 9px -5px;
     }
 
     /* 5. The open tool's tile, and what is chosen or on: a key that stays down, in a ring of the colour's own. */
@@ -345,14 +349,14 @@
       )[aria-pressed='true'] {
       border-color: transparent;
       background-color: var(--k3-face-b);
-      background-image: linear-gradient(var(--console-acs), var(--console-acs));
+      background-image: linear-gradient(var(--k3-on, var(--console-acs)), var(--k3-on, var(--console-acs)));
       box-shadow:
         inset 0 0 0 2px var(--console-rail-ring),
         inset 0 3px 0 2px var(--k3-gap),
         inset 0 12px 10px -8px var(--k3-roll),
         inset 0 0 0 99px var(--k3-wash),
         var(--k3-stand),
-        0 8px 6px -5px var(--k3-cast);
+        0 7px 9px -5px var(--k3-cast);
     }
 
     /* A sound that is off: its key stays down, the other way round, in the words' colour. */
@@ -455,7 +459,7 @@
         inset 0 0 0 1px var(--k3-bar-ring), inset 0 2px 0 rgb(255 255 255 / 85%),
         inset 0 0 0 2px rgb(255 255 255 / 26%),
         inset 0 -6px 7px -5px rgb(from var(--k3-bar-ring) r g b / 50%), 0 2px 0 var(--k3-bar-side),
-        0 3px 0 var(--k3-bar-ring), 0 4px 0 rgb(255 255 255 / 34%), 0 9px 9px -5px rgb(0 0 0 / 50%);
+        0 3px 0 var(--k3-bar-ring), 0 4px 0 rgb(255 255 255 / 34%), 0 7px 9px -5px rgb(0 0 0 / 50%);
       border-color: transparent;
       background-origin: border-box;
       box-shadow: var(--k3-bar-key);
@@ -473,7 +477,7 @@
           0 2px 0 var(--k3-bar-side),
           0 3px 0 var(--k3-bar-ring),
           0 4px 0 rgb(255 255 255 / 34%),
-          0 5px 4px -4px rgb(0 0 0 / 40%);
+          0 7px 9px -5px rgb(0 0 0 / 40%);
       }
       /* Audience and Stage show no press (operator/ScreenSwitches.tsx, SWITCH_STILL): held, they stay the key they are. */
       &[role='switch']:active {
@@ -530,16 +534,19 @@
       }
       & [data-console-choice-pill] {
         border-radius: 999px;
-        /* The colour's metal under glass: the light stands above the word and gathers below it, never on it. */
-        background:
-          radial-gradient(ellipse 40% 4px at 50% 5px, #ffffff 25%, rgb(255 255 255 / 0%) 100%),
-          radial-gradient(ellipse 46% 5px at 50% 100%, rgb(255 255 255 / 80%), rgb(255 255 255 / 0%) 100%),
-          var(--console-knob) !important;
+        /* The colour's metal under thick glass: the light stands along its top and gathers along its foot, in sharp lines
+           that end above and below the word. */
+        background: var(--console-knob) !important;
         box-shadow:
           inset 0 -1px 0 var(--g31-metal),
           inset 0 0 0 1px var(--g31-bright),
-          inset 0 0 0 2px rgb(0 0 0 / 26%),
-          inset 0 0 5px 2px rgb(0 0 0 / 26%),
+          inset 0 2px 0 rgb(255 255 255 / 80%),
+          inset 0 3px 0 rgb(255 255 255 / 50%),
+          inset 0 4px 0 rgb(255 255 255 / 26%),
+          inset 0 5px 0 rgb(255 255 255 / 10%),
+          inset 0 -2px 0 rgb(255 255 255 / 55%),
+          inset 0 -3px 0 rgb(255 255 255 / 26%),
+          inset 0 0 0 2px rgb(0 0 0 / 30%),
           0 0 0 1px rgb(0 0 0 / 60%),
           0 2px 0 var(--console-knob-foot),
           0 5px 6px 1px rgb(0 0 0 / 65%) !important;
@@ -551,27 +558,27 @@
       box-shadow:
         inset 0 2px 4px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%)),
         0 1px 0 var(--k3-lip);
-      /* A bead of glass, the switch's own colour through it: empty while it is off; on, more light in it, and its
-         whole ring lit. */
+      /* A bead of glass, the switch's own colour through it; on, its whole ring is lit. */
       & > span {
-        --g31-in: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 48%));
-        --g31-out: light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 26%));
-        background:
-          var(--g31-point), var(--g31-gather), var(--g31-thick),
-          linear-gradient(180deg, var(--g31-in), var(--g31-out));
+        background: radial-gradient(
+          62% 62% at 38% 26%,
+          #ffffff,
+          light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 36%)) 45%,
+          light-dark(rgb(20 24 34 / 14%), rgb(0 0 0 / 30%)) 100%
+        );
         box-shadow:
           inset 0 1px 0 var(--g31-bright),
           inset 0 0 0 1px var(--g31-metal),
+          var(--g31-lit),
           0 0 0 1px var(--g31-line),
           0 2px 4px rgb(0 0 0 / 50%) !important;
       }
     }
     & [aria-checked='true'] > [data-toggle-track] > span {
-      --g31-in: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 60%));
-      --g31-out: light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 38%));
       box-shadow:
         inset 0 -1px 0 var(--g31-metal),
         inset 0 0 0 1px var(--g31-bright),
+        var(--g31-lit),
         0 0 0 1px var(--g31-line),
         0 2px 4px rgb(0 0 0 / 50%) !important;
     }
@@ -580,21 +587,24 @@
         inset 0 1px 2px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 65%)),
         0 1px 0 var(--k3-lip);
     }
-    /* A bead of glass in its groove: the level's own colour through it, larger than the 4 px it is, and paler where the
-       light comes in and goes out. */
+    /* A bead of glass in its groove, the level's own colour through it, larger than the 4 px it is. In a dark window the
+       dark beside the level is seen in it too, or the bead of a white level is a white ball. */
     & .live-level::-webkit-slider-thumb {
       border: 0;
-      background:
-        var(--g31-point), var(--g31-gather), var(--g31-thick),
-        linear-gradient(
-          180deg,
-          color-mix(in srgb, var(--live-level-fill), #ffffff 26%) 0%,
-          var(--live-level-fill) 42% 58%,
-          color-mix(in srgb, var(--live-level-fill), #ffffff 62%) 100%
-        );
+      background: radial-gradient(
+        62% 62% at 38% 26%,
+        #ffffff,
+        var(--live-level-fill) 45%,
+        light-dark(
+            color-mix(in srgb, var(--live-level-fill), #000000 24%),
+            color-mix(in srgb, var(--live-level-fill), #000000 60%)
+          )
+          100%
+      );
       box-shadow:
         inset 0 1px 0 var(--g31-bright),
         inset 0 0 0 1px var(--g31-metal),
+        var(--g31-lit),
         0 0 0 1px var(--g31-line),
         0 2px 4px rgb(0 0 0 / 50%);
     }

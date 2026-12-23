@@ -94,7 +94,7 @@ export function flightFrames31(
     const y = way > 0 ? curve(start.y, bend.y, to.y) : between(from.y, start.y, open);
     const turn = place * 9 * open * (1 - way) + Math.sign(across) * 12 * Math.sin(Math.PI * way);
     const size = way > 0 ? between(FLY31.large, small, way ** 1.3) : between(0.3, FLY31.large, open);
-    const out = ends === 'edge' ? (way - 0.6) / 0.4 : (way - 0.95) / 0.05;
+    const out = ends === 'edge' ? (way - 0.6) / 0.4 : (way - 0.985) / 0.015;
     return {
       offset: t,
       transform: `translate(${tidy(x)}px, ${tidy(y)}px) rotate(${tidy(turn)}deg) scale(${tidy(size)})`,

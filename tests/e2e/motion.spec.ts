@@ -246,7 +246,8 @@ test('show controls, thumbnails and the live picture never move, in Pro Mode and
  *
  * alpha.31: Console's own approved motion took two of the layer's paints over (operator-bindings.ts play and surfaceFor
  * pass them by): a press moves the pressed button's words and icon, and a menu grows from where it was asked for, its
- * face over 240 ms and its words' fade over 120 ms (ui/Menu.tsx). So the layer paints nothing here any more, in any mode,
+ * face over 220 ms and its rows after it, 55 ms each (ui/Menu.tsx; the owner's twenty small movements, nos. 16 and 17:
+ * a notice opens from the pill round its icon in 300 ms, where it came up 6 px). So the layer paints nothing here any more, in any mode,
  * and what does move is read as it starts: for the pointer alone, with a chip alone, never with reduced motion.
  */
 test('dialogs, sheets, menus and notices: still where a key opens them, painted by the operator layer where the pointer does, and they leave unseen by the show’s keys (847a5be00)', async () => {
@@ -348,7 +349,12 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     expect(
       (await moves()).filter((line) => line.startsWith('menu: ')),
       said('the menu grows once'),
-    ).toEqual(mode.console ? ['menu: transform 240', 'menu: opacity 120'] : []);
+    ).toEqual(
+      // Its face, that face's own first fade and its shadow; then its rows and what is in them.
+      mode.console
+        ? ['menu: clipPath 220', 'menu: opacity 220', 'menu: opacity 55', 'menu: translate 55']
+        : [],
+    );
     // Grown, nothing is left on it: its choices are drawn as they stand.
     expect(
       await win
@@ -387,6 +393,7 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     // A notice the main process sends (as after saving diagnostics): its frame there at once, its words rising by CSS.
     await quiet(win);
     await watchPaints(win);
+    await watchMoves(win);
     const text = `Placeholder notice, ${mode.name}`;
     await app.evaluate(({ BrowserWindow }, notice) => {
       for (const w of BrowserWindow.getAllWindows())
@@ -399,15 +406,16 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
       mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
     );
     await letTimePass(win, 400, 'long enough for an arrival to have started');
-    // M1-09, the approved arrival of a notice (operator-items.ts), once: in Lively its face rises 6 px, where Calm plays
-    // it comes from three quarters; nothing else, and nothing at all with reduced motion.
+    // alpha.31: where Console's motion plays a notice opens from its pill (motion/notice31.ts), and the layer passes it
+    // by: its 6 px were not seen. Without a chip it is M1-09's, as approved (operator-items.ts): it comes from three
+    // quarters; and nothing at all with reduced motion.
     expect(await paints(), said('the notice paints its arrival alone')).toEqual(
-      {
-        bold: ['face on operator-notice: transform translateY(6px) → translateY(0px), 200 ms'],
-        calm: ['face on operator-notice: opacity 0.75 → 1, 90 ms'],
-        none: [],
-      }[mode.plays],
+      mode.console || mode.plays === 'none' ? [] : ['face on operator-notice: opacity 0.75 → 1, 90 ms'],
     );
+    expect(
+      (await moves()).filter((line) => line === 'operator-notice: clipPath 300'),
+      said('it opens from its pill, once'),
+    ).toHaveLength(mode.console ? 1 : 0);
     await closeLibrary(win);
   });
 });

@@ -345,9 +345,19 @@ test('Continue’s picture fills its card to the edges, its words and buttons st
     }),
   );
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+  // No scrolling, with 8 px to spare; and there the buttons stand beside the picture (the lead's choice, 23 Dec).
   await expect
-    .poll(() => win.getByTestId('today').evaluate((place) => place.scrollHeight - place.clientHeight))
-    .toBeLessThanOrEqual(0);
+    .poll(() =>
+      win.getByTestId('today').evaluate((place) => {
+        const today = place.querySelector('[data-today]')?.getBoundingClientRect().height ?? Infinity;
+        return place.clientHeight - today;
+      }),
+    )
+    .toBeGreaterThanOrEqual(8);
+  const picture = await win.locator('[data-today-thumb="card"]').boundingBox();
+  const open = await win.getByTestId('today-open').boundingBox();
+  if (!picture || !open) throw new Error('no picture or no button');
+  expect(open.x).toBeGreaterThanOrEqual(picture.x + picture.width - 1);
   await app.close();
 });
 

@@ -1,7 +1,7 @@
 /*
- * Notices lie as a stack of cards while two or more stand at once (alpha.31; motion/notice-stack31.ts gives each its
- * number, --nth31: 0 in front). Folded, all of them have one cell of a grid, as high as the front card, and those behind
- * are drawn up and a little smaller. Open, each has a row of its own, the front one where it was.
+ * Notices lie as a stack of cards while two or more stand at once (alpha.31; motion/notice-stack31.ts gives each one
+ * behind the front one its number, --nth31). Folded, all of them have one cell of a grid, as high as the front card, and
+ * those behind are drawn up and a little smaller. Open, each has a row of its own, the front one where it was.
  *
  * Whether they are open is a number (--open31), so that it can wait: a hand on its way past does not open them, nor does
  * one that slips off fold them. --home31 says a moment before they fold that the cards go home. All paint moves by
@@ -45,11 +45,11 @@
 
   & :is([data-stand31], [data-more31]) {
     position: relative;
-    z-index: calc(9 - var(--nth31));
-    order: calc(0 - var(--nth31));
+    z-index: calc(9 - var(--nth31, 0));
+    order: calc(0 - var(--nth31, 0));
   }
   & [data-stand31] {
-    --deep31: min(var(--nth31), 2);
+    --deep31: min(var(--nth31, 0), 2);
     width: var(--wide31);
     max-width: none;
   }
@@ -81,7 +81,7 @@
       transform-origin: 50% 0;
       translate: 0 calc(-8px * var(--deep31, 2));
       scale: calc(1 - 0.05 * var(--deep31, 2));
-      opacity: calc(3 - var(--nth31));
+      opacity: calc(3 - var(--nth31, 0));
       border-color: var(--color-line-strong);
       border-left-color: var(--color-accent);
       pointer-events: none;
@@ -134,7 +134,7 @@
  * they fold they go back to where they will lie. --way31 is how far that is, as the script measured it.
  */
 body:not([data-by-key]) [data-moves31] [data-stand31] {
-  --away31: translateY(var(--way31, calc(39px * var(--nth31))));
+  --away31: translateY(var(--way31, calc(39px * var(--nth31, 0))));
   transform-origin: 50% 0;
   transition:
     translate var(--a30-move) var(--a30-out),

@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Locator } from '@playwrigh
 import { join } from 'node:path';
 import { NETWORK_ENV, networkOn } from './devices';
 import { type Place31, settled31, sheet31, slowFilm31 } from './film31';
-import { chooseMenuItem, closeLibrary, openLibrary, type PageGlobals } from './helpers';
+import { closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -56,7 +56,7 @@ test('films of the stack, the lights and the QR card', async () => {
     await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), colour);
     await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
-    await win.waitForTimeout(1500);
+    await letTimePass(win, 1500, 'what came before is at rest');
     await settled31(win);
 
     if (wanted('stack')) {
@@ -64,7 +64,7 @@ test('films of the stack, the lights and the QR card', async () => {
       await win.mouse.move(10, 400);
       await tell(app, 3, null);
       await expect(stack).toHaveCount(1);
-      await win.waitForTimeout(700);
+      await letTimePass(win, 700, 'what came before is at rest');
       const place = await about(win.getByTestId('notice-area'), 8, 150);
       await slowFilm31(win, file('1-newer-comes'), place, [0, 40, 90, 150, 220, 420], async () => {
         await tell(app, 0, 'Placeholder news of the window');
@@ -81,7 +81,7 @@ test('films of the stack, the lights and the QR card', async () => {
     }
     if (wanted('search')) {
       await openLibrary(win);
-      await win.waitForTimeout(700);
+      await letTimePass(win, 700, 'what came before is at rest');
       const search = win.getByTestId('library-search');
       await search.evaluate((box) => (box as HTMLElement).blur());
       await slowFilm31(
@@ -94,10 +94,10 @@ test('films of the stack, the lights and the QR card', async () => {
       await closeLibrary(win);
     }
     if (wanted('screen')) {
-      await chooseMenuItem(app, 'set-up-screens');
+      await win.getByRole('button', { name: 'Screens', exact: true }).click();
       const card = win.getByTestId('screens-card-projector');
       await expect(card).toBeVisible();
-      await win.waitForTimeout(900);
+      await letTimePass(win, 900, 'what came before is at rest');
       await slowFilm31(
         win,
         file('5-screen-comes-on'),
@@ -119,7 +119,7 @@ test('films of the stack, the lights and the QR card', async () => {
       await win.getByTestId('pair-remote').click();
       const card = win.getByTestId('pairing-offer').locator('[data-tilt-code31]');
       await card.scrollIntoViewIfNeeded();
-      await win.waitForTimeout(1500);
+      await letTimePass(win, 1500, 'what came before is at rest');
       const box = await about(card, 0);
       const place = await about(card, 24);
       const shots: { words: string; bytes: string }[] = [];
@@ -132,7 +132,7 @@ test('films of the stack, the lights and the QR card', async () => {
         ['left again', -60, -40],
       ] as const) {
         await win.mouse.move(box.x + x, box.y + y, { steps: 4 });
-        await win.waitForTimeout(500);
+        await letTimePass(win, 500, 'what came before is at rest');
         shots.push({
           words,
           bytes: (await win.screenshot({ clip: place, scale: 'device' })).toString('base64'),

@@ -82,7 +82,7 @@ function makeBoard(text: string): Board | null {
     if (!face) return null;
     if (widths.length > 0) across += 1;
     face.forEach((row, y) => {
-      [...row].forEach((lamp, x) => {
+      Array.from(row).forEach((lamp, x) => {
         if (lamp === ' ') return;
         const place = `${String(across + x)},${String(y)}`;
         lamps.push(place);
@@ -105,7 +105,7 @@ export interface BoardChange {
 
 /** From `was` to `now`: only the lamps that differ. A board of another shape (9:59 after 10:00) is there at once. */
 export function boardChange(now: Board, was: Board | null): BoardChange {
-  if (!was || was.shape !== now.shape) return { steady: now.lit, on: [], off: [] };
+  if (was?.shape !== now.shape) return { steady: now.lit, on: [], off: [] };
   const before = new Set(was.lit);
   const after = new Set(now.lit);
   return {

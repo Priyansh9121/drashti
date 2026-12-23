@@ -100,7 +100,7 @@ function MovingChoice({ on, shown }: { on: boolean; shown: Appearance | null }) 
         label="Moving"
         data-testid="appearance-moving"
       />
-      {/* Two lines' room, as the cards' notes have: one line for a still colour moved every card 16 px as it was chosen,
+      {/* Two lines' room, always: one line for a still colour moved every card 16 px as it was chosen,
           and the scroll that made up for it ended the bar's sweep. */}
       <p className="min-h-[2lh] text-xs text-muted" data-testid="appearance-moving-words">
         {shown?.moving ? `${name} moves: ${shown.moving.words}.` : `${name} is still.`} LIVE and the show’s
@@ -316,7 +316,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
           </span>
           <ChosenMark chosen={checked} />
         </span>
-        <span className="min-h-[2lh] text-xs text-muted">{c.note}</span>
+        <span className="min-h-[1lh] text-xs text-muted">{c.note}</span>
       </button>
     );
   };

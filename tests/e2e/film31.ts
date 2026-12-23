@@ -1,12 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { letTimePass } from './helpers';
 
 /*
  * A movement as a sheet of pictures, to judge by eye (alpha.31). Every clock of the page's animations is slowed, those of
  * its style sheets and their waits too, and a place is photographed as it goes; each picture says its own moment.
  */
-const SLOWED = 20;
+const SLOWED = 8;
 
 export interface Place31 {
   x: number;
@@ -29,7 +30,7 @@ export async function slowFilm31(
   const from = Date.now();
   const shots: { words: string; bytes: string }[] = [];
   for (const moment of moments) {
-    await win.waitForTimeout(Math.max(0, moment * SLOWED - (Date.now() - from)));
+    await letTimePass(win, Math.max(0, moment * SLOWED - (Date.now() - from)), 'the picture’s own moment');
     const at = Math.round((Date.now() - from) / SLOWED);
     const bytes = await win.screenshot({ clip, scale: 'device' });
     shots.push({ words: `${String(at)} ms`, bytes: bytes.toString('base64') });
