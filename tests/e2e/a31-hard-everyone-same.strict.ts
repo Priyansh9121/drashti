@@ -257,7 +257,7 @@ test('the words over a timer stand where they stood, full screen and in a corner
         await letTimePass(win, 2500, 'its picture is there');
         // From when it went up, not from its start: steam and clouds go by that, and the time between the two is not
         // the same twice.
-        const shown = (await engineState(win)).audienceTimer?.shownAt;
+        const shown = (await engineState(win)).timer?.shownAt;
         if (!shown) throw new Error('No timer is on the screen.');
         await holdClock(app, shown + 10_500);
         await look(`timer in ${digits}, ${place}, ${label.length > 25 ? 'many' : 'few'} words`, words, true);
