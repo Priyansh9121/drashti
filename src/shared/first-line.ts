@@ -62,12 +62,14 @@ export function cssFirstBaseline(font: FontHeights, size: number, line: number):
 /**
  * The same as Chromium lays it out in pixels (`size` and `line` in px): the font's heights each rounded to a whole
  * pixel, and half the leading rounded down (CI's hall screens, Mac and Windows alike: 331 of run 6's 336 boxes within a
- * pixel of this, against 151 for the exact one).
+ * pixel of this, against 151 for the exact one). The pixels are the screen's own, `density` of them to each of the
+ * page's: 1 on those, 2 on a Retina screen, 1.5 on Windows at 150% (alpha.31, measured at each in Chromium 152: rounded
+ * in the page's there, up to 1.5 px off).
  */
-export function chromiumFirstBaseline(font: FontHeights, size: number, line: number): number {
-  const ascent = Math.round(font.ascent * size);
-  const descent = Math.round(font.descent * size);
-  return Math.floor((line - ascent - descent) / 2) + ascent;
+export function chromiumFirstBaseline(font: FontHeights, size: number, line: number, density = 1): number {
+  const ascent = Math.round(font.ascent * size * density);
+  const descent = Math.round(font.descent * size * density);
+  return (Math.floor((line * density - ascent - descent) / 2) + ascent) / density;
 }
 
 /**
