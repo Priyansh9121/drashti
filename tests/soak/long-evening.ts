@@ -1041,7 +1041,7 @@ function hands(win: Page): { what: string; act: () => Promise<unknown> }[] {
 }
 
 /** A playlist goes as gold dust, and is gathered back. */
-async function dust(win: Page): Promise<void> {
+export async function dust(win: Page): Promise<void> {
   const row = win.getByTestId('playlist-node').filter({ hasText: 'Placeholder spare one' });
   await row.click({ button: 'right' });
   await win.getByRole('menuitem', { name: 'Delete…' }).click();
@@ -1054,7 +1054,7 @@ async function dust(win: Page): Promise<void> {
 }
 
 /** Pro to Simple and back, two sides of a cube. */
-async function cube(win: Page): Promise<void> {
+export async function cube(win: Page): Promise<void> {
   const turn = async (simple: boolean, timeout?: number): Promise<void> => {
     await win.locator('.console-mode-group').getByRole('button').first().dblclick({ timeout });
     await win.getByTestId('simple-mode').waitFor({ state: simple ? 'visible' : 'detached', timeout });

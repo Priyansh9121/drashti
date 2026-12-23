@@ -1,6 +1,6 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { device, type Engine, NETWORK_ENV, networkOn, pairByQr, pairingCode, TABLET } from './devices';
-import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
+import { launchApp, operatorPage, operatorReady, outputPage, type PageGlobals, setUpScreen } from './helpers';
 import { streamPage } from './stream-helpers';
 
 /*
