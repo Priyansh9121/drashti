@@ -4,9 +4,9 @@ import { createMotionController, motionColour, readMotionMode, systemPrefersRedu
 afterEach(() => vi.unstubAllGlobals());
 
 async function preference() {
-  const modules = import.meta.glob('./preference.ts');
-  expect('./preference.ts' in modules, 'system preference changes can be subscribed to').toBe(true);
-  return import('./preference');
+  const modules = import.meta.glob('./policy.ts');
+  expect('./policy.ts' in modules, 'system preference changes can be subscribed to').toBe(true);
+  return import('./policy');
 }
 
 describe('live motion preferences and ownership', () => {
