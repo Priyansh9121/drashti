@@ -557,8 +557,8 @@ describe('a slide whose Timer ticks while a change runs', () => {
         constructor(callback: MutationCallback) {
           ticks.push(callback);
         }
-        observe() {}
-        disconnect() {}
+        observe = vi.fn();
+        disconnect = vi.fn();
       },
     );
     return () => {
@@ -637,7 +637,7 @@ describe('Whirlwind, its pictures not ready at once', () => {
     const x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
     const [next, wordsIn] = x.incoming as HTMLDivElement[],
       [old, wordsOut] = x.outgoing as HTMLDivElement[];
-    const binding = bindTransitionShader(x.options, () => new Promise<never>(() => {}), x.factory);
+    const binding = bindTransitionShader(x.options, () => new Promise<never>(() => undefined), x.factory);
     const at = (progress: number) => {
       paintCatalogueLayers(
         {
