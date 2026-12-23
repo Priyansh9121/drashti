@@ -1302,7 +1302,7 @@ test('a verse shown in pieces, Drashti stopped dead: the same words are back in 
 test('careless hands: a list that moves under the mouse, the wrong mouse button, a press let go elsewhere, a menu left open, a clicked button held as Space comes', async () => {
   test.setTimeout(5 * 60_000);
   const show = await sabha();
-  const { app, win, hall, port, phone, model } = show;
+  const { app, win, hall, model } = show;
   const wrong: string[] = [];
   try {
     await begin(show);
@@ -1355,14 +1355,9 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       await win.mouse.move(at.x, at.y, { steps: 6 });
       return at;
     };
-    const phoneNext = async () => {
-      const { rev, session } = await win.evaluate(() => (globalThis as CrowdGlobals).crowd);
-      await apiCall(port, '/api/v1/trigger/next', {
-        method: 'POST',
-        token: phone,
-        body: { rev, ...(session === null ? {} : { session }) },
-      });
-      await comes(words.ids[1], 'the phone’s Next');
+    const theirNext = async () => {
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'next' }));
+      await comes(words.ids[1], 'another helper’s Next');
       await win.evaluate(
         () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
       );
@@ -1375,20 +1370,20 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
     for (const index of [3, 6, 9]) {
       await aim(index);
       await win.mouse.down();
-      await phoneNext();
+      await theirNext();
       await win.mouse.up();
-      await comes(lastIds[index], 'a slide pressed as a phone’s Next came between down and up');
+      await comes(lastIds[index], 'a slide pressed as another’s Next came between down and up');
 
       await aim(index);
-      await phoneNext();
+      await theirNext();
       await win.mouse.down();
       await win.mouse.up();
-      await comes(lastIds[index], 'a slide aimed at, a phone’s Next just before the press');
+      await comes(lastIds[index], 'a slide aimed at, another’s Next just before the press');
     }
     // A hand that rests on the list: LIVE comes into view, as it always did.
     await aim(9);
     await letTimePass(win, 1500, 'the hand rests');
-    await phoneNext();
+    await theirNext();
     try {
       await expect(thumb(words.item, 1)).toBeInViewport({ timeout: 1500 });
     } catch {
@@ -1425,22 +1420,37 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
     // Three quick clicks are three presses.
     await win.mouse.click(on.x, on.y, { clickCount: 3 });
     await comes(words.ids[7], 'Next clicked three times');
-    // A slide's menu left open: the clicker is the hall's still.
+    // A slide's menu left open keeps the clicker's key to itself (docs/design.md, Menus); closed, it is Next's again.
     await words1(2);
     await comes(words.ids[2], 'the third words');
     await thumb(words.item, 4).click({ button: 'right' });
     await expect(win.getByRole('menu')).toBeVisible();
     await win.keyboard.press('PageDown');
-    await comes(words.ids[3], 'the clicker with a slide’s menu left open');
+    await stays(words.ids[2], 'the clicker with a slide’s menu left open');
     await win.keyboard.press('Escape');
-    // Black-out clicked, then the clicker and Space: Next each time, never Black-out again.
+    await win.keyboard.press('PageDown');
+    await comes(words.ids[3], 'the clicker once the menu is closed');
+    // A clicked button has the keyboard: Space held long is one Next, and not that button again; Enter held is one press.
     await words1(2);
+    await comes(words.ids[2], 'the third words');
+    const hold = async (key: string) => {
+      for (let n = 0; n < 15; n++) {
+        await win.keyboard.down(key);
+        await letTimePass(win, 35, 'a held key repeats about 30 times a second');
+      }
+      await win.keyboard.up(key);
+    };
+    await win.mouse.click(on.x, on.y);
+    await comes(words.ids[3], 'Next clicked');
+    await hold('Space');
+    await comes(words.ids[4], 'Space held after Next was clicked');
+    await hold('Enter');
+    await comes(words.ids[5], 'Enter held after Next was clicked');
     await win.getByTestId('blackout-button').click();
-    await win.keyboard.press('Space');
-    await comes(words.ids[3], 'Space after Black-out was clicked');
-    if ((await look(win)).cover !== 'blackout')
-      wrong.push('Space after Black-out was clicked: took it off too');
-    await win.keyboard.press('b');
+    await hold('Space');
+    await comes(words.ids[6], 'Space held after Black-out was clicked');
+    if ((await look(win)).cover !== null)
+      wrong.push('Space held after Black-out was clicked: the hall is black');
     expect(wrong, wrong.join('\n')).toEqual([]);
   } finally {
     await app.close();
