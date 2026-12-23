@@ -45,8 +45,8 @@ const watch = (win: Page) =>
         const place = () => {
           const [at, all] = [pressed.getBoundingClientRect(), (list ?? row).getBoundingClientRect()];
           const [across, down] = [
-            all.width / (list?.offsetWidth || 1),
-            all.height / (list?.offsetHeight || 1),
+            all.width / Math.max(list?.offsetWidth ?? 1, 1),
+            all.height / Math.max(list?.offsetHeight ?? 1, 1),
           ];
           return [
             (at.left - all.left) / across,
