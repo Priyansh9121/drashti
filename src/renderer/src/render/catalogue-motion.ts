@@ -18,6 +18,8 @@ export interface CatalogueMotionPolicy {
   sharedRefrain?: boolean;
   /** The actual output page's GPU availability, never the operator's comfort setting. */
   gpuAvailable?: boolean;
+  /** No graphics chip, or a computer that draws slowly (render/capability.ts); the operator's LIVE says it too. */
+  weak?: boolean;
   /** A failed CPU surface does not disable other reworks; GPU loss separately selects the Max Fade paths. */
   failedKinds?: readonly Phase2TransitionKind[];
   /** Full slides only; key/fill and lower-third slide styles retain Fade. */
@@ -65,9 +67,10 @@ export function resolveTransitionKind(
       ? 'dissolve'
       : requested;
   }
-  // Chosen by a volunteer, it plays on a Calm screen too; needs no graphics chip. Slides in another style keep Fade.
+  // Chosen by a volunteer, it plays on a Calm screen too. Slides in another style keep Fade, and so does a weak computer
+  // (the lead, 23 Dec, by the owner's "the app shouldn't lag"): it moves and cuts whole slides at every frame.
   if (requested === 'curved-reveal')
-    return policy.prefersReducedMotion || policy.fullSlide === false ? 'dissolve' : requested;
+    return policy.prefersReducedMotion || policy.fullSlide === false || policy.weak ? 'dissolve' : requested;
   if (isAddedTransition(requested) && (policy.prefersReducedMotion || policy.movement === 'calm')) {
     const phase2 = PHASE2_TRANSITIONS.find((item) => item.kind === requested);
     if (policy.prefersReducedMotion || phase2?.tier !== 'standard') return 'dissolve';

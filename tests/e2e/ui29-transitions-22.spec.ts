@@ -923,7 +923,7 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
   }
 });
 
-test('without a graphics chip the 7 GL and 5 native transitions take the Fade and the 16 others still play', async ({
+test('without a graphics chip the 7 GL and 5 native transitions and Curved reveal take the Fade and the 15 others still play', async ({
   browserName: _browserName,
 }, info) => {
   test.setTimeout(300_000);
@@ -949,16 +949,17 @@ test('without a graphics chip the 7 GL and 5 native transitions take the Fade an
     await setMovement(app, 'bold');
     await audience.emulateMedia({ reducedMotion: 'no-preference' });
     for (const item of chosenOf(NEW22)) {
-      const gl = 'shader' in item || 'nativeEffect' in item;
+      // Curved reveal moves and cuts whole slides at every frame: a Fade here too (the lead's ruling of 23 Dec).
+      const fades = 'shader' in item || 'nativeEffect' in item || item.kind === 'curved-reveal';
       const at = await begin(app, win, id, item.kind, item.durationMs, [audience]);
       await holdClock(app, at + 250);
       await expect(root(audience), `no GPU ${item.kind}`).toHaveAttribute(
         'data-transition',
-        gl ? 'dissolve' : item.kind,
+        fades ? 'dissolve' : item.kind,
       );
       await expect(root(audience)).toHaveAttribute('data-transition-requested', item.kind);
       await expect(audience.locator('canvas[data-transition-shader]')).toHaveCount(0);
-      const length = gl ? FADE_MS : item.durationMs;
+      const length = fades ? FADE_MS : item.durationMs;
       await holdClock(app, at + length);
       await expectSettled(audience, logo, `no GPU ${item.kind} end`);
     }
