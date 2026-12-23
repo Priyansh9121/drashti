@@ -129,6 +129,8 @@ const WAY = /: ((?:a blur round|a layer|words filled|[a-z-]*gradient\().*)$/su;
 export const unmeasuredWays = (found: readonly string[]) =>
   found.filter((one) => {
     // A round corner's radius is written as the browser's largest number.
-    const plain = one.replace(COLOUR, 'C').replace(/(?:16777200|3\.35544e\+0?7)(?= px corner)/u, 'round');
+    const plain = one
+      .replace(COLOUR, 'C')
+      .replace(/(?:16777200|22369600|26843500|3\.35544e\+0?7)(?= px corner)/u, 'round');
     return !ALLOWED.has(WAY.exec(plain)?.[1] ?? '') && !PLACED.some((placed) => placed.test(plain));
   });
