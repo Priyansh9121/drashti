@@ -1,4 +1,3 @@
-import '../ui/hit-areas30';
 import { useEffect, useRef } from 'react';
 import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../shared/lower-thirds';
 import { useEngine } from '../engine/engine-store';
@@ -139,6 +138,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
             tabIndex={-1}
             aria-label="Lower thirds"
             data-testid="lower-thirds"
+            data-targets-box31=""
             className="relative max-h-64 space-y-1 overflow-y-auto focus:outline-none"
             onPointerDown={operateOnly ? undefined : box.onPointerDown}
             onKeyDown={(e) => {
@@ -160,7 +160,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
                   className="flex items-center gap-1.5"
                   data-select-id={lt.id}
                   data-testid="lower-third-row"
-                  data-targets31=""
+                  data-tool-keys31=""
                   data-id={lt.id}
                   data-up={up ? 'true' : undefined}
                   data-marked={chosen ? 'true' : undefined}
