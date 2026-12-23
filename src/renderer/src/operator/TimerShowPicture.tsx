@@ -35,7 +35,13 @@ export function TimerShowPicture({
   color,
   font,
   playing,
-}: Pick<AudienceTimerLook, 'color' | 'font'> & { show: TimerShow; playing: boolean }) {
+  onDrawn,
+}: Pick<AudienceTimerLook, 'color' | 'font'> & {
+  show: TimerShow;
+  playing: boolean;
+  /** Its first picture is there (the same function each time). */
+  onDrawn: () => void;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -56,6 +62,7 @@ export function TimerShowPicture({
         canvas.height = h;
       }
       drawShow(ctx, show, showMoment(shown, WHOLE_MS - left, w, h));
+      onDrawn();
     };
     let here = true;
     let cancel: () => void = () => undefined;
@@ -91,6 +98,6 @@ export function TimerShowPicture({
       cancel();
       cancelAnimationFrame(frame);
     };
-  }, [show, color, font, playing]);
+  }, [show, color, font, playing, onDrawn]);
   return <canvas ref={ref} data-show-picture={show} className="absolute inset-0 block size-full" />;
 }
