@@ -48,6 +48,7 @@ test('every button answers a press, and none is lost', async () => {
     await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
     await slidesOf(win, KIRTAN).nth(1).click();
     await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+    await letTimePass(win, 900, 'for 0.8 s after the show changes nothing starts to move (engine/show-quiet.ts)');
 
     const ordinary = {
       'Add files': win.getByTestId('playlist-add-files'),
