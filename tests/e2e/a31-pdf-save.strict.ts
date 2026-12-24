@@ -98,12 +98,15 @@ test(`a save of a PDF of ${String(COUNT)} pages, with Next pressed meanwhile`, a
     await app.evaluate(() => {
       const stands: [number, number][] = [];
       (globalThis as Stands).__stands = stands;
-      let last = performance.now();
-      setInterval(() => {
-        const now = performance.now();
-        if (now - last > 16) stands.push([Date.now(), Math.round(now - last)]);
-        last = now;
-      }, 2);
+      // Main's timers are begun on its own turn (src/main/e2e-main-evaluate.test.ts).
+      setImmediate(() => {
+        let last = performance.now();
+        setInterval(() => {
+          const now = performance.now();
+          if (now - last > 16) stands.push([Date.now(), Math.round(now - last)]);
+          last = now;
+        }, 2);
+      });
     });
     await out.evaluate(() => {
       const shown: [number, string][] = [];

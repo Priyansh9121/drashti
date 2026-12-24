@@ -11,7 +11,7 @@ import { slidesOf } from './slide-edit';
  */
 
 /** Of the page itself: its picture, or one of its own objects read from the PDF. Left out for what was put on it. */
-export type OfPage = 'picture' | 'object';
+type OfPage = 'picture' | 'object';
 
 const ownObject = (element: SlideElement) => element.ofPage === 'object';
 const unmarked = (element: SlideElement): SlideElement => {
