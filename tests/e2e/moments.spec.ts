@@ -45,7 +45,7 @@ async function seenDuring(win: Page, what: string, act: () => Promise<unknown>):
     const at = globalThis as { seen?: boolean; watch?: MutationObserver };
     at.seen = false;
     at.watch = new MutationObserver(() => {
-      at.seen ||= document.querySelector(selector) !== null;
+      if (document.querySelector(selector)) at.seen = true;
     });
     at.watch.observe(document.body, { attributes: true, childList: true, subtree: true });
   }, what);
