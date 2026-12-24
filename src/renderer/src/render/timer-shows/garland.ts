@@ -2,6 +2,7 @@ import { belowLabel, type Casting, castTime } from './cast';
 import type { Box, DrawShow, ShowFrame } from './frame';
 import { cloth, type Flower, lay, pool, shade, type Sheet } from './garland-cloth';
 import {
+  clearAlone,
   clearOf,
   COMES_MS,
   EACH,
@@ -105,9 +106,11 @@ export const garland: DrawShow = (ctx, f) => {
     lit: 0.15,
   };
   const usual = garlandTime(f, ctx);
+  // Over the lotuses, not on them.
+  const reach = belowLabel(ctx, f, h * (labelled(f) ? 0.275 : 0.11), h * 0.61);
   castTime(ctx, f, cast, 0, {
     usual,
-    large: [usual, ...belowLabel(ctx, f, h * (labelled(f) ? 0.275 : 0.11), h * 0.635)],
+    large: last === null && past === null ? [usual, ...reach] : [clearAlone(f, ...reach), ...reach],
     back: 1500,
   });
 };

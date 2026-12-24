@@ -161,29 +161,40 @@ const STEM = 0.2;
 const INK = 0.8;
 const BESIDE = 0.03;
 const REACHES = 0.45;
-/**
- * The time's place, from the one it would have alone: as large as leaves it free of the whole garland, whatever the shape
- * of the picture and however long the time. It grows smaller from its foot, for there is more room above.
- */
-export function clearOf(f: ShowFrame, box: Box): Box {
-  const across = acrossOf(f.text);
-  const most = Math.min(box.h, box.w / across);
+/** How tall `text` may be, at most `most`, to stand free of the whole garland; `top`: where its ink begins then. */
+export function freeOf(f: ShowFrame, text: string, most: number, top: (h: number) => number): number {
   const rope = ropeOf({ ...f, t: 0 }, { landed: () => -1, closed: () => -1, flies: 1 }, 0);
   const flowers = Array.from({ length: MANY }, (_, i) => lies(i, rope));
-  const top = box.y + box.h / 2 - (INK / 2) * most;
+  const half = acrossOf(text) / 2 - BESIDE;
   const free = (h: number): boolean =>
     flowers.every(({ x, y, size }) => {
-      const beside = Math.abs(x - f.w / 2) - (across / 2 - BESIDE) * h;
-      return Math.hypot(Math.max(0, beside), Math.max(0, y - top - INK * h)) > REACHES * size + STEM * h;
+      const [beside, under] = [Math.abs(x - f.w / 2) - half * h, y - top(h) - INK * h];
+      return Math.hypot(Math.max(0, beside), Math.max(0, under)) > REACHES * size + STEM * h;
     });
-  let [h, over] = [0, 2 * most];
-  // The first try is the whole of it.
-  for (let i = 0; i < 11 && h < most; i++) {
-    const half = (h + over) / 2;
-    if (free(half)) h = half;
-    else over = half;
+  if (free(most)) return most;
+  let [h, over] = [0, most];
+  for (let i = 0; i < 10; i++) {
+    const middle = (h + over) / 2;
+    if (free(middle)) h = middle;
+    else over = middle;
   }
+  return h;
+}
+/**
+ * The time's place, from the one it would have alone: as large as leaves it free, whatever the shape of the picture and
+ * however long the time. It grows smaller from its foot, for there is more room above.
+ */
+export function clearOf(f: ShowFrame, box: Box): Box {
+  const most = Math.min(box.h, box.w / acrossOf(f.text));
+  const top = box.y + box.h / 2 - (INK / 2) * most;
+  const h = freeOf(f, f.text, most, () => top);
   return { ...box, y: top + (INK / 2 - 0.5) * h, h };
+}
+/** The place of the last ten numbers, from `top` to `foot`: ten itself is no wider than leaves it free, the rest are large. */
+export function clearAlone(f: ShowFrame, top: number, foot: number): Box {
+  const h = freeOf(f, '10', (foot - top) / INK, (tall) => (top + foot - INK * tall) / 2);
+  const w = acrossOf('10') * h;
+  return { x: (f.w - w) / 2, w, y: top, h: foot - top };
 }
 
 /** Every flower's pictures, for a garland of this size. */
