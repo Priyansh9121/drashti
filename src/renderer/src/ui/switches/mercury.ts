@@ -83,9 +83,11 @@ const mercury: Drawing = {
     const [left, right] = [knob(f, 0).x, knob(f, 1).x];
     const lit = glide(p);
     framed(f, ['#a4adbf', '#535a6b', '#2b303b'], () => {
+      // The small one's whole well is lit: from across a table two dark ones would be one and the same.
+      const [top, foot] = f.large ? ['#0a1220', '#1d3f78'] : ['#2b62bd', '#6aa8fb'];
       g.fillStyle = down(g, 0, h, [
-        [0, css(blend(hex('#07080c'), hex('#0a1220'), lit))],
-        [1, css(blend(hex('#1b1e27'), hex('#1d3f78'), lit))],
+        [0, css(blend(hex('#07080c'), hex(top), lit))],
+        [1, css(blend(hex('#1b1e27'), hex(foot), lit))],
       ]);
       g.fillRect(0, 0, w, h);
       const front = mix(left, right, glide(part(p, 0.04, 0.62)));
