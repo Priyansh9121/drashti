@@ -33,7 +33,7 @@ on:
         type: boolean
         default: false
       screenshots:
-        description: 'Take the screenshots (tests/e2e/screenshots.spec.ts) and keep them as an artifact'
+        description: 'Take the screenshots (tests/e2e/screenshots.spec.ts and screenshots-pdf.spec.ts) and keep them as an artifact'
         type: boolean
         default: false
       unit:
@@ -647,7 +647,7 @@ jobs:
           done
           if [ "$SCREENSHOTS" = "true" ]; then
             export DRASHTI_SCREENSHOTS=1
-            [ ${#specs[@]} -gt 0 ] || specs=(tests/e2e/screenshots.spec.ts)
+            [ ${#specs[@]} -gt 0 ] || specs=(tests/e2e/screenshots.spec.ts tests/e2e/screenshots-pdf.spec.ts)
           fi
           extra=()
           if [ "${REPEAT:-1}" -gt 1 ]; then extra+=("--repeat-each=$REPEAT"); fi

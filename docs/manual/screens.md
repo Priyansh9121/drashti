@@ -36,7 +36,7 @@ On a Mac, **⌘H** (**Hide Drashti**) never takes the hall's picture away.
 3. Extend, never mirror: on a Mac, **System Settings**, **Displays**, then **Use as: Extended display**; on Windows, Windows+P, then **Extend**.
 4. If a red notice says that the hall's screen is dark and another display like it is connected, press **Show it there** (Pro Mode), if that display is the hall's.
 
-![Screens with its three cards and the displays](../screenshots/screens-cards-1280x720.png)
+![Screens: each connected display, with the job it has](../screenshots/screens.png)
 
 ## Set Up Screens…
 
@@ -68,7 +68,7 @@ On a Mac, **⌘H** (**Hide Drashti**) never takes the hall's picture away.
 
 After an audience screen is turned on or reloaded mid-show, the picture already up is prepared first. Next then loads ahead as usual. The existing wait for a picture stays at three seconds.
 
-![The top bar with Screens, Audience and Stage](../screenshots/operator-1280x720.png)
+![The top bar with Screens, Audience and Stage](../screenshots/top-bar.png)
 
 ## Keep these screens?
 

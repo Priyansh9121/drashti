@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { settled } from './a11y';
 import { chooseMenuItem } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -18,6 +19,8 @@ test('private arrows nudge2px with stationary buttons; Help underline200ms, keyb
     await chooseMenuItem(app, 'manual');
     const dialog = win.getByRole('dialog', { name: 'Drashti Manual', exact: true });
     await expect(dialog).toBeVisible();
+    // It grows to its size as it opens, its links with it: their places are read once it is there.
+    await settled(win);
     const link = dialog.locator('nav button[data-help-text-link30]').first(),
       words = link.locator('[data-help-link-words30]');
     const box = await link.boundingBox();

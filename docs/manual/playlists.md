@@ -75,6 +75,8 @@ In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, b
 
 **Deleted by mistake?** Almost everything you delete comes back with **Undo**, in its old place: rows, playlists and folders, presentations, pictures, videos and sounds, audio playlists, messages, timers, lower thirds and wallpapers. A line at the foot of the left column says what went, with **Undo** beside it. It stays 10 seconds, longer while the mouse or the keyboard is on it. After that, **Cmd+Z** (Ctrl+Z on Windows) or **Edit**, then **Undo**, still brings it back, one change a press. Before it deletes a playlist, a folder or an audio playlist, Drashti asks. It asks too when something is on the screens or used somewhere, and says where.
 
+![A row taken out: the line at the foot of the left column has Undo](../screenshots/row-undo.png)
+
 **Add a video…** adds to the playlist open now, after the chosen item, else at the end. A smart playlist takes the video as a row of its own: it is not copied into the folder it follows. Repeat Slides and templates have no **Add a video…**
 
 ![Add a video…: a video from the Library ticked, beside Import a new video file…](../screenshots/add-video-dialog.png)
@@ -118,7 +120,7 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 
 In a narrow list of playlists, a Repeat Slides row puts its buttons on a second line under its name: ▶, which starts it going round, at the line's start, and **Rename**, **Delete** and **⋯** at its end. So a click on the row's name opens it, and never starts it by mistake.
 
-![Repeat Slides going round: LIVE says so, with Stop (Esc)](../screenshots/repeat-slides-1280x720.png)
+![Repeat Slides going round: LIVE says so, with Stop (Esc)](../screenshots/repeat-slides.png)
 
 ## When a video ends
 

@@ -18,7 +18,7 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 
 With no tool open, **On screen** under the buttons lists **Slide**, **Background**, **Picture in Picture**, **Lower thirds**, **Messages** and **Audio**, each **Showing**, with a red dot, or **Off**. While a timer for the audience is up, **Timer** is listed too. It only tells: the buttons along the bottom clear them.
 
-![The operator window as it looked before alpha.29: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
+![LIVE at the top of the right column](../screenshots/live-column.png)
 
 ## Next and Back
 
@@ -39,7 +39,7 @@ The show goes on while a window such as **Report a Problem** is open over it: pr
 
 When the slide or row that is live is taken out, by you or by another helper, it stays on the screens. **Next** and **Back** go on from where it was. For a slide, the line above **LIVE** says **a slide taken out since**. If the whole playlist has gone, **Next** says so: click what goes up next. A click on a slide that has just been taken out puts nothing up, and Drashti says so.
 
-![A deck's slide up at its first click, with its slides as rows in the middle](../screenshots/deck-live-click.png)
+![A deck's slide up at its second click, with its slides as rows in the middle](../screenshots/deck-live-click.png)
 
 ## Jump to a row by its number
 
@@ -68,7 +68,7 @@ When the slide or row that is live is taken out, by you or by another helper, it
 3. Press **Wallpaper**, or **F12**, for the wallpaper instead.
 4. Putting anything up takes either one off, so it is seen. **Oops** after a click by mistake puts it back on, with what was under it, and **Put it back** after **Clear all** leaves on one that is still on.
 
-![The show controls along the bottom, each with its key](../screenshots/quick-bar.png)
+![The show controls along the bottom, each with its key](../screenshots/show-controls.png)
 
 ## Clear all and the clear buttons
 
@@ -105,7 +105,7 @@ What plays counts too, and the slide stays where it is. Music started by mistake
 
 A video comes back where it would be by now. If it would be over by now, it goes on from where it was taken off. **Back** and **Put it back** do the same.
 
-![Earlier LIVE controls; Oops is now beside Next](../screenshots/time-bar.png)
+![Back, Next and Oops in one row](../screenshots/back-next-oops.png)
 
 ## The time bar
 
@@ -231,7 +231,7 @@ If the same video brings a screen, **LIVE** or the sound player down twice withi
 
 A video this computer cannot show is converted once the show is quiet: see **Bringing things in and sharing › Files Drashti converts**. A damaged file may need replacing. When a video ends or comes off, its picture stays until the chosen Wallpaper is ready, rather than showing black between them.
 
-![LIVE and its time bars in the operator window](../screenshots/operator-1280x720.png)
+![LIVE while a background video plays, with its time bar](../screenshots/time-bar.png)
 
 ## The quick bar
 

@@ -15,7 +15,7 @@ Files come into Drashti by **Import…**, **Add files…**, a drop, **From a Lin
 3. Anything that did not come in has a notice in the bottom-right corner saying why.
 4. **Undo** takes what came in out of the playlist again.
 
-![Skip for now's three steps: Import… what you show first](../screenshots/start-here.png)
+![Today in a new library: Import… is the first step](../screenshots/start-here.png)
 
 ## From a Link…
 
@@ -52,7 +52,7 @@ If Drashti asks for a fresh download after an interrupted conversion, try downlo
 2. Change the **Captions for learning** folder with **Choose…**, if wanted.
 3. Press **Download**. A caption that fails keeps the downloaded file, with a notice.
 
-![A placeholder YouTube video saved, with its captions](../screenshots/import-link-youtube-saved.png)
+![From a Link…: Download its captions ticked, and how many languages the video has](../screenshots/import-link-youtube.png)
 
 ## PowerPoint and Keynote decks
 
@@ -68,7 +68,7 @@ If Drashti asks for a fresh download after an interrupted conversion, try downlo
 
 Check the words, the tables and the clicks before the sabha, on the screens you use. The original deck stays unchanged. To change Drashti's copy of it, see **Editing slides**; the admin's guide, **Decks with their animations**, has the list of effects.
 
-![A deck's slide up at its first click, with its slides as rows](../screenshots/deck-live-click.png)
+![A deck's slide up at its second click, with its slides as rows](../screenshots/deck-live-click.png)
 
 ## Files Drashti converts
 

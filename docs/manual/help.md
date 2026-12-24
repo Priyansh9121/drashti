@@ -143,7 +143,7 @@ A picture that repeatedly fails to draw stops that screen the same way; it comes
 
 Two screens with one name (two TVs of one model take their display's name) are told apart: the notices, LIVE and **Screens** call the second "… (2)". Each one is restarted or stopped on its own.
 
-![A stopped screen's notice, as it looked before alpha.31: it now stands over the slides alone](../screenshots/screen-stopped-notice.png)
+![A stopped screen’s notice, over the slides](../screenshots/screen-stopped-notice.png)
 
 ## No sound in the hall
 

@@ -10,9 +10,13 @@ One row of large tools stands above the slide, and it follows what you choose:
 
 While something is chosen, **Add**, the first in the row, puts on words, a picture, a video, a shape or a timer. A click beside the slide brings the first row back.
 
+![Words chosen: the large tools for words stand above the slide](../screenshots/editor-first-tools.png)
+
 The line under the slide says what you can do next, and after each change what was done. **Undo** and **Redo** are at the top; Undo goes back past a Save too. **Saved** or **Not saved yet** stands under the name. A new slide has the colour of the slide before it.
 
 Everything else is behind **All tools**, at the top: six groups in a row of their own, **Words**, **Insert**, **Arrange**, **Design**, **Motion** and **Slides**, and at the right the settings of what is chosen. Drashti remembers whether it is on.
+
+![All tools: the six groups, and at the right the settings of what is chosen](../screenshots/editor-all-tools.png)
 
 **In a small window** the top row takes a second line, and the tools of a group fold under its tab: press the tab to see them over the slide. **Keep the tools open** keeps them there. The **Settings of what is chosen** button (its sliders), at the slide's bottom left, opens the settings over the slide, and **Keep it open** keeps them beside it. **Escape**, or a click elsewhere, folds what is open.
 
@@ -34,7 +38,7 @@ Everything else is behind **All tools**, at the top: six groups in a row of thei
 4. **New slide**, **Copy**, **Delete**, **Move up** and **Move down** are beside the slides. **Choose** ticks several slides at once; **Join into one** then puts the words of the slides you ticked on one slide.
 5. Press **Save** to go on, or **Save and close**. Each is one **Undo** in the operator window.
 
-![The slide editor with a placeholder slide](../screenshots/slide-editor-1280x720.png)
+![The slide editor with a placeholder slide](../screenshots/slide-editor.png)
 
 ## Prepared translations
 
@@ -53,7 +57,7 @@ Everything else is behind **All tools**, at the top: six groups in a row of thei
 
 Simple Mode has **Translation status…** to read the saved checks. It cannot write, check or choose translations. Imported pages, pictures and movies remain whole; use separately authored text boxes on ordinary slides. Normal Save, Undo, backups and kirtan bundles carry the saved words and their review.
 
-![Start from the slide editor, shown with a placeholder slide](../screenshots/slide-editor-1280x720.png)
+![Start from the slide editor, shown with a placeholder slide](../screenshots/slide-editor.png)
 
 ## Words
 
@@ -67,7 +71,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 2. Open **Words** and change what you need.
 3. Use **Find and replace** to change a word on every slide.
 
-![The words group in the slide editor](../screenshots/editor-words-1280x720.png)
+![The words group in the slide editor](../screenshots/editor-words-1024x645.png)
 
 ## Insert
 
@@ -81,7 +85,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 2. Choose what to add, such as a text box or **Picture from computer…**
 3. Drag it into place, and drag its corners to size it.
 
-![The insert group in the slide editor](../screenshots/editor-insert-1280x720.png)
+![The insert group in the slide editor](../screenshots/editor-insert-1024x645.png)
 
 ## Arrange
 
@@ -97,7 +101,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 4. Hold Alt (Option ⌥ on a Mac) while dragging to place freely, without snapping.
 5. For lines to set things against, press **Place guide lines…** and add one across or down. Only you see them, never the hall.
 
-![The arrange group in the slide editor](../screenshots/editor-arrange-1280x720.png)
+![The arrange group in the slide editor](../screenshots/editor-arrange-1024x645.png)
 
 ## Design
 
@@ -112,7 +116,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 3. Choose **Slide size** for a screen that is not 16:9.
 4. **What is on all slides…** opens the shared master: words or a picture put there show on every slide.
 
-![The design group in the slide editor](../screenshots/editor-design-1280x720.png)
+![The design group in the slide editor](../screenshots/editor-design-1024x645.png)
 
 ## Motion
 
@@ -129,6 +133,8 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 
 **Slide changes** shows **The presentation’s** and **Cut (at once)** at its top, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
 
+![Slide changes: point at a picture to see it move](../screenshots/slide-changes.png)
+
 There are 73 changes to choose from, and the hall's screens play the one you choose. **Taking** sets how many seconds it takes; many, such as **Wipe**, **Push** and **Zoom**, are over in about a second in the hall, even if **Taking** says more. Pictures always fade, except in **Slide**, the Big moments and **Curved reveal**.
 
 Some are a plain **Fade** in the hall:
@@ -143,7 +149,7 @@ The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter
 
 **Pace (ગતિ)** sits beside **Taking** for many of them, such as **Clock wipe**, **Blinds**, **Card flip**, **Letters rise** and **Typewriter**. Choose **Quick (ઝડપી)**, **Steady (મધ્યમ)** or **Slow (ધીમી)**; a newly chosen one starts at **Steady**. Other seconds typed in **Taking** show as **Other (અન્ય)**. The words can be read within about three quarters of a second at every pace. The others have their seconds only.
 
-![The motion group in the slide editor](../screenshots/editor-motion-1280x720.png)
+![The motion group in the slide editor](../screenshots/editor-motion-1024x645.png)
 
 ## Slides and notes
 
@@ -157,7 +163,7 @@ The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter
 2. Drag a slide in the list (or **Slides across**) to change the order.
 3. Press **Notes…**, type the notes, then **Keep notes**.
 
-![The slides group in the slide editor](../screenshots/editor-slides-1280x720.png)
+![The slides group in the slide editor](../screenshots/editor-slides-1024x645.png)
 
 ## PDF pages
 
@@ -173,11 +179,17 @@ The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter
 4. For pages of another PDF, press **Add pages…**, choose the file and tick the pages.
 5. Press **Save** to keep it in the library, or **Save as PDF…** for a file to send.
 
+![All pages: two pages ticked, to turn, copy or delete them together](../screenshots/pdf-all-pages.png)
+
 ![Placeholder PDF marks and the page controls](../screenshots/pdf-marks-pages.png)
 
 **Changing printed words.** Click a printed line of the page and type. Only that line changes; the rest stays as it was printed. The line under the page says that it is now in Drashti's own letters, which can look a little different from the print. **Undo** brings the print back.
 
+![One printed line of a PDF changed; the rest of the page is as it was printed](../screenshots/pdf-line-changed.png)
+
 **Words that cannot be changed.** Click some words, and the line under the page may say **These letters cannot be changed, only written anew.** Press **Write it anew** beside it, and type your own words in their place. Type nothing, and the printed ones stay.
+
+![Words that cannot be changed: Write it anew puts yours in their place](../screenshots/pdf-write-anew.png)
 
 A scanned page is one picture, so its words cannot be changed. Press **Write**, then the place on the page, and type.
 
