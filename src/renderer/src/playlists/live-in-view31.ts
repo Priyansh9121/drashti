@@ -25,11 +25,12 @@ let at = { x: NaN, y: NaN };
 const HAND = 'pointermove pointerdown pointerup pointercancel wheel dragend touchmove touchend touchcancel';
 
 const moved = (event: Event): void => {
-  const { buttons, screenX, screenY, touches } = event as PointerEvent & TouchEvent;
+  const { buttons, clientX, clientY, screenX, screenY, touches } = event as PointerEvent & TouchEvent;
   // The list wound under a mouse that rests is no move of its own.
   if (event.type === 'pointermove' && screenX === at.x && screenY === at.y) return;
   if (event.type.startsWith('pointer')) at = { x: screenX, y: screenY };
-  over = event.target;
+  // A drag's end is told where it began, or, that row taken out meanwhile, to the page: not where the hand is.
+  over = event.type === 'dragend' ? document.elementFromPoint(clientX, clientY) : event.target;
   movedAt = performance.now();
   held = event.type.startsWith('touch') ? touches.length > 0 : buttons !== 0;
 };
