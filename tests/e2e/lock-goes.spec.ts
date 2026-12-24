@@ -189,8 +189,10 @@ async function shown(app: ElectronApplication, lock: Page, userData: string) {
   return { yes: Date.parse(yes?.split(' ')[0] ?? ''), ready, atOnce, came };
 }
 
-/** Let in with a token typed now. */
-async function byToken(o: Parameters<typeof watchShow>[1] & { env?: Record<string, string> }) {
+/** Let in with a token typed now; `hangs`: the lock's page answers nothing more once it says so. */
+async function byToken(
+  o: Parameters<typeof watchShow>[1] & { env?: Record<string, string>; hangs?: boolean },
+) {
   const { app, access: list, userData } = await launchApp(o.env ?? {}, undefined, { as: 'locked' });
   try {
     const lock = await lockPage(app);
@@ -198,7 +200,14 @@ async function byToken(o: Parameters<typeof watchShow>[1] & { env?: Record<strin
     await lock.getByTestId('access-gmail').fill(PLACEHOLDER_PERSON);
     await lock.getByTestId('access-token').fill(approvedToken(list, PLACEHOLDER_PERSON));
     await watchShow(app, o);
-    await lock.getByTestId('access-redeem').click();
+    if (o.hangs)
+      await lock.getByTestId('access-world').evaluate((earth) => {
+        new MutationObserver(() => {
+          const until = performance.now() + 10_000;
+          while (earth.dataset['mood'] === 'right' && performance.now() < until);
+        }).observe(earth, { attributeFilter: ['data-mood'] });
+      });
+    await lock.getByTestId('access-redeem').click({ noWaitAfter: true });
     return await shown(app, lock, userData);
   } finally {
     await app.close();
@@ -230,6 +239,11 @@ for (const slow of ['light', 'minimal'])
     const { atOnce } = await byToken({ reduced: false, env: { DRASHTI_TEST_PERFORMANCE: slow } });
     expect(atOnce).toBe(true);
   });
+
+test('a token taken, and the lock’s page hangs at the yes: the operator window comes in its time all the same', async () => {
+  const { yes, ready, came } = await byToken({ reduced: false, hangs: true });
+  expect(came - Math.max(ready, yes + LIGHT_COMES_MS)).toBeLessThan(500);
+});
 
 test('an ordinary start is not kept waiting, though the lock window stood while its list did not answer', async () => {
   // A computer let in before, its list there but answering with an error page: the lock window, and Try Again.
