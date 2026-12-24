@@ -1,10 +1,9 @@
 import { drawTurning, layAsItGoes } from './carved';
-import { flame, flameOf } from './flames';
+import { flame, flameAt, flameOf } from './flames';
 import type { Box, DrawShow, ShowFrame } from './frame';
 import {
   cells,
   chance,
-  clear,
   fontOf,
   glow,
   LABEL_FOOT,
@@ -22,7 +21,7 @@ import {
   tone,
   unit,
 } from './kit';
-import { FREE, type Ink, INKS, type Polar, RINGS, type Shape, SHAPES } from './rangoli-design';
+import { ALIGHT, FREE, type Ink, INKS, type Polar, RINGS, type Shape, SHAPES } from './rangoli-design';
 import { type Floor, grainFor, stone, strew } from './rangoli-powder';
 import { ART } from './rangoli-things';
 
@@ -195,14 +194,25 @@ const asFloor = (ctx: CanvasRenderingContext2D, p: Floor): void => {
 };
 const HEIGHTS = { line: '#e8e8e8', dots: '#ffffff', field: '#787878', band: '#787878' } as const;
 /** The colour of a part, on the canvas as the floor lies: where it goes over into another, along the rings. */
-function inkOf(ctx: CanvasRenderingContext2D, p: Floor, shape: Shape): CanvasGradient | string {
-  if (shape.kind !== 'field' || !shape.into) return INKS[shape.ink];
+function inkOf(ctx: CanvasRenderingContext2D, p: Floor, shape: Shape, inks = INKS): CanvasGradient | string {
+  if (shape.kind !== 'field' || !shape.into) return inks[shape.ink];
   const far = shape.paths.flat().map(([r]) => r);
   const [from, to] = [Math.min(...far), Math.max(...far)];
   const g = ctx.createRadialGradient(0, nearer(p, from), from * p.size, 0, nearer(p, to), to * p.size);
-  g.addColorStop(0.15, INKS[shape.ink]);
-  g.addColorStop(0.95, INKS[shape.into]);
+  g.addColorStop(0.15, inks[shape.ink]);
+  g.addColorStop(0.95, inks[shape.into]);
   return g;
+}
+/** Every part of it, plain: what is strewn first lies uppermost. `ink`: what a part is drawn in. */
+function parts(on: CanvasRenderingContext2D, p: Floor, ink: (shape: Shape) => CanvasGradient | string): void {
+  asFloor(on, p);
+  for (const { shape, whole } of laid(p).slice().reverse()) {
+    on.fillStyle = on.strokeStyle = ink(shape);
+    if (shape.kind === 'line') {
+      on.lineWidth = Math.max(0.8, shape.wide * p.size);
+      on.stroke(whole);
+    } else on.fill(whole, 'evenodd');
+  }
 }
 /** All of its powder, with nothing under it. */
 const powderOf = (p: Floor): HTMLCanvasElement =>
@@ -212,21 +222,21 @@ const powderOf = (p: Floor): HTMLCanvasElement =>
         on.fillStyle = '#000';
         on.fillRect(0, 0, w, h);
       }
-      asFloor(on, p);
-      // What is strewn first lies uppermost.
-      for (const { shape, whole } of laid(p).slice().reverse()) {
-        on.fillStyle = on.strokeStyle = heights ? HEIGHTS[shape.kind] : inkOf(on, p, shape);
-        if (shape.kind === 'line') {
-          on.lineWidth = Math.max(0.8, shape.wide * p.size);
-          on.stroke(whole);
-        } else on.fill(whole, 'evenodd');
-      }
+      parts(on, p, (shape) => (heights ? HEIGHTS[shape.kind] : inkOf(on, p, shape)));
     });
     ctx.drawImage(made, 0, 0);
   });
+/** The same grains, alight. */
+const alight = (p: Floor): HTMLCanvasElement =>
+  picture(`${nameOf(p)} alight`, p.w, p.h, (ctx) => {
+    ctx.drawImage(powderOf(p), 0, 0);
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.globalAlpha = 0.75;
+    parts(ctx, p, (shape) => inkOf(ctx, p, shape, ALIGHT));
+  });
 /** The powder as an ink: whatever is drawn with it has the grains that lie there. */
-function powderInk(ctx: CanvasRenderingContext2D, p: Floor): CanvasPattern | string {
-  const ink = ctx.createPattern(powderOf(p), 'no-repeat');
+function powderInk(ctx: CanvasRenderingContext2D, p: Floor, made = powderOf(p)): CanvasPattern | string {
+  const ink = ctx.createPattern(made, 'no-repeat');
   ink?.setTransform(new DOMMatrix([1, 0, 0, 1 / p.slant, -p.cx, -p.cy / p.slant]));
   return ink ?? INKS.saffron;
 }
@@ -571,25 +581,26 @@ export const rangoli: DrawShow = (ctx, f) => {
   if (done) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    // The bloom of its colours: itself, very small, laid large.
+    // The bloom of its colours: itself, very small, laid large; a lamp's light, so that no blue goes over to violet.
     const bloom = picture(`${nameOf(p)} bloom`, w / 14, h / 14, (on, sw, sh) => {
       on.imageSmoothingQuality = 'high';
-      on.drawImage(powderOf(p), 0, 0, sw, sh);
+      on.drawImage(alight(p), 0, 0, sw, sh);
     });
-    ctx.globalAlpha = 0.4 * shine(0.72);
+    ctx.globalAlpha = 0.3 * shine(0.72);
     ctx.drawImage(bloom, 0, 0, w, h);
-    // And its own light, which wakes the powder and hardly the dark stone between.
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'color-dodge';
+    // And the powder alight, one ring after another; the dark stone between stays as it is.
+    ctx.globalCompositeOperation = 'source-over';
     asFloor(ctx, p);
-    const [from, to] = [FREE - 0.02, 1.16];
-    const wave = ctx.createRadialGradient(0, nearer(p, from), from * p.size, 0, nearer(p, to), to * p.size);
-    for (let i = 0; i <= 12; i++)
-      wave.addColorStop(i / 12, clear('#7d5a2c', i % 12 === 0 ? 0 : 0.95 * shine(mix(from, to, i / 12))));
-    ctx.fillStyle = wave;
-    ctx.beginPath();
-    ctx.arc(0, nearer(p, to), to * p.size, 0, TURN);
-    ctx.fill();
+    ctx.fillStyle = powderInk(ctx, p, alight(p));
+    RINGS.forEach((to, i) => {
+      const from = RINGS[i - 1] ?? FREE - 0.02;
+      const end = i === RINGS.length - 1 ? to + 0.08 : to;
+      ctx.globalAlpha = shine((from + to) / 2);
+      ctx.beginPath();
+      ctx.arc(0, nearer(p, end), end * p.size, 0, TURN);
+      ctx.arc(0, nearer(p, from), from * p.size, 0, TURN, true);
+      ctx.fill();
+    });
     ctx.restore();
     glow(ctx, '#ffab3d', p.cx, p.cy, p.size * 0.7, 0.3 * shine(0.5));
   }
@@ -627,7 +638,7 @@ export const rangoli: DrawShow = (ctx, f) => {
       ctx.translate(fx, y + wide * 0.16);
       ctx.scale(1, -1);
       ctx.globalAlpha = 0.16;
-      flameOf(ctx, Math.floor(f.t / 260) + i, 0, 0, tall * 1.5);
+      flameOf(ctx, flameAt(i, f.t), 0, 0, tall * 1.5);
       ctx.restore();
     }
     flame(ctx, i, fx, fy, tall, f.t);
@@ -653,7 +664,7 @@ export const rangoli: DrawShow = (ctx, f) => {
   });
   const leave = (q: number) => ({ dy: 0, alpha: 1 - smooth(q), scale: 1 + 0.05 * q });
   const alone = within({ ...f, text: '10' }, 1.3);
-  layAsItGoes(f, rangoliTime(f), alone, f.message ? 240 : 620, 1500, (g, box, strength, out) => {
+  layAsItGoes(f, rangoliTime(f), alone, f.message ? 240 : 620, (g, box, strength, out) => {
     ctx.globalAlpha = strength;
     drawTurning(ctx, g, { box, arrive, leave }, (ch, tall) => strewn(f, ch, tall));
     ctx.globalAlpha = 1;

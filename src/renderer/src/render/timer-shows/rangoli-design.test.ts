@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FREE, type Polar, RINGS, type Shape, SHAPES } from './rangoli-design';
+import { ALIGHT, FREE, type Ink, INKS, type Polar, RINGS, type Shape, SHAPES } from './rangoli-design';
 
 /** Every point a part reaches, with the half of a line's or a dot's own width. */
 function reach(shape: Shape): { points: readonly Polar[]; more: number } {
@@ -53,6 +53,16 @@ describe('the rangoli', () => {
           expect(near, `${shape.kind} of ${shape.ink} in ring ${String(ring)} at ${r.toFixed(3)}`).toBe(true);
         }
       }
+    }
+  });
+
+  it('keeps each powder its own colour as it glows: no blue goes over to violet, no yellow to lemon', () => {
+    const parts = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    for (const ink of Object.keys(INKS) as Ink[]) {
+      const [[r0 = 0, g0 = 0, b0 = 0], [r = 0, g = 0, b = 0]] = [parts(INKS[ink]), parts(ALIGHT[ink])];
+      expect(r + g + b, `${ink} is lighter`).toBeGreaterThan(r0 + g0 + b0);
+      if (ink === 'indigo') expect(r, 'less red than green in the blue').toBeLessThan(g * 0.7);
+      if (ink === 'yellow') expect(g, 'a warm yellow').toBeLessThan(r * 0.85);
     }
   });
 });

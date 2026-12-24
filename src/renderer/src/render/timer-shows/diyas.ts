@@ -250,6 +250,8 @@ const mask = (tall: boolean): HTMLCanvasElement =>
 const rows = remembered<HTMLCanvasElement>((ROWS - NEAR) * 4 + NEAR);
 /** How many ways a row of flames far off burns, one after another; and the one in which all of them stand tall. */
 const WAYS = 3;
+/** How much taller and broader a flame stands at its highest: a lamp's still, never a candle's. */
+const [RISEN, BROAD] = [1.4, 1.35];
 /** The light of a near row alone: its flames are drawn one by one. */
 const HALO = WAYS + 1;
 /** A whole row of flames with their light about them, and where it begins. */
@@ -266,12 +268,13 @@ function rowOf(p: Place, w: number, row: number, way: number): { made: HTMLCanva
     ctx.globalCompositeOperation = 'lighter';
     own.forEach((d, i) => {
       const [x, y, m] = [p.x + d.x * p.k, d.y * p.k - from, d.metre * p.k];
-      const tall = m * FLAME * (way === WAYS ? 2.4 : 0.86 + 0.28 * chance(i * 7 + way, row));
-      ctx.globalAlpha = 0.34;
-      const r = m * (way === HALO ? 0.12 : 0.1);
+      const risen = way === WAYS;
+      const tall = m * FLAME * (risen ? RISEN : 0.86 + 0.28 * chance(i * 7 + way, row));
+      ctx.globalAlpha = risen ? 0.62 : 0.34;
+      const r = m * (way === HALO ? 0.12 : risen ? 0.15 : 0.1);
       ctx.drawImage(flameLight(), x - r, y - m * 0.03 - r, 2 * r, 2 * r);
       ctx.globalAlpha = 1;
-      if (way !== HALO) flameOf(ctx, i * 5 + way * 3, x, y, tall);
+      if (way !== HALO) flameOf(ctx, i * 17 + way * 7, x, y, tall, risen ? BROAD : 1);
     });
     return c;
   });
@@ -421,7 +424,7 @@ export const diyas: DrawShow = (ctx, f) => {
   const [sw, sh] = [SCENE.wide * p.k, (SCENE.foot - SCENE.from) * p.k];
   LIGHTS.forEach((light, step) => {
     const row = step < ROWS - LIGHTS.length ? 2 * step + 0.5 : step + ROWS - LIGHTS.length;
-    const a = 0.6 * swell(row) + 0.4 * rise;
+    const a = 0.6 * swell(row) + 0.5 * rise;
     if (a < 0.015) return;
     ctx.globalAlpha = a;
     ctx.drawImage(ART[light], sx, sy, sw, sh);
@@ -481,6 +484,11 @@ export const diyas: DrawShow = (ctx, f) => {
     if (!burns(row)) continue;
     const { made, y } = rowOf(p, w, row, HALO);
     ctx.drawImage(made, 0, Math.round(p.y + y));
+    const more = unit(swell(row) + rise);
+    if (more < 0.01) continue;
+    ctx.globalAlpha = more;
+    ctx.drawImage(made, 0, Math.round(p.y + y));
+    ctx.globalAlpha = 1;
   }
   for (const [i, d] of lamps.entries()) {
     if (i > many + FLIGHT / each) break;
@@ -492,16 +500,17 @@ export const diyas: DrawShow = (ctx, f) => {
       near.push([d, 1 + age / FLIGHT]);
       continue;
     }
+    const high = unit(swell(d.row) + rise);
     // It catches, stands up a little too far, and burns.
     const come = unit(age / GROW);
     const size = come < 1 ? 1 + 0.5 * Math.sin(come * Math.PI) - (1 - come) ** 3 : 1;
-    const tall = m * FLAME * size * (1 + 1.4 * unit(swell(d.row) + rise));
+    const tall = m * FLAME * size * mix(1, RISEN, high);
     if (!burns(d.row)) {
       ctx.globalAlpha = 0.34 + 0.3 * Math.sin(come * Math.PI) * (come < 1 ? 1 : 0);
       ctx.drawImage(flameLight(), x - m * 0.12, y - m * 0.15, m * 0.24, m * 0.24);
       ctx.globalAlpha = 1;
     }
-    flame(ctx, i, x, y, tall, f.t);
+    flame(ctx, i, x, y, tall, f.t, mix(1, BROAD, high));
   }
   // Sparks on their way from a flame to the next lamp.
   for (const [d, way] of near) {
@@ -584,7 +593,7 @@ export const diyas: DrawShow = (ctx, f) => {
   const metal = metalFor(f, LIGHT);
   const arrive = (q: number) => ({ dy: 0, alpha: smooth(unit(q * 3 - 0.15)), scale: 1 });
   const leave = (q: number) => ({ dy: 0, alpha: 1 - smooth(q), scale: 1 });
-  layAsItGoes(f, diyasTime(f), alone, f.message ? 240 : 620, 1500, (g, box, strength, out) => {
+  layAsItGoes(f, diyasTime(f), alone, f.message ? 240 : 620, (g, box, strength, out) => {
     if (g.text === '') return;
     const own = { ...box, y: box.y - out ** 1.5 * h * 0.05 };
     const middle = own.y + own.h / 2;

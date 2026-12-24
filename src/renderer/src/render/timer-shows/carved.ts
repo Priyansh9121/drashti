@@ -160,19 +160,14 @@ export function drawCarved(
 }
 
 /** A time to lay down: which, where, how strong, and how far it is on its way out after zero (0 to 1). */
+/** When the time comes again after zero, ms: as the last number is gone. */
+const BACK = 600;
 type LayTime = (f: ShowFrame, box: Box, strength: number, out: number) => void;
 /**
  * The time in its box; in a countdown's last ten seconds its number alone in the other, `alone`, which goes in the first
- * `away` ms after zero; and the time again, where one stays, `back` ms after it.
+ * `away` ms after zero; and then, where one stays, the time again: 0:00, or what it counts on to.
  */
-export function layAsItGoes(
-  f: ShowFrame,
-  time: Box,
-  alone: Box,
-  away: number,
-  back: number,
-  lay: LayTime,
-): void {
+export function layAsItGoes(f: ShowFrame, time: Box, alone: Box, away: number, lay: LayTime): void {
   const n = lastSecond(f);
   const past = f.past ?? 0;
   if (n === 10) {
@@ -184,5 +179,5 @@ export function layAsItGoes(
   else if (f.past === null) lay(f, time, 1, 0);
   else if (past < away)
     lay({ ...f, text: '1', since: Infinity }, alone, 1 - smooth(past / away), past / away);
-  else lay(f, time, smooth(unit((past - back) / 600)), 0);
+  else lay(f, time, smooth(unit((past - BACK) / 450)), 0);
 }

@@ -15,6 +15,14 @@ export const INKS: Record<Ink, string> = {
   vermilion: '#d92f17',
   indigo: '#2b43a8',
 };
+/** The same powders lit from within: each keeps its own colour, where one light over all would make lemon and violet. */
+export const ALIGHT: Record<Ink, string> = {
+  white: '#fffdf4',
+  yellow: '#ffcd42',
+  saffron: '#ffa038',
+  vermilion: '#ff5530',
+  indigo: '#2f55cc',
+};
 
 /** From the middle, and about it from the sector's own middle. */
 export type Polar = readonly [r: number, a: number];
