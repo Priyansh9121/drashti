@@ -27,15 +27,8 @@ const TopCard = body.part((m) => m.TopCard);
 /** Without its code there is no card, and nothing else is missing. */
 const noCode = () => undefined;
 
-const WIDTH: Record<TopCardId, number> = {
-  stream: 272,
-  phones: 272,
-  pip: 272,
-  count: 320,
-  screens: 320,
-  audience: 304,
-  stage: 304,
-};
+/** As wide as what is on it, to a point. */
+const WIDEST = 304;
 /** Free of the bar, and of the middle's edges. */
 const FREE = 8;
 const REST = { quiet: 350, live: 600 } as const;
@@ -58,23 +51,21 @@ const CARDS: PointedRules = {
   },
 };
 
-/** Where the card of a key stands, and its line of light: null where the window has no middle, or no room in it. */
+/** Where the card of a key stands, and its line of light, for a card `width` wide. */
 export function cardPlace(
   key: Box31,
-  bar: Box31,
   middle: Box31,
-  wide: number,
-): { left: number; top: number; width: number; tie: { left: number; width: number } } | null {
-  const width = Math.min(wide, middle.width - 2 * FREE);
-  if (width < 200) return null;
-  const least = middle.left + FREE;
+  width: number,
+): { left: number; tie: { left: number; width: number } } {
+  const right = middle.left + middle.width - FREE - width;
   const left = Math.round(
-    Math.max(least, Math.min(key.left + key.width / 2 - width / 2, middle.left + middle.width - FREE - width)),
+    Math.max(middle.left + FREE, Math.min(key.left + key.width / 2 - width / 2, right)),
   );
   const from = Math.min(key.left, left + 12);
   const to = Math.max(key.left + key.width, left + width - 12);
-  return { left, top: bar.top + bar.height + FREE, width, tie: { left: from - left, width: to - from } };
+  return { left, tie: { left: from - left, width: to - from } };
 }
+const px = (n: number) => `${String(n)}px`;
 
 export function TopCards({ keys, platform }: { keys: RefObject<HTMLElement | null>; platform: string }) {
   const card = useRef<HTMLDivElement>(null);
@@ -87,45 +78,54 @@ export function TopCards({ keys, platform }: { keys: RefObject<HTMLElement | nul
   const id = of?.row.dataset['card'] as TopCardId | undefined;
   const goes = of !== null && pointed === null;
 
+  const [bar, middle] = [
+    of?.row.closest('[data-header]')?.getBoundingClientRect(),
+    document.querySelector("[data-arrangement-slot='middle']")?.getBoundingClientRect(),
+  ];
+
   useLayoutEffect(() => {
     const node = card.current;
-    if (!node || !answering31()) return;
+    const room = document.querySelector("[data-arrangement-slot='middle']");
+    if (!node || !of || !room) return;
+    const [pane, tie] = partsOf(node);
+    const place = cardPlace(
+      of.row.getBoundingClientRect(),
+      room.getBoundingClientRect(),
+      node.getBoundingClientRect().width,
+    );
+    node.style.left = px(place.left);
+    if (tie) Object.assign(tie.style, { left: px(place.tie.left), width: px(place.tie.width) });
+    const was = stood;
+    stood = null;
+    if (!answering31()) return;
     if (goes) {
       play31(node, [{ opacity: 1 }, { opacity: 0 }], { ...FADE, fill: 'forwards' }, () => {
         setLast(null);
       });
       return;
     }
-    const [was, moves] = [stood, flourish31()];
-    stood = null;
+    const moves = flourish31();
     if (!was) {
-      const from = moves ? { opacity: 0, transform: 'translateY(-8px) scale(0.97)' } : { opacity: 0 };
-      const to = moves ? { opacity: 1, transform: 'none' } : { opacity: 1 };
-      play31(node, [from, to], moves ? { duration: CONSOLE_MOTION30.hover, easing: CONSOLE_OUT30 } : FADE);
+      const [from, to] = moves
+        ? [
+            { opacity: 0, transform: 'translateY(-8px) scale(0.97)' },
+            { opacity: 1, transform: 'none' },
+          ]
+        : [{ opacity: 0 }, { opacity: 1 }];
+      play31(node, [from, to], FADE);
       return;
     }
     if (moves)
-      partsOf(node).forEach((part, i) => {
+      [pane, tie].forEach((part, i) => {
         const [here, there] = [part?.getBoundingClientRect(), was[i]];
         if (part && here && there)
           play31(part, [{ transform: from31(there, here) }, { transform: 'none' }], MOVE);
       });
     const words = node.querySelector('.top-card-words');
     if (words) play31(words, [{ opacity: 0 }, { opacity: 1 }], FADE);
-  }, [id, goes, code]);
+  }, [of, id, goes, code]);
 
-  const [bar, middle] = [
-    of?.row.closest('[data-header]'),
-    document.querySelector("[data-arrangement-slot='middle']"),
-  ];
   if (!of?.row.isConnected || !id || !code || !bar || !middle) return null;
-  const place = cardPlace(
-    of.row.getBoundingClientRect(),
-    bar.getBoundingClientRect(),
-    middle.getBoundingClientRect(),
-    WIDTH[id],
-  );
-  if (!place) return null;
   return createPortal(
     <div
       ref={card}
@@ -136,9 +136,12 @@ export function TopCards({ keys, platform }: { keys: RefObject<HTMLElement | nul
       // Its way in is its own: none of the plain tips'.
       data-tooltip-instant30=""
       className="top-card text-fg"
-      style={{ left: place.left, top: place.top, width: place.width }}
+      style={{
+        top: bar.bottom + FREE,
+        maxWidth: Math.min(WIDEST, middle.width - 2 * FREE),
+      }}
     >
-      <i className="top-card-tie" style={place.tie} />
+      <i className="top-card-tie" />
       <i className="top-card-pane" />
       <div key={id} className="top-card-words">
         <TopCard id={id} platform={platform} />

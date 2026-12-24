@@ -15,17 +15,17 @@ import './tool-pill.css';
 import type { ComponentPropsWithRef, KeyboardEvent, ReactNode } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { Button } from '../ui/Button';
-import { GlideTip } from '../ui/GlideTip';
 import { ToolIdentityIcon } from '../ui/Identity';
 import { GOLD_BAR } from '../ui/signature';
 import { toolIdentityStyle } from '../ui/identity-colours';
+import { isQuietFocus } from '../ui/quiet-focus';
 import { Tooltip } from '../ui/Tooltip';
 import type { RovingToolKey, ToolId } from './tool-dock-state';
 import { nextRovingTool } from './tool-dock-state';
 import type { ToolDockStatus } from './tool-dock-status';
 import { TOOL_BY_ID, TOOL_GROUPS } from './live-tools';
 import { ToolStatusMark, useToolStatuses } from './ToolDockStatus';
-import { ToolTipWords } from './ToolWords';
+import { ToolWords } from './ToolWords';
 import { TOOL_BAR_ROWS, TOOL_GRID, TOOL_PANEL_ROW, toolGridVars } from './tool-accordion';
 
 /*
@@ -278,6 +278,8 @@ function PlacedToolRail({
   };
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  // In the rail, the tool pointed at, or that the keyboard is on: what goes on there stands in its name's place.
+  const [told, setTold] = useState<ToolId | null>(null);
   // Where the open menu is drawn: in More's own landmark (the top bar's header), so its folded tools are where the
   // keyboard and a screen reader reach them from, never loose at the page's end (SC-RUN3 A11Y-LANDMARK). Fixed, it still
   // stands over the grid under the header, as the header's own More panel does (the top slot stacks above the grid:
@@ -482,7 +484,12 @@ function PlacedToolRail({
             compact && placement === 'grid' && !folded ? 'placed-tool-name sr-only' : 'placed-tool-name'
           }
         >
-          {folded ? tool.name : toolChipCaption(id)}
+          {placement === 'rail' ? <span>{toolChipCaption(id)}</span> : folded ? tool.name : toolChipCaption(id)}
+          {placement === 'rail' && told === id && (
+            <span aria-hidden="true" className="placed-tool-now">
+              <ToolWords id={id} status={status} />
+            </span>
+          )}
         </span>
         {status && (
           <>
@@ -498,7 +505,8 @@ function PlacedToolRail({
     if (placement === 'rail')
       return (
         // A place in the one pill (tool-pill.css), no key of its own: the light goes from one to the next
-        // (ui/follow-light31.ts), and so does the one tip.
+        // (ui/follow-light31.ts), and the name under the icon turns into what goes on there. No tip beside it: it would
+        // lie over LIVE, Up next or Next.
         <button
           key={id}
           type="button"
@@ -508,7 +516,14 @@ function PlacedToolRail({
           data-tool-group={TOOL_GROUPS.some((group) => group.tools[0] === id) ? '' : undefined}
           data-follow-row31=""
           data-chosen={active ? '' : undefined}
-          data-tip={id}
+          data-told={told === id ? '' : undefined}
+          onPointerEnter={() => {
+            setTold(id);
+          }}
+          onFocus={(event) => {
+            own.onFocus?.(event);
+            if (event.currentTarget.matches(':focus-visible') && !isQuietFocus(event.currentTarget)) setTold(id);
+          }}
         >
           {face}
         </button>
@@ -570,7 +585,18 @@ function PlacedToolRail({
         aria-orientation={placement === 'rail' ? 'vertical' : 'horizontal'}
         data-space-next=""
         data-testid="tool-rail-scroll"
-        {...(placement === 'rail' ? { 'data-follow31': '', 'data-follow31-live': '' } : {})}
+        {...(placement === 'rail'
+          ? {
+              'data-follow31': '',
+              'data-follow31-live': '',
+              onPointerLeave: () => {
+                setTold(null);
+              },
+              onBlur: () => {
+                setTold(null);
+              },
+            }
+          : {})}
         onKeyDown={toolbarKeys}
       >
         {visible.map((id) => trigger(id, false))}
@@ -612,17 +638,6 @@ function PlacedToolRail({
           </Button>
         )}
       </div>
-      {placement === 'rail' && (
-        <GlideTip
-          list={bar}
-          side="left"
-          keepsOff="[data-show-control]"
-          say={(row) => {
-            const id = eligible.find((one) => one === row.dataset['tip']);
-            return id && <ToolTipWords id={id} status={byTool.get(id)} />;
-          }}
-        />
-      )}
       {expanded ? createPortal(foldedMenu, menuHost ?? document.body) : foldedMenu}
     </div>
   );

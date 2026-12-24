@@ -3,35 +3,56 @@ import { countsDown, formatTimer, isRunning, timerValue, type TimerState } from 
 import { useEngine } from '../engine/engine-store';
 import { engineNow } from '../render/clock';
 import { useNow } from '../render/useNow';
-import { TOOL_BY_ID } from './live-tools';
 import type { ToolId } from './tool-dock-state';
-import type { ToolDockStatus } from './tool-dock-status';
+import type { ToolDockStatus, ToolDockStatusTone } from './tool-dock-status';
 
-/** What is said of a tool in which nothing goes on. */
-export const TOOL_AT_REST: Record<ToolId, string> = {
-  audio: 'nothing playing',
-  stage: 'no message shown',
-  messages: 'none on the screens',
+/** What is said of a tool in which nothing goes on: short enough to stand under its icon. */
+const AT_REST: Record<ToolId, string> = {
+  audio: 'not playing',
+  stage: 'no message',
+  messages: 'none up',
   chat: 'nothing new',
-  timers: 'none running',
-  'lower-thirds': 'none on the screens',
-  'video-inputs': 'none on the screens',
-  'qr-code': 'makes a slide with a code to scan',
-  midi: 'no controller chosen',
+  timers: 'not running',
+  'lower-thirds': 'none up',
+  'video-inputs': 'none up',
+  'qr-code': 'make one',
+  midi: 'not set up',
   osc: 'off',
 };
+/** And in which something does, by what its mark says (tool-dock-status.ts); a number is put before it. */
+const GOING: Record<ToolId, Partial<Record<ToolDockStatusTone, string>>> = {
+  audio: { running: 'playing', paused: 'paused' },
+  stage: { running: 'message up' },
+  messages: { running: 'up' },
+  chat: { attention: 'new' },
+  timers: { running: 'on screen', paused: 'paused' },
+  'lower-thirds': { running: 'up' },
+  'video-inputs': { running: 'on screen' },
+  'qr-code': {},
+  midi: { running: 'connected', pending: 'waiting' },
+  osc: { running: 'listening', pending: 'starting' },
+};
+const COUNTED: ReadonlySet<ToolId> = new Set(['messages', 'chat', 'timers']);
+
+/** What goes on in a tool, in two words or three. */
+export function toolWords(id: ToolId, status: ToolDockStatus | undefined): string {
+  if (!status) return AT_REST[id];
+  const going = GOING[id][status.tone] ?? 'needs a look';
+  const count = COUNTED.has(id) && going !== 'on screen' ? /\d+/u.exec(status.label)?.[0] : undefined;
+  return count ? `${count} ${going}` : going;
+}
 
 /** The timer to name of those that run: the countdown with the least left, or what counts up. No clock. */
-export function runningTimer(timers: readonly TimerState[], now: number): TimerState | null {
+function runningTimer(timers: readonly TimerState[], now: number): TimerState | null {
   const left = (timer: TimerState) => (countsDown(timer) ? timerValue(timer, now) : Infinity);
   return timers
     .filter((timer) => timer.kind !== 'clock' && isRunning(timer))
     .reduce<TimerState | null>((least, timer) => (least && left(least) <= left(timer) ? least : timer), null);
 }
-/** Its time, and which way it goes: "4:12 left", "0:12 over", "1:05 so far". */
+/** Its time, and which way it goes: "4:12 left", "0:12 over"; past an hour, or counting up, its time alone. */
 export function timerWords(timer: TimerState, now: number): string {
   const time = formatTimer(timer, now);
-  if (!countsDown(timer)) return `${time} so far`;
+  if (!countsDown(timer) || time.length > 6) return time;
   return time.startsWith('-') ? `${time.slice(1)} over` : `${time} left`;
 }
 function TimeWords({ timer }: { timer: TimerState }) {
@@ -39,25 +60,11 @@ function TimeWords({ timer }: { timer: TimerState }) {
   return <span className="tabular-nums">{timerWords(timer, now)}</span>;
 }
 
-/** What goes on in a tool now, in a few words beside its name: its status as its button has it, or that nothing does. */
+/** What goes on in a tool now, beside or in place of its name: a running timer's own time first. */
 export function ToolWords({ id, status }: { id: ToolId; status: ToolDockStatus | undefined }) {
   const timers = useEngine((s) => (id === 'timers' ? s.state?.timers : undefined));
   const timer = timers ? runningTimer(timers, engineNow()) : null;
   if (timer) return <TimeWords timer={timer} />;
-  if (!status) return TOOL_AT_REST[id];
-  const words = status.label.slice(status.label.indexOf(': ') + 2);
-  return status.private ? <span {...{ [REPORT_PRIVATE_ATTR]: '' }}>{words}</span> : words;
-}
-
-/** The tip of a tool in the rail: its name, and what goes on there. */
-export function ToolTipWords({ id, status }: { id: ToolId; status: ToolDockStatus | undefined }) {
-  return (
-    <>
-      <span className="font-medium">{TOOL_BY_ID[id].name}</span>
-      <span className="text-muted">
-        {' · '}
-        <ToolWords id={id} status={status} />
-      </span>
-    </>
-  );
+  const words = toolWords(id, status);
+  return status?.private ? <span {...{ [REPORT_PRIVATE_ATTR]: '' }}>{words}</span> : words;
 }

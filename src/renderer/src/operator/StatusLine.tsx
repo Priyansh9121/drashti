@@ -6,6 +6,7 @@ import { useEngine } from '../engine/engine-store';
 import { loadMedia, useLibrary, useMedia } from '../library/library-store';
 import { usePlaylists } from '../playlists/playlist-store';
 import { usePassageName } from '../shastra/passage-names';
+import { useNodes } from '../nodes/nodes-store';
 import { useScreens } from '../screens/screens-store';
 import { Badge, LiveBadge } from '../ui/Badge';
 import { cx } from '../ui/cx';
@@ -365,6 +366,7 @@ export function ScreensSummary({ onOpen, card = false }: { onOpen: () => void; c
   const simple = useMode((state) => state.mode === 'simple');
   const status = useScreens((s) => s.snapshot?.status) ?? NO_STATUS;
   const { text, tone: own } = screensSummary(status);
+  const open = useNodes((s) => s.dashboard);
   const noStage = useScreensSaid((s) => s.said.some((line) => line.kind === 'no-stage'));
   const tone = own === 'muted' && noStage ? 'warning' : own;
   const showing = status.filter((s) => s.state === 'showing' && s.restarts === undefined).length;
@@ -385,6 +387,7 @@ export function ScreensSummary({ onOpen, card = false }: { onOpen: () => void; c
         data-tone={tone}
         data-follow-row31=""
         data-card={card ? 'count' : undefined}
+        data-chosen={open ? '' : undefined}
         className={cx(
           'inline-flex h-8',
           // Reserve the plural count's room too:1 screen must not move the control compared with0/2 screens.

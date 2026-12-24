@@ -449,6 +449,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
           platform={platform}
           run={run}
           onOpenScreens={openScreens}
+          screensOpen={screensOpen}
           onOpenSound={openScreens}
           columnSizes={columnSizes}
           onColumnResize={onColumnResize}

@@ -19,7 +19,7 @@ import { cx } from '../ui/cx';
 import { HallStill, PipPreview } from './PipPreview';
 import { useBoxName, usePipBox } from './pip-store';
 import { useScreenSwitches } from './screen-switches-store';
-import { SWITCH_KEY, switchTip } from './ScreenSwitches';
+import { SWITCH_KEY } from './ScreenSwitches';
 import { StagePreview } from './StageControls';
 
 /*
@@ -33,8 +33,10 @@ export type TopCardId = 'stream' | 'phones' | 'pip' | 'count' | 'screens' | Scre
 
 /** Rows of a list, and screens, at most. */
 const MOST = 4;
-const more = (n: number) => (n > MOST ? `and ${String(n - MOST)} more` : null);
+const more = (n: number) =>
+  n > MOST && <p className="text-xs text-muted">{`and ${String(n - MOST)} more`}</p>;
 
+/** Its name and how it stands, in one row; under it what there is to see, if anything, and what a press of the key does. */
 function Card({
   name,
   state,
@@ -47,16 +49,16 @@ function Card({
   /** How it stands, in a word or two, and whether that is on. */
   state: string;
   on?: boolean;
-  /** What a press of its key does. */
-  does: string;
+  /** One short line; left out where the key says it. */
+  does?: string;
   kbd?: string | undefined;
   children?: ReactNode;
 }) {
   return (
-    <div className="space-y-2 p-3">
-      <p className="flex items-center justify-between gap-3">
-        <span className="text-sm font-bold">{name}</span>
-        <span className="flex items-center gap-1.5 text-xs font-medium tabular-nums">
+    <div className="space-y-2 px-3 py-2.5">
+      <p className="flex items-center justify-between gap-6">
+        <span className="text-sm font-bold whitespace-nowrap">{name}</span>
+        <span className="flex items-center gap-1.5 text-xs font-medium whitespace-nowrap tabular-nums">
           <span
             aria-hidden="true"
             className={cx('h-1.5 w-1.5 rounded-full', on ? 'bg-success' : 'bg-field')}
@@ -65,10 +67,12 @@ function Card({
         </span>
       </p>
       {children}
-      <p className="flex items-end justify-between gap-3 text-xs text-muted">
-        <span data-testid="top-card-does">{does}</span>
-        {kbd && <Kbd className="shrink-0">{kbd}</Kbd>}
-      </p>
+      {does && (
+        <p className="flex items-center justify-between gap-3 text-xs text-muted">
+          {does}
+          {kbd && <Kbd className="shrink-0">{kbd}</Kbd>}
+        </p>
+      )}
     </div>
   );
 }
@@ -87,15 +91,17 @@ function For({ since }: { since: number }) {
 }
 const mbps = (kbps: number) => `${(kbps / 1000).toFixed(1)} Mbps`;
 const HEALTH = { good: 'good', struggling: 'struggling', reconnecting: 'reconnecting', off: '' } as const;
+const LAST = { stream: 'Last on air for', video: 'Last recording', sound: 'Last sound recording' } as const;
 
 function StreamCard() {
   const status = useStream((s) => s.status);
   const live = status?.live;
   const recording = status?.recording;
+  const last = status?.lastCompletion;
   const on = live !== undefined && live.state !== 'off';
   return (
-    <Card name="Stream" state={on ? 'On air' : 'Off air'} on={on} does="Press for YouTube and recording.">
-      {(on || recording?.state === 'recording') && (
+    <Card name="Stream" state={on ? 'On air' : 'Off air'} on={on}>
+      {(on || recording?.since || last) && (
         <ul className="space-y-1">
           {on && live.since !== null && (
             <Line what="On air for">
@@ -116,14 +122,17 @@ function StreamCard() {
                 {place.state === 'live' ? 'on air' : place.state}
               </Line>
             ))}
-          {recording?.since !== null && recording?.since !== undefined && (
+          {recording?.since && (
             <Line what="Recording for">
               <For since={recording.since} />
             </Line>
           )}
+          {!on && !recording?.since && last && (
+            <Line what={LAST[last.kind]}>{formatDuration(last.elapsedMs)}</Line>
+          )}
         </ul>
       )}
-      {status?.noSound && <p className="text-xs text-warning">No sound is reaching it.</p>}
+      {on && status?.noSound && <p className="text-xs text-warning">No sound is reaching it</p>}
     </Card>
   );
 }
@@ -132,13 +141,9 @@ function PhonesCard() {
   const status = useNetwork((s) => s.status);
   const devices = status?.devices.filter((device) => device.connected) ?? [];
   const on = status?.on ?? false;
+  const many = devices.length === 0 ? 'None connected' : `${String(devices.length)} connected`;
   return (
-    <Card
-      name="Phones"
-      state={on ? `${String(devices.length)} connected` : 'Off'}
-      on={on}
-      does="Press to add a phone or tablet: a remote, a stage screen."
-    >
+    <Card name="Phones" state={on ? many : 'Off'} on={on && devices.length > 0}>
       {on && devices.length > 0 && (
         <ul className="space-y-1">
           {devices.slice(0, MOST).map((device) => (
@@ -148,7 +153,7 @@ function PhonesCard() {
           ))}
         </ul>
       )}
-      {more(devices.length) && <p className="text-xs text-muted">{more(devices.length)}</p>}
+      {more(devices.length)}
     </Card>
   );
 }
@@ -157,18 +162,18 @@ function PipCard() {
   const box = usePipBox();
   const name = useBoxName(box);
   return (
-    <Card
-      name="Picture in Picture"
-      state={box ? 'On the screens' : 'Off'}
-      on={box !== null}
-      does="Press for its own window, to put a small picture in a corner."
-    >
-      {box ? <PipPreview place={box.place} source={{ ...box.source, name }} /> : <HallStill />}
+    <Card name="Picture in Picture" state={box ? 'On the screens' : 'Off'} on={box !== null}>
+      {box && (
+        <div className="w-70 space-y-1.5">
+          <PipPreview place={box.place} source={{ ...box.source, name }} words={false} />
+          <p className="truncate text-xs text-muted">{name}</p>
+        </div>
+      )}
     </Card>
   );
 }
 
-function ScreensCard({ does, kbd }: { does: string; kbd?: string }) {
+function ScreensCard({ does, kbd }: { does: string; kbd?: string | undefined }) {
   const snapshot = useScreens((s) => s.snapshot);
   const screens =
     snapshot?.groups.flatMap((group) => group.screens.map((screen) => ({ ...screen, role: group.role }))) ??
@@ -184,7 +189,7 @@ function ScreensCard({ does, kbd }: { does: string; kbd?: string }) {
       kbd={kbd}
     >
       {screens.length > 0 && (
-        <ul className={cx('grid gap-2', screens.length > 1 && 'grid-cols-2')}>
+        <ul className={cx('grid w-70 gap-2', screens.length > 1 && 'grid-cols-2')}>
           {screens.slice(0, MOST).map((screen) => {
             const state = status.find((one) => one.screenId === screen.id)?.state ?? 'unassigned';
             return (
@@ -197,7 +202,7 @@ function ScreensCard({ does, kbd }: { does: string; kbd?: string }) {
           })}
         </ul>
       )}
-      {more(screens.length) && <p className="text-xs text-muted">{more(screens.length)}</p>}
+      {more(screens.length)}
     </Card>
   );
 }
@@ -211,18 +216,30 @@ function Stands({ which, shows, off }: { which: ScreenSwitch; shows: boolean; of
   );
 }
 
+const PRESS: Record<ScreenSwitch, string> = {
+  audience: 'Press to turn the hall’s screens off',
+  stage: 'Press to turn the stage screens off',
+};
+
 function SwitchCard({ which, platform }: { which: ScreenSwitch; platform: string }) {
   const on = useScreenSwitches((s) => s.switches[which]);
   const open = useScreens((s) => (s.snapshot ? openUnder(s.snapshot, which) : 0));
-  // Stage off, its screens stand there still, with the audience's picture.
-  const picture = on || which === 'audience' ? which : 'audience';
   return (
-    <Card name={SWITCH_NAMES[which]} state={on ? 'On' : 'Off'} on={on} does={switchTip(which, on)} kbd={shortcutText(SWITCH_KEY[which], platform)}>
-      <Stands
-        which={picture}
-        shows={open > 0}
-        off={on ? 'No screen is set to it here' : SWITCHED_OFF_PICTURE}
-      />
+    <Card
+      name={SWITCH_NAMES[which]}
+      state={on ? 'On' : 'Off'}
+      on={on}
+      does={on ? PRESS[which] : 'Press to turn them on, where they were'}
+      kbd={shortcutText(SWITCH_KEY[which], platform)}
+    >
+      <div className="w-70">
+        <Stands
+          // Stage off, its screens stand there still, with the audience's picture.
+          which={on ? which : 'audience'}
+          shows={open > 0}
+          off={on ? 'No screen is set to it here' : SWITCHED_OFF_PICTURE}
+        />
+      </div>
     </Card>
   );
 }
@@ -237,11 +254,11 @@ export function TopCard({ id, platform }: { id: TopCardId; platform: string }) {
     case 'pip':
       return <PipCard />;
     case 'count':
-      return <ScreensCard does="Press to see what every screen really shows." />;
+      return <ScreensCard does="Press to see what each screen shows" />;
     case 'screens':
       return (
         <ScreensCard
-          does="Press to set up screens and sound."
+          does="Press to set up screens and sound"
           kbd={shortcutText('openScreens', platform)}
         />
       );

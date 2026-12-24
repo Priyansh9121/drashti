@@ -183,6 +183,24 @@ function InBox({
   }
 }
 
+/** A small picture of the screens at their shape: cqw in it is a share of its width. */
+function SmallPicture({ canvas, testId, children }: { canvas: Size; testId?: string; children: ReactNode }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-a11y-picture
+      data-testid={testId}
+      className="relative w-full overflow-hidden rounded-md border border-line bg-black"
+      style={{
+        aspectRatio: `${String(canvas.width)} / ${String(canvas.height)}`,
+        containerType: 'inline-size',
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export interface PipPreviewViewProps {
   place: PipPlace;
   source: PreviewSource;
@@ -194,6 +212,8 @@ export interface PipPreviewViewProps {
   languages: readonly Lang[] | null;
   testId: string;
   className?: string;
+  /** What it shows, in a sentence under it. */
+  words?: boolean;
 }
 
 /** The preview itself, from what it is given: no store, no bridge. */
@@ -206,21 +226,13 @@ export function PipPreviewView({
   languages,
   testId,
   className,
+  words = true,
 }: PipPreviewViewProps) {
   const { rect, radius, line } = previewFrame(place, canvas);
   const rounded = radius > 0 ? cq(radius, canvas) : undefined;
   return (
     <div data-testid={testId} className={cx('space-y-1.5', className)}>
-      <div
-        aria-hidden="true"
-        data-a11y-picture
-        data-testid={`${testId}-picture`}
-        className="relative w-full overflow-hidden rounded-md border border-line bg-black"
-        style={{
-          aspectRatio: `${String(canvas.width)} / ${String(canvas.height)}`,
-          containerType: 'inline-size',
-        }}
-      >
+      <SmallPicture canvas={canvas} testId={`${testId}-picture`}>
         <Behind behind={behind} scaling={scaling} languages={languages} />
         <div
           data-testid={`${testId}-box`}
@@ -253,10 +265,12 @@ export function PipPreviewView({
             />
           )}
         </div>
-      </div>
-      <p data-testid={`${testId}-words`} className="text-xs text-muted">
-        {previewWords(place, source, behind)}
-      </p>
+      </SmallPicture>
+      {words && (
+        <p data-testid={`${testId}-words`} className="text-xs text-muted">
+          {previewWords(place, source, behind)}
+        </p>
+      )}
     </div>
   );
 }
@@ -286,11 +300,8 @@ export function PipPreview({
   place,
   source,
   className,
-}: {
-  place: PipPlace;
-  source: PreviewSource;
-  className?: string;
-}) {
+  words = true,
+}: Pick<PipPreviewViewProps, 'place' | 'source' | 'className' | 'words'>) {
   const { state, look, canvas, scaling, languages } = useShown();
   return (
     <PipPreviewView
@@ -301,6 +312,7 @@ export function PipPreview({
       scaling={scaling}
       languages={languages}
       testId="pip-preview"
+      words={words}
       {...(className ? { className } : {})}
     />
   );
@@ -311,17 +323,9 @@ export function HallStill() {
   const { state, look, canvas, scaling, languages } = useShown();
   const behind = previewBehind(state, look, false);
   return (
-    <div
-      aria-hidden="true"
-      data-a11y-picture
-      className="relative w-full overflow-hidden rounded-md border border-line bg-black"
-      style={{
-        aspectRatio: `${String(canvas.width)} / ${String(canvas.height)}`,
-        containerType: 'inline-size',
-      }}
-    >
+    <SmallPicture canvas={canvas}>
       {behind.covered === null && <Behind behind={behind} scaling={scaling} languages={languages} />}
       {behind.covered === 'wallpaper' && <WallpaperStill behind={behind} />}
-    </div>
+    </SmallPicture>
   );
 }

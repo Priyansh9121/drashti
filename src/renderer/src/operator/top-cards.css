@@ -18,6 +18,7 @@ html[data-console-motion30='on'] [data-top-keys] [role='switch'][data-followed31
 .top-card {
   position: fixed;
   z-index: 60;
+  width: max-content;
   transform-origin: 50% 0;
   cursor: default;
   user-select: none;

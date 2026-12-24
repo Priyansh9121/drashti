@@ -608,6 +608,12 @@
     & [data-top-keys] [data-variant='ghost']:hover {
       color: var(--console-hdt);
     }
+    /* The one whose panel stands open is the bar turned about: its words' colour the ground, never only a light on it. */
+    & [data-top-keys] [data-chosen][data-chosen] {
+      background: var(--console-hdt);
+      color: var(--console-hd);
+      box-shadow: none;
+    }
     /* One of them off: the same key in amber. */
     & [data-header] [data-variant][data-variant='warning']:not(:disabled) {
       --k3-bar-ring: var(--color-warning);

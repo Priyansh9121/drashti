@@ -6,21 +6,8 @@ import { DELAY_MS } from './Tooltip';
 import { arriveTransient, leaveTransient } from './transient-motion';
 import './glide-tip.css';
 
-/** Between a row and its tip; half as high as a tip is, with a pixel or two to spare; and as wide as one can be. */
+/** Between a row and its tip. */
 const GAP = 10;
-const HALF = 15;
-const WIDE = 260;
-
-/** The height nearest to `y` at which a tip lies over none of these. */
-export function clearOf(y: number, over: readonly Pick<DOMRect, 'top' | 'height'>[]): number {
-  const free = (at: number) =>
-    over.every(({ top, height }) => at + HALF <= top || at - HALF >= top + height);
-  return (
-    [y, ...over.flatMap(({ top, height }) => [top - HALF, top + height + HALF])]
-      .filter(free)
-      .sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0] ?? y
-  );
-}
 
 const TIPS: PointedRules = {
   rows: '[data-tip]',
@@ -43,14 +30,11 @@ export function GlideTip({
   list,
   side,
   say,
-  keepsOff,
 }: {
   list: RefObject<HTMLElement | null>;
   /** Which side of the column it stands on. */
   side: 'left' | 'right';
   say?: (row: HTMLElement) => ReactNode;
-  /** What it never lies over, though it lets a press through: a selector. It stands a little higher or lower there. */
-  keepsOff?: string;
 }) {
   const tip = useRef<HTMLDivElement>(null);
   const beside = usePointedRow(list, tip, TIPS);
@@ -61,17 +45,13 @@ export function GlideTip({
 
   if (!beside?.row.isConnected) return null;
   const box = beside.row.getBoundingClientRect();
-  const [from, to] = side === 'left' ? [box.left - GAP - WIDE, box.left] : [box.right, box.right + GAP + WIDE];
-  const over = [...(keepsOff ? document.querySelectorAll(keepsOff) : [])]
-    .map((one) => one.getBoundingClientRect())
-    .filter((one) => one.width > 0 && one.left < to && one.right > from);
   const words = say ? say(beside.row) : beside.row.dataset['tip'];
   return createPortal(
     <div
       className="glide-tip"
       data-side={side}
       style={{
-        transform: `translateY(${String(clearOf(box.top + box.height / 2, over))}px)`,
+        transform: `translateY(${String(box.top + box.height / 2)}px)`,
         ...(side === 'left' ? { right: window.innerWidth - box.left + GAP } : { left: box.right + GAP }),
       }}
     >

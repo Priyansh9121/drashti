@@ -20,7 +20,7 @@ import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
 import { showToday } from './today-store';
 import { OnAirBadges } from '../stream/OnAirBadges';
-import { openStreamPanel } from '../stream/stream-store';
+import { openStreamPanel, useStream } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
 import { useDoubleClickSwitch } from './mode-switch';
 import { openPip } from './pip-open';
@@ -133,11 +133,14 @@ export function Header({
   onOpenScreens,
   extra,
   arranged = false,
+  screensOpen = false,
   day,
   tools,
   toolPlacement = 'topbar',
 }: {
   arranged?: boolean;
+  /** Screens and sound stands open: its key is lit, as Stream's and Phones' are over theirs. */
+  screensOpen?: boolean;
   day?: ReactNode;
   tools?: ReactNode;
   toolPlacement?: ToolRailPlacement;
@@ -156,6 +159,8 @@ export function Header({
   const keys = useRef<HTMLDivElement>(null);
   useTopBarFolds(arranged && toolPlacement !== 'topbar', header, 0, 0);
   const crowded = useNetwork((s) => s.status?.on ?? false);
+  const phonesOpen = useNetwork((s) => s.open);
+  const streamOpen = useStream((s) => s.panelOpen);
   // To Simple Mode: a double-click (or Enter twice), nothing else (the owner, 11 Nov 2026); one click says so.
   const toSimple = useDoubleClickSwitch('Simple Mode', () => void enterSimpleMode());
   const headerStates = (
@@ -183,6 +188,7 @@ export function Header({
           data-testid="open-stream"
           data-follow-row31=""
           data-card="stream"
+          data-chosen={streamOpen ? '' : undefined}
           className={iconClass('stream', crowded)}
         >
           <Words button="stream" crowded={crowded}>
@@ -202,6 +208,7 @@ export function Header({
           data-testid="open-network"
           data-follow-row31=""
           data-card="phones"
+          data-chosen={phonesOpen ? '' : undefined}
           className={iconClass('phones', crowded)}
         >
           <Words button="phones" crowded={crowded}>
@@ -290,6 +297,7 @@ export function Header({
             onClick={onOpenScreens}
             data-follow-row31=""
             data-card="screens"
+            data-chosen={screensOpen ? '' : undefined}
             className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
           >
             Screens
