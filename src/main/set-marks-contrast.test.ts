@@ -34,13 +34,17 @@ const flat = (text: string) => text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\
 
 // Both sweeps below read every set of all twenty catalogues, each set's appearance and vars, and each zone's grounds:
 // made once for the file and read by both (it was all made twice), as the code under test makes them; neither sweep
-// changes what it reads.
-let setsRead: readonly DraftCombination[] | undefined;
-const sets = () => {
-  const dir = join(__dirname, '..', 'shared', 'appearance', 'catalogues');
-  return (setsRead ??= readdirSync(dir)
-    .filter((name) => name.endsWith('.json'))
-    .flatMap((name) => parseDraftCatalogue(JSON.parse(readFileSync(join(dir, name), 'utf8'))).combinations));
+// changes what it reads. The first has a case for each catalogue, so none waits on the other nineteen.
+const DIR = join(__dirname, '..', 'shared', 'appearance', 'catalogues');
+const CATALOGUES = readdirSync(DIR).filter((name) => name.endsWith('.json'));
+const setsRead = new Map<string, readonly DraftCombination[]>();
+const setsOf = (catalogue: string): readonly DraftCombination[] => {
+  let read = setsRead.get(catalogue);
+  if (!read) {
+    read = parseDraftCatalogue(JSON.parse(readFileSync(join(DIR, catalogue), 'utf8'))).combinations;
+    setsRead.set(catalogue, read);
+  }
+  return read;
 };
 const looks = new Map<
   DraftCombination,
@@ -195,7 +199,37 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
     }
   });
 
-  it('reach 4.5:1 for words and 3:1 for marks on every ground, in every set of all twenty catalogues', () => {
+  /** The parts of the lines' lengths in a hundred sets, where it is not one part a line: 9,300 in all. */
+  const PARTS: Readonly<Record<string, number>> = {
+    'big-live.json': 600,
+    'broadcast-bridge.json': 600,
+    'companion-desk.json': 600,
+    'cross-desk.json': 600,
+    'laptop-deck.json': 500,
+    'studio.json': 600,
+    'video-watch.json': 600,
+  };
+  /** The presses four sets change: the batch 3 report's three, and the side's Depth press in two light ones. */
+  const PRESSED: Readonly<Record<string, readonly string[]>> = {
+    'companion-desk.json': [
+      'companion-desk/companion-desk-crown-and-foundation side: Depth’s press',
+      'companion-desk/companion-desk-first-light-relay side: Rekha’s press',
+    ],
+    'laptop-deck.json': [
+      'laptop-deck/laptop-deck-pale-preparation-dark-witness side: Depth’s press',
+      'laptop-deck/laptop-deck-pale-preparation-dark-witness side: Rekha’s press',
+      'laptop-deck/laptop-deck-two-upper-accents right: Depth’s press',
+    ],
+  };
+
+  it('are measured in all twenty catalogues', () => {
+    expect(CATALOGUES).toHaveLength(20);
+    for (const catalogue of [...Object.keys(PARTS), ...Object.keys(PRESSED)])
+      expect(CATALOGUES).toContain(catalogue);
+    expect(CATALOGUES.reduce((parts, catalogue) => parts + (PARTS[catalogue] ?? 400), 0)).toBe(9300);
+  });
+
+  it.each(CATALOGUES)('reach 4.5:1 for words and 3:1 for marks on every ground of %s', (catalogue) => {
     const low: string[] = [];
     const pressed: string[] = [];
     let measured = 0;
@@ -207,7 +241,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
       if (ratio < least)
         low.push(`${entry.arrangement}/${entry.id} ${entry.base}: ${what} ${ratio.toFixed(2)}:1`);
     };
-    for (const entry of sets()) {
+    for (const entry of setsOf(catalogue)) {
       measured += 1;
       const { a, vars } = lookOf(entry);
       const dark = entry.base === 'dark';
@@ -321,21 +355,14 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
       );
     }
     expect(low.slice(0, 40)).toEqual([]);
-    expect(measured).toBe(2000);
-    expect(pairs).toBeGreaterThan(2000 * 180);
-    // Every column boundary shows: 4,000 arrangement lines and 4,000 of Simple Mode's, none by neither.
+    expect(measured).toBe(100);
+    expect(pairs).toBeGreaterThan(100 * 250);
+    // Every column boundary shows: the arrangement's two lines and Simple Mode's two, none by neither.
     expect(unseen).toEqual([]);
-    expect(boundaries.lines).toBe(8000);
-    expect(boundaries.parts).toBe(9300);
-    expect(boundaries.byLine + boundaries.byColumns).toBe(9300);
-    // Four sets' presses: the batch 3 report's three, and the side's Depth press in two light sets.
-    expect(pressed.sort()).toEqual([
-      'companion-desk/companion-desk-crown-and-foundation side: Depth’s press',
-      'companion-desk/companion-desk-first-light-relay side: Rekha’s press',
-      'laptop-deck/laptop-deck-pale-preparation-dark-witness side: Depth’s press',
-      'laptop-deck/laptop-deck-pale-preparation-dark-witness side: Rekha’s press',
-      'laptop-deck/laptop-deck-two-upper-accents right: Depth’s press',
-    ]);
+    expect(boundaries.lines).toBe(400);
+    expect(boundaries.parts).toBe(PARTS[catalogue] ?? 400);
+    expect(boundaries.byLine + boundaries.byColumns).toBe(boundaries.parts);
+    expect(pressed.sort()).toEqual(PRESSED[catalogue] ?? []);
   });
 
   it('keep the set’s own colours wherever they already read', () => {
@@ -343,7 +370,7 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
     const count = (what: string) => {
       changed[what] = (changed[what] ?? 0) + 1;
     };
-    for (const entry of sets()) {
+    for (const entry of CATALOGUES.flatMap(setsOf)) {
       const { a, vars } = lookOf(entry);
       const live = token(entry, '--zone-right-live-label');
       if (contrastRatio('#ffffff', live) >= 4.5 && a.colours.live.toLowerCase() !== live) count('live');
