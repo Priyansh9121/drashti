@@ -117,78 +117,68 @@ const CONTROLS: [string, (dialog: Locator) => Promise<unknown>][] = [
   ],
 ];
 
-test('Edit Video…: the picture beside the controls is the hall’s, for each of them, before Save', async () => {
-  test.setTimeout(600_000);
-  const { app } = await launchApp();
-  try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
-    const dir = mkdtempSync(join(tmpdir(), 'drashti-edit-video-picture-'));
-    await importAndGetIds(win, [film(join(dir, 'Placeholder colours.mp4'))]);
-    await openLibrary(win);
-    await win.getByTestId('library-tab-media').click();
-    await win.getByTestId('media-item').filter({ hasText: 'Placeholder colours' }).click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
-    const dialog = win.getByTestId('edit-video');
-    const preview = dialog.getByTestId('edit-video-preview');
-    const ready = (video: Locator) =>
-      expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 2 && !v.seeking)).toBe(true);
-    await ready(preview);
-    const box = dialog.locator('.aspect-video').first();
-    await press(dialog, 'Picture');
-    // The Mac may change its display's colours in the middle (it did, on a low battery): a control that met that is
-    // measured again. With no such change the original has to stay as it was at first.
-    await app.evaluate(({ screen }) => {
-      const seen = globalThis as { displayChanges?: number };
-      seen.displayChanges = 0;
-      screen.on('display-metrics-changed', () => (seen.displayChanges = (seen.displayChanges ?? 0) + 1));
-    });
-    const changes = () => app.evaluate(() => (globalThis as { displayChanges?: number }).displayChanges ?? 0);
-    const back = dialog.getByRole('group', { name: 'Private preview file' }).getByRole('button').first();
-    const measure = async (move: (dialog: Locator) => Promise<unknown>) => {
-      await press(dialog, 'Reset edits');
-      await move(dialog);
-      const here = await colours(win, box);
-      const held = dialog.getByRole('button', { name: 'Hold to see the original' });
-      await held.dispatchEvent('pointerdown');
-      const original = await colours(win, box);
-      await held.dispatchEvent('pointerup');
-      await press(dialog, 'Save');
-      await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-      await expect(dialog.getByTestId('edit-video-status')).toHaveText('Ready for next showing', {
-        timeout: 30_000,
-      });
-      await press(dialog, 'Preview saved edits');
-      const made = dialog.getByTestId('edit-video-prepared-preview');
-      await made.evaluate((v: HTMLVideoElement) => (v.controls = false));
-      await ready(made);
-      const hall = await colours(win, box);
-      await back.click();
+// The display's colours are fixed for the test: the Mac may change its own in the middle, and the hall's picture has to be
+// met on a plain display and on a wide one, as every newer MacBook's is.
+for (const display of ['srgb', 'display-p3-d65'])
+  test(`Edit Video…: the picture beside the controls is the hall’s, for each of them, before Save (${display})`, async () => {
+    test.setTimeout(300_000);
+    const { app } = await launchApp({}, undefined, {}, [`--force-color-profile=${display}`]);
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+      const dir = mkdtempSync(join(tmpdir(), 'drashti-edit-video-picture-'));
+      await importAndGetIds(win, [film(join(dir, 'Placeholder colours.mp4'))]);
+      await openLibrary(win);
+      await win.getByTestId('library-tab-media').click();
+      await win
+        .getByTestId('media-item')
+        .filter({ hasText: 'Placeholder colours' })
+        .click({ button: 'right' });
+      await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+      const dialog = win.getByTestId('edit-video');
+      const preview = dialog.getByTestId('edit-video-preview');
+      const ready = (video: Locator) =>
+        expect
+          .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 2 && !v.seeking))
+          .toBe(true);
       await ready(preview);
-      return { here, original, hall };
-    };
-    const report: string[] = [];
-    let plain = await colours(win, box);
-    let met = await changes();
-    for (const [name, move] of CONTROLS) {
-      let seen = await measure(move);
-      for (let again = 0; again < 3 && (await changes()) !== met; again++) {
-        met = await changes();
-        report.push(`${name}: the display changed meanwhile, measured again`);
+      const box = dialog.locator('.aspect-video').first();
+      await press(dialog, 'Picture');
+      const back = dialog.getByRole('group', { name: 'Private preview file' }).getByRole('button').first();
+      const measure = async (move: (dialog: Locator) => Promise<unknown>) => {
         await press(dialog, 'Reset edits');
-        plain = await colours(win, box);
-        seen = await measure(move);
+        await move(dialog);
+        const here = await colours(win, box);
+        const held = dialog.getByRole('button', { name: 'Hold to see the original' });
+        await held.dispatchEvent('pointerdown');
+        const original = await colours(win, box);
+        await held.dispatchEvent('pointerup');
+        await press(dialog, 'Save');
+        await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+        await expect(dialog.getByTestId('edit-video-status')).toHaveText('Ready for next showing', {
+          timeout: 30_000,
+        });
+        await press(dialog, 'Preview saved edits');
+        const made = dialog.getByTestId('edit-video-prepared-preview');
+        await made.evaluate((v: HTMLVideoElement) => (v.controls = false));
+        await ready(made);
+        const hall = await colours(win, box);
+        await back.click();
+        await ready(preview);
+        return { here, original, hall };
+      };
+      const plain = await colours(win, box);
+      for (const [name, move] of CONTROLS) {
+        const seen = await measure(move);
+        const { mean, most } = apart(seen.here, seen.hall);
+        console.log(`${display}, ${name}: ${mean.toFixed(1)} on average, ${String(most)} at most (of 255)`);
+        expect.soft(apart(seen.here, plain).mean, `${name}: it shows at once`).toBeGreaterThan(2);
+        expect.soft(apart(seen.original, plain).mean, `${name}: the original, held`).toBeLessThan(0.5);
+        expect.soft(mean, `${name}: as the hall’s, on average`).toBeLessThan(3);
+        expect.soft(most, `${name}: as the hall’s, all but 1 in 50`).toBeLessThan(10);
       }
-      const { mean, most } = apart(seen.here, seen.hall);
-      report.push(`${name}: ${mean.toFixed(1)} on average, ${String(most)} at most (of 255)`);
-      expect.soft(apart(seen.here, plain).mean, `${name}: it shows at once`).toBeGreaterThan(2);
-      expect.soft(apart(seen.original, plain).mean, `${name}: the original, held`).toBeLessThan(0.5);
-      expect.soft(mean, `${name}: as the hall’s, on average`).toBeLessThan(3);
-      expect.soft(most, `${name}: as the hall’s, all but 1 in 50`).toBeLessThan(10);
+    } finally {
+      await app.close();
     }
-    console.log(report.join('\n'));
-  } finally {
-    await app.close();
-  }
-});
+  });
