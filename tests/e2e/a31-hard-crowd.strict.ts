@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,11 +10,13 @@ import { mulberry32, Model, type Row, type Slide } from './crowd-model31';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import type { OutputGlobals, PageGlobals } from './helpers';
 import {
+  closeLibrary,
   holdStill,
   letTimePass,
   importAndGetIds,
   killApp,
   launchApp,
+  openLibrary,
   operatorPage,
   operatorReady,
   outputPage,
@@ -24,7 +26,7 @@ import {
 } from './helpers';
 import { generatedPdf } from './pdf-tools-fixtures';
 import { setTransition } from './placeholder-slides';
-import { makeTestImage, makeTestVideo } from './test-media';
+import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
 
 /*
  * Three helpers and one show (alpha.31's hard testing, the field "crowd"), in the real window: the keyboard, a clicker,
@@ -1815,6 +1817,618 @@ test('a slide’s menu open, or a slide being dragged, as another helper deletes
       wrong.push(`dragged ${word(ids[8])} to the second place: ${(await drawn(item)).join(', ')}`);
     }
     expect(wrong, 'the slide meant is the one that moves').toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Space, Enter, Page Down and an arrow while a row is in the hand: the show takes them once, the row held is never pressed, and after it is let go a click and Space do as always', async () => {
+  test.setTimeout(4 * 60_000);
+  const show = await sabha();
+  const { app, win, model } = show;
+  const wrong: string[] = [];
+  try {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-crowd-held-'));
+    const [film = '', tone = ''] = await importAndGetIds(win, [
+      await makeTestVideo(win, join(dir, 'Placeholder crowd film.webm'), { seconds: 4 }),
+      makeTestTone(join(dir, 'Placeholder crowd tone.wav'), { seconds: 4 }),
+    ]);
+    const [filmRow = '', toneRow = ''] = await win.evaluate(
+      async ({ list, ids }) => {
+        const added = await (globalThis as PageGlobals).drashti.playlists.addItems(
+          list,
+          null,
+          ids.map((mediaId) => ({ kind: 'media' as const, mediaId })),
+        );
+        if (!added.ok) throw new Error(added.message);
+        return added.ids;
+      },
+      { list: show.playlistId, ids: [film, tone] },
+    );
+    const [deck, picture, words, last] = model.rows;
+    if (words?.item?.kind !== 'presentation') throw new Error('no row of words');
+    const ids = (model.pres.get(words.item.presentationId) ?? []).map((s) => s.id);
+    const open = win.getByTestId('open-playlist');
+    const item = (id = '') => open.locator(`[data-item-row="${id}"]`);
+    const slide = (at: number) => item(words.id).locator(`[data-slide-id="${ids[at] ?? ''}"]`);
+    const card = (id = '') => item(id).getByTestId('playlist-item');
+    await expect(card(toneRow)).toBeAttached();
+    // The long decks folded away: every row is near, and none of their slides is LIVE here.
+    for (const id of [deck?.id, last?.id]) await card(id).click();
+
+    const now = () =>
+      win.evaluate(() => {
+        const { state } = (globalThis as CrowdGlobals).crowd;
+        return {
+          slide: state.layers.slide?.slide.id ?? null,
+          file: state.layers.background?.kind === 'media' ? state.layers.background.mediaId : null,
+          sound: state.layers.audio?.mediaId ?? null,
+          upNext: document.querySelector('[data-testid="next-up"]')?.getAttribute('aria-label') ?? '',
+        };
+      });
+    const middle = async (part: Locator) => {
+      await part.scrollIntoViewIfNeeded();
+      const box = await part.boundingBox();
+      if (!box) throw new Error('it is not in sight');
+      return { x: box.x + box.width / 3, y: box.y + box.height / 2, high: box.height };
+    };
+    const marks = win.locator('[data-console-drag-ghost30], [data-console-native-drag30]');
+    const keys: [string, number][] = [
+      ['Space', 1],
+      ['Space', 4],
+      ['Enter', 1],
+      ['Enter', 4],
+      ['PageDown', 1],
+      ['PageDown', 4],
+      ['ArrowRight', 1],
+      ['ArrowRight', 4],
+    ];
+    const ends = ['in a new place', 'where it was', 'by Escape', 'by the window losing the mouse'] as const;
+    let turn = 0;
+    /** One row held, one key pressed (`times`: held down), let go of; `where`: how it is let go. */
+    const held = async (
+      what: string,
+      row: Locator,
+      [key, times]: [string, number],
+      where: (typeof ends)[number],
+    ) => {
+      const said = `${what} in the hand, ${key}${times > 1 ? ' held down' : ''}, let go ${where}`;
+      const at = 1 + (turn++ % 6);
+      // The click before: the first after the last row let go, and it counts at once.
+      const to = await middle(slide(at));
+      const up = async (want: number, why: string) => {
+        const is = async () => {
+          const { slide, file, sound, upNext } = await now();
+          const at = ids.indexOf(slide ?? '') + 1;
+          const next = new RegExp(`crowd words.*slide ${String(want + 2)}\\b`, 'iu').test(upNext);
+          return `${at > 0 ? `words ${String(at)}` : 'no words'}${file ? ' and a file' : ''}${sound ? ' and a sound' : ''}${next ? '' : `, Up next: ${upNext}`}`;
+        };
+        const good = `words ${String(want + 1)}`;
+        await expect
+          .poll(is, { timeout: 1500 })
+          .toBe(good)
+          .catch(() => undefined);
+        const got = await is();
+        if (got !== good) wrong.push(`${said}: ${why} LIVE is ${got}; it should be ${good}`);
+        return got === good;
+      };
+      // What the row before put up by mistake is off again: each row is asked for itself.
+      const { file, sound } = await now();
+      if (file ?? sound) await win.keyboard.press('F1');
+      await win.mouse.click(to.x, to.y);
+      if (!(await up(at, 'after the click on a slide before it'))) return;
+      const from = await middle(row);
+      await win.mouse.move(from.x, from.y);
+      await win.mouse.down();
+      await win.mouse.move(from.x + 7, from.y + 2, { steps: 3 });
+      await expect(marks.first(), `${said}: it is in the hand`).toBeAttached();
+      for (let n = 0; n < times; n++) await win.keyboard.down(key);
+      await win.keyboard.up(key);
+      await letTimePass(win, 200, 'whatever else the key did is done by now');
+      const next = key === 'Enter' ? at : at + 1;
+      const taken = await up(next, `after ${key}`);
+      if (where === 'by Escape') {
+        await win.keyboard.press('Escape');
+        // The button is down still, though the row is back: Space is Next alone here too.
+        if (taken && key === 'Space') {
+          await win.keyboard.press('Space');
+          await letTimePass(win, 200, 'whatever else the key did is done by now');
+          if (await up(next + 1, 'after one more Space, the row back and the button still down'))
+            await win.keyboard.press('PageUp');
+        }
+      } else if (where === 'by the window losing the mouse')
+        await win.evaluate(() => {
+          window.dispatchEvent(new Event('blur'));
+        });
+      else if (where === 'in a new place') await win.mouse.move(from.x + 7, from.y + from.high, { steps: 3 });
+      await win.mouse.up();
+      await expect(marks, `${said}: no row is left in the hand`).toHaveCount(0);
+      if (!taken) return;
+      // The row held is not what Next starts: the show's own next is.
+      await win.keyboard.press('PageDown');
+      if (!(await up(next + 1, 'after Page Down, the row let go'))) return;
+      await win.keyboard.press('PageUp');
+      await up(next, 'after Page Up, the row let go');
+    };
+    const rows: [string, Locator][] = [
+      ['a presentation’s row', card(last?.id)],
+      ['a picture’s row', card(picture?.id)],
+      ['a video’s row', card(filmRow)],
+      ['a sound’s row', card(toneRow)],
+      ['a slide’s row', slide(9)],
+      ['a picture in the list of the left', win.locator(`[data-queue-item="${picture?.id ?? ''}"]`)],
+    ];
+    // Every way with every key, and every key with every row; a slide's row stays in its place, where the others have theirs.
+    for (const [r, [what, row]] of rows.entries()) {
+      const ways = what === 'a slide’s row' ? ends.slice(1) : ends;
+      for (const [k, key] of keys.entries())
+        await held(what, row, key, nth(ways, (r + k + Math.floor(k / 2)) % ways.length));
+    }
+
+    // The Library's rows, carried into the playlist or back.
+    const sheet = await openLibrary(win);
+    for (const [tab, row] of [
+      ['Presentations', sheet.getByTestId('presentation-row').filter({ hasText: 'Placeholder crowd deck' })],
+      ['Media', sheet.getByTestId('media-item').filter({ hasText: 'Placeholder crowd picture' })],
+    ] as const)
+      for (const key of [keys[0], keys[1], keys[4]]) {
+        await closeLibrary(win);
+        const to = await middle(slide(1));
+        await win.mouse.click(to.x, to.y);
+        await openLibrary(win);
+        await sheet.getByRole('tab', { name: tab }).click();
+        const from = await middle(row);
+        await win.mouse.move(from.x, from.y);
+        await win.mouse.down();
+        await win.mouse.move(from.x + 7, from.y + 2, { steps: 3 });
+        await expect(marks.first()).toBeAttached();
+        const [name, times] = key ?? ['Space', 1];
+        for (let n = 0; n < times; n++) await win.keyboard.down(name);
+        await win.keyboard.up(name);
+        await letTimePass(win, 200, 'whatever else the key did is done by now');
+        await win.keyboard.press('Escape');
+        await win.mouse.up();
+        await win.keyboard.press('PageDown');
+        const said = `the Library’s ${tab}, a row in the hand, ${name}${times > 1 ? ' held down' : ''}, Escape, then Page Down`;
+        await expect
+          .poll(async () => (await now()).slide, { timeout: 1500 })
+          .toBe(ids[3])
+          .catch(() => undefined);
+        const is = await now();
+        if (is.slide !== ids[3] || is.file !== null)
+          wrong.push(
+            `${said}: LIVE is words ${String(ids.indexOf(is.slide ?? '') + 1)}${is.file ? ' and a file' : ''}, not words 4`,
+          );
+      }
+    await closeLibrary(win);
+
+    // A button the keyboard is on: Space presses it, as always.
+    const view = open.getByRole('button', { name: 'Find', exact: false }).first();
+    await view.focus();
+    await win.keyboard.press('Tab');
+    await win.keyboard.press('Shift+Tab');
+    const was = await now();
+    await view.evaluate((button) => {
+      button.addEventListener('click', () => (document.body.dataset['pressed'] = 'yes'), { once: true });
+    });
+    await win.keyboard.press('Space');
+    await expect(
+      win.locator('body[data-pressed="yes"]'),
+      'Space presses the button the keyboard is on',
+    ).toHaveCount(1);
+    expect((await now()).slide, 'and is no Next there').toBe(was.slide);
+
+    console.log(`CROWD held rows: ${String(turn)} rows held, ${String(wrong.length)} wrong`);
+    expect(wrong).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+const HOLDS = Number(process.env['CROWD_HOLDS'] ?? '60');
+
+/** What the mouse did, by the window's own events: heard before anything of Drashti's hears them. */
+interface Hand {
+  /** The rows in the hand, in their order; none is. */
+  held: string[];
+  /** The rows' order as the hand let go: where it was, on what, and which half of it. */
+  lands: string[] | null;
+  /** Each click that carried nothing, on a slide's row; and on any other button. */
+  clicks: { row: string; slide: string }[];
+  others: string[];
+}
+type HandGlobals = CrowdGlobals & { hand: Hand };
+const watchHand = (win: Page) =>
+  win.evaluate(() => {
+    const hand: Hand = { held: [], lands: null, clicks: [], others: [] };
+    (globalThis as HandGlobals).hand = hand;
+    const rows = () => [
+      ...document.querySelectorAll<HTMLElement>('[data-testid="open-playlist"] [data-item-row]'),
+    ];
+    const idOf = (row: Element | null | undefined) => row?.getAttribute('data-item-row') ?? '';
+    addEventListener('pointerdown', (e) => (hand.held = e.button === 0 ? [] : hand.held), true);
+    addEventListener(
+      'dragstart',
+      (e) => {
+        const id = idOf((e.target as Element).closest('[data-item-row]'));
+        const marked = rows()
+          .filter((r) => r.matches('[data-marked]') || r.querySelector('[data-marked]') !== null)
+          .map(idOf);
+        hand.held = marked.includes(id) ? marked : [id];
+      },
+      true,
+    );
+    addEventListener(
+      'pointerup',
+      ({ clientX, clientY }) => {
+        const order = rows().map(idOf);
+        const under = document.elementFromPoint(clientX, clientY);
+        hand.lands = order;
+        if (hand.held.length === 0 || !under?.closest('[data-testid="open-playlist"]')) return;
+        const row = under.closest('[data-item-row]');
+        const name = under.closest('[data-testid="playlist-item"]');
+        const box = (name ?? row)?.getBoundingClientRect();
+        const at = box
+          ? order.indexOf(idOf(row)) + ((clientY - box.top) / box.height < 0.5 ? 0 : 1)
+          : order.length;
+        const others = (some: string[]) => some.filter((id) => !hand.held.includes(id));
+        const here = hand.held.filter((id) => order.includes(id));
+        hand.lands = [...others(order.slice(0, at)), ...here, ...others(order.slice(at))];
+      },
+      true,
+    );
+    addEventListener(
+      'click',
+      ({ target, detail, metaKey, ctrlKey }) => {
+        const button = (target as Element).closest('button, [role="button"], [data-testid="slide-thumb"]');
+        // With Cmd or Ctrl a row is only marked, a slide's too.
+        if (hand.held.length > 0 || detail === 0 || metaKey || ctrlKey || !button) return;
+        const slide = button.closest('[data-testid="slide-thumb"]')?.getAttribute('data-slide-id');
+        if (slide) hand.clicks.push({ row: idOf(button.closest('[data-item-row]')), slide });
+        else if (!button.matches('[data-testid="playlist-item"]'))
+          hand.others.push(button.getAttribute('aria-label') ?? button.textContent.trim());
+      },
+      true,
+    );
+  });
+
+test(`${String(HOLDS)} times a row in the hand while the show goes on and others change the list (seed ${String(SEED)}): no press lost or counted twice, the row where the hand let go of it, no key dead after`, async () => {
+  test.setTimeout(9 * 60_000);
+  const chance = mulberry32(SEED);
+  const upTo = (n: number) => Math.floor(chance() * n);
+  const show = await sabha();
+  const { app, win, hall } = show;
+  try {
+    const made = await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const list = await d.playlists.create('Placeholder crowd rows', null, false);
+      if (!list.ok) throw new Error(list.message);
+      const playlistId = list.ids[0] ?? '';
+      const pres: { id: string; slides: string[] }[] = [];
+      for (let n = 1; n <= 14; n++) {
+        const one = await d.library.newFromWords(
+          `Placeholder row ${String(n)}`,
+          `Placeholder words ${String(n)}`,
+        );
+        if (!one.ok) throw new Error(one.message);
+        const doc = await d.library.getPresentation(one.id);
+        pres.push({ id: one.id, slides: doc?.groups.flatMap((g) => g.slides.map((s) => s.slide.id)) ?? [] });
+      }
+      const added = await d.playlists.addItems(
+        playlistId,
+        null,
+        pres.map((p) => ({ kind: 'presentation' as const, presentationId: p.id })),
+      );
+      if (!added.ok) throw new Error(added.message);
+      return { playlistId, pres, items: added.ids };
+    });
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder crowd rows' }).first().click();
+    await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder crowd rows');
+    const model = new Model();
+    const rowBy = new Map<string, Row>();
+    for (const [i, { id: presentationId, slides }] of made.pres.entries()) {
+      const id = made.items[i] ?? '';
+      model.pres.set(presentationId, slides.map((slide) => ({ id: slide, gone: false, words: '' }))); // prettier-ignore
+      rowBy.set(id, {
+        id,
+        gone: false,
+        item: { id, kind: 'presentation', presentationId } as unknown as Row['item'],
+      });
+    }
+    const rowOf = (id: string): Row => {
+      const row = rowBy.get(id);
+      if (!row) throw new Error(`no row ${id}`);
+      return row;
+    };
+    const name = (id: string) => String(made.items.indexOf(id) + 1);
+    const names = (ids: string[]) => ids.map(name).join(' ');
+    const shownOrder = () =>
+      win
+        .getByTestId('open-playlist')
+        .locator('[data-item-row]')
+        .evaluateAll((all) => all.map((r) => r.getAttribute('data-item-row') ?? ''));
+    const kept = () =>
+      win.evaluate(
+        async (id) => (await (globalThis as PageGlobals).drashti.playlists.items(id)).map((i) => i.id),
+        made.playlistId,
+      );
+    /** The order the library keeps and the list shows, once they are one; the show goes along it. */
+    const settle = async (want: string[] | null, why: string): Promise<string[]> => {
+      let now: string[] = [];
+      await expect
+        .poll(
+          async () => {
+            now = await kept();
+            const shown = await shownOrder();
+            return `${names(now)}${String(shown) === String(now) ? '' : `; the list shows ${names(shown)}`}`;
+          },
+          { message: why, timeout: 8000 },
+        )
+        .toEqual(want ? names(want) : expect.stringMatching(/^[\d ]*$/u));
+      model.rows = now.flatMap((id) => rowBy.get(id) ?? []);
+      return now;
+    };
+    const others = (what: 'removeItems' | 'restoreItems', ids: string[]) =>
+      win.evaluate(
+        async ({ what, ids }) => {
+          const done = await (globalThis as PageGlobals).drashti.playlists[what](ids);
+          if (!done.ok) throw new Error(done.message);
+        },
+        { what, ids },
+      );
+    const moved = (id: string, to: number) =>
+      win.evaluate(
+        async ({ list, id, to }) => {
+          const done = await (globalThis as PageGlobals).drashti.playlists.moveItems(list, [id], to);
+          if (!done.ok) throw new Error(done.message);
+        },
+        { list: made.playlistId, id, to },
+      );
+    /** What of the list is in sight: its box, how far it is scrolled, and each name and slide wholly in it. */
+    const sight = (testId: string) =>
+      win.evaluate((testId) => {
+        const all = [...document.querySelectorAll<HTMLElement>(`[data-testid="open-playlist"] [data-item-row] [data-testid="${testId}"]`)]; // prettier-ignore
+        let list = all[0]?.parentElement ?? null;
+        while (
+          list &&
+          !(/auto|scroll/u.test(getComputedStyle(list).overflowY) && list.scrollHeight > list.clientHeight)
+        )
+          list = list.parentElement;
+        const box = (list ?? document.body).getBoundingClientRect();
+        return {
+          ...{ left: box.left, right: box.right, top: box.top, bottom: box.bottom },
+          at: list?.scrollTop ?? 0,
+          most: list ? list.scrollHeight - list.clientHeight : 0,
+          rows: all.flatMap((el) => {
+            const r = el.getBoundingClientRect();
+            const [x, y] = [r.left + r.width / 3, r.top + r.height / 2];
+            return r.height > 0 &&
+              document.elementFromPoint(x, y)?.closest(`[data-testid="${testId}"]`) === el
+              ? [
+                  {
+                    id: el.closest('[data-item-row]')?.getAttribute('data-item-row') ?? '',
+                    x,
+                    y,
+                    high: r.height,
+                  },
+                ]
+              : [];
+          }),
+        };
+      }, testId);
+    const hand = () => win.evaluate(() => structuredClone((globalThis as HandGlobals).hand));
+
+    await watchHand(win);
+    const start = (await sight('slide-thumb')).rows[0];
+    if (!start) throw new Error('no slide in sight');
+    let clicked = 0;
+    const pressRowOf = (row: string, slide: string) => {
+      const it = rowBy.get(row);
+      if (it?.item?.kind === 'presentation') model.press(it.item.presentationId, slide, 0, it);
+    };
+    /** The clicks the window heard since the last look at them, done in the model too. */
+    const clicks = async () => {
+      const { clicks } = await hand();
+      for (const { row, slide } of clicks.slice(clicked)) pressRowOf(row, slide);
+      clicked = clicks.length;
+    };
+    await settle(made.items, 'the list, as made');
+    await win.mouse.click(start.x, start.y);
+    await clicks();
+    let presses = 0;
+    let away: string[] = [];
+    const marks = win.locator('[data-console-drag-ghost30], [data-console-native-drag30]');
+
+    for (let turn = 1; turn <= HOLDS && Date.now() < UNTIL; turn++) {
+      const did: string[] = [];
+      const said = (what: string) => `seed ${String(SEED)}, hold ${String(turn)}, ${did.join(', ')}: ${what}`;
+      const key = async (press: string) => {
+        did.push(press);
+        presses += 1;
+        await win.keyboard.press(press);
+        if (['PageDown', 'ArrowRight', 'Space'].includes(press)) model.next();
+        else if (press === 'PageUp') model.back(null);
+        else if (press === 'b') model.coverPressed('blackout');
+        else model.clearAll();
+      };
+      const live = async () => {
+        const slides = made.pres.map((p) => p.slides[0]);
+        const say = (l: Look) =>
+          `slide ${String(slides.indexOf(l.slide ?? '') + 1)}${l.cover ? ` ${l.cover}` : ''}, row ${name(l.row ?? '')}, next ${String(slides.indexOf(l.next ?? '') + 1)}`;
+        await expect
+          .poll(async () => say(await look(win)), { message: said('LIVE'), timeout: 5000 })
+          .toBe(say(lookOf(model)));
+      };
+      if (away.length > 0 && chance() < 0.4) {
+        await others('restoreItems', away);
+        for (const id of away) rowOf(id).gone = false;
+        await expect.poll(async () => (await kept()).length).toBe(made.items.length);
+        away = [];
+      }
+      let order = await settle(null, said('the list and the library say one order'));
+      /** A row another hand may take: the show is not at it, and Back does not lead to it. */
+      const free = (id: string) =>
+        model.at.row?.id !== id && !model.nexts.some((n) => n.at.row?.id === id) && order.length > 9;
+      const out = async (id: string) => {
+        await others('removeItems', [id]);
+        rowOf(id).gone = true;
+        away.push(id);
+        order = await settle(
+          order.filter((o) => o !== id),
+          said('another hand takes a row out'),
+        );
+      };
+
+      // Taken by its name, wherever it is in the list; now and then two or three chosen ones at once.
+      const id = nth(order, upTo(order.length));
+      const nameOf = win.locator(`[data-item-row="${id}"]`).getByTestId('playlist-item');
+      await nameOf.evaluate((el) => {
+        el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      });
+      if (chance() < 0.2) {
+        const near = (await sight('playlist-item')).rows.filter((r) => r.id !== id).slice(0, 1 + upTo(2));
+        await win.keyboard.down('ControlOrMeta');
+        for (const r of near) await win.mouse.click(r.x, r.y);
+        await win.keyboard.up('ControlOrMeta');
+      }
+      const at = (await sight('playlist-item')).rows.find((r) => r.id === id);
+      if (!at) throw new Error(said(`the name of row ${name(id)} is not in sight`));
+      let [x, y] = [at.x, at.y];
+      const go = async (toX: number, toY: number, steps = 1 + upTo(4)) => {
+        [x, y] = [toX, toY];
+        await win.mouse.move(x, y, { steps });
+      };
+      await go(x, y, 1);
+      await win.mouse.down();
+      await go(x + 5, y + 5, 2);
+      await go(x + 10, y + 12, 3);
+      const { held } = await hand();
+      expect(held, said(`row ${name(id)} is in the hand`)).toContain(id);
+      did.push(`row ${names(held)} in the hand`);
+      await expect(marks.first(), said('the row in the hand is marked')).toBeAttached();
+
+      let gone = false;
+      for (let n = 1 + upTo(4); n > 0 && !gone; n--) {
+        const what = upTo(20);
+        if (what < 7)
+          for (let k = 1 + upTo(4); k > 0; k--)
+            await key(
+              nth(
+                ['PageDown', 'PageDown', 'ArrowRight', 'Space', 'PageUp', 'PageUp', 'b', 'b', 'F1'],
+                upTo(9),
+              ),
+            );
+        else if (what < 11) {
+          const { rows } = await sight('playlist-item');
+          const to = nth(rows, upTo(rows.length));
+          did.push(`over ${name(to.id)}`);
+          await go(to.x + upTo(20), to.y + (chance() < 0.5 ? -0.3 : 0.3) * to.high);
+        } else if (what < 13) {
+          const list = await sight('playlist-item');
+          const down = chance() < 0.5;
+          did.push(down ? 'at the bottom edge' : 'at the top edge');
+          await go(list.left + 60, down ? list.bottom - 6 : list.top + 6);
+          await expect
+            .poll(
+              async () => {
+                const now = (await sight('playlist-item')).at;
+                return down ? now >= Math.min(list.most - 1, list.at + 30) : now <= Math.max(1, list.at - 30);
+              },
+              { message: said('the list goes on under the hand'), timeout: 5000 },
+            )
+            .toBe(true);
+        } else if (what === 13) {
+          did.push('out of the window and back');
+          const back = [x, y] as const;
+          await go(-20, 200);
+          await go(...back);
+        } else if (what === 14) {
+          did.push('the right button');
+          await win.mouse.down({ button: 'right' });
+          await win.mouse.up({ button: 'right' });
+        } else if (what === 15) {
+          did.push('the wheel');
+          await win.mouse.wheel(0, chance() < 0.5 ? 150 : -150);
+        } else if (what === 16) {
+          did.push('Delete');
+          await win.keyboard.press('Delete');
+        } else if (what === 17) {
+          const to = upTo(order.length);
+          const other = chance() < 0.3 ? id : nth(order, upTo(order.length));
+          did.push(`another hand moves ${name(other)}`);
+          await moved(other, to);
+          order = await settle(null, said('another hand moves a row'));
+        } else {
+          const other = chance() < 0.2 ? id : nth(order, upTo(order.length));
+          if (!free(other) || (held.includes(other) && held.length > 1)) continue;
+          did.push(`another hand takes ${name(other)} out`);
+          await out(other);
+          gone = other === id;
+        }
+      }
+
+      const end = gone ? 0 : upTo(12);
+      let loose = false;
+      if (end >= 10) {
+        did.push('Esc');
+        await win.keyboard.press('Escape');
+        await win.mouse.up();
+      } else if (end === 9) {
+        did.push('let go outside the window');
+        await go(-20, 200);
+        await win.mouse.up();
+      } else if (end === 8) {
+        const box = await win.getByTestId('live-text').boundingBox();
+        did.push('let go over LIVE');
+        await go((box?.x ?? 0) + 5, (box?.y ?? 0) + 5);
+        await win.mouse.up();
+      } else if (end === 7) {
+        const other = nth(order, upTo(order.length));
+        did.push(`let go just as another hand moves ${name(other)}`);
+        loose = true;
+        await Promise.all([win.mouse.up(), moved(other, upTo(order.length))]);
+      } else {
+        did.push('let go');
+        await win.mouse.up();
+      }
+      const lands = end >= 8 || gone ? order : ((await hand()).lands ?? order);
+
+      // A click right after it is a click: on a slide in sight, or once or twice where the hand is.
+      const after = upTo(6);
+      if (after === 1 && x > 0) {
+        did.push('clicks where it let go');
+        for (let n = 1 + upTo(2); n > 0; n--) await win.mouse.click(x, y);
+        await settle(null, said('the list and the library say one order'));
+      }
+      // One on a name chooses its row, which Next then starts: a slide clicked, and the show is there again.
+      if (after < 2) {
+        const { rows } = await sight('slide-thumb');
+        const thumb = nth(rows, upTo(rows.length));
+        did.push(`a click on the slide of ${name(thumb.id)}`);
+        await win.mouse.click(thumb.x, thumb.y);
+      }
+      await clicks();
+      const { others: buttons } = await hand();
+      expect(buttons, said('a click of the hand on no other button')).toEqual([]);
+
+      await expect(marks, said('no row is left in the hand')).toHaveCount(0);
+      expect(await win.getByRole('menu').count(), said('no menu is left open')).toBe(0);
+      order = await settle(loose ? null : lands, said('the rows’ order'));
+      expect([...order].sort(), said('every row is there once')).toEqual(
+        made.items.filter((i) => !away.includes(i)).sort(),
+      );
+      await live();
+      await key(chance() < 0.7 ? 'PageDown' : 'PageUp');
+      await live();
+      const want = lookOf(model);
+      await expect
+        .poll(() => hallShows(hall), { timeout: 5000, message: said('the hall') })
+        .toEqual({ slide: want.slide, black: want.cover === 'blackout' });
+      await settle(order, said('the rows’ order after one more press'));
+    }
+    console.log(
+      `CROWD hands, seed ${String(SEED)}: ${String(HOLDS)} holds, ${String(presses)} presses of keys`,
+    );
   } finally {
     await app.close();
   }
