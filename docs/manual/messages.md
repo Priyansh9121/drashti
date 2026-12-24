@@ -99,7 +99,7 @@ For everyone:
 - **Garland**: marigolds, jasmine and red roses are threaded one by one on a gold string, on blue silk with a woven border. Half of the time, half of the garland. In the last ten seconds ten great lotuses close it. At zero it swings, and petals fall.
 - **Mercury**: numbers of liquid metal on black glass. Each digit flows into the next one, and drops run along the glass to the number beside it. At zero the metal draws together into one ball, which falls and spreads to a still, bright line.
 - **Crystal**: numbers cut into a block of clear crystal on dark velvet. In the last ten seconds one more of its faces lights up each second. At zero the whole block shines, then it is calm.
-- **Circle of light**: a ring of golden light runs round a disc of deep blue glass and closes as the time goes, and the dawn grows behind it and in it. In the last ten seconds a point of light is lit on the ring each second. At zero the glass fills with gold like the rising sun.
+- **Circle of light**: a ring of golden light runs round a disc of deep blue glass and closes as the time goes, over the first light of the morning. With the last minute the sky in the glass turns light, and the sun rises in it until it fills it at ten seconds. Then a point of light is lit on the ring each second. At zero the ring is whole round a golden sun; with a message, the sun goes up out of the ring into the morning sky.
 - **Grand watch**: the open works of a fine watch, its wheels turning together. In the last ten seconds it moves one clean step a second. At zero both hands meet at twelve and a light runs round its gold rim.
 
 **For children**, under a heading of their own:
