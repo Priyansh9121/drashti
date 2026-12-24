@@ -36,8 +36,8 @@ const NOTHING = { drawing: 0, making: 0 };
 const ANSWER_MS = 100;
 /** Once its pictures are here, its next ones are made in one frame of so many. */
 const TURNS_EVERY = 4;
-/** Frames this far apart (ms) are a slow page's: there one is given to those pictures alone, and what was drawn stays. */
-const SLOW_MS = 45;
+/** Where a frame takes longer than this (ms), those pictures have frames of their own: both in one held the page too long. */
+const LONG_MS = 100;
 /**
  * Its pictures, the size, font and colour they are made in, and the colour it had before, which it keeps until they are
  * made (undefined: none); whether its time was seen alone, and when it came in over that (null: not yet).
@@ -194,6 +194,7 @@ export function TimerShowStage({
     let frame = 0;
     let n = 0;
     let before: number | null = null;
+    let gapBefore = 0;
     // What was spent on pictures in the frame before: it is not held against the timer's pace.
     let making = 0;
     const next = () => {
@@ -211,17 +212,19 @@ export function TimerShowStage({
       const waits = made.current.from === null;
       const chipless = drawsWithoutChip();
       const between = (waits || pace.current.every === 2) && n % 2 === 1;
-      // Without a chip an audience's screen makes pictures in the frames between, where it has some, and else in one of
-      // so many. The operator's window keeps those free, for presses are answered there; LIVE's pictures are small.
-      const apart = chipless && document.body.classList.contains('output');
+      const gap = before === null ? 0 : at - before;
+      // On an audience's screen without a chip, and only where one of its last two frames was long: each frame between
+      // that is not left free is felt in the operator's window, where presses are answered.
+      const apart =
+        chipless && Math.max(gap, gapBefore) > LONG_MS && document.body.classList.contains('output');
+      gapBefore = gap;
       const makes = waits
-        ? between || !apart
+        ? between === apart
         : n % TURNS_EVERY === (apart && pace.current.every === 2 ? 1 : 0);
-      const slow = before !== null && at - before > SLOW_MS;
       // What was asked for since the last frame is in this one already.
       const rests =
         drawn.current.asked || (chipless && at - pressed < ANSWER_MS) || (between && !(apart && makes));
-      const does = !chipless ? 'both' : !makes ? 'draw' : apart && (between || slow) ? 'make' : 'both';
+      const does = !chipless ? 'both' : !makes ? 'draw' : apart ? 'make' : 'both';
       const took = rests ? NOTHING : paint(false, does);
       drawn.current.asked = false;
       // Not judged while it is covered or the computer asks for less movement: nothing of it is in those frames. Nor

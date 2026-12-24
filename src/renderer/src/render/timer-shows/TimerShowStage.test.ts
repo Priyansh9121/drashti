@@ -587,17 +587,17 @@ describe('an animated timer put up before its pictures are made', () => {
     expect((await frames(1000)).length).toBeGreaterThan(50);
   });
 
-  it('without a graphics chip an old computer’s audience screen never makes pictures and draws in one frame', async () => {
+  it('without a graphics chip an audience’s screen whose frames are long never makes pictures and draws in one of them', async () => {
     (await import('../chipless')).setDrawsWithoutChip(true);
     slowly('volcano');
     for (const color of [undefined, '#ff0000']) {
       await up('volcano', { color });
-      await frame(70);
+      await frames(240, 120);
       // Its own canvas, and the sheet the pictures are made with.
       const all = new Set<unknown>();
       for (let i = 0; i < 100; i++) {
         wiped.clear();
-        await frame(70);
+        await frame(120);
         expect(wiped.size, `${color ?? 'its own colour'}, frame ${String(i)}`).toBeLessThanOrEqual(1);
         for (const one of wiped) all.add(one);
       }
@@ -606,21 +606,27 @@ describe('an animated timer put up before its pictures are made', () => {
     }
   });
 
-  it('without a graphics chip the operator’s window has every second frame free while pictures are made', async () => {
-    (await import('../chipless')).setDrawsWithoutChip(true);
-    audience = false;
-    slowly('volcano');
-    await up('volcano');
-    await frame(70);
-    const each: boolean[] = [];
-    while (made.size < 40) {
-      wiped.clear();
-      await frame(70);
-      each.push(wiped.size === 0);
-    }
-    expect(each.length).toBeGreaterThan(10);
-    expect(each.filter((free, i) => free === each[i + 1])).toEqual([]);
-  });
+  it.each([
+    ['the operator’s window', false, 120],
+    ['an audience’s screen whose frames are not long', true, 70],
+  ])(
+    'without a graphics chip %s has every second frame free while pictures are made',
+    async (_, screen, ms) => {
+      (await import('../chipless')).setDrawsWithoutChip(true);
+      audience = screen;
+      slowly('volcano');
+      await up('volcano');
+      await frame(ms);
+      const each: boolean[] = [];
+      while (made.size < 40) {
+        wiped.clear();
+        await frame(ms);
+        each.push(wiped.size === 0);
+      }
+      expect(each.length).toBeGreaterThan(10);
+      expect(each.filter((free, i) => free === each[i + 1])).toEqual([]);
+    },
+  );
 
   it('without a graphics chip rests while a press in its window is answered, and goes on after that', async () => {
     (await import('../chipless')).setDrawsWithoutChip(true);
