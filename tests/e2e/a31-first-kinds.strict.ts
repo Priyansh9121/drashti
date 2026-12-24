@@ -157,14 +157,14 @@ test('none of it is drawn while something is live, nor while somebody is at work
     durationMs: 900,
   });
   await expect(win.locator('[data-warm-up]')).toHaveCount(0, { timeout: 60_000 });
-  // Each one ends as a picture of its canvas.
+  // Each one ends as a picture of its canvas: here it comes slowly, as on a computer that has made none of them yet.
   await win.evaluate(() => {
     const g = globalThis as { drawn?: number; again?: () => void };
     const make = createImageBitmap.bind(globalThis);
     g.drawn = 0;
     globalThis.createImageBitmap = (from: ImageBitmapSource) => {
       g.drawn = (g.drawn ?? 0) + 1;
-      return make(from);
+      return new Promise((resolve) => setTimeout(resolve, 150)).then(() => make(from));
     };
   });
   const drawn = () => win.evaluate(() => (globalThis as { drawn?: number }).drawn ?? 0);
