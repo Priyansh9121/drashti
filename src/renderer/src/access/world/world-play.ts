@@ -10,8 +10,8 @@ import { ARRIVAL_S, ARRIVAL_SUN, shotOf, type Playing } from './world-shot';
 /*
  * When the access page's Earth is drawn, how large and how often (alpha.31). It is quick where the computer is, and
  * quiet where it is not: 60 pictures a second, 30 on battery, 24 while another window is the one in use, half the size
- * and 24 on a slow computer, none while nobody can see it; and where even that is too much, the still picture under it
- * stays.
+ * and 24 on a slow computer, none while nobody can see it. How large, the graphics chip's own time over a small drawing
+ * tells before the first picture is shown; where even the smallest is too much, the still picture under it stays.
  */
 
 /** Pictures a second: at most this many, whatever the screen's own rate. */
@@ -19,6 +19,8 @@ const RATE = { full: 60, battery: 30, behind: 24, slow: 24 } as const;
 /** Parts of the window's own points it is drawn at, one step down each time it cannot keep up; then the still. */
 const SIZES = [1, 0.72, 0.5] as const;
 const MOST_POINTS = 2_800_000;
+/** The most milliseconds the chip may need for one picture, and for one at the smallest size (24 a second). */
+const MOST_MS = { one: 22, smallest: 38 } as const;
 /** How slowly the picture leans after the pointer. */
 const LEAN_S = 0.9;
 const WRONG_S = 1.4;
@@ -106,14 +108,33 @@ export async function beginWorld(
       read();
     });
 
-  const draw = () => {
+  /** The canvas's own size at a step. */
+  const sizeAt = (at: number): [number, number] => {
     const { clientWidth: width, clientHeight: height } = box;
-    if (width === 0 || height === 0) return;
     const points = Math.min(
-      (SIZES[step] ?? 0.5) * Math.min(window.devicePixelRatio, slow ? 1 : 2),
+      (SIZES[at] ?? 0.5) * Math.min(window.devicePixelRatio, slow ? 1 : 2),
       Math.sqrt(MOST_POINTS / (width * height)),
     );
-    scene.draw(shotOf(play, width, height), Math.round(width * points), Math.round(height * points));
+    return [Math.round(width * points), Math.round(height * points)];
+  };
+  const shot = () => shotOf(play, box.clientWidth, box.clientHeight);
+  const draw = () => {
+    if (box.clientWidth > 0 && box.clientHeight > 0) scene.draw(shot(), ...sizeAt(step));
+  };
+  /** The first step this computer can keep up with, SIZES.length where there is none. */
+  const stepFor = async (): Promise<number> => {
+    if (box.clientWidth === 0 || box.clientHeight === 0) return step;
+    const [w, h] = sizeAt(SIZES.length - 1);
+    let ms = Infinity;
+    // The first drawing also makes ready what the chip needs, so it tells nothing by itself.
+    for (let i = 0; i < 3 && !o.gone(); i++) ms = Math.min(ms, await scene.time(shot(), w, h));
+    const tooSlow = (at: number) => {
+      const [wide, tall] = sizeAt(at);
+      return (ms * wide * tall) / (w * h) > (at === SIZES.length - 1 ? MOST_MS.smallest : MOST_MS.one);
+    };
+    let at = step;
+    while (at < SIZES.length && tooSlow(at)) at++;
+    return at;
   };
   const rate = () =>
     step === SIZES.length - 1
@@ -128,8 +149,6 @@ export async function beginWorld(
 
   const arrive = () => {
     if (there) return;
-    if (play.arriving) play.arriving.s = ARRIVAL_S;
-    if (!over) draw();
     there = true;
     o.arrived();
   };
@@ -164,11 +183,11 @@ export async function beginWorld(
       last = now;
       if (!keepsUp(past, every)) return;
       next(Math.min(past / 1000, 0.1));
+      draw();
       if (play.arriving && play.arriving.s >= ARRIVAL_S) {
         arrive();
         return;
       }
-      draw();
       if (now - toldAt > 250) {
         toldAt = now;
         const angle = sunAngle(play.seconds);
@@ -201,6 +220,12 @@ export async function beginWorld(
     }
     wake();
   };
+
+  step = await stepFor();
+  if (o.gone() || step === SIZES.length) {
+    scene.release();
+    return null;
+  }
 
   const seen = new AbortController();
   const { signal } = seen;

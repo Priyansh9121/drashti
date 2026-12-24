@@ -199,6 +199,19 @@ export class WorldScene {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  /** Draws a moment and tells how many milliseconds the graphics chip took over it. The page is not held up meanwhile. */
+  async time(shot: Shot, width: number, height: number): Promise<number> {
+    const { gl } = this;
+    const began = performance.now();
+    this.draw(shot, width, height);
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    while (done && !gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED)
+      await new Promise((later) => setTimeout(later));
+    gl.deleteSync(done);
+    return gl.isContextLost() ? Infinity : performance.now() - began;
+  }
+
   /** Gives everything back: the canvas leaves the page, then the graphics chip's memory goes. */
   release(): void {
     const { gl, canvas, made } = this;

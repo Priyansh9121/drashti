@@ -17,8 +17,9 @@ export type WorldMood = 'waiting' | 'asking' | 'right' | 'wrong' | 'still';
 const GLOW = { night: '#f2a15e', low: '#ffb866', day: '#fff4df' } as const;
 
 /**
- * `onArrived` is called once after each 'right', always: as the light stands full in the window (1.4 s), at once by any key
- * or press, and at once where nothing moves.
+ * `onArrived` is called once after each 'right', always: as the light stands highest (1.15 s), at once by any key or
+ * press, and at once where nothing moves. The sky then falls to the ground of the look Drashti opens in
+ * (`--world-opens-in`) and stays so; where nothing moves the still stays.
  */
 export function AccessWorld({ mood, onArrived }: { mood: WorldMood; onArrived?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -36,10 +37,10 @@ export function AccessWorld({ mood, onArrived }: { mood: WorldMood; onArrived?: 
         beginWorld(at, now.current.mood, {
           gone: () => gone,
           arrived: () => {
+            at.toggleAttribute('data-arrived', true);
             arrive(now.current);
           },
           light: (day, angle) => {
-            page?.setProperty('--world-day', day.toFixed(2));
             page?.setProperty(
               '--world-glow',
               day < 0.15 ? GLOW.night : Math.abs(angle) < 80 ? GLOW.day : GLOW.low,
@@ -66,7 +67,10 @@ export function AccessWorld({ mood, onArrived }: { mood: WorldMood; onArrived?: 
   useEffect(() => {
     now.current.mood = mood;
     now.current.onArrived = onArrived;
-    if (mood !== 'right') now.current.arrived = false;
+    if (mood !== 'right') {
+      now.current.arrived = false;
+      box.current?.removeAttribute('data-arrived');
+    }
     if (world.current) world.current.mood(mood);
     else if (mood === 'right') arrive(now.current);
   }, [mood, onArrived]);
