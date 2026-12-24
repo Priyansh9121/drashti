@@ -85,9 +85,9 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
       data-day-switch=""
       data-day-size={size}
       data-testid="day-switch"
-      onPointerEnter={() => {
+      onPointerEnter={(event) => {
         setNear(true);
-        void nearDay();
+        void nearDay(event.currentTarget);
       }}
       onFocus={() => {
         setNear(true);

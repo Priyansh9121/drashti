@@ -118,6 +118,10 @@ test('the pill in the top bar: a press, a second one half-way, the knob, the han
     await rests(win, pill, 'Night');
     expect(await counted(win)).toEqual({ lights: 1, most: 1, takes: false, chosen: ['s83'] });
 
+    // It leaves nothing behind: no copy of the window once the hand is gone, and no part of the window held under one.
+    await win.mouse.move(700, 500);
+    await expect(win.locator('[data-day-was], [style*="contain-intrinsic-size"]')).toHaveCount(0);
+
     // Pressed again on the way, back to where it was: the same light turns round.
     await stop(pill, 'Day').click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's82');
