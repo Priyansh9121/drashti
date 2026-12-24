@@ -361,6 +361,12 @@
   justify-content: flex-end;
   min-width: 9.5rem;
 }
+/* Under its words, where both do not stand beside each other, it begins where they begin. */
+@container today (width < 26.4rem) {
+  .today-step-action {
+    justify-content: flex-start;
+  }
+}
 
 .today-foot {
   padding-top: 0.75rem;
