@@ -77,7 +77,9 @@ async function pictureOf(source: PDFDocumentProxy, index: number): Promise<HTMLI
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
-  await page.render({ canvas, viewport, intent: 'print' }).promise;
+  // To the last dot of the canvas, which has only whole ones: the page is as large in the picture as on its paper.
+  const transform = [canvas.width / viewport.width, 0, 0, canvas.height / viewport.height, 0, 0];
+  await page.render({ canvas, viewport, transform, intent: 'print' }).promise;
   const blobOf = (type: string) =>
     new Promise<Blob | null>((made) => {
       canvas.toBlob(made, type, 0.92);
