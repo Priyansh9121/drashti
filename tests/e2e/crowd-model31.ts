@@ -172,7 +172,7 @@ export class Model {
     return next ? (next.up.slide ? `${next.up.slide.id}${click}` : next.up.picture) : null;
   }
 
-  change(to: To, how: 'next' | 'back' | 'put' | 'pressed' | 'clear'): void {
+  change(to: To, how: 'next' | 'back' | 'put' | 'pressed' | 'clear' | 'putBack'): void {
     const was = { up: this.up, at: this.at, cover: this.cover };
     // A press on the deck's slide up, or on its new version, never starts it again.
     // Nor does coming back to it from a sound's row, by any press: it is up still.
@@ -185,8 +185,9 @@ export class Model {
       same
     )
       to.at.step = Math.min(was.at.step ?? 0, to.up.slide?.clicks ?? 0);
-    // What is up already, put up again: only seen again.
+    // What is up already, put up again: only seen again. (Put it back is a change of its own, whatever it brings.)
     if (
+      how !== 'putBack' &&
       JSON.stringify([to.up, to.at.row?.id]) === JSON.stringify([was.up, was.at.row?.id]) &&
       to.at.slide === was.at.slide &&
       to.at.step === was.at.step
@@ -232,11 +233,14 @@ export class Model {
     // slide still up, at its click already: that Next is what is undone.
     const fromSound = was?.at.pres === null && was.up.slide?.id === this.up.slide?.id;
     const clicked = this.up.slide !== null && this.at.pres !== null && (this.at.step ?? 0) > 0 && !fromSound;
-    // Back from a sound's row takes the sound off alone: the deck's slide that stayed up stays as it is.
+    // Back from a sound's row takes the sound off alone: the deck's slide that stayed up stays as it is. So does one
+    // deleted since, with the words it had last.
     const { slide } = this.up;
-    const stayed = this.at.pres === null && slide?.clicks !== undefined && slide.id === was?.up.slide?.id;
+    const deleted = slide && was?.changed && !this.living(slide.pres).some((s) => s.id === slide.id);
+    const stayed =
+      slide?.id === was?.up.slide?.id && ((this.at.pres === null && slide?.clicks !== undefined) || deleted);
     const undone =
-      was && !clicked ? { at: was.at, up: { ...this.fresh(was.up), ...(stayed ? { slide } : {}) } } : null;
+      was && !clicked ? { at: was.at, up: { ...this.brought(was.up), ...(stayed ? { slide } : {}) } } : null;
     const came = (to: To) => {
       // Of a chorus's places, which one.
       const place = to.at.pres === null ? -1 : this.living(to.at.pres).findIndex((s) => s === to.at.slide);
@@ -250,13 +254,20 @@ export class Model {
       );
     };
     // The row before is a sound's, and is where that Next came from: undone, a cover comes off; gone to, it is heard alone.
-    const gone = was?.changed && before?.heard && came(before) && hall?.covered;
+    const seen = undone?.up.slide ?? undone?.up.picture;
+    const gone = was?.changed && seen && before?.heard && came(before) && hall?.covered;
     const heardIn = (to: To) => to.up.sound === hall?.heard?.sound && to.up.over === hall?.heard?.over;
     const rather = hall?.heard && undone && before && came(before) && heardIn(before) && !heardIn(undone);
     if (undone && !gone && (!was?.changed || (came(undone) && !rather))) {
       this.restored = true;
       this.change(undone, 'back');
-    } else if (before) this.change(before, clicked && was?.at.slide === this.at.slide ? 'back' : 'put');
+    } else if (before) {
+      const click = clicked && was?.at.slide === this.at.slide;
+      // That Next undone, a slide's own sound over the music is as it was then; others there meanwhile, or as it is.
+      const over = click && this.up.from === 'music' ? this.brought(was.up).over : before.up.over;
+      if (!was?.changed || over === hall?.heard?.over) before.up = { ...before.up, over };
+      this.change(before, click ? 'back' : 'put');
+    }
   }
 
   nextRow(delta: 1 | -1): void {
@@ -291,6 +302,15 @@ export class Model {
     return slide && now ? { ...up, slide: { ...slide, words: now.words } } : up;
   }
 
+  /** It brought back: music on now plays on, started since or not, and that slide's own sound is over it. */
+  private brought(was: Up): Up {
+    const up = this.fresh(was);
+    const { sound, from, run } = this.up;
+    return from === 'music'
+      ? { ...up, sound, from, run, over: up.from === 'slide' ? up.sound : up.over }
+      : up;
+  }
+
   /** An audio playlist started, over whatever is up: Oops takes it off again, and what Back and Put it back do stays. */
   startMusic(track: string): void {
     this.oops = [...this.oops, { up: this.up, at: this.at, cover: this.cover, left: this.cover, music: true as const }].slice(-20); // prettier-ignore
@@ -309,7 +329,7 @@ export class Model {
     const was = this.oops.pop();
     this.restored ||= was !== undefined;
     if (!was || was.music) return;
-    this.up = this.fresh(was.up);
+    this.up = this.brought(was.up);
     this.at = was.at;
     const seen = Boolean(this.up.slide ?? this.up.picture);
     // A cover the change took off is on again; one put on since comes off, so what comes back is seen.
@@ -331,7 +351,7 @@ export class Model {
     this.restored = true;
     const { up, cover } = this.cleared;
     const now = this.cover;
-    this.change({ up: this.fresh(up), at: this.at }, 'put');
+    this.change({ up: this.brought(up), at: this.at }, 'putBack');
     // Under Black-out or the Wallpaper if that one is still on; a sound alone is under neither.
     this.cover = !up.slide && !up.picture ? now : cover !== null && now === cover ? cover : null;
     const last = this.oops.at(-1);
@@ -349,7 +369,11 @@ export class Model {
   libraryChanged(pres: string | null, imported = false): void {
     if (pres === this.up.slide?.pres && !imported) this.up = this.fresh(this.up);
     for (const next of this.nexts)
-      if (pres === null || [next.at.pres, this.at.pres].some((at) => at !== null && presOf(at) === pres))
+      if (
+        pres === null ||
+        // The slide up under a sound's row too.
+        [next.at.pres, this.at.pres, this.up.slide?.pres].some((at) => at && presOf(at) === pres)
+      )
         next.changed = true;
     if (this.at.pres !== null) this.at = { ...this.at, among: this.living(this.at.pres) };
     // What Oops and Back bring back was there too: put in beside it while it was, a slide has its side of it for good.
