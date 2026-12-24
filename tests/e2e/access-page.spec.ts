@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { approvedToken, PLACEHOLDER_PERSON, pressLink } from './access';
@@ -150,14 +153,27 @@ for (const [motion, moves] of [
   ['off', false],
 ] as const)
   test(`one path, motion ${motion}: the Gmail, waiting, the token's boxes, each whole in the window; ${moves ? 'by mouse the card glides once, by keys never' : 'nothing moves'}`, async () => {
+    // Moving Off is in this computer's own settings, as a volunteer's is; a new install is in Lively.
+    const userData = mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
+    if (!moves)
+      writeFileSync(
+        join(userData, 'drashti-appearance.json'),
+        JSON.stringify({ version: 1, choice: 'follow', motion }),
+      );
     const { app, access: list } = await launchApp(
-      { DRASHTI_TEST_MOTION_AT_START: motion, DRASHTI_TEST_GPU_COMPOSITING: 'enabled' },
-      undefined,
+      { DRASHTI_TEST_MOTION_AT_START: 'lively', DRASHTI_TEST_GPU_COMPOSITING: 'enabled' },
+      userData,
       { as: 'locked' },
     );
     try {
       const lock = await lockPage(app);
       await expect(step(lock)).toHaveAttribute('data-step', 'gmail');
+      // A window moves once it has opened and the graphics chip has answered (ui/motion.ts): a test's press can be sooner.
+      const page = lock.locator('html');
+      await expect(page).toHaveAttribute('data-opened', '');
+      await expect(page).toHaveAttribute('data-chip', 'yes');
+      await expect(page).toHaveAttribute('data-interface-motion', motion);
+      await expect(page).toHaveAttribute('data-console-motion30', moves ? 'on' : 'off');
       await expect(lock.getByTestId('access-gmail')).toBeFocused();
       await standsWhole(lock, 'the Gmail');
       await watchMoves(lock);
