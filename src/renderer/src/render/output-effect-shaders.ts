@@ -27,11 +27,15 @@ export const OUTPUT_EFFECT_FRAGMENTS = {
     float w = 0.14; if (d > -w) { vec2 m = uv - vec2(1.0, 0.35) * (2.0 * d) / 1.1225; vec4 c = texture2D(tA, clamp(m, 0.0, 1.0));
       c.rgb = mix(c.rgb, vec3(0.93, 0.9, 0.84), 0.6) * mix(1.0, 0.72, -d / w); gl_FragColor = c; return; }
     gl_FragColor = texture2D(tA, uv); }`,
-  particles: `void main(){ vec2 g = vec2(96.0, 54.0); vec2 cell = floor(vUv * g); vec2 f = fract(vUv * g) - 0.5;
-    float k = p < 0.5 ? p * 2.0 : (1.0 - p) * 2.0; k = k * k * (3.0 - 2.0 * k);
-    vec2 off = (vec2(hash(cell + 1.7), hash(cell + 9.1)) - 0.5) * k * 0.4; vec2 src = (cell + 0.5) / g - off;
-    vec4 col = p < 0.5 ? texture2D(tA, src) : texture2D(tB, src);
-    float dotm = 1.0 - smoothstep(0.32, 0.5, length(f)); float fill = mix(1.0, dotm, smoothstep(0.0, 0.12, k));
+  // The words blow away as fine grains and the next ones gather out of them, grain by grain.
+  particles: `void main(){ vec2 g = vec2(floor(180.0 * res.x / res.y), 180.0); vec2 cell = floor(vUv * g); vec2 f = fract(vUv * g) - 0.5;
+    vec2 at = (cell + 0.5) / g; float k = p < 0.5 ? p * 2.0 : (1.0 - p) * 2.0; k = k * k * (3.0 - 2.0 * k);
+    float next = step(hash(cell + 4.2), smoothstep(0.36, 0.64, p));
+    vec2 drift = vec2(sin(at.y * 9.0 + at.x * 4.0 + 1.3) + sin(at.x * 13.0 - at.y * 6.0), cos(at.x * 11.0 + at.y * 5.0) + sin(at.y * 15.0 + 2.1));
+    vec2 off = (drift * 0.035 + vec2(0.05, 0.03) * (1.0 - 2.0 * next) + (vec2(hash(cell + 1.7), hash(cell + 9.1)) - 0.5) * (0.03 + 0.13 * k)) * k;
+    float grain = smoothstep(0.0, 0.16, k); vec2 src = mix(vUv, at, grain) - off;
+    vec4 col = mix(texture2D(tA, src), texture2D(tB, src), next);
+    float dotm = 1.0 - smoothstep(0.30, 0.5, length(f)); float fill = mix(1.0, dotm, grain);
     gl_FragColor = vec4(col.rgb * fill + GOLD * dotm * k * 0.25 * col.a, col.a * fill); }`,
   swirl: `void main(){ vec2 c = vUv - 0.5; c.x *= res.x / res.y; float r = length(c); float k = sin(p * 3.14159);
     float ang = k * 5.0 * (1.0 - smoothstep(0.0, 0.75, r)); float s = sin(ang), co = cos(ang);
