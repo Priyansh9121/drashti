@@ -1,5 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -50,7 +51,17 @@ const run = (args: string[]) => {
   const made = spawnSync(copyFfmpeg, args, { env: ffmpegEnv(), maxBuffer: 256 * 1024 * 1024 });
   return { code: made.status, out: made.stdout, said: made.stderr.toString() };
 };
+/** The same, beside others: as the app makes and proves the pieces. */
+const beside = (args: string[]) =>
+  new Promise<ReturnType<typeof run>>((resolve) => {
+    const how = { env: ffmpegEnv(), maxBuffer: 256 * 1024 * 1024, encoding: 'buffer' } as const;
+    execFile(copyFfmpeg, args, how, (error, out, said) => {
+      resolve({ code: error ? -1 : 0, out, said: said.toString() });
+    });
+  });
 const HD = '-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv'.split(' ');
+/** The films made so far, by what they are of. */
+const films = new Map<string, string>();
 /** A made-up video (colours that exist, so FFmpeg clips none): its brightness by frame, `cb` its colour, a click at each whole second unless `mute`. */
 function video(
   name: string,
@@ -64,6 +75,14 @@ function video(
   } = {},
 ): string {
   const file = join(dir, name);
+  // The same film is made once.
+  const as = JSON.stringify([size, rate, seconds, cb, mute, encode]);
+  const made = films.get(as);
+  if (made !== undefined) {
+    copyFileSync(made, file);
+    return file;
+  }
+  films.set(as, file);
   const sound = `aevalsrc='0.8*sin(2*PI*1000*t)*lt(mod(t,1),0.02)':s=48000:d=${String(seconds)}`;
   copyFf([
     ...['-f', 'lavfi', '-i', `color=black:s=${size}:r=${rate}:d=${String(seconds)}`],
@@ -88,9 +107,13 @@ async function combine(
   name: string,
   files: string[],
   choice: CombineChoice,
-  { spoil, slow = false }: { spoil?: (args: string[]) => string[]; slow?: boolean } = {},
+  {
+    spoil,
+    slow = false,
+    soundFrames,
+  }: { spoil?: (args: string[]) => string[]; slow?: boolean; soundFrames?: number } = {},
 ) {
-  const plan = combinePlan(files.map(read), choice, slow);
+  const plan = combinePlan(files.map(read), choice, slow, soundFrames);
   const folder = join(dir, `${name}-work`);
   mkdirSync(folder);
   const commands: string[][] = [];
@@ -100,17 +123,19 @@ async function combine(
     room: () => ({ encoder: 'libx264', threads: 4, encodes: 2 }),
     run: (args) => {
       commands.push(args);
-      const { code, out, said: text } = run(spoil?.(args) ?? args);
-      const written = new Written();
-      written.push(out);
-      // What it complained of, without its progress, as the service reads it.
-      let said = '';
-      const reader = new ProgressReader(
-        () => undefined,
-        (line) => (said += `${line}\n`),
-      );
-      reader.push(text);
-      return { stop: () => undefined, ended: Promise.resolve({ code, said, written }) };
+      const ended = beside(spoil?.(args) ?? args).then(({ code, out, said: text }) => {
+        const written = new Written();
+        written.push(out);
+        // What it complained of, without its progress, as the service reads it.
+        let said = '';
+        const reader = new ProgressReader(
+          () => undefined,
+          (line) => (said += `${line}\n`),
+        );
+        reader.push(text);
+        return { code, said, written };
+      });
+      return { stop: () => undefined, ended };
     },
     stopping: () => false,
     progress: () => undefined,
@@ -143,17 +168,13 @@ async function combine(
 /** Each decoded picture's middle: its brightness and its colour. */
 function pictures(file: string, size: string): { y: number; cb: number }[] {
   const [w = 0, h = 0] = size.split('x').map(Number);
+  const middle = `crop=2:2:${String(Math.floor(w / 4) * 2)}:${String(Math.floor(h / 4) * 2)}`;
   const { out } = run([
-    ...['-loglevel', 'error', '-i', file, '-map', '0:V:0', '-fps_mode', 'passthrough'],
+    ...['-loglevel', 'error', '-i', file, '-map', '0:V:0', '-fps_mode', 'passthrough', '-vf', middle],
     ...['-f', 'rawvideo', '-pix_fmt', 'yuv420p', 'pipe:1'],
   ]);
-  const each = (w * h * 3) / 2;
-  const middle = (Math.floor(h / 2) + 0) * w + Math.floor(w / 2);
-  const blue = w * h + Math.floor(h / 4) * (w / 2) + Math.floor(w / 4);
-  return Array.from({ length: out.length / each }, (_, n) => ({
-    y: out[n * each + middle] ?? 0,
-    cb: out[n * each + blue] ?? 0,
-  }));
+  // Two by two: four of brightness, then one of each colour.
+  return Array.from({ length: out.length / 6 }, (_, n) => ({ y: out[n * 6] ?? 0, cb: out[n * 6 + 4] ?? 0 }));
 }
 const md5s = (file: string) =>
   run([
@@ -204,11 +225,14 @@ const near = (list: readonly number[], wanted: readonly number[], by: number) =>
 };
 
 describe('the sound of a video', () => {
-  const second = 130;
-  /** A small video of 130 s with a short tone at each whole second, 50 Hz higher every ten: which second it is is heard. */
+  const second = 13;
+  /** Pieces of ten seconds, in place of two minutes: one begins in the middle of each of these videos. */
+  const soundFrames = 469;
+  /** A small video of 13 s with a short tone at each whole second, each 50 Hz higher: which second it is is heard. */
   const long = (name: string, sound: string[]) => {
     const [file, first] = [join(dir, name), join(dir, 'tones.mov')];
-    const tone = '0.7*sin(2*PI*(400+50*floor(t/10))*t)*lt(mod(t,1),0.1)';
+    if (existsSync(file)) return file;
+    const tone = '0.7*sin(2*PI*(400+50*floor(t))*t)*lt(mod(t,1),0.1)';
     if (!existsSync(first))
       copyFf([
         ...['-f', 'lavfi', '-i', `color=gray:s=64x64:r=10:d=${String(second)}`],
@@ -219,7 +243,7 @@ describe('the sound of a video', () => {
     copyFf(['-i', first, '-c:v', 'copy', '-c:a', 'aac', ...sound, file]);
     return file;
   };
-  /** Each tone heard, at its moment, as the second of its own ten-second pitch (0 to 12). */
+  /** Each tone heard, at its moment, and by its pitch which second of its video it is (0 to 12). */
   const tones = (file: string) => {
     const { out } = run([
       ...['-loglevel', 'error', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', '48000'],
@@ -230,7 +254,7 @@ describe('the sound of a video', () => {
       let turns = 0;
       for (let i = from; i < from + 3840; i++)
         if (out.readInt16LE(i * 2) < 0 !== out.readInt16LE(i * 2 + 2) < 0) turns++;
-      return { at, tens: Math.round((turns / 2 / 0.08 - 400) / 50) };
+      return { at, which: Math.round((turns / 2 / 0.08 - 400) / 50) };
     });
   };
   const expectTones = (file: string, videos: number) => {
@@ -240,8 +264,8 @@ describe('the sound of a video', () => {
       Array.from({ length: videos * second }, (_, n) => n),
       0.04,
     );
-    expect(heard.map(({ tens }) => tens)).toEqual(
-      Array.from({ length: videos * second }, (_, n) => Math.floor((n % second) / 10)),
+    expect(heard.map(({ which }) => which)).toEqual(
+      Array.from({ length: videos * second }, (_, n) => n % second),
     );
   };
   const sorts = [
@@ -252,17 +276,18 @@ describe('the sound of a video', () => {
     ['44100', 'mono'],
     ['44100', '5.1'],
   ] as const;
-  const each = () =>
-    sorts.map(([hz, layout]) =>
+  const cut = { transition: 'cut', transitionMs: 1000 } as const;
+  const each = (of: readonly (readonly [string, 'mono' | 'stereo' | '5.1'])[] = sorts) =>
+    of.map(([hz, layout]) =>
       long(`${hz}-${layout}.mp4`, ['-ar', hz, '-ac', { mono: '1', stereo: '2', '5.1': '6' }[layout]]),
     );
 
-  it('comes from its own place in the file, whatever its rate and its channels: past two minutes too', async () => {
-    // Thirteen minutes: a piece of sound begins in the middle of each of them.
-    const { file, pieces } = await combine('sound-rates', each(), { transition: 'cut', transitionMs: 1000 });
-    expect(pieces.filter(({ kind }) => kind === 'sound')).toHaveLength(7);
+  it('comes from its own place in the file, whatever its rate and its channels: where a piece begins in its middle too', async () => {
+    const { file, pieces } = await combine('sound-rates', each(), cut, { soundFrames });
+    // 78 s in pieces of ten: one begins inside each of the six videos.
+    expect(pieces.filter(({ kind }) => kind === 'sound')).toHaveLength(8);
     expectTones(file, sorts.length);
-  }, 120_000);
+  });
 
   it('that begins late, ends long before the picture, or is silent, is at its place and not refused', async () => {
     const whole = video('whole.mp4', { seconds: 9 });
@@ -278,24 +303,23 @@ describe('the sound of a video', () => {
     const { file, pieces } = await combine('odd-sounds', some, { transition: 'cut', transitionMs: 1000 });
     expect(pieces.filter(({ kind }) => kind === 'copy')).toHaveLength(3);
     near(clicks(file), [1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9, 10, 11], 0.04);
-  }, 60_000);
+  });
 
   it('from elsewhere is refused by the proof, wherever in a video that is; the slow way then has it right', async () => {
-    const some = each().slice(0, 2);
-    const cut = { transition: 'cut', transitionMs: 1000 } as const;
-    // Only the second piece of sound, two minutes in, 90 ms late: the start of the video is right.
+    const some = each(sorts.slice(0, 2));
+    // Only the pieces of sound after the first, 90 ms late: the start of the video is right.
     const late = (ms: number) => (args: string[]) =>
       args.map((arg) =>
         arg.replace(/first_pts=([1-9]\d*)/u, (_all, at) => `first_pts=${String(Number(at) - ms * 48)}`),
       );
-    expect((await combine('late', some, cut, { spoil: late(90) })).off).toEqual([]);
-    const { file, commands } = await combine('slow', some, cut, { slow: true });
+    expect((await combine('late', some, cut, { soundFrames, spoil: late(90) })).off).toEqual([]);
+    const { file, commands } = await combine('slow', some, cut, { soundFrames, slow: true });
     // Each video read from its own start, as before alpha.31.
     const sounds = commands.filter((args) => args.includes('-bsf:a'));
     expect(sounds.length).toBeGreaterThan(1);
     expect(sounds.flat()).not.toContain('-ss');
     expectTones(file, 2);
-  }, 120_000);
+  });
 });
 
 describe('videos that fit together', () => {
@@ -337,8 +361,9 @@ describe('videos that fit together', () => {
     near(clicks(file), [0, 1, 2, 3, 4, 5, 6], 0.04);
   });
 
-  it('of a phone held upright are copied too, and the new one is turned as they are', async () => {
-    for (const turn of [90, 180, 270]) {
+  it.each([90, 180, 270])(
+    'of a phone held %i degrees round are copied too, and the new one is turned as they are',
+    async (turn) => {
       const held = ['a', 'b'].map((name) => {
         const file = join(dir, `${name}-${String(turn)}.mp4`);
         const flat = video(`${name}-flat.mp4`, { cb: name === 'a' ? 90 : 150 });
@@ -361,8 +386,8 @@ describe('videos that fit together', () => {
       const half = pictures(file, size)[87];
       expect(half?.cb).toBeGreaterThan(105);
       expect(half?.cb).toBeLessThan(135);
-    }
-  });
+    },
+  );
 
   it('name each video’s own H.264 header in the file, which QuickTime needs and a plain copy leaves out', async () => {
     const a = video('a3.mp4');
@@ -443,10 +468,10 @@ describe('videos that do not', () => {
 
 describe('two phones that each call their rate 30 a second', () => {
   it('29.97 beside 30.02: to the end each click is heard, and each picture shown, when its own file has it', async () => {
-    // Two minutes of each, its few seconds one after the other. Taken for one rate, they would be 200 ms apart by then.
+    // 48 s of each, its few seconds one after the other. Taken for one rate, they would be 80 ms apart by then.
     const long = (name: string, rate: string, cb: number) => {
       const file = join(dir, `long-${name}`);
-      copyFf(['-stream_loop', '29', '-i', video(name, { rate, cb }), '-c', 'copy', file]);
+      copyFf(['-stream_loop', '11', '-i', video(name, { rate, cb }), '-c', 'copy', file]);
       return file;
     };
     const files = [long('p2997.mp4', '30000/1001', 90), long('p3002.mp4', '1501/50', 150)];
@@ -456,8 +481,8 @@ describe('two phones that each call their rate 30 a second', () => {
     const heard = clicks(file);
     for (const [n, own] of files.map((each) => clicks(each)).entries()) {
       const startS = copies[n]?.startS ?? Number.NaN;
-      const here = heard.filter((at) => at > startS - 0.5 && at < startS + 119.5).map((at) => at - startS);
-      expect(here.length).toBeGreaterThan(100);
+      const here = heard.filter((at) => at > startS - 0.5 && at < startS + 47.5).map((at) => at - startS);
+      expect(here.length).toBeGreaterThan(45);
       // Each few seconds their sound has a gap (15 ms, 41 ms), as a phone's or a cut one's may: never 40 ms off by them.
       near(here, own.slice(0, here.length), 0.04);
       // The pictures too (combineProof has compared each one's moment in the new video with its moment here).

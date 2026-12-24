@@ -12,10 +12,11 @@ import {
   type CombineJob,
 } from '../../shared/video-copies';
 import { CombineVideos } from './combine-service';
+import { preparationInfoArgs } from './convert-service';
 import { SOFTWARE } from './file-encoder';
 import { piecesRoom } from './pieces';
 import { readTrimInfo } from './trim-copy';
-import { copyFf, copyFfmpeg, copyFixture } from './video-copy-fixtures';
+import { copyFf, copyFfmpeg, copyFilm, copyFixture } from './video-copy-fixtures';
 import { discardUnlisted, registerProxyFile } from './video-copy-files';
 import { openDatabase } from '../db/database';
 import { MediaStore } from '../import/media-store';
@@ -35,26 +36,28 @@ async function setUp(gate: Parameters<typeof copyFixture>[0] = {}) {
   fixture = await copyFixture(gate);
   cleanup.push(() => fixture.cleanup());
   const second = join(fixture.dir, 'second.mp4');
-  copyFf([
-    '-f',
-    'lavfi',
-    '-i',
-    'color=c=0x336699:s=320x240:r=30:d=1',
-    '-f',
-    'lavfi',
-    '-i',
-    'sine=f=440:r=44100:d=1',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-pix_fmt',
-    'yuv420p',
-    '-c:a',
-    'aac',
-    '-shortest',
+  copyFilm(
+    [
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=0x336699:s=320x240:r=30:d=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=f=440:r=44100:d=1',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'ultrafast',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-shortest',
+    ],
     second,
-  ]);
+  );
   const hashed = await sha256File(second);
   const info = await readTrimInfo(copyFfmpeg, second);
   fixture.db
@@ -1106,6 +1109,37 @@ it('ends one that breaks on its way in plain words and in the log, and lets the 
     message: 'The videos could not be combined, and nothing was added to Media. Try Combine again.',
     note: null,
   });
-  expect(warn).toHaveBeenCalledWith('Combine videos: one could not be made', broke);
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringMatching(
+      /^Combine videos: one could not be made: Error: Placeholder: it broke \(Error at /u,
+    ),
+  );
   await settled((await started(ask(['source', 'second']))).id);
+}, 30_000);
+
+it('a fault as its videos are read ends the reading of the others too (alpha.31)', async () => {
+  await setUp();
+  const read: number[] = [];
+  const { done } = fixture.conversions.saveCopy(
+    fixture.source,
+    join(fixture.dir, 'broken.mp4'),
+    fixture.info,
+    {
+      ...{ args: () => [], lengthMs: 2000, inspect: () => undefined },
+      alsoRead: Array.from({ length: 20 }, () => fixture.source),
+      readArgs: (file, at) => {
+        read.push(at);
+        if (at === 4) throw new Error('Placeholder: it broke');
+        return preparationInfoArgs(file);
+      },
+    },
+  );
+  expect(await done).toMatchObject({ ok: false });
+  await vi.waitFor(() => {
+    expect(fixture.active()).toBe(0);
+  });
+  // Four at once; the others of those that were being read end, and none is begun after them.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(read.length).toBeLessThanOrEqual(8);
+  expect(fixture.active()).toBe(0);
 }, 30_000);

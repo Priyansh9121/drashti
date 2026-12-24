@@ -254,11 +254,12 @@ test('ten everyday jobs, for the first time', async () => {
       );
       await press(win, 'its button', win.getByRole('dialog').first().getByRole('button').last());
     }
-    await press(
-      win,
-      'its name',
-      win.getByTestId('presentation-list').getByRole('button', { name: /Sunday/u }),
-    );
+    if ((await win.locator('main').getByText('Placeholder heading 2').count()) === 0)
+      await press(
+        win,
+        'its name',
+        win.getByTestId('presentation-list').getByRole('button', { name: /Sunday/u }),
+      );
     await press(win, 'Edit slides', win.getByTestId('edit-slides'));
     await edits();
     const line = await text(/Placeholder|Welcom/u)

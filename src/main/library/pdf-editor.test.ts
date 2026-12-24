@@ -442,6 +442,47 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
     }
   });
 
+  it('prints a video as its still picture, and names the page with a clock, which paper cannot show', async () => {
+    const t = await opened(true);
+    try {
+      const [first, second] = t.doc.groups[0]?.slides ?? [];
+      if (!first || !second) throw new Error('Generated pages missing');
+      const frame = { x: 96, y: 54, width: 192, height: 108 };
+      const film: SlideElement = { id: 'film', kind: 'video', frame, mediaId: 'film', fit: 'fit' };
+      t.world.db
+        .prepare(
+          "INSERT INTO media (id, kind, name, path) VALUES ('film', 'video', 'Placeholder film', 'film.mp4')",
+        )
+        .run();
+      first.elements.push(film);
+      t.saveTo(join(t.world.root, 'Placeholder film.pdf'));
+      expect(await t.editor.export(t.event, t.imported.id, t.doc, t.stamp)).toMatchObject({ ok: true });
+      expect(t.run.mock.calls[0]?.[0].pages[0]).toMatchObject({ over: { elements: [film] } });
+      second.elements.push({
+        id: 'clock',
+        kind: 'timer',
+        frame,
+        timerId: 'clock',
+        style: {
+          fontFamily: null,
+          fontSize: 80,
+          fontWeight: 400,
+          color: '#ffffff',
+          align: 'center',
+          verticalAlign: 'middle',
+          lineHeight: 1.2,
+          shadow: false,
+        },
+      });
+      expect(await t.editor.export(t.event, t.imported.id, t.doc, t.stamp)).toMatchObject({
+        ok: false,
+        message: expect.stringContaining('Page 2 has a running clock on it') as unknown,
+      });
+    } finally {
+      await t.clean();
+    }
+  });
+
   it('prints a changed page of a PDF its owner locked, over which nothing can be laid', async () => {
     const t = await opened(true, '% /Encrypt');
     try {
