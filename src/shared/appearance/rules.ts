@@ -478,6 +478,13 @@ export function measureDistances(a: Appearance, amber: ReadonlySet<string> = AMB
   });
 }
 
+const MAIN_RULES = DISTANCE_RULES.filter(([, paint]) => paint.startsWith('primary'));
+/** The main colour's distance rules alone, stopping at the first it fails: asked first of each of many colours tried. */
+export const mainStandsApart = (c: Appearance['colours']): boolean =>
+  MAIN_RULES.every(([, paint, state, min]) =>
+    VISIONS.every((v) => deltaE00(c[paint as ColourToken], c[state], v) >= min),
+  );
+
 /** What an appearance fails, in a line each ("muted on panel: 4.31, at least 7"); empty when it meets them all. */
 export function appearanceProblems(a: Appearance, amber: ReadonlySet<string> = AMBER_FALLBACK): string[] {
   const cut = (v: number, places: number) => (Math.floor(v * 10 ** places) / 10 ** places).toFixed(places);

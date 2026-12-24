@@ -1,5 +1,7 @@
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { Button, type ButtonProps } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { NumberInput } from '../ui/Field';
 
 /*
  * The parts of the slide editor's groups along its top (Session 55, Part 17a): each group a row of clusters of tools,
@@ -68,4 +70,84 @@ export function Divider() {
     };
   }, []);
   return <span ref={ref} aria-hidden="true" className="mx-1 min-h-9 w-px shrink-0 bg-line" />;
+}
+
+/** A tool with its words: small in a group's row, or `big` (its icon over its word) in the row always in sight. */
+export function Tool({
+  big = false,
+  menu = false,
+  testId,
+  ...props
+}: Omit<ButtonProps, 'size' | 'variant'> & { big?: boolean; menu?: boolean; testId: string }) {
+  return (
+    <Button
+      size={big ? 'tool' : 'sm'}
+      variant="ghost"
+      data-testid={testId}
+      aria-haspopup={menu ? 'menu' : undefined}
+      {...props}
+    />
+  );
+}
+
+/** A named choice in the row always in sight: its name over it, as every tool there has its word. */
+export function NamedTool({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <span className="flex h-13 shrink-0 flex-col justify-between px-1 pt-0.5 text-xs leading-none">
+      <span aria-hidden="true" className="text-muted">
+        {name}
+      </span>
+      {children}
+    </span>
+  );
+}
+
+/** A number that changes as it is typed or stepped; each change joins one step for Undo. */
+export function NumberTool({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  testId,
+  disabled,
+  className = 'w-16',
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  testId: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <NumberInput
+      aria-label={label}
+      title={label}
+      value={draft ?? String(value)}
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      data-testid={testId}
+      className={cx(className, 'h-7')}
+      onFocus={() => {
+        setDraft(String(value));
+      }}
+      onBlur={() => {
+        setDraft(null);
+      }}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const n = Number(e.target.value);
+        if (e.target.value.trim() === '' || !Number.isFinite(n)) return;
+        onChange(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n)));
+      }}
+    />
+  );
 }

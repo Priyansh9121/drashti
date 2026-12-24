@@ -7,6 +7,7 @@ import {
   focusNow,
   focusOn,
   forTheMouseAlone,
+  ringLeast,
   ringSeen,
   type Thing,
   told,
@@ -164,12 +165,12 @@ async function byKeyboard(walked: Walk, place: Place): Promise<void> {
     ringed.add(kind);
     let seen = await ringSeen(page, t);
     // On a loaded Mac the ring may still have been on its way.
-    if (seen && seen.share < 0.9) {
+    if (seen && seen.share < ringLeast(t.testid)) {
       await letTimePass(page, 500, 'the ring is at rest');
       seen = await ringSeen(page, t);
     }
     if (!seen) continue;
-    if (seen.share < 0.9) {
+    if (seen.share < ringLeast(t.testid)) {
       writeFileSync(join(OUT, `ring-${String(walked.problems.length)}.png`), seen.picture);
       walked.bad(
         key,

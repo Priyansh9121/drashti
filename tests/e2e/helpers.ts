@@ -1071,11 +1071,24 @@ export const isSlideEditor = (p: Page): boolean => p.url().includes('slide-edito
  * The slide editor (Session 55, Part 17a: a window of its own, the operator window staying live beside it), once
  * whatever opened it (Edit slides, Edit slides… in a menu) has: its page, and the editor in it, open on its slides.
  */
-export async function slideEditorWindow(app: ElectronApplication): Promise<{ ed: Page; editor: Locator }> {
+export async function slideEditorWindow(
+  app: ElectronApplication,
+  { simple = false }: { simple?: boolean } = {},
+): Promise<{ ed: Page; editor: Locator }> {
   const ed = await windowShowing(app, isSlideEditor, 'the slide editor');
   const editor = ed.getByTestId('slide-editor');
   await expect(editor.getByTestId('editor-canvas')).toBeVisible({ timeout: 30_000 });
+  // It opens on the few tools used most (alpha.31): every tool, for the specs of each. `simple` leaves it as it opened.
+  const more = editor.getByTestId('editor-more');
+  if (!simple && (await more.count()) > 0 && (await more.getAttribute('aria-pressed')) === 'false')
+    await more.click();
   return { ed, editor };
+}
+
+/** Close the slide editor without Save (alpha.30's Cancel): with changes it asks first, with none it closes. */
+export async function leaveSlideEditor(editor: Locator): Promise<void> {
+  const ask = editor.getByTestId('editor-close');
+  await ((await ask.count()) > 0 ? ask : editor.getByTestId('save-slides')).click();
 }
 
 /** The slide editor's window closed (saved, thrown away or closed with nothing changed). */

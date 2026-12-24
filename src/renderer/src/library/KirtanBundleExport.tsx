@@ -149,9 +149,10 @@ function KirtanBundleForm() {
   return (
     <Dialog
       title="Export kirtan bundle"
-      subtitle="Choose kirtans to share with another library"
+      subtitle="Kirtans in one file, for another mandir’s Drashti."
       onClose={close}
       testId="kirtan-bundle-export-dialog"
+      note={selected.size === 0 && 'Tick a kirtan first.'}
       size="md"
       footer={
         <>

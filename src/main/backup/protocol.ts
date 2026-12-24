@@ -1,8 +1,12 @@
+import type { RestoreOutcome } from '../library/backup';
 import type { Pages } from '../library/pages';
 import type { PooledOptions, PooledResult } from './pooled';
 
 /* Messages between the main process and the backup worker (a scheduled backup, or a library read whole for one
- * made by hand or a restore). */
+ * made by hand or a restore, and what a start does to the library before it opens it). */
+
+/** Given to a worker that somebody waits for. */
+export const HURRY = '--hurry';
 
 export type ToBackupWorker =
   | ({ type: 'start'; now: string; bytesPerSecond: number } & Omit<PooledOptions, 'now'>)
@@ -10,10 +14,16 @@ export type ToBackupWorker =
   | { type: 'pause' }
   | { type: 'resume' }
   | { type: 'cancel' }
-  | { type: 'read'; file: string; readonly: boolean };
+  | { type: 'read'; file: string; readonly: boolean }
+  /** The library put in order at a start (library/in-order.ts), as a check asked. */
+  | { type: 'mend'; file: string }
+  /** The restore a start has to do before the library opens (library/backup.ts applyPendingRestore). */
+  | { type: 'restore'; userData: string; schema: number; app: string };
 
 export type FromBackupWorker =
   | { type: 'progress'; done: number; total: number }
   | ({ type: 'done' } & PooledResult)
   | { type: 'read'; pages: Pages }
+  | { type: 'mended' }
+  | { type: 'restore-done'; outcome: RestoreOutcome }
   | { type: 'failed'; code: string; message: string };

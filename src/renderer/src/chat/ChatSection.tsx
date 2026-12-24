@@ -14,7 +14,7 @@ import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { useScrolls } from '../ui/scrolls';
 import { TurningChevron } from '../ui/TurningChevron';
 import { EmptyState, Loading } from '../ui/States';
-import { useNetwork } from '../network/network-store';
+import { openNetwork, useNetwork } from '../network/network-store';
 import { useTimeOfDay } from '../render/useNow';
 import { useDrawerGutter } from '../operator/drawer-gutter';
 import { useOperateOnly } from '../simple/simple-features-store';
@@ -394,11 +394,19 @@ export function ChatContentsView({
       ) : (
         <>
           {!view.reachable && (
-            <p className="text-xs text-warning-fg" data-testid="chat-unreachable">
-              {networkOn || operateOnly
-                ? 'Phones cannot reach the chat now.'
-                : 'Phones cannot reach the chat while Phones is off: turn on Let paired phones and tablets connect.'}
-            </p>
+            // Two lines of words at most (arrangement-live.css keeps their room).
+            <div className="flex items-center gap-2" data-testid="chat-unreachable">
+              <p className="min-w-0 flex-1 text-xs text-warning-fg">
+                {networkOn || operateOnly
+                  ? 'Phones cannot reach the chat now.'
+                  : 'Phones are off: turn on Let paired phones and tablets connect.'}
+              </p>
+              {!networkOn && !operateOnly && (
+                <Button size="sm" onClick={openNetwork}>
+                  Open Phones
+                </Button>
+              )}
+            </div>
           )}
           {/* One height, empty or full (a22-review-chat O-S1): a message coming in never moves Timers, Lower Thirds
               and the tools under the section while the operator's pointer is on them. */}

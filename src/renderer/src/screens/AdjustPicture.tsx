@@ -516,8 +516,7 @@ export function AdjustPicture({
               }}
             />
             <p className="text-xs text-muted">
-              The grid goes over the show, which goes on under it: line the grid up with the wall, then close
-              this.
+              Line the grid up with the wall, then close this. The show goes on under it.
             </p>
             <label className="flex items-center gap-1.5 text-xs text-muted">
               Scaling

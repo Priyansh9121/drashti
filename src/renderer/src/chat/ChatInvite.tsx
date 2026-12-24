@@ -39,7 +39,7 @@ export function ChatInviteView({
     <section className="space-y-3" data-testid="chat-invite">
       <SectionTitle>Chat</SectionTitle>
       {!listening ? (
-        <p className="text-sm text-muted">Turn the network on to show the Chat QR code.</p>
+        <p className="text-sm text-muted">Turn on “Let paired phones and tablets connect” first.</p>
       ) : shown ? (
         <div {...QR_CARD31}>
           <QrCode text={invite.url} label="QR code that joins the chat" />
