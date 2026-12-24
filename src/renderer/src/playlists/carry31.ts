@@ -1,6 +1,7 @@
 import { consolePointerEnabled30 } from '../motion/console-pointer-bindings30';
 import { dragCopy30 } from '../motion/console-native-drag30';
 import { isShowKey31 } from '../operator/handed-keys31';
+import { STILL_HELD } from '../ui/held-press';
 
 /*
  * A row in the hand, carried by Drashti itself (alpha.31). A drag Chromium starts is the computer's own, and while it
@@ -106,10 +107,19 @@ export function carry31(
   }
   /** The list's own row was taken out meanwhile (another computer, a phone): there is nothing to put anywhere. */
   const gone = () => effect === 'move' && !source.isConnected;
+  /** The last move told of no button. */
+  let loose = false;
   const move = (e: PointerEvent) => {
     e.stopImmediatePropagation();
-    // Or let go of where no window of ours heard it.
-    if (gone() || (e.buttons & 1) === 0) {
+    // Let go of where no window of ours heard it: said here to all (cancel, below). By the second such move, as every
+    // one is then: the computer can tell of a single one, elsewhere, while the button is held (macOS does).
+    if ((e.buttons & 1) === 0) {
+      if (loose) window.dispatchEvent(new PointerEvent('pointercancel'));
+      loose = true;
+      return;
+    }
+    loose = false;
+    if (gone()) {
       end(false);
       return;
     }
@@ -159,9 +169,15 @@ export function carry31(
     held.dropEffect = lands ? effect : 'none';
     tell('dragend', source.isConnected ? source : document.body);
   };
-  // Whatever the press lit or holds down is let go of, as when the computer takes a drag.
+  // Whatever the press lit or holds down is let go of, as when the computer takes a drag; but Space, which is Next here,
+  // would press the row the mouse holds as it is let go of (ui/held-press.ts), and put a picture up.
   source.dispatchEvent(
-    new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, pointerType: 'mouse' }),
+    new PointerEvent('pointercancel', {
+      bubbles: true,
+      pointerId: 1,
+      pointerType: 'mouse',
+      detail: STILL_HELD,
+    }),
   );
   for (const what of HANDS) window.addEventListener(what, quiet, listen);
   window.addEventListener('pointermove', move, listen);
@@ -171,5 +187,7 @@ export function carry31(
   window.addEventListener('blur', leave, listen);
   window.addEventListener('keydown', key, listen);
   window.addEventListener('scroll', hover, listen);
+  // The other button opens no menu over what is in the hand: it stayed there, with the arrows and Space.
+  window.addEventListener('contextmenu', take, listen);
   window.addEventListener('click', click, true);
 }

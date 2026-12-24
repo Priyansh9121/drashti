@@ -1,0 +1,276 @@
+import { handsOff } from './hands-off';
+
+/*
+ * A graphics chip builds a program for each kind of drawing the first time it is asked for one (WarmUp.tsx), and every
+ * window waits meanwhile, a playing video in the hall with them: up to a second at a time on a computer that had none
+ * yet, as an animated timer first went up (alpha.31, traced). The warm-up draws what the hall's own scenes ask for;
+ * these are the rest. One tiny drawing of each, on a canvas nobody sees and one at a time, once the opening is over and
+ * while nothing is on the screens and nobody is at work in the window. Programs are shared by all the windows, and kept
+ * by the system for the next start: all of this takes some 20 s the first time (an M5), and under a second after that.
+ *
+ * The page draws them, as it draws the shows: a worker's canvas has its colours in another order, and other programs. A
+ * worker waits for the chip in the page's place (first-kinds-worker.ts).
+ *
+ * Each line: the canvas, the ink, then shapes with how they are laid. The canvas: `flat`, with upright boxes, words and
+ * pictures alone; with a curve on it (multisampled) `fresh`, cleared first; and `kept`, over what is there. An ink's
+ * number is how many colours it has. Laid: `O` opaque, `o` see-through, the others as in BLENDS; after it `~` half seen,
+ * `c` cut out by a box, `b` with a soft shadow. The list is what a trace named, and tests/e2e/a31-first-kinds.strict.ts
+ * names what is missing: a line more, and it is made.
+ */
+const KINDS = [
+  // What every show meets first: the window's own buttons after a Next, a lower third, a message.
+  'fresh line4 half:o rect:oc',
+  'fresh line8 half:o',
+  'fresh line16 rect:O',
+  'flat line8 rect:O',
+  'flat line4 half:o',
+  'fresh plain curve:oc',
+  'kept line16 rect:O',
+  'kept line4 rect:oc',
+  'flat plain rect:obc',
+  // The animated timers.
+  'fresh plain corner:+,a,b curve:+,x,b digits:o half:+,a line:+,a,x,b many:o,b arc:o',
+  'fresh picture corner:o,o~ curve:+~,o,o~ half:a,a~ laid:+,+~,a~,u~,m~ edge:+~c put:oc,+~c rect:+~,a~,oc,s~,u~',
+  'fresh picture grown:o large:o,o~',
+  'fresh wash corner:o curve:o,+~ half:a,a~',
+  'fresh line4 corner:O,o curve:O,a,o,o~ digits:o,o~ half:a,x line:+,O rect:O,o,a',
+  'fresh line8 corner:O,o curve:O,o,u,u~ digits:u,u~ half:x line:O,o,o~ rect:O words:u,u~',
+  'fresh line16 half:o line:o',
+  'fresh round4 curve:o digits:o,o~ half:o rect:o',
+  'fresh off4 half:o',
+  'fresh turn4 half:o line:+',
+  'fresh turn16 line:+,O,o',
+  'flat plain digits:a,o,x half:+ words:a',
+  'flat picture half:i laid:+ rect:i grown:o large:o soft:o',
+  'flat line4 rect:a,m',
+  'flat line8 digits:a,o,u,u~ half:x words:o,u,u~',
+  'flat line16 half:o rect:o',
+  'flat round4 half:m,o rect:a,m',
+  'flat round8 half:o rect:o',
+  'flat round16 rect:o',
+  'flat off4 half:o rect:o,o~',
+  'flat off8 half:o rect:o',
+  'flat turn16 rect:o',
+  'kept plain curve:a,x corner:a digits:a,o half:a line:+,a,x many:o arc:o',
+  'kept picture laid:+,+~,x~ rect:+~,a~,d,i,x~',
+  'kept line4 corner:O,a,o~ curve:O,a,o,o~,ob digits:o half:o line:O rect:O',
+  'kept line8 corner:O,o curve:O,o,u,u~ digits:a,o half:o line:O,a',
+  'kept line16 curve:O',
+  'kept round4 corner:o curve:o,o~ half:o line:+ rect:o',
+  'kept off4 corner:o curve:o half:x line:o rect:o',
+  'kept off8 half:o',
+  'kept turn4 line:+',
+  'kept turn16 half:o line:O,o',
+];
+export const FIRST_KINDS = KINDS.flatMap((line) => {
+  const [on = '', ink = '', ...shapes] = line.split(' ');
+  return shapes.flatMap((one) => {
+    const [shape = '', laid = ''] = one.split(':');
+    return laid.split(',').map((how) => ({ on, ink, shape, how }));
+  });
+});
+
+const SIDE = 256;
+const BLENDS: Record<string, GlobalCompositeOperation> = {
+  O: 'source-over',
+  o: 'source-over',
+  '+': 'lighter',
+  a: 'source-atop',
+  u: 'destination-over',
+  x: 'destination-out',
+  m: 'multiply',
+  s: 'screen',
+  i: 'source-in',
+  d: 'destination-in',
+};
+type Pen = CanvasRenderingContext2D;
+
+function sheet(): Pen | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIDE;
+  return canvas.getContext('2d');
+}
+/** Two that are kept while they are made: a picture to lay, and what is there already for `kept`. */
+let picture: Pen | null = null;
+let there: Pen | null = null;
+
+/**
+ * An ink by its name: a plain one, the picture, or so many colours along a line,
+ * round a middle (`off`: beside it) or turning.
+ */
+function inkOf(ctx: Pen, name: string, opaque: boolean): string | CanvasGradient | CanvasPattern {
+  if (name === 'plain') return '#c84';
+  if (name === 'picture' || name === 'wash')
+    return (picture && ctx.createPattern(picture.canvas, 'repeat')) ?? '#c84';
+  const way = name.replace(/\d+$/u, '');
+  const last = Number(name.slice(way.length)) - 1;
+  const ink =
+    way === 'line'
+      ? ctx.createLinearGradient(0, 0, 60, 90)
+      : way === 'turn'
+        ? ctx.createConicGradient(0, 50, 50)
+        : ctx.createRadialGradient(way === 'off' ? 40 : 50, 50, way === 'off' ? 5 : 0, 50, 50, 60);
+  for (let i = 0; i <= last; i++)
+    ink.addColorStop(
+      i / last,
+      `rgba(${String(200 - 9 * i)}, 120, ${String(9 * i)}, ${opaque ? '1' : String(1 - i / (2 * last))})`,
+    );
+  return ink;
+}
+
+const SHAPES: Record<string, (ctx: Pen) => void> = {
+  rect: (ctx) => {
+    ctx.fillRect(10, 10, 80, 60);
+  },
+  half: (ctx) => {
+    ctx.fillRect(10.5, 10.5, 80, 60);
+  },
+  corner: (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(10, 10);
+    ctx.lineTo(90, 30);
+    ctx.lineTo(50, 90);
+    ctx.fill();
+  },
+  curve: (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(10, 10);
+    ctx.bezierCurveTo(60, 90, 90, -20, 100, 90);
+    ctx.quadraticCurveTo(70, 40, 30, 95);
+    ctx.fill();
+  },
+  many: (ctx) => {
+    ctx.beginPath();
+    for (let i = 0; i < 90; i++)
+      ctx.quadraticCurveTo(
+        128 + 300 * Math.cos(i),
+        128 + 300 * Math.sin(i),
+        128 + 60 * Math.cos(i + 0.5),
+        128 + 60 * Math.sin(i + 0.5),
+      );
+    ctx.fill();
+  },
+  arc: (ctx) => {
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(60, 60, 40, 0, 4);
+    ctx.stroke();
+  },
+  line: (ctx) => {
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(10, 10);
+    ctx.bezierCurveTo(60, 90, 90, -20, 100, 90);
+    ctx.stroke();
+  },
+  words: (ctx) => {
+    ctx.font = '800 40px "Noto Sans"';
+    ctx.fillText('123', 10, 60);
+  },
+  digits: (ctx) => {
+    ctx.font = '800 200px "Noto Sans"';
+    ctx.fillText('5', 10, 160);
+  },
+  laid: (ctx) => {
+    if (picture) ctx.drawImage(picture.canvas, 10.5, 10.5);
+  },
+  // Over the edge of what is cut out, and just past it.
+  edge: (ctx) => {
+    for (let x = 20.4; picture && x < 22; x += 0.2) ctx.drawImage(picture.canvas, x, 10.5);
+  },
+  put: (ctx) => {
+    if (picture) ctx.drawImage(picture.canvas, 10, 10);
+  },
+  grown: (ctx) => {
+    ctx.imageSmoothingQuality = 'high';
+    if (picture) ctx.drawImage(picture.canvas, 10, 10, 400, 400);
+  },
+  large: (ctx) => {
+    ctx.imageSmoothingQuality = 'high';
+    if (picture) ctx.drawImage(picture.canvas, 10.5, 10.5, 400, 400);
+  },
+  soft: (ctx) => {
+    ctx.filter = 'blur(12px)';
+    if (picture) ctx.drawImage(picture.canvas, 0, 0);
+  },
+};
+
+/** Draws one of them; the picture that comes back is there once the chip has drawn it. */
+async function drawFirstKind({
+  on,
+  ink,
+  shape,
+  how,
+}: (typeof FIRST_KINDS)[number]): Promise<ImageBitmap | null> {
+  if (!picture) {
+    picture = sheet();
+    if (picture) picture.fillStyle = '#8a5a2a';
+    picture?.fillRect(8, 8, 200, 200);
+  }
+  if (on === 'kept' && !there) {
+    there = sheet();
+    if (there) {
+      SHAPES['curve']?.(there);
+      (await createImageBitmap(there.canvas)).close();
+    }
+  }
+  const ctx = on === 'kept' ? there : sheet();
+  if (!ctx) return null;
+  ctx.save();
+  if (on === 'fresh') ctx.clearRect(0, 0, SIDE, SIDE);
+  if (on !== 'flat') SHAPES['curve']?.(ctx);
+  // A pen that has laid a gradient lays the picture with its fine grain too (dither): a kind of its own.
+  if (ink === 'wash') {
+    ctx.fillStyle = inkOf(ctx, 'line4', true);
+    ctx.fillRect(0, 0, 4, 4);
+  }
+  if (how.includes('c')) {
+    ctx.beginPath();
+    // Under a pixel: of a wider one the chip would lay a smaller box, and cut out nothing.
+    ctx.rect(20.3, 20.3, 0.5, 40);
+    ctx.clip();
+  }
+  if (how.includes('~')) ctx.globalAlpha = 0.5;
+  if (how.includes('b')) {
+    ctx.shadowBlur = 24;
+    ctx.shadowColor = '#000';
+  }
+  ctx.globalCompositeOperation = BLENDS[how.charAt(0)] ?? 'source-over';
+  ctx.fillStyle = ctx.strokeStyle = inkOf(ctx, ink, how.startsWith('O'));
+  SHAPES[shape]?.(ctx);
+  ctx.restore();
+  return createImageBitmap(ctx.canvas);
+}
+
+/** How many of them are made, by this window. */
+let through = 0;
+/** For a trace, and its test: all of them are made. */
+export const FIRST_KINDS_MARK = 'drashti-first-kinds';
+
+/** Makes the ones that are left, one at a time; what comes back ends it at once, and it goes on from there another time. */
+export function makeFirstKinds(): () => void {
+  if (through >= FIRST_KINDS.length || typeof Worker === 'undefined') return () => undefined;
+  const worker = new Worker(new URL('./first-kinds-worker.ts', import.meta.url), { type: 'module' });
+  let on = true;
+  const stop = () => {
+    on = false;
+    worker.terminate();
+    picture = there = null;
+  };
+  const next = async () => {
+    await handsOff();
+    const kind = FIRST_KINDS[through];
+    const drawn = on && kind ? await drawFirstKind(kind) : null;
+    if (on && drawn) worker.postMessage(drawn, [drawn]);
+    else drawn?.close();
+  };
+  worker.onmessage = () => {
+    if (++through < FIRST_KINDS.length) next().catch(stop);
+    else {
+      stop();
+      performance.mark(FIRST_KINDS_MARK);
+    }
+  };
+  next().catch(stop);
+  return stop;
+}

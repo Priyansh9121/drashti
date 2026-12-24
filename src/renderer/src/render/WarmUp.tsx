@@ -54,6 +54,7 @@ import { deckTransitionFrame } from './transition-frame';
 import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from './frames-on-time';
 import { LowerThirdView } from './LowerThirdView';
 import { MediaUrls } from './media-urls';
+import { Calm } from './AudienceTimer';
 import { Scene } from './Scene';
 import {
   OFF_GRID,
@@ -989,6 +990,15 @@ export function warmScenes(): WarmScene[] {
     draw: (during, at, canvas, matte) =>
       during ? <WarmFlares at={at} canvas={canvas} matte={matte} /> : null,
     pages: ['output', 'stream'],
+  });
+  // The calm behind an animated timer's words, whose two masks no other scene lays over each other (alpha.31, traced:
+  // 285 ms as the first such timer went up on a new computer).
+  list.push({
+    key: 'timer-calm',
+    look: look('calm'),
+    offset: OFF_GRID,
+    state: () => base,
+    draw: () => <Calm color="#ffffff">0</Calm>,
   });
   // A deck's own Wipe again half a pixel off the grid (Session 58, review-c2 MEDIUM-2), once: its mask drawn as an
   // anti-aliased rect, a kind of drawing of its own (warm-up-deck.ts OFF_GRID). A 4:3 deck's Cover likewise, between

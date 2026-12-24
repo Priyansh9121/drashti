@@ -9,7 +9,7 @@ import { testFfmpeg } from './stream-helpers';
 
 /*
  * Films in Media with the keyboard alone (alpha.31, the hard tests: every person): no press of the mouse, and no
- * control given the keyboard by the test. Two of three joined into one, and one cut.
+ * control given the keyboard by the test. The first and the third joined into one, and one cut.
  */
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 let app: ElectronApplication;
@@ -64,7 +64,7 @@ async function choose(name: string): Promise<void> {
   await win.keyboard.press('Enter');
 }
 
-test('two films of three, the second before the first, joined into one', async () => {
+test('the first film and the third, the third before it, joined into one', async () => {
   test.setTimeout(150_000);
   await media('Placeholder A', 'Placeholder B', 'Placeholder C');
   await win.evaluate(() =>
@@ -72,18 +72,23 @@ test('two films of three, the second before the first, joined into one', async (
   );
   await win.keyboard.press('Enter');
   await expect(film('Placeholder A')).toHaveAttribute('aria-pressed', 'true');
-  await tabTo('the second film', film('Placeholder B'));
+  await tabTo('the third film', film('Placeholder C'));
   await win.keyboard.press('Shift+Enter');
-  const chosen = () =>
-    win.getByTestId('media-item').evaluateAll((all) => all.map((el) => el.getAttribute('aria-pressed')));
-  await expect.poll(chosen, { message: 'a run of films is chosen' }).toEqual(['true', 'true', 'false']);
+  await expect(win.locator('[data-testid="media-item"][aria-pressed="true"]')).toHaveCount(3);
   await choose('Combine videos…');
   const dialog = win.getByTestId('combine-videos');
   const rows = dialog.getByTestId('combine-videos-row');
-  await expect(rows).toHaveText([/Placeholder A/u, /Placeholder B/u]);
-  await tabTo('B up', dialog.getByRole('button', { name: 'Move “Placeholder B.mp4” up', exact: true }));
+  await expect(rows).toHaveText([/Placeholder A/u, /Placeholder B/u, /Placeholder C/u]);
+  await tabTo('Remove B', dialog.getByRole('button', { name: 'Remove “Placeholder B.mp4”', exact: true }));
   await win.keyboard.press('Enter');
-  await expect(rows).toHaveText([/Placeholder B/u, /Placeholder A/u]);
+  await expect(rows).toHaveText([/Placeholder A/u, /Placeholder C/u]);
+  // The keyboard is on the row that came in its place, on what can be pressed there.
+  await expect(rows.nth(1).getByRole('button', { name: 'Move “Placeholder C.mp4” up' })).toBeFocused();
+  const last = dialog.getByRole('button', { name: /^Remove “Placeholder C/u });
+  await expect(last).toBeDisabled();
+  await expect(last).toHaveAccessibleName(/two videos are the fewest to combine$/u);
+  await win.keyboard.press('Enter');
+  await expect(rows).toHaveText([/Placeholder C/u, /Placeholder A/u]);
   await expect(
     dialog.locator(':focus').or(dialog.and(win.locator(':focus'))),
     'the keyboard stays',
@@ -98,9 +103,15 @@ test('two films of three, the second before the first, joined into one', async (
   await expect(dialog.getByTestId('combine-videos-job')).toHaveAttribute('data-state', 'done', {
     timeout: 90_000,
   });
+  // The mouse is told why too, in words a screen reader already has from the button's name.
+  await last.hover({ force: true });
+  const tip = win.getByRole('tooltip', { includeHidden: true });
+  await expect(tip).toContainText('two videos are the fewest to combine');
+  await win.mouse.move(2, 2);
+  await expect(tip).toHaveCount(0);
   await win.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(film('Placeholder B'), 'back where it came from').toBeFocused();
+  await expect(film('Placeholder C'), 'back where it came from').toBeFocused();
 });
 
 test('a film’s start and end, by its timeline and typed', async () => {
