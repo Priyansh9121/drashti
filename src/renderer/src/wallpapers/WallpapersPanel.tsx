@@ -21,8 +21,8 @@ import {
   Download,
   FileQuestion,
   ImagePlus,
+  Import,
   Repeat2,
-  Upload,
   Wallpaper as WallpaperIcon,
   X,
 } from '../ui/icons';
@@ -395,7 +395,7 @@ export function WallpapersPanel({
         <Button
           size="sm"
           className={picker ? undefined : 'ml-auto @max-[224px]/wallpapers:px-1'}
-          icon={picker ? Upload : ImagePlus}
+          icon={picker ? Import : ImagePlus}
           data-testid="wallpapers-import"
           // Its title begins with its name, as it may show its icon alone (middlehelp; the top bar's rule).
           title="Import…: bring pictures in as wallpapers"

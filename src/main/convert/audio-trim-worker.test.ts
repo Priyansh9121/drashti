@@ -88,7 +88,7 @@ describe('audio Trim through the actual conversion worker', () => {
       original = readFileSync(x.source),
       waiting = vi.fn();
     x.hold('Waiting: a sound is playing');
-    const queued = queueTrimCopy(x.service, { ...x.input, waiting });
+    const queued = queueTrimCopy(x.service, { ...x.input, waiting }, join(directory, 'work'));
     expect(waiting).toHaveBeenCalledWith('Waiting: a sound is playing');
     expect(x.started).not.toHaveBeenCalled();
     expect(readdirSync(directory)).toEqual(['original.wav']);
@@ -132,6 +132,7 @@ describe('audio Trim through the actual conversion worker', () => {
           }),
       },
       x.input,
+      join(directory, 'work'),
     );
     await vi.waitFor(() => expect(reached).toBe(true), { timeout: 15_000 });
     expect(x.service.cancelFile(queued.id)).toBe(true);
@@ -142,7 +143,7 @@ describe('audio Trim through the actual conversion worker', () => {
 
   it('refuses insufficient estimated AAC output space before launching an encoder', async () => {
     const x = fixture(2 * 1024 ** 3);
-    const result = await queueTrimCopy(x.service, x.input).done;
+    const result = await queueTrimCopy(x.service, x.input, join(directory, 'work')).done;
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.message).toContain('2 GB free');
     expect(x.started).not.toHaveBeenCalled();

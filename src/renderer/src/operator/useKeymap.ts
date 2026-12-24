@@ -80,9 +80,9 @@ function pressesItself(target: unknown, keyboardFocused: (target: unknown) => bo
 }
 
 /**
- * A show button clicked beside a long read (the Manual while the show is on: ui/beside-show31.ts), which has the keyboard
- * since. The show's keys wait while that is open, so Space there is no Next; nor is it the button's: it would press
- * Black-out, Clear all or Back again.
+ * A show button beside an open dialog that has the keyboard all the same (a press takes it none: ui/beside-show31.ts). The
+ * show's keys wait while the dialog is open, so Space there is no Next; nor is it the button's: it would press Black-out,
+ * Clear all or Back again.
  */
 function besideDialog(target: unknown): boolean {
   if (!(target instanceof HTMLElement) || target.tagName !== 'BUTTON') return false;

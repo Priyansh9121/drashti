@@ -4846,6 +4846,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
+  /** Edit › Undo and Redo: asked in the slide editor's or the studio's window while it has the keyboard, else here. */
+  const askEditing = (channel: typeof IPC.app.undo | typeof IPC.app.redo) => () => {
+    sendToPage(slideEditor?.focused() ?? studio.focused() ?? operatorWindow, channel, { at: Date.now() });
+  };
   /** A window went down with changes not saved: the watchdog loads it again, or it closes. */
   const lostIn = (name: string, closes = false) => {
     sendToOperator(IPC.app.notice, {
@@ -5881,8 +5885,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       perfWatch?.note('import wrote a presentation');
       if (wrote.replaced) {
         slides.invalidate(wrote.presentationId);
-        // Up next names its new slides at once: Next already puts them up, long before the whole import is over.
-        engine.refreshLive(wrote.presentationId);
+        // Up next names its new slides at once: Next already puts them up, long before the whole import is over. What is
+        // up stays as it is: nobody pressed anything.
+        engine.refreshAfterImport(wrote.presentationId);
       }
       // It names the presentation it wrote (F1, alpha.27), unless it changed media others show (wroteNames).
       libraryChanged(false, wroteNames(wrote));
@@ -6859,6 +6864,12 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       sendToOperator(IPC.app.notice, { text });
     else startNotice = startNotice ? `${startNotice}\n\n${text}` : text;
   };
+  // Chromium's own list of what was typed, in the page that asks (ui/edit-undo.ts).
+  handle(IPC.app.undoTyping, (e, how) => {
+    if (how === 'redo') e.sender.redo();
+    else e.sender.undo();
+    return null;
+  });
   handle(IPC.app.dismissRecovery, (e) => {
     if (fromOperator(e)) recovery = null;
     return null;
@@ -12149,35 +12160,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     reloadOperator: () => {
       operatorWindow?.webContents.reload();
     },
-    undo: {
-      accelerator: acceleratorFor('undo'),
-      run: () => {
-        // The slide editor's window, when it has the keyboard (Session 55, Part 17a): its typing, or its last change.
-        const editing = slideEditor?.focused();
-        if (editing) {
-          editing.webContents.undo();
-          slideEditor?.send(IPC.app.undo, { at: Date.now() });
-          return;
-        }
-        // Undo typing in a text field (as the standard Edit menu would); the page ignores the
-        // message then, and otherwise undoes the last removal.
-        operatorWindow?.webContents.undo();
-        sendToOperator(IPC.app.undo, { at: Date.now() });
-      },
-    },
-    redo: {
-      run: () => {
-        const editing = slideEditor?.focused();
-        if (editing) {
-          editing.webContents.redo();
-          slideEditor?.send(IPC.app.redo, { at: Date.now() });
-          return;
-        }
-        // As Undo: redo typing in a text field.
-        operatorWindow?.webContents.redo();
-        sendToOperator(IPC.app.redo, { at: Date.now() });
-      },
-    },
+    // The window with the keyboard takes back its own: what is typed in its field, or its last change (ui/edit-undo.ts).
+    undo: { accelerator: acceleratorFor('undo'), run: askEditing(IPC.app.undo) },
+    redo: { run: askEditing(IPC.app.redo) },
     uncoverControls: { accelerator: uncoverAccelerator, run: uncover },
     logDays,
     automaticErrorReports:

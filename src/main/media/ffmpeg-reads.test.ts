@@ -173,7 +173,7 @@ describe('the operator’s FFmpeg reads of a library file (the lead’s X04): fi
     for (const alpha of [false, true]) {
       saveCopy.mockClear();
       const trim = { path: '/media/a.mp4', name: 'A', info: VIDEO_INFO, alpha, startMs: 250, endMs: 650 };
-      queueTrimCopy({ saveCopy }, trim);
+      queueTrimCopy({ saveCopy }, trim, '/work');
       const copy = saveCopy.mock.calls[0]?.[3];
       expectLibraryReads(copy?.args('/out/.part.mp4') ?? [], ['/media/a.mp4'], ['video']);
     }
@@ -196,7 +196,11 @@ describe('the operator’s FFmpeg reads of a library file (the lead’s X04): fi
         audio: { codec: 'opus' },
       };
       saveCopy.mockClear();
-      queueTrimCopy({ saveCopy }, { path: '/media/a.webm', name: 'A', info, startMs: 250, endMs: 650 });
+      queueTrimCopy(
+        { saveCopy },
+        { path: '/media/a.webm', name: 'A', info, startMs: 250, endMs: 650 },
+        '/work',
+      );
       const reads = {
         'smaller copy': proxyArgs('/media/a.webm', '/out/a.webm', info, slow),
         trim: saveCopy.mock.calls[0]?.[3]?.args('/out/.part.webm') ?? [],
