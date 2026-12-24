@@ -107,10 +107,10 @@ let still: CSSStyleSheet | null = null;
 export function windowStyles(): CSSStyleSheet[] {
   if (!still) {
     still = new CSSStyleSheet();
-    // It is a picture of the window: everything in it has come to rest.
-    still.replaceSync(`*, ::before, ::after {
+    // It is a picture of the window: everything in it has come to rest. The first layer's !important is the strongest.
+    still.replaceSync(`@layer still { *, ::before, ::after {
       animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important;
-    }`);
+    } }`);
   }
   const own = [...document.styleSheets].map((sheet) => {
     const had = kept.get(sheet);
@@ -121,7 +121,7 @@ export function windowStyles(): CSSStyleSheet[] {
     kept.set(sheet, made);
     return made;
   });
-  return [...own, still];
+  return [still, ...own];
 }
 
 /** The window as it is now, over itself, but for what keeps its place on top of the light: the switches. */
