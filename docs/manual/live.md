@@ -109,7 +109,7 @@ A video comes back where it would be by now. If it would be over by now, it goes
 
 ## The time bar
 
-**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go** or **Cancel**. The zoom buttons are beside the word **LIVE**, over the picture, so the time bars never move them.
+**What it is.** While a video plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In Pro Mode a sound's bar is at the foot of the column, over the **Audio** and **Video** sliders. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go** or **Cancel**. The zoom buttons are beside the word **LIVE**, over the picture, so the time bars never move them.
 
 **When you would use it.** To pause a video, or to move to a part of it.
 
@@ -120,7 +120,7 @@ A video comes back where it would be by now. If it would be over by now, it goes
 3. **Back 15 s** and **Forward 15 s** jump the background video or a sound.
 4. With the keyboard on the bar, the arrow keys move 5 seconds, Home and End to its start and end.
 
-![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's](../screenshots/time-bar.png)
 
 ## Markers
 
@@ -150,7 +150,7 @@ A video comes back where it would be by now. If it would be over by now, it goes
 
 This is offered in Simple Mode too. For an audio playlist that carries on from its track, see **Audio and the levels › Audio playlists**. **Library › Media information** says how often a file has played and when it last did.
 
-![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's](../screenshots/time-bar.png)
 
 ## A-B repeat
 
@@ -164,7 +164,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 2. Play it on to where the part ends, then **⋯**, **…to here (B)**.
 3. **⋯**, **Stop repeating A-B** plays on from where it is.
 
-![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's](../screenshots/time-bar.png)
 
 ## One frame back and on, and Snapshot
 
@@ -178,7 +178,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 2. Press **⋯** at the end of its bar, then **One frame back** or **One frame on**, or press **Alt** (Option on a Mac) with **←** or **→** on the bar.
 3. **⋯**, **Snapshot** puts that frame in **Media**; **Undo** takes it away.
 
-![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's](../screenshots/time-bar.png)
 
 ## Zooming a picture
 

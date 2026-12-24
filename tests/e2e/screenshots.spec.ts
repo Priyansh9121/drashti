@@ -2498,10 +2498,6 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   ])
     await expect(row.getByRole('button', { name: 'Pause' })).toBeEnabled({ timeout: 15_000 });
   await letTimePass(win, 4000, 'the docs’ picture: a few seconds of each played');
-  await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
-  // Since alpha.26 the bars share one 68 px row (time-bar-room), a second bar scrolling inside it: clip to
-  // the row, as the operator sees it, never to the list of bars, which runs on below the row.
-  await part(win, 'time-bar', [win.getByTestId('live-preview'), win.getByTestId('time-bar-room')]);
   // Music's own bar, in its panel: the whole panel, its last row too (alpha.26's picture run on the CI Mac cut it at
   // 287 x 164 and passed). In a window tall enough for all of it, the native window too, seen whole before the picture.
   // The panel scrolls in the tool drawer, under the LIVE block, which stands in windows from 741 px high (live-stand.ts),
@@ -2509,6 +2505,15 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   // 1280 x 1000 Windows still cut 3.6% of the panel (run 47007650205), so what is cut off there is measured, on each
   // system, and the window is made that much higher, and a pixel more, as the drawer's room is counted in whole pixels.
   await sizeOperatorWindow(app, win, { width: 1280, height: 1000 });
+  // The time bar first, in this window too: at 1280 x 720 with a tool open its room shows a row's keys, and its line
+  // and times only as it is scrolled. Since alpha.26 the bars share one 68 px row (time-bar-room), a second bar
+  // scrolling inside it: clip to the row, as the operator sees it, never to the list of bars, which runs on below it.
+  await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+  const room = win.getByTestId('time-bar-room');
+  await expect(room.getByTestId('time-bar-left'), 'the time left in its picture').toBeInViewport({
+    ratio: 1,
+  });
+  await part(win, 'time-bar', [win.getByTestId('live-preview'), room]);
   await music.scrollIntoViewIfNeeded();
   const cut = await cutOff(music);
   const height = cut.height > 0 ? 1000 + Math.ceil(cut.height) + 1 : 1000;
