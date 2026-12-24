@@ -1,3 +1,6 @@
+/** The detail of a pointercancel the page tells as a row goes with the hand (playlists/carry31.ts): the mouse still holds it. */
+export const STILL_HELD = 31;
+
 /**
  * A held key presses a button once (alpha.31). The browser presses it again at each repeat of Enter: a held Enter on Next
  * ran through the slides. And it presses it as a held Space is let go, though the press itself was Next: a Black-out
@@ -30,6 +33,7 @@ export function installHeldPress(target: Window): () => void {
   };
   let mouseHeld = false;
   const mouse = (event: PointerEvent) => {
+    if (event.detail === STILL_HELD) return;
     mouseHeld = event.type === 'pointerdown';
   };
   const away = () => {
