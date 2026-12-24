@@ -12,6 +12,7 @@ import { Textarea } from '../ui/Field';
 import { FolderOpen, MessagesSquare, Trash2 } from '../ui/icons';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { SendButton, useSending } from '../ui/SendButton';
+import { Faces } from '../ui/Faces';
 import { useScrolls } from '../ui/scrolls';
 import { TurningChevron } from '../ui/TurningChevron';
 import { EmptyState, Loading } from '../ui/States';
@@ -108,18 +109,21 @@ export function ChatPeople({
   const chatPhones = members.some((m) => m.kind === 'chat');
   return (
     <div className="space-y-1.5" data-testid="chat-people">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => onOpen(!open)}
-        className="-ml-1 flex min-h-6 items-center gap-0.5 rounded-sm px-1 text-xs text-muted hover:text-fg"
-        data-testid="chat-people-toggle"
-      >
-        <TurningChevron open={open} />
-        <span>
-          <CountWords31 words={`People in the chat (${String(members.length)})`} />
-        </span>
-      </button>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => onOpen(!open)}
+          className="-ml-1 flex min-h-6 items-center gap-0.5 rounded-sm px-1 text-xs text-muted hover:text-fg"
+          data-testid="chat-people-toggle"
+        >
+          <TurningChevron open={open} />
+          <span>
+            <CountWords31 words={`People in the chat (${String(members.length)})`} />
+          </span>
+        </button>
+        {!open && <Faces what="Connected" names={members.filter((m) => m.connected).map(listedName)} />}
+      </div>
       {open && onRemoveAll && (
         // A line of one height with the button or without it, so nothing under it moves (a22-review-chat O-S1).
         <div className="flex h-7 items-center gap-2" data-testid="chat-remove-all-slot">

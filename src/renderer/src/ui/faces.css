@@ -1,0 +1,61 @@
+/* Who is connected: round first letters, one over the other, and the fan with the names (ui/Faces.tsx). */
+[data-face] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-panel-3);
+  /* Each stands clear of the one under it. */
+  box-shadow:
+    inset 0 0 0 1px var(--color-line-strong),
+    0 0 0 2px var(--color-panel);
+  color: var(--color-fg);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+[data-faces='shut'] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 16px;
+
+  & > [data-face] + [data-face] {
+    margin-left: -8px;
+  }
+}
+[data-faces='fan'] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 8px 6px 6px;
+  overflow: hidden;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 10px;
+  background: var(--color-panel);
+  pointer-events: none;
+
+  &:popover-open {
+    display: flex;
+  }
+  & > span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 62px;
+  }
+  & > span > span:last-child {
+    max-width: 58px;
+    overflow: hidden;
+    color: var(--color-fg);
+    font-size: 11px;
+    line-height: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

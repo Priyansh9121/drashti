@@ -13,7 +13,7 @@
 1. Press **Phones** in the top bar.
 2. A phone not yet on the mandir's Wi-Fi scans the QR code under **1. Join the Wi-Fi**. With none set up, the panel says so: join the Wi-Fi in the phone's settings instead.
 3. Turn on **Let paired phones and tablets connect**. A note under it says which phones connect securely (Remote and Stage, paired at the secure address) and which do not: keep those on a Wi-Fi that visitors do not join.
-4. Check each device in the list says **Connected**.
+4. Check each device in the list says **Connected**. Point at the round letters above the list for the names of those connected now.
 5. Press **Remove** beside a phone that is lost: it is cut off at once.
 
 After an update of Drashti, a phone's page left open loads itself again and stays paired. A page in a private window must be opened again, and paired again if it asks.
