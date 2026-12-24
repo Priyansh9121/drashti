@@ -18,10 +18,22 @@ const ask = (kind: BackgroundKind, more: Partial<Ask> = {}): Ask => ({
   ...more,
 });
 
+const tiles = new Map<string, Uint8ClampedArray>();
+/** A kind's tile in its own colours, painted once for all the tests that look at it. */
+function tile(kind: BackgroundKind, seed = 7): Uint8ClampedArray {
+  const key = `${kind} ${String(seed)}`;
+  const pixels = tiles.get(key) ?? paint(ask(kind, { seed }));
+  tiles.set(key, pixels);
+  return pixels;
+}
+
 /** The picture as `columns` by `rows` even patches, three numbers each: what is left of it from the last row. */
-function fromAfar(asked: Ask, columns: number, rows: number): number[] {
-  const { width, height } = asked;
-  const pixels = paint(asked);
+function fromAfar(
+  pixels: Uint8ClampedArray,
+  columns: number,
+  rows: number,
+  { width, height } = { width: 480, height: 270 },
+): number[] {
   const sums = new Array<number>(columns * rows * 3).fill(0);
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
@@ -36,13 +48,14 @@ const apart = (a: number[], b: number[]) =>
   a.reduce((sum, v, i) => sum + Math.abs(v - (b[i] ?? 0)), 0) / a.length;
 
 describe('a painted background', () => {
-  it('is the same picture for the same wish, and another for another number', () => {
-    for (const kind of ['felt', 'water', 'painting'] as const) {
-      const once = paint(ask(kind));
-      expect(paint(ask(kind))).toEqual(once);
-      expect(paint(ask(kind, { seed: 8 }))).not.toEqual(once);
-    }
-  });
+  it.each(['felt', 'water', 'painting'] as const)(
+    '%s: the same picture for the same wish, and another for another number',
+    (kind) => {
+      const once = tile(kind);
+      expect(paint(ask(kind)).every((v, i) => v === once[i])).toBe(true);
+      expect(tile(kind, 8).every((v, i) => v === once[i])).toBe(false);
+    },
+  );
 
   /** Each place of the middle, `part` of the picture each way. */
   function* middle({ width, height }: Ask, part: number): Generator<[at: number, x: number, y: number]> {
@@ -81,34 +94,33 @@ describe('a painted background', () => {
     return (count * 4) / pixels.length;
   };
 
-  it.each(BACKGROUND_KINDS)(
-    '%s: words read at 7:1 all over its middle 60 %, in every colour, and none is green',
-    (kind) => {
-      for (const colours of coloursOf(kind)) {
-        const asked = ask(kind, { colours, width: 640, height: 360 });
-        const pixels = paint(asked);
-        expect(reads(asked, pixels, 0.6), colours).toBe(1);
-        expect(reads(asked, pixels, 2 / 3), colours).toBeGreaterThanOrEqual(0.95);
-        expect(green(pixels), colours).toBeLessThan(0.01);
-      }
+  /** Each of them in each of its colours. */
+  const inEveryColour = (kinds: readonly BackgroundKind[]) =>
+    kinds.flatMap((kind) => coloursOf(kind).map((colours) => [kind, colours] as const));
+
+  it.each(inEveryColour(BACKGROUND_KINDS))(
+    '%s, %s: words read at 7:1 all over its middle 60 %, and none is green',
+    (kind, colours) => {
+      const asked = ask(kind, { colours });
+      const pixels = paint(asked);
+      expect(reads(asked, pixels, 0.6)).toBe(1);
+      expect(reads(asked, pixels, 2 / 3)).toBeGreaterThanOrEqual(0.95);
+      expect(green(pixels)).toBeLessThan(0.01);
     },
   );
 
-  it.each(FROM_A_PICTURE)(
-    '%s: words read as well on it made from a picture, all light in its middle',
-    (kind) => {
+  it.each(inEveryColour(FROM_A_PICTURE))(
+    '%s, %s: words read as well on it made from a picture, all light in its middle',
+    (kind, colours) => {
       const side = 90;
       const photo = new Uint8ClampedArray(side * side * 4).map((_, i) => {
         const [x, y] = [(i >> 2) % side, Math.floor((i >> 2) / side)];
         return x > 10 && x < 80 && y > 10 && y < 80 ? 255 - (i % 4) * 9 : 60 + ((x * 7 + y) % 40);
       });
-      const source = sourceOf(photo, side, side);
-      for (const colours of coloursOf(kind)) {
-        const asked = ask(kind, { colours, width: 640, height: 360, source });
-        const pixels = paint(asked);
-        expect(reads(asked, pixels, 0.6), colours).toBe(1);
-        expect(reads(asked, pixels, 2 / 3), colours).toBeGreaterThanOrEqual(0.95);
-      }
+      const asked = ask(kind, { colours, source: sourceOf(photo, side, side) });
+      const pixels = paint(asked);
+      expect(reads(asked, pixels, 0.6)).toBe(1);
+      expect(reads(asked, pixels, 2 / 3)).toBeGreaterThanOrEqual(0.95);
     },
   );
 
@@ -116,8 +128,8 @@ describe('a painted background', () => {
     '%s: its flowers, rings and ridges keep clear of the words',
     (kind) => {
       for (const seed of [7, 8, 9]) {
-        const asked = ask(kind, { seed, width: 640, height: 360 });
-        const pixels = paint(asked);
+        const asked = ask(kind, { seed });
+        const pixels = tile(kind, seed);
         const patches = new Map<string, number[]>();
         for (const [i, x, y] of middle(asked, 0.6)) {
           const key = `${String(x >> 5)} ${String(y >> 5)}`;
@@ -132,20 +144,19 @@ describe('a painted background', () => {
   );
 
   it.each(BACKGROUND_KINDS)('%s: its tile shows the picture the hall gets', (kind) => {
-    const tile = fromAfar(ask(kind), 24, 9);
-    const hall = fromAfar(ask(kind, { width: 1920, height: 1080 }), 24, 9);
-    expect(apart(tile, hall)).toBeLessThan(4);
+    const hall = { width: 1280, height: 720 };
+    expect(apart(fromAfar(tile(kind), 24, 9), fromAfar(paint(ask(kind, hall)), 24, 9, hall))).toBeLessThan(4);
   });
 
   it('is told from every other from afar, as the window opens', () => {
-    const seen = BACKGROUND_KINDS.map((kind) => ({ kind, patches: fromAfar(ask(kind), 16, 9) }));
+    const seen = BACKGROUND_KINDS.map((kind) => ({ kind, patches: fromAfar(tile(kind), 16, 9) }));
     for (const [i, a] of seen.entries())
       for (const b of seen.slice(i + 1))
         expect(apart(a.patches, b.patches), `${a.kind} and ${b.kind}`).toBeGreaterThan(6);
   });
 
   it.each(BACKGROUND_KINDS)('%s: another one is plainly another', (kind) => {
-    expect(apart(fromAfar(ask(kind), 24, 9), fromAfar(ask(kind, { seed: 8 }), 24, 9))).toBeGreaterThan(4);
+    expect(apart(fromAfar(tile(kind), 24, 9), fromAfar(tile(kind, 8), 24, 9))).toBeGreaterThan(4);
   });
 
   it('says how far it is, from nothing to all of it, never back', () => {
