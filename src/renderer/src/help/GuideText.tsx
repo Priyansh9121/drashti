@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { guidePictureName, guidePictureUrl } from '../../../shared/guides';
+import { GUIDES, guidePictureName, guidePictureUrl } from '../../../shared/guides';
 import type { Block, Inline } from '../../../shared/markdown';
 import { cx } from '../ui/cx';
 
@@ -40,6 +40,14 @@ function Inlines({
       return (
         <strong key={i} className="font-semibold text-fg">
           <Inlines items={n.children} sizes={sizes} pictureOf={pictureOf} />
+        </strong>
+      );
+    // Another guide, which the text names by its file: here it is a tab of the same window (alpha.31, winlook).
+    const guide = n.kind === 'code' && GUIDES.find((g) => n.text === `docs/${g.file}`);
+    if (guide)
+      return (
+        <strong key={i} className="font-semibold text-fg">
+          {guide.tab}
         </strong>
       );
     if (n.kind === 'code')

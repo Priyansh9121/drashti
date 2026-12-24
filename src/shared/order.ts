@@ -1,3 +1,4 @@
+import { drawnGroupColor } from './group-colors';
 import type { ArrangementInfo, GroupInfo, SlideInfo } from './library';
 import type { ItemOrder } from './playlists';
 
@@ -52,7 +53,7 @@ export function orderSlides(
     for (const slide of g.slides) {
       out.push({
         position: out.length,
-        group: { id: g.id, name: g.name, color: g.color },
+        group: { id: g.id, name: g.name, color: drawnGroupColor(g.color) },
         occurrence,
         slide,
       });
@@ -127,7 +128,7 @@ export function itemPlayOrder(
     last = group.id;
     slides.push({
       position: slides.length,
-      group: { id: group.id, name: group.name, color: group.color },
+      group: { id: group.id, name: group.name, color: drawnGroupColor(group.color) },
       occurrence: runs.get(group.id) ?? 0,
       slide,
     });

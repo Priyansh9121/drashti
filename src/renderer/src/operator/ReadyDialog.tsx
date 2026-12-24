@@ -27,23 +27,26 @@ function Line({ line, missing }: { line: ReadyLine; missing: string[] }) {
   return (
     <li
       className={cx(
-        'flex gap-3 rounded-md border border-l-4 px-3 py-2',
+        'flex gap-3 px-3',
+        // What needs a look stands in a box, and first; the rest is a plain list (alpha.31: eight boxes alike hid the two).
         line.ok
-          ? 'border-success border-l-success bg-success-bg text-success-fg'
-          : 'border-warning border-l-warning bg-warning-bg text-warning-fg',
+          ? 'py-1 text-fg'
+          : 'rounded-md border border-l-4 border-warning border-l-warning bg-warning-bg py-2 text-warning-fg',
       )}
       data-testid={`ready-${line.id}`}
       data-ready={line.ok ? 'green' : 'amber'}
       data-unknown={line.unknown === true ? 'true' : undefined}
     >
-      <ConsoleIcon30 icon={Icon} size={18} className="mt-0.5 shrink-0" />
+      <ConsoleIcon30 icon={Icon} size={18} className={cx('mt-0.5 shrink-0', line.ok && 'text-success')} />
       <div className="min-w-0 flex-1">
         {/* Each part its own box (P0's Ek/Rekha fit sweep: a wrapped inline span's box spans both lines and meets the
             title's), so the said words wrap on their own. */}
         <p className="flex flex-wrap gap-x-1 text-sm">
-          <span className="font-bold">{line.title}</span>
-          <span className="sr-only">{line.ok ? ': ready. ' : ': look at this. '}</span>
-          <span aria-hidden="true">{' · '}</span>
+          <span className="font-bold">
+            {line.title}
+            <span aria-hidden="true">:</span>
+            <span className="sr-only">{line.ok ? ': ready. ' : ': look at this. '}</span>
+          </span>
           <span data-testid={`ready-${line.id}-said`}>{line.said}</span>
         </p>
         {line.todo !== null && (
@@ -80,7 +83,9 @@ export function ReadyDialog() {
   const report = useReady((s) => s.report);
   const failed = useReady((s) => s.failed);
   if (!open) return null;
-  const amber = report?.lines.filter((l) => !l.ok).length ?? 0;
+  const lines = report?.lines ?? [];
+  const look = lines.filter((l) => !l.ok);
+  const amber = look.length;
   return (
     <Dialog
       title="Ready?"
@@ -99,16 +104,15 @@ export function ReadyDialog() {
       testId="ready-dialog"
       footer={
         <>
+          <Button onClick={closeReady}>Close</Button>
           <Button
-            variant="secondary"
+            // The thing to do once what is named has been put right.
+            variant={amber > 0 ? 'primary' : 'secondary'}
             onClick={() => void checkReady()}
             disabled={busy}
             data-testid="ready-again"
           >
             {busy ? 'Checking…' : 'Check again'}
-          </Button>
-          <Button variant="primary" onClick={closeReady}>
-            Close
           </Button>
         </>
       }
@@ -121,7 +125,7 @@ export function ReadyDialog() {
         )}
         {report !== null && (
           <ul className="flex flex-col gap-1.5" data-testid="ready-lines">
-            {report.lines.map((line) => (
+            {[...look, ...lines.filter((l) => l.ok)].map((line) => (
               <Line key={line.id} line={line} missing={report.missingMediaIds} />
             ))}
           </ul>

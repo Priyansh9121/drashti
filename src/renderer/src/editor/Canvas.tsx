@@ -1,5 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Rect, ShapeElement, SlideElement, TextElement, TextRun } from '../../../shared/model';
 import { groupedSelection } from '../../../shared/element-groups';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
@@ -57,15 +58,17 @@ import {
   newId,
 } from './ops';
 import { finishTextEditing, TextBoxEditor } from './TextBoxEditor';
+import { writes } from './typed-key';
 import { SafeAreas } from './SafeAreas';
 import { connectSafeAreas } from './safe-areas-store';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { dragsOver } from '../ui/drags-over';
-import { ZoomIn, ZoomOut } from '../ui/icons';
+import { Type } from '../ui/icons';
 import { isMenuKey, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
-import type { Zoom } from './zoom';
-import { scaleFor, zoomBy, zoomIn, zoomLabel, zoomOut, zoomScroll } from './zoom';
+import { addTextBox } from './AddTools';
+import { EditorLine } from './EditorLine';
+import { scaleFor, zoomBy, zoomScroll } from './zoom';
 import { pdfMark } from './pdf-marks';
 import type { PdfCanvasTool } from './pdf-marks';
 import { elementDescription } from './objects';
@@ -96,7 +99,9 @@ const SNAP_PX = 8;
 const DRAG_PX = 3;
 const CLICK_DISTANCE_PX = 6;
 /** Handles, screen pixels. */
-const HANDLE_PX = 10;
+const HANDLE_PX = 14;
+/** Handles in the middle of a side only where the side is this long on the screen, or they hide what they are round. */
+const SIDE_HANDLE_PX = 44;
 
 interface PdfPointerGesture {
   id: string;
@@ -119,6 +124,8 @@ interface ObjectClick {
   picked: string;
   pressed: string;
   individual: boolean;
+  /** It was already the one thing chosen. */
+  again: boolean;
 }
 
 type Drag =
@@ -260,6 +267,8 @@ export function Canvas({
   } | null>(null);
   const lastClick = useRef<(ObjectClick & { slide: EditSlide; selection: readonly string[] }) | null>(null);
   const firstClick = useRef<{ slide: EditSlide; pressed: string | null } | null>(null);
+  /** Where words were clicked: the first letter typed goes in there. */
+  const typeAt = useRef<{ id: string; at: Point } | null>(null);
   const pdfPointer = useRef<PdfPointerGesture | null>(null);
   const [pdfDraft, setPdfDraft] = useState<PdfPointerPreview | null>(null);
   const cancelPdfPointer = () => {
@@ -490,7 +499,14 @@ export function Canvas({
         dragging: false,
         click: additive
           ? null
-          : { point: p, top: hit, picked, pressed, individual: insideSelectedGroup || picked !== pressed },
+          : {
+              point: p,
+              top: hit,
+              picked,
+              pressed,
+              individual: insideSelectedGroup || picked !== pressed,
+              again: now.selection.length === 1 && now.selection[0] === pressed,
+            },
       };
       return;
     }
@@ -678,7 +694,19 @@ export function Canvas({
     }
     // Change the pick only on a click. A drag still moves the object held when the pointer went down.
     if (!canceled && d.kind === 'move' && !d.dragging && d.click) {
-      const { picked, individual } = d.click;
+      const { picked, individual, pressed } = d.click;
+      const words = elements.find((el) => el.id === pressed);
+      const beneath = elements.find((el) => el.id === picked);
+      if (words?.kind === 'text' && !words.groupId && (beneath === words || beneath?.kind !== 'text')) {
+        const at = { x: e.clientX, y: e.clientY };
+        // Words clicked once more are typed in there, slowly or fast (other words under them: those are chosen, as
+        // before); an empty box at once, as it says.
+        if (d.click.again || (words.text.trim() === '' && !legacyFontOf(words))) {
+          startEditing(pressed, at);
+          return;
+        }
+        typeAt.current = { id: pressed, at };
+      }
       if (individual) select([picked], { expandGroups: false });
       else if (d.ids.length > 1) select([picked]);
       lastClick.current = { ...d.click, slide, selection: useEditor.getState().selection };
@@ -783,6 +811,16 @@ export function Canvas({
       startEditing(single.id);
       return;
     }
+    // Typing with words chosen changes them, where they were clicked (at their end when chosen another way): the key
+    // itself goes to the box, which has the keyboard by then. Backspace after a click takes out a letter, never the box.
+    const clicked = typeAt.current?.id === single?.id ? typeAt.current : null;
+    if (single?.kind === 'text' && (writes(e, platform === 'darwin') || (e.key === 'Backspace' && clicked))) {
+      typeAt.current = null;
+      flushSync(() => {
+        startEditing(single.id, clicked?.at ?? null);
+      });
+      return;
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && selection.length > 0) {
       e.preventDefault();
       deleteSelectedObjects();
@@ -859,6 +897,9 @@ export function Canvas({
     pasteSelectedObjects();
   };
 
+  // Nothing on it, of its own or behind it: what to do is said on it.
+  const empty = visible.length === 0 && fixed.length === 0 && !slide.documentPage && !slide.deck;
+
   const status =
     selected.length === 0
       ? 'Nothing selected'
@@ -867,10 +908,10 @@ export function Canvas({
         : `${selected.length} elements selected`;
 
   return (
-    <div className="relative min-w-0 flex-1 bg-ink">
+    <div className="flex min-w-0 flex-1 flex-col bg-ink">
       <div
         ref={area}
-        className={cx('absolute inset-0', zoom === 'fit' ? 'overflow-hidden' : 'overflow-auto')}
+        className={cx('relative min-h-0 flex-1', zoom === 'fit' ? 'overflow-hidden' : 'overflow-auto')}
         data-testid="editor-canvas-area"
       >
         {/* Zoomed in, the room the slide takes (with its room round it): the area scrolls over it. */}
@@ -1069,6 +1110,12 @@ export function Canvas({
                 ))}
               </svg>
             )}
+            {visible.map(
+              (el) =>
+                el.kind === 'text' &&
+                el.id !== editing &&
+                el.text.trim() === '' && <WriteHere key={el.id} el={el} scale={scale} />,
+            )}
             {!editing && selected.length > 1 && <GroupBox elements={selected} scale={scale} />}
             {guides && <GuideLines guides={guides} doc={pageSize} scale={scale} />}
             <SafeAreas slide={pageSize} scale={scale} />
@@ -1089,11 +1136,27 @@ export function Canvas({
             )}
           </div>
         </div>
+        {empty && !editing && (
+          <div
+            className="pointer-events-none absolute grid place-items-center"
+            style={{ left, top, width, height }}
+          >
+            <Button
+              size="lg"
+              icon={Type}
+              className="pointer-events-auto"
+              data-testid="empty-slide-write"
+              onClick={addTextBox}
+            >
+              Click here to write
+            </Button>
+          </div>
+        )}
         <p id="editor-canvas-status" className="sr-only" aria-live="polite" data-testid="editor-status">
           {status}
         </p>
       </div>
-      <ZoomBar zoom={zoom} fit={fit} />
+      <EditorLine chosen={selected} empty={empty} fit={fit} />
       {objectMenu?.slideId === slide.id && (
         <ObjectMenu
           at={objectMenu.at}
@@ -1106,49 +1169,26 @@ export function Canvas({
   );
 }
 
-/** Zoom (Session 55, Part 17a): out, to fit (its size said), and in; over the slide's area, at its bottom right. */
-function ZoomBar({ zoom, fit }: { zoom: Zoom; fit: number }) {
-  const set = (next: Zoom) => {
-    useEditor.setState({ zoom: next });
-  };
+/** A box with no words yet says so, on the slide in this window alone. */
+function WriteHere({ el, scale }: { el: TextElement; scale: number }) {
+  const { x, y, width, height } = el.frame;
   return (
-    <div
-      role="group"
-      aria-label="Zoom"
-      className="absolute right-2 bottom-2 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-panel-2 p-0.5 shadow-overlay"
+    <span
+      data-testid="write-here"
+      className="pointer-events-none absolute grid place-items-center text-center"
+      style={{
+        left: x,
+        top: y,
+        width,
+        height,
+        outline: `${1.5 / scale}px dashed currentColor`,
+        color: el.style.color,
+        opacity: 0.7,
+        fontSize: Math.min(18 / scale, height * 0.6),
+      }}
     >
-      <IconButton
-        icon={ZoomOut}
-        size="sm"
-        label="Zoom out"
-        data-testid="zoom-out"
-        onClick={() => {
-          set(zoomOut(zoom, fit));
-        }}
-      />
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-pressed={zoom === 'fit'}
-        aria-label={`Fit to the window (now ${zoomLabel(zoom, fit)})`}
-        data-testid="zoom-fit"
-        className="w-14 tabular-nums"
-        onClick={() => {
-          set('fit');
-        }}
-      >
-        {zoomLabel(zoom, fit)}
-      </Button>
-      <IconButton
-        icon={ZoomIn}
-        size="sm"
-        label="Zoom in"
-        data-testid="zoom-in"
-        onClick={() => {
-          set(zoomIn(zoom, fit));
-        }}
-      />
-    </div>
+      Click here to write
+    </span>
   );
 }
 
@@ -1190,7 +1230,14 @@ function Selection({
       {elements.map((el) => {
         const f = el.frame;
         const line = el.kind === 'shape' && el.shape === 'line';
-        const shown = handles ? (line ? (['w', 'e'] as Handle[]) : HANDLES) : [];
+        const shown = !handles
+          ? []
+          : line
+            ? (['w', 'e'] as Handle[])
+            : HANDLES.filter(
+                (h) =>
+                  h.length === 2 || (h === 'n' || h === 's' ? f.width : f.height) * scale >= SIDE_HANDLE_PX,
+              );
         const size = HANDLE_PX * px;
         return (
           <div

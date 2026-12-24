@@ -180,10 +180,10 @@ test('each row has a visible delete (playlist, playlist item, presentation, medi
   await expect(tracks).toHaveCount(2);
   await expect(tracks.first()).toContainText('Placeholder tone.wav');
   await music.getByTestId('music-delete').click();
-  const musicConfirm = win.getByRole('alertdialog', { name: /Delete music/ });
+  const musicConfirm = win.getByRole('alertdialog', { name: /Delete the audio playlist/ });
   await musicConfirm.getByRole('button', { name: 'Delete' }).click();
   await expect(music.getByTestId('music-playlist')).toHaveCount(0);
-  await expect(undo).toContainText('Deleted music');
+  await expect(undo).toContainText('Deleted the audio playlist');
   await undoLast();
   await expect(tracks).toHaveCount(2);
   await app.close();

@@ -62,7 +62,8 @@ const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
 /** The slide editor's own keys, as its window acts on them (editor/SlideEditor.tsx's keydown) and its buttons show. */
 export const EDITOR_KEYS = {
-  save: ['Mod+S', 'Mod+Enter'],
+  save: ['Mod+S'],
+  saveAndClose: ['Mod+Enter'],
   find: ['Mod+F'],
   undo: ['Mod+Z'],
   redo: { mac: ['Mod+Shift+Z'], windows: ['Ctrl+Y', 'Mod+Shift+Z'] },
@@ -203,7 +204,8 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
     what: 'The show’s F-keys: Clear all to Clear messages, Oops and the Wallpaper act on the screens',
     keys: SHOW_F_KEYS,
   },
-  { window: 'The slide editor', what: 'Save', keys: EDITOR_KEYS.save },
+  { window: 'The slide editor', what: 'Save, and go on', keys: EDITOR_KEYS.save },
+  { window: 'The slide editor', what: 'Save and close', keys: EDITOR_KEYS.saveAndClose },
   {
     window: 'The slide editor',
     what: 'Find (in Find: the next found, the one before)',

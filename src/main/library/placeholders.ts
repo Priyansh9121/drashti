@@ -29,8 +29,8 @@ const PLACEHOLDERS: ReadonlyMap<string, string> = new Map([
   [KIRTAN_PRESENTATION_REF, KIRTAN_PRESENTATION_NAME],
 ]);
 
-/** The sample kirtan's Chorus as alpha.0 to alpha.4 made it: red, until Session 26g made it teal. */
-const EARLIER_CHORUS = '#e5484d';
+/** The sample kirtan's Chorus as earlier Drashtis made it: red to alpha.4, teal to alpha.30, gold since. */
+const EARLIER_CHORUS = ['#e5484d', '#12a594'];
 
 /**
  * The presentation's own rows (its content, and its place in search, a rebuild's too: db/search.ts): any other row
@@ -168,8 +168,10 @@ function freshMakes(): Map<string, Made[]> {
 /** The ways an earlier Drashti made a placeholder, where they differ from today's make. */
 function earlierMakes(ref: string, made: Made): Made[] {
   if (ref !== KIRTAN_PRESENTATION_REF) return [];
-  const red = made.groups.map((g) => (g.color === GROUP_COLOURS.teal ? { ...g, color: EARLIER_CHORUS } : g));
-  return [{ ...made, groups: red }];
+  return EARLIER_CHORUS.map((color) => ({
+    ...made,
+    groups: made.groups.map((g) => (g.color === GROUP_COLOURS.gold ? { ...g, color } : g)),
+  }));
 }
 
 /**

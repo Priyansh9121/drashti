@@ -41,6 +41,9 @@ describe('the recovery notice', () => {
     expect(recoveryText({ ...notice, slideGone: true })).toBe(
       'Drashti stopped unexpectedly. The slide that was live is no longer in the library.',
     );
+    expect(recoveryText({ ...notice, timerGone: true })).toBe(
+      'Drashti stopped unexpectedly. The timer that was live has been deleted.',
+    );
   });
 
   it('names the picture-in-picture box put back (Session 50)', () => {

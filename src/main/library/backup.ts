@@ -41,7 +41,7 @@ import {
   retainedOriginals,
   type OriginalDescriptor,
 } from '../import/originals-store';
-import { errorCode } from '../plain-errors';
+import { errorCode, isFull } from '../plain-errors';
 import { isDamage, mendLibrary, type Pages, readPages } from './pages';
 import {
   copyOriginalSet,
@@ -629,7 +629,7 @@ class PoolRefused extends Error {
 const reason = (error: unknown) => {
   if (error instanceof PoolRefused && error.words) return error.words;
   const code = errorCode(error);
-  if (code === 'ENOSPC') return 'the disk is full';
+  if (isFull(error)) return 'this computer’s drive is full';
   if (code === 'EACCES' || code === 'EPERM') return 'a file could not be written (no permission, or in use)';
   if (code === 'ENOENT') return 'a file of the backup is missing';
   if (code === ORIGINAL_DAMAGED)
@@ -1193,6 +1193,11 @@ function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
   }
   return pages;
 }
+
+/** Whether a start has a restore, or a way back from one, to do or to finish: before that, nothing opens the library. */
+export const restoreWaits = (userData: string): boolean =>
+  [REQUEST, RESTORE_JOURNAL, RESTORE_COPYING].some((name) => existsSync(join(userData, name))) ||
+  readFromBefore(userData) !== null;
 
 /**
  * At start, before the library opens: carry out a restore that was asked

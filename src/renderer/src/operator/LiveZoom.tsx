@@ -14,6 +14,7 @@ import { useNotice } from './actions';
 import { draggedTo } from './live-drag';
 import { zoomTargetOf } from '../web/viewer/live-zoom';
 import { useMode } from './mode-store';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * The live zoom (Session 26e): the picture on the screens zoomed and moved
@@ -153,10 +154,12 @@ export function ZoomablePreview({
     // The mouse passing over it moves nothing: only what was pressed here, for as long as it is held (a system box can
     // take the mouse, and this never hears its button go).
     if (!fingers.current.has(e.pointerId)) return;
-    if ((e.buttons & 1) === 0) {
-      letGo(e.pointerId);
+    if (
+      !stillHeld(e, () => {
+        letGo(e.pointerId);
+      })
+    )
       return;
-    }
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const b = box.current?.getBoundingClientRect();
     if (!b || b.width === 0) return;

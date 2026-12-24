@@ -95,7 +95,7 @@ export const PANEL_HELP = {
     chapter: 'messages',
     feature: 'Timers',
     doc: 'operator',
-    text: 'Countdowns and clocks. Press Start, then Show for the audience to put one up on the hall’s screens in its own look (How it looks for the audience…: full screen or a corner, over the wallpaper or over what is up, letters, dots or an animation, a label, a ring or a bar, a warning, and what it does at zero), and Hide to take it off; Countdown to the start… counts down to the sabha’s time over the wallpaper, on the stage too, and goes by itself. The stage screens show every running timer by themselves, or, with a layout of their own, the timers in it.',
+    text: 'Countdowns and clocks. Press Start, then Show to put one up on the hall’s screens in its own style (Style…: full screen or a corner, over the wallpaper or over what is up, letters, dots or an animation, a label, a ring or a bar, a warning, and what it does at zero), and Hide to take it off; Countdown to the start… counts down to the sabha’s time over the wallpaper, on the stage too, and goes by itself. The stage screens show every running timer by themselves, or, with a layout of their own, the timers in it.',
     guide: '**Timers.**',
   },
   wallpapers: {
@@ -135,7 +135,7 @@ export const PANEL_HELP = {
     chapter: 'live',
     feature: 'Next and Back',
     doc: 'operator',
-    text: 'Next puts up what comes next in the open playlist, as Space or the right arrow does; Up next, above it, shows what that is, or says to choose a row when nothing follows. Back goes to the slide before, as the left arrow does. Oops (F9), beside Next, puts back what was on the screens before the last change, one step a press.',
+    text: 'Next puts up what comes next in the open playlist, as Space or the right arrow does; Up next, above it, shows what that is, or says to choose a row when nothing follows. Back goes to the slide before, as the left arrow does. Oops (F9), beside Next, puts back what was up or playing before the last change, one step a press.',
     guide: '**Next** or **Back** under LIVE',
   },
   stream: {
@@ -192,7 +192,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'MIDI controller',
     doc: 'operator',
-    text: 'A pad, keyboard or foot switch that runs Next, Back, Clear all, Black-out and the Wallpaper, in Simple Mode too. Plug it in, press MIDI controller… and choose it, then for each action press Learn and then the pad.',
+    text: 'A pad, keyboard or foot switch that runs Next, Back, Clear all, Black-out and the Wallpaper, in Simple Mode too. Plug it in, press MIDI controller… and choose it, then for each action press Set… and then the pad.',
     guide: '**MIDI controller.** In its tool',
   },
   osc: {

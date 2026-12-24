@@ -67,7 +67,10 @@ for (const windowSize of [
       await win.getByTestId('edit-slides').click();
       const { ed, editor } = await slideEditorWindow(app);
       await sizeSlideEditor(app, ed, windowSize);
+      const about = editor.getByRole('button', { name: 'About this file', exact: true });
+      await about.click();
       await expect(editor.getByTestId('editor-source-issues')).toContainText(/which page of the original/iu);
+      await ed.keyboard.press('Escape');
       await editorGroup(ed, 'Insert');
       await editor.getByTestId('add-text').click();
       await editor.locator('[data-editing="true"] .ProseMirror').fill('Placeholder operator overlay');
@@ -94,7 +97,8 @@ for (const windowSize of [
       await app.evaluate(({ dialog }, file) => {
         dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
       }, readingCopy);
-      await editor.getByRole('button', { name: 'Link source page…', exact: true }).click();
+      await about.click();
+      await editor.getByRole('button', { name: 'Link the page it came from…', exact: true }).click();
       const linking = ed.getByRole('dialog', { name: 'Link a PDF reading copy', exact: true });
       await linking.getByRole('button', { name: 'Choose a PDF reading copy…', exact: true }).click();
       await linking.getByRole('radio', { name: 'Page 2', exact: true }).check();
@@ -139,6 +143,7 @@ for (const windowSize of [
       const reopened = await slideEditorWindow(app);
       await expect(reopened.editor.getByTestId('editor-slide')).toContainText('Placeholder page A');
       await expect(reopened.editor.getByTestId('editor-slide')).toContainText('Placeholder operator overlay');
+      await reopened.editor.getByRole('button', { name: 'About this file', exact: true }).click();
       await expect(reopened.editor.getByTestId('editor-source-issues')).toContainText(
         /which page of the original/iu,
       );

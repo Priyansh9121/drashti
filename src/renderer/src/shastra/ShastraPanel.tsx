@@ -4,9 +4,10 @@ import type { ShastraHit, ShastraItemRow, ShastraSectionNode } from '../../../sh
 import { useLibrary } from '../library/library-store';
 import { AddToPlaylistButton, rowMenu } from '../playlists/AddToPlaylist';
 import { startDrag } from '../playlists/drag';
+import { importWithDialog } from '../library/import-store';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { ArrowLeft, BookOpen, Search } from '../ui/icons';
+import { ArrowLeft, BookOpen, Search, Upload } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { EmptyState } from '../ui/States';
 import { nothingHas, plural } from '../ui/text';
@@ -267,8 +268,19 @@ export function ShastraPanel({ help }: { help?: ReactNode }) {
             </ul>
           </div>
         ) : loaded && texts.length === 0 ? (
-          <EmptyState icon={BookOpen} title="No books loaded" compact first className="flex-1">
-            Load the books the mandir may show: drag a book’s file here, or use Books…
+          <EmptyState
+            icon={BookOpen}
+            title="No books loaded"
+            compact
+            first
+            className="flex-1"
+            action={
+              <Button size="sm" icon={Upload} onClick={() => void importWithDialog('files')}>
+                Load a book…
+              </Button>
+            }
+          >
+            A book’s verses can then go on the screens. You can also drag its file here.
           </EmptyState>
         ) : (
           <ul className="space-y-1" data-testid="shastra-texts-list">

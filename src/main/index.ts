@@ -25,7 +25,7 @@ import { videoEditTimes } from '../shared/video-edit-time';
 import { soundForEditedVideo } from '../shared/video-edit-sound';
 import { type PlaybackSettings, playbackSettingsSchema, toneOf } from '../shared/playback-settings';
 import { shapeOverride } from '../shared/video-shape';
-import { fileProblem } from './plain-errors';
+import { driveFull, fileProblem, isFull } from './plain-errors';
 import { importM3u, M3uError, writeM3u, type M3uExportRow } from './playlists/m3u';
 import { playlistPlayOptionsSchema } from '../shared/playlist-playback';
 import type { M3uResult, M3uNotTaken } from '../shared/m3u';
@@ -65,7 +65,7 @@ import {
 import { release as osRelease, tmpdir } from 'node:os';
 import { type ELDHistogram, monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
-import type { AppInfo } from '../shared/app-info';
+import type { AppInfo, TaskProgress } from '../shared/app-info';
 
 import { formatBytes, formatClock } from '../shared/format';
 import type { ImportOptions, ImportResult } from '../shared/import';
@@ -122,7 +122,7 @@ import type { SimplePhoneScope } from './simple-mode-phones';
 import { groupLookIn, type Movement, NO_LOOK } from '../shared/looks';
 import { hallPicture, type StageLayout } from '../shared/stage-layouts';
 import { DEFAULT_THEME } from '../shared/themes';
-import { CLOCK_LOOK_MS, ClockSteps } from './engine/clock-step';
+import { CLOCK_LOOK_MS, CLOCK_WORD_MS, ClockSteps } from './engine/clock-step';
 import type { SlideSource } from './engine/slide-source';
 import type { Db } from './db/database';
 import { LATEST_VERSION, leaveCopyingToImports, openDatabase } from './db/database';
@@ -358,12 +358,14 @@ import {
   backupLibrary,
   LIBRARY_FILE,
   requestRestore,
+  type RestoreOutcome,
   restoreNotShown,
   restoreSettled,
   rollBackRestore,
   sameDisk,
   withdrawRestore,
 } from './library/backup';
+import { openInOrder } from './library/in-order';
 import { mendLibrary } from './library/pages';
 import { keepAccessAfterRestore } from './library/restore-access';
 import type { BackupUi } from './library/backup-ui';
@@ -649,6 +651,7 @@ import { hostname } from 'node:os';
 import { cutText } from '../shared/text';
 import { mainClockStyle } from './clock-style';
 import { STOPPED_REFUSAL } from '../shared/access';
+import { createOpeningWindow } from './access/access-ipc';
 import { askThisComputer, type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
 import { accessState, isLetIn, onAccessChange, simpleAccess } from './access/gate';
@@ -1530,6 +1533,11 @@ let libraryUpgraded = false;
 
 /** What the opening of the library has to tell the operator, in the start notice. */
 let libraryNote: string | null = null;
+/** A process of its own tried to put the library in order at this start and could not (library/in-order.ts). */
+let mendTried = false;
+const noRoomToMend = () => {
+  libraryNote = `The library needs mending. ${driveFull('then start Drashti again')}`;
+};
 
 /** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
 function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
@@ -1548,16 +1556,14 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
     });
     try {
       try {
-        if (indexesAnew(opened, mendLibrary))
+        if (!mendTried && indexesAnew(opened, mendLibrary))
           log.info('The library’s indexes were built again, as the last backup or restore asked');
       } catch (error) {
         log.warn(
           'The library’s indexes could not be built again; the next backup looks at them once more',
           error,
         );
-        if (error instanceof Error && 'code' in error && error.code === 'SQLITE_FULL')
-          libraryNote =
-            'The library needs mending, and there was no room for it: free some space on this computer’s drive, then start Drashti again.';
+        if (isFull(error)) noRoomToMend();
       }
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
@@ -1598,13 +1604,18 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
 }
 
 /** Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). */
-function pendingRestore(): ReturnType<typeof applyPendingRestore> {
+/** The small window that says what is done to the library before Drashti opens (library/in-order.ts). */
+let openingWindow: BrowserWindow | null = null;
+/** What came of it `beforehand`, in a process of its own (library/in-order.ts); without that, done here. */
+function pendingRestore(beforehand?: () => RestoreOutcome): RestoreOutcome {
   try {
-    const outcome = applyPendingRestore(app.getPath('userData'), {
-      schema: LATEST_VERSION,
-      app: app.getVersion(),
-      now: new Date(),
-    });
+    const outcome =
+      beforehand?.() ??
+      applyPendingRestore(app.getPath('userData'), {
+        schema: LATEST_VERSION,
+        app: app.getVersion(),
+        now: new Date(),
+      });
     if (outcome.restored) {
       log.info(`Library restored from a backup (${outcome.media ? 'with' : 'without'} media)`);
       if (outcome.originalsNotKept)
@@ -1916,7 +1927,31 @@ async function startMain(selfTest: boolean): Promise<void> {
       background: () => appearance.background(),
       fromOperator,
       operatorWindow: () => operatorWindow,
-      open: start,
+      open: () => {
+        openInOrder({
+          file: libraryFile(),
+          schema: LATEST_VERSION,
+          app: app.getVersion(),
+          worker: () => spawnBackupWorker(true),
+          window: (work) => (openingWindow = createOpeningWindow(appearance.background(), work)),
+          start: (restored) => {
+            start(restored);
+            return operatorWindow;
+          },
+          startFailed,
+          quit: () => {
+            app.quit();
+          },
+          quitRefused: () => {
+            quitting = false;
+          },
+          notInOrder: (error) => {
+            mendTried = true;
+            if (isFull(error)) noRoomToMend();
+          },
+          log,
+        });
+      },
       openFailed: startFailed,
       // The performance check (Session 54, E review): only on a computer let in, by the access in its own data folder.
       ...(perfTest
@@ -2072,7 +2107,7 @@ function startNodeMode(): void {
     });
 }
 
-function start(): void {
+function start(restoredBefore?: () => RestoreOutcome): void {
   if (ffmpegCheck) {
     const path = findFfmpeg({
       packaged: packaged(),
@@ -2185,7 +2220,7 @@ function start(): void {
     afterFirstWindow.drop();
   });
   // A restore asked for before a restart is done first, before the library opens.
-  const restored = pendingRestore();
+  const restored = pendingRestore(restoredBefore);
   /** The operator window has read the start notice: later news goes as an ordinary notice. */
   let startNoticeTaken = false;
   /**
@@ -2379,10 +2414,15 @@ function start(): void {
       log.warn(message);
     },
   });
+  // One line for both: a backup read meanwhile never takes away that a change waits to be saved.
+  const tasks: Record<'saving' | 'backup', TaskProgress | null> = { saving: null, backup: null };
+  const sayTask = (task: keyof typeof tasks, progress: TaskProgress | null) => {
+    tasks[task] = progress;
+    sendToOperator(IPC.app.progress, { progress: tasks.saving ?? tasks.backup });
+  };
   const libraryTurns = new LibraryTurns(db, (on) => {
     const why = importer?.activeRunId ? '' : ' (another program is using the library file)';
-    const progress = on ? { label: `Saving…${why}` } : null;
-    sendToOperator(IPC.app.progress, { progress });
+    sayTask('saving', on ? { label: `Saving…${why}` } : null);
   });
   // Last as Drashti quits, in this order (lifecycle.ts): every service has stopped using the library.
   stops.addLast('later writes', () => {
@@ -2700,7 +2740,14 @@ function start(): void {
   );
   const clockLook = setInterval(() => engine.lookAtClock(), CLOCK_LOOK_MS);
   clockLook.unref();
-  stops.add('clock steps', () => clearInterval(clockLook));
+  const clockWord = setInterval(() => {
+    if (process.platform === 'win32' || nodeService?.linked) engine.sayClock();
+  }, CLOCK_WORD_MS);
+  clockWord.unref();
+  stops.add('clock steps', () => {
+    clearInterval(clockLook);
+    clearInterval(clockWord);
+  });
   cueNowId = () => engine.current.videoCue?.id;
   // Quitting: a slide moving on by itself, or an audio playlist's next track, never fires once the library
   // has closed (seen on CI Windows: "The database connection is not open" from an auto-advance at quit).
@@ -4339,6 +4386,7 @@ function start(): void {
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
   const liveWriter = new LiveStateWriter(recoveryFiles, {
     clockSet: () => engine.clockSetNow(),
+    slideId: () => engine.slideAt(),
     log: (message) => {
       log.warn(message);
     },
@@ -4479,7 +4527,9 @@ function start(): void {
         saved.slide && put.slide
           ? { presentationName: name ?? '', slideNumber: saved.slide.slideIndex + 1 }
           : null,
-      slideGone: saved.slide !== null && !put.slide,
+      // Under a timer shown alone it was not on the screens: nothing of it is said.
+      slideGone: saved.slide !== null && !put.slide && !saved.timer,
+      timerGone: Boolean(saved.timer) && !put.timer,
       background: put.background,
       blackout: put.blackout,
       wallpaper: put.wallpaper,
@@ -11481,7 +11531,7 @@ function start(): void {
       sendToOperator(IPC.app.notice, { text });
     },
     progress: (progress) => {
-      sendToOperator(IPC.app.progress, { progress });
+      sayTask('backup', progress);
       if (operatorWindow && !operatorWindow.isDestroyed())
         operatorWindow.setProgressBar(progress?.fraction ?? -1);
     },
@@ -12474,9 +12524,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!operatorWindow) return;
-    if (operatorWindow.isMinimized()) operatorWindow.restore();
-    operatorWindow.focus();
+    const window = operatorWindow ?? openingWindow;
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
   });
 
   installElectronHardening(app);

@@ -43,3 +43,17 @@ it('notices taller than their low place keep their light under a dialog: only wh
   // The window itself, LIVE and the notices.
   expect(dim.style.clipPath.match(/M/gu)).toHaveLength(3);
 });
+
+it('a dialog over another dims all of the one under it: no slab of it stays lit where LIVE is behind it', () => {
+  const live = { left: 825, top: 57, width: 371, height: 610 };
+  const bar = { left: 0, top: 667, width: 1280, height: 53 };
+  const cuts = (lids: readonly (typeof live)[]) =>
+    holedCut31(1280, 720, [live, bar], 10, lids).match(/M[^M]*/gu) ?? [];
+  // Nothing under it: the window, LIVE and the bar.
+  expect(cuts([])).toHaveLength(3);
+  // A sheet over LIVE and the end of the bar: LIVE is out of sight, and the bar is lit as far as the sheet.
+  const sheet = { left: 385, top: 0, width: 895, height: 720 };
+  expect(cuts([sheet]).slice(2)).toEqual(['M385 667h895v53h-895z")']);
+  // A dialog on that sheet lies inside it: nothing more to cut.
+  expect(cuts([sheet, { left: 320, top: 16, width: 640, height: 688 }])).toHaveLength(3);
+});
