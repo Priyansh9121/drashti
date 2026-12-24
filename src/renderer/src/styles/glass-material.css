@@ -20,18 +20,43 @@
   --silk-limestone: url('../assets/silk/limestone.webp');
   --silk-espresso: url('../assets/silk/espresso.webp');
   --silk-amber-bar: url('../assets/silk/amber-bar.webp');
+  --silk-noon: url('../assets/silk/noon.webp');
+  --silk-candle: url('../assets/silk/candle.webp');
+  --silk-copper: url('../assets/silk/copper.webp');
+  --silk-sky: url('../assets/silk/sky.webp');
+  --silk-denim: url('../assets/silk/denim.webp');
+  --silk-ice: url('../assets/silk/ice.webp');
+  --silk-sandstone: url('../assets/silk/sandstone.webp');
+  --silk-sapphire: url('../assets/silk/sapphire.webp');
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     --glass-pane: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
+    --glass-words: color-mix(in srgb, var(--console-bg) var(--console-hp, 0%), transparent);
     --glass-tile: light-dark(color-mix(in srgb, var(--console-bg), #ffffff 26%), var(--console-bg));
     /* A hairline round a key and a pane, and the light along its top. Solid, so two laid over each other are one. */
     --glass-line: light-dark(
-      color-mix(in srgb, var(--console-set-side) 30%, var(--console-s1)),
+      color-mix(in srgb, var(--console-set-side) 52%, var(--console-s1)),
       color-mix(in srgb, var(--console-set-ring) 52%, var(--console-s1))
     );
-    --glass-lit: light-dark(#ffffff, color-mix(in srgb, var(--console-set-top) 78%, var(--console-s1)));
+    --glass-lit: light-dark(
+      var(--glass-line),
+      color-mix(in srgb, var(--console-set-top) 78%, var(--console-s1))
+    );
+
+    /* What is pointed at: the same light as what is chosen, half as strong. */
+    &,
+    & [data-zone] {
+      --d-hover: color-mix(in oklab, var(--console-selected) 50%, light-dark(#ffffff, var(--console-s1)));
+      --d-hover-strong: color-mix(
+        in oklab,
+        var(--console-selected) 72%,
+        light-dark(#ffffff, var(--console-s1))
+      );
+      --state-hover: var(--d-hover);
+      --state-press: var(--d-hover-strong);
+    }
 
     /* 1. The keys. */
     --k3-gloss: transparent;
@@ -47,7 +72,7 @@
     --k3-gap: light-dark(color-mix(in srgb, var(--console-set-side) 40%, transparent), rgb(0 0 0 / 70%));
     --k3-on: light-dark(
       var(--console-selected),
-      color-mix(in oklab, var(--console-ch) 30%, var(--console-k2))
+      color-mix(in oklab, var(--console-ch) 24%, var(--console-selected))
     );
     --glass-cast: light-dark(color-mix(in srgb, var(--console-set-side) 58%, transparent), rgb(0 0 0 / 70%));
     & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
@@ -77,6 +102,21 @@
     & [data-variant='danger'] {
       --k3-ring: var(--console-ch);
       --k3-ring-top: var(--console-ch);
+    }
+    /* One that rests is no key now, but where it is can still be seen: 3:1, through the thinning of one that is thinned. */
+    & :is([data-variant], [data-key31], [data-console-button30]):not([data-header] *) {
+      &:is(:disabled, [aria-disabled='true']) {
+        --console-ln: light-dark(
+          color-mix(in srgb, var(--console-mu) 60%, transparent),
+          color-mix(in srgb, var(--console-mu) 54%, transparent)
+        );
+      }
+      &:is([data-variant], [data-key31]):disabled {
+        --console-ln: light-dark(
+          color-mix(in srgb, var(--console-mu) 83%, transparent),
+          color-mix(in srgb, var(--console-mu) 74%, transparent)
+        );
+      }
     }
     /* Down: the top lies over its foot, and its own well shows above it. */
     &
@@ -145,6 +185,11 @@
     }
     /* Keys of another tone than the window's: their words and icons are their own, on them alone. */
     &:is([data-key-tone='own'] *) {
+      /* What is chosen, and the tool the keyboard is on: the ring lies inside the key, in the colour of the key's words. */
+      --k3-on: color-mix(in oklab, var(--console-ch) 46%, var(--console-k2));
+      & :is([data-variant], [data-key31], [data-console-choice-pill]) {
+        --console-rail-ring: var(--console-kt);
+      }
       &
         :is(
           [data-variant='secondary'],
@@ -155,8 +200,7 @@
           .today-tile,
           [data-console-button30]:not([data-variant])
         ):not(
-          :disabled,
-          [aria-disabled='true'],
+          :is(:disabled, [aria-disabled='true']):not([aria-checked='true'], [aria-pressed='true']),
           [data-lit='true'],
           [data-muted='true'],
           [data-header] *,
@@ -167,7 +211,6 @@
         --color-muted: var(--console-kt);
         --color-faint: var(--console-kt);
         --k3-words: var(--console-kt);
-        --k3-on: color-mix(in oklab, var(--console-ch) 46%, var(--console-k2));
         --k3-top: color-mix(in srgb, var(--console-kt) 26%, transparent);
         --k3-ring: color-mix(in srgb, var(--console-k3), #000000 30%);
         --k3-ring-top: color-mix(in srgb, var(--console-set-ring) 70%, var(--console-k1));
@@ -227,6 +270,15 @@
       }
     }
 
+    & [data-testid='screens-summary'] > [aria-hidden] {
+      background-color: color-mix(in srgb, var(--console-hdt) 16%, transparent);
+    }
+
+    /* A quiet badge is let into the bar, a shade away from its word, so the word never loses by it. */
+    & [data-header] [data-badge]:not(.bg-live) {
+      background-color: oklch(from var(--console-hdt) clamp(0, (0.5 - l) * 99, 1) 0 0 / 0.2);
+    }
+
     /* 3. The ground: one sheet of silk; the bar and the panels are panes over it. */
     & [data-light-ground31] {
       background: var(--console-bg) var(--console-rib) 50% 0 / 100% 100% no-repeat;
@@ -255,19 +307,85 @@
     /* Words stand on panes: each thing in an open playlist with its slides, and the slides of one from the Library. The silk
        between them is a third quieter than in an empty place, so that no light in the window is stronger than Next. */
     & [data-light-ground31] [data-zone='middle']:has(> main > [data-today-under]:not(.hidden)) {
-      background-color: color-mix(in srgb, var(--console-bg) 34%, transparent);
+      background-color: color-mix(
+        in srgb,
+        var(--console-bg) max(0%, 34% - var(--console-hp, 0%)),
+        transparent
+      );
+    }
+    /* A ground too light for words as it is (`hp`) has a pane under those that stand on it: the name of what is open, and all
+       of Today. */
+    & [data-light-ground31] [data-zone='middle'] [data-strip],
+    & [data-testid='open-playlist'] > [data-strip] + div {
+      border-radius: 10px 10px 0 0;
+      background-color: var(--glass-words);
+      box-shadow: 0 0 0 2px var(--glass-words);
+    }
+    & [data-testid='open-playlist'] > [data-strip] + div {
+      border-radius: 0 0 10px 10px;
+    }
+    & [data-light-ground31] [data-today] {
+      border-radius: 14px;
+      background-color: var(--glass-words);
+    }
+    /* Words that stand on the silk itself have a plate under them in its own quiet shade (`ribq`): nothing to see where the
+       silk is quiet, and a light of it that passes there, in a small window or scrolled, never takes them. */
+    &
+      [data-light-ground31]
+      [data-zone='middle']
+      :is(
+        .today-head,
+        .today-title,
+        .today-foot,
+        [data-testid='centre-playlist'] [data-empty],
+        [data-today-under] > .overflow-y-auto > .my-auto > [role='alert'],
+        [data-today-under] > * > [data-shown]
+      ) {
+      --glass-plate: color-mix(in srgb, var(--console-ribq) 94%, transparent);
+      background-color: var(--glass-plate);
+      /* An empty place fills the dashed box round it. */
+      border-radius: inherit;
+      &:not([data-empty]) {
+        /* No edge of its own: it ends as a shade does. Its corners are square, so no blur goes round a corner. */
+        border-radius: 0;
+        box-shadow: 0 0 12px 8px var(--glass-plate);
+      }
+      /* Today as a whole stands on a pane where the silk is never quiet (Storm). */
+      &:is(.today-head, .today-title, .today-foot) {
+        --glass-plate: color-mix(
+          in srgb,
+          var(--console-ribq) max(0%, 94% - var(--console-hp, 0%)),
+          transparent
+        );
+      }
+      &:is(.today-head, .today-title) {
+        width: fit-content;
+      }
     }
     & [data-testid='playlist-items'] > [data-item-index],
     & [data-light-ground31] [data-testid='slide-grid'] {
       background-color: color-mix(in srgb, var(--glass-tile) 94%, transparent);
     }
+    & [data-light-ground31] [data-testid='slide-grid'] {
+      border-radius: 14px 14px 0 0;
+    }
     /* The one on the screens speaks as what is chosen does; its red bar and its dot say which it is. */
     & [data-zone='middle'] [data-testid='slide-thumb'][aria-current='true'] {
       background-color: var(--console-selected);
     }
+    & [data-zone='middle'] [data-testid='slide-thumb']:not([aria-current]):hover {
+      background-color: var(--d-hover);
+    }
     & [data-testid='playlist-items'] > [data-item-index]:not([data-item-kind='header']) {
       border-radius: 11px;
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-line) 46%, transparent);
+    }
+    /* So does a choice in a window of its own, and what is pointed at there is lighter, as in a list. */
+    & :is(label, [role='option']):hover {
+      --color-panel-3: var(--d-hover);
+    }
+    & :is(label, button, [role='option']).bg-panel-3:not([data-variant]) {
+      background-color: var(--console-selected);
     }
     /* What comes next is as good as chosen, and wears the same. */
     & [data-testid='up-next']:not([data-nothing-next]) {
@@ -275,6 +393,27 @@
     }
     & [data-light-ground31] [data-header] {
       background-color: transparent;
+    }
+    /* What empties a search is a cross in the quiet words' colour: the browser's own is blue. */
+    & input[type='search']::-webkit-search-cancel-button {
+      appearance: none;
+      inline-size: 16px;
+      block-size: 16px;
+      background-color: var(--console-mu);
+      clip-path: polygon(
+        22% 14%,
+        50% 42%,
+        78% 14%,
+        86% 22%,
+        58% 50%,
+        86% 78%,
+        78% 86%,
+        50% 58%,
+        22% 86%,
+        14% 78%,
+        42% 50%,
+        14% 22%
+      );
     }
   }
 }
