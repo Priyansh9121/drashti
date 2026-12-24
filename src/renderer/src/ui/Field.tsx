@@ -9,7 +9,7 @@ import type {
   TextareaHTMLAttributes,
 } from 'react';
 import { chunk31 } from './chunk31';
-import { consoleChoicePaintOwned30 } from './ConsoleChoicePill';
+import { consoleChoicePaintOwned30 } from './choice-paint-owned';
 import { cx } from './cx';
 import { ChevronDown } from './icons';
 import './level.css';
@@ -110,7 +110,14 @@ export function TextInput({
       dir="auto"
       {...props}
       {...tie}
-      className={cx(controlClass, 'min-w-0', className)}
+      className={cx(
+        controlClass,
+        'min-w-0',
+        // The cross that empties a search is not seen while there is nothing to empty: no 20 px kept for it then, which
+        // cut the last letter of what the box says it finds.
+        props.type === 'search' && '[&:placeholder-shown::-webkit-search-cancel-button]:hidden',
+        className,
+      )}
     />
   );
 }
