@@ -158,7 +158,9 @@ let end: (() => void) | null = null;
  * when it has changed, each time after a longer quiet, so that a window that changes all the time is let be.
  */
 export function near(hand: Element, quiet = 60): void {
-  if (end || !hand.matches(':hover') || !showpiece31()) return;
+  // A switch that is taken away under the hand says nothing of its leaving.
+  const may = () => showpiece31() && hand.matches(':hover');
+  if (end || !may()) return;
   let due: ReturnType<typeof setTimeout> | undefined;
   const make = () => {
     if (document.getElementsByTagName('*').length > MOST) return;
@@ -177,7 +179,7 @@ export function near(hand: Element, quiet = 60): void {
     ready = null;
     clearTimeout(due);
     // Going live changes the window too.
-    if (showpiece31()) due = setTimeout(make, quiet);
+    if (may()) due = setTimeout(make, quiet);
     else end?.();
   };
   const watch = new MutationObserver((all) => {
@@ -222,7 +224,9 @@ function holdUnder(): () => void {
   const find = (part: Element) => {
     if (!(part instanceof HTMLElement) || part.matches(`${never}, ${NOT_COPIED}`)) return;
     const look = getComputedStyle(part);
-    if (look.display === 'none' || look.transform !== 'none' || part === document.activeElement) return;
+    if (look.display === 'none' || part === document.activeElement) return;
+    // One on its way in or out, and all in it, has not the size it is seen at.
+    if (look.transform !== 'none' || look.scale !== 'none') return;
     if (
       look.display === 'contents' ||
       part.scrollTop !== 0 ||

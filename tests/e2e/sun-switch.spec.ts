@@ -371,7 +371,16 @@ test('under its copy the window is held for a moment: never the show’s own, an
     await rests(win, pill, 'Day');
 
     // A list scrolled down, and a field with words and a place in them, as a hand leaves them for the switch.
-    const field = (await openLibrary(win)).getByRole('searchbox').first();
+    const sheet = await openLibrary(win);
+    // It has come in, to its last part of a pixel.
+    await sheet.evaluate(async (el) => {
+      const box = () => JSON.stringify(el.getBoundingClientRect());
+      for (let same = 0, had = ''; same < 12; same = box() === had ? same + 1 : 0) {
+        had = box();
+        await new Promise((next) => requestAnimationFrame(next));
+      }
+    });
+    const field = sheet.getByRole('searchbox').first();
     await field.fill('placeholder');
     await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 7));
     await quiet(win);
@@ -443,13 +452,13 @@ test('under its copy the window is held for a moment: never the show’s own, an
       };
       return { ...sunKept, now: sunKept.state(), state: undefined };
     });
-    expect(kept.parts, 'parts held').toBeGreaterThan(3);
-    expect(kept.names, 'the show’s own is all there').toEqual(Object.keys(SHOW_OWN));
-    expect(kept.own, 'the show’s own among them').toEqual([]);
-    expect(kept.sizes, 'parts of another size while held').toEqual([]);
-    expect(kept.moved, 'what moved in the window').toBe(0);
-    expect(kept.before.scrolled).toContain(17);
-    expect(kept.now).toEqual(kept.before);
+    expect.soft(kept.parts, 'parts held').toBeGreaterThan(3);
+    expect.soft(kept.names, 'the show’s own is all there').toEqual(Object.keys(SHOW_OWN));
+    expect.soft(kept.own, 'the show’s own among them').toEqual([]);
+    expect.soft(kept.sizes, 'parts of another size while held').toEqual([]);
+    expect.soft(kept.moved, 'what moved in the window').toBe(0);
+    expect.soft(kept.before.scrolled).toContain(17);
+    expect.soft(kept.now).toEqual(kept.before);
     await closeLibrary(win);
     await expect(win.locator(HELD)).toHaveCount(0);
 
@@ -500,8 +509,8 @@ test('under its copy the window is held for a moment: never the show’s own, an
         await stop(pill, colour).click();
       }
       const { at, held, hit } = await doing;
-      expect(hit, `${what}: the button is there to be pressed`).toBe(true);
-      expect(held > 0, `${what}: while the window is held`).toBe(after !== null);
+      expect.soft(hit, `${what}: the button is there to be pressed`).toBe(true);
+      expect.soft(held > 0, `${what}: while the window is held`).toBe(after !== null);
       const paint = () =>
         hall.evaluate(
           (rev) =>
@@ -522,8 +531,10 @@ test('under its copy the window is held for a moment: never the show’s own, an
       }
       console.log(`${what}: press to picture in the hall`, JSON.stringify(took));
       const least = Math.min(...took.still);
-      expect(Math.min(...took.held), `${what}, in the frame of the hold`).toBeLessThanOrEqual(least + 17);
-      expect(Math.min(...took.next), `${what}, in the one after`).toBeLessThanOrEqual(least + 17);
+      expect
+        .soft(Math.min(...took.held), `${what}, in the frame of the hold`)
+        .toBeLessThanOrEqual(least + 17);
+      expect.soft(Math.min(...took.next), `${what}, in the one after`).toBeLessThanOrEqual(least + 17);
     }
 
     // A window that is hidden has no next frame: all of it is free again all the same, in its new colour.

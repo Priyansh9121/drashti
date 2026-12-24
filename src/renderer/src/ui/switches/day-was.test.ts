@@ -54,6 +54,7 @@ class Part {
       borderTopWidth: '0px',
       borderBottomWidth: '0px',
       transform: 'none',
+      scale: 'none',
       ...look,
     };
     this.append(...children);
@@ -303,7 +304,8 @@ describe('while the window changes under it', () => {
     body.append(
       named('list', { paddingLeft: '8px', paddingRight: '11.5px', borderTopWidth: '1px' }),
       named('none', { display: 'none' }),
-      named('moving', { transform: 'matrix(1, 0, 0, 1, 40, 0)' }),
+      named('moving', { transform: 'matrix(1, 0, 0, 1, 40, 0)' }, named('in it')),
+      named('growing', { scale: '0.98' }),
       // Not the one with the switch, nor the one with the focus or the scrolled one: only what is in them.
       named('bar', {}, named('menu'), hand),
       named('form', {}, named('beside'), typed),
@@ -444,6 +446,14 @@ describe('while the hand rests on the switch', () => {
     hand.told['pointerleave']?.();
     expect(copies()).toHaveLength(0);
     expect(changed).toHaveLength(0);
+    // The pill over the bar is gone with the choice, and says nothing of the hand.
+    rests();
+    hand.hovered = false;
+    changes(body);
+    vi.advanceTimersByTime(1000);
+    expect(copies()).toHaveLength(0);
+    expect(changed).toHaveLength(0);
+    hand.hovered = true;
     rests();
     vi.advanceTimersByTime(100);
     expect(copies()).toHaveLength(1);
