@@ -14,6 +14,7 @@ import {
 import { solidLetters, type SolidLetters } from './letters';
 import {
   CAMERA,
+  drawnWords,
   MATTER,
   type Mesh,
   out3,
@@ -344,7 +345,7 @@ class MovingType implements FilmDrawing {
         .set('uLamp', mix(start - 260, start + name.width + 420, pass), place.y - 40, 210)
         .set('uBright', bright)
         .set('uPale', ramp(red * 0.3 + green * 0.59 + blue * 0.11, 0.45, 0.8))
-        .set('uSaid', frame.said);
+        .set('uSaid', drawnWords(frame, place));
 
     solid.begin(place);
     tell(programs.plate)

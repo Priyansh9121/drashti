@@ -41,6 +41,13 @@ export const moving = ({ phase, ms, inMs }: FilmFrame): boolean =>
   phase === 'in' ? ms < inMs : phase === 'out' && ms > 0;
 export const wordsAtRest = (frame: FilmFrame): WordPose => ({ opacity: moving(frame) ? 0 : 1 });
 
+/**
+ * How much of the words is drawn: in a small picture at rest (a gallery's tile) none, for under the page's own words they
+ * would only blur them.
+ */
+export const drawnWords = (frame: FilmFrame, { pixels }: Place): number =>
+  moving(frame) || pixels > 0.34 ? frame.said : 0;
+
 /** "#rrggbb" as three numbers, 0 to 1. */
 export const tone = (hex: string): Rgb => {
   const n = Number.parseInt(hex.slice(1, 7), 16);

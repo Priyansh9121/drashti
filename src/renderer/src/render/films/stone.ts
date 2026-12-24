@@ -11,6 +11,7 @@ import {
 import {
   CAMERA,
   chances,
+  drawnWords,
   MATTER,
   Mesh,
   out3,
@@ -351,7 +352,7 @@ class Stone implements FilmDrawing {
       .set('uTurn', turn)
       .set('uMove', 0, 46 * (1 - rise), -220 * ramp(go, 0.2, 1))
       .set('uPage', frame.words.w, frame.words.h)
-      .set('uSaid', frame.said)
+      .set('uSaid', drawnWords(frame, place))
       .set('uGround', ...tone(colours.ground))
       .set('uInk', ...tone(colours.ink))
       .set('uAccent', ...tone(colours.light))
