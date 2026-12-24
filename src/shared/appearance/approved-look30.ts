@@ -336,6 +336,9 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
         ? paints.fr
         : paints.tx
       : 'initial',
+    // The light on what is pointed at, which only some of glass have as a paint of its own: on a pane, and on the ground.
+    '--console-hv': 'initial',
+    '--console-hg': 'initial',
     ...Object.fromEntries(
       Object.keys(APPROVED_COLOURS_30[0]?.t ?? {}).map((key) => [`--console-${key}`, 'initial']),
     ),
