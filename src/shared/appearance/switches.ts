@@ -23,7 +23,7 @@ export const SWITCH_STYLES = [
 ] as const;
 export type SwitchStyle = (typeof SWITCH_STYLES)[number];
 
-/** Those with a picture of their own (renderer switches/); Plain and Glass are styles alone. */
+/** Those with a picture of their own (renderer ui/switches/); Plain and Glass are styles alone. */
 export type DrawnSwitch = Exclude<SwitchStyle, 'plain' | 'glass'>;
 
 export const SWITCH_NAMES: Readonly<Record<SwitchStyle, string>> = {

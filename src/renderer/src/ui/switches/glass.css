@@ -3,7 +3,7 @@
  * Off, the bead is smoked and lies at the left. On, it is clear and full of light at the right, and the groove is the
  * colour's one loud paint. Painted once, one light from above on the left, no filter anywhere.
  */
-[data-switch31='glass'] {
+[data-switch-face='glass'] {
   --u: calc(var(--switch-h) / 24);
   position: relative;
   display: inline-block;

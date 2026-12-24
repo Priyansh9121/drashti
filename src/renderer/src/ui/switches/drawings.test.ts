@@ -1,11 +1,11 @@
 import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { SWITCH_STYLES, type DrawnSwitch } from '../../../shared/appearance/switches';
+import { SWITCH_STYLES, type DrawnSwitch } from '../../../../shared/appearance/switches';
 import { canvasSize, drawFace, onward, type Size } from './face';
 import type { Drawing } from './kit';
 // Here before the stand-in window is: what it brings looks at the page as it comes.
 import './SwitchFace';
-import { bringSwitches, switchesNow } from './switches-shown';
+import { bringSwitches, switchesNow } from './styles-shown';
 
 /*
  * The eleven drawn switches (alpha.31), drawn here as the window draws them, on PDF.js's own Node canvas. A volunteer

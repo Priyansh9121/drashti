@@ -1,10 +1,10 @@
 import { useSyncExternalStore, type ComponentType } from 'react';
-import { switchStyleOf, type DrawnSwitch, type SwitchStyle } from '../../../shared/appearance/switches';
+import { switchStyleOf, type DrawnSwitch, type SwitchStyle } from '../../../../shared/appearance/switches';
 import type { FaceProps } from './SwitchFace';
 import type { Drawing } from './kit';
 
 /*
- * Which switches this window draws (alpha.31), for ui/Toggle.tsx. Plain needs nothing more; each of the others is a file of
+ * Which switches this window draws (alpha.31), for Toggle.tsx. Plain needs nothing more; each of the others is a file of
  * its own that comes when it is chosen, or when the Appearance window shows them all. Until it has come its room is kept
  * and empty; should it never come, and in a contrast theme, the switches are Plain.
  */

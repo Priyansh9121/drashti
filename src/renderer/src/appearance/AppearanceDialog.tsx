@@ -10,7 +10,7 @@ import {
   type Appearance,
 } from '../../../shared/appearance/appearances';
 import { switchStyleOf } from '../../../shared/appearance/switches';
-import { SwitchesChoice } from '../switches/SwitchesChoice';
+import { SwitchesChoice } from './SwitchesChoice';
 import { Button } from '../ui/Button';
 import { listCard } from '../ui/cards';
 import { ChosenMark, choiceCard } from '../ui/choice';

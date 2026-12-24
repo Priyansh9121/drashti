@@ -2,8 +2,8 @@ import type { InputHTMLAttributes, ReactNode } from 'react';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import './toggle-forced-colors.css';
-import { GlassTrack } from '../switches/GlassTrack';
-import { useSwitchesShown } from '../switches/switches-shown';
+import { GlassTrack } from './switches/GlassTrack';
+import { useSwitchesShown } from './switches/styles-shown';
 import { useConsoleToggle30 } from './use-console-toggle30';
 
 const TRACK = {

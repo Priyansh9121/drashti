@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { SwitchStyle } from '../../../shared/appearance/switches';
-import { followShow31 } from '../motion/show-asked31';
-import { cx } from '../ui/cx';
+import type { SwitchStyle } from '../../../../shared/appearance/switches';
+import { followShow31 } from '../../motion/show-asked31';
+import { flourish31 } from '../../motion/showpiece31';
+import { cx } from '../cx';
 import { canvasSize, drawFace, drawStill, onward, type Size } from './face';
 import type { Drawing } from './kit';
-import { switchMayMove } from './may-move';
 
 export interface FaceProps {
   name: SwitchStyle;
@@ -51,7 +51,7 @@ export function SwitchFace({
     };
     const turned = now.on !== on;
     now.on = on;
-    if (now.p === to || (turned && (still || !switchMayMove()))) {
+    if (now.p === to || (turned && (still || !flourish31()))) {
       rest();
       return;
     }
@@ -60,7 +60,7 @@ export function SwitchFace({
     const step = (time: number) => {
       Object.assign(now, onward(now, on, Math.max(0, time - last), drawing.ms[large ? 'large' : 'small']));
       last = time;
-      if (now.p === to || !switchMayMove()) {
+      if (now.p === to || !flourish31()) {
         rest();
         return;
       }
@@ -71,7 +71,7 @@ export function SwitchFace({
     if (now.p === 1 - to) now.way = on ? 1 : -1;
     next = requestAnimationFrame(step);
     const unfollow = followShow31(() => {
-      if (now.p === to || switchMayMove()) return;
+      if (now.p === to || flourish31()) return;
       cancelAnimationFrame(next);
       rest();
     });
@@ -85,7 +85,7 @@ export function SwitchFace({
     <canvas
       ref={canvas}
       aria-hidden="true"
-      data-switch31={name}
+      data-switch-face={name}
       className={cx('block shrink-0', !large && 'rounded-full', className)}
       style={{ width: box.w, height: box.h }}
     />

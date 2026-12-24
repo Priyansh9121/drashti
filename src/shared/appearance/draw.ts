@@ -8,7 +8,7 @@ import { switchStyleOf } from './switches';
  * data-interface-motion, Session 40; Session 60: data-moving, on or off, data-look-motion, the shown look's motions,
  * data-slow, true on a computer with four logical cores or fewer, and data-chip, unknown until Chromium has said
  * whether it draws with a graphics chip: appearance/LookMotion.tsx reads them; alpha.28, data-layout, the Layout;
- * alpha.31, data-switches, how the on/off switches are drawn: renderer switches/). The preload does it for Drashti's
+ * alpha.31, data-switches, how the on/off switches are drawn: renderer ui/switches/). The preload does it for Drashti's
  * own windows only, before the page draws.
  */
 

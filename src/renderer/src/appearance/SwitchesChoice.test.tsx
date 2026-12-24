@@ -40,7 +40,7 @@ describe('a switch', () => {
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="true"');
     expect(html).toContain('data-toggle-track=""');
-    expect(html).not.toContain('data-switch31');
+    expect(html).not.toContain('data-switch-face');
     expect(html).toContain('>Placeholder switch<');
   });
 

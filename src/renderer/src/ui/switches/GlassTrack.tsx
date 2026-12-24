@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
-import { cx } from '../ui/cx';
-import { useConsoleToggle30 } from '../ui/use-console-toggle30';
-import { switchMayMove } from './may-move';
+import { flourish31 } from '../../motion/showpiece31';
+import { cx } from '../cx';
+import { useConsoleToggle30 } from '../use-console-toggle30';
 
 /** The glass switch: styles alone (glass.css, which comes when it is chosen), at any height. */
 export function GlassTrack({
@@ -15,12 +15,12 @@ export function GlassTrack({
   h: number;
   className?: string;
 }) {
-  const moves = switchMayMove();
+  const moves = flourish31();
   const knob = useConsoleToggle30(checked, disabled || !moves);
   return (
     <span
       aria-hidden="true"
-      data-switch31="glass"
+      data-switch-face="glass"
       data-on={checked ? '' : undefined}
       data-moves={moves ? '' : undefined}
       className={cx('shrink-0', className)}

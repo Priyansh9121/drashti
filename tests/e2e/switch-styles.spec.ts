@@ -31,7 +31,7 @@ const MOVES = {
 };
 const FRAMES = 45;
 
-type Seen = typeof globalThis & { pictures31?: { seen: string[]; frames: number; turn: boolean } };
+type Seen = typeof globalThis & { switchPictures?: { seen: string[]; frames: number; turn: boolean } };
 
 /** Look at a drawn switch in every frame from now on: each picture it shows, in order, told apart by what is in it. */
 async function look(page: Page, canvas: Locator, turnRound = false): Promise<void> {
@@ -44,9 +44,9 @@ async function look(page: Page, canvas: Locator, turnRound = false): Promise<voi
       return String(sum);
     };
     const kept = { seen: [now()], frames: 0, turn: turnRound };
-    (globalThis as Seen).pictures31 = kept;
+    (globalThis as Seen).switchPictures = kept;
     const each = () => {
-      if ((globalThis as Seen).pictures31 !== kept) return;
+      if ((globalThis as Seen).switchPictures !== kept) return;
       kept.frames++;
       const picture = now();
       if (picture !== kept.seen.at(-1)) kept.seen.push(picture);
@@ -65,7 +65,7 @@ async function pictures(page: Page): Promise<string[]> {
   return page.evaluate(
     (frames) =>
       new Promise<string[]>((resolve) => {
-        const kept = (globalThis as Seen).pictures31;
+        const kept = (globalThis as Seen).switchPictures;
         if (!kept) throw new Error('nothing was looked at');
         let [many, since] = [kept.seen.length, 0];
         const each = () => {
@@ -73,7 +73,7 @@ async function pictures(page: Page): Promise<string[]> {
           many = kept.seen.length;
           if (since < frames) requestAnimationFrame(each);
           else {
-            delete (globalThis as Seen).pictures31;
+            delete (globalThis as Seen).switchPictures;
             resolve(kept.seen);
           }
         };
@@ -112,7 +112,7 @@ test('the switches: chosen where they are tried, the same in every window, moved
     // Pressed, it is chosen and moves; pressed again, it goes off, and stays the one chosen.
     const card = section.locator('[data-switches-choice="tide"]');
     await card.scrollIntoViewIfNeeded();
-    const large = card.locator('canvas[data-switch31="tide"]');
+    const large = card.locator('canvas[data-switch-face="tide"]');
     await expect(large).toBeVisible();
     await quiet(win);
     await card.hover();
@@ -133,7 +133,7 @@ test('the switches: chosen where they are tried, the same in every window, moved
     // An ordinary switch of the window.
     await chooseMenuItem(app, 'keyboard-shortcuts');
     const toggle = win.getByTestId('keys-sheet').getByTestId('keys-single');
-    const face = toggle.locator('canvas[data-switch31="tide"]');
+    const face = toggle.locator('canvas[data-switch-face="tide"]');
     await expect(face).toBeVisible();
     expect(await face.boundingBox()).toMatchObject({ width: 44, height: 24 });
     const before = await toggle.getAttribute('aria-checked');
@@ -150,7 +150,7 @@ test('the switches: chosen where they are tried, the same in every window, moved
     await toggle.hover();
     await look(win, face, true);
     await toggle.click();
-    await expect.poll(() => win.evaluate(() => (globalThis as Seen).pictures31?.turn)).toBe(false);
+    await expect.poll(() => win.evaluate(() => (globalThis as Seen).switchPictures?.turn)).toBe(false);
     const turned = await pictures(win);
     await expect(toggle).toHaveAttribute('aria-checked', after);
     expect(turned[0]).toBe(there);
@@ -215,7 +215,7 @@ test('the switches: chosen where they are tried, the same in every window, moved
     await operatorReady(win);
     await expect(win.locator('html')).toHaveAttribute('data-switches', 'glass');
     await chooseMenuItem(again.app, 'keyboard-shortcuts');
-    await expect(win.getByTestId('keys-single').locator('[data-switch31="glass"]')).toBeVisible();
+    await expect(win.getByTestId('keys-single').locator('[data-switch-face="glass"]')).toBeVisible();
   } finally {
     await again.app.close();
   }

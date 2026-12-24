@@ -25,8 +25,8 @@ import {
 /** A switch's track and its words' lines: their middles down the window, and where each line starts. */
 const switchLines = (toggle: Locator) =>
   toggle.evaluate((node) => {
-    const track = node.querySelector('[data-toggle-track], [data-switch31]')?.getBoundingClientRect();
-    const words = node.querySelector(':scope > span:not([data-toggle-track], [data-switch31])');
+    const track = node.querySelector('[data-toggle-track], [data-switch-face]')?.getBoundingClientRect();
+    const words = node.querySelector(':scope > span:not([data-toggle-track], [data-switch-face])');
     if (!track || !words) throw new Error('A switch with its words is missing');
     const range = document.createRange();
     range.selectNodeContents(words);

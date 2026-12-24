@@ -5,14 +5,14 @@ import {
   SWITCH_STYLES,
   type SwitchStyle,
 } from '../../../shared/appearance/switches';
-import { chooseSwitches } from '../appearance/appearance-store';
 import { ChosenMark, choiceCard } from '../ui/choice';
 import { Button } from '../ui/Button';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { SectionTitle } from '../ui/SectionTitle';
 import { Track } from '../ui/Toggle';
-import { GlassTrack } from './GlassTrack';
-import { bringSwitches, switchesNow, useSwitchesShown } from './switches-shown';
+import { GlassTrack } from '../ui/switches/GlassTrack';
+import { bringSwitches, switchesNow, useSwitchesShown } from '../ui/switches/styles-shown';
+import { chooseSwitches } from './appearance-store';
 
 /*
  * Switches, in the Appearance window (alpha.31, the owner's film of toggles): every one of them large, and each works. A
