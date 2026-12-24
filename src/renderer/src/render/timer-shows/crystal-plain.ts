@@ -19,7 +19,7 @@ import {
   wideOf,
 } from './kit';
 import { fadeSides, shadeInto } from './matter';
-import { throwsBack } from './mercury-metal';
+import { shines, throwsBack } from './mercury-metal';
 
 /*
  * What Crystal shows at each moment (crystal.ts, alpha.31), and its plain way for a computer without a graphics chip: the
@@ -95,9 +95,9 @@ function blockOf(f: ShowFrame, all: readonly Cell[]): Block {
 /** These characters in a block clear of the picture's edges and of a label, no taller than `most`. */
 function fitted(f: ShowFrame, text: string, was: string, since: number, most: number): Cell[] {
   const { numbers } = f;
-  const [top, foot] = [f.h * (labelled(f) ? LABEL_FOOT + 0.005 : 0.03), 0.95 * f.h];
+  const [top, foot] = [f.h * (labelled(f) ? LABEL_FOOT + 0.005 : 0.05), 0.95 * f.h];
   const across = Array.from(text).reduce((sum, ch) => sum + wideOf(ch), 2 * PAST);
-  const h = Math.min(most, (foot - top) / (2 * TALL), (0.97 * f.w) / across);
+  const h = Math.min(most, (foot - top) / (2 * TALL), (0.9 * f.w) / across);
   const y = Math.min(foot - TALL * h, Math.max(top + TALL * h, numbers.y + numbers.h / 2));
   return cells({ ...f, text, was, since }, { ...numbers, y: y - h / 2, h });
 }
@@ -295,30 +295,27 @@ function cut(f: ShowFrame, ch: string, tall: number): HTMLCanvasElement {
       const steep = Math.hypot(x, y) * (FINE / 3.4);
       const far = Math.max(Math.hypot(x, y), 1e-5);
       [x, y] = [x / far, y / far];
-      const to = -(0.75 * x + 0.66 * y);
-      const lit = smooth(between(to, -0.12, 0.3));
-      const edge = 1 - unit(d / 0.09);
-      const band = smooth(between(edge, 0.5, 0.53)) * (1 - smooth(between(edge, 0.72, 0.78)));
-      const line = 0.9 * smooth(between(steep, 0.9, 0.5)) * smooth(between(d, 0.02, 0.05));
-      const rim = Math.exp(-(((d - 0.8 * thin) / thin) ** 2)) * (0.9 - 0.4 * lit);
-      const light = lit * (0.62 + 0.95 * to) * (1.25 - 0.45 * edge) + line + rim;
-      const dark = (1 - lit) * (0.07 + 0.1 * (1 - to) * edge + 0.34 * band);
-      for (let k = 0; k < 3; k++)
-        out[k] = seen(
-          (light * mix(WHITE[k] ?? 1, WARM[k] ?? 1, 0.15) + dark * (COLD[k] ?? 1)) * (colour[k] ?? 1),
-        );
+      // As crystal-cut.ts has it: the lower wall in the light, the upper one in its own shade.
+      const low = -(0.44 * x + 0.9 * y);
+      const lit = smooth(between(low, -0.12, 0.42));
+      const edge = 1 - unit(d / 0.085);
+      const bent = 0.3 + 0.25 * edge;
+      const strips = lamps(0.41 * (px / h + bent * x) + 0.3 * (py / h + bent * y) + 0.1);
+      const line = 0.22 * smooth(between(steep, 0.9, 0.5)) * smooth(between(d, 0.02, 0.05));
+      const rim = Math.exp(-(((d - 0.8 * thin) / thin) ** 2)) * mix(0.16, 1, lit);
+      const light =
+        lit * (mix(0.5, 1.75, edge * edge) + 0.55 * strips) * (0.6 + 0.5 * Math.max(low, 0)) + line + rim;
+      const dark = (1 - lit) * (0.014 + 0.07 * (1 - edge) + 0.24 * strips * (1 - 0.85 * edge));
+      const shown = (k: number): number =>
+        seen(light * mix(WHITE[k] ?? 1, WARM[k] ?? 1, 0.12) + dark * mix(COLD[k] ?? 1, 1, 0.3));
+      const own = shines(shown(1) / 255);
+      for (let k = 0; k < 3; k++) out[k] = shown(k) * mix(colour[k] ?? 1, 1, own);
       out[3] = 255 * Math.min(1, solid);
     });
-    // Dark round it, so that it stands off whatever light is in the block.
+    // Dark behind it: the cut goes down into the block.
     ctx.globalCompositeOperation = 'destination-over';
     ctx.font = fontOf(f, h);
     ctx.textAlign = 'center';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
-    for (const wide of [0.02, 0.05, 0.09]) {
-      ctx.lineWidth = wide * h;
-      ctx.strokeText(ch, w / 2, high / 2 + h * 1.12 * 0.357);
-    }
     ctx.fillStyle = '#0a0b0e';
     ctx.fillText(ch, w / 2, high / 2 + h * 1.12 * 0.357);
   });
@@ -378,21 +375,36 @@ function room(ctx: CanvasRenderingContext2D, f: ShowFrame, { at, light, strong }
   const foot = at.y + at.b;
   ctx.drawImage(velvet(f, true), 0, 0, f.w, f.h);
   ctx.drawImage(velvet(f, false), 0, foot, f.w, f.h);
-  const side = 0.045 * f.w;
+  const side = 0.03 * f.w;
   const wide = Math.min(0.5 * f.w, Math.max(8, Math.round(at.x - at.a + 0.05 * f.h - side)));
   LIGHTS.forEach((hex, i) => {
     const x = i === 0 ? side : f.w - side - wide;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x, 0, wide, foot);
+    ctx.rect(0, 0, f.w, foot);
     ctx.clip();
-    const near = mix(0.95, 0.1, light) * wide;
+    const near = mix(0.95, 0.16, light) * wide;
     const middle = at.y - 0.25 * at.b;
     ctx.translate(i === 0 ? x + near : x + wide - near, middle);
     ctx.scale(1, 2.4);
     glow(ctx, hex, 0, 0, 0.2 * f.h, unit(0.75 * strong));
     ctx.restore();
-    ctx.drawImage(rods(0.5 * f.w, f.h), i === 0 ? 0 : 0.5 * f.w - wide, 0, wide, foot, x, 0, wide, foot);
+    // The rods over it, fewer of them towards the block: they go over into the dark.
+    const made = rods(0.5 * f.w, f.h);
+    const from = i === 0 ? 0 : 0.5 * f.w - wide;
+    const strips = 8;
+    const strip = Math.min(wide / 2, 0.24 * f.h) / strips;
+    const rest = wide - strips * strip;
+    const part = (at: number, across: number): void => {
+      const over = i === 0 ? at : wide - at - across;
+      ctx.drawImage(made, from + over, 0, across, foot, x + over, 0, across, foot);
+    };
+    part(0, rest);
+    for (let k = 0; k < strips; k++) {
+      ctx.globalAlpha = 1 - (k + 1) / (strips + 1);
+      part(rest + k * strip, strip);
+    }
+    ctx.globalAlpha = 1;
     // What the block lets through on the velvet.
     ctx.save();
     ctx.beginPath();

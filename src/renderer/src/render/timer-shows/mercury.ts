@@ -1,35 +1,52 @@
 import { type Chip, onChip, type Paint } from './chip';
 import { BEADS, formOf, runsTo } from './forms';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
-import { between, type Cell, cells, chance, labelled, lastSecond, mix, settle, smooth, unit } from './kit';
-import { DROPS, GLASS, METAL, STRAYS, studioPicture, throwsBack } from './mercury-metal';
-import { alone, type End, endOf, footOf, lying, mercuryPlain } from './mercury-plain';
+import { between, type Cell, cells, chance, labelled, lastSecond, mix, smooth, unit } from './kit';
+import { DROPS, FOOT, GLASS, METAL, studioPicture, throwsBack } from './mercury-metal';
+import {
+  alone,
+  type End,
+  endOf,
+  footOf,
+  HOME_MS,
+  lying,
+  mercuryPlain,
+  type Sent,
+  sentBy,
+} from './mercury-plain';
 
 /*
  * Mercury (alpha.31): the numbers are liquid metal on black glass, round and bright, with a photographer's studio in
- * them. A digit lets go, runs through thin necks into the next one, and what has strayed runs back in. Drops lie about on
- * the glass, and as the time goes they run home one after another. In the last ten seconds a ring goes through the metal
- * with each; at zero all of it draws together to one ball, which hangs, turns, and opens to a wide calm mirror.
+ * them. A digit lets go and runs through thin necks into the next one, while drops of it run along the glass into the
+ * number beside it. More drops lie about there, and as the time goes they run home one after another. In the last ten
+ * seconds a ring goes through the metal with each; at zero all of it draws together to one ball, which hangs, turns,
+ * falls, and spreads along the glass to one still, bright line.
  */
 
 const TAU = 2 * Math.PI;
-/** A digit runs into the next one for so long, and what strays from it is back after so long. */
+/** A digit runs into the next one for so long. */
 const RUN_MS = 460;
-const HOME_MS = 900;
+/** Digits that have risen less than this from the line at the end are not there yet. */
+const STANDS = 0.02;
+/** Drops that leave it for the air, and come back. */
+const STRAYS = 2;
 /** More than any stroke holds: a character that has run off so much is gone. */
 const EMPTY = 0.0125;
 
-/** A character of the metal: how much of it has run off, 0 to 1, and from which other one it came, how long ago. */
+/** A character of the metal: from which other one it came, how long ago, and what runs to it and from it on the glass. */
 interface Part {
   cell: Cell;
   was: string;
   since: number;
-  less?: number;
+  sent: readonly Sent[];
+  /** How far it has risen from the glass. */
+  rises?: number;
 }
 
 const drops = new Float32Array(3 * DROPS);
-const drop = (i: number, x: number, y: number, r: number): void => {
-  drops.set([x, y, r > 0 ? r * r : -1], 3 * i);
+let many = 0;
+const drop = (x: number, y: number, r: number): void => {
+  if (r > 0 && many < DROPS) drops.set([x, y, r * r], 3 * many++);
 };
 /** The drops one character runs into the other in, `p` of the way, and the few that stray. */
 function runs(f: ShowFrame, { cell: { ch }, was, since }: Part, p: number, salt: number): void {
@@ -47,7 +64,7 @@ function runs(f: ShowFrame, { cell: { ch }, was, since }: Part, p: number, salt:
     // Out of its way a little, as a string is plucked.
     const out = Math.sin(Math.PI * e) * 0.3 * (chance(i, 12) - 0.5);
     const r = mix(ar, br, e) * (1 - 0.12 * Math.sin(Math.PI * e)) * (1 - smooth(between(p, 0.8, 1)));
-    drop(i, mix(ax, bx, e) - (by - ay) * out, mix(ay, by, e) + (bx - ax) * out, r - 0.002);
+    drop(mix(ax, bx, e) - (by - ay) * out, mix(ay, by, e) + (bx - ax) * out, r - 0.002);
   }
   for (let i = 0; i < STRAYS; i++) {
     const own = i + 7 * salt;
@@ -58,7 +75,6 @@ function runs(f: ShowFrame, { cell: { ch }, was, since }: Part, p: number, salt:
     const far = Math.sin(Math.PI * q ** 0.8) * mix(0.2, 0.36, chance(own, 16));
     const e = smooth(q);
     drop(
-      BEADS + i,
       mix(ax, bx, e) + far * Math.cos(turn),
       // Never down into the glass, nor up into a label.
       Math.min(0.88, Math.max(labelled(f) ? 0.08 : -0.16, mix(ay, by, e) + far * Math.sin(turn))),
@@ -87,27 +103,39 @@ function both(on: Paint, f: ShowFrame, place: Box, foot: number, mirrors: number
 const useForm = (chip: Chip, f: ShowFrame, at: number, ch: string): void => {
   chip.picture(at, `${f.font} ${ch}`, () => formOf(f, ch));
 };
-function part(chip: Chip, on: Paint, f: ShowFrame, one: Part, salt: number, mirrors = 0.5): void {
-  const { cell, was, since, less = 0 } = one;
-  if (less >= 1) return;
-  const strays = was !== '' && was !== cell.ch && since < HOME_MS;
-  const p = strays ? unit(since / RUN_MS) : 1;
+function part(chip: Chip, on: Paint, f: ShowFrame, one: Part, salt: number, line?: End): void {
+  const { cell, was, since, sent, rises = 1 } = one;
+  const { x, y, h } = cell;
+  const runsOver = was !== '' && was !== cell.ch && since < HOME_MS;
+  const p = runsOver ? unit(since / RUN_MS) : 1;
   const running = p < 1;
-  if (strays) {
-    runs(f, one, p, salt);
-    on.list('uDrops[0]', 3, drops);
-  }
+  many = 0;
+  if (runsOver) runs(f, one, p, salt);
+  const place = about(cell, runsOver ? 0.42 : 0.15);
+  if (line) [place.x, place.w] = [x, cell.w];
+  let gulps = 0;
+  for (const { x: at, r, e, here } of sent)
+    if (here(cell)) {
+      drop((at - x) / h, FOOT - r / h, r / h);
+      const [from, to] = [Math.min(place.x, at - 2 * r), Math.max(place.x + place.w, at + 2 * r)];
+      [place.x, place.w] = [from, to - from];
+      // It swells a little as they run into it.
+      if (!running) gulps += smooth(between(e, 0.86, 1)) * Math.min(1, (6 * r) / h);
+    }
+  if (many > 0) on.list('uDrops[0]', 3, drops);
   if (running) useForm(chip, f, 2, was);
   useForm(chip, f, 1, cell.ch);
-  on.set('uCell', cell.x, cell.y, cell.h);
-  on.set('uHas', 1, running ? 1 : 0, strays ? 1 : 0);
+  on.set('uCell', x, y, h);
+  on.set('uHas', 1, running ? 1 : 0, many);
   on.set(
     'uLess',
-    EMPTY * Math.max(less, 1 - smooth(between(p, 0.3, 0.88))),
+    EMPTY * Math.max(0.3 * (1 - unit(rises)), 1 - smooth(between(p, 0.3, 0.88))) - 0.0009 * gulps,
     EMPTY * smooth(between(p, 0, 0.45)),
   );
-  on.set('uNeck', mix(0.0008, 0.0042, Math.sin(Math.PI * p) ** 0.7));
-  both(on, f, about(cell, strays ? 0.42 : 0.15), footOf(cell), mirrors);
+  on.set('uRise', rises);
+  on.set('uNeck', mix(line ? 0.0013 : 0.0008, 0.0042, Math.sin(Math.PI * p) ** 0.7));
+  if (line) on.set('uBall', (line.middle.x - x) / h, (line.middle.y - y) / h, line.wide / h, line.high / h);
+  both(on, f, place, footOf(cell), 0.5);
 }
 
 /** What all of the metal in a frame shares. */
@@ -122,83 +150,76 @@ function studio(chip: Chip, f: ShowFrame, spin = 0): Paint {
   on.set('uMetal', ...throwsBack(f));
   on.set('uGlow', 0.05, 0.045, 0.036);
   on.set('uBall', 0, 0, 0, 0);
-  on.set('uFlat', 1, 0);
-  on.set('uCalm', 0);
-  on.set('uHalo', 0);
   on.set('uRing', 0, 0, 0, 0);
+  on.set('uRise', 1);
   on.set('uNeck', 0.0009);
   return on;
 }
 
 /** The drops that lie about on the glass. */
-function around(on: Paint, f: ShowFrame, foot: number, all: readonly Part[]): void {
+function around(on: Paint, f: ShowFrame, foot: number, row: readonly Cell[]): void {
   on.set('uHas', 0, 0, 0);
-  on.set('uFlat', 0.93, 0.92);
-  for (const { x, y, r, wide } of lying(
-    f,
-    foot,
-    all.map(({ cell }) => cell),
-  )) {
+  for (const { x, y, r, wide } of lying(f, foot, row)) {
     on.set('uCell', x, y - 0.84 * r, r);
     on.set('uBall', 0, 0, wide, 0.86);
     both(on, f, { x: x - 1.8 * r, y: y - 2.2 * r, w: 3.6 * r, h: 2.2 * r }, y, 0.45);
   }
   on.set('uBall', 0, 0, 0, 0);
-  on.set('uFlat', 1, 0);
 }
 
-function ground(chip: Chip, f: ShowFrame, foot: number, warm: number): void {
+function ground(chip: Chip, f: ShowFrame, foot: number, line?: End): void {
   const on = chip.with('mercury glass', GLASS);
-  on.set('uFloor', foot / f.h, 0.05, warm);
+  on.set('uFloor', foot / f.h, 0.05, line ? 1 - 0.9 * line.lit : 1);
+  if (line) on.set('uLine', line.middle.x / f.h, line.wide / f.h, line.lit);
+  else on.set('uLine', 0, 0, 0);
   on.over({ x: 0, y: 0, w: f.w, h: f.h });
 }
 
-/** Zero: the last number, the ball, the mirror. */
+/** Zero: the last number, the ball, the line of metal, and the time that rises from it. */
 const end = (ctx: CanvasRenderingContext2D, f: ShowFrame, past: number, own: End): boolean =>
   onChip(ctx, f.w, f.h, (chip) => {
-    const { cell, foot, middle, wide, high, r, t, gathers, opens, lit } = own;
-    ground(chip, f, foot, mix(1, 1.5, lit));
-    const on = studio(chip, f, TAU * smooth(between(t, 350, 2500)));
+    const { cell, foot, middle, wide, high, t, gathers, lit } = own;
+    ground(chip, f, foot, own);
+    const on = studio(chip, f, TAU * smooth(between(t, 300, 1560)));
     const { x, y, h } = cell;
     on.set('uCell', x, y, h);
     on.set('uBall', (middle.x - x) / h, (middle.y - y) / h, wide / h, high / h);
-    on.set('uFlat', mix(r, 0.045 * f.h, opens) / h, mix(r, 0.04 * f.h, opens) / h);
-    // Dark before it is flat, or it would throw the whole lamp back at the hall.
-    on.set('uCalm', smooth(between(t, 1250, 1650)));
-    on.set('uLive', 0.075 * (1 - 0.8 * opens));
-    on.set('uHalo', lit * 0.9);
+    const dim = 1 - lit;
+    on.set('uGlow', 0.05 * dim, 0.045 * dim, 0.036 * dim);
+    many = 0;
     if (gathers < 1) {
       const { beads } = formOf(f, '1');
-      for (let i = 0; i < DROPS; i++) {
-        const [ax = 0, ay = 0, ar = 0] = beads.subarray(3 * (i % BEADS), 3 * (i % BEADS) + 3);
+      const [to, down] = [(middle.x - x) / h, (middle.y - y) / h];
+      for (let i = 0; i < BEADS; i++) {
+        const [ax = 0, ay = 0, ar = 0] = beads.subarray(3 * i, 3 * i + 3);
         const e = smooth(between(gathers, 0.2 * chance(i, 31), 0.75 + 0.2 * chance(i, 32)));
-        const [to, down] = [(middle.x - x) / h, (middle.y - y) / h];
-        drop(i, mix(ax, to, e), mix(ay, down, e), i < BEADS ? ar * (1 - 0.5 * smooth(gathers)) : -1);
+        drop(mix(ax, to, e), mix(ay, down, e), ar * (1 - 0.5 * smooth(gathers)));
       }
       on.list('uDrops[0]', 3, drops);
       useForm(chip, f, 1, '1');
       on.set('uLess', EMPTY * smooth(between(gathers, 0, 0.55)), 0);
       on.set('uNeck', 0.0022);
     }
-    on.set('uHas', gathers < 1 ? 1 : 0, 0, gathers < 1 ? 1 : 0);
-    const room = (0.05 + 0.25 * lit) * f.h;
-    const [half, tall] = [wide, high].map((v) => Math.max(v, 0.55 * h * (1 - gathers)) + room) as [
+    on.set('uHas', gathers < 1 ? 1 : 0, 0, many);
+    const [half, tall] = [wide, high].map((v) => Math.max(v, 0.55 * h * (1 - gathers)) + 0.1 * f.h) as [
       number,
       number,
     ];
-    both(on, f, { x: middle.x - half, y: middle.y - tall, w: 2 * half, h: 2 * tall }, foot, 0.42);
-    // The time stands up out of the mirror.
-    studio(chip, f);
-    const less = 1 - own.rises;
+    const [first, last] = [own.time[0], own.time[own.time.length - 1]];
+    const [from, to] = [middle.x - half, middle.x + half];
+    const over = (left: number, right: number): void => {
+      both(on, f, { x: left, y: middle.y - tall, w: right - left, h: 2 * tall }, foot, 0.5);
+    };
+    if (!first || !last || own.rises <= STANDS) {
+      over(from, to);
+      return;
+    }
+    // The time stands up from it: each digit is drawn with its own part of the line, and the line alone beside them.
+    over(from, first.x);
+    over(last.x + last.w, to);
     own.time.forEach((one, i) => {
-      part(
-        chip,
-        on,
-        f,
-        { cell: one, was: one.changed && past >= END_MS ? one.was : '', since: f.since, less },
-        i,
-        0,
-      );
+      const was = one.changed && past >= END_MS ? one.was : '';
+      part(chip, on, f, { cell: one, was, since: f.since, sent: [], rises: own.rises }, i, own);
     });
   });
 
@@ -206,16 +227,14 @@ const metalWay = (ctx: CanvasRenderingContext2D, f: ShowFrame): boolean => {
   if (f.past !== null) return end(ctx, f, f.past, endOf(ctx, f, f.past));
   const n = lastSecond(f);
   const since = n === null ? f.since : 1000 * n - (f.left ?? 0);
-  const now = (n === null ? cells(f) : alone(ctx, f, n, since)).map((cell): Part => ({
-    cell,
-    was: cell.changed ? cell.was : '',
-    since,
-  }));
-  const foot = Math.max(...now.map(({ cell }) => footOf(cell)));
+  const row = n === null ? cells(f) : alone(ctx, f, n, since);
+  const sent = sentBy(row, since);
+  const now = row.map((cell): Part => ({ cell, was: cell.changed ? cell.was : '', since, sent }));
+  const foot = Math.max(...row.map(footOf));
   return onChip(ctx, f.w, f.h, (chip) => {
-    ground(chip, f, foot, 1);
+    ground(chip, f, foot);
     const on = studio(chip, f);
-    around(on, f, foot, now);
+    around(on, f, foot, row);
     if (n !== null) {
       const q = since / 1000;
       on.set('uRing', 0.31, 0.5, 1.1 * q ** 0.8, 0.9 * (1 - unit(q * 1.15)) ** 1.5);

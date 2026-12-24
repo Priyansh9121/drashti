@@ -31,10 +31,11 @@ uniform vec3 uFloor;
 uniform vec4 uLights;
 uniform vec2 uSlow;
 ${LIGHTS}
-// A pane of upright round rods: each shows what is behind it the other way round, and has a lamp's line of its own.
+// A pane of upright round rods: each shows what is behind it the other way round, and has a lamp's line of its own. It
+// goes over into the dark at both ends.
 vec4 pane(vec2 q, float from, float to, float light, vec3 ink) {
-  float wide = .0235, k = floor(q.x / wide), on = fract(q.x / wide) * 2. - 1., px = 1. / uView.y;
-  float within = smoothstep(from - px, from + px, q.x) * (1. - smoothstep(to - px, to + px, q.x));
+  float wide = .0235, k = floor(q.x / wide), on = fract(q.x / wide) * 2. - 1.;
+  float within = smoothstep(from - .02, from + .14, q.x) * (1. - smoothstep(to - .14, to + .14, q.x));
   if (within <= 0.) return vec4(0.);
   float behind = (k + .5) * wide - on * (1.6 + 1.2 * on * on) * wide;
   float high = bell((q.y - uLights.z + .1 * sin(uSlow.x + behind * 3.)) / .36);
@@ -45,9 +46,6 @@ vec4 pane(vec2 q, float from, float to, float light, vec3 ink) {
   seen *= .35 + .75 * round;
   seen += (ink * .5 + .2) * bell((on + .52) / .09) * (.05 + .22 * bell(far * .5) * high);
   seen += vec3(.012, .013, .017) * round;
-  // Its two upright edges are polished.
-  float edge = min(abs(q.x - from), abs(q.x - to));
-  seen += (ink * .6 + .3) * bell(edge / (1.6 * px)) * (.12 + .5 * high * bell(far * .4));
   return vec4(seen, 1.) * within;
 }
 void main() {
@@ -59,10 +57,10 @@ void main() {
     float x = q.x + .004 * sin(q.y * 9.), fold = .5 + .5 * sin(x * 47. + 1.7 * sin(x * 17.) + .8 * sin(x * 6.1 + 2.));
     vec3 reach = COLD * bell((q.x / across - uLights.x) / .3) + WARM * bell((q.x / across - uLights.y) / .3) + WHITE * .25;
     light += reach * (.002 + .034 * fold * fold * fold) * bell((q.y - uLights.z) / .5) * (.9 + .5 * grain(vAt * .5));
-    vec4 left = pane(q, .045 * across, uFloor.y * across + .05, uLights.x * across, COLD);
-    vec4 right = pane(q, uFloor.z * across - .05, .955 * across, uLights.y * across, WARM);
-    light = mix(light, left.rgb, left.a);
-    light = mix(light, right.rgb, right.a);
+    vec4 left = pane(q, .02 * across, uFloor.y * across + .04, uLights.x * across, COLD);
+    vec4 right = pane(vec2(across - q.x, q.y), .02 * across, (1. - uFloor.z) * across + .04, (1. - uLights.y) * across, WARM);
+    light = light * (1. - left.a) + left.rgb;
+    light = light * (1. - right.a) + right.rgb;
     // They end in the dark overhead.
     light *= smoothstep(-.02, .3, q.y);
     light *= .25 + .75 * smoothstep(0., .02, -down);
@@ -170,7 +168,7 @@ export const CUT = `
 uniform sampler2D uPicture1, uPicture2;
 uniform vec3 uCell, uLine, uInk;
 uniform vec4 uLights;
-uniform vec2 uTurn;
+uniform vec2 uTurn, uSlow;
 ${LIGHTS}
 float deepAt(sampler2D form, vec2 p) {
   vec2 at = p * ${FINE.toFixed(1)} + ${(ROOM_AT - 0.5).toFixed(1)}, i = floor(at), f = at - i, a = 1. - f;
@@ -182,32 +180,32 @@ float deepAt(sampler2D form, vec2 p) {
 }
 vec4 cutOf(sampler2D form, vec2 p) {
   float px = 1. / uCell.z, d = deepAt(form, p);
-  float inside = clamp(d / px + .5, 0., 1.), thin = max(1.2 * px, .0042);
-  // The cut is dark round it, so that it stands off whatever light is in the block; and the back of the block shows its
-  // edge again, faint, a little further down.
-  float shade = .6 * exp(min(d, 0.) / .028), again = deepAt(form, p - vec2(.028, .036));
-  vec3 beside = (COLD * bell((again + .5 * thin) / thin) + WARM * bell((again - 1.5 * thin) / thin)) * .035 * uLights.z
-    + mix(COLD, WARM, step(0., p.x - .31)) * bell((d + 1.6 * thin) / thin) * .03;
-  if (inside <= 0. && d < -.04) return vec4(seenAs(beside), shade);
-  float e = .012;
+  if (d < -.03) return vec4(0.);
+  float inside = clamp(d / px + .5, 0., 1.), thin = max(1.2 * px, .0042), e = .012;
   vec2 way = vec2(deepAt(form, p + vec2(e, 0.)) - deepAt(form, p - vec2(e, 0.)), deepAt(form, p + vec2(0., e)) - deepAt(form, p - vec2(0., e))) / (2. * e);
   float firm = min(1., length(way));
   way /= max(length(way), .2);
-  // Two walls run down to a sharp foot. The light falls on the one across from it; the other is the cold or the warm dark
-  // of the block, with a band of what the first throws at it.
-  float to = -dot(way, uTurn), over = dot(way, vec2(-uTurn.y, uTurn.x));
-  float lit = smoothstep(-.12, .3, to), edge = 1. - clamp(d / .09, 0., 1.);
-  float near = .85 + .3 * max(bell((p.x - uLights.x) / .9), bell((p.x - uLights.y) / .9)) * uLights.z;
-  vec3 light = mix(WHITE, WARM, .18 + .25 * over) * (.62 + .95 * to) * (.8 + .45 * (1. - edge));
-  float band = smoothstep(.5, .53, edge + .1 * over) * (1. - smoothstep(.72, .78, edge + .1 * over));
-  vec3 dark = mix(COLD, WHITE, .3) * (.07 + .1 * (1. - to) * edge + .34 * band);
-  vec3 seen = mix(dark, light, lit) * near;
-  // The foot of the cut is a line of light, and its upper edge another.
-  seen += WHITE * smoothstep(.9, .5, firm) * .9 * smoothstep(.02, .05, d);
-  seen += WHITE * bell((d - .8 * thin) / thin) * (.9 - .4 * lit);
-  seen *= uInk;
-  seen += mix(COLD, WARM, step(0., way.x)) * bell((d - 3.2 * thin) / (1.4 * thin)) * .22;
-  return vec4(seenAs(seen) * inside + seenAs(beside) * (1. - inside), max(inside, shade));
+  // Two walls run down to a sharp foot. The light comes from above: it falls on the lower one, all the way up to the
+  // edge, and the upper one hangs over in its own shade.
+  float low = -dot(way, uTurn), edge = 1. - clamp(d / .085, 0., 1.), lit = smoothstep(-.12, .42, low);
+  // Beside the cut the block's face is whole: only its sharp edge takes the light below it, and is dark above it.
+  vec3 beside = WHITE * .3 * max(low, 0.) * bell((d + 1.3 * thin) / thin);
+  float hollow = .75 * max(-low, 0.) * exp(min(d, 0.) / .008);
+  // What stands behind the block is seen through both, bent aside: the lamps as strips, and the two lights.
+  vec2 bent = p + uCell.xy / uCell.z + way * (.3 + .25 * edge);
+  float strips = lamps(.41 * bent.x + .3 * bent.y + uSlow.x * .159), more = lamps(.3 * bent.x - .47 * bent.y - uSlow.y * .159);
+  float cold = bell((p.x + .5 * way.x - uLights.x) / .9), warm = bell((p.x + .5 * way.x - uLights.y) / .9);
+  vec3 light = mix(WHITE, WARM, .1 + .14 * way.x) * (mix(.5, 1.75, edge * edge) + .55 * strips) * (.6 + .5 * max(low, 0.));
+  vec3 dark = mix(COLD, WHITE, .4) * (.007 + .045 * (1. - edge) + .24 * strips * (1. - .85 * edge) + .05 * more)
+    + (COLD * cold + WARM * warm) * .09 * (1. - .8 * edge);
+  vec3 seen = mix(dark, light, lit) * (.9 + .25 * max(cold, warm) * uLights.z);
+  // The foot of the cut is a line of light, and so is its lower edge.
+  seen += WHITE * smoothstep(.9, .5, firm) * .22 * smoothstep(.02, .05, d);
+  seen += WHITE * bell((d - .8 * thin) / thin) * mix(.1, 1., lit);
+  seen += mix(COLD, WARM, step(0., way.x)) * bell((d - 3.2 * thin) / (1.4 * thin)) * .2;
+  seen = seenAs(seen);
+  seen *= mix(uInk, vec3(1.), .1 + .6 * smoothstep(.7, 1., seen.g));
+  return vec4(seen * inside + seenAs(beside) * (1. - inside), max(inside * mix(.72, .92, lit), hollow * (1. - inside)));
 }
 void main() {
   vec2 p = (vAt - uCell.xy) / uCell.z;

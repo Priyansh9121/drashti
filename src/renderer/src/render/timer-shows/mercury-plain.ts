@@ -17,7 +17,7 @@ import {
   wideOf,
 } from './kit';
 import { fadeSides, shadeInto } from './matter';
-import { studioPicture, throwsBack } from './mercury-metal';
+import { FOOT, shines, studioPicture, throwsBack } from './mercury-metal';
 
 /*
  * Where everything of Mercury stands (mercury.ts, alpha.31), and its plain way for a computer without a graphics chip:
@@ -26,7 +26,7 @@ import { studioPicture, throwsBack } from './mercury-metal';
  */
 
 /** The glass begins a little under the digits' feet. */
-export const footOf = (cell: Box): number => cell.y + 0.912 * cell.h;
+export const footOf = (cell: Box): number => cell.y + FOOT * cell.h;
 
 /** The number of one of the last ten seconds, alone and large. */
 export function alone(ctx: CanvasRenderingContext2D, f: ShowFrame, n: number, since: number): Cell[] {
@@ -57,7 +57,7 @@ export function lying(f: ShowFrame, foot: number, row: readonly Cell[]): Lies[] 
     const r =
       f.h * mix(0.007, 0.017, near) * mix(0.75, 1.25, chance(own, 22)) * (1 - smooth(between(q, 0.8, 1)));
     if (r < 0.5) return [];
-    const x = f.w * (0.05 + 0.9 * ((own * 0.618) % 1));
+    const x = f.w * (0.07 + 0.86 * ((own * 0.618) % 1));
     const home = row.reduce((best, { x: from, w }) => {
       const middle = from + w / 2;
       return Math.abs(middle - x) < Math.abs(best - x) ? middle : best;
@@ -68,20 +68,53 @@ export function lying(f: ShowFrame, foot: number, row: readonly Cell[]): Lies[] 
   });
 }
 
-/** Zero, `t` ms on: the last number, how far it is drawn together to a ball, the ball a mirror, and that lit. */
+/** What strays or runs from a digit that changes is home after so long. */
+export const HOME_MS = 900;
+/** A drop that runs along the glass from a digit that changes to the next number: how large, and how far on its way. */
+export interface Sent {
+  x: number;
+  r: number;
+  e: number;
+  /** Whether it is drawn with this digit: the one it leaves for half of its way, the one it runs into for the rest. */
+  here: (cell: Cell) => boolean;
+}
+const SENT = 3;
+const WAY_MS = 560;
+/** Those under way `since` ms after a change. One digit alone sends them out to both sides, and they come back. */
+export function sentBy(row: readonly Cell[], since: number): Sent[] {
+  if (since >= HOME_MS) return [];
+  const all = row.filter(({ ch }) => ch !== ':');
+  const middle = ({ x, w }: Cell): number => x + w / 2;
+  return all.flatMap((cell, at) => {
+    if (!cell.changed || cell.was === '') return [];
+    const to = all[at - 1] ?? all[at + 1];
+    return [...Array(SENT).keys()].flatMap((i): Sent[] => {
+      const q = between(since, 40 + 90 * i, 40 + 90 * i + WAY_MS);
+      const r = cell.h * mix(0.019, 0.034, chance(i + 3 * at, 41)) * Math.min(1, 9 * Math.min(q, 1.04 - q));
+      if (q <= 0 || q >= 1 || r <= 0) return [];
+      const e = smooth(q);
+      if (to) {
+        const x = mix(middle(cell), middle(to), e);
+        return [{ x, r, e, here: (one) => one === (e < 0.5 ? cell : to) }];
+      }
+      const out = (i === 1 ? -1 : 1) * (0.95 - 0.2 * i) * Math.sin(Math.PI * q);
+      return [{ x: middle(cell) + out * cell.h, r, e: 0, here: (one) => one === cell }];
+    });
+  });
+}
+
+/** Zero, `t` ms on: the last number, how far it is drawn together to a ball, and that ball a line on the glass. */
 export interface End {
   cell: Cell;
   foot: number;
+  /** Where the ball, or the line, has its middle now, and how far it reaches each way. */
   middle: { x: number; y: number };
-  /** How large the ball is, and how far it, or the mirror, reaches each way now. */
-  r: number;
   wide: number;
   high: number;
   t: number;
   gathers: number;
-  opens: number;
   lit: number;
-  /** The time on the mirror, and how far it has risen. */
+  /** The time that stands up from the line, and how far it has. */
   time: Cell[];
   rises: number;
 }
@@ -89,23 +122,27 @@ export function endOf(ctx: CanvasRenderingContext2D, f: ShowFrame, past: number)
   const t = resting(past);
   const { numbers } = f;
   const [cell = { ...numbers, ch: '1', was: '', changed: false }] = alone(ctx, f, 1, Infinity);
-  const middle = { x: numbers.x + numbers.w / 2, y: numbers.y + numbers.h / 2 };
   const foot = footOf(cell);
   const gathers = between(t, 0, 520);
-  const opens = smooth(between(t, 1250, 2150));
   // Drawn together it rings a little, wide and high by turns.
   const rings =
     0.09 * Math.exp(-Math.max(0, t - 430) / 210) * Math.cos((t - 430) / 62) * smooth(between(t, 200, 430));
   const r = 0.185 * f.h * mix(0.25, 1, smooth(gathers));
-  const flat = Math.min(0.26 * f.h, 0.4 * numbers.w, foot - middle.y - 0.045 * f.h);
-  const wide = mix(r * (1 + rings), 0.47 * numbers.w, opens);
-  const high = mix(r * (1 - rings), flat, opens);
-  const box = { x: middle.x - 0.72 * wide, y: middle.y - 0.78 * high, w: 1.44 * wide, h: 1.56 * high };
+  // It falls, longer as it goes, and runs out along the glass until it is a line.
+  const falls = between(t, 1080, 1400) ** 2;
+  const goes = between(t, 1400, 2150);
+  const long = 0.14 * Math.sin(Math.PI * falls);
+  const wide = mix(r * (1 + rings - long), 0.4 * f.w, 1 - (1 - goes) ** 3);
+  const high = goes > 0 ? mix((r * r) / wide, 0.0105 * f.h, smooth(goes)) : r * (1 - rings + long);
+  const from = Math.min(numbers.y + numbers.h / 2, foot - 1.2 * r);
+  const row = f.text === '' ? [] : cells(f);
+  const down = foot - Math.max(...row.map(footOf));
   return {
-    ...{ cell, foot, middle, r, wide, high, t, gathers, opens },
-    lit: smooth(between(t, 1500, 2500)),
-    time: f.text === '' ? [] : cells(f, box),
-    rises: settle(between(t, 1700, 2450)),
+    ...{ cell, foot, wide, high, t, gathers },
+    middle: { x: numbers.x + numbers.w / 2, y: mix(from, foot - high, falls) },
+    lit: smooth(between(t, 1500, 2300)),
+    time: row.map((one) => ({ ...one, y: one.y + down })),
+    rises: settle(between(t, 1620, 2350)),
   };
 }
 
@@ -119,11 +156,14 @@ function shows(tint: readonly number[], x: number, y: number, out: number[]): vo
   const [u, v] = [(x * 0.485 + 0.5) * w - 0.5, (y * 0.485 + 0.5) * w - 0.5];
   const [i, j] = [Math.floor(u), Math.floor(v)];
   const [a, b] = [u - i, v - j];
-  for (let k = 0; k < 3; k++) {
+  const light = (k: number): number => {
     const on = 4 * (j * w + i) + k;
     const row = (from: number): number => mix(at[from] ?? 0, at[from + 4] ?? 0, a);
-    out[k] = 255 * (1 - Math.exp(-1.55 * mix(row(on), row(on + 4 * w), b) * (tint[k] ?? 1))) ** 0.4545;
-  }
+    return mix(row(on), row(on + 4 * w), b);
+  };
+  const shown = (k: number): number => (1 - Math.exp(-1.55 * light(k))) ** 0.4545;
+  const own = shines(shown(1));
+  for (let k = 0; k < 3; k++) out[k] = 255 * shown(k) * mix(tint[k] ?? 1, 1, own);
 }
 
 /** The colour that its pictures are kept by. */
@@ -225,18 +265,12 @@ const glass = (f: ShowFrame, foot: number): HTMLCanvasElement =>
       ctx.fillStyle = light;
       ctx.fillRect(-1, -1, 2, 2);
     }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     fadeSides(ctx, w, h, 0.13 * w);
   });
 
 /** A character standing on the glass, `up` of its height (1: all). */
-function stand(
-  ctx: CanvasRenderingContext2D,
-  f: ShowFrame,
-  cell: Cell,
-  ch: string,
-  up: number,
-  mirrors = true,
-): void {
+function stand(ctx: CanvasRenderingContext2D, f: ShowFrame, cell: Cell, ch: string, up: number): void {
   if (up <= 0.01) return;
   const made = cast(f, ch, cell.h);
   const room = ROOM * cell.h;
@@ -244,91 +278,70 @@ function stand(
   const foot = footOf(cell);
   const over = foot - cell.y + room;
   ctx.drawImage(made, x, foot - over * up, w, h * up);
-  if (mirrors) ctx.drawImage(mirrored(made, over / h), x, foot, w, over * up);
+  ctx.drawImage(mirrored(made, over / h), x, foot, w, over * up);
 }
 
-/** The mirror at the end: dark over its middle, bright round its edge, and the ring of light round that. */
-const mirror = (f: ShowFrame, wide: number, high: number): HTMLCanvasElement =>
+/** The line of metal at the end, bright along its upper side, and its light on the glass. */
+const lineOf = (f: ShowFrame, wide: number, high: number): HTMLCanvasElement =>
   picture(
-    `mercury mirror|${[wide, high].map(Math.round).join()}|${inkOf(f)}`,
-    2.3 * wide,
-    2.7 * high,
+    `mercury line|${[wide, high].map(Math.round).join()}|${inkOf(f)}`,
+    2 * wide,
+    24 * high,
     (ctx, w, h) => {
-      const round = (by: number): void => {
-        ctx.beginPath();
-        ctx.ellipse(w / 2, h / 2, wide + by, high + by, 0, 0, 2 * Math.PI);
-      };
-      const rim = 0.045 * f.h;
-      for (const [thick, a] of [
-        [2.4, 0.05],
-        [1.5, 0.08],
-        [0.8, 0.14],
-        [0.35, 0.3],
-        [0.12, 1],
+      const light = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      for (let i = 0; i <= 6; i++)
+        light.addColorStop(i / 6, `rgba(255, 206, 146, ${String(0.34 * (1 - i / 6) ** 2)})`);
+      ctx.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2);
+      ctx.fillStyle = light;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.setTransform(1, 0, 0, 1, w / 2, h / 2);
+      const metal = ctx.createLinearGradient(0, -high, 0, high);
+      for (const [at, y] of [
+        [0, -0.98],
+        [0.25, -0.6],
+        [0.48, -0.1],
+        [0.56, 0.02],
+        [0.7, 0.4],
+        [1, 0.9],
       ] as const) {
-        round(0.7 * rim);
-        ctx.lineWidth = thick * rim;
-        ctx.strokeStyle = `rgba(255, 224, 170, ${String(a)})`;
-        ctx.stroke();
-      }
-      const edge = ctx.createLinearGradient(0, h / 2 - high, 0, h / 2 + high);
-      const [bright, warm, low] = (
-        [
-          [0, -0.6],
-          [0.1, 0.02],
-          [0, 0.55],
-        ] as const
-      ).map(([x, y]) => {
         const out = [0, 0, 0];
-        shows(throwsBack(f), x, y, out);
-        return `rgb(${out.map(Math.round).join(', ')})`;
-      });
-      for (const [at, ink] of [
-        [0, bright],
-        [0.42, bright],
-        [0.5, warm],
-        [0.58, low],
-        [1, low],
-      ] as const)
-        edge.addColorStop(at, ink ?? '#888888');
-      round(0);
-      ctx.fillStyle = edge;
-      ctx.fill();
-      const dark = ctx.createLinearGradient(0, h / 2 - high, 0, h / 2 + high);
-      dark.addColorStop(0, '#585b64');
-      dark.addColorStop(0.75, '#26262b');
-      dark.addColorStop(1, '#4a4038');
-      round(-0.4 * rim);
-      ctx.fillStyle = dark;
+        shows(throwsBack(f), 0, y, out);
+        metal.addColorStop(at, `rgb(${out.map(Math.round).join(', ')})`);
+      }
+      ctx.beginPath();
+      ctx.ellipse(0, 0, wide, high, 0, 0, 2 * Math.PI);
+      ctx.fillStyle = metal;
       ctx.fill();
     },
   );
 
 function endPlain(ctx: CanvasRenderingContext2D, f: ShowFrame, past: number): void {
-  const { cell, foot, middle, r, wide, high, gathers, opens, time, rises } = endOf(ctx, f, past);
+  const { cell, foot, middle, wide, high, gathers, lit, time, rises } = endOf(ctx, f, past);
   ctx.drawImage(glass(f, foot), 0, 0, f.w, f.h);
+  const grown = smooth(gathers);
   if (gathers < 1) {
     // The number goes into the ball as that grows.
-    const size = 1 - smooth(gathers);
+    const size = 1 - smooth(between(gathers, 0, 0.7));
     const room = ROOM * cell.h;
     const [w, h] = [cell.w + 2 * room, cell.h + 2 * room];
     const [x, y] = [mix(middle.x, cell.x + cell.w / 2, size), mix(middle.y, cell.y + cell.h / 2, size)];
     if (size > 0.01)
       ctx.drawImage(cast(f, '1', cell.h), x - (w * size) / 2, y - (h * size) / 2, w * size, h * size);
   }
-  if (opens < 1) {
+  if (lit < 1) {
     const made = ball(f, 0.185 * f.h);
-    const own = gathers < 1 ? r * smooth(gathers) : r;
-    const [a, b] = [(wide / r) * own, (high / r) * own];
+    const [a, b] = [wide * grown, high * grown];
+    ctx.globalAlpha = 1 - lit;
     if (a > 1) ctx.drawImage(made, middle.x - a, middle.y - b, 2 * a, 2 * b);
-  }
-  if (opens > 0) {
-    const [w, h] = [0.47 * f.numbers.w, endOf(ctx, f, 1e9).high];
-    ctx.globalAlpha = smooth(between(opens, 0, 0.6));
-    ctx.drawImage(mirror(f, w, h), middle.x - 1.15 * wide, middle.y - 1.35 * high, 2.3 * wide, 2.7 * high);
     ctx.globalAlpha = 1;
   }
-  for (const one of time) stand(ctx, f, one, one.ch, rises, false);
+  if (lit > 0) {
+    const thin = 0.0105 * f.h;
+    ctx.globalAlpha = lit;
+    ctx.drawImage(lineOf(f, 0.4 * f.w, thin), middle.x - wide, foot - 13 * thin, 2 * wide, 24 * thin);
+    ctx.globalAlpha = 1;
+  }
+  for (const one of time) stand(ctx, f, one, one.ch, rises);
 }
 
 /** As long as a digit takes to melt and the next to stand. */
@@ -347,6 +360,8 @@ export function mercuryPlain(ctx: CanvasRenderingContext2D, f: ShowFrame): void 
   for (const { x, y, r, wide } of lying(f, foot, now)) {
     ctx.drawImage(ball(f, 0.02 * f.h), x - wide * r, y - 1.72 * r, 2 * wide * r, 1.72 * r);
   }
+  for (const { x, r } of sentBy(now, since))
+    ctx.drawImage(ball(f, 0.02 * f.h), x - r, foot - 2 * r, 2 * r, 2 * r);
   const p = between(since, 0, TURN_MS);
   for (const cell of now) {
     const turns = cell.changed && cell.was !== '' && p < 1;

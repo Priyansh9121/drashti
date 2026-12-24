@@ -25,7 +25,7 @@ function room(chip: Chip, f: ShowFrame, { at, light, strong }: Scene): void {
   const on = chip.with('crystal room', ROOM);
   on.set('uFloor', (at.y + at.b) / f.h, (at.x - at.a) / f.w, (at.x + at.a) / f.w);
   // In the panes they go as far as the block's sides.
-  const [from, to] = [0.05, (at.x - 0.86 * at.a) / f.w];
+  const [from, to] = [0.07, (at.x - 0.86 * at.a) / f.w];
   const x = mix(Math.max(from, to), from, light);
   on.set('uLights', x, 1 - x, (at.y - 0.25 * at.b) / f.h, strong);
   slow(on, f);
@@ -60,8 +60,9 @@ function digit(chip: Chip, f: ShowFrame, at: Block, light: number, one: Scene['d
   on.set('uLine', mix(0.06, 0.94, smooth(p)), p < 1 ? 1 : after, p);
   const far = at.a * apart(light);
   on.set('uLights', (at.x - far - x) / h, (at.x + far - x) / h, 1, seen);
-  // The light falls in from the upper left, and goes round it a little.
-  const turn = 0.72 + 0.22 * Math.sin(((f.t % 19_000) / 19_000) * TAU);
+  slow(on, f);
+  // The light falls in from above, a little from the left, and sways.
+  const turn = 1.12 + 0.14 * Math.sin(((f.t % 19_000) / 19_000) * TAU);
   on.set('uTurn', Math.cos(turn), Math.sin(turn));
   on.set('uInk', ...throwsBack(f));
   const rim = 0.13 * h;

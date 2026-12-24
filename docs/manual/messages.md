@@ -94,7 +94,7 @@ For everyone:
 - **Old film**: the countdown of an old cinema film. At zero the film runs out and a gold star shines.
 - **Lotus**: a lotus opens on dark water. At zero it glows and lamps light round it.
 - **Mandir rises**: Swaminarayan Akshardham in Robbinsville, New Jersey, is built stone by stone before dawn. In the last ten seconds its kalashes turn to gold and its flags go up. At zero all ten flags fly, petals fall and the sun shines on the stone.
-- **Mercury**: numbers of liquid metal on black glass. Each digit flows into the next one. At zero the metal draws together into one ball, which opens into a wide calm mirror.
+- **Mercury**: numbers of liquid metal on black glass. Each digit flows into the next one, and drops run along the glass to the number beside it. At zero the metal draws together into one ball, which falls and spreads to a still, bright line.
 - **Crystal**: numbers cut into a block of clear crystal on dark velvet. In the last ten seconds one more of its faces lights up each second. At zero the whole block shines, then it is calm.
 
 **For children**, under a heading of their own:
