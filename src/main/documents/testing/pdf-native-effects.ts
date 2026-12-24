@@ -184,6 +184,10 @@ export function unusedBlendModePdf(): Buffer {
   );
 }
 
+export function manyShapesPdf(count: number): Buffer {
+  return placeholderPdf('9 9 9 9 re f\n'.repeat(count));
+}
+
 export function longTextEffectPdf(count: number): Buffer {
   return placeholderPdf(`q 0 0 240 160 re W n BT /F1 2 Tf 3 24 Td ${'(x) Tj\n'.repeat(count)}ET Q`);
 }

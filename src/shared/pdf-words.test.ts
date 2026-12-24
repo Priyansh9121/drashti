@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import { saidIn } from './pdf-said';
+import { likeAWord, pdfLinesOf } from './pdf-words';
+
+const NAMES = [
+  'beginText',
+  'setFont',
+  'setTextMatrix',
+  'moveText',
+  'setWordSpacing',
+  'showText',
+  'beginMarkedContentProps',
+  'endMarkedContent',
+  'constructPath',
+  'endPath',
+  'fill',
+];
+const ops = Object.fromEntries(NAMES.map((name, n) => [name, n + 1]));
+type Order = [string, ...unknown[]];
+/** Letters half as wide as high; those of `none` are given their place in the font, as PDF.js does. */
+const letters = (text: string, none = ''): Order => [
+  'showText',
+  Array.from(text, (letter) => ({
+    unicode: letter,
+    width: 500,
+    isSpace: letter === ' ',
+    originalCharCode: none.includes(letter) ? letter.charCodeAt(0) : 1,
+  })),
+];
+const at = (x: number, y: number): Order => ['setTextMatrix', [1, 0, 0, 1, x, y]];
+const page = (...orders: Order[]) => ({
+  fnArray: orders.map(([name]) => ops[name] ?? 0),
+  argsArray: orders.map(([, ...args]) => args),
+  ops,
+  font: () => ({ fontMatrix: [0.001, 0, 0, 0.001, 0, 0] }),
+  page: [1, 0, 0, -1, 0, 200],
+  said: [] as (string | undefined)[],
+});
+const inFont = (name: string): Order => ['setFont', name, 10];
+const read = (...orders: Order[]) => pdfLinesOf(page(...orders)).map(({ text, sure }) => [text, sure]);
+
+describe('the lines of a page', () => {
+  it('are made of letters painted one by one, with a space where the PDF only left a gap', () => {
+    const [line, ...others] = pdfLinesOf(
+      page(
+        inFont('a'),
+        at(20, 100),
+        letters('Pl'),
+        ['moveText', 10, 0],
+        letters('ace'),
+        ['moveText', 18, 0],
+        letters('here'),
+      ),
+    );
+    expect(others).toEqual([]);
+    expect(line).toMatchObject({
+      text: 'Place here',
+      start: 20,
+      end: 68,
+      baseline: 100,
+      size: 10,
+      sure: true,
+    });
+    expect(line?.shows).toHaveLength(3);
+  });
+
+  it('end at a column, at another height, and where something else is painted over them', () => {
+    const shape: Order = ['constructPath', ops['fill'], []];
+    expect(
+      read(
+        inFont('a'),
+        at(20, 100),
+        letters('left'),
+        at(60, 100),
+        letters('right'),
+        at(20, 86),
+        letters('un'),
+        shape,
+        at(30, 86),
+        letters('der'),
+      ),
+    ).toEqual([
+      ['left', true],
+      ['right', true],
+      ['un', true],
+      ['der', true],
+    ]);
+  });
+
+  it('have a short i after the letters it is painted before, joined ones too', () => {
+    expect(read(inFont('a'), at(0, 100), letters('િવચાર િસ્થતિ કિવતા'))[0]).toEqual([
+      'વિચાર સ્થિત િકવિતા',
+      false,
+    ]);
+    expect(read(inFont('a'), at(0, 100), letters('िवचार और किवता'))[0]).toEqual(['विचार और कविता', true]);
+  });
+
+  it('take what the PDF itself says for its letters, once, as it says it', () => {
+    const part = (text: string): Order[] => [
+      ['beginMarkedContentProps', 'Span', null],
+      letters(text),
+      ['endMarkedContent'],
+    ];
+    const said = page(
+      inFont('a'),
+      at(0, 100),
+      letters('ન'),
+      ...part('"x'),
+      letters('ના '),
+      ...part('શ'),
+      ...part('%'),
+    );
+    expect(pdfLinesOf({ ...said, said: ['મૂ', undefined, 'બ્દ'] })).toMatchObject([
+      { text: 'નમૂના શબ્દ', sure: true },
+    ]);
+    // The file could not be taken apart as PDF.js did: what it says is not known to be of these letters.
+    expect(pdfLinesOf({ ...said, said: ['મૂ'] })).toMatchObject([{ sure: false }]);
+  });
+
+  it('are not to be changed where a letter is not known, and the lines beside them are', () => {
+    expect(
+      read(
+        inFont('a'),
+        at(0, 100),
+        letters('નમૂના 4', '4'),
+        at(0, 80),
+        letters('બીજી લીટી ૪'),
+        at(0, 60),
+        letters('કાયર્ક્રમ'),
+      ),
+    ).toEqual([
+      ['નમૂના 4', false],
+      ['બીજી લીટી ૪', true],
+      ['કાયર્ક્રમ', true],
+    ]);
+  });
+
+  it('are not to be changed in an old font that has its letters on Latin ones, even a line that looks like words', () => {
+    expect(
+      read(
+        inFont('old'),
+        at(0, 100),
+        letters('kæZt fkf°r iz«k r[k tkrs'),
+        at(0, 80),
+        letters('iafDr esa'),
+        inFont('a'),
+        at(0, 60),
+        letters('Hall 2, 10:30 am'),
+      ),
+    ).toEqual([
+      ['kæZt fkf°r iz«k r[k tkrs', false],
+      ['iafDr esa', false],
+      ['Hall 2, 10:30 am', true],
+    ]);
+  });
+});
+
+it('knows what can be a word, in three scripts', () => {
+  for (const word of [
+    'Placeholder',
+    'e.g.',
+    '(9:30–10:15)',
+    'he/she',
+    'AT&T',
+    '50%',
+    'name@example.org',
+    'McDonald',
+    'don’t',
+    'વિદ્યાર્થી,',
+    'શ્રેષ્ઠ.',
+    '૧૨-૩૪',
+    'છે',
+    'श्रेष्ठ।',
+    'पंक्ति',
+    'र्‍या',
+    'डॉ.',
+    '–',
+  ])
+    expect(likeAWord(word), word).toBe(true);
+  for (const word of [
+    'ન"ના',
+    '4ધી',
+    'िHાથી',
+    'શ%દો',
+    'ાન',
+    'नम#ना',
+    'iz«k',
+    'r[k',
+    'gSaA',
+    'cPpsAa',
+    '\u0002',
+    '\uE012',
+  ])
+    expect(likeAWord(word), word).toBe(false);
+});
+
+it('finds what a page says of its letters, and is not led astray by strings and pictures in it', () => {
+  const orders = `/P <</MCID 0 /Lang (gu)>> BDC (BMC \\) BDC) Tj
+/Span<</ActualText <FEFF0A95>/E [1 2]>> BDC <0041> Tj EMC EMC % /X BMC
+BI /W 1 ID \x01 /Q BMC \x02 EI /Artifact BMC EMC
+/Span <</ActualText (\\376\\377\\012\\225)>>BDC EMC /Span /MC0 BDC EMC`;
+  expect(saidIn(orders, (name) => `named ${name}`)).toEqual([undefined, 'ક', undefined, 'ક', 'named MC0']);
+});

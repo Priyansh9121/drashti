@@ -1,0 +1,376 @@
+/*
+ * The lines of a PDF's page, each a box of words that can be changed, or left as it is printed. A PDF paints letters at
+ * places, some programs one by one, and does not always say truly which letters they are: an old Gujarati or Hindi font
+ * puts them on Latin letters, and joined letters often have no letter at all. Words that may be wrong are never offered:
+ * wrong words in the box are worse than none.
+ */
+
+/** One letter as PDF.js gives it to a paint order; a number between letters is a move. */
+interface Glyph {
+  unicode: string;
+  width: number;
+  /** Its place in its font: a letter the PDF says nothing about is given this for its letter. */
+  originalCharCode?: number;
+  isSpace?: boolean;
+}
+export interface PdfFont {
+  name?: string;
+  fontMatrix?: readonly number[];
+  vertical?: boolean;
+  bold?: boolean;
+  black?: boolean;
+  italic?: boolean;
+}
+type Matrix = readonly [number, number, number, number, number, number];
+/** A page's paint orders as PDF.js lists them, the fonts they name, and how the page lies as it is seen. */
+export interface PdfOrders {
+  fnArray: readonly number[];
+  argsArray: readonly unknown[];
+  ops: Readonly<Record<string, number>>;
+  font: (name: string) => PdfFont | undefined;
+  page: readonly number[];
+  /** What each marked part says it is, in the order the parts begin. */
+  said: readonly (string | undefined)[];
+}
+/** A letter, or what a marked part says for its letters, at its place on the page as it is seen. */
+interface Letter {
+  text: string;
+  start: number;
+  end: number;
+  baseline: number;
+  size: number;
+  font: string;
+  show: number;
+  upright: boolean;
+  /** No letter is known for it: it is only its place in the font. */
+  bare: boolean;
+  /** Said by the PDF itself. */
+  said: boolean;
+  /** How much else was painted before it: a line does not go on past that. */
+  under: number;
+}
+/** A line on the page; `letters` tells which paint order and which font each piece of its words is from. */
+export interface PdfLine {
+  letters: { text: string; show: number; font: string }[];
+  /** All the paint orders with a letter in it. */
+  shows: number[];
+  text: string;
+  start: number;
+  end: number;
+  baseline: number;
+  size: number;
+  /** Whether its words are truly the ones that are printed. */
+  sure: boolean;
+}
+
+const PAINTS = [
+  'shadingFill',
+  'paintImageXObject',
+  'paintImageXObjectRepeat',
+  'paintInlineImageXObject',
+  'paintInlineImageXObjectGroup',
+  'paintImageMaskXObject',
+  'paintImageMaskXObjectGroup',
+  'paintImageMaskXObjectRepeat',
+  'paintSolidColorImageMask',
+];
+const SAME: Matrix = [1, 0, 0, 1, 0, 0];
+const over = (a: Matrix, b: Matrix): Matrix => [
+  a[0] * b[0] + a[2] * b[1],
+  a[1] * b[0] + a[3] * b[1],
+  a[0] * b[2] + a[2] * b[3],
+  a[1] * b[2] + a[3] * b[3],
+  a[0] * b[4] + a[2] * b[5] + a[4],
+  a[1] * b[4] + a[3] * b[5] + a[5],
+];
+/** Six numbers in one list of any kind, or as six words of an order. */
+function matrixOf(value: unknown): Matrix {
+  const m = value && typeof value === 'object' ? Array.from(value as ArrayLike<unknown>, Number) : [];
+  return m.length === 6 && m.every(Number.isFinite) ? (m as unknown as Matrix) : SAME;
+}
+
+/** Every letter of a page at its place, by the PDF's own widths: the steps of PDF.js as it draws them. */
+function lettersOf({ fnArray, argsArray, ops, font: fontOf, page, said }: PdfOrders): Letter[] {
+  const letters: Letter[] = [];
+  const parts: number[] = [];
+  let part = 0;
+  // A form has its own parts, and the file is read for the page's own only.
+  const known = fnArray.filter(
+    (fn) => fn === ops['beginMarkedContent'] || fn === ops['beginMarkedContentProps'],
+  );
+  const told = new Set<number>();
+  const start = { at: matrixOf(page), font: '', size: 0, char: 0, word: 0, wide: 1, leading: 0, rise: 0 };
+  let now = { ...start };
+  const kept: (typeof now)[] = [];
+  let text: Matrix = SAME;
+  let [x, y, lineX, lineY] = [0, 0, 0, 0];
+  let under = 0;
+  const move = (dx: number, dy: number) => {
+    x = lineX += dx;
+    y = lineY += dy;
+  };
+  const show = (index: number, glyphs: readonly unknown[]) => {
+    const font = fontOf(now.font);
+    const [wide = 0.001, , , high = 0.001] = font?.fontMatrix ?? [];
+    const size = Math.abs(now.size);
+    const back = now.size < 0 ? -1 : 1;
+    const at = over(now.at, text);
+    const upright =
+      Math.abs(at[1]) < 1e-3 &&
+      Math.abs(at[2]) < 1e-3 &&
+      at[0] * now.wide * back > 0 &&
+      at[3] < 0 &&
+      !font?.vertical;
+    const own = known.length === said.length ? parts.findLast((each) => said[each] !== undefined) : undefined;
+    for (const glyph of glyphs) {
+      if (typeof glyph === 'number') {
+        x -= ((glyph * size) / 1000) * now.wide * back;
+        continue;
+      }
+      if (!glyph || typeof glyph !== 'object' || !('unicode' in glyph)) continue;
+      const { unicode, width, originalCharCode, isSpace } = glyph as Glyph;
+      const from = x;
+      x += (width * size * wide + ((isSpace ? now.word : 0) + now.char) * back) * now.wide * back;
+      const place = (along: number) => at[0] * along + at[2] * (y + now.rise) + at[4];
+      const words = own === undefined ? unicode : told.has(own) ? '' : (said[own] ?? '');
+      if (own !== undefined) told.add(own);
+      letters.push({
+        text: words,
+        start: place(from),
+        end: place(from + width * size * wide * now.wide * back),
+        baseline: at[1] * from + at[3] * (y + now.rise) + at[5],
+        size: size * Math.abs(high * at[3]) * 1000,
+        font: now.font,
+        show: index,
+        upright,
+        said: own !== undefined,
+        under,
+        // An r over other letters is painted after them, and it cannot be told for sure which ones they are.
+        bare:
+          own === undefined &&
+          (!unicode ||
+            R_ABOVE.test(unicode) ||
+            (unicode.length === 1 && originalCharCode === unicode.charCodeAt(0))),
+      });
+    }
+  };
+  for (const [index, fn] of fnArray.entries()) {
+    const value = argsArray[index];
+    const args: readonly unknown[] = Array.isArray(value) ? value : [];
+    const [a, b] = [Number(args[0]), Number(args[1])];
+    switch (fn) {
+      case ops['save']:
+        kept.push(now);
+        break;
+      case ops['beginGroup']:
+      case ops['paintFormXObjectBegin']: {
+        kept.push(now);
+        const own =
+          fn === ops['beginGroup'] ? (args[0] as { matrix?: unknown } | undefined)?.matrix : args[0];
+        now = { ...now, at: over(now.at, matrixOf(own)) };
+        break;
+      }
+      case ops['restore']:
+      case ops['endGroup']:
+      case ops['paintFormXObjectEnd']:
+        now = kept.pop() ?? now;
+        break;
+      case ops['transform']:
+        now = { ...now, at: over(now.at, matrixOf(args)) };
+        break;
+      case ops['beginText']:
+        text = SAME;
+        x = y = lineX = lineY = 0;
+        break;
+      case ops['setTextMatrix']:
+        text = matrixOf(args.length === 6 ? args : args[0]);
+        x = y = lineX = lineY = 0;
+        break;
+      case ops['moveText']:
+        move(a, b);
+        break;
+      case ops['setLeadingMoveText']:
+        now = { ...now, leading: b };
+        move(a, b);
+        break;
+      case ops['nextLine']:
+        move(0, now.leading);
+        break;
+      case ops['setLeading']:
+        now = { ...now, leading: -a };
+        break;
+      case ops['setFont']:
+        now = { ...now, font: String(args[0]), size: b };
+        break;
+      case ops['setGState']:
+        for (const state of Array.isArray(args[0]) ? (args[0] as unknown[]) : [])
+          if (Array.isArray(state) && state[0] === 'Font' && Array.isArray(state[1]))
+            now = { ...now, font: String(state[1][0]), size: Number(state[1][1]) };
+        break;
+      case ops['setCharSpacing']:
+        now = { ...now, char: a };
+        break;
+      case ops['setWordSpacing']:
+        now = { ...now, word: a };
+        break;
+      case ops['setHScale']:
+        now = { ...now, wide: a / 100 };
+        break;
+      case ops['setTextRise']:
+        now = { ...now, rise: a };
+        break;
+      case ops['beginMarkedContent']:
+      case ops['beginMarkedContentProps']:
+        parts.push(part++);
+        break;
+      case ops['endMarkedContent']:
+        parts.pop();
+        break;
+      case ops['showText']:
+        show(index, Array.isArray(args[0]) ? (args[0] as unknown[]) : []);
+        break;
+      case ops['constructPath']:
+        if (args[0] !== ops['endPath']) under += 1;
+        break;
+      default:
+        if (PAINTS.some((name) => fn === ops[name])) under += 1;
+    }
+  }
+  return letters;
+}
+
+const GUJARATI = {
+  letter: '\\u0A95-\\u0AB9\\u0AF9',
+  dot: '\\u0ABC',
+  join: '\\u0ACD',
+  sign: '\\u0ABE-\\u0ACC',
+  over: '\\u0A81-\\u0A83',
+  alone: '\\u0A85-\\u0A94\\u0ABD\\u0AD0\\u0AE0\\u0AE1',
+  digit: '\\u0AE6-\\u0AEF',
+};
+const HINDI: typeof GUJARATI = {
+  letter: '\\u0915-\\u0939\\u0958-\\u095F\\u0978-\\u097F',
+  dot: '\\u093C',
+  join: '\\u094D',
+  sign: '\\u093E-\\u094C\\u094E\\u094F\\u0955-\\u0957\\u0962\\u0963',
+  over: '\\u0900-\\u0903\\u0951-\\u0954',
+  alone: '\\u0904-\\u0914\\u093D\\u0950\\u0960\\u0961\\u0970-\\u0977',
+  digit: '\\u0966-\\u096F',
+};
+/** A word as the script writes it: a sign only after its letter, letters joined by the sign for it. */
+const written = ({ letter, dot, join, sign, over, alone, digit }: typeof GUJARATI) =>
+  new RegExp(
+    `^(?:[${letter}]${dot}?(?:${join}[\\u200C\\u200D]?[${letter}]${dot}?)*(?:${join}[\\u200C\\u200D]?|[${sign}]{0,2}[${over}]{0,2})|[${alone}][${over}]{0,2}|[${digit}]+)+$`,
+    'u',
+  );
+const WRITTEN = [written(GUJARATI), written(HINDI)];
+const INDIAN = /[\u0900-\u0963\u0966-\u097F\u0A80-\u0AFF]/u;
+/** Round and between words, in any script. */
+const EDGE =
+  /^[-–—•·…()[\]{}'"“”‘’«».,;:!?/|&*+=\u0964\u0965©®™°%₹$€£]*|[-–—•·…()[\]{}'"“”‘’«».,;:!?/|&*+=\u0964\u0965©®™°%₹$€£]*$/gu;
+/** What may stand between two parts of a word. */
+const BETWEEN = /[-–—./,:'’()\u200C\u200D]+/u;
+const ADDRESS = /^(?:https?:|www\.|[\w.+-]+@)[\w@./?=&%#:+~-]+$/iu;
+
+/** Whether a word can be what is printed, by how words are written. */
+export function likeAWord(word: string): boolean {
+  // A letter that the PDF says nothing about comes as one of these.
+  if (/[\p{Cc}\p{Co}\uFFFD]/u.test(word)) return false;
+  const inner = word.replace(EDGE, '');
+  if (!inner || ADDRESS.test(word)) return true;
+  if (INDIAN.test(inner))
+    return inner
+      .split(BETWEEN)
+      .every((part) => !part || /^\d+$/u.test(part) || WRITTEN.some((as) => as.test(part)));
+  // Letters of old fonts: signs, and capitals, in the middle of what would be a word.
+  return (
+    !/[\p{L}\d][^\p{L}\p{M}\d\-–—./,:'’&@_+()×%°][\p{L}\d]/u.test(inner) &&
+    !/\p{Ll}\p{Lu}\p{Ll}*\p{Lu}/u.test(inner)
+  );
+}
+const wordsOf = (text: string) => text.split(/\s+/u).filter(Boolean);
+
+/** The sign that is written before its letters and read after them, and the one that stands over the next ones. */
+const SHORT_I = /^[\u093F\u0ABF]$/u;
+const R_ABOVE = /^(?:\u0930\u094D|\u0AB0\u0ACD)$/u;
+const JOINS = /[\u094D\u0ACD][\u200C\u200D]?$/u;
+const GOES_WITH = /^[\u093C\u094D\u0ABC\u0ACD]/u;
+
+/**
+ * The letters as they are read. They are painted from left to right, so a short i comes before the letters it is read
+ * after; one that a marked part names is right already.
+ */
+function asRead(letters: readonly Letter[]): Letter[] {
+  const read: Letter[] = [];
+  let waits: { sign: Letter; letters: number } | undefined;
+  for (const [n, letter] of letters.entries()) {
+    if (waits && waits.letters > 0 && !GOES_WITH.test(letter.text) && !JOINS.test(read.at(-1)?.text ?? '')) {
+      read.push({ ...waits.sign, start: read.at(-1)?.end ?? 0, end: read.at(-1)?.end ?? 0 });
+      waits = undefined;
+    }
+    const next = letters[n + 1];
+    if (!letter.said && !waits && SHORT_I.test(letter.text) && next && next.start >= letter.start) {
+      waits = { sign: letter, letters: 0 };
+      continue;
+    }
+    // The sign's own place belongs to the letters it goes with, so no gap is seen where it was.
+    const first = waits?.letters === 0 && waits.sign;
+    if (waits) waits.letters += 1;
+    read.push(first ? { ...letter, start: Math.min(letter.start, first.start) } : letter);
+  }
+  return waits ? [...read, waits.sign] : read;
+}
+
+/** Whether a letter goes on in a line: as large, on its baseline, and no wider a gap than between words. */
+const goesOn = (line: PdfLine, before: Letter, { size, start, baseline, under }: Letter) =>
+  under === before.under &&
+  Math.abs(size - line.size) <= line.size * 0.02 &&
+  Math.abs(baseline - line.baseline) <= line.size * 0.05 &&
+  start - before.end >= -line.size * 0.2 &&
+  start - before.end <= line.size * 0.7;
+
+/** The lines of a page: a space is put where the PDF only left a gap. */
+export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
+  const lines: PdfLine[] = [];
+  /** What is of one font in a line. */
+  const pieces: { line: PdfLine; font: string; text: string; bare: boolean }[] = [];
+  let before: Letter | undefined;
+  for (const letter of asRead(lettersOf(orders))) {
+    const { text, start, end, baseline, size, font, show, upright, bare } = letter;
+    const blank = !text.trim();
+    let line = lines.at(-1);
+    if (!line || !before || !goesOn(line, before, letter)) {
+      if (blank && !bare) continue;
+      line = { letters: [], shows: [], text: '', start, end, baseline, size, sure: true };
+      lines.push(line);
+      before = letter;
+    }
+    let piece = pieces.at(-1);
+    if (piece?.line !== line || piece.font !== font)
+      pieces.push((piece = { line, font, text: '', bare: false }));
+    const gap = start - before.end > size * 0.15 && !blank && !/\s$/u.test(line.text);
+    for (const words of [gap ? ' ' : '', text]) {
+      if (!words) continue;
+      const last = line.letters.at(-1);
+      if (last?.show === show) last.text += words;
+      else line.letters.push({ text: words, show, font });
+      line.text += words;
+      piece.text += words;
+    }
+    if (!line.shows.includes(show)) line.shows.push(show);
+    if (!blank) line.end = Math.max(line.end, end);
+    if (!upright) line.sure = false;
+    if (bare && text !== ' ') piece.bare = true;
+    before = { ...letter, end: Math.max(before.end, end) };
+  }
+  for (const line of lines) if (!wordsOf(line.text).every(likeAWord)) line.sure = false;
+  for (const font of new Set(pieces.map((piece) => piece.font))) {
+    const own = pieces.filter((piece) => piece.font === font);
+    const words = own.flatMap(({ text }) => wordsOf(text));
+    // An old font's words are Latin letters and signs: some look like words, and are none either.
+    const old = words.filter((word) => !likeAWord(word)).length > words.length / 10;
+    const indian = words.some((word) => INDIAN.test(word));
+    for (const { line, bare } of own) if (indian ? bare : old) line.sure = false;
+  }
+  return lines;
+}

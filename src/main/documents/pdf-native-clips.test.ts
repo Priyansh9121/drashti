@@ -20,6 +20,7 @@ import {
   clippedWordsPdf,
   formWordsPdf,
   longTextEffectPdf,
+  manyShapesPdf,
   maskedWordsPdf,
   nonIsolatedGroupPdf,
   paintedClipEffectPdf,
@@ -297,12 +298,20 @@ describe('whole paint on PDF effect pages', () => {
     await withPage(unusedBlendModePdf(), (doc, page) => expectFullPaint(doc, page, 1));
   });
 
-  it('avoids dependency recording on thousands of text glyphs', async () => {
+  it('leaves a page of more than 500 separate things as its picture', async () => {
+    await withPage(manyShapesPdf(501), async (doc, page) => {
+      await expect(editablePdfPage(doc, page, pdfjs.OPS)).rejects.toThrow('too many separately painted');
+    });
+  });
+
+  it('reads thousands of text glyphs as their lines, without dependency recording', async () => {
     await withPage(longTextEffectPdf(1100), async (doc, page) => {
       const render = vi.spyOn(page, 'render');
       try {
-        await expect(editablePdfPage(doc, page, pdfjs.OPS)).rejects.toThrow('too many separately painted');
-        expect(render).toHaveBeenCalledTimes(1);
+        const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+        // One line; it runs over the page's edge, so it stays as it is printed.
+        expect(elements.map((element) => element.kind)).toEqual(['image']);
+        expect(render).toHaveBeenCalledTimes(2);
         expect(render.mock.calls[0]?.[0].recordOperations).not.toBe(true);
       } finally {
         render.mockRestore();
