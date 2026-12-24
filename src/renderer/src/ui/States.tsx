@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Words31 } from './Answers31';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import type { Icon } from './icons';
-import { CircleAlert, Loader } from './icons';
+import { CircleAlert } from './icons';
 import { EMPTY_TILE } from './empty-tile';
 import { WordReveal31 } from '../motion/WordReveal31';
 import { useArrival } from './motion';
+import { useLongWait, Waiting, waitingFor } from './Waiting';
 import './states.css';
 
 /**
@@ -104,9 +105,6 @@ export function CentredPlace({ children, ...data }: { children: ReactNode } & Da
   );
 }
 
-/** How long a wait goes unsaid: most answers come sooner, and a word that flashes up and away is noise. */
-export const LOADING_AFTER_MS = 500;
-
 /**
  * Waiting for something to arrive (Sessions 31–36): said only after half a second, or at once where the
  * wait is known to be long (`immediate`: starting the stream's picture, asking for an update). Its status
@@ -116,6 +114,8 @@ export const LOADING_AFTER_MS = 500;
  *
  * `unseen` (alpha.31): for a place whose shapes already stand there while it waits (OperatorSkeleton30). Those are drawn
  * and say nothing, so a screen reader is told here, in the same words after the same half second; no sign is drawn.
+ *
+ * Its sign is the one that goes with its words (ui/Waiting.tsx, alpha.31).
  */
 export function Loading({
   label = 'Loading…',
@@ -128,7 +128,7 @@ export function Loading({
   immediate?: boolean;
   unseen?: boolean;
 }) {
-  const [shown, setShown] = useState(immediate);
+  const shown = useLongWait(immediate);
   const box = useRef<HTMLDivElement>(null);
   // Written as the page takes each in, before the half second's timer is even set (layout effects run first).
   useLayoutEffect(() => {
@@ -136,15 +136,6 @@ export function Loading({
   }, []);
   useLayoutEffect(() => {
     if (shown) box.current?.setAttribute('data-shown-at', performance.now().toFixed(1));
-  }, [shown]);
-  useEffect(() => {
-    if (shown) return;
-    const timer = setTimeout(() => {
-      setShown(true);
-    }, LOADING_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-    };
   }, [shown]);
   return (
     <div
@@ -162,7 +153,7 @@ export function Loading({
           label
         ) : (
           <>
-            <Loader size={16} aria-hidden="true" className="shrink-0 animate-spin" />
+            <Waiting kind={waitingFor(label)} />
             <Words31>{label}</Words31>
           </>
         )}

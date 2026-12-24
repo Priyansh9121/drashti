@@ -16,6 +16,7 @@ import { copyFailed } from './copies';
 import { closeOpening, connectOpening, loadPack, take, useOpening } from './opening-store';
 import { OpeningPlayer } from './OpeningPlayer';
 import { MoreAbout } from '../ui/MoreAbout';
+import { Waiting } from '../ui/Waiting';
 
 /*
  * File › Opening… (Session 55, Pro Mode; alpha.16, the owner's words of 11 Nov 2026): whether Drashti opens with its
@@ -121,6 +122,9 @@ export function OpeningForm({ view }: { view: OpeningView }) {
                   {!chosen.gone && <MediaStill mediaId={chosen.mediaId} media="image" fit="fit" />}
                 </div>
                 <p className="min-w-0 truncate text-sm" title={chosen.name}>
+                  {!chosen.gone && !chosen.ready && !copyFailed(chosen.mediaId) && (
+                    <Waiting kind="files" className="mr-1.5" />
+                  )}
                   <Words31>
                     {chosen.gone
                       ? 'No longer in Media: Drashti’s default photo plays instead'
@@ -189,6 +193,7 @@ export function OpeningForm({ view }: { view: OpeningView }) {
           <Button
             icon={FolderOpen}
             data-testid="opening-load-pack"
+            waits={loading}
             disabled={loading}
             onClick={() => {
               void loadPack();
