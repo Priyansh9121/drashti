@@ -7,11 +7,13 @@
 
 /** How long an error said is only counted when it comes again. */
 export const SAME_ERROR_MS = 60_000;
+/** How Main's log begins the line of a fault beside a press, which the show went on from: the window tests look for it. */
+export const SHOW_FAULT = 'The show went on past a fault';
 /** The errors kept apart at most: past it, all begin anew. */
 const KEPT = 50;
 
 /** An error's kind and the place it comes from: its words may differ each time (a number, a file's name). */
-function placeOf(error: unknown): string {
+export function placeOf(error: unknown): string {
   if (!(error instanceof Error)) return typeof error;
   const from = error.stack?.split('\n').find((line) => line.trimStart().startsWith('at '));
   return from ? `${error.name} ${from.trim()}` : String(error);

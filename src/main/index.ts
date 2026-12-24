@@ -187,7 +187,7 @@ import {
   UPDATE_DEADLINE_MS,
   watchQuit,
 } from './quit-deadline';
-import { UncaughtErrors } from './uncaught';
+import { SHOW_FAULT, UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
@@ -2590,6 +2590,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     },
     {
       clockStep: () => clockSteps.take(),
+      onFault: (step, error) => {
+        uncaught(`${SHOW_FAULT} (${step})`, `the show went on past a fault (${step})`).came(error);
+      },
       defaultTransition: () => defaultTransition(settings),
       looks: { start: () => lookService?.start() ?? NO_LOOK },
       // Simple Mode refuses Pro Mode's commands, from the window, a phone or the API alike.
