@@ -72,6 +72,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-pearl)",
+        "ribq": "#ddd6d2",
         "kt": "#14100e",
         "kl": "transparent"
       }
@@ -146,6 +147,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-onyx)",
+        "ribq": "#f1ece4",
         "kt": "#fdf3e4",
         "kl": "rgba(242,163,60,0.42)"
       }
@@ -221,6 +223,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-eclipse)",
+        "ribq": "#0e0c0b",
         "kt": "#f7f2ed",
         "kl": "transparent"
       }
@@ -296,6 +299,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-desert)",
+        "ribq": "#dccaaa",
         "kt": "#0f0f06",
         "kl": "transparent"
       }
@@ -371,6 +375,7 @@
         "hp": "100%",
         "mat": "glass",
         "rib": "var(--silk-storm)",
+        "ribq": "#303338",
         "kt": "#ffffff",
         "kl": "transparent"
       }
@@ -446,6 +451,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-polar)",
+        "ribq": "#f3f5f6",
         "kt": "#0a151e",
         "kl": "transparent"
       }
@@ -521,6 +527,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-glacier)",
+        "ribq": "#0c1a24",
         "kt": "#f1f7fb",
         "kl": "transparent"
       }
@@ -596,6 +603,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-ivory)",
+        "ribq": "#eee9da",
         "kt": "#0f1322",
         "kl": "transparent"
       }
@@ -671,6 +679,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-ink)",
+        "ribq": "#0e1326",
         "kt": "#f8f4e9",
         "kl": "transparent"
       }
@@ -746,6 +755,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-limestone)",
+        "ribq": "#e0dcd4",
         "kt": "#15120e",
         "kl": "transparent"
       }
@@ -821,6 +831,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-espresso)",
+        "ribq": "#1c130d",
         "kt": "#fbf4ea",
         "kl": "transparent"
       }
@@ -895,6 +906,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-noon)",
+        "ribq": "#ffffff",
         "kt": "#ffffff",
         "kl": "transparent"
       }
@@ -969,6 +981,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-candle)",
+        "ribq": "#100e0c",
         "kt": "#ecd9ba",
         "kl": "rgba(222,122,48,0.34)"
       }
@@ -1043,6 +1056,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-copper)",
+        "ribq": "#4f240e",
         "kt": "#fff6e6",
         "kl": "transparent"
       }
@@ -1117,6 +1131,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-sky)",
+        "ribq": "#add1f6",
         "kt": "#080e22",
         "kl": "transparent"
       }
@@ -1191,6 +1206,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-denim)",
+        "ribq": "#1c3451",
         "kt": "#fffcf5",
         "kl": "transparent"
       }
@@ -1265,6 +1281,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-ice)",
+        "ribq": "#14181b",
         "kt": "#0a1117",
         "kl": "transparent"
       }
@@ -1339,6 +1356,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-sandstone)",
+        "ribq": "#f3d5a7",
         "kt": "#120b05",
         "kl": "transparent"
       }
@@ -1413,6 +1431,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-sapphire)",
+        "ribq": "#122c79",
         "kt": "#0b1433",
         "kl": "transparent"
       }

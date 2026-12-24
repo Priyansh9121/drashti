@@ -328,9 +328,8 @@
       border-radius: 14px;
       background-color: var(--glass-words);
     }
-    /* Words that stand on the silk itself have a piece of the ground under them: nothing to see where the silk is quiet, and
-       a light of it that passes there, in a small window or scrolled, never takes them. Never of a panel: in the colours
-       whose panels are the second colour that would be a box round the greeting. */
+    /* Words that stand on the silk itself have a plate under them in its own quiet shade (`ribq`): nothing to see where the
+       silk is quiet, and a light of it that passes there, in a small window or scrolled, never takes them. */
     &
       [data-light-ground31]
       [data-zone='middle']
@@ -342,20 +341,29 @@
         [data-today-under] > .overflow-y-auto > .my-auto > [role='alert'],
         [data-today-under] > * > [data-shown]
       ) {
-      --glass-plate: color-mix(in srgb, var(--console-bg) max(0%, 97% - var(--console-hp, 0%)), transparent);
-      width: fit-content;
-      border-radius: 6px;
+      --glass-plate: color-mix(
+        in srgb,
+        var(--console-ribq) max(0%, 94% - var(--console-hp, 0%)),
+        transparent
+      );
       background-color: var(--glass-plate);
-      /* No edge of its own: it ends as a shade does. */
-      box-shadow: 0 0 10px 4px var(--glass-plate);
-      /* Its line above goes across the page. */
-      &.today-foot {
-        width: auto;
+      /* An empty place fills the dashed box round it. */
+      border-radius: inherit;
+      &:not([data-empty]) {
+        /* No edge of its own: it ends as a shade does. Its corners are square, so no blur goes round a corner. */
+        border-radius: 0;
+        box-shadow: 0 0 12px 8px var(--glass-plate);
+      }
+      &:is(.today-head, .today-title) {
+        width: fit-content;
       }
     }
     & [data-testid='playlist-items'] > [data-item-index],
     & [data-light-ground31] [data-testid='slide-grid'] {
       background-color: color-mix(in srgb, var(--glass-tile) 94%, transparent);
+    }
+    & [data-light-ground31] [data-testid='slide-grid'] {
+      border-radius: 14px 14px 0 0;
     }
     /* The one on the screens speaks as what is chosen does; its red bar and its dot say which it is. */
     & [data-zone='middle'] [data-testid='slide-thumb'][aria-current='true'] {
