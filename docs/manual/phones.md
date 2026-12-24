@@ -107,7 +107,7 @@ When this computer's address changes, Drashti makes a new certificate for it the
 5. **Clear chat** empties it for everyone. **Remove…** under **People in the chat** cuts a phone off at once.
 6. To delete one message for everyone, point at it, press the bin beside its time, then keep **Hold to delete** pressed until it is full. A person can delete their own on their phone.
 7. **Chat logs** opens the folder of the chat logs: a plain-text file a day, every message with its time and sender, and who deleted one and when.
-8. A new message from someone else pops up for about 10 seconds over the middle of the window. Click it to open Chat (in Simple Mode only while Chat is chosen there), or × to close it.
+8. A new message from someone else pops up for about 10 seconds over the middle of the window, and waits while you point at it. Click it to open Chat (in Simple Mode only while Chat is chosen there), or × to close it.
 
 ![The Chat section under LIVE: a phone’s messages and the operator’s reply, with Chat logs beside Clear chat](../screenshots/chat-section.png)
 

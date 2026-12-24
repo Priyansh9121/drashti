@@ -1,0 +1,75 @@
+import { expect, it } from 'vitest';
+import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
+import { oklabMix } from '../shared/appearance/oklab';
+import { contrastRatio, over } from '../shared/contrast';
+import { glass31, parts31, said31, saying31 } from './testing/glass31';
+import { declarationsOf } from './testing/window-style-rules';
+
+/* What is pointed at in a list of choices, a pane of glass (ui/follow-light.css; alpha.31). How it goes: ui/follow-light.test.ts. */
+const SHEET = 'ui/follow-light.css';
+const room = said31(SHEET, '--follow31:');
+/** The same where the keys are of the other kind than the window: dark in a light one, pale in a dark one. */
+const own = (base: 'light' | 'dark') =>
+  saying31('--follow31-wash:').find((rule) =>
+    rule.selectors.some((s) => s.includes(`[data-base='${base}'][data-key-tone='own']`)),
+  )?.body;
+/** How much of a mix is its second colour, or its first where that one says so. */
+const share = (mix: string | undefined) =>
+  Number(/ ([\d.]+)%(?:, transparent)?\)$/u.exec(mix ?? '')?.[1]) / 100;
+
+it('has its words at 7:1 and its quiet ones at 4.5:1 in every colour, on a panel, a menu and the ground', () => {
+  const mix = room['--follow31-wash'] ?? '';
+  expect(mix).toMatch(/^color-mix\(in oklab, var\(--console-h2\), var\(--console-tx\) \d+%\)$/u);
+  const lights = parts31(/^linear-gradient\((.+)\)$/su.exec(room['--follow31'] ?? '')?.[1] ?? '').slice(1);
+  expect(lights).toHaveLength(2);
+  for (const light of lights)
+    expect(light).toMatch(/^color-mix\(in srgb, var\(--follow31-wash\) \d+%, transparent\)$/u);
+  // Dark keys in a light window: the colour's own glow, not the keys' wash. Pale ones in a dark window: its own ground's.
+  expect(own('light')).toContain('color-mix(in oklab, var(--console-acb), var(--console-ac) 30%)');
+  expect(own('dark')).toContain('color-mix(in oklab, var(--console-s3), var(--console-tx) 50%)');
+  for (const entry of APPROVED_COLOURS_30) {
+    const { id, t, dark } = entry;
+    const { paint } = glass31(entry);
+    const ownKeys = t.kt !== undefined && t.kt !== t.tx;
+    const wash =
+      ownKeys && !dark ? oklabMix(t.acb, 0.7, t.ac) : oklabMix(ownKeys ? t.s3 : t.h2, 1 - share(mix), t.tx);
+    for (const light of lights)
+      for (const ground of ['bg', 's1', 's2'] as const) {
+        const pane = over(wash, share(light), t[ground]);
+        const at = `${id} on ${ground}`;
+        expect(contrastRatio(t.tx, pane), at).toBeGreaterThanOrEqual(7);
+        expect(contrastRatio(paint(`var(--console-quiet-${ground})`).hex, pane), at).toBeGreaterThanOrEqual(
+          4.5,
+        );
+        // It is seen, on the blackest ground as well (s83's own wash is all but black).
+        if (light === lights[0]) expect(contrastRatio(t[ground], pane), at).toBeGreaterThan(1.25);
+      }
+  }
+});
+
+it('is one gradient and three lines without a blur, the same on the way as on the row, and never blurs what is behind', () => {
+  const lines = parts31(room['--follow31-edge'] ?? '');
+  expect(lines).toHaveLength(3);
+  for (const line of lines) expect(line).toMatch(/^inset 0 (?:0|-?1px) 0 (?:1px )?light-dark\(/u);
+  const worn = saying31('var(--follow31)').map((rule) =>
+    rule.body.replace('background-color: var(--follow-ground, transparent); ', ''),
+  );
+  expect(worn).toHaveLength(2);
+  expect(new Set(worn).size).toBe(1);
+  for (const { file, body } of [...saying31('--follow31'), ...saying31('var(--follow31')]) {
+    expect(file).toBe(SHEET);
+    expect(declarationsOf(body).map((d) => d.property)).not.toContain('backdrop-filter');
+  }
+});
+
+it('leaves a chosen, a live and a dangerous row as they are, and what changes the screens', () => {
+  const row = saying31('var(--follow31)').find((rule) => rule.selectors.some((s) => s.includes(':hover')));
+  for (const left of [
+    "[aria-current='true']",
+    '[data-live]',
+    '[data-show-control]',
+    '.text-danger',
+    '.list-row-marked',
+  ])
+    expect(row?.selectors.join()).toContain(left);
+});

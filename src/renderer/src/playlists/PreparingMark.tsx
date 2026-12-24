@@ -3,7 +3,6 @@ import { create } from 'zustand';
 import type { RenderSlide } from '../../../shared/model';
 import { trimStatusWords, type TrimStatuses } from '../../../shared/trim';
 import { Badge } from '../ui/Badge';
-import { Loader } from '../ui/icons';
 import { useDocs } from './docs-store';
 
 /*
@@ -18,7 +17,7 @@ const SLIDE_TITLE = 'Its animations are being made: it shows its picture for now
 export function PreparingMark({ slide }: { slide: RenderSlide }) {
   if (!slide.deck?.preparing) return null;
   return (
-    <Badge tone="info" icon={Loader} data-testid="slide-preparing" title={SLIDE_TITLE}>
+    <Badge tone="info" waits="making" data-testid="slide-preparing" title={SLIDE_TITLE}>
       Preparing
     </Badge>
   );
@@ -40,7 +39,7 @@ export function PresentationPreparing({ presentationId }: { presentationId: stri
   return (
     <Badge
       tone="info"
-      icon={Loader}
+      waits="making"
       data-testid="item-preparing"
       title={`${count === 1 ? 'A slide' : `${String(count)} slides`} of it still being prepared: ${count === 1 ? 'its animations are' : 'their animations are'} being made, and Next waits for ${count === 1 ? 'it' : 'each'}.`}
     >
@@ -98,7 +97,7 @@ export function TrimPreparing({ itemId }: { itemId: string }) {
     <>
       <Badge
         tone="info"
-        icon={Loader}
+        waits="making"
         data-testid="trim-preparing"
         title={
           kind === 'audio'

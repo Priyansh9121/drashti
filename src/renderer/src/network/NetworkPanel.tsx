@@ -25,6 +25,7 @@ import { Toggle } from '../ui/Toggle';
 import { useTimeOfDay } from '../render/useNow';
 import { closeNetwork, networkAction, useNetwork } from './network-store';
 import { ChatInviteSection } from '../chat/ChatInvite';
+import { CodeShown } from '../ui/CodeBoxes';
 import { QR_CARD31, QrCode } from './QrCode';
 import { WifiJoinCard } from './WifiJoinCard';
 import { notUsed, notUsedDevices } from './not-used';
@@ -53,8 +54,6 @@ export function seenWords(iso: string | null, now: number): string {
   if (ms < 86_400_000) return `Seen ${Math.floor(ms / 3_600_000)} h ago`;
   return `Seen ${humanDate30(iso, now).label}`;
 }
-
-const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /** Phones reach Drashti over plain HTTP (security NET-1, disclosed in docs/admin-guide.md and the manual). */
 const NOT_ENCRYPTED =
@@ -256,13 +255,12 @@ function Pairing({ status }: { status: NetworkStatus }) {
             <p className="text-sm text-muted">
               Scan it with the phone’s camera, or open the address above and type:
             </p>
-            <p
-              className="font-mono text-4xl font-bold tracking-widest text-fg"
+            <CodeShown
+              code={offer.code}
+              className="h-12 max-w-72! text-3xl font-bold text-fg"
               data-testid="pairing-code"
               {...{ [REPORT_PRIVATE_ATTR]: '' }}
-            >
-              {spaced(offer.code)}
-            </p>
+            />
             <p className="text-xs text-muted" aria-live="off">
               Works once, for {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}. It becomes a{' '}
               {DEVICE_KIND_LABEL[offer.kind]} device: {firstLower(DEVICE_KIND_HELP[offer.kind])}

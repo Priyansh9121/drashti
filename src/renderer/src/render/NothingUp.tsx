@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
 import type { Size } from '../../../shared/scaling';
+import type { ChosenWallpaper } from '../../../shared/wallpapers';
 import { WallpaperView } from './WallpaperView';
 
 /*
@@ -23,25 +25,35 @@ export function nothingUpShows(state: Pick<EngineState, 'chosenWallpaper'>): Not
   return (state.chosenWallpaper?.pictures.length ?? 0) > 0 ? 'wallpaper' : 'black';
 }
 
-/** The chosen wallpaper, filling the screen's canvas (Part 6); none chosen: the screen's black shows. */
-function WallpaperPicture({
-  state,
-  canvas: _canvas,
-  onDrawn,
-}: {
-  state: EngineState;
-  canvas: Size;
-  onDrawn?: () => void;
-}) {
-  const chosen = state.chosenWallpaper;
-  return chosen && chosen.pictures.length > 0 ? <WallpaperView wallpaper={chosen} onDrawn={onDrawn} /> : null;
+const FULL = { position: 'absolute', inset: 0 } as const;
+const UNSEEN = { ...FULL, visibility: 'hidden' } as const;
+/** Another is chosen, or its pictures are changed, when this is not the same. */
+const picturesOf = (w: ChosenWallpaper) => [w.id, ...w.pictures].join();
+
+/**
+ * The chosen wallpaper, filling the screen's canvas (Part 6). Another one chosen while it is up is drawn unseen until its
+ * picture has come (alpha.31): the picture is read from the disk then, and the hall was black meanwhile.
+ */
+function WallpaperPicture({ chosen, onDrawn }: { chosen: ChosenWallpaper; onDrawn?: () => void }) {
+  const [up, setUp] = useState(chosen);
+  const same = picturesOf(up) === picturesOf(chosen);
+  return (same ? [chosen] : [up, chosen]).map((w) => (
+    <div key={picturesOf(w)} style={same || w === up ? FULL : UNSEEN}>
+      <WallpaperView
+        wallpaper={w}
+        onDrawn={() => {
+          setUp(w);
+          onDrawn?.();
+        }}
+      />
+    </div>
+  ));
 }
 
 /** With nothing up: the chosen wallpaper, or nothing over the scene's own black. */
 export function NothingUp({
   shows,
   state,
-  canvas,
   onDrawn,
 }: {
   shows: NothingUpShows;
@@ -50,7 +62,8 @@ export function NothingUp({
   /** The wallpaper's picture has come and can be drawn (Q60-31 (3): Scene.tsx keeps what was up until then). */
   onDrawn?: () => void;
 }) {
-  return shows === 'black' ? null : <WallpaperPicture state={state} canvas={canvas} onDrawn={onDrawn} />;
+  const chosen = state.chosenWallpaper;
+  return shows === 'black' || !chosen ? null : <WallpaperPicture chosen={chosen} onDrawn={onDrawn} />;
 }
 
 /**
@@ -64,7 +77,7 @@ export function WallpaperCover({ state, canvas }: { state: EngineState; canvas: 
       data-testid="wallpaper"
       style={{ position: 'absolute', inset: 0, background: '#000000' }}
     >
-      <WallpaperPicture state={state} canvas={canvas} />
+      <NothingUp shows={nothingUpShows(state)} state={state} canvas={canvas} />
     </div>
   );
 }

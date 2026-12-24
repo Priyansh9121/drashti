@@ -46,6 +46,7 @@ export const WEBKIT_ON_MAC = [
   'a30-auto-pair',
   'a30-phone-sheet-drag',
   'a30-phone-viewport',
+  'a31-code-boxes',
   'a31-late-pieces',
   'access-devices',
   'audience-pixels',

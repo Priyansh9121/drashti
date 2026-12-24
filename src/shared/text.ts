@@ -59,6 +59,13 @@ export function joinConjuncts<S extends { readonly index: number; readonly segme
   return out;
 }
 
+/** The first letter of some words, whole: a conjunct or a letter with its vowel sign is one. */
+export function firstLetter(text: string): string {
+  const cutter = letters();
+  const start = text.trimStart().slice(0, 24);
+  return (cutter ? joinConjuncts(cutter.segment(start))[0]?.segment : Array.from(start)[0]) ?? '';
+}
+
 /**
  * Words cut to at most `max` UTF-16 units, what a string's length and every limit in Drashti count, never
  * inside a letter (Sessions 31–36, I18N-5): a Gujarati or Hindi conjunct (ક્ષ, क्ष), a vowel sign, an accent

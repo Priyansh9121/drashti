@@ -181,6 +181,21 @@ export default defineConfig(
               'code.slice(0, 3)',
               'a pairing code, in two halves',
             ],
+            [
+              'src/renderer/src/ui/CodeBoxes.tsx',
+              '.slice(0, ',
+              'a pairing code’s letters, and one as typed up to one of them',
+            ],
+            [
+              'src/renderer/src/ui/code-figures.ts',
+              'near.slice(0, ',
+              'a code as typed, up to one of its letters',
+            ],
+            [
+              'src/renderer/src/ui/code-figures.ts',
+              'typed.slice(0, MOST_TYPED)',
+              'a paste looked through for a code, shown to nobody past its boxes',
+            ],
             ['src/shared/nodes.ts', '.slice(0, 16)', 'a fingerprint’s hex letters'],
             ['src/main/nodes/link-server.ts', 'version.slice(0, 40)', 'a version, as 1.0.0-alpha.6'],
             ['src/main/network/addresses.ts', 'a.slice(0, zone)', 'an address without its zone'],

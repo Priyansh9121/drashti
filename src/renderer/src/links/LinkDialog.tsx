@@ -14,6 +14,7 @@ import { Button } from '../ui/Button';
 import { ComingIn } from '../ui/ComingIn';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
+import { Waiting } from '../ui/Waiting';
 import { Checkbox } from '../ui/Toggle';
 import { FolderOpen } from '../ui/icons';
 import { closeLinkDialog, connectLinks, importLink, lookLink, stopDownload, useLinks } from './link-store';
@@ -252,6 +253,9 @@ function LinkWindow({ audio }: { audio: boolean }) {
         )}
         {current && !problem && (
           <p role="status" className="text-xs text-muted">
+            {!view.waitingFor && view.phase === 'looking' && (
+              <Waiting kind="joining" size={14} className="mr-1.5" />
+            )}
             {view.waitingFor
               ? 'The link is checked after the stream or the recording. Press Download now and it waits its turn.'
               : view.phase === 'looking'

@@ -41,6 +41,8 @@ import { TabPanel, Tabs } from '../ui/Tabs';
 import { Checkbox, Toggle } from '../ui/Toggle';
 import { Tooltip } from '../ui/Tooltip';
 import { Truncate } from '../ui/Truncate';
+import type { WaitingKind } from '../ui/Waiting';
+import { Waiting } from '../ui/Waiting';
 import type { OperatorAction } from '../../../shared/keymap';
 import { KEYMAP, keyText, shortcutText } from '../../../shared/keymap';
 
@@ -62,6 +64,18 @@ const NAMES = {
   hi: 'नमूना कीर्तन',
   long: 'A very long placeholder presentation name that does not fit · નમૂના કીર્તન લાંબું નામ · नमूना कीर्तन',
 };
+
+/** The signs of waiting, the two that can say how far it is also so. */
+const WAITS: readonly (readonly [WaitingKind, number?])[] = [
+  ['short'],
+  ['files'],
+  ['files', 0.42],
+  ['making'],
+  ['joining'],
+  ['searching'],
+  ['long'],
+  ['long', 0.42],
+];
 
 const COLOURS: { name: string; job: string }[] = [
   { name: 'ink', job: 'The window, behind panels' },
@@ -453,6 +467,15 @@ function StatesSection() {
         <Progress value={0.4} label="Copying the media" className="w-64" />
         <ComingIn share={0.4} />
         <ComingIn done />
+      </Row>
+      <Row label="Waiting">
+        {WAITS.map(([kind, done]) => (
+          <span key={`${kind} ${String(done)}`} className="flex items-center gap-2">
+            <Waiting kind={kind} done={done} />
+            <Waiting kind={kind} done={done} size={40} />
+            {kind}
+          </span>
+        ))}
       </Row>
       <div className="grid max-w-3xl grid-cols-3 gap-4">
         <div className="rounded-lg border border-line bg-panel">

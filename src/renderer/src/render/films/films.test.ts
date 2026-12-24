@@ -54,16 +54,19 @@ function told(id: string, frame: FilmFrame): Told {
   const write = (name: string, value: number | Iterable<number>) => {
     seen[name] = typeof value === 'number' ? [value] : [...value];
   };
-  const gl = new Proxy({} as Record<string, unknown>, {
-    get: (_, key) =>
-      key === 'getUniformLocation'
-        ? (_program: unknown, name: string) => name
-        : String(key).startsWith('uniform')
-          ? write
-          : String(key) === String(key).toUpperCase()
-            ? 1
-            : () => 1,
-  }) as unknown as WebGL2RenderingContext;
+  const gl = new Proxy(
+    {},
+    {
+      get: (_, key) =>
+        key === 'getUniformLocation'
+          ? (_program: unknown, name: string) => name
+          : String(key).startsWith('uniform')
+            ? write
+            : String(key) === String(key).toUpperCase()
+              ? 1
+              : () => 1,
+    },
+  ) as unknown as WebGL2RenderingContext;
   const kit = {
     noise: {},
     words: () => ({}),
@@ -79,6 +82,15 @@ function told(id: string, frame: FilmFrame): Told {
   });
   return seen;
 }
+
+it('parts a word too long for its plate between two letters, never inside one, and a line at a space', () => {
+  const film = filmOf('CL-01');
+  const rows = (line: string) => laid(film, [line]).rows.map((row) => row.text);
+  const [a = '', b = '', none] = rows('ક્ષ'.repeat(61));
+  expect([a, b, none]).toEqual(['ક્ષ'.repeat(31), 'ક્ષ'.repeat(30), undefined]);
+  const words = (many: number) => Array(many).fill('word').join(' ');
+  expect(rows(words(40))).toEqual([words(20), words(20)]);
+});
 
 it('every design with a story of its own has its drawing, and every drawing its design', () => {
   expect(Object.keys(FILMS).sort()).toEqual(designs.map((d) => d.id).sort());

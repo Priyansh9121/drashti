@@ -18,6 +18,7 @@ import { CalendarDays, RefreshCw } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
 import { Loading } from '../ui/States';
+import { Waiting } from '../ui/Waiting';
 import { Toggle } from '../ui/Toggle';
 import { usePersistentState } from '../ui/persist';
 import { writeTime } from '../ui/time-wheel';
@@ -370,6 +371,7 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
               {status.signingIn ? (
                 <>
                   <span className="text-sm" data-testid="youtube-signing-in">
+                    <Waiting kind="joining" className="mr-1.5" />
                     Finish signing in in your browser…
                   </span>
                   <Button

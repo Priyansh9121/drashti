@@ -38,7 +38,7 @@ When a button goes away while it has the keyboard, press **Tab** to go on from t
 
 **Space on a button.** Space presses a button reached with **Tab**, as **Enter** does. On the show’s own controls (slide rows, Next, Back, Black-out and the clears), the sound levels’ mute switches and the Simple/Pro switch, Space stays **Next**. Space stays **Next** on a button clicked with the mouse too. A menu or dialog keeps its own keys; a clicker’s stay **Next** and **Back** in a menu and in a dialog’s field of one line.
 
-Simple Mode has no keys for Screens, Search, the quick bar, Remove, Move or Go on a cued video; there **Ctrl+1** and **Ctrl+2** (**⌘1** and **⌘2** on a Mac) only turn the screens on, and Undo puts back what Clear all took down.
+Simple Mode has no keys for Screens, Search, the quick bar, folding the playlists, Remove, Move or Go on a cued video; there **Ctrl+1** and **Ctrl+2** (**⌘1** and **⌘2** on a Mac) only turn the screens on, and Undo puts back what Clear all took down.
 
 | What it does                       | Every computer                           |
 | ---------------------------------- | ---------------------------------------- |
@@ -67,6 +67,7 @@ Simple Mode has no keys for Screens, Search, the quick bar, Remove, Move or Go o
 | Uncover the controls (even when Drashti is not the active app)                                 | **Ctrl+Shift+U**                                  | **⇧⌘U**                                       | **⇧⌘U**                                       |
 | Move the chosen row up or down (in a list)                                                     | **Alt+↑** or **Alt+↓**                            | **⌥↑** or **⌥↓**                              | **⌥↑** or **⌥↓**                              |
 | Search the library                                                                             | **Ctrl+F**                                        | **⌘F**                                        | **⌘F**                                        |
+| Fold the playlists to a slim rail, or open them (Pro Mode)                                     | **Ctrl+Shift+L**                                  | **⇧⌘L**                                       | **⇧⌘L**                                       |
 | Undo                                                                                           | **Ctrl+Z**                                        | **⌘Z**                                        | **⌘Z**                                        |
 | The quick bar's first to eighth pin (Pro Mode)                                                 | **Alt+1** to **Alt+8**                            | **⌥1** to **⌥8**                              | **⌥1** to **⌥8**                              |
 | Put up a row by its number: type it, then Enter (Esc forgets it, Backspace takes a digit back) | **0** to **9**, **Enter**, **Esc**, **Backspace** | **0** to **9**, **↩**, **Esc**, **Backspace** | **0** to **9**, **↩**, **Esc**, **Backspace** |

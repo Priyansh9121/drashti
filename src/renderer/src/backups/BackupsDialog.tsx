@@ -12,6 +12,8 @@ import { Field, NumberInput, TextInput } from '../ui/Field';
 import { AlertTriangle, FolderOpen } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Progress } from '../ui/Progress';
+import { TimeLeft } from '../ui/TimeLeft';
+import { Waiting } from '../ui/Waiting';
 import { Checkbox, Toggle } from '../ui/Toggle';
 import { closeBackups, connectBackups, useBackups } from './backups-store';
 import { MoreAbout } from '../ui/MoreAbout';
@@ -33,13 +35,25 @@ function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
       {view.state === 'running' && (
         <div className="space-y-1" role="status">
           <p>
+            <Waiting
+              kind="long"
+              className="mr-1.5"
+              done={
+                view.progress && view.progress.total > 0
+                  ? view.progress.done / view.progress.total
+                  : undefined
+              }
+            />
             Backing up now
             {view.progress && view.progress.total > 0
               ? `: ${formatBytes(view.progress.done)} of ${formatBytes(view.progress.total)} of media`
               : '…'}
           </p>
           {view.progress && view.progress.total > 0 && (
-            <Progress value={view.progress.done / view.progress.total} label="Backing up" />
+            <>
+              <Progress value={view.progress.done / view.progress.total} label="Backing up" />
+              <TimeLeft done={view.progress.done / view.progress.total} />
+            </>
           )}
         </div>
       )}

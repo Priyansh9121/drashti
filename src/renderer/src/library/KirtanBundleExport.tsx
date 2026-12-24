@@ -1,4 +1,3 @@
-import { Words31 } from '../ui/Answers31';
 import { RollNumber30 } from '../ui/RollNumber30';
 import { runWork30, useWorkProps30 } from '../operator/operator-work30';
 import { useMemo, useState } from 'react';
@@ -10,6 +9,7 @@ import { TextInput } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Checkbox } from '../ui/Toggle';
 import { Upload } from '../ui/icons';
+import { WaitWords } from '../ui/Waiting';
 import { useLibrary } from './library-store';
 
 interface BundleExportView {
@@ -99,7 +99,7 @@ export function KirtanBundleStatus() {
           </Button>
         }
       >
-        <Words31>Saving kirtan bundle…</Words31> Copies wait while on air or recording.
+        <WaitWords kind="files">Saving kirtan bundle…</WaitWords> Copies wait while on air or recording.
       </Notice>
     );
   return notice ? (
@@ -225,8 +225,8 @@ function KirtanBundleForm() {
         </p>
         {busy && (
           <Notice compact role="status">
-            <Words31>Saving bundle…</Words31> Copies wait while the stream is on air or recording. You can
-            close this box and keep running the show.
+            <WaitWords kind="files">Saving bundle…</WaitWords> Copies wait while the stream is on air or
+            recording. You can close this box and keep running the show.
           </Notice>
         )}
         {problem && (

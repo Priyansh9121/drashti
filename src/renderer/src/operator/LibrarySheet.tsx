@@ -14,6 +14,7 @@ import { cx } from '../ui/cx';
 import { DropCover } from '../ui/DropCover';
 import { useFilesOver } from '../ui/files-over';
 import { useSheetMotion } from '../ui/structure-motion';
+import { backToSpaceKey } from './left-fold';
 import { SPACE_PILL } from './space-pill';
 import { TodayCalendar } from './StatusBar';
 import { PresentationList } from './PresentationList';
@@ -132,7 +133,7 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
       // Shut, the sheet's own element that had the keyboard is gone: the window's body has it then.
       const active = document.activeElement;
       if (active === null || active === document.body || sheet?.contains(active) === true)
-        document.querySelector<HTMLElement>('[data-testid="library-button"]')?.focus();
+        backToSpaceKey('library');
     };
   }, [ref]);
 
