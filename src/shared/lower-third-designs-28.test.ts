@@ -5,7 +5,8 @@ import { ALPHA28_DESIGNS } from './lower-third-designs-28';
 import { OFFERED_MOTIONS, OFFERED_STYLES } from './lower-third-studio';
 import { styleDrawing } from './lower-third-styles';
 import { LOWER_THIRD_TEMPLATES, templatesOfTier } from './lower-third-templates';
-import { lowerThirdInputSchema, shownLines } from './lower-thirds';
+import { lowerThirdInputSchema } from './lower-thirds';
+import { shownLines } from './lower-third-words';
 
 /*
  * Preserve alpha.28's source designs, choreography definitions and saved looks. The final alpha.29 owner policy

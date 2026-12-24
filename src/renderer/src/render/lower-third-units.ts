@@ -4,11 +4,11 @@ import {
   cutIntoUnits,
   type LowerThirdAnimation,
 } from '../../../shared/lower-third-animations';
-import { shownLines } from '../../../shared/lower-thirds';
+import { shownLines } from '../../../shared/lower-third-words';
 
 /*
- * What the lower third's light shell (LowerThirdView.tsx) gives from the start without its drawing (a chunk of its own,
- * LowerThirdDrawing.tsx): the studio's preview times its rounds with them (StudioPreview.previewPhaseLength).
+ * What the lower third's drawing (LowerThirdDrawing.tsx) and the studio's preview, which times its rounds with it from
+ * the start (StudioPreview.previewPhaseLength), both ask of an animation.
  */
 
 /** How a lower third goes out: its own out, or its in played backwards. */

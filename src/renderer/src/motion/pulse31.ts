@@ -1,4 +1,4 @@
-import { oklabMix } from '../../../shared/appearance/set-words';
+import { oklabMix } from '../../../shared/appearance/oklab';
 import { contrastRatio } from '../../../shared/contrast';
 import { handMotion31 } from '../ui/use-console-motion30';
 import { channels31, layer31, play31, standOver31 } from './answers31';

@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import original from '../../src/shared/__fixtures__/lower-third-legacy-inputs-29.json';
 import { LEGACY_LOWER_THIRD_TEMPLATES } from '../../src/shared/lower-third-templates';
-import { lowerThirdInputSchema, shownLines, type LowerThirdInput } from '../../src/shared/lower-thirds';
+import { lowerThirdInputSchema, type LowerThirdInput } from '../../src/shared/lower-thirds';
+import { shownLines } from '../../src/shared/lower-third-words';
 import {
   importAndGetIds,
   launchApp,

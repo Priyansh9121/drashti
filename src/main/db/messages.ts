@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { MessageField, MessageTemplate, MessageTemplateFields } from '../../shared/messages';
-import { keptLook, readLook, readSeconds } from '../../shared/message-look';
+import { keptLook } from '../../shared/message-look';
+import { readLook, readSeconds } from '../../shared/message-checks';
 import type { Db } from './database';
 import { Places } from './places';
 

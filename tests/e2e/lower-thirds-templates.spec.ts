@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { MORE_LOWER_THIRD_DESIGNS } from '../../src/shared/lower-third-designs-more';
 import type { LowerThirdTemplate } from '../../src/shared/lower-third-templates';
 import { LOWER_THIRD_TEMPLATES } from '../../src/shared/lower-third-templates';
-import { shownLines } from '../../src/shared/lower-thirds';
+import { shownLines } from '../../src/shared/lower-third-words';
 import {
   launchApp,
   openSection,

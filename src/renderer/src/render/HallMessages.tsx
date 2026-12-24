@@ -1,32 +1,26 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { CalendarDay } from '../../../shared/calendar';
 import { samvatText } from '../../../shared/calendar';
 import type { MessageItem } from '../../../shared/engine/state';
-import {
-  animationFrame,
-  animationLength,
-  cutIntoUnits,
-  type LowerThirdAnimation,
-  type Pose,
-  REST,
-} from '../../../shared/lower-third-animations';
+import type { LowerThirdAnimation, Pose } from '../../../shared/lower-third-animations';
 import {
   isDragged,
   type MessageLook,
-  messageAnimation,
   messageBoxStyle,
   messageTextAlign,
   messageTextPx,
   withOpacity,
 } from '../../../shared/message-look';
+import type * as MessageMotion from '../../../shared/message-motion';
 import type { Size } from '../../../shared/scaling';
 import { detectLang } from '../../../shared/text-runs';
 import type { TimerState } from '../../../shared/timers';
 import { engineNow, onClockJump } from './clock';
 import { fontFamilyFor } from './fonts';
 import { textLang } from './lang';
+import { useMessageMotion } from './message-motion-load';
 import { TimerText } from './TimerText';
 import { useHeightOf } from './height-of';
 import { bandSidePx } from './title-safe';
@@ -40,9 +34,19 @@ import { bandSidePx } from './title-safe';
  * only opacity, transform and clip-path move. A slide in from an edge of the picture travels from just past that edge,
  * measured on this picture. Messages with the standard look stay in the band along the bottom (Scene.tsx's
  * MessageBanner), as every message did before. The Messages panel's small picture draws the same.
+ *
+ * What it moves with comes once the page has drawn (message-motion-load.ts). A message shown before then stands at
+ * once, whole, without coming in, and one taken off before then is simply gone: never late, never empty, on a node or a
+ * phone that cannot load it either.
  */
 
 type Phase = 'in' | 'still' | 'out' | 'gone';
+
+/** What a message moves with: its animation, and what works out its frames. */
+interface Moving {
+  motion: typeof MessageMotion;
+  a: LowerThirdAnimation;
+}
 
 /** What a message's words move as: its lines, words or letters (a timer or a date is one unit each). */
 interface Piece {
@@ -50,10 +54,10 @@ interface Piece {
   unit: number | null;
 }
 
-/** The message's words, live timers and today's Samvat date, cut into what its animation moves. */
+/** The message's words, live timers and today's Samvat date, cut into what its animation moves (nothing yet: whole). */
 function piecesOf(
   message: MessageItem,
-  a: LowerThirdAnimation,
+  moving: Moving | null,
   timers: readonly TimerState[],
   calendar: CalendarDay | null,
 ): { pieces: Piece[]; units: number } {
@@ -62,7 +66,11 @@ function piecesOf(
   const pieces: Piece[] = [];
   parts.forEach((part, i) => {
     if (part.kind === 'text') {
-      const cut = cutIntoUnits([part.text], a);
+      if (!moving) {
+        pieces.push({ node: part.text, unit: null });
+        return;
+      }
+      const cut = moving.motion.cutIntoUnits([part.text], moving.a);
       for (const p of cut.pieces[0] ?? [])
         pieces.push({ node: p.text, unit: p.unit === null ? null : units + p.unit });
       units += cut.units;
@@ -76,7 +84,7 @@ function piecesOf(
           {samvatText(calendar, part.lang)}
         </span>
       );
-    pieces.push({ node, unit: a.unit === 'box' ? null : units++ });
+    pieces.push({ node, unit: !moving || moving.a.unit === 'box' ? null : units++ });
   });
   return { pieces, units };
 }
@@ -95,7 +103,7 @@ function put(el: HTMLElement, pose: Pose): void {
 function paint(
   band: HTMLElement | null,
   phase: Phase,
-  a: LowerThirdAnimation,
+  moving: Moving | null,
   units: number,
   t: number,
   length: number,
@@ -104,12 +112,14 @@ function paint(
   const unitEls = [...band.querySelectorAll<HTMLElement>('[data-message-unit]')];
   band.dataset['messageAt'] =
     phase === 'in' || phase === 'out' ? String(Math.round(Math.min(t, length))) : '';
+  if (!moving) return;
+  const { REST, animationFrame } = moving.motion;
   if (phase !== 'in' && phase !== 'out') {
     put(band, REST);
     for (const el of unitEls) put(el, REST);
     return;
   }
-  const frame = animationFrame(a, phase, t, units);
+  const frame = animationFrame(moving.a, phase, t, units);
   put(band, frame.box);
   for (const el of unitEls) put(el, frame.unit(Number(el.dataset['messageUnit'])));
 }
@@ -138,6 +148,7 @@ const placeName = (look: MessageLook): string =>
 
 /** One message in its look: coming in, still, or going out (`off`: when it was taken off). */
 function MessageView({
+  motion,
   message,
   look,
   off,
@@ -145,6 +156,7 @@ function MessageView({
   calendar,
   canvas,
 }: {
+  motion: typeof MessageMotion | null;
   message: MessageItem;
   look: MessageLook;
   off: number | null;
@@ -155,20 +167,24 @@ function MessageView({
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => onClockJump(redraw), []);
   const bandRef = useRef<HTMLDivElement>(null);
-  const a = messageAnimation(look);
-  const { pieces, units } = piecesOf(message, a, timers, calendar);
+  // Put back after a restart (no time): simply there.
+  const shownAt = message.shownAt ?? -Infinity;
+  // The show of it that stood here before its movement was there: it never starts to come in where it already stands.
+  const [stood, setStood] = useState<number | null>(null);
+  if (!motion && stood !== shownAt) setStood(shownAt);
+  const { animation } = look;
+  const moving = useMemo(
+    () => (motion ? { motion, a: motion.messageAnimation({ animation }) } : null),
+    [motion, animation],
+  );
+  const { pieces, units } = piecesOf(message, moving, timers, calendar);
   const now = engineNow();
+  const start = off ?? shownAt;
+  const lengthOf = (way: 'in' | 'out') => moving?.motion.animationLength(moving.a, way, units) ?? 0;
   let phase: Phase;
-  let start: number;
-  if (off !== null) {
-    phase = now - off < animationLength(a, 'out', units) ? 'out' : 'gone';
-    start = off;
-  } else {
-    // Put back after a restart (no time): simply there.
-    start = message.shownAt ?? -Infinity;
-    phase = now - start < animationLength(a, 'in', units) ? 'in' : 'still';
-  }
-  const length = phase === 'in' || phase === 'out' ? animationLength(a, phase, units) : 0;
+  if (off !== null) phase = now - start < lengthOf('out') ? 'out' : 'gone';
+  else phase = stood !== shownAt && now - start < lengthOf('in') ? 'in' : 'still';
+  const length = phase === 'in' || phase === 'out' ? lengthOf(phase) : 0;
   // Frame by frame from the engine's clock while it moves; at the frame it is over, drawn again at once.
   useLayoutEffect(() => {
     if (phase !== 'in' && phase !== 'out') return;
@@ -179,20 +195,20 @@ function MessageView({
         flushSync(redraw);
         return;
       }
-      paint(bandRef.current, phase, a, units, t, length);
+      paint(bandRef.current, phase, moving, units, t, length);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [phase, start, length, a, units]);
+  }, [phase, start, length, moving, units]);
   // Where its edges are, for a slide in from one; then, before it is shown, as at the moment worked out for.
   useLayoutEffect(() => {
     const band = bandRef.current;
     if (!band) return;
     measureEdges(band, canvas);
-    paint(band, phase, a, units, now - start, length);
+    paint(band, phase, moving, units, now - start, length);
   });
   if (phase === 'gone') return null;
   const size = messageTextPx(look, canvas.height);
@@ -221,7 +237,7 @@ function MessageView({
       data-message-box=""
       data-message={message.id}
       data-place={placeName(look)}
-      data-animation={a.id}
+      data-animation={moving?.a.id ?? look.animation}
       data-phase={phase}
       style={{ display: 'flex', justifyContent: behind === 'band' ? 'stretch' : 'center' }}
     >
@@ -239,7 +255,7 @@ function MessageView({
             <span
               key={i}
               data-message-unit={p.unit}
-              style={{ display: a.unit === 'line' ? 'block' : 'inline-block', whiteSpace: 'pre' }}
+              style={{ display: moving?.a.unit === 'line' ? 'block' : 'inline-block', whiteSpace: 'pre' }}
             >
               {p.node}
             </span>
@@ -333,6 +349,10 @@ export function HallMessages({
     top: useHeightOf(root, '[data-message-group="top-band"]', drawn),
     bottom: useHeightOf(root, '[data-message-group="bottom-band"]', drawn),
   };
+  // A piece that could not load is asked for again by the next message.
+  const motion = useMessageMotion(
+    shown.map((s) => `${s.message.id} ${String(s.message.shownAt)}`).join() || null,
+  );
   if (shown.length === 0) return null;
   return (
     <div ref={root} data-messages-canvas="" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
@@ -363,6 +383,7 @@ export function HallMessages({
             {group.map((s) => (
               <MessageView
                 key={s.message.id}
+                motion={motion}
                 message={s.message}
                 look={s.look}
                 off={s.off}

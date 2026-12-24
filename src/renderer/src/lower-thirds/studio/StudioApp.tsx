@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isLowerThirdStyle30 } from '../../../../shared/lower-third-identity-30';
 import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
-import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-thirds';
+import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-third-words';
 import { connectEngine, useEngine } from '../../engine/engine-store';
 import { Button } from '../../ui/Button';
 import { answerUndo } from '../../ui/edit-undo';

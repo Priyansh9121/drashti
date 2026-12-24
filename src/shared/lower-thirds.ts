@@ -24,11 +24,6 @@ import { idSchema } from './model-schema';
 /** Where it shows: the hall's screens, the stream (and a key and fill pair, which feeds a video switcher), or both. */
 export type LowerThirdWhere = 'hall' | 'stream' | 'both';
 export const LOWER_THIRD_WHERE: readonly LowerThirdWhere[] = ['hall', 'stream', 'both'];
-export const WHERE_NAMES: Record<LowerThirdWhere, string> = {
-  hall: 'The hall’s screens',
-  stream: 'The stream',
-  both: 'Both',
-};
 
 export type LowerThirdAlign = 'left' | 'centre' | 'right';
 export const LOWER_THIRD_ALIGNS: readonly LowerThirdAlign[] = ['left', 'centre', 'right'];
@@ -193,19 +188,7 @@ export type StudioCloseReason = 'practice' | 'simple';
  * none was open, or it was closed at once another way that says so itself (quitting; Simple Mode by the access).
  */
 export type StudioClosing = 'none' | 'closed' | 'kept';
-/** The operator window's one line as the studio closes, or stays, for the practice show or Simple Mode. */
-export const STUDIO_CLOSED_PRACTICE = 'The Lower Thirds studio closed: practice is on.';
-export const STUDIO_KEPT_PRACTICE = 'Practice stopped: the Lower Thirds studio has changes not saved.';
-export const STUDIO_CLOSED_SIMPLE = 'The Lower Thirds studio closed: Simple Mode is on.';
-export const STUDIO_KEPT_SIMPLE = 'Still in Pro Mode: the Lower Thirds studio has changes not saved.';
 export type LowerThirdsResult = { ok: true; ids: string[] } | { ok: false; message: string };
-
-/** Its lines with words, trimmed (blank lines take no room). */
-export const shownLines = (lines: readonly string[]): string[] =>
-  lines.map((l) => l.trim()).filter((l) => l !== '');
-
-/** What a lower third is called in a list: its first line with words. */
-export const lowerThirdName = (lines: readonly string[]): string => shownLines(lines)[0] ?? 'Lower third';
 
 /**
  * When a lower third that hides itself goes (Session 55, Part 16, R), by the engine's clock: its seconds from when it

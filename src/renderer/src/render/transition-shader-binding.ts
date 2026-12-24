@@ -1,10 +1,6 @@
 import { nativeTextureSize30 } from './native-texture-size30';
-import { isBigMoment30 } from '../../../shared/big-moments30';
-import { createLineDrawingBackend30 } from './line-drawing30';
-import { createLetterPortalBackend30 } from './letter-portal30';
-import { createPhotoTunnelBackend30 } from './photo-tunnel30';
-import { createGoldDustBackend30 } from './gold-dust30';
-import { createWhirlwindBackend31 } from './whirlwind31';
+import { isBigMoment30, WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
+import { bigMoments } from './big-moments-load';
 import type { Size } from '../../../shared/scaling';
 import type {
   Phase2TransitionKind,
@@ -18,9 +14,11 @@ import {
 } from './output-effect-session';
 import { watchNativeParts } from './native-parts-watch';
 import { loadThreeBackends, threeBackendsNow } from './three-effects';
+import { laterPiece } from './later-piece';
 import type { nativePartTexture as NativePartTextureCapture } from './native-part-texture';
+const capture = laterPiece(() => import('./native-part-texture'));
 const nativePartTexture: typeof NativePartTextureCapture = async (...args) =>
-  (await import('./native-part-texture')).nativePartTexture(...args);
+  (await capture.load()).nativePartTexture(...args);
 
 export interface ShaderBindingOptions extends OutputEffectOptions {
   host: HTMLDivElement;
@@ -52,8 +50,8 @@ const bindings = new WeakMap<HTMLDivElement, TransitionShaderBinding>();
 
 /**
  * A native pair becomes two textures. The existing output clock is the only source of motion time. With no `factory`,
- * the three.js backend, loaded the first time a binding needs it (three-effects.ts, sc-pstart): until then the binding
- * is pending, as while its pictures are captured.
+ * a Big moment's own backend (big-moments-load.ts) or the three.js one (three-effects.ts), loaded the first time a
+ * binding needs it (sc-pstart): until then the binding is pending, as while its pictures are captured.
  */
 export function bindTransitionShader(
   options: ShaderBindingOptions,
@@ -68,7 +66,8 @@ export function bindTransitionShader(
     failed = false,
     dirty = true,
     spent = false,
-    asked = false;
+    asked = false,
+    late = false;
   let controller: AbortController | null = null;
   let generation = 0;
   let pending = false;
@@ -237,18 +236,10 @@ export function bindTransitionShader(
       if (!images) return 'pending';
       const make =
         factory ??
-        (nativeMoment
-          ? options.shader === 'photo-tunnel'
-            ? createPhotoTunnelBackend30
-            : options.shader === 'letter-portal'
-              ? createLetterPortalBackend30
-              : options.shader === 'line-drawing'
-                ? createLineDrawingBackend30
-                : options.shader === 'whirlwind'
-                  ? createWhirlwindBackend31
-                  : createGoldDustBackend30
+        (isBigMoment30(options.shader)
+          ? bigMoments.now()?.BIG_MOMENT_BACKENDS[options.shader]
           : threeBackendsNow()?.createOutputEffectBackend);
-      if (!make) return 'pending';
+      if (!make || late) return 'pending';
       session ??= createOutputEffectSession(
         {
           ...options,
@@ -327,13 +318,22 @@ export function bindTransitionShader(
   };
   if (nativeMoment) options.canvas.addEventListener('contextrestored', restored);
   bindings.set(options.host, binding);
-  // Its load ending may draw the last supplied clock value, as a capture's does; a failed load fails the effect.
-  if (!factory && !nativeMoment && !threeBackendsNow())
-    loadThreeBackends().then(
+  // Its load ending may draw the last supplied clock value, as a capture's does.
+  const drawLast = () => {
+    if (last && images) binding.paint(last.progress, last.wordProgress, last.size);
+  };
+  if (factory) return binding;
+  if (!nativeMoment) {
+    if (!threeBackendsNow()) loadThreeBackends().then(drawLast, () => failure());
+  } else if (!bigMoments.now())
+    // A Big moment's that comes once the slide is fading in, or not at all (a node or a phone on the mandir's Wi-Fi),
+    // leaves it to that fade: going back to the old slide would be seen. The next asks for it again.
+    bigMoments.load().then(
       () => {
-        if (last && images) binding.paint(last.progress, last.wordProgress, last.size);
+        late = (last?.progress ?? 0) > 2 * WHIRLWIND_WAITS31;
+        drawLast();
       },
-      () => failure(),
+      () => undefined,
     );
   return binding;
 }

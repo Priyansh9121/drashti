@@ -6,9 +6,10 @@ import type { EngineState, LowerThirdLayer, MessageItem } from '../../shared/eng
 import { DEFAULT_LIVE_GROUP_LOOK, shows } from '../../shared/looks';
 import { animationLength, cutIntoUnits } from '../../shared/lower-third-animations';
 import { lowerThirdLengthAnimation29 } from '../../shared/lower-third-template-length-29';
-import { lowerThirdGoesAt, shownLines } from '../../shared/lower-thirds';
+import { lowerThirdGoesAt } from '../../shared/lower-thirds';
+import { shownLines } from '../../shared/lower-third-words';
 import { playbackAtMs, playbackLeftMs, playbackSpanMs } from '../../shared/media';
-import { messageAnimation } from '../../shared/message-look';
+import { messageAnimation } from '../../shared/message-motion';
 import { SLOW_ZOOM_MS, type Transition } from '../../shared/model';
 import { ZOOM_GLIDE_MS } from '../../shared/picture-look';
 import { PIP_OUT_MS, pipSwapMs } from '../../shared/pip';

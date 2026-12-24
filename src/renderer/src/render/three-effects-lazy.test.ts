@@ -40,6 +40,28 @@ vi.mock('./three-effects', () => ({
     return loader.promise;
   },
 }));
+// The Big moments' own piece, the same way.
+const moments = vi.hoisted(() => ({
+  now: null as unknown,
+  asked: 0,
+  arrive: (_piece: unknown): void => undefined,
+  refuse: (): void => undefined,
+}));
+vi.mock('./big-moments-load', () => ({
+  bigMoments: {
+    now: () => moments.now,
+    load: () => {
+      moments.asked++;
+      return new Promise((resolve, reject) => {
+        moments.arrive = (piece) => {
+          moments.now = piece;
+          resolve(piece);
+        };
+        moments.refuse = () => reject(new Error('no network'));
+      });
+    },
+  },
+}));
 const settled = async () => {
   for (let i = 0; i < 4; i++) await Promise.resolve();
 };
@@ -61,6 +83,8 @@ beforeEach(() => {
   loader.now = null;
   loader.asked = 0;
   loader.promise = null;
+  moments.now = null;
+  moments.asked = 0;
 });
 
 function shaderFixture(extra: Partial<ShaderBindingOptions> = {}) {
@@ -79,6 +103,7 @@ function shaderFixture(extra: Partial<ShaderBindingOptions> = {}) {
   const root = () => ({ style: { opacity: '1' }, querySelectorAll: () => [] }) as unknown as HTMLDivElement;
   const host = {
     ownerDocument: doc,
+    getBoundingClientRect: () => size,
     querySelector: () => null,
     querySelectorAll: () => [],
   } as unknown as HTMLDivElement;
@@ -139,6 +164,57 @@ describe('a WebGL transition with three.js not loaded yet (sc-pstart)', () => {
     const x = shaderFixture();
     bindTransitionShader(x.options, x.capture, () => backends().shader)?.dispose();
     expect(loader.asked).toBe(0);
+  });
+});
+
+describe('a Big moment with its drawing not loaded yet', () => {
+  const whirlwind = () =>
+    shaderFixture({ kind: 'whirlwind', shader: 'whirlwind', onCaptureFailure: vi.fn<() => void>() });
+
+  it('asks for its own piece alone, is pending until it arrives, then draws the last frame it was given', async () => {
+    const x = whirlwind();
+    const binding = bindTransitionShader(x.options, x.capture);
+    expect([moments.asked, loader.asked]).toEqual([1, 0]);
+    expect(binding?.paint(0.05, 0.05, size)).toBe('pending');
+    await settled();
+    expect(binding?.paint(0.06, 0.06, size)).toBe('pending');
+    const { shader } = backends();
+    const make = vi.fn(() => shader);
+    moments.arrive({ BIG_MOMENT_BACKENDS: { whirlwind: make } });
+    await settled();
+    expect(make).toHaveBeenCalledExactlyOnceWith(x.canvas);
+    expect(vi.mocked(shader.draw).mock.calls[0]?.[1].progress).toBe(0.06);
+    expect(binding?.paint(0.07, 0.07, size)).toBe('painted');
+    binding?.dispose();
+  });
+
+  it('come once the slide is fading in: it fades to its end, never back to the old slide', async () => {
+    const x = whirlwind();
+    const binding = bindTransitionShader(x.options, x.capture);
+    expect(binding?.paint(0.4, 0.4, size)).toBe('pending');
+    await settled();
+    const make = vi.fn(() => backends().shader);
+    moments.arrive({ BIG_MOMENT_BACKENDS: { whirlwind: make } });
+    await settled();
+    expect(binding?.paint(0.5, 0.5, size)).toBe('pending');
+    expect(binding?.paint(1, 1, size)).toBe('settled');
+    expect(make).not.toHaveBeenCalled();
+    binding?.dispose();
+  });
+
+  it('refused by the network: this slide fades, nothing is given up, and the next asks again', async () => {
+    const x = whirlwind();
+    const binding = bindTransitionShader(x.options, x.capture);
+    binding?.paint(0.05, 0.05, size);
+    moments.refuse();
+    await settled();
+    expect(binding?.paint(0.1, 0.1, size)).toBe('pending');
+    expect(binding?.paint(1, 1, size)).toBe('settled');
+    expect(x.options.onCaptureFailure).not.toHaveBeenCalled();
+    expect(x.options.onFailure).not.toHaveBeenCalled();
+    binding?.dispose();
+    bindTransitionShader(x.options, x.capture)?.dispose();
+    expect(moments.asked).toBe(2);
   });
 });
 

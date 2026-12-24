@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { LOWER_THIRD_FONTS, type LowerThirdFont } from '../../../shared/lower-thirds';
+import { LOWER_THIRD_FONTS, type LowerThirdFont } from '../../../shared/lower-third-fonts';
 import { STAGE_TIMER_FORMATS, type StageTimerFormat } from '../../../shared/stage-layouts';
 import {
   AT_ZERO_NAMES,
