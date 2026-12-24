@@ -76,12 +76,6 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
         expect(down, id).toBe(t.ems);
         continue;
       }
-      // Those of glass have one light less: the whole trim, at its own seven.
-      if (GLASS.includes(group)) {
-        expect(t.ems.match(/\d+%/gu), id).toEqual('0% 14% 32% 50% 68% 86% 100%'.split(' '));
-        expect(down, id).toBe(across);
-        continue;
-      }
       // tests/e2e/measured-ways.ts has them as the page writes them.
       expect(down.match(/\d+%/gu), id).toEqual('0% 10% 22% 36% 52% 66% 80% 90% 100%'.split(' '));
       const [trim, line] = [across, down].map((list) => list.match(/#[0-9a-f]{6}/gu) ?? []);
