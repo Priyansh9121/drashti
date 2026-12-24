@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { answerUndo } from './edit-undo';
+import { answerUndo, ownUndo, refuseElsewhere } from './edit-undo';
 
 /*
  * Undo and Redo belong to where the keyboard is (alpha.31). The page here says what Chromium was seen to say: whose
@@ -128,5 +128,35 @@ describe('Undo belongs to where the keyboard is', () => {
     expect(own).toEqual(['undo']);
     menu.get('redo')?.();
     expect(own).toEqual(['undo']);
+  });
+
+  it('what is open over the window with steps of its own has both to itself, and what is behind it neither', () => {
+    answerUndo({ undo: () => own.push('behind'), redo: () => own.push('behind') });
+    on = new El('BUTTON');
+    const press = () => {
+      menu.get('undo')?.();
+      menu.get('redo')?.();
+      return own.splice(0);
+    };
+    const closeLayouts = ownUndo({ undo: () => own.push('layouts') });
+    expect(press(), 'no Redo there: nothing').toEqual(['layouts']);
+    const closePicture = ownUndo({ undo: () => own.push('picture'), redo: () => own.push('picture again') });
+    expect(press(), 'the one opened last').toEqual(['picture', 'picture again']);
+    closeLayouts();
+    expect(press()).toEqual(['picture', 'picture again']);
+    closePicture();
+    expect(press()).toEqual(['behind', 'behind']);
+  });
+
+  it('a window with no change of its own takes no letter from a field nobody is in, and its own field’s as before', () => {
+    const stop = refuseElsewhere();
+    const name = field('word');
+    for (on of [new El('BUTTON'), new El('INPUT')]) chromium();
+    expect(name.value).toBe('word');
+    on = name;
+    chromium();
+    expect(name.value).toBe('');
+    stop();
+    expect([...heard.keys()]).toEqual([]);
   });
 });

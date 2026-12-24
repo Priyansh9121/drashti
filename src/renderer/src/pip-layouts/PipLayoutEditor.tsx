@@ -17,6 +17,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
+import { ownUndo } from '../ui/edit-undo';
 import { ColorInput, Field, TextInput } from '../ui/Field';
 import { CopyPlus, FilePlus, Trash2, Undo2 } from '../ui/icons';
 import { KeepChangesDialog } from '../ui/KeepChanges';
@@ -199,7 +200,11 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
       }
     };
     document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
+    const off = ownUndo({ undo: undoPipLayout });
+    return () => {
+      document.removeEventListener('keydown', key);
+      off();
+    };
   }, [s.open]);
   if (!s.open) return null;
   const e = s.editing;

@@ -1,9 +1,11 @@
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ClipPart } from '../../shared/clip-parts';
+import { PLAIN_VIDEO_EDIT } from '../../shared/video-edit';
 import { combineReadArgs } from './combine-plan';
 import type { CopyOptions } from './convert-service';
+import { EditService } from './edit-service';
 import { keptParts } from './pieced-video';
 import { parseFfmpegInfo } from './plan';
 import { queueTrimCopy } from './trim-copy';
@@ -20,12 +22,18 @@ import { Written } from './written';
 const asked = vi.hoisted((): string[][] => []);
 /** The tries of the computer's own video chip (file-encoder.ts). */
 const chips = vi.hoisted((): string[][] => []);
+/** What happens in the very moment the chip is tried. */
+const tried = vi.hoisted(() => ({ then: null as (() => void) | null }));
 vi.mock(import('node:child_process'), async (importOriginal) => {
   const real = await importOriginal();
   const spawn = (file: string, args: string[], options: object) => {
     if (args.includes('-progress')) asked.push(args);
-    if (args.some((arg) => arg.startsWith('testsrc2='))) chips.push(args);
-    return real.spawn(file, args, options);
+    const child = real.spawn(file, args, options);
+    if (args.some((arg) => arg.startsWith('testsrc2='))) {
+      chips.push(args);
+      queueMicrotask(() => tried.then?.());
+    }
+    return child;
   };
   return { ...real, spawn: spawn as typeof real.spawn };
 });
@@ -49,10 +57,11 @@ function video(
 ): string {
   const file = join(fixture.dir, name);
   copyFf([
-    ...['-f', 'lavfi', '-i', `color=black:s=160x90:r=25:d=${String(seconds)}`],
+    ...['-f', 'lavfi', '-i', 'color=black:s=160x90:r=25:d=2'],
     ...['-f', 'lavfi', '-i'],
     `aevalsrc='0.8*sin(2*PI*1000*t)*lt(mod(t,1),0.02)':s=${String(hz)}:d=${String(seconds)}`,
-    ...['-vf', `format=yuv420p,geq=lum='100+mod(N,50)':cb=90:cr=128${picture}`],
+    ...['-vf', `format=yuv420p,geq=lum='100+mod(N,50)':cb=90:cr=128,loop=-1:50${picture}`],
+    ...['-t', String(seconds)],
     ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '50', '-bf', '2', ...HD, '-pix_fmt', 'yuv420p'],
     ...['-x264-params', `scenecut=0${x264}`, '-fps_mode', 'passthrough'],
     ...['-c:a', 'aac', '-ac', String(channels), '-metadata', 'title=Placeholder talk', file],
@@ -70,10 +79,9 @@ const read = (file: string, parts: readonly ClipPart[]) =>
 const shades = (file: string) => {
   const { out } = run([
     ...['-loglevel', 'error', '-i', file, '-map', '0:V:0', '-fps_mode', 'passthrough'],
-    ...['-f', 'rawvideo', '-pix_fmt', 'yuv420p', 'pipe:1'],
+    ...['-vf', 'crop=2:2:80:44,format=gray', '-f', 'rawvideo', 'pipe:1'],
   ]);
-  const each = (160 * 90 * 3) / 2;
-  return Array.from({ length: out.length / each }, (_, n) => out[n * each + 45 * 160 + 80] ?? 0);
+  return Array.from({ length: out.length / 4 }, (_, n) => out[n * 4] ?? 0);
 };
 const clicks = (file: string) => {
   const { out } = run([
@@ -141,10 +149,35 @@ describe('a part known to be good to copy', () => {
     expect(chips).toEqual([]);
   }, 60_000);
 
+  it('a slide put up in the very moment the chip is tried: made on one thread all the same, and right', async () => {
+    const path = video('tried.mp4');
+    const kept = keeps(path, [part], join(work(), 'tried'), () => []);
+    const copy: CopyOptions = { ...kept, lengthMs: 26_240, waitForPlaying: true, strictPriority: true };
+    tried.then = () => {
+      fixture.activity.show = true;
+      fixture.conversions.activityChanged();
+    };
+    asked.length = 0;
+    try {
+      const made = await fixture.conversions.saveCopy(
+        ...([path, join(fixture.dir, 'tried clip.mp4'), fixture.info, copy] as const),
+      ).done;
+      if (!made.ok || !made.copy) throw new Error('The clip was not saved.');
+      expectParts(made.copy, path, [part]);
+    } finally {
+      tried.then = null;
+      fixture.activity.show = false;
+    }
+    // Where there is a chip to try, it was tried once, given up at once, and not taken for one that does not work.
+    const threads = encodes().map((args) => args[args.lastIndexOf('-threads') + 1]);
+    expect(threads).toHaveLength(2);
+    if (chips.splice(0).length > 0) expect(threads).toEqual(['1', '1']);
+  }, 60_000);
+
   it('Trim encodes only its ends: every picture and click in its place, its title kept, nothing left', async () => {
     // More than two minutes, so its sound is made in two; at 44.1 kHz, as most downloads have it.
-    const path = video('long.mp4', { hz: 44_100, seconds: 170 });
-    const part = { startMs: 3400, endMs: 167_640 };
+    const path = video('long.mp4', { hz: 44_100, seconds: 157 });
+    const part = { startMs: 3400, endMs: 155_640 };
     const [first] = read(path, [part]);
     if (!first) throw new Error('Not read.');
     asked.length = 0;
@@ -161,7 +194,7 @@ describe('a part known to be good to copy', () => {
     );
     const made = await done;
     if (!made.ok || !made.copy) throw new Error('The part was not saved.');
-    // The picture: 3.4 to 4 s and 166 to 167.64 s are encoded, all between them copied.
+    // The picture: 3.4 to 4 s and 154 to 155.64 s are encoded, all between them copied.
     expect(encodes()).toHaveLength(2);
     expect(asked.filter((args) => args.includes('-bsf:a'))).toHaveLength(2);
     expectParts(made.copy, path, [part]);
@@ -177,7 +210,6 @@ describe('a part known to be good to copy', () => {
     ['Export clip’s parts, joined', 44_100, [1000, 22_600], [24_000, 31_000]],
     ['Export clip’s parts, joined', 48_000, [1000, 22_600], [24_000, 31_000]],
     ['An edit of its start alone, to its end', 32_000, [3400, Infinity]],
-    ['An edit of its start and end', 22_050, [3400, 30_640]],
   ] as [string, number, ...number[][]][])(
     '%s, its sound at %i Hz: the same, whole at each cut',
     async (_what, hz, ...times) => {
@@ -197,6 +229,87 @@ describe('a part known to be good to copy', () => {
         path,
         parts.map((one) => ({ ...one, endMs: Math.min(one.endMs, 32_000) })),
       );
+    },
+    60_000,
+  );
+});
+
+it('an edit of the start and end alone goes this way when Edit Video saves it (edit-service.ts)', async () => {
+  const path = video('edited.mp4', { hz: 22_050 });
+  const ready = join(fixture.dir, 'edited kept.mp4');
+  const edit = {
+    ...{ mediaId: 'edited', revision: 1 },
+    recipe: { ...PLAIN_VIDEO_EDIT, trim: { startMs: part.startMs, endMs: part.endMs } },
+  };
+  let state: 'preparing' | 'ready' = 'preparing';
+  const service = new EditService({
+    repo: {
+      read: () => ({ ...edit, state, readyMediaId: null, message: null }),
+      waiting: () => (state === 'preparing' ? [edit] : []),
+      complete: () => {
+        state = 'ready';
+        return true;
+      },
+      failed: vi.fn(),
+    },
+    mediaDir: fixture.dir,
+    source: () => ({ path, name: 'Placeholder' }),
+    idle: () => true,
+    conversions: fixture.conversions,
+    register: (file) => {
+      copyFileSync(file, ready);
+      return Promise.resolve('kept');
+    },
+    changed: () => undefined,
+    write: (_guard, run) => Promise.resolve(run()),
+  });
+  asked.length = 0;
+  service.wake();
+  await vi.waitFor(
+    () => {
+      expect(state).toBe('ready');
+    },
+    { timeout: 30_000 },
+  );
+  service.close();
+  expect(encodes()).toHaveLength(2);
+  expectParts(ready, path, [part]);
+}, 60_000);
+
+describe('a part of a film cut elsewhere without encoding, as a phone, QuickTime or a cutting tool does (x5)', () => {
+  it.each([
+    ['cut from a longer one', ['-ss', '7'], [], part],
+    // Its sound hidden for three seconds, of which FFmpeg leaves out one again wherever it opens it. Its first click is at
+    // the part's very start.
+    [
+      'with three seconds hidden',
+      ['-itsoffset', '-3'],
+      ['-avoid_negative_ts', 'disabled'],
+      { startMs: 6000, endMs: 29_640 },
+    ],
+  ])(
+    '%s: only its ends are encoded, and its sound begins with the part',
+    async (name, from, as, part) => {
+      const path = join(fixture.dir, `${name}.mp4`);
+      copyFf([
+        ...from,
+        '-i',
+        video('uncut.mp4', { seconds: 40, x264: ':keyint=100' }),
+        '-c',
+        'copy',
+        ...as,
+        path,
+      ]);
+      const whole = vi.fn(() => []);
+      const kept = keeps(path, [part], join(work(), 'cut'), whole);
+      const lengthMs = part.endMs - part.startMs;
+      const copy: CopyOptions = { ...kept, lengthMs, waitForPlaying: true, strictPriority: true };
+      const made = await fixture.conversions.saveCopy(
+        ...([path, join(fixture.dir, `${name} clip.mp4`), fixture.info, copy] as const),
+      ).done;
+      expect(whole).not.toHaveBeenCalled();
+      if (!made.ok || !made.copy) throw new Error('The clip was not saved.');
+      expectParts(made.copy, path, [part]);
     },
     60_000,
   );

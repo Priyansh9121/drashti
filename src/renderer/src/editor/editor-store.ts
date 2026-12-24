@@ -62,6 +62,8 @@ export interface EditorView {
   open: { presentationId: string; name: string } | null;
   loading: boolean;
   outsideBusy: boolean;
+  /** A picture or video on its way to a slide: closing asks, as for a change, and a save waits for it. */
+  bringing: boolean;
   /** Why it could not open or save. */
   problem: string | null;
   doc: EditDoc | null;
@@ -131,6 +133,7 @@ const closed: EditorView = {
   open: null,
   loading: false,
   outsideBusy: false,
+  bringing: false,
   problem: null,
   doc: null,
   opened: null,
@@ -249,7 +252,7 @@ export function useEditorLook(): SlideLook | null {
   );
 }
 
-export const isDirty = (s: EditorView): boolean => s.doc !== null && s.doc !== s.opened;
+export const isDirty = (s: EditorView): boolean => s.doc !== null && (s.doc !== s.opened || s.bringing);
 
 let unsubscribePdfPages: (() => void) | undefined;
 
