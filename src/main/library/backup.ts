@@ -1194,10 +1194,53 @@ function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
   return pages;
 }
 
+/**
+ * Locked by the process that restores, and let go of by the system however that process ends. Where Drashti alone dies in
+ * the middle, its restore can go on (it hears of nothing until its end, and Windows may leave it running), and two at once
+ * would move the same library.
+ */
+const RESTORE_TURN = 'restore-going-on.lock';
+/** The turn to restore, waited for up to `ms`: how to let go of it, or null while another process has it. */
+export function holdRestore(userData: string, ms: number): (() => void) | null {
+  let turn: Database.Database | undefined;
+  try {
+    turn = new Database(join(userData, RESTORE_TURN), { timeout: ms });
+    // Nothing is ever written: no journal beside it.
+    turn.pragma('journal_mode = MEMORY');
+    turn.exec('BEGIN EXCLUSIVE');
+  } catch (error) {
+    turn?.close();
+    if (errorCode(error)?.startsWith('SQLITE_BUSY')) return null;
+  }
+  // A lock that cannot be made keeps no restore from being done.
+  return () => turn?.close();
+}
+
 /** Whether a start has a restore, or a way back from one, to do or to finish: before that, nothing opens the library. */
-export const restoreWaits = (userData: string): boolean =>
-  [REQUEST, RESTORE_JOURNAL, RESTORE_COPYING].some((name) => existsSync(join(userData, name))) ||
-  readFromBefore(userData) !== null;
+export const restoreWaits = (userData: string): boolean => {
+  if ([REQUEST, RESTORE_JOURNAL, RESTORE_COPYING].some((name) => existsSync(join(userData, name))))
+    return true;
+  if (readFromBefore(userData) !== null) return true;
+  if (!existsSync(join(userData, RESTORE_TURN))) return false;
+  const letGo = holdRestore(userData, 0);
+  letGo?.();
+  return letGo === null;
+};
+
+/** applyPendingRestore in a process of its own (backup/worker.ts), once an earlier start's has ended. */
+export function restoreInTurn(
+  userData: string,
+  options: Parameters<typeof applyPendingRestore>[1],
+): RestoreOutcome {
+  const letGo = holdRestore(userData, 0x7fffffff);
+  try {
+    // The Drashti that asked has gone meanwhile: it throws, and the next one's own process does it.
+    process.kill(process.ppid, 0);
+    return applyPendingRestore(userData, options);
+  } finally {
+    letGo?.();
+  }
+}
 
 /**
  * At start, before the library opens: carry out a restore that was asked

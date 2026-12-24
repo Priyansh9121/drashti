@@ -1,15 +1,16 @@
 import Database from 'better-sqlite3';
 import type { BrowserWindow } from 'electron';
-import { EventEmitter } from 'node:events';
-import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import type { FromBackupWorker, ToBackupWorker } from '../backup/protocol';
 import { indexesAnew, indexesAnewAtStart } from '../db/background-rebuild';
 import { openDatabase } from '../db/database';
 import { LATEST_VERSION } from '../db/migrate';
-import { type RestoreOutcome, requestRestore } from './backup';
+import { holdRestore, type RestoreOutcome, requestRestore, restoreInTurn } from './backup';
 import { openInOrder } from './in-order';
 
 /* The library put in order before Drashti opens (alpha.31): Main waits for it with its hands free, and a window says so. */
@@ -175,4 +176,47 @@ it('a restore that fails is said by its code; one whose process is gone is gone 
   gone.open();
   await gone.answers(null);
   expect(gone.start).toHaveBeenCalledExactlyOnceWith(undefined);
+});
+
+/* Main alone killed in the middle of a restore: on Windows its process may go on, with Drashti started again beside it. */
+it('an earlier start’s restore still goes on: Drashti waits for it behind the same window, though nothing is asked for any more', async () => {
+  const x = world(true);
+  const letGo = holdRestore(x.dir, 0);
+  x.open();
+  expect(x.make).toHaveBeenCalledExactlyOnceWith('restore');
+  expect(x.posted).toEqual([{ type: 'restore', userData: x.dir, schema: LATEST_VERSION, app: '1.0.0' }]);
+  expect(x.start).not.toHaveBeenCalled();
+  letGo?.();
+  const next = world(false);
+  holdRestore(next.dir, 0)?.();
+  next.open();
+  expect(next.start, 'over').toHaveBeenCalledOnce();
+  expect(next.make).not.toHaveBeenCalled();
+});
+it('one restore at a time: the system lets go of a killed one’s turn, and one whose Drashti has gone does nothing', async () => {
+  const x = restoring();
+  const options = { schema: LATEST_VERSION, app: '1.0.0', now: new Date() };
+  const held = spawn(
+    process.execPath,
+    [
+      '-e',
+      `const db = new (require('better-sqlite3'))(${JSON.stringify(join(x.dir, 'restore-going-on.lock'))});
+       db.exec('BEGIN EXCLUSIVE'); console.log('held'); setInterval(() => {}, 1000);`,
+    ],
+    { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'pipe', 'ignore'] },
+  );
+  onTestFinished(() => void held.kill('SIGKILL'));
+  await once(held.stdout, 'data');
+  expect(holdRestore(x.dir, 0)).toBeNull();
+  held.kill('SIGKILL');
+  await once(held, 'exit');
+
+  const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+    throw Object.assign(new Error('placeholder'), { code: 'ESRCH' });
+  });
+  expect(() => restoreInTurn(x.dir, options)).toThrow();
+  kill.mockRestore();
+  expect(existsSync(join(x.dir, 'restore-request.json')), 'left for the next start').toBe(true);
+  expect(restoreInTurn(x.dir, options)).toMatchObject({ restored: false, code: 'no-library' });
+  expect(holdRestore(x.dir, 0), 'let go of').not.toBeNull();
 });
