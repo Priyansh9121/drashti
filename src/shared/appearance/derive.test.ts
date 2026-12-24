@@ -75,6 +75,8 @@ describe('working out an appearance from a base and an accent', () => {
           expect(check.why, accent).toMatch(
             /^This colour is too close to .+\. Use the nearest colour that works, or choose another\.$/u,
           );
+          // It names only what is drawn: no violet for ON AIR and no green for what worked (alpha.31).
+          expect(check.why, accent).not.toMatch(/ON AIR|something worked/u);
           expect(check.nearest, `${accent}: a nearest that works`).not.toBeNull();
           expect(checkAccent(base, check.nearest ?? '').ok, `${accent} -> ${check.nearest ?? ''}`).toBe(true);
         }
@@ -184,6 +186,16 @@ describe('working out an appearance from a base and an accent', () => {
       expect(near.nearest).not.toBeNull();
       expect(checkAccent(base, '#16a3a0', near.nearest ?? '').ok, `${base} ${near.nearest ?? ''}`).toBe(true);
     }
+  });
+
+  it('says in plain words why a violet or a green is refused, though nothing is drawn in either', () => {
+    const next = 'Use the nearest colour that works, or choose another.';
+    expect(checkAccent('dark', '#7c3aed').why).toBe(
+      `This colour is too close to a violet that Drashti does not use. ${next}`,
+    );
+    expect(checkAccent('dark', '#00aa65').why).toBe(
+      `This colour is too close to a green that Drashti does not use. ${next}`,
+    );
   });
 
   it('the signals in one’s own appearance (alpha.28, Signature 3): next and a warning mark 3:1 on its surfaces, every two signals 10 apart, round the wheel on both bases', () => {
