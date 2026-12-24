@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LONGEST_CHOSEN_MS31 } from '../../src/renderer/src/render/catalogue-motion';
+import { LONGEST_CHOSEN_MS31 } from '../../src/shared/transition-registry';
 import { isBigMoment30 } from '../../src/shared/big-moments30';
 import { gpuKindOf } from '../../src/shared/capability-profile';
 import { HALL_DEPTHS, isHallMove } from '../../src/shared/hall-moves';

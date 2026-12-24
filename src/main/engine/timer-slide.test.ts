@@ -148,6 +148,19 @@ describe('Show on the screens', () => {
     expect(zoom.engine.current.layers.slide?.transition).toEqual({ kind: 'dissolve', durationMs: 1000 });
   });
 
+  it('shown while a slide’s change still runs, it comes as a slide does then: the Fade in place of a change the chip draws', () => {
+    const { engine, tick } = setup({ defaultTransition: { kind: 'liquid', durationMs: 1000 } });
+    const comes = () => engine.current.layers.slide?.transition;
+    engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 1 });
+    expect(comes()).toEqual({ kind: 'liquid', durationMs: 1000 });
+    tick(250);
+    engine.dispatch({ type: 'showTimer', timerId: 't1' });
+    expect(comes()).toEqual({ kind: 'dissolve', durationMs: 500 });
+    tick(500);
+    engine.dispatch({ type: 'showTimer', timerId: 't2' });
+    expect(comes()).toEqual({ kind: 'liquid', durationMs: 1000 });
+  });
+
   it('in Drashti’s own look when the library gives none', () => {
     const { engine } = setup({ timerLook: false });
     engine.dispatch({ type: 'showTimer', timerId: 't1' });
