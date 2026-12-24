@@ -38,7 +38,7 @@ function page() {
       uniform4f: (name: string, ...values: number[]) => {
         set[name] = values;
       },
-      drawArrays: () => did.drawn.push((set.uPlace ?? []).join()),
+      drawArrays: () => did.drawn.push((set['uPlace'] ?? []).join()),
     };
     return new Proxy(known, {
       get: (all, name: string) => all[name] ?? (name === name.toUpperCase() ? name : () => undefined),
