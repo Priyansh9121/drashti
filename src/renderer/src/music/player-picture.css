@@ -61,13 +61,13 @@
 }
 .mp-hub {
   fill: var(--mp-black);
-  stroke: var(--mp-ivory);
   stroke-width: 4.6;
+  stroke: var(--mp-ivory);
 }
 .mp-tooth {
   fill: none;
-  stroke: var(--mp-ivory);
   stroke-width: 2.2;
+  stroke: var(--mp-ivory);
 }
 .mp-dot {
   fill: var(--mp-loud);
@@ -153,8 +153,8 @@
 }
 .mp-rod {
   fill: none;
-  stroke: var(--mp-metal);
   stroke-width: 2.5;
+  stroke: var(--mp-metal);
 }
 .mp-head {
   fill: var(--mp-ivory);
@@ -270,19 +270,29 @@
     rotate: 1turn;
   }
 }
-html[data-console-motion30='on'][data-interface-motion='lively']:not(
+/* Flat, from <html> on: whether a leaving copy could start it is read rule by rule (copy-look-styles.test.ts). */
+:root[data-console-motion30='on'][data-interface-motion='lively']:not(
     [data-perf='light'],
     [data-perf='minimal']
   )
-  .music-player:is([data-state='playing'], [data-state='paused']) {
-  & [data-turns] {
-    animation: music-turn var(--mp-turn, 3600ms) steps(72) infinite paused;
-  }
-  /* The tape runs from the left to the right, so both hubs go the one way round, against the clock. */
-  & .music-hub {
-    animation-direction: reverse;
-  }
-  &[data-state='playing']:not([data-calm]) [data-turns] {
-    animation-play-state: running;
-  }
+  .music-player:is([data-state='playing'], [data-state='paused'])
+  [data-turns] {
+  animation: music-turn var(--mp-turn, 3600ms) steps(72) infinite paused;
+}
+/* The tape runs from the left to the right, so both hubs go the one way round, against the clock. */
+:root[data-console-motion30='on'][data-interface-motion='lively']:not(
+    [data-perf='light'],
+    [data-perf='minimal']
+  )
+  .music-player:is([data-state='playing'], [data-state='paused'])
+  .music-hub[data-turns] {
+  animation-direction: reverse;
+}
+:root[data-console-motion30='on'][data-interface-motion='lively']:not(
+    [data-perf='light'],
+    [data-perf='minimal']
+  )
+  .music-player[data-state='playing']:not([data-calm])
+  [data-turns] {
+  animation-play-state: running;
 }
