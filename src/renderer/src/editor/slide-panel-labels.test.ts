@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { DeckTransitions } from './DeckTransitions';
 import { useEditor } from './editor-store';
@@ -62,12 +62,12 @@ it.each([
     expect(taking(inDeck, 'deck-transition-seconds'), 'a deck’s slide').toEqual(says);
     expect(taking(inDeck, 'deck-step-transition-1-seconds'), 'a deck’s click').toEqual(says);
 
+    // Drawn to a string, a store gives what it began with.
     const began = useEditor.getInitialState();
-    const open = vi
-      .spyOn(useEditor, 'getInitialState')
-      .mockReturnValue({ ...began, doc: docOf(slide), slideId: slide.id });
+    const was = { doc: began.doc, slideId: began.slideId };
+    Object.assign(began, { doc: docOf(slide), slideId: slide.id });
     const ribbon = renderToStaticMarkup(createElement(MotionGroup));
-    open.mockRestore();
+    Object.assign(began, was);
     expect(taking(ribbon, 'motion-transition-seconds'), 'Motion').toEqual(says);
   },
 );

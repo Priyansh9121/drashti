@@ -165,8 +165,10 @@ async function framesOf(
   pictures?: string,
 ): Promise<{ frames: LightGrid[]; ms: number; drawn: string }> {
   const layer = hall.locator('[data-layer="slide"]');
-  const go = async (slide: number) => {
-    await holdClock(app, Date.now() - 60_000);
+  // The slide before is put up four seconds earlier, which `settled` then lets pass: the clock never goes back, and to
+  // the engine the change measured is not pressed in the middle of the one before (asPressed).
+  const go = async (slide: number, earlier = 0) => {
+    await holdClock(app, Date.now() - 60_000 - earlier);
     expect(await goLive(win, id, slide)).toMatchObject({ ok: true });
     return (await engineState(win)).layers.slide?.shownAt ?? 0;
   };
@@ -177,7 +179,7 @@ async function framesOf(
     await holdClock(app, at + 4000);
     await expect(hall.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
   };
-  await settled(await go(pair.from));
+  await settled(await go(pair.from, 4000));
   let shownAt = await go(pair.to);
   await expect(layer).toHaveAttribute('data-transition-ms', /^\d+$/);
   const ms = Number(await layer.getAttribute('data-transition-ms'));
@@ -213,7 +215,7 @@ async function framesOf(
   }
   if (pictures) {
     await holdClock(app, null);
-    await settled(await go(pair.from));
+    await settled(await go(pair.from, 4000));
     shownAt = await go(pair.to);
     await ready();
     for (let i = 1; i <= 9; i++) {
@@ -307,6 +309,8 @@ for (const kind of KINDS)
               ? join(OUT, name.replace(/[^a-z0-9]+/giu, '-').toLowerCase())
               : undefined;
           const { frames, ms, drawn } = await framesOf(app, win, hall, id, pair, length.fps, pictures);
+          // A Big moment is judged by its own light, never by that of a Fade in its place.
+          if (isBigMoment30(kind)) expect(drawn, name).toBe(kind);
           const [whole = [], ...quarters] = quartersOf(frames);
           const count = (series: number[]) => swings(series, length.fps).worst;
           const most = { whole: count(whole), quarters: quarters.map(count), ...ninths(frames, length.fps) };
