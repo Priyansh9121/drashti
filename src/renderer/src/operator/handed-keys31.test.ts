@@ -148,14 +148,16 @@ it('Go live went up: Space, the arrows, B, F1 and a clicker are the show’s, un
   press('Tab');
   expect(press(' ')).toEqual({ did: [], own: true });
 });
-it('gives back nothing where the keyboard has gone on to something else', () => {
+it('gives back nothing where the keyboard has gone on to something else: a closed choice keeps every key but a clicker’s', () => {
   doc.activeElement = field;
   giveKeysBack31(button as unknown as HTMLElement);
-  expect(SHOW.map((key) => press(key))).toEqual(SHOW.map(() => ({ did: [], own: true })));
+  const kept = [...SHOW.filter((key) => !key.startsWith('Page')), 'ArrowDown', 'ArrowUp', 'Home', 'End'];
+  expect(kept.map((key) => press(key))).toEqual(kept.map(() => ({ did: [], own: true })));
+  expect(all()).toEqual(['next', 'previous']);
 });
 it('nothing has the keyboard there: the show has it. A choice or a button: the F-keys and a clicker’s alone', () => {
   expect(all()).toEqual(DOES);
-  for (const at of [button, new Part('INPUT', doc, 'checkbox')]) {
+  for (const at of [button, new Part('INPUT', doc, 'checkbox'), field]) {
     doc.activeElement = at;
     expect([press('PageDown').did, press('PageUp').did]).toEqual([['next'], ['previous']]);
   }
@@ -254,27 +256,28 @@ it('the main window judges it as its own: the single letters turned off, a dialo
   expect(all()).toEqual([]);
 });
 
-it('New message, New timer, the Lower Thirds studio and the Access List: the F-keys alone, whatever has the keyboard; a clicker’s in a field of one line and a menu', () => {
+it('New message, New timer, the Lower Thirds studio and the Access List: the F-keys alone, whatever has the keyboard; a clicker’s in a field of one line, a closed choice and a menu', () => {
   for (const stop of stops.splice(0, 1)) stop();
   const channels = Channel.all.size;
   handShowFKeys31(win as unknown as Window);
   for (const at of [body, field, button]) {
     doc.activeElement = at;
-    expect(all()).toEqual(['clearAll', 'oops']);
-    expect(press('b')).toEqual({ did: [], own: true });
+    expect(all()).toEqual([...(at === field ? ['next', 'previous'] : []), 'clearAll', 'oops']);
+    for (const key of ['b', 'ArrowDown', 'ArrowUp', 'Home', 'End'])
+      expect(press(key), key).toEqual({ did: [], own: true });
     expect(press('F1')).toEqual({ did: ['clearAll'], own: false });
     expect(press('F1', { repeat: true })).toEqual({ did: [], own: false });
     for (const held of [{ metaKey: true }, { shiftKey: true }, { altKey: true }])
       expect(press('F9', held)).toEqual({ did: [], own: true });
     expect(press('F4')).toEqual({ did: [], own: true });
   }
-  for (const at of [new Part('INPUT', doc, 'text'), new Part('BUTTON', doc, '', true)]) {
+  for (const at of [new Part('INPUT', doc, 'text'), new Part('BUTTON', doc, '', true), field]) {
     doc.activeElement = at;
     expect(all()).toEqual(['next', 'previous', 'clearAll', 'oops']);
     expect(press('PageDown', { repeat: true })).toEqual({ did: [], own: false });
   }
-  // Several lines, a list, a level and the Access List's rows use them.
-  for (const [tag, type] of [['TEXTAREA'], ['SELECT'], ['INPUT', 'range'], ['BUTTON']] as const) {
+  // Several lines, a level and the Access List's rows use them.
+  for (const [tag, type] of [['TEXTAREA'], ['INPUT', 'range'], ['BUTTON']] as const) {
     doc.activeElement = new Part(tag, doc, type);
     expect(press('PageDown')).toEqual({ did: [], own: true });
   }

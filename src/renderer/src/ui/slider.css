@@ -52,7 +52,7 @@
   font-weight: 500;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-console-motion30='on'] body:not([data-by-key]) [data-slider-says] > span > b {
+  html[data-console-motion30='on'] body:not([data-by-key]) [data-slider-now] {
     transition:
       opacity var(--a30-hover) var(--a30-out),
       scale var(--a30-hover) var(--a30-out);
