@@ -4,6 +4,7 @@ import { approvedAppearance30, fieldEdge31 } from '../shared/appearance/approved
 import { APPROVED_COLOURS_30, approvedConsoleVars30 } from '../shared/appearance/approved-look30';
 import { contrastRatio } from '../shared/contrast';
 import { declarationsOf, windowStyleRules } from './testing/window-style-rules';
+import { COLOUR_COUNT } from '../shared/appearance/colour-count.fixture';
 
 /*
  * alpha.31's fields (styles/fields31.css): let into the panel, on the window's own ground, with an edge that is seen
@@ -11,8 +12,8 @@ import { declarationsOf, windowStyleRules } from './testing/window-style-rules';
  */
 const rules = windowStyleRules().filter((r) => r.file === 'styles/fields31.css');
 
-it('a field’s edge is just over 3:1 on every ground, in all 55 colours', () => {
-  expect(APPROVED_COLOURS_30).toHaveLength(55);
+it('a field’s edge is just over 3:1 on every ground, in every colour', () => {
+  expect(APPROVED_COLOURS_30).toHaveLength(COLOUR_COUNT);
   for (const entry of APPROVED_COLOURS_30) {
     const { id, t } = entry;
     const edge = fieldEdge31(t);
@@ -32,7 +33,7 @@ it('a field’s edge is just over 3:1 on every ground, in all 55 colours', () =>
   }
 });
 
-it('what is written in a field, and what asks for it, reads at 7:1 on its floor, in all 55 colours', () => {
+it('what is written in a field, and what asks for it, reads at 7:1 on its floor, in every colour', () => {
   expect(rules).toHaveLength(1);
   const floor = declarationsOf(rules[0]?.body ?? '').find((d) => d.property === 'background-color');
   expect(floor?.value).toBe('var(--console-bg)');

@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import { contrastRatio, luminance, over } from '../contrast';
+import { APPROVED_COLOURS_30, type ApprovedColour30 } from './approved-look30';
+
+/*
+ * Made for a purpose (the owner, 25 Dec 2026: "60/30/10, use multiple premium colours to create some useful colour
+ * combinations"). Each says on its card what it is for; here each has to earn it, and be better at it than the colours of
+ * Day and night. The rules every colour keeps are in a31-approved-colours.test.ts and approved-look30.test.ts.
+ */
+const eight = APPROVED_COLOURS_30.filter((colour) => colour.group === 'Made for a purpose');
+const dayAndNight = APPROVED_COLOURS_30.filter((colour) => colour.group === 'Day and night');
+const named = (name: string): ApprovedColour30 => {
+  const colour = eight.find((entry) => entry.name === name);
+  if (!colour) throw new Error(`No colour ${name}`);
+  return colour;
+};
+
+type Light = readonly [number, number, number];
+const linear = (hex: string): Light => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return [r, g, b];
+};
+/** What eyes without red, or without green, see of a light (Machado and others, 2009). */
+const EYES = {
+  'all three': [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+  'no red': [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+  ],
+  'no green': [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881],
+  ],
+} as const;
+const seenBy = (eyes: keyof typeof EYES, hex: string): Light => {
+  const light = linear(hex);
+  const [r = 0, g = 0, b = 0] = EYES[eyes].map((row) =>
+    Math.min(1, Math.max(0, row[0] * light[0] + row[1] * light[1] + row[2] * light[2])),
+  );
+  return [r, g, b];
+};
+/** How far apart two lights look: the distance in Oklab. 0.02 is just seen side by side. */
+const apart = (one: Light, other: Light): number => {
+  const [a, b] = [one, other].map(([r, g, b]) => {
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ];
+  });
+  return Math.hypot(...(a ?? []).map((v, i) => v - (b?.[i] ?? 0)));
+};
+const states = ({ t }: ApprovedColour30) => ({
+  LIVE: t.lvp,
+  Next: t.acb,
+  'a switch that is on': t.tg,
+  'a key': t.k2,
+  'a level': t.sl,
+});
+/** The two states nearest to each other, as these eyes see them. */
+const nearest = (colour: ApprovedColour30, eyes: keyof typeof EYES): number => {
+  const paints = Object.values(states(colour)).map((paint) => seenBy(eyes, paint));
+  return Math.min(...paints.flatMap((one, i) => paints.slice(i + 1).map((other) => apart(one, other))));
+};
+/** What is left of a contrast when other light, a share of the screen's white, falls on the picture. */
+const under = (light: number, one: string, other: string): number => {
+  const [dark = 0, lit = 0] = [luminance(one), luminance(other)].sort((a, b) => a - b);
+  return (lit + light) / (dark + light);
+};
+/** The parts that have to be told from each other: words, keys and the bar from what they lie on. */
+const parts = ({ t }: ApprovedColour30): [string, string][] => [
+  [t.tx, t.bg],
+  [t.tx, t.s1],
+  [t.k2, t.s1],
+  [t.hd, t.bg],
+];
+
+describe('the eight made for a purpose', () => {
+  it('stand after Day and night, each with its purpose in a few plain words', () => {
+    expect(eight.map(({ id, name }) => [id, name])).toEqual([
+      ['s93', 'Clear Noon'],
+      ['s94', 'Candlelight'],
+      ['s95', 'Festival Lamps'],
+      ['s96', 'Sky and Sunflower'],
+      ['s97', 'Denim and Copper'],
+      ['s98', 'Graphite and Ice'],
+      ['s99', 'Sandstone and Cobalt'],
+      ['s100', 'Sapphire and Pearl'],
+    ]);
+    const groups = [...new Set(APPROVED_COLOURS_30.map((colour) => colour.group))];
+    expect(groups.slice(0, 2)).toEqual(['Day and night', 'Made for a purpose']);
+    for (const { name, use } of eight) expect(use?.split(' ').length, name).toBeLessThanOrEqual(6);
+    expect(new Set(eight.map((colour) => colour.use)).size).toBe(8);
+  });
+
+  it('look like none of each other, nor of Day and night: ground, panels, keys and Next together', () => {
+    const look = ({ t }: ApprovedColour30) => [t.bg, t.s1, t.k2, t.acb].map(linear);
+    const all = [...dayAndNight, ...eight];
+    for (const one of eight)
+      for (const other of all) {
+        if (one === other) continue;
+        const [a, b] = [look(one), look(other)];
+        const far = a.reduce((sum, light, i) => sum + apart(light, b[i] ?? [0, 0, 0]), 0);
+        expect(far, `${one.name} beside ${other.name}`).toBeGreaterThanOrEqual(0.2);
+      }
+  });
+
+  it('Clear Noon stays the clearest with the sun on the screen', () => {
+    const clear = named('Clear Noon');
+    /** A third of the screen's own white falls on it: a window behind the desk. */
+    const words = (colour: ApprovedColour30) => under(0.3, colour.t.tx, colour.t.bg);
+    for (const other of [...dayAndNight, ...eight]) expect(words(clear)).toBeGreaterThanOrEqual(words(other));
+    for (const [one, other] of parts(clear))
+      expect(under(0.3, one, other), `${one} on ${other}`).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Candlelight gives little light, and warm light only', () => {
+    const { t } = named('Candlelight');
+    for (const ground of [t.bg, t.s1, t.s2, t.s3, t.k1, t.k2, t.hd])
+      expect(luminance(ground), ground).toBeLessThanOrEqual(0.03);
+    // No white, and no paint of its own with more blue in it than red: that is what keeps eyes awake at night.
+    expect(luminance(t.tx)).toBeLessThanOrEqual(0.76);
+    for (const [key, paint] of Object.entries<string | undefined>(t)) {
+      if (['lvp', 'lvpt', 'live', 'lvs', 'kg', 'ln'].includes(key)) continue;
+      for (const hex of paint?.match(/#[0-9a-f]{6}/gu) ?? []) {
+        const [red, , blue] = linear(hex);
+        expect(blue, `${key} ${hex}`).toBeLessThan(red);
+        // Nothing but LIVE, Next and the words themselves is brighter than a third of white.
+        if (!['tx', 'mu', 'kt', 'hdt', 'hdd', 'nxt', 'acbi', 'ach'].includes(key))
+          expect(luminance(hex), `${key} ${hex}`).toBeLessThanOrEqual(1 / 3);
+      }
+    }
+  });
+
+  it('Graphite and Ice keeps every part apart on a pale screen, better than any of Day and night', () => {
+    /** A projector in a lit hall, or a tired screen: its black is a tenth of its white. */
+    const weakest = (colour: ApprovedColour30) =>
+      Math.min(
+        ...[...parts(colour), [colour.t.acb, colour.t.s1]].map(([a = '', b = '']) => under(0.1, a, b)),
+      );
+    const ice = weakest(named('Graphite and Ice'));
+    expect(ice).toBeGreaterThanOrEqual(5);
+    for (const other of dayAndNight) expect(ice, other.name).toBeGreaterThan(weakest(other));
+  });
+
+  it('Sandstone and Cobalt tells every state without red and green, and by light as well', () => {
+    const cobalt = named('Sandstone and Cobalt');
+    for (const eyes of ['no red', 'no green'] as const) {
+      expect(nearest(cobalt, eyes), eyes).toBeGreaterThanOrEqual(0.15);
+      for (const other of dayAndNight)
+        expect(nearest(cobalt, eyes), `${eyes}: ${other.name}`).toBeGreaterThan(nearest(other, eyes));
+    }
+    const { t } = cobalt;
+    expect(contrastRatio(t.lvp, t.acb), 'LIVE beside Next').toBeGreaterThanOrEqual(1.5);
+    expect(contrastRatio(t.tg, t.s3), 'a switch on, and off').toBeGreaterThanOrEqual(7);
+    // What is chosen is pale blue on sand, the one pair of hues these eyes see as everybody does, in an edge of 3 to 1.
+    const [r = 0, g = 0, b = 0, share = 0] = (t.acs.match(/[\d.]+/gu) ?? []).map(Number);
+    const tint = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    const chosen = over(tint, share, t.s1);
+    for (const eyes of ['no red', 'no green'] as const)
+      for (const ground of [t.bg, t.s1])
+        expect(
+          apart(seenBy(eyes, chosen), seenBy(eyes, ground)),
+          `${eyes}, on ${ground}`,
+        ).toBeGreaterThanOrEqual(0.08);
+    expect(contrastRatio(t.ch, chosen)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Denim and Copper has no hard step between its large parts, for a long day', () => {
+    const { t } = named('Denim and Copper');
+    for (const [one, other] of [
+      [t.bg, t.s1],
+      [t.bg, t.hd],
+      [t.s1, t.k2],
+    ] as const)
+      expect(contrastRatio(one, other), `${one} beside ${other}`).toBeLessThanOrEqual(2);
+    // Neither night nor day: its ground is between them.
+    expect(luminance(t.bg)).toBeGreaterThan(0.03);
+  });
+});
