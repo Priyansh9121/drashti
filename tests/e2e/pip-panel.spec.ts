@@ -844,10 +844,12 @@ test('opened by the mouse, then brought forward by the keyboard: on the chosen k
   await expect(w.kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
   expect(await slideNow(win), 'the slide stayed').toBe(0);
 
-  // After Go live, whose button gave its keys to the show and was left with the keyboard.
+  // While it is up, after Swap, which the mouse pressed: it gave its keys to the show and still has the keyboard.
   await pip.keyboard.press('ArrowLeft');
   await w.goLive.click();
   await expect(w.state).toContainText('LIVE');
+  await w.swap.click();
+  await expect(w.swap).toBeFocused();
   await topBar.focus();
   await win.keyboard.press('Shift+Tab');
   await win.keyboard.press('Tab');
@@ -856,7 +858,7 @@ test('opened by the mouse, then brought forward by the keyboard: on the chosen k
   await expect(w.kind('Camera')).toBeFocused();
   await pip.keyboard.press('ArrowRight');
   await expect(w.kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
-  expect(await slideNow(win), 'the slide stayed after Go live too').toBe(0);
+  expect(await slideNow(win), 'the slide stayed after Swap too').toBe(0);
 });
 
 test('by the keyboard alone: the window’s controls in order, each with its ring; the show’s keys keep working in LIVE’s window while it is open, and a choice the mouse made there never takes the arrow keys from Next', async () => {
