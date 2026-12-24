@@ -223,7 +223,9 @@ describe('a long picture made in parts for a moment that is still to come', () =
               'petals',
               () => begun++,
               5,
-              () => void parts++,
+              () => {
+                parts++;
+              },
             );
           });
           return true;
