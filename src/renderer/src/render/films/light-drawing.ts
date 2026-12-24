@@ -192,8 +192,16 @@ vec4 film(vec2 p) {
   float s = uPlate.z + f.x;
   float off = length(vec2(max(0.0, max(s - written, begun - s)), f.y));
   // Dimmer the longer ago it was written.
-  float age = mix(0.55, 1.0, exp(-max(written - s, 0.0) / 420.0));
-  light = max(light, glow(off / 0.86, 0.25 + 0.75 * hot) * mix(0.62, age, hot));
+  float age = mix(0.55, 1.0, exp(-max(written - s, 0.0) / 420.0)), much = 0.25 + 0.75 * hot;
+  light = max(light, glow(off / 0.86, much) * mix(0.62, age, hot));
+  // Where it closes, its beginning and its end lie side by side, each as round as a pen leaves it.
+  float close_ = length(p - vec2(uPlate.y + ${JOIN.toFixed(1)}, -h.y));
+  if (begun < whole && written >= whole) { light = max(light, glow(close_ / 0.86, much) * mix(0.62, 1.0, hot)); off = min(off, close_); }
+  if (begun <= uPlate.z && written > uPlate.z) {
+    age = mix(0.55, 1.0, exp((uPlate.z - written) / 420.0));
+    light = max(light, glow(close_ / 0.86, much) * mix(0.62, age, hot));
+    off = min(off, close_);
+  }
   // Written on a bright picture, it is held by a breath of shade.
   float held = min(best, off);
   c = over(c, vec4(uGround * 0.3, 1.0) * 0.42 * exp(-held * held / 130.0) * (1.0 - 0.8 * there));

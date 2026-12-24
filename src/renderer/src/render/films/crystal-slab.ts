@@ -85,6 +85,12 @@ vec3 room(vec3 r, float along) {
   float back = smoothstep(-0.16, -0.50, r.y) * (0.16 + 0.36 * smoothstep(0.50, 0.0, abs(x + 0.10)));
   return uLight * (lamp * 1.25 + panes * 0.62 + 0.045) + mix(uLight, vec3(1.0, 0.80, 0.58), 0.45) * back;
 }
+// The lamp's light parted into its colours, where it leaves the slab: low, to the right.
+vec3 parted(float along) {
+  vec3 from = (vec3(along) - vec3(0.42, 0.47, 0.525)) / vec3(0.072, 0.062, 0.076);
+  vec3 each = exp(-from * from) * vec3(1.0, 0.80, 1.0);
+  return mix(each, vec3(dot(each, vec3(0.3333))), 0.28);
+}
 // Light and cover of one ray that meets the glass at "at", on the face "by".
 vec4 glass(vec3 at, vec3 d, vec3 by, vec2 p) {
   float along = at.x / uHalf.x;
@@ -140,6 +146,7 @@ vec4 glass(vec3 at, vec3 d, vec3 by, vec2 p) {
   seen *= tint * exp(-way / 260.0) * mix(1.55, 0.80, smoothstep(-1.0, 0.7, along));
   seen += uGround * 0.55;
   light += uLight * (beam * 0.95 + trail * 0.10);
+  light += parted(along) * smoothstep(-0.3, -0.75, by.y) * 0.62 * uGlass.w;
   return vec4(seen * 0.94 * uOpacity + light * uOpacity, 0.94 * uOpacity);
 }
 vec4 film(vec2 p) {
@@ -159,7 +166,10 @@ vec4 film(vec2 p) {
   // Some of the lamp comes through and lies on the shadow, wide and soft.
   float through = exp(-pow((fall.x + stands.x * 0.24) / (stands.x * 0.42), 2.0)) * smoothstep(-16.0, 4.0, far) * smoothstep(26.0, 4.0, far);
   through *= smoothstep(0.4, 1.0, -fall.y / max(stands.y, 1.0)) * 0.085 * uGlass.z;
-  c = vec4(uLight * through, shade) * uOpacity;
+  // And under its lower edge the parted colours, thrown aslant.
+  float low = (-fall.y - stands.y) / 30.0;
+  vec3 thrown = parted((fall.x + 8.0) / stands.x - 0.05 * low) * smoothstep(-0.9, 0.1, low) * exp(-max(low, 0.0) * 2.4) * 0.20 * uGlass.w;
+  c = vec4(uLight * through + thrown, shade) * uOpacity;
   if (box(p - vec2(uTurn.z, 0.0), stands * 1.12 + 8.0, 1.0) > 0.0) return c;
 
   // The front face at rest lies in the picture itself, so that the words on it are exactly their own size. Four rays
