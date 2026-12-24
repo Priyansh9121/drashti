@@ -139,8 +139,8 @@ test('keeps a header footer watermark and page numbers on one master through PDF
     await usePdfTools(s.ed);
     await s.ed.getByRole('button', { name: 'Words on every page…', exact: true }).click();
     const dialog = s.ed.getByTestId('pdf-handout-dialog');
-    await dialog.getByLabel('At the top').fill('Placeholder header');
-    await dialog.getByLabel('At the bottom').fill('Placeholder footer');
+    await dialog.getByLabel('At the top', { exact: true }).fill('Placeholder header');
+    await dialog.getByLabel('At the bottom', { exact: true }).fill('Placeholder footer');
     await dialog.getByLabel('Faint, across the middle').fill('Placeholder draft');
     await dialog.getByLabel('The page’s number at the bottom').check();
     await dialog.getByRole('button', { name: 'Put on every page', exact: true }).click();
