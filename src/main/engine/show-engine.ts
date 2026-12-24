@@ -665,6 +665,8 @@ export class ShowEngine {
    * seen with them in it (alpha.31, live-place.ts).
    */
   private readonly seen = new WeakMap<LiveCursor, Seen>();
+  /** How long a slide up stays by itself (null: until a press) that an import has written anew since (alpha.31). */
+  private readonly staysFor = new WeakMap<SlideLayer['slide'], number | null>();
   /** The time of the change being made, read once (null between changes). */
   private at: number | null = null;
   /** The change being made only adds what is known about it (a file's length): not a change to the show. */
@@ -2236,23 +2238,52 @@ export class ShowEngine {
     return this.atOnce(() => this.refreshLiveAt(presentationId));
   }
 
-  private refreshLiveAt(presentationId: string): CommandResult {
+  /**
+   * A presentation's slides written anew by an import (alpha.31): nobody pressed anything, so what is up stays exactly
+   * as it is, its words, its place among its own clicks and how long it stays, until the next press (or an edit in
+   * Drashti's own editor). Up next names the new slides at once, and Next, Back and Oops go on from where it is in
+   * their order.
+   */
+  refreshAfterImport(presentationId: string): CommandResult {
+    return this.atOnce(() => {
+      const { live, layers } = this.state;
+      const was = live.presentationId === presentationId ? this.seen.get(live)?.slide : null;
+      if (was && layers.slide?.presentationId === presentationId && !this.staysFor.has(layers.slide.slide))
+        this.staysFor.set(layers.slide.slide, was.in[was.at]?.autoAdvanceMs ?? null);
+      const moved = this.moveLive(presentationId);
+      if (moved) this.seeLive(moved.place);
+      return this.refreshNext(presentationId);
+    });
+  }
+
+  /** The live place moved to where its slide is in its presentation's order as it is now; null when it is not live. */
+  private moveLive(
+    presentationId: string,
+  ): { order: PlayOrder; place: LiveCursor; slideIndex: number } | null {
     const live = this.state.live;
     const order =
       live.presentationId === presentationId && live.slideIndex !== null
         ? this.source.order(presentationId, live.arrangementId)
         : null;
+    if (!order) return null;
+    const place = this.follow(live, order);
+    const slideIndex = place.slideIndex ?? 0;
+    this.apply([{ type: 'live/move', ...place, slideIndex }]);
+    return { order, place, slideIndex };
+  }
+
+  private refreshLiveAt(presentationId: string): CommandResult {
+    const live = this.state.live;
     const shown = this.state.layers.slide;
-    if (!order) {
+    // Its place first, the slide up with it: a video on it plays on, and a deck's stays at its click (alpha.31).
+    const moved = this.moveLive(presentationId);
+    if (!moved) {
       // Up while something else is live (a sound's row played over it): its new words all the same (alpha.31).
       if (shown?.presentationId === presentationId && live.presentationId !== presentationId)
         this.apply([{ type: 'slide/put', layer: this.slideClips(this.slideNow(shown, live)) }]);
       return this.refreshNext(presentationId);
     }
-    // Its place first, the slide up with it: a video on it plays on, and a deck's stays at its click (alpha.31).
-    const place = this.follow(live, order);
-    const slideIndex = place.slideIndex ?? 0;
-    this.apply([{ type: 'live/move', ...place, slideIndex }]);
+    const { order, place, slideIndex } = moved;
     const played = place.goneAt === undefined ? order.slides[slideIndex] : undefined;
     if (played && shown?.presentationId === presentationId && shown.slide.id === played.id)
       // What the slide up said of its cues (Session 52: an input not on this computer, a file missing; Session 53, its
@@ -4655,7 +4686,8 @@ export class ShowEngine {
     const { goneAt } = next.live;
     const was = this.seen.get(next.live)?.slide;
     const played = goneAt === undefined ? order?.slides[slide.slideIndex] : was?.in[was.at];
-    const ms = played?.autoAdvanceMs ?? null;
+    const stays = this.staysFor.get(slide.slide);
+    const ms = stays === undefined ? (played?.autoAdvanceMs ?? null) : stays;
     if (!order || !played || ms === null || ms <= 0) return null;
     // A deck's slide with clicks to come goes through them first (Session 54, C2).
     const goesOn =
@@ -4672,6 +4704,8 @@ export class ShowEngine {
       before.stepAt === slide.stepAt &&
       before.step === slide.step;
     const running = next.autoAdvance;
+    // An import starts no count for the slide up: it stood still, and stands still.
+    if (same && !running && stays !== undefined) return null;
     // Repeat Slides' settings changed take effect from the next slide: this one keeps its count.
     if (same && running && repeating !== null) return running;
     const startedAt = same && running ? running.startedAt : this.now();

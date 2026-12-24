@@ -573,7 +573,7 @@ it('a deck imported again while a slide of it with a click to come is up: its ro
   s.source.set('p', [withClicks('A', 2), withClicks('B', 0)]);
   s.press(PRESS_ROW(0));
   s.source.set('p', [withClicks('V', 0), withClicks('W', 0)]);
-  s.engine.refreshLive('p');
+  s.engine.refreshAfterImport('p');
   s.press(PRESS_ROW(0));
   expect([s.hall(), s.promised()]).toEqual(['V', 'W']);
 });
@@ -859,6 +859,7 @@ function night(seed: number, count: number): void {
   /** q is a deck: some of its slides have clicks. */
   const newSlideOf = (pres: string): Slide =>
     pres === 'q' ? { ...newSlide(), clicks: upTo(3) } : newSlide();
+  let other = 0;
   const newSlide = (): Slide => ({ id: `s${String((made += 1))}`, gone: false, words: `w${String(made)}` });
   for (const pres of ['p', 'q', 'r'])
     model.pres.set(
@@ -958,10 +959,11 @@ function night(seed: number, count: number): void {
 
   const press = (command: EngineCommand | EngineCommand['type']) =>
     engine.dispatch(typeof command === 'string' ? ({ type: command } as EngineCommand) : command);
-  const changedSlides = (pres: string) => {
+  const changedSlides = (pres: string, imported = false) => {
     read(pres);
-    model.libraryChanged(pres);
-    engine.refreshLive(pres);
+    model.libraryChanged(pres, imported);
+    if (imported) engine.refreshAfterImport(pres);
+    else engine.refreshLive(pres);
   };
   const changedRows = () => {
     readRows();
@@ -1241,7 +1243,7 @@ function night(seed: number, count: number): void {
     ],
     [
       5,
-      'words mended',
+      'words mended, or imported anew',
       () => {
         const pres = ['p', 'q', 'r'][upTo(3)] ?? 'p';
         const slides = model.living(pres);
@@ -1249,7 +1251,7 @@ function night(seed: number, count: number): void {
         if (!slide) return;
         const was = slide.words;
         slide.words = `w${String((made += 1))}`;
-        changedSlides(pres);
+        changedSlides(pres, random() < 0.4);
         undo.push(() => {
           slide.words = was;
           changedSlides(pres);
@@ -1324,8 +1326,9 @@ function night(seed: number, count: number): void {
         // Each of them first with every slide replaced, twice, and undone, nothing pressed meanwhile: as if never done.
         for (const id of ['p', 'q', 'r']) {
           for (const many of [1 + (made % 4), 1 + (made % 3)]) {
-            const others = Array.from({ length: many }, (_, i) =>
-              textSlide(`other${String(many)}-${String(i)}`, 'other'),
+            // Each time slides of its own, as an import's are: the same ones again are an Undo.
+            const others = Array.from({ length: many }, () =>
+              textSlide(`other${String((other += 1))}`, 'other'),
             );
             source.set(id, others, [], id === 'r' ? { arrangements: { x: others.map((_, i) => i) } } : {});
             engine.refreshLive(id);
@@ -1346,7 +1349,7 @@ function night(seed: number, count: number): void {
             i += 1;
           }
         model.pres.set(pres, [...all, ...now.slice(i)]);
-        changedSlides(pres);
+        changedSlides(pres, true);
         undo.length = 0;
       },
     ],
