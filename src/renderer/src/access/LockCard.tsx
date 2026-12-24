@@ -65,14 +65,26 @@ export function LockCard({
       cancelAnimationFrame(frame);
     };
   }, []);
-  const stood = useRef<{ step: string | undefined; top: number; height: number; width: number }>(undefined);
+  const stood = useRef<{ step: string | undefined; top: number; height: number }>(undefined);
+  // The window made another size: the card's next glide starts from where it stands in that one.
+  useEffect(() => {
+    const again = () => {
+      const node = card.current;
+      if (node && stood.current)
+        stood.current = { ...stood.current, top: node.offsetTop, height: node.offsetHeight };
+    };
+    window.addEventListener('resize', again);
+    return () => {
+      window.removeEventListener('resize', again);
+    };
+  }, []);
   useLayoutEffect(() => {
     const node = card.current;
     if (!node) return;
     const was = stood.current;
-    const now = { step, top: node.offsetTop, height: node.offsetHeight, width: window.innerWidth };
+    const now = { step, top: node.offsetTop, height: node.offsetHeight };
     stood.current = now;
-    if (!was || was.width !== now.width || !answering31()) return;
+    if (!was || !answering31()) return;
     const other = was.step !== step;
     // A field refused shakes (motion/answers-bindings31.ts): that is the one movement then.
     if (!other && (was.height === now.height || node.querySelector('[data-field-error31]'))) return;
