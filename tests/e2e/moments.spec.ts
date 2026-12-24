@@ -1,11 +1,10 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import WebSocket from 'ws';
 import { CHAT_API } from '../../src/shared/chat';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { cardsShow, catchAt, letGo } from './a31-cards';
-import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
+import { apiCall, connectStages, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { chooseMenuItem, letTimePass, openSection, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -409,19 +408,10 @@ test('a new pairing code’s figures run and stop from left to right, and the co
 test('connected phones are letters one over the other, which fan out over their names; nothing beside them moves', async () => {
   test.setTimeout(150_000);
   const { app, win } = await start();
-  const lines: WebSocket[] = [];
+  let lines: Awaited<ReturnType<typeof connectStages>> = [];
   try {
     const { port } = await networkOn(win);
-    for (const name of ['Placeholder door', 'Kitchen', 'Side room', 'Office', 'Mandap']) {
-      const token = await pairToken(win, port, 'stage', name);
-      const line = new WebSocket(`ws://127.0.0.1:${String(port)}/api/v1/feed`);
-      lines.push(line);
-      await new Promise((heard, failed) => {
-        line.once('open', () => line.send(JSON.stringify({ type: 'hello', token })));
-        line.once('message', heard);
-        line.once('error', failed);
-      });
-    }
+    lines = await connectStages(win, port, ['Placeholder door', 'Kitchen', 'Side room', 'Office', 'Mandap']);
     await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
     await win.getByTestId('open-network').click();
     const panel = win.getByTestId('network-panel');

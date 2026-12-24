@@ -1,6 +1,8 @@
 import { test, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import { CHAT_API } from '../../src/shared/chat';
 import { cardsShow, catchAt, letGo } from './a31-cards';
+import { apiCall, connectStages, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { chooseMenuItem, letTimePass, openSection, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -23,7 +25,8 @@ for (const id of colours)
   for (const [width, height] of sizes)
     test(`pictures in colour ${id} at ${String(width)}`, async () => {
       test.setTimeout(230_000);
-      const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+      const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively', ...NETWORK_ENV });
+      let lines: Awaited<ReturnType<typeof connectStages>> = [];
       const shoot = (name: string) =>
         win.screenshot({ path: join(out, `${name}-${id}-${String(width)}.png`), animations: 'allow' });
       try {
@@ -116,7 +119,49 @@ for (const id of colours)
           await letGo(win);
           await shoot('ready-3-done');
         }
+        if (wants('phones')) {
+          const { port } = await networkOn(win);
+          const token = await pairToken(win, port, 'remote', 'Placeholder phone');
+          const say = (path: string, body: object) => apiCall(port, path, { method: 'POST', token, body });
+          await say(CHAT_API.name, { name: 'Placeholder sender' });
+          for (const n of ['1', '2', '3']) await say(CHAT_API.send, { text: `Placeholder ${n}` });
+          // The words that pop up for one of them are gone by then.
+          await letTimePass(win, 11_000, 'a new message pops up for 10 s');
+          await openSection(win, 'messages');
+          await quiet(win);
+          await shoot('unread-1-rest');
+          const reads = catchAt(win, 110, '[data-read] [data-envelope]');
+          await win.getByTestId('tool-rail-chat').click();
+          await reads;
+          await shoot('unread-2-half');
+          await letGo(win);
+          lines = await connectStages(win, port, [
+            'Placeholder door',
+            'Kitchen',
+            'Side room',
+            'Office',
+            'Mandap',
+          ]);
+          await win.getByTestId('open-network').click();
+          const panel = win.getByTestId('network-panel');
+          await quiet(win);
+          await panel.getByTestId('pair-remote').click();
+          await letTimePass(win, 600, 'longer than its figures run');
+          await shoot('code-done');
+          const faces = panel.getByTestId('faces');
+          await faces.scrollIntoViewIfNeeded();
+          await letGo(win);
+          await shoot('faces-1-rest');
+          const fans = catchAt(win, 90, "[data-testid='faces-fan']");
+          // Not by the mouse: a picture brings a move of the computer's own, and the fan would fold again.
+          await faces.dispatchEvent('pointerover', { pointerType: 'mouse', bubbles: true });
+          await fans;
+          await shoot('faces-2-half');
+          await letGo(win);
+          await shoot('faces-3-open');
+        }
       } finally {
+        for (const line of lines) line.close();
         await app.close();
       }
     });
