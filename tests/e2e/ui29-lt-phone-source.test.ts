@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import saved from '../../src/shared/__fixtures__/lower-third-legacy-inputs-29.json';
 import { engineForAlpha17Phone } from '../../src/main/network/phone-lower-third-motion';
 import { initialEngineState, type EngineState, type LowerThirdLayer } from '../../src/shared/engine/state';
 import type { EngineMessage } from '../../src/shared/engine/protocol';
 import { REVIEWED_LOWER_THIRDS } from '../../src/shared/lower-third-29';
 import { lowerThirdSchema, NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
 import baseline from './ui29-lt-legacy-phone-baseline.json';
-import savedBaseline from './ui29-lt-legacy-baseline.json';
 
 const snapshot = (layer: LowerThirdLayer): Extract<EngineMessage, { kind: 'snapshot' }> => {
   const initial = initialEngineState();
@@ -48,7 +48,7 @@ describe('legacy phone compatibility keeps words, own logos and a recognized ani
     );
   });
   it.each(baseline.rows)('$id retains the original projected look/words while live and leaving', (row) => {
-    const originalInput = savedBaseline.rows.find((r) => r.id === row.id)?.savedInput;
+    const originalInput = saved.find((r) => r.id === row.id)?.input;
     const layer = layerOf({ id: `legacy-${row.id}`, ...originalInput });
     const original = snapshot(layer);
     const sent = engineForAlpha17Phone(original, original.state);
@@ -63,7 +63,7 @@ describe('legacy phone compatibility keeps words, own logos and a recognized ani
   it.each(baseline.rows)(
     '$id preserves saved user words and user logo through the real patch projector',
     (row) => {
-      const originalInput = savedBaseline.rows.find((r) => r.id === row.id)?.savedInput;
+      const originalInput = saved.find((r) => r.id === row.id)?.input;
       const layer = layerOf({
         id: `legacy-${row.id}`,
         ...originalInput,

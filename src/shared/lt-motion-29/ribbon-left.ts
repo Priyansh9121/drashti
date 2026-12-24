@@ -14,13 +14,13 @@ import {
   clamp01,
   fromAt,
   keysOf,
-  lerp,
   lineGround,
   pct,
   registerLcb,
   uncovered,
   type LcbDef,
 } from './lcb-kit';
+import { lerp } from '../lerp';
 
 export const RIBBON_LEFT_SHA256 = 'd250226b960eb92d3793fb30b24092c2abdba12ddcfd8dd0a82b19d656b02998';
 /** NOT AUTHORED: width of the rolled tail at the plate's free edge while it curls back (1080p px). */

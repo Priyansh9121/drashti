@@ -6,6 +6,7 @@ import { reportRenderError } from '../../ui/render-errors';
 import type { ShowFrame } from './frame';
 import { canvasSize, drawShow } from './paint';
 import { SHOWS } from './shows';
+import { drawnWithin, mayStop } from './store';
 
 const both = (seen: number, width: number, height: number) =>
   [false, true].map((small) => {
@@ -114,6 +115,26 @@ describe('an animated timer whose drawing fails', () => {
       ['output', 'animation', 'volcano: ReferenceError: ours is not defined'],
       ['output', 'animation', 'rocket: ReferenceError: ours is not defined'],
     ]);
+  });
+
+  it('that only stops, its time being over, has not failed: nothing is said, and it goes on when it is drawn again', () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let made = 0;
+    vi.spyOn(SHOWS, 'fuse').mockImplementation(() => {
+      while (made < 3) {
+        made++;
+        mayStop();
+      }
+    });
+    const { ctx, wrote } = paper();
+    const turns = [1, 2, 3, 4].map(() => drawnWithin(0, () => drawShow(ctx, 'fuse', FRAME)));
+    expect(turns).toEqual([false, false, false, true]);
+    expect(wrote).toEqual([]);
+    // As a screen draws it, it never stops.
+    made = 0;
+    expect(drawShow(ctx, 'fuse', FRAME)).toBe(true);
+    expect(made).toBe(3);
+    expect(said).not.toHaveBeenCalled();
   });
 
   it('leaves nothing of it over the time, in a browser that cannot reset a canvas (Safari before 17)', () => {

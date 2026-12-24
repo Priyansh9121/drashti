@@ -39,7 +39,7 @@ import { makeTestTone } from './test-media';
 /**
  * Every button lit or on (Clear all, the clears and Black-out), each as its words and key; Lower Thirds between the
  * clears and the covers (alpha.27, the owner's review of 8 Dec, item 12), its dot and its whole name at every width in
- * alpha.29's arranged bar (ui29-bottom.ts; alpha.28's short "Thirds" at 1024 px went with it). Picture in Picture stood
+ * alpha.29's arranged bar (alpha.28's short "Thirds" at 1024 px went with it). Picture in Picture stood
  * beside it until alpha.28 (P7: the top bar's alone since, opening its own window). The Wallpaper is not in the bar
  * since alpha.29 (BUILD-SPEC section 1, the owner's bottom rule: "wallpaper in bottom left just above clear all"): its
  * own row in the arrangement's wallpaper slot, read here as `wallpaper`.

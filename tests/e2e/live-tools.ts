@@ -1,6 +1,6 @@
 import type { ElectronApplication, Locator, Page, TestInfo } from '@playwright/test';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { expectTopBarFold, topBar, topBarFaults } from './top-bar-fold';
 
@@ -376,7 +376,7 @@ root.render(<Fixture/>);
       join(folder, 'bundle', 'index.html'),
     );
     // Its own page by its address: Drashti opens hidden windows of its own once the operator window has drawn (alpha.31).
-    const own = () => app.windows().find((page) => page.url().includes('/rail-components/'));
+    const own = () => app.windows().find((page) => page.url().includes(`/${basename(folder)}/`));
     await expect.poll(() => own() !== undefined).toBe(true);
     const win = own();
     if (!win) throw new Error('The component page has no window');

@@ -195,7 +195,7 @@ export class Walk {
   ) {
     this.until = Date.now() + MINUTES * 60_000;
   }
-  get late(): boolean {
+  late(): boolean {
     return Date.now() > this.until;
   }
   bad(where: string, what: string): void {
@@ -215,14 +215,14 @@ export class Walk {
       [part('wrong', this.problems), part('met', this.met), part('notes', this.notes)].join('\n'),
     );
     console.log(
-      `${name}: ${String(this.met.length)} places, ${String(this.problems.length)} faults${this.late ? ', OUT OF TIME' : ''}`,
+      `${name}: ${String(this.met.length)} places, ${String(this.problems.length)} faults${this.late() ? ', OUT OF TIME' : ''}`,
     );
     expect(this.problems).toEqual([]);
     expect(this.met.length, 'places walked').toBeGreaterThan(0);
   }
   /** A room a walk starts from, and everything it opens. */
   private async room(room: Room): Promise<void> {
-    if (this.late) return;
+    if (this.late()) return;
     try {
       const at = await room.go();
       if (room.menus) await this.menus(room.name);
@@ -328,7 +328,7 @@ export class Walk {
   }
   private presses(t: Thing, own: boolean): boolean {
     if (NEVER.test(t.name) || NEVER.test(t.testid.replace(/-/gu, ' '))) return false;
-    if (/…$/u.test(t.name) || t.popup !== '' || /^(tab|summary)$/u.test(t.role) || OPENS.test(t.testid))
+    if (t.name.endsWith('…') || t.popup !== '' || /^(tab|summary)$/u.test(t.role) || OPENS.test(t.testid))
       return true;
     if (own && ASKS.test(t.name)) return true;
     return (
@@ -347,12 +347,12 @@ export class Walk {
     // "Pro, covered" is Pro again, and a PDF's slide editor the one words have: only what is new in it is pressed.
     const its = root.startsWith('[data-a31') ? key : (key.split(', ')[0] ?? key);
     await kitIn(page);
-    if (this.late || !this.isNew(place, await everyThing(page, root))) return;
+    if (this.late() || !this.isNew(place, await everyThing(page, root))) return;
     this.met.push(`${trail}  =>  ${key}`);
     await this.look(place);
     if (depth <= 0) return;
     if (!place.menu) await this.rightMenus({ ...place, root }, depth);
-    for (let n = 0; n < 200 && !this.late && !page.isClosed(); n++) {
+    for (let n = 0; n < 200 && !this.late() && !page.isClosed(); n++) {
       if (!(await this.stands(page, root))) {
         // Its choice closed it: opened again, for the next one.
         const back = await again?.();
@@ -367,7 +367,7 @@ export class Walk {
       if (!(await focusOn(page, next.id))) continue;
       const press = () => page.keyboard.press(next.role === 'input:checkbox' ? 'Space' : 'Enter');
       const way = `${trail} > ${next.testid || next.name}`;
-      const inner = await this.opens(page, way, /…$/u.test(next.name) || next.popup ? 1500 : 350, press);
+      const inner = await this.opens(page, way, next.name.endsWith('…') || next.popup ? 1500 : 350, press);
       if (inner) {
         const reopen = async () =>
           (await focusOn(page, next.id)) ? this.opens(page, way, 1500, press) : null;
@@ -395,7 +395,7 @@ export class Walk {
     for (const t of await everyThing(page, root)) {
       const kind = `${key}|${t.testid || t.role}`;
       // Two without one: this kind has none. Six with one: a list's rows are all alike by now.
-      if (this.late || !t.inSight || (this.asked.get(kind) ?? 0) >= 6) continue;
+      if (this.late() || !t.inSight || (this.asked.get(kind) ?? 0) >= 6) continue;
       const way = `${trail} > the menu of ${t.testid || t.name}`;
       const taken = () =>
         page.evaluate((id) => {
@@ -405,7 +405,7 @@ export class Walk {
           const ask = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, ...at });
           return el ? !el.dispatchEvent(ask) : false;
         }, t.id);
-      let took = false;
+      let took = false as boolean;
       const byMouse = await this.opens(page, way, 60, async () => (took = await taken()));
       this.asked.set(kind, (this.asked.get(kind) ?? 0) + (took ? 1 : 3));
       if (!byMouse?.menu) continue;
@@ -429,7 +429,7 @@ export class Walk {
   private async menus(name: string): Promise<void> {
     const { win } = this;
     for (const { id, label } of await menuItems(this.app)) {
-      if (this.late || NEVER.test(label)) continue;
+      if (this.late() || NEVER.test(label)) continue;
       await win.getByRole('button', { name: /^Next/u }).first().focus();
       await kitIn(win);
       const had = await focusNow(win);

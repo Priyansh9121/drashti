@@ -27,6 +27,7 @@ import {
   tone,
   unit,
 } from './kit';
+import { shadeInto } from './matter';
 
 /*
  * Liquid gold (alpha.31): the time as glass vessels, one bent tube a digit, with molten gold in them as high as the time
@@ -213,20 +214,18 @@ const molten = (metal: Metal): HTMLCanvasElement =>
       const [p, q] = [smooth(x * n - i), smooth(y * n - j)];
       return mix(mix(at(i, j), at(i + 1, j), p), mix(at(i, j + 1), at(i + 1, j + 1), p), q);
     };
-    const picture = ctx.createImageData(size, size);
     const [bright, dark] = [tone(metal[0], 0.3), tone(metal[4], -0.3)].map((hex) =>
       [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
     );
-    for (let i = 0; i < size * size; i++) {
-      const [x, y] = [(i % size) / size, Math.floor(i / size) / size];
+    shadeInto(ctx, (i, j, out) => {
+      const [x, y] = [i / size, j / size];
       const bent = x + 0.16 * noise(x, y, 4, 1);
       const ridge = 1 - Math.abs(2 * noise(bent, y + 0.12 * noise(x, y, 5, 2), 5, 3) - 1);
       const v = ridge * 0.75 + 0.25 * noise(x, y, 14, 4);
       const lit = v > 0.62;
-      (lit ? bright : dark)?.forEach((k, at) => (picture.data[i * 4 + at] = k));
-      picture.data[i * 4 + 3] = 255 * (lit ? unit((v - 0.62) * 2.4) * 0.6 : unit((0.55 - v) * 1.8) * 0.7);
-    }
-    ctx.putImageData(picture, 0, 0);
+      (lit ? bright : dark)?.forEach((k, at) => (out[at] = k));
+      out[3] = 255 * (lit ? unit((v - 0.62) * 2.4) * 0.6 : unit((0.55 - v) * 1.8) * 0.7);
+    });
   });
 
 /** The same as a tile `side` pixels wide, as it is laid in tubes that stand. */

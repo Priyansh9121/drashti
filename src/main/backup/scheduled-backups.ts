@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { isAbsolute, relative } from 'node:path';
+import { isAbsolute } from 'node:path';
 import type { BackupRun, BackupSchedule, BackupsResult, ScheduledBackupsView } from '../../shared/backups';
 import {
   backupScheduleSchema,
@@ -11,6 +11,7 @@ import { nextScheduleTime, scheduleTimes } from '../../shared/schedule';
 import type { BackupWorker } from './spawn-backup-worker';
 import { plural } from '../../shared/text';
 import { parsePlain } from '../../shared/plain-parse';
+import { isInsideOrSame } from '../media/contained';
 
 /*
  * Scheduled backups (shared/backups.ts) as the main process runs them: the
@@ -55,11 +56,6 @@ export interface ScheduledBackupDeps {
   bytesPerSecond?: number;
   schedule?: (ms: number, run: () => void) => () => void;
 }
-
-const inside = (child: string, parent: string) => {
-  const rel = relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-};
 
 const hhmm = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
 
@@ -135,7 +131,7 @@ export class ScheduledBackups {
     const s = parsed.data;
     if (s.folder !== null) {
       if (!isAbsolute(s.folder)) return { ok: false, message: 'Choose the folder with the button.' };
-      if (inside(s.folder, this.deps.userData) || inside(this.deps.userData, s.folder))
+      if (isInsideOrSame(this.deps.userData, s.folder) || isInsideOrSame(s.folder, this.deps.userData))
         return {
           ok: false,
           message:

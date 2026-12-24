@@ -27,7 +27,6 @@ import {
 } from './contract';
 import {
   clamp01,
-  lerp,
   lineGraphemes,
   lnaLanded,
   lnaLoopValue,
@@ -41,6 +40,7 @@ import {
   num,
   proportionalIndex,
 } from './lifecycle-kit-lna';
+import { lerp } from '../lerp';
 
 export const LETTER_RISE_ID = 'letter-rise';
 export const LETTER_RISE_SHA256 = '26033a760679984d97ecd7c73129df4c9148e2591974c1a13e301f5a3ea1e7e9';

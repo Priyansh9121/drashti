@@ -6,7 +6,8 @@ import {
   type PipLayoutBoxKind,
 } from '../../../shared/pip-layouts';
 import type { Size } from '../../../shared/scaling';
-import { lerp, seg } from './easing';
+import { seg } from './easing';
+import { lerp } from '../../../shared/lerp';
 import {
   easeGlide,
   easeIn,
