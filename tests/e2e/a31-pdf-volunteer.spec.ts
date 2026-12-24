@@ -85,7 +85,9 @@ test('a volunteer finds, takes out, turns, cuts, marks and joins a PDF’s pages
   const thumbs = editor.getByTestId('editor-slide-thumb');
   const dialog = (id: string) => ed.getByTestId(id);
   const said = editor.getByTestId('editor-said');
-  const tile = (n: number) => ed.getByRole('button', { name: `Page ${String(n)}`, exact: true });
+  // In the window of the pages, not the strip behind it.
+  const tile = (n: number) =>
+    ed.getByRole('dialog').getByRole('button', { name: `Page ${String(n)}`, exact: true });
   /** From and to, as shares of the page. */
   const drag = async (from: [number, number], to: [number, number]) => {
     const box = await page.boundingBox();
@@ -265,9 +267,9 @@ test('a word circled while its page is in the hall is there once it is saved, an
   await expect(page).toContainText('Programme page 1');
   await win.evaluate(async () => {
     const { drashti } = globalThis as PageGlobals;
-    const [first] = await drashti.library.listPresentations();
-    if (!first) throw new Error('No PDF');
-    await drashti.engine.dispatch({ type: 'goLive', presentationId: first.id, slideIndex: 0 });
+    const pdf = (await drashti.library.listPresentations()).find((p) => p.name === 'Placeholder programme');
+    if (!pdf) throw new Error('No PDF');
+    await drashti.engine.dispatch({ type: 'goLive', presentationId: pdf.id, slideIndex: 0 });
   });
   const hall = out.locator('[data-slide]').last();
   await expect(hall).toBeVisible();
