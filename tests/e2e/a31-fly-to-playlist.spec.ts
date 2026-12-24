@@ -144,6 +144,8 @@ async function start() {
   return { app, win };
 }
 
+/** So many that the window draws while they come: 150 were in after 75 ms, between two of its pictures. */
+const MANY = 900;
 /** What the Import button showed from its press to its tick, each time it changed. */
 async function importMany(app: ElectronApplication, win: Page, files: string[]) {
   await pickNext(app, files);
@@ -236,7 +238,7 @@ test('an add flies in an arc from its press to its place, several as a fan of fi
     expect(await row.boundingBox()).toEqual(at);
     await expect(count).toHaveText('9');
 
-    expect(await importMany(app, win, songs(150, 'Placeholder kirtan'))).toEqual(new Set(['bar']));
+    expect(await importMany(app, win, songs(MANY, 'Placeholder kirtan'))).toEqual(new Set(['bar']));
   } finally {
     await app.close();
   }
@@ -284,7 +286,7 @@ test('nothing flies for the keyboard, a drop, while something is live or with mo
     await win.getByTestId('add-to-playlist').click();
     await none(5);
     // The count is information: a still bar at the button's foot, the button itself as it always is.
-    expect(await importMany(app, win, songs(150, 'Placeholder kirtan'))).toEqual(new Set(['count']));
+    expect(await importMany(app, win, songs(MANY, 'Placeholder kirtan'))).toEqual(new Set(['count']));
   } finally {
     await app.close();
   }
