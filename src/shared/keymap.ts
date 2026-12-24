@@ -43,6 +43,7 @@ export type OperatorAction =
   | 'undo'
   | 'showKeys'
   | 'foldPlaylists'
+  | 'allTools'
   | 'quickBar';
 
 /** The quick bar's keys (Session 55, Part 8): its first to eighth pin, Alt+1 to Alt+8 (Option+1 to Option+8 on a Mac). */
@@ -153,6 +154,8 @@ export const KEYMAP: readonly KeyBinding[] = [
     label: 'Fold the playlists, or open them',
     proOnly: true,
   },
+  // The tools' column to its whole panel, with its search, and back (alpha.31).
+  { action: 'allTools', keys: ['Mod+Shift+T'], label: 'All tools', proOnly: true },
   // The quick bar (Session 55, Part 8): its first to eighth pin, one press each (quickSlotFor says which). Alt and a
   // digit: never a key typed by itself, nothing the operators press already (Cmd/Ctrl+1 and +2 are Audience and Stage),
   // and on a Mac Option+1 to Option+8, matched by the key's place on the keyboard (keyMatches), since Option+1 types
@@ -213,8 +216,8 @@ export const KEY_GROUPS: readonly {
     actions: ['findInLibrary', 'foldPlaylists', 'moveItemUp', 'moveItemDown', 'removeSelected', 'undo'],
   },
   {
-    title: 'Screens, and this list',
-    actions: ['openScreens', 'toggleAudience', 'toggleStage', 'uncoverControls', 'showKeys'],
+    title: 'Screens, tools and this list',
+    actions: ['openScreens', 'toggleAudience', 'toggleStage', 'allTools', 'uncoverControls', 'showKeys'],
   },
 ];
 

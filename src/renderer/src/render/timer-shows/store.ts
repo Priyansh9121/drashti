@@ -44,6 +44,11 @@ export function mayStop(on?: CanvasRenderingContext2D | null): void {
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- no error: drawnWithin's caller knows it by isLater
   if (until < Infinity && pageNow() >= until) throw LATER;
 }
+/** What is made elsewhere (a program for the graphics chip) is not here yet: a drawing nobody sees comes again for it. */
+export function waitFor(here: () => boolean): void {
+  // eslint-disable-next-line @typescript-eslint/only-throw-error -- as above
+  if (until < Infinity && !here()) throw LATER;
+}
 /** Whether a drawing stopped only because its time was over. */
 export const isLater = (error: unknown): boolean => error === LATER;
 /** Draws for about `ms`, or as long as one part takes; whether nothing was left to make. */
@@ -53,6 +58,36 @@ export function drawnWithin(ms: number, draw: () => boolean): boolean {
     return draw();
   } finally {
     until = Infinity;
+  }
+}
+/** What the timer drawn last wants for its coming moments. */
+let coming: (() => void) | null = null;
+/**
+ * Within a drawing: `make` makes what a later moment of it is drawn from. It is done after the frame, a little each time
+ * (makeComing), so that the frame that is to have it finds it made; without a graphics chip making.ts has done it.
+ */
+export function soon(make: () => void): void {
+  const by = drawing;
+  if (by === null || until < Infinity || drawsWithoutChip()) return;
+  coming = () => {
+    drawnBy(by, make);
+  };
+}
+/** So long a frame works at that, ms. */
+const COMING_MS = 3;
+/** Makes a little of it, once the frame itself is drawn; whether nothing is left to make. */
+export function makeComing(): boolean {
+  const make = coming;
+  coming = null;
+  if (!make) return true;
+  try {
+    return drawnWithin(COMING_MS, () => {
+      make();
+      return true;
+    });
+  } catch (error) {
+    // What is broken fails again in the frame that is to have it, and is told there (paint.ts).
+    return !isLater(error);
   }
 }
 /**
@@ -73,6 +108,19 @@ export function inParts<T>(
   }
   while (go.next < many) mayStop(part(go.on, go.next++) ?? null);
   return go.on;
+}
+
+/** What these steps come to, one after another: as inParts, for what is worked out and not drawn. */
+export function wholeOf<T>(name: string, steps: () => Generator<undefined, T>): T {
+  const go = (waiting.get(name)?.on as Generator<undefined, T> | undefined) ?? steps();
+  for (;;) {
+    // One that ends, or fails, is not gone on with.
+    waiting.delete(name);
+    const step = go.next();
+    if (step.done === true) return step.value;
+    if (until < Infinity) waiting.set(name, { on: go, next: 0, by: drawing });
+    mayStop();
+  }
 }
 
 /** Every store there is, and what is to be done as something goes from it. */

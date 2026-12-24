@@ -43,15 +43,13 @@ function fixture(extra: Partial<ReworkBindingOptions> = {}) {
     host,
     words: () => [root],
     size,
-    canvas: {} as HTMLCanvasElement,
     svg: {} as SVGSVGElement,
     kind: 'dip-white',
     scope: 'output',
     active: true,
     visible: true,
-    gpu: true,
     idPrefix: 'test',
-    palette: { accent: '#c2a26c', ground: '#1e2530' },
+    accent: '#c2a26c',
     onFailure: vi.fn(),
     ...extra,
   };
@@ -153,66 +151,34 @@ describe('native transition binding and visibility lifecycle (no private animati
   });
 });
 describe('a rework shown again after the binding gave its own surface back', () => {
-  /**
-   * One surface per canvas, as the real one: its dispose gives the canvas's GPU context back for good (the rework
-   * backend forces it lost), so a surface made again on that canvas fails, as three.js does on a lost context.
-   */
-  function releasingFactory() {
-    const spent = new Set<HTMLCanvasElement>();
+  it('draws again, on a surface made again in the same place, however often its page is hidden', () => {
+    const x = fixture();
     const surfaces: ReworkSurface[] = [];
-    const factory = vi.fn((options: { canvas: HTMLCanvasElement }) => {
-      if (spent.has(options.canvas)) throw new Error('This canvas lost its context');
-      const surface: ReworkSurface = {
-        paint: vi.fn(() => true),
-        dispose: vi.fn(() => {
-          spent.add(options.canvas);
-        }),
-      };
+    x.factory.mockImplementation(() => {
+      const surface: ReworkSurface = { paint: vi.fn(() => true), dispose: vi.fn() };
       surfaces.push(surface);
       return surface;
     });
-    return { factory, surfaces };
-  }
-  it('asks once for a fresh canvas instead of failing, and draws again once bound to it', () => {
-    const onCanvasSpent = vi.fn();
-    const x = fixture({ onCanvasSpent });
-    const made = releasingFactory();
-    const binding = bindTransitionRework(x.options, made.factory);
+    const binding = bindTransitionRework(x.options, x.factory);
     expect(binding).not.toBeNull();
     if (!binding) return;
     expect(paintBoundTransitionRework(x.host, frame, 0.3, size)).toBe('painted');
-    x.doc.hidden = true;
-    x.listeners.get('visibilitychange')?.();
-    expect(made.surfaces[0]?.dispose).toHaveBeenCalledTimes(1);
-    expect(binding.paint(frame, 0.35, size)).toBe('inactive');
-    x.doc.hidden = false;
-    x.listeners.get('visibilitychange')?.();
-    // Never remade on the spent canvas, never marked failed: one request for a fresh canvas, the Fade not asked.
-    expect(made.factory).toHaveBeenCalledTimes(1);
+    for (const time of [1, 2]) {
+      x.doc.hidden = true;
+      x.listeners.get('visibilitychange')?.();
+      expect(surfaces[time - 1]?.dispose).toHaveBeenCalledTimes(1);
+      expect(binding.paint(frame, 0.35, size)).toBe('inactive');
+      x.doc.hidden = false;
+      x.listeners.get('visibilitychange')?.();
+      expect(x.factory).toHaveBeenCalledTimes(time + 1);
+      expect(paintBoundTransitionRework(x.host, frame, 0.45, size)).toBe('painted');
+      expect(surfaces[time]?.paint).toHaveBeenCalledWith(frame, 0.45, size, expect.any(Array));
+    }
     expect(x.options.onFailure).not.toHaveBeenCalled();
-    expect(onCanvasSpent).toHaveBeenCalledTimes(1);
-    expect(binding.paint(frame, 0.4, size)).toBe('inactive');
-    x.doc.hidden = true;
-    x.listeners.get('visibilitychange')?.();
-    x.doc.hidden = false;
-    x.listeners.get('visibilitychange')?.();
-    expect(onCanvasSpent).toHaveBeenCalledTimes(1);
-    expect(made.factory).toHaveBeenCalledTimes(1);
-    // The caller mounts a fresh canvas and binds again on the same host: it draws there, at the caller's progress.
     binding.dispose();
-    const fresh = {} as HTMLCanvasElement;
-    const again = bindTransitionRework({ ...x.options, canvas: fresh }, made.factory);
-    expect(again).not.toBeNull();
-    expect(made.factory).toHaveBeenCalledTimes(2);
-    expect(made.factory).toHaveBeenLastCalledWith(expect.objectContaining({ canvas: fresh }));
-    expect(paintBoundTransitionRework(x.host, frame, 0.45, size)).toBe('painted');
-    expect(made.surfaces[1]?.paint).toHaveBeenCalledWith(frame, 0.45, size, expect.any(Array));
-    expect(x.options.onFailure).not.toHaveBeenCalled();
-    again?.dispose();
   });
-  it('still takes the Fade on a real loss or a failed creation, and never asks for a fresh canvas then', () => {
-    const onCanvasSpent = vi.fn();
-    const x = fixture({ onCanvasSpent });
+  it('still takes the Fade on a failed draw or a failed creation, and never tries again then', () => {
+    const x = fixture();
     const binding = bindTransitionRework(x.options, x.factory);
     expect(binding).not.toBeNull();
     if (!binding) return;
@@ -226,14 +192,13 @@ describe('a rework shown again after the binding gave its own surface back', () 
     expect(x.options.onFailure).toHaveBeenCalledTimes(1);
     expect(x.factory).toHaveBeenCalledTimes(1);
     binding.dispose();
-    const y = fixture({ onCanvasSpent });
+    const y = fixture();
     y.factory.mockImplementation(() => {
-      throw new Error('No GPU context');
+      throw new Error('No surface');
     });
     const failed = bindTransitionRework(y.options, y.factory);
     expect(paintBoundTransitionRework(y.host, frame, 0.3, size)).toBe('fallback');
     expect(y.options.onFailure).toHaveBeenCalledTimes(1);
-    expect(onCanvasSpent).not.toHaveBeenCalled();
     failed?.dispose();
   });
 });

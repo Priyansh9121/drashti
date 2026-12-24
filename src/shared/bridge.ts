@@ -24,6 +24,7 @@ import type { YouTubeListResult, YouTubeResult, YouTubeScheduleInput, YouTubeSta
 import type { KirtanBundleExportRequest, KirtanBundleExportResult } from './kirtan-bundles';
 import type { PdfPageSource, InsertPdfPagesResult, LinkPdfPageResult } from './slide-edit';
 import type { MakeSlideRequest, MakeSlideResult, SlideMade, SlidePlace } from './page-part';
+import type { MadeBackground } from './made-backgrounds';
 import type { SlidePictureResult } from './slide-picture';
 import type { ReadyReport } from './ready';
 import type { ToolsMenuItem } from './setup-tools';
@@ -32,7 +33,7 @@ import type { PdfJob, PdfPage, PdfPageReceipt, PdfDone } from './editable-source
 import type { PdfCopyFinished, PdfCopyJob, PdfCopyResult, PdfPrintPage } from './pdf-copy';
 import type { QuickBarResult, QuickPin } from './quick-bar';
 import type { AppearanceView, InterfaceMotion, Layout, OwnAppearance } from './appearance/appearances';
-import type { SwitchStyle } from './appearance/switches';
+import type { ChosenSwitches } from './appearance/switches';
 import type {
   LowerThird,
   LowerThirdDone,
@@ -585,6 +586,14 @@ export interface DrashtiBridge {
     setQrChoices(change: QrChoicesChange): Promise<QrChoicesResult>;
     /** Download…: the system's save dialog, then the code as a PNG of about 2048 pixels and an SVG there. */
     downloadQr(text: string, options: { logo: boolean }): Promise<QrDownloadResult>;
+    /**
+     * Make a background: the painted picture kept in the library, for a wallpaper (null) or a presentation's slides. No
+     * picture: the one this page is having kept is not wanted any more.
+     */
+    keepBackground(
+      background: MadeBackground | null,
+      presentationId: string | null,
+    ): Promise<SlidePictureResult>;
     /** Undo a change to a presentation's content: write back the copy kept before it. */
     restoreRevision(revisionId: string): Promise<RevisionResult>;
     /** Presentations with slide text in legacy fonts, which search cannot read yet. */
@@ -801,8 +810,8 @@ export interface DrashtiBridge {
     setMoving(on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Star or unstar an appearance (Session 60). */
     setFavourite(id: string, on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
-    /** How the on/off switches are drawn (alpha.31). */
-    setSwitches(style: SwitchStyle): Promise<{ ok: true } | { ok: false; message: string }>;
+    /** How the on/off switches are drawn (alpha.31), or as the colour has them. */
+    setSwitches(choice: ChosenSwitches): Promise<{ ok: true } | { ok: false; message: string }>;
     /** View › Appearance… was chosen. */
     onOpen(listener: () => void): () => void;
     /** The appearance or the motion changed (every window draws it by itself; the Appearance window shows it). */

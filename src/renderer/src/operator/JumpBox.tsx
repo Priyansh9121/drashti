@@ -16,11 +16,13 @@ export function JumpBox() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      // An open dialog or menu has the keys; a shut menu held in the page (the top bar's More tools, hidden and inert
-      // while shut: ToolRail.tsx) does not (SC-RUN3 JUMP-BLOCKED-MENU).
+      // An open dialog or menu has the keys, and the tools' panel while the keyboard is in it; a shut menu held in the
+      // page (the top bar's More tools, hidden and inert while shut: ToolRail.tsx) does not (SC-RUN3 JUMP-BLOCKED-MENU).
       const blocked =
         usePractice.getState().on ||
-        document.querySelector('[aria-modal="true"], [role="menu"]:not([hidden])') !== null;
+        document.querySelector(
+          '[aria-modal="true"], [role="menu"]:not([hidden]), #all-tools:focus-within',
+        ) !== null;
       const took = jumpKeyDown({
         key: e.key,
         metaKey: e.metaKey,

@@ -3,7 +3,7 @@
  * round the drums' edges when it is pointed at or in use. The drums' roundness is one gradient behind their figures, the
  * way of drawing the knob's metal has (tests/e2e/measured-ways.ts); nothing here moves by itself.
  */
-[data-time] {
+[data-time-field] {
   --drum-edge: light-dark(rgb(30 30 40 / 17%), rgb(0 0 0 / 62%));
   --drum-side: light-dark(rgb(30 30 40 / 5%), rgb(0 0 0 / 22%));
   --drum-front: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 9%));
@@ -31,8 +31,8 @@
   stroke-width: 2.4;
 }
 [data-time-face] > [data-hand='minute'] {
-  stroke: var(--color-accent);
   stroke-width: 1.7;
+  stroke: var(--color-accent);
 }
 [data-time-drums] {
   position: relative;
@@ -102,11 +102,11 @@
   content: attr(data-row);
 }
 /* The field's own words stand there at rest; the drawn rows take their place while they turn. */
-[data-time][data-turning] [data-time-drum] > input {
+[data-time-field][data-turning] [data-time-drum] > input {
   color: transparent;
 }
-[data-time]:not([data-turning]) [data-time-drum] > i:nth-of-type(3),
-[data-time]:not([data-turning], :hover, :focus-within) [data-time-drum] > i {
+[data-time-field]:not([data-turning]) [data-time-drum] > i:nth-of-type(3),
+[data-time-field]:not([data-turning], :hover, :focus-within) [data-time-drum] > i {
   opacity: 0 !important;
 }
 /* Each of the two arrows is 24 px, half of it over the field's edge where it has to be; only the arrow is drawn. */

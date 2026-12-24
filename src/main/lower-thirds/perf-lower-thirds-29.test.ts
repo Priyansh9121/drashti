@@ -40,7 +40,7 @@ const screens = [
 
 describe('the alpha.29 Pro and Max lower-thirds scenarios', () => {
   it('are scenarios of the check, and the Performance workflow offers them', () => {
-    for (const name of ['lower-thirds-29-pro', 'lower-thirds-29-max', 'transitions-29'])
+    for (const name of ['lower-thirds-29-pro', 'lower-thirds-29-max', 'transitions-29', 'transitions-more'])
       expect(isPerfScenario(name), name).toBe(true);
     const workflow = readFileSync(join(APP, '.github', 'workflows', 'performance.yml'), 'utf8');
     const offered = /options:\s*\[([^\]]*)\]\s*default: none/u.exec(workflow)?.[1] ?? '';

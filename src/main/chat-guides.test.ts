@@ -146,6 +146,7 @@ const OTHER_NAMES: Record<string, string> = {
   LIVE: 'the operator window’s column the sections sit under',
   Messages: 'the section the Chat section comes after',
   Remove: 'the Phones panel’s own button beside a paired device',
+  'Hold to delete': 'the button of a question about what goes for good (ui/HoldButton.tsx)',
   'Let paired phones and tablets connect': 'the Phones panel’s switch',
   'Simple Mode Features…': 'the Edit menu’s item',
   Edit: 'the menu',

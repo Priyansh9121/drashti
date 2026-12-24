@@ -1,6 +1,6 @@
 import { editorClosed, openEditor } from './tool-window';
 import { expect, test } from '@playwright/test';
-import { holdStill, launchApp, operatorPage, operatorReady } from './helpers';
+import { holdStill, launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
 
 /*
@@ -15,9 +15,11 @@ import { selectLiveTool } from './live-tools';
  * rail tip opened above, over the tool before it: in Console's top bar no tool lies under a tip. The crossing is read
  * where the tools stand one under another: the Night arrangement's rail (arrangement-grid.ts `night`: tools 'rail', a
  * 58 px column at the window's right edge; its toolbar vertical, the tools with no gap between them,
- * tool-rail-placement.css). There Timers' tip, 6 px below its button and kept 4 px inside the window (Tooltip.tsx),
- * lies over the tool after it, Lower Thirds (TOOL_IDS' order, tool-dock-state.ts); a tooltip's element under the words
- * of the tip the pointer opened waits until the pointer is off them (Tooltip.tsx `pointed`).
+ * tool-rail-placement.css).
+ *
+ * alpha.31: a tool in the rail has no tip, which would lie over LIVE and Next: what goes on in it stands in its name's
+ * place. The crossing is read on the rail's own round key, whose tip lies over Pro and Simple; a tooltip's element under
+ * the words of the tip the pointer opened waits until the pointer is off them (Tooltip.tsx `pointed`).
  */
 test('tool dock status announces changes and its tips survive pointer crossing', async () => {
   const { app } = await launchApp();
@@ -60,7 +62,7 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     expect(await firstSaying.evaluate((node) => node.isConnected)).toBe(false);
 
     await win.bringToFront();
-    // The running tool's own button: its name the tool's, its description the status, its tip both, with no other
+    // The running tool's own button: its name the tool's, its description the status, with no other
     // announcement or focus move.
     const rail = win.getByTestId('tool-rail-timers');
     await expect(rail).toHaveAccessibleName('Timers');
@@ -76,10 +78,9 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     const tools = railSlot.getByRole('toolbar', { name: 'Tools', exact: true });
     await expect(tools).toHaveAttribute('aria-orientation', 'vertical');
     await expect(tools.getByTestId('tool-rail-timers')).toHaveCount(1);
-    const following = tools.getByTestId('tool-rail-lower-thirds');
+    const following = win.getByTestId('simple-mode-switch');
     await expect(following).toHaveCount(1);
 
-    // The tip below promises Open: put the tool in that state after operating its timer.
     await rail.click();
     await expect(rail).toHaveAttribute('aria-expanded', 'false');
     await rail.focus();
@@ -87,13 +88,18 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     await win.getByRole('heading', { name: 'LIVE', exact: true }).hover();
     await rail.hover();
     const tip = win.getByRole('tooltip', { includeHidden: true });
-    // Tooltip's describes=false: the tip is hidden from the accessibility tree, the button's description says it.
-    await expect(tip).toHaveAttribute('aria-hidden', 'true');
-    await expect(tip).toHaveText('Timers: 1 running. Open Timers tool');
+    const now = rail.locator('.placed-tool-now');
+    await expect(now).toHaveText(/^\d+:\d\d left$/u);
+    await expect(now).toHaveAttribute('aria-hidden', 'true');
+    await letTimePass(win, 800, 'longer than any tip waits');
+    await expect(tip).toHaveCount(0);
     const sameSaying = await region.locator('span').elementHandle();
 
-    // A rail tip lies over the following tool (it opens below, above): crossing onto those words must not hand over to
-    // that tool.
+    // The round key's tip lies over Pro and Simple: crossing onto those words must not hand over to them.
+    await win.getByTestId('all-tools-key').hover();
+    // Tooltip's describes=false: the tip is hidden from the accessibility tree, the button's name says it.
+    await expect(tip).toHaveAttribute('aria-hidden', 'true');
+    await expect(tip).toContainText('All tools');
     const words = await tip.boundingBox();
     const next = await following.boundingBox();
     expect(words).not.toBeNull();
@@ -103,13 +109,13 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     const right = Math.min(words.x + words.width, next.x + next.width);
     const top = Math.max(words.y, next.y);
     const bottom = Math.min(words.y + words.height, next.y + next.height);
-    expect(right - left, 'the words cross the following tool').toBeGreaterThan(0);
-    expect(bottom - top, 'the words cross the following tool').toBeGreaterThan(0);
+    expect(right - left, 'the words cross what is after it').toBeGreaterThan(0);
+    expect(bottom - top, 'the words cross what is after it').toBeGreaterThan(0);
     await win.mouse.move((left + right) / 2, (top + bottom) / 2);
     await holdStill(
-      async () => (await tip.allTextContents()).join('') === 'Timers: 1 running. Open Timers tool',
+      async () => (await tip.allTextContents()).join('').startsWith('All tools'),
       600,
-      'rail words over the next trigger stay',
+      'its words over the next trigger stay',
     );
     await expect(rail).toBeFocused();
     await expect(region).toHaveText('Timers: 1 running');

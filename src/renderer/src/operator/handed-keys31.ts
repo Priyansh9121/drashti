@@ -6,7 +6,7 @@ import { actionFor, type KeyInput, type OperatorAction, PAGE_KEYMAP } from '../.
  * Mode's was a dialog there, which shut as it went live. No page of Drashti's can bring another window forward (this one is
  * opened by the main process: it has no opener), so the key goes over instead, and the operator window's own listener
  * (useKeymap.ts) does with it what it does with its own: the mode's keymap, the single letters turned off, a dialog open.
- * Whatever holds the keyboard here keeps its keys but a clicker's: a field, a choice, a button. Two do not:
+ * Whatever holds the keyboard here keeps its keys but a clicker's: a field, a choice, a list, a button. Two do not:
  * - Go live, once it went up (giveKeysBack31);
  * - what the mouse pressed while a box is up, as in the operator window: a corner or Swap clicked, and → or Space is Next,
  *   never the box moved or swapped again in the hall.
@@ -49,14 +49,15 @@ const isClickerKey = (press: KeyInput): boolean => press.key.startsWith('Page') 
 const NO_WORDS: readonly string[] = ['range', 'checkbox', 'radio', 'color', 'file'];
 
 /**
- * A clicker's press where `at` has the keyboard and has no use for it: a field of one line, a choice of a menu. It is the
- * show's there too (24 Dec): until then the speaker pressed, nothing happened, and nobody saw that the operator was
- * typing a name or had a menu open. A field of several lines and a list go through their own with it.
+ * A clicker's press where `at` has the keyboard and has no use for it: a field of one line, a closed list, a choice of a
+ * menu. It is the show's there too (24 Dec): until then the speaker pressed, nothing happened, and nobody saw that the
+ * operator was typing a name or had a menu open. A field of several lines goes through its own with it, and so does the
+ * system's own list while it is open: no page hears its keys.
  */
 export function isClickers31(press: KeyInput, at: unknown): boolean {
   if (!(at instanceof HTMLElement) || !isClickerKey(press)) return false;
   if (at.tagName === 'INPUT') return !NO_WORDS.includes((at as HTMLInputElement).type);
-  return at.closest('[role="menu"]') !== null;
+  return at.tagName === 'SELECT' || at.closest('[role="menu"]') !== null;
 }
 
 /** Taken here and pressed over there, a held key once. */
@@ -68,8 +69,8 @@ function handOn(channel: BroadcastChannel, e: KeyboardEvent): void {
 
 /**
  * Hands on the show's F-keys, whatever has the keyboard here: they type nothing, as in the slide editor; and a clicker's
- * from a field of one line and a menu. For the windows words are written in: New message, New timer, the Lower Thirds
- * studio and the Access List.
+ * from a field of one line, a closed list and a menu. For the windows words are written in: New message, New timer, the
+ * Lower Thirds studio and the Access List.
  */
 export function handShowFKeys31(win: Window): void {
   const channel = new BroadcastChannel(CHANNEL);
@@ -110,10 +111,8 @@ export function handShowKeys31(
     if (e.isComposing || !isShowKey31(e) || (waits && /^(?: |Arrow)/u.test(e.key))) return;
     const at = doc.activeElement;
     const holds = at !== null && at !== doc.body && at !== doc.documentElement && at !== free;
-    // Nobody's here but the show's: an F-key on a button, as in the slide editor, and a clicker's on all but a list.
-    const nobodys = isClickerKey(e)
-      ? at?.tagName !== 'SELECT'
-      : at?.tagName === 'BUTTON' && /^F\d/u.test(e.key);
+    // Nobody's here but the show's: an F-key on a button, as in the slide editor, and a clicker's on anything.
+    const nobodys = isClickerKey(e) || (at?.tagName === 'BUTTON' && /^F\d/u.test(e.key));
     if (holds && !nobodys) return;
     handOn(channel, e);
   };

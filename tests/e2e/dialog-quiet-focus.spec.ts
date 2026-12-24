@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { chooseMenuItem, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
+import { dispatch } from './time-bar-helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -150,7 +151,10 @@ test('Esc gives the keyboard back to the opener with its ring but no tooltip, af
       quietly,
     );
 
-    // The tool rail's arrows: the tool they reach shows its tooltip.
+    // The tool rail's arrows: the tool they reach says under its name what goes on there, in a window with room for both
+    // (alpha.31; no tip lies over LIVE beside it). A message is up on the stage, the second tool's.
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+    await dispatch(win, { type: 'setStageMessage', text: 'Placeholder wait' });
     const rail = win.getByRole('toolbar', { name: 'Tools' });
     await expect(rail).toBeVisible();
     await rail.locator('[tabindex="0"]').focus();
@@ -162,9 +166,10 @@ test('Esc gives the keyboard back to the opener with its ring but no tooltip, af
     const tool = (await reached.getAttribute('aria-label')) ?? '';
     expect(tool, 'a named tool').not.toBe('');
     await expect(
-      win.locator('[role="tooltip"]:visible').filter({ hasText: tool }),
-      'the tool ArrowDown reached shows its tooltip',
+      reached.locator('.placed-tool-now'),
+      'the tool ArrowDown reached says how it stands',
     ).toBeVisible();
+    await expect(rail.locator('.placed-tool-now'), 'and no other').toHaveCount(1);
   } finally {
     await app.close();
   }

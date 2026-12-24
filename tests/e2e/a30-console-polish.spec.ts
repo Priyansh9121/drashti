@@ -183,21 +183,33 @@ for (const id of ['s58', 's76', 's75', 's37']) {
                 canvas.width = canvas.height = 1;
                 const ctx = canvas.getContext('2d');
                 if (!ctx) throw new Error('Cannot resolve native rail colours');
-                const colour = (key: string) => {
-                  const value = style.getPropertyValue(key).trim();
+                const colour = (key: string, of = style) => {
+                  const value = of.getPropertyValue(key).trim();
                   if (!value) throw new Error(`Undefined native rail paint: ${key}`);
                   ctx.clearRect(0, 0, 1, 1);
                   ctx.fillStyle = value;
                   ctx.fillRect(0, 0, 1, 1);
                   return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
                 };
+                // alpha.31 (the owner's recording of 25 Dec 2026): each level is a round knob in a ring of lamps.
+                const knob = node.closest('[data-round-level]')?.querySelector('.level-knob');
+                const cap = knob?.querySelector('i')?.getBoundingClientRect();
+                const lamps = [...(knob?.querySelectorAll('circle') ?? [])].map((lamp) => {
+                  const { x, y, width, height } = lamp.getBoundingClientRect();
+                  return {
+                    lit: lamp.hasAttribute('data-lit'),
+                    at: { x, y, width, height },
+                    colour: colour('fill', getComputedStyle(lamp)),
+                  };
+                });
+                if (!knob?.checkVisibility() || !cap) throw new Error('Missing the level’s knob');
                 return {
                   x: rect.x,
                   y: rect.y,
                   width: rect.width,
                   height: rect.height,
-                  fill: colour('--live-level-fill'),
-                  rail: colour('--window-line-strong'),
+                  cap: { x: cap.x, y: cap.y, width: cap.width },
+                  lamps,
                 };
               }),
             );
@@ -298,13 +310,14 @@ for (const id of ['s58', 's76', 's75', 's37']) {
             const viewport = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
             const box = await tools.first().boundingBox();
             if (!box) throw new Error('Missing native tool target');
-            const pixel = (x: number, y: number) => {
+            const pixelOf = (image: ReturnType<typeof decodePng>) => (x: number, y: number) => {
               const offset =
                 (Math.floor((y * image.height) / viewport.height) * image.width +
                   Math.floor((x * image.width) / viewport.width)) *
                 4;
               return [...image.rgba.slice(offset, offset + 3)];
             };
+            const pixel = pixelOf(image);
             const hex = (channels: readonly number[]) =>
               `#${channels
                 .slice(0, 3)
@@ -332,20 +345,34 @@ for (const id of ['s58', 's76', 's75', 's37']) {
                 `${id} ${width} ${kind}: actual mute SVG has visible 3:1 ink pixels`,
               ).toBeGreaterThanOrEqual(10);
             }
-            for (const rail of railPaint) {
-              for (const [fraction, expected] of [
-                [0.25, rail.fill],
-                [0.75, rail.rail],
-              ] as const) {
-                // alpha.31's groove (the owner, 22 Dec 2026) is 4 px deep under a shade of black, 65 % at its edge: in its
-                // middle, 1.5 px from either edge, that leaves the colour itself at most 5 % darker, never another hue.
-                const actual = pixel(rail.x + rail.width * fraction, rail.y + rail.height / 2);
-                const what = `${id} ${width}: actual slider ${fraction < 0.5 ? 'level' : 'rail'} pixel`;
-                expected.forEach((channel, index) => {
-                  expect(actual[index], what).toBeGreaterThanOrEqual(channel * 0.95 - 2);
-                  expect(actual[index], what).toBeLessThanOrEqual(channel + 2);
-                });
+            for (const { cap, lamps } of railPaint) {
+              const what = `${id} ${width}: actual`;
+              // Half-way: half the lamps burn, one after the other from the left foot to the top.
+              expect(
+                lamps.map((lamp) => lamp.lit),
+                `${what} lamps`,
+              ).toEqual(Array.from({ length: 21 }, (_, at) => at < 11));
+              // Each burning lamp's own colour is truly painted in its place, clear of the ground between ring and knob.
+              const beside = pixel(cap.x + cap.width / 2, cap.y - 2);
+              for (const { at, colour } of lamps.filter((lamp) => lamp.lit)) {
+                const inks = [0.3, 0.5, 0.7].flatMap((x) =>
+                  [0.3, 0.5, 0.7].map((y) => pixel(at.x + at.width * x, at.y + at.height * y)),
+                );
+                const off = Math.min(
+                  ...inks.map((ink) => Math.max(...ink.map((c, i) => Math.abs(c - (colour[i] ?? 0))))),
+                );
+                expect(off, `${what} burning lamp’s colour`).toBeLessThanOrEqual(30);
+                expect(
+                  Math.max(...inks.map((ink) => contrastRatio(hex(ink), hex(beside)))),
+                  `${what} burning lamp on its ground`,
+                ).toBeGreaterThanOrEqual(3);
               }
+              // The mark, straight up half-way, against the knob it stands on.
+              const middle = cap.x + cap.width / 2;
+              expect(
+                contrastRatio(hex(pixel(middle, cap.y + 7)), hex(pixel(middle + 6, cap.y + 7))),
+                `${what} knob’s mark`,
+              ).toBeGreaterThanOrEqual(3);
             }
             const ground = [1, 3, 5].map((at) => parseInt(paint.s1.slice(at, at + 2), 16));
             const nextBox = await tools.nth(1).boundingBox();
@@ -355,21 +382,66 @@ for (const id of ['s58', 's76', 's75', 's37']) {
               nextBox.y - (box.y + box.height),
               'real spacing between complete tool targets',
             ).toBeGreaterThanOrEqual(expectedGap);
-            // alpha.31's keys (the owner, 23 Dec 2026): in the room between two tiles stands the side of the metal the
-            // upper one is set in, clear of the rail's own ground, and it ends before the next tile begins.
-            const depth = await tools.first().evaluate((el) => {
-              return parseFloat(getComputedStyle(el).getPropertyValue('--k3-down'));
+            // One pane of glass in place of ten boxes (the owner, 25 Dec 2026): no tool has a wall of its own, so nothing
+            // stands in the room between two, and the pane they lie on is clear of the window by its own line.
+            for (const tool of await tools.all())
+              expect(
+                await tool.evaluate((el) => {
+                  const s = getComputedStyle(el);
+                  return [s.backgroundImage, s.backgroundColor, s.boxShadow];
+                }),
+                'a tool that is not open lies on the pane without a box',
+              ).toEqual(['none', 'rgba(0, 0, 0, 0)', 'none']);
+            const centre = box.x + box.width / 2;
+            const between = Array.from({ length: Math.floor(nextBox.y - (box.y + box.height)) }, (_, at) =>
+              pixel(centre, box.y + box.height + at + 0.5),
+            );
+            for (const c of [0, 1, 2]) {
+              const one = between.map((colour) => colour[c] ?? 0);
+              expect(
+                Math.max(...one) - Math.min(...one),
+                'real pixels: nothing stands between the tiles',
+              ).toBeLessThanOrEqual(4);
+            }
+            const pane = await tools.first().evaluate((el) => {
+              const r = el.closest('[role=toolbar]')?.getBoundingClientRect();
+              return { x: r?.x ?? 0, y: (r?.y ?? 0) + (r?.height ?? 0) / 2 };
             });
-            expect(depth, 'the key’s own depth').toBe(width < 1200 ? 2 : 4);
+            const line = hex(pixel(pane.x + 0.5, pane.y));
             expect(
-              depth + 2,
-              'its wall, tray and lit lip stand in the room between the tiles',
-            ).toBeLessThanOrEqual(nextBox.y - (box.y + box.height));
-            const side = hex(pixel(box.x + box.width / 2, box.y + box.height + depth - 0.5));
-            expect(
-              contrastRatio(side, hex(ground)),
-              'real pixels: the metal side under a tile stands out from the rail’s ground',
+              contrastRatio(line, hex(ground)),
+              'real pixels: the pane’s line stands out from the rail’s ground',
             ).toBeGreaterThanOrEqual(1.5);
+            // On that pane the open tool stands out by its ring, and the one pointed at by the light under it.
+            const [open, pointed] = [tools.nth(1), tools.nth(3)];
+            await open.click();
+            await expect(open).toHaveAttribute('data-chosen');
+            await pointed.hover();
+            await expect(pointed).toHaveCSS('background-image', /linear-gradient/u);
+            // Read by Main: the page's own screenshot takes the mouse off what it points at.
+            const png = await app.evaluate(async ({ BrowserWindow }) => {
+              const w = BrowserWindow.getAllWindows().find((one) =>
+                one.webContents.getURL().includes('index.html'),
+              );
+              const frame = await w?.webContents.capturePage(undefined, { stayHidden: true });
+              return frame?.toPNG().toString('base64') ?? '';
+            });
+            const lit = pixelOf(decodePng(Buffer.from(png, 'base64')));
+            const [ring, light] = [await open.boundingBox(), await pointed.boundingBox()];
+            if (!ring || !light) throw new Error('Missing lit tool');
+            const beside = (at: { x: number }, y: number) => hex(lit(at.x - 0.5, y));
+            const half = ring.y + ring.height / 2;
+            expect(
+              contrastRatio(hex(lit(ring.x + 1, half)), beside(ring, half)),
+              'real pixels: the open tool’s ring on the pane',
+            ).toBeGreaterThanOrEqual(3);
+            expect(
+              contrastRatio(hex(lit(light.x + light.width / 2, light.y + 2.5)), beside(light, light.y + 2.5)),
+              'real pixels: the light under the tool pointed at, on the pane',
+            ).toBeGreaterThanOrEqual(1.25);
+            await open.click();
+            await expect(open).not.toHaveAttribute('data-chosen');
+            await win.mouse.move(0, 0);
           }
           await win.screenshot({ path: testInfo.outputPath(`${id}-${mode}-${width}-polish.png`) });
         }

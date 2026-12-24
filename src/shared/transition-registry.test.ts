@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { TRANSITION_KINDS, TRANSITION_NAMES } from './model';
+import { type Transition, TRANSITION_KINDS, TRANSITION_NAMES } from './model';
 import { transitionSchema } from './model-schema';
 import { REPEAT_TRANSITIONS, repeatSettingsSchema } from './repeat';
 import { isPhase2Transition } from './phase2-transition-registry';
-import { HELD_FADES31, WORD_MOVES31 } from './transition-registry';
+import { asPressed, CHIP_MOVES, drawnLength, WORD_MOVES31 } from './transition-registry';
 
 const legacyNames = {
   cut: 'Cut',
@@ -54,6 +54,8 @@ const catalogueMoves = [
   'orbit',
   'dolly-zoom',
   'speed-line-wipe',
+  'crash-zoom',
+  'impact-cut',
 ];
 
 describe('the slide transition registry', () => {
@@ -82,14 +84,23 @@ describe('the slide transition registry', () => {
     },
   );
 
-  it('plays the three alpha28 kinds and the approved kept17 where they are chosen, but the two that flash white', () => {
+  it('plays the three alpha28 kinds and the approved kept17 where they are chosen', () => {
     expect(WORD_MOVES31.filter((kind) => !isPhase2Transition(kind))).toEqual([
       'wipe',
       'push',
       'zoom-dissolve',
       ...catalogueMoves,
     ]);
-    expect(HELD_FADES31.filter((kind) => !isPhase2Transition(kind))).toEqual(['crash-zoom', 'impact-cut']);
+    expect(CHIP_MOVES.every((kind) => isPhase2Transition(kind) && WORD_MOVES31.includes(kind))).toBe(true);
+  });
+
+  it('counts a deck’s own change for as long as the deck gives it, and a chosen one as long as the hall draws it', () => {
+    const wipe = { kind: 'wipe', durationMs: 2000 } as const;
+    const own = { ...wipe, deckEffect: 'wipe' } as const;
+    expect([drawnLength(wipe), drawnLength(own)]).toEqual([1100, 2000]);
+    const lens = { kind: 'lens', durationMs: 900 } as const;
+    const comes = (transition: Transition) => asPressed(lens, 1500, { shownAt: 0, transition })?.kind;
+    expect([comes(wipe), comes(own)]).toEqual(['lens', 'dissolve']);
   });
 
   it('keeps every picker kind parseable and refuses invalid kinds and lengths', () => {

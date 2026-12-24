@@ -27,6 +27,7 @@ body.operator [data-testid='tool-dock']:has(> [data-targets-box31='tool']),
 body.operator [data-testid='sound-level-audio'],
 body.operator [data-testid='sound-level-video'],
 body.operator h1:has(> [data-testid='drashti-home']),
+body.operator [data-top-keys],
 body.operator
   [data-tip-words]:has(
     > :is(

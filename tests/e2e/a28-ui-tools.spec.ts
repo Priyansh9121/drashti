@@ -400,17 +400,18 @@ for (const size of [
         words: null,
       });
 
-      // The tip holds the whole status, then what pressing does: Timers is open on the side, where its timer was started
-      // (P11; alpha.27 opened it in its own window and the button said Open), so pressing closes it. The pointer is still
-      // where it pressed Start, so it leaves for LIVE's heading and comes back to the button, as a hand would.
+      // Pointed at, it says under its name what goes on there (in a small window it keeps that to itself), the running timer's own time (alpha.31: a tip beside it
+      // lay over LIVE and Next); a screen reader has the whole status. The pointer is still where it pressed Start, so it
+      // leaves for LIVE's heading and comes back to the button, as a hand would.
       await win.bringToFront();
       await win.getByRole('heading', { name: 'LIVE', exact: true }).hover();
       await expect(win.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
       await expect(button).toHaveAttribute('aria-expanded', 'true');
       await button.hover();
-      await expect(win.getByRole('tooltip', { includeHidden: true })).toHaveText(
-        'Timers: 1 running. Close Timers tool',
-      );
+      await expect(button.locator('.placed-tool-now')).toHaveText(/^\d+:\d\d left$/u);
+      await expect(button).toHaveAccessibleName('Timers');
+      await expect(button).toHaveAccessibleDescription('Timers: 1 running');
+      await expect(win.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
       // Said once, politely, by the status region outside the toolbar.
       const region = win.getByTestId('tool-status-said');
       await expect(region).toHaveText('Timers: 1 running');

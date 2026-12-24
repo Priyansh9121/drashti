@@ -496,3 +496,200 @@ it.each(['video background', 'selected input'] as const)(
   },
   10_000,
 );
+
+it('lets a copy go beside the music alone, and holds every other while it plays', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-copy-music-'));
+  const db = openDatabase(join(dir, 'library.sqlite'));
+  const source = join(dir, 'Placeholder source.m4a');
+  writeFileSync(source, 'Placeholder source bytes');
+  let up: 'music' | 'slide' = 'music';
+  const children = fakeEncoders();
+  const service = new ConvertService({
+    db,
+    mediaDir: dir,
+    ffmpegPath: () => 'placeholder-ffmpeg',
+    busy: () => null,
+    showBusy: (butMusic) => up === 'slide' || butMusic !== true,
+    freeBytes: () => 100 * 1024 ** 3,
+    changed: () => undefined,
+    libraryChanged: () => undefined,
+    log: () => undefined,
+  });
+  const info = { durationMs: 1000, video: null, audio: null };
+  const copy = (waiting: () => void, besideMusic: boolean) => ({
+    args: (tmp: string) => [tmp],
+    lengthMs: 1000,
+    waiting,
+    waitForShow: true,
+    besideMusic,
+  });
+  const [ordinary, songs] = [vi.fn(), vi.fn()];
+  try {
+    service.saveCopy(source, join(dir, 'Placeholder ordinary.m4a'), info, copy(ordinary, false));
+    expect(ordinary).toHaveBeenCalledWith('Waits while the show is on, then carries on by itself.');
+    const song = service.saveCopy(source, join(dir, 'Placeholder song.m4a'), info, copy(songs, true));
+    await vi.waitFor(() => expect(children).toHaveLength(1), { timeout: 2500 });
+    expect(songs).not.toHaveBeenCalled();
+    // A slide comes up beside the music: it is stopped, and carries on once the slide is off.
+    up = 'slide';
+    service.activityChanged();
+    expect(children[0]?.kill).toHaveBeenCalledOnce();
+    children[0]?.child.emit('close', 0);
+    await vi.waitFor(() => expect(songs).toHaveBeenCalled(), { timeout: 2500 });
+    up = 'music';
+    service.activityChanged();
+    await vi.waitFor(() => expect(children).toHaveLength(2), { timeout: 2500 });
+    children[1]?.child.emit('close', 0);
+    await expect(song.done).resolves.toMatchObject({ ok: true });
+  } finally {
+    service.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}, 15_000);
+
+it('never lets a file somebody asked for wait behind the songs’ shapes, the one being read included', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-songs-give-way-'));
+  const db = openDatabase(join(dir, 'library.sqlite'));
+  const source = join(dir, 'Placeholder source.m4a');
+  writeFileSync(source, 'Placeholder source bytes');
+  let slideUp = false;
+  const children = fakeEncoders();
+  const service = new ConvertService({
+    db,
+    mediaDir: dir,
+    ffmpegPath: () => 'placeholder-ffmpeg',
+    busy: () => null,
+    showBusy: () => slideUp,
+    freeBytes: () => 100 * 1024 ** 3,
+    changed: () => undefined,
+    libraryChanged: () => undefined,
+    log: () => undefined,
+  });
+  const info = { durationMs: 1000, video: null, audio: null };
+  const began: string[] = [];
+  const save = (name: string, song: boolean, waitForShow = song) =>
+    service.saveCopy(source, join(dir, `Placeholder ${name}.m4a`), info, {
+      args: (tmp: string) => {
+        began.push(name);
+        return [tmp];
+      },
+      lengthMs: 1000,
+      waitForShow,
+      besideMusic: song,
+      background: song,
+    });
+  const begun = async (count: number) => {
+    await vi.waitFor(() => expect(children).toHaveLength(count), { timeout: 2500 });
+    return children[count - 1];
+  };
+  try {
+    const first = save('song one', true);
+    const second = save('song two', true);
+    await begun(1);
+    // One that has to wait itself stops nothing.
+    slideUp = true;
+    service.activityChanged();
+    children[0]?.child.emit('close', 0);
+    const held = save('held', false, true);
+    const trim = save('trim', false);
+    (await begun(2))?.child.emit('close', 0);
+    await expect(trim.done).resolves.toMatchObject({ ok: true });
+    slideUp = false;
+    service.activityChanged();
+    (await begun(3))?.child.emit('close', 0);
+    await expect(held.done).resolves.toMatchObject({ ok: true });
+    // A song is being read as Save is pressed: it stops at once, and begins again after it.
+    const reading = await begun(4);
+    const combine = save('combine', false);
+    expect(reading?.kill).toHaveBeenCalledOnce();
+    reading?.child.emit('close', 0);
+    (await begun(5))?.child.emit('close', 0);
+    await expect(combine.done).resolves.toMatchObject({ ok: true });
+    // Nor does one song stop another.
+    (await begun(6))?.child.emit('close', 0);
+    (await begun(7))?.child.emit('close', 0);
+    for (const song of [first, second]) await expect(song.done).resolves.toMatchObject({ ok: true });
+    expect(began.filter((name) => !name.startsWith('song'))).toEqual(['trim', 'held', 'combine']);
+    expect(began.at(-1)).toMatch(/^song/u);
+    expect(children[5]?.kill).not.toHaveBeenCalled();
+  } finally {
+    service.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}, 15_000);
+
+it('takes the songs’ shapes last of all: a lighter copy and a conversion go before forty of them', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-songs-last-'));
+  const db = openDatabase(join(dir, 'library.sqlite'));
+  const source = join(dir, 'now.wma');
+  for (const id of ['now', 'later']) {
+    writeFileSync(join(dir, `${id}.wma`), 'Placeholder source bytes');
+    db.prepare(
+      "INSERT INTO media (id, kind, name, path, playable) VALUES (?, 'audio', 'Placeholder sound', ?, 0)",
+    ).run(id, `${id}.wma`);
+  }
+  const children = fakeEncoders();
+  const logged: string[] = [];
+  const service = new ConvertService({
+    db,
+    mediaDir: dir,
+    ffmpegPath: () => 'placeholder-ffmpeg',
+    busy: () => null,
+    showBusy: () => false,
+    freeBytes: () => 100 * 1024 ** 3,
+    changed: () => undefined,
+    libraryChanged: () => undefined,
+    log: (_level, words) => void logged.push(words),
+    limits: { afterImportMs: 60_000 },
+  });
+  const info = { durationMs: 1000, video: null, audio: null };
+  const began: string[] = [];
+  const copy = (name: string, song: boolean) =>
+    service.saveCopy(source, join(dir, `Placeholder ${name}.m4a`), info, {
+      args: (tmp: string) => {
+        began.push(name);
+        return [tmp];
+      },
+      lengthMs: 1000,
+      waitForShow: true,
+      besideMusic: song,
+      background: true,
+      kind: song ? 'analysis' : 'proxy',
+    });
+  const begun = async (count: number) => {
+    await vi.waitFor(() => expect(children).toHaveLength(count), { timeout: 2500 });
+    return children[count - 1];
+  };
+  try {
+    for (let song = 1; song <= 40; song++) copy(`song ${String(song)}`, true);
+    const song = await begun(1);
+    // A lighter copy of a new video stops the one being read, and goes before the other thirty-nine.
+    const lighter = copy('lighter copy', false);
+    expect(song?.kill).toHaveBeenCalledOnce();
+    song?.child.emit('close', 0);
+    (await begun(2))?.child.emit('close', 0);
+    await expect(lighter.done).resolves.toMatchObject({ ok: true });
+    const again = await begun(3);
+    expect(began).toEqual(['song 1', 'lighter copy', 'song 1']);
+    expect(logged).toContain('A song being analyzed made way for another file: it starts again afterwards');
+    expect(logged.join()).not.toContain('paused for the show');
+
+    // A conversion that still waits its moment after an import stops nothing; one that may go now does.
+    const fix = { kind: 'convert-media' as const, mediaId: 'later', advice: 'Placeholder advice.' };
+    const issue = { severity: 'info' as const, code: 'converting-media', message: 'Placeholder.', fix };
+    expect(service.convertImported({ items: [{ issues: [issue] }] })).toBe(1);
+    expect(again?.kill).not.toHaveBeenCalled();
+    expect(service.convert(['now']).ok).toBe(true);
+    expect(again?.kill).toHaveBeenCalledOnce();
+    again?.child.emit('close', 0);
+    await begun(4);
+    expect(began).toHaveLength(3);
+    expect(service.list().find(({ mediaId }) => mediaId === 'now')?.state).toBe('converting');
+  } finally {
+    service.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}, 15_000);

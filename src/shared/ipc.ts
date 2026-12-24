@@ -28,6 +28,7 @@ import type { ControllerArea, ControllerReply, ControllerRequest, EngineSeen } f
 import type { VideoCaptionChoice, VideoCaptionResult } from './video-captions';
 import type { YouTubeListResult, YouTubeResult, YouTubeScheduleInput, YouTubeStatus } from './youtube';
 import type { KirtanBundleExportRequest, KirtanBundleExportResult } from './kirtan-bundles';
+import type { MadeBackground } from './made-backgrounds';
 import type { SlidePictureResult } from './slide-picture';
 import type { PdfPageSource, InsertPdfPagesResult, LinkPdfPageResult } from './slide-edit';
 import type { PdfJob, PdfPage, PdfPageReceipt, PdfDone } from './editable-source';
@@ -50,7 +51,7 @@ import type {
   Layout,
   OwnAppearance,
 } from './appearance/appearances';
-import type { SwitchStyle } from './appearance/switches';
+import type { ChosenSwitches } from './appearance/switches';
 import type {
   LowerThird,
   LowerThirdDone,
@@ -598,6 +599,8 @@ export const IPC = {
     setQrChoices: 'library:qr-set-choices',
     /** Download…: the code as a PNG and an SVG, where the person chooses (operator window only). */
     downloadQr: 'library:qr-download',
+    /** Make a background (alpha.31): a painted picture kept in the library, for a wallpaper or a presentation's slides. */
+    keepBackground: 'library:keep-background',
     restoreRevision: 'library:restore-revision',
     legacyPresentations: 'library:legacy-presentations',
     getPresentation: 'library:get-presentation',
@@ -942,7 +945,7 @@ export const IPC = {
     setMoving: 'appearance:set-moving',
     /** Star or unstar an appearance (Session 60). */
     setFavourite: 'appearance:set-favourite',
-    /** How the on/off switches are drawn (alpha.31): one of switches.ts's. */
+    /** How the on/off switches are drawn (alpha.31): one of switches.ts's, or as the colour has them. */
     setSwitches: 'appearance:set-switches',
     /** main -> operator: View › Appearance… was chosen. */
     open: 'appearance:open',
@@ -1623,7 +1626,7 @@ export interface InvokeContract {
     result: { ok: true } | { ok: false; message: string };
   };
   [IPC.appearance.setSwitches]: {
-    args: [style: SwitchStyle];
+    args: [choice: ChosenSwitches];
     result: { ok: true } | { ok: false; message: string };
   };
   [IPC.pictures.job]: { args: []; result: PdfJob | null };
@@ -1783,6 +1786,10 @@ export interface InvokeContract {
   [IPC.library.keepQrLogo]: { args: [name: string, png: Uint8Array]; result: QrChoicesResult };
   [IPC.library.setQrChoices]: { args: [change: QrChoicesChange]; result: QrChoicesResult };
   [IPC.library.downloadQr]: { args: [text: string, options: { logo: boolean }]; result: QrDownloadResult };
+  [IPC.library.keepBackground]: {
+    args: [background: MadeBackground | null, presentationId: string | null];
+    result: SlidePictureResult;
+  };
   [IPC.library.restoreRevision]: { args: [revisionId: string]; result: RevisionResult };
   [IPC.library.legacyPresentations]: { args: []; result: { id: string; name: string }[] };
   [IPC.playlists.tree]: { args: []; result: PlaylistNode[] };

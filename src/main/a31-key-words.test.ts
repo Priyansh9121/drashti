@@ -18,14 +18,18 @@ import { COLOUR_COUNT } from '../shared/appearance/colour-count.fixture';
 /*
  * The words on every key read, 4.5:1 or more, in every approved colour and every state (alpha.31): at rest, pointed at,
  * while the band of light crosses it, pressed, chosen and on. Worked out from the sheets that draw the keys
- * (styles/buttons31.css, styles/calm31.css, for those of glass styles/glass-material.css) and the colours themselves: the face's own light, its gloss, what washes over
- * it and the band, at every place a letter can be. "Download" had stood at 1.0 to 2.7 under the mouse in 40 of them.
+ * (styles/buttons31.css, styles/calm31.css, for those of glass styles/glass-material.css) and the colours themselves:
+ * the face's own light, its gloss, what washes over it and the band, at every place a letter can be. "Download" had stood at 1.0 to 2.7 under the mouse in 40 of them.
+ * The ten tools stand in one pane of glass (operator/tool-pill.css), under the light that goes with the mouse
+ * (ui/follow-light.css): their words, and their signs at 3:1, on both.
  */
 type Vars = Record<string, string>;
 const rulesOf = (name: string) =>
   styleRulesOf(name, readFileSync(new URL(`../renderer/src/styles/${name}`, import.meta.url), 'utf8'));
 const KEYS = rulesOf('buttons31.css');
 const CALM = rulesOf('calm31.css');
+const PILL = rulesOf('../operator/tool-pill.css');
+const LIGHT = rulesOf('../ui/follow-light.css');
 const GLASS = rulesOf('glass-material.css');
 /** The one rule that says `mark` (its selectors ending as `subject` when given): its declarations. */
 function said(sheet: typeof KEYS, mark: string, subject?: RegExp): Vars {
@@ -151,6 +155,13 @@ function paint(said: string): Paint {
     if (x.a !== 1 || y.a !== 1) throw new Error(`A see-through mix: ${value}`);
     return { hex: oklabMix(x.hex, share, y.hex), a: 1 };
   }
+  if (value.startsWith('color-mix(in srgb')) {
+    const [, one = '', two = ''] = parts(args);
+    const [, of = '', share = ''] = /^(.*) ([\d.]+)%$/u.exec(one) ?? [];
+    const [x, y] = [paint(of), paint(two)];
+    if (x.a !== 1 || y.a !== 1) throw new Error(`A see-through mix: ${value}`);
+    return { hex: over(x.hex, Number(share) / 100, y.hex), a: 1 };
+  }
   // A grey away from, or the other way round from, a colour's own lightness.
   const from = /^oklch\(from (.+) calc\((.+)\) 0 0(?: \/ ([\d.]+)%)?\)$/u.exec(value);
   if (from) {
@@ -253,15 +264,25 @@ const DOWN = said(KEYS, '--k3-wash: var(--k3-shade)');
 const OFF = said(KEYS, 'opacity:');
 const BAR = said(KEYS, '--k3-bar-key:');
 const CALM_ROOM = said(CALM, '--calm-lit:');
-const CALM_TOOLS = said(CALM, '--k3-face-a:', /\.placed-tools$/u);
+const EDGE = said(PILL, '--pill-line:');
+const GLASS_EDGE = said(GLASS, '--glass-line:');
+const PANE = said(PILL, 'var(--console-s2)) 46%');
+const TOOL = said(PILL, 'color: var(--console-tx)');
+const LIT = said(PILL, 'var(--console-rail-ring) 14%');
+/** Where the keys have a tone of their own, so have their signs: these stand on the pane. */
+const SIGNS = said(PILL, '--console-ic:');
+const GLIDE = said(LIGHT, '--follow31-edge:');
+/** Dark keys in a light window: its light is the colour's own glow. */
+const GLOW = said(LIGHT, 'var(--console-acb)');
+const TRAY = said(KEYS, '--follow31:');
 const CALM_POINTED = said(CALM, '--k3-face-a: var(--console-h1)');
 const CALM_QUIET = said(CALM, '--k3-face-a: color-mix(in oklab, var(--console-k1) 60%');
 const COPPER = said(CALM, '--k3-band: transparent');
 const SILVER = said(CALM, '--k3-on:');
-/** Of glass: the room, every key, the quiet ones and the tools; and keys of another tone than the window's. */
+/** Of glass: the room, every key and the quiet ones; and keys of another tone than the window's. */
 const GLASS_ROOM = said(GLASS, '--glass-pane:');
 const GLASS_KEY = said(GLASS, '--glass-foot: var(--k3-foot)');
-const GLASS_QUIET = said(GLASS, '--k3-face-a: var(--console-k1)', /\.placed-tools$/u);
+const GLASS_QUIET = said(GLASS, '--k3-face-a: var(--console-k1)', /\[aria-checked='true'\]\s*\)\s*\)$/u);
 const GLASS_DOWN = said(GLASS, '--k3-face-a: var(--console-s3)');
 const TONE_ROOM = said(GLASS, '--k3-on: color-mix(', /\[data-key-tone='own'\] \*\)$/u);
 const TONE_KEY = said(GLASS, '--color-faint: var(--console-kt)');
@@ -272,13 +293,13 @@ function keyWords(t: ApprovedColour30['t']): string {
   return own === 'initial' ? t.tx : own;
 }
 /** What the glass sheet lays over the others for this colour, on any key. */
-const glassOf = ({ t }: ApprovedColour30): Vars =>
+const glassOf = ({ t }: ApprovedColour30, onKey: boolean): Vars =>
   'mat' in t
     ? {
         ...GLASS_ROOM,
         ...KEY,
         ...GLASS_KEY,
-        ...(keyWords(t) === t.tx ? {} : { ...TONE_ROOM, ...TONE_KEY, ...TONE_RING }),
+        ...(!onKey || keyWords(t) === t.tx ? {} : { ...TONE_ROOM, ...TONE_KEY, ...TONE_RING }),
       }
     : {};
 
@@ -286,8 +307,11 @@ const glassOf = ({ t }: ApprovedColour30): Vars =>
 const MIDDLE = [0.28, 0.72] as const;
 const ANYWHERE = [0.28, 0.88] as const;
 
-/** Everything a key of this colour is drawn from. */
-function roomOf({ id, t, dark }: ApprovedColour30): Vars {
+/**
+ * Everything a key of this colour is drawn from; not `onKey`, what stands on a pane, in the window's own words and ring
+ * also where the keys have a tone of their own.
+ */
+function roomOf({ id, t, dark }: ApprovedColour30, onKey = true): Vars {
   const colours = approvedAppearance30({
     ...(APPROVED_COLOURS_30.find((c) => c.id === id) ?? APPROVED_COLOURS_30[0]),
     t,
@@ -302,7 +326,7 @@ function roomOf({ id, t, dark }: ApprovedColour30): Vars {
     ...(id === 's76' ? COPPER : {}),
     ...(id === 's80' ? SILVER : {}),
     ...KEY,
-    ...glassOf({ id, t, dark } as ApprovedColour30),
+    ...glassOf({ id, t, dark } as ApprovedColour30, onKey),
   };
 }
 
@@ -319,6 +343,16 @@ function glassPanes(words: string): (readonly [string, Paint, string])[] {
     ['at rest', white(0.44, 0.36), `linear-gradient(180deg, ${shine} 0%, transparent 48%, transparent 100%)`],
     ['pointed at', white(0.7, 0.54), 'none'],
   ];
+}
+/** The light that goes from key to key in the tray on such a bar. */
+function glassLight(words: string): string {
+  const dark = lightness(words) > 0.5 ? 1 : 0;
+  const light = GLASS.map((rule) => rule.body).find((body) => body.includes('--follow31:')) ?? '';
+  const stops = [...light.matchAll(/1 0 0 \/ calc\(([\d.]+) - ([\d.]+) \* var\(--bar-dark\)\)/gu)];
+  expect(stops).toHaveLength(2);
+  return `linear-gradient(180deg, ${stops
+    .map(([, most, less]) => `rgb(255 255 255 / ${String(100 * (Number(most) - Number(less) * dark))}%)`)
+    .join(', ')})`;
 }
 
 function every(colour: ApprovedColour30): Record<string, number> {
@@ -347,7 +381,7 @@ function every(colour: ApprovedColour30): Record<string, number> {
     drawn('pointed at', { ...pointed, ...POINTED });
     drawn('with the light on it', { ...pointed, ...POINTED }, true);
     drawn('pressed', { ...pointed, ...DOWN, ...down });
-    if (name === 'a plain key' || name === 'a tool') {
+    if (name === 'a plain key') {
       drawn('chosen', CHOSEN);
       drawn('chosen, pointed at', { ...pointed, ...POINTED, ...CHOSEN });
       drawn('chosen, pressed', { ...pointed, ...DOWN, ...CHOSEN });
@@ -357,7 +391,6 @@ function every(colour: ApprovedColour30): Record<string, number> {
   // Paper keys sink into the panel's own shade.
   const down = glass && !ownTone && !dark ? GLASS_DOWN : {};
   kind('a plain key', {}, hover, down, ANYWHERE);
-  kind('a tool', glass ? GLASS_QUIET : CALM_TOOLS, hover, down, ANYWHERE);
   kind('the main button', MAIN, {}, MAIN_DOWN, MIDDLE);
   kind('a key that asks for care', CARE, {}, {}, MIDDLE);
   kind('a red key', RED, {}, {}, MIDDLE);
@@ -379,6 +412,35 @@ function every(colour: ApprovedColour30): Record<string, number> {
       MIDDLE,
     );
   }
+  const pane = roomOf(colour, false);
+  const tone = t.kt !== undefined && t.kt !== t.tx;
+  // A tool: anywhere in the column's one pane, the light over it when it is pointed at, and the open one's lit glass.
+  for (const [what, words] of [
+    ['', TOOL['color'] ?? ''],
+    ['’s sign', 'var(--console-ic)'],
+  ] as const) {
+    // In some colours a sign is as its words are.
+    const now = (value: string) =>
+      plain(
+        value,
+        { ...pane, ...(tone ? SIGNS : {}), ...GLIDE, ...(tone && !dark ? GLOW : {}) },
+        dark,
+      ).replace(/^currentcolor$/iu, t.tx);
+    const onPane = (washes: string[]) =>
+      least({ words: now(words), ground: t.s1, image: now(PANE['background-image'] ?? ''), washes }, [0, 1]);
+    // The light where it is thickest, at its top.
+    const [, thickest = ''] =
+      /linear-gradient\(\s*180deg,\s*color-mix\(in srgb, .+? (\d+)%, transparent\)/u.exec(
+        GLIDE['--follow31'] ?? '',
+      ) ?? [''];
+    const glide = `rgb(from ${now('var(--follow31-wash)')} r g b / ${thickest}%)`;
+    out[`a tool${what}, at rest`] = onPane([]);
+    out[`a tool${what}, pointed at`] = onPane([glide]);
+    out[`a tool${what}, chosen`] = least(
+      { words: now(words), ground: t.s2, image: now(LIT['background-image'] ?? '') },
+      what === '' ? ANYWHERE : [0.1, 0.6],
+    );
+  }
   // On the metal bar: over the darkest and the lightest of it.
   // One of glass is seen through: its stops lie over the window's ground.
   const seen = glass ? (t.hdi.match(/rgba\([^)]+\)/giu) ?? []).map(paint) : [];
@@ -389,7 +451,7 @@ function every(colour: ApprovedColour30): Record<string, number> {
   ];
   const barred = { ...base, ...BAR };
   const now = (value: string) => plain(value, barred, dark);
-  for (const [state, fill, image] of glass
+  const panes = glass
     ? glassPanes(t.hdt)
     : (
         [
@@ -403,12 +465,22 @@ function every(colour: ApprovedColour30): Record<string, number> {
             paint(now((BAR['background-color'] ?? '').replace('20%', share))),
             now(BAR['background-image'] ?? ''),
           ] as const,
-      ))
-    out[`a key on the bar, ${state}`] = Math.min(
+      );
+  const onBar = (fill: Paint, image: string) =>
+    Math.min(
       ...metal.map((ground) =>
         least({ words: t.hdt, ground: over(fill.hex, fill.a, ground), image }, MIDDLE),
       ),
     );
+  for (const [state, fill, image] of panes) out[`a key on the bar, ${state}`] = onBar(fill, image);
+  // In the bar's tray the light goes from key to key; the one whose panel is open is the bar turned about.
+  const [tray] = panes;
+  if (tray)
+    out['a key in the tray, pointed at'] = onBar(
+      tray[1],
+      `${glass ? glassLight(t.hdt) : now(TRAY['--follow31'] ?? '')}, ${tray[2]}`,
+    );
+  out['a key in the tray, its panel open'] = contrastRatio(t.hd, t.hdt);
   // Off: its words, thinned, on whatever it lies; one that is chosen keeps its face, thinned as much.
   const thin = Number(OFF['opacity']);
   for (const ground of [t.bg, t.s1, t.s2, t.wbg, t.w1]) {
@@ -454,7 +526,7 @@ describe('the words on every key', () => {
     expect(OWN.length).toBeGreaterThan(25);
     const short = OWN.flatMap((colour) =>
       Object.entries(every(colour))
-        .filter(([, ratio]) => ratio < 4.5)
+        .filter(([where, ratio]) => ratio < (where.includes('’s sign') ? 3 : 4.5))
         .map(([where, ratio]) => `${colour.id} ${where}: ${ratio.toFixed(2)}`),
     );
     expect(short).toEqual([]);
@@ -464,7 +536,7 @@ describe('the words on every key', () => {
     expect(APPROVED_COLOURS_30).toHaveLength(COLOUR_COUNT);
     const short = APPROVED_COLOURS_30.flatMap((colour) =>
       Object.entries(every(colour))
-        .filter(([, ratio]) => ratio < 4.5)
+        .filter(([where, ratio]) => ratio < (where.includes('’s sign') ? 3 : 4.5))
         .map(([where, ratio]) => `${colour.id} ${where}: ${ratio.toFixed(2)}`),
     );
     expect(short).toEqual([]);
@@ -489,18 +561,20 @@ describe('the ring of what is chosen, and the keyboard’s on a tool', () => {
   it('is 3:1 or more on every ground it crosses, to the edges of the key, in every colour', () => {
     const short = APPROVED_COLOURS_30.flatMap((colour) => {
       const { id, t, dark } = colour;
-      const base = roomOf(colour);
-      const now = (own: Vars) => (value: string) => plain(value, { ...base, ...own }, dark);
-      const words = now({})('var(--console-rail-ring)');
-      // Inside a key of another tone than the window's it is as its words are; the edge of a chosen row is `ch` everywhere.
-      const own = keyWords(t);
-      expect(words, id).toBe(own === t.tx ? t.ch : own);
-      const tools = 'mat' in t ? GLASS_QUIET : CALM_TOOLS;
-      const [tool, chosenTool, chosenKey] = [tools, { ...tools, ...CHOSEN }, CHOSEN].map((own) => ({
-        words,
-        ground: now(own)('var(--k3-face-b)'),
-        image: now(own)(own === tools ? 'var(--k3-face)' : (CHOSEN['background-image'] ?? '')),
-      }));
+      const now = (vars: Vars) => (value: string) => plain(value, vars, dark);
+      const [pane, key] = [now(roomOf(colour, false)), now({ ...roomOf(colour), ...CHOSEN })];
+      const words = pane('var(--console-rail-ring)');
+      expect(words, id).toBe(t.ch);
+      // Inside a key of another tone than the window's it is as its words are.
+      expect(key('var(--console-rail-ring)'), id).toBe(keyWords(t) === t.tx ? t.ch : keyWords(t));
+      const [tool, chosenTool, chosenKey] = [PANE, LIT, CHOSEN].map((own) => {
+        const on = own === CHOSEN ? key : pane;
+        return {
+          words: on('var(--console-rail-ring)'),
+          ground: on('var(--k3-face-b)'),
+          image: on(own['background-image'] ?? ''),
+        };
+      });
       const on: Record<string, number> = {};
       for (const [what, key] of Object.entries({
         'a tool': tool,
@@ -515,6 +589,23 @@ describe('the ring of what is chosen, and the keyboard’s on a tool', () => {
       return Object.entries(on).flatMap(([what, ratio]) =>
         ratio < 3 ? [`${id} on ${what}: ${ratio.toFixed(2)}`] : [],
       );
+    });
+    expect(short).toEqual([]);
+  });
+});
+
+describe('the edge of the tools’ pane', () => {
+  it('is in sight in every colour on all it can stand on, as the metal line down the tools was', () => {
+    const short = APPROVED_COLOURS_30.flatMap((colour) => {
+      const { id, t, dark } = colour;
+      const base = roomOf(colour);
+      const glass = base['--console-mat'] === 'glass' ? GLASS_EDGE : {};
+      // Round it, and along its top, where the light lies.
+      return ['--pill-line', '--pill-lit'].flatMap((line) => {
+        const { hex } = paint(plain(`var(${line})`, { ...base, ...glass, ...EDGE }, dark));
+        const least = Math.min(...[t.bg, t.s1, t.wbg, t.w1].map((ground) => contrastRatio(hex, ground)));
+        return least < 1.35 ? [`${id} ${line}: ${least.toFixed(2)}`] : [];
+      });
     });
     expect(short).toEqual([]);
   });

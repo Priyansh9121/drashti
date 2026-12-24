@@ -9,6 +9,7 @@ import { Button, IconButton } from '../../ui/Button';
 import { useFocusTrap } from '../../ui/Dialog';
 import { ChevronLeft, ChevronRight, Maximize2, X, ZoomIn, ZoomOut } from '../../ui/icons';
 import { Notice } from '../../ui/Notice';
+import { arrowSteps } from '../../motion/arrows';
 import { useTapNotice } from '../taps';
 import { liveFramingOf, viewForLive } from './live-zoom';
 import { backCloses, closeOnStop, closeViewer, turnPage, useViewer, type ViewerPage } from './viewer-store';
@@ -231,8 +232,9 @@ export function ViewerView({
               variant="secondary"
               data-testid="viewer-previous"
               disabled={index === 0}
-              onClick={() => {
+              onClick={(event) => {
                 turnPage(-1);
+                arrowSteps(event, surface.current, -1);
               }}
             />
             <IconButton
@@ -242,8 +244,9 @@ export function ViewerView({
               variant="secondary"
               data-testid="viewer-next"
               disabled={index >= pages.length - 1}
-              onClick={() => {
+              onClick={(event) => {
                 turnPage(1);
+                arrowSteps(event, surface.current, 1);
               }}
             />
           </div>

@@ -31,7 +31,12 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    overflow: visible;
+  }
+  /* The evening's light, along the foot of the pill. */
+  & > svg[data-day-part='evening'] {
+    inset: calc(var(--day-high) * 0.6) auto auto 0;
+    width: calc(var(--day-high) * 2);
+    height: calc(var(--day-high) * 0.375);
   }
   & [data-day-part='knob'] {
     position: absolute;

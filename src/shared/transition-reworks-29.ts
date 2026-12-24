@@ -1,4 +1,4 @@
-/** Reviewed R3 structures and direct owner/lead word-entry refinement; IDs stay in the same phase-2 slots. */
+/** Sixteen of the eighteen reviewed R3 structures, with the owner's word entries; the other two are in hall-moves.ts. */
 export const TRANSITION_REWORK_SOURCE_SHA256 =
   'f2e4a883129a6f6d813624648898a54e7608aaef24422e0cc4a3c0f68fd38540';
 export const TRANSITION_REWORKS = [
@@ -11,26 +11,10 @@ export const TRANSITION_REWORKS = [
   { kind: 'uncover-left', name: 'Side zipper', family: 'Reveal', tier: 'pro', durationMs: 1000 },
   { kind: 'slide-settle', name: 'Buoyant bridge', family: 'Move', tier: 'pro', durationMs: 1000 },
   { kind: 'diagonal-wipe', name: 'Ribbon front', family: 'Reveal', tier: 'pro', durationMs: 1000 },
-  {
-    kind: 'barn-doors-v',
-    name: 'Depth shutters',
-    family: 'Depth',
-    tier: 'max',
-    durationMs: 1200,
-    scene: 'depth-shutters',
-  },
   { kind: 'circle-corner', name: 'Offset lens', family: 'Reveal', tier: 'pro', durationMs: 1100 },
   { kind: 'wipe-up', name: 'Tension net', family: 'Reveal', tier: 'pro', durationMs: 1000 },
   { kind: 'glint-pass', name: 'Facet constellation', family: 'Light', tier: 'pro', durationMs: 1000 },
   { kind: 'lamp-bloom', name: 'Orbit light', family: 'Light', tier: 'pro', durationMs: 1100 },
-  {
-    kind: 'zoom-through',
-    name: 'Nested frame passage',
-    family: 'Depth',
-    tier: 'max',
-    durationMs: 1200,
-    scene: 'nested-frame-passage',
-  },
   { kind: 'step-back', name: 'Stepped edges', family: 'Depth', tier: 'pro', durationMs: 1000 },
   {
     kind: 'lines-settle',
@@ -50,6 +34,5 @@ export const TRANSITION_REWORKS = [
   },
 ] as const;
 export type TransitionReworkKind = (typeof TRANSITION_REWORKS)[number]['kind'];
-export type TransitionReworkScene = Extract<(typeof TRANSITION_REWORKS)[number], { scene: string }>['scene'];
 export const isTransitionRework = (kind: string): kind is TransitionReworkKind =>
   TRANSITION_REWORKS.some((item) => item.kind === kind);

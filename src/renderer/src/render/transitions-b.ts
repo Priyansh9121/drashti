@@ -43,6 +43,14 @@ function speedLines(kind: 'whip-pan' | 'speed-line-wipe', t: number, size: Size)
   });
 }
 
+/**
+ * The most white a change lays over the picture. On no tone of picture does it add a tenth of full light (0.082 at most,
+ * on a middle grey), so however quickly Next is pressed it is never one of the flashes that can do harm
+ * (shared/flash.ts):
+ * at 0.3 and 0.36 it was, and the hall held both changes to the Fade until 25 Dec.
+ */
+export const WHITE_LIGHT = 0.16;
+
 /** One linear rise and quadratic fall; the whole pulse fits in its specified window. */
 function flash(t: number, start: number, peak: number, up: number, down: number): number {
   if (t <= start || t >= start + up + down) return 0;
@@ -191,14 +199,17 @@ export function transitionBFrame(
         in: part(freshOrnament, scale(1.25, 1, freshOrnament)),
         out: part(1 - seg(t, 0, 140)),
       };
-      result.flash = flash(t, 150, 0.3, 40, 120);
+      result.flash = flash(t, 150, WHITE_LIGHT, 40, 120);
       break;
     }
     case 'impact-cut': {
       const fresh = expoOut(p);
-      result.words = { in: part(1, scale(1.05, 1, fresh)), out: part(0) };
-      result.ornaments = { in: part(1, scale(1.02, 1, fresh)), out: part(0) };
-      result.flash = flash(p * 300, 0, 0.36, 1, 159);
+      // It lands, and shakes a little: a hundredth of the slide's height at most, still again by the end.
+      const shake = 0.0115 * size.height * Math.sin(p * Math.PI * 6) * (1 - p) ** 2;
+      const moved = shake ? `translate(${String(shake)}px, ${String(-0.6 * shake)}px) ` : '';
+      result.words = { in: part(1, moved + scale(1.05, 1, fresh)), out: part(0) };
+      result.ornaments = { in: part(1, moved + scale(1.02, 1, fresh)), out: part(0) };
+      result.flash = flash(p * 300, 0, WHITE_LIGHT, 1, 159);
       break;
     }
     default:
