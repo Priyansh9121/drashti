@@ -338,4 +338,24 @@ describe.each(['phones', 'nodes'] as const)('Main’s phones and nodes, %s start
       expect(phones.status()).toMatchObject({ state: 'listening', port: base.port, message: null }),
     );
   });
+
+  it('a secure port kept that is Drashti’s own: the phones’ secure address takes the next all the same', async () => {
+    pairedBefore('phones');
+    new SettingsRepo(db).set('network.securePort', base.port);
+    start(first);
+    await answered();
+    expect(phones.status()).toMatchObject({ state: 'listening', port: base.port, message: null });
+    expect(phones.status().secure).toMatchObject({ state: 'on', port: base.port + 1 });
+  });
+
+  it('a port changed as Drashti quits: nothing listens after', async () => {
+    pairedBefore('phones');
+    start(first);
+    await answered();
+    expect(phones.setPort(base.port + 2)).toMatchObject({ ok: true });
+    await Promise.all([phones.close(), nodes.close()]);
+    // Long enough for a phones' worker to have come up.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await listening()).toEqual([null, null, null]);
+  });
 });

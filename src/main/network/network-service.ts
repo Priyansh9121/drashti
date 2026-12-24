@@ -638,7 +638,9 @@ export class NetworkService implements EngineTransport {
   private get securePort(): number {
     const kept = portSchema.safeParse(this.deps.settings.get(SECURE_PORT_SETTING));
     const nodes = this.deps.nodePort?.() ?? null;
-    return kept.success && kept.data !== nodes ? kept.data : securePortFor(this.port, nodes);
+    return kept.success && kept.data !== nodes && kept.data !== this.port
+      ? kept.data
+      : securePortFor(this.port, nodes);
   }
 
   /** The ports that are the phones', listening now or not: a first node's link keeps off them. */
@@ -972,7 +974,7 @@ export class NetworkService implements EngineTransport {
     this.deps.log('info', `Network: port set to ${parsed.data}`);
     // Refused at the port before, it has no worker: it starts at this one all the same.
     void this.stopServer().then(() => {
-      if (this.on) this.startServer();
+      if (this.on && !this.closed) this.startServer();
     });
     this.serverChanged();
     return { ok: true, status: this.status() };
