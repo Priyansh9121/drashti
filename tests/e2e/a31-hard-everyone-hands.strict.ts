@@ -85,6 +85,18 @@ async function choose(name: string): Promise<void> {
 }
 const press = (...keys: string[]) =>
   keys.reduce((p, k) => p.then(() => ed.keyboard.press(k)), Promise.resolve());
+/** The press that closes the window, which may be gone before the key is let go. */
+const lastPress = (key: string) => ed.keyboard.press(key).catch(() => undefined);
+/** The words before the caret in the box being written in. */
+const beforeCaret = () =>
+  editor.getByTestId('text-editing').evaluate((box) => {
+    const at = getSelection();
+    if (!at?.focusNode) return '';
+    const words = document.createRange();
+    words.selectNodeContents(box);
+    words.setEnd(at.focusNode, at.focusOffset);
+    return words.toString();
+  });
 const kept = (after: string) =>
   expect.poll(holder, { message: `after ${after} the keyboard is on something` }).not.toBe('nothing');
 const sizeOf = (thing: Locator) =>
@@ -95,8 +107,11 @@ test('a wrong letter mended, the words larger, and gold', async () => {
   await tabTo('the slide', canvas());
   await press('Tab');
   await expect(chosen()).toContainText('selected, at');
-  // Enter puts the caret at the end of the words: back to just after "Welcom", and the letter that is missing.
-  await press('Enter', ...Array.from(TYPO.slice('Welcom'.length), () => 'ArrowLeft'));
+  // Enter puts the caret at the end of the words: back, watching it, to just after "Welcom", and the missing letter.
+  await press('Enter');
+  await expect(editor.getByTestId('text-editing')).toBeFocused();
+  for (let i = 0; i < TYPO.length && (await beforeCaret()) !== 'Welcom'; i++) await press('ArrowLeft');
+  expect(await beforeCaret()).toBe('Welcom');
   await ed.keyboard.type('e');
   await expect(things().filter({ hasText: 'Welcome everybody' })).toHaveCount(1);
   await press('Escape');
@@ -218,13 +233,13 @@ test('how a slide comes in; then saved, closed, and asked about before anything 
   await expect(ask).toHaveCount(0);
   await kept('the question');
   await tabTo('Save and close', editor.getByTestId('save-slides'), 'Shift+Tab');
-  await press('Enter');
+  await lastPress('Enter');
   await slideEditorClosed(app);
 });
 
 test('from the Library into the slide editor and back to the same button', async () => {
   await open();
-  await press('Escape');
+  await lastPress('Escape');
   await slideEditorClosed(app);
   const go = async (name: string, what: Locator) => {
     await tabTo(name, what, 'Tab', win);
@@ -238,7 +253,7 @@ test('from the Library into the slide editor and back to the same button', async
   const edit = win.getByTestId('edit-slides');
   await go('Edit slides', edit);
   ({ ed, editor } = await slideEditorWindow(app, { simple: true }));
-  await press('Escape');
+  await lastPress('Escape');
   await slideEditorClosed(app);
   await expect(edit, 'back where it came from').toBeFocused();
 });
