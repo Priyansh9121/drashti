@@ -1,0 +1,155 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { importAndGetIds, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
+import { testFfmpeg } from './stream-helpers';
+import { sizeOperatorWindow } from './window-size';
+
+/**
+ * Edit Video…'s Picture (alpha.31): the picture beside the controls is what the hall will show, at once. Each control
+ * is moved, its picture taken, then Saved: the file made for the hall, played in the same place, is the one it is held
+ * against. A still film of made colours that no turn, flip or crop leaves alike.
+ */
+function film(file: string): string {
+  const colours = "geq=r='255*X/W':g='255*Y/H':b='if(lt(X,W/3),200,40)'";
+  const r = spawnSync(testFfmpeg() ?? '', [
+    ...['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi'],
+    ...['-i', `color=c=black:s=1280x720:r=25:d=1,format=gbrp,${colours},scale=out_color_matrix=bt709`],
+    ...['-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '8', '-threads:v', '1'],
+    ...['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', file],
+  ]);
+  expect(r.status, `the bundled FFmpeg made the film: ${String(r.stderr)}`).toBe(0);
+  return file;
+}
+
+/** A picture of `box`, as 64 × 36 colours. */
+async function colours(win: Page, box: Locator): Promise<number[]> {
+  const png = (await box.screenshot()).toString('base64');
+  return win.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+    const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }), {
+      resizeWidth: 64,
+      resizeHeight: 36,
+      resizeQuality: 'high',
+    });
+    const canvas = new OffscreenCanvas(64, 36);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('No canvas.');
+    ctx.drawImage(picture, 0, 0);
+    return Array.from(ctx.getImageData(0, 0, 64, 36).data).filter((_, at) => at % 4 !== 3);
+  }, png);
+}
+
+/** How far two pictures are apart, in steps of 255: on average, and where 1 of 50 is further. */
+function apart(a: number[], b: number[]) {
+  const steps = a.map((v, at) => Math.abs(v - (b[at] ?? 0))).sort((x, y) => x - y);
+  return {
+    mean: steps.reduce((sum, v) => sum + v, 0) / steps.length,
+    most: steps[Math.floor(steps.length * 0.98)] ?? 255,
+  };
+}
+
+const type = async (dialog: Locator, fields: Record<string, number>) => {
+  for (const [label, value] of Object.entries(fields)) {
+    const field = dialog.getByLabel(label, { exact: true });
+    await field.fill(String(value));
+    await field.press('Tab');
+  }
+};
+const press = (dialog: Locator, name: string) => dialog.getByRole('button', { name, exact: true }).click();
+const frame = (dialog: Locator, value: string) => dialog.getByLabel('Frame shape').selectOption(value);
+const level = (name: string) => `${name}, in percent`;
+const CONTROLS: [string, (dialog: Locator) => Promise<unknown>][] = [
+  ['crop', (d) => type(d, { 'Crop width (%)': 50, 'Crop left (%)': 20, 'Crop height (%)': 60 })],
+  ['turn', (d) => press(d, 'Rotate 90°')],
+  ['flip across', (d) => press(d, 'Flip across')],
+  ['flip up and down', (d) => press(d, 'Flip up and down')],
+  ['zoom', (d) => type(d, { [level('Zoom')]: 150 })],
+  ['zoom and move', (d) => type(d, { [level('Zoom')]: 150, [level('Move left or right')]: 20 })],
+  ['move', (d) => type(d, { [level('Move up or down')]: -15 })],
+  ['brighter', (d) => type(d, { [level('Brightness')]: 30 })],
+  ['darker', (d) => type(d, { [level('Brightness')]: -30 })],
+  ['more contrast', (d) => type(d, { [level('Contrast')]: 40 })],
+  ['less contrast', (d) => type(d, { [level('Contrast')]: -40 })],
+  ['brighter with less contrast', (d) => type(d, { [level('Brightness')]: 40, [level('Contrast')]: -40 })],
+  ['more colour', (d) => type(d, { [level('Colour')]: 60 })],
+  ['no colour', (d) => type(d, { [level('Colour')]: -100 })],
+  ['a square frame', (d) => frame(d, '1:1')],
+  ['a standing frame', (d) => frame(d, '9:16')],
+  [
+    'a square frame, blurred fill',
+    async (d) => {
+      await frame(d, '1:1');
+      await d.getByLabel('Blurred fill behind the video').check();
+    },
+  ],
+  [
+    'everything at once',
+    async (d) => {
+      await type(d, { 'Crop width (%)': 70, 'Crop left (%)': 10 });
+      await press(d, 'Rotate 90°');
+      await press(d, 'Flip across');
+      await frame(d, '16:9');
+      await d.getByLabel('Blurred fill behind the video').check();
+      await type(d, { [level('Zoom')]: 120, [level('Brightness')]: 20, [level('Colour')]: -40 });
+    },
+  ],
+];
+
+test('Edit Video…: the picture beside the controls is the hall’s, for each of them, before Save', async () => {
+  test.setTimeout(300_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-edit-video-picture-'));
+    await importAndGetIds(win, [film(join(dir, 'Placeholder colours.mp4'))]);
+    await openLibrary(win);
+    await win.getByTestId('library-tab-media').click();
+    await win.getByTestId('media-item').filter({ hasText: 'Placeholder colours' }).click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    const dialog = win.getByTestId('edit-video');
+    const preview = dialog.getByTestId('edit-video-preview');
+    const ready = (video: Locator) =>
+      expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 2 && !v.seeking)).toBe(true);
+    await ready(preview);
+    const box = dialog.locator('.aspect-video').first();
+    const plain = await colours(win, box);
+    await press(dialog, 'Picture');
+    const report: string[] = [];
+    for (const [name, move] of CONTROLS) {
+      await press(dialog, 'Reset edits');
+      await move(dialog);
+      const here = await colours(win, box);
+      expect.soft(apart(here, plain).mean, `${name}: it shows at once`).toBeGreaterThan(2);
+      const held = dialog.getByRole('button', { name: 'Hold to see the original' });
+      await held.dispatchEvent('pointerdown');
+      expect
+        .soft(apart(await colours(win, box), plain).mean, `${name}: the original, held`)
+        .toBeLessThan(0.5);
+      await held.dispatchEvent('pointerup');
+      await press(dialog, 'Save');
+      await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+      await expect(dialog.getByTestId('edit-video-status')).toHaveText('Ready for next showing', {
+        timeout: 30_000,
+      });
+      await press(dialog, 'Preview saved edits');
+      const made = dialog.getByTestId('edit-video-prepared-preview');
+      await made.evaluate((v: HTMLVideoElement) => (v.controls = false));
+      await ready(made);
+      const hall = await colours(win, box);
+      const { mean, most } = apart(here, hall);
+      report.push(`${name}: ${mean.toFixed(1)} on average, ${String(most)} at most (of 255)`);
+      expect.soft(mean, `${name}: as the hall’s, on average`).toBeLessThan(3);
+      expect.soft(most, `${name}: as the hall’s, all but 1 in 50`).toBeLessThan(10);
+      await dialog.getByRole('group', { name: 'Private preview file' }).getByRole('button').first().click();
+      await ready(preview);
+    }
+    console.log(report.join('\n'));
+  } finally {
+    await app.close();
+  }
+});

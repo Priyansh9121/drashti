@@ -145,14 +145,14 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 **How:**
 
 1. In **Media** or a playlist, right-click the video and choose **Edit Video…**
-2. Press **Play**, move the **Trim timeline**, or type a time, such as **0:03.500**, in **Go to time** and press **Jump**. The preview is private and silent. In **Trim**, **Start here** and **End here** take the time shown.
+2. Press **Play**, move the **Trim timeline**, or type a time, such as **0:03.500**, in **Go to time** and press **Jump**. In **Trim**, **Start here** and **End here** take the time shown.
 3. In **Trim**, set **Start (seconds)** and **End (seconds)**, as seconds such as **600** or as a time such as **10:00**. **Use this frame as library thumbnail** keeps the chosen frame when you Save.
 4. In **Picture**, crop, turn, flip, zoom or move the picture, adjust **Brightness**, **Contrast** or **Colour**, and choose **Frame shape** and **Blurred fill behind the video**.
 5. In **Sound**, choose **Audio track** or **Reduce steady background noise in a talk**. In **Speed and fades**, choose **Speed** and the picture and sound fades.
 6. Press **Save**. **Preparing** waits only while a video or a sound plays, or the stream is on air or recording, and says which. A still slide, a picture, the Wallpaper or a video that has ended never holds it. Wait for **Ready for next showing**.
-7. Choose **Preview saved edits** to check the saved copy privately. **Source preview** returns to the original. If the saved copy cannot play, **Prepare again** rebuilds it.
+7. Choose **Preview saved edits** to check the saved copy privately. **Preview these changes** goes back. If the saved copy cannot play, **Prepare again** rebuilds it.
 
-**Original shape** follows the crop and rotation; **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)** make a fixed frame. The source preview stays as it was taken: check picture changes with **Preview saved edits** after Save. For a file marked with the wrong shape, see **Audio and the levels › Sound and picture…**; its **Shape** changes the drawing at once.
+**Original shape** follows the crop and rotation; **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)** make a fixed frame. The picture beside the controls shows your changes at once, as the screens will, but for the fades, speed and sound; only you see it. **Hold to see the original** shows the video as it was filmed, while held. For a file marked with the wrong shape, see **Audio and the levels › Sound and picture…**; its **Shape** changes the drawing at once.
 
 **Reset edits** changes only the draft until Save. **Cancel**, or closing the window, lets you discard unsaved changes or keep editing. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
 

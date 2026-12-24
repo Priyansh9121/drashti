@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { VideoEditFrame } from './video-edit';
 
 /*
  * A picture's look (Session 26e; PLAN §7): how it is framed (zoomed 100 to
@@ -376,13 +377,16 @@ export function copySize(picture: PixelSize, box: PixelSize | null): PixelSize {
  * screen, node, phone and thumbnail. The file is never changed.
  */
 
+/** What of a look says which part of its picture shows, and which way round: a picture's, or a video's in Edit Video…. */
+type Part = Pick<PictureLook, 'turn' | 'flipX' | 'flipY' | 'crop'>;
+
 /** A picture's size turned: a quarter turn swaps its width and height. */
 export function turnedSize(size: PixelSize, turn: Turn | undefined): PixelSize {
   return turn === 90 || turn === 270 ? { width: size.height, height: size.width } : size;
 }
 
 /** A picture's size as it shows (turned, then cropped), in its own pixels. */
-export function shownSize(look: PictureLook | null | undefined, size: PixelSize): PixelSize {
+export function shownSize(look: Part | null | undefined, size: PixelSize): PixelSize {
   const turned = turnedSize(size, look?.turn);
   const crop = look?.crop ?? FULL_CROP;
   return { width: turned.width * crop.w, height: turned.height * crop.h };
@@ -392,7 +396,7 @@ export function shownSize(look: PictureLook | null | undefined, size: PixelSize)
  * A quarter turn clockwise of the picture as it shows: its turn on by 90°, its flips swapped (a picture flipped
  * across and then turned is the turned picture flipped up and down), and the same part of it kept.
  */
-export function turnClockwise(look: PictureLook): PictureLook {
+export function turnClockwise<L extends Part>(look: L): L {
   const turn = (((look.turn ?? 0) + 90) % 360) as Turn;
   const c = look.crop;
   return {
@@ -405,19 +409,19 @@ export function turnClockwise(look: PictureLook): PictureLook {
 }
 
 /** Flipped across (left for right), as it shows: the same part of it kept. */
-export function flipAcross(look: PictureLook): PictureLook {
+export function flipAcross<L extends Part>(look: L): L {
   const c = look.crop;
   return { ...look, flipX: look.flipX !== true, ...(c ? { crop: { ...c, x: 1 - (c.x + c.w) } } : {}) };
 }
 
 /** Flipped up and down, as it shows: the same part of it kept. */
-export function flipUpDown(look: PictureLook): PictureLook {
+export function flipUpDown<L extends Part>(look: L): L {
   const c = look.crop;
   return { ...look, flipY: look.flipY !== true, ...(c ? { crop: { ...c, y: 1 - (c.y + c.h) } } : {}) };
 }
 
-/** A shape's width over its height; null for a free crop. */
-export function shapeRatio(shape: CropShape | undefined): number | null {
+/** A shape's width over its height; null for a free crop, and for a video's own shape. */
+export function shapeRatio(shape: CropShape | VideoEditFrame | undefined): number | null {
   switch (shape) {
     case '16:9':
       return 16 / 9;
@@ -425,6 +429,8 @@ export function shapeRatio(shape: CropShape | undefined): number | null {
       return 4 / 3;
     case '1:1':
       return 1;
+    case '9:16':
+      return 9 / 16;
     default:
       return null;
   }
@@ -529,7 +535,7 @@ const pct = (v: number) => Math.round(v * 1e6) / 1e4;
  * shows there. `size`: the picture's own size in pixels (its look's).
  */
 export function editLayout(
-  look: PictureLook,
+  look: Part,
   size: PixelSize,
   box: PixelSize,
   fit: 'contain' | 'cover' | 'fill',
