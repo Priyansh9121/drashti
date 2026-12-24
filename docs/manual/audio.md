@@ -16,9 +16,11 @@ Under the live picture are two levels, **Audio** and **Video**, and under them t
 2. Drag sounds onto a list to add them.
 3. Press **Play** to start a list; **Pause** stops it where it is. A list stopped part-way plays on from that track.
 4. Click a track to play from it.
-5. **Clear audio** along the bottom, or **F5**, stops any sound. After a wrong press, **Oops** (**F9**) brings the music back, or takes off music started by mistake.
+5. **Fade out**, **Clear audio** along the bottom, or **F5**, fades the music and stops it. After a wrong press, **Oops** (**F9**) brings the music back, or takes off music started by mistake.
 
 **Shuffle** plays the tracks in a drawn order from the next Play. **Repeat** goes round again at the end. While an audio playlist plays, **Ends at** follows its remaining tracks and their start and end points; **Goes round** appears with Repeat on. An end time waits while paused or while a length is not yet known.
+
+**The player.** What plays now stands on a cassette: the song’s name, its list and its place in it on the label, and the keys below. The tape goes from the left reel to the right as the song goes on. Its reels turn while the song plays by itself; as soon as anything else is on the screens they stand still, and only the time counts. The small round key shows a record instead, and Drashti remembers which you chose. If you open another list while one plays, the player says which list **Play** would start.
 
 Press **Find in audio playlist** above its tracks to find a name or original file name. **Enter** moves to the next match, **Shift+Enter** the one before, and **Esc** closes Find. The tracks stay in place. Find never chooses a track or plays a sound.
 

@@ -26,3 +26,61 @@
     margin-top: 0;
   }
 }
+
+/* The place before a song's name: its number, or the bars of the one that plays; under the pointer, or come to by the
+   keyboard, the sign of what a press does. All of one width, so no name moves. */
+.music-place {
+  display: grid;
+  flex: none;
+  width: 16px;
+  place-items: center;
+  & > * {
+    grid-area: 1 / 1;
+  }
+  & > svg {
+    color: var(--color-fg);
+    opacity: 0;
+  }
+}
+button:enabled:focus-visible > .music-place {
+  & > span {
+    opacity: 0;
+  }
+  & > svg {
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  button:enabled:hover > .music-place {
+    & > span {
+      opacity: 0;
+    }
+    & > svg {
+      opacity: 1;
+    }
+  }
+}
+.sound-bars {
+  display: block;
+  width: 14px;
+  height: 12px;
+  overflow: hidden;
+  color: var(--color-live-edge);
+  & > svg {
+    display: block;
+    max-width: none;
+  }
+}
+@keyframes sound-bars {
+  to {
+    translate: -100% 0;
+  }
+}
+html[data-console-motion30='on'][data-interface-motion='lively']:not(
+    [data-perf='light'],
+    [data-perf='minimal']
+  )
+  .sound-bars[data-moves]
+  > svg {
+  animation: sound-bars 1900ms steps(16) infinite;
+}
