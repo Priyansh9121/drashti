@@ -1,4 +1,4 @@
-import type { TimerState } from '../../../../shared/timers';
+import { type TimerState, zeroAt } from '../../../../shared/timers';
 import type { ShowFrame } from './frame';
 import { type Shown, showMoment } from './moment';
 
@@ -25,14 +25,36 @@ export const showChanged = (now: number): void => {
 };
 export const sinceChange = (now: number): number => now - changedAt;
 
-/** Whether the show on this page stands still, `since` its last change (ms). */
-export const showStands = (
-  page: Pick<Document, 'querySelector' | 'querySelectorAll'>,
-  since: number,
-): boolean =>
-  Math.abs(since) >= QUIET_MS &&
+type Page = Pick<Document, 'querySelector' | 'querySelectorAll'>;
+
+const restsFor = (page: Page, since: number, ms: number, videos: string): boolean =>
+  Math.abs(since) >= ms &&
   page.querySelector(MOVING) === null &&
-  !Array.from(page.querySelectorAll('video')).some((v) => !v.paused && !v.ended);
+  !Array.from(page.querySelectorAll<HTMLVideoElement>(videos)).some((v) => !v.paused && !v.ended);
+
+/** Whether the show on this page stands still, `since` its last change (ms). */
+export const showStands = (page: Page, since: number): boolean => restsFor(page, since, QUIET_MS, 'video');
+
+/** Nothing is drawn ahead so soon after a change of the show, nor so near a countdown's last seconds. */
+const CALM_MS = 1000;
+/** Whether nothing moves in it but a film that goes round behind the words. */
+export const filmAlone = (page: Page, since: number): boolean =>
+  restsFor(page, since, CALM_MS, 'video:not([data-loops])');
+
+/** Whether a slide or a lower third is on its way in or out: short, and seen to stumble. */
+export const comesOrGoes = (page: Pick<Document, 'querySelector'>): boolean =>
+  page.querySelector('[data-transition], [data-lt-phase="in"], [data-lt-phase="out"]') !== null;
+
+/** The show's timers; and whether one of them is in its last ten seconds, which a hall counts with it. */
+let counting: readonly TimerState[] = [];
+export const timersAre = (timers: readonly TimerState[]): void => {
+  counting = timers;
+};
+export const lastSeconds = (now: number): boolean =>
+  counting.some((timer) => {
+    const left = (zeroAt(timer, now) ?? Infinity) - now;
+    return left > -CALM_MS && left < 10_000 + CALM_MS;
+  });
 
 /** Its time with other digits, until each of the ten has stood in one: a digit is a picture of its own. */
 function everyDigit(f: ShowFrame): ShowFrame[] {

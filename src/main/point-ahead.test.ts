@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DeckSlide } from '../shared/deck';
-import type { PointAt, PointedClip } from '../shared/point-ahead';
+import type { PointAt, Pointed, PointedClip } from '../shared/point-ahead';
 import { MEMORY_CHECK_MS, PointAhead } from './point-ahead';
 
 /*
@@ -21,7 +21,9 @@ const decks: Record<string, DeckSlide | undefined> = {
 
 function setUp() {
   const told: (PointedClip | null)[] = [];
+  let all: Pointed | null = null;
   let room = true;
+  let onAir = false;
   let tick: (() => void) | null = null;
   const stopped = vi.fn();
   const ahead = new PointAhead({
@@ -30,7 +32,12 @@ function setUp() {
       return decks[String(t.slideIndex)];
     },
     room: () => room,
-    tell: (clip) => told.push(clip),
+    styleOf: (id) => (id === 'placeholder-name' ? 'lt30-CL-05' : null),
+    onAir: () => onAir,
+    tell: (pointed) => {
+      all = pointed;
+      told.push(pointed.clip);
+    },
     every: (fn, ms) => {
       expect(ms).toBe(MEMORY_CHECK_MS);
       tick = fn;
@@ -50,8 +57,12 @@ function setUp() {
     told,
     at,
     stopped,
+    all: () => all,
     setRoom: (r: boolean) => {
       room = r;
+    },
+    setOnAir: (on: boolean) => {
+      onAir = on;
     },
     tick: () => {
       tick?.();
@@ -76,7 +87,7 @@ describe('PointAhead', () => {
     expect(s.told.at(-1)).toBeNull();
     s.ahead.point(s.at(0, 'unreadable'));
     expect(s.told).toHaveLength(5);
-    expect(s.ahead.current()).toBeNull();
+    expect(s.ahead.current().clip).toBeNull();
   });
 
   it('loads nothing ahead while memory is short, lets go of what it loaded when memory runs short, and loads it again when memory is back', () => {
@@ -100,5 +111,39 @@ describe('PointAhead', () => {
     s.ahead.stop();
     expect(s.told.at(-1)).toBeNull();
     expect(s.watching()).toBe(false);
+  });
+
+  it('says the lower third’s style and the timer whose rows were come to last, beside the slide’s clip', () => {
+    const s = setUp();
+    s.ahead.point({ lowerThirdId: 'placeholder-name' });
+    s.ahead.point({ lowerThirdId: 'placeholder-name' });
+    expect(s.told).toHaveLength(1);
+    s.ahead.point({ timerId: 'placeholder-timer' });
+    s.ahead.point(s.at(0));
+    const both = { style: 'lt30-CL-05', timerId: 'placeholder-timer', onAir: false };
+    expect(s.all()).toEqual({ ...both, clip: { mediaId: 'placeholder-clip-a', fromMs: 400 } });
+    // The pointer off the slides' list lets the clip go, not these; memory running short does.
+    s.ahead.point(null);
+    expect(s.all()).toEqual({ ...both, clip: null });
+    s.setRoom(false);
+    s.tick();
+    expect(s.all()).toEqual({ clip: null, style: null, timerId: null, onAir: false });
+    s.setRoom(true);
+    s.tick();
+    expect(s.all()).toEqual({ ...both, clip: null });
+    // One that is no longer there.
+    s.ahead.point({ lowerThirdId: 'placeholder-gone' });
+    expect(s.all()?.style).toBeNull();
+  });
+
+  it('says whether the stream or a recording runs, as that changes', () => {
+    const s = setUp();
+    s.ahead.update();
+    expect(s.told).toEqual([]);
+    s.setOnAir(true);
+    s.ahead.update();
+    s.ahead.update();
+    expect(s.told).toHaveLength(1);
+    expect(s.all()?.onAir).toBe(true);
   });
 });
