@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type Device, NETWORK_ENV, networkOn } from './devices';
-import { launchApp, operatorPage, operatorReady, type PageGlobals, relaunchApp } from './helpers';
+import { holdTo, launchApp, operatorPage, operatorReady, type PageGlobals, relaunchApp } from './helpers';
 import {
   answerDialog,
   chooseInPanel,
@@ -195,7 +195,7 @@ test('Marked in the panel, followed by paired phones at once: Now, Next up and L
     await panel2.getByTestId('flow-remove').click();
     const confirm = win2.getByTestId('flow-remove-confirm');
     await expect(confirm).toContainText(GUJARATI.fileName);
-    await confirm.getByRole('button', { name: 'Remove', exact: true }).click();
+    await holdTo(confirm, 'remove');
     await expect(panel2.getByTestId('flow-empty')).toBeVisible();
     expect(await flowKept(win2)).toBeNull();
     await expect(section.getByTestId('remote-flow-none')).toBeVisible();

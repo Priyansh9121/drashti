@@ -14,7 +14,7 @@
 2. A phone not yet on the mandir's Wi-Fi scans the QR code under **1. Join the Wi-Fi**. With none set up, the panel says so: join the Wi-Fi in the phone's settings instead.
 3. Turn on **Let paired phones and tablets connect**. A note under it says which phones connect securely (Remote and Stage, paired at the secure address) and which do not: keep those on a Wi-Fi that visitors do not join.
 4. Check each device in the list says **Connected**.
-5. Press **Remove** beside a phone that is lost: it is cut off at once.
+5. Press **Remove** beside a phone that is lost, then keep **Hold to remove** pressed until it is full: it is cut off at once.
 
 After an update of Drashti, a phone's page left open loads itself again and stays paired. A page in a private window must be opened again, and paired again if it asks.
 
@@ -105,7 +105,7 @@ When this computer's address changes, Drashti makes a new certificate for it the
 3. For more people, press **Show the Chat QR code** in **Phones**, and let each phone scan it within 10 minutes.
 4. While Chat is closed, its tool button shows how many new messages came in.
 5. **Clear chat** empties it for everyone. **Remove…** under **People in the chat** cuts a phone off at once.
-6. To delete one message for everyone, point at it, press the bin beside its time, then **Delete**. A person can delete their own on their phone.
+6. To delete one message for everyone, point at it, press the bin beside its time, then keep **Hold to delete** pressed until it is full. A person can delete their own on their phone.
 7. **Chat logs** opens the folder of the chat logs: a plain-text file a day, every message with its time and sender, and who deleted one and when.
 8. A new message from someone else pops up for about 10 seconds over the middle of the window. Click it to open Chat (in Simple Mode only while Chat is chosen there), or × to close it.
 

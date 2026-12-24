@@ -19,7 +19,8 @@ import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { ownUndo } from '../ui/edit-undo';
 import { ColorInput, Field, TextInput } from '../ui/Field';
-import { CopyPlus, FilePlus, Trash2, Undo2 } from '../ui/icons';
+import { HoldButton } from '../ui/HoldButton';
+import { CopyPlus, FilePlus, Undo2 } from '../ui/icons';
 import { KeepChangesDialog } from '../ui/KeepChanges';
 import { Notice } from '../ui/Notice';
 import { Checkbox } from '../ui/Toggle';
@@ -332,15 +333,12 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
           Duplicate
         </Button>
         {e && e.id !== '' && (
-          <Button
-            variant="danger"
-            icon={Trash2}
+          <HoldButton
+            to="delete"
             data-testid="pip-layout-delete"
             disabled={s.saving}
-            onClick={() => void deletePipLayout(e.id)}
-          >
-            Delete
-          </Button>
+            onHeld={() => void deletePipLayout(e.id)}
+          />
         )}
         {shown && s.shownId !== '' && s.chosenId !== s.shownId && !dirty && (
           <Button

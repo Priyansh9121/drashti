@@ -8,6 +8,7 @@ import { nodeScreenReady, waitsFor } from './ci-virtual-mac';
 import {
   chooseMenuItem,
   closeLibrary,
+  holdTo,
   importAndGetIds,
   launchApp,
   openLibrary,
@@ -388,7 +389,7 @@ test('a node: asked before it is unpaired, removed or made the Main; Cancel and 
     await expect(dashboard, 'Escape closes the question alone').toBeVisible();
     await expect(node.page.getByTestId('node-link-state')).toHaveText('Online');
     await openRemove();
-    await remove.getByRole('button', { name: 'Remove', exact: true }).click();
+    await holdTo(remove, 'remove');
     await expect(online).toHaveCount(0);
     await expect(node.page.getByText('This node was removed on Main. Pair it again to use it.')).toBeVisible({
       timeout: 20_000,
@@ -480,7 +481,11 @@ test('several rows with the live one among them, an audio playlist, a camera: as
     await expect(camera, 'Escape keeps it').toHaveCount(1);
     await expect(trash, 'the keyboard is back on its key').toBeFocused();
     await win.keyboard.press('Enter');
-    await button(removing, 'Delete').press('Enter');
+    // By key it is pressed twice: once alone takes nothing.
+    const key = button(removing, 'Hold to delete');
+    await key.press('Enter');
+    await expect(camera).toHaveCount(1);
+    await button(removing, 'Press again').press('Enter');
     await expect(camera).toHaveCount(0);
     await expect(win.locator('body'), 'the keyboard is somewhere').not.toBeFocused();
     await closeLibrary(win);

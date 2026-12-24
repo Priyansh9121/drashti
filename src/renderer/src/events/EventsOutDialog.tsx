@@ -14,6 +14,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
+import { HoldButton } from '../ui/HoldButton';
 import { Copy, Lock } from '../ui/icons';
 import { emptyOnceKept } from '../ui/kept-draft';
 import { Notice } from '../ui/Notice';
@@ -185,17 +186,13 @@ function Address({
             Turn on again
           </Button>
         )}
-        <Button
+        <HoldButton
+          to="remove"
           size="sm"
-          variant="danger"
           className="ml-auto"
           data-testid={`events-remove-${String(index)}`}
-          onClick={() => {
-            onResult(window.drashti.events.remove(a.id), '');
-          }}
-        >
-          Remove
-        </Button>
+          onHeld={() => onResult(window.drashti.events.remove(a.id), '')}
+        />
       </div>
       {testing !== null && testing !== '…' && (
         <p className="text-sm" role="status" data-testid={`events-test-result-${String(index)}`}>

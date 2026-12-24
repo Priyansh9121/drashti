@@ -8,6 +8,7 @@ import { cx } from './cx';
 import type { Stacked } from './dialog-stack';
 import { DialogStack } from './dialog-stack';
 import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
+import { HoldButton } from './HoldButton';
 import { Trash2, X } from './icons';
 import { Words31 } from './Answers31';
 import { endPour31, foldsBack31, pourIn31 } from '../motion/pour31';
@@ -459,6 +460,7 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = 'danger',
   cancelLabel = 'Cancel',
+  forGood = false,
   onConfirm,
   onCancel,
   testId,
@@ -468,6 +470,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   confirmVariant?: ButtonVariant;
   cancelLabel?: string;
+  /** No Undo brings it back: its key is held, not pressed, and says so ("Hold to delete"). */
+  forGood?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   testId?: string;
@@ -487,13 +491,20 @@ export function ConfirmDialog({
           <Button data-autofocus onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button
-            variant={confirmVariant}
-            icon={confirmVariant === 'danger' && throwsAway.test(confirmLabel) ? Trash2 : undefined}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </Button>
+          {forGood ? (
+            <HoldButton
+              to={`${confirmLabel.charAt(0).toLowerCase()}${confirmLabel.slice(1)}`}
+              onHeld={onConfirm}
+            />
+          ) : (
+            <Button
+              variant={confirmVariant}
+              icon={confirmVariant === 'danger' && throwsAway.test(confirmLabel) ? Trash2 : undefined}
+              onClick={onConfirm}
+            >
+              {confirmLabel}
+            </Button>
+          )}
         </>
       }
     >

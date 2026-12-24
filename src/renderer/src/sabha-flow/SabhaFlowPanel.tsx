@@ -472,6 +472,7 @@ function FlowBody() {
         <ConfirmDialog
           title="Remove the Sabha flow?"
           confirmLabel="Remove"
+          forGood
           testId="flow-remove-confirm"
           onCancel={() => {
             setRemoving(false);

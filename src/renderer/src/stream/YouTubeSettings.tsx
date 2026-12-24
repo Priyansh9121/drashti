@@ -13,6 +13,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { DateInput, writeDate } from '../ui/DateInput';
 import { Field, Select, Textarea, TextInput } from '../ui/Field';
+import { HoldButton } from '../ui/HoldButton';
 import { CalendarDays, RefreshCw } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
@@ -392,13 +393,11 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
               <Button size="sm" onClick={() => setSettingUp(true)}>
                 Replace the sign-in client…
               </Button>
-              <Button
+              <HoldButton
+                to="remove the sign-in client"
                 size="sm"
-                variant="danger"
-                onClick={() => void youtubeAction(() => window.drashti.youtube.removeClient())}
-              >
-                Remove the sign-in client
-              </Button>
+                onHeld={() => void youtubeAction(() => window.drashti.youtube.removeClient())}
+              />
             </div>
           ) : (
             <>
