@@ -87,7 +87,8 @@ test('ten everyday jobs, for the first time', async () => {
       )?.trim() ?? '';
     await at.first()[how]();
     say(`   ${String(presses)}. ${what}${words && words !== what ? ` [${words.slice(0, 60)}]` : ''}`);
-    if (!page.isClosed()) await shot(page, what);
+    // Save and close: the window may go before its picture is taken.
+    await shot(page, what).catch(() => undefined);
   };
   const type = async (page: Page, what: string, words: string) => {
     presses += 1;
