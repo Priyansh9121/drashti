@@ -139,7 +139,7 @@
 .lucide-radio[data-moves] > :not(circle),
 :is(.lucide-wifi, .lucide-volume-2)[data-moves] > :not(:first-child),
 .lucide-mic[data-moves] > :nth-child(2) {
-  --o: 0.2;
+  --o: 0.35;
   --s: 0.8;
   animation-name: icon-from;
 }
@@ -271,7 +271,7 @@
 .lucide-palette[data-moves] > circle,
 .lucide-hard-drive[data-moves] > [d$='h.01'] {
   --s: 0.3;
-  --o: 0.3;
+  --o: 0.35;
   transform-box: fill-box;
   transform-origin: 50% 50%;
   animation-name: icon-out;

@@ -138,7 +138,7 @@ describe('icons that say what they do', () => {
   it('never takes an icon away as it begins: what comes into its place is seen there, faint, from the start', () => {
     const seen = rules.flatMap((r) => declarationsOf(r.body)).filter((d) => d.property === '--o');
     expect(seen.length).toBeGreaterThan(5);
-    for (const { value } of seen) expect(Number(value)).toBeGreaterThanOrEqual(0.2);
+    for (const { value } of seen) expect(Number(value)).toBeGreaterThanOrEqual(0.35);
     expect(css).toContain('opacity: var(--o, 0.5);');
   });
 });
