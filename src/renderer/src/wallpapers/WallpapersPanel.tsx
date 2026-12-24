@@ -464,8 +464,8 @@ export function WallpapersPanel({
               first
               data-testid="wallpapers-empty"
             >
-              Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
-              screens.
+              Drop pictures here, use Import or make one. The one you choose shows whenever nothing else is on
+              the screens.
             </EmptyState>
           </div>
         ) : (

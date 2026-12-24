@@ -105,7 +105,7 @@ export function paint(
     const down = out4((y + 0.5) / height);
     const speckRow = (y & (SPECK - 1)) * SPECK;
     for (let x = 0; x < width; x++, o += 4) {
-      const i = Math.round(clamp(own[x] ?? 0) * top) * 3;
+      const i = ((clamp(own[x] ?? 0) * top + 0.5) | 0) * 3;
       const words = MIDDLE[(((across[x] ?? 0) + down) * PLACES) | 0] ?? 0;
       const free = 1 - words;
       let r = (a[i] ?? 0) * free + (am[i] ?? 0) * words;

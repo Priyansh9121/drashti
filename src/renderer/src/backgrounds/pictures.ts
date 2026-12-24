@@ -617,11 +617,12 @@ const painting: Painter = (s) => {
   const second1 = new Float32Array(width * height);
   const thick = new Float32Array(width * height).fill(0.4);
   // The ground is laid in first, in the picture's own colours a little darker, as a painter does.
-  for (let y = 0, i = 0; y < height; y++)
-    for (let x = 0; x < width; x++, i++) {
-      own1[i] = look.light(x, y) * 0.85;
-      second1[i] = look.warm(x, y);
-    }
+  const light = new Field(width, height, Math.max(1, Math.round(4 * k)), (x, y) => look.light(x, y) * 0.85);
+  const warmth = new Field(width, height, light.cell, look.warm);
+  for (let y = 0; y < height; y++) {
+    light.row(y, own1.subarray(y * width, (y + 1) * width));
+    warmth.row(y, second1.subarray(y * width, (y + 1) * width));
+  }
   const hairs = Float32Array.from({ length: 4096 }, () => s.next());
   for (let i = 1; i < hairs.length; i++) hairs[i] = (hairs[i - 1] ?? 0) * 0.45 + (hairs[i] ?? 0) * 0.55;
   const noise = softNoise(s.seed);

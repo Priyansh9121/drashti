@@ -111,7 +111,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 
 **How:**
 
-1. Open **Design** and choose the background.
+1. Open **Design** and choose the background. With no picture of your own, press **Background**, then **Make a background…**: it paints felt, water, hills and 19 more.
 2. Press **Give every slide this slide’s look** to carry it to the whole presentation.
 3. Choose **Slide size** for a screen that is not 16:9.
 4. **What is on all slides…** opens the shared master: words or a picture put there show on every slide.

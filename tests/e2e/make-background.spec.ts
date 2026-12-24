@@ -1,0 +1,133 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expectNoSeriousA11yIssues } from './a11y';
+import { expectFits } from './fit';
+import {
+  importAndGetIds,
+  launchApp,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+  slideEditorWindow,
+} from './helpers';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * Make a background (alpha.31): the 22 painted by Drashti itself, from the wallpapers and from the slide editor's
+ * Background. What is used is a picture in the library like any other. Placeholder names only.
+ */
+
+/** The window, all 22 tiles and the large picture painted. */
+async function painted(page: Page) {
+  const made = page.getByTestId('make-background');
+  await expect(made).toBeVisible();
+  await expect(made.locator('[data-testid="background-tile"][data-painted]')).toHaveCount(22, {
+    timeout: 60_000,
+  });
+  await expect(made.getByTestId('background-sample')).toHaveAttribute('data-painted', /\d/u);
+  return made;
+}
+
+/** The library's pictures by name, with their size. */
+const pictures = (win: Page) =>
+  win.evaluate(async () =>
+    (await (globalThis as PageGlobals).drashti.library.listMedia())
+      .filter((m) => m.kind === 'image')
+      .map((m) => ({ name: m.name, width: m.width, height: m.height })),
+  );
+
+const wallpapers = (win: Page) =>
+  win.evaluate(async () => {
+    const view = await (globalThis as PageGlobals).drashti.wallpapers.view();
+    return view.wallpapers.map((w) => `${w.name}${w.id === view.chosenId ? ' *' : ''}`);
+  });
+
+test('a wallpaper made: 22 kinds seen, one chosen with its colours, another one, used, and taken back with Undo', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
+    await win.getByTestId('wallpapers-make').click();
+
+    const made = await painted(win);
+    await expectFits(made, 'Make a background at 1024 × 645');
+    await expectNoSeriousA11yIssues(win, 'Make a background');
+
+    // Cancel leaves nothing behind.
+    await made.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(made).toHaveCount(0);
+    expect(await pictures(win)).toEqual([]);
+
+    await win.getByTestId('wallpapers-make').click();
+    await painted(win);
+    const sample = made.getByTestId('background-sample');
+    const next = async (press: () => Promise<void>) => {
+      const was = (await sample.getAttribute('data-painted')) ?? '';
+      await press();
+      await expect(sample).not.toHaveAttribute('data-painted', was);
+    };
+    await next(() => made.getByRole('radio', { name: 'Handmade paper', exact: true }).click());
+    await next(() => made.getByTestId('background-another').click());
+    // Dark words on ivory, light words on every other.
+    await expect(made.locator('[data-words="dark"]')).toBeVisible();
+    await next(() => made.getByRole('radio', { name: 'Deep blue', exact: true }).click());
+    await expect(made.locator('[data-words="light"]')).toBeVisible();
+    // The arrow keys go from one to the next, as in every choice of one.
+    await made.getByRole('radio', { name: 'Handmade paper', exact: true }).focus();
+    await next(() => win.keyboard.press('ArrowRight'));
+    await expect(made.getByRole('radio', { name: 'Map lines', exact: true })).toBeChecked();
+    await next(() => win.keyboard.press('ArrowLeft'));
+
+    await made.getByTestId('background-use').click();
+    await expect(made).toHaveCount(0, { timeout: 60_000 });
+    expect(await wallpapers(win)).toEqual(['Handmade paper, Deep blue *']);
+    const [kept] = await pictures(win);
+    expect(kept?.name).toBe('Handmade paper, Deep blue.jpg');
+    expect(kept?.height).toBeGreaterThanOrEqual(1080);
+    expect(kept?.width).toBeLessThanOrEqual(3840);
+
+    await win.getByTestId('wallpaper-picker-close').click();
+    await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/u }).click();
+    await expect.poll(() => wallpapers(win)).toEqual([]);
+    // The picture stays in the library, as any other does.
+    expect(await pictures(win)).toHaveLength(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a slide’s background made in the slide editor, in the slide’s shape, and taken back with Undo', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(mkdtempSync(join(tmpdir(), 'drashti-made-')), 'Placeholder song.txt');
+    writeFileSync(file, 'Placeholder first slide\n\nPlaceholder second slide\n');
+    await importAndGetIds(win, [file]);
+    await openLibrary(win);
+    await win.getByTestId('presentation-list').getByRole('button', { name: 'Placeholder song' }).click();
+    await win.getByTestId('edit-slides').click();
+    const { ed, editor } = await slideEditorWindow(app);
+    await editor.getByTestId('quick-background').click();
+    await ed.getByRole('menuitem', { name: 'Make a background…' }).click();
+    const made = await painted(ed);
+    await made.getByTestId('background-use').click();
+    await expect(made).toHaveCount(0, { timeout: 60_000 });
+    const behind = editor.getByTestId('editor-slide').locator('img[src*="drashti-media"]');
+    await expect(behind).toHaveCount(1);
+    const [kept] = await pictures(win);
+    expect(kept?.name).toBe('Misty hills, Evening.jpg');
+    expect((kept?.width ?? 0) / (kept?.height ?? 1)).toBeCloseTo(16 / 9, 1);
+    await ed.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(behind).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});

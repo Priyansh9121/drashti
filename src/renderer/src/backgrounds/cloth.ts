@@ -263,7 +263,8 @@ const paper: Painter = (s) => {
       const u = flip ? 1 - px / s.width : px / s.width;
       const v = py / s.height;
       const slant = (u * h.x + v * h.y - (h.from + (n > 2 ? -0.24 : 0.02))) * 1250;
-      return slant + 58 * tear(px / (330 * k) + n * 7, py / (330 * k));
+      // Its edge is worked out only where it can be.
+      return Math.abs(slant) > 130 ? slant : slant + 58 * tear(px / (330 * k) + n * 7, py / (330 * k));
     }),
     row: new Float32Array(s.width),
   }));
@@ -325,6 +326,7 @@ const graphite: Painter = (s) => {
     part1: -1e9,
     here: 0,
   }));
+  const inmost = goes[0]?.from ?? 0;
   const day = daylight(s);
   const load = new Field(width, height, Math.max(2, Math.round(9 * k)), (px, py) => {
     const u = flip > 0 ? px / width : 1 - px / width;
@@ -342,12 +344,17 @@ const graphite: Painter = (s) => {
     for (let px = 0; px < width; px++) {
       const x = (px + 0.5) / k;
       const g1 = grain.values[g0 + (px & (grain.side - 1))] ?? 0;
-      const rough = tooth(x / 2.6, y / 2.6) * 0.5 + g1 * 0.42;
+      const reached = c[px] ?? 0;
+      // Bare in the middle, where no stroke comes.
+      const bare = reached <= inmost;
+      const rough = (bare ? 0 : tooth(x / 2.6, y / 2.6) * 0.5) + g1 * 0.42;
+      const sway = bare ? 0 : tooth(x / 400, y / 400) * 1.2;
       let mark = 0;
       for (const g of goes) {
-        const reach = ease(g.from, g.from + 0.42, c[px] ?? 0);
-        if (reach === 0) continue;
-        const across = (x * g.cos + y * g.sin) / g.lane + tooth(x / 400, y / 400) * 1.2;
+        const reach = ease(g.from, g.from + 0.42, reached);
+        // The goes stand in order: none further in than this one.
+        if (reach === 0) break;
+        const across = (x * g.cos + y * g.sin) / g.lane + sway;
         const lane = Math.floor(across);
         const along = (y * g.cos - x * g.sin) / g.long + chance(lane, 1, g.n) * 3;
         const part = Math.floor(along);
