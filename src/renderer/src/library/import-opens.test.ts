@@ -29,7 +29,7 @@ const nothingUp = {
 const itemOf = (id: string): ImportItemReport => ({
   id: `report-${id}`,
   sourcePath: `/placeholder/${id}.pptx`,
-  format: 'pptx',
+  format: 'pictures',
   outcome: 'imported',
   name: `Placeholder ${id}`,
   target: { kind: 'presentation', id },
