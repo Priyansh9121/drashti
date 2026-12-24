@@ -418,11 +418,15 @@ for (const id of ['s58', 's76', 's75', 's37']) {
             await expect(open).toHaveAttribute('data-chosen');
             await pointed.hover();
             await expect(pointed).toHaveCSS('background-image', /linear-gradient/u);
-            const lit = pixelOf(
-              decodePng(
-                await win.screenshot({ path: testInfo.outputPath(`${id}-${mode}-${width}-lit.png`) }),
-              ),
-            );
+            // Read by Main: the page's own screenshot takes the mouse off what it points at.
+            const png = await app.evaluate(async ({ BrowserWindow }) => {
+              const w = BrowserWindow.getAllWindows().find((one) =>
+                one.webContents.getURL().includes('index.html'),
+              );
+              const frame = await w?.webContents.capturePage(undefined, { stayHidden: true });
+              return frame?.toPNG().toString('base64') ?? '';
+            });
+            const lit = pixelOf(decodePng(Buffer.from(png, 'base64')));
             const [ring, light] = [await open.boundingBox(), await pointed.boundingBox()];
             if (!ring || !light) throw new Error('Missing lit tool');
             const beside = (at: { x: number }, y: number) => hex(lit(at.x - 0.5, y));
