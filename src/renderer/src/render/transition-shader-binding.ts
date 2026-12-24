@@ -48,6 +48,9 @@ export interface TransitionShaderBinding {
   dispose(): void;
 }
 const bindings = new WeakMap<HTMLDivElement, TransitionShaderBinding>();
+const empty = (canvas: HTMLCanvasElement) => {
+  canvas.width = canvas.height = 0;
+};
 
 /**
  * A native pair becomes two textures. The existing output clock is the only source of motion time. With no `factory`,
@@ -89,6 +92,19 @@ export function bindTransitionShader(
     incomingBackground: HTMLCanvasElement | undefined;
     outgoingBackground: HTMLCanvasElement | undefined;
   } | null = null;
+  /** The pictures taken: emptied as they are let go. Only dropped, a 4K hall's (33 MB each) stay until the page is tidied. */
+  const taken: HTMLCanvasElement[] = [];
+  const take: typeof nativePartTexture = (parts, of, signal, ...how) => {
+    const picture = capture(parts, of, signal, ...how);
+    void picture.then(
+      (canvas) => {
+        if (signal.aborted) empty(canvas);
+        else taken.push(canvas);
+      },
+      () => undefined,
+    );
+    return picture;
+  };
   let session: OutputEffectSession | null = null;
   let last: { progress: number; wordProgress: number; size: Size; durationMs?: number } | null = null;
   let first: number | null = null;
@@ -124,6 +140,7 @@ export function bindTransitionShader(
     pendingSize = null;
     pendingLayoutDensity = null;
     images = null;
+    taken.splice(0).forEach(empty);
   };
   const failure = (reason: 'capture' | 'gpu' = 'gpu') => {
     if (disposed || failed) return;
@@ -160,10 +177,10 @@ export function bindTransitionShader(
     const signal = controller.signal,
       requested = generation;
     Promise.all([
-      capture(options.outgoing(), size, signal, false, nativeMoment ? pixels : 1),
-      capture(options.incoming(), size, signal, false, nativeMoment ? pixels : 1),
+      take(options.outgoing(), size, signal, false, nativeMoment ? pixels : 1),
+      take(options.incoming(), size, signal, false, nativeMoment ? pixels : 1),
       options.outgoingShape
-        ? capture(
+        ? take(
             options.outgoingShape(),
             size,
             signal,
@@ -172,10 +189,10 @@ export function bindTransitionShader(
           )
         : Promise.resolve(undefined),
       options.incomingBackground
-        ? capture(options.incomingBackground(), size, signal, true, nativeMoment ? pixels : 1)
+        ? take(options.incomingBackground(), size, signal, true, nativeMoment ? pixels : 1)
         : Promise.resolve(undefined),
       options.outgoingBackground
-        ? capture(options.outgoingBackground(), size, signal, true, nativeMoment ? pixels : 1)
+        ? take(options.outgoingBackground(), size, signal, true, nativeMoment ? pixels : 1)
         : Promise.resolve(undefined),
     ]).then(
       ([outgoing, incoming, shape, incomingBackground, outgoingBackground]) => {
