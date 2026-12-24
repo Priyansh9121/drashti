@@ -4,9 +4,9 @@ import { constants } from 'node:fs';
 import type { BigIntStats } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import { MAX_PDF_COPY_BYTES } from '../../shared/pdf-copy';
 import { isInside } from '../media/contained';
 
-export const MAX_PDF_COPY_BYTES = 64 * 1024 * 1024;
 export interface PdfCopyRequest {
   bytes: Uint8Array;
   /** Extraction creates a new file so Undo never replaces an older output. */
@@ -278,7 +278,7 @@ function unchangedProtections(before: Protections, after: Protections): void {
 }
 function validPdf(bytes: Uint8Array): Buffer {
   if (bytes.byteLength < 16 || bytes.byteLength > MAX_PDF_COPY_BYTES)
-    throw new PdfCopyError('invalid-pdf', 'The generated PDF copy is empty or exceeds the 64 MiB limit.');
+    throw new PdfCopyError('invalid-pdf', 'The generated PDF copy is empty or too large.');
   const frozen = Buffer.from(bytes);
   if (!/^%PDF-(?:1\.[0-7]|2\.0)(?:[\r\n ]|$)/u.test(frozen.subarray(0, 16).toString('latin1')))
     throw new PdfCopyError('invalid-pdf', 'The generated copy does not have a PDF signature.');

@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
 import * as pdfWorker from 'pdfjs-dist/build/pdf.worker.mjs';
 import type { PictureAssetKind } from '../../../shared/pictures';
-import type { PdfCopyJob, PdfPrintPage } from '../../../shared/pdf-copy';
+import { MAX_PDF_COPY_BYTES, type PdfCopyJob, type PdfPrintPage } from '../../../shared/pdf-copy';
 import type { Size } from '../../../shared/scaling';
 import { SlideView } from '../render/SlideView';
 import { ScreenPictures } from '../render/picture-looks';
@@ -135,7 +135,7 @@ async function assemble(job: PdfCopyJob, printed: Map<number, Uint8Array>): Prom
       };
     });
     const result = await doc.extractPages(pages);
-    if (!(result instanceof Uint8Array) || result.length === 0 || result.length > 64 * 1024 * 1024)
+    if (!(result instanceof Uint8Array) || result.length === 0 || result.length > MAX_PDF_COPY_BYTES)
       throw new Error('The PDF copy is outside the supported size limit.');
     return result;
   } finally {

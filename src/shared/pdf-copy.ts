@@ -2,6 +2,9 @@ import type { CropRect } from './picture-look';
 import type { RenderSlide } from './model';
 import type { PictureLook } from './picture-look';
 
+/** The largest PDF that is saved: as large as all it is made from may be together (a scanned book is over 64 MB). */
+export const MAX_PDF_COPY_BYTES = 256 * 1024 * 1024;
+
 export type PdfCopyPage = (
   | {
       kind: 'original';
