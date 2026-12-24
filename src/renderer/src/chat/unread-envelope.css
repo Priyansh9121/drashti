@@ -1,0 +1,36 @@
+/* The chat's envelope (chat/UnreadEnvelope.tsx): its flap turns up on its fold and the letter looks out. */
+[data-envelope] {
+  flex: none;
+  overflow: visible;
+  fill: var(--color-panel-2);
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+
+  & [data-flap],
+  & [data-letter] {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+  }
+  & [data-letter] {
+    visibility: hidden;
+  }
+}
+[data-read] [data-envelope] {
+  & [data-flap] {
+    transform: scaleY(-1);
+    /* Behind the letter once it is up. */
+    fill: transparent;
+  }
+  & [data-letter] {
+    visibility: visible;
+    transform: translateY(-4px);
+  }
+}
+html[data-console-motion30='on'] body:not([data-by-key]) [data-envelope] :is([data-flap], [data-letter]) {
+  transition: transform var(--a30-move) var(--a30-out);
+}
+html[data-console-motion30='on'] body:not([data-by-key]) [data-envelope] [data-letter] {
+  transition-delay: calc(var(--a30-move) / 2);
+}

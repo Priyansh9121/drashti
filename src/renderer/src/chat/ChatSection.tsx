@@ -1,9 +1,7 @@
 import { CountWords31 } from '../ui/CountWords31';
-import { UnreadBadge30, useUnreadSource30 } from '../ui/UnreadBadge30';
-import { RollNumber30 } from '../ui/RollNumber30';
+import { useUnreadSource30 } from '../ui/UnreadBadge30';
 import { useChatOpen } from './ChatPop';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Badge } from '../ui/Badge';
 import { TOOL_ROW } from '../operator/tool-row';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -11,9 +9,9 @@ import { ConfirmDialog } from '../ui/Dialog';
 import { Textarea } from '../ui/Field';
 import { FolderOpen, MessagesSquare, Trash2 } from '../ui/icons';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
-import { SendButton, useSending } from '../ui/SendButton';
 import { Faces } from '../ui/Faces';
 import { useScrolls } from '../ui/scrolls';
+import { SendButton, useSending } from '../ui/SendButton';
 import { TurningChevron } from '../ui/TurningChevron';
 import { EmptyState, Loading } from '../ui/States';
 import { openNetwork, useNetwork } from '../network/network-store';
@@ -21,6 +19,7 @@ import { useTimeOfDay } from '../render/useNow';
 import { useDrawerGutter } from '../operator/drawer-gutter';
 import { useOperateOnly } from '../simple/simple-features-store';
 import { ChatList } from './ChatList';
+import { UnreadEnvelope, useUnreadMark } from './UnreadEnvelope';
 import type { ChatInvite, ChatMember, ChatOperatorView } from '../../../shared/chat';
 import { CHAT_OPERATOR_ID } from '../../../shared/chat';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
@@ -558,7 +557,7 @@ export function ChatSection() {
   const operateOnly = useOperateOnly();
   const unreadCount = useChatUnread();
   useUnreadSource30(unreadCount);
-  const unread = unreadWords(unreadCount);
+  const mark = useUnreadMark(unreadCount);
   const empty = useChat((s) => (s.view?.messages.length ?? 0) === 0);
   const [clearing, setClearing] = useState(false);
   useEffect(() => {
@@ -578,19 +577,7 @@ export function ChatSection() {
         {...PRIVATE}
         data-testid="section-chat"
         bodyClassName="relative space-y-2 px-3 pb-3"
-        badge={
-          unread && (
-            <UnreadBadge30 count={unreadCount}>
-              <Badge tone="info" className="ml-1" data-testid="chat-unread">
-                <span aria-hidden="true">
-                  <RollNumber30 value={Math.min(99, unreadCount)} />
-                  {unreadCount > 99 ? '+' : null}
-                </span>
-                <span className="sr-only">{`, ${unread.words}`}</span>
-              </Badge>
-            </UnreadBadge30>
-          )
-        }
+        badge={mark && <UnreadEnvelope {...mark} words={unreadWords(unreadCount)?.words} />}
         actions={
           operateOnly ? undefined : (
             <>
