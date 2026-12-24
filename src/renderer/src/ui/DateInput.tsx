@@ -17,6 +17,8 @@ const plusDays = (value: string, days: number) => {
   const d = dayOf(value);
   return writeDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, 12));
 };
+/** The day `n` of the month `value` is in, or of the next once that has ended. */
+const nthDay = (value: string, n: number) => plusDays(value, n - dayOf(value).getDate());
 /** A month on from there, the same day of it or its last. */
 const plusMonths = (value: string, months: number) => {
   const d = dayOf(value);
@@ -29,7 +31,7 @@ const WHOLE = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' 
 
 /** The six weeks a month's sheet shows, from the first day of a week (0 Sunday … 6 Saturday). */
 export function monthSheet(shown: string, firstDay: number): string[] {
-  const first = `${shown.slice(0, 8)}01`;
+  const first = nthDay(shown, 1);
   const before = (dayOf(first).getDay() - firstDay + 7) % 7;
   return Array.from({ length: 42 }, (_, i) => plusDays(first, i - before));
 }
@@ -129,10 +131,10 @@ function Month({
     if (by) go(plusDays(at, by));
     else if (/^\d$/u.test(e.key)) {
       // "2", then "28": that day of the month shown.
-      const inMonth = (n: number) => n > 0 && writeDate(dayOf(at.slice(0, 8) + two(n))).endsWith(two(n));
+      const inMonth = (n: number) => dayOf(nthDay(at, n)).getDate() === n;
       const day = [Number(digits.current + e.key), Number(e.key)].find(inMonth) ?? 0;
       digits.current = String(day);
-      if (day) go(at.slice(0, 8) + two(day));
+      if (day) go(nthDay(at, day));
     } else return;
     e.preventDefault();
   };
@@ -147,7 +149,7 @@ function Month({
         <IconButton
           icon={ChevronLeft}
           label="The month before"
-          disabled={`${at.slice(0, 8)}01` <= min}
+          disabled={nthDay(at, 1) <= min}
           onClick={() => go(plusMonths(at, -1))}
         />
         <strong aria-live="polite" className="text-sm font-semibold">
@@ -169,7 +171,7 @@ function Month({
             data-autofocus={day === at ? '' : undefined}
             tabIndex={day === at ? 0 : -1}
             disabled={day < min}
-            data-other-month={day.startsWith(at.slice(0, 7)) ? undefined : ''}
+            data-other-month={nthDay(day, 1) === nthDay(at, 1) ? undefined : ''}
             aria-current={day === today ? 'date' : undefined}
             aria-pressed={day === value}
             aria-label={says(day, WHOLE)}

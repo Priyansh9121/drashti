@@ -275,8 +275,10 @@ export interface AppearanceView {
   arrangement?: ArrangementId;
   /** Moving: On or Off (Session 60). */
   moving: boolean;
-  /** How the on/off switches are drawn now: the one chosen, or the colour's own until one is (alpha.31). */
+  /** How the on/off switches are drawn (alpha.31): the one chosen; none said, the colour's own. */
   switches?: SwitchStyle;
+  /** The shown colour's own switches. */
+  coloursSwitches?: SwitchStyle;
   /** The appearances starred on this computer, in the order they were starred (Session 60). */
   favourites: readonly string[];
 }

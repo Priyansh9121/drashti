@@ -1,5 +1,5 @@
 import type { DragEvent } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CONSOLE_MOTION30 } from '../motion/console-motion30';
 import { flourish31 } from '../motion/showpiece31';
 import { dragsOver } from './drags-over';
@@ -66,10 +66,13 @@ const LEAN = 6;
  * the area itself. `take` has the drop, and says whether it was the area's; a drop that is not goes by to the window's own.
  */
 export function useFilesOver(takes: (e: DragEvent) => boolean, take: (e: DragEvent) => boolean) {
-  const [over, setOver] = useState<FilesOver | null>(null);
-  const box = useRef<DOMRect | null>(null);
-  const going = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(going.current), []);
+  const [over, setOver] = useState<(FilesOver & { box: DOMRect }) | null>(null);
+  // What was let go of goes in, and then there is nothing over it.
+  useEffect(() => {
+    if (!over?.taken) return;
+    const gone = setTimeout(() => setOver(null), CONSOLE_MOTION30.move);
+    return () => clearTimeout(gone);
+  }, [over]);
   const area = {
     ...dragsOver((e) => {
       if (!takes(e)) return;
@@ -78,18 +81,18 @@ export function useFilesOver(takes: (e: DragEvent) => boolean, take: (e: DragEve
       e.dataTransfer.dropEffect = 'copy';
       const on = e.currentTarget as HTMLElement;
       if (!over || over.taken) {
-        clearTimeout(going.current);
-        box.current = on.getBoundingClientRect();
+        const box = on.getBoundingClientRect();
         const types = kindsOf(e);
         setOver({
-          ...sideOf(box.current, e.clientX, e.clientY),
+          ...sideOf(box, e.clientX, e.clientY),
+          box,
           sheets: sheetsOf(types),
           count: types.length,
           still: !flourish31(),
           taken: false,
         });
-      } else if (!over.still && box.current) {
-        const { left, top, width, height } = box.current;
+      } else if (!over.still) {
+        const { left, top, width, height } = over.box;
         on.style.setProperty('--lean-x', `${(((e.clientX - left) / width - 0.5) * 2 * LEAN).toFixed(1)}px`);
         on.style.setProperty('--lean-y', `${(((e.clientY - top) / height - 0.5) * 2 * LEAN).toFixed(1)}px`);
       }
@@ -105,9 +108,7 @@ export function useFilesOver(takes: (e: DragEvent) => boolean, take: (e: DragEve
         // The window imports files dropped anywhere else.
         e.stopPropagation();
       }
-      if (!taken || !over || over.still) return setOver(null);
-      setOver({ ...over, taken: true });
-      going.current = setTimeout(() => setOver(null), CONSOLE_MOTION30.move);
+      setOver(taken && over && !over.still ? { ...over, taken: true } : null);
     },
   };
   return { over, area };

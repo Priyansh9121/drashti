@@ -58,7 +58,15 @@ test('with a tooltip open the window passes the accessibility checks, and the to
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
+  // The mouse has the bar's card, a picture of what the key's own words say (alpha.31); the keyboard the tip.
   await win.getByTestId('open-stream').hover();
+  await expect(win.getByTestId('top-card')).toContainText('Off air');
+  await expectNoSeriousA11yIssues(win, 'the operator window with a card open');
+  await win.mouse.move(1, 1);
+  await expect(win.getByTestId('top-card')).toHaveCount(0);
+  await win.getByTestId('open-network').focus();
+  await win.keyboard.press('Shift+Tab');
+  await expect(win.getByTestId('open-stream')).toBeFocused();
   const tip = win.getByRole('tooltip');
   await expect(tip).toBeVisible();
   // Its name first since alpha.24 (uitop), as it may show its icon alone.

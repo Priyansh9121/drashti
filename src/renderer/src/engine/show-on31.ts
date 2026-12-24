@@ -1,7 +1,15 @@
+import type { EngineState } from '../../../shared/engine/state';
+import type { StreamStatus } from '../../../shared/stream';
 import { tellShow31 } from '../motion/show-asked31';
 import { useStream } from '../stream/stream-store';
+import { coverTook31 } from './cover-took31';
 import { useEngine } from './engine-store';
 import { showUpNow31 } from './show-up31';
+import { somethingLive } from './something-live';
+
+/** The stream on air, or a recording running. */
+const sent = (status: StreamStatus | null): boolean =>
+  status !== null && (status.live.state !== 'off' || status.recording.state !== 'off');
 
 /**
  * Whether the show is on, now: up (show-up31.ts), or the stream on air, or a recording running. The operator window's one
@@ -9,10 +17,21 @@ import { showUpNow31 } from './show-up31';
  * flourishes (motion/showpiece31.ts, by motion/show-asked31.ts).
  */
 export function showOn31(): boolean {
-  const stream = useStream.getState().status;
-  return (
-    showUpNow31() || (stream !== null && (stream.live.state !== 'off' || stream.recording.state !== 'off'))
-  );
+  return showUpNow31() || sent(useStream.getState().status);
+}
+
+/** Whether anything but a sound is up. What is not known yet is taken for a show. */
+export const upBesideMusic = (state: EngineState | null): boolean =>
+  state === null || state.blackout || coverTook31(state) || somethingLive({ ...state.layers, audio: null });
+
+/**
+ * The same as showOn31, followed, with the music left out: what plays before a sabha is no show by itself, so the music's
+ * own player may turn (music/MusicPlayer.tsx) until anything is up beside it.
+ */
+export function useShowBesideMusic(): boolean {
+  const up = useEngine((s) => upBesideMusic(s.state));
+  const out = useStream((s) => sent(s.status));
+  return up || out;
 }
 
 /** For the operator window, which alone knows the stream. */

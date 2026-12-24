@@ -1,5 +1,7 @@
 import type { TimerShow } from '../../../../shared/timer-look';
 import { chicks } from './chicks';
+import { crystal } from './crystal';
+import { crystalRow } from './crystal-plain';
 import { cubes, cubesTime } from './cubes';
 import { drums, drumsTime } from './drums';
 import { elephant, elephantTime } from './elephant';
@@ -16,6 +18,7 @@ import { lion, lionTime } from './lion';
 import { liquid } from './liquid';
 import { lotus, lotusTime } from './lotus';
 import { mandir, mandirTime } from './mandir';
+import { mercury } from './mercury';
 import { neon, neonTime } from './neon';
 import { penguins } from './penguins';
 import { placeOf } from './penguins-snow';
@@ -48,6 +51,8 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   flight,
   garland,
   universes,
+  mercury,
+  crystal,
   chicks,
   lion,
   popcorn,
@@ -72,6 +77,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   flight: (f, ctx) => cells(f, flightTime(f, ctx)),
   garland: (f, ctx) => cells(f, garlandTime(f, ctx)),
   universes: universesTime,
+  crystal: (f) => crystalRow(f),
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
   popcorn: (f) => cells(f, popcornTime(f)),

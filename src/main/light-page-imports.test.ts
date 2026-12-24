@@ -81,4 +81,21 @@ describe('small page startup imports', () => {
     expect(files).toContain('shared/manual.ts');
     expect(files).not.toContain('shared/engine/state.ts');
   });
+
+  // Until 25 Dec 2026 one question each asked of the dialogs' stepping back and of the choices' pill brought all their
+  // movements to every page: 22 KB of the 400 the lock page may start with.
+  it.each([
+    [
+      'a button',
+      'ui/Button.tsx',
+      ['motion/step-back.ts', 'motion/stage31.ts', 'motion/pour31.ts', 'ui/fold.ts', 'ui/Dialog.tsx'],
+    ],
+    ['a field', 'ui/Field.tsx', ['ui/ConsoleChoicePill.tsx', 'motion/console-choice-motion30.ts']],
+  ])('%s does not bring the movements of dialogs and choices along', (_name, entry, later) => {
+    const files = [...eagerFiles(resolve('src/renderer/src', entry))].map((file) =>
+      relative(resolve('src/renderer/src'), file).split(sep).join('/'),
+    );
+    expect(files).toContain(entry);
+    expect(files.filter((file) => later.includes(file))).toEqual([]);
+  });
 });

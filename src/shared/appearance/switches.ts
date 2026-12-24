@@ -42,6 +42,13 @@ export const SWITCH_NAMES: Readonly<Record<SwitchStyle, string>> = {
   'sleepy-ball': 'Sleepy ball',
 };
 
+/**
+ * None chosen: the switches are those of the colour shown, whichever it is. A word between the page and main alone: it is
+ * never kept, and the setting leaves the file.
+ */
+export const AS_THE_COLOUR = 'colour';
+export type ChosenSwitches = SwitchStyle | typeof AS_THE_COLOUR;
+
 /** The playful ones, last in the list and named so there. */
 export const CHILDREN_SWITCHES: readonly SwitchStyle[] = ['paper-crane', 'sleepy-ball'];
 

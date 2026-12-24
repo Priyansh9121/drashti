@@ -31,8 +31,8 @@
   stroke-width: 2.4;
 }
 [data-time-face] > [data-hand='minute'] {
-  stroke: var(--color-accent);
   stroke-width: 1.7;
+  stroke: var(--color-accent);
 }
 [data-time-drums] {
   position: relative;

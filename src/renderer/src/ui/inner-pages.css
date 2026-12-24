@@ -29,14 +29,3 @@
     outline-offset: 2px;
   }
 }
-/* Its arrow points a little farther the way it goes. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'] body:not([data-by-key]) .inner-back {
-    & .inner-back-arrow {
-      transition: translate var(--a30-hover) var(--a30-out);
-    }
-    &:hover .inner-back-arrow {
-      translate: -2px 0;
-    }
-  }
-}

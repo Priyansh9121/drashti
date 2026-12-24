@@ -133,7 +133,9 @@ function hoursAndMinutes(figures: string): { h: string; m: string; parted: boole
   if (!/^\d{1,4}$/u.test(figures)) return null;
   const long = figures.length;
   const one =
-    long === 2 ? Number(figures) > 23 : long === 3 && figures[0] !== '0' && Number(figures.slice(1)) < 60;
+    long === 2
+      ? Number(figures) > 23
+      : long === 3 && !figures.startsWith('0') && Number(figures.slice(1)) < 60;
   const cut = one ? 1 : 2;
   return { h: figures.slice(0, cut), m: figures.slice(cut), parted: false };
 }
