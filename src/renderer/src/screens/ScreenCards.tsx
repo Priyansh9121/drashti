@@ -350,7 +350,7 @@ function StillProgram({ groupId, layout }: { groupId: string | null; layout: Str
         </SceneBoundary>
       )}
       {picture?.kind === 'camera' && !picture.full && (
-        <div className="pointer-events-none absolute inset-x-0 top-1/4 flex flex-col items-center gap-1 text-xs text-faint">
+        <div className="pointer-events-none absolute inset-x-0 top-1/4 flex flex-col items-center gap-1 text-sm text-white/80">
           <Camera size={20} aria-hidden="true" />
           The camera
         </div>

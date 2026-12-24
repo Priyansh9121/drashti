@@ -73,7 +73,8 @@ port.on('message', ({ data }: { data: unknown }) => {
       const failed: number[] = [];
       const failedNotes: Record<number, string[]> = {};
       for (const sourceIndex of job.sourcePages) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        // A Cancel is heard between two pages (a wait by the clock here was 3 s of an editor's opening with 200).
+        await new Promise((resolve) => setImmediate(resolve));
         if (cancelled) throw new Error('Cancelled.');
         const page = native.slides.find((entry) => entry.sourceIndex === sourceIndex);
         if (!page) {

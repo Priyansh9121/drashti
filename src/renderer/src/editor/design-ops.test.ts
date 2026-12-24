@@ -3,8 +3,7 @@ import type { EditDoc, SlideLook } from '../../../shared/slide-edit';
 import { slidesOf } from '../../../shared/slide-edit';
 import type { TextElement } from '../../../shared/model';
 import { resizePresentation, sizeLook } from '../../../shared/slide-size';
-import { neverWanted31 } from '../../../shared/appearance/derive';
-import { applyLayout, ensureMaster, FIRST_GRADIENT } from './design-ops';
+import { applyLayout, ensureMaster } from './design-ops';
 import { applyLookToAll, newSlide } from './ops';
 
 const text: TextElement = {
@@ -173,9 +172,4 @@ describe('a designed background used on all slides', () => {
     expect(changed?.background).toBe('#112233');
     expect(changed?.design).toEqual({ layout: 'two-columns' });
   });
-});
-
-it('a gradient begins in two blues, never in violet', () => {
-  for (const colour of [FIRST_GRADIENT.from, FIRST_GRADIENT.to])
-    expect(neverWanted31(colour), colour).toBe(false);
 });

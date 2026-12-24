@@ -12,6 +12,7 @@ import { Dialog } from '../ui/Dialog';
 import { Notice } from '../ui/Notice';
 import { Toggle } from '../ui/Toggle';
 import { closeSimpleFeatures, commitChosen, useSimpleFeatures } from './simple-features-store';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /*
  * Edit › Simple Mode Features… (alpha.22; the owner, 24 Nov 2026: "in edit, saying that the features can be brought to
@@ -78,11 +79,11 @@ export function SimpleFeaturesDialog() {
         <p role="status" className="min-h-5 text-sm text-warning-fg" data-testid="simple-features-full">
           {full ? SIMPLE_FEATURES_FULL : ''}
         </p>
-        <p className="text-xs text-muted">
-          In Simple Mode each one has a button after Audio’s under LIVE, and opens when pressed; Picture in
-          Picture is at the top of the window, and Sabha flow at the top of the left column. Setting a tool up
-          stays in Pro Mode.
-        </p>
+        <MoreAbout label="Where they are in Simple Mode">
+          <p>Each one has a button under LIVE, after Audio’s.</p>
+          <p>Picture in Picture is at the top of the window, Sabha flow at the top of the left column.</p>
+          <p>Setting a tool up stays in Pro Mode.</p>
+        </MoreAbout>
         {problem && (
           <Notice tone="danger" compact onDismiss={() => setProblem(null)}>
             {problem}

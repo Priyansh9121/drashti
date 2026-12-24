@@ -186,7 +186,7 @@ function LinkWindow({ audio }: { audio: boolean }) {
             label="Quality"
             hint={
               sound
-                ? 'MP3 is compressed audio. Best uses the highest encoding quality; lower bitrates make smaller files.'
+                ? 'Best sounds best; a lower number makes a smaller file.'
                 : above
                   ? 'Above 1080p: a bigger file, harder to play smoothly, for little the hall can see.'
                   : 'To begin with, the best up to 1080p.'
@@ -251,7 +251,7 @@ function LinkWindow({ audio }: { audio: boolean }) {
         {current && !problem && (
           <p role="status" className="text-xs text-muted">
             {view.waitingFor
-              ? 'Checking the link waits while the stream is on air or recording. Download queues it.'
+              ? 'The link is checked after the stream or the recording. Press Download now and it waits its turn.'
               : view.phase === 'looking'
                 ? 'Checking link…'
                 : (view.message ?? 'Ready to download.')}

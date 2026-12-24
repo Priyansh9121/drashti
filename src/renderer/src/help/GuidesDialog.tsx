@@ -143,10 +143,14 @@ function GuidesWindow() {
                   <button
                     type="button"
                     data-help-text-link30=""
+                    aria-current={h.pid === passage ? 'true' : undefined}
                     onClick={() => {
                       go(shown, h.pid);
                     }}
-                    className="w-full rounded-md px-2 py-1 text-left text-muted hover:bg-panel-2 hover:text-fg"
+                    className={cx(
+                      'w-full rounded-md px-2 py-1 text-left hover:bg-panel-2 hover:text-fg',
+                      h.pid === passage ? 'bg-panel-2 font-semibold text-fg' : 'text-muted',
+                    )}
                   >
                     <span data-help-link-words30="">
                       {h.children.map((c) => (c.kind === 'text' ? c.text : '')).join('')}
