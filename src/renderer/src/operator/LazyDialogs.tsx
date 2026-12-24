@@ -78,7 +78,7 @@ const Pip = pip.part((m) => m.PipDialog);
  * The window's own until 25 Dec 2026, and small: all read at its first idle moment, before the others, so that a press
  * as soon as the window stands there finds them (tests/e2e/late-dialogs.spec.ts).
  */
-const FIRST = [keysSheet, markers, timerLook, timeField, pictureEditor, pip, backups];
+const FIRST = [markers, timerLook, timeField, pictureEditor, pip, backups];
 
 /** In the order they are read ahead: first the one opened when a screen in the hall is wrong. */
 const WARM = [
@@ -114,6 +114,8 @@ export function useDialogsWarm(): void {
   useEffect(() => {
     if (typeof requestAnimationFrame !== 'function') return;
     let gone = false;
+    // The keys' sheet alone is one press away from the start (?): asked for at once, not at the first idle moment.
+    keysSheet.load().catch(() => undefined);
     let cancel = onceDrawnAndIdle(() => {
       void Promise.allSettled(FIRST.map((chunk) => chunk.load()))
         .then(loadLowerThirdDrawing)
