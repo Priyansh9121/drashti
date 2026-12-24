@@ -141,7 +141,7 @@ const NARROWEST = 0.7;
 
 /**
  * A stretched line whose words or look changed is as wide as they are now; one made wider by hand stays so. Where it
- * would run off the paper its letters are narrower.
+ * would run off the paper its letters are narrower, until it is shorter again.
  */
 function asWideAsItsWords(
   now: TextElement,
@@ -156,11 +156,11 @@ function asWideAsItsWords(
   const natural = Math.max(1, widthOf(now));
   const { x } = now.frame;
   const share = { left: 0, center: 0.5, right: 1 }[now.style.align];
-  const most = Math.max(
-    was.frame.width,
-    mostOn(now.rotation ? undefined : paper, x + share * was.frame.width, share),
-  );
-  const narrower = Math.min(stretch, Math.max(most / natural, NARROWEST));
+  const room = mostOn(now.rotation ? undefined : paper, x + share * was.frame.width, share);
+  const first = was.style.stretch === undefined;
+  const most = first ? Math.max(was.frame.width, room) : room;
+  const own = !first && was.frame.width > room * 0.999 ? Math.max(stretch, 1) : stretch;
+  const narrower = Math.min(own, Math.max(most / natural, NARROWEST));
   const width = Math.max(1, natural * narrower);
   const spare = share * (was.frame.width - width);
   return {

@@ -230,14 +230,16 @@ it('keeps a line made longer on its page with narrower letters, which stay lette
   if (own?.kind !== 'text' || !paper) throw new Error('no words');
   const small = own.frame.width / widthOf(own);
   /** The line with so many letters, as it is written. */
-  const long = (letters: number) => {
-    const next = changed(doc, (slide) => ({
+  const long = (letters: number, from = doc) => {
+    const next = changed(from, (slide) => ({
       ...slide,
-      elements: slide.elements.map((el) => (el === own ? { ...own, text: 'a'.repeat(letters) } : el)),
+      elements: slide.elements.map((el) =>
+        el.id === own.id && el.kind === 'text' ? { ...el, text: 'a'.repeat(letters) } : el,
+      ),
     }));
     const line = page(next).elements.find((element) => element.id === own.id);
     if (line?.kind !== 'text') throw new Error('no line');
-    return { end: line.frame.x + line.frame.width, stretch: line.style.stretch ?? 1 };
+    return { next, end: line.frame.x + line.frame.width, stretch: line.style.stretch ?? 1 };
   };
   const right = paper.x + paper.width;
   const fits = Math.floor((right - own.frame.x) / (own.style.fontSize / 2) / small);
@@ -246,6 +248,8 @@ it('keeps a line made longer on its page with narrower letters, which stay lette
   expect(longer.stretch).toBeLessThan(0.95);
   expect(longer.end).toBeLessThan(right);
   expect(long(fits * 4).stretch).toBe(0.7);
+  // Shorter again, it has its own letters again.
+  expect(long(fits - 4, long(fits * 4).next)).toMatchObject({ end: long(fits - 4).end, stretch: 1 });
   // One in the middle of its page grows to both sides, and reaches neither edge.
   const title = { ...own, style: { ...own.style, align: 'center' as const } };
   const slide = page(doc);
