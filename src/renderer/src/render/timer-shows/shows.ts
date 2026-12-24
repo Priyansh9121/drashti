@@ -5,6 +5,8 @@ import { drums, drumsTime } from './drums';
 import { elephant, elephantTime } from './elephant';
 import { film, filmTime } from './film';
 import { flaps, flapsTime } from './flaps';
+import { flight } from './flight';
+import { flightTime } from './flight-way';
 import type { DrawShow, ShowFrame } from './frame';
 import { fuse } from './fuse';
 import { chicksTime } from './henhouse';
@@ -41,6 +43,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   film,
   lotus,
   mandir,
+  flight,
   chicks,
   lion,
   popcorn,
@@ -62,6 +65,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   film: (f) => cells(f, filmTime(f)),
   lotus: (f) => cells(f, lotusTime(f), 0.02),
   mandir: (f) => cells(f, mandirTime(f), 0.02),
+  flight: (f) => cells(f, flightTime(f)),
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
   popcorn: (f) => cells(f, popcornTime(f)),
