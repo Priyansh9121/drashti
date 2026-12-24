@@ -79,12 +79,14 @@ const GLASS: readonly Glass[] = [
       [1, '#b9803a'],
     ],
     rim: [
-      [0, '#fffaf0'],
-      [0.3, '#fff0d2', 0.9],
-      [0.62, '#8d6026', 0.55],
+      [0.06, '#ffffff'],
+      [0.24, '#fff6e0'],
+      [0.42, '#9a6a2c', 0.7],
+      [0.66, '#8d6026', 0.5],
+      [0.86, '#fffbef'],
       [1, '#fff3d8'],
     ],
-    through: ['#fff0cc', 0.5],
+    through: ['#fff3d6', 0.42],
   },
   {
     ground: [
@@ -112,12 +114,14 @@ const GLASS: readonly Glass[] = [
       [1, '#7a6e66'],
     ],
     rim: [
-      [0, '#ffffff'],
-      [0.3, '#f6f1ee', 0.9],
-      [0.62, '#5f5753', 0.5],
-      [1, '#fff6ea'],
+      [0.06, '#ffffff'],
+      [0.24, '#fbf7f4'],
+      [0.42, '#6b625d', 0.75],
+      [0.66, '#5f5753', 0.5],
+      [0.86, '#fffdf8'],
+      [1, '#f4e6d8'],
     ],
-    through: ['#e9ded4', 0.35],
+    through: ['#f3ebe4', 0.3],
   },
   {
     ground: [
@@ -144,12 +148,14 @@ const GLASS: readonly Glass[] = [
       [1, '#7d4515'],
     ],
     rim: [
-      [0, '#ffe3b4'],
-      [0.3, '#c58a48', 0.8],
-      [0.62, '#8a5320', 0.6],
-      [1, '#ffbe62'],
+      [0.06, '#ffe9c4'],
+      [0.24, '#e2a65c'],
+      [0.42, '#8a5a2a', 0.75],
+      [0.66, '#7d4a1c', 0.7],
+      [0.86, '#ffd48a'],
+      [1, '#f0a03e'],
     ],
-    through: ['#f2a33c', 0.42],
+    through: ['#f0a445', 0.5],
   },
   {
     ground: [
@@ -177,12 +183,14 @@ const GLASS: readonly Glass[] = [
       [1, '#5c5049', 0.6],
     ],
     rim: [
-      [0, '#ffffff'],
-      [0.3, '#e9e0da', 0.8],
-      [0.62, '#8a7f7c', 0.6],
-      [1, '#f6e1d1'],
+      [0.06, '#ffffff'],
+      [0.24, '#efe7e2'],
+      [0.42, '#8a7f7c', 0.7],
+      [0.66, '#80746f', 0.6],
+      [0.86, '#fffaf4'],
+      [1, '#e8cdb8'],
     ],
-    through: ['#d1b39b', 0.62],
+    through: ['#d6bba6', 0.66],
   },
 ];
 
@@ -218,52 +226,77 @@ function KnobGlass({ stop, wide, id }: { stop: number; wide: number; id: string 
   const own = (part: string) => `${id}k${String(stop)}${part}`;
   const paint = (part: string) => `url(#${own(part)})`;
   const [through, much] = glass.through;
+  /** Where light falls through the glass: a leaf of it from the foot to the right, with an edge as plain as a lens draws. */
+  const leaf = (left: number, up: number) =>
+    `M${String(wide * left)} 88C${String(wide * (left + 0.14))} ${String(up + 25)} ${String(wide * 0.74)} ${String(up + 9)} ${String(wide)} ${String(up)}V88Z`;
   return (
     <>
       <defs>
         <Fade id={own('face')} stops={glass.face} x1={0.42} y1={0} x2={0.58} y2={1} />
         <Fade id={own('round')} stops={glass.round} x1={0.6} y1={0} x2={0.4} y2={1} />
-        <Fade id={own('rim')} stops={glass.rim} x1={0.1} y1={0.05} x2={0.9} y2={0.95} />
+        <Fade id={own('rim')} stops={glass.rim} x1={0.08} y1={0.05} x2={0.92} y2={0.95} />
         <Fade
           id={own('top')}
           stops={[
-            [0, '#ffffff', 0.3],
+            [0, '#ffffff', 0.34],
+            [0.6, '#ffffff', 0.08],
             [1, '#ffffff', 0],
           ]}
           round
-          cx={0.24}
-          cy={0.1}
-          r={0.62}
+          cx={0.22}
+          cy={0.06}
+          r={0.6}
         />
         <Fade
-          id={own('through')}
+          id={own('leaf')}
           stops={[
-            [0, through, much],
-            [0.55, through, much * 0.55],
-            [1, through, 0],
+            [0, through, much * 0.25],
+            [0.55, through, much * 0.7],
+            [1, through, much],
           ]}
-          round
-          cx={0.86}
-          cy={0.98}
-          r={0.62}
+          x1={0}
+          y1={0.4}
+          x2={1}
+          y2={0.8}
         />
+        <Fade
+          id={own('inner')}
+          stops={[
+            [0, '#ffffff', 0.5],
+            [0.3, '#ffffff', 0.12],
+            [0.62, through, 0.1],
+            [0.9, through, 0.75],
+          ]}
+          x1={0.1}
+          y1={0.05}
+          x2={0.9}
+          y2={0.95}
+        />
+        <clipPath id={own('shape')}>
+          <rect width={wide} height={88} rx={44} />
+        </clipPath>
       </defs>
       <rect width={wide} height={88} rx={44} fill={paint('face')} />
-      <rect width={wide} height={88} rx={44} fill={paint('top')} />
-      <rect width={wide} height={88} rx={44} fill={paint('through')} />
-      {/* Lines of growing width, each from the edge inwards: together a shade that is deepest at the edge. */}
-      {[1, 2, 3, 4, 5, 6, 7].map((deep) => (
+      <g clipPath={paint('shape')}>
+        <rect width={wide} height={88} fill={paint('top')} />
+        <path d={leaf(0.3, 38)} fill={paint('leaf')} opacity={0.6} />
+        <path d={leaf(0.5, 55)} fill={paint('leaf')} opacity={0.5} />
+      </g>
+      {/* The rolled edge: lines of growing width, each from the edge inwards, are a shade deepest at the edge; then its
+          inner line of light. */}
+      {[1, 2, 3, 4, 5].map((deep) => (
         <Inside
           key={deep}
           wide={wide}
           high={88}
-          far={0.8 + deep * 0.6}
+          far={0.8 + deep * 0.7}
           stroke={paint('round')}
-          strokeWidth={deep * 1.2}
-          opacity={0.2}
+          strokeWidth={deep * 1.4}
+          opacity={0.22}
         />
       ))}
-      <Inside wide={wide} high={88} far={0.6} stroke={paint('rim')} strokeWidth={1.2} />
+      <Inside wide={wide} high={88} far={8.2} stroke={paint('inner')} strokeWidth={0.9} opacity={0.8} />
+      <Inside wide={wide} high={88} far={0.65} stroke={paint('rim')} strokeWidth={1.3} />
     </>
   );
 }
@@ -287,9 +320,9 @@ function Sign({ id }: { id: string }) {
         <Fade
           id={`${id}ringlight`}
           stops={[
-            [0, '#fff6dd'],
-            [0.45, '#ffdfa6'],
-            [1, '#e9a75c'],
+            [0, '#fffdf2'],
+            [0.45, '#ffe7b4'],
+            [1, '#f0b266'],
           ]}
           x1={0.9}
           y1={0.15}
@@ -299,9 +332,10 @@ function Sign({ id }: { id: string }) {
         <Fade
           id={`${id}halo`}
           stops={[
-            [0.42, '#ffd48f', 0],
-            [0.5, '#ffdca4', 0.55],
-            [0.62, '#ffcf87', 0.2],
+            [0.46, '#ffdf9c', 0],
+            [0.51, '#ffe2a4', 0.6],
+            [0.6, '#ffcf87', 0.22],
+            [0.8, '#ffcf87', 0.06],
             [1, '#ffcf87', 0],
           ]}
           round
@@ -329,7 +363,7 @@ function Sign({ id }: { id: string }) {
           r={0.8}
         />
         <clipPath id={`${id}above`}>
-          <rect data-day-part="sky" x={-30} y={-65.5} width={60} height={70} />
+          <rect data-day-part="sky" x={-30} y={-65.5} width={60} height={69.5} />
         </clipPath>
         <mask id={`${id}dark`} maskUnits="userSpaceOnUse" x={-30} y={-30} width={60} height={60}>
           <rect x={-30} y={-30} width={60} height={60} fill="#fff" />
