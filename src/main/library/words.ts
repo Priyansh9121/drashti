@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { LyricsGroup } from '../../shared/lyrics';
-import { groupKey, headerLine, headerOf, lyricsText, parseLyrics } from '../../shared/lyrics';
+import { groupKey, lyricsText, parseLyrics } from '../../shared/lyrics';
 import {
   type Lang,
   SLIDES_MOST,
@@ -313,19 +313,9 @@ export function applyWords(
   look: NewSlideLook,
   newId: () => string = randomUUID,
 ): WordsChange | null {
-  const elements = bySlide(rows);
-  // Its own words and names stay what they are: "[Repeat]" on a slide starts no group, a long name with a "]" in it does.
-  const own = new Map<string, string | null>(
-    rows.slides.flatMap((s) =>
-      slideWords(s, elements.get(s.id) ?? []).lines.map((line): [string, null] => [nfc(line), null]),
-    ),
-  );
-  for (const { name } of rows.groups) own.set(nfc(headerLine(name)), name);
-  const parsed = parseLyrics(text, undefined, false, (line) => {
-    const its = own.get(nfc(line));
-    return its === undefined ? headerOf(line) : its;
-  });
+  const parsed = parseLyrics(text);
   if (parsed.groups.length === 0) return null;
+  const elements = bySlide(rows);
   const oldGroups = inOrder(rows.groups).map((g) => {
     const all = inOrder(rows.slides.filter((s) => s.group_id === g.id));
     const words = all.map((s) => slideWords(s, elements.get(s.id) ?? []));
