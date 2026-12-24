@@ -204,13 +204,30 @@ const shows = (count: number, whole: boolean, name = '') =>
     { polling: 100, timeout: 120_000 },
   );
 
+/**
+ * A press of a tool's button until the first of its rows is there. By the mouse at the place it has now, and waited for
+ * by the page itself, once a frame: a locator's click and an expect() look through the whole window several times, about
+ * half of what was measured here with a list of 120,000 elements beside it.
+ */
+async function toolPressed(tool: 'timers' | 'messages', row: string): Promise<() => Promise<void>> {
+  const box = await win.getByTestId(`tool-rail-${tool}`).boundingBox();
+  if (!box) throw new Error(`the button of ${tool} is not in sight`);
+  return async () => {
+    await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await win.waitForFunction(
+      ({ tool, row }) => document.querySelector(`[data-tool-body="${tool}"] [data-testid="${row}"]`),
+      { tool, row },
+      { polling: 'raf' },
+    );
+  };
+}
+
 const figures = new Map<number, Record<string, Cost>>();
 const held = new Map<number, Record<string, number>>();
 
-test.describe.configure({ mode: 'serial' });
-for (const share of SHARES)
-  test(`the window with ${String(hardSizes(share).presentations)} presentations and ${String(hardSizes(share).playlists)} playlists of ${String(ROWS_EACH)} rows`, async () => {
-    test.setTimeout(1_800_000);
+/** One library's window, measured whole: what is over its limits is said, and the next one is measured all the same. */
+const measured = (share: number) =>
+  test.step(`${String(hardSizes(share).presentations)} presentations and ${String(hardSizes(share).playlists)} playlists of ${String(ROWS_EACH)} rows`, async () => {
     try {
       const ready = await start(share);
       const tree = win.getByTestId('playlist-tree');
@@ -361,24 +378,12 @@ for (const share of SHARES)
       took['a playlist put back'] = await cost(3, list('restore', 1), list('remove', 0));
       await list('restore', 1)();
 
-      took['the timers open'] = await cost(
-        3,
-        async () => {
-          await openSection(win, 'timers');
-          await expect(win.getByTestId('timer-row').first()).toBeVisible();
-        },
-        () => openSection(win, 'audio'),
-      );
+      const toAudio = () => openSection(win, 'audio');
+      await toAudio();
+      took['the timers open'] = await cost(3, await toolPressed('timers', 'timer-row'), toAudio);
       await openSection(win, 'timers');
       drawn['the timers'] = await elements();
-      took['the messages open'] = await cost(
-        3,
-        async () => {
-          await openSection(win, 'messages');
-          await expect(win.getByTestId('message-row').first()).toBeVisible();
-        },
-        () => openSection(win, 'audio'),
-      );
+      took['the messages open'] = await cost(3, await toolPressed('messages', 'message-row'), toAudio);
       await openSection(win, 'messages');
       drawn['the messages'] = await elements();
 
@@ -412,9 +417,11 @@ for (const share of SHARES)
     }
   });
 
-test('no action’s work grows with the square of the library', () => {
+test('a library of each size: every action within its limit, and none whose work grows with the square', async () => {
+  test.setTimeout(1_800_000 * SHARES.length);
+  for (const share of SHARES) await measured(share);
   const sizes = [...figures.keys()].sort((a, b) => a - b);
-  test.skip(sizes.length < 2, 'one size alone was measured');
+  if (sizes.length < 2) return; // One size alone was asked for.
   const [small = 0, large = 0] = sizes.slice(-2);
   const times = large / small;
   // Between what grows with the size and what grows with its square; under 40 ms the measuring itself is as much.
@@ -1444,6 +1451,20 @@ test('60, 100 and 300 rows: a press reaches the hall and the film there goes on 
         // The same with an operator who presses all the time, one press after the other's answer.
         for (const [what, hold, go] of ACTIONS) {
           if (what.includes('dropped')) await lift();
+          const traced = process.env['A31_TRACE'] === '1' && what === 'they come back';
+          if (traced)
+            await app.evaluate(({ contentTracing }) =>
+              contentTracing.startRecording({
+                included_categories: [
+                  'toplevel',
+                  'devtools.timeline',
+                  'v8',
+                  'blink.user_timing',
+                  'mojom',
+                  'ipc',
+                ],
+              }),
+            );
           let going = true;
           let done = Promise.resolve();
           await new Promise<void>((begun) => {
@@ -1458,6 +1479,11 @@ test('60, 100 and 300 rows: a press reaches the hall and the film there goes on 
             waits.push([name, await pressed(key)]);
           }
           await done;
+          if (traced)
+            await app.evaluate(
+              ({ contentTracing }, to) => contentTracing.stopRecording(to),
+              join(OUT, `back ${String(count)} round ${String(round)}.trace.json`),
+            );
           const slow = waits.filter(([, ms]) => ms > ANSWERED).sort(([, a], [, b]) => b - a);
           tell(
             `${String(count)} rows, ${what}, ${String(waits.length)} presses: to the hall ${top(waits.map(([, ms]) => ms))} ms${slow.map(([name, ms]) => `; ${name} ${ms.toFixed(0)}`).join('')}`,
