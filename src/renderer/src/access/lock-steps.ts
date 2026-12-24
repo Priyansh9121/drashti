@@ -54,9 +54,9 @@ export function tokenTaken(was: AccessView | null, now: AccessView, taken: boole
   return taken || was?.busy === 'redeeming';
 }
 
-/** How the sky behind the card stands to all this; `opens`: let in, and the tick of a token taken is drawn. */
-export function lockMood(view: AccessView, opens: boolean): WorldMood {
-  if (opens) return 'right';
+/** How the sky behind the card stands to all this: let in, its light comes up, and Drashti's window waits for it. */
+export function lockMood(view: AccessView): WorldMood {
+  if (letIn(view)) return 'right';
   if (view.busy !== null) return 'asking';
   if (view.message?.field) return 'wrong';
   return view.reason === 'expired' || view.reason === 'revoked' ? 'still' : 'waiting';

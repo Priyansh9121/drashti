@@ -90,7 +90,6 @@ export function LockApp() {
   const [typed, setGmail] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [token, setToken] = useState('');
-  const [ticked, setTicked] = useState(false);
   const page = useRef<HTMLDivElement>(null);
   const step = view && lockStep(view, way, taken);
   useEffect(() => {
@@ -102,7 +101,6 @@ export function LockApp() {
     return () => {
       setWay(null);
       setToken('');
-      setTicked(false);
     };
   }, [taken]);
   // Where the next thing is typed or pressed, as the card comes to hold it; or what is to be read.
@@ -185,7 +183,7 @@ export function LockApp() {
       <Loading label="Checking this computer’s access…" immediate className="justify-start px-0" />
     ),
     closed: () => <Said view={view} />,
-    opening: () => <p className="text-sm text-muted">Drashti is opening…</p>,
+    opening: () => <p className="text-sm text-muted">Opening Drashti…</p>,
     told: () => (
       <>
         <Said view={view} />
@@ -328,9 +326,6 @@ export function LockApp() {
               onChange={setToken}
               state={taken ? 'taken' : view.busy === 'redeeming' ? 'waiting' : 'typing'}
               swells="shown"
-              onTaken={() => {
-                setTicked(true);
-              }}
               data-first={gmail === '' ? undefined : ''}
               data-testid="access-token"
               className="h-12"
@@ -339,7 +334,7 @@ export function LockApp() {
           {taken ? (
             <div className="pt-1.5">
               <p role="status" className="flex h-10 items-center justify-center font-medium">
-                {letIn(view) ? 'Drashti is opening…' : 'Checking this computer’s access…'}
+                {letIn(view) ? 'Opening Drashti…' : 'Checking this computer’s access…'}
               </p>
             </div>
           ) : (
@@ -361,14 +356,12 @@ export function LockApp() {
       </>
     ),
   };
-  // Let in, and the tick of a token taken is drawn.
-  const opens = letIn(view) && (ticked || !taken);
   return (
     <LockCard
       title={lockTitle(view, step, taken, way !== null)}
-      mood={lockMood(view, opens)}
+      mood={lockMood(view)}
       step={step}
-      opens={opens}
+      opens={letIn(view)}
       data-testid="access-lock"
       data-phase={view.phase}
       data-step={step}

@@ -98,12 +98,11 @@ it('the title: a computer is let in only once the check after its token has said
 });
 
 it('the sky’s mood: asking while the list is asked, wrong for a refused field, right only as Drashti opens', () => {
-  expect(lockMood(view(), false)).toBe('waiting');
-  expect(lockMood(view({ busy: 'asking' }), false)).toBe('asking');
-  expect(lockMood(view(wrong('token')), false)).toBe('wrong');
-  expect(lockMood(view(wrong()), false)).toBe('waiting');
-  expect(lockMood(view({ busy: 'checking' }), false)).toBe('asking');
-  expect(lockMood(view({ phase: 'in' }), true)).toBe('right');
-  for (const reason of ['expired', 'revoked'] as const)
-    expect(lockMood(view({ reason }), false)).toBe('still');
+  expect(lockMood(view())).toBe('waiting');
+  expect(lockMood(view({ busy: 'asking' }))).toBe('asking');
+  expect(lockMood(view(wrong('token')))).toBe('wrong');
+  expect(lockMood(view(wrong()))).toBe('waiting');
+  expect(lockMood(view({ busy: 'checking' }))).toBe('asking');
+  expect(lockMood(view({ phase: 'in' }))).toBe('right');
+  for (const reason of ['expired', 'revoked'] as const) expect(lockMood(view({ reason }))).toBe('still');
 });

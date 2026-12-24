@@ -3,7 +3,6 @@ import {
   lazy,
   type ReactNode,
   Suspense,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -11,7 +10,6 @@ import {
 } from 'react';
 import { answering31, play31 } from '../motion/answers31';
 import { CONSOLE_OUT30 } from '../motion/console-motion30';
-import { showpiece31 } from '../motion/showpiece31';
 import type { DataAttributes } from '../ui/cx';
 import { Mark } from '../ui/Mark';
 import type { WorldMood } from './AccessWorld';
@@ -31,8 +29,7 @@ const AccessWorld = lazy(() =>
   ),
 );
 
-/** `opens` ends together with the light behind it (world/world-shot.ts). */
-const CARD = { glide: 320, rise: 8, opens: 250, wide: 1.05 } as const;
+const CARD = { glide: 320, rise: 8 } as const;
 
 export function LockCard({
   title,
@@ -98,22 +95,11 @@ export function LockCard({
     else glide('inside', top);
     glide('foot', top + was.height - now.height);
   });
-  // The light is at its brightest (at once by a key, or where the sky does not move): the card opens out into it,
-  // and stays so until Drashti's own window shows. Not on a slow computer, where that takes longer: its words stay.
-  const opensOut = useCallback(() => {
-    const node = card.current;
-    if (!node?.closest('main')?.querySelector('[data-lives]') || !showpiece31()) return;
-    node.animate([{}, { opacity: 0, scale: String(CARD.wide) }], {
-      duration: CARD.opens,
-      easing: CONSOLE_OUT30,
-      fill: 'forwards',
-    });
-  }, []);
   return (
     <main data-lock-ground="" {...data}>
       {drawn && (
         <Suspense>
-          <AccessWorld mood={mood} onArrived={opensOut} />
+          <AccessWorld mood={mood} />
         </Suspense>
       )}
       <div data-lock-room="">
