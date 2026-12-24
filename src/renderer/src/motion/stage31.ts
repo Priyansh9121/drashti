@@ -34,6 +34,19 @@ const shared = (a: Box31, b: Box31): Box31 => {
   };
 };
 
+const px = (n: number) => String(Math.round(n * 10) / 10);
+
+/** A box's outline, each corner as round as `round` says: its left or right, its top or foot. */
+function outline31(
+  { left, top, width: w, height: h }: Box31,
+  round: (right: boolean, foot: boolean) => number,
+): string {
+  const [a, b, c, d] = [round(false, false), round(true, false), round(true, true), round(false, true)];
+  const arc = (r: number, x: number, y: number) =>
+    r > 0 ? `a${px(r)} ${px(r)} 0 0 1 ${px(x * r)} ${px(y * r)}` : '';
+  return `M${px(left + a)} ${px(top)}h${px(w - a - b)}${arc(b, 1, 1)}v${px(h - b - c)}${arc(c, -1, 1)}h${px(c + d - w)}${arc(d, -1, -1)}v${px(d + a - h)}${arc(a, 1, -1)}z`;
+}
+
 /**
  * The window but for these places, as one cut. A place inside another is left to that one: two holes would fill up.
  * `lids`: dialogs that lie over the places already. What they cover is not in sight, so it is dimmed as they are: the
@@ -46,7 +59,6 @@ export function holedCut31(
   round = 10,
   lids: readonly Box31[] = [],
 ): string {
-  const px = (n: number) => String(Math.round(n * 10) / 10);
   const whole = holes.filter((hole) => hole.width > 0 && hole.height > 0);
   const inside = (a: Box31, b: Box31) =>
     a.left >= b.left - 1 &&
@@ -75,19 +87,26 @@ export function holedCut31(
       .filter((lid) => lid.width > 0 && lid.height > 0)
       .sort((a, b) => b.width * b.height - a.width * a.height);
     if (covered[0] && inside(hole, covered[0])) return [];
-    const { left, top, width: w, height: h } = hole;
-    const r = Math.min(round, w / 2, h / 2);
-    const arc = (x: number, y: number) => `a${px(r)} ${px(r)} 0 0 1 ${px(x)} ${px(y)}`;
+    const r = Math.min(round, hole.width / 2, hole.height / 2);
+    const right = (box: Box31) => box.left + box.width;
+    const foot = (box: Box31) => box.top + box.height;
+    const near = (apart: number) => Math.abs(apart) < 0.5;
     return [
-      `M${px(left + r)} ${px(top)}h${px(w - 2 * r)}${arc(r, r)}v${px(h - 2 * r)}${arc(-r, r)}h${px(2 * r - w)}${arc(-r, -r)}v${px(2 * r - h)}${arc(r, -r)}z`,
-      // A hole in the hole is dim again. The widest of those that meet is enough.
+      outline31(hole, () => r),
+      // A hole in the hole is dim again. The widest of those that meet is enough. A corner it shares with the hole is as
+      // round as the hole's: a square one left a speck of light outside the hole's own.
       ...covered
         .filter(
           (lid, i) =>
             !covered.slice(0, i).some((wider) => shared(lid, wider).width * shared(lid, wider).height),
         )
-        .map(
-          (lid) => `M${px(lid.left)} ${px(lid.top)}h${px(lid.width)}v${px(lid.height)}h${px(-lid.width)}z`,
+        .map((lid) =>
+          outline31(lid, (atRight, atFoot) =>
+            near(atRight ? right(lid) - right(hole) : lid.left - hole.left) &&
+            near(atFoot ? foot(lid) - foot(hole) : lid.top - hole.top)
+              ? r
+              : 0,
+          ),
         ),
     ];
   });
