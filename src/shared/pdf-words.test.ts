@@ -146,6 +146,19 @@ describe('the lines of a page', () => {
     ]);
   });
 
+  it('keep a sign that stands higher and further back, and are not to be changed where one stands by itself', () => {
+    const over = (y: number): Order[] => [
+      at(0, 100),
+      letters('પર મા'),
+      at(20, y),
+      letters('ં'),
+      at(25, 100),
+      letters(' છે'),
+    ];
+    expect(read(inFont('a'), ...over(104))).toEqual([['પર માં છે', true]]);
+    expect(read(inFont('a'), ...over(140)).filter(([text]) => text === 'પર મા')).toEqual([['પર મા', false]]);
+  });
+
   it('have joined Latin letters as the letters they are', () => {
     expect(read(inFont('a'), at(0, 100), letters('o\uFB03ce'))).toEqual([['office', true]]);
   });

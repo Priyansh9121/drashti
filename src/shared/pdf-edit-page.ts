@@ -841,14 +841,13 @@ export async function editablePdfPage(
     const { shows, start: x, end, baseline, size } = line;
     const [first] = shows;
     if (first === undefined || !line.sure || size < 1 || size > 1000 || end <= x) continue;
-    // Allow text fully inside a rectangular clip; keep possible cropped ink in the source picture.
-    const margin = size / 4;
+    // Allow text fully inside a rectangular clip, as a page's margin or a table's cell is; keep cropped ink as printed.
     const cut = (clip: ClipBounds | null) =>
       clip === null ||
-      x - margin < clip[0] ||
-      baseline - size * 0.8 - margin < clip[1] ||
-      end + margin > clip[2] ||
-      baseline + size * 0.4 + margin > clip[3];
+      x < clip[0] - 0.5 ||
+      baseline - size * 0.75 < clip[1] ||
+      end > clip[2] + 0.5 ||
+      baseline + size * 0.25 > clip[3];
     const lookOf = (index: number, name: string): Look | null => {
       const values = calls.get(index) ?? [];
       const [call] = values;
@@ -870,10 +869,15 @@ export async function editablePdfPage(
         italic: font?.italic === true || /italic|oblique/iu.test(font?.name ?? ''),
       };
     };
-    const letters = line.letters.map(({ text, show: index, font }) => ({ text, look: lookOf(index, font) }));
-    const main = letters.find(({ look }) => look)?.look;
-    // Letters that are not printed, or only partly, are none to change. A space may be a move only.
-    if (!main || letters.some(({ text, look }) => (look ? look.alpha !== main.alpha : text.trim()))) continue;
+    let look: Look | null = null;
+    const letters = line.letters.map(({ text, show: index, font }) => {
+      // A space may be a move only: it is as the word before it.
+      if (text.trim()) look = lookOf(index, font);
+      return { text, look };
+    });
+    const main = letters.find((letter) => letter.look)?.look;
+    // Letters that are not printed, or only partly, are none to change.
+    if (!main || letters.some((letter) => letter.look?.alpha !== main.alpha)) continue;
     const runs = mergeRuns(
       letters.map(({ text, look }) => ({
         text,

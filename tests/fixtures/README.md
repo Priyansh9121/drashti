@@ -16,6 +16,10 @@ deck our tests generate (placeholder words and notes, flat colours, one shape, n
 for byte so the editable reader is tested against the way Keynote writes text boxes and lines
 (Session 57's Keynote round trip). Its document details are empty.
 
+`pdf/printed-words.pdf` is a page of placeholder words in English, Gujarati and Hindi that Chromium printed with the
+Noto Serif fonts of this repository, as web pages and Drashti's own PDFs are. Such a file names joined letters apart from
+their shapes, and the PDF editor's reading of them is tested on it (src/main/import/pdf-printed-words.test.ts).
+
 `crash-ips/Electron-sigbus.ips` is a placeholder macOS crash report (an .ips: a JSON head line, then the report's
 JSON) in the shape macOS 26 writes, for tests/e2e/crash-ips.ts's unit (src/main/e2e-crash-ips.test.ts). Its process,
 paths, ids, addresses and frames are made up; it comes from no real crash.

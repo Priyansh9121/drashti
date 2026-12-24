@@ -43,6 +43,8 @@ export async function drawEditablePdf(
     useWorkerFetch: false,
     useSystemFonts: false,
     disableFontFace: false,
+    // The fonts' names: bold words stay bold when they are changed.
+    fontExtraProperties: true,
     isOffscreenCanvasSupported: true,
   });
   let total = 0;

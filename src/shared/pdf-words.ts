@@ -299,6 +299,7 @@ const wordsOf = (text: string) => text.split(/\s+/u).filter(Boolean);
 /** The sign that is written before its letters and read after them, and the one that stands over the next ones. */
 const SHORT_I = /^[\u093F\u0ABF]$/u;
 const R_ABOVE = /^(?:\u0930\u094D|\u0AB0\u0ACD)$/u;
+const SIGN = /^\p{M}/u;
 const JOINS = /[\u094D\u0ACD][\u200C\u200D]?$/u;
 const GOES_WITH = /^[\u093C\u094D\u0ABC\u0ACD]/u;
 
@@ -327,13 +328,24 @@ function asRead(letters: readonly Letter[]): Letter[] {
   return waits ? [...read, waits.sign] : read;
 }
 
-/** Whether a letter goes on in a line: as large, on its baseline, and no wider a gap than between words. */
-const goesOn = (line: PdfLine, before: Letter, { size, start, baseline, under }: Letter) =>
-  under === before.under &&
-  Math.abs(size - line.size) <= line.size * 0.02 &&
-  Math.abs(baseline - line.baseline) <= line.size * 0.05 &&
-  start - before.end >= -line.size * 0.2 &&
-  start - before.end <= line.size * 0.7;
+/**
+ * Whether a letter goes on in a line: as large, on its baseline, and no wider a gap than between words. A sign over or
+ * under letters, and what is left of joined ones that are named already, may stand higher, lower or further back.
+ */
+function goesOn(
+  line: PdfLine,
+  before: Letter,
+  { text, said, size, start, baseline, under }: Letter,
+): boolean {
+  const [away, back] = SIGN.test(text) || (said && !text) ? [1, 3] : [0.05, 0.2];
+  return (
+    under === before.under &&
+    Math.abs(size - line.size) <= line.size * 0.02 &&
+    Math.abs(baseline - line.baseline) <= line.size * away &&
+    start - before.end >= -line.size * back &&
+    start - before.end <= line.size * 0.7
+  );
+}
 
 /** The lines of a page: a space is put where the PDF only left a gap. */
 export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
@@ -379,7 +391,12 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
   // Two shapes said to be one letter: one of them is joined ones, of which the PDF names only the first.
   for (const { codes, lines: own } of places.values())
     if (codes.size > 1) for (const line of own) line.sure = false;
-  for (const line of lines) if (!wordsOf(line.text).every(likeAWord)) line.sure = false;
+  for (const [at, line] of lines.entries()) {
+    if (!wordsOf(line.text).every(likeAWord)) line.sure = false;
+    // A sign that stands by itself is missing somewhere: in the words painted before it, as a rule.
+    const last = lines[at - 1];
+    if (last && SIGN.test(line.text)) last.sure = false;
+  }
   for (const font of new Set(pieces.map((piece) => piece.font))) {
     const own = pieces.filter((piece) => piece.font === font);
     const words = own.flatMap(({ text }) => wordsOf(text));
