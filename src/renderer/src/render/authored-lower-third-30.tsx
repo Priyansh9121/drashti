@@ -140,27 +140,40 @@ function piecesOf(lib: ReturnType<typeof buildAuthored30>, id: string, phase: Lo
   }
   return [];
 }
-/** Draws one of them outside the page, for nobody to see. */
-export function readyAuthored30(): 'none' {
-  const root = createRoot(document.createElement('div'));
-  flushSync(() => {
-    root.render(
-      <AuthoredLowerThird30
-        id="MX-01"
-        lines={['Placeholder name', 'Placeholder role']}
-        phase="in"
-        elapsedMs={0}
-      />,
-    );
-  });
-  root.unmount();
-  return 'none';
-}
+/** One of them made ready outside the page, for nobody to see, in two steps: a press between them is not late. */
+const aheadSteps30 = () => [
+  () => {
+    const names = nameRecord(['Placeholder name', 'Placeholder role']);
+    buildAuthored30({ acc: 'own', met: 'own', now: timeOfDay() }, [names, names]);
+  },
+  () => {
+    const root = createRoot(document.createElement('div'));
+    flushSync(() => {
+      root.render(
+        <AuthoredLowerThird30
+          id="MX-01"
+          lines={['Placeholder name', 'Placeholder role']}
+          phase="in"
+          elapsedMs={0}
+        />,
+      );
+    });
+    root.unmount();
+  },
+];
 /**
  * The first drawing of any of them held a page 17 ms, a slow computer's four times as long, most of it to read the code
  * of this and what it needs: so one is drawn before one is wanted, while the show stands still.
  */
-export const authoredAhead30 = (): (() => void) => whenStill({ turn: readyAuthored30 });
+export function authoredAhead30(): () => void {
+  const steps = aheadSteps30();
+  return whenStill({
+    turn() {
+      steps.shift()?.();
+      return steps.length > 0 ? 'more' : 'none';
+    },
+  });
+}
 export function AuthoredLowerThird30({
   id,
   lines,
