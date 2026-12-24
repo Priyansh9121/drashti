@@ -48,10 +48,7 @@ export function Field({
   return (
     <FieldContext.Provider value={{ id, describedBy, invalid: Boolean(error) }}>
       <div className={cx(layout === 'inline' ? 'flex items-center gap-2' : 'flex flex-col gap-1', className)}>
-        <label
-          htmlFor={id}
-          className={cx('d-label', layout === 'inline' && 'shrink-0')}
-        >
+        <label htmlFor={id} className={cx('d-label', layout === 'inline' && 'shrink-0')}>
           {label}
         </label>
         {children}
@@ -204,11 +201,14 @@ export function levelStyle(
 export function Slider({
   value,
   format = String,
+  readout,
   className,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value'> & {
   value: number;
   format?: (value: number) => string;
+  /** In place of the value beside it: a field to type it in. */
+  readout?: ReactNode;
 }) {
   const tie = useField(props);
   return (
@@ -222,9 +222,11 @@ export function Slider({
         className={cx(levelClass, 'h-1.5 min-w-24 flex-1')}
         style={{ ...props.style, ...levelStyle(value, props.min, props.max) }}
       />
-      <output className="min-w-10 text-right text-xs whitespace-nowrap text-muted tabular-nums">
-        {format(value)}
-      </output>
+      {readout ?? (
+        <output className="min-w-10 text-right text-xs whitespace-nowrap text-muted tabular-nums">
+          {format(value)}
+        </output>
+      )}
     </span>
   );
 }

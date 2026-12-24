@@ -277,8 +277,8 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
             <div className="space-y-3" {...{ [REPORT_PRIVATE_ATTR]: '' }}>
               <p className="text-sm text-muted">
                 For whoever looks after the network. It needs an HTTPS address of this computer, and a
-                certificate the phones already trust. Drashti asks for the certificate chain and its private
-                key.{' '}
+                certificate your phones already trust, for exactly that name and port. Drashti asks for the
+                certificate chain and its private key.
               </p>
               <p className="text-xs text-muted">
                 Offline use needs a supplied private-CA certificate already trusted by the phones and local

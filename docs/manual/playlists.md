@@ -189,7 +189,7 @@ Picture in Picture and Lower Thirds work the hall's screens, so they stay off wh
 
 1. Drop pictures on **Wallpapers**, or press **Import…** beside its heading (in Pro Mode, open them first with the arrow beside the **Wallpaper** button).
 2. Click a wallpaper to use it. Click it again to use none (black).
-3. Right-click it for **Edit wallpaper…** (order, **Seconds each**, **Fade**), **Rename…** and **Delete…**
+3. Right-click it for **Edit wallpaper…** (their order, how long **each picture stays**, the **fade into the next**), **Rename…** and **Delete…**
 4. **F12** (or the **Wallpaper** button) puts it over whatever is up.
 
 After **Delete…**, a line at the foot of the left column says what went, with **Undo**. It goes by itself after 10 seconds, waiting while the mouse is on it or the keyboard is on its **Undo**; **Cmd+Z** (Ctrl+Z on Windows) still brings the change back after it has gone.

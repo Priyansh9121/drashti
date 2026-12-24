@@ -26,7 +26,7 @@ import {
 } from '../../../shared/clip-parts';
 import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
-import { X } from '../ui/icons';
+import { Camera, FlipAcross, FlipDown, Pause, Play, Plus, RotateCw, X } from '../ui/icons';
 import { saveWaitEndsAt, saveWaitsFor } from '../../../shared/save-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
@@ -37,6 +37,10 @@ import { pulsePressed31 } from '../motion/pulse31';
 import { refreshStill } from '../render/stills';
 import { addEditVideoToMenu, closeEditVideo, useEditVideo } from './edit-video';
 import { MoreAbout } from '../ui/MoreAbout';
+import { Checkbox } from '../ui/Toggle';
+import { TypedNumber, TypedNumberField } from '../stage/TypedNumberField';
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 export function EditVideoDialog() {
   const file = useEditVideo((s) => s.file);
@@ -118,27 +122,38 @@ function TrimTime({
   ms,
   onTime,
   focusName,
+  here,
 }: {
   label: string;
   ms: number | null;
   onTime: (ms: number | null) => void;
   /** Its name for the editor's focus moves (data-focus-name). */
   focusName?: string;
+  /** A key beside it that takes the time the preview stands at. */
+  here?: { label: string; atMs: number; disabled: boolean };
 }) {
   const [field, setField] = useState(() => ({ ms, text: ms === null ? '' : trimSeconds(ms) }));
   if (field.ms !== ms)
     setField({ ms, text: ms !== null && parseTrimTime(field.text) !== ms ? trimSeconds(ms) : field.text });
   return (
     <Field label={label} error={ms === null ? TRIM_TIME_WORDS : null}>
-      <TextInput
-        value={field.text}
-        data-focus-name={focusName}
-        onChange={(e) => {
-          const text = e.currentTarget.value;
-          setField((f) => ({ ...f, text }));
-          onTime(parseTrimTime(text));
-        }}
-      />
+      <div className="flex gap-2">
+        <TextInput
+          value={field.text}
+          className="w-full min-w-0"
+          data-focus-name={focusName}
+          onChange={(e) => {
+            const text = e.currentTarget.value;
+            setField((f) => ({ ...f, text }));
+            onTime(parseTrimTime(text));
+          }}
+        />
+        {here && (
+          <Button size="sm" className="h-8" disabled={here.disabled} onClick={() => onTime(here.atMs)}>
+            {here.label}
+          </Button>
+        )}
+      </div>
     </Field>
   );
 }
@@ -150,7 +165,7 @@ interface AddedPart {
   endMs: number | null;
 }
 
-const sections = ['Trim', 'Picture', 'Sound', 'Playback', 'Preparation and export'] as const;
+const sections = ['Trim', 'Picture', 'Sound', 'Speed and fades', 'Export'] as const;
 type Section = (typeof sections)[number];
 
 function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string }) {
@@ -159,6 +174,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
   const [section, setSection] = useState<Section>('Trim');
   const [duration, setDuration] = useState<number | null>(null);
   const [position, setPosition] = useState(0);
+  const [playing, setPlaying] = useState(false);
   const [jump, setJump] = useState('0:00');
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -341,35 +357,57 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
     change: (n: number) => void,
     min: number,
     max: number,
-    step = 0.01,
+    step: number,
   ) => (
-    <Field key={label} label={label}>
-      <TextInput
-        type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => {
-          const n = e.currentTarget.valueAsNumber;
-          if (Number.isFinite(n)) change(n);
-        }}
-      />
-    </Field>
+    <TypedNumberField
+      key={label}
+      label={label}
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      onChange={(n) => change(clamp(n, min, max))}
+    />
   );
-  const pictureNumber = (
+  /** A share of the picture: moved by hand, or typed. */
+  const level = (
     key: 'zoom' | 'x' | 'y' | 'brightness' | 'contrast' | 'colour',
     label: string,
     min: number,
     max: number,
-  ) =>
-    number(
-      label,
-      draft.picture[key],
-      (n) => setDraft((r) => ({ ...r, picture: { ...r.picture, [key]: n } })),
-      min,
-      max,
+  ) => {
+    const value = Math.round(draft.picture[key] * 100);
+    const take = (percent: number) =>
+      setDraft((r) => ({ ...r, picture: { ...r.picture, [key]: clamp(percent / 100, min, max) } }));
+    const span = { min: min * 100, max: max * 100, value };
+    return (
+      <Field key={key} label={label}>
+        <Slider
+          {...span}
+          format={(n) => `${String(n)}%`}
+          readout={
+            <TypedNumber
+              {...span}
+              id={`edit-video-${key}`}
+              aria-label={`${label}, in percent`}
+              unit="%"
+              onChange={take}
+            />
+          }
+          onChange={(e) => take(Number(e.currentTarget.value))}
+        />
+      </Field>
     );
+  };
+  const goTo = () => {
+    const ms = parseVideoEditTime(jump);
+    if (ms === null || (duration !== null && ms > duration))
+      setProblem('Type a time inside the video, such as 1:23.500.');
+    else {
+      setProblem(null);
+      seek(ms);
+    }
+  };
   const chooseThumb = async () => {
     const player = video.current;
     if (!player) return;
@@ -387,6 +425,8 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
     <>
       <Dialog
         title={`Edit Video: ${name}`}
+        subtitle="It shows with your edits the next time it goes up. The original is never changed."
+        note={!saving && !dirty && kept.state !== 'failed' && 'Nothing changed yet.'}
         onClose={requestClose}
         size="full"
         testId="edit-video"
@@ -421,143 +461,123 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
           </>
         }
       >
-        <div className="space-y-3">
-          <p className="text-sm text-muted">
-            Your edits show the next time this video goes up. The original file is never changed.
-          </p>
-          <p className="text-sm font-medium" role="status" data-testid="edit-video-status">
-            {kept.state === 'preparing'
-              ? 'Preparing'
-              : kept.state === 'failed'
-                ? 'Could not prepare the video'
-                : 'Ready for next showing'}
-          </p>
-          {kept.state === 'preparing' && <PreparationWaits />}
-          {kept.message && (
-            <p className="text-sm text-danger-fg" role="alert">
-              {kept.message}
-            </p>
-          )}
-          <div className="mx-auto w-full max-w-xl overflow-hidden rounded-md bg-black">
-            {showSaved ? (
-              <video
-                ref={prepared}
-                data-testid="edit-video-prepared-preview"
-                aria-label="Private saved edit preview"
-                controls
-                muted
-                playsInline
-                preload="auto"
-                src={mediaUrl(kept.readyMediaId ?? initial.mediaId)}
-                onError={() =>
-                  setProblem('The saved preview could not play. Press Prepare again to rebuild it.')
-                }
-                className="h-44 w-full object-contain"
-              />
-            ) : (
-              <video
-                ref={video}
-                data-testid="edit-video-preview"
-                aria-label="Private source preview"
-                crossOrigin="anonymous"
-                muted
-                playsInline
-                preload="auto"
-                src={mediaUrl(initial.mediaId)}
-                className="h-44 w-full object-contain"
-                onLoadedMetadata={(e) => {
-                  const player = e.currentTarget;
-                  if (Number.isFinite(player.duration)) setDuration(Math.round(player.duration * 1000));
-                  player.currentTime = (kept.recipe.trim.startMs ?? 0) / 1000;
-                }}
-                onTimeUpdate={(e) => setPosition(Math.round(e.currentTarget.currentTime * 1000))}
-                onError={() =>
-                  setProblem(
-                    'The source preview could not play. Check Media information, then try opening the video again.',
-                  )
-                }
-              />
+        <fieldset disabled={saving} className="grid min-w-0 items-start gap-x-6 gap-y-4 lg:grid-cols-2">
+          <div className="min-w-0 space-y-3">
+            {kept.state === 'preparing' && <PreparationWaits />}
+            {kept.message && (
+              <p className="text-sm text-danger-fg" role="alert">
+                {kept.message}
+              </p>
             )}
-          </div>
-          {canPreviewSaved && (
-            <div className="flex gap-2" role="group" aria-label="Private preview file">
-              <Button aria-pressed={!showSaved} onClick={() => setSavedPreview(false)}>
-                Source preview
-              </Button>
-              <Button aria-pressed={showSaved} onClick={() => setSavedPreview(true)}>
-                Preview saved edits
-              </Button>
-              <Button
-                disabled={saving || dirty}
-                onClick={() => {
-                  setSavedPreview(false);
-                  void save();
-                }}
-              >
-                Prepare again
-              </Button>
+            <div className="aspect-video max-h-[40vh] w-full overflow-hidden rounded-md bg-black">
+              {showSaved ? (
+                <video
+                  ref={prepared}
+                  data-testid="edit-video-prepared-preview"
+                  aria-label="Private saved edit preview"
+                  controls
+                  muted
+                  playsInline
+                  preload="auto"
+                  src={mediaUrl(kept.readyMediaId ?? initial.mediaId)}
+                  onError={() =>
+                    setProblem('The saved preview could not play. Press Prepare again to rebuild it.')
+                  }
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <video
+                  ref={video}
+                  data-testid="edit-video-preview"
+                  aria-label="Private source preview"
+                  crossOrigin="anonymous"
+                  muted
+                  playsInline
+                  preload="auto"
+                  src={mediaUrl(initial.mediaId)}
+                  className="h-full w-full object-contain"
+                  onLoadedMetadata={(e) => {
+                    const player = e.currentTarget;
+                    if (Number.isFinite(player.duration)) setDuration(Math.round(player.duration * 1000));
+                    player.currentTime = (kept.recipe.trim.startMs ?? 0) / 1000;
+                  }}
+                  onTimeUpdate={(e) => setPosition(Math.round(e.currentTarget.currentTime * 1000))}
+                  onPlay={() => setPlaying(true)}
+                  onPause={() => setPlaying(false)}
+                  onError={() =>
+                    setProblem(
+                      'The source preview could not play. Check Media information, then try opening the video again.',
+                    )
+                  }
+                />
+              )}
             </div>
-          )}
-          <p className="text-xs text-muted">
-            {showSaved ? (
-              'Preview of the last saved edits. Save draft changes to prepare another preview.'
-            ) : (
-              <>
-                Private source preview · sound off · {videoEditTime(position)}
-                {duration === null ? '' : ` / ${videoEditTime(duration)}`}
-              </>
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted">
+              <p>
+                {showSaved
+                  ? 'Preview of the last saved edits. Save draft changes to prepare another preview.'
+                  : `The original, without sound · ${videoEditTime(position)}${duration === null ? '' : ` of ${videoEditTime(duration)}`}`}
+              </p>
+              <p role="status" data-testid="edit-video-status">
+                {kept.state === 'preparing'
+                  ? 'Preparing'
+                  : kept.state === 'failed'
+                    ? 'Could not prepare the video'
+                    : 'Ready for next showing'}
+              </p>
+            </div>
+            {canPreviewSaved && (
+              <div className="flex gap-2" role="group" aria-label="Private preview file">
+                <Button aria-pressed={!showSaved} onClick={() => setSavedPreview(false)}>
+                  Source preview
+                </Button>
+                <Button aria-pressed={showSaved} onClick={() => setSavedPreview(true)}>
+                  Preview saved edits
+                </Button>
+                <Button
+                  disabled={saving || dirty}
+                  onClick={() => {
+                    setSavedPreview(false);
+                    void save();
+                  }}
+                >
+                  Prepare again
+                </Button>
+              </div>
             )}
-          </p>
-          <fieldset disabled={saving} className="space-y-3">
             {!showSaved && (
               <>
-                <div className="flex flex-wrap items-end gap-2">
-                  <Field label="Go to time" hint="m:ss.mmm or h:mm:ss.mmm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    icon={playing ? Pause : Play}
+                    aria-label={playing ? 'Pause the preview' : 'Play the preview'}
+                    onClick={() => {
+                      const player = video.current;
+                      if (!player) return;
+                      if (player.paused)
+                        void player
+                          .play()
+                          .catch(() =>
+                            setProblem('The preview could not start. Try opening the video again.'),
+                          );
+                      else player.pause();
+                    }}
+                  >
+                    {playing ? 'Pause' : 'Play'}
+                  </Button>
+                  <Field label="Go to time" hint="such as 1:23.500" layout="inline" className="ml-auto">
                     <TextInput
                       value={jump}
+                      className="w-24"
                       onChange={(e) => setJump(e.currentTarget.value)}
                       onKeyDown={(e) => {
                         if (e.key !== 'Enter') return;
                         e.preventDefault();
-                        const ms = parseVideoEditTime(jump);
-                        if (ms === null || (duration !== null && ms > duration))
-                          setProblem('Type a time inside the video, such as 1:23.500.');
-                        else {
-                          setProblem(null);
-                          seek(ms);
-                        }
+                        goTo();
                       }}
                     />
                   </Field>
-                  <Button
-                    onClick={() => {
-                      const ms = parseVideoEditTime(jump);
-                      if (ms === null || (duration !== null && ms > duration))
-                        setProblem('Type a time inside the video, such as 1:23.500.');
-                      else {
-                        setProblem(null);
-                        seek(ms);
-                      }
-                    }}
-                  >
-                    Jump
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      const player = video.current;
-                      if (player) {
-                        if (player.paused)
-                          void player
-                            .play()
-                            .catch(() =>
-                              setProblem('The preview could not start. Try opening the video again.'),
-                            );
-                        else player.pause();
-                      }
-                    }}
-                  >
-                    Play / pause preview
-                  </Button>
+                  <Button onClick={goTo}>Jump</Button>
                 </div>
                 <Waveform
                   analysis={analysis}
@@ -582,11 +602,15 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     disabled={duration === null}
                     className="w-full"
                     format={videoEditTime}
+                    // As wide as the sound over it, its handle under the line there: the time stands under the picture.
+                    readout={<></>}
                     onChange={(e) => seek(Number(e.currentTarget.value))}
                   />
                 </Field>
               </>
             )}
+          </div>
+          <div className="min-w-0 space-y-3">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Video edit sections">
               {sections.map((s) => (
                 <Button key={s} aria-pressed={section === s} onClick={() => setSection(s)}>
@@ -595,12 +619,12 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
               ))}
             </div>
             <section aria-label={section} {...insetCard('space-y-3')}>
-              <h3 className="text-sm font-semibold">{section}</h3>
               {section === 'Trim' && (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <TrimTime
                       label="Start (seconds)"
+                      here={{ label: 'Start here', atMs: position, disabled: showSaved }}
                       ms={badTrim.start ? null : (draft.trim.startMs ?? 0)}
                       onTime={(ms) => {
                         setBadTrim((b) => ({ ...b, start: ms === null }));
@@ -609,6 +633,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     />
                     <TrimTime
                       label="End (seconds)"
+                      here={{ label: 'End here', atMs: position, disabled: showSaved }}
                       ms={badTrim.end ? null : (draft.trim.endMs ?? duration ?? 0)}
                       onTime={(ms) => {
                         setBadTrim((b) => ({ ...b, end: ms === null }));
@@ -616,7 +641,10 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       }}
                     />
                   </div>
-                  <p className="text-xs text-muted">Type a time as 10:00, or as seconds, such as 600.</p>
+                  <p className="text-xs text-muted">
+                    Move along the video and press Start here and End here, or type a time: 10:00, or seconds,
+                    such as 600.
+                  </p>
                   <div ref={partsBox} className="space-y-3">
                     {parts.map((part, at) => {
                       const n = String(at + 2);
@@ -625,7 +653,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                           key={part.key}
                           role="group"
                           aria-label={`Part ${n}`}
-                          className="grid grid-cols-[1fr_1fr_auto] items-end gap-3"
+                          className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3"
                           data-testid="clip-part"
                         >
                           <TrimTime
@@ -653,6 +681,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       );
                     })}
                     <Button
+                      icon={Plus}
                       disabled={parts.length + 1 >= CLIP_PARTS_MOST}
                       onClick={addPart}
                       data-focus-name="add-part"
@@ -696,6 +725,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     </div>
                   )}
                   <Button
+                    icon={Camera}
                     disabled={showSaved}
                     onClick={() => {
                       void chooseThumb();
@@ -732,6 +762,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   </Field>
                   <div className="flex flex-wrap gap-2">
                     <Button
+                      icon={RotateCw}
                       onClick={() =>
                         setDraft((r) => ({
                           ...r,
@@ -753,6 +784,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       Rotate 90°
                     </Button>
                     <Button
+                      icon={FlipAcross}
                       onClick={() =>
                         setDraft((r) => ({
                           ...r,
@@ -767,6 +799,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       Flip across
                     </Button>
                     <Button
+                      icon={FlipDown}
                       onClick={() =>
                         setDraft((r) => ({
                           ...r,
@@ -781,7 +814,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       Flip up and down
                     </Button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {(['x', 'y', 'w', 'h'] as const).map((key) =>
                       number(
                         `Crop ${key === 'x' ? 'left' : key === 'y' ? 'top' : key === 'w' ? 'width' : 'height'} (%)`,
@@ -796,24 +829,23 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                         0.1,
                       ),
                     )}
-                    {pictureNumber('zoom', 'Zoom', 1, 4)}
-                    {pictureNumber('x', 'Horizontal position', -1.5, 1.5)}
-                    {pictureNumber('y', 'Vertical position', -1.5, 1.5)}
-                    {pictureNumber('brightness', 'Brightness', -0.5, 0.5)}
-                    {pictureNumber('contrast', 'Contrast', -0.5, 0.5)}
-                    {pictureNumber('colour', 'Colour', -1, 1)}
                   </div>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={draft.picture.fill}
-                      onChange={(e) => {
-                        const fill = e.currentTarget.checked;
-                        setDraft((r) => ({ ...r, picture: { ...r.picture, fill } }));
-                      }}
-                    />
-                    Blurred fill behind the video
-                  </label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {level('zoom', 'Zoom', 1, 4)}
+                    {level('brightness', 'Brightness', -0.5, 0.5)}
+                    {level('x', 'Move left or right', -1.5, 1.5)}
+                    {level('contrast', 'Contrast', -0.5, 0.5)}
+                    {level('y', 'Move up or down', -1.5, 1.5)}
+                    {level('colour', 'Colour', -1, 1)}
+                  </div>
+                  <Checkbox
+                    label="Blurred fill behind the video"
+                    checked={draft.picture.fill}
+                    onChange={(e) => {
+                      const fill = e.currentTarget.checked;
+                      setDraft((r) => ({ ...r, picture: { ...r.picture, fill } }));
+                    }}
+                  />
                   <p className="text-xs text-muted">
                     The picture here stays as it was filmed; your changes show on the screens.
                   </p>
@@ -839,23 +871,20 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       ))}
                     </Select>
                   </Field>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={draft.noiseReduction}
-                      onChange={(e) => {
-                        const noiseReduction = e.currentTarget.checked;
-                        setDraft((r) => ({ ...r, noiseReduction }));
-                      }}
-                    />
-                    Reduce steady background noise in a talk
-                  </label>
+                  <Checkbox
+                    label="Reduce steady background noise in a talk"
+                    checked={draft.noiseReduction}
+                    onChange={(e) => {
+                      const noiseReduction = e.currentTarget.checked;
+                      setDraft((r) => ({ ...r, noiseReduction }));
+                    }}
+                  />
                   <p className="text-xs text-muted">
                     Sound and picture… keeps its own Bass, Treble, Voice boost and delays.
                   </p>
                 </>
               )}
-              {section === 'Playback' && (
+              {section === 'Speed and fades' && (
                 <>
                   <Field label="Speed">
                     <Select
@@ -887,15 +916,8 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   </div>
                 </>
               )}
-              {section === 'Preparation and export' && (
+              {section === 'Export' && (
                 <>
-                  {kept.state === 'ready' && kept.readyMediaId ? (
-                    <ProxyInfo mediaId={kept.readyMediaId} />
-                  ) : (
-                    <p className="text-xs text-muted">
-                      Wait for the saved edits to be ready before checking their lighter playing copy.
-                    </p>
-                  )}
                   <ClipExportPanel
                     mediaId={initial.mediaId}
                     startMs={draft.trim.startMs ?? 0}
@@ -906,16 +928,23 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     {...(partsCheck?.ok ? { parts: partsCheck.parts } : {})}
                     problem={exportProblem}
                   />
+                  {kept.state === 'ready' && kept.readyMediaId ? (
+                    <ProxyInfo mediaId={kept.readyMediaId} />
+                  ) : (
+                    <p className="text-xs text-muted">
+                      Wait for the saved edits to be ready before checking their lighter playing copy.
+                    </p>
+                  )}
                 </>
               )}
             </section>
-          </fieldset>
-          {problem && (
-            <p role="alert" className="text-sm text-danger-fg">
-              {problem}
-            </p>
-          )}
-        </div>
+            {problem && (
+              <p role="alert" className="text-sm text-danger-fg">
+                {problem}
+              </p>
+            )}
+          </div>
+        </fieldset>
       </Dialog>
       {discard && (
         <Dialog

@@ -1,9 +1,12 @@
+import { followShow31, showAsked31 } from '../motion/show-asked31';
+import { LIT31 } from '../motion/stage31';
+
 /*
- * A long read beside the show (alpha.31, the critic's first point): the Manual lay over the tops of the bar's clears and
- * over Next while something was live, so a volunteer who looked something up had to close it to go on. While the show is
- * on, such a dialog keeps to what is left of the window: under the top bar, over the show controls, and beside LIVE's
- * column, which has Next and Back in it. What it leaves free is lit already (motion/stage31.ts) and can be pressed
- * (Dialog.tsx, `besideShow`).
+ * Dialogs while the show is on (alpha.31, the critic's first point): the Manual lay over the tops of the bar's clears and
+ * over Next while something was live, so a volunteer who looked something up had to close it to go on. What a dialog's dim
+ * leaves lit (motion/stage31.ts) answers then, whatever stands open: Next, Back, Black-out, the clears. The keyboard and
+ * what is typed stay the dialog's. And a dialog in the middle keeps clear of LIVE's column, which has Next and Back in it:
+ * the Manual always, every other where all of its width fits beside it, never narrower for it.
  */
 
 export interface Edges31 {
@@ -44,18 +47,22 @@ export function besideShow31(
 
 /**
  * Keeps what a dialog stands in (`room`, over the whole window) to that place, as its padding, for as long as the dialog is
- * there. Its last place stays on it after that: the dialog goes from where it stood.
+ * there. Its last place stays on it after that: the dialog goes from where it stood. `paper`: the dialog, when it keeps its
+ * size: it goes beside LIVE's column alone, and only while it fits there.
  */
-export function keepBeside31(room: HTMLElement): () => void {
+export function keepBeside31(room: HTMLElement, paper?: HTMLElement): () => void {
   const doc = room.ownerDocument;
   const win = doc.defaultView ?? window;
   const place = () => {
     const box = (what: string) => doc.querySelector(what)?.getBoundingClientRect() ?? null;
-    const edges = besideShow31(win.innerWidth, win.innerHeight, {
-      header: box(HEADER),
-      bar: box(BAR),
-      live: box(LIVE),
-    });
+    const live = box(LIVE);
+    const edges = besideShow31(
+      win.innerWidth,
+      win.innerHeight,
+      paper ? { live } : { header: box(HEADER), bar: box(BAR), live },
+    );
+    room.style.padding = '';
+    if (paper && win.innerWidth - edges.left - edges.right < paper.offsetWidth) return;
     room.style.padding = [edges.top, edges.right, edges.bottom, edges.left]
       .map((px) => `${String(px)}px`)
       .join(' ');
@@ -68,5 +75,40 @@ export function keepBeside31(room: HTMLElement): () => void {
   return () => {
     sizes.disconnect();
     win.removeEventListener('resize', place);
+  };
+}
+
+/**
+ * A dialog while the show is on. `place`: where one in the middle goes. `fits`: as it opens, beside LIVE if there is room;
+ * opened before the show it stays where it is, under its reader's hand. `always`: a long read goes there whatever its
+ * width, also when the show starts later, and never back. Null: a sheet, which has its own edge.
+ */
+export function standBeside31(
+  room: HTMLElement,
+  paper: HTMLElement,
+  place: 'fits' | 'always' | null,
+): () => void {
+  const doc = room.ownerDocument;
+  let end: (() => void) | null = null;
+  const look = (opening: boolean) => {
+    const on = showAsked31();
+    // The place over the window takes no press then; the dim, cut open over what is lit, and the paper do (Dialog.tsx).
+    room.toggleAttribute('data-beside-show31', on);
+    if (on && !end && (place === 'always' || (opening && place === 'fits')))
+      end = keepBeside31(room, place === 'always' ? undefined : paper);
+  };
+  look(true);
+  const forget = followShow31(() => {
+    look(false);
+  });
+  // A press on what is lit takes no focus: the next letter, Enter or Space is the dialog's.
+  const press = (event: MouseEvent) => {
+    if (event.target instanceof Element && event.target.closest(LIT31)) event.preventDefault();
+  };
+  doc.addEventListener('mousedown', press);
+  return () => {
+    forget();
+    doc.removeEventListener('mousedown', press);
+    end?.();
   };
 }
