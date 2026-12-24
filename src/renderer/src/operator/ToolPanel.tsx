@@ -58,13 +58,19 @@ const boxOf = (part: string) => document.querySelector(part)?.getBoundingClientR
 const px = (n: number) => `${String(n)}px`;
 
 type Needs = Parameters<typeof panelPlace>[3];
+/** Read once for so many tools: every reading lays the window out twice. */
+const read = new Map<number, Needs>();
 /** How tall it is with every tool in it: it keeps that size while one searches. */
-function needsOf(panel: HTMLElement): Needs {
+function needsOf(panel: HTMLElement, tools: number): Needs {
+  const known = read.get(tools);
+  if (known) return known;
   const tall = (room: string) => {
     panel.dataset['room'] = room;
     return panel.offsetHeight;
   };
-  return { roomy: tall('roomy'), close: tall('close') };
+  const needs = { roomy: tall('roomy'), close: tall('close') };
+  read.set(tools, needs);
+  return needs;
 }
 /** Lays the panel where it may stand now, and says what of its column it lies over, if it grows from there. */
 function lay(panel: HTMLElement, needs: Needs): Box31 | null {
@@ -187,7 +193,7 @@ export function ToolPanel({
   useLayoutEffect(() => {
     const node = panel.current;
     if (!node) return;
-    const needs = needsOf(node);
+    const needs = needsOf(node, eligible.length);
     openOut(node, lay(node, needs));
     // By mouse the keyboard stays with the show, whose keys go on.
     if (byKey31(document)) node.querySelector('input')?.focus({ preventScroll: true });

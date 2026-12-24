@@ -55,6 +55,7 @@ function pen(): { pen: StripPen; calls: Call[] } {
     fillRect: (...args: number[]) => calls.push(['fillRect', made.fillStyle, ...args]),
     lineTo: (...args: number[]) => calls.push(['lineTo', ...args]),
     moveTo: (...args: number[]) => calls.push(['moveTo', ...args]),
+    roundRect: (...args: unknown[]) => calls.push(['roundRect', ...args]),
   };
   // A real pen's read, written down should anything ask for it.
   Object.assign(made, {
@@ -69,7 +70,7 @@ function pen(): { pen: StripPen; calls: Call[] } {
 const names = (calls: Call[]) => calls.map(([name]) => name);
 
 describe('a strip pass drawn in a canvas no one sees', () => {
-  it('draws a multisampled path, the strip tiled a pixel down, then the opaque two-stop strip on whole pixels', () => {
+  it('draws a multisampled path, the strip tiled a pixel down, then the opaque two-stop strip on whole pixels, and under round corners', () => {
     const { pen: p, calls } = pen();
     drawStripKinds(p, {} as CanvasImageSource, false);
     expect(names(calls)).toEqual([
@@ -83,6 +84,9 @@ describe('a strip pass drawn in a canvas no one sees', () => {
       'fillRect',
       'gradient',
       'fillRect',
+      'beginPath',
+      'roundRect',
+      'fill',
     ]);
     // The path: wider and taller than 64 px, inside the canvas.
     const points = calls.filter(([name]) => name === 'moveTo' || name === 'lineTo').map(([, x, y]) => [x, y]);
@@ -101,6 +105,10 @@ describe('a strip pass drawn in a canvas no one sees', () => {
       [0, STRIP_KIND_STOPS[0]],
       [1, STRIP_KIND_STOPS[1]],
     ]);
+    // The same gradient under round corners, beside the strip.
+    const [round, filled] = calls.slice(-2);
+    expect(round).toEqual(['roundRect', 76, 4, 64, 24, 8]);
+    expect(filled).toEqual(['fill', calls.findLast(([name]) => name === 'fillRect')?.[1]]);
     const rects = calls.filter(([name]) => name === 'fillRect');
     for (const [, , ...box] of rects) for (const n of box) expect(Number.isInteger(n)).toBe(true);
     // Tiled, moved one pixel down within its box, as a strip at background-position 0 1px.

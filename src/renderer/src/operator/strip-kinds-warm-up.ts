@@ -72,6 +72,7 @@ export type StripPen = Pick<
   | 'fillRect'
   | 'lineTo'
   | 'moveTo'
+  | 'roundRect'
 > & { fillStyle: string | CanvasGradient | CanvasPattern; globalAlpha: number };
 
 /** The strip's gradient across `width`, as its --strip-image runs (90deg: left to right). */
@@ -112,6 +113,11 @@ export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared:
   // The strip, on whole pixels: no edge to soften, drawn over what is there (Src: it is opaque), dithered.
   pen.fillStyle = stripGradient(pen, 64);
   pen.fillRect(4, 4, 64, 24);
+  // And under round corners, as a key, a card and the light on what is pointed at are: a window that warmed up in sRGB and
+  // is then drawn in the display's colours, moved to another screen, had only the former.
+  pen.beginPath();
+  pen.roundRect(76, 4, 64, 24, 8);
+  pen.fill();
 }
 
 /**
