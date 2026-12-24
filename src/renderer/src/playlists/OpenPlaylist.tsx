@@ -37,6 +37,7 @@ import { cx } from '../ui/cx';
 import { takeOff31 } from '../motion/fly31';
 import { settleRow, useLivelyArrival } from '../ui/motion';
 import { newMotionNow } from '../ui/fold';
+import { useFarRows } from '../ui/far-rows';
 import { useListMotion } from '../ui/structure-motion';
 import { useCascade31 } from '../motion/cascade31';
 import {
@@ -84,8 +85,17 @@ import { unfold, useFolded } from './fold-store';
 import { fromNextKey, isNextRow } from './next-row';
 import { useNextRowKey31 } from '../operator/next-puts31';
 import { useRowTimes } from './row-keys';
-import { groupDocId, groupName, type MiddleRow, playlistRows, repeatRows } from './rows';
-import { SlideRow } from './SlideRow';
+import {
+  groupDocId,
+  groupName,
+  type MiddleRow,
+  playlistRows,
+  repeatRows,
+  sameMiddleRow,
+  sameSlidesAnywhere,
+  type SlideMiddleRow,
+} from './rows';
+import { NumbersBefore, SlideRow } from './SlideRow';
 import { PresentationPreparing, TrimPreparing } from './PreparingMark';
 import { slideRowAt, type SlideRowAt } from './slide-order';
 import { Notice } from '../ui/Notice';
@@ -757,7 +767,6 @@ const addFilesWords = (simple: boolean) => (simple ? undefined : 'hidden @[29.5r
 const fromLinkWords = (simple: boolean) =>
   simple ? 'hidden @[29.5rem]/playlist-head:inline' : 'hidden @[35rem]/playlist-head:inline';
 
-type SlideMiddleRow = Extract<MiddleRow, { kind: 'slide' }>;
 const NO_SLIDES: readonly SlideMiddleRow[] = [];
 
 interface PlaylistRowProps {
@@ -811,21 +820,218 @@ interface PlaylistRowProps {
   isSlideNext: ((r: SlideMiddleRow) => boolean) | null;
 }
 
-/** Two middle rows that show the same: made afresh for every presentation read, their parts are the ones kept. */
-const sameMiddleRow = (a: MiddleRow, b: MiddleRow): boolean =>
-  a === b || (Object.keys(b) as (keyof MiddleRow)[]).every((k) => a[k] === b[k]);
-
 function sameRow(was: PlaylistRowProps, now: PlaylistRowProps): boolean {
   return (Object.keys(now) as (keyof PlaylistRowProps)[]).every((k) => {
     if (was[k] === now[k]) return true;
     if (k === 'own') return was.own !== null && now.own !== null && sameMiddleRow(was.own, now.own);
-    if (k !== 'slides' || was.slides.length !== now.slides.length) return false;
-    return now.slides.every((r, i) => {
-      const had = was.slides[i];
-      return had !== undefined && sameMiddleRow(had, r);
-    });
+    return (
+      k === 'slides' &&
+      was.slides[0]?.number === now.slides[0]?.number &&
+      sameSlidesAnywhere(was.slides, now.slides)
+    );
   });
 }
+
+type DeckSlidesProps = Pick<
+  PlaylistRowProps,
+  | 'slideFocusRef'
+  | 'slideMovesRef'
+  | 'item'
+  | 'slides'
+  | 'doc'
+  | 'whole'
+  | 'platform'
+  | 'openId'
+  | 'simple'
+  | 'isTemplate'
+  | 'isRepeat'
+  | 'strip'
+  | 'compact'
+  | 'foundKey'
+  | 'slideDrop'
+  | 'isSlideLive'
+  | 'isSlideNext'
+> & {
+  /** What its slides' rows are called by. */
+  name: string;
+};
+
+const sameDeck = (was: DeckSlidesProps, now: DeckSlidesProps): boolean =>
+  (Object.keys(now) as (keyof DeckSlidesProps)[]).every(
+    (k) => was[k] === now[k] || (k === 'slides' && sameSlidesAnywhere(was.slides, now.slides)),
+  );
+
+/**
+ * A presentation's slides under its name, a row each. A part of its own, so a row moved, put in or taken out draws no
+ * slide of the decks below it again: their numbers alone, which count on from `NumbersBefore` (alpha.31).
+ */
+const DeckSlides = memo(function DeckSlides({
+  slideFocusRef,
+  slideMovesRef,
+  item,
+  name,
+  slides,
+  doc,
+  whole,
+  platform,
+  openId,
+  simple,
+  isTemplate,
+  isRepeat,
+  strip,
+  compact,
+  foundKey,
+  slideDrop,
+  isSlideLive,
+  isSlideNext,
+}: DeckSlidesProps) {
+  // A long deck's rows a few at a time: its live one, and one Find is at, at once.
+  const drawn = useRowsDrawn(
+    item.id,
+    slides.length,
+    whole
+      ? slides.length - 1
+      : slides.findLastIndex((r) => r.key === foundKey || (isSlideLive?.(r) ?? false)),
+  );
+  // A presentation's slide rows move (Part 4b), by a drag or from the keyboard: not a passage's, nor a Repeat
+  // Slides playlist's steps.
+  const canMoveSlides =
+    !isRepeat && item.kind === 'presentation' && item.presentationName !== null && doc !== undefined;
+  /** The row at that place, by what it plays: it is found again though the list changes while it is dragged. */
+  const rowNow = (position: number) =>
+    item.kind === 'presentation' && doc ? slideRowAt(item, doc, position) : null;
+  // Alt+↑ ↓ on a slide's row: a place within its deck, the keyboard going with the row in each new order.
+  const moveSlideRow = (position: number, step: -1 | 1, pressed: Element) => {
+    const to = rowNow(position);
+    if (!to) return;
+    slideFocusRef.current = { itemId: item.id, row: to, on: pressed };
+    slideMovesRef.current += 1;
+    void moveSlideBy(item.id, position, step).finally(() => {
+      slideMovesRef.current -= 1;
+      if (slideMovesRef.current === 0) slideFocusRef.current = null;
+    });
+  };
+  // Make it an item of its own, from the row's menu: the keyboard goes with the row to the new item (the menu
+  // gave it back to the row it was opened on, which now shows another slide, or is gone), in the commit that
+  // draws the new item (madeFocus); a frame later still, should that commit not have had its row.
+  const makeOwnItem = (position: number) => {
+    const to = rowNow(position);
+    if (!to) return;
+    const row = { slideId: to.slideId, time: 0 };
+    const still = (now: Element) => Boolean(slideRowsOf(item.id)?.contains(now));
+    const want = wantMadeFocus({
+      from: item.id,
+      before: new Set(usePlaylists.getState().items.map((i) => i.id)),
+      row,
+      still,
+    });
+    void slideOutBelow(item.id, to).then((made) => {
+      dropMadeFocus(want);
+      if (made === null) return;
+      requestAnimationFrame(() => {
+        keepSlideFocus(made, row, still);
+      });
+    });
+  };
+  return (
+    <ul
+      // The slides' numbers in the cards' column, their pictures nested (audit middle M5): 35 px + 8 + 27,
+      // their pictures start 70 px in, where a deck's reading note starts too (C4).
+      className="space-y-[var(--room-gap,0.125rem)] pt-[var(--room-gap,0.125rem)] pb-1 [--drop-gap:var(--room-gap,2px)] [--slide-indent:27px]"
+      data-testid="slide-rows"
+      {...strip}
+      aria-label={`Slides of ${itemName(item)}`}
+    >
+      {slides.slice(0, drawn).map((r, i) => {
+        const menu = fileMenuProps(
+          () =>
+            slideRowTarget(
+              r,
+              name,
+              isRepeat ? null : openId,
+              // Part 4b's keyboard move: what its drag out of the deck does (one of more than one slide).
+              canMoveSlides && slides.length > 1
+                ? [
+                    slideOutEntry(() => {
+                      makeOwnItem(r.at.position);
+                    }),
+                  ]
+                : [],
+            ),
+          () => {
+            if (!usePlaylists.getState().marked.includes(item.id))
+              clickItem(item.id, { toggle: false, range: false });
+          },
+        );
+        return (
+          <SlideRow
+            compact={compact}
+            // Dragged within its deck, or out of it (Session 55, Part 4b): a presentation's, not a
+            // passage's or a Repeat Slides playlist's step.
+            onDragStart={
+              canMoveSlides
+                ? (e) => {
+                    const row = rowNow(r.at.position);
+                    if (row) startDrag(e, 'slide', [item.id, row.slideId, String(row.time)]);
+                  }
+                : undefined
+            }
+            dropLine={
+              slideDrop === null
+                ? null
+                : slideDrop === r.at.position
+                  ? 'before'
+                  : slideDrop === slides.length && r.at.position === slides.length - 1
+                    ? 'after'
+                    : null
+            }
+            key={r.key}
+            number={i + 1}
+            label={r.label}
+            line={r.line}
+            at={r.at}
+            firstOfRun={r.firstOfRun}
+            live={isSlideLive?.(r) ?? false}
+            next={isSlideNext?.(r) ?? false}
+            found={foundKey === r.key}
+            itemId={item.id}
+            // A click on it goes live but in a template (C3, Session 58): pointed at, its clip loads ahead.
+            pointAt={
+              r.item && !isTemplate
+                ? {
+                    presentationId: r.presentationId,
+                    slideIndex: r.at.position,
+                    arrangementId: r.arrangementId,
+                  }
+                : undefined
+            }
+            onClick={(e) => {
+              clickSlideRow(r, e, platform);
+            }}
+            onDoubleClick={
+              // Edit slides by a double-click is Pro Mode's (Simple Mode's is in the row's menu, Session
+              // 56: a volunteer's double-click never opens a window over the show).
+              !simple && r.item && !isRepeat && item.kind === 'presentation' && item.presentationName !== null
+                ? () => void openSlideEditor(r.presentationId, name, r.at.slide.id)
+                : undefined
+            }
+            {...menu}
+            keyShortcuts={canMoveSlides ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+            onKeyDown={(e) => {
+              menu.onKeyDown(e);
+              if (e.defaultPrevented || !canMoveSlides) return;
+              const action = actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP);
+              if (action !== 'moveItemUp' && action !== 'moveItemDown') return;
+              // Within its deck only: at its first or last row it stays put, and no item moves.
+              e.preventDefault();
+              moveSlideRow(r.at.position, action === 'moveItemUp' ? -1 : 1, e.currentTarget);
+            }}
+          />
+        );
+      })}
+    </ul>
+  );
+}, sameDeck);
 
 /**
  * One item of the open playlist: its card, and its slides' rows under it. Drawn again only when something it shows
@@ -873,14 +1079,6 @@ const PlaylistRow = memo(function PlaylistRow({
   // One of its slides is up: its name row is marked up too, its edge and dot (folded, its slides are not there
   // to say it).
   const slideUp = isSlideLive !== null;
-  // A long deck's rows a few at a time: its live one, and one Find is at, at once.
-  const drawn = useRowsDrawn(
-    item.id,
-    slides.length,
-    whole
-      ? slides.length - 1
-      : slides.findLastIndex((r) => r.key === foundKey || (isSlideLive?.(r) ?? false)),
-  );
   // Made anew while it has the keyboard: the keyboard goes along to its new place, and the list is not scrolled.
   const self = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
@@ -890,46 +1088,6 @@ const PlaylistRow = memo(function PlaylistRow({
         focusFromRef.current = { id: item.id, on: 'item', still: true };
     };
   }, [focusFromRef, item.id]);
-  // A presentation's slide rows move (Part 4b), by a drag or from the keyboard: not a passage's, nor a Repeat
-  // Slides playlist's steps.
-  const canMoveSlides =
-    !isRepeat && item.kind === 'presentation' && item.presentationName !== null && doc !== undefined;
-  /** The row at that place, by what it plays: it is found again though the list changes while it is dragged. */
-  const rowNow = (position: number) =>
-    item.kind === 'presentation' && doc ? slideRowAt(item, doc, position) : null;
-  // Alt+↑ ↓ on a slide's row: a place within its deck, the keyboard going with the row in each new order.
-  const moveSlideRow = (position: number, step: -1 | 1, pressed: Element) => {
-    const to = rowNow(position);
-    if (!to) return;
-    slideFocusRef.current = { itemId: item.id, row: to, on: pressed };
-    slideMovesRef.current += 1;
-    void moveSlideBy(item.id, position, step).finally(() => {
-      slideMovesRef.current -= 1;
-      if (slideMovesRef.current === 0) slideFocusRef.current = null;
-    });
-  };
-  // Make it an item of its own, from the row's menu: the keyboard goes with the row to the new item (the menu
-  // gave it back to the row it was opened on, which now shows another slide, or is gone), in the commit that
-  // draws the new item (madeFocus); a frame later still, should that commit not have had its row.
-  const makeOwnItem = (position: number) => {
-    const to = rowNow(position);
-    if (!to) return;
-    const row = { slideId: to.slideId, time: 0 };
-    const still = (now: Element) => Boolean(slideRowsOf(item.id)?.contains(now));
-    const want = wantMadeFocus({
-      from: item.id,
-      before: new Set(usePlaylists.getState().items.map((i) => i.id)),
-      row,
-      still,
-    });
-    void slideOutBelow(item.id, to).then((made) => {
-      dropMadeFocus(want);
-      if (made === null) return;
-      requestAnimationFrame(() => {
-        keepSlideFocus(made, row, still);
-      });
-    });
-  };
   const menuProps = fileMenuProps(
     () => playlistRow(item, openId),
     () => {
@@ -1103,107 +1261,28 @@ const PlaylistRow = memo(function PlaylistRow({
       {/* Its slides, a row each, under its name (Session 55); folded, none shows (each keeps its number). */}
       {group && <GroupNote row={group} waiting={waiting} />}
       {group && !group.folded && slides.length > 0 && (
-        <ul
-          // The slides' numbers in the cards' column, their pictures nested (audit middle M5): 35 px + 8 + 27,
-          // their pictures start 70 px in, where a deck's reading note starts too (C4).
-          className="space-y-[var(--room-gap,0.125rem)] pt-[var(--room-gap,0.125rem)] pb-1 [--drop-gap:var(--room-gap,2px)] [--slide-indent:27px]"
-          data-testid="slide-rows"
-          {...strip}
-          aria-label={`Slides of ${itemName(item)}`}
-        >
-          {slides.slice(0, drawn).map((r) => {
-            const menu = fileMenuProps(
-              () =>
-                slideRowTarget(
-                  r,
-                  groupName(group.item, doc ?? null),
-                  isRepeat ? null : openId,
-                  // Part 4b's keyboard move: what its drag out of the deck does (one of more than one slide).
-                  canMoveSlides && slides.length > 1
-                    ? [
-                        slideOutEntry(() => {
-                          makeOwnItem(r.at.position);
-                        }),
-                      ]
-                    : [],
-                ),
-              () => {
-                if (!usePlaylists.getState().marked.includes(item.id))
-                  clickItem(item.id, { toggle: false, range: false });
-              },
-            );
-            return (
-              <SlideRow
-                compact={compact}
-                // Dragged within its deck, or out of it (Session 55, Part 4b): a presentation's, not a
-                // passage's or a Repeat Slides playlist's step.
-                onDragStart={
-                  canMoveSlides
-                    ? (e) => {
-                        const row = rowNow(r.at.position);
-                        if (row) startDrag(e, 'slide', [item.id, row.slideId, String(row.time)]);
-                      }
-                    : undefined
-                }
-                dropLine={
-                  slideDrop === null
-                    ? null
-                    : slideDrop === r.at.position
-                      ? 'before'
-                      : slideDrop === slides.length && r.at.position === slides.length - 1
-                        ? 'after'
-                        : null
-                }
-                key={r.key}
-                number={r.number}
-                label={r.label}
-                line={r.line}
-                at={r.at}
-                firstOfRun={r.firstOfRun}
-                live={isSlideLive?.(r) ?? false}
-                next={isSlideNext?.(r) ?? false}
-                found={foundKey === r.key}
-                itemId={item.id}
-                // A click on it goes live but in a template (C3, Session 58): pointed at, its clip loads ahead.
-                pointAt={
-                  r.item && !isTemplate
-                    ? {
-                        presentationId: r.presentationId,
-                        slideIndex: r.at.position,
-                        arrangementId: r.arrangementId,
-                      }
-                    : undefined
-                }
-                onClick={(e) => {
-                  clickSlideRow(r, e, platform);
-                }}
-                onDoubleClick={
-                  // Edit slides by a double-click is Pro Mode's (Simple Mode's is in the row's menu, Session
-                  // 56: a volunteer's double-click never opens a window over the show).
-                  !simple &&
-                  r.item &&
-                  !isRepeat &&
-                  item.kind === 'presentation' &&
-                  item.presentationName !== null
-                    ? () =>
-                        void openSlideEditor(r.presentationId, groupName(item, doc ?? null), r.at.slide.id)
-                    : undefined
-                }
-                {...menu}
-                keyShortcuts={canMoveSlides ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
-                onKeyDown={(e) => {
-                  menu.onKeyDown(e);
-                  if (e.defaultPrevented || !canMoveSlides) return;
-                  const action = actionFor(e.nativeEvent, platform, LIBRARY_KEYMAP);
-                  if (action !== 'moveItemUp' && action !== 'moveItemDown') return;
-                  // Within its deck only: at its first or last row it stays put, and no item moves.
-                  e.preventDefault();
-                  moveSlideRow(r.at.position, action === 'moveItemUp' ? -1 : 1, e.currentTarget);
-                }}
-              />
-            );
-          })}
-        </ul>
+        <NumbersBefore value={(slides[0]?.number ?? 1) - 1}>
+          <DeckSlides
+            slideFocusRef={slideFocusRef}
+            slideMovesRef={slideMovesRef}
+            item={item}
+            name={groupName(group.item, doc ?? null)}
+            slides={slides}
+            doc={doc}
+            whole={whole}
+            platform={platform}
+            openId={openId}
+            simple={simple}
+            isTemplate={isTemplate}
+            isRepeat={isRepeat}
+            strip={strip}
+            compact={compact}
+            foundKey={foundKey}
+            slideDrop={slideDrop}
+            isSlideLive={isSlideLive}
+            isSlideNext={isSlideNext}
+          />
+        </NumbersBefore>
       )}
     </li>
   );
@@ -1257,6 +1336,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const rowIds = useMemo(() => rows.map((r) => r.item.id), [rows]);
   useListMotion(listRef, rowIds, `${openId}:${shownFolder}`, 'data-item-row');
   useCascade31(listRef, `${openId}:${shownFolder}`);
+  useFarRows(
+    listRef,
+    `${layout.layout} ${String(layout.width)} ${String(layout.filmstrip)}`,
+    'data-item-row',
+  );
   const end: DropSpot = useMemo(() => {
     if (!byFolder) return { at: items.length };
     const at = folderEnd(items, view, shownFolder);

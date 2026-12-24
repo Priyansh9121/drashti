@@ -1,5 +1,5 @@
 import { drawCarved, drawQuiet } from './carved';
-import { type DrawShow, END_MS } from './frame';
+import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import { chance, glow, light, METALS, metalFor, mix, remembered, settle, sheet, smooth, unit } from './kit';
 import { drawFlower, drawMirror, LIFT } from './lotus-flower';
 
@@ -183,6 +183,9 @@ const halo = (): HTMLCanvasElement =>
 /** Lamps on the water: these from the start, the rest at zero, near ones large. */
 const LAMPS = 16;
 const ALL_LAMPS = 74;
+
+/** Where its time stands: above the flower. */
+export const lotusTime = ({ numbers: n }: ShowFrame): Box => ({ ...n, h: n.h * 0.64 });
 
 export const lotus: DrawShow = (ctx, f) => {
   const { w, h, numbers: box } = f;
@@ -369,7 +372,7 @@ export const lotus: DrawShow = (ctx, f) => {
     scale: mix(0.94, 1, settle(p)),
   });
   const leave = (p: number) => ({ dy: -0.12 * p, alpha: 1 - smooth(p), scale: 1 });
-  const above = { ...box, h: box.h * 0.64 };
+  const above = lotusTime(f);
   const within = { ...box, y: box.y - box.h * 0.12, h: box.h * 1.1 };
   const n = Math.ceil((f.left ?? 0) / 1000);
   // The last number goes slowly, or at once when a message comes in its place.

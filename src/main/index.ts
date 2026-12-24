@@ -3285,8 +3285,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // ---- A picture's look (Session 26e): kept with the picture, the same wherever it shows ----
   const looksChanged = () => {
     engine.refreshPictures();
-    sendToOperator(IPC.media.looksChanged, shownLooks());
-    slideEditor?.send(IPC.media.looksChanged, shownLooks());
+    const looks = shownLooks();
+    sendToOperator(IPC.media.looksChanged, looks);
+    slideEditor?.send(IPC.media.looksChanged, looks);
   };
   handle(IPC.media.look, (_e, mediaId) =>
     typeof mediaId === 'string' && MEDIA_ID_PATTERN.test(mediaId) ? media.look(mediaId) : null,

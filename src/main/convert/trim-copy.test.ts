@@ -132,6 +132,8 @@ describe('queuing a trimmed video', () => {
     expect(args.slice(args.indexOf('-c:V:0'), args.indexOf('-i'))).toEqual([
       '-c:V:0',
       'libvpx-vp9',
+      '-flags2:a',
+      '+skip_manual',
       '-ss',
       '0.250',
     ]);
