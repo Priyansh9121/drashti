@@ -256,7 +256,7 @@ describe('combinePlan', () => {
     expect(sound).not.toContain('-ss');
     const filter = filterOf(sound);
     expect(filter).toContain(
-      '[0:a:0]aresample=48000,aresample=async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=144000',
+      '[0:a:0]aresample=48000,aresample=async=1:min_hard_comp=0.04:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=144000',
     );
     expect(filter).toContain(
       'anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp,atrim=end_sample=96000[a1]',

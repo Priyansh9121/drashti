@@ -5,15 +5,18 @@ import { expect, it } from 'vitest';
 import { shownMirrored } from './mp4-mirror';
 import { HEARD_HZ, samePicture, sameSound, SEEN_SIDE } from './same-as-source';
 
-/** Two seconds of the new video's sound beside its source's, `apartMs` of it later, `loud` as it is. */
-function pcm(apartMs: number, loud = 8000, hz = 150): Buffer {
+/** Two seconds of the new video's sound beside its source's, `apartMs` of it later (`laterMs` past 0.7 s), `loud` as it is. */
+function pcm(apartMs: number, loud = 8000, hz = 150, laterMs = apartMs): Buffer {
   // Something like a voice: tones that change, never the same twice.
   const voice = (t: number) =>
     Math.sin(2 * Math.PI * hz * t + 30 * Math.sin(5 * t)) * (0.6 + 0.4 * Math.sin(11 * t * t));
   const out = Buffer.alloc(HEARD_HZ * 2 * 4);
   for (let n = 0; n < HEARD_HZ * 2; n++) {
     out.writeInt16LE(Math.round(loud * voice(n / HEARD_HZ)), n * 4);
-    out.writeInt16LE(Math.round(loud * voice(n / HEARD_HZ + apartMs / 1000)), n * 4 + 2);
+    out.writeInt16LE(
+      Math.round(loud * voice(n / HEARD_HZ + (n < 0.7 * HEARD_HZ ? apartMs : laterMs) / 1000)),
+      n * 4 + 2,
+    );
   }
   return out;
 }
@@ -26,6 +29,9 @@ it('a sound is its source’s own when it is at most 40 ms from it; silence on b
     for (const apart of [0, 0.03, 0.125, 0.25, 10.1])
       expect(sameSound(pcm(apart, 8000, hz)), `${String(hz)} Hz, ${String(apart)} ms`).toBe(true);
   for (const hz of [200, 1000, 1500]) expect(sameSound(pcm(300, 8000, hz))).toBe(false);
+  // A gap in the source, filled a little earlier on one side than on the other: each within 40 ms of its place.
+  expect(sameSound(pcm(-15, 8000, 150, 21))).toBe(true);
+  expect(sameSound(pcm(-15, 8000, 150, 90))).toBe(false);
   // One side silent, and nothing at all.
   const half = pcm(0);
   for (let n = 0; n < half.length; n += 4) half.writeInt16LE(0, n);

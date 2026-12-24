@@ -582,8 +582,12 @@ const SOUND_FRAMES = 5625;
 /** How many frames more are encoded before and after it, and left out: the encoder has then settled where two meet. */
 const SETTLE = { before: 16, after: 4 };
 
-/** A file's sound from its moment `since` (samples at HZ) on, at HZ, with silence wherever the file has none. */
-const soundFrom = (since: number) => `aresample=${String(HZ)},aresample=async=1:first_pts=${String(since)}`;
+/**
+ * A file's sound from its moment `since` (samples at HZ) on, at HZ, with silence wherever the file has none: never more
+ * than 40 ms from the times its file gives (nearer than that, many a recorder's own times waver).
+ */
+const soundFrom = (since: number) =>
+  `aresample=${String(HZ)},aresample=async=1:min_hard_comp=0.04:first_pts=${String(since)}`;
 
 /**
  * All the sound, in pieces of about two minutes made side by side: each video's for exactly as long as its picture,
@@ -832,7 +836,7 @@ const PROVED_S = 2;
  * list) it has exactly the pictures and the sound its pieces have (`moments`), each at its own moment, and the last
  * within a frame of its end; else `off`: the videos it goes wrong at. Then `seams`: the two seconds before and after each
  * seam decoded, picture and sound, with every picture there, at its moment, and not one complaint; and each video's own
- * sound (`heard`) and copied picture (`seen`) beside what its file has at that moment.
+ * sound (`heard`) and a picture of each still copied (`seen`) beside what its file has at that moment.
  */
 export function combineProof(
   { lengthMs, rate, heard: sounds, seen }: Pick<CombinePlan, 'lengthMs' | 'rate' | 'heard' | 'seen'>,
@@ -899,7 +903,11 @@ export function combineProof(
       ...decoded,
       // Of a damaged one two readings differ: there is nothing to compare it with.
       ...sounds.flatMap((moment) => (damaged.has(moment.n) ? [] : [beside(names, file, moment, HEARD)])),
-      ...seen.map((moment) => beside(names, file, { ...moment, ownS: moment.ownS - 1.5 / fps }, SEEN)),
+      ...seen.flatMap((moment) =>
+        pieces.some(({ kind, from }) => kind === 'copy' && from.includes(moment.n))
+          ? [beside(names, file, { ...moment, ownS: moment.ownS - 1.5 / fps }, SEEN)]
+          : [],
+      ),
     ],
   };
 }
@@ -929,9 +937,10 @@ const HEARD: Beside = {
 };
 const SEEN: Beside = {
   lead: 0,
-  // Each turned (and mirrored) as its file says. The new one's first picture, and the source's about that moment.
+  // Each turned (and mirrored) as its file says. The new one's first picture, and the source's about that moment. Where
+  // a copy says nothing of its colours, a decoder keeps what the piece before it said: compared as if both said the same.
   graph: () => {
-    const as = `scale=${String(SEEN_SIDE)}:${String(SEEN_SIDE)}:flags=area,setsar=1,format=gray`;
+    const as = `setparams=range=tv:colorspace=bt709,scale=${String(SEEN_SIDE)}:${String(SEEN_SIDE)}:flags=area,setsar=1,format=gray`;
     return `[0:V:0]trim=end_frame=1,${as}[a];[1:V:0]${as}[b];[a][b]concat=n=2:v=1`;
   },
   as: ['-fps_mode', 'passthrough', '-f', 'rawvideo'],

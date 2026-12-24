@@ -15,24 +15,34 @@ const REACH = 8;
 /** Quieter than this (of 32,768: about -50 dB) is nothing to compare. */
 const QUIET = 100;
 
+/** They are compared by half seconds: where a gap is filled (soundFrom), only the one it stands in may differ. */
+const PART = HEARD_HZ / 2;
+const MOST_PARTS = 0.6;
+
 /** `pcm`: 16-bit samples at HEARD_HZ, in turn one of the new video and one of its source. */
 export function sameSound(pcm: Buffer): boolean {
   const count = Math.floor(pcm.length / 4);
   const made = Float64Array.from({ length: count }, (_, n) => pcm.readInt16LE(n * 4));
   const own = Float64Array.from({ length: count }, (_, n) => pcm.readInt16LE(n * 4 + 2));
-  const loud = (sound: Float64Array) => Math.sqrt(sound.reduce((sum, x) => sum + x * x, 0) / (count || 1));
-  if (loud(made) < QUIET && loud(own) < QUIET) return count > 0;
+  const parts = Array.from({ length: Math.ceil(count / PART) }, (_, n) =>
+    samePart(made, own, n * PART, Math.min(count, (n + 1) * PART)),
+  );
+  return parts.filter(Boolean).length > MOST_PARTS * parts.length;
+}
+/** Whether samples [from, to) of `made` are `own`'s, at most 40 ms from there. */
+function samePart(made: Float64Array, own: Float64Array, from: number, to: number): boolean {
   // How alike they are at each whole step apart, and a little past the last: enough to know it between two steps.
   const alike = Array.from({ length: 2 * (APART + REACH) + 1 }, (_, step) => {
     const by = step - APART - REACH;
     let [both, a, b] = [0, 0, 0];
-    for (let n = Math.max(0, -by); n < Math.min(count, count - by); n++) {
+    for (let n = Math.max(from, -by); n < Math.min(to, own.length - by); n++) {
       const [x, y] = [made[n] ?? 0, own[n + by] ?? 0];
       both += x * y;
       a += x * x;
       b += y * y;
     }
-    return both / (Math.sqrt(a * b) || 1);
+    const quiet = QUIET ** 2 * (to - from);
+    return a < quiet && b < quiet ? 1 : both / (Math.sqrt(a * b) || 1);
   });
   for (let at = REACH; at < alike.length - REACH; at += 0.25) {
     let between = 0;

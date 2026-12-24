@@ -292,11 +292,12 @@ test('Phone films held upright, and a front camera’s mirrored ones, stand in t
           await new Promise((ok) => setTimeout(ok, 100));
         }
       }, mediaIds);
+    // Both before anything is up: a combine waits while a video plays.
+    const made = [await joined(ids.slice(0, 2)), await joined(ids.slice(2))];
     for (const [n, { name }] of films.entries()) {
-      const both = ids.slice(n * 2, n * 2 + 2);
       for (const [as, mediaId] of [
-        ['alone', both[0] ?? ''],
-        ['combined', await joined(both)],
+        ['alone', ids[n * 2] ?? ''],
+        ['combined', made[n] ?? ''],
       ] as const) {
         await win.evaluate(
           (mediaId) =>
