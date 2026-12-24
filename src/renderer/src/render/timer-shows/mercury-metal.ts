@@ -23,7 +23,7 @@ const lies = (v: number, from: number, to: number, soft: number): number =>
  * at the hall: a wide lamp overhead, a tall white one at the left, a warm one at the right, a card behind the hall with
  * a sharp lower edge, and a warm horizon round a dark floor. Red, green and blue, 1 a bright white.
  */
-export function studioLight(x: number, y: number): [number, number, number] {
+function studioLight(x: number, y: number): [number, number, number] {
   const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
   const [right, up, front] = [2 * z * x, -2 * z * y, 2 * z * z - 1];
   let [r, g, b] = [0, 0, 0];
