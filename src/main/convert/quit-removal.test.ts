@@ -72,7 +72,8 @@ describe('a part-file removed as Drashti quits (Windows holds it a moment after 
     const source = readFileSync(join(__dirname, 'convert-service.ts'), 'utf8');
     const close = source.slice(source.indexOf('  close(): void {'));
     const body = close.slice(0, close.indexOf('\n  }\n'));
-    expect(body).toContain('removeAtQuit(file.tmp)');
+    // A combine's pieces go with it, in the same wait.
+    expect(body).toMatch(/removeAtQuit\(\[\s*file\.tmp,.*pieces\.folder/su);
     expect(body).toContain('removeAtQuit(running.tmp)');
     expect(body).not.toContain('removeQuietly(');
   });

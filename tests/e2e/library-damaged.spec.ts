@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { indexesAnewAtStart } from '../../src/main/db/background-rebuild';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
-import { applyPendingRestore, requestRestore } from '../../src/main/library/backup';
+import { applyPendingRestore, holdRestore, requestRestore } from '../../src/main/library/backup';
 import { readPages } from '../../src/main/library/pages';
 import {
   chooseMenuItem,
@@ -219,6 +219,14 @@ test('a restore: a small window says so and stays to its end, though closed or D
   };
   const RESTORING = 'Putting your backup back.';
 
+  /** The restore's own process waits for this turn, so the small window stands until it is let go of. */
+  const held = () => {
+    const letGo = holdRestore(first.userData, 0);
+    expect(letGo).not.toBeNull();
+    return () => letGo?.();
+  };
+
+  let begins = held();
   requestRestore(first.userData, backup);
   const once = await relaunchApp(first.userData);
   const small = await opening(once.app, RESTORING);
@@ -227,6 +235,7 @@ test('a restore: a small window says so and stays to its end, though closed or D
     app.quit();
   });
   await expect(small.getByTestId('opening'), 'it stays').toBeVisible();
+  begins();
   const win = await operatorPage(once.app);
   await operatorReady(win);
   await expect(win.getByText('Library restored from “Placeholder backup”')).toBeVisible();
@@ -234,9 +243,14 @@ test('a restore: a small window says so and stays to its end, though closed or D
   await once.app.close();
   expect(restored()).toBe(true);
 
+  begins = held();
   requestRestore(first.userData, backup);
   const killed = await relaunchApp(first.userData);
   await opening(killed.app, RESTORING);
+  begins();
+  await expect
+    .poll(() => existsSync(join(first.userData, 'restore-request.json')), { intervals: [10] })
+    .toBe(false);
   await killApp(killed.app);
   const again = await relaunchApp(first.userData);
   await operatorReady(await operatorPage(again.app));
@@ -245,6 +259,7 @@ test('a restore: a small window says so and stays to its end, though closed or D
   expect(readPages(library)).toBe('whole');
 
   // Quit pressed again as Drashti opens, its window not there yet: the restore is over, so it goes (Reading 49).
+  begins = held();
   requestRestore(first.userData, backup);
   const left = await relaunchApp(first.userData);
   await opening(left.app, RESTORING);
@@ -257,6 +272,7 @@ test('a restore: a small window says so and stays to its end, though closed or D
       });
     });
   });
+  begins();
   await gone;
   expect(restored()).toBe(true);
 });

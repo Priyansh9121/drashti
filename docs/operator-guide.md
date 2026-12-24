@@ -591,7 +591,7 @@ For a clip, choose start and end under **Trim**, then **Export**. Choose **Saved
 
 ### Combining videos
 
-In Pro Mode, **Combine videos…** joins two or more videos into one new video that plays them one after the other. In **Media**, click the first video, then Cmd-click (Ctrl-click on Windows) the others, right-click one of them and choose **Combine videos…** Put them in the order they should play with the up and down arrows, choose a **Transition**, then press **Combine**. Choose ten at most: with more, the window takes the first ten and says so.
+In Pro Mode, **Combine videos…** joins two or more videos into one new video that plays them one after the other. In **Media**, click the first video, then Cmd-click (Ctrl-click on Windows) the others, right-click one of them and choose **Combine videos…** Put them in the order they should play with the up and down arrows, choose a **Transition** and a playlist, then press **Combine**. You can close the window: a notice says when the new video is ready. Choose fifty at most: with more, the window takes the first fifty and says so.
 
 **Transition** goes between each two: **Dissolve** (the picture and sound cross over), **Fade through black** (the sound dips with it) or **Cut** (none). **Length** is 0.5 to 3 seconds (1 second unless you choose). A transition overlaps the two videos, so the new video is shorter than the two together by its length at each join. A video too short for the transition is joined with a plain cut there, and the window says so: a video between two others needs twice the transition's length.
 

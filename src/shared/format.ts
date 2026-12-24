@@ -1,3 +1,5 @@
+import { plural } from './text';
+
 /** A byte count for people: "512 bytes", "3.4 MB", "1.2 GB". */
 export function formatBytes(n: number): string {
   const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
@@ -33,6 +35,18 @@ export function formatDuration(ms: number, { roundUp = false, signed = false } =
   const s = String(whole % 60).padStart(2, '0');
   const body = h > 0 ? `${String(h)}:${String(m).padStart(2, '0')}:${s}` : `${String(m)}:${s}`;
   return negative && whole > 0 ? `-${body}` : body;
+}
+
+/** About how long a piece of work still takes, in words: "about 40 seconds left", "about 1 hour 10 minutes left". */
+export function timeLeft(ms: number): string {
+  const seconds = Math.max(0, ms) / 1000;
+  if (seconds < 5) return 'almost ready';
+  if (seconds <= 50) return `about ${String(Math.ceil(seconds / 10) * 10)} seconds left`;
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `about ${plural(minutes, 'minute')} left`;
+  const tens = Math.round(minutes / 10) * 10;
+  const rest = tens % 60 === 0 ? '' : ` ${String(tens % 60)} minutes`;
+  return `about ${plural(Math.floor(tens / 60), 'hour')}${rest} left`;
 }
 
 /**

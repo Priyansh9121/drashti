@@ -248,6 +248,8 @@ export interface MediaSummary {
   /** How many times it has gone up (alpha.20), and when it last did (ISO-8601); left out until it first has. */
   playCount?: number;
   lastPlayedAt?: string;
+  /** A video's length (Combine videos… shows it); left out while it is not known. */
+  durationMs?: number;
 }
 
 export type PlaylistResult = { ok: true; ids: string[] } | { ok: false; message: string };
