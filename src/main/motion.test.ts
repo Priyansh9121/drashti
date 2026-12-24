@@ -442,7 +442,7 @@ describe('motion in the interface is tokens', () => {
       // audience" (under Audio there, so a fold's copy or a glide could reach it).
       [join('markers', 'SkipButtons.tsx')]: 2,
       [join('markers', 'PlayingBars.tsx')]: 2,
-      [join('markers', 'MarkersDialog.tsx')]: 1,
+      [join('markers', 'MarkerJumps.tsx')]: 1,
       [join('operator', 'InputOnAudience.tsx')]: 1,
       // The release lead's bug hunt of alpha.24's merged diff (S3-1): the cued video's Go and Cancel, the stage and
       // audience timers' controls, the live picture's zoom (out, in, back), Resume at …, and the notices' Take

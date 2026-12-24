@@ -3,7 +3,7 @@ import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { create } from 'zustand';
 import { NAME_MAX } from '../../../shared/media-removal';
 import type { RowTrimView } from '../../../shared/trim';
-import { openPlaylistTrim } from '../markers/MarkersDialog';
+import { openPlaylistTrim } from '../markers/markers-dialog';
 import { useNotice } from '../operator/actions';
 import { useMode } from '../operator/mode-store';
 import { Button } from '../ui/Button';

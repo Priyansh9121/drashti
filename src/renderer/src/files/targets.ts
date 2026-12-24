@@ -7,8 +7,8 @@ import { openSlideEditor } from '../editor/open-editor';
 import { requestRemoval } from '../library/import-store';
 import { leaveItem, selectPresentation, setLibraryTab } from '../library/library-store';
 import { requestMediaRemoval } from '../library/media-removal';
-import { markersMedia, openMarkers } from '../markers/MarkersDialog';
-import { openPictureEditor } from '../pictures/PictureEditor';
+import { markersMedia, openMarkers } from '../markers/markers-dialog';
+import { openPictureEditor } from '../pictures/picture-editor';
 import {
   requestRemoveFolder,
   requestRemoveMarkedItems,
