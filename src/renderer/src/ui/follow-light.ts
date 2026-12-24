@@ -1,4 +1,4 @@
-import './follow-light31.css';
+import './follow-light.css';
 import { end31, layer31, play31, standOver31 } from '../motion/answers31';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { followShow31, showAsked31 } from '../motion/show-asked31';
@@ -8,7 +8,7 @@ import { handMotion31 } from './use-console-motion30';
 /*
  * The light that goes with the mouse (alpha.31, the owner's film of a glass side panel, 25 Dec): among choices that stand
  * under or beside each other, the one pointed at lies under a pane of glass, and going from one to the next the pane slides
- * there, a breath behind the mouse. Once there it is the row's own ground again (follow-light31.css draws both the
+ * there, a breath behind the mouse. Once there it is the row's own ground again (follow-light.css draws both the
  * same), so nothing lies over the page while the mouse is still, and a list that scrolls or changes under it shows what
  * it always did. The row's icon comes forward a touch.
  *
@@ -52,6 +52,16 @@ export function inSight31(row: Box31, ...ports: readonly Box31[]): Box31 | null 
     : null;
 }
 
+/** The same of a row as it stands: in its list, in what holds that, and in what it scrolls in between. */
+function seen31(row: HTMLElement, list: HTMLElement): Box31 | null {
+  const ports: Box31[] = [];
+  for (let at = row.parentElement; at; at = at.parentElement) {
+    if (at.contains(list) || at.scrollHeight > at.clientHeight + 1) ports.push(at.getBoundingClientRect());
+    if (at === list.parentElement) break;
+  }
+  return inSight31(row.getBoundingClientRect(), ...ports);
+}
+
 /** What draws a thing that stands at `to` where `from` is: transform alone, so nothing is laid out on the way. */
 export const from31 = (from: Box31, to: Box31): string =>
   `translate(${String(from.left - to.left)}px, ${String(from.top - to.top)}px) scale(${String(
@@ -74,7 +84,7 @@ const liveToo31 = (list: HTMLElement): boolean => list.dataset['follow31Live'] !
 const goes31 = (list: HTMLElement): boolean =>
   flourish31() || (liveToo31(list) && handMotion31(list.ownerDocument));
 
-export function installFollowLight31(doc: Document): () => void {
+export function installFollowLight(doc: Document): () => void {
   const win = doc.defaultView ?? window;
   let at: Pointed31 | null = null;
   /** Where the mouse was at the last look: a row that comes to stand under a still one is no movement of the hand. */
@@ -93,11 +103,8 @@ export function installFollowLight31(doc: Document): () => void {
     under = null;
   };
   const glide = (from: HTMLElement, { row: to, list }: Pointed31) => {
-    const ports = [list, ...(list.parentElement ? [list.parentElement] : [])].map((one) =>
-      one.getBoundingClientRect(),
-    );
-    const stands = inSight31(to.getBoundingClientRect(), ...ports);
-    const starts = pane?.getBoundingClientRect() ?? inSight31(from.getBoundingClientRect(), ...ports);
+    const stands = seen31(to, list);
+    const starts = pane?.getBoundingClientRect() ?? seen31(from, list);
     end();
     if (!stands || !starts) return;
     const glass = layer31('follow', list);

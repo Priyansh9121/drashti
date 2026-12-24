@@ -1,5 +1,6 @@
-import { test } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import { catchAt, clearAll, letGo } from './a31-cards';
 import { dispatch } from './hall-looks';
 import {
   launchApp,
@@ -16,11 +17,19 @@ const out = process.env['A31_PICS'] ?? 'test-results/a31-sidebar';
 const colours = (process.env['A31_COLOURS'] ?? '15,36').split(',');
 const sizes = [
   [1440, 900],
+  [1280, 720],
   [1024, 645],
 ] as const;
 
-test('pictures of the left column', async () => {
-  test.setTimeout(220_000);
+/** Its key pressed by the mouse, and the movement held `at` ms from its start. */
+async function foldHeld(win: Page, at: number): Promise<void> {
+  const caught = catchAt(win, at, '.arrangement-list-column', '[data-arrangement-slot], [data-left-edge]');
+  await win.getByTestId('left-fold').click();
+  await caught;
+}
+
+test('pictures of the left column, open, half-way and folded', async () => {
+  test.setTimeout(400_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_MOTION_AT_START: '' });
   try {
     const win = await operatorPage(app);
@@ -36,13 +45,33 @@ test('pictures of the left column', async () => {
         await d.playlists.create(name, null, false);
     });
     await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
-    await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
     for (const id of colours) {
       await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id);
       for (const [width, height] of sizes) {
+        const shot = (name: string) =>
+          win.screenshot({ path: join(out, `${id}-${String(width)}-${name}.png`) });
+        const key = win.getByTestId('left-fold');
         await sizeOperatorWindow(app, win, { width, height });
-        await letTimePass(win, 900, 'the colours have glided');
-        await win.screenshot({ path: join(out, `before-${id}-${String(width)}.png`) });
+        await letTimePass(win, 1200, 'the colours have glided, and the show is quiet');
+        await win.getByTestId('playlist-node').nth(3).hover();
+        await letTimePass(win, 400, 'the light is there');
+        await shot('1-open');
+        await foldHeld(win, 45);
+        await shot('2-folding');
+        await letGo(win);
+        await foldHeld(win, 60);
+        await shot('3-opening');
+        await letGo(win);
+        // The same with a sabha live: at once.
+        await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
+        await letTimePass(win, 1000, 'live');
+        await shot('4-live-open');
+        await key.click();
+        await win.getByTestId('left-rail-playlist').nth(3).hover();
+        await letTimePass(win, 1200, 'the name tip is there');
+        await shot('5-live-folded');
+        await key.click();
+        await clearAll(win);
       }
     }
   } finally {

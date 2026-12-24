@@ -1,7 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { settled } from './a11y';
 import { cardsShow, catchAt, letGo } from './a31-cards';
-import { letTimePass, type PageGlobals } from './helpers';
+import {
+  chooseMenuItem,
+  closeLibrary,
+  letTimePass,
+  openLibrary,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
+import { makeTestImage } from './test-media';
 import { launchMotionApp } from './ui29-operator-motion-native';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * The left column as the owner's film of 25 Dec has it (alpha.31): the light that goes with the mouse from row to row.
@@ -77,6 +90,13 @@ test('the light goes with the mouse from row to row, and lies over nothing once 
   }
 });
 
+const goLive = (win: Page) =>
+  win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const show = (await d.library.listPresentations())[0];
+    if (show) await d.engine.dispatch({ type: 'goLive', presentationId: show.id, slideIndex: 0 });
+  });
+
 test('the light stays where it is for a list that moves under a still mouse, and while anything is live', async () => {
   test.setTimeout(120_000);
   const { app, win } = await start();
@@ -92,11 +112,7 @@ test('the light stays where it is for a list that moves under a still mouse, and
       }),
     );
     expect(moved, 'a new row above it').toBe(false);
-    await win.evaluate(async () => {
-      const d = (globalThis as PageGlobals).drashti;
-      const show = (await d.library.listPresentations())[0];
-      if (show) await d.engine.dispatch({ type: 'goLive', presentationId: show.id, slideIndex: 0 });
-    });
+    await goLive(win);
     await letTimePass(win, 1000, 'the show is quiet, and live');
     await pointAt(win, 1);
     expect(await paneDuring(win, () => pointAt(win, 2)), 'live').toBe(false);
@@ -106,6 +122,304 @@ test('the light stays where it is for a list that moves under a still mouse, and
         .nth(2)
         .evaluate((node) => getComputedStyle(node).backgroundImage),
     ).toContain('linear-gradient');
+  } finally {
+    await app.close();
+  }
+});
+
+// ---- the column folded to its rail ---------------------------------------------------------------------------
+
+/** What an operator's hand knows the place of: none of it may move by a pixel. */
+const KEPT = ['show-next', 'show-back', 'show-oops', 'blackout-button'] as const;
+const box = async (win: Page, id: string) => {
+  const at = await win.getByTestId(id).first().boundingBox();
+  if (!at) throw new Error(`no ${id}`);
+  return at;
+};
+const keptPlaces = async (win: Page) => ({
+  ...Object.fromEntries(await Promise.all(KEPT.map(async (id) => [id, await box(win, id)] as const))),
+  'Clear all': await win
+    .getByTestId('layer-bar')
+    .getByRole('button', { name: /^Clear all/u })
+    .boundingBox(),
+});
+const width = async (win: Page, id: string) => Math.round((await box(win, id)).width);
+const RAIL = 60;
+
+test('at every size of window no key of the show moves by a pixel as the playlists fold and open', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    for (const [width, height] of [
+      [1024, 645],
+      [1280, 720],
+      [1440, 900],
+      [1920, 1080],
+    ] as const) {
+      await sizeOperatorWindow(app, win, { width, height });
+      const kept = await keptPlaces(win);
+      for (const says of ['folded', 'open']) {
+        await win.getByTestId('left-fold').click();
+        await settled(win);
+        expect(await keptPlaces(win), `${says} at ${String(width)}`).toEqual(kept);
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('the playlists fold to a rail and open again as one pane, the slides have the room at once, and no key of the show moves', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    const kept = await keptPlaces(win);
+    const open = await width(win, 'column-left');
+    const middle = await box(win, 'column-middle');
+    let caught = catchAt(win, 60, '.arrangement-list-column');
+    await win.getByTestId('left-fold').click();
+    await caught;
+    // Half-way: the window is laid out as it will be, and the pane alone is on its way out from under the key.
+    expect(await width(win, 'column-left')).toBe(RAIL);
+    const now = await box(win, 'column-middle');
+    expect(Math.round(now.x)).toBe(RAIL);
+    expect(Math.round(now.width - middle.width)).toBe(open - RAIL);
+    const pane = await win.locator('.arrangement-list-column').boundingBox();
+    expect(pane?.width, 'the list is not laid out anew').toBe(open);
+    expect(pane?.x).toBeLessThan(0);
+    expect(pane?.x).toBeGreaterThan(RAIL - open);
+    await letGo(win);
+    await expect(win.locator('.arrangement-list-column')).toBeHidden();
+    await expect(win.getByTestId('left-rail')).toBeVisible();
+    expect(await keptPlaces(win)).toEqual(kept);
+
+    // A playlist opens from the rail, which stays as it is.
+    await win.getByTestId('left-rail-playlist').nth(1).click();
+    await expect(win.getByTestId('left-rail-playlist').nth(1)).toHaveAttribute('aria-current', 'true');
+    const name = await win.getByTestId('left-rail-playlist').nth(1).getAttribute('data-tip');
+    await expect(win.getByTestId('open-playlist').getByRole('heading').first()).toContainText(name ?? '?');
+    expect(await width(win, 'column-left')).toBe(RAIL);
+
+    caught = catchAt(win, 60, '.arrangement-list-column');
+    await win.getByTestId('left-fold').click();
+    await caught;
+    expect(await width(win, 'column-left')).toBe(open);
+    expect(await box(win, 'column-middle')).toEqual(middle);
+    await letGo(win);
+    await expect(rows(win).first()).toBeVisible();
+    expect(await keptPlaces(win)).toEqual(kept);
+  } finally {
+    await app.close();
+  }
+});
+
+test('folded, it opens for the Library and gives the room back with the keyboard; it is remembered, and is there at once by key', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    const open = await width(win, 'column-left');
+    const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await win.keyboard.press(`${mod}+Shift+L`);
+    expect(await width(win, 'column-left')).toBe(RAIL);
+    expect(
+      await win.evaluate(
+        () =>
+          document.getAnimations().filter((a) => {
+            const on = (a.effect as KeyframeEffect | null)?.target;
+            return (
+              on?.closest('.arrangement-list-column, [data-testid="left-rail"], [data-left-edge]') != null
+            );
+          }).length,
+      ),
+      'nothing moves for a key',
+    ).toBe(0);
+    await win.reload();
+    await operatorReady(win);
+    expect(await width(win, 'column-left'), 'remembered').toBe(RAIL);
+
+    await win.getByTestId('left-rail-library').click();
+    await expect(win.getByTestId('library-sheet')).toBeVisible();
+    expect(await width(win, 'column-left')).toBe(open);
+    await win.keyboard.press('Escape');
+    await expect(win.getByTestId('left-rail')).toBeVisible();
+    expect(await width(win, 'column-left')).toBe(RAIL);
+    await expect(win.getByTestId('left-rail-library')).toBeFocused();
+
+    // A new playlist is named in the list, and what ends the name never moves the slides under the hand.
+    await win.getByTestId('left-rail').getByRole('button', { name: 'New playlist or folder' }).click();
+    await win.getByRole('menuitem', { name: 'New playlist', exact: true }).click();
+    const field = win.getByRole('textbox', { name: 'Playlist name' });
+    await expect(field).toBeVisible();
+    await field.fill('Placeholder new one');
+    await field.press('Enter');
+    await expect(rows(win).filter({ hasText: 'Placeholder new one' })).toBeVisible();
+    expect(await width(win, 'column-left')).toBe(open);
+  } finally {
+    await app.close();
+  }
+});
+
+test('while something is live the column folds at once, and nothing of the show moves', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await start();
+  try {
+    await goLive(win);
+    await letTimePass(win, 1000, 'the show is quiet, and live');
+    const kept = await keptPlaces(win);
+    const live = await box(win, 'live-preview');
+    await win.evaluate(() => {
+      const at = globalThis as { a31Moved?: number };
+      at.a31Moved = 0;
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        if (this.closest('[data-arrangement-slot="left"], [data-left-edge]'))
+          at.a31Moved = (at.a31Moved ?? 0) + 1;
+        return animate.apply(this, args);
+      };
+    });
+    await win.getByTestId('left-fold').click();
+    await expect(win.getByTestId('left-rail')).toBeVisible();
+    expect(await width(win, 'column-left')).toBe(RAIL);
+    expect(
+      await win.evaluate(() => (globalThis as { a31Moved?: number }).a31Moved),
+      'nothing slides or fades',
+    ).toBe(0);
+    expect(await keptPlaces(win)).toEqual(kept);
+    expect(await box(win, 'live-preview')).toEqual(live);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a menu begins as the key that opens it, in its colour, and its three dots stand upright while it is open', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await start();
+  try {
+    const sheet = await openLibrary(win);
+    await letTimePass(win, 1000, 'the Library is there');
+    const importer = sheet.getByRole('button', { name: 'Import…', exact: true });
+    await importer.hover();
+    await letTimePass(win, 400, 'the key is itself');
+    const round = await importer.evaluate((node) => getComputedStyle(node).borderTopLeftRadius);
+    const caught = catchAt(win, 0, '[role="menu"]');
+    await importer.click();
+    await caught;
+    const face = win.locator('[role="menu"] [data-console-choice-surface30]');
+    const worn = await face
+      .locator(':scope > span')
+      .last()
+      .evaluate((node) => {
+        const { backgroundImage, backgroundColor, opacity } = getComputedStyle(node);
+        return { made: `${backgroundImage} ${backgroundColor}`, opacity };
+      });
+    expect(worn.opacity).toBe('1');
+    expect(worn.made).not.toBe('none rgba(0, 0, 0, 0)');
+    // Its corners too: the cut's own, back from shares of the face to px.
+    const corner = await face.evaluate((node) => {
+      const [, share = 'NaN'] = /round ([\d.]+)%/u.exec(getComputedStyle(node).clipPath) ?? [];
+      return (Number(share) / 100) * node.getBoundingClientRect().width;
+    });
+    expect(corner).toBeCloseTo(parseFloat(round), 0);
+    await letGo(win);
+    await expect(face).toBeHidden();
+    await win.keyboard.press('Escape');
+    await closeLibrary(win);
+
+    const more = win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' });
+    const turned = () => more.locator('svg').evaluate((node) => getComputedStyle(node).rotate);
+    expect(await turned()).toBe('none');
+    await more.click();
+    await expect(win.getByRole('menu')).toBeVisible();
+    await expect.poll(turned).toBe('90deg');
+    await win.keyboard.press('Escape');
+    await expect.poll(turned).toMatch(/^(?:none|0deg)$/u);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a folder opens as a page of its own in the panel and goes back the other way, with the keyboard; nothing of it stays', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'drashti-inner-'));
+  const top = join(work, 'Placeholder Sabha');
+  mkdirSync(join(top, 'Week 1', 'Pictures'), { recursive: true });
+  const { app, win } = await launchMotionApp({
+    DRASHTI_TEST_MOTION_AT_START: 'lively',
+    DRASHTI_TEST_SMART_SCAN_MS: '1000',
+    DRASHTI_TEST_SMART_SETTLE_MS: '500',
+  });
+  try {
+    for (const name of ['Opening.png', join('Week 1', 'First.png'), join('Week 1', 'Pictures', 'Deep.png')])
+      await makeTestImage(win, join(top, name), { color: '#14532d' });
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+    }, top);
+    await win.getByRole('button', { name: 'New playlist or folder', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'Smart Playlist from a Folder…', exact: true }).click();
+    const panel = win.getByTestId('playlist-folders');
+    const folder = panel.getByTestId('playlist-folder');
+    await expect(folder).toHaveText(/Week 1/u, { timeout: 120_000 });
+    await letTimePass(win, 1000, 'the show is quiet');
+
+    const caught = catchAt(win, 60, '[data-testid="playlist-folders"]');
+    await folder.click();
+    expect(await caught).toBeGreaterThan(1);
+    // There and pressable from its first frame: only what is drawn on it is on its way, from the right.
+    const back = win.getByTestId('folder-up');
+    await expect(back).toHaveText('Back to Placeholder Sabha');
+    const inner = folder.filter({ hasText: 'Pictures' });
+    const place = await inner.boundingBox();
+    const drawn = await inner.locator(':scope > *').first().boundingBox();
+    expect(await win.locator('[data-leaving-host]').count(), 'the list it was in is going').toBe(1);
+    await letGo(win);
+    expect(await inner.boundingBox()).toEqual(place);
+    expect((await inner.locator(':scope > *').first().boundingBox())?.x).toBeLessThan(drawn?.x ?? 0);
+    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+
+    // The keyboard goes with the pages, and nothing moves for it.
+    await back.focus();
+    await win.keyboard.press('Enter');
+    await expect(folder).toHaveText(/Week 1/u);
+    await expect(folder).toBeFocused();
+    expect(await win.locator('[data-leaving-host]').count(), 'by key it stands there at once').toBe(0);
+    await win.keyboard.press('Enter');
+    await expect(back).toBeFocused();
+  } finally {
+    await app.close();
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('what lies behind a dialog steps back and comes forward again; LIVE and the show controls never do, and in a live sabha nothing does', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  const behind = () =>
+    win
+      .locator('[data-arrangement-slot="left"], [data-arrangement-slot="middle"]')
+      .evaluateAll((parts) => parts.map((part) => getComputedStyle(part).scale));
+  const live = win.locator('[data-arrangement-slot="live"]');
+  const openAndShut = async (says: string, back: string) => {
+    const kept = [await keptPlaces(win), await live.boundingBox()];
+    // By the mouse: opened by a key, a dialog is there at once and nothing moves for it.
+    await rows(win).nth(1).click();
+    await chooseMenuItem(app, 'keyboard-shortcuts');
+    const dialog = win.getByTestId('keys-sheet');
+    await expect(dialog).toBeVisible();
+    await settled(win);
+    expect(await behind(), says).toEqual([back, back]);
+    expect([await keptPlaces(win), await live.boundingBox()], says).toEqual(kept);
+    await dialog
+      .getByRole('button', { name: /^Close/u })
+      .first()
+      .click();
+    await expect(dialog).toHaveCount(0);
+    await settled(win);
+    expect(await behind(), `${says}, shut again`).toEqual(['none', 'none']);
+  };
+  try {
+    await openAndShut('nothing on the screens', '0.985');
+    await goLive(win);
+    await openAndShut('a slide on the screens', 'none');
   } finally {
     await app.close();
   }

@@ -4,7 +4,7 @@ import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
 import { installSearchLight31 } from '../motion/search-light31';
 import { useSyncExternalStore } from 'react';
-import { installFollowLight31 } from './follow-light31';
+import { installFollowLight } from './follow-light';
 import './smooth31.css';
 import {
   CONSOLE_MOTION30,
@@ -21,7 +21,7 @@ let stop: (() => void) | undefined;
 /** The small answers of the window's fields, tick boxes, search boxes and lists (alpha.31), while its motion is on. */
 let stopAnswers: (() => void) | undefined;
 function answersOf31(doc: Document): () => void {
-  const ends = [installAnswers31(doc), installSearchLight31(doc), installFollowLight31(doc)];
+  const ends = [installAnswers31(doc), installSearchLight31(doc), installFollowLight(doc)];
   return () => {
     for (const end of ends) end();
   };
