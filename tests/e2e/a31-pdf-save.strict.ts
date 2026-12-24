@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   importAndGetIds,
   launchApp,
+  letTimePass,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -44,10 +45,10 @@ test(`a save of a PDF of ${String(COUNT)} pages, with Next pressed meanwhile`, a
           async ({ BrowserWindow }, [pages, lines]) => {
             const page = new BrowserWindow({ show: false });
             const body = Array.from(
-              { length: pages ?? 0 },
+              { length: pages },
               (_, p) =>
                 `<div style="break-after:page"><h2>Placeholder page ${String(p + 1)}</h2>${Array.from(
-                  { length: lines ?? 0 },
+                  { length: lines },
                   (_, n) =>
                     `<div>Line ${String(n + 1)} of <b>placeholder</b> words, <i>as a book</i> has them</div>`,
                 ).join('')}</div>`,
@@ -92,7 +93,7 @@ test(`a save of a PDF of ${String(COUNT)} pages, with Next pressed meanwhile`, a
     await expect(editor.getByTestId('editor-slide-thumb')).toHaveCount(COUNT, { timeout: 60_000 });
     // Every page read: none says Preparing any more.
     await expect(editor.getByText('Preparing', { exact: false })).toHaveCount(0, { timeout: 240_000 });
-    await ed.waitForTimeout(1500);
+    await letTimePass(ed, 1500, 'what the last page brought is drawn');
     says['objects on page 1'] = await editor.locator('[data-page-words] [data-element]').count();
 
     await app.evaluate(() => {
@@ -132,14 +133,15 @@ test(`a save of a PDF of ${String(COUNT)} pages, with Next pressed meanwhile`, a
           void (globalThis as PageGlobals).drashti.engine.dispatch({
             type: n % 40 < 20 ? 'next' : 'previous',
           });
+          // eslint-disable-next-line no-restricted-syntax -- the presses' own pace, ten a second, inside the window
           await new Promise((r) => setTimeout(r, 100));
         }
         return at;
       }, ms);
-      await ed.waitForTimeout(500);
+      await letTimePass(ed, 500, 'presses already run as the work begins');
       await act();
       const presses = await pressed;
-      await ed.waitForTimeout(1000);
+      await letTimePass(ed, 1000, 'presses run on after it');
       const stands = (await app.evaluate(() => [...(globalThis as Stands).__stands])).map(([, long]) => long);
       const shown = (await out.evaluate(() => [...(globalThis as Hall).__shown])).filter(
         ([at]) => at >= from,

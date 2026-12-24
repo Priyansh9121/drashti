@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   importAndGetIds,
   launchApp,
+  letTimePass,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -141,7 +142,7 @@ async function open() {
   const hall = async (name: string) => {
     let last = await out.screenshot();
     for (let n = 0; n < 40; n++) {
-      await out.waitForTimeout(150);
+      await letTimePass(out, 150, 'between two looks at the hall');
       const next = await out.screenshot();
       if (next.equals(last)) break;
       last = next;
@@ -202,7 +203,7 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
   await editor.getByTestId('save-stay').click();
   await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
   await expect(out.locator('[data-slide]').last().locator('[data-shape="path"]')).toHaveCount(1);
-  await out.waitForTimeout(700);
+  await letTimePass(out, 700, 'the hall draws nothing more after the save');
   saving.on = false;
   await watch;
   expect(looks, 'looked while it was saved').toBeGreaterThan(5);
