@@ -44,6 +44,7 @@ async function statePaint(button: Locator) {
     return {
       fill: style.backgroundColor,
       words: style.color,
+      edge: style.borderTopColor,
       grounds,
       root: document.documentElement.dataset,
       candidates,
@@ -56,7 +57,7 @@ async function statePaint(button: Locator) {
   });
 }
 
-test('approved Console list selection is a key in the colour’s own paint, with readable words and fixed inert bounds, in all 55 palettes', async () => {
+test('approved Console list selection is a key in the colour’s own paint, with readable words and fixed inert bounds, in every palette', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp();
   try {
@@ -74,11 +75,13 @@ test('approved Console list selection is a key in the colour’s own paint, with
       await expect(pill).toHaveCSS('pointer-events', 'none');
       await expect(pill).toHaveAttribute('aria-hidden', 'true');
       const selected = win.getByTestId('library-button');
-      await expect(selected).toHaveCSS('color', cssPaint30(palette.t.tx));
+      // Keys of another tone than the window (dark ones in a light window of glass, `kt`) have words of their own.
+      const words = ('kt' in palette.t && palette.t.kt) || palette.t.tx;
+      await expect(selected).toHaveCSS('color', cssPaint30(words));
       // Its face from its top to its foot, so wherever the words lie on it.
       for (const part of ['var(--k3-face-a)', 'var(--k3-face-b)', 'var(--k3-foot)'])
         expect(
-          contrastRatio(palette.t.tx, await seenOver(win, [await filledAs(win, part)])),
+          contrastRatio(words, await seenOver(win, [await filledAs(win, part)])),
           `${palette.id}: the words on ${part}`,
         ).toBeGreaterThanOrEqual(4.5);
       expect(await pill.boundingBox()).toEqual(await selected.boundingBox());
@@ -88,7 +91,7 @@ test('approved Console list selection is a key in the colour’s own paint, with
   }
 });
 
-test('approved Console selection and lit covers keep their real pixel paints and contrast in all 55 palettes and both modes', async () => {
+test('approved Console selection and lit covers keep their real pixel paints and contrast in every palette and both modes', async () => {
   test.setTimeout(300_000);
   const { app } = await launchApp();
   try {
@@ -122,7 +125,13 @@ test('approved Console selection and lit covers keep their real pixel paints and
           await expect(button, `${palette.id} ${id} hover`).toHaveCSS('background-color', 'rgb(217, 30, 42)');
           await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
           const ground = await seenOver(win, actual.grounds);
-          expect(contrastRatio(hex(actual.fill), ground)).toBeGreaterThanOrEqual(3);
+          // Of glass, a cover that is on is told by its edge, LIVE's own red (styles/glass-material.css).
+          const glass = 'mat' in palette.t;
+          if (glass) expect(actual.edge, `${palette.id} ${id} edge`).toBe(cssPaint30(palette.t.live));
+          expect(
+            contrastRatio(hex(glass ? actual.edge : actual.fill), ground),
+            `${palette.id} ${id} on its ground`,
+          ).toBeGreaterThanOrEqual(3);
           expect(contrastRatio(hex(actual.words), hex(actual.fill))).toBeGreaterThanOrEqual(4.5);
           expect(await button.boundingBox()).toEqual(before);
           await win.mouse.down();
