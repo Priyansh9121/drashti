@@ -64,3 +64,23 @@ for (const engine of ['webkit', 'chromium'] as const)
       await app.close();
     }
   });
+
+/* Where nothing moves the yes was once told to the page as it stood before it: "taken", and the phone never went on. */
+test('with reduced motion a yes still opens the phone’s own page', async () => {
+  const { app } = await launchApp(NETWORK_ENV);
+  const phone = await device('chromium');
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const { base } = await networkOn(win);
+    const code = await pairingCode(win, 'remote', 'Code boxes at rest');
+    const p = phone.page;
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.goto(base + '/pair');
+    await p.getByTestId('pair-code').fill(code);
+    await p.waitForURL(base + '/remote');
+  } finally {
+    await phone.close();
+    await app.close();
+  }
+});
