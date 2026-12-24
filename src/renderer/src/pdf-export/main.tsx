@@ -9,6 +9,7 @@ import { SlideView } from '../render/SlideView';
 import { ScreenPictures } from '../render/picture-looks';
 import { widthOfWords } from '../render/words-width';
 import { faintLine } from '../../../shared/page-picture';
+import { fitElements } from '../../../shared/slide-size';
 import { preloadFonts } from '../render/fonts';
 import { stillSettled } from '../render/stills';
 import '../render/fonts.css';
@@ -194,6 +195,19 @@ async function draw(): Promise<void> {
       if (picture) {
         sheet.textContent = 'html,body,#root{margin:0;padding:0;overflow:hidden;background:#000}';
       }
+      // Chromium lays each edge on a whole unit. What lies over a page's picture has to meet it closer than a point.
+      const fine = paper ? 8 : 1;
+      const size = { width: width * fine, height: height * fine };
+      const scale = (picture?.scale ?? 4 / 3) / fine;
+      const shown = {
+        ...slide,
+        ...size,
+        elements: fitElements(
+          picture ? slide.elements : slide.elements.map((each) => faintLine(each, widthOfWords)),
+          slide,
+          size,
+        ),
+      };
       // Element geometry is in design pixels; one design unit is one PDF point.
       // Chromium uses 96 CSS pixels per inch and PDF uses 72 points per inch.
       if (!picture)
@@ -203,24 +217,20 @@ async function draw(): Promise<void> {
           <div
             style={{
               position: picture ? 'relative' : undefined,
-              transform: `scale(${String(picture?.scale ?? 4 / 3)})`,
+              transform: `scale(${String(scale)})`,
               transformOrigin: 'top left',
-              width,
-              height,
+              ...size,
             }}
           >
             {paper && page.kind === 'original' && (
-              <PagePaper src={paper.src} turns={page.turns ?? 0} paper={slide} />
+              <PagePaper src={paper.src} turns={page.turns ?? 0} paper={size} />
             )}
             {picture ? (
               <ScreenPictures.Provider value={{ pictures: picture.looks, liveZoom: null }}>
-                <SlideView slide={slide} media="still" />
+                <SlideView slide={shown} media="still" />
               </ScreenPictures.Provider>
             ) : (
-              <SlideView
-                slide={{ ...slide, elements: slide.elements.map((each) => faintLine(each, widthOfWords)) }}
-                media="still"
-              />
+              <SlideView slide={shown} media="still" />
             )}
           </div>,
         ),
@@ -231,7 +241,7 @@ async function draw(): Promise<void> {
         await window.drashti.pdfExport.capture(job.id, index);
         return;
       }
-      const cleanupEffects = await rasterizeTextEffects(mount, { width, height }, () =>
+      const cleanupEffects = await rasterizeTextEffects(mount, size, scale, () =>
         window.drashti.pdfExport.capture(job.id, index),
       );
       try {
