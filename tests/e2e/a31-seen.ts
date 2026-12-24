@@ -361,8 +361,15 @@ export async function statesOf(
   if (checked && !kind.off) {
     const over = async (to: string) => {
       await at.click();
+      // Audience and Stage ask first while something is live.
+      const sure = page.getByRole('button', { name: 'Turn off', exact: true });
+      await expect
+        .poll(async () => (await at.getAttribute('aria-checked')) === to || (await sure.count()) > 0)
+        .toBe(true);
+      if ((await sure.count()) > 0) await sure.click();
       await page.mouse.move(1, 1);
       await expect(at).toHaveAttribute('aria-checked', to);
+      await expect(sure).toHaveCount(0);
     };
     await over(checked === 'true' ? 'false' : 'true');
     out.lit = of(rest, await picture());

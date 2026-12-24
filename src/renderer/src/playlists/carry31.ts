@@ -107,13 +107,18 @@ export function carry31(
   }
   /** The list's own row was taken out meanwhile (another computer, a phone): there is nothing to put anywhere. */
   const gone = () => effect === 'move' && !source.isConnected;
+  /** The last move told of no button. */
+  let loose = false;
   const move = (e: PointerEvent) => {
     e.stopImmediatePropagation();
-    // Let go of where no window of ours heard it: said here to all (cancel, below).
+    // Let go of where no window of ours heard it: said here to all (cancel, below). By the second such move, as every
+    // one is then: the computer can tell of a single one, elsewhere, while the button is held (macOS does).
     if ((e.buttons & 1) === 0) {
-      window.dispatchEvent(new PointerEvent('pointercancel'));
+      if (loose) window.dispatchEvent(new PointerEvent('pointercancel'));
+      loose = true;
       return;
     }
+    loose = false;
     if (gone()) {
       end(false);
       return;

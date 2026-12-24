@@ -415,8 +415,12 @@ export function installOperatorMotion(doc: Document): () => void {
       yield { request, plan };
     }
   };
+  // What one commit brings is played together at its end (the observer below): a tool's own movement read the whole window
+  // again after its button's line was made, some 15 ms on an old computer as each tool opened.
+  let gathered: Parameters<typeof prepare>[] | null = null;
   const play = (...args: Parameters<typeof prepare>) => {
-    for (const { request } of prepare(...args)) runtime.play(request);
+    if (gathered) gathered.push(args);
+    else for (const { request } of prepare(...args)) runtime.play(request);
   };
   /*
    * Plays of one event, each read before any is painted (sc-panim round 5, A226). Played one by one, the second play's
@@ -785,8 +789,7 @@ export function installOperatorMotion(doc: Document): () => void {
         return true;
     return false;
   };
-  const observer = new win.MutationObserver((records) => {
-    sync();
+  const heard = (records: readonly MutationRecord[]) => {
     const addedRows = new Set<HTMLElement>();
     // A commit's records mostly share a few targets (a list's rows under one parent): each target's ancestors are
     // looked up once per batch, not once per record (alpha.29 sc-panim: this callback ran 10-26 ms a commit at 4x CPU).
@@ -851,6 +854,16 @@ export function installOperatorMotion(doc: Document): () => void {
       }
       rows.forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
     }
+  };
+  const observer = new win.MutationObserver((records) => {
+    sync();
+    const plays: Parameters<typeof prepare>[] = (gathered = []);
+    try {
+      heard(records);
+    } finally {
+      gathered = null;
+    }
+    if (plays.length > 0) playTogether(...plays);
     // Mutations made by our own paint are consumed here; no virtual-row/observer replay.
     observer.takeRecords();
   });
