@@ -99,8 +99,12 @@ for (const kind of ['typing', 'drag'] as const) {
       expect(rawContent(s.userData, s.id)).toEqual(s.before);
       expect(hashFile(s.fixture.file)).toBe(s.fixture.sha256);
 
-      // Cancel has not silently acknowledged conversion for the next gesture.
-      await firstContentIntent(s.ed, kind);
+      // Cancel has not silently acknowledged conversion for the next gesture. The words are chosen still: a click on
+      // them is enough to type.
+      if (kind === 'typing') {
+        const p = await sourcePoint(s.ed);
+        await s.ed.mouse.click(p.x, p.y);
+      } else await firstContentIntent(s.ed, kind);
       await expectWarningBeforeChange(s.ed, s.editor, beforeCanvas);
       await warning(s.ed).getByRole('button', { name: DRAFT_WARNING.cancel, exact: true }).click();
       expect(rawContent(s.userData, s.id)).toEqual(s.before);

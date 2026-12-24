@@ -172,6 +172,8 @@ interface Place {
 }
 /** Whether the hours show: "1:05:00" is wide, and the pot makes room for it. */
 const hours = (text: string): boolean => Array.from(text).length > 5;
+/** Where its time stands. */
+export const popcornTime = (f: ShowFrame): Box => placed(f).time;
 function placed(f: ShowFrame): Place {
   const { w, h, numbers: n } = f;
   // A label may take two lines, down to where the numbers' own place begins: no number stands higher than that.

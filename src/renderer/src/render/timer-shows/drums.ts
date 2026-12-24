@@ -1,6 +1,7 @@
 import type { Box, DrawShow, ShowFrame } from './frame';
 import {
   between,
+  type Cell,
   cells,
   chance,
   clear,
@@ -190,6 +191,8 @@ function drawDrum(
 
 // ---- what is on the enamel -------------------------------------------------------------------------
 
+/** A numeral's place, of the height of its barrel's step. */
+const WRITTEN = 0.97;
 /** A numeral in ivory enamel with a gold edge, on black; on a wide barrel, a scale at both sides. */
 function numeral(f: ShowFrame, text: string, band: Span, r: Row): Picture {
   const ink = f.warn ?? f.color ?? '#fff8e6';
@@ -205,7 +208,7 @@ function numeral(f: ShowFrame, text: string, band: Span, r: Row): Picture {
       const thick = H * (i === 5 ? 0.014 : 0.008);
       for (const x of [W * 0.02, W * 0.98 - long]) ctx.fillRect(x, (H * i) / 10 - thick / 2, long, thick);
     }
-    const h = H * 0.97;
+    const h = H * WRITTEN;
     const place: Box = { x: -W / 2, y: -h / 2, w: W, h };
     const letter = /\p{L}/u.test(text);
     ctx.font = fontOf(f, h);
@@ -640,6 +643,26 @@ function turning(
   };
 }
 
+/** The row of the time: as large as fits. */
+function rowOf(f: ShowFrame): { R: number; places: (Barrel & Span)[] } {
+  const chars = barrelsOf(f);
+  const across = chars.reduce((sum, c) => sum + c.wide, 0);
+  const R = Math.min(f.numbers.h * 0.72, (f.numbers.w * 1.07) / (across + 2 * END));
+  let x = f.w / 2 - (across * R) / 2;
+  const places = chars.map((c) => {
+    const place = { ...c, x, w: c.wide * R };
+    x += place.w;
+    return place;
+  });
+  return { R, places };
+}
+/** Where its time stands. */
+export function drumsTime(f: ShowFrame): Cell[] {
+  const { R, places } = rowOf(f);
+  const h = R * STEP * WRITTEN;
+  return places.map((c) => ({ ...c, y: f.numbers.y + (f.numbers.h - h) / 2, h }));
+}
+
 export const drums: DrawShow = (ctx, f) => {
   const { left, past, t } = f;
   const metal = metalFor(f);
@@ -670,19 +693,6 @@ export const drums: DrawShow = (ctx, f) => {
     return;
   }
 
-  // The row of the time: as large as fits.
-  const rowOf = (g: ShowFrame) => {
-    const chars = barrelsOf(g);
-    const across = chars.reduce((sum, c) => sum + c.wide, 0);
-    const R = Math.min(g.numbers.h * 0.72, (g.numbers.w * 1.07) / (across + 2 * END));
-    let x = cx - (across * R) / 2;
-    const places = chars.map((c) => {
-      const place = { ...c, x, w: c.wide * R };
-      x += place.w;
-      return place;
-    });
-    return { R, places };
-  };
   const { R, places } = rowOf(f);
   const [last, pair] = [places[places.length - 1], places[places.length - 2]];
   if (!last) return;

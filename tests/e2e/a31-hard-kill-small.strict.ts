@@ -4,9 +4,22 @@ import { build } from 'esbuild';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { openDatabase } from '../../src/main/db/database';
+import { PresentationRepo } from '../../src/main/db/presentations';
+import { asAlpha30Left, whatIsLeft } from './a31-old-library';
 import { chance } from './seeded';
 
 /*
@@ -230,6 +243,112 @@ test(`${String(ROUNDS)} kills of the library, media, backups and live state (see
     wrong.push(`${String(left.length)} half files stay in the data folder: ${left.slice(0, 5).join(', ')}`);
   rmSync(base, { recursive: true, force: true });
   expect(wrong, wrong.join('\n')).toEqual([]);
+});
+
+/*
+ * The first start of a library alpha.30 left makes a list by reading every deck there is (the index slides_preparing).
+ * Killed while it does, again and again on the same library, until the list is made; then with the next library.
+ */
+test(`${String(ROUNDS)} kills while the list of cut short imports is made (seed ${String(SEED)}): the library is whole after each, and the start that is let be has all of it`, async () => {
+  test.setTimeout(120_000 + ROUNDS * 15_000);
+  const DECKS = 9900;
+  const base = mkdtempSync(join(tmpdir(), 'drashti-list-'));
+  const old = join(base, 'old.sqlite');
+  const library = join(base, 'drashti.sqlite');
+  const db = openDatabase(old);
+  new PresentationRepo(db).ensureLibrary('Placeholder library');
+  asAlpha30Left(db, DECKS);
+  const before = whatIsLeft(db);
+  const again = () => {
+    for (const s of ['', '-wal', '-shm']) {
+      rmSync(`${library}${s}`, { force: true });
+      if (s !== '-shm') copyFileSync(`${old}${s}`, `${library}${s}`, constants.COPYFILE_FICLONE);
+    }
+  };
+  const hand = join(base, 'list.cjs');
+  await build({
+    stdin: {
+      contents: `
+        import { writeSync } from 'node:fs';
+        import { openDatabase } from '../../src/main/db/database';
+        import { PresentationRepo } from '../../src/main/db/presentations';
+        const presentations = new PresentationRepo(openDatabase(process.argv[2] ?? ''));
+        writeSync(1, 'making');
+        presentations.clearPreparing();
+        writeSync(1, 'made');`,
+      resolveDir: __dirname,
+      loader: 'ts',
+    },
+    outfile: hand,
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    external: ['better-sqlite3', 'electron'],
+    logLevel: 'error',
+  });
+  /** A start, killed `after` ms into the making of the list, or let be: how long that took. */
+  const start = async (after: number) => {
+    const child = spawn(process.execPath, [hand, library], {
+      stdio: ['ignore', 'pipe', 'inherit'],
+      env: { ...process.env, NODE_PATH: join(process.cwd(), 'node_modules') },
+    });
+    const closed = once(child, 'close');
+    await once(child.stdout, 'data');
+    const from = performance.now();
+    let took = Infinity;
+    child.stdout.once('data', () => (took = performance.now() - from));
+    if (after !== Infinity) {
+      // To the tenth of a millisecond, which no timer is.
+      while (performance.now() - from < after);
+      child.kill('SIGKILL');
+    }
+    await closed;
+    return took;
+  };
+  const random = chance(SEED);
+  const wrong: string[] = [];
+  const cameTo = { 'while it was made': 0, 'after it': 0 };
+  again();
+  const whole0 = await start(Infinity);
+  let libraries = 1;
+  again();
+  for (let kill = 1; kill <= ROUNDS; kill++) {
+    // Up to a little past its end; one in four at the very end, where it is written.
+    const after = random() < 0.25 ? whole0 * (0.85 + random() * 0.3) : whole0 * random() * 1.05;
+    await start(after);
+    const say = (what: string) =>
+      wrong.push(`kill ${String(kill)}, ${after.toFixed(1)} ms into the making: ${what}`);
+    const look = join(base, 'look.sqlite');
+    for (const s of ['', '-wal']) {
+      rmSync(`${look}${s}`, { force: true });
+      if (existsSync(`${library}${s}`))
+        copyFileSync(`${library}${s}`, `${look}${s}`, constants.COPYFILE_FICLONE);
+    }
+    const db = new Database(look);
+    const left = whatIsLeft(db);
+    db.close();
+    for (const what of whole(look)) say(what);
+    if (JSON.stringify(left.all) !== JSON.stringify(before.all))
+      say(`${JSON.stringify(left.all)} instead of ${JSON.stringify(before.all)}`);
+    if (!left.made && !left.cutShort) say('the slide cut short was put right with no list made');
+    cameTo[left.made ? 'after it' : 'while it was made']++;
+    if (!left.made && kill < ROUNDS) continue;
+    await start(Infinity);
+    const now = new Database(library);
+    const then = whatIsLeft(now);
+    now.close();
+    if (!then.made || then.cutShort || JSON.stringify(then.all) !== JSON.stringify(before.all))
+      say(`the start after it left ${JSON.stringify(then)}`);
+    libraries++;
+    again();
+  }
+  db.close();
+  console.log(
+    `seed ${String(SEED)}: the list takes ${whole0.toFixed(0)} ms; ${String(ROUNDS)} kills in ${String(libraries - 1)} libraries of ${String(DECKS)} decks, ${JSON.stringify(cameTo)}, ${String(wrong.length)} things wrong`,
+  );
+  rmSync(base, { recursive: true, force: true });
+  expect(wrong, wrong.join('\n')).toEqual([]);
+  expect(cameTo['while it was made'], 'most kills came while the list was made').toBeGreaterThan(ROUNDS / 2);
 });
 
 const folders = (at: string) =>

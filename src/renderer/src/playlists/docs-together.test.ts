@@ -56,6 +56,10 @@ const slidesDrawn = ({ docs, coming }: ReturnType<typeof useDocs.getState>) =>
       coming.has(id) ? n : n + (doc?.groups.reduce((all, g) => all + g.slides.length, 0) ?? 0),
     0,
   );
+/** The clock the store reads: drawing a change takes `aTurn` ms, and `aSlide` more for each slide it draws. */
+let clock = 1;
+let aTurn = 0;
+let aSlide = 0;
 let unsubscribe: () => void = () => undefined;
 
 beforeEach(() => {
@@ -64,9 +68,14 @@ beforeEach(() => {
   useDocs.setState({ docs: {}, coming: new Set() });
   changes = 0;
   drawnAt = [];
+  // As on the lead's Mac: about 10 ms a turn, whatever it draws, and 1.7 for each slide.
+  [clock, aTurn, aSlide] = [1, 10, 1.7];
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
   unsubscribe = useDocs.subscribe((now, was) => {
     if (now.docs !== was.docs) changes += 1;
-    drawnAt.push(slidesDrawn(now) - slidesDrawn(was));
+    const drawn = slidesDrawn(now) - slidesDrawn(was);
+    drawnAt.push(drawn);
+    clock += aTurn + aSlide * Math.max(0, drawn);
   });
 });
 afterEach(async () => {
@@ -74,6 +83,7 @@ afterEach(async () => {
   for (const id of [...waiting.keys()]) await answer(id);
   release();
   await vi.advanceTimersByTimeAsync(200);
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -134,6 +144,18 @@ describe('a playlist’s presentations, shown together as they come', () => {
     await vi.runAllTimersAsync();
     expect(slidesDrawn(useDocs.getState())).toBe(6000);
     expect(Math.max(...drawnAt), 'slides drawn at once').toBeLessThanOrEqual(40);
+  });
+
+  // Each turn costs the window the same again: a hundred small ones took 10 s where a few larger ones do.
+  it('draws more in a turn where they are light, and never so many that one takes much longer than 40 ms', async () => {
+    [aTurn, aSlide] = [10, 0.25];
+    release = wantDocs(LONG);
+    await allCome();
+    await vi.runAllTimersAsync();
+    expect(slidesDrawn(useDocs.getState())).toBe(6000);
+    expect(drawnAt.length, 'turns for 6,000 light slides').toBeLessThan(90);
+    expect(Math.max(...drawnAt), 'slides drawn at once').toBeLessThanOrEqual(160);
+    expect(Math.max(...drawnAt) * aSlide + aTurn, 'ms of the longest turn').toBeLessThanOrEqual(50);
   });
 
   it('draws the first of them at once, in the list’s order, and one that goes meanwhile is no longer awaited', async () => {

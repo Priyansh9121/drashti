@@ -11,7 +11,6 @@ import {
   operatorPage,
   operatorReady,
   type PageGlobals,
-  leaveSlideEditor,
 } from './helpers';
 import { testFfmpeg } from './stream-helpers';
 import { expectNoSeriousA11yIssues } from './a11y';
@@ -229,7 +228,7 @@ test('idle lighter copies and vertical clip exports keep the originals and stop 
       .toBeGreaterThanOrEqual(1);
     await expect(end).toHaveValue('2');
     await win.keyboard.insertText('1.750');
-    await editor.getByRole('button', { name: 'Preparation and export', exact: true }).click();
+    await editor.getByRole('button', { name: 'Export', exact: true }).click();
     await editor.getByLabel('Picture and sound').selectOption('original');
     await editor.getByLabel('Clip shape').selectOption('vertical');
     await editor.getByLabel('Also add the clip to Media').check();
@@ -260,7 +259,7 @@ test('idle lighter copies and vertical clip exports keep the originals and stop 
     await test
       .info()
       .attach('Queued clip export', { body: await editor.screenshot(), contentType: 'image/png' });
-    await leaveSlideEditor(editor);
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
     await win.getByRole('button', { name: 'Discard changes', exact: true }).click();
     await expect(editor).not.toBeVisible();
     expect(accepted.job.state).toBe('waiting');
@@ -629,7 +628,7 @@ test('a ready codec copy can be stopped for the original, and Retry uses that sa
     await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
     const editor = win.getByTestId('edit-video');
     await expect(editor).toBeVisible();
-    await editor.getByRole('button', { name: 'Preparation and export', exact: true }).click();
+    await editor.getByRole('button', { name: 'Export', exact: true }).click();
     const panel = editor.getByTestId('video-proxy-info');
     const words = panel.getByRole('status');
     const stop = panel.getByRole('button', { name: 'Stop lighter copy', exact: true });

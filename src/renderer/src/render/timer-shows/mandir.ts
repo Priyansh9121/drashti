@@ -240,12 +240,42 @@ const sky = (hour: keyof typeof COURTS, f: ShowFrame, far: number, deep: number)
     }
   });
 
+/** All of the time it began with, ms; 0: it has no end, or that is not known. */
+const wholeOf = ({ left, share }: ShowFrame): number => (left !== null && share > 0 ? left / share : 0);
+/**
+ * How much of it is built, stone by stone until the last ten seconds (its floor and the first courses stand from the
+ * beginning), in how long, and how far the time has gone from above it to its right (0 to 1) as it grows.
+ */
+function courses(f: ShowFrame): { built: number; time: number; aside: number } {
+  const total = wholeOf(f);
+  const time = Math.max(1, total - LAST) / (1 - BEGUN);
+  const built = total <= LAST ? 1 : unit(1 - ((f.left ?? 0) - LAST) / time);
+  return { built, time, aside: smooth(unit(((built - MEETS) * time) / ASIDE + 1)) };
+}
+/** The sky for the time: over the mandir, or to the right of the great shikhar. */
+const skyAt = (f: ShowFrame, p: Place, x: number, w: number): Box => {
+  const [top, beside] = [headOf(f), goesAside(f)];
+  const room = p.Y(beside ? ABOVE : POLE) - (beside ? 0 : 0.03 * f.h) - top;
+  const h = Math.min(room, f.numbers.h);
+  return { x, y: top + (room - h) / 2, w, h };
+};
+const skyOver = (f: ShowFrame, p: Place): Box => skyAt(f, p, f.numbers.x, f.numbers.w);
+const skyBeside = (f: ShowFrame, p: Place): Box => {
+  const x = p.cx + BESIDE * p.k;
+  return skyAt(f, p, x, 0.965 * f.w - x);
+};
+/** Where its time stands. */
+export const mandirTime = (f: ShowFrame): Box => {
+  const { away } = placesOf(f);
+  return goesAside(f) && courses(f).aside >= 0.5 ? skyBeside(f, away) : skyOver(f, away);
+};
+
 export const mandir: DrawShow = (ctx, f) => {
   const done = f.past !== null;
   const endless = f.left === null;
   const left = f.left ?? 0;
   const past = resting(f.past ?? 0);
-  const total = !endless && f.share > 0 ? left / f.share : 0;
+  const total = wholeOf(f);
   const grown = done || endless ? 1 : unit(1 - f.share);
 
   // At zero the eye goes nearer to it, or steps back from it for a message: on its way it is drawn for the larger of the
@@ -285,10 +315,8 @@ export const mandir: DrawShow = (ctx, f) => {
   // The first of the sun is on the great kalash in the last seconds; after zero it comes down to the ground.
   const come = done ? mix(330, 1050, smooth(unit((past - 250) / 1700))) : mix(60, 330, near);
   const light: Light = { base: 0.05 + 0.2 * grown + 0.15 * near, line: endless ? 1050 : come };
-  // Stone by stone until the last ten seconds; its floor and the first courses stand from the beginning.
-  const time = Math.max(1, total - LAST) / (1 - BEGUN);
-  const built = total <= LAST ? 1 : unit(1 - (left - LAST) / time);
-  if (!done) numbers(ctx, f, places, smooth(unit(((built - MEETS) * time) / ASIDE + 1)));
+  const { built, time, aside } = courses(f);
+  if (!done) numbers(ctx, f, places, aside);
   const all = (on: CanvasRenderingContext2D): void => {
     building(on, p, light, built, time);
     lamps(on, f, p, built, 1 - 0.6 * rise);
@@ -455,17 +483,9 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, { away, end }: Pla
   const write = (text: string, was: string, box: Box): void => {
     drawCarved(ctx, { ...f, text, was }, box, metalFor(f, METALS.gold), arrive, leave);
   };
-  const [n, top, beside] = [f.numbers, headOf(f), goesAside(f)];
-  const boxOf = (p: Place, x: number, w: number): Box => {
-    const room = p.Y(beside ? ABOVE : POLE) - (beside ? 0 : 0.03 * f.h) - top;
-    const h = Math.min(room, n.h);
-    return { x, y: top + (room - h) / 2, w, h };
-  };
-  const above = boxOf(away, n.x, n.w);
-  const right = (p: Place): Box => {
-    const x = p.cx + BESIDE * p.k;
-    return boxOf(p, x, 0.965 * f.w - x);
-  };
+  const beside = goesAside(f);
+  const above = skyOver(f, away);
+  const right = (p: Place): Box => skyBeside(f, p);
   // A second alone stands close to the shikhar, in the room of two digits.
   const side = right(away);
   const alone = beside ? { ...side, w: Math.min(side.w, 1.3 * side.h) } : above;

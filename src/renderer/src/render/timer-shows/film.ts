@@ -456,6 +456,13 @@ function age(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, rise: numb
   ctx.restore();
 }
 
+/** Where its time stands. */
+export function filmTime(f: ShowFrame): Box {
+  const { paper, x } = gateOf(f);
+  const w = paper.w * 0.81;
+  return { ...f.numbers, x: x - w / 2, w };
+}
+
 /** The time in lacquer: a character that changes is pulled down into its place as a frame is. */
 function time(
   ctx: CanvasRenderingContext2D,
@@ -800,8 +807,7 @@ export const film: DrawShow = (ctx, f) => {
   }
   dust(ctx, f, gate, rise);
 
-  const room = gate.paper.w * 0.81;
-  const box = { ...f.numbers, x: gate.x - room / 2, w: room };
+  const box = filmTime(f);
   if (last && n === 10 && f.since < 80) {
     // The time that stood there leaves as each number after it does.
     ctx.globalAlpha = 1 - smooth(f.since / 80);

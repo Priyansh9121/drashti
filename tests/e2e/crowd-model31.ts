@@ -300,9 +300,12 @@ export class Model {
     this.cover = this.cover === cover ? null : cover;
   }
 
-  /** The words up are the library's words (a slide deleted since keeps those it had). */
-  libraryChanged(pres: string | null): void {
-    this.up = this.fresh(this.up);
+  /**
+   * The words up are the library's words (a slide deleted since keeps those it had); written anew by an import, they
+   * wait for the next press.
+   */
+  libraryChanged(pres: string | null, imported = false): void {
+    if (pres === this.up.slide?.pres && !imported) this.up = this.fresh(this.up);
     for (const next of this.nexts)
       if (pres === null || [next.at.pres, this.at.pres].some((at) => at !== null && presOf(at) === pres))
         next.changed = true;
