@@ -112,6 +112,14 @@ const ShadowTail = () => (
   </span>
 );
 
+/**
+ * A box's inset shadow hardly blurred, as the keys' and their trays' are on the way in and out of being pressed
+ * (alpha.31): the chip blurs it by its smallest step, a kind of its own.
+ */
+const SoftInset = () => (
+  <span className="block h-4 w-8 rounded-md" style={{ boxShadow: 'inset 0 1px 1px #000' }} />
+);
+
 /** The pieces beside icons: every tile of this layer is drawn multisampled. */
 function WithIcons() {
   return (
@@ -171,6 +179,7 @@ function Plain() {
       <span className="block h-4 w-8 bg-black/60" />
       <SeeThroughUnderCorners />
       <ShadowTail />
+      <SoftInset />
       <span className="relative block h-2.5 w-16 overflow-hidden rounded-full border border-line-strong bg-panel-3">
         <span className="block h-full w-1 bg-success" />
       </span>
