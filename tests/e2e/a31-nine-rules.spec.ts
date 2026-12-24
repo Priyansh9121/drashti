@@ -1,7 +1,7 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
 import type { BrowserWindow } from 'electron';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { closeLibrary, letTimePass, openLibrary, type PageGlobals, leaveSlideEditor } from './helpers';
+import { closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
