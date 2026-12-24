@@ -118,7 +118,7 @@ vec4 film(vec2 p) {
   if (r < uRing.y + 190.0 && uRing.z > 0.001) {
     float off = r - uRing.y;
     vec4 disc = vec4(uGround * 0.22, 1.0) * inside(off) * smoothstep(0.0, 14.0, uRing.y) * uRing.z;
-    c = over(c, disc * mix(1.0, uRun.w, uRun.z));
+    c = over(c, disc * mix(1.0, uRun.w, min(uRun.z * 1.7, 1.0)));
     // Waning: the light leaves from the far side round to where the bead sits.
     float beadAt = 0.86;
     float from = abs(mod(turn - beadAt + TAU * 0.5, TAU) - TAU * 0.5) / (TAU * 0.5);

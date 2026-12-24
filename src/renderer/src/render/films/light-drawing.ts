@@ -183,6 +183,9 @@ vec4 film(vec2 p) {
   // Dimmer the longer ago it was written.
   float age = mix(0.55, 1.0, exp(-max(written - s, 0.0) / 420.0));
   light = max(light, glow(off / 0.86, 0.25 + 0.75 * hot) * mix(0.62, age, hot));
+  // Written on a bright picture, it is held by a breath of shade.
+  float held = min(best, off);
+  c = over(c, vec4(uGround * 0.3, 1.0) * 0.42 * exp(-held * held / 130.0) * (1.0 - 0.8 * there));
   vec3 lit = uLight * light * mix(0.72, 1.35, hot) + vec3(1.0) * light * light * 0.22 * hot;
   c = over(c, vec4(lit, clamp(max(lit.r, lit.g), 0.0, 1.0)));
 

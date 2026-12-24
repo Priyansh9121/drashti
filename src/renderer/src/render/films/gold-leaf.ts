@@ -58,6 +58,12 @@ float torn(vec2 p, float seed) {
 }
 // A broad, even noise round 0 and its slope, reckoned here: the chip's own joining has steps that show in a mirror.
 vec2 chance(ivec2 i) { return (texelFetch(uNoise, (i * 7) & 255, 0).xy - 0.5) * 4.0; }
+// Two numbers of a flake's own, 0 to 1, with nothing alike in its neighbours.
+vec2 own(ivec2 i) {
+  uvec2 v = uvec2(i + 4096) * uvec2(1664525u, 1013904223u) + uvec2(uint(i.y + 4096), uint(i.x + 4096)) * 2654435769u;
+  v ^= v >> 15u; v *= 2246822519u; v ^= v.yx >> 13u;
+  return vec2(v & 65535u) / 65535.0;
+}
 vec3 broad(vec2 p) {
   ivec2 i = ivec2(floor(p));
   vec2 f = p - floor(p);
@@ -94,22 +100,32 @@ vec3 gold(vec2 p, vec3 n, float bright) {
 vec4 film(vec2 p) {
   vec4 c = vec4(0.0);
   float across_ = (p.x + uHalf.x) / (2.0 * uHalf.x);
-  // Lifting: the leaf breaks into flakes, each going up and away in its own time, from the left.
-  float gone = 0.0;
-  vec2 at = p;
-  float thin = 1.0;
+  // Lifting: the leaf comes apart into flakes, each growing smaller in its own time, from the left, while the air
+  // carries them all up and away.
+  float gone = 0.0, thin = 1.0;
+  vec2 at = p, tips = vec2(0.0);
   if (uAir.z > 0.0) {
     for (int k = 0; k < 2; k++) {
-      vec2 cell = floor(at / 30.0 + noise(at * 0.006).xy * 1.7);
-      vec4 fate = noise(cell * 0.137 + 0.21);
-      float across = clamp((cell.x * 30.0 + uHalf.x) / (2.0 * uHalf.x), 0.0, 1.0);
-      gone = clamp((uAir.z * 1.75 - across * 0.45 - fate.x * 0.55) / 0.55, 0.0, 1.0);
-      if (k == 0) at = p - vec2(34.0 * (fate.y - 0.25), 105.0 + 70.0 * fate.z) * gone * gone;
+      float g = max(uAir.z * 1.5 - clamp((at.x + uHalf.x) / (2.0 * uHalf.x), 0.0, 1.0) * 0.55, 0.0);
+      at = p - (vec2(52.0, 118.0) + (noise(p * 0.0019).xy - 0.5) * vec2(300.0, 210.0)) * g * g;
     }
-    vec2 tile = at / 30.0 + noise(at * 0.006).xy * 1.7;
-    vec2 mid = abs(fract(tile) - 0.5) + (noise(at * 0.013).zw - 0.5) * 0.16 * step(0.001, gone);
-    thin = smoothstep(0.5, 0.42, max(mid.x, mid.y) + gone * 0.62 - 0.02 * step(gone, 0.001));
-    if (gone <= 0.001) thin = 1.0;
+    vec2 q = (at + (noise(at * 0.011).xy - 0.5) * 12.0) / 31.0, mine = vec2(0.0);
+    ivec2 base = ivec2(floor(q)), of = base;
+    float best = 1e5, rim = 1e5;
+    for (int k = 0; k < 9; k++) {
+      ivec2 i = base + ivec2(k % 3 - 1, k / 3 - 1);
+      vec2 to = vec2(i) + 0.03 + 0.94 * own(i) - q;
+      if (dot(to, to) < best) { best = dot(to, to); mine = to; of = i; }
+    }
+    for (int k = 0; k < 25; k++) {
+      ivec2 i = of + ivec2(k % 5 - 2, k / 5 - 2);
+      vec2 to = vec2(i) + 0.03 + 0.94 * own(i) - q;
+      if (i != of) rim = min(rim, dot(0.5 * (to + mine), normalize(to - mine)));
+    }
+    vec2 fate = own(of + 977);
+    gone = clamp((uAir.z * 1.75 - clamp((float(of.x) + 0.5) * 31.0 / (2.0 * uHalf.x) + 0.5, 0.0, 1.0) * 0.55 - fate.x * 0.45) / 0.55, 0.0, 1.0);
+    if (gone > 0.0) thin = clamp((rim - gone * 0.62) * 31.0 * uPixels + 0.5, 0.0, 1.0);
+    tips = (fate - 0.5) * gone * vec2(2.6, 3.4);
   }
   for (int i = 0; i < ${String(SHEETS)}; i++) {
     float seed = float(i) * 0.173 + 0.07;
@@ -136,14 +152,14 @@ vec4 film(vec2 p) {
     slope *= mix(0.2, 1.0, smoothstep(-12.0, 16.0, box(p, uHalf - vec2(52.0, 20.0), 12.0)));
     vec2 lean = -slope * mix(0.55, 1.5, deep) + vec2(pose.z * 0.5 + (1.0 - abs(pose.x)) * 0.8 * sign(pose.x), (1.0 - pose.y) * 0.7);
     lean += 0.16 * smoothstep(7.0, 0.0, -d) * normalize(q / place.zw + 0.001);
-    vec3 n = normalize(vec3(lean + vec2(-0.06, 0.10), 1.0));
+    vec3 n = normalize(vec3(lean + tips + vec2(-0.06, 0.10), 1.0));
     float side = pose.x < 0.0 ? 0.72 : 1.0;
     vec3 leaf = gold(p, n, side * mix(0.93, 1.07, noise(vec2(seed, seed * 2.0)).z));
     // Where two lie over each other the gold is a little deeper; its torn edge catches the light.
     leaf += uLight * smoothstep(1.6, 0.3, abs(d + 0.9)) * mix(0.14, 0.34, deep);
     c = over(c, vec4(leaf, 1.0) * cover);
   }
-  c *= thin * (1.0 - smoothstep(0.62, 1.0, gone));
+  c *= thin;
   // Bare where the words are: they are pressed in, their lower edge lit.
   float shows = smoothstep(uBare.x, uBare.x + 0.12, across_) * smoothstep(uBare.y + 0.12, uBare.y, across_);
   float cut = words(p, 0.0);
