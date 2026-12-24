@@ -136,7 +136,7 @@ test('Up in a list: its arrow goes, for the mouse alone, and the rows stand; liv
     await win.evaluate(() =>
       (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'setBlackout', on: true }),
     );
-    await expect(win.getByTestId('blackout-button')).toHaveAttribute('aria-pressed', 'true');
+    await expect(win.getByTestId('blackout-button')).toHaveAttribute('data-lit', 'true');
     const pip = win.getByTestId('open-pip');
     await watch(win);
     await pip.hover();
