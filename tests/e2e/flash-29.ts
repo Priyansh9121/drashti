@@ -1046,9 +1046,12 @@ export async function flashTransitions(
             );
             if (drawn) {
               const want = drawn(kind, movement);
-              expect(await drawnSeen(first.page), `${label}: what the ${first.name} drew`).toEqual([
-                `${want.kind} ${String(want.ms)}`,
-              ]);
+              // Through the universes, pressed again while it still runs, is a Fade by the engine's word (asPressed).
+              const again = pair === QUICK_PRESSES && kind === 'universes' ? 'dissolve 500' : null;
+              expect(
+                (await drawnSeen(first.page)).filter((was, i) => i === 0 || was !== again),
+                `${label}: what the ${first.name} drew`,
+              ).toEqual([`${want.kind} ${String(want.ms)}`]);
             }
             if (shown)
               for (const s of surfaces) {

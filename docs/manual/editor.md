@@ -146,7 +146,7 @@ Some are a plain **Fade** in the hall:
 The six **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter**, **Line drawing**, **Whirlwind** and **Through the universes**. They play only on a slide you choose them for.
 
 - **Whirlwind**: the slide breaks along gold seams into a turning whirlwind that closes as the next slide, in 2 seconds.
-- **Through the universes**: the slide flies off into space like a sheet of paper, the hall is thrown from one world into the next, and the next slide comes from afar as a point of light and lands, in just under 3 seconds. A shorter time in **Taking** has fewer worlds in it; 1.2 seconds is the shortest it plays in. The hall's screens make it ready while **Next** shows that slide; if you jump straight to one, it may be a **Fade** the first time.
+- **Through the universes**: the slide flies off into space like a sheet of paper, the hall is thrown from one world into the next, and the next slide comes from afar as a point of light and lands, in just under 3 seconds. A shorter time in **Taking** has fewer worlds in it; 1.2 seconds is the shortest it plays in. Press **Next** again while it plays and the slide after comes on at once, with a **Fade**. The hall's screens make it ready while **Next** shows that slide; if you jump straight to one, it may be a **Fade** the first time.
 
 Keep both for words: not for a slide with a murti or a saint's photo.
 

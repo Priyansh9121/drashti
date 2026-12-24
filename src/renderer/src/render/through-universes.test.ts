@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BIG_MOMENTS_30, bigMomentRepeatSeconds30, UNIVERSES_WAIT } from '../../../shared/big-moments30';
+import { BIG_MOMENTS_30, UNIVERSES_WAIT } from '../../../shared/big-moments30';
 import { PHASE2_PACES, phase2TransitionPace } from '../../../shared/phase2-transition-registry';
 import { drawnSlideTransition } from './catalogue-motion';
 import { createThroughUniversesBackend } from './through-universes';
@@ -47,9 +47,6 @@ describe('Through the universes', () => {
       ]);
       expect(drawn(movement, 100, true)).toEqual({ kind: 'dissolve', ms: 500 });
     }
-    // Repeat gives a change twice its time: that of what is drawn, not of what was asked.
-    expect(bigMomentRepeatSeconds30('universes', 1, 300)).toBe(3);
-    expect(bigMomentRepeatSeconds30('whirlwind', 1, 300)).toBe(1);
   });
 
   it.each(LENGTHS)('of %i ms begins on the old slide and ends on the new one, whole and still', (ms) => {
