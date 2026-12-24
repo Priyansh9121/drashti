@@ -43,10 +43,13 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Blend,
   BookOpen,
   BookTemplate,
+  Copy,
   CopyPlus,
   FilePlus,
+  FileText,
   Film,
   Folder,
   FolderSync,
@@ -59,9 +62,11 @@ import {
   MoreHorizontal,
   Pencil,
   Presentation,
+  Printer,
   SquareDashed,
   Timer,
   Trash2,
+  Upload,
   Video,
   X,
 } from '../ui/icons';
@@ -1783,41 +1788,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             title="Playlist actions"
             icon={MoreHorizontal}
             entries={[
-              ...(!isTemplate && !isRepeat
-                ? [
-                    {
-                      label: 'Shuffle',
-                      checked: node?.playback?.shuffle ?? false,
-                      onSelect: () => void setPlayOptions('shuffle'),
-                    },
-                    {
-                      label: 'Repeat all',
-                      checked: node?.playback?.repeatAll ?? false,
-                      onSelect: () => void setPlayOptions('repeatAll'),
-                    },
-                    { label: 'Crossfade…', onSelect: () => setCrossfadeOpen(true) },
-                  ]
-                : []),
-              ...(!isTemplate
-                ? [
-                    {
-                      label: 'Export as M3U…',
-                      onSelect: () => void exportPlaylistFile(openId),
-                      separatorBefore: true,
-                    },
-                    // Its running order (alpha.22): plain lines for the team's group chat, or on paper (refused while
-                    // the show is live, saying so: the main process decides).
-                    { label: 'Copy running order', onSelect: () => void copyRunningOrder(openId) },
-                    {
-                      label: 'Print running order…',
-                      onSelect: () => void printRunningOrder(openId, 'print'),
-                    },
-                    {
-                      label: 'Save running order as PDF…',
-                      onSelect: () => void printRunningOrder(openId, 'pdf'),
-                    },
-                  ]
-                : []),
               { label: 'Add a header', icon: ListPlus, onSelect: () => void addHeader() },
               ...(extras
                 ? [
@@ -1827,6 +1797,49 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                       onSelect: () => {
                         usePlaylists.setState({ addingSlot: true });
                       },
+                    },
+                  ]
+                : []),
+              ...(!isTemplate && !isRepeat
+                ? [
+                    {
+                      label: 'Shuffle',
+                      separatorBefore: true,
+                      checked: node?.playback?.shuffle ?? false,
+                      onSelect: () => void setPlayOptions('shuffle'),
+                    },
+                    {
+                      label: 'Repeat all',
+                      checked: node?.playback?.repeatAll ?? false,
+                      onSelect: () => void setPlayOptions('repeatAll'),
+                    },
+                    { label: 'Crossfade…', icon: Blend, onSelect: () => setCrossfadeOpen(true) },
+                  ]
+                : []),
+              ...(!isTemplate
+                ? [
+                    // Its running order (alpha.22): plain lines for the team's group chat, or on paper (refused while
+                    // the show is live, saying so: the main process decides).
+                    {
+                      label: 'Copy running order',
+                      icon: Copy,
+                      separatorBefore: true,
+                      onSelect: () => void copyRunningOrder(openId),
+                    },
+                    {
+                      label: 'Print running order…',
+                      icon: Printer,
+                      onSelect: () => void printRunningOrder(openId, 'print'),
+                    },
+                    {
+                      label: 'Save running order as PDF…',
+                      icon: FileText,
+                      onSelect: () => void printRunningOrder(openId, 'pdf'),
+                    },
+                    {
+                      label: 'Export as M3U…',
+                      icon: Upload,
+                      onSelect: () => void exportPlaylistFile(openId),
                     },
                   ]
                 : []),
