@@ -23,7 +23,7 @@ const DRAWINGS: Readonly<Record<DrawnSwitch, () => Promise<{ default: Drawing }>
   'sleepy-ball': () => import('./sleepy-ball'),
 };
 
-export interface SwitchesShown {
+interface SwitchesShown {
   style: SwitchStyle;
   /** What it is drawn with has come. */
   ready: boolean;

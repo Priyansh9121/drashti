@@ -89,7 +89,7 @@ export function disc(g: CanvasRenderingContext2D, x: number, y: number, r: numbe
 }
 
 /** The rim's width, and the well inside it. */
-export const rimOf = (f: Face): number => (f.large ? 5 : 1.5);
+const rimOf = (f: Face): number => (f.large ? 5 : 1.5);
 /** The knob: how large, and its middle now, from the left end to the right one. */
 export function knob(f: Face, at: number, gap = f.large ? 2 : 1): { x: number; y: number; r: number } {
   const r = f.h / 2 - rimOf(f) - gap;
@@ -97,16 +97,18 @@ export function knob(f: Face, at: number, gap = f.large ? 2 : 1): { x: number; y
   return { x: mix(edge, f.w - edge, at), y: f.h / 2, r };
 }
 
-/**
- * The frame every drawing sits in: a rim lit along its top and dark along its foot, and a well sunk into it with the rim's
- * shadow over its upper edge. `rim` is its three paints, top, middle and foot.
- */
+/** A rim's three paints. */
 export type Rim = readonly [above: string, middle: string, below: string];
 /** A rim on its way from one light to another. */
 export const rimLit = (cold: Rim, warm: Rim, lit: number): Rim => {
   const [a, b, c] = [0, 1, 2].map((i) => css(blend(hex(cold[i] ?? ''), hex(warm[i] ?? ''), lit)));
   return [a ?? '', b ?? '', c ?? ''];
 };
+
+/**
+ * The frame every drawing sits in: a rim lit along its top and dark along its foot, and a well sunk into it with the rim's
+ * shadow over its upper edge. `rim` is its three paints, top, middle and foot.
+ */
 export function framed(f: Face, rim: Rim, within: () => void): void {
   const { g, w, h } = f;
   const by = rimOf(f);
@@ -248,7 +250,7 @@ export function beneath(f: Face, box: Box): (x: number, y: number) => Rgb {
   };
 }
 
-export interface Box {
+interface Box {
   x: number;
   y: number;
   w: number;

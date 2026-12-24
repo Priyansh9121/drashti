@@ -63,8 +63,21 @@ export function SwitchesChoice({ chosen }: { chosen: SwitchStyle }) {
   // The row stays as it opened: one chosen in it does not move the others about.
   const [first] = useState(() => firstSwitches(chosen));
   const styles = all ? SWITCH_STYLES : first;
+  // One a frame, so the window opens at once and they come into it one after another.
   useEffect(() => {
-    styles.forEach(bringSwitches);
+    let next = 0;
+    const bring = (i: number) => {
+      const style = styles[i];
+      if (style === undefined) return;
+      bringSwitches(style);
+      next = requestAnimationFrame(() => {
+        bring(i + 1);
+      });
+    };
+    bring(0);
+    return () => {
+      cancelAnimationFrame(next);
+    };
   }, [styles]);
   const press = (style: SwitchStyle) => {
     const again = tried ? tried.style === style : style === chosen;

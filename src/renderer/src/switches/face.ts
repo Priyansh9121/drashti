@@ -6,8 +6,8 @@ import { blend, clamp, css, down, glide, glow, pill, type Drawing, type Face } f
  */
 
 /** The small one is the size of every switch in the windows; the large one stands in the Appearance window. */
-export const SMALL = { w: 44, h: 24 } as const;
-export const LARGE = { w: 144, h: 62, round: 20, above: 16, below: 20 } as const;
+const SMALL = { w: 44, h: 24 } as const;
+const LARGE = { w: 144, h: 62, round: 20, above: 16, below: 20 } as const;
 
 export interface Size {
   large: boolean;

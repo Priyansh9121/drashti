@@ -8,7 +8,6 @@ import {
   glide,
   glow,
   hex,
-  knob,
   mix,
   part,
   pill,
@@ -65,19 +64,6 @@ function inTube(
   }
   return paint;
 }
-/** One tube: the light round it, its colour, and its white-hot middle. */
-function tube(f: Face, stroke: (wide: number, paint: CanvasGradient) => void, gas: Gas, thick: number): void {
-  const { g } = f;
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  stroke(thick, inTube(f, gas, 0, 1, [74, 80, 96]));
-  g.save();
-  g.globalCompositeOperation = 'lighter';
-  for (const [wide, faint] of f.large ? LIGHT.large : LIGHT.small)
-    stroke(thick * wide, inTube(f, gas, 0, faint, null));
-  g.restore();
-  stroke(thick * 0.42, inTube(f, gas, 0.82, 1, [150, 158, 176]));
-}
 /** The light round a tube: how many times as wide as it, and how strong. */
 const LIGHT = {
   large: [
@@ -91,6 +77,19 @@ const LIGHT = {
   ],
 } as const;
 
+/** One tube: the light round it, its colour, and its white-hot middle. */
+function tube(f: Face, stroke: (wide: number, paint: CanvasGradient) => void, gas: Gas, thick: number): void {
+  const { g } = f;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  stroke(thick, inTube(f, gas, 0, 1, [74, 80, 96]));
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (const [wide, faint] of f.large ? LIGHT.large : LIGHT.small)
+    stroke(thick * wide, inTube(f, gas, 0, faint, null));
+  g.restore();
+  stroke(thick * 0.42, inTube(f, gas, 0.82, 1, [150, 158, 176]));
+}
 // The two words, each one bent tube, drawn by hand: 28 wide and 20 tall.
 const ON =
   'M8 6.5C4.4 5.6 1.4 9.4 2 12.8C2.5 15.8 6.4 16 8.6 13.2C10.8 10.4 10.6 7.2 8 6.5C10.2 9.4 13 9.2 15 7.2C15.6 9.6 14.4 12.4 13.6 15C15 11 17.8 7.4 20 7.4C22.2 7.4 20.4 11 20 13C19.7 15.2 22 15.2 25 12.4';

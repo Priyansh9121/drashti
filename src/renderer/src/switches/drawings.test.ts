@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { SWITCH_STYLES, type DrawnSwitch } from '../../../shared/appearance/switches';
 import { canvasSize, drawFace, onward, type Size } from './face';
 import type { Drawing } from './kit';
+// Here before the stand-in window is: what it brings looks at the page as it comes.
+import './SwitchFace';
 import { bringSwitches, switchesNow } from './switches-shown';
 
 /*
