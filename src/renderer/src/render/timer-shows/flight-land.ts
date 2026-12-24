@@ -2,7 +2,7 @@ import { ART, lit, tinted } from './flight-pictures';
 import { AIR } from './flight-sky';
 import { coming, hueAt, LONG, river, type Way, WIDE } from './flight-way';
 import { bench, between, chance, mix, picture, smooth, staying, unit } from './kit';
-import { spark } from './matter';
+import { rough, shadeInto, spark } from './matter';
 
 /*
  * The land of the flight to sunrise (alpha.31): the valley's floor laid down line by line as the eye has it, with its
@@ -130,6 +130,51 @@ export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: num
 }
 /** How much of what is so far away is lost in the air. */
 const hazeAt = (far: number): number => unit(1.04 * (1 - Math.exp(-((far / 17) ** 1.5))));
+
+/** A piece of the river's face: so long, and as wide as the river ever swings. */
+const REACH = 1.6;
+const SWING = 9;
+const ripples = (): HTMLCanvasElement =>
+  picture('flight ripples', 1280, 120, (on, wide, high) => {
+    shadeInto(on, (x, y, out) => {
+      const [u, v] = [(x / wide) * SWING, (y / high) * REACH];
+      // Long across, short along, and broad quiet places between them.
+      const wave = rough(u * 7 + 3, v * 21 + 5, 4) + 1.1 * (rough(u * 1.7 + 9, v * 1.9 + 1, 2) - 0.5);
+      const light = smooth(unit((wave - 0.55) * 3.6));
+      const dark = smooth(unit((0.5 - wave) * 3.2));
+      out[0] = light > 0 ? 255 : 10;
+      out[1] = light > 0 ? 244 : 18;
+      out[2] = light > 0 ? 226 : 44;
+      out[3] = 255 * (0.5 * light + 0.62 * dark);
+    });
+  });
+/** What moves on the water, under the floor, which is open where the river is. */
+export function layRipples(ctx: Ctx, way: Way, t: number, a: number): void {
+  const { w, h, horizon, up, along, aside, near } = way;
+  const made = ripples();
+  const { width, height } = made;
+  // The water goes the way the eye does, slower.
+  const flown = t / 9000;
+  const at = along - flown;
+  const lowest = (up * near) / (1.04 * h - horizon);
+  for (let i = Math.floor((at + lowest) / REACH); i * REACH - at < 13; i++) {
+    const [close, off] = [Math.max(0.5, i * REACH - at), (i + 1) * REACH - at];
+    const mid = (close + off) / 2;
+    const [foot, top] = [horizon + (up * near) / close, horizon + (up * near) / off];
+    const k = near / mid;
+    const x = river(along + mid) - 1.7;
+    const from = ((x + SWING / 2) / SWING) * width;
+    // Gone before its lines are too fine to stand still.
+    ctx.globalAlpha = a * 0.62 * smooth(between(mid, 13, 5));
+    ctx.save();
+    ctx.translate(w / 2 + (x - aside) * k, i % 2 === 0 ? top : foot);
+    // Every other one upside down: so each goes over into the next.
+    ctx.scale(1, i % 2 === 0 ? 1 : -1);
+    ctx.drawImage(made, from, 0, (3.4 / SWING) * width, height, 0, 0, 3.4 * k, foot - top);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
 
 /** Where the villages lie: across, along, and how large (blender/flight/ground.py). */
 const VILLAGES = [

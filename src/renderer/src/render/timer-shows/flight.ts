@@ -1,5 +1,5 @@
 import { type Casting, castTime } from './cast';
-import { layFloor, layLamps, layMountains } from './flight-land';
+import { layFloor, layLamps, layMountains, layRipples } from './flight-land';
 import {
   layBloom,
   layClouds,
@@ -63,6 +63,7 @@ export const flight: DrawShow = (ctx, f) => {
   layClouds(ctx, way, [1, 2], false, sun);
   layWater(ctx, way, hour);
   if (land > 0) {
+    layRipples(ctx, way, t, land);
     layFloor(ctx, way, hour, flood, land);
     layLamps(ctx, way, t, land, sun);
     layMountains(ctx, way, hour, t, land);
