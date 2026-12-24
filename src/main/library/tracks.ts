@@ -45,7 +45,8 @@ export function trackSlidesOf(rows: ContentRows): { slides: TrackSlide[]; order:
   const elements = elementsBySlide(rows);
   const made = new Map(rows.autoLines.map((a) => [`${a.slide_id}:${a.lang}`, a.text]));
   const read = playedSlides(rows).map(({ s, g }, i) => {
-    const words = slideLines(readable(elements.get(s.id)));
+    // Words hidden on their slide are on no screen: in no track either.
+    const words = slideLines(readable(elements.get(s.id)).filter((el) => el.hidden !== true));
     return {
       slide: {
         slideId: s.id,

@@ -1,5 +1,6 @@
 import { open } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
+import { boxesIn, child, readAt } from './read-bytes';
 
 /*
  * A video's profile and level from its own codec record (alpha.20, Media information…; Q60-34): FFmpeg names an
@@ -68,36 +69,6 @@ export function fromHvcC(record: Uint8Array): CodecLevel | null {
   return profileIdc > 0 && level ? { codec: 'hevc', profileIdc, level } : null;
 }
 
-interface Box {
-  type: string;
-  /** Where its contents start and end. */
-  start: number;
-  end: number;
-}
-
-/** The boxes in buf[from, to). */
-function boxesIn(buf: Buffer, from: number, to: number): Box[] {
-  const out: Box[] = [];
-  let at = from;
-  while (at + 8 <= to) {
-    let size = buf.readUInt32BE(at);
-    const type = buf.toString('latin1', at + 4, at + 8);
-    let header = 8;
-    if (size === 1) {
-      if (at + 16 > to) break;
-      size = Number(buf.readBigUInt64BE(at + 8));
-      header = 16;
-    } else if (size === 0) size = to - at;
-    if (size < header || at + size > to) break;
-    out.push({ type, start: at + header, end: at + size });
-    at += size;
-  }
-  return out;
-}
-
-const child = (buf: Buffer, box: Box | undefined, type: string): Box | undefined =>
-  box ? boxesIn(buf, box.start, box.end).find((b) => b.type === type) : undefined;
-
 /** The sample entries of each picture's codec, and the record each carries. */
 const RECORDS: Record<string, 'avcC' | 'hvcC'> = {
   avc1: 'avcC',
@@ -145,12 +116,6 @@ export function movieVideo(moov: Buffer): MovieVideo | null {
 function inMovie(moov: Buffer): CodecLevel | null {
   const found = movieVideo(moov);
   return found ? { codec: found.codec, profileIdc: found.profileIdc, level: found.level } : null;
-}
-
-async function readAt(fh: FileHandle, position: number, length: number): Promise<Buffer> {
-  const buf = Buffer.alloc(length);
-  const { bytesRead } = await fh.read(buf, 0, length, position);
-  return buf.subarray(0, bytesRead);
 }
 
 /** An MP4's or a QuickTime file's movie box, wherever it is among the top-level boxes; null when there is none. */

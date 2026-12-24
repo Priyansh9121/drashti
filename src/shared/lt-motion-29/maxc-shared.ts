@@ -14,7 +14,6 @@ export const LT_MAXC_SEGMENTS_MAX_29 = 24;
 
 export type LtPoint29 = readonly [number, number];
 
-export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 
 /** JSON keyframes, verbatim: [[atMs, value], ...]. */

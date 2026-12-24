@@ -1185,8 +1185,6 @@ const appearance = createConsoleAppearanceService({
   // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
   chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
   startIn: sw('DRASHTI_TEST_APPEARANCE'),
-  // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
-  layoutIn: sw('DRASHTI_E2E_LAYOUT'),
   // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
   // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
   // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
@@ -5129,7 +5127,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       });
       return picked.canceled || !picked.filePath ? null : picked.filePath;
     },
-    changed: (count) => sendToOperator(IPC.captionClean.changed, count),
     // The admin's list changed: a video's captions on the screens are drawn again with it.
     listChanged: () => engine.refreshVideoCaptions(),
     log,

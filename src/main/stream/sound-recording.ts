@@ -1,7 +1,7 @@
-import { access, appendFile, open, writeFile, type FileHandle } from 'node:fs/promises';
+import { access, open, type FileHandle } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileStamp } from '../../shared/format';
-import { SPEECH_RATE, type Heard } from '../../shared/speech';
+import { SPEECH_RATE } from '../../shared/speech';
 import { RECORD_PART_BYTES, type StreamStatus } from '../../shared/stream';
 import { ClockSteps } from '../engine/clock-step';
 import { recordingWarning } from './recording-drive';
@@ -35,10 +35,7 @@ const SYNC_EVERY_MS = 9_000;
  * network share gone away, a USB stick that hangs) never holds Drashti's quit.
  */
 export const QUIT_FINISH_MS = 5_000;
-/** The longest caption phrase (12 s), plus the hub's allowed recognition delay (10 s). */
-const CAPTION_WINDOW_MS = 25_000;
 const WRITE_FAILED = 'Sound recording stopped because the audio file could not be written.';
-const DRAFT_FAILED = 'The caption draft could not be saved. Sound recording continues.';
 
 type RecordingStatus = StreamStatus['recording'];
 /** How a quit's wait for the WAV ended: finished, or left behind after QUIT_FINISH_MS. */
@@ -48,15 +45,6 @@ interface Part {
   file: FileHandle;
   path: string;
   bytes: number;
-  hasDraft: boolean;
-}
-
-interface CaptureSpan {
-  part: Part;
-  startAt: number;
-  endAt: number;
-  fromMs: number;
-  toMs: number;
 }
 
 interface Session {
@@ -69,7 +57,6 @@ interface Session {
   /** Sound was taken since the start: only the first is measured against it. */
   begun: boolean;
   part: Part | null;
-  spans: CaptureSpan[];
   writes: Promise<void>;
   finishing: Promise<void> | null;
   queuedBytes: number;
@@ -85,7 +72,6 @@ interface Session {
   message: string | null;
   /** The operator was told nothing has come from the sound input (taken back when it comes). */
   inputWarned: boolean;
-  draftFailed: boolean;
   driveWarning: string | null;
 }
 
@@ -131,23 +117,8 @@ async function writeAt(file: FileHandle, buffer: Buffer, position: number): Prom
   }
 }
 
+/** The captions' draft an earlier version wrote beside a recording: its name is never taken again. */
 const draftPath = (path: string) => path.replace(/\.wav$/u, '.draft.vtt');
-
-function cueTime(ms: number): string {
-  const total = Math.round(ms);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return (
-    `${two(Math.floor(total / 3_600_000))}:${two(Math.floor(total / 60_000) % 60)}:` +
-    `${two(Math.floor(total / 1_000) % 60)}.${String(total % 1000).padStart(3, '0')}`
-  );
-}
-
-function audioTime(spans: readonly CaptureSpan[], at: number): { part: Part; ms: number } | null {
-  const span = spans.find((s) => at >= s.startAt && at <= s.endAt + 2);
-  if (!span) return null;
-  const fraction = span.endAt > span.startAt ? (at - span.startAt) / (span.endAt - span.startAt) : 0;
-  return { part: span.part, ms: span.fromMs + Math.min(1, fraction) * (span.toMs - span.fromMs) };
-}
 
 /** One local recording of the raw sound tap. File work is asynchronous and queued with a bound. */
 export class SoundRecording {
@@ -188,7 +159,6 @@ export class SoundRecording {
       clock: new ClockSteps(() => this.options.now(), this.options.steady),
       begun: false,
       part: null,
-      spans: [],
       writes: Promise.resolve(),
       finishing: null,
       queuedBytes: 0,
@@ -201,7 +171,6 @@ export class SoundRecording {
       timer: null,
       message: null,
       inputWarned: false,
-      draftFailed: false,
       driveWarning: null,
     };
     this.session = session;
@@ -358,7 +327,7 @@ export class SoundRecording {
     if (this.quitWait?.over) this.quitWait = null;
   }
 
-  chunk(samples: Int16Array, endAt: number, startAt: number): void {
+  chunk(samples: Int16Array, startAt: number): void {
     const session = this.session;
     if (!session || session.finishing) return;
     const now = this.now(session);
@@ -385,33 +354,11 @@ export class SoundRecording {
     session.queuedBytes += audio.byteLength;
     this.queue(
       session,
-      () => this.saveAudio(session, audio, endAt, startAt + (offset * 1000) / SPEECH_RATE),
+      () => this.saveAudio(session, audio, startAt + (offset * 1000) / SPEECH_RATE),
       () => {
         session.queuedBytes -= audio.byteLength;
       },
     );
-  }
-
-  caption(phrase: Heard): void {
-    const session = this.session;
-    if (
-      !session ||
-      session.finishing ||
-      session.draftFailed ||
-      !phrase.final ||
-      phrase.endAt < session.startedAt
-    )
-      return;
-    this.queue(session, async () => {
-      if (session.draftFailed) return;
-      try {
-        await this.saveCaption(session, phrase);
-      } catch {
-        session.draftFailed = true;
-        this.showWarning(session);
-        this.options.notice(DRAFT_FAILED);
-      }
-    });
   }
 
   /** The sound's level, a second at a time (as ./worker/sound-meter.ts): a second above -50 dBFS ends as sound heard. */
@@ -426,13 +373,9 @@ export class SoundRecording {
     }
   }
 
-  /** The recording's warning: the sound input's wait, then the drive, then a caption draft that failed. */
+  /** The recording's warning: the sound input's wait, then the drive. */
   private showWarning(session: Session): void {
-    const said = [
-      session.inputWarned ? INPUT_WARNING : null,
-      session.driveWarning,
-      session.draftFailed ? DRAFT_FAILED : null,
-    ].filter(Boolean);
+    const said = [session.inputWarned ? INPUT_WARNING : null, session.driveWarning].filter(Boolean);
     this.status = { ...this.status, warning: said.length > 0 ? said.join(' ') : null };
     this.options.changed();
   }
@@ -511,7 +454,7 @@ export class SoundRecording {
         await file.close();
         throw error;
       }
-      return { file, path, bytes: 0, hasDraft: false };
+      return { file, path, bytes: 0 };
     }
     throw new Error('No unused recording name');
   }
@@ -525,12 +468,7 @@ export class SoundRecording {
     }
   }
 
-  private async saveAudio(
-    session: Session,
-    samples: Int16Array,
-    endAt: number,
-    startAt: number,
-  ): Promise<void> {
+  private async saveAudio(session: Session, samples: Int16Array, startAt: number): Promise<void> {
     let part = session.part;
     const cap = this.options.partBytes ?? RECORD_PART_BYTES;
     const newPart = part === null || part.bytes + samples.byteLength + HEADER_BYTES > cap;
@@ -543,7 +481,6 @@ export class SoundRecording {
     part ??= await this.nextPart(session);
     session.part = part;
     const bytes = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);
-    const fromMs = (part.bytes / BYTES_PER_SECOND) * 1000;
     const before = part.bytes;
     await writeAt(part.file, bytes, HEADER_BYTES + part.bytes);
     part.bytes += bytes.length;
@@ -551,11 +488,6 @@ export class SoundRecording {
     // or a quit that could not wait for the disk, leaves at most the last second outside it for players that trust it.
     if (Math.floor(part.bytes / BYTES_PER_SECOND) > Math.floor(before / BYTES_PER_SECOND))
       await writeAt(part.file, wavHeader(part.bytes), 0);
-    // The clock was set back: what was heard at the same times before is not what a caption means now.
-    if (endAt < (session.spans.at(-1)?.endAt ?? endAt)) session.spans = [];
-    session.spans.push({ part, startAt, endAt, fromMs, toMs: (part.bytes / BYTES_PER_SECOND) * 1000 });
-    const oldest = endAt - CAPTION_WINDOW_MS;
-    while ((session.spans[0]?.endAt ?? endAt) < oldest) session.spans.shift();
     if (newPart) {
       this.status = {
         ...this.status,
@@ -565,36 +497,6 @@ export class SoundRecording {
         bytes: part.bytes,
       };
       this.options.changed();
-    }
-  }
-
-  private async saveCaption(session: Session, phrase: Heard): Promise<void> {
-    const cues = new Map<Part, { fromMs: number; toMs: number; words: string[] }>();
-    for (const word of phrase.words) {
-      const start = audioTime(session.spans, word.startAt);
-      const end = audioTime(session.spans, word.endAt);
-      if (!start || end?.part !== start.part) continue;
-      const cue = cues.get(start.part) ?? { fromMs: start.ms, toMs: end.ms, words: [] };
-      cue.toMs = Math.max(cue.toMs, end.ms);
-      cue.words.push(word.text);
-      cues.set(start.part, cue);
-    }
-    for (const [part, cue] of cues) {
-      const text = cue.words.length === phrase.words.length ? phrase.text : cue.words.join(' ');
-      const escaped = text
-        .replace(/\s+/gu, ' ')
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;');
-      const row = `${cueTime(cue.fromMs)} --> ${cueTime(Math.max(cue.fromMs + 1, cue.toMs))}\n${escaped}\n\n`;
-      if (part.hasDraft) await appendFile(draftPath(part.path), row, 'utf8');
-      else {
-        await writeFile(draftPath(part.path), `WEBVTT\n\nNOTE Draft from Live captions\n\n${row}`, {
-          encoding: 'utf8',
-          flag: 'wx',
-        });
-        part.hasDraft = true;
-      }
     }
   }
 }

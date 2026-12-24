@@ -15,12 +15,12 @@ import {
   clamp01,
   fromAt,
   keysOf,
-  lerp,
   lineGround,
   registerLcb,
   uncovered,
   type LcbDef,
 } from './lcb-kit';
+import { lerp } from '../lerp';
 
 export const RIBBON_UNFOLD_SHA256 = '203a6a7420cd7a3c6d72ced45f61455b266af18708e01ed752899b671a2600fc';
 /** The native bar (the ribbon's thickness edge) is 12 authored px wide. */

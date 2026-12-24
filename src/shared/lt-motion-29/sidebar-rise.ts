@@ -14,13 +14,13 @@ import {
   clamp01,
   fromAt,
   keysOf,
-  lerp,
   lineGround,
   pct,
   registerLcb,
   uncovered,
   type LcbDef,
 } from './lcb-kit';
+import { lerp } from '../lerp';
 
 export const SIDEBAR_RISE_SHA256 = '72b537fb9f5fe12fd09d43e97553404bf85fc29c2cd287b19f593f00fd030c79';
 /** The native bar is 12 authored px wide (lower-third-29.css, data-lt29-kind='bar'); its rule runs down its centre. */
