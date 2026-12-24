@@ -1,5 +1,5 @@
 import { openToolEditor } from './tool-windows';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CALENDAR_LANG_NAMES } from '../../../shared/calendar';
 import type { MessageItem } from '../../../shared/engine/state';
 import type { MessageTemplate } from '../../../shared/messages';
@@ -14,13 +14,15 @@ import { TOOL_ROW } from './tool-row';
 import { cx } from '../ui/cx';
 import { Button, IconButton } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { MessageSquare, Pin, PinOff } from '../ui/icons';
+import { MessageSquare, Pin, PinIn } from '../ui/icons';
 import { pinIt, unpin, useQuickBar } from '../quick-bar/quick-bar-store';
-import { pinKey, type QuickPin } from '../../../shared/quick-bar';
+import { pinKey, pinnedFirst, type QuickPin } from '../../../shared/quick-bar';
 import { EmptyState, Loading } from '../ui/States';
 import { TrashButton } from '../ui/TrashButton';
 import { Truncate } from '../ui/Truncate';
 import { useRowsDrawn } from '../ui/rows-drawn';
+import { useListMotion } from '../ui/structure-motion';
+import './message-rows.css';
 import { dispatch } from './actions';
 import { useOperateOnly } from '../simple/simple-features-store';
 
@@ -31,15 +33,21 @@ function TemplateRow({
   t,
   timers,
   shown,
+  moves,
+  onPin,
 }: {
   t: MessageTemplate;
   timers: readonly TimerState[];
   shown: boolean;
+  /** It was pinned or unpinned last: it goes over the others to its place. */
+  moves: boolean;
+  onPin: () => void;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   // In Simple Mode (alpha.22, a tool chosen for it): Show, Update and Take off; pinning and Edit stay Pro Mode's.
   const operateOnly = useOperateOnly();
+  const fliesUp = useFliesUp(shown);
   const names = templateFields(t.template);
   // On the quick bar (Session 55, Part 8): one press shows it, as Show does.
   const pin: QuickPin = { kind: 'message', templateId: t.id, label: t.name };
@@ -47,19 +55,20 @@ function TemplateRow({
   const show = () => {
     const filled = fillMessage(t, values, (id) => timers.find((x) => x.id === id)?.name ?? 'timer');
     if (!filled.message) {
-  const fliesUp = useFliesUp(shown);
       setProblem(`Fill in ${filled.missing.map((n) => `{${n}}`).join(', ')} first.`);
       return;
     }
     setProblem(null);
+    fliesUp();
     void dispatch({ type: 'showMessage', message: filled.message });
   };
   return (
     <li
       data-testid="message-row"
       data-shown={shown ? 'true' : undefined}
+      data-structure-row={t.id}
+      data-pin-moves={moves ? '' : undefined}
       // A tool's row (ui/cards.ts): it answers the pointer as its Layout draws it (operator/tools-layout.css).
-    fliesUp();
       data-tool-row=""
       className={cx(TOOL_ROW, 'space-y-1.5 px-2.5 py-2')}
     >
@@ -72,11 +81,14 @@ function TemplateRow({
         )}
         {!operateOnly && (
           <IconButton
-            icon={pinned ? PinOff : Pin}
+            icon={pinned ? PinIn : Pin}
             size="sm"
             label={pinned ? `Unpin “${t.name}” from the quick bar` : `Pin “${t.name}” to the quick bar`}
             data-testid="message-pin"
-            onClick={() => void (pinned ? unpin(pinKey(pin)) : pinIt(pin))}
+            onClick={() => {
+              onPin();
+              void (pinned ? unpin(pinKey(pin)) : pinIt(pin));
+            }}
           />
         )}
       </div>
@@ -189,13 +201,31 @@ export function MessagesPanel() {
     });
   }, []);
   const isShown = (t: MessageTemplate) => messages.some((m) => m.id === messageItemId(t.id));
-  const drawn = useRowsDrawn('messages', templates?.length ?? 0, templates?.findLastIndex(isShown));
+  // Those on the quick bar stand first, in its order (alpha.31): no list is kept for it, the bar's own pins are.
+  const pins = useQuickBar((s) => s.pins);
+  const [moved, setMoved] = useState<string | null>(null);
+  const rows = pinnedFirst(templates ?? [], pins);
+  const drawn = useRowsDrawn('messages', rows.length, rows.findLastIndex(isShown));
+  const list = useRef<HTMLUListElement>(null);
+  const seen = rows.slice(0, drawn);
+  useListMotion(
+    list,
+    seen.map((t) => t.id),
+    'messages',
+  );
   return (
     <>
       {templates === null && <Loading label="Loading the messages…" />}
-      <ul className="space-y-1.5">
-        {templates?.slice(0, drawn).map((t) => (
-          <TemplateRow key={t.id} t={t} timers={timers} shown={isShown(t)} />
+      <ul ref={list} className="space-y-1.5">
+        {seen.map((t) => (
+          <TemplateRow
+            key={t.id}
+            t={t}
+            timers={timers}
+            shown={isShown(t)}
+            moves={moved === t.id}
+            onPin={() => setMoved(t.id)}
+          />
         ))}
       </ul>
       {templates?.length === 0 && (

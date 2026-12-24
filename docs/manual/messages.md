@@ -14,6 +14,7 @@
 2. Press **Show** (or Enter in the field).
 3. Change the words and press **Update** to put them up.
 4. Press **Take off** to remove it. In the main Drashti window, **F6** removes every message.
+5. Press the pin beside a message to put it on the quick bar and at the top of this list. Press it again to take it off (Pro Mode).
 
 ![The Messages panel: a message up on the screens, with its field, Update and Take off](../screenshots/messages-panel.png)
 

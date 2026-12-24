@@ -181,6 +181,11 @@ export {
  * Black-out (Session 25): a screen filled in, as the design lab draws it. One shape for black-out in
  * Pro Mode, Simple Mode and on phones; never used for anything else.
  */
+/** Pinned: the pin is in, filled (operator/MessagesPanel.tsx). */
+export const PinIn = forwardRef<SVGSVGElement, LucideProps>(function PinIn(props, ref) {
+  return createElement(Pin, { ...props, ref, fill: 'currentColor' });
+}) as LucideIcon;
+
 export const BlackOut = forwardRef<SVGSVGElement, LucideProps>(function BlackOut(props, ref) {
   return createElement(RectangleHorizontal, { ...props, ref, fill: 'currentColor' });
 }) as LucideIcon;

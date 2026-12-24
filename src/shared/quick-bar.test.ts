@@ -87,3 +87,15 @@ describe('the quick bar’s pins', () => {
     expect(movedPin(pins, pinKey(message), 1)).toEqual(pins);
   });
 });
+
+it('the messages on the bar stand first in Messages, in the bar’s order, and the others stay as they are', () => {
+  const messages = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const pins: QuickPin[] = [
+    { kind: 'message', templateId: 'd', label: 'D' },
+    { kind: 'message', templateId: 'gone', label: 'Gone' },
+    { kind: 'message', templateId: 'b', label: 'B' },
+  ];
+  expect(pinnedFirst(messages, pins).map(({ id }) => id)).toEqual(['d', 'b', 'a', 'c']);
+  expect(pinnedFirst(messages, []).map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd']);
+  expect(messages.map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd']);
+});
