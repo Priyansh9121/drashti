@@ -47,8 +47,8 @@ settings.languages = {"en":"English","gu":"Gujarati","hi":"Hindi","sa":"Sanskrit
 settings.language-short = {"en":"EN","gu":"GU","hi":"HI","sa":"SA","sa-gu":"SA·GU","translit":"TR"}
 settings.quick-bar = {"kinds":["picture","video","sound","input","presentation"],"max":8}
 settings.wallpaper = {"ends":"wallpaper","fade":1500,"names":{"freeze":"Freeze","loop":"Loop","next":"Next item","wallpaper":"Wallpaper"},"seconds":10}
-keys.keymap = ids=["?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?"] size=2042 sha=c276ae89828909a3
-keys.groups = ids=["?","?","?","?","?"] size=600 sha=dbd0081bdab1b3bf
+keys.keymap = ids=["?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?","?"] size=2150 sha=415196650d615d3c
+keys.groups = ids=["?","?","?","?","?"] size=616 sha=a1fc80f2ad93b64e
 keys.quick = ["Alt+1","Alt+2","Alt+3","Alt+4","Alt+5","Alt+6","Alt+7","Alt+8"]
 commands.engine = ids=["back","cancelVideoCue","clearAll","clearCue","clearLayer","clearStageMessage","cueNext","cueVideo","dropPutBack","goLive","goVideoCue","hideAudienceTimer","hideLowerThird","hideMessage","hidePip","jumpToMarker","moveTo","musicNext","musicPrevious","next","nextItem","oops","pauseMusic","pausePlaying","pauseTimer","placePip","playAudio","playCue","playItem","playMusic","previous","previousItem","putBack","repeatAb","resetLiveZoom","resetTimer","resumeMusic","resumePlaying","setBackground","setBlackout","setMusicLoop","setPipLayout","setStageColours","setStageMessage","setTranslationHidden","setWallpaper","showAudienceTimer","showInput","showLowerThird","showMessage","showPip","showTimer","skip","startRepeat","startTimer","stepFrame","stopAb","stopRepeat","swapPip","toggleBlackout","toggleInput","toggleWallpaper","zoomLive"] size=835 sha=024ea425e7c5c2a8
 looks.layers = ["background","slide","props","pip","messages","ticker","masks"]
