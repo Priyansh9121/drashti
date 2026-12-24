@@ -136,6 +136,8 @@ test('“Save over the other change?” Save mine, twice in one breath: mine in 
   await button(ask, 'Save mine').dblclick();
   await expect(ask).toHaveCount(0);
   await expect.poll(() => notes()).toEqual(['Mine', '']);
+  // The second press fell on the slide under the question, and chose its words: the slide itself again.
+  await ed.getByTestId('editor-slide-thumb').first().click();
   await expect(mine).toHaveValue('Mine');
   // What is written next is saved without a question.
   await mine.fill('Mine again');
