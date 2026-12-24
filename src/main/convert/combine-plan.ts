@@ -304,7 +304,7 @@ function coloursOf(words: string): {
 } {
   const line = pictureLine(words);
   const parts = (/, yuvj?4\w+\(([^)]*)\)/u.exec(line)?.[1] ?? '').split(',').map((part) => part.trim());
-  const range = parts.includes('pc') || /, yuvj/u.test(line) ? 'pc' : 'tv';
+  const range = parts.includes('pc') || line.includes(', yuvj') ? 'pc' : 'tv';
   // One name for all three, or "matrix/primaries/transfer".
   const named = parts.find((part) => part.includes('/') || COLOURS.matrix.some((name) => name === part));
   const [matrix, primaries = matrix, transfer = primaries] = named?.split('/') ?? [];
@@ -928,9 +928,9 @@ interface Beside {
   /** How long before it each is opened (s): a sound's decoder has settled by then. */
   lead: number;
   /** `leads`: how much before the moment each begins. */
-  graph(lengthS: number, leads: readonly number[]): string;
+  graph: (lengthS: number, leads: readonly number[]) => string;
   as: string[];
-  same(file: Buffer): boolean;
+  same: (file: Buffer) => boolean;
 }
 const HEARD: Beside = {
   lead: 0.5,

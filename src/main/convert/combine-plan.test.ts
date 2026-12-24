@@ -550,7 +550,7 @@ describe('how a piece is made', () => {
       ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-threads', '4'],
     ]);
     const one = first?.args('/work/out', 'libx264', 1) ?? [];
-    expect(one.filter((_arg, i) => /threads$/u.test(one[i - 1] ?? ''))).toEqual(['1', '1', '1']);
+    expect(one.filter((_arg, i) => one[i - 1]?.endsWith('threads') === true)).toEqual(['1', '1', '1']);
     const chip = first?.args('/work/out', 'h264_videotoolbox', 2) ?? [];
     expect(chip).toContain('h264_videotoolbox');
     expect(chip).not.toContain('libx264');

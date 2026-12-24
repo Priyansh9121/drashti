@@ -1383,7 +1383,7 @@ export class ConvertService {
     limitMs: number,
     told: (ms: number) => void,
     takes?: (chunk: Buffer) => void,
-  ): { stop(): void; ended: Promise<FfmpegEnd> } {
+  ): { stop: () => void; ended: Promise<FfmpegEnd> } {
     const { copy, waitForShow } = running.job;
     const { child, guarded, priorityFailed } = this.preparationProcess(
       ffmpeg,
@@ -1813,9 +1813,8 @@ export class ConvertService {
         message:
           stop === 'space'
             ? `Stopped: this disk has less than 2 GB free. Free up some space, then ${saving ? 'save it' : 'import it'} again.`
-            : end.message !== undefined
-              ? end.message
-              : unheld
+            : (end.message ??
+              (unheld
                 ? 'One of its streams is of a kind an MP4 cannot hold, so it cannot be saved as an MP4 without converting it.'
                 : job.copy?.kind
                   ? 'Drashti could not prepare this video. Check its file and choices, then try again.'
@@ -1823,7 +1822,7 @@ export class ConvertService {
                     ? job.copy?.mediaKind === 'audio'
                       ? 'FFmpeg could not save it as M4A.'
                       : 'FFmpeg could not save it as an MP4.'
-                    : `FFmpeg could not make it ${height}p.`,
+                    : `FFmpeg could not make it ${height}p.`)),
       });
       return;
     }
