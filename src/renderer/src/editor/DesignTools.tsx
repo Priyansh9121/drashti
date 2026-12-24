@@ -7,10 +7,11 @@ import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, NumberInput, Select } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
-import { Ban, ImagePlus, Layers, LayoutTemplate, Trash2 } from '../ui/icons';
+import { Ban, ImagePlus, Layers, LayoutTemplate, Monitor, Search, Trash2 } from '../ui/icons';
 import { commit, currentLook, noteMade, showSlide, useEditor } from './editor-store';
 import { applyLayout, ensureMaster } from './design-ops';
-import { changeSlide, findSlide } from './ops';
+import type { Pictures } from './AddTools';
+import { changeSlide, findSlide, setBackdrop } from './ops';
 import { finishTextEditing } from './TextBoxEditor';
 import { ColourTool } from './ColourTool';
 import { MediaPicker } from './MediaPicker';
@@ -29,15 +30,7 @@ function background(value: SlideBackdrop | null, color: string | null = null, co
   const s = useEditor.getState();
   const at = s.doc ? findSlide(s.doc, s.slideId) : undefined;
   if (!s.doc || !at || at.deck) return;
-  const { backdrop: _old, ...design } = at.design ?? {};
-  commit(
-    changeSlide(s.doc, at.id, {
-      background: color,
-      design: { ...design, ...(value ? { backdrop: value } : {}) },
-      cues: at.cues.filter((c) => c.kind !== 'background'),
-    }),
-    coalesce ? { coalesce } : {},
-  );
+  commit(setBackdrop(s.doc, at, value, color), coalesce ? { coalesce } : {});
 }
 
 /** The picture behind the slide that was shown when it was asked for, from the library. */
@@ -58,7 +51,7 @@ function BackgroundPicker({ onClose }: { onClose: () => void }) {
 }
 
 /** What is behind the slide, in one press: a colour by its name, a picture, or what the presentation has. */
-export function BackgroundTool() {
+export function BackgroundTool({ pictures }: { pictures: Pictures }) {
   const slide = useEditor((s) => (s.doc ? findSlide(s.doc, s.slideId) : undefined));
   const [picking, setPicking] = useState(false);
   return (
@@ -70,8 +63,19 @@ export function BackgroundTool() {
         disabled={!slide || Boolean(slide.deck)}
         title={slide?.deck ? 'This slide’s background is the PowerPoint’s own' : undefined}
         before={[
-          { label: 'A picture…', icon: ImagePlus, onSelect: () => setPicking(true) },
-          { label: 'None of its own', icon: Ban, onSelect: () => background(null) },
+          {
+            label: 'Picture from this computer…',
+            icon: Monitor,
+            disabled: pictures.busy,
+            onSelect: pictures.behind,
+          },
+          {
+            label: 'Picture from Drashti’s library…',
+            icon: Search,
+            disabled: pictures.busy,
+            onSelect: () => setPicking(true),
+          },
+          { label: 'As the presentation', icon: Ban, onSelect: () => background(null) },
         ]}
         onChoose={(colour, dragging) => {
           background(null, colour, dragging ? `background:${slide?.id ?? ''}` : undefined);

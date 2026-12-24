@@ -85,6 +85,7 @@ import {
   MEDIA_ID_PATTERN,
   MEDIA_SCHEME,
   unreadPictureWords,
+  VIDEO_EXTENSIONS,
 } from '../shared/media';
 import type { SlidePictureResult } from '../shared/slide-picture';
 import { NOT_USED } from '../shared/media-removal';
@@ -7048,7 +7049,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const issue = item?.issues.find((problem) => problem.severity === 'error');
     return {
       ok: false,
-      message: issue?.message ?? 'Drashti couldn’t add that picture. Choose another picture.',
+      message: issue?.message ?? 'Drashti couldn’t add that file. Choose another.',
     };
   };
   handleSlideEditor({
@@ -7061,10 +7062,15 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         const parent = BrowserWindow.fromWebContents(e.sender);
         if (!parent) return null;
         const picked = await dialog.showOpenDialog(parent, {
-          title: 'Choose a picture for this slide',
-          buttonLabel: 'Add picture',
+          title: 'Choose a picture or video for this slide',
+          buttonLabel: 'Add',
           properties: ['openFile'],
-          filters: [IMAGE_FILE_FILTER],
+          filters: [
+            {
+              name: 'Pictures and videos',
+              extensions: [...IMAGE_FILE_FILTER.extensions, ...VIDEO_EXTENSIONS],
+            },
+          ],
         });
         return picked.canceled ? null : (picked.filePaths[0] ?? null);
       },

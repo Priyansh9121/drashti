@@ -770,7 +770,7 @@ export function Canvas({
       ? pressed
       : hitTest(textBoxes, pointOf(e), CLICK_DISTANCE_PX / scale);
     // Words that are only a picture say why nothing is typed.
-    startEditing(target ?? pressed ?? '', { x: e.clientX, y: e.clientY });
+    startEditing(target ?? pressed ?? '', { x: e.clientX, y: e.clientY, word: true });
   };
 
   const openObjectMenu = (at: MenuPlace, point?: Point) => {
