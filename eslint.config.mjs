@@ -156,6 +156,12 @@ export default defineConfig(
               'a hash’s first two letters, its folder',
             ],
             ['src/main/import/stand-in-converter.ts', 'hash.slice(0, ', 'a hash'],
+            [
+              'src/main/import/deck/quicklook.ts',
+              "html.slice(0, html.lastIndexOf(')') + 1)",
+              'a page’s styles, up to the last bracket found in them',
+            ],
+            ['src/main/import/deck/quicklook.ts', 'rest.slice(0, end)', 'a file’s name, up to its bracket'],
             ['src/main/index.ts', "(a.mediaId ?? '-').slice(0, 8)", 'a media id’s start, for the log'],
             [
               'src/main/log-who.ts',

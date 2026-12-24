@@ -38,7 +38,11 @@ const COLLECTIONS = {
   favourites: 'Favourites',
   recent: 'Recently used',
 } as const;
+/** The one it opens at stands first, and the longest list last (alpha.31, winlook: it stood eighth of eleven). */
 const COLLECTION_KEYS = [
+  'best',
+  'favourites',
+  'recent',
   'standard',
   'pro',
   'max',
@@ -46,10 +50,7 @@ const COLLECTION_KEYS = [
   'fresh',
   'scenes',
   'older',
-  'best',
   'all',
-  'favourites',
-  'recent',
 ] as const;
 type Collection = (typeof COLLECTION_KEYS)[number];
 

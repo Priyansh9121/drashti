@@ -51,11 +51,11 @@ test('a slide object’s right-click menu edits, copies, pastes, orders and remo
     const x = frame.x + frame.width / 2;
     const y = frame.y + frame.height / 2;
     const rightClick = () => ed.mouse.click(x, y, { button: 'right' });
-    const menu = ed.getByRole('menu', { name: 'Slide objects' });
+    const menu = ed.getByRole('menu', { name: 'What is chosen' });
     const choose = (name: string) => menu.getByRole('menuitem', { name, exact: true }).click();
     await rightClick();
     await expect(menu).toBeVisible();
-    await choose('Edit text');
+    await choose('Change the words');
     const typing = editor.getByTestId('text-editing');
     await expect(typing).toBeFocused();
     await typing.fill('Placeholder edited from the menu');
@@ -90,12 +90,12 @@ test('a slide object’s right-click menu edits, copies, pastes, orders and remo
 
     await canvas.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
     await canvas.press('Shift+F10');
-    await choose('Group');
+    await choose('Keep together');
     await canvas.press('Shift+F10');
-    await expect(menu.getByRole('menuitem', { name: 'Ungroup' })).toBeEnabled();
-    await choose('Ungroup');
+    await expect(menu.getByRole('menuitem', { name: 'Take apart' })).toBeEnabled();
+    await choose('Take apart');
     await canvas.press('Shift+F10');
-    await expect(menu.getByRole('menuitem', { name: 'Ungroup' })).toBeDisabled();
+    await expect(menu.getByRole('menuitem', { name: 'Take apart' })).toBeDisabled();
     await ed.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
     await expect(editor).toBeVisible();

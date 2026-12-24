@@ -8,6 +8,7 @@ import { useTimeOfDay } from '../render/useNow';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
+import { SectionTitle } from '../ui/SectionTitle';
 import { QrCode } from './QrCode';
 
 export interface RelayCardProps {
@@ -240,9 +241,7 @@ export function RelayCard({ editable, ...props }: RelayCardProps) {
   const reason = props.status.reason === null ? null : REASONS[props.status.reason];
   return (
     <section aria-label="From any network" data-testid="relay-card" className="space-y-3">
-      <h3 aria-label="From any network" className="text-2xs font-bold tracking-wider text-heading uppercase">
-        From any network
-      </h3>
+      <SectionTitle>From any network</SectionTitle>
       <p role="status" data-testid="relay-status" className="text-sm text-muted">
         {statusWords(props.status)}
       </p>

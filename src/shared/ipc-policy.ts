@@ -1384,6 +1384,7 @@ export const PAGE_METHODS = {
     'pip.openLayoutEditor',
     'pip.place',
     'tools.command',
+    'tools.onByKeyboard',
     'videoInputs.list',
     'videoInputs.onChanged',
   ],

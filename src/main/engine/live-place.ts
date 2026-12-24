@@ -31,8 +31,11 @@ export function placeNow(
 ): { at: number } | { goneAt: number } | null {
   const id = was.in[was.at]?.id;
   if (id === undefined) return null;
-  const places = (rows: readonly Row[]) => rows.flatMap((r, i) => (r.id === id ? [i] : []));
-  const fewer = places(list).length < places(was.in).length;
+  const placesIn = (rows: readonly Row[]) => rows.flatMap((r, i) => (r.id === id ? [i] : []));
+  const all = placesIn(list);
+  const fewer = all.length < placesIn(was.in).length;
+  // The one of its id, before and now: there, whatever else moved. Only a chorus, or one gone, is looked for further.
+  if (all[0] !== undefined && all.length === 1 && !fewer) return { at: all[0] };
   // One gone before is gone still while the list has no more of it: never the chorus after it.
   const old = was.in.map((r, i) => (was.gone && fewer && i === was.at ? undefined : r.id));
   // The same from the start on, and from the end back: most changes leave only a row or two between.
@@ -45,40 +48,39 @@ export function placeNow(
   if (was.at >= old.length - tail) return { at: was.at + list.length - old.length };
   const a = old.slice(head, old.length - tail);
   const b = list.slice(head, list.length - tail).map((r) => r.id);
-  // All of it new (a presentation imported again): nothing to look for, however long.
-  const had = new Set(a);
-  if (head + tail === 0 && list.length > 0 && !b.some((r) => had.has(r))) return null;
-  const near = (row: string | undefined): number | undefined =>
-    list
-      .flatMap((r, i) => (r.id === row ? [i] : []))
-      .sort((x, y) => Math.abs(x - was.at) - Math.abs(y - was.at))[0];
-  const at = near(id);
-  const its = at !== undefined && (anew || !fewer) ? { at } : null;
-  // Two long lists much unlike (thousands of pictures shuffled) would hold the show up: the nearest of its places, or
-  // after the last one before it that is there still.
-  if (a.length * b.length > 1_000_000) {
-    const still = new Set<string | undefined>(b);
-    const before = near(old.slice(head, was.at).findLast((r) => still.has(r)));
-    return its ?? { goneAt: before === undefined ? head : before + 1 };
-  }
-  /** How many of both follow in the same order from `a[i]` and `b[j]` on. */
-  const width = b.length + 1;
-  const kept = new Uint32Array((a.length + 1) * width);
-  const keptFrom = (i: number, j: number): number => kept[i * width + j] ?? 0;
+  // Each row that is in both, at `i` and `j`, by how many follow it in the same order (from the last row back; `furthest`:
+  // the last place in `b` with so many to follow). Only these are looked at, so hundreds of rows sorted anew, or one
+  // dragged from end to end, never hold the show up.
+  const places = new Map<string | undefined, number[]>();
+  for (const [j, r] of b.entries()) places.set(r, [...(places.get(r) ?? []), j]);
+  const pairs: { i: number; j: number }[][] = [];
+  const furthest: number[] = [];
   for (let i = a.length - 1; i >= 0; i -= 1)
-    for (let j = b.length - 1; j >= 0; j -= 1)
-      kept[i * width + j] =
-        a[i] === b[j] ? keptFrom(i + 1, j + 1) + 1 : Math.max(keptFrom(i + 1, j), keptFrom(i, j + 1));
+    for (const j of places.get(a[i]) ?? []) {
+      let follow = 0;
+      for (let end = furthest.length; follow < end;) {
+        const half = (follow + end) >> 1;
+        if ((furthest[half] ?? 0) > j) follow = half + 1;
+        else end = half;
+      }
+      furthest[follow] = j;
+      (pairs[follow] ??= []).push({ i, j });
+    }
+  // All of it new (a presentation imported again).
+  if (head + tail === 0 && list.length > 0 && pairs.length === 0) return null;
   let goneAt = head;
-  for (let i = 0, j = 0; i <= was.at - head && j < b.length;)
-    if (a[i] === b[j]) {
-      if (i === was.at - head) return { at: head + j };
-      i += 1;
-      j += 1;
-      goneAt = head + j;
-    } else if (keptFrom(i + 1, j) >= keptFrom(i, j + 1)) i += 1;
-    else j += 1;
-  return its ?? { goneAt };
+  let [i, j] = [0, 0];
+  for (const same of pairs.reverse()) {
+    const left = same.filter((pair) => pair.i >= i && pair.j >= j);
+    const next = left.findLast((pair) => pair.j === j) ?? left[0];
+    if (!next || next.i > was.at - head) break;
+    if (next.i === was.at - head) return { at: head + next.j };
+    [i, j] = [next.i + 1, next.j + 1];
+    goneAt = head + j;
+  }
+  // Moved, or another order chosen: the nearest of its places.
+  const [near] = anew || !fewer ? all.sort((x, y) => Math.abs(x - was.at) - Math.abs(y - was.at)) : [];
+  return near === undefined ? { goneAt } : { at: near };
 }
 
 /**

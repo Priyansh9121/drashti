@@ -37,7 +37,8 @@ export function safeName(raw: string, fallback: string): string {
   const last = raw.normalize('NFC').split(/[\\/]/u).pop() ?? '';
   let name = last.replace(CONTROL, '_').replace(FORBIDDEN, '_');
   // Windows drops trailing dots and spaces; a leading dot hides a file on a Mac.
-  name = name.replace(/[. ]+$/u, '').replace(/^[. ]+/u, '');
+  // Each run of them is tried once, from its start: an archive's name may hold 60,000.
+  name = name.replace(/(?<![. ])[. ]+$/u, '').replace(/^[. ]+/u, '');
   if (name === '') return fallback;
   const ext = extname(name);
   if (RESERVED.test(name)) name = `_${name}`;
@@ -142,10 +143,10 @@ export async function claimFolder(dir: string, name: string): Promise<string> {
 /** The file name in a Content-Disposition header (filename* first, as RFC 6266 says), or null. */
 export function nameFromDisposition(header: string | null): string | null {
   if (!header) return null;
-  const star = /filename\*\s*=\s*([^']*)'[^']*'([^;]+)/iu.exec(header);
-  if (star?.[2]) {
+  const star = /filename\*\s*=[^']*'[^']*'([^;]+)/iu.exec(header);
+  if (star?.[1]) {
     try {
-      return decodeURIComponent(star[2].trim());
+      return decodeURIComponent(star[1].trim());
     } catch {
       // Not valid percent-encoding: fall back to the plain filename.
     }

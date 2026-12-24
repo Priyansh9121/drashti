@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState } from '../../../../shared/engine/state';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, type TimerShow } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
+import { fontFamilyFor } from '../fonts';
 import type { ShowFrame } from './frame';
 import type * as MomentModule from './moment';
 import type { SHOWS as Shows } from './shows';
@@ -579,5 +580,50 @@ describe('an animated timer put up before its pictures are made', () => {
     // A timer that is set otherwise has other ones.
     await up('rocket', {}, { ...TIMER, durationMs: 600_000 });
     expect(times((await frames(200)).slice(-1))).toEqual(['9:54']);
+  });
+});
+
+describe('the words of a timer on a page that gets its fonts over the network (words-font.ts)', () => {
+  const MUKTA = fontFamilyFor('Mukta', null);
+  const OWN = fontFamilyFor(null, null);
+  /** The families its words were drawn in since the last look. */
+  let drawnWith: string[] = [];
+  const look = { font: 'Mukta', label: 'Placeholder begins in', zeroText: 'Placeholder' };
+  async function words(now: typeof look, protocol = 'https:'): Promise<string[]> {
+    vi.stubGlobal('location', { protocol });
+    const { useWordsFont } = await import('../words-font');
+    await act(async () => {
+      root.render(
+        createElement(() => {
+          drawnWith.push(useWordsFont(now));
+          return null;
+        }),
+      );
+      await Promise.resolve();
+    });
+    return drawnWith.splice(0);
+  }
+
+  it('stand at once in the font every page has, and change when theirs has come', async () => {
+    web['Mukta'] = 'coming';
+    expect(new Set(await words(look))).toEqual(new Set([OWN]));
+    await comes('Mukta', 'here');
+    expect(drawnWith.splice(0).at(-1)).toBe(MUKTA);
+    // The next one has it from its first moment, whatever its words.
+    expect(new Set(await words(look))).toEqual(new Set([MUKTA]));
+    expect(new Set(await words({ ...look, label: 'Placeholder ends' }))).toEqual(new Set([MUKTA]));
+  });
+
+  it('are given their own list when its font does not come: the browser takes the next one there is', async () => {
+    web['Mukta'] = 'coming';
+    await words(look);
+    await comes('Mukta', 'failed');
+    expect(drawnWith.splice(0).at(-1)).toBe(MUKTA);
+  });
+
+  it('are as ever in Drashti’s own windows, whose fonts are on this computer', async () => {
+    web['Mukta'] = 'coming';
+    expect(new Set(await words(look, 'file:'))).toEqual(new Set([MUKTA]));
+    expect(waiting.size).toBe(0);
   });
 });

@@ -10,8 +10,10 @@ import {
   CLEAR_COLOUR_IDS,
   clearTokenName,
   COMBINATION_TOOL_IDS,
+  TOOL_COLOUR_CONTEXTS,
   toolTokenName,
 } from '../../shared/appearance/combination-contract';
+import { combinationManifest } from '../../shared/appearance/combination-manifest';
 import { APPROVED_COLOURS_30 } from '../../shared/appearance/approved-look30';
 import approved from '../../shared/appearance/approved-colours30.json';
 import { BUNDLED_CATALOGUES } from './bundled-catalogues';
@@ -86,15 +88,19 @@ it('keeps a saved custom appearance chosen through the Console upgrade', () => {
   expect(service.list().filter((entry) => entry.id === own.id)).toHaveLength(1);
 });
 
-it('gives no colour a disc behind a tool’s picture or a dot on a clear: one’s own stands on its key as the 55 do', () => {
+it('gives no colour a tool’s, a group’s or a clear’s mark from the old shared palette: one’s own is as quiet as the 55', () => {
   const service = createConsoleAppearanceService({
     userData: mkdtempSync(join(tmpdir(), 'look30-disc-')),
     say: () => undefined,
   });
   const roles = [
-    ...COMBINATION_TOOL_IDS.flatMap((id) => [toolTokenName(id, 'chrome'), toolTokenName(id, 'on-chrome')]),
+    ...COMBINATION_TOOL_IDS.flatMap((id) =>
+      TOOL_COLOUR_CONTEXTS.map((context) => toolTokenName(id, context)),
+    ),
     ...CLEAR_COLOUR_IDS.map(clearTokenName),
+    ...combinationManifest('console').roles.filter((role) => role.startsWith('--group-')),
   ];
+  expect(roles).toHaveLength(11 * 5 + 6 + 8 * 2);
   const none = Object.fromEntries(roles.map((role) => [role, 'initial']));
   for (const base of ['dark', 'light'] as const)
     expect(service.make({ name: `Placeholder ${base}`, base, accent: '#5aa2ff' }).ok, base).toBe(true);

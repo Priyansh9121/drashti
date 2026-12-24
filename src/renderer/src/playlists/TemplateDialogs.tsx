@@ -65,10 +65,11 @@ export function SaveTemplate({ playlistId }: { playlistId: string }) {
   return (
     <Dialog
       title={`Save “${node?.name ?? 'the playlist'}” as a template`}
-      subtitle="A running order to make each week’s playlist from. Templates are kept apart from the playlists."
+      subtitle="A running order to make each week’s playlist from."
       size="md"
       onClose={close}
       testId="save-template"
+      note={name.trim() === '' && 'Give it a name first.'}
       bodyClassName="space-y-4"
       footer={
         <>
@@ -158,6 +159,7 @@ export function AddSlot() {
       size="sm"
       onClose={close}
       testId="add-slot"
+      note={label.trim() === '' && 'Give it a name first.'}
       bodyClassName="space-y-3"
       footer={
         <>
@@ -417,6 +419,7 @@ export function EditSlot({
       size="sm"
       onClose={close}
       testId="edit-slot"
+      note={label.trim() === '' && 'Give it a name first.'}
       bodyClassName="space-y-3"
       footer={
         <>

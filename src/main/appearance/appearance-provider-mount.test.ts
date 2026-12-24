@@ -13,6 +13,7 @@ import {
   CLEAR_COLOUR_IDS,
   clearTokenName,
   COMBINATION_TOOL_IDS,
+  TOOL_COLOUR_CONTEXTS,
   toolTokenName,
 } from '../../shared/appearance/combination-contract';
 import { DRAFT_ARRANGEMENTS, combinationManifest } from '../../shared/appearance/combination-manifest';
@@ -221,10 +222,13 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
   });
 
   it('keeps native custom colours painted and R1-readable in every approved arrangement', () => {
-    // No disc behind a tool's picture and no dot on a clear, as in the 55 (approved-look30-runtime): these alone have no paint.
-    const none = new Set([
-      ...COMBINATION_TOOL_IDS.flatMap((id) => [toolTokenName(id, 'chrome'), toolTokenName(id, 'on-chrome')]),
+    // No mark of a tool, a group or a clear, as in the 55 (approved-look30-runtime): these alone have no paint.
+    const none = new Set<string>([
+      ...COMBINATION_TOOL_IDS.flatMap((id) =>
+        TOOL_COLOUR_CONTEXTS.map((context) => toolTokenName(id, context)),
+      ),
       ...CLEAR_COLOUR_IDS.map(clearTokenName),
+      ...combinationManifest('console').roles.filter((role) => role.startsWith('--group-')),
     ]);
     for (const base of ['dark', 'light'] as const) {
       const custom = { ...own, base };

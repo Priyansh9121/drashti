@@ -19,6 +19,7 @@ import { Notice } from '../ui/Notice';
 import { Toggle } from '../ui/Toggle';
 import { TrashButton } from '../ui/TrashButton';
 import { captionCleanListText, captionCleanOwnText, hiddenWordName } from './caption-clean-text';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /*
  * Per-language words left out of video caption files. The operator's existing private lists and CSV import/export
@@ -134,19 +135,23 @@ export function CaptionCleanDialog({
     >
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          A video’s caption files leave out words on Drashti’s list or yours, on the screens and in the stream
-          and its recording.
+          Words on Drashti’s list, and on yours, never show in a video’s captions: on the screens, the stream
+          or its recording.
         </p>
         {view && (
           <p className="text-sm text-muted" data-testid="caption-clean-own">
             {captionCleanOwnText(view.own)}
           </p>
         )}
-        <p className="text-sm text-muted">
-          Add any other words to leave out. A word is left out only as a whole word, in Gujarati or Devanagari
-          letters, with or without a nukta, and in Latin letters in any case, so a longer word that holds it
-          still shows. Add each ending of a word that you want left out too.
-        </p>
+        <p className="text-sm text-muted">Add any other words to leave out. </p>
+        <MoreAbout label="How a word is matched">
+          <p>
+            Only the whole word is left out: a longer word that holds it still shows. Add each ending too.
+          </p>
+          <p>
+            It may be in Gujarati, Devanagari or Latin letters, with or without a nukta, in capitals or not.
+          </p>
+        </MoreAbout>
         <Field label="Language">
           <Select
             data-testid="caption-clean-language"

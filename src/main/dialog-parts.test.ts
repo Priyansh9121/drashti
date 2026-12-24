@@ -217,7 +217,7 @@ describe('one choice card (X4, O5)', () => {
 
 describe('one section title in dialogs (X3)', () => {
   it('carries the hook the Layouts style, and names itself in its own words', () => {
-    const title = read('ui/DialogSectionTitle.tsx');
+    const title = read('ui/SectionTitle.tsx');
     expect(title).toContain('data-section-title=""');
     expect(title).toMatch(/aria-label=\{typeof children === 'string' \? children : undefined\}/u);
   });
@@ -328,6 +328,16 @@ describe('what a dialog leaves still or unfocused (a28-review-ui #2, #7)', () =>
     expect(field).toContain('[:root[data-opened][data-chip=yes]_&]:transition-[border-color]');
     // No class that eases it at any other time (a bare transition class, not behind that gate).
     expect(field).not.toMatch(/(?:^|[\s'"`])transition(?:-[a-z]+|-\[[^\]]*\])?(?=[\s'"`])/u);
+  });
+
+  it('in the slide editor’s window a dialog hears where the keyboard came from before its own field takes it', () => {
+    // autoFocus takes it first, and only the operator window remembers it then (ui/focus-keeper.ts): closed, the
+    // keyboard was nowhere (alpha.31, the hard tests: Notes…, and the pictures and sounds to choose from).
+    const found = sources(join(renderer, 'editor'))
+      .filter(inScope)
+      .filter((path) => /\sautoFocus\b/u.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(renderer, path));
+    expect(found).toEqual([]);
   });
 
   it('no dialog gives its first focus to a switch (a habitual Space would flip it)', () => {
