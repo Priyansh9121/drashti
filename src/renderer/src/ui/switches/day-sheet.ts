@@ -5,7 +5,7 @@
  */
 
 /** The whole sheet, wide and high. */
-export const SHEET = [650, 550] as const;
+export const SHEET = [650, 500] as const;
 
 /** Each part's place on it: from the left, from the top, wide, high; the sign's also in the sign's own measure. */
 export const CELLS = {
@@ -21,8 +21,7 @@ export const CELLS = {
   round1: [550, 112.5, 100, 100],
   round2: [550, 225, 100, 100],
   round3: [550, 337.5, 100, 100],
-  halo: [425, 400, 90, 90, 60],
-  ring: [525, 450, 48, 48, 32],
-  disc: [587.5, 450, 48, 48, 32],
-  spark: [525, 512.5, 27, 27, 18],
+  evening: [0, 450, 200, 37.5],
+  ring: [425, 400, 48, 48, 32],
+  disc: [487.5, 400, 48, 48, 32],
 } as const;

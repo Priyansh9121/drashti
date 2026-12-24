@@ -48,7 +48,7 @@ function Sign({ id, stop, whole, sheet }: { id: string; stop: number; whole: boo
   return (
     <svg data-day-sign="" viewBox="-30 -30 60 60">
       <defs>
-        {at(0, 1, 2) && (
+        {at(0, 1) && (
           <clipPath id={`${id}above`}>
             <rect data-day-part="sky" x={-30} y={-65.5} width={60} height={69.5} />
           </clipPath>
@@ -60,46 +60,27 @@ function Sign({ id, stop, whole, sheet }: { id: string; stop: number; whole: boo
           </mask>
         )}
       </defs>
-      {at(2) && (
-        <g data-day-part="glow">
-          <Piece of="halo" sheet={sheet} />
-        </g>
-      )}
-      {at(0, 1, 2) && (
-        <g clipPath={own('above')}>
-          <g data-day-part="sun">
-            <g strokeWidth={2.2} strokeLinecap="round">
-              {at(0, 1) && (
-                <g data-day-part="rays" stroke="#15110f">
-                  <Rays from={11.6} to={15.2} />
-                </g>
-              )}
-              {whole && (
-                <g data-day-part="lit" stroke="#fff0c9">
-                  <Rays from={11.6} to={15.2} />
-                </g>
-              )}
+      <g clipPath={at(0, 1) ? own('above') : undefined}>
+        <g data-day-part="sun">
+          {at(0, 1) && (
+            <g data-day-part="rays" stroke="#15110f" strokeWidth={2.2} strokeLinecap="round">
+              <Rays from={11.6} to={15.2} />
             </g>
+          )}
+          {at(0, 1, 2) && (
             <g data-day-part="disc">
               <Piece of="disc" sheet={sheet} />
             </g>
-          </g>
+          )}
+          <circle data-day-part="light" r={14.1} fill="#fffdf8" mask={at(2, 3) ? own('dark') : undefined} />
         </g>
-      )}
+      </g>
       {at(0) && (
         <path data-day-part="line" d="M-17 6.3H17" stroke="#15110f" strokeWidth={2.2} strokeLinecap="round" />
       )}
-      {at(2, 3) && <circle data-day-part="moon" r={14.1} fill="#fffdf8" mask={own('dark')} />}
       {at(2) && (
         <g data-day-part="ring">
           <Piece of="ring" sheet={sheet} />
-        </g>
-      )}
-      {whole && (
-        <g transform="translate(13.1 -6.4)">
-          <g data-day-part="spark">
-            <Piece of="spark" sheet={sheet} />
-          </g>
         </g>
       )}
     </svg>
@@ -152,6 +133,7 @@ export function DayGlass({
             <Piece key={stop} of={`glass${stop}`} part={`glass${String(stop)}`} sheet={sheet} />
           ),
       )}
+      {whole && <Piece of="evening" part="evening" sheet={sheet} />}
       <span data-day-part="far">
         {FAR.map((sign, stop) =>
           whole || stop !== rest ? (

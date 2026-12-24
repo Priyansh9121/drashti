@@ -4,6 +4,17 @@ import { beadStand, between, dayLook, standAt, type Stand } from './day-look';
 /* The sun switch's drawing, worked out from where its knob stands (day-look.ts). */
 
 const shown = (stand: Stand, part: string) => Number(dayLook(stand)[part]?.opacity ?? 1);
+const sized = (stand: Stand, part: string) =>
+  Number(/scale\(([\d.]+)\)/u.exec(dayLook(stand)[part]?.transform ?? '')?.[1]);
+/** Where the shadow's edge is on the line it comes along: 0 through the middle of the disc, 14.1 at its rim. */
+function shadow(stand: Stand): number {
+  const [x = 0, y = 0] = (
+    /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/u.exec(dayLook(stand)['bite']?.transform ?? '') ?? []
+  )
+    .slice(1)
+    .map(Number);
+  return Math.hypot(x, y) - sized(stand, 'bite');
+}
 
 describe('the sun switch', () => {
   it('shows one sign at each stop: the sun over its line, the sun, half light and half dark, the moon', () => {
@@ -11,16 +22,31 @@ describe('the sun switch', () => {
     expect([sunrise, day, dusk, night].map((at) => shown(at, 'line'))).toEqual([1, 0, 0, 0]);
     expect([sunrise, day, dusk, night].map((at) => shown(at, 'rays'))).toEqual([1, 1, 0, 0]);
     expect([sunrise, day, dusk, night].map((at) => shown(at, 'disc'))).toEqual([1, 1, 1, 0]);
-    expect([sunrise, day, dusk, night].map((at) => shown(at, 'moon'))).toEqual([0, 0, 1, 1]);
-    // The eclipse is on the way only: no bead of light at any stop.
-    expect([sunrise, day, dusk, night].map((at) => shown(at, 'spark'))).toEqual([0, 0, 0, 0]);
-    expect(shown(standAt(1.65), 'spark')).toBe(1);
+    // The evening's light is on the way only.
+    expect([sunrise, day, dusk, night].map((at) => shown(at, 'evening'))).toEqual([0, 0, 0, 0]);
+    expect(shown(standAt(1.5), 'evening')).toBe(1);
     // Half light, half dark: the dark's edge runs through the middle.
-    const bite = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/u.exec(
-      dayLook(dusk)['bite']?.transform ?? '',
-    );
-    const [x = 0, y = 0, r = 0] = (bite ?? []).slice(1).map(Number);
-    expect(Math.hypot(x, y)).toBeCloseTo(r, 0);
+    expect(shadow(dusk)).toBeCloseTo(0, 1);
+  });
+
+  it('goes from day to night as the moon does, full, half, crescent: never a dark disc with rays or a ring round it', () => {
+    let before = shadow(standAt(0));
+    for (let i = 0; i <= 300; i++) {
+      const at = standAt(i / 100);
+      // The light is never faded, and is as large as the dark behind it, but for a thin rim.
+      expect(shown(at, 'light')).toBe(1);
+      const [light, dark] = [sized(at, 'light') * 14.1, sized(at, 'disc') * 14.7];
+      expect(light / dark).toBeGreaterThan(0.87);
+      // The shadow only grows, from off the disc to the half at dusk, and on to the crescent.
+      const now = shadow(at);
+      expect(now, `at ${String(i / 100)}`).toBeLessThanOrEqual(before + 0.02);
+      before = now;
+      // As long as there are rays, or before dusk is near, all of the disc is lit; by the ring's coming some is dark.
+      if (i <= 140 || shown(at, 'rays') > 0) expect(now).toBeGreaterThan(14.1);
+      if (shown(at, 'ring') > 0) expect(now).toBeLessThan(15);
+      // At least the half of it is lit until dusk, and a crescent at the end.
+      expect(now).toBeGreaterThan(i <= 200 ? -0.1 : -14.1);
+    }
   });
 
   it('hides the sign of the stop the knob is on, and no other', () => {
@@ -56,7 +82,7 @@ describe('the sun switch', () => {
             Object.keys(look).filter((name) => !['opacity', 'transform', 'color'].includes(name)),
           ).toEqual([]);
           expect(JSON.stringify(look)).not.toMatch(/NaN|Infinity|undefined/u);
-          if (look.opacity === undefined || part === 'moon') continue;
+          if (look.opacity === undefined) continue;
           expect(
             Math.abs(Number(look.opacity) - Number(before[part]?.opacity)),
             `${part} at ${String(i)}`,
