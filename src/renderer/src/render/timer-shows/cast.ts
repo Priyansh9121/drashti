@@ -225,9 +225,9 @@ export function castTime(
   f: ShowFrame,
   c: Casting,
   under: number,
-  at: { usual: readonly [Box, number, number]; large: readonly [Box, number, number]; back: number },
+  at: { usual: Box; large: readonly [Box, number, number]; back: number },
 ): void {
-  const [usual, large] = [inked(...at.usual), inked(...at.large)];
+  const [usual, large] = [at.usual, inked(...at.large)];
   const come = smooth(between(f.since, 5, 80));
   const gone = 1 - smooth(between(f.since, 12, 90));
   const white = (1 - unit(f.since / 440)) ** 1.5;

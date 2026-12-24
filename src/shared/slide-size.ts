@@ -140,6 +140,9 @@ export function resizePresentation(doc: EditDoc, to: Size, fit = true): EditDoc 
       ...slide,
       ...(slide.pageSize || slide.documentPage ? { pageSize: { ...to } } : {}),
       elements: fit ? fitElements(slide.elements, from, to) : slide.elements,
+      ...(fit && slide.pagePicture
+        ? { pagePicture: { ...slide.pagePicture, frame: scaledFrame(slide.pagePicture.frame, from, to) } }
+        : {}),
       ...(fit && slide.guides
         ? {
             guides: {

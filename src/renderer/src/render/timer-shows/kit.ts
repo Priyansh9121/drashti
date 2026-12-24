@@ -382,22 +382,29 @@ export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): v
 }
 
 const sheets = new Map<string, CanvasRenderingContext2D>();
+/** Where only the pictures of a frame are wanted, its parts are laid nowhere. */
+const none = new Map<string, CanvasRenderingContext2D>();
+const benches = () => (forPictures() ? none : sheets);
+const asNew = (ctx: CanvasRenderingContext2D): void => {
+  ctx.lineCap = ctx.lineJoin = 'round';
+};
 /** A sheet to lay a part of a frame together on: always handed over empty. */
 export function bench(name: string, wide: number, high: number): CanvasRenderingContext2D | null {
   const [w, h] = forPictures() ? [1, 1] : [wide, high];
   const key = `${name} ${String(w)} ${String(h)}`;
-  let ctx = sheets.get(key) ?? null;
+  const all = benches();
+  let ctx = all.get(key) ?? null;
   if (!ctx) {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     ctx = c.getContext('2d');
     if (!ctx) return null;
-    ctx.lineCap = ctx.lineJoin = 'round';
-    if (sheets.size > 12) sheets.clear();
-    sheets.set(key, ctx);
+    asNew(ctx);
+    if (all.size > 12) all.clear();
+    all.set(key, ctx);
   }
-  ours(sheets, ctx);
+  ours(all, ctx);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
@@ -407,7 +414,12 @@ export function bench(name: string, wide: number, high: number): CanvasRendering
 
 /** Their sheets as new: a drawing that stopped half-way may have left one clipped. */
 export const newBenches = (): void => {
-  sheets.clear();
+  for (const ctx of benches().values()) {
+    // The same size anew takes every setting from a canvas, and keeps its memory.
+    const { width } = ctx.canvas;
+    ctx.canvas.width = width;
+    asNew(ctx);
+  }
 };
 
 /** Gold as it is seen in a warm light: deeper than METALS.gold, for what is cast or poured. */

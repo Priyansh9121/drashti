@@ -143,6 +143,11 @@ export default defineConfig(
             ],
             ['src/renderer/src/editor/Ribbon.tsx', '.slice(0, 7)', 'a colour, #rrggbb'],
             [
+              'src/renderer/src/editor/ColourTool.tsx',
+              '.slice(0, 7)',
+              'a colour, #rrggbb without its opacity',
+            ],
+            [
               'src/renderer/src/editor/find-replace.ts',
               '.slice(0, Math.max(0, start - from))',
               'the words before a match: the match was found there',
@@ -153,6 +158,7 @@ export default defineConfig(
               'a hash’s first two letters, its folder',
             ],
             ['src/main/import/stand-in-converter.ts', 'hash.slice(0, ', 'a hash'],
+            ['src/main/convert/combine-plan.ts', "digest('hex').slice(0, 32)", 'a hash'],
             [
               'src/main/import/deck/quicklook.ts',
               "html.slice(0, html.lastIndexOf(')') + 1)",
@@ -201,6 +207,16 @@ export default defineConfig(
             ['src/main/import/rtf/rtf.ts', '.slice(0, dash)', 'a font’s name before its dash'],
             ['src/shared/text.ts', 'text.slice(0, room + 2)', 'cutText’s own look, past where it cuts'],
             ['src/shared/translit.ts', 'line.slice(0, at)', 'a line up to the letter made a capital'],
+            [
+              'src/shared/translit.ts',
+              '.slice(0, TOLD_BY)',
+              'letters a language is told by, shown to nobody',
+            ],
+            [
+              'src/shared/lyrics.ts',
+              'rest.slice(0, TEXT_MOST.letters)',
+              'one letter with more marks than a slide holds, no letter of any language',
+            ],
             ['src/shared/access-protocol.ts', 'a.slice(0, at)', 'an email address up to its @'],
             [
               'src/main/import/formats/docx.ts',

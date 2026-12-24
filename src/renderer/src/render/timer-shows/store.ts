@@ -14,6 +14,8 @@ export function drawnBy(show: TimerShow, draw: () => void): void {
   drawing = show;
   try {
     draw();
+    // All of its long pictures are whole and kept: their parts are of no more use.
+    if (until < Infinity) for (const [name, { by }] of waiting) if (by === show) waiting.delete(name);
   } finally {
     drawing = before;
   }
@@ -25,7 +27,7 @@ export function drawnBy(show: TimerShow, draw: () => void): void {
  */
 const LATER = Symbol('later');
 let until = Infinity;
-const waiting = new Map<string, { on: unknown; next: number }>();
+const waiting = new Map<string, { on: unknown; next: number; by: TimerShow | null }>();
 // eslint-disable-next-line no-restricted-properties -- how long the drawing takes: a length of time, not the time
 const pageNow = (): number => performance.now();
 /** Whether only the pictures of a drawing are wanted: with a graphics chip it is to have drawn the frame itself too. */
@@ -39,6 +41,7 @@ export const inkOf = (picture: HTMLCanvasElement): CanvasRenderingContext2D | nu
  */
 export function mayStop(on?: CanvasRenderingContext2D | null): void {
   if (on && forPictures()) on.getImageData(0, 0, 1, 1);
+  // eslint-disable-next-line @typescript-eslint/only-throw-error -- no error: drawnWithin's caller knows it by isLater
   if (until < Infinity && pageNow() >= until) throw LATER;
 }
 /** Whether a drawing stopped only because its time was over. */
@@ -47,9 +50,7 @@ export const isLater = (error: unknown): boolean => error === LATER;
 export function drawnWithin(ms: number, draw: () => boolean): boolean {
   until = pageNow() + ms;
   try {
-    const whole = draw();
-    if (whole) waiting.clear();
-    return whole;
+    return draw();
   } finally {
     until = Infinity;
   }
@@ -62,11 +63,11 @@ export function inParts<T>(
   name: string,
   start: () => T,
   many = 0,
-  part: (on: T, i: number) => CanvasRenderingContext2D | null | undefined | void = () => undefined,
+  part: (on: T, i: number) => CanvasRenderingContext2D | null | undefined = () => undefined,
 ): T {
-  let go = waiting.get(name) as { on: T; next: number } | undefined;
+  let go = waiting.get(name) as { on: T; next: number; by: TimerShow | null } | undefined;
   if (!go) {
-    go = { on: start(), next: 0 };
+    go = { on: start(), next: 0, by: drawing };
     if (until < Infinity) waiting.set(name, go);
     mayStop();
   }

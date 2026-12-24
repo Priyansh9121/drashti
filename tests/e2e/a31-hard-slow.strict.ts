@@ -49,6 +49,11 @@ import { makeTestVideo } from './test-media';
  *            and its end
  *   ahead    timers with an animation waiting in the library, whose pictures the hall makes while it stands still: Next
  *            pressed just then
+ *   up       such a timer put up over a slide, in the hall and in LIVE, and Next pressed at once: with its pictures made,
+ *            and just made in the library, before they are (A31_SLOW_PICTURES: the hall as it stands then, a picture)
+ *   first    a timer made and put up at once, looked at in every frame of the hall: its time is there from the first
+ *            one on, its animation comes in over it, and nothing stands still meanwhile (A31_SLOW_PICTURES: the hall
+ *            0.3, 1 and 3 s after its first frame, or as A31_SLOW_AT says; how long it stood still is not judged then)
  *   over     lower thirds coming and going over a playing video while Next is pressed
  *   crowd    two audience screens, the stage and the stream's page at once: a video, a lower third and a timer up
  * For each: `answer` the press to the operator window's next painted frame; `sent` to the change leaving Main; `hall` to
@@ -1171,6 +1176,149 @@ test('ahead: Next comes before the pictures of timers that wait', async () => {
         for (let k = 0; k < 6; k++) await next(1, Math.round(3000 + 1500 * random()));
       }),
     );
+  }
+});
+
+test('up: Next comes at once as an animated timer that waited goes up', async () => {
+  const seed = Number(process.env['A31_SLOW_SEED'] ?? '31');
+  console.log(`seed ${String(seed)}`);
+  const random = chance(seed);
+  const kept = process.env['A31_SLOW_PICTURES'];
+  await start(['Main Hall']);
+  await deck(12);
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  pc.begin();
+  await pc.slow(app);
+  for (const digits of TIMER_SHOWS.filter((s) => only.test(s)))
+    for (const [when, wait] of [
+      ['just made', 300],
+      ['its pictures made', 15_000],
+    ] as const) {
+      const timerId = await win.evaluate(
+        async (look) => {
+          const made = await (globalThis as PageGlobals).drashti.timers.create({
+            name: 'Placeholder timer',
+            kind: 'countdown',
+            durationMs: 300_000,
+            targetTime: null,
+            allowsOverrun: false,
+            look,
+          });
+          if (!made.ok) throw new Error(made.message);
+          return made.id;
+        },
+        { ...DEFAULT_TIMER_LOOK, digits },
+      );
+      await win.getByTestId('slide-thumb').first().click();
+      await letTimePass(win, wait, 'the timer waits in the library');
+      const name = `up ${digits}, ${when}`;
+      judge(
+        name,
+        await measured(name, async () => {
+          await dispatch(win, { type: 'startTimer', timerId });
+          await dispatch(win, { type: 'showAudienceTimer', timerId });
+          await next(1, 150);
+          for (let k = 0; k < 3; k++) await next(1, Math.round(200 + 700 * random()));
+        }),
+      );
+      if (kept !== undefined && when === 'its pictures made') {
+        mkdirSync(kept, { recursive: true });
+        await hall().screenshot({ path: join(kept, `${build}-${digits}.png`) });
+      }
+      await dispatch(win, { type: 'hideAudienceTimer' });
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.timers.remove(id), timerId);
+    }
+});
+
+test('first: an animated timer put up as soon as it is made has its time in every frame', async () => {
+  const kept = process.env['A31_SLOW_PICTURES'];
+  await start(['Main Hall']);
+  await deck(3);
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  pc.begin();
+  await pc.slow(app);
+  for (const digits of TIMER_SHOWS.filter((s) => only.test(s))) {
+    // How much of its own canvas has something on it, frame by frame: the one before it is still fading out.
+    await hall().evaluate((show) => {
+      const page = globalThis as unknown as { seen31: [number, number][] };
+      const mine: [number, number][] = (page.seen31 = []);
+      const small = document.createElement('canvas');
+      small.width = 96;
+      small.height = 54;
+      const ctx = small.getContext('2d', { willReadFrequently: true });
+      const look = (at: number) => {
+        if (page.seen31 !== mine) return;
+        const timer = document.querySelector<HTMLCanvasElement>(`canvas[data-timer-show="${show}"]`);
+        if (ctx && timer && timer.width > 0) {
+          ctx.clearRect(0, 0, 96, 54);
+          ctx.drawImage(timer, 0, 0, 96, 54);
+          const { data } = ctx.getImageData(0, 0, 96, 54);
+          let ink = 0;
+          for (let i = 3; i < data.length; i += 4) ink += data[i] ?? 0;
+          mine.push([at, ink / 255]);
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, digits);
+    const timerId = await win.evaluate(
+      async (look) => {
+        const { timers, engine } = (globalThis as PageGlobals).drashti;
+        const made = await timers.create({
+          name: 'Placeholder timer',
+          kind: 'countdown',
+          durationMs: 300_000,
+          targetTime: null,
+          allowsOverrun: false,
+          look,
+        });
+        if (!made.ok) throw new Error(made.message);
+        await engine.dispatch({ type: 'startTimer', timerId: made.id });
+        await engine.dispatch({ type: 'showAudienceTimer', timerId: made.id });
+        return made.id;
+      },
+      { ...DEFAULT_TIMER_LOOK, digits },
+    );
+    if (kept !== undefined) {
+      mkdirSync(kept, { recursive: true });
+      for (const s of (process.env['A31_SLOW_AT'] ?? '0.3,1,3').split(',').map(Number)) {
+        const ms = await hall().evaluate(
+          (after) =>
+            new Promise<number>((done) => {
+              const look = () => {
+                const [first] = (globalThis as unknown as { seen31: [number, number][] }).seen31;
+                const now = performance.now() - (first?.[0] ?? Infinity);
+                if (now >= after) done(Math.round(now));
+                else requestAnimationFrame(look);
+              };
+              look();
+            }),
+          1000 * s,
+        );
+        const file = `${build}-${digits}-${String(ms).padStart(4, '0')}ms.jpg`;
+        await hall().screenshot({ path: join(kept, file), type: 'jpeg', quality: 85, scale: 'css' });
+      }
+    }
+    await letTimePass(win, 8000, 'its pictures are made and its animation is in');
+    const seen = await hall().evaluate(
+      () => (globalThis as unknown as { seen31: [number, number][] }).seen31,
+    );
+    await dispatch(win, { type: 'hideAudienceTimer' });
+    await win.evaluate((id) => (globalThis as PageGlobals).drashti.timers.remove(id), timerId);
+    const from = seen.findIndex(([, ink]) => ink > 5);
+    const its = seen.slice(from);
+    const first: [number, number] = its[0] ?? [0, 0];
+    const least = Math.min(...its.map(([, ink]) => ink));
+    const gap = Math.max(...its.slice(1).map(([at], i) => at - (its[i]?.[0] ?? at)));
+    const last = its.at(-1)?.[1] ?? 0;
+    const there = its.find(([, ink]) => Math.abs(ink - last) < 0.1 * last)?.[0] ?? NaN;
+    console.log(
+      `FIRST ${build} ${digits}: ${String(its.length)} frames, empty before ${String(from)}, ink ${String(Math.round(first[1]))} at first, ${String(Math.round(least))} at the least, ${String(Math.round(last))} at last, whole after ${String(Math.round(there - first[0]))} ms, longest between two frames ${String(Math.round(gap))} ms`,
+    );
+    expect(from, `${digits}: its time comes up`).toBeGreaterThanOrEqual(0);
+    expect(least, `${digits}: its time was gone for a frame`).toBeGreaterThan(0.8 * first[1]);
+    if (kept === undefined)
+      expect(gap, `${digits}: the hall stood still as it went up`).toBeLessThanOrEqual(LIMIT.hall());
   }
 });
 

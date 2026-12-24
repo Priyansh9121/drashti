@@ -612,7 +612,7 @@ export const chicks: DrawShow = (ctx, f) => {
   if (lastSecond(f) !== null) {
     onNumber(ctx, s, moved);
   }
-  castTime(ctx, f, toy(f), 0.25, { usual: s.time, large: [n, num.top, num.foot], back: 0 });
+  castTime(ctx, f, toy(f), 0.25, { usual: inked(...s.time), large: [n, num.top, num.foot], back: 0 });
   ctx.restore();
   for (const one of out) if (one.c.place === 'behind') drawBehind(ctx, f, s, one, moved);
 

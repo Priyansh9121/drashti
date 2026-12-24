@@ -26,7 +26,12 @@ export { Wallpaper } from 'lucide-react';
 export { Pin, PinOff } from 'lucide-react';
 export { Group, Heart, Star, Table2, Ungroup } from 'lucide-react';
 // Pictures (Session 55, Part 5): the Picture editor's Crop, Turn and Flip, and Save picture….
-export { Crop, FlipHorizontal2, FlipVertical2, ImageDown } from 'lucide-react';
+export { Crop, ImageDown } from 'lucide-react';
+// Named here by the way they flip: the library names them by the line between the halves.
+export {
+  TrianglesCenterlineDashedHorizontal as FlipDown,
+  TrianglesCenterlineDashedVertical as FlipAcross,
+} from 'lucide-react';
 // The window for Zoom to share (Session 48), and the Stage preview's own window (alpha.22).
 export { AppWindow, ScreenShare } from 'lucide-react';
 // Picture in picture (Session 50): the box on the screens, and its Swap.
@@ -45,6 +50,10 @@ export { Bookmark, Download, RefreshCw, Shuffle } from 'lucide-react';
 export { Link2 } from 'lucide-react';
 // Session 26a: the open playlist's Add files… and Repeat Slides (More tools' wrench went in alpha.22).
 export { FilePlus, Repeat2 } from 'lucide-react';
+// A PDF's page tools (alpha.31): colouring words, a page put in another's place, words on every page.
+export { Highlighter, Replace, Rows2 } from 'lucide-react';
+// Two slides made one, in the slide editor (alpha.31).
+export { Combine } from 'lucide-react';
 // Session 26c: a smart playlist, following a folder.
 export { FolderSync } from 'lucide-react';
 // Session 44: back up to a folder playlist's parent folder.

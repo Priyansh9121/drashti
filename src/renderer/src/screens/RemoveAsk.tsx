@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { screenLabels } from '../../../shared/screen-labels';
 import type { ScreenConfig, ScreenGroupConfig } from '../../../shared/screens';
-import { useBesideShow31 } from '../engine/show-on31';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Trash2 } from '../ui/icons';
@@ -40,7 +39,6 @@ export function DarkAsk({
     <ConfirmDialog
       title={title}
       confirmLabel={confirmLabel}
-      besideShow={useBesideShow31()}
       onCancel={onCancel}
       onConfirm={onConfirm}
       testId={testId}

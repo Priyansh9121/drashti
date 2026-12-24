@@ -37,8 +37,8 @@ export function LanguagePicker({
   return (
     <fieldset className="space-y-1.5" disabled={disabled} data-testid="language-picker">
       <legend className="mb-1 d-label">{label}</legend>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <label className="inline-flex items-center gap-2">
+      <div className="flex flex-wrap gap-x-4 gap-y-3 text-sm">
+        <label data-tick31="" className="inline-flex items-center gap-2">
           <input
             type="radio"
             name={name}
@@ -51,7 +51,7 @@ export function LanguagePicker({
           />
           All, in each slide’s order
         </label>
-        <label className="inline-flex items-center gap-2">
+        <label data-tick31="" className="inline-flex items-center gap-2">
           <input
             type="radio"
             name={name}

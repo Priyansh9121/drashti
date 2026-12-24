@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LOWER_THIRD_FONTS, type LowerThirdFont } from '../../../shared/lower-third-fonts';
 import { STAGE_TIMER_FORMATS, type StageTimerFormat } from '../../../shared/stage-layouts';
 import {
@@ -36,6 +36,7 @@ import { fontFamilyFor } from '../render/fonts';
 import { PlacedInParent } from '../render/Placed';
 import { Button, IconButton } from '../ui/Button';
 import { choiceCard, ChosenMark } from '../ui/choice';
+import { chunk31 } from '../ui/chunk31';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { ColorInput, Field, NumberInput, Select, TextInput } from '../ui/Field';
@@ -65,9 +66,7 @@ const sizeWords = (n: number): string =>
     ? 'Standard'
     : `${String(Math.abs(n))} ${Math.abs(n) === 1 ? 'step' : 'steps'} ${n > 0 ? 'bigger' : 'smaller'}`;
 
-const TimerShowPicture = lazy(async () => ({
-  default: (await import('./TimerShowPicture')).TimerShowPicture,
-}));
+const TimerShowPicture = chunk31(() => import('./TimerShowPicture')).part((m) => m.TimerShowPicture);
 
 /** The end of a countdown is looked at from here: its last ten seconds. */
 const LAST_MS = 10_000;
@@ -195,9 +194,7 @@ function ShowPicture({
         </text>
       </svg>
       <span className={cx(fades, !drawn && 'opacity-0')}>
-        <Suspense fallback={null}>
-          <TimerShowPicture show={show} color={color} font={font} playing={playing} onDrawn={onDrawn} />
-        </Suspense>
+        <TimerShowPicture show={show} color={color} font={font} playing={playing} onDrawn={onDrawn} />
       </span>
     </>
   );

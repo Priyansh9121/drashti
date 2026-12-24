@@ -1,12 +1,16 @@
-import { lazy, Suspense } from 'react';
 import { useOperateOnly } from '../simple/simple-features-store';
 import { Button } from '../ui/Button';
+import { chunk31 } from '../ui/chunk31';
 import { MessageSquare, Plus } from '../ui/icons';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { Loading } from '../ui/States';
 import { openToolEditor } from './tool-windows';
 
-const Content = lazy(() => import('./MessagesPanel').then((module) => ({ default: module.MessagesPanel })));
+export const messagesPanel = chunk31(() => import('./MessagesPanel'));
+const Content = messagesPanel.part(
+  (m) => m.MessagesPanel,
+  () => <Loading immediate label="Loading the messages…" className="min-h-20" />,
+);
 
 /** Keep the disclosure root and its focus owner mounted; only its opened body needs the message code. */
 export function MessagesPanel() {
@@ -28,9 +32,7 @@ export function MessagesPanel() {
         )
       }
     >
-      <Suspense fallback={<Loading immediate label="Loading the messages…" className="min-h-20" />}>
-        <Content />
-      </Suspense>
+      <Content />
     </Panel>
   );
 }

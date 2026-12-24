@@ -130,7 +130,7 @@ function refusal(entries: ZipEntry[], limits: UnpackLimits, parent: string): Ref
   if (free - bytes < limits.keepFree)
     return {
       rule: 'space',
-      message: `Unpacking the folder (${formatBytes(bytes)}) would leave less than ${formatBytes(limits.keepFree)} free on the disk, which Drashti keeps free for the show. Free up some space, then try again.`,
+      message: `Unpacking the folder (${formatBytes(bytes)}) would leave less than ${formatBytes(limits.keepFree)} free on the drive, which Drashti keeps free for the show. Free up some space, then try again.`,
     };
   const odd = files.find((e) => e.method !== 0 && e.method !== 8);
   if (odd) return { rule: 'method', message: 'The folder’s zip is packed in a way Drashti cannot unpack.' };

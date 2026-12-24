@@ -47,7 +47,7 @@ type Opened = Extract<EditSlidesResult, { ok: true }>;
 const PAGES = 6;
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const STOPPED_TO_INSERT =
-  'Reading the rest of this PDF stopped to insert pages: its other pages stay as their saved pictures for now. Save, then open Edit slides again to edit their words and shapes.';
+  'Not all pages of this PDF were read, because pages were added. Those stay pictures for now: save, then open Edit slides again to change their words.';
 
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 /** Real turns of the event loop (the test's timers may be fake), for up to `ms` of real time, or until `done`. */

@@ -24,6 +24,13 @@ export const NARROW = '(max-width: 640px)';
  */
 export const HIDE_WHEN_SHORT = '[@media(max-height:400px)]:hidden';
 export const HIDE_WHEN_NARROW = '[@media(max-width:640px)]:hidden';
+/** The top's rows close together in a short window: what they leave is the slide's. */
+export const CLOSE_WHEN_SHORT = '[@media(max-height:400px)]:gap-y-0.5';
+/** The slide list's own buttons in one row there, their words left to the tooltip: with two, no slide was seen. */
+export const ONE_ROW_WHEN_SHORT =
+  '[@media(max-height:400px)]:auto-cols-fr [@media(max-height:400px)]:grid-flow-col [@media(max-height:400px)]:grid-cols-none [@media(max-height:400px)]:py-1';
+/** The line under the slide begins beside the folded Inspector's button, which stands on it. */
+export const BESIDE_WHEN_NARROW = '[@media(max-width:640px)]:pl-12';
 
 /** What the window's size folds. */
 export interface EditorFold {

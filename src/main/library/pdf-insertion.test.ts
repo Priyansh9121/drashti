@@ -667,7 +667,7 @@ describe('extraction through the registered PDF editor boundary', () => {
       expect(await request()).toEqual({
         ok: false,
         message:
-          'No pages are extracted while the stream is on air or recording: extract them once it has stopped.',
+          'Pages can’t be copied out while the stream is on air or recording. Try again once it has stopped.',
       });
       expect(t.changed).toHaveLength(made);
       t.access.onAir = false;

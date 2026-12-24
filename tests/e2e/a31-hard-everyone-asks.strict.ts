@@ -136,6 +136,8 @@ test('“Save over the other change?” Save mine, twice in one breath: mine in 
   await button(ask, 'Save mine').dblclick();
   await expect(ask).toHaveCount(0);
   await expect.poll(() => notes()).toEqual(['Mine', '']);
+  // The second press fell on the slide under the question, and chose its words: the slide itself again.
+  await ed.getByTestId('editor-slide-thumb').first().click();
   await expect(mine).toHaveValue('Mine');
   // What is written next is saved without a question.
   await mine.fill('Mine again');
@@ -191,8 +193,8 @@ test('“Keep these video edits?”: Escape and its X keep the edits, Discard le
   const edit = async () => {
     await win.getByTestId('media-item').filter({ hasText: 'Placeholder edits' }).click({ button: 'right' });
     await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
-    await dialog.getByLabel('Speed').selectOption('2');
+    await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();
+    await dialog.getByLabel('Speed', { exact: true }).selectOption('2');
   };
   await edit();
   for (const back of [
@@ -204,7 +206,7 @@ test('“Keep these video edits?”: Escape and its X keep the edits, Discard le
     await expect(ask).toBeVisible();
     await back();
     await expect(ask).toHaveCount(0);
-    await expect(dialog.getByLabel('Speed'), 'the edits are still there').toHaveValue('2');
+    await expect(dialog.getByLabel('Speed', { exact: true }), 'the edits are still there').toHaveValue('2');
   }
   await win.keyboard.press('Escape');
   await ask.getByRole('button', { name: 'Discard changes', exact: true }).click();

@@ -373,6 +373,7 @@ function FillWithPresentation({
           icon={Search}
           title={query.trim() === '' ? 'Nothing here yet' : nothingHas(query)}
           compact
+          action={category !== '' && <Button onClick={() => setCategory('')}>Every presentation</Button>}
         >
           {/* Only what can be done here (Session 55: the Kirtan dialog, where a kirtan was given its category, went). */}
           {category

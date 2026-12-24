@@ -365,7 +365,7 @@ export function ScreensSummary({ onOpen }: { onOpen: () => void }) {
   const simple = useMode((state) => state.mode === 'simple');
   const status = useScreens((s) => s.snapshot?.status) ?? NO_STATUS;
   const { text, tone: own } = screensSummary(status);
-  const noStage = useScreensSaid((s) => s.said?.kind === 'no-stage' && s.said.id > s.closedId);
+  const noStage = useScreensSaid((s) => s.said.some((line) => line.kind === 'no-stage'));
   const tone = own === 'muted' && noStage ? 'warning' : own;
   const showing = status.filter((s) => s.state === 'showing' && s.restarts === undefined).length;
   return (

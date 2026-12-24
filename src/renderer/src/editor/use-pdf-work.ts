@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { slidesOf, type EditDoc, type EditSlide } from '../../../shared/slide-edit';
-import { PDF_CROP_WAIT, PDF_PAGES_WAIT, pdfAcknowledged, pdfOffAir } from '../../../shared/pdf-work';
+import { PDF_CUT_WAIT, PDF_PAGES_WAIT, pdfAcknowledged, pdfOffAir } from '../../../shared/pdf-work';
+import { plural } from '../ui/text';
 import {
   allowSourceContent,
   commit,
   noteOutside,
   revokeSourceContent,
+  sayDone,
   select,
   showSlide,
   tell,
   useEditor,
 } from './editor-store';
 import type { MakeSlideBase } from './MakeSlideDialog';
-import { addSlideAfter, changeSlide } from './ops';
+import { addSlideAfter, changeSlide, moveSlidesBy } from './ops';
 import { isPdfPage, visibleEditorGroup } from './pdf-context';
 import type { PdfCanvasTool } from './pdf-marks';
-import { deletePdfPage, turnPdfPageRight } from './pdf-page-ops';
+import type { PdfPagesPlace } from './PdfInsertDialog';
+import { turnPdfPageRight } from './pdf-page-ops';
 import { replacePdfPage, splitPdfPages } from './pdf-pages';
-import type { PdfPendingAction } from './PdfTools';
+import { actOnSlides, slideWord } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
 
 /*
@@ -32,7 +35,8 @@ export interface PdfJobBase {
   stamp: string;
 }
 
-export type PdfPageAction = 'extract' | 'split' | 'handout' | 'crop';
+/** The windows of a PDF's pages: all of them, some copied out, split in two, words on every one, the edges cut. */
+export type PdfPageAction = 'all' | 'extract' | 'split' | 'handout' | 'crop';
 
 /** `media`: a picture or sound being chosen (`open`) or still coming (`waiting`): no PDF job starts beside it. */
 export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
@@ -65,9 +69,15 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
       off();
     };
   }, []);
-  const [pageAction, setPageAction] = useState<PdfPageAction | null>(null);
+  const [pageAction, setAction] = useState<PdfPageAction | null>(null);
+  // Known as an event comes, for the Save keys: under an open window they would put away what is chosen in it.
+  const pageWindow = useRef(false);
+  const setPageAction = (action: PdfPageAction | null) => {
+    pageWindow.current = action !== null;
+    setAction(action);
+  };
   const [replacing, setReplacing] = useState(false);
-  const [pdfPending, setPdfPending] = useState<PdfPendingAction>(null);
+  const [pdfPending, setPdfPending] = useState<'insert-pages' | 'save-copy' | null>(null);
   const [pdfCopySuccess, setPdfCopySuccess] = useState(0);
   const [inserting, setInserting] = useState<PdfJobBase | null>(null);
   // Make a slide… (alpha.21): the page as the editor had it when the dialog opened.
@@ -82,7 +92,7 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
       alive.current = false;
     };
   }, []);
-  const atWork = useCallback(() => pdfJob.current, []);
+  const atWork = useCallback(() => pdfJob.current || pageWindow.current, []);
   const insertingPages = useCallback(() => insertBase.current !== null, []);
   const page = isPdfPage(doc, slideId);
   const shownGroup = visibleEditorGroup(group, page);
@@ -101,19 +111,11 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
     select([]);
     useEditor.setState({ pdfTool: now.pdfTool === tool ? null : tool, previewAt: null });
   };
-  const rotatePdfPage = () => {
-    finishTextEditing();
-    const now = useEditor.getState();
-    if (now.doc && now.slideId) commit(turnPdfPageRight(now.doc, now.slideId));
-  };
-  const deleteCurrentPdfPage = () => {
-    finishTextEditing();
-    const now = useEditor.getState();
-    if (!now.doc || !now.slideId) return;
-    const removed = deletePdfPage(now.doc, now.slideId);
-    if (!removed) return;
-    commit(removed.doc, { select: [] });
-    showSlide(removed.show);
+  const turnPages = () => {
+    actOnSlides((doc, ids) => {
+      const turned = ids.filter((id) => turnPdfPageRight(doc, id) !== doc);
+      return { doc: turned.reduce(turnPdfPageRight, doc), said: `${pagesNamed(doc, turned)} turned.` };
+    });
   };
   const mayWorkOnPdf = async (message = PDF_PAGES_WAIT) => {
     try {
@@ -124,10 +126,10 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
     tell(message);
     return false;
   };
-  const beginPageAction = async (action: PdfPageAction) => {
-    if (pdfJob.current || !(await mayWorkOnPdf(action === 'crop' ? PDF_CROP_WAIT : PDF_PAGES_WAIT))) return;
+  const beginPageAction = async (action: Exclude<PdfPageAction, 'all'>) => {
+    if (pdfJob.current || !(await mayWorkOnPdf(action === 'crop' ? PDF_CUT_WAIT : PDF_PAGES_WAIT))) return;
     if (useEditor.getState().preparingSource.size) {
-      tell('Wait for the PDF pages to finish preparing.');
+      tell('The other pages are still being read. Try again in a moment.');
       return;
     }
     finishTextEditing();
@@ -213,11 +215,13 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
       if (!alive.current || useEditor.getState().open?.presentationId !== snapshot.id) return;
       if (result.ok) {
         setPdfCopySuccess((n) => n + 1);
-        tell(`Saved PDF copy “${result.name}”.`);
+        tell(
+          `Saved as “${result.name}”. ${slideWord(snapshot.doc) === 'page' ? 'The first PDF is as it was.' : 'Open that file to print it or to send it.'}`,
+        );
       } else if (!result.cancelled) tell(result.message);
     } catch {
       if (alive.current && useEditor.getState().open?.presentationId === snapshot.id)
-        tell('The PDF copy could not be written.');
+        tell('The PDF could not be saved. Try again, in another folder if it happens twice.');
     } finally {
       pdfJob.current = false;
       if (alive.current) setPdfPending(null);
@@ -234,36 +238,44 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
     commit(changeSlide(base.doc, page.id, page), { select: [] });
     useEditor.setState({ sourceIssues: [...new Set([...now.sourceIssues, ...issues])] });
   };
-  /** The pages chosen, put in after the page shown, or in its place (Replace page…). */
-  const keepInsertedPages = (pages: EditSlide[], issues: string[]) => {
+  /** The pages chosen, put in beside the page shown, or in its place. */
+  const keepInsertedPages = (pages: EditSlide[], issues: string[], place: PdfPagesPlace) => {
     const base = insertBase.current;
     const now = useEditor.getState();
     if (base?.doc !== now.doc || now.stamp !== base.stamp) {
-      tell('The slides changed while the pages were prepared. Choose Insert pages again.');
+      tell('The slides changed while the pages were read. Choose Add pages again.');
       return;
     }
-    if (replacing) {
-      const replacement = pages[0];
-      const next = replacement && replacePdfPage(base.doc, base.slideId, replacement);
-      if (!next) {
-        tell('That page could not replace this page.');
-        return;
+    const first = pages[0];
+    if (!first) return;
+    let next: EditDoc | null = base.doc;
+    if (place === 'instead') next = replacePdfPage(base.doc, base.slideId, first);
+    else {
+      let after = base.slideId;
+      for (const page of pages) {
+        next = addSlideAfter(next, after, page);
+        after = page.id;
       }
-      commit(next, { select: [] });
-      showSlide(replacement.id);
-      useEditor.setState({ sourceIssues: [...new Set([...now.sourceIssues, ...issues])] });
-      return;
+      if (place === 'before')
+        next = moveSlidesBy(
+          next,
+          pages.map((page) => page.id),
+          -1,
+        );
     }
-    let next = base.doc,
-      after = base.slideId;
-    for (const page of pages) {
-      next = addSlideAfter(next, after, page);
-      after = page.id;
+    if (!next) {
+      tell('That page could not go in this one’s place.');
+      return;
     }
     commit(next, { select: [] });
-    const first = pages[0];
-    if (first) showSlide(first.id);
+    if (useEditor.getState().doc !== next) return;
+    showSlide(first.id);
     useEditor.setState({ sourceIssues: [...new Set([...now.sourceIssues, ...issues])] });
+    sayDone(
+      place === 'instead'
+        ? `${pagesNamed(next, [first.id])} is the other PDF’s now.`
+        : `${plural(pages.length, 'page')} put in.`,
+    );
   };
   /** The pages chosen as a presentation or a PDF of their own; why not, if not. */
   const extractPages = async (pages: number[], file: boolean): Promise<string | null> => {
@@ -289,18 +301,18 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
               .then((ok) => {
                 if (!pdfAcknowledged(ok))
                   tell(
-                    'The extracted PDF changed or the stream is on air. Undo and Redo cannot replace another file.',
+                    'That PDF was changed since, or the stream is on air. Undo and Redo leave it as it is.',
                   );
                 return pdfAcknowledged(ok);
               })
               .catch(() => {
-                tell('The extracted PDF could not be changed.');
+                tell('That PDF could not be changed. Try again.');
                 return false;
               });
           };
           noteOutside({ undo: () => show(false), redo: () => show(true) });
         }
-        tell(result.undoMessage ?? `Saved PDF copy “${result.name}”.`);
+        tell(result.undoMessage ?? `${plural(pages.length, 'page')} copied to “${result.name}”.`);
         return null;
       }
       const result = await window.drashti.library.extractPdfPages(
@@ -317,11 +329,11 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
           .showExtractedPdf(result.id, visible)
           .then((ok) => {
             if (!pdfAcknowledged(ok))
-              tell('The extracted presentation could not be changed. Try again while the stream is off air.');
+              tell('The new presentation could not be changed. Try again while the stream is off air.');
             return pdfAcknowledged(ok);
           })
           .catch(() => {
-            tell('The extracted presentation could not be changed.');
+            tell('The new presentation could not be changed. Try again.');
             return false;
           });
       };
@@ -339,7 +351,7 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
         },
       });
       if (parts) useEditor.setState({ doc: head, slideId: slidesOf(head)[0]?.id ?? null, selection: [] });
-      tell(`Made presentation “${result.name}”. Undo removes it.`);
+      tell(`“${result.name}” is in the library, with ${plural(pages.length, 'page')}. Undo takes it away.`);
       return null;
     } finally {
       pdfJob.current = false;
@@ -366,10 +378,14 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
     linking,
     makingSlide,
     chooseTool: choosePdfTool,
-    turnPage: rotatePdfPage,
-    deletePage: deleteCurrentPdfPage,
+    turnPages,
     mayWork: mayWorkOnPdf,
     beginPageAction,
+    openAllPages: () => {
+      finishTextEditing();
+      useEditor.setState({ pdfTool: null });
+      setPageAction('all');
+    },
     endPageAction: () => setPageAction(null),
     openInsertion,
     openReplacement: () => {
@@ -392,3 +408,9 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
 }
 
 export type PdfWork = ReturnType<typeof usePdfWork>;
+
+/** Pages as they are said: "Page 4", or how many. */
+export function pagesNamed(doc: EditDoc, ids: readonly string[]): string {
+  const at = slidesOf(doc).findIndex((slide) => slide.id === ids[0]);
+  return ids.length === 1 ? `Page ${String(at + 1)}` : plural(ids.length, 'page');
+}

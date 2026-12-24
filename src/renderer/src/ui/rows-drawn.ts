@@ -1,9 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Drawn at once: more rows than the tallest window shows. */
 export const AT_ONCE = 30;
-/** Then so many a turn: one takes an older Mac well under the 100 ms a press is answered in. */
+/** Then so many a turn at first: one takes an older Mac well under the 100 ms a press is answered in. */
 export const A_TURN = 20;
+/** And then as many as a turn draws in this time: each turn costs the window the same again, however few it draws. */
+const TURN_MS = 40;
+/** Never more, however fast the one before was: a deck of pictures may follow a song's words. */
+const MOST_A_TURN = 160;
+
+/** How many the next turn draws, the last one having taken `ms` from its start to this one's for its `size`. */
+export function nextTurn(size: number, ms: number): number {
+  const fit = Math.floor((size * TURN_MS) / Math.max(1, ms));
+  return Math.max(A_TURN, Math.min(fit, 2 * size, MOST_A_TURN));
+}
 
 /** What a list has drawn: `drawn` of its rows, or every one it has and will have. */
 export interface RowsDrawn {
@@ -54,15 +64,25 @@ export function useRowsDrawn(
   const [at, setAt] = useState(() => draw({ which, drawn: 0 }));
   const now = draw(at);
   if (now !== at) setAt(now);
-  const next = now.drawn < count ? placesFor(A_TURN, now.drawn, count, size) : 0;
+  const [turn, setTurn] = useState(A_TURN);
+  const began = useRef(0);
+  const next = now.drawn < count ? placesFor(turn, now.drawn, count, size) : 0;
+  // Small again for another list, or for what comes to this one once it is all drawn: it may be heavier.
+  if (turn !== A_TURN && (next === 0 || now.which !== at.which)) setTurn(A_TURN);
   useEffect(() => {
-    if (next === 0) return;
-    const turn = setTimeout(() => {
+    if (next === 0) {
+      began.current = 0;
+      return;
+    }
+    const later = setTimeout(() => {
+      const from = began.current;
+      began.current = performance.now();
+      if (from > 0) setTurn(nextTurn(turn, began.current - from));
       setAt((was) => (was.which === which ? { which, drawn: next } : was));
     });
     return () => {
-      clearTimeout(turn);
+      clearTimeout(later);
     };
-  }, [which, next]);
+  }, [which, next, turn]);
   return Math.min(now.drawn, count);
 }

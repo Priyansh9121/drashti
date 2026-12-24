@@ -1,5 +1,5 @@
 import { pdfTextSpan } from './pdf-text-span';
-import { pdfWordFont, PDF_WORD_FONT_NOTE } from './pdf-word-font';
+import { pdfWordFont, WORDS_AS_PRINTED } from './pdf-word-font';
 import { pdfParagraphs } from './pdf-paragraphs';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import type { NativePathCommand, ShapeElement, SlideElement } from './model';
@@ -14,7 +14,6 @@ export interface EditablePdfPage {
   height: number;
   elements: SlideElement[];
   assets: { id: string; png: Uint8Array }[];
-  issues: string[];
 }
 
 /** A drawing surface supplied by PDF.js in a hidden page or its Node factory. */
@@ -618,6 +617,8 @@ export async function editablePdfPage(
 
   const calls = new Map<number, PaintCall[]>();
   const painted = new Set<number>();
+  /** What is painted with letters in it: a group is painted whole, as its last order. */
+  const wordOwners = new Set([...groupedWords].map((index) => groupEnds.get(groupOwners.get(index) ?? -1)));
   const paintBounds = new Map<number, ClipBounds | null>();
   const checkpoint = control.checkpoint?.bind(control);
   const wholePage = { x: 0, y: 0, width, height };
@@ -704,6 +705,7 @@ export async function editablePdfPage(
             }
           }
           const isText = show.has(list.fnArray[current]);
+          if (isText) wordOwners.add(paintOwner);
           if (isText && (method === 'strokeText' || method === 'stroke')) outlinedText.add(current);
           if (!hasEffects && pathSnapshots.has(current) && method === 'fill') {
             const m = ctx.getTransform();
@@ -822,7 +824,6 @@ export async function editablePdfPage(
     if (shape) native.set(index, shape);
   }
   const usedTextItems = new Set<number>();
-  const issues = [PDF_WORD_FONT_NOTE];
   for (const [index, values] of calls) {
     if (outlinedText.has(index)) continue;
     const first = values[0],
@@ -967,6 +968,7 @@ export async function editablePdfPage(
           native.set(index, {
             id,
             kind: 'image',
+            ...(wordOwners.has(index) ? { name: WORDS_AS_PRINTED } : {}),
             mediaId: id,
             fit: 'stretch',
             frame: {
@@ -987,29 +989,5 @@ export async function editablePdfPage(
   const elements = [...native].sort(([a], [b]) => a - b).map(([, element]) => element);
   const assetOrder = new Map(elements.map(({ id }, index) => [id, index]));
   assets.sort((a, b) => (assetOrder.get(a.id) ?? 0) - (assetOrder.get(b.id) ?? 0));
-  if (hasEffects && assets.length)
-    issues.push('Clipped or masked graphics stay as pictures. You can move or remove those pictures.');
-  if (assets.length && groupedWords.size)
-    issues.push(
-      'Words drawn in PDF transparency groups stay in pictures. Add a text box to write new words.',
-    );
-  if (
-    [...painted].some(
-      (index) =>
-        show.has(list.fnArray[index]) && native.get(index)?.kind !== 'text' && !groupedWords.has(index),
-    )
-  )
-    issues.push(
-      'Some clipped, rotated, outlined or unusual-font text stays as a separate picture. It can be moved or removed, but its words cannot be retyped.',
-    );
-  if (
-    !hasEffects &&
-    [...painted].some(
-      (index) => list.fnArray[index] === ops['constructPath'] && native.get(index)?.kind !== 'shape',
-    )
-  )
-    issues.push(
-      'Some stroked or complex source drawings stay as separate pictures. They can be moved or removed; their control points cannot be edited.',
-    );
-  return { width: base.width, height: base.height, elements: pdfParagraphs(elements), assets, issues };
+  return { width: base.width, height: base.height, elements: pdfParagraphs(elements), assets };
 }

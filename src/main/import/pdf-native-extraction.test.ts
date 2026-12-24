@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type * as PdfJs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { editablePdfPage } from '../../shared/pdf-edit-page';
+import { WORDS_AS_PRINTED } from '../../shared/pdf-word-font';
 import { nativePaintPdf, OUTLINED_PLACEHOLDER } from './testing/pdf-native-fixtures';
 import { makeTestPdf } from './testing/make-pdf';
 import type { TestPdfPage } from './testing/make-pdf';
@@ -196,12 +197,10 @@ describe('real PDF.js editable source paint, not operator mocks', () => {
       const result = await editablePdfPage(doc, page, pdfjs.OPS);
       expect(result.elements.some((element) => element.kind === 'text')).toBe(false);
       expect(result.elements).toHaveLength(1);
-      expect(result.elements[0]).toMatchObject({ kind: 'image' });
+      // The editor says of these that they cannot be typed over.
+      expect(result.elements[0]).toMatchObject({ kind: 'image', name: WORDS_AS_PRINTED });
       expect(result.assets).toHaveLength(1);
       expect(result.assets.every((asset) => asset.png.length > 0)).toBe(true);
-      expect(
-        result.issues.some((issue) => /outline|stroke/iu.test(issue) && /picture|retyp/iu.test(issue)),
-      ).toBe(true);
     });
   });
 

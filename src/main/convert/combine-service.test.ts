@@ -1,11 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState, nothingUp, type EngineState, type SlideLayer } from '../../shared/engine/state';
 import { saveWaitsFor } from '../../shared/save-waits';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { log } from '../log';
 import { sha256File } from '../import/media-store';
-import { combineRequestSchema, COMBINE_INTO_MOST, type CombineInto } from '../../shared/video-copies';
+import {
+  combineRequestSchema,
+  COMBINE_INTO_MOST,
+  type CombineInto,
+  type CombineJob,
+} from '../../shared/video-copies';
 import { CombineVideos } from './combine-service';
+import { SOFTWARE } from './file-encoder';
+import { piecesRoom } from './pieces';
 import { readTrimInfo } from './trim-copy';
 import { copyFf, copyFfmpeg, copyFixture } from './video-copy-fixtures';
 import { discardUnlisted, registerProxyFile } from './video-copy-files';
@@ -271,10 +279,169 @@ it('joins two videos of different sizes, rates and sound into one new video in M
   expect(middle[2] ?? 0).toBeGreaterThan(middle[0] ?? 0);
   expect((await sha256File(fixture.source)).sha256).toBe(hashes.source);
   expect((await sha256File(second)).sha256).toBe(hashes.second);
-  expect(fixture.maxActive()).toBe(1);
+  // Side by side with nothing up (alpha.31), never more than the computer has room for.
+  expect(fixture.maxActive()).toBeLessThanOrEqual(Math.max(4, piecesRoom(SOFTWARE, false).threads));
   // Nothing left behind in the work folder.
   expect(readdirSync(work)).toEqual([]);
 }, 30_000);
+
+/** One more video in Media, 4 s at 320 × 180 (all alike, so each is copied), its bytes as `spoil` leaves them. */
+async function add(
+  id: string,
+  spoil: (bytes: Buffer) => void = () => undefined,
+  size = '320x180',
+  seconds = 4,
+) {
+  const tone = `sine=f=${String(400 + 40 * rows())}:r=48000:d=${String(seconds)}`;
+  const file = join(fixture.dir, `${id}.mp4`);
+  copyFf([
+    ...['-f', 'lavfi', '-i', `testsrc2=s=${size}:r=25:d=${String(seconds)}`, '-f', 'lavfi', '-i', tone],
+    ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac', file],
+  ]);
+  const bytes = readFileSync(file);
+  spoil(bytes);
+  writeFileSync(file, bytes);
+  const { sha256 } = await sha256File(file);
+  fixture.db
+    .prepare(
+      "INSERT INTO media(id,kind,name,path,sha256,bytes,duration_ms,playable) VALUES (?,'video',?,?,?,?,?,1)",
+    )
+    .run(id, `Placeholder ${id}.mp4`, `${id}.mp4`, sha256, bytes.length, seconds * 1000);
+}
+
+it('goes on after a show from what is made: no piece is made twice, and its bar never goes back', async () => {
+  const gate = { why: null as string | null };
+  const { hooks, work } = await setUp({ saveBusy: () => gate.why });
+  await add('one');
+  await add('two');
+  const pieces: { name: string; made: number }[][] = [];
+  hooks.encoding = () => {
+    // The pieces are there and about to be joined: a video starts playing just then, the first time.
+    const [folder = ''] = readdirSync(work);
+    pieces.push(
+      readdirSync(join(work, folder))
+        .filter((name) => /^[0-9a-f]{32}\.(?:mp4|aac)$/u.test(name))
+        .map((name) => ({ name, made: statSync(join(work, folder, name)).mtimeMs })),
+    );
+    if (pieces.length === 1) gate.why = 'a video is playing';
+  };
+  const { id } = await started(ask(['one', 'two'], { transition: 'dissolve' }));
+  const now = () => combines.list().find((job) => job.id === id);
+  await vi.waitFor(
+    () => {
+      expect(now()).toMatchObject({ state: 'waiting', note: 'a video is playing' });
+    },
+    { timeout: 20_000 },
+  );
+  expect(fixture.active()).toBe(0);
+  const before = now()?.progress ?? 0;
+  expect(before).toBeGreaterThan(0);
+  gate.why = null;
+  await vi.waitFor(
+    () => {
+      expect(now()?.progress).toBeGreaterThanOrEqual(before);
+      expect(pieces).toHaveLength(2);
+    },
+    { timeout: 20_000, interval: 5 },
+  );
+  await settled(id);
+  expect(pieces[0]).toHaveLength(4);
+  expect(pieces[1]).toEqual(pieces[0]);
+  expect(readdirSync(work)).toEqual([]);
+}, 40_000);
+
+it('a video damaged where only decoding shows it: made again without copying that one, and it alone is named', async () => {
+  const { hooks, work } = await setUp();
+  let joins = 0;
+  hooks.encoding = () => (joins += 1);
+  await add('one');
+  // Inside its first picture: what FFmpeg copies still holds together.
+  await add('two', (bytes) => bytes.fill(0, bytes.indexOf('mdat') + 12_000, bytes.indexOf('mdat') + 12_400));
+  await add('three');
+  const { id } = await started(ask(['one', 'two', 'three']));
+  // Nothing holds it: it says so at once, not that it waits.
+  expect(combines.list().find((one) => one.id === id)).toMatchObject({ state: 'preparing', note: null });
+  // What the operator sees meanwhile, each few milliseconds.
+  const seen: CombineJob[] = [];
+  const looks = setInterval(() => {
+    seen.push(...combines.list().filter((one) => one.id === id && one.state === 'preparing'));
+  }, 5);
+  const job = await settled(id);
+  clearInterval(looks);
+  expect(joins).toBe(2);
+  // It never says all of it is done while there is more to do; and once it is known to take longer, it says so, and
+  // its bar and its time begin again from what is done.
+  expect(Math.max(...seen.map((one) => one.progress ?? 0))).toBeLessThan(1);
+  const longer = seen.findIndex((one) => one.longer);
+  expect(longer).toBeGreaterThan(0);
+  expect(seen.slice(longer).every((one) => one.longer)).toBe(true);
+  expect(seen[longer]?.progress).toBeLessThan(seen[longer - 1]?.progress ?? 0);
+  // Joining and proving move the bar as well: it does not stand still and then jump to its end.
+  expect(seen.at(-1)?.progress).toBeGreaterThan(0.8);
+  expect(job.damaged).toEqual(['Placeholder two.mp4']);
+  const made = await readTrimInfo(
+    copyFfmpeg,
+    join(fixture.dir, fixture.media.about(job.mediaId ?? '')?.path ?? ''),
+  );
+  expect(Math.abs((made.durationMs ?? 0) - 12_000)).toBeLessThanOrEqual(40);
+  expect(readdirSync(work)).toEqual([]);
+}, 40_000);
+
+it('one that cannot be read at all is named, with what to do; Stop while pieces are made ends them all', async () => {
+  const { work } = await setUp();
+  await add('one');
+  await add('broken', (bytes) => bytes.fill(0, 0, bytes.length));
+  const job = await ended((await started(ask(['one', 'broken']))).id, 'failed');
+  expect(job?.message).toBe(
+    '“Placeholder broken.mp4” could not be read all through: its file may be damaged. Play it in Media to check, import it again, or leave it out, then Combine again.',
+  );
+  const { id } = await started(ask(['one', 'second', 'source']));
+  await vi.waitFor(
+    () => {
+      expect(readdirSync(join(work, id)).length).toBeGreaterThan(0);
+      expect(fixture.active()).toBeGreaterThan(0);
+    },
+    { timeout: 20_000, interval: 5 },
+  );
+  expect(combines.stop(id)).toBe(true);
+  await vi.waitFor(() => {
+    expect(fixture.active()).toBe(0);
+    expect(readdirSync(work)).toEqual([]);
+  });
+  expect(rows()).toBe(5);
+  expect(stored()).toEqual([]);
+}, 40_000);
+
+it('the disk filling, or a video’s file moved away, while pieces are made: it says so, and nothing is left', async () => {
+  const disk = { free: 100 * 1024 ** 3 };
+  const { work } = await setUp({ freeBytes: () => disk.free });
+  await add('one');
+  // Half a minute of another size: encoded for longer than the disk is looked at (each second).
+  await add('long', undefined, '1280x720', 30);
+  const making = async (id: string) => {
+    await vi.waitFor(
+      () => {
+        expect(readdirSync(join(work, id)).length).toBeGreaterThan(0);
+      },
+      { timeout: 20_000, interval: 5 },
+    );
+  };
+  const full = await started(ask(['one', 'long']));
+  await making(full.id);
+  disk.free = 1024 ** 3;
+  expect((await ended(full.id, 'failed'))?.message).toMatch(
+    /^Stopped: this drive has less than 2 GB free\./u,
+  );
+  expect([fixture.active(), readdirSync(work)]).toEqual([0, []]);
+  disk.free = 100 * 1024 ** 3;
+  const moved = await started(ask(['long', 'one']));
+  await making(moved.id);
+  renameSync(join(fixture.dir, 'one.mp4'), join(fixture.dir, 'elsewhere.mp4'));
+  expect((await ended(moved.id, 'failed'))?.message).toBe(
+    '“Placeholder one.mp4”’s file is missing. Restore it, then Combine again.',
+  );
+  expect([fixture.active(), readdirSync(work), stored(), rows()]).toEqual([0, [], [], 5]);
+}, 60_000);
 
 it('waits while on air and only then combines; Stop leaves nothing behind', async () => {
   const { work } = await setUp();
@@ -346,6 +513,14 @@ it('dissolves between them: the sum less the overlap; one too short for it is cu
     join(fixture.dir, fixture.media.about(cut.mediaId ?? '')?.path ?? ''),
   );
   expect(Math.abs((plain.durationMs ?? 0) - 3000)).toBeLessThanOrEqual(200);
+  // Two files of one name, both too short: said once.
+  await add('one', undefined, '320x180', 1);
+  fixture.db.prepare("UPDATE media SET name='Placeholder second.mp4' WHERE id='one'").run();
+  const both = await started(
+    ask(['source', 'second', 'one'], { transition: 'fade-black', transitionMs: 1500 }),
+  );
+  expect(both.short).toEqual(['Placeholder second.mp4']);
+  expect(combines.stop(both.id)).toBe(true);
 }, 40_000);
 
 it('also saves a copy to the file chosen first, with Export…’s own helper: one encode, the very bytes', async () => {
@@ -363,7 +538,7 @@ it('also saves a copy to the file chosen first, with Export…’s own helper: o
   expect(job.savedTo).toBe(chosen);
   const stored = join(fixture.dir, fixture.media.about(job.mediaId ?? '')?.path ?? '');
   expect((await sha256File(chosen)).sha256).toBe((await sha256File(stored)).sha256);
-  expect(fixture.maxActive()).toBe(1);
+  expect(fixture.maxActive()).toBeLessThanOrEqual(Math.max(4, piecesRoom(SOFTWARE, false).threads));
 }, 40_000);
 
 /*
@@ -393,6 +568,8 @@ it('combines with the Wallpaper over a still slide up, and waits only while a vi
   expect(saveWaitsFor(still, off, Date.now())).toBeNull();
   const job = await settled((await started(ask(['source', 'second']))).id);
   expect(job.mediaId).not.toBeNull();
+  // One FFmpeg at a time while anything is up, its reads too (alpha.31), so a transition on the screens stays smooth.
+  expect(fixture.maxActive()).toBe(1);
   // A video playing holds the next one, in the save gate's words.
   shown.state = {
     ...still,
@@ -915,3 +1092,20 @@ describe('Combine videos… from the open playlist (combine27, the owner’s O30
     expect(fixture.media.about(job.mediaId ?? '')).toMatchObject({ deleted: false });
   }, 30_000);
 });
+
+it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
+  await setUp();
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
+  cleanup.push(() => warn.mockRestore());
+  const broke = new Error('Placeholder: it broke');
+  vi.spyOn(fixture.conversions, 'saveCopy').mockImplementationOnce(() => {
+    throw broke;
+  });
+  const { id } = await started(ask(['source', 'second']));
+  expect(await ended(id, 'failed')).toMatchObject({
+    message: 'The videos could not be combined, and nothing was added to Media. Try Combine again.',
+    note: null,
+  });
+  expect(warn).toHaveBeenCalledWith('Combine videos: one could not be made', broke);
+  await settled((await started(ask(['source', 'second']))).id);
+}, 30_000);

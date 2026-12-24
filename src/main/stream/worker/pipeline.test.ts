@@ -390,7 +390,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
       free = 1.5 * 1024 ** 3;
       await until('the recording stopped', () => current()?.recording.state === 'off');
       expect(current()?.recording.message).toBe(
-        'The recording stopped: only 1.5 GB is free on that disk, and Drashti keeps 2 GB free. The stream goes on.',
+        'The recording stopped: only 1.5 GB is free on that drive, and Drashti keeps 2 GB free. The stream goes on.',
       );
       await sleep(2000);
       expect(current()?.live.state).toBe('live');

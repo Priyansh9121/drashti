@@ -368,7 +368,7 @@ describe('audio Trim operation ownership', () => {
     await x.complete();
     await vi.waitFor(() => expect(x.service.list()).toEqual([]));
     const second = token(await x.apply(x.itemId, { ...x.points, startMs: 500 }));
-    x.jobs[1]?.resolve({ ok: false, message: 'Stopped: this disk has less than 2 GB free.' });
+    x.jobs[1]?.resolve({ ok: false, message: 'Stopped: this drive has less than 2 GB free.' });
     await vi.waitFor(() => expect(x.service.list()).toEqual([]));
     expect(undo(x.service, second).ok).toBe(false);
     expect(undo(x.service, first)).toEqual({ ok: true });

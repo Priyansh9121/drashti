@@ -368,7 +368,7 @@ describe('Sabha flow edits: the store', () => {
     s.failNextWrite();
     expect(await store.edit('flow-0001', { kind: 'remove', at: 1, was: at(1) })).toEqual({
       ok: false,
-      message: 'Drashti couldn’t keep that change to the Sabha flow: check there is room on the disk.',
+      message: 'Drashti couldn’t keep that change to the Sabha flow: check there is room on the drive.',
       // Only for now: its Undo stays, to be pressed again (library/undo.ts).
       again: true,
     });
@@ -401,7 +401,7 @@ describe('Sabha flow edits: the store', () => {
     s.failNextWrite();
     expect(await store.choose(s.pdf('Other.pdf'))).toEqual({
       ok: false,
-      message: 'Drashti could not keep the Sabha flow: check there is room on the disk.',
+      message: 'Drashti could not keep the Sabha flow: check there is room on the drive.',
     });
     expect(tmp()).toEqual([]);
     expect(readdirSync(s.dir).sort()).toEqual(['current.json', 'flow-0001']);

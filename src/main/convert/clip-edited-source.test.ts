@@ -114,6 +114,7 @@ it('renders the real S2 picture and speed once from the original into a WebM cli
   const output = join(fixture.dir, 'placeholder edited.webm');
   const clips = new ClipExports({
     conversions: fixture.conversions,
+    workDir: join(fixture.dir, 'work'),
     resolve: (request) =>
       editedClipSource(request, {
         mediaDir: fixture.dir,

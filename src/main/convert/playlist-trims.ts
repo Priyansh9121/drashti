@@ -15,6 +15,7 @@ import {
   type TrimMediaKind,
 } from '../../shared/trim';
 import type { AudioTrimRowState, TrimMarkerEdits, TrimmedVideos } from '../db/trimmed';
+import { log } from '../log';
 import { isInside } from '../media/contained';
 import type { FitResult } from './convert-service';
 import { TARGET_FORMAT } from './plan';
@@ -223,7 +224,7 @@ function notMadeNotice(
 function cutFailed(name: string, reason: string): string {
   const failed = `Drashti couldn’t make the cut of “${name}”.`;
   if (reason.includes('2 GB free'))
-    return `${failed} Free up some disk space, then open Trim and save it again.`;
+    return `${failed} Free up some space on the drive, then open Trim and save it again.`;
   if (reason.endsWith('Install Drashti again.')) return `${failed} Install Drashti again.`;
   if (reason.startsWith('Stopped: saving it took longer than '))
     return `${failed} It took too long. Choose a shorter part and save it again.`;
@@ -570,7 +571,7 @@ export class PlaylistTrims {
             this.note(pending, note);
           },
           progress: (fraction) => {
-            if (fraction !== null) this.progress(pending, fraction);
+            this.progress(pending, fraction);
           },
         },
         (temporary, destination) => this.rememberCopy(mediaDir, pending, temporary, destination),
@@ -592,7 +593,8 @@ export class PlaylistTrims {
       }
       void this.finish(row, pending, queued.done, mediaDir, cutStart, endMs, points);
       return undo ? { ok: true, undoId: undo.id } : { ok: true };
-    } catch {
+    } catch (error) {
+      log.warn('A trim could not be made', error);
       return {
         ok: false,
         message:

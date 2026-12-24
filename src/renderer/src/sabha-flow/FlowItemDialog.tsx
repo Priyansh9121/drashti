@@ -125,7 +125,7 @@ export function FlowItemDialog({
       }
     >
       <form id={formId} className="flex flex-col gap-3" onSubmit={(e) => void submit(e)} noValidate>
-        <Field label="No." error={problem === NEEDS_NUMBER ? problem : null}>
+        <Field label="Number" error={problem === NEEDS_NUMBER ? problem : null}>
           <TextInput
             value={no}
             maxLength={16}

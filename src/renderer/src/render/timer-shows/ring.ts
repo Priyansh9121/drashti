@@ -573,20 +573,20 @@ const numeral = (f: ShowFrame, metal: Metal, ch: string, h: number): HTMLCanvasE
   );
 };
 
+const rowOf = (s: Scene, { y, h }: Alone): Box => ({ x: s.x - 5 * h, y: y - h / 2, w: 10 * h, h });
 /** One time (or one number alone) where it stands in the rings, `scale` of its size. */
 function numerals(
   ctx: CanvasRenderingContext2D,
   s: Scene,
   text: string,
-  { y: middle, h }: Alone,
+  stand: Alone,
   look: { alpha: number; scale: number; only?: (i: number) => boolean },
 ): void {
   const { f, metal } = s;
-  const box = { x: s.x - 5 * h, y: middle - h / 2, w: 10 * h, h };
   ctx.globalAlpha = look.alpha;
-  cells({ ...f, text }, box).forEach((cell, i) => {
+  cells({ ...f, text }, rowOf(s, stand)).forEach((cell, i) => {
     if (look.only && !look.only(i)) return;
-    const pic = numeral(f, metal, cell.ch, h);
+    const pic = numeral(f, metal, cell.ch, stand.h);
     const [w, tall] = [pic.width * look.scale, pic.height * look.scale];
     const [x, y] = [cell.x + cell.w / 2 - w / 2, cell.y + cell.h / 2 - tall / 2];
     // Standing, on whole pixels: laid down as it is, not drawn anew.
@@ -604,6 +604,12 @@ function tall(s: Scene, text: string, alone: boolean): number {
   const [c, n] = [Math.cos(0.06), Math.sin(0.06)];
   const reach = Math.hypot(wide * c - 0.4 * n, (0.4 * c + wide * n) / flat);
   return Math.min((0.97 * s.free) / Math.max(reach, wide), s.f.numbers.h);
+}
+
+/** Where its time stands. */
+export function ringTime(f: ShowFrame): Box {
+  const s = sceneOf(f);
+  return rowOf(s, { y: s.y, h: tall(s, f.text, false) });
 }
 
 /** Where a text stands: in the middle of the rings, and one of the last ten no higher than a label's foot. */

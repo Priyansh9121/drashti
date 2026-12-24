@@ -285,6 +285,6 @@ test('timers in templates: an item starts a countdown as it goes up, kept by the
   await edit.getByTestId('save-slot').click();
   await expect(edit).toHaveCount(0);
   const renamed = win.getByTestId('playlist-item').filter({ hasText: 'Placeholder reading' });
-  await expect(renamed).toContainText('A slot · Books');
+  await expect(renamed).toContainText('Slot · Books');
   await app.close();
 });

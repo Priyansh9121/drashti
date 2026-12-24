@@ -102,7 +102,7 @@ const disk =
 
 /** media-store's sentence for a file it has no room to copy, word for word. */
 const sentence = (name: string, bytes: number) =>
-  `Not enough free disk space to copy ${name} (${formatBytes(bytes)}). Drashti keeps ${formatBytes(KEEP_FREE_BYTES)} free for the show.`;
+  `Not enough free space on the drive to copy ${name} (${formatBytes(bytes)}). Drashti keeps 2 GB free for the show.`;
 const NO_ROOM = (bytes: number) => sentence(OPERATOR, bytes);
 
 describe('a deck’s parts leave the 2 GB kept free (security PATH-5, X06)', () => {
@@ -139,7 +139,7 @@ describe('a deck’s parts leave the 2 GB kept free (security PATH-5, X06)', () 
     const others = () => (inFolder() > 0 ? PART : 0);
     await expect(
       takeParts(deck(), WANTED, dir, { fileName: OPERATOR, freeBytes: disk(700 * KB, others) }),
-    ).rejects.toThrow('Not enough free disk space to copy Placeholder deck.pptx');
+    ).rejects.toThrow('Not enough free space on the drive to copy Placeholder deck.pptx');
     expect(readdirSync(dir)).toEqual([]);
   });
 
