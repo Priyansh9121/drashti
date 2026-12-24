@@ -94,6 +94,8 @@ For everyone:
 - **Old film**: the countdown of an old cinema film. At zero the film runs out and a gold star shines.
 - **Lotus**: a lotus opens on dark water. At zero it glows and lamps light round it.
 - **Mandir rises**: Swaminarayan Akshardham in Robbinsville, New Jersey, is built stone by stone before dawn. In the last ten seconds its kalashes turn to gold and its flags go up. At zero all ten flags fly, petals fall and the sun shines on the stone.
+- **Flight to sunrise**: one flight as long as your timer, from the stars over a sea of cloud, down over a dark valley with lit villages, and along its river toward the morning. In the last ten seconds the edge of the land burns brighter each second. At zero the sun comes up and its light runs down the valley.
+- **Garland**: marigolds, jasmine and red roses are threaded one by one on a gold string, on blue silk with a woven border. Half of the time, half of the garland. In the last ten seconds ten great lotuses close it. At zero it swings, and petals fall.
 
 **For children**, under a heading of their own:
 

@@ -39,7 +39,8 @@ const SHADE = [
 function veil(on: Ctx, ink: string | CanvasGradient, y: number, high: number): void {
   on.globalCompositeOperation = 'source-atop';
   on.fillStyle = ink;
-  on.fillRect(0, y, on.canvas.width, high);
+  // Its leaning edges too.
+  on.fillRect(-0.1 * on.canvas.width, y, 1.2 * on.canvas.width, high);
   on.globalCompositeOperation = 'source-over';
 }
 
@@ -79,13 +80,16 @@ export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: num
     on.lineTo(out, top);
     on.fill();
   }
-  for (let y = from; y < to; y++) {
-    const far = (up * near) / (y + 0.5);
+  const floors = Array.from({ length: LEVELS + 1 }, (_, level) => floorAt(level));
+  // Near the eye two lines of a large picture are as good as one: they show less than one line of the floor's.
+  for (let y = from, thick = 1; y < to; y += thick) {
+    thick = h > 700 && y > 0.09 * h ? 2 : 1;
+    const far = (up * near) / (y + thick / 2);
     // How many rows of the picture lie in this one.
-    const rows = ((far * far) / (up * near) / LONG) * ART.ground.height;
-    const level = Math.max(0, Math.min(LEVELS, Math.round(Math.log2(rows))));
-    const floor = floorAt(level);
-    const deep = Math.min(floor.height, Math.max(1, rows / 2 ** level));
+    const rows = ((thick * far * far) / (up * near) / LONG) * ART.ground.height;
+    const level = Math.max(0, Math.min(LEVELS, Math.round(Math.log2(rows / thick))));
+    const floor = floors[level] ?? ART.ground;
+    const deep = Math.min(floor.height, Math.max(0.5, rows / 2 ** level));
     const at = (1 - (((along + far) / LONG) % 1)) * floor.height - deep / 2;
     const k = near / far;
     on.drawImage(
@@ -97,7 +101,7 @@ export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: num
       middle - (WIDE / 2 + aside) * k,
       top + y,
       WIDE * k,
-      1,
+      thick,
     );
   }
   // The dark on it, less with the dawn; the sun's light comes over it from the horizon to the eye.
@@ -134,15 +138,16 @@ export function layLamps(ctx: Ctx, way: Way, t: number, a: number, sun: number):
   const { w, horizon, up, along, aside, near, h, dawn } = way;
   const on = a * (1 - smooth(unit((dawn - 0.62) / 0.38)));
   ctx.globalCompositeOperation = 'lighter';
-  const put = (x: number, far: number, r: number, seen: number, ink: string, flat = 1): void => {
+  const put = (x: number, far: number, r: number, seen: number, made: HTMLCanvasElement, flat = 1): void => {
     if (far < 1.5 || seen < 0.01) return;
     const k = near / far;
     const [px, py] = [w / 2 + (x - aside) * k, horizon + up * k];
     if (px < -r || px > w + r || py > h + r) return;
     ctx.globalAlpha = unit(seen);
-    ctx.drawImage(spark(ink), px - r, py - r * flat, 2 * r, 2 * r * flat);
+    ctx.drawImage(made, px - r, py - r * flat, 2 * r, 2 * r * flat);
   };
   const first = Math.floor(along / LONG);
+  const [hearth, lamp, pale] = [spark('#ff9a3c'), spark('#ffb45a'), spark('#ffe2ae')];
   if (on > 0.01)
     for (const round of [1, 0])
       for (const [v, [x, y, many]] of VILLAGES.entries()) {
@@ -150,7 +155,7 @@ export function layLamps(ctx: Ctx, way: Way, t: number, a: number, sun: number):
         if (base > 27 || base < 1) continue;
         const clear = on * (1 - hazeAt(base)) ** 0.8;
         // The light of all of them together in the mist, then each lamp.
-        put(x, base, (1.7 * near) / base, 0.75 * clear, '#ff9a3c', 0.42);
+        put(x, base, (1.7 * near) / base, 0.75 * clear, hearth, 0.42);
         for (let i = 0; i < many; i++) {
           const n = v * 50 + i;
           const far = base + 0.9 * (chance(n, 201) + chance(n, 202) - 1);
@@ -160,18 +165,18 @@ export function layLamps(ctx: Ctx, way: Way, t: number, a: number, sun: number):
             far,
             Math.max(0.0034 * h, (0.062 * near) / far),
             clear * own * (0.65 + 0.5 * chance(n, 206)),
-            chance(n, 207) < 0.75 ? '#ffb45a' : '#ffe2ae',
+            chance(n, 207) < 0.75 ? lamp : pale,
           );
         }
       }
   // Glints on the water: many where the light comes from, few at one's feet.
-  const ink = sun > 0.3 ? '#fff0c4' : dawn > 0.55 ? '#ffd0a0' : '#dfe8ff';
-  for (const { far, n } of coming(150, 30, along, 211)) {
-    if (far < 2) continue;
+  const glint = spark(sun > 0.3 ? '#fff0c4' : dawn > 0.55 ? '#ffd0a0' : '#dfe8ff');
+  for (const { far, n } of coming(110, 30, along, 211)) {
+    if (far < 2 || far > 22) continue;
     const twinkle = unit(Math.sin(t / (380 + 500 * chance(n, 212)) + n * 2.1)) ** 2;
     const x = river(along + far) + 0.5 * (chance(n, 213) - 0.5);
     const r = (0.1 + 0.12 * chance(n, 214)) * (near / far);
-    put(x, far, r, a * twinkle * (1 - hazeAt(far)) * (0.5 + 0.5 * sun), ink, 0.16);
+    put(x, far, r, a * twinkle * (1 - hazeAt(far)) * (0.5 + 0.5 * sun), glint, 0.16);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
