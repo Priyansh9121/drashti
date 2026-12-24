@@ -3,10 +3,11 @@ import type { BrowserWindow } from 'electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeOnceShown, LOCK_GOES_AFTER_MS } from './lock-goes';
 
-/** A window as far as lock-goes.ts knows it: `close` ends it, as Electron's does. */
+/** A window as far as lock-goes.ts knows it: `close` ends it, as Electron's does, unless its page hangs. */
 class FakeWindow extends EventEmitter {
   gone = false;
   shown = false;
+  hangs = false;
   closes = 0;
   isDestroyed = () => this.gone;
   isVisible = () => this.shown;
@@ -16,6 +17,9 @@ class FakeWindow extends EventEmitter {
   }
   close() {
     this.closes += 1;
+    if (!this.hangs) this.destroy();
+  }
+  destroy() {
     this.gone = true;
     this.emit('closed');
   }
@@ -65,10 +69,27 @@ describe('the lock window, once this computer is let in', () => {
 
   it('goes after 4 s when the operator window never shows', () => {
     const { lock, waiting } = letIn(new FakeWindow());
-    vi.advanceTimersByTime(LOCK_GOES_AFTER_MS);
+    vi.advanceTimersByTime(LOCK_GOES_AFTER_MS - 1);
+    expect(lock.gone).toBe(false);
+    vi.advanceTimersByTime(1);
     expect(LOCK_GOES_AFTER_MS).toBe(4000);
-    expect(lock.closes).toBe(1);
+    expect(lock.gone).toBe(true);
     expect(waiting()).toBe(0);
+  });
+
+  it('is gone after 4 s though its page hangs and answers no close, whatever asked it to go', () => {
+    for (const asks of ['show', 'quits', 'ends', 'nothing to wait for']) {
+      const operator = asks === 'nothing to wait for' ? null : new FakeWindow();
+      const { lock, app, waiting } = letIn(operator);
+      lock.hangs = true;
+      if (asks === 'show') operator?.show();
+      else app.emit(asks);
+      vi.advanceTimersByTime(LOCK_GOES_AFTER_MS - 1);
+      expect([lock.closes, lock.gone], asks).toEqual([1, false]);
+      vi.advanceTimersByTime(1);
+      expect([lock.closes, lock.gone], asks).toEqual([1, true]);
+      expect(waiting(), asks).toBe(0);
+    }
   });
 
   it.each(['quits', 'ends'])(
