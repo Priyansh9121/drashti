@@ -1,10 +1,15 @@
 import type { CSSProperties } from 'react';
 import type { Appearance } from '../../../shared/appearance/appearances';
-import { APPROVED_COLOURS_30, keyMetal30 } from '../../../shared/appearance/approved-look30';
+import {
+  APPROVED_COLOURS_30,
+  keyMetal30,
+  type ApprovedColour30,
+} from '../../../shared/appearance/approved-look30';
 import { OWN_PREFIX } from '../../../shared/appearance/derive';
 import { ownPaints31 } from '../../../shared/appearance/own-paints31';
 import { hasStrips, headerImage, stripImage } from '../../../shared/appearance/vars';
 import type { ZoneColours } from '../../../shared/appearance/zones';
+import { contrastRatio } from '../../../shared/contrast';
 import { cx } from '../ui/cx';
 
 /*
@@ -16,7 +21,7 @@ import { cx } from '../ui/cx';
  * headings in their colour, and the chosen row marked in the second colour. Session 44: the header's and the
  * title strips' gradients (decoration, data-decoration), each column and the layer bar in its zone's colours, and
  * a lit and an unlit layer button. alpha.31: a shiny one's picture wears its own metal, as the window does: the top bar,
- * the edge under it, the chosen row's edge and Next.
+ * the edge under it, the chosen row's edge and Next. One of glass has its still silk behind it, its columns panes over it.
  */
 
 function Bar({ colour, width, className }: { colour: string; width: string; className?: string }) {
@@ -59,6 +64,38 @@ function metalOf(appearance: Appearance) {
   return !t || t.ems.startsWith('var(') ? null : t;
 }
 
+/** The paints of one that is of glass (styles/glass-material.css), else none. */
+const glassOf = (paints: ApprovedColour30['t'] | null | undefined) =>
+  paints && 'rib' in paints && paints.mat === 'glass' ? paints : null;
+export const glassWith = (id: string) => glassOf(APPROVED_COLOURS_30.find((entry) => entry.id === id)?.t);
+
+/**
+ * What one of glass is made of, as much of each as its window has: the ground with its light, the second colour, and a
+ * little of the loud one.
+ */
+export function ColourShares({ id }: { id: string }) {
+  const t = glassWith(id);
+  if (!t) return null;
+  // On a ground too light for words the second is the panes they stand on.
+  const second =
+    'hp' in t && t.hp !== '0%'
+      ? t.bg
+      : [t.hd, t.k2, t.s1].reduce((far, paint) =>
+          contrastRatio(paint, t.bg) > contrastRatio(far, t.bg) ? paint : far,
+        );
+  return (
+    <span aria-hidden="true" className="flex h-3 gap-[3px]" data-part="shares">
+      {[`${t.bg} ${t.rib} 50% 74% / cover`, second, t.acbi].map((background, i) => (
+        <span
+          key={background}
+          className="block rounded-[4px] forced-colors:border"
+          style={{ background, flexGrow: [6, 3, 1][i], boxShadow: 'inset 0 0 0 1px rgb(128 128 128 / 40%)' }}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function AppearancePreview({
   appearance,
   className,
@@ -92,6 +129,8 @@ export function AppearancePreview({
   const ring =
     appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 45%, transparent)` : '#d42a314b';
   const metal = metalOf(appearance);
+  const glass = glassOf(metal);
+  const pane = (paint: string) => `color-mix(in srgb, ${paint} 88%, transparent)`;
   // The ring and the side its keys are set in (styles/buttons31.css).
   const [setTop, setRing, setSide] = keyMetal30(metal ?? undefined);
   const setIn =
@@ -114,7 +153,10 @@ export function AppearancePreview({
       data-testid="appearance-preview"
       data-look={depth ? 'depth' : undefined}
       className={cx('flex aspect-video w-full flex-col overflow-hidden rounded-md border', className)}
-      style={{ background: c.ink, borderColor: c['line-strong'] }}
+      style={{
+        background: glass ? `${c.ink} ${glass.rib} 50% 0 / 100% 100%` : c.ink,
+        borderColor: c['line-strong'],
+      }}
     >
       <div
         className="flex h-[13%] shrink-0 items-center gap-[4%] px-[4%] border-b"
@@ -141,12 +183,12 @@ export function AppearancePreview({
       )}
       <div
         className="flex min-h-0 flex-1 gap-[2.5%] p-[2.5%]"
-        style={{ background: depth ? c.ink : z.middle.ink }}
+        style={{ background: glass ? undefined : depth ? c.ink : z.middle.ink }}
       >
         <div
           className={cx('flex w-[24%] flex-col gap-[6%] overflow-hidden p-[4%]', columnShape)}
           data-part="left"
-          style={zone(z.left, true)}
+          style={{ ...zone(z.left, true), ...(glass && { background: pane(glass.bg) }) }}
         >
           <Strip appearance={appearance} width="60%" zone="left" />
           <span
@@ -170,11 +212,12 @@ export function AppearancePreview({
         <div
           className={cx('flex flex-1 flex-col gap-[5%] overflow-hidden p-[4%]', columnShape)}
           data-part="middle"
-          style={zone(z.middle)}
+          style={glass ? undefined : zone(z.middle)}
         >
           <Strip appearance={appearance} width="30%" zone="middle" />
           <div className="grid grid-cols-3 content-start gap-[5%]">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
+            {/* One row of slides over silk, so that its folds are seen. */}
+            {[0, 1, 2, 3, 4, 5].slice(0, glass ? 3 : 6).map((i) => (
               <span
                 key={i}
                 className={cx('block aspect-video border', row)}
@@ -189,7 +232,7 @@ export function AppearancePreview({
         <div
           className={cx('flex w-[30%] flex-col gap-[6%] overflow-hidden p-[4%]', columnShape)}
           data-part="right"
-          style={zone(z.right, true)}
+          style={{ ...zone(z.right, true), ...(glass && { background: pane(glass.s1) }) }}
         >
           <Bar colour={tokens?.['--zone-right-text'] ?? d.second} width="40%" />
           <span
