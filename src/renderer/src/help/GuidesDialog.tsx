@@ -9,9 +9,9 @@ import { TextInput } from '../ui/Field';
 import { Loading } from '../ui/States';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { whenFree } from '../ui/when-free';
+import { Found, snippet } from './Found';
 import { GuideText } from './GuideText';
 import { closeGuides, guideIndex, readGuides, useGuides } from './guides-store';
-import { cutText } from '../../../shared/text';
 
 /*
  * The guides inside Drashti (Sessions 31–36): Help › Guides…, in Pro Mode and Simple Mode (which is given
@@ -27,9 +27,6 @@ export function GuidesDialog() {
   const open = useGuides((s) => s.open);
   return open ? <GuidesWindow /> : null;
 }
-
-/** A passage's words, short enough for a result. */
-const snippet = (text: string) => (text.length > 220 ? `${cutText(text, 217).trimEnd()}…` : text);
 
 function GuidesWindow() {
   const guide = useGuides((s) => s.guide);
@@ -186,32 +183,17 @@ function GuidesWindow() {
                   it.
                 </p>
               )}
-              {results.map((r) => (
-                <section key={`${r.guide} ${r.section}`} aria-label={`${tabOf(r.guide)}: ${r.section}`}>
-                  <h3 className="mb-1 text-sm font-semibold text-muted">
-                    {tabOf(r.guide)} · {r.section}
-                  </h3>
-                  <ul className="space-y-1">
-                    {r.hits.slice(0, 8).map((p) => (
-                      <li key={p.id}>
-                        <button
-                          type="button"
-                          data-testid="guide-hit"
-                          onClick={() => {
-                            go(r.guide, p.id);
-                          }}
-                          className="w-full rounded-md border border-line px-3 py-2 text-left text-sm hover:bg-panel-2"
-                        >
-                          <span className="block text-xs text-muted">
-                            {tabOf(r.guide)} · {r.section}
-                          </span>
-                          {snippet(p.text)}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+              <Found
+                key={query}
+                parts={results.map((r) => ({
+                  where: `${tabOf(r.guide)} · ${r.section}`,
+                  hits: r.hits,
+                  onChoose: (at) => {
+                    go(r.guide, at);
+                  },
+                }))}
+                testId="guide-hit"
+              />
             </div>
           )}
           {/* Kept while a search shows (hidden), so the chosen tab always names a panel that is there. */}

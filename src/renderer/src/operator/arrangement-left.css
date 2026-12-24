@@ -157,10 +157,6 @@
   border-inline-start: 3px solid var(--zone-left-playlist-stripe);
 }
 
-.arrangement-list-column [data-testid='sabha-flow'] {
-  min-height: min(100%, var(--flow-min-room));
-}
-
 .arrangement-list-lists {
   display: flex;
   min-height: 0;

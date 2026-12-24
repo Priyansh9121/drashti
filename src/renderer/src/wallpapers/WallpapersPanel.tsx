@@ -192,7 +192,7 @@ export function WallpaperTileView({
           )}
         >
           {shown ? (
-            <Near31 nearing={nearing}>
+            <Near31 nearing={nearing} className="absolute inset-0">
               <MediaStill mediaId={shown.mediaId} media="image" />
               <OperatorSkeleton30 identity={`wallpaper-${wallpaper.id}-${shown.mediaId}`} />
             </Near31>
