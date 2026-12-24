@@ -440,8 +440,10 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
  */
 test('a playlist row moved Up or Down is at its place at once and still, and so is everything else but the pressed button’s own give (847a5be00; alpha.28’s 180 ms slide retired)', async () => {
   test.setTimeout(240_000);
-  await eachOperatorMode(async (_app, win, mode) => {
+  await eachOperatorMode(async (app, win, mode) => {
     if (mode.first) {
+      // A colour whose light passes over the header: the one a window opens in has none since the colours of glass.
+      await darkColour(app, win, 'sweep');
       await win.evaluate(async () => {
         const d = (globalThis as PageGlobals).drashti;
         const [a, b] = await d.library.listPresentations();
@@ -571,10 +573,17 @@ const WITH_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
 
 /** A colour whose light stands still: a shiny one's passes over its bars by itself, whatever is pressed (LookMotion.tsx). */
 async function stillColour(app: ElectronApplication, win: Page): Promise<void> {
-  const plain = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
-  await chooseMenuItem(app, `appearance-${plain}`);
-  await expect(win.locator('html')).toHaveAttribute('data-appearance', plain);
-  await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
+  await darkColour(app, win, '');
+}
+
+/** The first dark colour with these moving lights and no other ('': none), chosen in the menu. */
+async function darkColour(app: ElectronApplication, win: Page, lights: '' | 'sweep'): Promise<void> {
+  const id =
+    ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && (a.moving?.kinds ?? []).join(' ') === lights)?.id ??
+    '';
+  await chooseMenuItem(app, `appearance-${id}`);
+  await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
+  await expect(win.locator('html')).toHaveAttribute('data-look-motion', lights);
 }
 
 /**
