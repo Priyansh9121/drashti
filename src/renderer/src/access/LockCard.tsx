@@ -1,5 +1,6 @@
 import {
   type ButtonHTMLAttributes,
+  type ComponentType,
   lazy,
   type ReactNode,
   Suspense,
@@ -21,7 +22,7 @@ import './lock-card.css';
  * self-test's locked window (LockedHere.tsx) stand on it. As a step changes what it holds, its frame glides to the new
  * height and the new part rises in: paint alone, for the mouse; what is typed or pressed is in its place at once.
  */
-const AccessWorld = lazy(() =>
+const AccessWorld = lazy<ComponentType<{ mood: WorldMood }>>(() =>
   import('./AccessWorld').then(
     (m) => ({ default: m.AccessWorld }),
     // Its file cannot be read: the sky stays plain. It never takes the card with it.
