@@ -32,8 +32,9 @@ import { testFfmpeg } from './stream-helpers';
  *
  * alpha.29 had no moving colour set, so its tests of what moves were retired (16 Dec); alpha.31's shiny colours bring
  * them back here, in the new lights' own terms. A saved alpha.28 choice other than Black or White is still read as
- * Follow the computer (migrateLegacyColourChoice), which opens in the first dark or the first light colour of the list:
- * a black and white Ultra Pro Max, as anyone's on a new computer. Those five stood still for part of 23 Dec 2026 (the
+ * Follow the computer (migrateLegacyColourChoice), which opens in the first dark or the first light colour of the list,
+ * as anyone's on a new computer: since 25 Dec 2026 the night and the day of glass, which stand still by the owner's own
+ * pictures. The five black and white Ultra Pro Max stood still for part of 23 Dec 2026 (the
  * owner: what moves "can cause issues while live sabha, distraction"); that evening he asked for "the button and shiny and
  * other required animations in all appearances", so a light passes over their bar too, and rests while anything is live.
  */
@@ -136,7 +137,7 @@ const choose = async (win: Page, id: string) => {
 /** The tests' chip switch (stream-warm.spec.ts's WITH_A_CHIP): so a missing chip never holds a live look here. */
 const WITH_A_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
 
-test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error as the first dark or light colour by the computer, whose one light passes over its bar', async () => {
+test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error as the first dark or light colour by the computer, still as glass is, and a colour that moves moves', async () => {
   // alpha.28's own file, as its writeAppearance wrote it (d516cc4d0 "Release 1.0.0-alpha.28": no arrangement, no
   // colourState), Diwali chosen (a live look: its glow in the header, its light on the surfaces) and Moving On. In Ek,
   // so the file is seen read: one set aside starts in Saral (CHANGES-29 Colour §4: "Saral, Ek and Rekha are
@@ -185,11 +186,13 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error a
     expect(computer.source).toBe('system');
     const first = computer.dark ? DEFAULT_DARK : DEFAULT_LIGHT;
     await expect(html(win)).toHaveAttribute('data-appearance', first.id);
-    await expect(html(win)).toHaveAttribute('data-look-motion', 'sweep');
-    await expectMoving(win, 0, `${first.id}: the light over its bar, and no other`);
+    // Of glass since 25 Dec 2026 (the owner's recordings): its light is painted and stands still, with Moving On too.
+    await expect(html(win)).toHaveAttribute('data-look-motion', '');
+    await expect(win.locator('.light31')).toHaveCount(0);
+    await expectHeld(win, 0, `${first.id}: a colour of glass moves nothing`);
     // No error notice: none in the operator window's notice place (Pro's, in the tool slot: ArrangementNotices.tsx;
     // a warning's or an error's card is an alert, Notice.tsx and StatusBar.tsx NoticeCard), none in the Appearance
-    // window, which has Follow chosen, Moving On and says what the shown colour moves, and offers no Diwali.
+    // window, which has Follow chosen, Moving On and says that the shown colour is still, and offers no Diwali.
     const notices = win.locator('[data-arrangement-slot="tool"] [data-testid="notice-place"]');
     await expect(notices).toHaveCount(1);
     await expect(notices.getByRole('alert')).toHaveCount(0);
@@ -201,13 +204,11 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error a
     await expect(follow).toContainText(`(now ${first.name})`);
     await expect(sheet.locator('[data-testid="appearance-choice"][aria-checked="true"]')).toHaveCount(1);
     await expect(sheet.getByRole('switch', { name: 'Moving' })).toHaveAttribute('aria-checked', 'true');
-    await expect(sheet.getByTestId('appearance-moving-words')).toContainText(
-      `${first.name} moves: a soft light passes over the top bar.`,
-    );
+    await expect(sheet.getByTestId('appearance-moving-words')).toContainText(`${first.name} is still.`);
     await expect(sheet.locator('[data-choice="diwali"]')).toHaveCount(0);
     await expect(sheet.getByTestId('appearance-problem')).toHaveCount(0);
     await expect(sheet.getByRole('alert')).toHaveCount(0);
-    // The computer turning dark, then light (Electron's own setting stands in for it): each with that light.
+    // The computer turning dark, then light (Electron's own setting stands in for it): each as still.
     for (const [source, set] of [
       ['dark', DEFAULT_DARK],
       ['light', DEFAULT_LIGHT],
@@ -217,12 +218,19 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error a
       }, source);
       await expect(html(win)).toHaveAttribute('data-appearance', set.id);
       await expect(follow).toContainText(`(now ${set.name})`);
-      await expect(sheet.getByTestId('appearance-moving-words')).toContainText(
-        `${set.name} moves: a soft light passes over the top bar.`,
-      );
+      await expect(sheet.getByTestId('appearance-moving-words')).toContainText(`${set.name} is still.`);
       await expect(html(win)).toHaveAttribute('data-moving', 'on');
+      await expect(html(win)).toHaveAttribute('data-look-motion', '');
+      await expectHeld(win, 0, `${set.id}: a colour of glass moves nothing`);
+    }
+    // The Moving On that was kept is at work: the first black and white of metal have their light as they are chosen.
+    for (const id of ['s76', 's77']) {
+      await choose(win, id);
       await expect(html(win)).toHaveAttribute('data-look-motion', 'sweep');
-      await expectMoving(win, 0, `${set.id}: the light over its bar, and no other`);
+      await expect(sheet.getByTestId('appearance-moving-words')).toContainText(
+        'moves: a soft light passes over the top bar.',
+      );
+      await expectMoving(win, 0, `${id}: the light over its bar, and no other`);
     }
   } finally {
     await app.close();

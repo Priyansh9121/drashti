@@ -8,6 +8,7 @@ import { releaseServer } from './release-server';
 import { sizeOperatorWindow } from './window-size';
 import { ACTIVE_PAINTS } from './approved-appearance-axis';
 import { contrastRatio } from '../../src/shared/contrast';
+import { COLOUR_COUNT } from '../../src/shared/appearance/colour-count.fixture';
 
 // The existing update fixture downloads generated local bytes, never an actual installer.
 // The button is pressed natively; only the existing on-air gate holds its real operation at zero.
@@ -67,7 +68,7 @@ for (const colour of ['s58', 's37']) {
       if (colour === 's58') {
         // The native download remains genuinely held at zero. Only its real appearance changes; evaluating
         // the actual fill's full-coverage colour does not advance or fabricate any operation progress.
-        expect(ACTIVE_PAINTS).toHaveLength(55);
+        expect(ACTIVE_PAINTS).toHaveLength(COLOUR_COUNT);
         for (const paint of ACTIVE_PAINTS) {
           expect(
             await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), paint.id),
