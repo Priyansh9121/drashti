@@ -142,7 +142,7 @@ test('a token taken: the card says so, its boxes are a tick, and nothing is aske
 // ---- the operator window's first show, as a token is taken (lock-goes.ts, onceTheLightIsUp) ----
 
 /** As lock-goes.ts has it: from the yes until the light is up. */
-const LIGHT_COMES_MS = 1200;
+const LIGHT_COMES_MS = 750;
 /** And from a press there: a second one, right after it, never lands in the operator window. */
 const SECOND_PRESS_MS = 400;
 
