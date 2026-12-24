@@ -1,20 +1,26 @@
-import { expect, test } from '@playwright/test';
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import Database from 'better-sqlite3';
 import {
   chmodSync,
+  closeSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   rmSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { indexesAnewAtStart } from '../../src/main/db/background-rebuild';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
 import { applyPendingRestore, requestRestore } from '../../src/main/library/backup';
+import { readPages } from '../../src/main/library/pages';
 import {
   chooseMenuItem,
   importAndGetIds,
@@ -26,7 +32,9 @@ import {
   type PageGlobals,
   relaunchApp,
   setUpScreen,
+  windowShowing,
 } from './helpers';
+import { setUpPlaceholderShow } from './placeholder-show';
 
 /*
  * A library a failing disk has damaged (alpha.31, sudden death): Drashti says so in plain words and goes. Never a
@@ -114,6 +122,144 @@ for (const [what, spoil] of SPOILED)
     await operatorReady(await operatorPage(again.app));
     await again.app.close();
   });
+
+/** 250 MB more in it, for what a start does to it to last. */
+function large(db: Database.Database): void {
+  db.exec(
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)
+     INSERT INTO app_meta (key, value) SELECT 'placeholder.' || i, randomblob(1000000) FROM n`,
+  );
+}
+/** The small window that says what is done to the library before Drashti opens, alone there. */
+async function opening(app: ElectronApplication, words: string): Promise<Page> {
+  const page = await windowShowing(app, (p) => p.url().includes('lock.html'), 'small');
+  await expect(page.getByTestId('opening').locator('p').first()).toHaveText(words);
+  expect(app.windows(), 'nothing else is open yet').toHaveLength(1);
+  return page;
+}
+const IN_ORDER = 'Putting your library in order.';
+
+/** A large library with one free page too many counted, as a check found it: every later write could fail. */
+function miscounted(library: string): void {
+  const db = new Database(library);
+  large(db);
+  db.exec("DELETE FROM app_meta WHERE key LIKE 'placeholder.1%'");
+  indexesAnewAtStart(db);
+  db.close();
+  const file = openSync(library, 'r+');
+  const free = Buffer.alloc(4);
+  readSync(file, free, 0, 4, 36);
+  free.writeUInt32BE(free.readUInt32BE(0) + 1);
+  writeSync(file, free, 0, 4, 36);
+  closeSync(file);
+}
+
+test('after a crash, with a library to be put in order first: a small window says so, and then the show comes back; closed meanwhile, nothing is lost', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  const win = await operatorPage(first.app);
+  await operatorReady(win);
+  const { kirtanId } = await setUpPlaceholderShow(win);
+  await win.evaluate(
+    (presentationId) =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'goLive', presentationId, slideIndex: 1 }),
+    kirtanId,
+  );
+  await expect
+    .poll(() => readFileSync(join(first.userData, 'live-state.json'), 'utf8'))
+    .toMatch(/"slideIndex":\s*1/u);
+  await killApp(first.app);
+  const library = join(first.userData, 'drashti.sqlite');
+  miscounted(library);
+  expect(readPages(library)).toBe('indexes');
+
+  const closed = await relaunchApp(first.userData);
+  const gone = closed.app.waitForEvent('close');
+  await (await opening(closed.app, IN_ORDER)).close();
+  await gone;
+  expect(readPages(library), 'as it was').toBe('indexes');
+
+  const again = await relaunchApp(first.userData);
+  const small = await opening(again.app, IN_ORDER);
+  const back = await operatorPage(again.app);
+  await operatorReady(back);
+  await expect.poll(() => small.isClosed()).toBe(true);
+  expect(
+    await back.evaluate(
+      async () =>
+        (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.slide?.slideIndex ?? null,
+    ),
+    'the show is back',
+  ).toBe(1);
+  await again.app.close();
+  expect(readPages(library)).toBe('whole');
+});
+
+test('a restore: a small window says so and stays to its end, though closed or Drashti quit; killed in the middle, the next start has one whole library', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  await operatorReady(await operatorPage(first.app));
+  await first.app.close();
+  const library = join(first.userData, 'drashti.sqlite');
+  const backup = join(mkdtempSync(join(tmpdir(), 'drashti-large-')), 'Placeholder backup');
+  mkdirSync(backup);
+  copyFileSync(library, join(backup, 'drashti.sqlite'));
+  const db = new Database(join(backup, 'drashti.sqlite'));
+  const schema = db.pragma('user_version', { simple: true }) as number;
+  large(db);
+  db.close();
+  const note = { app: '1.0.0', schema, createdAt: new Date().toISOString(), media: false };
+  writeFileSync(join(backup, 'backup.json'), JSON.stringify(note));
+  /** Whether the library is the backup's. */
+  const restored = () => {
+    const now = new Database(library, { readonly: true });
+    const found = now.prepare("SELECT count(*) FROM app_meta WHERE key LIKE 'placeholder.%'").pluck().get();
+    now.close();
+    return found === 250;
+  };
+  const RESTORING = 'Putting your backup back.';
+
+  requestRestore(first.userData, backup);
+  const once = await relaunchApp(first.userData);
+  const small = await opening(once.app, RESTORING);
+  await once.app.evaluate(({ app, BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) window.close();
+    app.quit();
+  });
+  await expect(small.getByTestId('opening'), 'it stays').toBeVisible();
+  const win = await operatorPage(once.app);
+  await operatorReady(win);
+  await expect(win.getByText('Library restored from “Placeholder backup”')).toBeVisible();
+  await expect.poll(() => small.isClosed()).toBe(true);
+  await once.app.close();
+  expect(restored()).toBe(true);
+
+  requestRestore(first.userData, backup);
+  const killed = await relaunchApp(first.userData);
+  await opening(killed.app, RESTORING);
+  await killApp(killed.app);
+  const again = await relaunchApp(first.userData);
+  await operatorReady(await operatorPage(again.app));
+  await again.app.close();
+  expect(restored(), 'both are the backup’s here').toBe(true);
+  expect(readPages(library)).toBe('whole');
+
+  // Quit pressed again as Drashti opens, its window not there yet: the restore is over, so it goes (Reading 49).
+  requestRestore(first.userData, backup);
+  const left = await relaunchApp(first.userData);
+  await opening(left.app, RESTORING);
+  const gone = left.app.waitForEvent('close');
+  await left.app.evaluate(({ app }) => {
+    app.quit();
+    app.once('browser-window-created', () => {
+      setImmediate(() => {
+        app.quit();
+      });
+    });
+  });
+  await gone;
+  expect(restored()).toBe(true);
+});
 
 test('a damaged backup that was tried, and stops the start: the library from before is back at the next one', async () => {
   test.setTimeout(180_000);
@@ -260,7 +406,7 @@ test('the drive with the library is not connected: Drashti says to connect it an
   test.skip(process.platform === 'linux', 'its drives have no place of their own');
   const drive =
     process.platform === 'win32'
-      ? [...'ZYXWVUTSRQPONMLKJIHGFED'].map((letter) => `${letter}:\\`).find((root) => !existsSync(root))
+      ? Array.from('ZYXWVUTSRQPONMLKJIHGFED', (letter) => `${letter}:\\`).find((root) => !existsSync(root))
       : '/Volumes/Placeholder gone';
   if (drive === undefined) throw new Error('Every drive letter is in use here.');
   const DRASHTI_USER_DATA_DIR = join(drive, 'Drashti');

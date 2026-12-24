@@ -158,7 +158,7 @@ export function Loading({
           label
         ) : (
           <>
-            <Loader size={16} aria-hidden="true" className="animate-spin" />
+            <Loader size={16} aria-hidden="true" className="shrink-0 animate-spin" />
             <Words31>{label}</Words31>
           </>
         )}

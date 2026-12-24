@@ -9,11 +9,12 @@ import { Button } from '../ui/Button';
 import { DaysPicker } from '../ui/DaysPicker';
 import { Dialog } from '../ui/Dialog';
 import { Field, NumberInput, TextInput } from '../ui/Field';
-import { AlertTriangle, FolderOpen, HardDrive } from '../ui/icons';
+import { AlertTriangle, FolderOpen } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Progress } from '../ui/Progress';
 import { Checkbox, Toggle } from '../ui/Toggle';
 import { closeBackups, connectBackups, useBackups } from './backups-store';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /*
  * File > Scheduled Backups… (Session 14): where they go, on which days and
@@ -93,7 +94,9 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
   return (
     <Dialog
       title="Scheduled backups"
+      subtitle="A copy of the whole library, made by itself on the days you choose."
       size="md"
+      note={view.schedule.folder === null && 'Choose a folder and press Save first.'}
       onClose={closeBackups}
       closeLabel="Close scheduled backups"
       testId="backups-dialog"
@@ -162,7 +165,7 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
           </div>
         </Field>
         <fieldset className="space-y-2">
-          <legend className="text-xs font-medium text-muted">Every week on</legend>
+          <legend className="d-label">Every week on</legend>
           <DaysPicker days={f.days} onChange={(days) => set({ days })} />
         </fieldset>
         <div className="flex flex-wrap gap-4">
@@ -186,17 +189,17 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
           </Field>
         </div>
         <Checkbox
-          label="With the media (pictures, videos and sounds: each copied once, then only what is new)"
+          label="Pictures, videos and sounds too (each is copied once, then only what is new)"
           checked={f.media}
           onChange={(e) => set({ media: e.target.checked })}
         />
-        <p className="flex items-start gap-2 text-xs text-muted">
-          <HardDrive size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
-          It runs in the background at a gentle speed and waits while the stream is on air or recording. If
-          the drive is not connected at the time, that backup is skipped and a status card says so. A time
-          while Drashti is closed is not made up later. Restore one with File, Restore Library…
-        </p>
         <Status view={view} now={now} />
+        <MoreAbout label="When it runs, and how to bring one back">
+          <p>It runs in the background, gently, and waits while the stream is on air or recording.</p>
+          <p>If the drive is not plugged in at the time, that backup is skipped and a card says so.</p>
+          <p>A backup missed while Drashti was closed is not made later: press Back up now.</p>
+          <p>To bring one back, choose File › Restore Library…</p>
+        </MoreAbout>
         {problem && (
           <p role="alert" className="text-sm text-danger-fg" data-testid="backups-problem">
             {problem}

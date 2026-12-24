@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TIMER_SHOWS } from '../../src/shared/timer-look';
-import { letTimePass } from './helpers';
+import { letTimePass, type PageGlobals } from './helpers';
 import {
   Child,
   CONTROLS,

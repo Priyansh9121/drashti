@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DropFolderResult, DropFolderView } from '../../../shared/drop-folder';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { SectionTitle } from '../ui/SectionTitle';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FolderOpen } from '../ui/icons';
@@ -8,6 +8,7 @@ import { Notice } from '../ui/Notice';
 import { Toggle } from '../ui/Toggle';
 import { Truncate } from '../ui/Truncate';
 import { closeDrop, connectDrop, useDrop } from './drop-store';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /*
  * File › Drop Folder… (Session 28, decision 21): the folder whose pictures, videos and (Session 51) sounds come
@@ -63,6 +64,7 @@ function DropFolderForm({ view }: { view: DropFolderView }) {
   return (
     <Dialog
       title="Drop folder"
+      subtitle="Pictures, videos and sounds put in this folder come into Media by themselves."
       size="md"
       onClose={closeDrop}
       closeLabel="Close the drop folder"
@@ -70,11 +72,6 @@ function DropFolderForm({ view }: { view: DropFolderView }) {
       footer={<Button onClick={closeDrop}>Close</Button>}
     >
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          Pictures, videos and sounds put in this folder come into Media by themselves, once each has held
-          still for 5 seconds. Drashti only reads the folder, and nothing leaves the library when a file
-          leaves it. While the stream is on air or recording, they wait.
-        </p>
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted">Folder</span>
           <Truncate
@@ -125,7 +122,7 @@ function DropFolderForm({ view }: { view: DropFolderView }) {
         )}
         {view.notTaken.length > 0 && (
           <section aria-labelledby="drop-not-taken-title" className="space-y-2">
-            <DialogSectionTitle id="drop-not-taken-title">Not taken</DialogSectionTitle>
+            <SectionTitle id="drop-not-taken-title">Not taken</SectionTitle>
             <ul className="space-y-1" data-testid="drop-not-taken">
               {view.notTaken.map((n, i) => (
                 <li key={n.name} className="flex items-center gap-2 text-sm">
@@ -149,6 +146,11 @@ function DropFolderForm({ view }: { view: DropFolderView }) {
             </ul>
           </section>
         )}
+        <MoreAbout>
+          <p>A file is taken once it has held still for 5 seconds, so never half copied.</p>
+          <p>Drashti only reads the folder: taking a file out of it takes nothing out of Media.</p>
+          <p>While the stream is on air or recording, new files wait.</p>
+        </MoreAbout>
       </div>
     </Dialog>
   );
