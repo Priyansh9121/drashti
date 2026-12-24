@@ -48,9 +48,8 @@ test('PDF lines share one paragraph box and edited words wrap inside its width',
 test('a newly typed Gujarati letter uses bundled Noto on the page and stays searchable in the PDF copy', async () => {
   const s = await openGeneratedPdf([], generatedWordSubsetPdf);
   try {
-    await s.editor.getByRole('button', { name: 'About this file', exact: true }).click();
-    await expect(s.editor.getByTestId('editor-source-issues')).toContainText('Noto Sans Gujarati');
-    await s.ed.keyboard.press('Escape');
+    // A sound PDF has nothing to be warned of; that new words are in Drashti's letters is said when they are typed.
+    await expect(s.editor.getByRole('button', { name: 'About this file', exact: true })).toHaveCount(0);
     const box = s.editor
       .getByTestId('editor-slide')
       .locator('[data-element]')
@@ -63,6 +62,7 @@ test('a newly typed Gujarati letter uses bundled Noto on the page and stays sear
     await s.ed.keyboard.insertText(letters);
     await expect(typing).toHaveText(letters);
     await typing.press('Escape');
+    await expect(s.editor.getByTestId('editor-said')).toContainText('written in Drashti’s own letters');
     const rendered = s.editor
       .getByTestId('editor-slide')
       .locator('[data-element]')

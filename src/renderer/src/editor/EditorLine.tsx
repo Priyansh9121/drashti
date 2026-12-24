@@ -3,6 +3,7 @@ import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ZoomIn, ZoomOut } from '../ui/icons';
 import type { SlideElement } from '../../../shared/model';
+import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import { useEditor } from './editor-store';
 import { findSlide } from './ops';
 import { PdfToolLine } from './PdfTools';
@@ -21,6 +22,7 @@ function hintFor(
   const [one] = chosen;
   if (!one && cut) return 'The dark edges are cut off. Press Cut edges to bring them back.';
   if (!one) return empty ? `This ${word} is empty.` : `Click words or a picture on the ${word} to change it.`;
+  if (chosen.length === 1 && one.name === WORDS_AS_PRINTED) return WORDS_STAY;
   const how =
     chosen.length > 1
       ? 'Drag them to move them together.'

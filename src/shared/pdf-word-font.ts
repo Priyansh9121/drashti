@@ -14,5 +14,6 @@ export function pdfWordFont(words: string): { family: string; lang: Lang } {
 /** How far under the top of a line as high as its letters these fonts write (their own ascent and descent). */
 export const pdfWordBaseline = (family: string | null): number => (family === 'Noto Sans' ? 0.888 : 0.744);
 
-export const PDF_WORD_FONT_NOTE =
-  'Words you change are written in Drashti’s own letters (Noto Sans), in the hall and in the saved PDF, so they can look a little different.';
+/** The name of words that are only a picture of the page: they are in none of the letters Drashti has. */
+export const WORDS_AS_PRINTED = 'Words as printed';
+export const WORDS_STAY = 'These letters cannot be typed over safely. You can cover, move or delete them.';

@@ -6,8 +6,9 @@ import type {
   EditSourceUpdate,
   EditSlide,
 } from '../../../shared/slide-edit';
-import { commit, isDirty, openSlideEditor, undo, useEditor } from './editor-store';
+import { commit, isDirty, openSlideEditor, startEditing, undo, useEditor } from './editor-store';
 import { PAGE_WRITTEN_ANEW } from '../../../shared/page-picture';
+import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import type { SlideElement, TextElement } from '../../../shared/model';
 import { addSlideAfter, changeSlide, copySlide, newSlide } from './ops';
 
@@ -257,6 +258,21 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
     expect(useEditor.getState().said).toEqual({ words: PAGE_WRITTEN_ANEW, doc: now() });
     undo();
     expect(shown()[0]?.ground).toBeDefined();
+  });
+
+  it('says of letters that cannot be typed over what can be done with them, and types nothing', async () => {
+    const picture = {
+      ...mark,
+      id: 'printed',
+      kind: 'image',
+      mediaId: 'm',
+      fit: 'stretch',
+      name: WORDS_AS_PRINTED,
+    };
+    const deliver = await openPreparing(importedDoc);
+    deliver({ pages: [{ ...page, elements: [picture] } as EditSlide], settled: [imported.id] });
+    startEditing('printed');
+    expect(useEditor.getState()).toMatchObject({ editing: null, note: WORDS_STAY });
   });
 
   it('takes marks while its own words are still read, and puts those in under them', async () => {

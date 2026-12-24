@@ -80,7 +80,6 @@ it('real PDF.js extraction returns each line as the PDF has it, on its baseline,
     ]);
     expect(pdfParagraphs(words)[0]).not.toHaveProperty('style.noWrap');
     expect(result.assets).toHaveLength(0);
-    expect(result.issues.join(' ')).toContain('written in Drashti’s own letters (Noto Sans)');
     expect(bytes).toEqual(original);
   } finally {
     await loading.destroy();
