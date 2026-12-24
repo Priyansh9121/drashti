@@ -461,6 +461,8 @@ test('a playlist row moved Up or Down is at its place at once and still, and so 
     await expect(rows).toHaveCount(2);
     await rows.nth(1).click();
     const moved = await rows.nth(1).getAttribute('data-item-id');
+    // Without a chip and with reduced motion no light passes, and there the watches below would say if one did.
+    if (mode.console) await justAfterThePassingLight(win);
     // Up takes a click once it has been there a moment (Session 54: never a double click's second).
     await quiet(win);
     // Up's icon swells as the mouse comes to it, as every button's does (buttons31.css, 13): over before the press.
@@ -573,6 +575,28 @@ async function stillColour(app: ElectronApplication, win: Page): Promise<void> {
   await chooseMenuItem(app, `appearance-${plain}`);
   await expect(win.locator('html')).toHaveAttribute('data-appearance', plain);
   await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
+}
+
+/**
+ * Just after the light has gone over the header (LookMotion.tsx passOver: 6.5 s long, one every 26 s by itself). It is
+ * movement like any other to the watches here, so a press they watch comes in the 19.5 s when none is under way.
+ */
+async function justAfterThePassingLight(win: Page): Promise<void> {
+  const light = win.locator('[data-testid="look-motion-header"] [data-look-touch="sweep"]');
+  await expect(light, 'this colour has a light that passes').toHaveCount(1);
+  await expect
+    .poll(
+      () =>
+        light.evaluate((el) => {
+          const pass = el.getAnimations().at(-1);
+          const now = Number(document.timeline.currentTime);
+          return pass?.playState === 'finished'
+            ? now - Number(pass.startTime) - Number(pass.effect?.getComputedTiming().duration)
+            : Infinity;
+        }),
+      { message: 'ms since a pass ended', timeout: 60_000 },
+    )
+    .toBeLessThan(5000);
 }
 
 /** LIVE's place in Pro Mode's Console (d10581c36), the open tool's under it, and the Sound desk's under that. */
