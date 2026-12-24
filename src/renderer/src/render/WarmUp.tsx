@@ -82,6 +82,7 @@ import { WarmUpBoundary } from './WarmUpBoundary';
 import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
 import { TransitionSweep } from './transition-effects';
 import { loadTemplateDesigns29, loadTemplateDesignsOnceDrawn29 } from './template-designs-29';
+import { preloadFilmsOnceDrawn } from './films-load';
 import { loadLowerThirdDrawing, loadLowerThirdDrawingOnceDrawn } from './lower-third-drawing-load';
 
 /*
@@ -419,6 +420,8 @@ export async function warmTemplateDesignsOnceDrawn29(): Promise<void> {
 export async function warmLowerThirdDrawing(page: WarmPage): Promise<void> {
   if (page === 'live') await loadLowerThirdDrawingOnceDrawn();
   else await loadLowerThirdDrawing().catch(() => undefined);
+  // Not waited for: the designs with a story of their own warm nothing here, they are only to be there in time.
+  preloadFilmsOnceDrawn();
 }
 
 /**
