@@ -20,6 +20,8 @@ export function drawAppearance(root: AppearanceRoot, now: AppearanceNow): void {
   for (const [name, value] of Object.entries(now.vars)) root.style.setProperty(name, value);
   root.dataset['appearance'] = now.id;
   root.dataset['base'] = now.base;
+  // What the colour is made of (approved-colours30.json, `mat`): glass over still silk, or, not said, metal as before.
+  root.dataset['material'] = now.vars['--console-mat'] === 'glass' ? 'glass' : 'metal';
   root.dataset['interfaceMotion'] = now.motion;
   root.dataset['moving'] = now.moving ? 'on' : 'off';
   root.dataset['lookMotion'] = now.look.join(' ');

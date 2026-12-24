@@ -519,6 +519,8 @@ export const LOOK_KEYS: readonly string[] = [
   'data-base',
   'data-keys-hidden',
   'data-appearance',
+  // What the colour is made of (styles/glass-material.css).
+  'data-material',
   // alpha.28 UI pass: the Layout, which every Layout rule keys on (styles/layouts.css and each area layout file).
   'data-layout',
   // Approved Console geometry/paints must survive a leaving copy just like density.
