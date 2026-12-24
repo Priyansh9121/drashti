@@ -29,6 +29,7 @@ import { Field, Select, TextInput } from '../ui/Field';
 import { LayoutTemplate } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
+import { TimeInput } from '../ui/TimeInput';
 import { Checkbox } from '../ui/Toggle';
 import { useHallPicture } from './hall-picture';
 import { save, startLayout, templateMade, useStageLayouts } from './stage-layouts-store';
@@ -46,9 +47,6 @@ const NO_TIMERS: TimerState[] = [];
 
 /** The picture's own timer, while the new one is not made yet. */
 const PREVIEW_TIMER = 'template-preview-timer';
-
-/** A time of day as the time field gives it ("19:30"). */
-const TIME_OF_DAY = /^([01]?\d|2[0-3]):[0-5]\d$/u;
 
 /** The longest a countdown may be: a day, as Timers allows. */
 const LONGEST_MS = 24 * 3600 * 1000;
@@ -113,7 +111,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
       name: '',
       kind: newKind,
       durationMs: parsed ?? TEMPLATE_LENGTH_MS,
-      targetTime: TIME_OF_DAY.test(at) ? at : TEMPLATE_TIME,
+      targetTime: at,
       allowsOverrun: false,
       startedAt: null,
       elapsedMs: 0,
@@ -155,10 +153,6 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
       const durationMs = newKind === 'countdown' ? parsed : 0;
       if (durationMs === null || (newKind === 'countdown' && (durationMs <= 0 || durationMs > LONGEST_MS))) {
         setProblem('Write the length as minutes and seconds, for example 5:00.');
-        return;
-      }
-      if (newKind === 'countdown_to_time' && !TIME_OF_DAY.test(at)) {
-        setProblem('Choose the time of day it counts down to, for example 7:30 pm.');
         return;
       }
       setMaking(true);
@@ -381,14 +375,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   )}
                   {newKind === 'countdown_to_time' && (
                     <Field label="Counts down to">
-                      <TextInput
-                        type="time"
-                        data-testid="stage-template-time"
-                        value={at}
-                        onChange={(e) => {
-                          setAt(e.target.value);
-                        }}
-                      />
+                      <TimeInput data-testid="stage-template-time" value={at} onChange={setAt} />
                     </Field>
                   )}
                   <Field label="Its name in Timers" className="min-w-40 flex-1">

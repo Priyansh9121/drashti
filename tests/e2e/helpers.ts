@@ -949,6 +949,21 @@ export async function openSection(page: Page, section: LiveSection): Promise<voi
   await selectLiveTool(page, section);
 }
 
+/** Type a time of day ("18:30") into a time's drums (ui/TimeInput.tsx) as a volunteer does: 0630p. */
+export async function typeTime(field: Locator, time: string): Promise<void> {
+  const [h = 0, m = 0] = time.split(':').map(Number);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const hours = field.getByRole('spinbutton', { name: 'Hours', exact: true });
+  await hours.pressSequentially(`${two(h % 12 || 12)}${two(m)}${h < 12 ? 'a' : 'p'}`);
+  await expect(hours).toHaveAttribute('aria-valuenow', String(h));
+  await expect(field.getByRole('spinbutton', { name: 'Minutes', exact: true })).toHaveValue(two(m));
+}
+
+/** What takes something away for good is held for ("Hold to delete", ui/HoldButton.tsx): by the mouse, until it is done. */
+export async function holdTo(within: Page | Locator, words: string): Promise<void> {
+  await within.getByRole('button', { name: `Hold to ${words}`, exact: true }).click({ delay: 1100 });
+}
+
 /**
  * Tick a box or choose a radio (`ticked` true), or untick a box, whose state comes back from the main process,
  * and wait until it shows it (Session 53). Such a box showed what the main process saved (a Look's layers and

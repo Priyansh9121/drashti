@@ -1,0 +1,145 @@
+/*
+ * A time of day on its drums (ui/TimeInput.tsx). At rest it is a quiet field: a clock, and the time. Its neighbours come
+ * round the drums' edges when it is pointed at or in use. The drums' roundness is one gradient behind their figures, the
+ * way of drawing the knob's metal has (tests/e2e/measured-ways.ts); nothing here moves by itself.
+ */
+[data-time] {
+  --drum-edge: light-dark(rgb(30 30 40 / 17%), rgb(0 0 0 / 62%));
+  --drum-side: light-dark(rgb(30 30 40 / 5%), rgb(0 0 0 / 22%));
+  --drum-front: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 9%));
+  position: relative;
+}
+[data-time-face] {
+  width: 28px;
+  flex: none;
+  margin-inline: 7px 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.2;
+}
+[data-time-face] > circle {
+  fill: var(--drum-front);
+  stroke: var(--color-field);
+}
+[data-time-face] > path {
+  transform-origin: 16px 16px;
+  stroke: var(--color-muted);
+}
+[data-time-face] > [data-hand='hour'] {
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+[data-time-face] > [data-hand='minute'] {
+  stroke: var(--color-accent);
+  stroke-width: 1.7;
+}
+[data-time-drums] {
+  position: relative;
+  display: flex;
+  padding-inline: 4px;
+  border-inline: 1px solid var(--color-line);
+  background: linear-gradient(
+    var(--drum-edge) 0%,
+    var(--drum-side) 22%,
+    var(--drum-front) 50%,
+    var(--drum-side) 78%,
+    var(--drum-edge) 100%
+  );
+  touch-action: none;
+}
+[data-time-drum] {
+  position: relative;
+  width: 32px;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: ns-resize;
+}
+[data-time-drum='half'] {
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+/* The colon stands on the glass between the two, and turns with neither. */
+[data-time-drum='minute']::before {
+  content: ':';
+  position: absolute;
+  inset: 0 auto 0 -4px;
+  width: 8px;
+  display: grid;
+  place-items: center;
+  padding-bottom: 2px;
+}
+[data-time-drum] > input,
+[data-time-drum] > i {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+}
+[data-time-drum] > input {
+  width: 100%;
+  border-radius: 5px;
+  cursor: inherit;
+  caret-color: transparent;
+}
+[data-time-drum] > input::selection {
+  background: transparent;
+}
+[data-time-drum] > input:focus-visible {
+  outline-offset: -2px;
+}
+[data-time-drum] > i {
+  display: grid;
+  place-items: center;
+  font-style: inherit;
+  pointer-events: none;
+}
+[data-time-drum] > i::before {
+  content: attr(data-row);
+}
+/* The field's own words stand there at rest; the drawn rows take their place while they turn. */
+[data-time][data-turning] [data-time-drum] > input {
+  color: transparent;
+}
+[data-time]:not([data-turning]) [data-time-drum] > i:nth-of-type(3),
+[data-time]:not([data-turning], :hover, :focus-within) [data-time-drum] > i {
+  opacity: 0 !important;
+}
+/* Each of the two arrows is 24 px, half of it over the field's edge where it has to be; only the arrow is drawn. */
+[data-time-quarters] {
+  position: relative;
+  width: 26px;
+}
+[data-time-quarters] > button {
+  position: absolute;
+  inset-inline: 0;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+}
+[data-time-quarters] > button:first-child {
+  top: -5px;
+  padding-top: 7px;
+}
+[data-time-quarters] > button:last-child {
+  bottom: -5px;
+  padding-bottom: 7px;
+}
+[data-time-quarters] > button:hover {
+  color: var(--color-fg);
+}
+/* Asked of the browser's own field, once, out of sight: does it have AM and PM? (twelveHours) */
+[data-time-ask] {
+  position: fixed;
+  visibility: hidden;
+}
+[data-time-ask]::-webkit-datetime-edit-ampm-field {
+  padding-left: 1001px;
+}
+@media (forced-colors: active) {
+  [data-time-drums] {
+    background: none;
+  }
+}

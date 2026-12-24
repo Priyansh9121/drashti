@@ -19,11 +19,13 @@ import './level.css';
 
 interface FieldInfo {
   id: string;
+  labelId: string;
   describedBy: string | undefined;
   invalid: boolean;
 }
 
-const FieldContext = createContext<FieldInfo | null>(null);
+/** For a control made of several, which is a group named by the label (ui/TimeInput.tsx). */
+export const FieldContext = createContext<FieldInfo | null>(null);
 
 export function Field({
   label,
@@ -44,11 +46,12 @@ export function Field({
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
+  const labelId = `${id}-label`;
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
   return (
-    <FieldContext.Provider value={{ id, describedBy, invalid: Boolean(error) }}>
+    <FieldContext.Provider value={{ id, labelId, describedBy, invalid: Boolean(error) }}>
       <div className={cx(layout === 'inline' ? 'flex items-center gap-2' : 'flex flex-col gap-1', className)}>
-        <label htmlFor={id} className={cx('d-label', layout === 'inline' && 'shrink-0')}>
+        <label id={labelId} htmlFor={id} className={cx('d-label', layout === 'inline' && 'shrink-0')}>
           {label}
         </label>
         {children}

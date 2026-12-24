@@ -15,6 +15,7 @@ import { Progress } from '../ui/Progress';
 import { Checkbox, Toggle } from '../ui/Toggle';
 import { closeBackups, connectBackups, useBackups } from './backups-store';
 import { MoreAbout } from '../ui/MoreAbout';
+import { TimeInput } from '../ui/TimeInput';
 
 /*
  * File > Scheduled Backups… (Session 14): where they go, on which days and
@@ -170,12 +171,7 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
         </fieldset>
         <div className="flex flex-wrap gap-4">
           <Field label="At (this computer’s clock)">
-            <TextInput
-              type="time"
-              data-testid="backups-time"
-              value={f.time}
-              onChange={(e) => set({ time: e.target.value })}
-            />
+            <TimeInput data-testid="backups-time" value={f.time} onChange={(time) => set({ time })} />
           </Field>
           <Field label="Keep the last">
             <NumberInput

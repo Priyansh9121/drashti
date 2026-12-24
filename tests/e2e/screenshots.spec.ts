@@ -62,6 +62,7 @@ import {
   videoMiddle,
   windowShowing,
   leaveSlideEditor,
+  typeTime,
 } from './helpers';
 import {
   answerAgain,
@@ -2338,7 +2339,7 @@ test('the animated timers: Style… with those for children, one on the hall’s
   const timers = await openToolPanel(win, 'timers');
   await timers.getByRole('button', { name: 'Countdown to the start…' }).click();
   const start = timers.getByRole('button', { name: 'Countdown to the start…' });
-  await timers.getByTestId('start-countdown').getByLabel('The sabha’s time').fill('18:30');
+  await typeTime(timers.getByTestId('start-countdown').getByLabel('The sabha’s time'), '18:30');
   await part(win, 'countdown-to-start', [start, timers.getByTestId('start-countdown')], [], 3);
   await start.click();
   const row = timers.getByTestId('timer-row').first();
@@ -3760,12 +3761,9 @@ test('the Drashti Manual’s pictures: Adjust the picture…, a video’s captio
     const schedule = win.getByTestId('youtube-schedule');
     await schedule.getByTestId('youtube-title').fill('Placeholder sabha');
     await schedule.getByTestId('youtube-description').fill('Placeholder words.');
-    const next = new Date(Date.now() + 24 * 3_600_000);
-    const two = (n: number) => String(n).padStart(2, '0');
-    await schedule
-      .getByTestId('youtube-date')
-      .fill(`${String(next.getFullYear())}-${two(next.getMonth() + 1)}-${two(next.getDate())}`);
-    await schedule.getByTestId('youtube-time').fill('18:30');
+    await schedule.getByTestId('youtube-date').click();
+    await schedule.getByRole('button', { name: 'Tomorrow', exact: true }).click();
+    await typeTime(schedule.getByTestId('youtube-time'), '18:30');
     await schedule.getByTestId('youtube-schedule-save').click();
     await expect(youtube.getByTestId('youtube-broadcast')).toHaveCount(1);
     await youtube.scrollIntoViewIfNeeded();

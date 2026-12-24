@@ -126,7 +126,7 @@ Good to know:
 **How:**
 
 1. In **Timers**, press **Countdown to the start…**
-2. Set **The sabha’s time**.
+2. Set **The sabha’s time**: click it and type, for example `730p` for 7:30 in the evening. You can also turn its figures with the mouse wheel or drag them, and the two small arrows go a quarter of an hour at a time.
 3. Press **Show the countdown**.
 4. **Hide the countdown** takes it off sooner.
 
