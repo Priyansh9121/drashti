@@ -8,7 +8,7 @@ import { importWithDialog } from '../library/import-store';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { BookOpen, Trash2, Upload } from '../ui/icons';
+import { BookOpen, Import, Trash2 } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { EmptyState } from '../ui/States';
 import { plural } from '../ui/text';
@@ -48,7 +48,7 @@ export function TextsDialog() {
   const load = (
     <Button
       variant={texts.length > 0 ? 'secondary' : 'primary'}
-      icon={Upload}
+      icon={Import}
       data-testid="load-shastra-text"
       onClick={() => void importWithDialog('files')}
     >

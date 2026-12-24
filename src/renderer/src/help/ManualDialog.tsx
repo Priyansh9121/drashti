@@ -17,7 +17,6 @@ import {
 import { type Block, parseMarkdown, passagesOf } from '../../../shared/markdown';
 import { cutText } from '../../../shared/text';
 import { useEngine } from '../engine/engine-store';
-import { useBesideShow31 } from '../engine/show-on31';
 import { useStream } from '../stream/stream-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -81,7 +80,6 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
   const layers = useEngine((st) => st.state?.layers ?? null);
   const stream = useStream((st) => st.status);
   const waits = manualPrintWaits(layers, stream);
-  const beside = useBesideShow31();
   // Every chapter, read once as the window opens (they are small, and the search looks in them all).
   useEffect(() => {
     let live = true;
@@ -137,7 +135,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
       onClose={closeManual}
       closeLabel="Close the manual"
       testId="manual"
-      besideShow={beside}
+      besideShow
       className="h-[min(48rem,100%)]"
       // No padding of its own, its toolbar edge to edge (alpha.27, ui-dialogs11): marked ! to win, as px-5 and py-4 come
       // later in the sheet than p-0 and won until then (everything in it 20 px in from the title).

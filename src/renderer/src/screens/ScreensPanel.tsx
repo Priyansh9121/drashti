@@ -236,52 +236,6 @@ function ScreenRow({
         <RemoveScreen id={screen.id} name={label} testId="screen-remove-confirm" />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <NumberField
-          label="Canvas width"
-          value={screen.canvasWidth}
-          onCommit={(canvasWidth) => {
-            update({ canvasWidth });
-          }}
-        />
-        <NumberField
-          label="height"
-          value={screen.canvasHeight}
-          onCommit={(canvasHeight) => {
-            update({ canvasHeight });
-          }}
-        />
-        <label className="flex items-center gap-1.5 text-xs text-muted">
-          Preset
-          <Select
-            value={preset ? preset.label : 'custom'}
-            onChange={(e) => {
-              const p = CANVAS_PRESETS.find((x) => x.label === e.target.value);
-              if (p) update({ canvasWidth: p.width, canvasHeight: p.height });
-            }}
-          >
-            {!preset && <option value="custom">Custom</option>}
-            {CANVAS_PRESETS.map((p) => (
-              <option key={p.label} value={p.label}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex items-center gap-1.5 text-xs text-muted">
-          Scaling
-          <Select
-            value={screen.scaling}
-            onChange={(e) => {
-              update({ scaling: e.target.value as ScalingMode });
-            }}
-          >
-            {SCALING_MODES.map((m) => (
-              <option key={m} value={m}>
-                {SCALING_WORDS[m]}
-              </option>
-            ))}
-          </Select>
-        </label>
         {/* Its picture's zoom, move and corners (x27); a key and fill pair's key draws its fill's. */}
         {screen.feed === 'key' ? (
           <span className="text-xs text-muted" data-testid="screen-key-follows">
@@ -305,6 +259,57 @@ function ScreenRow({
           </span>
         )}
       </div>
+      {/* For an LED wall and the like: the usual display never needs it. */}
+      <MoreAbout label={`Picture size: ${String(screen.canvasWidth)} × ${String(screen.canvasHeight)}`}>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            A usual size
+            <Select
+              value={preset ? preset.label : 'custom'}
+              onChange={(e) => {
+                const p = CANVAS_PRESETS.find((x) => x.label === e.target.value);
+                if (p) update({ canvasWidth: p.width, canvasHeight: p.height });
+              }}
+            >
+              {!preset && <option value="custom">Custom</option>}
+              {CANVAS_PRESETS.map((p) => (
+                <option key={p.label} value={p.label}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <NumberField
+            label="Width"
+            value={screen.canvasWidth}
+            onCommit={(canvasWidth) => {
+              update({ canvasWidth });
+            }}
+          />
+          <NumberField
+            label="Height"
+            value={screen.canvasHeight}
+            onCommit={(canvasHeight) => {
+              update({ canvasHeight });
+            }}
+          />
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            On the display
+            <Select
+              value={screen.scaling}
+              onChange={(e) => {
+                update({ scaling: e.target.value as ScalingMode });
+              }}
+            >
+              {SCALING_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {SCALING_WORDS[m]}
+                </option>
+              ))}
+            </Select>
+          </label>
+        </div>
+      </MoreAbout>
       {adjusting && (
         <AdjustPicture
           screen={screen}

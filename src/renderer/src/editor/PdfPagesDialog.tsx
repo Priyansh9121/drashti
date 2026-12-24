@@ -27,7 +27,7 @@ export function PdfAllPages({
   const doc = useEditor((s) => s.doc);
   const here = useEditor((s) => s.slideId);
   const chosen = useEditor((s) => s.chosenSlides);
-  const said = useEditor((s) => (s.said?.doc === s.doc ? s.said?.words : undefined));
+  const said = useEditor((s) => (s.said?.doc === s.doc ? s.said.words : undefined));
   const [number, setNumber] = useState('');
   // Pages deleted from here: the keyboard goes on from the page shown then, so the next can go too.
   const deleted = useRef(false);

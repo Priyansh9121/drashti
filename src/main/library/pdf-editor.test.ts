@@ -413,7 +413,12 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
           kind: 'original',
           sourceId: t.hash,
           page: 0,
-          over: expect.objectContaining({ width: 960, height: 540, background: null, elements: [mark] }),
+          over: expect.objectContaining({
+            width: 960,
+            height: 540,
+            background: null,
+            elements: [mark],
+          }) as unknown,
         },
         { kind: 'original', sourceId: t.hash, page: 1, turns: 2 },
       ]);

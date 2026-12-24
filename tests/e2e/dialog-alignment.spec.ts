@@ -2,7 +2,15 @@ import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
-import { chooseMenuItem, launchApp, OWN_APPEARANCE, operatorPage, operatorReady } from './helpers';
+import {
+  chooseMenuItem,
+  launchApp,
+  OWN_APPEARANCE,
+  operatorPage,
+  operatorReady,
+  setUpScreen,
+} from './helpers';
+import { expectLiveWords } from './live-words';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -271,6 +279,102 @@ test('Phones: Use this port centred on its field; a tick box on its words’ fir
       await win.keyboard.press('Escape');
       await expect(report).toHaveCount(0);
     }
+  } finally {
+    await app.close();
+  }
+});
+
+// Dialogs while the show is on (alpha.31, ui/beside-show31.ts): Report a Problem covered half of LIVE and half of Next at
+// 1440 × 900, though there was room for it to their left.
+test('while the show is on, a dialog opens beside LIVE where all of its width fits, else where it always does', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(OWN_APPEARANCE);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+    const report = win.getByRole('dialog', { name: 'Report a Problem' });
+    const wizard = win.getByRole('dialog', { name: 'Set Up Screens' });
+    const place = async (which: string, dialog: Locator) => {
+      await chooseMenuItem(app, which);
+      await expect(dialog).toBeVisible();
+      await settle(win);
+      const box = await dialog.boundingBox();
+      if (!box) throw new Error(`${which} is not drawn`);
+      await win.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      return box;
+    };
+    const [reportOff, wizardOff] = [
+      await place('report-problem', report),
+      await place('set-up-screens', wizard),
+    ];
+    await win.keyboard.press('b');
+    await expect(win.getByTestId('blackout-button')).toHaveAccessibleName(/^Black-out is on/u);
+    const live = (await win.locator('[data-arrangement-slot="live"]').boundingBox())?.x ?? 0;
+    const reportOn = await place('report-problem', report);
+    expect(reportOff.x + reportOff.width, 'in the middle it lay over LIVE').toBeGreaterThan(live);
+    expect(reportOn.x + reportOn.width).toBeLessThanOrEqual(live);
+    expect([reportOn.width, reportOn.y]).toEqual([reportOff.width, reportOff.y]);
+    expect(await place('set-up-screens', wizard), 'no room for all of it').toEqual(wizardOff);
+  } finally {
+    await app.close();
+  }
+});
+
+// Whatever stands open in a sabha, what its dim leaves lit answers the mouse; the dialog stays, with what is typed in it and
+// the keyboard: Enter and Space there never press Next or Black-out again. The same where a question stands over a sheet.
+test('while the show is on, Next, Black-out and the clears answer beside an open dialog, which keeps its words and the keyboard', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({ ...OWN_APPEARANCE, DRASHTI_WINDOWED_OUTPUTS: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+    await setUpScreen(win, 'Placeholder Hall');
+    await win.keyboard.press('ArrowRight');
+    await expectLiveWords(win, 'Language test slides · slide 1 of 3');
+
+    await chooseMenuItem(app, 'report-problem');
+    const report = win.getByRole('dialog', { name: 'Report a Problem' });
+    const find = report.getByRole('searchbox', { name: 'Find a feature' });
+    await find.fill('time');
+    await win.getByTestId('show-next').click();
+    await expectLiveWords(win, 'Language test slides · slide 2 of 3');
+    const blackout = win.getByTestId('blackout-button');
+    await blackout.click();
+    await expect(blackout).toHaveAccessibleName(/^Black-out is on/u);
+    await expect(find).toBeFocused();
+    await win.keyboard.type('r ');
+    await win.keyboard.press('Enter');
+    await expect(find).toHaveValue('timer ');
+    await expect(blackout).toHaveAccessibleName(/^Black-out is on/u);
+    await expect(win.getByTestId('live-text')).toHaveText('Language test slides · slide 2 of 3');
+    await expect(report).toBeVisible();
+    await blackout.click();
+    await expect(blackout).not.toHaveAccessibleName(/^Black-out is on/u);
+    await win.keyboard.press('Escape');
+    await expect(report).toHaveCount(0);
+
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    await win
+      .getByTestId('screen-row')
+      .getByRole('button', { name: /^Remove/u })
+      .click();
+    const ask = win.getByTestId('screen-remove-confirm');
+    const cancel = ask.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeFocused();
+    await win
+      .getByTestId('layer-bar')
+      .getByRole('button', { name: /^Clear slide/u })
+      .click();
+    await expect(win.getByTestId('live-text')).toHaveText('Cleared: Language test slides · slide 2 of 3');
+    await expect(cancel).toBeFocused();
+    // Space is Cancel's: the question goes, and nothing else does.
+    await win.keyboard.press('Space');
+    await expect(ask).toHaveCount(0);
+    await expect(win.getByTestId('screen-row')).toHaveCount(1);
+    await expect(win.getByTestId('live-text')).toHaveText('Cleared: Language test slides · slide 2 of 3');
   } finally {
     await app.close();
   }

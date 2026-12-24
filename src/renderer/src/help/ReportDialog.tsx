@@ -160,6 +160,17 @@ function WritePage() {
       )}
       <section aria-labelledby="report-with" className="flex flex-col gap-2">
         <SectionTitle id="report-with">Send with it</SectionTitle>
+        {opened?.via != null && (
+          <p className="text-sm text-muted">
+            It goes to the admin through Main (“{opened.via}”), with Main’s Gmail and this node’s name (
+            {opened.computer}).
+          </p>
+        )}
+        {opened?.via === null && (
+          <p className="text-sm text-muted">
+            Your Gmail ({opened.gmail}) and this computer’s name ({opened.computer}) go with it.
+          </p>
+        )}
         <Checkbox
           label="Diagnostics and show health: the versions, setup, graphics, counts and log, never words from the library."
           checked={s.diagnostics}
@@ -206,17 +217,6 @@ function WritePage() {
           </div>
         )}
       </section>
-      {opened?.via != null && (
-        <p className="text-xs text-muted">
-          It goes to the admin through Main (“{opened.via}”), with Main’s Gmail and this node’s name (
-          {opened.computer}).
-        </p>
-      )}
-      {opened?.via === null && (
-        <p className="text-xs text-muted">
-          Your Gmail ({opened.gmail}) and this computer’s name ({opened.computer}) go with it.
-        </p>
-      )}
     </div>
   );
 }
