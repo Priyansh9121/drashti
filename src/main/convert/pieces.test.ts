@@ -37,7 +37,7 @@ function bench({ threads = 6, encodes = 3, encoder = SOFTWARE } = {}) {
   const live = new Set<Going>();
   let most = 0;
   const done: PiecesDone = { moments: new Map(), damaged: new Set(), slow: false };
-  const up = { looked: () => undefined as void };
+  const up: { looked: () => void } = { looked: () => undefined };
   const job = {
     look: (again: () => void) => {
       up.looked = again;
