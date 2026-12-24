@@ -49,6 +49,7 @@ function sheets(f: FilmFrame) {
 const GLSL = `
 uniform vec4 uPlace[${String(SHEETS)}];
 uniform vec4 uPose[${String(SHEETS)}];
+uniform vec2 uBare;    // from where to where of its length the words are laid bare
 uniform vec4 uAir;     // how much of it lies, where the breath is, lifted (0 to 1), where the light stands
 
 vec2 turned(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x); }
@@ -56,22 +57,33 @@ vec2 turned(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(c * p.x
 float torn(vec2 p, float seed) {
   return (noise(p * 0.0050 + seed).x - 0.5) * 15.0 + (noise(p * 0.021 + seed * 3.1).y - 0.5) * 6.0;
 }
-// Fine folds, sharp along their backs, as foil has.
-float folds(vec2 p, float seed) {
-  float a = abs(noise(p * vec2(0.0042, 0.0030) + seed).x - 0.5) * 2.0;
-  float b = abs(noise(p.yx * vec2(0.0085, 0.0070) + seed * 1.7).y - 0.5) * 2.0;
-  return (1.0 - a) * (1.0 - a) * 0.75 + (1.0 - b) * (1.0 - b) * 0.32;
+// Broad noise without grain: a small copy of it, joined smoothly.
+vec4 soft(vec2 p) {
+  p = p * 64.0 + 0.5;
+  vec2 i = floor(p), f = p - i;
+  return textureLod(uNoise, (i + f * f * f * (f * (f * 6.0 - 15.0) + 10.0) - 0.5) / 64.0, 2.0);
 }
-vec3 gold(vec3 n, float bright) {
-  // Warm lamps above left, a dim brown room below.
-  vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
-  float up = clamp(dot(r, normalize(vec3(-0.42, 0.74, 0.62))), 0.0, 1.0);
-  float away = clamp(dot(r, normalize(vec3(0.7, -0.5, 0.4))), 0.0, 1.0);
-  float shine = pow(up, 26.0) * 1.15 + pow(up, 4.0) * 0.52 + 0.50 + 0.10 * pow(away, 6.0);
-  return uGround * shine * bright + uLight * pow(up, 60.0) * 0.55;
+// How high it stands: long folds, sharp along their backs, and shallow waves between them.
+float folds(vec2 p, float seed) {
+  vec2 bent = p + (soft(p * 0.0016 + seed).zw - 0.5) * 46.0;
+  float a = 1.0 - abs(soft(bent * vec2(0.0030, 0.0016) + seed).x - 0.5) * 2.0;
+  float b = 1.0 - abs(soft(bent.yx * vec2(0.0036, 0.0022) + seed * 1.7).y - 0.5) * 2.0;
+  return a * a * a * a * 5.0 + b * b * b * b * b * b * 3.4 + soft(p * 0.0046 + seed).x * 5.0;
+}
+vec3 gold(vec2 p, vec3 n, float bright) {
+  // What it mirrors: tall warm lamps standing aslant along it, a deep brown room between them.
+  vec3 r = reflect(normalize(vec3(p.x * 0.00062, p.y * 0.0016 - 0.05, -1.0)), n);
+  float at = r.x * 0.9 - r.y * 0.55;
+  float lamps = smoothstep(0.34, 0.0, abs(at + 0.20)) + 0.8 * smoothstep(0.26, 0.0, abs(at - 0.36)) + smoothstep(0.35, 0.9, r.y) * 0.9;
+  float away = smoothstep(0.10, 0.75, abs(at - 0.09) * 0.4 + max(-r.y, 0.0));
+  vec3 c = uGround * (0.74 + 0.46 * lamps - 0.36 * away) * bright;
+  // Gold deepens to red where it is dim and pales where it is lit.
+  c *= mix(vec3(1.0, 0.86, 0.62), vec3(1.0), smoothstep(0.35, 0.95, lamps + 0.55 - away));
+  return c + uLight * pow(clamp(lamps, 0.0, 1.0), 4.0) * 0.26;
 }
 vec4 film(vec2 p) {
   vec4 c = vec4(0.0);
+  float across_ = (p.x + uHalf.x) / (2.0 * uHalf.x);
   // Lifting: the leaf breaks into flakes, each going up and away in its own time, from the left.
   float gone = 0.0;
   vec2 at = p;
@@ -85,7 +97,7 @@ vec4 film(vec2 p) {
       if (k == 0) at = p - vec2(34.0 * (fate.y - 0.25), 105.0 + 70.0 * fate.z) * gone * gone;
     }
     vec2 tile = at / 30.0 + noise(at * 0.006).xy * 1.7;
-    vec2 mid = abs(fract(tile) - 0.5);
+    vec2 mid = abs(fract(tile) - 0.5) + (noise(at * 0.013).zw - 0.5) * 0.16 * step(0.001, gone);
     thin = smoothstep(0.5, 0.42, max(mid.x, mid.y) + gone * 0.62 - 0.02 * step(gone, 0.001));
     if (gone <= 0.001) thin = 1.0;
   }
@@ -107,14 +119,14 @@ vec4 film(vec2 p) {
     float deep = mix(0.12, 1.0, max(air, smoothstep(-0.12, 0.10, (q.x + place.x + uHalf.x) / (2.0 * uHalf.x) - uAir.y)));
     vec2 s = q + place.xy;
     float f0 = folds(s, seed);
-    vec2 slope = vec2(folds(s + vec2(1.6, 0.0), seed) - f0, folds(s + vec2(0.0, 1.6), seed) - f0);
-    vec2 lean = -slope * mix(1.2, 5.2, deep) + vec2(pose.z * 0.5 + (1.0 - abs(pose.x)) * 0.8 * sign(pose.x), (1.0 - pose.y) * 0.7);
-    lean += vec2(0.10, 0.18) * smoothstep(5.0, 0.0, -d) * vec2(sign(q.x), sign(q.y));
+    vec2 slope = vec2(folds(s + vec2(1.2, 0.0), seed) - f0, folds(s + vec2(0.0, 1.2), seed) - f0) / 1.2;
+    vec2 lean = -slope * mix(0.30, 1.5, deep) + vec2(pose.z * 0.5 + (1.0 - abs(pose.x)) * 0.8 * sign(pose.x), (1.0 - pose.y) * 0.7);
+    lean += 0.16 * smoothstep(7.0, 0.0, -d) * normalize(q / place.zw + 0.001);
     vec3 n = normalize(vec3(lean + vec2(-0.06, 0.10), 1.0));
     float side = pose.x < 0.0 ? 0.72 : 1.0;
-    vec3 leaf = gold(n, side * mix(0.93, 1.07, noise(vec2(seed, seed * 2.0)).z));
+    vec3 leaf = gold(p, n, side * mix(0.93, 1.07, noise(vec2(seed, seed * 2.0)).z));
     // Where two lie over each other the gold is a little deeper; its torn edge catches the light.
-    leaf += uLight * smoothstep(1.7, 0.3, abs(d + 0.9)) * 0.30;
+    leaf += uLight * smoothstep(1.6, 0.3, abs(d + 0.9)) * mix(0.14, 0.34, deep);
     c = over(c, vec4(leaf, 1.0) * cover);
   }
   c *= thin * (1.0 - smoothstep(0.62, 1.0, gone));
@@ -122,13 +134,15 @@ vec4 film(vec2 p) {
   float g = (p.x + p.y * 0.6 - uAir.w) / 120.0;
   c.rgb += uLight * 0.16 * exp(-g * g) * c.a;
   // Bare where the words are: they are pressed in, their lower edge lit.
+  float shows = smoothstep(uBare.x, uBare.x + 0.12, across_) * smoothstep(uBare.y + 0.12, uBare.y, across_);
   float cut = words(p, 0.0);
   float lip = max(words(p + vec2(-0.8, 1.3), 0.7) - cut, 0.0);
   float dark = max(words(p + vec2(0.6, -1.1), 1.1) - cut, 0.0);
-  c.rgb += uLight * lip * 0.55 * c.a;
-  c.rgb *= 1.0 - 0.42 * dark;
+  c.rgb += uLight * lip * 0.50 * c.a * shows;
+  c.rgb *= 1.0 - 0.42 * dark * shows;
   // What the whole sheet throws on the picture behind it, once it lies.
   float shade = 0.36 * smoothstep(24.0, -22.0, box(p + vec2(-5.0, 12.0), uHalf, 20.0)) * uAir.x;
+  shade *= smoothstep(1.0, 0.5, uAir.z * 2.4 - across_ * 0.9);
   return over(vec4(0.0, 0.0, 0.0, shade * uOpacity), c * uOpacity);
 }
 `;
@@ -164,9 +178,12 @@ export const goldLeaf: Film = {
     const { place, pose } = sheets(f);
     const breath = f.phase === 'rest' ? part(f.ms, 500, SETTLE) : 0;
     const reach = f.box.w * 0.8;
+    const bare = f.phase === 'in' ? smooth(part(f.ms, 640, 1400)) : 1;
+    const gone = f.phase === 'out' ? easeIn(part(f.ms, 0, 360), 1.3) : 0;
     return {
       uPlace: place,
       uPose: pose,
+      uBare: [mix(-0.2, 1.12, gone), mix(-0.12, 1.12, bare)],
       uAir: [
         f.phase === 'in'
           ? smooth(part(f.ms, 500, 1300))

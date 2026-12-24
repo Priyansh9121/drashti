@@ -79,14 +79,17 @@ float body(vec2 p) {
   }
   return d;
 }
-// The room the metal mirrors: a pale ceiling with one long soft lamp, a dark floor, a thin line between.
+// The room the metal mirrors: a pale ceiling, brighter upwards, with three tall soft lamps leaning in it, a dark floor.
 vec3 room(vec3 r) {
   float up = r.y;
-  vec3 ceiling = mix(vec3(0.50, 0.53, 0.58), vec3(0.93, 0.95, 0.98), smoothstep(0.02, 0.85, up));
-  vec3 floor_ = mix(vec3(0.030, 0.034, 0.045), vec3(0.34, 0.32, 0.30), smoothstep(-0.12, -0.95, up));
-  vec3 c = mix(floor_, ceiling, smoothstep(-0.05, 0.03, up));
-  float lamp = smoothstep(0.50, 0.60, up) * smoothstep(0.90, 0.80, up);
-  c += lamp * vec3(1.35, 1.32, 1.26) * smoothstep(0.95, 0.2, abs(r.x + 0.25));
+  vec3 ceiling = mix(vec3(0.40, 0.43, 0.49), vec3(0.90, 0.92, 0.95), smoothstep(0.0, 0.62, up));
+  vec3 floor_ = mix(vec3(0.022, 0.026, 0.036), vec3(0.36, 0.33, 0.31), smoothstep(-0.10, -0.95, up));
+  vec3 c = mix(floor_, ceiling, smoothstep(-0.030, 0.018, up));
+  float at = r.x - up * 0.30;
+  float lamps = smoothstep(0.085, 0.045, abs(at + 0.20)) + 0.75 * smoothstep(0.035, 0.012, abs(at + 0.055)) + 0.85 * smoothstep(0.12, 0.05, abs(at - 0.24));
+  c += lamps * vec3(0.30, 0.30, 0.29) * smoothstep(0.03, 0.20, up);
+  float high = smoothstep(0.52, 0.62, up) * smoothstep(0.92, 0.80, up);
+  c += high * vec3(1.30, 1.27, 1.21) * smoothstep(0.95, 0.2, abs(r.x + 0.25));
   c += vec3(0.42, 0.45, 0.52) * smoothstep(0.62, 0.92, -r.x) * smoothstep(-0.5, 0.5, up);
   return c;
 }
@@ -113,7 +116,9 @@ vec4 film(vec2 p) {
   lean += (n1.xy - 0.5) * 0.09 * in_;
   vec3 n = normalize(vec3(lean, sqrt(max(1.0 - dot(lean, lean), 0.02))));
   // Bright where the words stand; the floor's dark line shows only under them.
-  vec3 eye = normalize(vec3(p.x * 0.00055, (p.y / uHalf.y + 0.80) * 0.26, -1.0));
+  vec2 way = p / uHalf;
+  float bow = way.x * way.x * way.x * way.x;
+  vec3 eye = normalize(vec3(way.x * 0.34, (way.y + 0.80 - 0.10 * bow) * 0.24, -1.0));
   vec3 metal = room(reflect(eye, n)) * uGround;
   // One long breath of light over the resting metal.
   float glint = (p.x + p.y * 0.55 - uGlint.x) / 150.0;
