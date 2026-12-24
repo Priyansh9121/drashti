@@ -167,6 +167,9 @@ test('Start here: what is drawn is centred in the middle where it fits, from its
  * those") each shows its own icon, measured by its box, as an icon is drawn on its grid (its margin on every side);
  * since 12 Dec 2026 (alpha.28 UI P2, welcome audit E0a/E0c) its icon sits on a tile, the top of what is drawn, and its
  * title is a heading (re-pinned exactly: the tile for the icon, the heading for its words).
+ * Since 25 Dec 2026 a line figure may stand in the tile's place (ui/LineFigure.tsx): measured by its box too, and how far
+ * its middle is beside the title's under it (`aside`). In a short room it goes first, and only it may: the title is the
+ * top of what is drawn then.
  */
 const lampPlaces = (win: Page) =>
   win.evaluate(() =>
@@ -189,13 +192,26 @@ const lampPlaces = (win: Page) =>
           if (el.hasAttribute('data-empty-tile')) lampTop = Math.min(lampTop, r.top);
           else inkBottom = Math.max(inkBottom, r.bottom);
         }
+        const title = empty.querySelector('[data-empty-title]');
+        const words = title?.getBoundingClientRect();
+        const figure = empty.querySelector(':scope > [data-line-figure]');
+        const drawn = figure?.getBoundingClientRect();
+        if (figure && getComputedStyle(figure).display === 'none') lampTop = words?.top ?? Infinity;
         const place = empty.parentElement;
         if (!place || lampTop === Infinity) throw new Error('an empty place without its icon or its place');
         const p = place.getBoundingClientRect();
         const top = Math.max(p.top, 0);
         const bottom = Math.min(p.bottom, window.innerHeight);
         return {
-          title: empty.querySelector('[data-empty-title]')?.textContent,
+          title: title?.textContent,
+          // Null where no figure is drawn.
+          aside:
+            drawn && words && drawn.width > 0
+              ? {
+                  by: (drawn.left + drawn.right - words.left - words.right) / 2,
+                  above: words.top - drawn.bottom,
+                }
+              : null,
           uneven:
             lampTop -
             (e.top + Number.parseFloat(cs.paddingTop)) -
@@ -215,6 +231,7 @@ test('an empty place’s icon (its unlit lamp until 11 Dec 2026): what is drawn 
   await expect(win.getByText('No playlists yet')).toBeVisible();
   const sheet = await openLibrary(win);
   await expect(sheet.getByText('The library is empty')).toBeVisible();
+  let figures = 0;
   for (const size of SIZES) {
     await sizeOperatorWindow(app, win, size);
     await laidOut(win);
@@ -229,6 +246,15 @@ test('an empty place’s icon (its unlit lamp until 11 Dec 2026): what is drawn 
           `${at(size)}: “${String(place.title)}” evenly in its box (${place.uneven.toFixed(1)} px more above)`,
         )
         .toBeLessThanOrEqual(1);
+      if (place.aside) {
+        const { by, above } = place.aside;
+        const figure = `${at(size)}: “${String(place.title)}”, its line figure`;
+        figures += 1;
+        expect
+          .soft(Math.abs(by), `${figure} evenly over the title (${by.toFixed(1)} px)`)
+          .toBeLessThanOrEqual(1);
+        expect.soft(above, `${figure} clear of it`).toBeGreaterThanOrEqual(0);
+      }
       if (place.title !== 'The library is empty') continue;
       if (place.scrolls)
         expect.soft(place.topInSight, `${at(size)}: the Library's empty place, its top in sight`).toBe(true);
@@ -242,6 +268,7 @@ test('an empty place’s icon (its unlit lamp until 11 Dec 2026): what is drawn 
           .toBeLessThanOrEqual(1);
     }
   }
+  expect(figures, 'a line figure drawn at one size at least').toBeGreaterThan(0);
   await app.close();
 });
 
