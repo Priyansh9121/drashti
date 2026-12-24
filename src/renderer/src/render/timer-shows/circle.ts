@@ -1,3 +1,4 @@
+import { contrastRatio, over } from '../../../../shared/contrast';
 import { art } from './art';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import {
@@ -10,7 +11,6 @@ import {
   labelled,
   lastSecond,
   type Metal,
-  metalFor,
   mix,
   picture,
   resting,
@@ -29,12 +29,12 @@ import silkFile from './pictures/circle/silk.webp';
 import silk2File from './pictures/circle/silk2.webp';
 
 /*
- * Circle of light (alpha.31): the last of the night, and a disc of dark polished glass in a fine gold edge that holds the
- * time. A ring of golden light runs round it from the top and closes as the time goes; where it has been, threads of
- * light stand out from it like silk, longer and warmer the further it has come, and with it the dawn grows along the
- * hills and in the glass, and the stars go. The glass is blue: a black round before golden light is a covered sun. In
- * the last ten seconds a point of light is lit on the ring with each second. At zero the ring is whole, a spark runs
- * once round it, and warm gold rises through the glass like the sun: the time stands dark on it.
+ * Circle of light (alpha.31): the last of the night over a line of hills, and a disc of blue glass in a fine gold edge
+ * that holds the time. A ring of golden light runs round it from the top and closes as the time goes. With the last
+ * minute the day breaks in the glass, and the sun rises in it, slowly and evenly, until it fills it at 0:10. Rays are the
+ * sun's alone: they stand on the ring where the sun has come to it, and only as strong as it is high; rays round a dark
+ * disc would be a covered sun. In the last ten seconds a point of light is lit on the ring with each. At zero the ring is
+ * whole, a spark runs once round it, and the sun is at its fullest; under a message it goes up into a light sky.
  */
 
 const ART = art('circle', {
@@ -54,7 +54,7 @@ const RING = 1.035;
 const REACH = { x: 2.62, y: 1.72 };
 /** Champagne, warm where the horizon lights it from under. */
 const CHAMPAGNE: Metal = ['#fffdf4', '#f7e5bd', '#fff5da', '#dcb167', '#8d5f22'];
-/** The time on the risen gold. */
+/** The time on the morning and on the sun. */
 const DARK: Metal = ['#381c05', '#2a1503', '#331905', '#200f03', '#0d0602'];
 /** The risen gold, from its middle to its rim. */
 export const GOLD = [
@@ -63,7 +63,43 @@ export const GOLD = [
   [0.85, '#fdbc57'],
   [1, '#f3a03a'],
 ] as const;
+/** The morning in the glass, from its top to its foot: light enough for the dark time everywhere. */
+export const MORNING_GLASS = [
+  [0, '#80bbff'],
+  [0.4, '#a6d0fb'],
+  [0.74, '#dfeaf2'],
+  [1, '#ffeecb'],
+] as const;
+/** The night's glass, the same way: its blue above, and none of it in the foot, for gold laid over blue turns grey. */
+export const NIGHT_GLASS = [
+  [0, '#1b3b80'],
+  [0.36, '#102857'],
+  [0.64, '#0c172b'],
+  [1, '#160d07'],
+] as const;
 const HOT = '#ffb649';
+
+/** The brightest the rays can be. */
+export const RAYS = '#ffe296';
+
+/** The day breaks while the time says 1:00; the sun's edge stands at the foot of the glass at 0:59, and fills it at 0:10. */
+const [BREAKS, BROKEN, RISES, RISEN] = [59_900, 59_000, 59_000, 10_000];
+/** How far the day has broken in the glass and how far the sun has come up in it, 0 to 1 each. No end: it is up. */
+export function riseAt(left: number | null): { day: number; up: number } {
+  if (left === null) return { day: 1, up: 1 };
+  return { day: smooth(1 - between(left, BROKEN, BREAKS)), up: 1 - between(left, RISEN, RISES) };
+}
+/** How strong the rays are so far round the ring (0 to 1 from the top): where the sun has come to it, and as it is high. */
+export function raysAt(at: number, up: number): number {
+  if (up <= 0) return 0;
+  // The sun is as large as the glass, its middle so many radii under the glass's.
+  const low = 2 * (1 - up);
+  const away = Math.sqrt(1 + low * low + 2 * low * Math.cos(TURN * at)) - 1;
+  return up * smooth(unit(1 - away / 0.3));
+}
+/** The front of the day in the glass, round like a horizon: its middle under the glass's and its radius, in radii. */
+const FRONT = 1.7;
+const frontOf = (day: number): number => mix(0.68, 2.72, day);
 
 interface Scene {
   f: ShowFrame;
@@ -73,11 +109,14 @@ interface Scene {
   r: number;
   /** How far round the ring has come, 0 to 1. */
   gone: number;
-  /** How strong its light is, 0 to 1. */
+  /** How strong the light of the horizon is, 0 to 1. */
   much: number;
+  /** How far the day has broken in the glass, and how far the sun is up in it. */
+  day: number;
+  up: number;
   /** The end's own time, which comes to rest. */
   past: number | null;
-  /** How much there is of the glass, its ring and its threads, 0 to 1: a message has the dawn alone behind it. */
+  /** How much there is of the ring and its rays, 0 to 1: a message has the morning alone behind it. */
   stays: number;
 }
 
@@ -85,7 +124,7 @@ function sceneOf(f: ShowFrame): Scene {
   const under = labelled(f);
   // Whole for a timer with no end, and once it is over.
   const gone = f.left === null || f.past !== null ? 1 : unit(1 - f.share);
-  const minute = f.left === null ? 0.6 : 1 - between(f.left, 0, 60_000);
+  const { day, up } = riseAt(f.left);
   return {
     f,
     x: f.numbers.x + f.numbers.w / 2,
@@ -93,9 +132,11 @@ function sceneOf(f: ShowFrame): Scene {
     y: f.h * (under ? 0.585 : 0.486),
     r: Math.min(f.w * 0.4, f.h * (under ? 0.344 : 0.403)),
     gone,
-    much: unit(0.24 + 0.36 * gone + 0.4 * minute ** 1.5),
+    much: 0.24 + 0.36 * gone + 0.4 * up,
+    day,
+    up,
     past: f.past === null ? null : resting(f.past),
-    stays: f.past !== null && f.message ? 1 - smooth(unit(f.past / 900)) : 1,
+    stays: f.past !== null && f.message ? 1 - smooth(unit(f.past / 420)) : 1,
   };
 }
 
@@ -118,18 +159,42 @@ const on = (s: Scene, round: number, far = RING): [number, number] => [
 ];
 
 /** The sky from the top down to the horizon, a picture of the whole screen: the night, or the morning. */
+function skyIn(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  foot: number,
+  inks: readonly string[],
+): void {
+  const g = ctx.createLinearGradient(0, 0, 0, foot);
+  inks.forEach((ink, i) => {
+    g.addColorStop(i / (inks.length - 1), ink);
+  });
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
 const sky = (w: number, h: number, foot: number, inks: readonly string[]): HTMLCanvasElement =>
   picture(`circle sky ${[w, h, Math.round(foot)].join()} ${inks[0] ?? ''}`, w, h, (ctx) => {
-    const g = ctx.createLinearGradient(0, 0, 0, foot);
-    inks.forEach((ink, i) => {
-      g.addColorStop(i / (inks.length - 1), ink);
-    });
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
+    skyIn(ctx, w, h, foot, inks);
   });
 /** Towards the horizon neither is blue any more: gold laid over blue turns grey. */
 const NIGHT = ['#03050e', '#050a1b', '#091229', '#0c1630', '#0f1526', '#141210'];
 const MORNING = ['#081638', '#0f2046', '#2a3048', '#7d5f38', '#dc9c46', '#ffc86c'];
+/** The light morning that words stand in. */
+const LIGHT = ['#2560b4', '#3a7acb', '#5f9ddf', '#a9cbe8', '#f6deaa', '#ffc868'];
+
+/** That morning, once its sun is over the picture: its light from above, and deeper blue towards the sides. */
+const lightSky = (w: number, h: number, foot: number): HTMLCanvasElement =>
+  picture(`circle light sky ${[w, h, Math.round(foot)].join()}`, w, h, (ctx) => {
+    skyIn(ctx, w, h, foot, LIGHT);
+    for (const x of [0, w]) glow(ctx, '#123f8e', x, 0.08 * h, 0.85 * h, 0.7);
+    ctx.globalCompositeOperation = 'screen';
+    glow(ctx, '#ffeecb', w / 2, -0.1 * h, 0.8 * h, 0.85);
+    // The rays come down from it.
+    ctx.globalAlpha = 0.4;
+    const r = 0.42 * h;
+    ctx.drawImage(ART.silk, w / 2 - REACH.x * r, -0.34 * h - REACH.y * r, 2 * REACH.x * r, 2 * REACH.y * r);
+  });
 
 /** Two ridges of hills, black against the glow; and as the morning finds them. */
 const hills = (w: number, h: number, foot: number, lit: boolean): HTMLCanvasElement =>
@@ -199,13 +264,16 @@ export function lit(at: number, gone: number): number {
 }
 
 /**
- * The threads: a soft light, and two silks that flow out through each other without an end, standing where the ring has
- * been. Drawn first, on black, so that what is not lit yet can be covered again; the sky is laid over it as light.
+ * The rays: a soft light, and two silks that flow out through each other without an end. Drawn first, on black, so that
+ * where the sun has not come to the ring they can be covered again; the sky is laid over them as light.
  */
-function threads(ctx: CanvasRenderingContext2D, s: Scene, much: number, breath: number): void {
-  const { f, r } = s;
+function rays(ctx: CanvasRenderingContext2D, s: Scene, much: number, breath: number): void {
+  const { f, r, up } = s;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, f.w, f.h);
+  if (up * s.stays <= 0.004) return;
   const lay = (pic: CanvasImageSource, size: number, turn: number, a: number): void => {
-    if (a * s.stays <= 0.004) return;
+    if (a <= 0.004) return;
     ctx.globalAlpha = unit(a) * s.stays;
     ctx.setTransform(1, 0, 0, 1, s.x, s.y);
     // On a tall picture the long ones go up and down.
@@ -213,33 +281,29 @@ function threads(ctx: CanvasRenderingContext2D, s: Scene, much: number, breath: 
     const [w, h] = [REACH.x * r * size, REACH.y * r * size];
     ctx.drawImage(pic, -w, -h, 2 * w, 2 * h);
   };
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, f.w, f.h);
   // Light on light, and gold stays gold: added up it would turn lemon.
   ctx.globalCompositeOperation = 'screen';
   // They grow out of the ring: they begin well inside it.
-  const long = mix(0.8, 1.02, much);
+  const long = mix(0.76, 1.02, up);
   const sway = 0.008 * Math.sin(f.t / 7300);
-  lay(ART.glow, long, sway, (0.1 + 0.6 * much) * (1 + 0.05 * Math.sin(f.t / 2900) + breath));
+  lay(ART.glow, long, sway, 0.7 * much * (1 + 0.05 * Math.sin(f.t / 2900) + breath));
   for (const [i, pic] of [ART.silk, ART.silk2].entries()) {
     const p = (f.t / 18_000 + 0.25 + i / 2) % 1;
     lay(
       pic,
       long * (0.985 + 0.05 * p),
       sway * (i ? -1 : 1),
-      (0.25 + 0.75 * much) * (0.9 + breath) * Math.sin(Math.PI * p) ** 2,
+      much * (0.9 + breath) * Math.sin(Math.PI * p) ** 2,
     );
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
-  // Champagne at first, and gold in the end.
   ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = `rgb(255, ${String(Math.round(mix(240, 224, much)))}, ${String(Math.round(mix(208, 146, much)))})`;
+  ctx.fillStyle = RAYS;
   ctx.fillRect(0, 0, f.w, f.h);
   ctx.globalCompositeOperation = 'source-over';
-  if (s.gone >= 1) return;
-  // A breath of them waits all round from the first.
-  ctx.fillStyle = round(ctx, s.x, s.y, (at) => clear('#000000', 0.8 * (1 - lit(at, s.gone))));
+  if (up >= 1) return;
+  ctx.fillStyle = round(ctx, s.x, s.y, (at) => clear('#000000', 1 - raysAt(at, up)));
   ctx.fillRect(0, 0, f.w, f.h);
 }
 /** A colour for each place round the ring. */
@@ -254,7 +318,7 @@ function round(
   return g;
 }
 
-/** The disc: dark polished glass, a sheen across its upper half, in a fine gold edge with ten small seats for the points. */
+/** The disc in the night: dark polished glass, a sheen across its upper half, in a fine gold edge. */
 const glass = (r: number): HTMLCanvasElement =>
   picture(`circle glass ${String(Math.round(r))}`, 2.2 * r, 2.2 * r, (ctx, w) => {
     const m = w / 2;
@@ -265,12 +329,8 @@ const glass = (r: number): HTMLCanvasElement =>
     ctx.save();
     disc(0.99);
     ctx.clip();
-    // The evening's blue above, and none of it in the foot: gold laid over blue turns grey.
     const body = ctx.createLinearGradient(0, m - r, 0, m + r);
-    body.addColorStop(0, '#1b3b80');
-    body.addColorStop(0.36, '#102857');
-    body.addColorStop(0.64, '#0c172b');
-    body.addColorStop(1, '#160d07');
+    for (const [at, ink] of NIGHT_GLASS) body.addColorStop(at, ink);
     ctx.fillStyle = body;
     ctx.fillRect(0, 0, w, w);
     // Thick towards its rim, and dark there: the ring's gold on blue would be mauve.
@@ -320,10 +380,35 @@ const glass = (r: number): HTMLCanvasElement =>
       ctx.stroke();
     }
   });
+/** The disc in the morning: the clear sky, with a light over its upper half. */
+const morning = (r: number): HTMLCanvasElement =>
+  picture(`circle morning ${String(Math.round(r))}`, 2.2 * r, 2.2 * r, (ctx, w) => {
+    const m = w / 2;
+    ctx.beginPath();
+    ctx.arc(m, m, r * 0.982, 0, TURN);
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, m - r, 0, m + r);
+    for (const [at, ink] of MORNING_GLASS) g.addColorStop(at, ink);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, w);
+    const sheen = ctx.createLinearGradient(m - 0.5 * r, m - r, m + 0.1 * r, m + 0.1 * r);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+    sheen.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+    ctx.fillStyle = sheen;
+    ctx.beginPath();
+    ctx.ellipse(m - 0.12 * r, m - 0.92 * r, 1.42 * r, 0.8 * r, -0.13, 0, TURN);
+    ctx.fill();
+    // Its rim, past the time's reach: glass is thicker there.
+    const rim = ctx.createRadialGradient(m, m, 0.93 * r, m, m, 0.985 * r);
+    rim.addColorStop(0, 'rgba(66, 108, 160, 0)');
+    rim.addColorStop(1, 'rgba(66, 108, 160, 0.5)');
+    ctx.fillStyle = rim;
+    ctx.fillRect(0, 0, w, w);
+  });
 
-/** The disc once the gold has risen in it. */
-const risen = (r: number): HTMLCanvasElement =>
-  picture(`circle risen ${String(Math.round(r))}`, 2.2 * r, 2.2 * r, (ctx, w) => {
+/** The sun, as large as the glass. */
+const sun = (r: number): HTMLCanvasElement =>
+  picture(`circle sun ${String(Math.round(r))}`, 2.2 * r, 2.2 * r, (ctx, w) => {
     const m = w / 2;
     ctx.beginPath();
     ctx.arc(m, m, r * 0.982, 0, TURN);
@@ -334,6 +419,23 @@ const risen = (r: number): HTMLCanvasElement =>
     ctx.fillRect(0, 0, w, w);
     ctx.globalAlpha = 0.3;
     ctx.drawImage(ART.gold, m - r, m - r, 2 * r, 2 * r);
+  });
+
+/** The light round the sun in the morning's air, `AIR` of its radii wide. */
+const AIR = 1.7;
+const air = (): HTMLCanvasElement =>
+  picture('circle air', 256, 256, (ctx) => {
+    const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (const [far, ink] of [
+      [0.94, 'rgba(255, 250, 234, 1)'],
+      [1.03, 'rgba(255, 247, 222, 0.86)'],
+      [1.16, 'rgba(255, 241, 206, 0.44)'],
+      [1.36, 'rgba(255, 236, 194, 0.15)'],
+      [AIR, 'rgba(255, 232, 184, 0)'],
+    ] as const)
+      g.addColorStop(far / AIR, ink);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
   });
 
 /** A point of light: a white heart in gold. */
@@ -364,7 +466,7 @@ const thread = (): HTMLCanvasElement =>
 
 /** The ring as far as it has come: its light on the glass and in the air, and its bright core. */
 function ring(ctx: CanvasRenderingContext2D, s: Scene, breath: number): void {
-  const { r, gone, much } = s;
+  const { r, gone, up } = s;
   const R = r * RING;
   const arc = (from: number, to: number): void => {
     ctx.beginPath();
@@ -408,7 +510,8 @@ function ring(ctx: CanvasRenderingContext2D, s: Scene, breath: number): void {
       small.globalCompositeOperation = 'source-over';
     }
     ctx.globalCompositeOperation = 'screen';
-    ctx.globalAlpha = unit(0.5 + 0.5 * much + breath) * s.stays;
+    // A thin line until the sun is there: light all round a dark disc is a covered sun too.
+    ctx.globalAlpha = unit(mix(0.3, 1, up) + breath) * s.stays;
     ctx.drawImage(small.canvas, s.x - 1.3 * r, s.y - 1.3 * r, 2.6 * r, 2.6 * r);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -495,6 +598,15 @@ function points(ctx: CanvasRenderingContext2D, s: Scene): void {
   ctx.globalCompositeOperation = 'source-over';
 }
 
+/** The time's metal on the night's glass: in a colour of its own, as much lighter as it takes to be read there. */
+export function lightFor(f: Pick<ShowFrame, 'color' | 'warn'>): Metal {
+  const c = f.warn ?? f.color;
+  if (c === null) return CHAMPAGNE;
+  let own = c;
+  for (let by = 0.05; contrastRatio(own, NIGHT_GLASS[1][1]) < 8 && by < 1; by += 0.05)
+    own = over('#ffedc4', by, c);
+  return [tone(own, 0.75), own, tone(own, 0.5), tone(own, -0.12), tone(own, -0.6)];
+}
 function numerals(
   ctx: CanvasRenderingContext2D,
   s: Scene,
@@ -503,7 +615,7 @@ function numerals(
   look: { a: number; size?: number; dark?: boolean; only?: (i: number) => boolean },
 ): void {
   if (look.a <= 0) return;
-  const metal = look.dark ? darkFor(s.f) : metalFor(s.f, CHAMPAGNE);
+  const metal = look.dark ? darkFor(s.f) : lightFor(s.f);
   const size = look.size ?? 1;
   ctx.globalAlpha = unit(look.a);
   cells({ ...s.f, text }, rowOf(s, h)).forEach((cell, i) => {
@@ -519,15 +631,26 @@ function numerals(
   });
   ctx.globalAlpha = 1;
 }
-/** The metal of the time on the gold: dark, and in the operator's own colour if there is one. */
+/** And on the morning and the sun: its colour is dark brown there, half its own, for a dark amber alone is olive. */
 export function darkFor(f: Pick<ShowFrame, 'color' | 'warn'>): Metal {
   const c = f.warn ?? f.color;
-  return c === null ? DARK : [tone(c, -0.87), tone(c, -0.9), tone(c, -0.88), tone(c, -0.92), tone(c, -0.96)];
+  if (c === null) return DARK;
+  const dark = (by: number, brown: string): string => over(tone(c, by), 0.5, brown);
+  return [
+    dark(-0.87, DARK[0]),
+    dark(-0.9, DARK[1]),
+    dark(-0.88, DARK[2]),
+    dark(-0.92, DARK[3]),
+    dark(-0.96, DARK[4]),
+  ];
 }
 
-/** The dawn in the glass: it comes up from its foot as the ring closes, and stays under the foot of the time. */
-function dawn(ctx: CanvasRenderingContext2D, s: Scene, much: number): void {
-  const { r } = s;
+/** The night's glass, and the dawn over the hills seen in its foot. */
+function night(ctx: CanvasRenderingContext2D, s: Scene): void {
+  const { r, much } = s;
+  const disc = glass(r);
+  ctx.drawImage(disc, Math.round(s.x - disc.width / 2), Math.round(s.y - disc.height / 2));
+  if (s.day >= 1) return;
   ctx.save();
   ctx.beginPath();
   ctx.arc(s.x, s.y, r * 0.97, 0, TURN);
@@ -535,57 +658,100 @@ function dawn(ctx: CanvasRenderingContext2D, s: Scene, much: number): void {
   glow(ctx, '#ff8a24', s.x, s.y + mix(1.5, 1.2, much) * r, 1.05 * r, 0.95 * much);
   ctx.restore();
 }
-
-/** Zero: the gold rises in the glass, its edge round like the sun's, and the time is dark where it has come. */
-function end(ctx: CanvasRenderingContext2D, s: Scene, past: number): void {
-  const { f, r } = s;
-  // The whole time comes as the last second goes: with a dark moment between them the middle would flash.
-  numerals(ctx, s, '1', tall(s, '1', true), { a: 1 - smooth(between(past, 30, 150)), size: 1 + past / 5000 });
-  const time = (dark: boolean): void => {
-    if (f.text !== '')
-      numerals(ctx, s, f.text, tall(s, f.text, false), { a: smooth(between(past, 0, 120)), dark });
+/** The morning in the glass, and the sun as far as it is up in it. */
+function dayIn(ctx: CanvasRenderingContext2D, s: Scene): void {
+  const { r, up } = s;
+  const lay = (pic: HTMLCanvasElement, y: number): void => {
+    ctx.drawImage(pic, Math.round(s.x - pic.width / 2), y - pic.height / 2);
   };
-  const gold = risen(r);
-  const lay = (): void => {
-    ctx.drawImage(gold, Math.round(s.x - gold.width / 2), Math.round(s.y - gold.height / 2));
-  };
-  if (f.message) return;
-  const p = smooth(between(past, 180, 900));
-  if (p < 1) time(false);
-  if (p <= 0) return;
-  const [low, far] = [s.y + 1.7 * r, r * mix(0.7, 2.75, p)];
-  if (p < 1) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(s.x, low, far, 0, TURN);
-    ctx.clip();
+  if (up < 1) lay(morning(r), Math.round(s.y));
+  if (up <= 0) return;
+  if (up >= 1) {
+    const whole = sun(r);
+    ctx.drawImage(whole, Math.round(s.x - whole.width / 2), Math.round(s.y - whole.height / 2));
+    return;
   }
-  lay();
-  time(true);
-  if (p >= 1) return;
-  ctx.restore();
-  // Its edge, inside the glass alone: brightest as it crosses the time, which turns dark there, or the middle would flash.
+  const y = s.y + 2 * r * (1 - up);
   ctx.save();
   ctx.beginPath();
-  ctx.arc(s.x, s.y, r * 0.98, 0, TURN);
+  ctx.arc(s.x, s.y, r * 0.982, 0, TURN);
   ctx.clip();
-  ctx.globalCompositeOperation = 'screen';
-  const wide = 0.3 * r;
-  const g = ctx.createRadialGradient(s.x, low, far - wide, s.x, low, far + wide);
-  g.addColorStop(0, 'rgba(255, 190, 90, 0)');
-  g.addColorStop(0.5, `rgba(255, 240, 204, ${String(smooth(between(p, 0.35, 0.62)) * (1 - p ** 6))})`);
-  // Short above it: over the blue its light would be mauve.
-  g.addColorStop(0.62, 'rgba(255, 240, 204, 0)');
-  g.addColorStop(1, 'rgba(255, 240, 204, 0)');
-  ctx.strokeStyle = g;
-  ctx.lineWidth = 2 * wide;
+  // The last of the sky pales and turns to gold: a clear rest of it over the sun would be a sickle.
+  const turned = smooth(between(up, 0.72, 0.88));
+  ctx.globalAlpha = smooth(between(up, 0.62, 0.78));
+  ctx.fillStyle = `rgb(255, ${String(Math.round(mix(243, 208, turned)))}, ${String(Math.round(mix(218, 120, turned)))})`;
+  ctx.fillRect(s.x - r, s.y - r, 2 * r, 2 * r);
+  ctx.globalAlpha = 1 - turned;
+  ctx.drawImage(air(), s.x - AIR * r, y - AIR * r, 2 * AIR * r, 2 * AIR * r);
+  ctx.globalAlpha = 1;
+  lay(sun(r), y);
+  ctx.restore();
+}
+/**
+ * What the glass holds, with the time on it: cream in the night, dark in the day. While the day breaks its front goes up
+ * through the glass once, and each part of a figure has the metal for its own side of it: it is never under 7 to 1.
+ */
+function held(ctx: CanvasRenderingContext2D, s: Scene, time: (dark: boolean) => void): void {
+  const { day, r } = s;
+  night(ctx, s);
+  if (day < 1) time(false);
+  if (day <= 0) return;
+  if (day >= 1) {
+    dayIn(ctx, s);
+    time(true);
+    return;
+  }
+  const [low, far] = [s.y + FRONT * r, frontOf(day) * r];
+  ctx.save();
   ctx.beginPath();
   ctx.arc(s.x, low, far, 0, TURN);
-  ctx.stroke();
+  ctx.clip();
+  dayIn(ctx, s);
+  // Brightest at its edge, and on the day's side alone: over the night's blue its light would be mauve.
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, r * 0.982, 0, TURN);
+  ctx.clip();
+  const g = ctx.createRadialGradient(s.x, low, far - 0.45 * r, s.x, low, far);
+  g.addColorStop(0, 'rgba(255, 248, 226, 0)');
+  g.addColorStop(1, 'rgba(255, 248, 226, 0.92)');
+  ctx.fillStyle = g;
+  ctx.fillRect(s.x - r, s.y - r, 2 * r, 2 * r);
+  time(true);
   ctx.restore();
 }
 
-function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
+/** Zero: the whole time comes as the last second goes, for with a moment between them the middle would flash. */
+function end(ctx: CanvasRenderingContext2D, s: Scene, past: number): void {
+  const { f } = s;
+  numerals(ctx, s, '1', tall(s, '1', true), {
+    a: 1 - smooth(between(past, 30, 150)),
+    size: 1 + past / 5000,
+    dark: true,
+  });
+  if (f.text !== '')
+    numerals(ctx, s, f.text, tall(s, f.text, false), { a: smooth(between(past, 0, 120)), dark: true });
+}
+/** Under a message the sun goes up out of the ring, which opens first; and its light stays, from over the picture. */
+const liftAt = (s: Scene, past: number): number =>
+  smooth(between(past, 120, 1700)) * (s.y + (AIR + 0.1) * s.r);
+function away(ctx: CanvasRenderingContext2D, s: Scene, past: number, foot: number, light: number): void {
+  const { r } = s;
+  const { w, h } = s.f;
+  const y = s.y - liftAt(s, past);
+  ctx.globalAlpha = light;
+  ctx.drawImage(lightSky(w, h, foot), 0, 0);
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = smooth(unit(past / 400));
+  if (y > -AIR * r) ctx.drawImage(air(), s.x - AIR * r, y - AIR * r, 2 * AIR * r, 2 * AIR * r);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  const disc = sun(r);
+  if (y > -r) ctx.drawImage(disc, s.x - disc.width / 2, y - disc.height / 2);
+  // Wider than the night was: the day fills the picture.
+  softEdges(ctx, w, h, [0.12, 0.05, 1 - foot / h]);
+}
+
+function numbers(ctx: CanvasRenderingContext2D, s: Scene, dark: boolean): void {
   const { f } = s;
   const n = lastSecond(f);
   const text = n === null ? f.text : String(n);
@@ -597,45 +763,58 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
     numerals(ctx, s, was, tall(s, was, n !== null && n < 10), {
       a: 1 - smooth(between(f.since, 25, 85)),
       only: (i) => !same(i),
+      dark,
     });
   const h = tall(s, text, n !== null);
-  if (!whole) numerals(ctx, s, text, h, { a: 1, only: same });
+  if (!whole) numerals(ctx, s, text, h, { a: 1, only: same, dark });
   const p = unit(f.since / 320);
   numerals(ctx, s, text, h, {
     a: smooth(between(f.since, 0, 70)),
     size: p < 1 ? mix(n === null ? 1.03 : 1.07, 1, settle(p)) : 1,
     only: (i) => !same(i),
+    dark,
   });
 }
 
-/** Circle of light: a ring of light that closes as the night ends, and the gold of the sun in it. */
+/** Circle of light: a ring of light that closes as the night ends, and the sun that comes up in it. */
 export const circle: DrawShow = (ctx, f) => {
   const s = sceneOf(f);
   const { w, h } = f;
-  const { r, past, gone, much } = s;
+  const { r, past, gone, much, up } = s;
   const last = f.left !== null && f.left <= 10_000 && past === null;
   const breath = last && Number.isFinite(f.since) ? 0.1 * unit(f.since / 70) * Math.exp(-f.since / 380) : 0;
-  const day = past === null ? 0 : smooth(between(past, 250, END_MS - 500));
+  // How far the day has come outside: half of it with the sun, the rest after zero, where the rays rest a little too.
+  const after = f.left === null ? 1 : past === null ? 0 : smooth(between(past, 250, END_MS - 500));
+  const dawn = mix(0.55 * smooth(up), 0.8, after);
   const foot = h * 0.945;
-  // Words laid over the middle want a dawn behind them, not a noon.
-  const calm = f.message && past !== null ? smooth(unit(past / 450)) : 0;
+  // A light sky for words: no ring, no rays, nothing dark.
+  const light = f.message && past !== null ? smooth(unit(past / 1300)) : 0;
 
-  threads(ctx, s, much * (1 - 0.3 * day), breath);
+  // Under a message they go up with their sun.
+  const theirs = light > 0 && past !== null ? { ...s, y: s.y - liftAt(s, past), stays: 1 - light } : s;
+  rays(
+    ctx,
+    theirs,
+    1 - 0.3 * after,
+    breath + (past === null ? 0 : 0.14 * unit(past / 160) * Math.exp(-past / 700)),
+  );
   // The night, the morning and the glow of the dawn, laid over them as light.
   ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = 1 - 0.6 * day;
+  ctx.globalAlpha = 1 - 0.75 * dawn;
   ctx.drawImage(sky(w, h, foot, NIGHT), 0, 0);
-  ctx.globalAlpha = mix(0.14 * much ** 2, 0.8 - 0.3 * calm, day);
+  ctx.globalAlpha = Math.max(0.14 * much ** 2, dawn);
   ctx.drawImage(sky(w, h, foot, MORNING), 0, 0);
-  const high = Math.max(h * 0.4, w * 0.2) * mix(0.75, 1.1, much);
+  const tallest = Math.max(h * 0.4, w * 0.2) * mix(0.75, 1.1, much);
   ctx.globalAlpha = unit(0.3 + 0.7 * much);
-  ctx.drawImage(ART.horizon, 0, foot + 0.13 * high - high, w, high);
+  ctx.drawImage(ART.horizon, 0, foot + 0.13 * tallest - tallest, w, tallest);
   ctx.globalAlpha = 1;
   const warm = ctx.createLinearGradient(0, foot - 0.2 * h, 0, foot);
   warm.addColorStop(0, clear('#c46a1a', 0));
   warm.addColorStop(1, clear('#c46a1a', 0.5 * much));
   ctx.fillStyle = warm;
   ctx.fillRect(0, foot - 0.2 * h, w, 0.2 * h + 1);
+  // The day comes in the air round the glass too, as long as there are no rays in it.
+  if (s.day > 0 && up < 1) glow(ctx, '#2b62b4', s.x, s.y - 0.5 * r, 2.3 * r, 0.62 * s.day * (1 - smooth(up)));
   // Towards its sides the light is of embers: pale gold that fades is khaki.
   const embers = ctx.createLinearGradient(0, 0, w, 0);
   for (const [at, ink] of [
@@ -650,27 +829,32 @@ export const circle: DrawShow = (ctx, f) => {
   ctx.fillRect(0, 0, w, h);
   // The sky is as wide as its light: it has no edge, and the disc stands free in it.
   softEdges(ctx, w, h, [Math.min(0.26, (0.46 * h) / w), Math.min(0.2, (0.3 * w) / h), 1 - foot / h]);
+  if (f.message && past !== null) away(ctx, s, past, foot, light);
   ctx.globalCompositeOperation = 'screen';
-  stars(ctx, s, f.left === null ? 0.35 : mix(0.75 * gone, 1, day));
+  // They go with the night, and the last of them as the sun comes up.
+  stars(ctx, s, 1 - (1 - 0.6 * gone) * (1 - unit(3 * up)));
   ctx.globalCompositeOperation = 'source-over';
   for (const [bright, a] of [
     [false, 1],
-    [true, 0.85 * day],
+    [true, 0.85 * Math.max(after, light)],
   ] as const) {
     if (a <= 0) continue;
     ctx.globalAlpha = a;
     ctx.drawImage(hills(w, h, foot, bright), 0, Math.round(foot - 0.03 * h));
   }
   ctx.globalAlpha = 1;
-  // Words stand where the time was: what held it opens and goes, or it would be a dark round before the light.
+  if (past === null)
+    held(ctx, s, (dark) => {
+      numbers(ctx, s, dark);
+    });
+  else {
+    if (!f.message) {
+      night(ctx, s);
+      dayIn(ctx, s);
+    }
+    end(ctx, s, past);
+  }
   if (s.stays <= 0) return;
-  const disc = glass(r);
-  ctx.globalAlpha = s.stays;
-  ctx.drawImage(disc, Math.round(s.x - disc.width / 2), Math.round(s.y - disc.height / 2));
-  ctx.globalAlpha = 1;
-  dawn(ctx, s, much * s.stays);
-  if (past === null) numbers(ctx, s);
-  else end(ctx, s, past);
   const open = { ...s, r: r * mix(1.12, 1, s.stays) };
   ring(ctx, open, breath);
   points(ctx, open);
