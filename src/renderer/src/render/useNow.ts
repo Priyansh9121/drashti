@@ -40,7 +40,8 @@ export function useNow(everyMs = 1000, shows?: (now: number) => string, moves = 
       off();
     };
   }, [everyMs, moves]);
-  return now;
+  // One that does not move may have stopped since the time last drawn: a timer that ran out while the link was away.
+  return moves ? now : engineNow();
 }
 
 /** The time of day now, as useNow gives the show's: what a clock or a date is written from (shared/wall-clock.ts). */
