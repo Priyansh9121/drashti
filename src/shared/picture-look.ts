@@ -509,6 +509,13 @@ export function dragCrop(
   return { x: clamp(x, 0, 1 - w), y: clamp(y, 0, 1 - h), w, h };
 }
 
+/** A crop with one side typed: it stands as typed, and what shares the picture with it makes room. */
+export function typedCrop(crop: CropRect, side: 'x' | 'y' | 'w' | 'h', share: number): CropRect {
+  const other = ({ x: 'w', w: 'x', y: 'h', h: 'y' } as const)[side];
+  const typed = side === 'x' || side === 'y' ? clamp(share, 0, 1 - MIN_CROP) : clamp(share, MIN_CROP, 1);
+  return { ...crop, [side]: typed, [other]: Math.min(crop[other], 1 - typed) };
+}
+
 /** A box's part, in percent of it. */
 export interface PercentBox {
   left: number;

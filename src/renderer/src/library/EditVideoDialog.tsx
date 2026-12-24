@@ -8,7 +8,13 @@ import { SceneSuggestions } from '../video-analysis/SceneSuggestions';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mediaUrl, STILL_WIDTH } from '../../../shared/media';
 import type { SoundTrack } from '../../../shared/media-details';
-import { flipAcross, flipUpDown, turnClockwise, type PixelSize } from '../../../shared/picture-look';
+import {
+  flipAcross,
+  flipUpDown,
+  turnClockwise,
+  typedCrop,
+  type PixelSize,
+} from '../../../shared/picture-look';
 import {
   PLAIN_VIDEO_EDIT,
   parseVideoEditTime,
@@ -809,14 +815,10 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     {(['x', 'y', 'w', 'h'] as const).map((key) =>
                       number(
                         `Crop ${key === 'x' ? 'left' : key === 'y' ? 'top' : key === 'w' ? 'width' : 'height'} (%)`,
-                        draft.picture.crop[key] * 100,
-                        (n) =>
-                          setDraft((r) => ({
-                            ...r,
-                            picture: { ...r.picture, crop: { ...r.picture.crop, [key]: n / 100 } },
-                          })),
+                        Math.round(draft.picture.crop[key] * 1000) / 10,
+                        (n) => reshape((p) => ({ ...p, crop: typedCrop(p.crop, key, n / 100) })),
                         key === 'w' || key === 'h' ? 5 : 0,
-                        100,
+                        key === 'w' || key === 'h' ? 100 : 95,
                         0.1,
                       ),
                     )}

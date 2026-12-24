@@ -62,7 +62,8 @@ const press = (dialog: Locator, name: string) => dialog.getByRole('button', { na
 const frame = (dialog: Locator, value: string) => dialog.getByLabel('Frame shape').selectOption(value);
 const level = (name: string) => `${name}, in percent`;
 const CONTROLS: [string, (dialog: Locator) => Promise<unknown>][] = [
-  ['crop', (d) => type(d, { 'Crop width (%)': 50, 'Crop left (%)': 20, 'Crop height (%)': 60 })],
+  // Its width makes room for the left typed: Save takes it as it stands.
+  ['crop', (d) => type(d, { 'Crop left (%)': 40, 'Crop height (%)': 60 })],
   ['turn', (d) => press(d, 'Rotate 90°')],
   ['flip across', (d) => press(d, 'Flip across')],
   ['flip up and down', (d) => press(d, 'Flip up and down')],

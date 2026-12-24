@@ -15,6 +15,7 @@ import {
   shownSize,
   turnClockwise,
   turnedSize,
+  typedCrop,
   copySize,
   copyStep,
   cssFilter,
@@ -344,4 +345,12 @@ describe('the blurred fill, only where a picture leaves bars (Session 55, Part 5
     expect(leavesBars(null, screen)).toBe(true);
     expect(leavesBars({ width: 72, height: 128 }, null)).toBe(true);
   });
+});
+
+it('a crop typed side by side stays in its picture: what shares it with the side typed makes room', () => {
+  const whole = { x: 0, y: 0, w: 1, h: 1 };
+  expect(typedCrop(whole, 'x', 0.4)).toEqual({ x: 0.4, y: 0, w: 0.6, h: 1 });
+  expect(typedCrop({ x: 0.4, y: 0, w: 0.6, h: 1 }, 'w', 0.8)).toEqual({ x: 1 - 0.8, y: 0, w: 0.8, h: 1 });
+  expect(typedCrop({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 }, 'y', 0.3)).toEqual({ x: 0.1, y: 0.3, w: 0.3, h: 0.4 });
+  expect(typedCrop(whole, 'y', 1)).toEqual({ x: 0, y: 0.95, w: 1, h: 1 - 0.95 });
 });
