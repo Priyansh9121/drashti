@@ -190,7 +190,7 @@ it('a restore that fails is said by its code; one whose process is gone is gone 
 });
 
 /* Main alone killed in the middle of a restore: on Windows its process may go on, with Drashti started again beside it. */
-it('an earlier start’s restore still goes on: Drashti waits for it behind the same window, though nothing is asked for any more', async () => {
+it('an earlier start’s restore still goes on: Drashti waits for it behind the same window, though nothing is asked for any more', () => {
   const x = world(true);
   const letGo = holdRestore(x.dir, 0);
   x.open();
@@ -306,7 +306,7 @@ it('nor does one a later start has left to itself, though its Drashti seems to b
 });
 
 /* A restore asked for happens at that start, or it is gone: none comes at a later one, over what was made since. */
-const BESIDE: Record<string, (x: { dir: string }) => Promise<unknown> | void> = {
+const BESIDE: Record<string, (x: { dir: string }) => unknown> = {
   'nothing else': () => undefined,
   'one that hangs': (x) => another(x.dir),
   'one that was stopped while it copied': (x) => {
