@@ -31,7 +31,8 @@ const AccessWorld = lazy(() =>
   ),
 );
 
-const CARD = { glide: 320, rise: 8, opens: 420, wide: 1.05 } as const;
+/** `opens` ends together with the light behind it (world/world-shot.ts). */
+const CARD = { glide: 320, rise: 8, opens: 250, wide: 1.05 } as const;
 
 export function LockCard({
   title,
@@ -97,7 +98,7 @@ export function LockCard({
     else glide('inside', top);
     glide('foot', top + was.height - now.height);
   });
-  // The light stands full in the window (at once by a key, or where the sky does not move): the card opens out into it,
+  // The light is at its brightest (at once by a key, or where the sky does not move): the card opens out into it,
   // and stays so until Drashti's own window shows. Not on a slow computer, where that takes longer: its words stay.
   const opensOut = useCallback(() => {
     const node = card.current;
