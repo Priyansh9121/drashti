@@ -316,8 +316,7 @@ export function AccessListApp() {
           data-testid="access-toolbar"
         >
           {/* From 224 px into the toolbar's free room, up to 256: all its words then show at 1024 × 645 and wider, and
-              the toolbar breaks into rows only where it did (alpha.27, a-settings: they were cut at every size). Empty, it
-              keeps no room for the cross that empties it: nobody sees that, and its 20 px cut the last letter. */}
+              the toolbar breaks into rows only where it did (alpha.27, a-settings: they were cut at every size). */}
           <span className="relative inline-flex min-w-40 grow basis-56 max-w-64 items-center">
             <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2 text-muted" />
             <TextInput
@@ -327,7 +326,7 @@ export function AccessListApp() {
               aria-label="Search the list"
               placeholder="Gmail, name, computer or note"
               spellCheck={false}
-              className="w-full pl-7 [&:placeholder-shown::-webkit-search-cancel-button]:hidden"
+              className="w-full pl-7"
               data-testid="access-search"
               onChange={(e) => {
                 useAccessList.setState({ search: e.target.value });
