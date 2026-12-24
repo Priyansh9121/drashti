@@ -6,7 +6,7 @@ import { importWithDialog } from '../library/import-store';
 import { useEngine } from '../engine/engine-store';
 import { Button } from '../ui/Button';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { CalendarDays, Trash2, Upload } from '../ui/icons';
+import { CalendarDays, Import, Trash2 } from '../ui/icons';
 import { SectionTitle } from '../ui/Panel';
 import { EmptyState } from '../ui/States';
 import { connectCalendar, openCalendar, useCalendar } from './calendar-store';
@@ -72,7 +72,7 @@ export function CalendarDialog() {
   const load = (
     <Button
       variant={calendars.length > 0 ? 'secondary' : 'primary'}
-      icon={Upload}
+      icon={Import}
       data-testid="load-calendar"
       onClick={() => void importWithDialog('files')}
     >

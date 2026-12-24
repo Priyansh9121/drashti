@@ -283,8 +283,8 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
             </div>
             <fieldset className="space-y-2" data-testid="stage-template-timer">
               <legend className="mb-1 text-sm font-medium">The timer it shows</legend>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <label className="inline-flex items-center gap-2">
+              <div className="flex flex-wrap gap-x-4 gap-y-3 text-sm">
+                <label data-tick31="" className="inline-flex items-center gap-2">
                   <input
                     type="radio"
                     name={`${id}-use`}
@@ -297,7 +297,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   />
                   A new timer
                 </label>
-                <label className="inline-flex items-center gap-2">
+                <label data-tick31="" className="inline-flex items-center gap-2">
                   <input
                     type="radio"
                     name={`${id}-use`}

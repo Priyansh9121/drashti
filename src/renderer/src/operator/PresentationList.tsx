@@ -32,7 +32,7 @@ import { startDrag } from '../playlists/drag';
 import { Badge, LiveDot, LiveEdge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { FileText, FolderOpen, Import, Link2, ListFilter, Plus, Search, Upload } from '../ui/icons';
+import { FileText, FolderOpen, Import, Link2, ListFilter, Plus, Search } from '../ui/icons';
 import { openLinkDialog } from '../links/link-store';
 import { useExtras } from '../library/extras-store';
 import { MenuButton } from '../ui/Menu';
@@ -457,7 +457,7 @@ export function PresentationList({ platform }: { platform: string }) {
           // Three beats (welcome audit E3): what lives here, and Import… Files…'s own handler as its button. Named
           // apart from Import… above it, so the sheet never has two buttons of one name.
           <EmptyState
-            icon={Upload}
+            icon={Import}
             title="The library is empty"
             compact
             lamp

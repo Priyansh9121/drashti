@@ -8,6 +8,7 @@ import type { DecodeAnswer } from './decode-hardware';
 import type { MediaInfo } from './plan';
 import { judgeComputer, type ProxyComputer } from './proxy-plan';
 import { ProxyService, type ProxyDeps } from './proxy-service';
+import { toldOf } from './video-copy-fixtures';
 
 /*
  * N34 (alpha.27, the lead's option 2) in the service: a copy wanted only because this computer decodes the video's
@@ -99,7 +100,7 @@ function library(header: { info: MediaInfo; words: string }) {
       reads += 1;
       const done = (async (): Promise<FitResult> => {
         await Promise.resolve();
-        const verdict = copy.inspect?.(header.info, { words: header.words, more: [] });
+        const verdict = copy.inspect?.(header.info, toldOf(header.words));
         if (verdict === false) return { ok: true, copy: null };
         if (typeof verdict === 'string') return { ok: false, message: verdict };
         const tmp = join(dir, 'copy-in-progress.mp4');

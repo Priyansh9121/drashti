@@ -7,7 +7,7 @@ import { MediaRepo } from '../db/media';
 import { sha256File } from '../import/media-store';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { testFfmpeg } from '../testing/ffmpeg-here';
-import { ConvertService } from './convert-service';
+import { ConvertService, type ReadWords } from './convert-service';
 import { readTrimInfo } from './trim-copy';
 
 export const copyFfmpeg = testFfmpeg({ linux: true });
@@ -31,12 +31,16 @@ export function copyFf(args: string[]): Buffer {
   if (made.status !== 0) throw new Error('The bundled FFmpeg could not make the generated copy fixture.');
   return made.stdout;
 }
+/** A made-up answer of the idle worker about one file: FFmpeg's words, no packets listed and no other file. */
+export const toldOf = (words: string): ReadWords => ({ words, packets: [[], [], [], []], more: [] });
 export async function copyFixture(
   options: {
     large?: boolean;
     alpha?: boolean;
     /** The save gate as the app gives it (alpha.22, shared/save-waits.ts): why a save the operator asked for waits. */
     saveBusy?: () => string | null;
+    /** The disk's free space (100 GB unless a test says). */
+    freeBytes?: () => number;
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-video-copy-'));
@@ -70,6 +74,7 @@ export async function copyFixture(
   const idle = () => !activity.show && !activity.stream && !activity.recording;
   const active = new Set<number>();
   let maximum = 0;
+  const logged: string[] = [];
   const conversions = new ConvertService({
     db,
     mediaDir: dir,
@@ -77,10 +82,10 @@ export async function copyFixture(
     busy: () => (activity.stream || activity.recording ? 'Waits while the stream or recording is on.' : null),
     showBusy: () => activity.show,
     ...(options.saveBusy ? { saveBusy: options.saveBusy } : {}),
-    freeBytes: () => 100 * 1024 ** 3,
+    freeBytes: options.freeBytes ?? (() => 100 * 1024 ** 3),
     changed: () => undefined,
     libraryChanged: () => undefined,
-    log: () => undefined,
+    log: (_level, message) => logged.push(message),
     children: {
       started: (pid) => {
         if (pid !== undefined) active.add(pid);
@@ -101,7 +106,11 @@ export async function copyFixture(
     idle,
     conversions,
     sha: hashed.sha256,
+    /** What its worker wrote in the log. */
+    logged,
     maxActive: () => maximum,
+    /** How many of its FFmpegs run now. */
+    active: () => active.size,
     cleanup: () => {
       conversions.close();
       db.close();

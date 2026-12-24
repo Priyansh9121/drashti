@@ -9,15 +9,15 @@ test('extracts chosen pages to a PDF copy in reading order without changing the 
   const s = await openGeneratedPdf();
   try {
     await usePdfTools(s.ed);
-    await s.ed.getByRole('button', { name: 'Extract pages…', exact: true }).click();
+    await s.ed.getByRole('button', { name: 'Copy pages out…', exact: true }).click();
     const dialog = s.ed.getByTestId('pdf-pages-dialog');
-    await dialog.getByLabel('Pages').fill('1, 3');
-    await dialog.getByLabel('New PDF file').check();
+    await dialog.getByLabel('Or type their numbers').fill('1, 3');
+    await dialog.getByLabel('Copy them to').selectOption({ label: 'A new PDF file' });
     const output = join(s.folder, 'Placeholder extracted.pdf');
     await s.app.evaluate(({ dialog }, path) => {
       dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: path });
     }, output);
-    await dialog.getByRole('button', { name: 'Extract pages', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Copy 2 pages out', exact: true }).click();
     await expect.poll(() => existsSync(output)).toBe(true);
     const pages = await inspectPdf(output);
     expect(pages).toHaveLength(2);
@@ -35,7 +35,7 @@ test('extracts chosen pages to a PDF copy in reading order without changing the 
     const changed = Buffer.from('Placeholder file changed outside Drashti');
     writeFileSync(output, changed);
     await s.ed.getByRole('button', { name: 'Undo', exact: true }).click();
-    await expect(s.ed.getByTestId('editor-note')).toContainText('The extracted PDF changed');
+    await expect(s.ed.getByTestId('editor-note')).toContainText('That PDF was changed since');
     await expect(s.ed.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
     expect(readFileSync(output)).toEqual(changed);
     await expect(s.editor.getByTestId('editor-slide-thumb')).toHaveCount(3);
@@ -50,9 +50,9 @@ test('replaces one page and undoes it, then splits before the chosen page with U
   const s = await openGeneratedPdf();
   try {
     await usePdfTools(s.ed);
-    await s.ed.getByRole('button', { name: 'Replace page…', exact: true }).click();
+    await s.ed.getByRole('button', { name: 'Swap this page…', exact: true }).click();
     const dialog = s.ed.getByTestId('pdf-insert-dialog');
-    await expect(dialog.getByLabel('Page number')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Choose a PDF file…', exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(s.ed.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
     const sourceFile = join(s.folder, 'Placeholder replacement.pdf');
@@ -74,11 +74,11 @@ test('replaces one page and undoes it, then splits before the chosen page with U
     writeFileSync(sourceFile, sourceBytes);
     const [sourceId] = await importAndGetIds(s.win, [sourceFile]);
     expect(sourceId).toBeTruthy();
-    await s.ed.getByRole('button', { name: 'Replace page…', exact: true }).click();
+    await s.ed.getByRole('button', { name: 'Swap this page…', exact: true }).click();
     const replace = s.ed.getByTestId('pdf-insert-dialog');
-    await replace.getByLabel('Page number').fill('2');
     await replace.getByTestId('pdf-insert-source').filter({ hasText: 'Placeholder replacement' }).click();
-    await replace.getByRole('button', { name: 'Replace page', exact: true }).click();
+    await replace.getByRole('button', { name: 'Page 2', exact: true }).click();
+    await replace.getByRole('button', { name: 'Swap the page', exact: true }).click();
     await expect(replace).toHaveCount(0);
     await expect(s.editor.getByTestId('editor-slide-thumb')).toHaveCount(3);
     await expect(s.editor.getByTestId('editor-slide')).toContainText('Placeholder replaced words B');
@@ -93,10 +93,10 @@ test('replaces one page and undoes it, then splits before the chosen page with U
     const beforeSplit = await s.win.evaluate(() =>
       (globalThis as PageGlobals).drashti.library.listPresentations(),
     );
-    await s.ed.getByRole('button', { name: 'Split…', exact: true }).click();
+    await s.ed.getByRole('button', { name: 'Split in two…', exact: true }).click();
     await s.ed
       .getByTestId('pdf-pages-dialog')
-      .getByRole('button', { name: 'Split presentation', exact: true })
+      .getByRole('button', { name: 'Split in two', exact: true })
       .click();
     await expect(s.editor.getByTestId('editor-slide-thumb')).toHaveCount(1);
     const tail = (
@@ -137,13 +137,13 @@ test('keeps a header footer watermark and page numbers on one master through PDF
   const s = await openGeneratedPdf();
   try {
     await usePdfTools(s.ed);
-    await s.ed.getByRole('button', { name: 'Hand-out…', exact: true }).click();
+    await s.ed.getByRole('button', { name: 'Words on every page…', exact: true }).click();
     const dialog = s.ed.getByTestId('pdf-handout-dialog');
-    await dialog.getByLabel('Header').fill('Placeholder header');
-    await dialog.getByLabel('Footer').fill('Placeholder footer');
-    await dialog.getByLabel('Watermark').fill('Placeholder draft');
-    await dialog.getByLabel('Page numbers').check();
-    await dialog.getByRole('button', { name: 'Keep hand-out', exact: true }).click();
+    await dialog.getByLabel('At the top').fill('Placeholder header');
+    await dialog.getByLabel('At the bottom').fill('Placeholder footer');
+    await dialog.getByLabel('Faint, across the middle').fill('Placeholder draft');
+    await dialog.getByLabel('The page’s number at the bottom').check();
+    await dialog.getByRole('button', { name: 'Put on every page', exact: true }).click();
     await expect(s.editor.getByTestId('editor-slide')).toContainText('Placeholder header');
     const output = join(s.folder, 'Placeholder handout.pdf');
     await savePdfCopy(s.app, s.ed, output);
@@ -171,10 +171,10 @@ test('extracts selected pages to a new library presentation with reversible crea
       (globalThis as PageGlobals).drashti.library.listPresentations(),
     );
     await usePdfTools(s.ed);
-    await s.ed.getByRole('button', { name: 'Extract pages…', exact: true }).click();
+    await s.ed.getByRole('button', { name: 'Copy pages out…', exact: true }).click();
     const dialog = s.ed.getByTestId('pdf-pages-dialog');
-    await dialog.getByLabel('Pages').fill('2-3');
-    await dialog.getByRole('button', { name: 'Extract pages', exact: true }).click();
+    await dialog.getByLabel('Or type their numbers').fill('2-3');
+    await dialog.getByRole('button', { name: 'Copy 2 pages out', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     const copies = (
       await s.win.evaluate(() => (globalThis as PageGlobals).drashti.library.listPresentations())
@@ -208,15 +208,15 @@ test('extracts selected pages to a new library presentation with reversible crea
 });
 
 // QA21-TAKEPDF-1 A (the lead: nothing that works on air today may stop working): only the new page actions wait for
-// the stream and recording to be off; a mark, Save, a single Make a slide and Save a PDF copy go on during a show.
-test('on air, a mark, a single Make a slide, Save a PDF copy and Save go on, while Extract, Replace, Split and Hand-out wait', async () => {
+// the stream and recording to be off; a mark, Save, a single Make a slide and Save as PDF go on during a show.
+test('on air, a mark, a single Make a slide, Save as PDF and Save go on, while Copy out, Swap, Split and Words on every page wait', async () => {
   const s = await openGeneratedPdf(undefined, undefined, { DRASHTI_TEST_ON_AIR_HOOK: '1' });
   try {
     await usePdfTools(s.ed);
     const button = (name: string) => s.ed.getByRole('button', { name, exact: true });
     // Split is offered from the second page on; this is the first.
-    const waiting = ['Extract pages…', 'Replace page…', 'Hand-out…'];
-    const goingOn = ['Highlight', 'Insert pages…', 'Make a slide…', 'Save a PDF copy…'];
+    const waiting = ['Copy pages out…', 'Swap this page…', 'Words on every page…'];
+    const goingOn = ['Highlight', 'Add pages…', 'Make a slide…', 'Save as PDF…'];
     const status = await s.win.evaluate(() => (globalThis as PageGlobals).drashti.stream.status());
     const send = async (live: 'off' | 'starting', recording: 'off' | 'starting') => {
       await s.app.evaluate(
@@ -243,7 +243,7 @@ test('on air, a mark, a single Make a slide, Save a PDF copy and Save go on, whi
     ] as const) {
       await send(live, recording);
       await expect(s.ed.getByTestId('pdf-pages-wait')).toContainText(
-        'Extract, Replace, Split and Hand-out wait until the stream and recording are off.',
+        'Swap, Copy out, Split and Words on every page wait until the stream and recording are off.',
       );
       for (const name of waiting) await expect(button(name), name).toBeDisabled();
       for (const name of goingOn) await expect(button(name), name).toBeEnabled();
@@ -252,7 +252,7 @@ test('on air, a mark, a single Make a slide, Save a PDF copy and Save go on, whi
       for (const name of [...waiting, ...goingOn]) await expect(button(name), name).toBeEnabled();
     }
 
-    // Main on air (its test hook): Extract pages… is refused in its own words and opens nothing.
+    // Main on air (its test hook): Copy pages out… is refused in its own words and opens nothing.
     const onAir = (on: boolean) =>
       s.app.evaluate((_electron, on) => {
         const hook = (globalThis as { drashtiTestOnAir?: (on: boolean) => void }).drashtiTestOnAir;
@@ -260,9 +260,9 @@ test('on air, a mark, a single Make a slide, Save a PDF copy and Save go on, whi
         hook(on);
       }, on);
     await onAir(true);
-    await button('Extract pages…').click();
+    await button('Copy pages out…').click();
     await expect(s.ed.getByTestId('editor-note')).toContainText(
-      'Extract pages, Replace page, Split and Hand-out wait while the stream is on air or recording.',
+      'That changes whole pages, so it waits while the stream is on air or recording. Marks and words can still be put on.',
     );
     await expect(s.ed.getByTestId('pdf-pages-dialog')).toHaveCount(0);
 
@@ -280,7 +280,7 @@ test('on air, a mark, a single Make a slide, Save a PDF copy and Save go on, whi
     await making.getByRole('radio', { name: 'The library only', exact: true }).check();
     await making.getByRole('button', { name: 'Make the slide', exact: true }).click();
     await expect(s.ed.getByTestId('editor-note')).toContainText('Made “Placeholder PDF tools, page 1”');
-    // Save a PDF copy…, on air.
+    // Save as PDF…, on air.
     await savePdfCopy(s.app, s.ed, join(s.folder, 'Placeholder copy on air.pdf'));
     // Save, on air: the highlight is kept with the page.
     await s.editor.getByTestId('save-slides').click();

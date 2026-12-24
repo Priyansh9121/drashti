@@ -127,6 +127,16 @@ body.operator :is([data-strip], [data-empty-action], [data-tool-keys31]) button 
   --compact-right-cap30: 1px;
   --compact-y-cap30: 1px;
 }
+/* A switch, a tick box and a choice with its words, in a dialog or a sheet: a line of words is 20px, so 6px more above
+   and below take the press. Not laid out, so nothing moves; a dialog's own padding is wider than they are. */
+[role='dialog'] :is([data-console-choice-toggle], [data-tick31]) {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+}
 /* A tool's fold button, 24px in a strip of 32: the strip's whole height, and 2px towards what stands beside it, the rest
    on its free side. */
 body.operator [data-tool-strip] [data-panel-heading] > button {

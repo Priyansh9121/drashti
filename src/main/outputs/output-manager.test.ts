@@ -199,6 +199,23 @@ describe('OutputManager', () => {
     expect(live()).toEqual(['stage@3']);
   });
 
+  it('a projector pulled out, and another display moved up to its place: the hall’s picture never goes there, and is back with the projector', () => {
+    screens = [screen('audience', hall)];
+    displays = [laptop, hall, stage];
+    manager.reconcile();
+    displays = [
+      laptop,
+      { ...stage, bounds: hall.bounds, key: { ...stage.key, x: hall.key.x, y: hall.key.y } },
+    ];
+    manager.reconcile();
+    expect(opened).toHaveLength(1);
+    expect(opened[0]?.hidden).toBe(true);
+    displays = [laptop, hall, stage];
+    manager.reconcile();
+    expect(opened[0]?.hidden).toBe(false);
+    expect(live()).toEqual(['audience@2']);
+  });
+
   it('closes a held output at once when its screen is turned off, and on closeAll', () => {
     screens = [screen('stage', stage), screen('audience', hall)];
     manager.reconcile();

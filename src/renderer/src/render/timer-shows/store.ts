@@ -41,6 +41,7 @@ export const inkOf = (picture: HTMLCanvasElement): CanvasRenderingContext2D | nu
  */
 export function mayStop(on?: CanvasRenderingContext2D | null): void {
   if (on && forPictures()) on.getImageData(0, 0, 1, 1);
+  // eslint-disable-next-line @typescript-eslint/only-throw-error -- no error: drawnWithin's caller knows it by isLater
   if (until < Infinity && pageNow() >= until) throw LATER;
 }
 /** Whether a drawing stopped only because its time was over. */
@@ -62,7 +63,7 @@ export function inParts<T>(
   name: string,
   start: () => T,
   many = 0,
-  part: (on: T, i: number) => CanvasRenderingContext2D | null | undefined | void = () => undefined,
+  part: (on: T, i: number) => CanvasRenderingContext2D | null | undefined = () => undefined,
 ): T {
   let go = waiting.get(name) as { on: T; next: number; by: TimerShow | null } | undefined;
   if (!go) {

@@ -74,7 +74,7 @@ it('names the estimated cut and the free space when Trim cannot save', () => {
     log: () => undefined,
   });
   expect(service.trimSpaceProblem(source, dir, 4000, 1000)).toBe(
-    'This cut needs about 1.5 KB, and only 2.0 GB is free on this disk (Drashti keeps 2 GB free). Free up some space, then save it again.',
+    'This cut needs about 1.5 KB, and only 2.0 GB is free on this drive (Drashti keeps 2 GB free). Free up some space, then save it again.',
   );
   free++;
   expect(service.trimSpaceProblem(source, dir, 4000, 1000)).toBeNull();
@@ -409,7 +409,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('converting media, with FFmpeg', () => {
     const done = service.fitHeight(source, out, {
       maxHeight: 1080,
       waiting: (note) => notes.push(note),
-      progress: (fraction) => (most = Math.max(most, fraction ?? 0)),
+      progress: (fraction) => (most = Math.max(most, fraction)),
     });
     // On air: once FFmpeg has read what the file holds, it waits and says why, and makes nothing however often it looks
     // again (x58: a fixed 2.5 s raced FFmpeg's read on a busy computer).

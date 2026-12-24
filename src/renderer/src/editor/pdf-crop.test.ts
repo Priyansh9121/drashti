@@ -3,7 +3,8 @@ import { documentPageSchema } from '../../../shared/document-page';
 import type { EditDoc } from '../../../shared/slide-edit';
 import { commit, redo, undo, useEditor } from './editor-store';
 import { newSlide } from './ops';
-import { cropPdfPages } from './pdf-crop';
+import { cropPdfPages, pagesToCut, withoutEmptyEdge } from './pdf-crop';
+import { pdfMark } from './pdf-marks';
 import { turnPdfPageRight } from './pdf-page-ops';
 const crop = { x: 0.125, y: 0.25, w: 0.5, h: 0.5 };
 const fixture = (): EditDoc => ({
@@ -122,4 +123,40 @@ it('Keep crop with the crop each chosen page already has changes nothing: the sa
   const one = cropPdfPages(cropped, 'p1', { ...crop, x: 0.25 }, 'this');
   expect(one).not.toBe(cropped);
   expect(one.groups[0]?.slides.map((s) => s.documentPage?.crop?.x)).toEqual([0.125, 0.25, 0.125, 0.125]);
+});
+
+it('cuts the pages ticked in the list, whichever page is shown', () => {
+  const after = cropPdfPages(fixture(), 'p0', crop, 'ticked', ['p1', 'p3']);
+  expect(after.groups[0]?.slides.map((s) => s.documentPage?.crop)).toEqual([
+    undefined,
+    crop,
+    undefined,
+    crop,
+  ]);
+});
+
+it('takes the empty edge off so that nothing on any of the pages is cut, and tells none on a scan or an empty page', () => {
+  const doc = fixture();
+  const slides = doc.groups[0]?.slides ?? [];
+  const put = (page: number, x: number, y: number, right: number, bottom: number) => {
+    const mark = pdfMark(
+      'cover',
+      [
+        { x, y },
+        { x: right, y: bottom },
+      ],
+      `m${page}-${x}`,
+    );
+    if (mark) slides[page]?.elements.push(mark);
+  };
+  // The paper itself, which is not something on the page; words on one page further left, on the other further down.
+  put(0, 0, 0, 400, 600);
+  put(0, 40, 60, 300, 300);
+  put(1, 100, 120, 360, 480);
+  const pages = pagesToCut(doc, 'p0', 'ticked', ['p0', 'p1']);
+  expect(withoutEmptyEdge(doc, pages)).toEqual({ x: 0.08, y: 0.08, w: 0.84, h: 0.74 });
+  expect(withoutEmptyEdge(doc, pagesToCut(doc, 'p2', 'this'))).toBeNull();
+  put(2, 0, 0, 400, 600);
+  expect(withoutEmptyEdge(doc, pagesToCut(doc, 'p2', 'this'))).toBeNull();
+  expect(withoutEmptyEdge(doc, [])).toBeNull();
 });

@@ -235,7 +235,7 @@ export function DesignTools() {
         </div>
       </Cluster>
       <Divider />
-      <Cluster name="On every slide">
+      <Cluster name="On all slides">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1">
             <Button
@@ -254,7 +254,7 @@ export function DesignTools() {
                 if (next.master) showSlide(next.master.id);
               }}
             >
-              What is on every slide…
+              What is on all slides…
             </Button>
             <IconButton
               size="sm"

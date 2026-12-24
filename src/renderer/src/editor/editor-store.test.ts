@@ -159,6 +159,39 @@ describe('the editor’s Undo and Redo', () => {
     noteOutside({ undo: () => undefined, redo: () => undefined });
     expect(useEditor.getState().doc).toBe(useEditor.getState().opened);
   });
+
+  it('shows the slide the change is on, wherever one was meanwhile, and says it', () => {
+    const slide = doc.groups[0]?.slides[0];
+    if (!slide) throw new Error('No placeholder slide');
+    const slides = ['a', 'b', 'c', 'd'].map((id) => ({ ...slide, id }));
+    const four = { ...doc, groups: doc.groups.map((group) => ({ ...group, slides })) };
+    const [shows, says] = [() => useEditor.getState().slideId, () => useEditor.getState().said?.words];
+    useEditor.setState({ doc: four, opened: four, slideId: 'c', chosenSlides: [] });
+    deleteChosenSlides();
+    showSlide('a');
+    undo();
+    expect([shows(), says()], 'the slide that is there again').toEqual([
+      'c',
+      'The last change is taken back.',
+    ]);
+    commit(changeSlide(four, 'd', { label: 'Placeholder' }));
+    showSlide('b');
+    undo();
+    expect(shows(), 'the slide with its old name again').toBe('d');
+    showSlide('a');
+    redo();
+    expect([shows(), says()]).toEqual(['d', 'The change is there again.']);
+    // On the slide shown too: it stays.
+    commit(
+      mapSlide(
+        mapSlide(four, 'a', (s) => ({ ...s, label: 'x' })),
+        'd',
+        (s) => ({ ...s, label: 'x' }),
+      ),
+    );
+    undo();
+    expect(shows()).toBe('d');
+  });
 });
 
 it.each([null, '#336699'])('removes the gradient property when Fill becomes %s', (fill) => {

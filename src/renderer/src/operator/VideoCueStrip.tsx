@@ -6,6 +6,7 @@ import { addFileMenuItems, type FileTarget } from '../files/file-menu';
 import { useEngine } from '../engine/engine-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { Film } from '../ui/icons';
 import { dispatch } from './actions';
 import { useMode } from './mode-store';
 import { ariaKeys } from './layer-clears';
@@ -18,6 +19,7 @@ function cueMenu(target: FileTarget) {
   return [
     {
       label: 'Cue',
+      icon: Film,
       onSelect: () => void dispatch({ type: 'cueVideo', mediaId, ...(playlist ? { playlist } : {}) }),
     },
   ];

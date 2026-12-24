@@ -146,6 +146,7 @@ import type {
   EditSourceRequest,
   EditSourceUpdate,
   SaveSlidesResult,
+  SentDoc,
   SlidesSaved,
 } from './slide-edit';
 import type { RecoveryNotice } from './recovery';
@@ -281,6 +282,8 @@ export const IPC = {
     undo: 'app:undo',
     /** main -> operator: Edit > Redo was chosen (the slide editor redoes, unless typing). */
     redo: 'app:redo',
+    /** What was typed in the page that asks, taken back or typed again by Chromium (ui/edit-undo.ts). */
+    undoTyping: 'app:undo-typing',
     /** main -> operator: something to tell the operator (for example where diagnostics were saved). */
     notice: 'app:notice',
     /** What was put back on the screens after an unexpected stop, or null. */
@@ -372,7 +375,7 @@ export const IPC = {
   backups: {
     view: 'backups:view',
     save: 'backups:save',
-    /** Choose the folder (a USB drive or another disk); not kept until saved. */
+    /** Choose the folder (a USB stick or another drive); not kept until saved. */
     pickFolder: 'backups:pick-folder',
     runNow: 'backups:run-now',
     /** The status bar's warning about a skipped or stopped backup has been read. */
@@ -1104,7 +1107,7 @@ export const IPC = {
     adjusting: 'screens:adjusting',
     /** A display's job in one click (Session 55): the audience picture, the stage, or Not used. */
     setJob: 'screens:set-job',
-    /** What the screens did by themselves (Session 55), last said: for a window that opened after. */
+    /** What the screens did by themselves (Session 55), said now: for a window that opened after. */
     lastSaid: 'screens:last-said',
     /** The window closed what the screens said (or followed its Change…): not said again as it opens again. */
     saidClosed: 'screens:said-closed',
@@ -1656,6 +1659,7 @@ export interface InvokeContract {
   [IPC.app.windowStarted]: { args: [marks: StartMarks]; result: null };
   [IPC.app.recovery]: { args: []; result: RecoveryNotice | null };
   [IPC.app.dismissRecovery]: { args: []; result: null };
+  [IPC.app.undoTyping]: { args: [how: 'undo' | 'redo']; result: null };
   [IPC.app.startNotice]: { args: []; result: string | null };
   [IPC.app.simpleFirstRun]: { args: []; result: boolean };
   [IPC.app.simpleFirstRunSeen]: { args: []; result: null };
@@ -1889,7 +1893,7 @@ export interface InvokeContract {
   [IPC.library.pdfWorkAllowed]: { args: []; result: boolean };
   [IPC.library.showExtractedPdfCopy]: { args: [id: string, visible: boolean]; result: boolean };
   [IPC.library.saveSlides]: {
-    args: [presentationId: string, doc: EditDoc, stamp: string, force: boolean];
+    args: [presentationId: string, doc: SentDoc, stamp: string, force: boolean];
     result: SaveSlidesResult;
   };
   [IPC.library.getDefaultTransition]: { args: []; result: Transition };
@@ -2140,7 +2144,7 @@ export interface InvokeContract {
     args: [displayId: number, job: DisplayJob, options?: CoverOptions];
     result: ScreensResult;
   };
-  [IPC.screens.lastSaid]: { args: []; result: ScreensSaid | null };
+  [IPC.screens.lastSaid]: { args: []; result: readonly ScreensSaid[] };
   [IPC.screens.saidClosed]: { args: [id: number]; result: null };
   [IPC.screens.openStagePreview]: { args: []; result: null };
   [IPC.screens.identify]: { args: []; result: null };

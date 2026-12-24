@@ -39,38 +39,38 @@ export const SIMPLE_FEATURES: readonly SimpleFeatureWords[] = [
   {
     id: 'stage',
     name: 'Stage screen',
-    line: 'The message for the stage screens shown and hidden, and the stage and audience timers started, paused and reset.',
+    line: 'Show the people on stage a message, and start, pause and reset the timers.',
   },
   {
     id: 'messages',
     name: 'Messages',
-    line: 'The messages made in Pro Mode shown on the screens and taken off.',
+    line: 'Show the messages made in Pro Mode, and take them off.',
   },
   {
     id: 'chat',
     name: 'Chat',
-    line: 'The day’s chat with the paired phones read and written as the operator, a Chat QR phone removed and the Chat QR code stopped; Clear chat and showing the code stay in Pro Mode.',
+    line: 'Read the day’s chat with the phones and write to them. Showing its QR code and Clear chat stay in Pro Mode.',
   },
   {
     id: 'timers',
     name: 'Timers',
-    line: 'The timers started, paused, reset, shown and hidden, and the countdown to the start.',
+    line: 'Start, pause and reset the timers, show or hide them, and count down to the start.',
   },
-  { id: 'lower-thirds', name: 'Lower Thirds', line: 'The lower thirds made in Pro Mode shown and hidden.' },
+  { id: 'lower-thirds', name: 'Lower Thirds', line: 'Show and hide the lower thirds made in Pro Mode.' },
   {
     id: 'video-inputs',
     name: 'Video inputs',
-    line: 'The chosen video input on the audience in one press, and which input that is.',
+    line: 'Choose a camera, and put it on the hall’s screens with one press.',
   },
   {
     id: 'picture-in-picture',
     name: 'Picture in Picture',
-    line: 'Something small in a corner of the screens: put in the box, swapped and taken off.',
+    line: 'Put something small in a corner of the hall’s screens, swap it, and take it off.',
   },
   {
     id: 'sabha-flow',
     name: 'Sabha flow',
-    line: 'The sabha’s running order at the top of the left column, with Now and Next up marked; its PDF is chosen in Pro Mode.',
+    line: 'See the sabha’s running order on the left, with Now and Next up marked. Its PDF is chosen in Pro Mode.',
   },
 ];
 

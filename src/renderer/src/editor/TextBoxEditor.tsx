@@ -87,7 +87,7 @@ export function finishTextEditing(): void {
 export function pauseTyping(): ((name?: (id: string) => string) => void) | null {
   const typing = useEditor.getState().editing !== null ? active : null;
   // Where the page has it: the typing hears of an arrow a moment after it, and the Save may come between.
-  const at = getSelection();
+  const at = typing && getSelection();
   const caret = typing?.view.coordsAtPos(
     at?.focusNode && typing.view.dom.contains(at.focusNode)
       ? typing.view.posAtDOM(at.focusNode, at.focusOffset)
@@ -240,10 +240,13 @@ function listDecorations(doc: PMNode, el: TextElement): DecorationSet {
 function commitWords(view: EditorView, elementId: string, slideId: string): void {
   const s = useEditor.getState();
   if (!s.doc) return;
-  const el = findSlide(s.doc, slideId)?.elements.find((e) => e.id === elementId);
+  const slide = findSlide(s.doc, slideId);
+  const el = slide?.elements.find((e) => e.id === elementId);
   if (el?.kind !== 'text') return;
   const made = s.made.includes(elementId);
-  const next = withRuns(el, runsOf(view.state.doc), made ? (currentLook()?.langs ?? {}) : undefined);
+  // On a PDF's page they keep the ink and size they were put there with: the theme's words are for its own ground.
+  const langs = slide?.documentPage?.ext === 'pdf' ? undefined : currentLook()?.langs;
+  const next = withRuns(el, runsOf(view.state.doc), made ? (langs ?? {}) : undefined);
   const before = made && el.text === '' ? justPut(slideId, elementId) : null;
   if (made && next.text.trim() === '') {
     if (before) useEditor.setState({ doc: before, past: s.past.slice(0, -1), selection: [] });

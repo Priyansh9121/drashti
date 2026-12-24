@@ -153,6 +153,19 @@ export function breathsOfLive(port: {
   };
 }
 
+const SWITCHES = '[role="switch"]';
+const ARRIVALS = `[role="dialog"], [role="alertdialog"], [role="menu"], [role="tooltip"], ${OPERATOR_NOTICE_SELECTOR}, [data-testid="library-sheet"], [data-testid="sabha-flow"], [data-testid="tool-drawer"], [data-tool-body], [id$="-body"]`;
+const ROWS = '[data-testid="presentation-row"], [data-testid="playlist-node"]';
+const HEARD = `${SWITCHES}, ${ARRIVALS}, ${ROWS}`;
+/**
+ * What the window's motion hears of in a part just put in, that part first: in one look for all of it (three, one for
+ * each kind, went through 123,000 elements as a playlist of 100 rows opened; alpha.31).
+ */
+export function heardIn(put: HTMLElement): HTMLElement[] {
+  const under = put.firstElementChild ? put.querySelectorAll<HTMLElement>(HEARD) : [];
+  return put.matches(HEARD) ? [put, ...under] : [...under];
+}
+
 /** Operator entry only: the audience's Look, Movement and rendering never enter this module. */
 export function installOperatorMotion(doc: Document): () => void {
   const win = doc.defaultView;
@@ -692,12 +705,6 @@ export function installOperatorMotion(doc: Document): () => void {
   const focused = () => {
     runtime.cancelAll((request) => request.item === 'M1-03' || request.item === 'M1-12');
   };
-  const selector = `[role="dialog"], [role="alertdialog"], [role="menu"], [role="tooltip"], ${OPERATOR_NOTICE_SELECTOR}, [data-testid="library-sheet"], [data-testid="sabha-flow"], [data-testid="tool-drawer"], [data-tool-body], [id$="-body"]`;
-  const rememberToggles = (node: HTMLElement) => {
-    for (const toggle of [node, ...node.querySelectorAll<HTMLElement>('[role="switch"]')])
-      if (toggle.getAttribute('role') === 'switch')
-        toggles.set(toggle, toggle.getAttribute('aria-checked') === 'true');
-  };
   const morphToggle = (button: HTMLElement) => {
     if (root.dataset['arrangement'] === 'console') {
       // Native Toggle owns its knob. Header screen switches have a dot, not an invented sliding control.
@@ -826,17 +833,11 @@ export function installOperatorMotion(doc: Document): () => void {
       }
       for (const node of record.addedNodes) {
         if (!(node instanceof win.HTMLElement) || node.hasAttribute('data-operator-motion-paint')) continue;
-        rememberToggles(node);
-        if (node.matches(selector)) arrive(node);
-        node.querySelectorAll<HTMLElement>(selector).forEach(arrive);
-        for (const row of [
-          node,
-          ...node.querySelectorAll<HTMLElement>(
-            '[data-testid="presentation-row"], [data-testid="playlist-node"]',
-          ),
-        ])
-          if (row.matches('[data-testid="presentation-row"], [data-testid="playlist-node"]'))
-            addedRows.add(row);
+        for (const part of heardIn(node)) {
+          if (part.matches(SWITCHES)) toggles.set(part, part.getAttribute('aria-checked') === 'true');
+          if (part.matches(ARRIVALS)) arrive(part);
+          if (part.matches(ROWS)) addedRows.add(part);
+        }
       }
     }
     // The cascade's first three rows that are safe and seen, in the order they came; no row past them (an opened

@@ -144,7 +144,7 @@ export async function publishDownload(
       // A copy temporarily needs the entire file again; the earlier download estimate cannot reserve it.
       if ((await free(folder)) - Number(before.size) < LINK_KEEP_FREE_BYTES)
         throw new PublicationSpaceFailure(
-          'Saving this download would leave less than 2 GB free on that disk, which Drashti keeps free for the show. Free up space or choose another folder.',
+          'Saving this download would leave less than 2 GB free on that drive, which Drashti keeps free for the show. Free up space or choose another folder.',
         );
       await idle();
       if (!sameFile(before, await input.stat({ bigint: true })) || !(await sourceCurrent(before)))
@@ -176,7 +176,7 @@ export async function publishDownload(
         const allowance = Math.min(buffer.length, remaining);
         if ((await free(folder)) - allowance < LINK_KEEP_FREE_BYTES)
           throw new PublicationSpaceFailure(
-            'That disk has less than 2 GB free, which Drashti keeps free for the show.',
+            'That drive has less than 2 GB free, which Drashti keeps free for the show.',
           );
         await idle();
         const { bytesRead } = await input.read(buffer, 0, allowance, null);

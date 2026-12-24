@@ -197,7 +197,8 @@ export class OriginalsStore {
       if (!validOriginal(original) || hashed.bytes !== before.size)
         return {
           ok: false,
-          message: 'The document could not be copied whole. Check free disk space and import it again.',
+          message:
+            'The document could not be copied whole. Check the drive’s free space and import it again.',
         };
       if (signal?.aborted) return { ok: false, message: 'Cancelled.' };
       const folder = join(this.mediaDir, ORIGINALS_DIR, hashPrefix(original.sha256));

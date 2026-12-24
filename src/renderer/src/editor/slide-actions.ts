@@ -81,7 +81,7 @@ export function movedSlides(before: EditDoc, after: EditDoc, ids: readonly strin
   return { doc: after, said };
 }
 
-export function deleteChosenSlides(): void {
+export function deleteSlides(these?: readonly string[]): void {
   actOnSlides((doc, ids) => {
     const left = takeOutSlides(doc, ids);
     if (!left) {
@@ -89,9 +89,10 @@ export function deleteChosenSlides(): void {
       return null;
     }
     return { ...left, said: `${named(doc, ids)} deleted.` };
-  });
+  }, these);
   chooseSlides(false);
 }
+export const deleteChosenSlides = (): void => deleteSlides();
 
 /** Hidden in the show, or shown again: all as the first of them is not now. */
 export function hideChosenSlides(): void {

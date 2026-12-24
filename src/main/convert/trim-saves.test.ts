@@ -30,6 +30,8 @@ const H264: MediaInfo = {
 function setup(info: MediaInfo = H264) {
   const copies: { source: string; dest: string; copy: CopyOptions; finish: (r: FitResult) => void }[] = [];
   const imported: string[] = [];
+  const logged: string[] = [];
+  let broke: Error | null = null;
   const changes: SaveJob[][] = [];
   let chosen: string | null = join(work, 'Placeholder Katha (0m 04s).mp4');
   const saves = new TrimSaves({
@@ -42,6 +44,7 @@ function setup(info: MediaInfo = H264) {
       return Promise.resolve(chosen);
     },
     saveCopy: (source, dest, _info, copy) => {
+      if (broke) throw broke;
       let finish: (r: FitResult) => void = () => undefined;
       const done = new Promise<FitResult>((resolve) => {
         finish = resolve;
@@ -57,10 +60,14 @@ function setup(info: MediaInfo = H264) {
       return Promise.resolve(true);
     },
     changed: (jobs) => changes.push(jobs),
-    log: () => undefined,
+    log: (_level, message) => logged.push(message),
   });
   return {
     saves,
+    logged,
+    breaks: (error: Error | null) => {
+      broke = error;
+    },
     copies,
     imported,
     changes,
@@ -122,6 +129,18 @@ describe('Save as MP4', () => {
       ['failed', 'FFmpeg could not save it as an MP4.'],
     ]);
     expect(saves.stop('job-1')).toBe(true);
+  });
+
+  it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
+    const { saves, logged, breaks } = setup();
+    const part = { mediaId: 'v1', startMs: 0, endMs: 4000, addToLibrary: false };
+    const message = 'This part could not be saved. Save it again.';
+    breaks(new Error('Placeholder: it broke'));
+    expect(await saves.save(part)).toEqual({ ok: false, message });
+    expect(saves.list()).toMatchObject([{ state: 'failed', note: null, message }]);
+    expect(logged).toEqual(['A part could not be saved: Error: Placeholder: it broke']);
+    breaks(null);
+    expect(await saves.save(part)).toMatchObject({ ok: true, job: { state: 'saving' } });
   });
 
   it('refuses plainly what it cannot save, and saves nothing when the dialog is closed', async () => {
