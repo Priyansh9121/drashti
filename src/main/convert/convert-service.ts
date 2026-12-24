@@ -117,8 +117,8 @@ export interface ConvertDeps {
   preparationPlatform?: NodeJS.Platform;
   /** Why jobs must wait for the stream or a recording, or null. */
   busy(): string | null;
-  /** Background conversions also wait while there is something live. */
-  showBusy?(): boolean;
+  /** Background conversions also wait while there is something live; `butMusic`, an audio playlist's music left out. */
+  showBusy?(butMusic?: boolean): boolean;
   /**
    * Why a save the operator asked for waits (alpha.22, shared/save-waits.ts: the stream on air, a recording, a video or
    * a sound playing), in the operator's words, or null: a still, a picture or the Wallpaper up never holds it; busy()
@@ -268,6 +268,8 @@ export interface CopyOptions {
   lengthMs: number;
   /** Wait while show layers are up, including when a show starts during the copy. */
   waitForShow?: boolean;
+  /** With waitForShow: an audio playlist's music alone does not hold it (alpha.31: the waveform of the song that plays). */
+  besideMusic?: boolean;
   /**
    * A save the operator asked for (alpha.22: Trim on a row, Edit Video's Save, Export clip…): it waits only while
    * deps.saveBusy says why (what plays, the stream, a recording), stopping as that starts; waitForShow is then left out.
@@ -308,12 +310,14 @@ export interface CopyOptions {
   };
   /** Validate an encoded video in this worker before it receives a public filename. */
   validate?: ((info: MediaInfo) => void) | ((info: MediaInfo) => string);
-  /** User-requested files go before speculative copies when the worker next becomes free. */
+  /** User-requested files go before speculative copies when the worker next becomes free; songs' shapes go last. */
   background?: boolean;
   /** Hash/copy/register in this same worker. Activity aborts this work before publication. */
   preparePublish?(temporary: string, signal: AbortSignal): Promise<void>;
   /** Bounded consumers only; called afresh after args() resets each attempt's reducers. */
   stdout?(chunk: Buffer): void;
+  /** At most so many bytes of it are taken a second: FFmpeg waits with the rest, and reads its file no faster either. */
+  stdoutPerSecond?: number;
   /** Materialize a reduced artifact, after close drained all FFmpeg output. */
   finish?(temporary: string): void;
   /** Refuse preparation when below-normal priority cannot be verified. */
@@ -333,10 +337,15 @@ export interface ReadWords {
   more: { info: MediaInfo; words: string; packets: Listed }[];
 }
 
+/**
+ * What a job waits for beside the stream and a recording. True: anything up; 'but music': anything but an audio playlist's
+ * music (CopyOptions.besideMusic); 'playing': only what saveBusy says (CopyOptions.waitForPlaying).
+ */
+type WaitsFor = boolean | 'playing' | 'but music';
+
 interface FileJob {
   id: string;
-  /** True: it waits while anything is up; 'playing': only while saveBusy says why (CopyOptions.waitForPlaying). */
-  waitForShow: boolean | 'playing';
+  waitForShow: WaitsFor;
   source: string;
   dest: string;
   info: MediaInfo;
@@ -357,7 +366,12 @@ interface RunningFile {
   limitMs: number;
   /** Something went up beside an FFmpeg that has all the threads: it begins again on one. */
   showUp: (() => void) | null;
+  /** It was stopped for another file (givesWay), not for a show, the stream or a recording. */
+  madeWay?: boolean;
 }
+/** Who goes first: what somebody asked for (0), what Drashti makes ready by itself (1), and last a song's shape (2). */
+const turnOf = ({ copy }: FileJob): 0 | 1 | 2 => (copy?.besideMusic ? 2 : copy?.background ? 1 : 0);
+
 /** How one FFmpeg of a file being made ended. */
 interface FfmpegEnd {
   code: number | null;
@@ -793,7 +807,7 @@ export class ConvertService {
     return { ok: true };
   }
 
-  private waitFor(waitForShow: boolean | 'playing'): string | null {
+  private waitFor(waitForShow: WaitsFor): string | null {
     // A save the operator asked for (alpha.22): only what plays, the stream or a recording holds it. Whatever the stream
     // check (busy) says holds it too, so a reason busy gains is never skipped (the save-trim review's SHOULD-5); the
     // save's own words when both say why.
@@ -803,7 +817,7 @@ export class ConvertService {
     }
     return (
       this.deps.busy() ??
-      (waitForShow && this.deps.showBusy?.()
+      (waitForShow && this.deps.showBusy?.(waitForShow === 'but music')
         ? 'Waits while the show is on, then carries on by itself.'
         : null)
     );
@@ -817,8 +831,30 @@ export class ConvertService {
       file.showUp?.();
   }
 
-  private pauseForActivity(running: Running | RunningFile, waitForShow: boolean | 'playing'): Stop | null {
-    if (!running.stop && this.waitFor(waitForShow) !== null) {
+  /** The library's next conversion: one an import found waits its moment after the import (Session 50). */
+  private readyJob(): ConversionJob | undefined {
+    const now = Date.now();
+    return this.jobs.find((j) => j.state === 'waiting' && (this.heldUntil.get(j.id) ?? 0) <= now);
+  }
+
+  /**
+   * A song's shape is read slowly, minutes for a long recording: it gives way at once to whatever else may go now, and
+   * begins again after it. Each is asked as watch and nextFile ask it, so what stopped the song is what goes.
+   */
+  private givesWay(job: FileJob): boolean {
+    return (
+      turnOf(job) === 2 &&
+      ((this.waitFor(true) === null && this.readyJob() !== undefined) ||
+        this.files.some((file) => turnOf(file) < 2 && this.waitFor(file.waitForShow) === null))
+    );
+  }
+
+  private pauseForActivity(running: Running | RunningFile, waitForShow: WaitsFor): Stop | null {
+    if (running.stop) return running.stop;
+    const held = this.waitFor(waitForShow) !== null;
+    const madeWay = !held && 'children' in running && this.givesWay(running.job);
+    if (held || madeWay) {
+      if ('children' in running) running.madeWay = madeWay;
       running.stop = 'wait';
       if ('preparing' in running) running.preparing?.abort();
       if ('preparation' in running) running.preparation?.abort();
@@ -870,9 +906,8 @@ export class ConvertService {
       if (!next && !busy && !this.runningFile && now >= this.sweepFrom) void this.reread?.step(now);
       return;
     }
-    // One an import found waits its moment after the import (Session 50); the timer looks again.
-    const now = Date.now();
-    const ready = this.jobs.find((j) => j.state === 'waiting' && (this.heldUntil.get(j.id) ?? 0) <= now);
+    // The timer looks again.
+    const ready = this.readyJob();
     if (!ready) return;
     this.heldUntil.delete(ready.id);
     void this.run(ready);
@@ -1217,7 +1252,10 @@ export class ConvertService {
     const done = new Promise<FitResult>((resolve) => {
       this.files.push({
         id,
-        waitForShow: copy.waitForPlaying === true ? 'playing' : copy.waitForShow === true,
+        waitForShow:
+          copy.waitForPlaying === true
+            ? 'playing'
+            : copy.waitForShow === true && (copy.besideMusic === true ? 'but music' : true),
         source,
         dest,
         info,
@@ -1257,10 +1295,11 @@ export class ConvertService {
   /** Start the first file eligible under its show and stream gates. */
   private nextFile(): void {
     let ready = -1;
+    let turn = 3;
     for (const [at, job] of this.files.entries()) {
       const note = this.waitFor(job.waitForShow);
       if (note === null) {
-        if (ready < 0 || (this.files[ready]?.copy?.background && !job.copy?.background)) ready = at;
+        if (turnOf(job) < turn) [ready, turn] = [at, turnOf(job)];
       } else if (note !== job.note) {
         job.note = note;
         job.options.waiting?.(note);
@@ -1435,7 +1474,11 @@ export class ConvertService {
         } catch {
           end.outputFailed = true;
           letGo(child);
+          return;
         }
+        if (copy?.stdoutPerSecond === undefined) return;
+        child.stdout.pause();
+        setTimeout(() => child.stdout.resume(), (chunk.length / copy.stdoutPerSecond) * 1000);
       });
     this.pauseForActivity(running, waitForShow);
     const reader = new ProgressReader(
@@ -1775,7 +1818,9 @@ export class ConvertService {
         this.files.unshift(job);
         this.deps.log(
           'info',
-          `A video waiting to be ${what} paused for the show or stream: it starts again afterwards`,
+          running.madeWay
+            ? `A song being ${what} made way for another file: it starts again afterwards`
+            : `A ${job.copy?.besideMusic ? 'song' : 'video'} waiting to be ${what} paused for the show or stream: it starts again afterwards`,
         );
         this.watch();
         return;

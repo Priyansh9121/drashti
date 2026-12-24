@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * words show as before. So each word's room must be the row's own width with that word, from the window's own font,
  * and only a step over it: a room under it leaves loop and shuffle on a line of their own at 1024 wide beside the tool
  * rail, and a room well over it drops the words where they fit. The font is the one the window draws buttons in
- * (render/fonts.css: Noto Sans, fontsource's latin face, weight 500 for a secondary button's words, text-sm 14 px).
+ * (render/fonts.css: Noto Sans, fontsource's latin face, weight 500 for a secondary button’s words, text-base 16 px on the largest).
  * Its advances are read from the file itself, kerning aside (it only narrows a word). A renderer test reads no file,
  * so this half is here, as live-rest-sections.test.ts is.
  */
@@ -24,7 +24,7 @@ const FONT = join(
   'noto-sans-latin-500-normal.woff',
 );
 const WORDS = readFileSync(join(ROOT, 'src', 'renderer', 'src', 'music', 'play-words.ts'), 'utf8');
-const PANEL = readFileSync(join(ROOT, 'src', 'renderer', 'src', 'music', 'MusicPanel.tsx'), 'utf8');
+const PLAYER = readFileSync(join(ROOT, 'src', 'renderer', 'src', 'music', 'MusicPlayer.tsx'), 'utf8');
 
 /** A word's advance at this size in the WOFF 1.0 font (its hmtx through its cmap's format 4 table). */
 function advance(file: string, text: string, px: number): number {
@@ -76,13 +76,14 @@ function advance(file: string, text: string, px: number): number {
 }
 
 /*
- * The row without Play's or Pause's words (MusicPanel.tsx, ui/Button.tsx's sizes): previous and next, md icon buttons
+ * The row without Play's or Pause's words (MusicPlayer.tsx, ui/Button.tsx's sizes): previous and next, md icon buttons
  * (32 px); the two skips, compact sm icon buttons (28 px) a gap-1 apart; loop and shuffle, sm icon buttons (28 px) a
- * gap-1 apart; and gap-1 (4 px) between the row's five parts. The button with words: a 1 px border each side, px-3,
- * its 16 px icon and gap-1.5 (6 px) before the words.
+ * gap-1 apart; and gap-1 (4 px) between the row's five parts. The button with words, the largest of them since alpha.31
+ * (lg): a 1 px border each side, px-4, its 18 px icon and gap-2 (8 px) before the words, at 16 px.
  */
 const ROW_BUT_THE_BUTTON = 32 + 32 + (28 + 4 + 28) + (28 + 4 + 28) + 4 * 4;
-const BUTTON_BUT_THE_WORDS = 2 + 2 * 12 + 16 + 6;
+const BUTTON_BUT_THE_WORDS = 2 + 2 * 16 + 18 + 8;
+const WORDS_PX = 16;
 const REM = 16;
 
 /** Each word's room as play-words.ts gives it, in px, checked against the classes written out there. */
@@ -90,20 +91,20 @@ function roomOf(word: 'Pause' | 'Play'): number {
   const found = new RegExp(`${word}: \\{\\s*room: '([0-9.]+)rem'`, 'u').exec(WORDS);
   if (!found?.[1]) throw new Error(`no room for ${word} in play-words.ts`);
   const rem = found[1];
-  for (const cls of [`@max-[${rem}rem]/music-row:sr-only`, `@max-[${rem}rem]/music-row:w-8`])
+  for (const cls of [`@max-[${rem}rem]/music-row:sr-only`, `@max-[${rem}rem]/music-row:w-10`])
     expect(WORDS, `${word}'s ${cls} written out whole`).toContain(cls);
   return parseFloat(rem) * REM;
 }
 
 describe('Audio’s row “Play the music” and the room for Play’s and Pause’s words', () => {
-  it('reads the window’s font: Noto Sans Medium at 14 px', () => {
-    expect(advance(FONT, 'Pause', 14)).toBeCloseTo(40.17, 1);
-    expect(advance(FONT, 'Play', 14)).toBeCloseTo(27.72, 1);
+  it('reads the window’s font: Noto Sans Medium at 16 px', () => {
+    expect(advance(FONT, 'Pause', WORDS_PX)).toBeCloseTo(45.91, 1);
+    expect(advance(FONT, 'Play', WORDS_PX)).toBeCloseTo(31.68, 1);
   });
 
   for (const word of ['Pause', 'Play'] as const)
     it(`${word}: its room is the row's own width with its words, and only a step over it (under 4 px)`, () => {
-      const row = ROW_BUT_THE_BUTTON + BUTTON_BUT_THE_WORDS + advance(FONT, word, 14);
+      const row = ROW_BUT_THE_BUTTON + BUTTON_BUT_THE_WORDS + advance(FONT, word, WORDS_PX);
       const room = roomOf(word);
       expect(
         room,
@@ -112,24 +113,25 @@ describe('Audio’s row “Play the music” and the room for Play’s and Pause
       expect(room - row).toBeLessThan(4);
     });
 
-  it('with its icon alone the row is 232 px, so it keeps one line where the words would not fit', () => {
-    expect(ROW_BUT_THE_BUTTON + 32).toBe(232);
+  it('with its icon alone the row is 240 px, so it keeps one line where the words would not fit', () => {
+    expect(ROW_BUT_THE_BUTTON + 40).toBe(240);
   });
 
   it('the row is the container, with the parts the widths above count', () => {
-    expect(PANEL).toContain('className={`${MUSIC_ROW} flex flex-wrap items-center gap-1`}');
-    expect(PANEL).toContain('<SkipButtons layer="audio" shown={isShownPlaying ? skips : null} compact />');
+    expect(PLAYER).toContain('className={`${MUSIC_ROW} flex flex-wrap items-center gap-1`}');
+    expect(PLAYER).toContain('<SkipButtons layer="audio" shown={playing ? skips : null} compact />');
   });
 
   for (const word of ['Pause', 'Play'] as const)
-    it(`${word} in MusicPanel.tsx: a show control named ${word}, its square and its words by its room, its tooltip only while they are hidden`, () => {
-      const at = PANEL.indexOf(
+    it(`${word} in MusicPlayer.tsx: a show control named ${word}, its square and its words by its room, its tooltip only while they are hidden`, () => {
+      const at = PLAYER.indexOf(
         `<Tooltip content="${word}" describes={false} onlyWhen={() => wordsHidden(playWords.current)}>`,
       );
       expect(at, `${word}'s tooltip`).toBeGreaterThan(-1);
-      const button = PANEL.slice(at, PANEL.indexOf('</Tooltip>', at));
+      const button = PLAYER.slice(at, PLAYER.indexOf('</Tooltip>', at));
       for (const part of [
         '<Button',
+        'size="lg"',
         'variant="secondary"',
         'instant',
         `aria-label="${word}"`,
