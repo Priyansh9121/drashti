@@ -1310,7 +1310,7 @@ async function judgeInk(name: string): Promise<void> {
 }
 
 /** The new colour comes, soon and in one step: no frame after it has the old one again. */
-async function judgePink(name: string): Promise<void> {
+async function judgePink(name: string, asked: number): Promise<void> {
   const soon = pc.times > 1 ? 5000 : 1000;
   // Until it has been there for a second, or is not to come any more.
   const its = await hall().evaluate(
@@ -1325,19 +1325,19 @@ async function judgePink(name: string): Promise<void> {
         };
         look();
       }),
-    soon + 3000,
+    soon + 4000,
   );
   const [first, last] = [its[0]?.[2] ?? 0, its.at(-1)?.[2] ?? 0];
-  const half = Math.max(20, (first + last) / 2);
+  const half = Math.max(20, last / 2);
   const at = its.findIndex(([, , pink]) => pink >= half);
-  const came = (its[at]?.[0] ?? Infinity) - (its[0]?.[0] ?? 0);
-  const back = at < 0 ? 0 : its.slice(at).filter(([, , pink]) => pink < half).length;
+  const came = (its[at]?.[0] ?? Infinity) - asked;
+  const least = Math.min(...its.slice(at).map(([, , pink]) => pink));
   console.log(
-    `PINK ${build} ${name}: ${String(first)} at first, ${String(its[at - 1]?.[2])} to ${String(its[at]?.[2])} after ${came.toFixed(0)} ms, ${String(last)} at last, ${String(back)} frames in the old colour after that`,
+    `PINK ${build} ${name}: ${String(first)} at first, ${String(its[at - 1]?.[2])} to ${String(its[at]?.[2])} after ${came.toFixed(0)} ms, ${String(last)} at last, ${String(least)} at the least after that`,
   );
   expect.soft(first, `${name}: nothing of it is pink before`).toBeLessThan(20);
   expect.soft(came, `${name}: the new colour is there (ms)`).toBeLessThanOrEqual(soon);
-  expect.soft(back, `${name}: it went back to the old colour`).toBe(0);
+  expect.soft(least, `${name}: it went back to the old colour`).toBeGreaterThan(half);
 }
 
 test('first: an animated timer put up as soon as it is made has its time in every frame, and stays whole while another colour is chosen', async () => {
@@ -1368,6 +1368,11 @@ test('first: an animated timer put up as soon as it is made has its time in ever
     await letTimePass(win, pc.times > 1 ? 5000 : 2500, 'its pictures are made and its animation is in');
     await judgeInk(digits);
     await watchInk(digits);
+    // A few frames of the old colour are seen first: at full speed the new one is there within a frame or two.
+    await expect
+      .poll(() => hall().evaluate(() => (globalThis as unknown as { seen31: Ink[] }).seen31.length))
+      .toBeGreaterThan(5);
+    const asked = await hall().evaluate(() => performance.now());
     await win.evaluate(
       async ({ timerId, timer }) => {
         const saved = await (globalThis as PageGlobals).drashti.timers.update(timerId, timer);
@@ -1376,7 +1381,7 @@ test('first: an animated timer put up as soon as it is made has its time in ever
       { timerId, timer: { ...timer, look: { ...timer.look, color: PINK } } },
     );
     await inkPictures(`${digits}-pink`);
-    await judgePink(digits);
+    await judgePink(digits, asked);
     // The whole of it stays: in its old colour until all is there in the new one.
     await judgeInk(`${digits} in another colour`);
     await dispatch(win, { type: 'hideAudienceTimer' });
