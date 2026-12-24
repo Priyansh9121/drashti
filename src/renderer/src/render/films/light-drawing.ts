@@ -2,50 +2,59 @@ import { easeIn, easeInOut, easeOut, mix, part, smooth, type Film, type FilmFram
 import { shaderFilm } from './shader-film';
 
 /*
- * Light drawing: one line of light, a pen's stroke in the dark, writes a flourish and runs on round the frame without
+ * Light drawing: one line of light, a pen's stroke in the dark, writes a lotus and runs on round the frame without
  * lifting; behind it the plate clears out of smoke. Going, the line is taken up from where it began, the smoke closes.
  */
 
-const LEAD = 132;
+const LEAD = 140;
 const SETTLE = 5000;
-/** The flourish, a pen's one curve: control points round its middle, in units, up positive. */
-const CURVE = [
-  [-58, -20],
-  [-30, -44],
-  [6, -40],
-  [20, -6],
-  [16, 34],
-  [-12, 50],
-  [-34, 26],
-  [-22, -2],
-  [10, -22],
-  [44, -34],
-  [70, -52],
+/** The lotus's petals from the left: where each ends, how wide it is. They all start from one point. */
+const PETALS = [
+  [-57, -13, 15],
+  [-38, 22, 17],
+  [0, 41, 17],
+  [38, 22, 17],
+  [57, -13, 15],
 ] as const;
-/** Short straight pieces of it, smooth through every point: what the shader measures against. */
-const STEPS = 28;
-const PATH = (() => {
-  const at = (i: number) => CURVE[Math.max(0, Math.min(CURVE.length - 1, i))] ?? CURVE[0];
-  const points: number[] = [];
-  let length = 0;
-  let last: [number, number] | null = null;
-  for (let n = 0; n <= STEPS; n++) {
-    const s = (n / STEPS) * (CURVE.length - 1);
-    const i = Math.min(CURVE.length - 2, Math.floor(s));
-    const t = s - i;
-    const one = (axis: 0 | 1) => {
-      const [a, b, c, d] = [at(i - 1)[axis], at(i)[axis], at(i + 1)[axis], at(i + 2)[axis]];
-      return (
-        0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)
-      );
-    };
-    const p: [number, number] = [one(0), one(1)];
-    if (last) length += Math.hypot(p[0] - last[0], p[1] - last[1]);
-    points.push(p[0], p[1], length, 0);
-    last = p;
+const ROOT = -31;
+/** Where the stroke meets the frame's lower edge, from the lotus's middle. */
+const JOIN = -34;
+/** Short straight pieces of each curve. */
+const EACH = 6;
+const POINTS = PETALS.length * 2 * EACH + EACH + 1;
+
+type Point = readonly [number, number];
+/** The stroke on a plate half as high as `h`: points, and how far along it each of them is. */
+function stroke(h: number) {
+  const curves: (readonly [Point, Point, Point, Point])[] = [];
+  const root: Point = [0, ROOT];
+  for (const [x, y, wide] of PETALS) {
+    const tip: Point = [x, y];
+    const [dx, dy] = [x, y - ROOT];
+    const long = Math.hypot(dx, dy);
+    const [sx, sy] = [(-dy / long) * wide, (dx / long) * wide];
+    const on = (t: number, side: number): Point => [dx * t + sx * side, ROOT + dy * t + sy * side];
+    curves.push([root, on(0.3, 1.25), on(0.78, 0.8), tip], [tip, on(0.78, -0.8), on(0.3, -1.25), root]);
   }
+  curves.push([root, [-13, ROOT - 7], [-8, -h], [JOIN, -h]]);
+  const points = [0, ROOT, 0, 0];
+  let length = 0;
+  let last: Point = root;
+  for (const [a, b, c, d] of curves)
+    for (let n = 1; n <= EACH; n++) {
+      const t = n / EACH;
+      const at = (axis: 0 | 1) =>
+        (1 - t) ** 3 * a[axis] +
+        3 * (1 - t) ** 2 * t * b[axis] +
+        3 * (1 - t) * t * t * c[axis] +
+        t ** 3 * d[axis];
+      const p: Point = [at(0), at(1)];
+      length += Math.hypot(p[0] - last[0], p[1] - last[1]);
+      points.push(p[0], p[1], length, 0);
+      last = p;
+    }
   return { points, length };
-})();
+}
 
 function moment(f: FilmFrame) {
   const { ms, phase } = f;
@@ -70,12 +79,13 @@ function moment(f: FilmFrame) {
 }
 
 const GLSL = `
-uniform vec4 uPath[${String(STEPS + 1)}];
+const int STEPS = ${String(POINTS - 1)};
+uniform vec4 uPath[STEPS + 1];
 uniform vec4 uLine;    // where the light has been taken up to, written to, the glowing head, how warm it still is
 uniform vec4 uPlate;   // smoke cleared, the flourish's middle x, its length, seconds
 const float R = 14.0;
 
-/** Along the frame from its lower left, right, up and round: x how far along, y how far off. */
+/** Along the frame from where the stroke meets it, left, up and round: x how far along, y how far off. */
 vec2 frame_(vec2 p, vec2 h) {
   float d = abs(box(p, h, R));
   vec2 a = vec2(p.x + h.x, p.y + h.y);
@@ -83,7 +93,7 @@ vec2 frame_(vec2 p, vec2 h) {
   float low = -p.y - h.y, high = p.y - h.y, right = p.x - h.x, left = -p.x - h.x;
   float most = max(max(low, high), max(right, left));
   float s = most == low ? a.x : most == right ? w + a.y : most == high ? w + t + (w - a.x) : 2.0 * w + t + (t - a.y);
-  return vec2(clamp(s, 0.0, 2.0 * (w + t)), d);
+  return vec2(mod(uPlate.y + ${JOIN.toFixed(1)} + h.x - clamp(s, 0.0, 2.0 * (w + t)), 2.0 * (w + t)), d);
 }
 // A stroke of light at a distance: a fine core and the air round it.
 float glow(float d, float hot) { return exp(-d * d / 1.1) * 1.25 + (0.55 / (1.0 + d * d * 0.16) + 0.16 * exp(-d / 17.0)) * hot; }
@@ -96,11 +106,12 @@ vec4 film(vec2 p) {
 
   // The plate behind: ink-dark, clearing out of smoke from where the pen has been.
   float d = box(p, h, R);
-  vec4 n = noise(p * 0.0011 + vec2(uPlate.w * 0.05, -uPlate.w * 0.03));
-  vec4 m = noise(p * 0.0034 - vec2(uPlate.w * 0.08, 0.0));
-  float smoke = n.x * 0.62 + m.y * 0.38;
+  // Smoke curls: it is carried aside by itself.
+  vec2 curl = (noise(p * 0.00055 + vec2(uPlate.w * 0.035, 0.2)).xz - 0.5) * 0.16;
+  float smoke = noise(p * vec2(0.00060, 0.00095) + curl + vec2(uPlate.w * 0.05, -uPlate.w * 0.03)).x * 0.72;
+  smoke += noise(p * 0.0016 + curl * 1.7 - vec2(uPlate.w * 0.07, 0.0)).z * 0.28;
   float across = (p.x + h.x) / (2.0 * h.x);
-  float there = smoothstep(0.0, 0.34, uPlate.x * 1.75 - across * 0.62 - smoke * 0.72);
+  float there = smoothstep(0.0, 0.62, uPlate.x * 2.0 - across * 0.60 - smoke * 0.76);
   float shade = 0.40 * smoothstep(30.0, -26.0, box(p + vec2(-5.0, 13.0), h, 24.0)) * there;
   c = vec4(0.0, 0.0, 0.0, shade);
   float cover = inside(d);
@@ -117,8 +128,8 @@ vec4 film(vec2 p) {
   // The line itself: the flourish first, then the frame, one stroke.
   float best = 1e5, along = 0.0;
   vec2 q = p - vec2(uPlate.y, 0.0);
-  if (abs(q.x) < 190.0) {
-    for (int i = 0; i < ${String(STEPS)}; i++) {
+  if (abs(q.x) < 150.0) {
+    for (int i = 0; i < STEPS; i++) {
       vec2 a = uPath[i].xy, b = uPath[i + 1].xy - a;
       float t = clamp(dot(q - a, b) / dot(b, b), 0.0, 1.0);
       float s = mix(uPath[i].z, uPath[i + 1].z, t);
@@ -148,11 +159,11 @@ vec4 film(vec2 p) {
     vec2 head;
     if (at < uPlate.z) {
       head = uPath[0].xy;
-      for (int i = 0; i < ${String(STEPS)}; i++)
+      for (int i = 0; i < STEPS; i++)
         if (uPath[i].z <= at) head = mix(uPath[i].xy, uPath[i + 1].xy, clamp((at - uPath[i].z) / max(uPath[i + 1].z - uPath[i].z, 0.01), 0.0, 1.0));
       head.x += uPlate.y;
     } else {
-      float g = at - uPlate.z, w = 2.0 * h.x, t = 2.0 * h.y;
+      float g = mod(uPlate.y + ${JOIN.toFixed(1)} + h.x - (at - uPlate.z), 4.0 * (h.x + h.y)), w = 2.0 * h.x, t = 2.0 * h.y;
       head = g < w ? vec2(g - h.x, -h.y) : g < w + t ? vec2(h.x, g - w - h.y) : g < 2.0 * w + t ? vec2(h.x - (g - w - t), h.y) : vec2(-h.x, h.y - (g - 2.0 * w - t));
       vec2 corner = abs(head) - h + R;
       if (corner.x > 0.0 && corner.y > 0.0) head = sign(head) * (h - R + normalize(corner) * R);
@@ -173,7 +184,7 @@ export const lightDrawing: Film = {
     [26, 400, 0.02],
     [23, 400, 0.02],
   ],
-  pad: [30, 62, 30, 14],
+  pad: [30, 62, 32, 14],
   lead: LEAD,
   bleed: [84, 64, 84, 64],
   colours: { ground: '#0d0f16', ink: '#fdf6e8', light: '#f3d49a' },
@@ -195,14 +206,15 @@ export const lightDrawing: Film = {
   }),
   make: shaderFilm(GLSL, (f) => {
     const m = moment(f);
+    const { points, length } = stroke(f.box.h / 2);
     const breath = f.phase === 'rest' ? Math.sin(Math.PI * part(f.ms, 400, SETTLE)) ** 2 : 0;
     return {
-      uPath: PATH.points,
+      uPath: points,
       uLine: [m.from, m.to, m.head, m.warm + 0.24 * breath],
       uPlate: [
         m.clear,
         -f.box.w / 2 + 14 + LEAD / 2,
-        PATH.length,
+        length,
         (f.phase === 'in' ? f.ms : f.phase === 'rest' ? f.inMs : f.inMs + f.ms) / 1000,
       ],
     };

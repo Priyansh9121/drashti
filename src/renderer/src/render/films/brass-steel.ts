@@ -43,6 +43,7 @@ function moment(f: FilmFrame) {
 const GLSL = `
 uniform vec4 uSlide;   // upper half, lower half, how far apart, the post's height (0 to 1)
 uniform vec4 uTurn;    // the lock, its ring, the pins, the light as it shuts
+uniform float uCut;    // how deep the words are cut
 uniform vec2 uLamp;    // the lamp that passes over the resting steel: where, how strong
 const float R = 9.0;
 
@@ -77,13 +78,11 @@ vec4 film(vec2 p) {
   vec4 c = vec4(0.0);
   float postX = -uHalf.x + ${(LEAD / 2).toFixed(1)};
   float right = p.x - (postX + 20.0);
-  vec2 a = p - vec2(uSlide.x, uSlide.z), b = p - vec2(uSlide.y, -uSlide.z);
+  // Out from behind the post: the long part to the right, the short end to the left of it.
+  vec2 slid = right > -20.0 ? uSlide.xy : clamp(-uSlide.xy, 0.0, 72.0);
+  vec2 a = p - vec2(slid.x, uSlide.z), b = p - vec2(slid.y, -uSlide.z);
   float da = half_(a, 1.0), db = half_(b, 0.0);
-  // The plate's halves are only there once out from behind the post, but for the short end beyond it.
-  float out_ = max(-right, 0.0) * step(0.5, abs(uSlide.x) + abs(uSlide.y) + uSlide.z);
-  float shown_ = smoothstep(0.0, -1.0, out_ - 0.5);
-  float beyond = smoothstep(0.985, 1.0, uSlide.w) * smoothstep(uHalf.x * 0.5, 0.0, -uSlide.x);
-  float there = mix(shown_, 1.0, beyond * step(out_, 200.0) * smoothstep(40.0, 0.0, -uSlide.y));
+  float there = step(0.02, uSlide.w);
   float shade = 0.44 * max(drop(half_(a + vec2(-6.0, 13.0), 1.0), 26.0), drop(half_(b + vec2(-6.0, 13.0), 0.0), 26.0)) * there;
   c = vec4(0.0, 0.0, 0.0, shade);
   float high = smoothstep(-uHalf.y, uHalf.y, p.y);
@@ -153,10 +152,10 @@ vec4 film(vec2 p) {
     }
   }
   // The words, cut and filled with brass: a dark upper lip, a lit lower one.
-  float cut = words(p, 0.0);
+  float cut = words(p, 0.0), deep = uCut;
   float dark = max(words(p + vec2(0.7, -1.2), 1.0) - cut, 0.0);
   float lip = max(words(p + vec2(-0.8, 1.3), 0.7) - cut, 0.0);
-  c.rgb = c.rgb * (1.0 - 0.7 * dark) + uGround * lip * 1.6 * c.a;
+  c.rgb = c.rgb * (1.0 - 0.7 * dark * deep) + uGround * lip * 1.6 * deep * c.a;
   return c * uOpacity;
 }
 `;
@@ -194,6 +193,8 @@ export const brassSteel: Film = {
     return {
       uSlide: [m.top, m.low, m.part, m.post],
       uTurn: [m.lock, m.ring, m.pins, m.home],
+      uCut:
+        f.phase === 'rest' ? 1 : f.phase === 'in' ? smooth(part(f.ms, 1330, 1640)) : 1 - part(f.ms, 0, 110),
       uLamp: [mix(-f.box.w * 0.8, f.box.w * 0.8, smooth(breath)), Math.sin(Math.PI * breath)],
     };
   }),

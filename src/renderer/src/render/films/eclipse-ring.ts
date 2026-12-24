@@ -92,7 +92,10 @@ vec4 film(vec2 p) {
   }
   // The bead on its way along the upper edge.
   if (uRun.y > 0.001) {
-    vec2 at = vec2((uRun.x / 1.3 * 1.04 - 0.02) * 2.0 * half_.x - half_.x, half_.y - 1.0);
+    // It leaves the ring where it sat, comes up to the edge and runs along it to the far corner.
+    vec2 from = vec2(left, 0.0) + uRing.y * vec2(cos(0.86), sin(0.86));
+    vec2 at = vec2(clamp((uRun.x / 1.3 * 1.04 - 0.02) * 2.0 * half_.x - half_.x, from.x, half_.x - 12.0), 0.0);
+    at.y = mix(from.y, half_.y - 1.0, smoothstep(0.0, 90.0, at.x - from.x));
     vec2 q = p - at;
     float tail = smoothstep(0.0, 1.0, 1.0 + q.x / 230.0) * step(q.x, 0.0) * exp(-abs(q.y) / 1.3);
     float glow = exp(-dot(q, q) / 14.0) * 2.4 + 5.0 / (9.0 + dot(q * vec2(0.55, 1.0), q * vec2(0.55, 1.0))) + 0.10 * exp(-length(q) / 34.0);
