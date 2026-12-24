@@ -39,10 +39,11 @@ const ink: Drawing = {
     const first = knob(f, 0, large ? 1 : 0.8);
     const last = knob(f, 1, large ? 1 : 0.8);
 
-    // The switch beneath: matt white, in shade.
+    // The switch beneath: matt white, in shade. A small one in a dark window is of slate: off is never the brighter of the two.
     if (flow < 1) {
-      const dull = large ? 0.96 : f.dark ? 0.62 : 0.76;
-      const white = (n: number) => css([n * dull, n * dull, (n + 4) * dull]);
+      const slate = !large && f.dark;
+      const dull = large ? 0.96 : slate ? 0.2 : 0.76;
+      const white = (n: number, by = dull) => css([n * by, n * by, (n + 4) * by * (slate ? 1.16 : 1)]);
       pill(g, 0, 0, w, h);
       g.fillStyle = down(g, 0, h, [
         [0, white(196)],
@@ -62,12 +63,12 @@ const ink: Drawing = {
       shade(g, first.x, first.y + 5 * unit, first.r * 1.16, first.r * 1.1, 0.42);
       disc(g, first.x, first.y, first.r);
       g.fillStyle = down(g, first.y - first.r, first.y + first.r, [
-        [0, white(255)],
-        [1, white(206)],
+        [0, white(255, slate ? 0.48 : dull)],
+        [1, white(206, slate ? 0.36 : dull)],
       ]);
       g.fill();
       g.lineWidth = large ? 1 : 0.6;
-      g.strokeStyle = 'rgb(255 255 255 / 0.6)';
+      g.strokeStyle = `rgb(255 255 255 / ${slate ? 0.28 : 0.6})`;
       g.stroke();
     }
 
@@ -123,7 +124,8 @@ const ink: Drawing = {
         const up = -2 * nz * ny;
         const right = 2 * nz * nx;
         // Two long lamps: a white one above, a cool one low behind.
-        const above = part(up, 0.42, 0.62) * (1 - part(up, 0.86, 1)) * part(right, 0.75, -0.2);
+        const above =
+          part(up, 0.42, 0.62) * (1 - part(up, 0.86, 1)) * (large ? part(right, 0.75, -0.2) : 0.34);
         const below = part(up, -0.5, -0.8) * 0.5;
         const wet = 0.03 + (1 - nz) ** 2 * 0.16;
         rgba[0] = 255 * (wet + above * 0.86 + below * 0.42) + 3;
@@ -142,6 +144,8 @@ const ink: Drawing = {
     pill(g, 0, 0, w, h);
     g.clip();
     g.globalAlpha = seen;
+    // Its light lies on the ink: the whole length of a small one, which has only that to say it is on.
+    if (!large) glow(g, last.x, last.y, w * 0.86, [86, 140, 255], (f.dark ? 0.66 : 0.34) * seen);
     glow(g, last.x, last.y, size * 2.1, [150, 190, 255], 0.55 * seen);
     disc(g, last.x, last.y, size + (large ? 2.4 : 0.9));
     g.fillStyle = 'rgb(2 3 6 / 0.85)';
