@@ -125,7 +125,8 @@ export class EditService {
             ? error.message
             : 'The source video could not be prepared. Check its edits, then Save again.';
         }
-        return kept?.inspect(read, words);
+        kept?.inspect(read, words);
+        return undefined;
       },
       validate: (read) => {
         if (

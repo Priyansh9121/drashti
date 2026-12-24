@@ -158,6 +158,7 @@ export default defineConfig(
               'a hash’s first two letters, its folder',
             ],
             ['src/main/import/stand-in-converter.ts', 'hash.slice(0, ', 'a hash'],
+            ['src/main/convert/combine-plan.ts', "digest('hex').slice(0, 32)", 'a hash'],
             [
               'src/main/import/deck/quicklook.ts',
               "html.slice(0, html.lastIndexOf(')') + 1)",
