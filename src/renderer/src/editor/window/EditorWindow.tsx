@@ -6,7 +6,7 @@ import { loadMedia } from '../../library/library-store';
 import { connectPictureLooks } from '../../render/picture-looks';
 import { connectScreens } from '../../screens/screens-store';
 import { connectInputsList } from '../../video-inputs/video-inputs-store';
-import { isTyping } from '../../operator/useKeymap';
+import { answerUndo } from '../../ui/edit-undo';
 import { nowOpen } from '../../ui/now-open';
 import { openSlideEditor, setCloseWindow, useEditor } from '../editor-store';
 import { keepCopiesWith, setCopied } from '../clipboard';
@@ -57,19 +57,13 @@ export function EditorWindow() {
     });
     const offEdit = window.drashti.slideEditor.onEdit(editAsked);
     const offAsk = window.drashti.slideEditor.onAskClose(closeAsked);
-    // Edit › Undo and Redo while this window has the keyboard: typing in a field undoes itself.
-    const offUndo = window.drashti.app.onUndo(() => {
-      if (!isTyping(document.activeElement)) undoAny();
-    });
-    const offRedo = window.drashti.app.onRedo(() => {
-      if (!isTyping(document.activeElement)) redoAny();
-    });
+    // Undo and Redo: a field's own typing where the keyboard is, else the editor's last change (ui/edit-undo.ts).
+    const offUndo = answerUndo({ undo: undoAny, redo: redoAny });
     return () => {
       offLibrary();
       offEdit();
       offAsk();
       offUndo();
-      offRedo();
     };
   }, []);
 

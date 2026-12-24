@@ -6,7 +6,7 @@ Since alpha.31 one row of large tools stands above the slide, and it follows wha
 
 Everything else is behind **All tools**, at the top: six groups in a row of their own, **Words**, **Insert**, **Arrange**, **Design**, **Motion** and **Slides**, and at the right the settings of what is chosen. Drashti remembers whether it is on.
 
-Where the top row has no room for all its commands, as at 200% zoom, it wraps onto a second row and keeps them within reach. Use **Tab** and **Shift+Tab** between controls, and the arrow keys between the editor’s groups. In a short window the tools of a group fold under its tab: the tab shows them over the slide, **Escape** or a click elsewhere folds them, and **Keep the tools open** keeps them open. In a narrow window the **Settings of what is chosen** button (its sliders), at the slide's bottom left, opens the settings over the slide, and **Keep it open** keeps them beside it. What Drashti has to say about a PDF or a PowerPoint file is behind **About this file** (a warning sign), at the slide's top left. **Tab** out of what is open folds it too.
+Where the top row has no room for all its commands, as at 200% zoom, it wraps onto a second row and keeps them within reach. Use **Tab** and **Shift+Tab** between controls, and the arrow keys between the editor’s groups. In a short window the tools of a group fold under its tab: the tab shows them over the slide, **Escape** or a click elsewhere folds them, and **Keep the tools open** keeps them open. In a narrow window the **Settings of what is chosen** button (its sliders), at the slide's bottom left, opens the settings over the slide, and **Keep it open** keeps them beside it. When something in a PDF or a PowerPoint file could not be read or is missing, a warning sign, **About this file**, stands at the slide's top left and says what to do. **Tab** out of what is open folds it too.
 
 ## Edit slides…
 
@@ -97,7 +97,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 1. Open **Design** and choose the background.
 2. Press **Give every slide this slide’s look** to carry it to the whole presentation.
 3. Choose **Slide size** for a screen that is not 16:9.
-4. **What is on every slide…** opens the shared master: words or a picture put there show on every slide.
+4. **What is on all slides…** opens the shared master: words or a picture put there show on every slide.
 
 ![The design group in the slide editor](../screenshots/editor-design-1280x720.png)
 
@@ -142,16 +142,16 @@ The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter
 
 ## PDF pages
 
-**What it is.** A PDF's pages marked and changed: **Highlight**, **Underline**, **Strike through**, **Draw** and **Cover**, a page turned or deleted, another PDF's pages brought in, and a new PDF saved. The original PDF stays as it was.
+**What it is.** A PDF's pages marked and changed: **Highlight**, **Underline**, **Circle**, **Draw** and **Write**, a page turned, its edges cut, another PDF's pages put in, and a new PDF saved. The original PDF stays as it was.
 
 **When you would use it.** To highlight a line of a PDF before showing it.
 
 **How:**
 
-1. Choose the page on the left, then open **PDF pages**.
-2. Choose a mark, then drag over the part wanted.
-3. Use **Turn page right** or **Delete page**, or drag the page to move it.
-4. Press **Save** to keep it in the library.
+1. Choose the page on the left, or find it with **All pages…**
+2. Press **Highlight** or **Circle**, then drag across the words. Press **Stop** when you are done.
+3. Use **Turn page** or **Cut edges…**; delete, copy or drag pages in the list on the left.
+4. Press **Save** to keep it in the library, or **Save as PDF…** for a file to send.
 
 ![Placeholder PDF marks and the page controls](../screenshots/pdf-marks-pages.png)
 

@@ -402,3 +402,68 @@ it('validates the final cropped viewport while printing and normalizing the comp
   ).toBe(true);
   expect(await s.result).toEqual(new Uint8Array(bytes()));
 });
+
+it('prints the sheet of what was put on a page of the original, and passes a page with nothing on it by', async () => {
+  const win = new Window();
+  const session = new PdfCopySession({
+    open: () => win as unknown as BrowserWindow,
+    scaleFactor: () => 1,
+    assetDirs: () => [],
+    normalize: (data) => Promise.resolve(new Uint8Array(data)),
+  });
+  sessions.add(session);
+  const over = { id: 'marks', width: 480, height: 320, background: null, elements: [] };
+  const original = { kind: 'original' as const, sourceId: 'placeholder' };
+  const result = session.run(
+    {
+      pages: [
+        { ...original, page: 0 },
+        { ...original, page: 1, over },
+        { ...original, page: 2 },
+      ],
+      sources: [{ id: 'placeholder', data: new Uint8Array(bytes()) }],
+    },
+    () => true,
+    new AbortController().signal,
+  );
+  const own = win.webContents as unknown as WebContents;
+  const job = session.job(own);
+  if (!job) throw new Error('The private generated job was not admitted.');
+  expect(await session.print(own, job.id, 0)).toBeNull();
+  expect(await session.capture(own, job.id, 1)).toEqual(
+    new Uint8Array(Buffer.from('Generated effect pixels')),
+  );
+  expect(await session.print(own, job.id, 1)).toEqual(new Uint8Array(bytes()));
+  expect(await session.normalized(own, job.id, 1, metadata)).toEqual(new Uint8Array(bytes()));
+  const page = { width: 480, height: 320 };
+  expect(session.done(own, { id: job.id, data: new Uint8Array(bytes()), pages: [page, page, page] })).toBe(
+    true,
+  );
+  expect(await result).toEqual(new Uint8Array(bytes()));
+});
+
+it('refuses a sheet of marks that still has clicks, or is on no paper', async () => {
+  const open = vi.fn(() => new Window() as unknown as BrowserWindow);
+  const session = new PdfCopySession({
+    open,
+    assetDirs: () => [],
+    normalize: (data) => Promise.resolve(data),
+  });
+  sessions.add(session);
+  const sheet = { id: 'marks', width: 480, height: 320, background: null, elements: [] };
+  for (const over of [
+    { ...sheet, deck: { steps: [], media: [] } },
+    { ...sheet, width: 8 },
+  ])
+    expect(
+      await session.run(
+        {
+          pages: [{ kind: 'original', sourceId: 'placeholder', page: 0, over }],
+          sources: [{ id: 'placeholder', data: new Uint8Array(bytes()) }],
+        },
+        () => true,
+        new AbortController().signal,
+      ),
+    ).toBeNull();
+  expect(open).not.toHaveBeenCalled();
+});
