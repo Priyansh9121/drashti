@@ -7,9 +7,10 @@ import {
   operatorPage,
   operatorReady,
   setUpScreen,
+  slidesOf,
   type PageGlobals,
 } from './helpers';
-import { PLAYLIST, setUpPlaceholderShow, type PlaceholderShow } from './placeholder-show';
+import { KIRTAN, PLAYLIST, setUpPlaceholderShow, type PlaceholderShow } from './placeholder-show';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -120,6 +121,7 @@ test('one card goes along the bar’s keys, over the middle alone, and a press d
   await win.getByTestId('open-network').click();
   await expect(card).toHaveCount(0);
   await expect(win.getByTestId('open-network')).toHaveAttribute('data-chosen', '');
+  await expect(win.getByTestId('network-panel')).toBeVisible();
   await win.keyboard.press('Escape');
   await expect(win.getByTestId('open-network')).not.toHaveAttribute('data-chosen');
 });
@@ -217,7 +219,7 @@ test('no round key of a column, nor the panel, ever lies over or under a show co
     [1440, 900],
     [1920, 1080],
   ] as const;
-  const sheet = win.locator('link[href*="ToolPanel"]');
+  const sheet = win.locator('link[rel="stylesheet"][href*="ToolPanel"]');
   await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
   // The panel's own style sheet comes with the panel. Without it the round key once stood at the column's foot, under
   // Black-out.
@@ -334,7 +336,7 @@ test('with the panel open in a sabha the show keeps its keys, and nothing that i
     await expect(win.getByTestId('jump-box'), what).toHaveCount(0);
     await expect(win.locator('[aria-modal="true"]'), what).toHaveCount(0);
   };
-  await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
+  await slidesOf(win, KIRTAN).first().click();
   await expect.poll(now).toEqual(stands(0));
 
   // Opened and used by mouse: every key is the show's, the arrows and Space too.
@@ -424,6 +426,7 @@ test('with the panel open in a sabha the show keeps its keys, and nothing that i
 
 test('a tool is found, opened and used from the whole panel, by mouse and by key', async () => {
   const panel = win.locator(PANEL);
+  await slidesOf(win, KIRTAN).first().click();
   await win.getByTestId('all-tools-key').click();
   await panel.getByTestId('all-tools-timers-key').click();
   await expect.poll(async () => (await timers())[0]?.startedAt ?? null).not.toBeNull();
@@ -435,7 +438,6 @@ test('a tool is found, opened and used from the whole panel, by mouse and by key
 
   // A press anywhere else folds it, and does what it always does.
   await win.getByTestId('all-tools-key').click();
-  await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
   await win.getByRole('button', { name: /^Next/u }).first().click();
   await expect(panel).toHaveCount(0);
   await expect
