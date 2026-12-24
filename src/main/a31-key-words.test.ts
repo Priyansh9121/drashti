@@ -251,7 +251,7 @@ const BAR = said(KEYS, '--k3-bar-key:');
 const CALM_ROOM = said(CALM, '--calm-lit:');
 const EDGE = said(PILL, '--pill-line:');
 const GLASS_EDGE = said(GLASS, '--glass-line:');
-const PANE = said(PILL, 'var(--console-s2)) 38%');
+const PANE = said(PILL, 'var(--console-s2)) 46%');
 const TOOL = said(PILL, 'color: var(--console-tx)');
 const LIT = said(PILL, 'var(--console-rail-ring) 14%');
 const GLIDE = said(LIGHT, '--follow31-edge:');
@@ -339,7 +339,9 @@ function every(colour: ApprovedColour30): Record<string, number> {
     ['’s sign', 'var(--console-ic)'],
   ] as const) {
     const own = !dark && t.kt !== undefined && t.kt !== t.tx;
-    const now = (value: string) => plain(value, { ...base, ...GLIDE, ...(own ? GLOW : {}) }, dark);
+    // In some colours a sign is as its words are.
+    const now = (value: string) =>
+      plain(value, { ...base, ...GLIDE, ...(own ? GLOW : {}) }, dark).replace(/^currentcolor$/iu, t.tx);
     const onPane = (washes: string[]) =>
       least({ words: now(words), ground: t.s1, image: now(PANE['background-image'] ?? ''), washes }, [0, 1]);
     // The light where it is thickest, at its top.

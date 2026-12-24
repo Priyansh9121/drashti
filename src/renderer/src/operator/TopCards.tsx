@@ -80,10 +80,8 @@ export function TopCards({ keys, platform }: { keys: RefObject<HTMLElement | nul
   const id = of?.row.dataset['card'] as TopCardId | undefined;
   const goes = of !== null && pointed === null;
 
-  const [bar, middle] = [
-    of?.row.closest('[data-header]')?.getBoundingClientRect(),
-    document.querySelector("[data-arrangement-slot='middle']")?.getBoundingClientRect(),
-  ];
+  const bar = of?.row.closest('[data-header]')?.getBoundingClientRect();
+  const middle = of && document.querySelector("[data-arrangement-slot='middle']")?.getBoundingClientRect();
 
   useLayoutEffect(() => {
     const node = card.current;

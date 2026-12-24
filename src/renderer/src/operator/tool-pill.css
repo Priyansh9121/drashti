@@ -47,7 +47,7 @@
             color-mix(in oklab, var(--console-rail-ring) 34%, var(--console-s2))
           ),
           light-dark(
-            color-mix(in oklab, var(--console-rail-ring) 28%, var(--console-s2)),
+            color-mix(in oklab, var(--console-rail-ring) 12%, var(--console-s2)),
             color-mix(in oklab, var(--console-rail-ring) 16%, var(--console-s2))
           )
         );
