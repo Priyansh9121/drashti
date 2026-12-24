@@ -12,14 +12,17 @@ beforeEach(async () => {
   asked = [];
   closed = [];
   missing.clear();
+  vi.stubGlobal('fetch', (src: string) => {
+    asked.push(src);
+    return missing.has(src)
+      ? Promise.reject(new Error('no such file'))
+      : Promise.resolve({ blob: () => Promise.resolve({ src }) });
+  });
   vi.stubGlobal(
     'Image',
     class {
       src = '';
-      decode() {
-        asked.push(this.src);
-        return missing.has(this.src) ? Promise.reject(new Error('no such file')) : Promise.resolve();
-      }
+      decode = () => (this.src.startsWith('data:') ? Promise.resolve() : Promise.reject(new Error('held')));
     },
   );
   vi.stubGlobal('createImageBitmap', ({ src }: { src: string }) =>
@@ -44,6 +47,13 @@ describe('the rendered pictures of an animated timer', () => {
     expect(art.artHere(a)).toBe(true);
     expect(own).toMatchObject({ body: { src: 'body.webp' }, eyes: { src: 'eyes.webp' } });
     expect(asked).toEqual(['body.webp', 'eyes.webp']);
+  });
+
+  it('a small one that is written in the script is decoded without asking for it', async () => {
+    const own = art.art(a, { body: 'body.webp', dot: 'data:image/webp;base64,AA' });
+    await art.loadArt(a);
+    expect(own).toMatchObject({ body: { src: 'body.webp' }, dot: { src: 'data:image/webp;base64,AA' } });
+    expect(asked).toEqual(['body.webp']);
   });
 
   it('a show without any can always be drawn', async () => {

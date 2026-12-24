@@ -23,6 +23,7 @@ import type { SettingsRepo } from '../db/settings';
 import { handle } from '../ipc/handle';
 import type { Revisions } from './revisions';
 import { applySlideEdit, editDocOf, mediaIdsOf } from './slides';
+import { tooManyWords } from './words';
 import { nfcEditDoc } from '../../shared/nfc';
 import { ImportedSlides, type PdfEditorProgress } from './imported-slides';
 import type { SourceReader } from '../documents/source-reader';
@@ -548,9 +549,11 @@ export function registerSlidesIpc({
       !translationsUnchanged(editDocOf(checked.before, checked.now.name).doc, checked.doc)
     )
       return { ok: false, message: 'Use Pro Mode to change or check translations.' };
-    cancelSourcePreparation(checked.id);
     // Its words in one form, NFC, exactly as in the validated export document.
     const after = applySlideEdit(checked.before, checked.doc);
+    const tooMany = tooManyWords(checked.before, after);
+    if (tooMany) return tooMany;
+    cancelSourcePreparation(checked.id);
     presentations.setContent(after);
     const revisionId = revisions.keep([checked.before]);
     changed([checked.id]);

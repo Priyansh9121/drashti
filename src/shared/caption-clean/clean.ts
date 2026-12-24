@@ -88,11 +88,3 @@ export function cleanWords(words: readonly string[], bad: CleanLookup): CleanedW
   });
   return { kept, left };
 }
-
-/** A caption’s text with the bad words left out, one space between the words that stay; as given when none is. */
-export function cleanCaption(text: string, bad: CleanLookup): { text: string; left: number } {
-  const words = text.split(/\s+/u).filter((w) => w !== '');
-  const cleaned = cleanWords(words, bad);
-  if (cleaned.left === 0) return { text, left: 0 };
-  return { text: cleaned.kept.map((w) => w.text).join(' '), left: cleaned.left };
-}

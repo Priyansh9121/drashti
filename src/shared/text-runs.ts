@@ -1,6 +1,6 @@
 import type { Lang, TextRun } from './model';
 import { isIndic } from './model';
-import { readsLike } from './translit';
+import { readsLike, spellingOf, transliterate } from './translit';
 
 /*
  * Helpers for styled text runs: joining, tidying, and telling a run's
@@ -130,6 +130,40 @@ export function cutAtLines(runs: readonly TextRun[]): TextRun[] {
   });
 }
 
+/** So many lines up and down a transliteration is looked for: on a longer slide not every line with every other. */
+const NEAR = 12;
+
+/**
+ * Tells whether words in Latin letters on one of these lines (by its number) read like one of the Gujarati or Hindi
+ * lines: their transliteration. It stands under its line, or, one script after the other, as far down in its own.
+ */
+export function readingOf(lines: readonly string[]): (latin: string, line: number) => boolean {
+  const scripts = lines.map(scriptOf);
+  const indic = lines
+    .filter((_, i) => scripts[i] === 'gu' || scripts[i] === 'hi')
+    .map((line) => spellingOf(transliterate(line, 'plain')));
+  let latins = 0;
+  let above = 0;
+  const places = scripts.map((script) => {
+    const place = [above, latins];
+    if (script === 'latin') latins++;
+    else if (script !== null) above++;
+    return place;
+  });
+  return (latin, line) => {
+    if (indic.length === 0) return false;
+    const mine = spellingOf(latin);
+    // The nearest first: that is where it nearly always is.
+    const near = Array.from({ length: NEAR + 1 }, (_, by) =>
+      (places[line] ?? []).flatMap((at) => [at - by, at + by]),
+    );
+    return [...new Set(near.flat())].some((i) => {
+      const its = indic[i];
+      return its !== undefined && readsLike(mine, its);
+    });
+  };
+}
+
 /**
  * Fill in each run's language from its script where the source gave none,
  * line by line: a run that goes on over a line break into another script
@@ -140,21 +174,18 @@ export function cutAtLines(runs: readonly TextRun[]): TextRun[] {
  */
 export function withDetectedLangs(runs: readonly TextRun[]): TextRun[] {
   if (!runs.some((r) => r.lang === undefined && !r.legacy)) return [...runs];
-  // The box's Gujarati and Hindi lines: a Latin line that reads like one of them is its transliteration.
-  const indic = runsText(runs)
-    .split('\n')
-    .filter((l) => {
-      const s = scriptOf(l);
-      return s === 'gu' || s === 'hi';
-    });
+  const reads = readingOf(runsText(runs).split('\n'));
+  let line = 0;
   return mergeRuns(
     runs.flatMap((run) => {
-      if (run.lang !== undefined || run.legacy) return [run];
       const pieces = cutAtLines([run]);
       const langs = pieces.map((p) => {
         const lang = detectLang(p.text);
-        return lang === 'en' && indic.some((l) => readsLike(p.text, l)) ? 'translit' : lang;
+        const translit = lang === 'en' && reads(p.text, line);
+        if (p.text.endsWith('\n')) line++;
+        return translit ? 'translit' : lang;
       });
+      if (run.lang !== undefined || run.legacy) return [run];
       return pieces.map((piece, i) => {
         // A piece without letters (a blank line) goes with its neighbour in the same run.
         const lang =

@@ -112,7 +112,7 @@ describe('working out an appearance from a base and an accent', () => {
     expect(deriveColours('dark', '#5aa2ff')).toEqual(own.colours);
   });
 
-  it('works out a decoration from the accent too (Session 42): a deep header of its hue, a band, marks apart from every state', () => {
+  it('works out a decoration from the accent too (Session 42): a deep header of its hue, marks apart from every state', () => {
     for (const base of ['dark', 'light'] as const) {
       const own = deriveAppearance({ id: 'own-b', name: 'Placeholder own', base, accent: '#16a3a0' });
       const d = own.decoration;
@@ -122,8 +122,6 @@ describe('working out an appearance from a base and an accent', () => {
         decorationLacks(own).filter((l) => l !== 'panels that carry its hue'),
         base,
       ).toEqual([]);
-      expect(d.band).toHaveLength(3);
-      expect(d.band[0]).toBe(own.colours.primary);
       expect(Math.abs(hexToOklch(d.header).h - hexToOklch('#16a3a0').h)).toBeLessThan(15);
       expect(hexToOklch(d.header).l).toBeLessThan(0.4);
       // The same every time, as the colours are.

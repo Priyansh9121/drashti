@@ -3,6 +3,7 @@ import type { FileHandle } from 'node:fs/promises';
 import type { ImportIssue } from '../../shared/import';
 import { tooLarge } from '../convert/plan';
 import { movieVideo } from './codec-config';
+import { type Box, boxesIn, child, readAt } from './read-bytes';
 
 /*
  * What a media file really is, from its bytes (not its name), and whether
@@ -28,12 +29,6 @@ const unknown = (): MediaProbe => ({
   format: 'file of a kind Drashti does not recognise',
   kind: 'unknown',
 });
-
-async function readAt(fh: FileHandle, position: number, length: number): Promise<Buffer> {
-  const buf = Buffer.alloc(length);
-  const { bytesRead } = await fh.read(buf, 0, length, position);
-  return buf.subarray(0, bytesRead);
-}
 
 // ---- ISO base media (MP4, MOV, M4A, 3GP, HEIC, AVIF) --------------------------
 
@@ -110,36 +105,6 @@ const AUDIO_CODECS: Record<string, [string, boolean | null]> = {
   in32: ['uncompressed sound', null],
   fl32: ['uncompressed sound', null],
 };
-
-interface Box {
-  type: string;
-  /** Where its contents start and end. */
-  start: number;
-  end: number;
-}
-
-/** The boxes in buf[from, to). */
-function boxesIn(buf: Buffer, from: number, to: number): Box[] {
-  const out: Box[] = [];
-  let at = from;
-  while (at + 8 <= to) {
-    let size = buf.readUInt32BE(at);
-    const type = buf.toString('latin1', at + 4, at + 8);
-    let header = 8;
-    if (size === 1) {
-      if (at + 16 > to) break;
-      size = Number(buf.readBigUInt64BE(at + 8));
-      header = 16;
-    } else if (size === 0) size = to - at;
-    if (size < header || at + size > to) break;
-    out.push({ type, start: at + header, end: at + size });
-    at += size;
-  }
-  return out;
-}
-
-const child = (buf: Buffer, box: Box | undefined, type: string) =>
-  box ? boxesIn(buf, box.start, box.end).find((b) => b.type === type) : undefined;
 
 /** The codec four-character codes of each track: video and sound. */
 function trackCodecs(moov: Buffer): { video: string[]; audio: string[] } {

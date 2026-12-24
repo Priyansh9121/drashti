@@ -21,8 +21,8 @@ import { MoreAbout } from '../ui/MoreAbout';
 
 /** How many groups and slides the words make, as the operator types. */
 function Count({ text }: { text: string }) {
-  const parsed = useMemo(() => parseLyrics(text), [text]);
-  const slides = parsed.groups.reduce((n, g) => n + g.slides.length, 0);
+  const parsed = useMemo(() => parseLyrics(text, undefined, true), [text]);
+  const slides = parsed.groups.reduce((n, g) => n + g.slides.length, parsed.droppedSlides);
   return (
     <span data-testid="words-count">
       {plural(parsed.groups.length, 'group')} · {plural(slides, 'slide')}

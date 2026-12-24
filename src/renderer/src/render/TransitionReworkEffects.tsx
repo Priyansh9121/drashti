@@ -14,7 +14,6 @@ export function TransitionReworkEffects({
   size,
   scope,
   gpu,
-  reducedPreview = false,
   onFailure,
 }: {
   kind: TransitionReworkKind;
@@ -22,9 +21,8 @@ export function TransitionReworkEffects({
   incoming: RefObject<HTMLDivElement | null>;
   outgoing: RefObject<HTMLDivElement | null>;
   size: Size;
-  scope: 'output' | 'preview' | 'operator';
+  scope: 'output' | 'operator';
   gpu: boolean;
-  reducedPreview?: boolean;
   onFailure: (kind: TransitionReworkKind) => void;
 }) {
   const svg = useRef<SVGSVGElement>(null),
@@ -40,14 +38,7 @@ export function TransitionReworkEffects({
     // decoration and cut no reading holes. Its element is already in the page as this layer's parent.
     const hostElement =
       host.current ?? (root.current?.parentElement as HTMLDivElement | null | undefined) ?? null;
-    if (
-      !hostElement ||
-      !svg.current ||
-      !canvas.current ||
-      scope === 'operator' ||
-      (scope === 'preview' && reducedPreview)
-    )
-      return;
+    if (!hostElement || !svg.current || !canvas.current || scope === 'operator') return;
     const style = getComputedStyle(hostElement);
     const binding = bindTransitionRework({
       host: hostElement,
@@ -60,7 +51,6 @@ export function TransitionReworkEffects({
       active: true,
       visible: true,
       gpu,
-      reducedPreview,
       onFailure: () => onFailure(kind),
       palette: {
         accent: style.getPropertyValue('--slide-transition-accent').trim() || '#c2a26c',
@@ -75,8 +65,8 @@ export function TransitionReworkEffects({
       // sc-orn12). A new binding on this host (a fresh canvas after our own release) still disposes this one at once.
       if (binding) leaveThenRelease(null, () => binding.dispose());
     };
-  }, [kind, id, host, incoming, outgoing, width, height, scope, gpu, reducedPreview, onFailure, canvasMount]);
-  if (scope === 'operator' || (scope === 'preview' && reducedPreview)) return null;
+  }, [kind, id, host, incoming, outgoing, width, height, scope, gpu, onFailure, canvasMount]);
+  if (scope === 'operator') return null;
   return (
     <div
       ref={root}

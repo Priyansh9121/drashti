@@ -120,7 +120,6 @@ function CannotPlay({ mediaId }: { mediaId: string }) {
 /** The audio playlists, straight under Audio (Session 55, Part 13: no heading of their own). */
 export interface MusicPanelProps {
   platform?: string;
-  presentation?: 'legacy' | 'desk';
 }
 
 export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {

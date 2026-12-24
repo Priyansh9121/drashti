@@ -26,14 +26,6 @@ export function partRect(part: Part29, box: LtBox29): LtRect29 {
   };
 }
 
-export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-export const lerpRect = (a: LtRect29, b: LtRect29, t: number): LtRect29 => ({
-  x: lerp(a.x, b.x, t),
-  y: lerp(a.y, b.y, t),
-  width: lerp(a.width, b.width, t),
-  height: lerp(a.height, b.height, t),
-});
-
 /**
  * Takeover: the reviewed item's own panel (its landed pose, which a frame without the slot keeps) is drawn from the
  * start, so it stands where the outgoing band is drawn (ctx.from x, y; a native face's x/y are authored px: band px /

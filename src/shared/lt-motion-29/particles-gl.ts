@@ -45,6 +45,7 @@ import {
 } from './gpu';
 import { ltGpuFieldBox29, ltGpuKeys29, ltGpuRound29, ltGpuState29, ltGpuTrack29 } from './gpu-points';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp } from '../lerp';
 
 export const PARTICLES_GL_ID_29 = 'particles-gl';
 export const PARTICLES_GL_SHA256_29 = 'c620e690c36891d93a59e8d2868905d12c32b6e45d5c03d914c31bb7a9630303';
@@ -204,7 +205,6 @@ const LAYER = {
   },
 } as const;
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const round = (n: number) => {
   const r = Math.round(n * 1000) / 1000;
   return Object.is(r, -0) ? 0 : r;

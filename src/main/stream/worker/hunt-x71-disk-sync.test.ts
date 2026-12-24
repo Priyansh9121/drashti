@@ -49,9 +49,10 @@ describe('H6 recording durability failures', () => {
           pipeline.status().recording.state,
           'never claims recording after the disk cannot keep its bytes',
         ).toBe('off');
-        expect(pipeline.status().recording.message).toContain('disk');
+        const said = code === 'ENOSPC' ? 'its drive is full' : 'the disk could not keep what was written';
+        expect(pipeline.status().recording.message).toContain(said);
         expect(reports.at(-1)?.recording.state, 'the operator receives the failure immediately').toBe('off');
-        expect(reports.at(-1)?.recording.message).toContain('disk');
+        expect(reports.at(-1)?.recording.message).toContain(said);
         await finished(out);
         expect(readFileSync(file)).toEqual(content);
       } finally {

@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { nearing31 } from '../ui/in-sight31';
 
 /*
  * Media on pages that load it over the network (a phone or tablet), where a
@@ -63,6 +64,9 @@ export function drawnWidth(
   return Math.ceil(across * ratio);
 }
 
+/** One watcher for every picture on the page. */
+const nearing = nearing31(null);
+
 /**
  * A media item's picture filling its box: grey until it is on the screen and has loaded, then at the width it is
  * drawn on this screen, sharper as it is drawn bigger.
@@ -93,15 +97,7 @@ export function PreviewPicture({
   // Not fetched until it is on the screen (a thumbnail far down a list waits until it is scrolled to).
   useEffect(() => {
     if (seen || !el) return;
-    const watch = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      watch.disconnect();
-      setSeen(true);
-    });
-    watch.observe(el);
-    return () => {
-      watch.disconnect();
-    };
+    return nearing(el, () => setSeen(true));
   }, [el, seen]);
   // Held while drawn here, so it is never let go under it.
   useEffect(() => loader?.hold(mediaId), [loader, mediaId]);

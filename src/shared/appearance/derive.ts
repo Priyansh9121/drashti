@@ -13,9 +13,8 @@ import { plainZones } from './zones';
  * appearance of that base has them. Then every rule is measured (rules.ts): an accent that fails is refused in
  * plain words, with the nearest accent that passes offered.
  *
- * Session 42: its decoration too, from the same accent. A header in a deep shade of it with light words, a band of
- * the primary, a light tint and a neighbouring hue, and a second colour (for what marks) and headings in the hue
- * nearest the accent's that is kept apart from every state; each is moved in lightness as far as its rules need,
+ * Session 42: its decoration too, from the same accent. A header in a deep shade of it with light words, and a second
+ * colour (for what marks) and headings in the hue nearest the accent's that is kept apart from every state; each is moved in lightness as far as its rules need,
  * so the decoration always passes and only the primary can be refused. alpha.31: that hue is never green, teal, purple,
  * pink or maroon (neverWanted31) unless the accent is (ownFamily31). Worked out at each start, so one saved before follows it too.
  */
@@ -248,7 +247,6 @@ export function deriveDecoration(
     }
   }
   const { second, heading } = marked;
-  const tint = oklchToHex({ l: dark ? 0.9 : 0.92, c: Math.min(chroma, 0.06), h: a.h });
   return {
     header,
     'on-header': words,
@@ -263,7 +261,6 @@ export function deriveDecoration(
     'strip-2': c.panel,
     layer: c['panel-2'],
     'layer-edge': c.line,
-    band: [c.primary, tint, oklchToHex({ ...a, h: (a.h + 40) % 360 })],
   };
 }
 

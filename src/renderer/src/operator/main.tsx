@@ -15,8 +15,6 @@ import '../render/fonts.css';
 import '../styles/app.css';
 // B · Depth (alpha.24, QA24-UI-4): this window's look while it follows the computer; this window alone loads it.
 import '../styles/look-depth.css';
-// The colour combos' line under the top bar and one detail each (alpha.28, shared/appearance/combos.ts).
-import '../styles/looks-combos.css';
 import '../styles/metal31.css';
 import '../styles/look31.css';
 import '../styles/buttons31.css';
