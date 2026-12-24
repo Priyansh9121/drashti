@@ -15,14 +15,17 @@ import { launchApp, lockPage } from './helpers';
 const CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled', DRASHTI_TEST_MOTION_AT_START: 'lively' };
 const MUST_LIVE = process.env['GITHUB_ACTIONS'] === undefined;
 
-type Counted = typeof globalThis & { earth?: { drawn: number; light: number; refused: string[] } };
+type Counted = typeof globalThis & {
+  earth?: { drawn: number; light: number; full: number; refused: string[] };
+};
 /**
  * From the page's next start: how often the graphics chip is asked to draw, how light the sky's upper left is in the last
- * drawing (0 to 1), and what the page's policy refuses.
+ * drawing (0 to 1; the light of the yes stands at 0.61 there, any hour is below 0.25) and in how many it stood at that
+ * height, and what the page's policy refuses.
  */
 async function countFromStart(lock: Page): Promise<void> {
   await lock.addInitScript(() => {
-    const earth = { drawn: 0, light: 0, refused: [] as string[] };
+    const earth = { drawn: 0, light: 0, full: 0, refused: [] as string[] };
     (globalThis as Counted).earth = earth;
     const draw = WebGL2RenderingContext.prototype.drawArrays;
     WebGL2RenderingContext.prototype.drawArrays = function (...args) {
@@ -33,6 +36,7 @@ async function countFromStart(lock: Page): Promise<void> {
       const { drawingBufferWidth: w, drawingBufferHeight: h } = this;
       this.readPixels(Math.round(w * 0.2), Math.round(h * 0.8), 1, 1, this.RGBA, this.UNSIGNED_BYTE, dot);
       earth.light = ((dot[0] ?? 0) + (dot[1] ?? 0) + (dot[2] ?? 0)) / 765;
+      if (earth.light > 0.6) earth.full += 1;
     };
     document.addEventListener('securitypolicyviolation', (e) => {
       earth.refused.push(`${e.violatedDirective} ${e.blockedURI}`);
@@ -127,11 +131,11 @@ test('at the yes its light fills the window, and stays, alive, until the window 
     await letIn(lock, approvedToken(list, PLACEHOLDER_PERSON));
     await expect(world(lock)).toHaveAttribute('data-mood', 'right');
     if (!lives) return;
-    // Within 2 s: the lock window goes 4 s after the yes.
-    await expect.poll(() => light(lock), { timeout: 2_000 }).toBeGreaterThan(0.45);
-    const before = await drawn(lock);
-    await expect.poll(() => drawn(lock), { timeout: 1_500 }).toBeGreaterThan(before);
-    expect(await light(lock)).toBeGreaterThan(0.45);
+    // More pictures at its height than its last steps there make: it does not stop dead. The window goes 4 s after the yes.
+    await expect
+      .poll(() => lock.evaluate(() => (globalThis as Counted).earth?.full ?? 0), { timeout: 2_800 })
+      .toBeGreaterThan(12);
+    expect(await light(lock)).toBeGreaterThan(0.6);
     await expect(lock.locator('[data-lock-card]')).toBeVisible();
   } finally {
     await app.close();
