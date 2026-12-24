@@ -67,7 +67,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   lotus: (f) => cells(f, lotusTime(f), 0.02),
   mandir: (f) => cells(f, mandirTime(f), 0.02),
   rangoli: (f) => cells(f, rangoliTime(f), 0.02),
-  diyas: (f) => cells(f, diyasTime(f), 0.02),
+  diyas: (f, ctx) => cells(f, diyasTime(f, ctx), 0.02),
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
   popcorn: (f) => cells(f, popcornTime(f)),

@@ -17,6 +17,7 @@ import {
   quiet,
   remembered,
   resting,
+  rises,
   settle,
   sheet,
   smooth,
@@ -70,19 +71,19 @@ function placeOf(f: ShowFrame, lift = 0): Place {
   return { k, x: w / 2 - (SCENE.wide / 2) * k, y: top - SCENE.top * k, top, head };
 }
 
-/** From the middle of a digit's place to its upper edge in a font whose digits are tall ones, and to its foot (kit.ts, put). */
-const [OVER, UNDER] = [1.12 * (0.86 - 0.357), 1.12 * 0.357];
 /** Between the label and the steps: as large as it may be there. */
-function skyFor(f: ShowFrame, lift: number, most: number): Box {
+function skyFor(ctx: CanvasRenderingContext2D, f: ShowFrame, lift: number, most: number): Box {
   const { top, head } = placeOf(f, lift);
   const [x, w] = [f.numbers.x, f.numbers.w];
-  const room = (top - head - 0.02 * f.h) / (OVER + UNDER);
+  // Some fonts' digits are a good deal taller over their middle than others.
+  const over = rises(ctx, f);
+  const room = (top - head - 0.045 * f.h) / (over + 1.12 * 0.357);
   // In a small box, read from as far, as large as it can be; in a hall's whole picture with the sky about it.
   const h = Math.min(room, f.numbers.h * most * mix(1, 0.7, unit((f.h - 280) / 440)));
-  return { x, y: Math.max((head + top) / 2 - 0.012 * f.h, head + OVER * h) - h / 2, w, h };
+  return { x, y: Math.max((head + top) / 2 - 0.012 * f.h, head + over * h) - h / 2, w, h };
 }
 /** Where its time stands: in the sky over the steps. */
-export const diyasTime = (f: ShowFrame): Box => skyFor(f, 0, 1);
+export const diyasTime = (f: ShowFrame, ctx: CanvasRenderingContext2D): Box => skyFor(ctx, f, 0, 1);
 
 /** The time of the lighting: how many burn, and how long it takes from one to the next, ms. */
 function lighting({ left, share }: ShowFrame): { many: number; each: number } {
@@ -550,7 +551,7 @@ export const diyas: DrawShow = (ctx, f) => {
   ctx.globalAlpha = 1;
 
   // In the last seconds light goes up from the lamps to the number, more with each.
-  const alone = skyFor(f, LIFT * 0.6, 1.36);
+  const alone = skyFor(ctx, f, LIFT * 0.6, 1.36);
   if (last)
     for (let i = 0; i < 40 + 130 * ten; i++) {
       const life = 1500 + 900 * chance(i, 31);
@@ -607,7 +608,7 @@ export const diyas: DrawShow = (ctx, f) => {
   const metal = metalFor(f, LIGHT);
   const arrive = (q: number) => ({ dy: 0, alpha: smooth(unit(q * 3 - 0.15)), scale: 1 });
   const leave = (q: number) => ({ dy: 0, alpha: 1 - smooth(q), scale: 1 });
-  layAsItGoes(f, diyasTime(f), alone, f.message ? 240 : 620, (g, box, strength, out) => {
+  layAsItGoes(f, diyasTime(f, ctx), alone, f.message ? 240 : 620, (g, box, strength, out) => {
     if (g.text === '') return;
     const own = { ...box, y: box.y - out ** 1.5 * h * 0.05 };
     const middle = own.y + own.h / 2;
