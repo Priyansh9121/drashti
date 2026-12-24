@@ -102,7 +102,7 @@ function StreamCard() {
   const on = live !== undefined && live.state !== 'off';
   return (
     <Card name="Stream" state={on ? 'On air' : 'Off air'} on={on}>
-      {(on || recording?.since || last) && (
+      {(on || recording?.since != null || last) && (
         <ul className="space-y-1">
           {on && live.since !== null && (
             <Line what="On air for">
