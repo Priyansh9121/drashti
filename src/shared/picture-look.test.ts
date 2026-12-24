@@ -15,6 +15,7 @@ import {
   shownSize,
   turnClockwise,
   turnedSize,
+  typedCrop,
   copySize,
   copyStep,
   cssFilter,
@@ -26,11 +27,13 @@ import {
   lookOf,
   moveRoom,
   PLAIN,
+  pictureLookSchema,
   sharpenKernel,
   sharpenPixels,
   sharpenStep,
   ZOOM_GLIDE_MS,
 } from './picture-look';
+import { PLAIN_VIDEO_EDIT, videoEditRecipeSchema } from './video-edit';
 
 /* A picture's look (Session 26e): kept settings, framing, Auto's levels, the screens' filters, the live zoom. */
 
@@ -344,4 +347,26 @@ describe('the blurred fill, only where a picture leaves bars (Session 55, Part 5
     expect(leavesBars(null, screen)).toBe(true);
     expect(leavesBars({ width: 72, height: 128 }, null)).toBe(true);
   });
+});
+
+it('a crop typed side by side stays in its picture: what shares it with the side typed makes room', () => {
+  const whole = { x: 0, y: 0, w: 1, h: 1 };
+  expect(typedCrop(whole, 'x', 0.4)).toEqual({ x: 0.4, y: 0, w: 0.6, h: 1 });
+  expect(typedCrop({ x: 0.4, y: 0, w: 0.6, h: 1 }, 'w', 0.8)).toEqual({ x: 1 - 0.8, y: 0, w: 0.8, h: 1 });
+  expect(typedCrop({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 }, 'y', 0.3)).toEqual({ x: 0.1, y: 0.3, w: 0.3, h: 0.4 });
+  expect(typedCrop(whole, 'y', 1)).toEqual({ x: 0, y: 0.95, w: 1, h: 1 - 0.95 });
+});
+
+it('a crop dragged to its smallest is one that Save takes, wherever it stands', () => {
+  const photo = { width: 1600, height: 900 };
+  for (let at = 0; at < 95; at++) {
+    const from = { x: at / 100, y: at / 100, w: 1 - at / 100, h: 1 - at / 100 };
+    const crop = dragCrop(from, 'se', -1, -1, 'free', photo);
+    expect(pictureLookSchema.safeParse({ ...PLAIN, crop }).success, `a picture's, from ${String(at)} %`).toBe(
+      true,
+    );
+    const picture = { ...PLAIN_VIDEO_EDIT.picture, crop };
+    const edit = videoEditRecipeSchema.safeParse({ ...PLAIN_VIDEO_EDIT, picture });
+    expect(edit.success, `a video's, from ${String(at)} %`).toBe(true);
+  }
 });

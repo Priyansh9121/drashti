@@ -243,15 +243,16 @@ In the Appearance window, **Motion** is a choice of one: the arrows choose **Bol
 | ------------ | -------------- |
 | Close it     | **Esc**        |
 
-| What it does         | Windows   | Mac with Apple silicon | Mac with Intel |
-| -------------------- | --------- | ---------------------- | -------------- |
-| Go to the time typed | **Enter** | **↩**                  | **↩**          |
+| What it does             | Windows                | Mac with Apple silicon | Mac with Intel     |
+| ------------------------ | ---------------------- | ---------------------- | ------------------ |
+| Go to the time typed     | **Enter**              | **↩**                  | **↩**              |
+| Hold to see the original | **Space** or **Enter** | **Space** or **↩**     | **Space** or **↩** |
 
 ### The picture editor and cropping
 
 | What it does                                                | Windows                               | Mac with Apple silicon            | Mac with Intel                    |
 | ----------------------------------------------------------- | ------------------------------------- | --------------------------------- | --------------------------------- |
-| Hold for before: the picture as it was, while held          | **Space** or **Enter**                | **Space** or **↩**                | **Space** or **↩**                |
+| Hold to see the original                                    | **Space** or **Enter**                | **Space** or **↩**                | **Space** or **↩**                |
 | Move the crop box; with Shift, its right side or its bottom | **←**, **→**, **↑**, **↓**, **Shift** | **←**, **→**, **↑**, **↓**, **⇧** | **←**, **→**, **↑**, **↓**, **⇧** |
 
 ### Stage layouts

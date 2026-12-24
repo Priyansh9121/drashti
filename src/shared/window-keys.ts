@@ -301,11 +301,12 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
   },
 
   { window: 'Edit Video…', what: 'Go to the time typed', keys: ['Enter'] },
+  { window: 'Edit Video…', what: 'Hold to see the original', keys: ['Space', 'Enter'] },
   { window: 'Edit Video…', what: 'Close it', keys: ['Escape'] },
 
   {
     window: 'The picture editor and cropping',
-    what: 'Hold for before: the picture as it was, while held',
+    what: 'Hold to see the original',
     keys: ['Space', 'Enter'],
   },
   {
