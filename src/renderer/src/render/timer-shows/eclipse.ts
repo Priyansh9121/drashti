@@ -148,7 +148,7 @@ const hills = (w: number, h: number, foot: number, lit: boolean): HTMLCanvasElem
     ctx.globalCompositeOperation = 'destination-in';
     for (const [x, y, from, to] of [
       [w, 0, 0.24, 0.24],
-      [0, 1.03 * h - foot, 0, 0.45],
+      [0, 1.03 * h - foot, 0, 0.2],
     ] as const) {
       const g = ctx.createLinearGradient(0, 0, x, y);
       for (const p of [0, 0.25, 0.5, 0.75, 1]) {
@@ -316,11 +316,11 @@ function beads(ctx: CanvasRenderingContext2D, s: Scene): void {
     ctx.drawImage(bead(), x - far, y - far, 2 * far, 2 * far);
     if (goes) {
       const q = unit(since / 850);
-      ctx.globalAlpha = 0.9 * (1 - q) ** 1.5 * smooth(unit(q * 8));
+      ctx.globalAlpha = (1 - q) ** 2.4 * smooth(unit(q * 8));
       ctx.setTransform(1, 0, 0, 1, x, y);
       ctx.rotate(IN + along);
       const long = r * mix(0.35, 1.5, settle(q));
-      ctx.drawImage(thread(), r * 0.5 * settle(q) - long * 0.15, -r * 0.022, long, r * 0.044);
+      ctx.drawImage(thread(), r * 0.5 * settle(q) - long * 0.15, -r * 0.028, long, r * 0.056);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
   });

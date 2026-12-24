@@ -145,7 +145,9 @@ function flanks(ctx: CanvasRenderingContext2D, s: Scene): void {
     on.imageSmoothingQuality = 'high';
     on.drawImage(ART.flank, 0, 0, a, b);
   });
-  ctx.drawImage(plate, -wide / 2, -high / 2, wide, high);
+  // On whole pixels: laid down as it is.
+  const [a, b] = tall ? [h / 2, w / 2] : [w / 2, h / 2];
+  ctx.drawImage(plate, Math.round(a - plate.width / 2) - a, Math.round(b - plate.height / 2) - b);
   for (const one of TRAINS) {
     ctx.save();
     ctx.translate(one.x * u, one.y * u);
@@ -223,6 +225,7 @@ function hand(
     s.x + (ux * far - uy * side) * r + by,
     s.y + (uy * far + ux * side) * r + by,
   ];
+  /** One face; or, moved `by` a little, both as one. */
   const outline = (side: number, by = 0): void => {
     ctx.beginPath();
     ctx.moveTo(...at(0, 0, by));
@@ -249,7 +252,6 @@ function hand(
   ctx.strokeStyle = 'rgba(8, 10, 20, 0.7)';
   ctx.lineWidth = Math.max(0.5, r * 0.0035);
   outline(1, 0.001);
-  ctx.closePath();
   ctx.stroke();
   ctx.strokeStyle = sheen(metal, 1);
   ctx.beginPath();
@@ -272,19 +274,18 @@ function thread(ctx: CanvasRenderingContext2D, s: Scene, pulse: number): void {
   ctx.globalCompositeOperation = 'screen';
   // Bright in its middle, and softly less to either side.
   const grown = s.minute + 0.5 * pulse;
-  const half = 0.06 * r;
-  const g = ctx.createRadialGradient(x, y, DIAL.groove * r - half, x, y, DIAL.groove * r + half);
+  const band = 0.06 * r;
+  const g = ctx.createRadialGradient(x, y, DIAL.groove * r - band, x, y, DIAL.groove * r + band);
   for (let i = -8; i <= 8; i++) {
     const far = Math.abs(i) / 8;
     const soft = (0.34 + 0.16 * grown) * (1 - far) ** 2 + (far < 0.13 ? 0.62 : far < 0.3 ? 0.1 : 0);
     g.addColorStop((i + 8) / 16, clear(LIGHT, unit(soft)));
   }
   ctx.strokeStyle = g;
-  ctx.lineWidth = 2 * half;
+  ctx.lineWidth = 2 * band;
   ctx.beginPath();
   ctx.arc(x, y, DIAL.groove * r, TOP, TOP + TURN * over);
   ctx.stroke();
-  ctx.globalAlpha = 1;
   const at = TOP + TURN * over;
   if (past === null)
     glow(
@@ -333,6 +334,7 @@ function dial(ctx: CanvasRenderingContext2D, s: Scene, pulse: number): void {
   if (pulse > 0.01)
     glow(ctx, LIGHT, x + Math.sin(sweep) * 0.85 * r, y - Math.cos(sweep) * 0.85 * r, r * 0.2, pulse);
 }
+
 /** Where the light on the bezel is at zero: it runs once round from twelve; and how strong it is. */
 const runOf = (past: number): { head: number; run: number; strong: number } => {
   const run = smooth(between(past, 60, 1650));
@@ -558,6 +560,18 @@ export const watch: DrawShow = (ctx, f) => {
   const day = past === null ? 0 : smooth(between(past, 300, END_MS - 600));
 
   flanks(ctx, s);
+  // The light wanders over the metal as if the watch were turned a little in the hand.
+  const way = f.t / 11_000;
+  ctx.globalCompositeOperation = 'overlay';
+  glow(
+    ctx,
+    '#ffc692',
+    s.x - 1.4 * s.r * Math.cos(way),
+    s.y - 0.45 * s.r * Math.cos(1.7 * way),
+    1.5 * s.r,
+    0.6,
+  );
+  ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1 - 0.35 * day * (f.message ? 0 : 1);
   ctx.drawImage(shade(w, h, s.x, s.y, s.r), 0, 0, w, h);
   ctx.globalAlpha = 1;
