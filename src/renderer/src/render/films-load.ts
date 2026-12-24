@@ -14,20 +14,24 @@ export const {
 /** The styles of the saved lower thirds, as the operator window last heard them (ui/persist.ts). */
 export const SAVED_STYLES = 'lower-third-styles';
 
-/** Has each of them drawn once for nobody to see, while the show on this page stands still (films/ahead.ts). */
-export const readyFilms = (): void => {
-  void loadFilms()
-    .then((piece) => {
-      piece.drawFilmsAhead();
-    })
-    .catch(() => undefined);
+/** The older ones made ready before one is wanted, once (authored-lower-third-30.tsx). */
+const authoredAhead = (): Promise<void> =>
+  loadLowerThirdDrawing().then((piece) => {
+    piece.authoredAhead30();
+  });
+export const readyAuthored = (): void => {
+  void authoredAhead().catch(() => undefined);
 };
 
-/** Has the older ones' code read before one is wanted (authored-lower-third-30.tsx). */
-export const readyAuthored = (): void => {
-  void loadLowerThirdDrawing()
+/**
+ * Has each of them drawn once for nobody to see, while the show on this page stands still (films/ahead.ts). The older
+ * ones go before them: two short steps for more than ninety lower thirds, where the films take several seconds.
+ */
+export const readyFilms = (): void => {
+  void authoredAhead()
+    .then(loadFilms)
     .then((piece) => {
-      piece.authoredAhead30();
+      piece.drawFilmsAhead();
     })
     .catch(() => undefined);
 };

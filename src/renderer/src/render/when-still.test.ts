@@ -85,6 +85,7 @@ describe('what is drawn while the show stands still', () => {
     Object.assign(document, { createElement: () => 'a box of its own' });
     const { authoredAhead30 } = await import('./authored-lower-third-30');
     authoredAhead30();
+    authoredAhead30();
     await vi.advanceTimersByTimeAsync(2900);
     expect(segmented).not.toHaveBeenCalled();
     while (segmented.mock.calls.length === 0) await vi.advanceTimersByTimeAsync(1);
@@ -93,6 +94,19 @@ describe('what is drawn while the show stands still', () => {
     expect(drawn).toEqual(['MX-01 in a box of its own', 'gone']);
     segmented.mockRestore();
     vi.doUnmock('react-dom/client');
+  });
+
+  it('the older lower thirds go before the films, and the films are asked for after them', async () => {
+    const order: string[] = [];
+    vi.doMock('./LowerThirdDrawing', () => ({ authoredAhead30: () => order.push('older') }));
+    vi.doMock('./films/FilmLowerThird', () => ({ drawFilmsAhead: () => order.push('films') }));
+    const { readyFilms } = await import('./films-load');
+    readyFilms();
+    await vi.waitFor(() => {
+      expect(order).toEqual(['older', 'films']);
+    });
+    vi.doUnmock('./LowerThirdDrawing');
+    vi.doUnmock('./films/FilmLowerThird');
   });
 
   it('draws nothing more once it is not wanted', async () => {

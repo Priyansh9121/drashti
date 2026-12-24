@@ -161,13 +161,16 @@ const aheadSteps30 = () => [
     root.unmount();
   },
 ];
+let aheadAsked30 = false;
 /**
  * The first drawing of any of them held a page 17 ms, a slow computer's four times as long, most of it to read the code
  * of this and what it needs: so one is drawn before one is wanted, while the show stands still.
  */
-export function authoredAhead30(): () => void {
+export function authoredAhead30(): void {
+  if (aheadAsked30) return;
+  aheadAsked30 = true;
   const steps = aheadSteps30();
-  return whenStill({
+  whenStill({
     turn() {
       steps.shift()?.();
       return steps.length > 0 ? 'more' : 'none';

@@ -57,6 +57,8 @@ export interface MaxVolumeHost29 {
 export function createMaxVolumeHost29(
   options: Pick<OutputEffectOptions, 'canvas' | 'scope' | 'visible' | 'gpu'> & {
     spec: MaxOrnamentSpec;
+    /** The size it will be painted at, where that is known now. */
+    size?: Size;
     onPro?: () => void;
   },
   factory: MaxVolumeFactory29 = loadedMaxVolume,
@@ -78,7 +80,13 @@ export function createMaxVolumeHost29(
       gpu: options.gpu,
       onFailure: fail,
     },
-    (canvas) => factory(canvas, options.spec),
+    (canvas) => {
+      const { size } = options;
+      // Its size before its context: sized after, each side makes the page wait for the chip, busy with its programs.
+      if (size) canvas.width = Math.max(1, Math.round(size.width));
+      if (size) canvas.height = Math.max(1, Math.round(size.height));
+      return factory(canvas, options.spec);
+    },
   );
   if (!session) fail();
   return {
@@ -282,6 +290,7 @@ export function MaxTemplateVolumeLayer29({
     const host = createMaxVolumeHost29({
       canvas: element,
       spec,
+      size: now.current.size,
       scope: environment.scope,
       visible: environment.visible,
       gpu: chip,
@@ -337,6 +346,7 @@ export function createLtMotionVolumeHost29(
     id: string;
     volumes: readonly TemplateVolume29[];
     reference: MaxVolumeFrameOf29;
+    size?: Size;
     accent: string;
     /** The text and ground roles' colours (#rrggbb), for volumes and lights of those roles (else the Pro twin). */
     text?: string;
