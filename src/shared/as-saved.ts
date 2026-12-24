@@ -47,7 +47,9 @@ export function asSaved({ ids, own }: Pick<SlidesNow, 'ids' | 'own'>): (doc: Edi
           documentPage: { ...now.documentPage, edited: true },
           ...(page.deck ? { deck: page.deck } : {}),
         };
-      if (now.sourceOccurrenceId !== now.id) now = { ...now, sourceOccurrenceId: now.id };
+      // The page it was made of: itself once it is stored; a copy that was not saved still names the one it came from.
+      const made = names.has(was.id) ? now.id : names.get(now.sourceOccurrenceId ?? '');
+      if (made && made !== now.sourceOccurrenceId) now = { ...now, sourceOccurrenceId: made };
     }
     done.set(was, now);
     return now;

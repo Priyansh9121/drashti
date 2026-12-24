@@ -611,7 +611,8 @@ export function registerSlidesIpc({
     };
     const stay = new Set(after.slides.map((slide) => slide.id));
     const left = new Set(before.slides.flatMap((slide) => (stay.has(slide.id) ? [] : [slide.id])));
-    imported.saved(asSent, before, left, checked.now.stamp, now);
+    // The mark the window opened with: after Save anyway it is not the library's.
+    imported.saved(asSent, before, left, String(stamp), now);
     // The pages still being read behind go on being read, for the slides as they are now.
     reading?.(now.stamp);
     const revisionId = revisions.keep([before]);

@@ -62,6 +62,22 @@ describe('the library’s ids for what was made here', () => {
     expect(settled(first)).toBe(first);
     expect(slidesOf(settled(labelled(doc, 'one', 'Meanwhile')))[2]).toBe(slidesOf(now)[2]);
   });
+
+  it('tell a copy that was not saved which page it was made of, by the id that page has now', () => {
+    const documentPage = { sha256: 'a'.repeat(64), ext: 'pdf' as const, page: 0 };
+    const page = slide('put-in', { documentPage, sourceOccurrenceId: 'put-in' });
+    const doc = (...slides: EditSlide[]): EditDoc => ({
+      ...first,
+      groups: first.groups.map((g) => ({ ...g, slides })),
+    });
+    const settled = asSaved({ ids: [['put-in', 'lib-page']], own: [] });
+    const pages = slidesOf(settled(doc(page, { ...page, id: 'copy' }, slide('one', { documentPage }))));
+    expect(pages.map((x) => [x.id, x.sourceOccurrenceId])).toEqual([
+      ['lib-page', 'lib-page'],
+      ['copy', 'lib-page'],
+      ['one', undefined],
+    ]);
+  });
 });
 
 type Save = (id: string, doc: SentDoc, stamp: string) => Promise<SaveSlidesResult>;

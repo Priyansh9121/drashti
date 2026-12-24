@@ -154,9 +154,9 @@ async function editor(count = 4, reader = nativeSourceReader, kind: 'pdf' | 'ppt
   const now = { doc: first.doc, opened: first.doc, stamp: first.stamp, past: [] as EditDoc[] };
   const saves: string[] = [];
   /** Save, as the window does it: how many slides went whole. */
-  const save = async (doc: EditDoc): Promise<number> => {
-    const sent = onlyChanged(doc, now.opened);
-    const result = await send(sent, now.stamp);
+  const save = async (doc: EditDoc, anyway = false): Promise<number> => {
+    const sent = anyway ? doc : onlyChanged(doc, now.opened);
+    const result = await send(sent, now.stamp, anyway);
     if (!result.ok) throw new Error(result.message);
     const settled = asSaved(result.now);
     now.doc = now.opened = settled(doc);
@@ -203,14 +203,17 @@ const marked = (slide: EditSlide): EditSlide => ({
     },
   ],
 });
-/** A slide as the volunteer has it; a page's own objects get other ids each time they are read. */
+/** A slide as the volunteer has it; what a page of the file has itself gets other ids each time it is read, or copied. */
 const seen = (doc: EditDoc) =>
-  slidesOf(doc).map(({ elements, ...slide }) => ({
-    ...slide,
-    elements: elements.map((el) =>
-      el.ofPage === 'object' || el.id.includes('-pptx-') ? { ...el, id: '', mediaId: '' } : el,
-    ),
-  }));
+  slidesOf(doc).map(({ elements, ...slide }) => {
+    const theFiles = slide.documentPage && !slide.documentPage.edited;
+    return {
+      ...slide,
+      elements: elements.map((el) =>
+        theFiles || el.ofPage === 'object' || el.id.includes('-pptx-') ? { ...el, id: '', mediaId: '' } : el,
+      ),
+    };
+  });
 
 it('one page changed of four is the only one sent and written; the others stay as they are stored', async () => {
   const s = await editor();
@@ -450,6 +453,54 @@ describe.each(['pdf', 'pptx'] as const)('Undo past a Save, in a %s', (kind) => {
       expect(marks(), 'Redo: the copy with its mark is back').toBe(one);
       expect(asStored(s.rows(), 0)).toEqual(asStored(before, 0));
       expect(asStored(s.rows(), 2)).toEqual(asStored(before, 1));
+    } finally {
+      s.w.clean();
+    }
+  });
+
+  it('a copy that was not in a save is saved when Redo, or Undo, brings it back', async () => {
+    const s = await editor(3, nativeSourceReader, kind);
+    try {
+      const before = s.rows();
+      const first = slidesOf(s.now.doc)[0]?.id ?? '';
+      // Page 2 marked, page 1 copied, Undo; saved; Redo.
+      const mark = change(s.now.doc, 1, marked);
+      s.now.past = [copySlides(mark, [first]).doc];
+      await s.save(mark);
+      await s.save(s.now.past[0] ?? s.now.doc);
+      expect(s.rows()?.slides).toHaveLength(4);
+      expect(asStored(s.rows(), 1)).toEqual(asStored(before, 0));
+      // The third page copied and the copy deleted, the first marked; saved; Undo to the copy.
+      const copy = copySlides(s.now.doc, [slidesOf(s.now.doc)[3]?.id ?? '']).doc;
+      s.now.past = [copy];
+      await s.save(change(s.now.doc, 0, marked));
+      await s.save(s.now.past[0] ?? s.now.doc);
+      expect(s.rows()?.slides).toHaveLength(5);
+      expect(asStored(s.rows(), 4)).toEqual(asStored(before, 2));
+      expect(seen(s.now.doc)).toEqual(seen((await s.open()).doc));
+    } finally {
+      s.w.clean();
+    }
+  });
+
+  it('goes on after Save anyway: the pages are known, and the next saves are kept', async () => {
+    const s = await editor(3, nativeSourceReader, kind);
+    try {
+      const rows = s.rows();
+      if (rows)
+        s.presentations.setContent({
+          ...rows,
+          slides: rows.slides.map((slide, n) => (n === 0 ? { ...slide, notes: 'From elsewhere' } : slide)),
+        });
+      const doc = change(s.now.doc, 1, marked);
+      expect(await s.send(onlyChanged(doc, s.now.opened), s.now.stamp)).toMatchObject({
+        changedElsewhere: true,
+      });
+      await s.save(doc, true);
+      expect(await s.save(change(s.now.doc, 2, marked))).toBe(1);
+      expect(await s.save(change(s.now.doc, 0, (slide) => ({ ...slide, notes: 'Mine' })))).toBe(1);
+      expect(s.rows()?.slides[0]?.notes).toBe('Mine');
+      expect(seen(s.now.doc)).toEqual(seen((await s.open()).doc));
     } finally {
       s.w.clean();
     }
