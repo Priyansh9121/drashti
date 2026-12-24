@@ -102,7 +102,7 @@ test('the levels, the switches, Pro and Simple, a menu and a tip', async () => {
       ['[role="tooltip"]'],
       async () => {
         await openSection(win, 'timers');
-        await win.getByTestId('open-stream').hover();
+        await win.getByTestId('all-tools-key').hover();
         await win.locator('[role="tooltip"]').waitFor();
         return win;
       },
