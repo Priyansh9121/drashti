@@ -5,7 +5,14 @@ import { CHAT_API } from '../../src/shared/chat';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { cardsShow, catchAt, letGo } from './a31-cards';
 import { apiCall, connectStages, NETWORK_ENV, networkOn, pairToken } from './devices';
-import { chooseMenuItem, letTimePass, openSection, type PageGlobals } from './helpers';
+import {
+  chooseMenuItem,
+  closeLibrary,
+  letTimePass,
+  openLibrary,
+  openSection,
+  type PageGlobals,
+} from './helpers';
 import { engineState, goLive as goLiveAt, makeSlides } from './placeholder-slides';
 import { allReady } from './ready-facts';
 import { launchMotionApp } from './ui29-operator-motion-native';
@@ -249,27 +256,32 @@ test('Ready? prints its slip out of its slot, all of it in the page from the fir
   }
 });
 
+/** A timer of the test's own, and how it looks for the audience: a dialog with short dropdowns and a long one. */
+async function openTimerLook(win: Page): Promise<Locator> {
+  await win.evaluate(() =>
+    (globalThis as PageGlobals).drashti.timers.create({
+      name: 'Placeholder timer',
+      kind: 'countdown',
+      durationMs: 60_000,
+      targetTime: null,
+      allowsOverrun: false,
+    }),
+  );
+  await openSection(win, 'timers');
+  await win
+    .getByTestId('timers')
+    .getByTestId('timer-row')
+    .filter({ hasText: 'Placeholder timer' })
+    .getByRole('button', { name: 'How it looks for the audience…' })
+    .click();
+  return win.getByTestId('timer-look');
+}
+
 test('a dropdown of a few choices opens in its own key and is a key again; a long one has a search line', async () => {
   test.setTimeout(150_000);
   const { app, win } = await start();
   try {
-    await win.evaluate(() =>
-      (globalThis as PageGlobals).drashti.timers.create({
-        name: 'Placeholder timer',
-        kind: 'countdown',
-        durationMs: 60_000,
-        targetTime: null,
-        allowsOverrun: false,
-      }),
-    );
-    await openSection(win, 'timers');
-    await win
-      .getByTestId('timers')
-      .getByTestId('timer-row')
-      .filter({ hasText: 'Placeholder timer' })
-      .getByRole('button', { name: 'How it looks for the audience…' })
-      .click();
-    const look = win.getByTestId('timer-look');
+    const look = await openTimerLook(win);
     const left = look.getByRole('combobox', { name: 'Time left' });
     await left.scrollIntoViewIfNeeded();
     await letGo(win);
@@ -326,7 +338,7 @@ test('a dropdown of a few choices opens in its own key and is a key again; a lon
   }
 });
 
-test('a press on what an open dropdown half covers only closes it, and a clicker’s Next and Back go on meanwhile', async () => {
+test('a clicker’s Next and Back go on while a dropdown is open, and one press on Next closes it and is Next', async () => {
   test.setTimeout(150_000);
   const { app, win } = await start();
   try {
@@ -342,6 +354,10 @@ test('a press on what an open dropdown half covers only closes it, and a clicker
     };
     // In the smallest window there is no room for the row, and the system's own list opens.
     await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+    // Open in the window too: Next is the next of what is open there.
+    const sheet = await openLibrary(win);
+    await sheet.getByTestId('presentation-row').filter({ hasText: 'Placeholder keys' }).click();
+    await closeLibrary(win);
     await openSection(win, 'stage');
     const size = win.getByRole('combobox', { name: 'Size of the stage message' });
     const row = win.getByTestId('choices-row');
@@ -378,22 +394,7 @@ test('a press on what an open dropdown half covers only closes it, and a clicker
     await expect(row).toHaveCount(0);
 
     // A long one has the keyboard in its search line: a clicker's keys are still the show's.
-    await win.evaluate(() =>
-      (globalThis as PageGlobals).drashti.timers.create({
-        name: 'Placeholder timer',
-        kind: 'countdown',
-        durationMs: 60_000,
-        targetTime: null,
-        allowsOverrun: false,
-      }),
-    );
-    await openSection(win, 'timers');
-    await win
-      .getByTestId('timer-row')
-      .filter({ hasText: 'Placeholder timer' })
-      .getByRole('button', { name: 'How it looks for the audience…' })
-      .click();
-    const look = win.getByTestId('timer-look');
+    const look = await openTimerLook(win);
     const font = look.getByRole('combobox', { name: 'Font' });
     const face = await font.inputValue();
     await font.click();
@@ -406,11 +407,26 @@ test('a press on what an open dropdown half covers only closes it, and a clicker
     await expect(font).toHaveValue(face);
     await win.keyboard.press('Escape');
     await expect(list).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
 
-    // "Its colour" looks out from under the row of "Time left".
+test('a press on a control that an open dropdown half covers only closes it, and presses nothing under it', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+    const look = await openTimerLook(win);
+    const row = win.getByTestId('choices-row');
+    // "Its colour" looks out from under the row of "Time left"; with "Neither" it is switched off.
     const left = look.getByRole('combobox', { name: 'Time left' });
     const colour = look.locator('input[type="color"]').filter({ visible: true });
     await left.scrollIntoViewIfNeeded();
+    await left.click();
+    await row.getByRole('radio', { name: 'A ring' }).click();
+    await expect(left).toHaveValue('ring');
+    await expect(row).toHaveCount(0);
     await left.click();
     await expect(row).toBeVisible();
     await letGo(win);
@@ -431,6 +447,7 @@ test('a press on what an open dropdown half covers only closes it, and a clicker
     await expect(row).toHaveCount(0);
     await letTimePass(win, 200, 'long enough for a press to be heard');
     await expect(colour.nth(at)).not.toHaveAttribute('data-pressed', '');
+    await expect(left).toHaveValue('ring');
     // The next press is whose it is again.
     const warns = look.getByRole('checkbox', { name: 'A warning colour near the end' });
     const was = await warns.isChecked();
