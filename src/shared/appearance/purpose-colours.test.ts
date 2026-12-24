@@ -225,4 +225,15 @@ describe('the eight made for a purpose', () => {
       }
     }
   });
+
+  it('say LIVE in a red that reads where the word stands, and never close to ON AIR', () => {
+    for (const { name, t } of [...dayAndNight, ...eight]) {
+      // The word stands on the right panel: a pane, the ground through it.
+      expect(contrastRatio(t.live, over(t.s1, parseFloat(t.pa) / 100, t.bg)), name).toBeGreaterThanOrEqual(
+        4.5,
+      );
+      // The two marks can stand side by side, LIVE's red and ON AIR in the main colour.
+      expect(apart(linear(t.lvp), linear(t.ac)), name).toBeGreaterThanOrEqual(0.13);
+    }
+  });
 });

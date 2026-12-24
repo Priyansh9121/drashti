@@ -104,13 +104,14 @@ export function isPhase2Transition(kind: string): kind is Phase2TransitionKind {
   return (PHASE2_TRANSITION_KINDS as readonly string[]).includes(kind);
 }
 
+/** How long one of these is drawn, whatever it was saved with. */
+export const phase2Length = (kind: Phase2TransitionKind, durationMs: number): number =>
+  Math.min(phase2Maximum30(kind), Math.max(leastTime(kind, 300), durationMs));
+
 export const PHASE2_SPEEDS = { quick: 0.6, steady: 1, slow: 1.6 } as const;
 export function phase2TransitionPace(kind: Phase2TransitionKind, speed: keyof typeof PHASE2_SPEEDS): number {
   const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === kind);
-  return Math.min(
-    phase2Maximum30(kind),
-    Math.max(leastTime(kind, 300), Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])),
-  );
+  return phase2Length(kind, Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed]));
 }
 
 /** The three paces every alpha.29 transition offers (DIRECTION §5), quickest first. */

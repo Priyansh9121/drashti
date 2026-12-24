@@ -8,7 +8,7 @@ layouts.layout-default = "saral"
 layouts.legacy-layout-default = "saral"
 layouts.interface-motions = ["calm","lively","off"]
 layouts.motion-kinds = ["light","blaze","sweep"]
-colours.approved-30 = ids=["s82","s92","s83","s84","s85","s86","s87","s88","s89","s90","s91","s93","s94","s95","s96","s97","s98","s99","s100","s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=151908 sha=3cfc2f3b62c17755
+colours.approved-30 = ids=["s82","s92","s83","s84","s85","s86","s87","s88","s89","s90","s91","s93","s94","s95","s96","s97","s98","s99","s100","s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=151908 sha=97d086d039cd4a92
 colours.colour-tokens = ["ink","panel","panel-2","panel-3","line","line-strong","field","fg","muted","faint","accent","primary-hi","primary","primary-lo","on-primary","primary-edge","live","live-edge","next","next-fg","next-wash","warning","warning-bg","warning-fg","success","success-bg","success-fg","danger","danger-strong","danger-bg","danger-fg","onair","rec","guide","selection"]
 colours.decoration-tokens = ["header","on-header","on-header-muted","header-ring","header-field","second","heading","header-2","strip","strip-2","layer","layer-edge"]
 colours.editor-marks = {"guide":"#17409f","selection":"#2563eb"}
@@ -546,10 +546,10 @@ colours.console.s88 = "Ivory Paper" "Day and night" light look=[] vars=397:44d3a
 colours.console.s89 = "Midnight Ink" "Day and night" dark look=[] vars=397:03aa7df31632fe07
 colours.console.s90 = "Limestone" "Day and night" light look=[] vars=397:e6ecd0e8b9e300bd
 colours.console.s91 = "Espresso" "Day and night" dark look=[] vars=397:87a2e15d4fc81ba4
-colours.console.s93 = "Clear Noon" "Made for a purpose" light look=[] vars=397:e6e3fc68f46f81a9
+colours.console.s93 = "Clear Noon" "Made for a purpose" light look=[] vars=397:eed66136eb57172e
 colours.console.s94 = "Candlelight" "Made for a purpose" dark look=[] vars=397:f917d96706dbfd7f
 colours.console.s95 = "Festival Lamps" "Made for a purpose" dark look=[] vars=397:5df4604520beb7bb
-colours.console.s96 = "Sky and Sunflower" "Made for a purpose" light look=[] vars=397:0ca15893ec1fa8a0
+colours.console.s96 = "Sky and Sunflower" "Made for a purpose" light look=[] vars=397:b7d00fdecff45a6e
 colours.console.s97 = "Denim and Copper" "Made for a purpose" dark look=[] vars=397:6ce945f55e85dc71
 colours.console.s98 = "Graphite and Ice" "Made for a purpose" dark look=[] vars=397:e3df64c4ca2511b7
 colours.console.s99 = "Sandstone and Cobalt" "Made for a purpose" light look=[] vars=397:e73debfe6bfdb12c
